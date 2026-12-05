@@ -393,8 +393,14 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  // Both participants train with the same embodied campaign rule. Enabling
  // it after the mage's advancement would omit the actually earned HP.
  const mageStart=apexSetup();mageStart.embodiedAscension=true;
- let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');assert.ok(mage.actors.a.living.health.maxHp>100);assert.ok(mage.actors.a.living.health.maxStamina>100);mage.arcaneLaws.ac=withArcaneRefinement(mage.arcaneLaws.ac);mage=arcFill(mage);
- let s=worldReady();s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');s=step(s,'fill');
+ let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');assert.ok(mage.actors.a.living.health.maxHp>100);assert.ok(mage.actors.a.living.health.maxStamina>100);
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ // Both disposable attained specimens must use the same new-law policy.
+ // Recalculate only their earned capacity difference using the existing
+ // owners; no production save or reserve balance is rewritten.
+ const oldMage=structuredClone(mage);mage.arcaneLaws.ac=withArcaneRefinement(mage.arcaneLaws.ac);growEmbodiedHealth(oldMage,mage,'a');growEndurance(oldMage,mage,'a');mage=arcFill(mage);
+ let s=worldReady();s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s=step(s,'fill');s=learn(s,'primordial');for(const k of meridians)s.martial.a.depth.refined[k]=2;s=step(s,'primordial');
+ const oldMartial=structuredClone(s);s.martialLaws.mc=withMartialRefinement(s.martialLaws.mc);growEmbodiedHealth(oldMartial,s,'a');growEndurance(oldMartial,s,'a');s=step(s,'fill');
  // Join the two independently advanced disposable participants, retaining
  // their earned structures, definitions, knowledge and resources. No rank
  // is inferred from the other discipline; copied timestamps cannot be future.
@@ -458,8 +464,11 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   const next=mageStrike(defended.state);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.ok(next.result.combat.counter.absorbed>0);assert.equal(next.state.actors.a.combatGuard,undefined);validate(next.state);
  }
  let encounter=structuredClone(s),damage={a:0,b:0};
+ // Comparable apex anatomy can stop a routine release. Test a deliberately
+ // amplified contact with its real threefold native investment instead.
+ encounter.targets.bodyStrike.combat.investment=3;validate(encounter);
  for(let i=0;i<4;i++){const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',req={...q(encounter,actorId==='a'?'bodyStrike':'mageStrike','attempt'),actorId},out=resolve(encounter,req,encounter.actors[actorId].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);damage[opponent]+=out.result.combat.damage;assert.equal(out.state.actors[opponent].living.health.hp,encounter.actors[opponent].living.health.hp-out.result.combat.damage);assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);assert.deepEqual(resolve(out.state,req,encounter.actors[actorId].controller),out);encounter=out.state;validate(encounter);}
- assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-6);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
+ assert.ok(damage.a>0&&damage.b>0);assert.equal(encounter.time-s.time,20);assert.equal(encounter.martial.a.vital,s.martial.a.vital-18);assert.ok(encounter.actors.a.living.health.stamina<s.actors.a.living.health.stamina);assert.ok(encounter.actors.b.mana<s.actors.b.mana);
  ctx.diagnostic('Cross-native apex contact '+JSON.stringify({damage,rawMagical:raw.result.combat.damage,intercepted:guarded.result.combat.counter.absorbed,initialHp:{martial:s.actors.a.living.health.hp,arcane:s.actors.b.living.health.hp},remaining:{martial:encounter.actors.a.living.health.hp,arcane:encounter.actors.b.living.health.hp},staminaSpent:s.actors.a.living.health.stamina-encounter.actors.a.living.health.stamina,manaSpent:s.actors.b.mana-encounter.actors.b.mana,elapsed:encounter.time-s.time}));
 });
 

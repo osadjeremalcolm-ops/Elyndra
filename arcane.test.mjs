@@ -1,4 +1,4 @@
-import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
+import {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,currentApexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import {populationWeights} from './inheritance.mjs';
 import {test} from 'node:test';
@@ -566,6 +566,9 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
  const target=(actorId,opponent)=>({location:'yard',progress:0,context:{actorId,description:'Reciprocal flame cast',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:10,damageKind:'magical',scaling:'native',repeatable:true,reach:30},arcaneUse:{spell:'spell-1',application:'heat'}});
  s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Ranging application',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',repeatable:true,reach:30}};
  s.targets.clash=target('a','b');s.targets.response=target('b','a');
+ // This fixture isolates a reciprocal prepared contact, not a preference
+ // contest between its earlier newly available native interceptions.
+ s.actors.b.agency.goals=[{id:'reply',targetId:'response',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
  const probe=act(s,'probe','attempt');assert.equal(probe.result.status,'committed');s=probe.state;validate(s);
  const req=q(s,'clash','attempt'),write=prepareGameplay({revision:'one',text:JSON.stringify(s)},req,'player',{worldTurns:1});assert.equal(write.kind,'write');
  const n=JSON.parse(write.after);validate(n);const receipt=n.history[req.requestId].result;
@@ -575,7 +578,8 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
  assert.equal(reconcileGameplay({revision:'two',text:write.after},req,'player').action.elapsed,5);
 });
 
-test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',ctx=>{
+test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',async ctx=>{
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
  let initial=apexSetup();Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
  // Apply the established refinement pilot to the actual earned architecture,
@@ -603,6 +607,9 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.equal(hit.result.combat.damage,0);assert.equal(hit.result.combat.intrinsicProtection.absorbed,weak.combat.damage);
  assert.equal(hit.state.actors.a.mana,0);assert.equal(hit.state.actors.a.living.health.hp,modern.actors.a.living.health.hp);validate(hit.state);
  const peers=structuredClone(s);peers.embodiedAscension=true;
+ // Apply the attained capacity difference in the fresh test branch;
+ // changing only the rule flag would otherwise leave both old HP pools.
+ for(const id of ['a','b']){growEmbodiedHealth(s,peers,id);growEndurance(s,peers,id);}
  let evolved=peers,modernDamage=0;for(let i=0;i<4;i++){
   const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(evolved,{...q(evolved,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);modernDamage+=out.result.combat.damage;
@@ -757,9 +764,12 @@ test('earned Circle VII mage sustains a proven bodily enchantment, pays for each
 // High-stage direct applications use the same common-contact transaction.
 test('earned apex Arcane heart supports reciprocal independently chosen casts and funded barriers at a single contact instant',ctx=>{
  const trait='infinite-astral-mana-heart';
- let initial=apexSetup(evolutionSetup(trait));Object.assign(initial.actors.a.living.health,{stamina:100,maxStamina:100});
- let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));
- s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s=fill(s);
+ const initial=currentApexSetup(evolutionSetup(trait));
+ const mortalHp=initial.actors.a.living.health.maxHp;
+ let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));s=fill(s);
+ assert.equal(s.actors.a.living.health.maxHp,mortalHp+25*(13440-1),'earned Circle XX embodied health');
+ assert.equal(s.actors.a.living.health.maxStamina,100+10*(13440-1)*Math.floor(Math.sqrt(96)),'earned Circle XX endurance');
+ assert.equal(s.actors.a.living.health.hp,s.actors.a.living.health.maxHp);
  const reg=gm(s,{targets:{barrier:t('form-mana-barrier')}});assert.equal(reg.result.status,'committed',reg.result.detail);s=fill(step(reg.state,'barrier'));
  assert.equal(s.arcane.a.architecture[trait],2);assert.equal(s.arcane.a.circle,20);
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
@@ -790,13 +800,57 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  const disparity=act(s,'mortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.state.actors.c.living.health.hp,0);
  // Multiple full-reserve exchanges must each be decided independently.
  // A real one-second observation allows the NPC's routine to become due.
- for(let i=1;i<=2;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
+ for(let i=1;i<=11;i++)s.targets['pause-'+i]={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent for a moment',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]}};
  const initialHp=s.actors.a.living.health.hp,initialMana=s.actors.a.mana,start=s.time;
- for(let i=0;i<3;i++){
-  const r=resolveEncounter(s,q(s,'clash','attempt'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.exchange?.simultaneous,true,JSON.stringify(r.result));assert.equal(r.state.time,s.time+5);assert.ok(r.state.actors.a.living.health.hp>0&&r.state.actors.b.living.health.hp>0);s=r.state;validate(s);
-  if(i<2)s=step(s,'pause-'+(i+1),'attempt');
+ let exchanges=0;const responses=[],contacts=[];
+ const limit=64;let termination='trial-limit';
+ for(let i=0;i<limit;i++){
+  if(['a','b'].some(id=>!s.actors[id].living.health.hp)){termination='incapacitation';break;}
+  if(s.actors.a.mana<cost){termination='cast-reserve';break;}
+  if(!s.arcane.a.stability){termination='circuit-stability';break;}
+  const request=q(s,'clash','attempt'),r=resolveEncounter(s,request,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+  const exchange=r.result.combat.exchange,reaction=exchange?.reaction;
+  const contact={at:r.state.time-start,a:{hit:r.result.combat.hit,damage:r.result.combat.damage,roll:r.result.roll,total:r.result.total,dc:r.result.dc},b:null};
+  // The scarce-reserve case above requires simultaneous contact. This
+  // sustained encounter must instead respect each independent tactical choice.
+  const receipts=Object.entries(r.state.history).filter(([id])=>!Object.hasOwn(s.history,id)&&id!==request.requestId);
+  assert.equal(receipts.length,reaction?1:0);assert.equal(r.state.revision,s.revision+1+receipts.length);
+  if(reaction){
+   const reply=receipts[0][1].result;assert.equal(reply.combat.kind,reaction.kind);assert.equal(reaction.actorId,'b');
+   assert.equal(exchange.startedAt,s.time);assert.equal(exchange.scheduledAt,s.time+5);
+   if(exchange.simultaneous){assert.equal(reaction.kind,'strike');assert.equal(reaction.at,s.time+5);}
+   else assert.ok(reaction.at<s.time+5&&reaction.at>s.time);
+   if(reaction.kind==='guard')assert.equal(reply.combat.mode,reaction.mode);
+   contact.b={kind:reaction.kind,mode:reaction.mode,hit:reply.combat.hit,damage:reply.combat.damage??0,roll:reply.roll,total:reply.total,dc:reply.dc};
+   responses.push({kind:reaction.kind,mode:reaction.mode,simultaneous:!!exchange.simultaneous});
+   const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+2*spent);
+  }else{
+   const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,2*spent);
+   responses.push({kind:'none'});
+  }
+  assert.ok(r.state.time>s.time&&r.state.time<=s.time+5);
+  if(!exchange?.interrupted){assert.equal(r.state.time,s.time+5);assert.equal(r.result.manaDelta,-cost);}
+  const spent=s.arcane.a.barrier.remaining-r.state.arcane.a.barrier.remaining;assert.ok(spent>=0);
+  assert.equal(reaction?.ownManaDelta??0,-2*spent||0);
+  assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+2*spent);
+  for(const [id,attacker] of [['a','b'],['b','a']])assert.equal(s.actors[id].living.health.hp-r.state.actors[id].living.health.hp,contact[attacker]?.damage??0);
+  contact.remaining={a:{hp:r.state.actors.a.living.health.hp,mana:r.state.actors.a.mana,barrier:r.state.arcane.a.barrier.remaining,stability:r.state.arcane.a.stability},b:{hp:r.state.actors.b.living.health.hp,mana:r.state.actors.b.mana,barrier:r.state.arcane.b.barrier.remaining,stability:r.state.arcane.b.stability}};
+  contacts.push(contact);
+  assert.deepEqual(resolveEncounter(r.state,request,'player'),{state:r.state,result:r.result});s=r.state;validate(s);exchanges++;
+  // Preserve the original observation sequence, then continue the same
+  // encounter without artificially waiting for the NPC's routine.
+  if(i<11&&s.actors.a.living.health.hp&&s.actors.b.living.health.hp)s=step(s,'pause-'+(i+1),'attempt');
  }
- ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ if(['a','b'].some(id=>!s.actors[id].living.health.hp))termination='incapacitation';
+ else if(s.actors.a.mana<cost)termination='cast-reserve';
+ else if(!s.arcane.a.stability)termination='circuit-stability';
+ assert.ok(exchanges>=3);
+ const counts={};for(const response of responses){const key=response.kind+(response.mode?':'+response.mode:'')+(response.simultaneous?':simultaneous':'');counts[key]=(counts[key]??0)+1;}
+ const attacks=Object.fromEntries(['a','b'].map(id=>{const attempted=contacts.map(x=>x[id]).filter(x=>x&&typeof x.hit==='boolean');return [id,{attempts:attempted.length,hits:attempted.filter(x=>x.hit).length,damage:attempted.reduce((sum,x)=>sum+x.damage,0),dc:attempted.length?[Math.min(...attempted.map(x=>x.dc)),Math.max(...attempted.map(x=>x.dc))]:null}];}));
+ ctx.diagnostic('Inherited apex common-contact '+JSON.stringify({circle:20,exchanges,termination,counts,attacks,initialHp,initialMana,castCost:cost,elapsed:s.time-start,hp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},mana:{a:s.actors.a.mana,b:s.actors.b.mana},scarce:{a:n.actors.a.mana,b:n.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ ctx.diagnostic('Apex encounter contacts '+JSON.stringify(contacts));
 });
 
 test('evolved Arcane inheritance exposes paid local personal abilities without GM-authored exercise targets',()=>{
@@ -884,7 +938,9 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
  const geo=(kind,scope,application)=>t(kind,{scope,subject:'spell-20',application,seconds:12});
  const reg=gm(s,{entities:{world1:entity('world','First world'),region1:entity('region','First region'),region2:entity('region','Second region')},facts:{'fact-yardscope':fact('yard'),'fact-world1':fact('world1'),'fact-region1':fact('region1'),'fact-region2':fact('region2')},worldScopes:{yard:{kind:'realm',fact:'fact-yardscope',resistance:0},world1:{kind:'world',parent:'yard',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['yard']},region2:{kind:'region',parent:'world1',fact:'fact-region2',resistance:0,locations:['east']}},biospheres:{region1:{capacity:100,populations:{}},region2:{capacity:100,populations:{}}},targets:{fracture:geo('fracture-terrain','world1','heat'),annihilate:geo('annihilate-world','world1','heat'),restore:geo('reconstruct-terrain','region1','move'),barrier:t('form-mana-barrier')}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=know(reg.state,['fact-yardscope','fact-world1','fact-region1']);s=renewWorld(s);s=fill(s);
- const legacy=structuredClone(s);delete legacy.embodiedAscension;reject(legacy,'fracture');
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;
+ const {arcaneView}=await import('./arcane.mjs');
+ legacy.actors.a.mana=Math.min(legacy.actors.a.mana,arcaneView(legacy,'a').arcane.capacity);reject(legacy,'fracture');
  const drained=structuredClone(s);drained.actors.a.mana=0;reject(drained,'fracture','resource');
  const route={location:'yard',travel:{to:'east',cost:1,seconds:6}};
  assert.equal(prepareTravel(s.actors.a,route,s).reason,undefined);
@@ -938,4 +994,54 @@ test('contextual GM native study remains local, funded, and restricted to indepe
  assert.equal(resolve(s,q(s,'circle-1'),'gm').result.reason,'arcane-capability');
  const awake=resolve(s,request,'gm');assert.equal(awake.result.status,'committed',JSON.stringify(awake.result));assert.equal(awake.state.arcane.a.circle,0);assert.ok(awake.state.time>s.time);assert.deepEqual(resolve(awake.state,request,'gm'),awake);validate(awake.state);
  const controlled=setup();assert.equal(resolve(controlled,q(controlled,'ignite'),'gm').result.reason,'unauthorized');
+});
+
+
+test('earned Arcane middle and apex circles have moderated supernatural growth and paid circuit endurance',async ctx=>{
+ const {embodiedCapability,embodiedVitality,intrinsicDurability}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ // Earn through existing native proofs, then compare fresh disposable
+ // fixtures. This does not migrate an existing campaign.
+ const early=firstFive(middleSetup(3)),middle=step(midProof(midReady(10,middleSetup(3)),10),'circle-10');
+ let advanced=advancedReady(15,advancedSetup(3));advanced=step(advancedProof(advanced,15),'circle-15');
+ let apex=renewWorld(apexReady(20));apex=step(step(apex,'unity'),'circle-20');
+ const curve=[];
+ for(let s of [early,middle,advanced,apex]){
+  s=structuredClone(s);s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s.embodiedAscension=true;
+  const unformed=structuredClone(s);delete unformed.arcane.a;
+  growEmbodiedHealth(unformed,s,'a');growEndurance(unformed,s,'a');validate(s);
+  const capacity=av(s).capacity;s.actors.a.mana=0;const body=embodiedCapability(s,'a'),resistance=intrinsicDurability(s,'a').magical;
+  const recovered=act(s,'fill');assert.equal(recovered.result.status,'committed');assert.ok(recovered.result.manaDelta>0);assert.ok(recovered.state.actors.a.mana<=capacity);s=recovered.state;
+  // The existing barrier is a real paid action; no expensive full refill
+  // needed simply to compare actual capacity at all four circles.
+  while(s.actors.a.mana<1000&&s.actors.a.mana<capacity)s=step(s,'fill');
+  const registered=gm(s,{targets:{nativeWard:t('form-mana-barrier')}});assert.equal(registered.result.status,'committed');s=registered.state;
+  const before=s.actors.a.mana,ward=act(s,'nativeWard');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.ok(ward.state.arcane.a.barrier.remaining>0);assert.ok(ward.state.actors.a.mana<before);
+  validate(ward.state);
+  curve.push({circle:av(s).circle.number,force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,barrier:ward.state.arcane.a.barrier.remaining,recovery:embodiedVitality(s,'a').recoveryPerHour,circulation:recovered.result.manaDelta});
+ }
+ for(const key of ['force','hp','stamina','capacity','resistance','barrier','circulation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ assert.ok(curve[1].hp>30000);assert.ok(curve[3].hp<12*curve[1].hp);
+ ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
+});
+
+test('ignition and each early Arcane circle develop the actual body and reserve without granting higher proof or refill',async ctx=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ let s=middleSetup(3);s.arcaneLaws.ac=withArcaneRefinement(s.arcaneLaws.ac);s.embodiedAscension=true;
+ assert.equal(embodiedCapability(s,'a').force,1);
+ const curve=[];
+ const record=state=>{const h=state.actors.a.living.health,b=embodiedCapability(state,'a');curve.push({circle:av(state).circle.number,force:b.force,hp:h.maxHp,stamina:h.maxStamina,mana:state.actors.a.mana,capacity:av(state).capacity,perception:b.perception,recovery:embodiedVitality(state,'a').recoveryPerHour});};
+ s=ready(s);record(s);
+ for(let i=1;i<=5;i++){
+  s=fill(s);
+  if(i>1){s=step(s,'study-'+['focus','extend','shape','stabilize'][i-2]);for(const k of ['weave','practice','prove'])s=step(s,k+'-'+i);}
+  for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+i);
+  const before=s.actors.a.mana,req=q(s,'circle-'+i),out=resolve(s,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.ok(out.state.actors.a.mana<before);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);record(s);
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,4,8,16,32,64]);
+ for(const key of ['hp','stamina','capacity'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
+ for(const key of ['perception','recovery'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key);
+ assert.equal(av(s).circle.number,5);reject(s,'circle-6');ctx.diagnostic(JSON.stringify({earlyArcane:curve}));
 });

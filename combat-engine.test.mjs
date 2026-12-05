@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,resolve,resolveEncounter,validate,view} from './engine.mjs';
+import {fixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -186,7 +186,7 @@ test('an exhausted tactical caster independently restores native mana then resum
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,recoveryCatalogue,fundingCeiling,ownedCostPressure} from './combat-endurance.mjs';
 test('native endurance recognises the existing nine recovery laws without authorising secret, foreign or irrelevant reserves',()=>{
  const a={location:'yard',mana:0,knowledge:['source-known'],living:{health:{hp:100,maxHp:100}}};
- const s={actors:{a},targets:{},divineEssenceSources:{known:{fact:'source-known'},unknown:{fact:'source-secret'}},runicArtifacts:{own:{owner:'a',charge:2},foreign:{owner:'b',charge:2}}};
+ const s={actors:{a},targets:{},divineEssenceSources:{known:{fact:'source-known'},unknown:{fact:'source-secret'}},runicArtifacts:{own:{owner:'a',charge:2},foreign:{owner:'b',charge:2}},runicSites:{own:{pattern:'known'},foreign:{pattern:'known'}},runicPatterns:{known:{law:'l'}}};
  const variants=[
   ['martial','martial','circulate','vital','vital','gain','martialUse'],
   ['arcane','arcane','circulate','mana','mana','gain','arcaneUse'],
@@ -218,6 +218,7 @@ test('native endurance recognises the existing nine recovery laws without author
  }
  assert.equal(recoveryDefinition(s,'a',{location:'yard',godhood:{law:'l',kind:'draw-essence',subject:'unknown'}}),null);
  assert.equal(recoveryDefinition(s,'a',{location:'yard',runic:{law:'l',kind:'charge-core',subject:'foreign'}}),null);
+ s.runicPatterns.known.manual='secret-pattern';assert.equal(recoveryDefinition(s,'a',{location:'yard',runic:{law:'l',kind:'charge-core',subject:'own'}}),null);
 });
 
 test('repeatable funding bounds aggregate actual owned debits and never read delegated or foreign reserves',()=>{
@@ -853,9 +854,15 @@ test('an ambitious independent ordinary defender can retaliate against an observ
  s=commit(act(s,'watch-assailant'));
  assert.ok(s.actors.b.combatRecovery.until>s.time);
  // A strike must not leave an ordinary NPC permanently unable to act.
- const breathRequest=req(s,'b','b','npc-turn'),before=s.actors.b.living.health.stamina,time=s.time;
+ const breathRequest=req(s,'b','b','npc-turn'),before=s.actors.b.living.health.stamina,time=s.time,remaining=s.actors.b.combatRecovery.until-time;
+ // A materially depleted practitioner can take the existing full rest,
+ // even while physically recovering. The brief opening is not a refill.
+ const tired=structuredClone(s);tired.actors.b.living.health.stamina=10;
+ const fullRest=resolve(tired,req(tired,'b','b','npc-turn'),'world'),rested=commit(fullRest);
+ assert.equal(fullRest.result.combat.kind,'recover');assert.equal(rested.time,time+10);assert.ok(rested.actors.b.living.health.stamina>10);assert.equal(rested.actors.b.mana,0);
+ assert.ok(before>Math.floor(s.actors.b.living.health.maxStamina/4));
  const breath=resolve(s,breathRequest,'world');s=commit(breath);
- assert.equal(breath.result.combat.kind,'recover');assert.ok(s.actors.b.living.health.stamina>before);assert.equal(s.time,time+10);assert.equal(s.actors.b.mana,0);
+ assert.equal(breath.result.combat.kind,'recover');assert.equal(remaining,1);assert.equal(s.actors.b.living.health.stamina,before);assert.equal(s.time,time+remaining);assert.equal(s.actors.b.mana,0);
  assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,breathRequest,'world'),{state:s,result:breath.result});
  s=commit(act(s,'watch-again'));
  const next=resolve(s,req(s,'b','b','npc-turn'),'world');s=commit(next);assert.equal(next.result.combat.kind,'strike');
@@ -1007,7 +1014,7 @@ test('earned local Arcane perception permits paid first-contact defence without 
   let n=structuredClone(s);
   if(mode==='undisclosed')n.actors.b.knowledge=n.actors.b.knowledge.filter(k=>k!=='fact-caster');
   if(mode==='distant')n.actors.b.combatCoordinates.x=29;
-  if(mode==='disabled')delete n.embodiedAscension;
+  if(mode==='disabled'){delete n.embodiedAscension;for(const id of ['a','b'])n.actors[id].mana=Math.min(n.actors[id].mana,arcaneView(n,id).arcane.capacity);}
   if(mode==='injured')n.actors.b.living.health.injuries.push({id:'eye-wound',site:'eye',description:'Obstructed sight',blocks:['sight']});
   if(['sheltered','flanked'].includes(mode)){
    target(n,'conceal','a',mode==='sheltered'?{kind:'position',mode:'sheltered'}:{kind:'position',mode:'flanking',opponent:'b'});
@@ -1044,7 +1051,9 @@ test('earned local Arcane perception permits paid first-contact defence without 
    // Isolate the functional wound from native output large enough to
    // incapacitate the specimen: use a modest ordinary magical contact.
    delete n.targets.reply.arcaneUse;delete n.targets.reply.combat.scaling;
-   n.targets.reply.combat.damage=12;n.targets.reply.context.cost=3;
+   // A deliberately penetrating contact must exceed the now permanent
+   // attained circuit dispersal, while remaining far below the victim's HP.
+   n.targets.reply.combat.damage=12+(intrinsicDurability(n,'a').magical??0);n.targets.reply.context.cost=3;
   }
   n.actors.b.agency.goals=[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}];
   delete n.targets.brace;
@@ -1143,6 +1152,28 @@ test('congenital spatial sight aids actual Dimensional delivery before expressio
  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(nativeEvasion(s,'a','magical','dimensional'),0);
 });
+test('matched native tracking does not cancel an independent hybrid defensive discipline',()=>{
+ const s=deliveryFixture('dimensional','dimensionalLaws',dimensionalHeritage());
+ Object.assign(s.dimensional.a,{proofs:['awaken'],integrity:100,strain:0});
+ Object.assign(s.dimensionalLaws.l,{integrity:100,strain:100});
+ congenitalDelivery(s,dimensionalHeritage(),'heavens-spatial-eye');
+ s.arcaneLaws={ac:{refinementLaw:{version:1},stability:100,identity:{traits:{}}}};
+ s.arcane={a:{law:'ac',circle:18,stability:100,open:[]}};
+ assert.equal(nativeEvasion(s,'a','magical','dimensional','dimensional'),6);
+ const arcane=nativeEvasion(s,'a','magical','dimensional','arcane');
+ assert.ok(arcane>6);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,6),arcane);
+ s.arcane.a.circle=4;
+ const lesser=nativeEvasion(s,'a','magical','dimensional','arcane');
+ assert.ok(lesser>0&&lesser<6);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,6),lesser);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,2),Math.max(lesser,4));
+ delete s.arcane;
+ assert.equal(nativeEvasion(s,'a','magical','dimensional',undefined,6),0);
+ assert.equal(nativeEvasion(s,'a','magical','arcane',undefined,6),0);
+ assert.equal(nativeEvasion(s,'a','magical','dimensional'),6);
+});
+
 test('congenital Eternal Soul Eyes aid native spiritual perception without adding raw spiritual output',()=>{
  const h=soulHeritage(true),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
  s.soulLaws.l.traits=h.traits;Object.assign(m,{proofs:['awaken'],perception:0,coherence:100,integrity:100,consciousness:100});
@@ -1181,10 +1212,385 @@ test('independent Arcane practitioner uses an earned formula without authored co
   const funded=empty.actors.b.mana,cast=resolve(empty,req(empty,'b','b','npc-turn'),'world');empty=commit(cast);
   assert.equal(cast.result.combat.kind,'strike');assert.equal(empty.targets[cast.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(empty.actors.b.mana<funded);
  }
+ // A separate actual exchange: the opponent braces before the first
+ // cast. Only a witnessed interception, not an inferred enemy statistic,
+ // opens a stronger personally funded application.
+ {
+  let pressured=structuredClone(s);
+  target(pressured,'resist-cast','a',{kind:'guard',mode:'brace'});
+  pressured=commit(act(pressured,'resist-cast'));
+  const first=resolve(pressured,req(pressured,'b','b','npc-turn'),'world');pressured=commit(first);
+  assert.equal(first.result.combat.kind,'strike');assert.equal(first.result.combat.guard,'brace');
+  assert.equal(first.result.combat.execution.investment,1);
+  assert.ok(pressured.actors.b.agency.memory.some(m=>m.outcome==='combat-countered'));
+  target(pressured,'observe-recovery','a',{kind:'recover',repeatable:true});
+  delete pressured.targets['observe-recovery'].combat;
+  Object.assign(pressured.targets['observe-recovery'].context,{cost:0,seconds:2});
+  pressured=commit(act(pressured,'observe-recovery'));
+  const balance=pressured.actors.b.mana,q=req(pressured,'b','b','npc-turn'),amplified=resolve(pressured,q,'world');const next=commit(amplified);
+  assert.equal(amplified.result.combat.kind,'strike');assert.equal(amplified.result.combat.execution.investment,2);
+  assert.equal(next.targets[amplified.result.npcAction.targetId].arcaneUse.spell,'flame');
+  assert.equal(amplified.result.manaDelta,2*first.result.manaDelta);
+  assert.equal(next.actors.b.mana,balance+amplified.result.manaDelta);
+  assert.deepEqual(resolve(next,q,'world'),{state:next,result:amplified.result});
+ }
  const before=s.actors.b.mana,request=req(s,'b','b','npc-turn'),out=resolve(s,request,'world');s=commit(out);
  assert.equal(out.result.combat.kind,'strike');assert.equal(out.result.combat.opponent,'a');assert.equal(s.targets[out.result.npcAction.targetId].arcaneUse.spell,'flame');assert.ok(out.result.manaDelta<0);assert.equal(s.actors.b.mana,before+out.result.manaDelta);assert.deepEqual(resolve(s,request,'world'),{state:s,result:out.result});
  target(s,'observe','a',{kind:'recover',repeatable:true});delete s.targets.observe.combat;Object.assign(s.targets.observe.context,{cost:0,seconds:1});
  s=commit(act(s,'observe'));assert.ok(s.actors.b.combatRecovery.until>s.time);
- const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,rest=resolve(s,recovery,'world');s=commit(rest);
- assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+10);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
+ const recovery=req(s,'b','b','npc-turn'),mana=s.actors.b.mana,clock=s.time,remaining=s.actors.b.combatRecovery.until-clock,rest=resolve(s,recovery,'world');s=commit(rest);
+ assert.ok(remaining>0&&remaining<10);
+ assert.equal(rest.result.combat.kind,'recover');assert.equal(s.time,clock+remaining);assert.equal(s.actors.b.mana,mana);assert.equal(s.actors.b.combatRecovery,undefined);assert.deepEqual(resolve(s,recovery,'world'),{state:s,result:rest.result});
+});
+
+test('early earned Arcane bodily capability precedes major milestones, independent of reserve and absent in legacy rules',async()=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ let s=setup();s.embodiedAscension=true;s.actors.b.attribute=200;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const untrained=embodiedCapability(s,'b');assert.equal(untrained.resistance,0);
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
+ train('ignite');assert.equal(s.actors.b.living.health.maxHp,125);assert.equal(s.actors.b.living.health.maxStamina,110);assert.equal(s.actors.b.living.health.stamina,100);
+ const awakened=embodiedCapability(s,'b');
+ for(const key of ['force','resistance','agility','endurance','speed','acceleration','reflexes','perception','loadKg'])assert.ok(awakened[key]>untrained[key],key);
+ assert.ok(embodiedVitality(s,'b').recoveryPerHour>0);
+ assert.ok(intrinsicDurability(s,'b').magical>0);
+ fill();for(const subject of spell.components)train('study-principle',{subject,effort:100});
+ for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-1'});
+ train('advance-circle',{subject:1});
+ assert.equal(s.actors.b.living.health.maxHp,175);assert.equal(s.actors.b.living.health.maxStamina,130);const body=embodiedCapability(s,'b');assert.ok(body.resistance>0);assert.ok(body.endurance>0);assert.ok(body.loadKg>50);
+ assert.ok(embodiedVitality(s,'b').longevityFactor>1);
+ const depleted=structuredClone(s);depleted.actors.b.mana=0;assert.deepEqual(embodiedCapability(depleted,'b'),body);
+ const legacy=structuredClone(s);delete legacy.embodiedAscension;assert.equal(embodiedCapability(legacy,'b').resistance,0);
+});
+test('repeated observed failures influence tactical choices differently by temperament without hidden opponent knowledge',async()=>{
+ const {tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:80,diligence:90,caution:80,compassion:20,sociability:20},relationships:{}};
+ strike(s,'same');strike(s,'alternative',{damageKind:'magical'});
+ const awareness={threats:new Map([['b',{actorId:'b',kind:'kinetic',time:0}]]),history:Array.from({length:3},()=>({opponent:'b',kind:'kinetic',outcome:'combat-miss',time:0}))};
+ const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ const adaptive=score('alternative')-score('same');s.actors.a.agency.personality.diligence=0;s.actors.a.agency.personality.caution=0;
+ assert.ok(adaptive>score('alternative')-score('same'));
+ const previous=score('same');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('same'),previous);
+});
+
+test('independently scheduled NPC strike permits actual earlier NPC reaction, with both paid receipts and replay',()=>{
+ let s=setup();s.actors.a.attribute=30;s.actors.b.attribute=100;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});}
+ s.actors.b.controller='world';
+ target(s,'grasp','b',{kind:'control',mode:'grapple',opponent:'a',requires:['grip','movement'],repeatable:true});
+ Object.assign(s.targets.grasp.context,{cost:1,seconds:5});
+ const agency=(id,priority)=>({personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[{id,targetId:id,intent:'attempt',motive:'survival',priority,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true});
+ s.actors.b.agency=agency('grasp',100);
+ strike(s,'probe',{damage:1,repeatable:true});s.targets.probe.context.seconds=1;
+ s=commit(act(s,'probe'));strike(s,'slow-strike',{damage:15,repeatable:true});s.targets['slow-strike'].context.seconds=8;
+ s.actors.a.controller='world';s.actors.a.agency=agency('slow-strike',100);
+ // A normal routine is not yet due, but an observed incoming attack can
+ // prompt a physically feasible independent response inside its preparation.
+ const later=structuredClone(s);later.actors.b.agency.routine.nextAt=later.time+1;
+ assert.equal(resolve(later,req(later,'b','b','npc-turn'),'world').result.reason,'routine-not-due');
+ const urgent=resolveScheduledNpcTurn(later,'world',{focusActor:'a'}),reacted=commit(urgent);
+ assert.equal(urgent.result.combat.exchange?.reaction.mode,'grapple',JSON.stringify(urgent.result));
+ assert.equal(urgent.result.combat.interrupted,'combat-held');
+ assert.equal(reacted.time,later.time+5);assert.equal(reacted.revision,later.revision+2);
+ assert.equal(reacted.actors.b.living.health.stamina,later.actors.b.living.health.stamina-5);
+ const laterRequest={...req(later,'a','a','npc-turn'),requestId:'routine-'+later.revision};
+ assert.deepEqual(resolveEncounter(reacted,laterRequest,'world'),{state:reacted,result:urgent.result});
+ const out=resolveScheduledNpcTurn(s,'world',{focusActor:'a'}),after=commit(out);
+ assert.equal(out.result.npcAction.targetId,'slow-strike');
+ assert.equal(out.result.combat.exchange?.reaction.mode,'grapple',JSON.stringify(out.result));
+ assert.equal(out.result.combat.interrupted,'combat-held');
+ assert.equal(after.time,s.time+5);assert.equal(after.revision,s.revision+2);
+ assert.equal(after.actors.a.combatHold.holder,'b');assert.equal(after.actors.b.living.health.stamina,s.actors.b.living.health.stamina-5);
+ assert.deepEqual(decode(JSON.stringify(after),after.campaignId),after);
+ const request={...req(s,'a','a','npc-turn'),requestId:'routine-'+s.revision};
+ assert.deepEqual(resolveEncounter(after,request,'world'),{state:after,result:out.result});
+});
+test('method-specific observation distinguishes two spells of the same channel without exposing enemy reserves',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:70,diligence:80,caution:60,compassion:20,sociability:20},relationships:{},memory:[]};
+ strike(s,'one',{damageKind:'magical'});strike(s,'two',{damageKind:'magical'});
+ s.targets.one.arcaneUse={spell:'flame'};s.targets.two.arcaneUse={spell:'heat'};
+ s.actors.a.agency.memory.push({actorId:'a',targetId:'one',time:0,outcome:'combat-miss'});
+ const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
+ const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ assert.equal(awareness.history[0].method,'arcane:flame');assert.ok(score('two')>score('one'));
+ const prev=score('two');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('two'),prev);
+});
+
+test('observed spatial application misses distinguish weave from fold at the same known anchor',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:40,diligence:86,caution:73,compassion:67,sociability:55},relationships:{},memory:[]};
+ strike(s,'weave',{damageKind:'magical'});strike(s,'fold',{damageKind:'magical'});
+ for(const k of ['weave','fold'])s.targets[k].dimensionalUse={law:'da',anchor:'bridge',application:k};
+ s.actors.a.agency.memory.push({actorId:'a',targetId:'weave',time:0,outcome:'combat-miss'});
+ const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
+ const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ assert.equal(awareness.history[0].method,'dimensional:weave:bridge');assert.ok(score('fold')>score('weave'));
+});
+
+test('observed restrained blow failure does not penalize a distinct measured blow, and compassionate restraint competes',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=setup();s.actors.a.agency={personality:{ambition:60,diligence:80,caution:50,compassion:80,sociability:40},relationships:{},memory:[]};
+ strike(s,'light',{forceCap:1,tempo:'quick'});strike(s,'measured',{forceCap:2,tempo:'committed'});
+ target(s,'grapple','a',{kind:'control',opponent:'b',mode:'grapple',requires:['grip','movement'],repeatable:true});
+ s.actors.a.agency.memory=Array.from({length:3},()=>({actorId:'a',targetId:'light',time:0,outcome:'combat-countered'}));
+ const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
+ const p={action:{cost:0,seconds:5},combat:{}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
+ assert.ok(score('measured')>score('light'));const restraint=score('grapple');s.actors.a.agency.personality.compassion=0;assert.ok(restraint>score('grapple'));
+});
+
+test('a cautious exhausted restrained NPC can independently concede despite feasible escape',async()=>{
+ const {inspectComposition}=await import('./gameplay.mjs');
+ let s=setup();s.actors.a.attribute=80;s.actors.b.attribute=80;
+ for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});s.actors[id].mana=0;}
+ s.actors.b.controller='world';s.actors.b.agency={personality:{ambition:10,diligence:50,caution:95,compassion:60,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ target(s,'known-encounter','a',{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true});
+ const p=inspectComposition({text:JSON.stringify(s)},s.campaignId,'player','a',{control:{mode:'grapple',opponent:'b'}});assert.ok(p.ready);
+ let caught;for(let seed=1;seed<100&&!caught;seed++){const x=structuredClone(s);x.rng=seed;const out=resolve(x,{...req(x,p.targetId),inputs:p.inputs},'player');if(out.result.success)caught=out;}
+ assert.ok(caught);s=commit(caught);const before=structuredClone(s),q=req(s,'b','b','npc-turn'),out=resolve(s,q,'world'),after=commit(out);
+ assert.equal(out.result.combat.mode,'surrender');assert.equal(out.result.combat.established,true);assert.equal(after.actors.b.combatSurrender.recipient,'a');assert.equal(after.actors.b.combatHold.holder,'a');assert.equal(after.actors.b.living.health.stamina,before.actors.b.living.health.stamina);assert.equal(after.time,before.time+1);
+ const resolute=structuredClone(before);Object.assign(resolute.actors.b.agency.personality,{ambition:90,caution:10});const escape=resolve(resolute,q,'world');assert.equal(escape.result.combat.mode,'escape');assert.equal(escape.result.staminaDelta,-5);
+ assert.deepEqual(resolve(after,q,'world'),{state:after,result:out.result});
+});
+
+
+test('attained Arcane circuits continually disperse multiple paid magical impacts without an active barrier or mana expenditure',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'C'}}}});
+ s.targets.ignite={location:'yard',progress:0,arcane:{law:'ac',kind:'ignite',seconds:2,dc:1}};
+ s=commit(act(s,'ignite','b','cultivate-arcane'));
+ const body=embodiedCapability(s,'b'),resistance=intrinsicDurability(s,'b').magical,mana=s.actors.b.mana,opening=s.actors.b.living.health.hp;
+ assert.ok(resistance>0&&body.force>1);assert.equal(s.arcane.b.barrier,undefined);
+ for(let i=0;i<3;i++){
+  const id='persistent-impact-'+i;
+  strike(s,id,{damage:12,damageKind:'magical'});
+  const r=act(s,id);s=commit(r);
+  assert.equal(r.result.combat.impact.nativeAbsorbed,resistance);
+  assert.equal(r.result.combat.damage,12-resistance);
+  assert.equal(s.actors.b.mana,mana);
+  assert.equal(s.arcane.b.barrier,undefined);
+  assert.equal(intrinsicDurability(s,'b').magical,resistance);
+ }
+ assert.equal(s.actors.b.living.health.hp,opening-3*(12-resistance));
+ const depleted=structuredClone(s);depleted.actors.b.mana=0;
+ assert.equal(intrinsicDurability(depleted,'b').magical,resistance);
+ const impaired=structuredClone(depleted);impaired.arcane.b.stability=0;
+ assert.equal(intrinsicDurability(impaired,'b').magical,undefined);
+ const ordinary=structuredClone(depleted);delete ordinary.embodiedAscension;
+ assert.equal(intrinsicDurability(ordinary,'b').magical,undefined);
+});
+test('attained Soul resilience persists independently of SU and remains vulnerable to native damage',()=>{
+ const h=soulHeritage(),s=deliveryFixture('souls','soulLaws',h),m=s.souls.a;
+ s.embodiedAscension=true;s.actors.a.living.health.injuries=[];
+ Object.assign(m,{proofs:['awaken'],coherence:100,integrity:100,consciousness:100,su:0});
+ const initial=intrinsicDurability(s,'a').spiritual;assert.ok(initial>0);
+ const hit={onSuccess:{damage:12,damageKind:'spiritual'}};
+ for(let i=0;i<3;i++){
+  const r=applyIntrinsicDurability(s,'a',{combatImpact:true},hit,true);
+  assert.equal(r.report.absorbed,initial);assert.equal(r.plan.onSuccess.damage,12-initial);
+  assert.equal(m.su,0);
+ }
+ m.proofs=Array(8).fill('proof');assert.ok(intrinsicDurability(s,'a').spiritual>initial);
+ const stable=intrinsicDurability(s,'a').spiritual;
+ m.integrity=50;assert.ok(intrinsicDurability(s,'a').spiritual<stable);
+ m.integrity=0;assert.equal(intrinsicDurability(s,'a').spiritual,0);
+ assert.equal(intrinsicDurability(s,'a').magical,undefined);
+});
+
+
+test('low stamina recovery can compete with a feasible reactive guard and remains a paid elapsed action',()=>{
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;
+ Object.assign(s.actors.b.living.health,{stamina:10,maxStamina:100});
+ s.actors.b.controller='world';s.actors.b.agency={combatTactics:true,personality:{ambition:20,diligence:65,caution:70,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ strike(s,'observed-attack',{damage:1,repeatable:true});
+ target(s,'affordable-guard','b',{kind:'guard',mode:'brace',repeatable:true});
+ s=commit(act(s,'observed-attack'));const before=s.time,stamina=s.actors.b.living.health.stamina;
+ const out=resolve(s,req(s,'b','b','npc-turn'),'world');s=commit(out);
+ assert.equal(out.result.combat.kind,'recover',JSON.stringify(out.result));assert.equal(s.time,before+10);
+ assert.equal(s.actors.b.living.health.stamina,stamina+5);assert.equal(s.actors.b.combatGuard,undefined);
+});
+test('an observed opponent can interrupt deliberate breathing with a separately paid earlier attack',()=>{
+ let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;s.actors.b.attribute=200;
+ for(const [i,id] of ['a','b'].entries()){
+  Object.assign(s.actors[id].living.health,{hp:100,maxHp:100,stamina:50,maxStamina:100});
+  s.actors[id].combatCoordinates={location:'yard',x:i,y:0};
+ }
+ s.actors.b.controller='world';s.actors.b.agency={combatTactics:true,personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ strike(s,'witnessed-contact',{damage:1,repeatable:true});s=commit(act(s,'witnessed-contact'));
+ target(s,'short-reply','b',{kind:'strike',opponent:'a',damage:12,damageKind:'kinetic',repeatable:true});s.targets['short-reply'].context.seconds=2;
+ s.actors.b.agency.goals=[{id:'reply',targetId:'short-reply',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ target(s,'deliberate-breath','a',{kind:'recover',repeatable:true});Object.assign(s.targets['deliberate-breath'].context,{cost:0,seconds:10});
+ // Give the attacker a certain hit without changing the earlier observation.
+ s.actors.a.attribute=14;
+ const before=s,request=req(s,'deliberate-breath'),out=resolveEncounter(s,request,'player');s=commit(out);
+ assert.equal(out.result.combat.kind,'recover');assert.equal(out.result.combat.interrupted,'combat-recovery-interrupted');
+ assert.equal(out.result.combat.exchange.reaction.kind,'strike');assert.equal(out.result.combat.exchange.reaction.damage,12);
+ assert.equal(s.time,before.time+2);assert.equal(s.revision,before.revision+2);
+ assert.equal(s.actors.a.living.health.stamina,before.actors.a.living.health.stamina);
+ assert.equal(s.actors.a.living.health.hp,before.actors.a.living.health.hp-12);
+ assert.ok(s.actors.b.living.health.stamina<before.actors.b.living.health.stamina);
+ assert.deepEqual(resolveEncounter(s,request,'player'),{state:s,result:out.result});
+ const quiet=commit(resolve(before,request,'player'));assert.equal(quiet.time,before.time+10);
+ assert.equal(quiet.actors.a.living.health.stamina,before.actors.a.living.health.stamina+5);
+ // A missed contact consumes the actual response time but cannot
+ // manufacture recovery over that contested interval.
+ const evasive=structuredClone(before);evasive.actors.a.attribute=1000;
+ const missed=resolveEncounter(evasive,req(evasive,'deliberate-breath'),'player'),after=commit(missed);
+ assert.equal(missed.result.combat.exchange.reaction.hit,false);
+ assert.equal(missed.result.combat.interrupted,undefined);
+ assert.equal(after.time,evasive.time+10);
+ assert.equal(after.actors.a.living.health.stamina,evasive.actors.a.living.health.stamina+4);
+ assert.equal(after.actors.a.living.health.hp,evasive.actors.a.living.health.hp);
+});
+
+
+test('portable attained Arcane circulation and barriers use existing action owners away from training venues',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ let s=setup();s.embodiedAscension=true;s.actors.b.attribute=200;
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spells={};
+ for(let i=1;i<=2;i++)spells['travel-spell-'+i]={law:'ac',name:'Travel flame '+i,components:['flame','lance','focus'].slice(0,i+1),seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:spells,arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'C'}}}});
+ const options=()=>nativeProgressionOptions(s,'b','defender');
+ assert.equal(options().some(x=>x.kind==='circulate'||x.kind==='form-mana-barrier'),false);
+ function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
+ function fill(){let n=0;while(s.actors.b.mana<arcaneView(s,'b').arcane.capacity){assert.ok(++n<1000);train('circulate',{effort:100});}}
+ train('ignite');
+ for(let i=1;i<=2;i++){fill();const subject='travel-spell-'+i;for(const k of spells[subject].components)if(!s.arcane.b.study[k])train('study-principle',{subject:k,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject,...(kind==='practice-spell'?{effort:100}:{})});for(const family of ['channel','node','junction','affinity','formation'])train('open-structure',{subject:family+'-'+i});train('advance-circle',{subject:i});}
+ fill();delete s.targets.train;
+ // Earned direct Arcane control remains available during voluntary
+ // exertion, but not as another attack or after a damaging stagger.
+ {
+  const n=structuredClone(s);n.actors.a.attribute=14;
+  const spell={arcaneUse:{spell:'travel-spell-1',application:'heat'}};
+  target(n,'exerting-cast','b',{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',tempo:'committed',repeatable:true},spell);Object.assign(n.targets['exerting-cast'].context,{cost:0,seconds:5});
+  target(n,'exerting-counter','b',{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true},spell);Object.assign(n.targets['exerting-counter'].context,{cost:0,seconds:2});
+  const struck=commit(act(n,'exerting-cast','b')),deadline=struck.actors.b.combatRecovery.until;
+  assert.equal(act(struck,'exerting-cast','b').result.reason,'combat-recovering');
+  const request=req(struck,'exerting-counter','b'),counter=resolve(struck,request,'defender'),after=commit(counter);
+  assert.equal(counter.result.success,true);assert.equal(counter.result.combat.counter.system,'arcane');
+  assert.ok(after.actors.b.mana<struck.actors.b.mana);assert.equal(after.actors.b.combatRecovery.until,deadline);assert.equal(after.time,struck.time+2);
+  assert.equal(act(after,'exerting-cast','b').result.reason,'combat-recovering');assert.deepEqual(resolve(after,request,'defender'),counter);
+  const empty=structuredClone(struck);empty.actors.b.mana=0;assert.equal(act(empty,'exerting-counter','b').result.reason,'resource');
+ }
+ s.actors.b.mana=0;
+ const before=JSON.stringify(s),recovery=view(s,'b','defender').combatRecoveryOptions.find(x=>x.kind==='circulate');
+ assert.ok(recovery?.ready);assert.equal(recovery.seconds,30);assert.equal(JSON.stringify(s),before);
+ const q=req(s,recovery.targetId,'b',recovery.intent),out=resolve(s,q,'defender');s=commit(out);
+ assert.equal(out.result.elapsed,30);assert.ok(s.actors.b.mana>0);assert.equal(s.arcane.b.circle,2);
+ assert.deepEqual(resolve(s,q,'defender'),out);
+ // The same established practitioner can replenish again, then pay to
+ // raise the ordinary barrier. No training-site or special inheritance.
+ const rest=act(s,recovery.targetId,'b','cultivate-arcane');s=commit(rest);
+ const barrier=options().find(x=>x.kind==='form-mana-barrier');assert.ok(barrier);
+ const available=s.actors.b.mana,clock=s.time,ward=act(s,barrier.targetId,'b',barrier.intent);s=commit(ward);
+ assert.equal(s.time,clock+5);assert.equal(s.actors.b.mana,available-barrier.manaCost);
+ assert.ok(s.arcane.b.barrier.remaining>0);
+ fill();delete s.targets.train;
+ const base=structuredClone(s);delete base.arcane.b.barrier;
+ base.actors.b.controller='world';base.actors.b.agency={combatTactics:true,personality:{ambition:0,diligence:80,caution:100,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ base.actors.a.attribute=200;
+ strike(base,'witnessed-flame',{damage:1,damageKind:'magical',repeatable:true});
+ const observed=commit(act(base,'witnessed-flame'));
+ const autonomous=resolve(observed,req(observed,'b','b','npc-turn'),'world'),after=commit(autonomous);
+ assert.equal(autonomous.result.npcAction.intent,'cultivate-arcane',JSON.stringify(autonomous.result));
+ assert.equal(autonomous.result.arcaneCultivation.kind,'form-mana-barrier');
+ assert.ok(after.arcane.b.barrier.remaining>0);assert.ok(after.actors.b.mana<observed.actors.b.mana);
+ // The active barrier preserves its finite capacity when the native
+ // circuits alone suffice, and pays for a real excess exactly once.
+ {
+  let n=structuredClone(s);n.actors.a.attribute=200;n.actors.b.attribute=14;
+  const passive=intrinsicDurability(n,'b').magical,openingMana=n.actors.b.mana,capacity=n.arcane.b.barrier.remaining,hp=n.actors.b.living.health.hp;
+  assert.ok(passive>=3);
+  strike(n,'negligible-magic',{damage:passive,damageKind:'magical'});
+  const weak=act(n,'negligible-magic');n=commit(weak);
+  assert.equal(weak.result.combat.hit,true);assert.equal(weak.result.combat.damage,0);
+  assert.equal(n.actors.b.mana,openingMana);assert.equal(n.arcane.b.barrier.remaining,capacity);
+  strike(n,'excess-magic',{damage:passive+1,damageKind:'magical'});
+  const excess=act(n,'excess-magic');n=commit(excess);
+  assert.equal(excess.result.combat.hit,true);assert.equal(excess.result.combat.damage,0);
+  assert.equal(n.actors.b.mana,openingMana-2);assert.equal(n.arcane.b.barrier.remaining,capacity-1);
+  assert.equal(n.actors.b.living.health.hp,hp);
+ }
+ // The very same portable actions are exposed to an independently
+ // chosen response. Use an actual prior witnessed hit, not fabricated
+ // awareness. The defending player retains control of their own action.
+ let duel=structuredClone(s);delete duel.arcane.b.barrier;
+ duel.actors.a.attribute=200;duel.actors.b.attribute=14;
+ for(const [i,id] of ['a','b'].entries())duel.actors[id].combatCoordinates={location:'yard',x:i,y:0};
+ Object.assign(duel.actors.a.living.health,{stamina:100,maxStamina:100});
+ duel.actors.a.controller='world';duel.actors.a.agency={combatTactics:true,personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0}};
+ // A harmless observed attack by b establishes a real hostile relation.
+ target(duel,'witnessed-b','b',{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true});
+ duel=commit(act(duel,'witnessed-b','b'));
+ // A genuinely penetrating contact can interrupt; an ordinary blow that
+ // intact supernatural anatomy fully stops should not interrupt.
+ target(duel,'interruption-a','a',{kind:'strike',opponent:'b',damage:intrinsicDurability(duel,'b').kinetic+20,damageKind:'kinetic',repeatable:true});duel.targets['interruption-a'].context.seconds=2;
+ duel.actors.a.agency.goals=[{id:'interrupt',targetId:'interruption-a',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+ for(const kind of ['circulate','form-mana-barrier']){
+  const before=structuredClone(duel);if(kind==='circulate')before.actors.b.mana=0;
+  const opt=nativeProgressionOptions(before,'b','defender').find(x=>x.kind===kind);assert.ok(opt,kind);
+  const request=req(before,opt.targetId,'b',opt.intent),out=resolveEncounter(before,request,'defender'),after=commit(out);
+  assert.equal(out.result.success,false,JSON.stringify(out.result));
+  assert.equal(out.result.nativeExchange.interrupted,'native-preparation-interrupted');
+  assert.ok(out.result.nativeExchange.reaction.damage>0);
+  assert.equal(after.time,before.time+2);assert.equal(after.revision,before.revision+2);
+  assert.equal(after.actors.b.mana,before.actors.b.mana-opt.manaCost);
+  assert.equal(after.arcane.b.barrier,undefined);
+  assert.equal(after.arcane.b.circle,2);
+  assert.deepEqual(resolveEncounter(after,request,'defender'),{state:after,result:out.result});
+  const safe=structuredClone(before);safe.actors.b.attribute=1000;
+  const miss=resolveEncounter(safe,req(safe,opt.targetId,'b',opt.intent),'defender'),completed=commit(miss);
+  assert.equal(miss.result.nativeExchange.reaction.hit,false);
+  assert.equal(miss.result.success,true);assert.equal(completed.time,safe.time+opt.seconds);
+  if(kind==='circulate')assert.ok(completed.actors.b.mana>0);else assert.ok(completed.arcane.b.barrier.remaining>0);
+ }
+});
+
+test('defensive native recovery is relevant without a known strike, and repair-only stabilization is not ignored',()=>{
+ const actor={location:'yard',mana:10,knowledge:['anchor-known'],living:{health:{hp:100,maxHp:100}}},s={embodiedAscension:true,actors:{a:actor},targets:{},
+ dimensional:{a:{law:'l',proofs:['boundary'],anchors:['west'],sru:2,strain:0,integrity:20}},dimensionalLaws:{l:{refinementLaw:{},strain:100,integrity:100}},dimensionalAnchors:{west:{location:'yard',fact:'anchor-known'}}};
+ const t={location:'yard',dimensional:{law:'l',kind:'stabilize',seconds:2}},d=recoveryDefinition(s,'a',t);
+ const magic=new Map([['b',{kind:'magical'}]]),spirit=new Map([['b',{kind:'spiritual'}]]),plan={action:{cost:2,seconds:2},dimensional:{relief:0,repair:10}};
+ assert.equal(relevantRecovery(s,'a',d,magic),true);
+ assert.equal(relevantRecovery(s,'a',d,spirit),false);
+ assert.equal(relevantRecovery(s,'a',d,new Map()),false);
+ assert.equal(recoveryUrgency(s,'a',d,plan),80);
+ s.targets.stabilize=t;
+ assert.deepEqual(recoveryCatalogue(s,'a',()=>plan)[0],{targetId:'stabilize',system:'dimensional',kind:'stabilize',intent:'cultivate-dimensional',resource:'spatial-strain',seconds:2,ready:true,manaCost:2,possibleIntegrityGain:10,possibleStrainRelief:0});
+ actor.knowledge=[];assert.equal(relevantRecovery(s,'a',d,magic),false);
+ actor.knowledge=['anchor-known'];s.dimensional.a.integrity=100;s.dimensional.a.strain=60;
+ assert.equal(recoveryUrgency(s,'a',d,{dimensional:{relief:10,repair:0}}),60);
+ s.dimensional.a.strain=0;assert.equal(recoveryUrgency(s,'a',d,{dimensional:{relief:0,repair:0}}),0);
+ s.arcane={a:{law:'ac',circle:2,stability:10}};s.arcaneLaws={ac:{refinementLaw:{},stability:100}};
+ const arc=recoveryDefinition(s,'a',{location:'yard',arcane:{law:'ac',kind:'stabilize'}});
+ assert.equal(relevantRecovery(s,'a',arc,magic),true);assert.equal(recoveryUrgency(s,'a',arc,{arcane:{gain:5}}),90);
+ s.arcane.a.stability=95;assert.equal(recoveryUrgency(s,'a',arc,{arcane:{gain:5}}),5);
+ s.embodiedAscension=false;assert.equal(relevantRecovery(s,'a',arc,magic),false);
+});
+
+test('funded Arcane and spiritual wards deteriorate with native control, not by consuming unspent capacity',async()=>{
+ const {applyManaBarrier}=await import('./arcane-refinement.mjs'),{applySpiritualWard}=await import('./soul-refinement.mjs');
+ const scene={location:'yard',combatImpact:true};
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),m=s.arcane.a,l=s.arcaneLaws.l;
+ s.embodiedAscension=true;s.time=0;s.actors.a.location='yard';s.actors.a.mana=200;
+ s.actors.a.living.health.injuries=[];Object.assign(m,{circle:10,stability:100,open:['core'],architecture:{},barrier:{until:300,remaining:100}});l.stability=100;
+ const hit={onSuccess:{damage:100000,damageKind:'magical'}};
+ const damaged=structuredClone(s);damaged.arcane.a.stability=50;
+ const full=applyManaBarrier(s,'a',scene,hit,true),half=applyManaBarrier(damaged,'a',scene,hit,true);
+ assert.equal(full.report.absorbed,100);assert.equal(half.report.absorbed,50);
+ assert.equal(damaged.actors.a.mana,100);assert.equal(damaged.arcane.a.barrier.remaining,50);
+ const reserved=applyManaBarrier(damaged,'a',{...scene,committedContactMana:100},hit,true);assert.equal(reserved.report,undefined);
+ const sp=deliveryFixture('souls','soulLaws',soulHeritage(true)),sm=sp.souls.a;
+ sp.embodiedAscension=true;sp.time=0;sp.actors.a.location='yard';sp.actors.a.living.health.injuries=[];
+ Object.assign(sm,{proofs:Array(9).fill('proof'),su:200,coherence:100,integrity:100,consciousness:100,ward:{until:300}});
+ const spiritual={onSuccess:{damage:100000,damageKind:'spiritual'}},impaired=structuredClone(sp);impaired.souls.a.integrity=50;
+ assert.equal(applySpiritualWard(sp,'a',scene,spiritual,true).report.absorbed,100);
+ const part=applySpiritualWard(impaired,'a',scene,spiritual,true);
+ assert.equal(part.report.absorbed,50);assert.equal(impaired.souls.a.su,100);
+ assert.equal(applySpiritualWard(impaired,'a',{...scene,committedContactSU:100},spiritual,true).report,undefined);
 });

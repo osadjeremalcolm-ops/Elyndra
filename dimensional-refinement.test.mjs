@@ -43,3 +43,62 @@ test('refined boundary never consumes SRU or strain already committed at simulta
   assert.equal(result.report?.absorbed??0,expected);assert.equal(m(n).sru,reserve+extra-(expected?Math.max(3,expected*2):0));assert.equal(m(n).strain,old+(expected?2:0));assert.ok(m(n).sru>=reserve);validateDimensional(n);
  }
 });
+
+test('earned spatial lattices develop bodily capacity, resonance and paid local protection without changing anchors or travel proof',async ctx=>{
+ const {embodiedCapability,embodiedVitality}=await import('./native-durability.mjs');
+ const {growEmbodiedHealth,growEndurance}=await import('./physical-health.mjs');
+ const curve=[];
+ for(let rank=1;rank<=6;rank++){
+  let s=setup();s.embodiedAscension=true;
+  Object.assign(s.actors.a.living.health,{maxHp:100,stamina:100,maxStamina:100});
+  const before=structuredClone(s);
+  s=reach(s,rank);
+  growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');
+  const body=embodiedCapability(s,'a'),health=s.actors.a.living.health,capacity=v(s).resonance.capacity;
+  assert.equal(m(s).proofs.length,rank);assert.ok(m(s).sru<=capacity);validateDimensional(s);
+  const drained=structuredClone(s);m(drained).sru=0;assert.deepEqual(embodiedCapability(drained,'a'),body);
+  curve.push({rank,force:body.force,speed:body.speed,perception:body.perception,hp:health.maxHp,stamina:health.maxStamina,capacity,recovery:embodiedVitality(s,'a').recoveryPerHour,anchors:m(s).anchors.length});
+ }
+ assert.deepEqual(curve.map(x=>x.force),[2,5,10,24,56,120]);
+ for(const key of ['hp','stamina','capacity','speed','perception'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>=curve[i-1][key],key+JSON.stringify(curve));
+ const s=seventh();const old=prepareDimensionalWard(s,'a',{location:'yard'},2);s.embodiedAscension=true;refill(s);
+ const current=prepareDimensionalWard(s,'a',{location:'yard'},2);assert.ok(current.strength>old.strength);
+ const reserve=m(s).sru,beforeStrain=m(s).strain,contact={onFailure:{damage:1000,damageKind:'magical'}};
+ const out=applyDimensionalWard(s,'a',current,contact,false);assert.ok(out.report.absorbed>old.strength);assert.equal(m(s).sru,reserve-out.report.absorbed*2);assert.equal(m(s).strain,beforeStrain+2);assert.equal(out.plan.onFailure.damage,1000-out.report.absorbed);validateDimensional(s);
+ ctx.diagnostic(JSON.stringify({dimensionalScaling:curve,ward:{old:old.strength,revised:current.strength,absorbed:out.report.absorbed}}));
+});
+
+test('earned spatial boundary stops weak combat contacts, but concentrated contact and reserved resonance still penetrate',()=>{
+ const s=seventh();s.embodiedAscension=true;s.actors.a.living.health.maxHp=100;refill(s);
+ const scene={location:'yard',combatImpact:true},p=prepareDimensionalWard(s,'a',scene,1);
+ assert.ok(p.strength>=3);
+ const weak={onSuccess:{damage:1,damageKind:'magical',fatal:true,injury:{site:'head'}}};
+ const before=m(s).sru,stress=m(s).strain;
+ const stopped=applyDimensionalWard(s,'a',p,weak,true,scene);
+ assert.equal(stopped.plan.onSuccess.damage,0);assert.equal(stopped.plan.onSuccess.injury,undefined);assert.equal(stopped.plan.onSuccess.fatal,false);
+ assert.equal(m(s).sru,before-3);assert.equal(m(s).strain,stress+2);
+ const strong={onSuccess:{damage:p.strength*4,damageKind:'magical'}};
+ const damaged=structuredClone(s);m(damaged).integrity=Math.floor(l(damaged).integrity/2);
+ const impaired=applyDimensionalWard(damaged,'a',p,strong,true,scene);assert.ok(impaired.report.absorbed<=Math.floor(p.strength/2));
+ const hit=applyDimensionalWard(s,'a',p,strong,true,scene);
+ assert.ok(hit.report.absorbed>0&&hit.plan.onSuccess.damage>0);
+ assert.equal(hit.report.absorbed+hit.plan.onSuccess.damage,strong.onSuccess.damage);assert.ok(hit.report.absorbed>impaired.report.absorbed);
+ const reserve=m(s).sru;assert.equal(applyDimensionalWard(s,'a',{...p,committedSru:reserve},weak,true,scene).report,undefined);
+ assert.equal(m(s).sru,reserve);validateDimensional(s);
+});
+
+test('actual lattice repair restores ward capacity and remains an urgent defensive choice without strain',async()=>{
+ const {recoveryDefinition,relevantRecovery,recoveryUrgency}=await import('./combat-endurance.mjs');
+ const s=seventh();s.embodiedAscension=true;s.actors.a.living.health.maxHp=100;refill(s);
+ const scene={location:'yard',combatImpact:true},ward=prepareDimensionalWard(s,'a',scene,1),hit={onSuccess:{damage:ward.strength*4,damageKind:'magical'}};
+ m(s).integrity=Math.floor(l(s).integrity/4);m(s).strain=0;
+ const repair=t('stabilize',{effort:4,seconds:4}),d=recoveryDefinition(s,'a',repair),p=plan(s,repair);
+ assert.ok(p.repair>0);assert.equal(p.relief,0);
+ assert.ok(recoveryUrgency(s,'a',d,{dimensional:p})>=70);
+ assert.equal(relevantRecovery(s,'a',d,new Map([['observed',{kind:'magical'}]])),true);
+ const worn=structuredClone(s),before=applyDimensionalWard(worn,'a',ward,hit,true,scene).report?.absorbed??0;
+ const reserve=m(s).sru,mana=s.actors.a.mana,integrity=m(s).integrity;
+ act(s,repair);assert.equal(m(s).integrity,integrity+p.repair);assert.equal(m(s).sru,reserve);assert.equal(s.actors.a.mana,mana-p.action.cost);
+ const restored=prepareDimensionalWard(s,'a',scene,1);assert.ok(restored);
+ const after=applyDimensionalWard(s,'a',restored,hit,true,scene);assert.ok(after.report.absorbed>before);validateDimensional(s);
+});

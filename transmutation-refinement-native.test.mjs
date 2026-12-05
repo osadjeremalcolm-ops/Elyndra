@@ -58,3 +58,21 @@ test('native stage VIII proof retains its cost; subsequent active adaptation spe
  const first=hit();assert.equal(first.report.absorbed,8);assert.equal(first.report.gcuDelta,-2);assert.equal(m(s).proofs.length,8);
  const second=hit();assert.equal(second.report.absorbed,48);assert.equal(second.report.gcuDelta,-12);assert.equal(second.report.metabolicDelta,-6);assert.equal(second.report.strainDelta,6);assert.equal(second.plan.onSuccess.damage,52);
 });
+
+test('earned magical Genesis adaptation stops weak combat, spends finite resources and permits stronger impact',()=>{
+ const s=setup('SS');s.actors.a.mana=100000;s.goods.stocks.a.fruit=10000;s.goods.stocks.a.biomass=1000;reach(s,5);
+ function deepen(a,n){axis(s,a,4);for(let j=1;j<=Math.min(n,12);j++)open(s,a+'-node-'+j);for(let j=1;j<=n;j++)open(s,a+'-locus-'+j);}
+ for(const k of ['immune','neural'])deepen(k,8);learn(s,'modification');refill(s);act(s,t('modify-organ',{subject:'immune'}));refill(s);act(s,t('modify-organ',{subject:'brain'}));
+ deepen('cellular',12);deepen('metabolic',12);learn(s,'integration');refill(s);act(s,t('integrate-systems',{subject:'brain',other:'immune'}));
+ deepen('regenerative',12);deepen('immune',12);learn(s,'adaptation');refill(s);act(s,t('activate-adaptation',{subject:'magical'}));
+ const scene={location:'garden',combatImpact:true},contact=(damage)=>({onSuccess:{damage,damageKind:'magical',fatal:true,injury:{site:'arm'}}});
+ const first=applyBiologicalProtection(s,'a',prepareBiologicalProtection(s,'a',scene,1),contact(100),true,scene);assert.equal(first.report.absorbed,8);assert.equal(m(s).proofs.length,8);
+ s.embodiedAscension=true;const p=prepareBiologicalProtection(s,'a',scene,1),before=m(s).gcu,metabolic=m(s).metabolic,stress=m(s).strain,uses=m(s).adaptation.uses;
+ const stopped=applyBiologicalProtection(s,'a',p,contact(1),true,scene);
+ assert.equal(stopped.plan.onSuccess.damage,0);assert.equal(stopped.plan.onSuccess.injury,undefined);assert.equal(stopped.plan.onSuccess.fatal,false);
+ assert.equal(m(s).gcu,before-2);assert.equal(m(s).metabolic,metabolic-1);assert.equal(m(s).strain,stress+1);assert.equal(m(s).adaptation.uses,uses-1);
+ const reserve=m(s).gcu;assert.equal(applyBiologicalProtection(s,'a',{...p,committedGcu:reserve},contact(1),true,scene).report,undefined);assert.equal(m(s).gcu,reserve);
+ const strong=applyBiologicalProtection(s,'a',p,contact(1000000),true,scene);assert.ok(strong.report.absorbed>0&&strong.plan.onSuccess.damage>0);
+ assert.equal(strong.report.absorbed+strong.plan.onSuccess.damage,1000000);assert.equal(m(s).adaptation.uses,0);
+ assert.equal(applyBiologicalProtection(s,'a',p,contact(1),true,scene).report,undefined);validateTransmutation(s);
+});
