@@ -1,3 +1,4 @@
+import {localHistoricalFacts,initialEraPotential} from './historical-eras.mjs';
 import {racialProfile,validSubtype,validMixedHeritage,mortalBody,mortalDescent,raceOf,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
 import {regionAt} from './world-scope.mjs';
 import {registeredOpeningTraining,openingTrainingReady} from './engine.mjs';
@@ -258,13 +259,14 @@ export function resolveEstablishedIdentity(s,{playerName,region,location,playerA
  if(o.nativeHistory==='random')o.nativeHistory=playerAge>=profile.adultYears&&(available.length||legacy)?choose(['none','introductory','experienced']):'none';
  if(o.nativeHistory!==undefined&&(!['none','introductory','experienced'].includes(o.nativeHistory)||o.nativeHistory!=='none'&&(playerAge<profile.adultYears||!available.length&&!legacy))||o.nativeTraining&&o.nativeHistory==='none'||o.nativeTraining&&o.nativeHistory==='introductory'&&o.nativeTraining.length>3)throw Error('invalid local native history');
  const training=o.nativeHistory&&o.nativeHistory!=='none'&&(o.nativeTraining||!legacy)?{law:nativeLaw,targets:available.map(t=>t.targetId),sequence:o.nativeTraining}:undefined;
- const facts=[...new Set([...Object.values(s.targets).filter(t=>t.location===loc&&t.context?.publicNotice).flatMap(t=>t.context.successFacts),s.expandedSettlements?.[loc]?.fact,s.worldScopes?.[region]?.fact,'fact-'+region+'-public',...(canonical?['fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id)]:[])].filter(k=>narrative(s,k)))];
+ const facts=[...new Set([...localHistoricalFacts(s,loc),...(o.upbringing&&(s.worldScopes?.[o.upbringing]?.kind==='region'||s.worldScopes?.[o.upbringing]?.kind==='world'||regionAt(s,o.upbringing))?localHistoricalFacts(s,o.upbringing):[]),...Object.values(s.targets).filter(t=>t.location===loc&&t.context?.publicNotice).flatMap(t=>t.context.successFacts),s.expandedSettlements?.[loc]?.fact,s.worldScopes?.[region]?.fact,'fact-'+region+'-public',...(canonical?['fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id)]:[])].filter(k=>narrative(s,k)))];
  const familyFact=chosenFamily?[...Object.keys(s.world.facts).filter(k=>s.world.facts[k].entityId===chosenFamily.id&&narrative(s,k))][0]:undefined;
  return {playerName,region,playerAge,creation:o,openingStats:randomAll?{attribute:10+draw(7),coins:6+draw(19)}:undefined,context:{location:loc,parents,family:chosenFamily?.id,familyFact,birthOrder:1+Math.max(0,...siblings.map(k=>k.birthOrder)),institution,facts,training,...(o.nativeLaw||training?{nativeLaw}:{})}};
 }
-export function initializeCharacter(s,creation,region,age,register,worldSeed,established){
+export function initializeCharacter(s,creation,region,age,register,worldSeed,established,era){
  if(!creation)return s;
  const a=s.actors.a,origin=creation.origin,house=creation.house??established?.family,slug=house?.startsWith('house-')?house.slice(6):null,parent=established?established.parents[0]:slug?slug+'-head':null,place=established?.location??(parent?s.actors[parent].location:a.location),heritage=slug?houseHeritages[slug]:null,discipline=creation.discipline??heritage?.system??'none',nativeLaw=established?.nativeLaw??'foundation-'+discipline;
+ initialEraPotential(s,a.living,worldSeed,era,creation.upbringing??place,place);
  const job=origin==='experienced-worker'?{profession:creation.profession,skill:creation.skill,years:creation.years??2}:null;
  if(creation.gender!==undefined)a.living.gender=creation.gender.trim();
  const bio='fact-player-origin',person='person-player',description=(job?a.living.name+' has worked for '+job.years+' years in '+job.profession.replaceAll('-',' ')+' in '+s.world.entities[place].name+', learning '+job.skill+'. No licence, office or native rank is conferred.':origin==='noble-descendant'?a.living.name+' is a recognised child of '+s.actors[parent].living.name+' of '+s.world.entities[house].name+'. Family descent confers no appointed office, licence or achieved cultivation rank.':origin==='prospective-scholar'?a.living.name+' arrives in '+s.world.entities[place].name+' seeking an education. Admission and training must be earned.':a.living.name+' begins as an ordinary resident of '+s.world.entities[place].name+'.')+(creation.upbringing?' Raised among the communities of '+s.world.entities[creation.upbringing].name+'.':'');
@@ -321,6 +323,9 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
   if(nativeLaw==='foundation-mysticism'){batch.targets??={};for(const [slug,region] of [['hearth','valedorn'],['stars','asteria'],['tides','lythria']])for(const [suffix,site] of [['','sacred-site-'+slug],['-field','wild-'+region+'-sacred-site']])batch.targets[slug+'-answer-player'+suffix]={location:'divine-heavens',progress:0,mysticism:{law:'foundation-mysticism',kind:'answer',seconds:30,dc:1,site,subject:'a'}};}
  }
  if(discipline==='runic')batch.runicEnroll={a:{law:nativeLaw}};
+ // The native owner derives its correlated sub-aptitudes from the already
+ // established latent potential. It must not draw or replace that base.
+ for(const system of ['martial','arcane','soul','dimensional','transmutation','covenant','mysticism'])if(batch[system+'Enroll']&&a.living.development?.potential.some(g=>g.disciplines.includes(system)))delete batch[system+'Enroll'].a.talent;
  s=register(s,batch,'player-origin');
  if(contextual){for(const id of contextual.all){const npc=s.actors[id];npc.knowledge=[...new Set([...npc.knowledge,...contextual.known])];if(contextual.relationships[id])Object.assign(npc.agency.relationships,contextual.relationships[id]);if(!contextual.existing.includes(id))s.economy.balances[id]=10;}}
  // This constructor is the only special case: the fixture actor is new to
