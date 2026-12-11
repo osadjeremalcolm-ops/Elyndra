@@ -209,8 +209,8 @@ export function prepareSoulAccess(s,q,t){const r=t.soulAccess;if(!r)return null;
  // even concentrated peer attacks failed to penetrate permanent protection.
  // Unlike Arcane conduction overhead, these extra units ARE delivered energy.
  // Noncombat perception, inherited origin uses and early laws retain prices.
- const direct=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&!r.trait&&!r.chorus&&!access.consume&&['projection','incarnation','split','domain'].includes(r.form);
- const flow=soulAscension(s,l,m),factor=direct?1+Math.floor(Math.max(0,flow-16)**2/20):1,su=baseSU*factor;
+ const direct=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&!r.trait&&!r.chorus&&!access.consume&&['projection','incarnation','split','domain','world','primordial'].includes(r.form);
+ const flow=soulAscension(s,l,m),factor=direct?1+Math.floor(Math.max(0,flow-16)**2/(['world','primordial'].includes(r.form)?80:20)):1,su=baseSU*factor;
  if(!Number.isSafeInteger(su))return {reason:'overflow'};const perception={kind:'study-perception'},precision=!r.form&&l.aptitudes?profiles[aptitudeGrade(s,q.actorId,l,perception)][1]+Math.ceil(soulSpecialty(s,q.actorId,l,perception)/3):0;const presence=soulManifestationPresence(s,q.actorId,t.context.seconds);return m.su<su?{reason:'soul-units'}:{su,...(presence?{presence}:{}),modifier:Math.max(access.modifier,fieldAuthority(s,q.actorId,lawFor(s,q.actorId),m,t),presence?.control??0)+(r.focus?2*r.focus.length:0)+precision,consume:access.consume,coherence:access.coherence??0};}
 export function applySoulAccess(s,q,p){const m=s.souls[q.actorId];m.su-=p.su;if(p.coherence)m.coherence-=p.coherence;if(p.consume){const v=m.origins[p.consume];if(v.remaining>1)v.remaining--;else delete m.origins[p.consume];}return {suDelta:p.su?-p.su:0,...(p.presence?{manifestationPresence:p.presence}:{}),...(p.coherence?{coherenceDelta:-p.coherence}:{})};}
 export function soulAfter(s,a,t,plan,success,health){const m=s.souls?.[a],e=success?plan?.onSuccess:plan?.onFailure;if(!m||!rank(m)||e?.damageKind!=='spiritual'||!health||health.hpDelta>=0)return null;

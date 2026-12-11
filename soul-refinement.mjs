@@ -21,7 +21,13 @@ export function soulAscension(s,l,m){return soulBodyScale(s,l,m)!==null?soulFlow
 // Training hazards and historical laws retain their authored unit costs.
 export function soulContactPressure(s,l,m,hpLoss){
  const scale=soulBodyScale(s,l,m);
- return scale===null?hpLoss:Math.ceil(hpLoss/Math.max(1,Math.floor(Math.sqrt(scale))));
+ if(scale===null)return hpLoss;
+ // A realm-bound identity distributes spiritual pressure through its
+ // attained existential structure, instead of concentrating the entire
+ // bodily impact on a small coherence budget. Earlier souls retain their
+ // original conversion; a damaged or exhausted identity can still fall.
+ const divisor=rank(m)>=16&&m.apex?.world?Math.floor(scale/2):Math.floor(Math.sqrt(scale));
+ return Math.ceil(hpLoss/Math.max(1,divisor));
 }
 export function withSoulRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw Error('SC-01 refinement requires a fresh complete law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateSoulRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid soul refinement law');}
