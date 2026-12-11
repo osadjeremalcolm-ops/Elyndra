@@ -1621,3 +1621,39 @@ test('current earned Primordial Soul conducts funded apex pressure without colla
  assert.equal(scarceWard.report.absorbed,72);assert.equal(scarceWard.report.suSpent,1);assert.equal(dry.souls.a.su,0);
  ctx.diagnostic('Earned Primordial Soul contact '+JSON.stringify({ordinary:ordinary.result.combat.damage,concentrated:heavy.result.combat.damage,coherenceBefore:before,coherenceAfter:{ordinary:ordinary.state.souls.b.coherence,concentrated:heavy.state.souls.b.coherence},bodyWard:{hp:chain.actors.a.living.health.hp,spent:raised.state.souls.a.su-chain.souls.a.su}}));
 });
+
+
+test('realm-bound practitioner independently considers a kinetic ward after actual hostile contact',async ctx=>{
+ const {reactiveCombatGoals,combatAwareness}=await import('./npc-combat.mjs');
+ const {soulWardChannel}=await import('./soul-refinement.mjs');
+ // Separate earned histories; neither opponent receives cloned anatomy,
+ // fabricated combat memory, or damage/accuracy inflation for this check.
+ let s=setup('F',false,2,null,true);
+ s.actors.a.living.name='Ilyra, keeper of the threshold';
+ s=worldReady(s);s=fill(s);assert.equal(rank(s),16);
+ const personality={ambition:10,diligence:90,caution:95,compassion:60,sociability:40};
+ const agency=()=>({personality:{...personality},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true});
+ const b={controller:'world',location:'yard',attribute:12,proficiency:2,mana:100,knowledge:[],living:ordinaryHuman('Teren, boundary scout'),combatCoordinates:{location:'yard',x:1,y:0},agency:agency()};
+ const ward=t('raise-soul-ward',{su:10,seconds:1});
+ const contact={location:'yard',progress:0,context:{actorId:'b',description:'Close physical contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:8,damageKind:'kinetic',repeatable:true}};
+ const registered=gm(s,{actors:{b},soulEnroll:{b:{law:'sc',talent:{group:'spirit',disciplines:['soul'],profile:'B'}}},targets:{'threshold-ward':ward,'scout-contact':contact}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ // The scout pursues a separate developmental decision from enrollment.
+ s.actors.b.agency.goals=[{id:'scout-awakening',intent:'cultivate-soul',targetId:'awaken',motive:'growth',priority:100,repeat:false,done:false}];
+ const turn=(id,state)=>({...q(state,id,'npc-turn'),actorId:id});
+ const awakened=resolve(s,turn('b',s),'world');assert.equal(awakened.result.success,true,JSON.stringify(awakened.result));s=awakened.state;
+ assert.deepEqual(s.souls.b.proofs,['awaken']);
+ s.actors.a.controller='world';s.actors.a.agency=agency();s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b.agency.personality.ambition=90;s.actors.b.agency.personality.caution=10;
+ s.actors.b.agency.goals=[{id:'scout-challenge',intent:'attempt',targetId:'scout-contact',motive:'survival',priority:100,repeat:true,done:false}];
+ assert.equal(soulWardChannel(s,'a','kinetic'),true);assert.equal(soulWardChannel(s,'b','kinetic'),false);
+ assert.equal(soulWardChannel(s,'a','magical'),false);
+ assert.ok(!reactiveCombatGoals(s,'a').some(g=>g.targetId==='threshold-ward'));
+ const first=resolve(s,turn('b',s),'world');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.npcAction.targetId,'scout-contact');s=first.state;
+ const observed=combatAwareness(s,'a');assert.equal(observed.threats.get('b')?.kind,'kinetic');
+ assert.ok(reactiveCombatGoals(s,'a',observed).some(g=>g.targetId==='threshold-ward'));
+ const away=structuredClone(s);away.actors.a.location='astral';assert.equal(soulWardChannel(away,'a','kinetic'),false);
+ // A real independent choice from the normal planner; the ward is not an
+ // assigned defensive goal. No assertion of peer balance from this mismatch.
+ const reply=resolve(s,turn('a',s),'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));validate(reply.state);
+ ctx.diagnostic('Independent threshold encounter '+JSON.stringify({first:first.result.npcAction,reply:reply.result.npcAction,ward:reply.result.soulCultivation?.ward??null,elapsed:reply.state.time-s.time}));
+});
