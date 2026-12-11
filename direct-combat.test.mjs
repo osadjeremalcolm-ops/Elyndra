@@ -121,10 +121,13 @@ test('Dimensional cartographer and Arcane surveyor contest a known bridge anchor
   if(['surveyor','cartographer'].some(id=>!s.actors[id].living.health.hp||s.actors[id].combatSurrender))break;
   const before=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
   s=check(o).state;const r=o.result,t=s.targets[r.npcAction?.targetId],id=t?.context?.actorId??['surveyor','cartographer'].find(id=>s.actors[id].agency.routine.nextAt!==before.actors[id].agency.routine.nextAt);
-  actions.push({id,time:s.time,kind:r.combat?.kind,damage:r.combat?.damage,spell:r.spellUse?.spell,spatial:t?.dimensionalUse?.application,mana:s.actors.surveyor.mana-before.actors.surveyor.mana,sru:s.dimensional.cartographer.sru-before.dimensional.cartographer.sru});
+  actions.push({id,time:s.time,kind:r.combat?.kind,damage:r.combat?.damage,spell:r.spellUse?.spell,spatial:t?.dimensionalUse?.application,investment:t?.combat?.investment??1,mana:s.actors.surveyor.mana-before.actors.surveyor.mana,sru:s.dimensional.cartographer.sru-before.dimensional.cartographer.sru});
  }
  ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru}}));
  assert.ok(actions.some(x=>x.id==='cartographer'&&x.spatial&&x.sru<0),'The cartographer must independently select funded spatial combat');
+ // A stronger interception must pay its actual higher native price;
+ // the practitioner may instead seize an opening or withdraw.
+ for(const x of actions.filter(x=>x.id==='cartographer'&&x.spatial&&x.investment>1))assert.ok(x.sru<0);
  assert.ok(actions.some(x=>x.id==='surveyor'&&x.spell&&x.mana<0)||!s.actors.surveyor.living.health.hp);
 });
 

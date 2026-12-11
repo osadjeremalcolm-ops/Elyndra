@@ -2453,7 +2453,17 @@ function nativeCombatChoices(s,a,awareness){
  const stronger=[];
  for(const option of choices){
   const [key,fields]=Object.entries(option)[0];
-  if(!fields.opponent||fields.investment!==1||fields.chorus)continue;
+  if(fields.investment!==1||fields.chorus)continue;
+  // A penetrated paid interception justifies a stronger owned counter.
+  // The existing native investment planner owns its cost, attainment,
+  // channel and remaining apparatus; no defence is created by preview.
+  if(fields.opponent===undefined){
+   if(s.embodiedAscension!==true||key==='divineCast'||key==='martialCounter'||actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))continue;
+   const channel=fields.against??({arcaneCast:'magical',soulCast:'spiritual',genesisCombat:'kinetic'})[key];
+   const penetrated=awareness.defences.filter(d=>d.mode==='counter'&&d.kind===channel&&d.damage>0&&awareness.threats.has(d.opponent)).slice(0,3);
+   for(let investment=2;investment<=Math.min(4,1+penetrated.length);investment++)stronger.push({[key]:{...fields,investment}});
+   continue;
+  }
   const stopped=awareness.history.filter(e=>e.opponent===fields.opponent).slice(0,3)
    .filter(e=>['combat-countered','combat-suppressed'].includes(e.outcome));
   const projected=s.embodiedAscension===true&&key==='martialStrike'&&['projection','intent','manifestation'].includes(fields.application);

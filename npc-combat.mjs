@@ -18,16 +18,21 @@ import {divineProtectionCapacity} from './godhood-middle.mjs';
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
  const c=t?.combat;if(c?.kind!=='strike')return null;
- if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'');
- if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique;
+ // Retain the actually learned expression, not just its parent spell
+ // or cultivation family. Failures of one delivery do not prove another
+ // personal application ineffective.
+ const personal=t.context?.requiresKnowledge?.find(k=>k.startsWith('fact-original-')&&k.endsWith('-proven'));
+ const suffix=personal?':'+personal:'';
+ if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+':'+t.arcaneUse.application+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'')+(t.arcaneUse.projection?':projection:'+t.arcaneUse.projection:'');
+ if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique+':'+t.martialUse.application;
  // Recognise different applications of an owned anchor or inscription.
  // No hidden susceptibility or target identity enters this method key.
- if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'');
+ if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'')+suffix;
  if(t.runicUse)return 'runic:'+t.runicUse.site+':'+t.runicUse.application;
- if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form;
- if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application;
+ if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form+suffix+(t.soulAccess.chorus?':'+t.soulAccess.chorus+':'+(t.soulAccess.chorusApplication??''):'');
+ if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application+suffix;
  if(t.covenantUse)return 'covenant:'+t.covenantUse.pact+':'+(t.covenantUse.mode??'harmony');
- if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing');
+ if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing')+suffix;
  if(t.godhoodUse)return 'godhood:'+t.godhoodUse.domain+':'+t.godhoodUse.mode;
  if(c.weapon)return 'weapon:'+c.weapon;
  if(c.damageKind==='kinetic')return 'unarmed:'+(c.forceCap??'unrestricted')+':'+(c.tempo??'ordinary');
@@ -246,6 +251,15 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(s.embodiedAscension===true){
     const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
     const penetrated=trials.filter(d=>d.damage>0);
+    if(c.mode==='counter'&&p.combat?.counter?.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+     // The practitioner knows its own proposed capacity and the wounds
+     // suffered through earlier counters. Stronger feasible investment
+     // competes with movement, recovery and offense, rather than
+     // automatically repeating the weakest interception.
+     const need=Math.max(1,...penetrated.map(d=>d.damage));
+     const capacity=p.combat.counter.capacity;
+     score+=Math.min(35,Math.floor(12*(c.investment-1)*(traits.diligence+caution)/100)+Math.min(12,Math.floor(12*capacity/need)));
+    }
     // A single severe penetration is already meaningful evidence.
     // Small wounds need repeated failures to outweigh a sound defence.
     if(penetrated.length){
