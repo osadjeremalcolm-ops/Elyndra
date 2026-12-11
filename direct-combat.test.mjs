@@ -59,3 +59,37 @@ test('directly authored wardwright and escort encounter',ctx=>{
 test('prepared forge-magus and martial escort at contact distance',ctx=>{
  const a=run(scene(1,true),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'));
 });
+
+
+// Two developing practitioners at a comparable scope, but distinct native
+// economy and terrain needs. A site anchor is not a free combat activation.
+test('Dimensional cartographer and Arcane surveyor contest a known bridge anchor',async ctx=>{
+ const {spatialLifeFoundation}=await import('./world-native-spatial-life.mjs');
+ const {spatialCapacity}=await import('./dimensional-refinement.mjs');
+ let s=currentFixture('anchor-dispute');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Bridge witness');
+ const law='foundation-dimensional',al=withArcaneRefinement(candidateArcaneLaw(3));
+ const components=['flame','lance','focus','extend','shape','stabilize','align'];
+ const arcaneSpells=Object.fromEntries(Array.from({length:6},(_,i)=>['survey-'+(i+1),{law:'survey-arcane',name:['Beacon Dart','Survey Flame','Signal Lance','Kiln Line','Glassflare','Survey Furnace'][i],components:components.slice(0,i+2),seconds:2}]));
+ const entities={surveyor:{kind:'person',name:'Neris Ash',summary:'A surveyor who maintains beacons and uses fire to clear blocked passes.',links:[{kind:'actor',id:'surveyor'}]},cartographer:{kind:'person',name:'Venn Holt',summary:'An anchor cartographer whose folding arts secure caravan routes and who refuses to abandon his local reference.',links:[{kind:'actor',id:'cartographer'}]},'bridge-anchor':{kind:'object',name:'Bridge survey stone',summary:'A surveyed fixed spatial landmark.',links:[]}};
+ const facts=Object.fromEntries(Object.entries(entities).map(([id,e])=>['fact-'+id,{entityId:id,text:e.summary,kind:'fact',discovery:'narrative'}]));
+ const person=(name,x,ambition,caution)=>({controller:'world',location:'yard',attribute:15,proficiency:3,mana:100,knowledge:Object.keys(facts),living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality:{ambition,diligence:78,caution,compassion:50,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
+ const register=inputs=>{s=check(resolve(s,{requestId:'create-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;};
+ register({dimensionalLaws:spatialLifeFoundation().dimensionalLaws,arcaneLaws:{'survey-arcane':al},arcaneSpells});
+ register({actors:{surveyor:person('Neris Ash',0,76,45),cartographer:person('Venn Holt',3,82,48)},entities,facts,dimensionalAnchors:{'bridge-anchor':{law,location:'yard',fact:'fact-bridge-anchor'}},lifecycles:{surveyor:{ageSeconds:31*31536000},cartographer:{ageSeconds:35*31536000}},arcaneEnroll:{surveyor:{law:'survey-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},dimensionalEnroll:{cartographer:{law,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}},historicalAttainment:{surveyor:{fact:'fact-surveyor',native:{arcane:{circle:6,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30}}}}},cartographer:{fact:'fact-cartographer',native:{dimensional:{attainment:6,anchors:['bridge-anchor'],sru:100}}}}});
+ s.actors.surveyor.mana=arcaneView(s,'surveyor').arcane.capacity;s.dimensional.cartographer.sru=spatialCapacity(s,'cartographer',s.dimensionalLaws[law],s.dimensional.cartographer);validate(s);
+ const opening={hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru};
+ const start=inspectCombatComposition(s,'surveyor','gm',{arcaneCast:{spell:'survey-2',application:'heat',opponent:'cartographer',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
+ s=check(resolveEncounter(s,request(s,'surveyor',start.intent,start.targetId,start.inputs),'gm')).state;
+ const offers=['weave','fold'].flatMap(application=>['quick','committed','heavy'].map(tempo=>({application,tempo,plan:inspectCombatComposition(s,'cartographer','gm',{spatialCast:{anchor:'bridge-anchor',application,opponent:'surveyor',tempo,investment:1}})})));
+ assert.ok(offers.every(x=>x.plan.ready),JSON.stringify(offers.map(x=>({application:x.application,tempo:x.tempo,reason:x.plan.reason}))));
+ const actions=[];
+ for(let i=0;i<16;i++){
+  if(['surveyor','cartographer'].some(id=>!s.actors[id].living.health.hp||s.actors[id].combatSurrender))break;
+  const before=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
+  s=check(o).state;const r=o.result,t=s.targets[r.npcAction?.targetId],id=t?.context?.actorId??['surveyor','cartographer'].find(id=>s.actors[id].agency.routine.nextAt!==before.actors[id].agency.routine.nextAt);
+  actions.push({id,time:s.time,kind:r.combat?.kind,damage:r.combat?.damage,spell:r.spellUse?.spell,spatial:t?.dimensionalUse?.application,mana:s.actors.surveyor.mana-before.actors.surveyor.mana,sru:s.dimensional.cartographer.sru-before.dimensional.cartographer.sru});
+ }
+ ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru}}));
+ assert.ok(actions.some(x=>x.id==='cartographer'&&x.spatial&&x.sru<0),'The cartographer must independently select funded spatial combat');
+ assert.ok(actions.some(x=>x.id==='surveyor'&&x.spell&&x.mana<0)||!s.actors.surveyor.living.health.hp);
+});

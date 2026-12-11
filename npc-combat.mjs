@@ -217,9 +217,11 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(s.embodiedAscension===true){
     const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
     const penetrated=trials.filter(d=>d.damage>0);
-    if(penetrated.length>=2){
+    // A single severe penetration is already meaningful evidence.
+    // Small wounds need repeated failures to outweigh a sound defence.
+    if(penetrated.length){
      const loss=penetrated.reduce((sum,d)=>sum+d.damage,0);
-     const severity=Math.min(30,Math.floor(100*loss/h.maxHp));
+     const severity=Math.min(45,Math.floor(100*loss/h.maxHp));
      score-=Math.min(75,severity+Math.floor((penetrated.length-1)*(traits.diligence+traits.ambition)/6));
     }
    }
