@@ -2180,11 +2180,15 @@ test('an individually authored early Arcane projection guides a real remote cast
   duel.actors.b.combatCoordinates.x=2; // Within the existing unarmed kinetic reach.
   duel.targets['projection-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
   validate(duel);const probe=resolve(duel,{...q(duel,'projection-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));duel=probe.state;
+  // Establish the actual tactical need for a remote figure: at contact
+  // range the current planner can legitimately prefer an ordinary strike.
+  // The rival is now beyond the normal thirty-metre casting reach.
+  duel.actors.b.combatCoordinates.x=31;validate(duel);
   const request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'a');
   const raised=resolve(duel,request,'world');assert.equal(raised.result.status,'committed',JSON.stringify(raised.result));
   assert.equal(raised.result.arcaneCultivation?.kind,'sustain-spell',JSON.stringify(raised.result));assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.state.arcane.a.middle.sustained.spell,id);
   assert.equal(raised.state.arcane.a.middle.personalProjections[id].uses,0);assert.equal(raised.result.manaDelta,-2*av(s).spells[id].mu-duel.arcaneLaws.ac.middle.sustainCost);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
-  const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.ok(follow.ready,JSON.stringify(follow));
+  const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.equal(follow.ready,false);
   // A known opponent subsequently withdraws beyond ordinary magical
   // reach. Guiding the figure is its own paid turn; no free attack or
   // hidden repositioning is obtained from the projected geometry.
