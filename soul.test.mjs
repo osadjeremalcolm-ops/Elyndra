@@ -451,8 +451,19 @@ test('earned incarnated consciousness funds physical precision without increasin
  const incoming=resolve(npc,{...q(npc,'probe','attempt'),actorId:'b'},'defender');assert.equal(incoming.result.status,'committed',JSON.stringify(incoming.result));npc=incoming.state;
  const beforeNpc=JSON.stringify(npc),turn=nextNpcTurn(npc,'world');assert.equal(turn?.actorId,'a');assert.equal(JSON.stringify(npc),beforeNpc);
  const response=resolve(npc,turn,'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));
- assert.equal(response.result.combat.kind,'strike');assert.equal(response.result.combat.opponent,'b');assert.equal(response.result.combat.reinforcement?.system,'soul',JSON.stringify(response.result));
- assert.equal(response.state.souls.a.su,npc.souls.a.su-response.result.combat.reinforcement.suCost);assert.deepEqual(response.state.targets['use-incarnation'],npc.targets['use-incarnation']);validate(response.state);assert.deepEqual(resolve(response.state,turn,'world'),response);
+ assert.equal(response.result.combat.kind,'strike');assert.equal(response.result.combat.opponent,'b');
+ // The independent practitioner may select either its demonstrated
+ // incarnation-assisted contact or a direct paid spiritual release.
+ // Both must use the same native balance; neither gets free precision.
+ if(response.result.combat.reinforcement){
+  assert.equal(response.result.combat.reinforcement.system,'soul');
+  assert.equal(response.state.souls.a.su,npc.souls.a.su-response.result.combat.reinforcement.suCost);
+ }else{
+  assert.equal(response.result.combat.offense?.system,'soul',JSON.stringify(response.result));
+  assert.ok(response.result.soulUse.suDelta<0);
+  assert.equal(response.state.souls.a.su,npc.souls.a.su+response.result.soulUse.suDelta);
+ }
+ assert.deepEqual(response.state.targets['use-incarnation'],npc.targets['use-incarnation']);validate(response.state);assert.deepEqual(resolve(response.state,turn,'world'),response);
  const exhausted=structuredClone(npc);exhausted.souls.a.su=0;
  // The later native recovery integration permits a locally available
  // meditation before retaliation. It must spend real time and restore
