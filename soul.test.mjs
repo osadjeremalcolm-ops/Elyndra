@@ -1574,5 +1574,50 @@ test('current earned Primordial Soul conducts funded apex pressure without colla
  assert.ok(heavy.state.souls.b.coherence<ordinary.state.souls.b.coherence);
  const scarce=structuredClone(s);scarce.souls.a.su=1043;validate(scarce);assert.equal(act(scarce,'apexConcentrated','attempt').result.reason,'soul-units');
  assert.deepEqual(resolve(ordinary.state,q(s,'apexContact','attempt'),'player'),ordinary);
- ctx.diagnostic('Earned Primordial Soul contact '+JSON.stringify({ordinary:ordinary.result.combat.damage,concentrated:heavy.result.combat.damage,coherenceBefore:before,coherenceAfter:{ordinary:ordinary.state.souls.b.coherence,concentrated:heavy.state.souls.b.coherence}}));
+ // A local body can draw on the earned realm-bound identity while the
+ // existing ward is live. Exercise the shared incoming owner, not a second
+ // health pool. The controlled challenger isolates landed kinetic contact.
+ const {applySpiritualWard}=await import('./soul-refinement.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ s.targets.anchorWard={...t('raise-soul-ward',{su:10,seconds:2}),location:'astral'};
+ s.actors.c={controller:'challenger',location:'astral',attribute:2000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Kinetic challenger')};
+ const resistance=intrinsicDurability(s,'a').kinetic;
+ s.targets.bodyContact={location:'astral',progress:0,context:{actorId:'c',description:'Controlled penetrating kinetic contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1973640+resistance,damageKind:'kinetic',repeatable:true}};
+ s.targets.bodyRecovery={location:'astral',progress:0,context:{actorId:'a',description:'Recover from wounds',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ validate(s);
+ const raised=act(s,'anchorWard');assert.equal(raised.result.status,'committed');assert.equal(raised.result.success,true);
+ const scene={location:'astral',combatImpact:true},physical={onSuccess:{damage:1973640+resistance,damageKind:'kinetic'}};
+ const outside=structuredClone(raised.state);outside.actors.a.location='elsewhere';
+ assert.equal(applySpiritualWard(outside,'a',scene,physical,true).report,undefined);
+ const mundane=structuredClone(raised.state);
+ assert.equal(applySpiritualWard(mundane,'a',{location:'astral'},physical,true).report,undefined);
+ assert.equal(applySpiritualWard(mundane,'a',scene,{onSuccess:{damage:2000000,damageKind:'magical'}},true).report,undefined);
+ assert.equal(applySpiritualWard(mundane,'a',scene,{onSuccess:{damage:1,damageKind:'kinetic'}},true).report,undefined);
+ assert.equal(applySpiritualWard(mundane,'a',{...scene,committedContactSU:mundane.souls.a.su},physical,true).report,undefined);
+ assert.deepEqual(mundane.souls.a,raised.state.souls.a);
+ const expired=structuredClone(raised.state);expired.time=expired.souls.a.ward.until+1;
+ assert.equal(applySpiritualWard(expired,'a',scene,physical,true).report,undefined);
+ let chain=raised.state;
+ for(let j=0;j<4;j++){
+  const req={...q(chain,'bodyContact','attempt'),actorId:'c'},out=resolve(chain,req,'challenger');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.result.combat.spiritualWard.channel,'kinetic');
+  assert.equal(out.result.combat.spiritualWard.absorbed,1578912);
+  assert.equal(out.result.combat.spiritualWard.suSpent,21930);
+  assert.equal(out.result.combat.damage,394728);
+  assert.equal(chain.souls.a.su-out.state.souls.a.su,21930);
+  assert.equal(chain.actors.a.living.health.hp-out.state.actors.a.living.health.hp,394728);
+  assert.equal(out.state.souls.a.coherence,chain.souls.a.coherence);
+  assert.equal(out.state.souls.a.integrity,chain.souls.a.integrity);
+  validate(out.state);assert.deepEqual(resolve(out.state,req,'challenger'),out);
+  const recovery=act(out.state,'bodyRecovery','attempt');assert.equal(recovery.result.status,'committed');
+  assert.ok(recovery.result.combat.hpGain>0&&recovery.result.combat.hpGain<394728);
+  assert.equal(recovery.state.souls.a.su,out.state.souls.a.su);chain=recovery.state;validate(chain);
+ }
+ assert.equal(chain.time-raised.state.time,40);
+ assert.ok(chain.actors.a.living.health.hp>0&&chain.actors.a.living.health.hp<s.actors.a.living.health.hp);
+ const dry=structuredClone(raised.state);dry.souls.a.su=1;
+ const scarceWard=applySpiritualWard(dry,'a',scene,physical,true);
+ assert.equal(scarceWard.report.absorbed,72);assert.equal(scarceWard.report.suSpent,1);assert.equal(dry.souls.a.su,0);
+ ctx.diagnostic('Earned Primordial Soul contact '+JSON.stringify({ordinary:ordinary.result.combat.damage,concentrated:heavy.result.combat.damage,coherenceBefore:before,coherenceAfter:{ordinary:ordinary.state.souls.b.coherence,concentrated:heavy.state.souls.b.coherence},bodyWard:{hp:chain.actors.a.living.health.hp,spent:raised.state.souls.a.su-chain.souls.a.su}}));
 });

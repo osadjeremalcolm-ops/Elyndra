@@ -48,14 +48,21 @@ export function applySoulWard(m,p,time,success){if(!success)return null;delete m
 const grade=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('soul'))?.profile;
 const adaptation=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('soul-spiritual-adaptation'))?.profile??grade(s,a);
 export function wardStrength(m,g){return Math.min(70,20+2*rank(m)+profile(g)[2]);}
-export function applySpiritualWard(s,a,t,plan,success,g){const m=s.souls?.[a],l=s.soulLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure;if(!l?.refinementLaw||t.soul||!m.coherence||!m.integrity||!m.consciousness||!wardActive(m,s.time)||s.lifecycles?.[a]?.death||!(s.actors[a]?.living?.health.hp>0)||e?.damageKind!=='spiritual'||!e.damage)return {plan};const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
+export function applySpiritualWard(s,a,t,plan,success,g){const m=s.souls?.[a],l=s.soulLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure;if(!l?.refinementLaw||t.soul||!m.coherence||!m.integrity||!m.consciousness||!wardActive(m,s.time)||s.lifecycles?.[a]?.death||!(s.actors[a]?.living?.health.hp>0)||!e?.damage)return {plan};
+ // Realm-bound identity can hold its own embodied vessel together against
+ // local kinetic contact. This is a paid, less efficient extension of the
+ // existing ward, not spiritual immunity or a second health pool.
+ const loc=s.actors[a].location,anchored=s.embodiedAscension===true&&t.combatImpact===true&&e.damageKind==='kinetic'&&rank(m)>=16&&(loc===m.apex?.world||rank(m)>=18&&loc===m.apex?.astral?.origin);
+ if(e.damageKind!=='spiritual'&&!anchored)return {plan};
+ const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  // An intact reserve cannot substitute for damaged spiritual control.
  // Only the portion actually intercepted is charged; recovery of coherence
  // or native identity restores capability without refilling the reserve.
- const efficiency=t.combatImpact===true?wardFlowEfficiency(soulAscension(s,l,m)):1;
+ const flow=wardFlowEfficiency(soulAscension(s,l,m));
+ const efficiency=anchored?Math.max(1,Math.floor(flow/4)):t.combatImpact===true?flow:1;
  const funded=wardFundedCapacity(m.su-(t.committedContactSU??0),efficiency);
  const controllable=s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(funded)*BigInt(Math.min(100,m.coherence,m.integrity,m.consciousness))/100n):funded;
- const percent=wardStrength(m,g??adaptation(s,a)),absorbed=Math.min(residual,fundedInterception(e.damage,percent,controllable,t.combatImpact===true&&rank(m)>=9));if(absorbed<=0)return {plan};const spent=wardEnergyCost(absorbed,efficiency);m.su-=spent;const resonance=recordResonanceAbsorption(s,a,m,l,absorbed);return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,suSpent:spent,remaining:m.su,...(resonance?{resonanceStored:resonance}:{})}};}
+ const percent=wardStrength(m,g??adaptation(s,a)),absorbed=anchored?Math.min(controllable,Math.floor(residual*(20+20*m.open.filter(k=>k.startsWith('veil-')).length)/100)):Math.min(residual,fundedInterception(e.damage,percent,controllable,t.combatImpact===true&&rank(m)>=9));if(absorbed<=0)return {plan};const spent=wardEnergyCost(absorbed,efficiency);m.su-=spent;const resonance=anchored?null:recordResonanceAbsorption(s,a,m,l,absorbed);return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,suSpent:spent,remaining:m.su,...(anchored?{channel:'kinetic'}:{}),...(resonance?{resonanceStored:resonance}:{})}};}
 export function soulRefinementView(l,m,time,g,adaptationGrade=g){return l.refinementLaw?{enduranceRefinement:{reserveRankFactor:tiers(rank(m)),coherenceRankFactor:coherenceTier(rank(m)),...(m.assessed?{reservePotentialPercent:profile(g)[0],coherencePotentialPercent:profile(adaptationGrade)[1],wardPercent:wardStrength(m,adaptationGrade)}:{}),...(m.ward?{wardUntil:m.ward.until,wardActive:wardActive(m,time)}:{})}}:{};}
 
 // Applied insight advances existing study benchmarks, never identity integrity or a transformation.
