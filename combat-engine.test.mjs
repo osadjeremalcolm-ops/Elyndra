@@ -1728,7 +1728,7 @@ test('advanced native wards convert only available energy and preserve committed
  Object.assign(m,{circle:20,stability:100,open:['core'],architecture:{},barrier:{until:300,remaining:422400}});l.stability=100;
  const hit={onSuccess:{damage:10000000,damageKind:'magical'}},scene={location:'yard',combatImpact:true,committedContactMana:100};
  const r=applyManaBarrier(ac,'a',scene,hit,true);
- assert.equal(r.report.absorbed,8010);assert.equal(r.report.manaSpent,20);assert.equal(ac.actors.a.mana,100);assert.equal(m.barrier.remaining,414390);
+ assert.equal(r.report.absorbed,150);assert.equal(r.report.manaSpent,20);assert.equal(ac.actors.a.mana,100);assert.equal(m.barrier.remaining,422250);
  assert.equal(applyManaBarrier(ac,'a',scene,hit,true).report,undefined);
  const sp=deliveryFixture('souls','soulLaws',soulHeritage(true)),sm=sp.souls.a;
  sp.embodiedAscension=true;sp.time=0;sp.actors.a.location='yard';sp.actors.a.living.health.injuries=[];

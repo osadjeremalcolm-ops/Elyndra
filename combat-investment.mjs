@@ -50,7 +50,7 @@ export function prepareInvestment(s,q,t,plans){
   // do not revert to conventional Circle anatomy for a combat action.
   const limits=supremeArcaneLimits(s,a,l,m),effective=supremeSpellComplexity(s,a,l,m,spell,complexity);
   if(nominal*BigInt(f)>BigInt(limits.throughput)||effective*f>limits.control*2)return bad;
-  return gate(plans.arcaneUse,['cost'],4,x=>s.actors[a].mana>=x.cost,'resource');
+  return gate(plans.arcaneUse,own(plans.arcaneUse,'formulaCost')?['cost','formulaCost']:['cost'],4,x=>s.actors[a].mana>=x.cost,'resource');
  }
  if(sys==='soul'){
   const m=s.souls[a],p=plans.soulAccess;if(p.consume||!directSoul(t))return bad;

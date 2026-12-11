@@ -89,7 +89,8 @@ export function nativeOffense(s,a,t,plans={}){
   const efficiency=100n+3n*n(l.control[m.circle])+n(l.throughput[m.circle])/4n+5n*n(complexity);
   // Economy/identity discounts preserve the woven spell's output; a stronger paid
   // manifestation can exceed nominal formula energy. Precision contributes separately.
-  const energy=nominal*investment>n(p.cost)?nominal*investment:n(p.cost);
+  const formulaCost=n(p.formulaCost??p.cost);
+  const energy=nominal*investment>formulaCost?nominal*investment:formulaCost;
   bonus=energy*efficiency/100n+2n*n(Math.max(0,p.modifier));
  }else if(system==='soul'){
   const m=s.souls?.[a],p=plans.soulAccess,l=s.soulLaws?.[m?.law];
