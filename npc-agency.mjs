@@ -249,7 +249,7 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
  const a=s.actors[actorId],n=a.agency,g=['opportunity','military','voluntary-aid','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','freight','recognition','institutional-contract','institutional-duty'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
  if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
  advanceRoutine(a,g,s.time,traveling);
- remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result):null)??result.social?.outcome??(result.success?'success':'failure'));
+ remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null)??result.social?.outcome??(result.success?'success':'failure'));
 }
 function carePossible(patient){const n=patient.agency,h=patient.living.health;return h.hp>0&&n.carePolicy!=='never'&&(h.hp<h.maxHp||h.injuries.length>0);}
 function willingCare(patient,actorId){

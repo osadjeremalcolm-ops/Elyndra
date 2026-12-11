@@ -721,7 +721,7 @@ test('two attained Intent Manifestation practitioners use their native repertoir
  const middle=curve.find(x=>x.realm===12),advanced=curve.find(x=>x.realm===18),apex=curve.find(x=>x.realm===24);
  assert.equal(middle.force,2048);assert.ok(middle.hp>50000);
  assert.equal(advanced.force,16384);assert.ok(advanced.stamina>1000000);assert.ok(advanced.hp>400000);
- assert.equal(apex.force,65536);assert.ok(apex.hp<2000000);assert.ok(apex.hp<5*advanced.hp);
+ assert.equal(apex.force,65536);assert.ok(apex.hp>=100+25*(65536-1)*32);assert.ok(apex.hp<5*advanced.hp);
  ctx.diagnostic(JSON.stringify({martialCurve:curve}));
  // These established veterans arrive with substantial, explicitly
  // authored reserves. Do not confuse a previously chosen small balance

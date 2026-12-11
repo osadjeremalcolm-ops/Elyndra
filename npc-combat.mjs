@@ -453,7 +453,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
  if((c.investment??1)>1){const extra=c.investment-1;score+=extra*(Math.floor((traits.ambition-caution)/12)+(threat?4:-8));}
  return clamp(score,-150,200)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
 }
-export function tacticalOutcome(result){
+export function tacticalOutcome(result,detailed=true){
  const c=result.combat;
  if(c?.kind!=='strike')return null;
  if(!c.hit)return (c.authorityPressure?c.authorityPressure==='suppressed':c.authorityContest?.outcome==='suppressed'||c.domainContest?.outcome==='suppressed')?'combat-suppressed':'combat-miss';
@@ -467,10 +467,10 @@ export function tacticalOutcome(result){
  // A brace, ally cover or paid counter that was mostly penetrated is a
  // successful contact, not evidence that the whole method failed.
  // The impact owner already accounts for these separate reductions.
- if(impact&&Number.isFinite(impact.delivered)&&Number.isFinite(impact.nativeAbsorbed)){
+ if(detailed&&impact&&Number.isFinite(impact.delivered)&&Number.isFinite(impact.nativeAbsorbed)){
   const stopped=Math.max(0,impact.guardAndCover??0)+Math.max(0,impact.equipmentAbsorbed??0)+Math.max(0,impact.nativeAbsorbed);
   if(stopped>0&&stopped>=impact.delivered)return 'combat-countered';
- }else if(c.counter?.absorbed>0||c.guard==='brace'||c.coordination?.absorbed>0)return 'combat-countered';
+ }else if(c.counter?.absorbed>0||c.guard==='brace'||c.coordination?.absorbed>0||impact?.nativeAbsorbed>0&&impact.nativeAbsorbed>=impact.delivered)return 'combat-countered';
  return 'combat-hit';
 }
 

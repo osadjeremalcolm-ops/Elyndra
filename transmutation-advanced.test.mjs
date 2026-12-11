@@ -292,7 +292,7 @@ test('independently earned High Sage and Genesis regulation exchange native atta
  // control. A previous real contact, not hidden rank, establishes awareness.
  s=committed(s,'a','activate-a','cultivate-transmutation').state;
  s=committed(s,'a','adapt-a','cultivate-transmutation').state;
- s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:60,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
+ s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:60,caution:10,compassion:10,sociability:10},relationships:{},goals:[{id:'metamorphic-reply',intent:'attempt',targetId:'reply',motive:'survival',priority:60,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
  s=committed(s,'d','probe').state;validate(s);
  const opening=structuredClone(s),start=s.time;let exchanges=0,adaptations=0,damage=0;
  // A direct native metamorphic strike is the same owned transaction as

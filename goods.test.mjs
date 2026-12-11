@@ -522,7 +522,9 @@ test('a tactical owner replenishes the actual mana needed for a known powered we
  Object.assign(s.targets.strike.combat,{weaponPower:true,repeatable:true,damage:1});
  Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});
  s.actors.a.controller='world';s.actors.a.mana=0;
- s.actors.a.agency={personality:{ambition:20,diligence:20,caution:80,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}};
+ // The owner deliberately intends to answer the assault with the known powered blade.
+ // Without an objective a cautious actor can reasonably choose a brace instead.
+ s.actors.a.agency={personality:{ambition:20,diligence:20,caution:80,compassion:20,sociability:20},relationships:{},goals:[{id:'answer-assault',intent:'attempt',targetId:'strike',motive:'survival',priority:60,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'trusted',combatTactics:true,routine:{interval:1,nextAt:0}};
  s.targets.assault={location:'yard',progress:0,context:{actorId:'b',description:'Observed assault',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
  validate(s);
  assert.equal(view(s,'a','world').combatOptions.find(x=>x.targetId==='strike').ready,false);
