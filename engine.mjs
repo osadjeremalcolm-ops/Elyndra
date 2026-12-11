@@ -2439,7 +2439,11 @@ function nativeCombatChoices(s,a,awareness){
   const projected=s.embodiedAscension===true&&key==='martialStrike'&&['projection','intent','manifestation'].includes(fields.application);
   // Do not forget the intensity of an actual failed release just because
   // the next response missed or the practitioner switched techniques.
-  const ceiling=s.embodiedAscension===true?Math.min(4,Math.max(1+stopped.length,...stopped.map(e=>(e.investment??1)+1))):1+stopped.length;
+  // Successful contact without a decisive finish also establishes a real
+  // engagement. A serious combatant can concentrate a known release even
+  // if the weaker version landed. Native funding and form gates still apply.
+  const engaged=s.embodiedAscension===true&&key!=='divineCast'&&actor.agency.personality.ambition>actor.agency.personality.caution?awareness.history.filter(e=>e.opponent===fields.opponent&&['combat-hit','combat-staggered'].includes(e.outcome)).slice(0,3).length:0;
+  const ceiling=s.embodiedAscension===true?Math.min(4,Math.max(1+stopped.length,1+engaged,...stopped.map(e=>(e.investment??1)+1))):1+stopped.length;
   for(let investment=2;investment<=ceiling;investment++){
    stronger.push({[key]:{...fields,investment}});
    if(projected&&stopped.length>=2)stronger.push({[key]:{...fields,investment,tempo:'committed'}},{[key]:{...fields,investment,tempo:'heavy'}});

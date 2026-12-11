@@ -286,6 +286,17 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   // today's feasible application, never the rival's hidden resistance.
   // A substantially stronger application deserves a fresh attempt,
   // rather than repeatedly choosing nominally cheap stopped attacks.
+  // Compare our own lawful prepared output, not predicted damage after
+  // the opponent's hidden defences. A serious committed practitioner
+  // values stronger delivery, while caution, duration and reserve costs
+  // still compete through the existing tactical score.
+  const offense=p.combat?.offense;
+  if(s.embodiedAscension===true&&threat&&offense&&offense.system!=='godhood'){
+   const output=p.combat.weapon?.damage??offense.potentialDamage;
+   const resolveWeight=Math.max(0,traits.ambition-Math.floor(caution/2));
+   const scale=Math.max(1,h.maxHp/16);
+   score+=Math.min(48,Math.floor(24*Math.log2(1+output/scale)*resolveWeight/100));
+  }
   const ownUse=s.targets[g.targetId].martialUse;
   // A failed quick contact can justify a committed or heavy delivery.
   // Compare the actor's own past attempts, not the rival's hidden defences.

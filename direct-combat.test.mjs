@@ -41,7 +41,7 @@ function run(s,ctx){
  const start=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
  const first=check(resolveEncounter(s,request(s,'smith',start.intent,start.targetId,start.inputs),'gm'));s=first.state;
  const awareness=combatAwareness(s,'smith'),cue=awareness.threats.get('warden');assert.ok(cue?.initiated);assert.equal(cue.kind,undefined);
- const actions=[];const add=(r,a)=>actions.push({a,t:s.time,target:r.npcAction?.targetId,native:r.arcaneCultivation?.kind,kind:r.combat?.kind,damage:r.combat?.damage,hit:r.combat?.hit,mana:r.manaDelta,spell:r.spellUse?.spell,technique:r.techniqueUse?.technique,tempo:s.targets[r.npcAction?.targetId]?.combat?.tempo,hp:s.actors[a]?.living.health.hp});add(first.result,'smith');
+ const actions=[];const add=(r,a)=>actions.push({a,t:s.time,target:r.npcAction?.targetId,native:r.arcaneCultivation?.kind,kind:r.combat?.kind,damage:r.combat?.damage,hit:r.combat?.hit,mana:r.manaDelta,spell:r.spellUse?.spell,investment:s.targets[r.npcAction?.targetId]?.combat?.investment??1,technique:r.techniqueUse?.technique,tempo:s.targets[r.npcAction?.targetId]?.combat?.tempo,hp:s.actors[a]?.living.health.hp});add(first.result,'smith');
  for(let i=0;i<18;i++){
   if(['smith','warden'].some(a=>!s.actors[a].living.health.hp||s.actors[a].location!=='yard'||s.actors[a].combatSurrender))break;
   const before=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
@@ -53,7 +53,7 @@ function run(s,ctx){
 test('directly authored wardwright and escort encounter',ctx=>{
  assert.equal(isCombatFundingFailure('resource'),true);assert.equal(isCombatFundingFailure('combat-recovery'),false);assert.equal(isCombatFundingFailure('combat-range'),false);
  const a=run(scene(),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='reposition'));
- assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));
+ assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell&&(x.spell!=='ember-net'||x.investment>1)&&x.damage>1969));
  assert.ok(!a.some(x=>x.native==='circulate'),'minor post-cast depletion is not a funding emergency');
 });
 test('prepared forge-magus and martial escort at contact distance',ctx=>{

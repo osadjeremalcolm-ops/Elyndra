@@ -117,6 +117,6 @@ test('separately developed crossing practitioners fight through their normal own
  }
  ctx.diagnostic(JSON.stringify({opening,actions,hp:{selene:s.actors.selene.living.health.hp,darian:s.actors.darian.living.health.hp},mana:s.actors.darian.mana,su:s.souls.selene.su,time:s.time}));
  assert.ok(actions.some(x=>x.actor==='selene'&&x.kind==='strike'&&x.soul<0),'Soul native repertoire was never selected');
- assert.ok(actions.some((x,i)=>i>0&&x.actor==='darian'&&x.kind==='strike'&&x.spell),'Arcane native retaliation was never selected');
+ assert.ok(s.actors.darian.living.health.hp===0||actions.some((x,i)=>i>0&&x.actor==='darian'&&x.kind==='strike'&&x.spell),'A surviving Arcane practitioner should have an opportunity to retaliate');
  assert.ok(s.time>opening.time);assert.ok(combatAwareness(s,'selene').history.length||combatAwareness(s,'selene').threats.size);
 });
