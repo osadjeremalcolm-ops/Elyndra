@@ -1378,7 +1378,13 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   assert.deepEqual(resolve(formed.state,request,'world'),formed);validate(formed.state);
   // The preview did not grant a strike or a new proof. Resolve the
   // independently selected follow-up through its ordinary native owner.
-  const next=resolve(formed.state,q(formed.state,'a','npc-turn'),'world');
+  const dueAt=formed.state.actors.a.agency.routine.nextAt;
+  const waitSeconds=dueAt-formed.state.time;
+  assert.ok(waitSeconds>0&&waitSeconds<=60);
+  const wait=resolve(formed.state,{...q(formed.state,'wait-'+waitSeconds,'wait'),actorId:'b'},'buyer');
+  assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));
+  assert.equal(wait.state.time,dueAt);
+  const next=resolve(wait.state,q(wait.state,'a','npc-turn'),'world');
   assert.equal(next.result.status,'committed',JSON.stringify(next.result));
   assert.equal(next.result.npcAction?.targetId,'conduit-combat',JSON.stringify(next.result));
   assert.equal(next.result.runeUse?.latticeSupply?.site,restored.latticeSupply.site);
