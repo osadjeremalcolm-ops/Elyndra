@@ -1497,6 +1497,18 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.deepEqual(interrupted.state.runicArtifacts[advancedId],contested.runicArtifacts[advancedId]);
    assert.equal(interrupted.state.runic.a.order,contested.runic.a.order);
    assert.deepEqual(resolveEncounter(interrupted.state,request,'player'),{state:interrupted.state,result:interrupted.result});validate(interrupted.state);
+   // Play the same real interruption through the public gameplay owner,
+   // not merely the direct combat resolver. The interrupted action's own
+   // increment is zero, but the opponent's two seconds really elapsed.
+   const host=lockedGameplayOperation(contested,request,'player',{worldTurns:1});
+   assert.equal(host.result.status,'committed',JSON.stringify(host.result));
+   assert.equal(host.result.success,false);assert.equal(host.result.action.elapsed,2);
+   assert.equal(host.result.current.time,host.state.time);
+   assert.ok(host.result.action.windows.some(x=>x.kind==='native-exchange'));
+   const mechanical=structuredClone(host.state);delete mechanical.history[request.requestId].result.gameplaySpan;
+   assert.deepEqual(mechanical,interrupted.state);
+   assert.deepEqual(lockedGameplayOperation(host.state,request,'player',{worldTurns:1}),host);validate(host.state);
+
   }
   // The same physical delivery, with and without actual paid lattice
   // activation. Re-establish witnessed danger after the workshop interval.
