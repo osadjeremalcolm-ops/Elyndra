@@ -1447,7 +1447,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.deepEqual(interrupted.state.runicArtifacts[root].personalLattice,contested.runicArtifacts[root].personalLattice);
    assert.deepEqual(interrupted.state.runicArtifacts[advancedId],contested.runicArtifacts[advancedId]);
    assert.equal(interrupted.state.runic.a.order,contested.runic.a.order);
-   assert.deepEqual(resolveEncounter(interrupted.state,request,'player'),interrupted);validate(interrupted.state);
+   assert.deepEqual(resolveEncounter(interrupted.state,request,'player'),{state:interrupted.state,result:interrupted.result});validate(interrupted.state);
   }
   // The same physical delivery, with and without actual paid lattice
   // activation. Re-establish witnessed danger after the workshop interval.
@@ -1466,7 +1466,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.equal(exchange.state.runicArtifacts[advancedId].integrity,opening.runicArtifacts[advancedId].integrity-payment.wear);
    assert.equal(exchange.state.runicArtifacts[root].charge,opening.runicArtifacts[root].charge);
    assert.equal(exchange.state.actors.rival.living.health.hp,opening.actors.rival.living.health.hp-exchange.result.combat.damage);
-   assert.deepEqual(resolveEncounter(exchange.state,request,'player'),exchange);validate(exchange.state);
+   assert.deepEqual(resolveEncounter(exchange.state,request,'player'),{state:exchange.state,result:exchange.result});validate(exchange.state);
    measured.push({manifested,output:exchange.result.combat.offense.potentialDamage,damage:exchange.result.combat.damage,replyDamage:exchange.result.combat.exchange?.reaction?.damage??0,charge:payment.charge,wear:payment.wear,elapsed:exchange.state.time-opening.time});
   }
   assert.ok(measured[0].output>out.result.combat.offense.potentialDamage,JSON.stringify(measured));
