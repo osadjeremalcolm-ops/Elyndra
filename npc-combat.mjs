@@ -1,3 +1,4 @@
+import {soulWardChannel} from './soul-refinement.mjs';
 // Tactical deliberation only reads the actor's own capabilities, goals and observations.
 import {recurringCombat} from './combat-routine.mjs';
 import {seedFormula} from './arcane-middle.mjs';
@@ -142,7 +143,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    return urgency+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof||s.targets[g.targetId].transmutation?.kind==='activate-adaptation'&&s.transmutation[a]?.proofs.includes('adaptation'))){
-   const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual']:s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
+   const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual','kinetic'].filter(kind=>soulWardChannel(s,a,kind)):s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
    // A funded continuing ward is worth more than a single interception,
    // particularly to a cautious practitioner. Funding and formation time
    // still compete with immediate defence and other goals.
@@ -223,7 +224,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.
    const barrier=s.arcane?.[a]?.barrier;
-   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0||divineProtectionCapacity(s,a,latest.kind)>0;
+   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||soulWardChannel(s,a,latest.kind)&&soul?.ward?.until>=s.time&&soul.su>=2||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0||divineProtectionCapacity(s,a,latest.kind)>0;
    if(s.embodiedAscension===true&&!latest.preparing&&funded)
     score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
@@ -343,7 +344,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   const d=recoveryDefinition(s,a,t);
   const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
   const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
-  const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='spiritual');
+  const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>soulWardChannel(s,a,x.kind));
   const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
   const genesis=s.transmutation?.[a],g=t.transmutation;
   const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);

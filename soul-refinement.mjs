@@ -48,11 +48,16 @@ export function applySoulWard(m,p,time,success){if(!success)return null;delete m
 const grade=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('soul'))?.profile;
 const adaptation=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('soul-spiritual-adaptation'))?.profile??grade(s,a);
 export function wardStrength(m,g){return Math.min(70,20+2*rank(m)+profile(g)[2]);}
+// The tactical planner and actual contact use the same native channel law.
+export function soulWardChannel(s,a,kind){
+ const m=s.souls?.[a],l=s.soulLaws?.[m?.law],loc=s.actors[a]?.location;
+ return !!(l?.refinementLaw&&rank(m)>=3&&m.coherence>0&&m.integrity>0&&m.consciousness>0&&(kind==='spiritual'||kind==='kinetic'&&s.embodiedAscension===true&&rank(m)>=16&&typeof loc==='string'&&(loc===m.apex?.world||rank(m)>=18&&loc===m.apex?.astral?.origin)));
+}
 export function applySpiritualWard(s,a,t,plan,success,g){const m=s.souls?.[a],l=s.soulLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure;if(!l?.refinementLaw||t.soul||!m.coherence||!m.integrity||!m.consciousness||!wardActive(m,s.time)||s.lifecycles?.[a]?.death||!(s.actors[a]?.living?.health.hp>0)||!e?.damage)return {plan};
  // Realm-bound identity can hold its own embodied vessel together against
  // local kinetic contact. This is a paid, less efficient extension of the
  // existing ward, not spiritual immunity or a second health pool.
- const loc=s.actors[a].location,anchored=s.embodiedAscension===true&&t.combatImpact===true&&e.damageKind==='kinetic'&&rank(m)>=16&&(loc===m.apex?.world||rank(m)>=18&&loc===m.apex?.astral?.origin);
+ const anchored=t.combatImpact===true&&e.damageKind==='kinetic'&&soulWardChannel(s,a,'kinetic');
  if(e.damageKind!=='spiritual'&&!anchored)return {plan};
  const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  // An intact reserve cannot substitute for damaged spiritual control.

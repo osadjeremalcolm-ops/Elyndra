@@ -84,7 +84,7 @@ import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
 import {retainSoul,disembodiedAction,remoteSoulAction} from './soul-apex.mjs';
 import {spatialMethodProven} from './dimensional-apex.mjs';
-import {applySpiritualWard} from './soul-refinement.mjs';
+import {applySpiritualWard,soulWardChannel} from './soul-refinement.mjs';
 import {latticeBatchLimit} from './dimensional-refinement.mjs';
 import {genesisBatchLimit} from './transmutation-refinement.mjs';
 import {nexusBatchLimit} from './covenant-refinement.mjs';
@@ -2840,6 +2840,9 @@ function planEarlyReaction(s,q,p,echoDefender,restDefender){
    return x.action.seconds<p.action.seconds;
   // A secondary defender may protect their own witnessed link, not
   // interrupt an unrelated fight with an additional attack or guard.
+  // A realm-bound Soul can independently form its paid local kinetic ward
+  // against a witnessed threat, provided it completes before contact.
+  if(!echoDefender&&!restraint&&!resting&&p.t.combat?.damageKind==='kinetic'&&awareness.threats.get(q.actorId)?.kind==='kinetic'&&soulWardChannel(s,b,'kinetic')&&x.t.soul?.kind==='raise-soul-ward'&&x.soul&&Object.keys(x.t).every(k=>['location','progress','soul'].includes(k)))return x.action.seconds<p.action.seconds;
   if(echoDefender||!localExchange(x))return false;
   if(restraint)return x.combat?.kind==='control'&&['escape','surrender'].includes(x.combat.mode)&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds;
   if(resting)return x.combat?.kind==='strike'&&x.combat.opponent===q.actorId&&x.action.seconds<p.action.seconds&&preparableStrike(s,x);
