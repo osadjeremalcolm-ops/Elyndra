@@ -5225,77 +5225,44 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
   }
  }
- // A personal reference competes with ordinary movement, guard and
- // strikes in open encounters using existing observed-threat geometry.
- if(tactical&&!a.wildlife&&!held&&!strategic&&awareness.threats.size){
-  // An authored attack is a preference, not a prohibition on moving.
-  // An infeasible or too-slow attack must not hide a paid spatial response.
-  for(const option of npcSpatialExchanges(s,q.actorId)){
-   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
-   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
-   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
-   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
-   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false)||!tacticalAllowed(planning,q.actorId,goal,awareness))continue;
-   consider({goal,planned,traveling:false,q:selected,contextualTarget});
-  }
- }
- // Physical recovery competes with authored goals at actual low reserves;
- // it is not reserved for a moment when every other action is impossible.
- // The normal ranking, local feasibility and reaction window still apply.
- if(!openCombat&&tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&
-    (Number.isSafeInteger(a.living.health.stamina)&&a.living.health.stamina<=Math.floor(a.living.health.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0)){
-  const x=contextualBreathing(s,q.actorId);
-  if(x){
-   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
-   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
-   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
-   if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false))consider({goal,planned,traveling:false,q:selected,contextualTarget});
-  }
- }
- // Voluntary surrender competes with existing combat goals rather than
- // being masked by an affordable guard or attack. It is still an owned,
- // locally feasible choice, with no automatic surrender on low health.
- if(tactical&&!a.wildlife&&awareness.threats.size&&a.living.health.hp<=Math.floor(a.living.health.maxHp/4)){
-  for(const opponent of awareness.threats.keys()){
-   const x=composeCombat(s,q.actorId,{control:{mode:'surrender',opponent}},awareness);if(!x)continue;
-   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
-   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
-   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
-   if(!planned.reason&&routineFits(a,goal,s.time+planned.action.seconds,false))consider({goal,planned,traveling:false,q:selected,contextualTarget});
-  }
- }
- // When actual contact has repeatedly failed, or a readable attack is
- // being prepared, let learned typed counters and ordinary restraint
- // compete with authored choices. Do not introduce unrestricted attacks
- // into a bounded encounter merely because a restrained blow failed.
- if(!openCombat&&best&&tactical&&!a.wildlife&&awareness.threats.size){
-  const options=nativeOptions.filter(x=>Object.values(x).some(v=>v&&typeof v==='object'&&v.opponent===undefined));
+ // Survival, local movement and learned counters use the same candidate
+ // planner as the full repertoire. Bounded and strategic scenes keep
+ // their constraints; do not introduce unrestricted strikes into them.
+ const survivalOptions=[],counters=[];
+ const h=a.living?.health,threat=tactical&&awareness.threats.size>0;
+ if(threat&&!a.wildlife){
+  if(!held&&!strategic)survivalOptions.push(...npcSpatialExchanges(s,q.actorId));
+  if(h.hp<=Math.floor(h.maxHp/4))for(const opponent of awareness.threats.keys())survivalOptions.push({control:{mode:'surrender',opponent}});
+  if(s.embodiedAscension===true&&(Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0))survivalOptions.push({breathing:true});
   for(const opponent of awareness.threats.keys()){
    const blocked=awareness.history.filter(x=>x.opponent===opponent).slice(0,3).filter(x=>x.outcome==='combat-countered').length;
-   if(blocked>=2)options.push({control:{mode:'grapple',opponent}});
-  }
-  for(const option of options){
-   const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
-   const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
-   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
-   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
-   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
-   if(planned.combat?.kind!=='guard'&&planned.combat?.kind!=='control')continue;
-   consider({goal,planned,traveling:false,q:selected,contextualTarget});
+   if(blocked>=2)counters.push({control:{mode:'grapple',opponent}});
   }
  }
- // Open combat always compares the ordinary and native repertoire.
- // Bounded/strategic scenes retain their authored choices; the historical
- // fallback remains only when no candidate has been selected.
- if((!best||openCombat)&&tactical&&!a.wildlife&&(awareness.threats.size||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
-  const h=a.living?.health,threat=awareness.threats.size>0;
-  const options=threat?[{stance:'brace'},{stance:'evade'},...nativeOptions]:[];
-  if(openCombat)for(const opponent of awareness.threats.keys()){
-   const blocked=awareness.history.filter(x=>x.opponent===opponent).slice(0,3).filter(x=>x.outcome==='combat-countered').length;
-   if(blocked>=2)options.push({control:{mode:'grapple',opponent}});
+ // The selected candidate remains the one real planned transaction.
+ // A composed target is only stored when this action actually commits.
+ const plannedContext=(option)=>{
+  const x=option.breathing?contextualBreathing(s,q.actorId):composeCombat(s,q.actorId,option,awareness);if(!x)return null;
+  const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+  const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
+  const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
+  if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false)||!tacticalAllowed(planning,q.actorId,goal,awareness))return null;
+  return {goal,planned,traveling:false,q:selected,contextualTarget};
+ };
+ // Keep bounded responses available even when another authorised
+ // objective is viable. In open combat every action competes below.
+ for(const option of survivalOptions){
+  if(openCombat&&option.breathing)continue;
+  const candidate=plannedContext(option);if(candidate)consider(candidate);
+ }
+ if(!openCombat&&best&&threat&&!a.wildlife){
+  for(const option of [...nativeOptions.filter(x=>Object.values(x).some(v=>v&&typeof v==='object'&&v.opponent===undefined)),...counters]){
+   const candidate=plannedContext(option);
+   if(candidate&&['guard','control'].includes(candidate.planned.combat?.kind))consider(candidate);
   }
-  // A contextual strike establishes the same recovery as an authored one.
-  // Let a living combatant catch its breath without a bespoke recovery site.
+ }
+ if((!best||openCombat)&&tactical&&!a.wildlife&&(threat||activeRecovery(s,q.actorId)||Object.keys(s.actors).some(id=>activeSurrender(s,id)?.recipient===q.actorId))){
+  const options=threat?[{stance:'brace'},{stance:'evade'},...nativeOptions,...(openCombat?counters:[])]:[];
   if(activeRecovery(s,q.actorId)||threat&&(Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0))options.push({breathing:true});
 
   // Only the recipient of a live surrender may accept it, and never
@@ -5347,13 +5314,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(Number.isSafeInteger(mid.x)&&Number.isSafeInteger(mid.y))options.push({movement:{template,to:mid}});
   }
   for(const option of options){
-   const x=option.breathing?contextualBreathing(s,q.actorId):composeCombat(s,q.actorId,option,awareness);if(!x)continue;
-   const contextualTarget=s.targets[x.id]?undefined:x.target;
-   const planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
-   const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
-   const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
-   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
-   const candidate={goal,planned,traveling:false,q:selected,contextualTarget};
+   const candidate=plannedContext(option);if(!candidate)continue;
+   const {planned}=candidate;
    // Contextual retaliation expresses the same personality-driven
    // preference that made it a candidate. A quick strike otherwise loses
    // to kinetic brace even for a maximally ambitious, uninjured defender.
