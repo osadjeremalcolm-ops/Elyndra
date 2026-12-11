@@ -1271,7 +1271,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
      assert.ok(!settled.state.souls.a.manifestations.chorus.links.includes('c'));
      assert.deepEqual(settled.state.souls.d,both.souls.d);
      assert.equal(settled.state.souls.a.su,both.souls.a.su-24);
-     assert.deepEqual(resolveEncounter(settled.state,request,'player'),settled);validate(settled.state);
+     assert.equal(settled.worldTurnsUsed,2);assert.deepEqual(resolveEncounter(settled.state,request,'player'),{state:settled.state,result:settled.result});validate(settled.state);
     }
     // An unlearned application cannot expose another recipient.
     assert.deepEqual(chorusEchoRecipients(duel,'a','b',expression.id,'unknown-application',2),[]);
