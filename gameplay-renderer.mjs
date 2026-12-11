@@ -2,6 +2,7 @@
 // projections and confirmed receipts. No world access, rolls or writes.
 // The nine labeled motifs are restrained visual categories, not the
 // unrecovered approved stage-artwork collection.
+import {personalRecordSections} from './system-windows.mjs';
 const text=x=>typeof x==='number'||typeof x==='string'||typeof x==='boolean'?String(x):'';
 const esc=x=>text(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const motifs={
@@ -31,18 +32,11 @@ function renderRows(rows){return (rows??[]).filter(x=>text(x.value)!=='').map(x=
 // LC-01: combine only records already selected by the caller. The
 // character is the header, not an extra status/resource panel. Tabs are
 // local presentation; selecting one cannot request an engine action.
-const personalSections=[
- ['Identity',['character','history','affiliations','career','reputation','relationships']],
- ['Lineage',['family']],
- ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','skill-legacy','beast-power']],
- ['Possessions',['inventory','equipment','runic-artifacts']],
- ['Estate',['domain','treasury']]
-];
 const profileSeal='<svg class="profile-seal" viewBox="0 0 72 72" aria-hidden="true"><g fill="none" stroke="currentColor"><path d="M36 2L65 19V53L36 70L7 53V19Z M36 9L59 22V50L36 63L13 50V22Z"/><circle cx="36" cy="36" r="19"/><path d="M36 14L42 30L58 36L42 42L36 58L30 42L14 36L30 30Z"/><path d="M36 25L47 36L36 47L25 36Z"/></g></svg>';
 function renderSelected(windows){
  const character=windows.find(p=>p.kind==='character');
  if(!character)return windows.map(renderRecord).join('');
- const groups=personalSections.map(([name,kinds])=>({name,records:windows.filter(p=>kinds.includes(p.kind))})).filter(x=>x.records.length);
+ const groups=personalRecordSections(windows).map(({title,records})=>({name:title,records:windows.filter(p=>records.includes(p.kind))}));
  const grouped=new Set(groups.flatMap(x=>x.records));
  // A basic identity has no gratuitous tabs or empty sections.
  if(groups.length===1&&groups[0].records.length===1)return windows.map(renderRecord).join('');

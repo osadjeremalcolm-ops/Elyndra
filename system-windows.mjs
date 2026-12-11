@@ -108,6 +108,20 @@ function specialisedRecords(v,academies){
  return out;
 }
 const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['native-recovery','ordinary-recovery'],combat:['resources','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','local-journey','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice','administrative-orders']};
+const personalSections=[
+ ['Identity',['character','history','affiliations','career','reputation','relationships']],
+ ['Lineage',['family']],
+ ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','skill-legacy','beast-power']],
+ ['Possessions',['inventory','equipment','runic-artifacts']],
+ ['Estate',['domain','treasury']]
+];
+// One explicit personal-record request expands to already available
+// projection kinds, never to engine actions or undisclosed facts.
+// Section descriptors contain references to selected windows, not copies.
+const personalKinds=new Set(personalSections.flatMap(([,kinds])=>kinds));
+export function personalRecordSections(windows){
+ return personalSections.map(([title,kinds])=>({title,records:kinds.filter(kind=>windows.some(w=>w.kind===kind))})).filter(x=>x.records.length);
+}
 const validSelection=x=>x===undefined||Array.isArray(x)&&x.length<=40&&x.every(k=>typeof k==='string');
 // Only the already disclosed genealogy is available here. Keep actual
 // parentage and social care separate, and never infer an edge from a shared
@@ -206,8 +220,10 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
  // Show a live condition by default even during dialogue or aftermath.
  // Explicit record selections retain their existing meaning.
- const selected=records??[...sceneRecords[scene],'combat-condition'];
- return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:usable.filter(x=>selected.includes(x.kind)&&!hidden?.includes(x.kind))};
+ const selected=records??[...sceneRecords[scene],'combat-condition'],personal=selected.includes('personal');
+ const windows=usable.filter(x=>(selected.includes(x.kind)||personal&&personalKinds.has(x.kind))&&!hidden?.includes(x.kind)&&!(hidden?.includes('personal')&&personalKinds.has(x.kind)));
+ const character=windows.find(x=>x.kind==='character');
+ return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows,...(personal&&character?{personalRecord:{title:character.title,sections:personalRecordSections(windows)}}:{})};
 }
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
