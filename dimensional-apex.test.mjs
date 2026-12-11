@@ -111,7 +111,7 @@ test('prepared apex world boundary cannot protect a moved actor or consume a rep
 test('earned Primordial Space permanently severs and reconstructs known rift connections without rewriting history or moving residents',async()=>{
  const {canCrossRift,riftDisrupted,riftWindow}=await import('./rift-window.mjs');
  const s=reachApex(apex(true),19);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxHp,7471129);
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
  assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
  const cut=here(s,'sever-rift',{subject:'rift',seconds:12}),restore=here(s,'rejoin-rift',{subject:'rift',seconds:12});
@@ -131,7 +131,7 @@ test('earned Primordial Space permanently severs and reconstructs known rift con
 test('Primordial Space severs multiple known attuned connections in an actual registered world without discovering unknown links',async()=>{
  const {registerWorldScopes}=await import('./world-scope.mjs');
  const s=reachApex(apex(true),19);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxHp,7471129);
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
  assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
@@ -147,7 +147,7 @@ test('earned spatial dominion spends finite local ward uses to preserve geograph
  const {protectTerrainDominion}=await import('./dimensional-advanced.mjs');
  const {registerWorldScopes,damageHabitatCapacity,changeTerrain}=await import('./world-scope.mjs');
  const s=reachApex(apex(true),19);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxHp,7471129);
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
  assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region'],['remote-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}

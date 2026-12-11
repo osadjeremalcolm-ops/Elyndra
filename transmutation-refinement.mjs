@@ -25,7 +25,12 @@ const originScale=(s,a,l,m)=>rank(m)&&innateGenesis(s,a,l,'origin-genesis-body',
 export function genesisCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.charge+r*l.chargeGain;return (l.refinementLaw?Math.floor(n*genesisBand(r)*p(s,a,'regulation')[0]/100)*genesisAscension(s,l,m):n)*originScale(s,a,l,m);}
 export function metabolicCapacity(s,a,l,m){return (l.refinementLaw&&rank(m)?Math.floor(l.metabolic*genesisBand(rank(m))*p(s,a,'integration')[0]/100)*genesisAscension(s,l,m):l.metabolic)*originScale(s,a,l,m);}
 export function genesisGain(s,a,l,m,kind,base){if(!l.refinementLaw)return base;const band=genesisBand(rank(m))*Math.floor(Math.sqrt(genesisAscension(s,l,m)));if(kind==='nutrition')return Math.floor(base*Math.max(1,Math.ceil(band/2))*p(s,a,'integration')[0]/100);if(kind==='regulation')return Math.floor(base*Math.max(1,Math.ceil(band/2))*p(s,a,'regulation')[0]/100);if(kind==='charge')return Math.min(Math.floor(base*band*p(s,a,'regulation')[0]/100),rank(m)>=7?Math.max(1,Math.floor(genesisCapacity(s,a,l,m)/6)):genesisCapacity(s,a,l,m));return base;}
-export function tissueYield(s,a,l,m,base){if(!l.refinementLaw||rank(m)<4)return base;return Math.floor(base*Math.max(1,Math.ceil(genesisBand(rank(m))/2))*Math.floor(Math.sqrt(genesisAscension(s,l,m)))*p(s,a,'regeneration')[0]/100);}
+export function tissueYield(s,a,l,m,base){if(!l.refinementLaw||rank(m)<4)return base;// Mature adaptive tissue can reconstruct in parallel through its earned
+ // biological architecture. The original stage-IV proof and historical
+ // laws keep their established yield; substrate, charge and strain are
+ // still paid by the existing reconstruction action.
+ const scale=genesisBodyScale(s,l,m),throughput=rank(m)>=8&&scale!==null?Math.max(1,Math.floor(scale/24)):1;
+ return Math.floor(base*Math.max(1,Math.ceil(genesisBand(rank(m))/2))*Math.floor(Math.sqrt(genesisAscension(s,l,m)))*p(s,a,'regeneration')[0]/100)*throughput;}
 export function validateGenesisBatch(l,t){const x=t.positions;return !!l.refinementLaw&&Object.keys(t).every(k=>['law','kind','seconds','dc','positions'].includes(k))&&Array.isArray(x)&&x.length>=2&&x.length<=(l.groupedAptitude?32:8)&&new Set(x).size===x.length&&t.seconds>=2*x.length&&x.every(k=>own(l.positions,k)&&l.positions[k].axis!=='core'&&l.positions[k].axis===l.positions[x[0]].axis);}
 const genesisEvolution=(s,a,l,m)=>l.groupedAptitude&&rank(m)>0&&innateGenesis(s,a,l,'origin-genesis-body','architecture')?1+(m.evolutions?.['origin-genesis-body']?.length??0):0;
 // Learned construction throughput follows attained native architecture;
