@@ -84,20 +84,23 @@ test('earned spatial boundary stops weak combat contacts, but concentrated conta
  const final=applyIntrinsicDurability(s,'a',scene,stopped.plan,true).plan.onSuccess;
  assert.equal(final.damage,0);assert.equal(final.injury,undefined);assert.equal(final.fatal,false);
  assert.equal(m(s).sru,before-3);assert.equal(m(s).strain,stress+2);
- const strong={onSuccess:{damage:resistance+p.strength*4,damageKind:'magical'}};
+ const strong={onSuccess:{damage:resistance+p.strength*36,damageKind:'magical'}};
  const damaged=structuredClone(s);m(damaged).integrity=Math.floor(l(damaged).integrity/2);
- const impaired=applyDimensionalWard(damaged,'a',p,strong,true,scene);assert.ok(impaired.report.absorbed<=Math.floor(p.strength/2));
+ const impaired=applyDimensionalWard(damaged,'a',p,strong,true,scene);assert.ok(impaired.report.absorbed<=Math.floor(p.strength*9/2));
  const hit=applyDimensionalWard(s,'a',p,strong,true,scene);
- assert.ok(hit.report.absorbed>0&&hit.plan.onSuccess.damage>0);
+ assert.equal(hit.report.absorbed,p.strength*9);assert.ok(hit.plan.onSuccess.damage>0);
+ assert.equal(hit.report.sruDelta,-2*p.strength);assert.equal(hit.report.strainDelta,2);
  assert.equal(hit.report.absorbed+hit.plan.onSuccess.damage,strong.onSuccess.damage);assert.ok(hit.report.absorbed>impaired.report.absorbed);
  const reserve=m(s).sru;assert.equal(applyDimensionalWard(s,'a',{...p,committedSru:reserve},overflow,true,scene).report,undefined);
+ const exhausted=structuredClone(s);m(exhausted).strain=l(exhausted).strain;assert.equal(applyDimensionalWard(exhausted,'a',p,strong,true,scene).report,undefined);
+ const scarce=structuredClone(s);m(scarce).sru=23;const funded=applyDimensionalWard(scarce,'a',{...p,committedSru:20},strong,true,scene);assert.equal(funded.report.absorbed,13);assert.equal(funded.report.sruDelta,-3);assert.equal(m(scarce).sru,20);
  assert.equal(m(s).sru,reserve);validateDimensional(s);
 });
 
 test('actual lattice repair restores ward capacity and remains an urgent defensive choice without strain',async()=>{
  const {recoveryDefinition,relevantRecovery,recoveryUrgency}=await import('./combat-endurance.mjs');
  const s=seventh('SS',null,true);refill(s);
- const scene={location:'yard',combatImpact:true},ward=prepareDimensionalWard(s,'a',scene,1),hit={onSuccess:{damage:(intrinsicDurability(s,'a').magical??0)+ward.strength*4,damageKind:'magical'}};
+ const scene={location:'yard',combatImpact:true},ward=prepareDimensionalWard(s,'a',scene,1),hit={onSuccess:{damage:(intrinsicDurability(s,'a').magical??0) +ward.strength*36,damageKind:'magical'}};
  m(s).integrity=Math.floor(l(s).integrity/4);m(s).strain=0;
  const repair=t('stabilize',{effort:4,seconds:4}),d=recoveryDefinition(s,'a',repair),p=plan(s,repair);
  assert.ok(p.repair>0);assert.equal(p.relief,0);
