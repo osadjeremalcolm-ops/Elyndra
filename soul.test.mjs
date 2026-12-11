@@ -1642,6 +1642,8 @@ test('realm-bound practitioner independently considers a kinetic ward after actu
  const turn=(id,state)=>({...q(state,id,'npc-turn'),actorId:id});
  const awakened=resolve(s,turn('b',s),'world');assert.equal(awakened.result.success,true,JSON.stringify(awakened.result));s=awakened.state;
  assert.deepEqual(s.souls.b.proofs,['awaken']);
+ // Let the scout's ordinary routine interval elapse on the actual shared clock.
+ const pause=resolve(s,q(s,'wait-1','wait'),'player');assert.equal(pause.result.status,'committed',JSON.stringify(pause.result));s=pause.state;
  s.actors.a.controller='world';s.actors.a.agency=agency();s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  s.actors.b.agency.personality.ambition=90;s.actors.b.agency.personality.caution=10;
  s.actors.b.agency.goals=[{id:'scout-challenge',intent:'attempt',targetId:'scout-contact',motive:'survival',priority:100,repeat:true,done:false}];
