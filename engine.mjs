@@ -5098,11 +5098,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const end=s.time+p.action.seconds,debit=p.runic.latticeDebit;
    const preview={...s,time:end,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},runicArtifacts:{...s.runicArtifacts,[subject]:{...v,charge:v.charge-debit.charge,integrity:v.integrity-debit.wear,personalLattice:{...field,until:end+120}}}};
    const member=(site,application)=>field.members.includes(site)&&field.witnessedApplications?.[site]?.includes(application);
-   const restores=attacks.some(([targetId,task])=>{
+   const restored=attacks.filter(([targetId,task])=>{
     if(!member(task.runicUse.site,task.runicUse.application))return false;
     const request={actorId,targetId,intent:'attempt'};
     return planAction(s,request,principal).reason==='runic-capability'&&!planAction(preview,request,principal).reason;
-   })||nativeOptions.some(option=>{
+   });
+   const restores=restored.length>0||nativeOptions.some(option=>{
     const c=option.runicCast;
     if(!c||!member(c.site,c.application))return false;
     const cast=composeCombat(s,actorId,option,awareness);
@@ -5112,7 +5113,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    });
    if(!restores)continue;
    if(!s.targets[id])growth.targets[id]=t;
-   growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-runic',tactic:'lattice-restoration',motive:'survival',priority:20,repeat:true,done:false});
+   const priority=Math.max(20,...a.agency.goals.filter(g=>!g.done&&g.intent==='attempt'&&!g.inputs&&restored.some(([targetId])=>targetId===g.targetId)).map(g=>g.priority));
+   growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-runic',tactic:'lattice-restoration',motive:'survival',priority,repeat:true,done:false});
   }
  }
  // Portable internal recovery and established barrier formation compete
