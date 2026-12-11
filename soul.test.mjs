@@ -1289,6 +1289,18 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
      assert.deepEqual(reconcileGameplay(committed,request,'player',{worldTurns:1}),host.result);
      assert.equal(prepareGameplay(committed,request,'player',{worldTurns:1}).kind,'result');
      assert.deepEqual(lockedGameplayOperation(host.state,request,'player',{worldTurns:1}),host);
+     // The actual GM batch must reconcile every committed earlier response,
+     // not assume one opposing action. Preserve the original request and
+     // ordinary gameplay's exact durable span.
+     const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+     const batch={campaignId:both.campaignId,actorId:'a',expectedRevision:both.revision,steps:[{principal:'player',action:request,options:{worldTurns:1}}]};
+     const batched=runGmBatch(both,batch);
+     assert.equal(batched.result.status,'committed');assert.equal(batched.result.stop,'interruption');
+     assert.deepEqual(batched.state,host.state);
+     const reconciled=reconcileGmBatch(batched.state,batch,'gm');
+     assert.equal(reconciled.status,'confirmed');assert.equal(reconciled.endRevision,both.revision+3);
+     assert.equal(reconciled.committed,1);assert.deepEqual(reconciled.steps,batched.result.steps);
+
 
     }
     // An unlearned application cannot expose another recipient.
