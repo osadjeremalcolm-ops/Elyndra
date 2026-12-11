@@ -5082,6 +5082,39 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-severance',motive:'survival',priority:20,repeat:true,done:false});
   }
  }
+ // A dormant, earned Runic conduit can restore a specific unavailable
+ // combat application. Reuse the native preparation and actual application
+ // planners; the hypothetical field is only a feasibility check, never a
+ // committed deployment or a free attack.
+ if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&s.runic?.[q.actorId]){
+  const actorId=q.actorId,registered=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.runic?.kind==='raise-personal-lattice'&&plainTraining(t,'runic')).map(([id,target])=>[id,{key:'runic',target}]);
+  const attacks=Object.entries(s.targets).filter(([id,t])=>!t.secret&&t.context?.actorId===actorId&&t.location===a.location&&t.runicUse&&t.combat?.kind==='strike'&&awareness.threats.has(t.combat.opponent)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k)));
+  for(const [id,{key,target:t}] of [...registered,...Object.entries(contextualTraining(s,actorId))]){
+   if(key!=='runic'||t.runic.kind!=='raise-personal-lattice')continue;
+   const subject=t.runic.subject,v=s.runicArtifacts?.[subject],field=v?.personalLattice;
+   if(!field?.conduit||v.owner!==actorId||a.agency.goals.some(g=>!g.done&&g.targetId===id))continue;
+   const planning={...s,targets:{...s.targets,[id]:t}},p=planAction(planning,{...q,targetId:id,intent:'cultivate-runic'},principal);
+   if(p.reason||!p.runic?.latticeDebit)continue;
+   const end=s.time+p.action.seconds,debit=p.runic.latticeDebit;
+   const preview={...s,time:end,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},runicArtifacts:{...s.runicArtifacts,[subject]:{...v,charge:v.charge-debit.charge,integrity:v.integrity-debit.wear,personalLattice:{...field,until:end+120}}}};
+   const member=(site,application)=>field.members.includes(site)&&field.witnessedApplications?.[site]?.includes(application);
+   const restores=attacks.some(([targetId,task])=>{
+    if(!member(task.runicUse.site,task.runicUse.application))return false;
+    const request={actorId,targetId,intent:'attempt'};
+    return planAction(s,request,principal).reason==='runic-capability'&&!planAction(preview,request,principal).reason;
+   })||nativeOptions.some(option=>{
+    const c=option.runicCast;
+    if(!c||!member(c.site,c.application))return false;
+    const cast=composeCombat(s,actorId,option,awareness);
+    if(!cast)return false;
+    const check=state=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},{actorId,targetId:cast.id,intent:'attempt'},principal);
+    return check(s).reason==='runic-capability'&&!check(preview).reason;
+   });
+   if(!restores)continue;
+   if(!s.targets[id])growth.targets[id]=t;
+   growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-runic',tactic:'lattice-restoration',motive:'survival',priority:20,repeat:true,done:false});
+  }
+ }
  // Portable internal recovery and established barrier formation compete
  // with the same survival choices as registered local actions.
  if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
