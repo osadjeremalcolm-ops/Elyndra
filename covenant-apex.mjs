@@ -62,6 +62,15 @@ export function prepareCovenantPassage(s,a,targetId,t){
 export function consumeCovenantPassage(s,receipt){const f=s.covenantFields[receipt.region],p=f.passage;p.remaining--;p.crossings++;if(p.mission){const record=passageHistory(s,f);record.crossings++;record.routes[receipt.route]=(record.routes[receipt.route]??0)+1;}return {...receipt,remaining:p.remaining,crossings:p.crossings,...(p.mission?{manifestation:processionRoot(s,f.owner,p.mission),approvedDesign:p.mission,routeDemonstrations:passageHistory(s,f).routes[receipt.route]}:{})};}
 export function covenantManifestationPresence(s,a,seconds=0){const m=s.covenant?.[a],f=covenantField(s,s.actors[a]?.location),p=f?.passage;if(!m||f?.owner!==a||!p?.remaining||p.until<=s.time||p.until-s.time<seconds||!validPassage(s,f)||m.integration!==f.network||!operational(s,network(s,f.network),s.time+seconds)||!m.cru)return null;const mature=p.crossings>0;return {foundation:p.name,control:mature?4:2,strainRelief:mature?2:1,outputPercent:mature?12:6,...(p.ward?{ward:p.ward}:{}),until:p.until};}
 export function covenantField(s,loc){return s.covenantFields?.[regionAt(s,loc)];}
+// A completed realm network distributes preparatory resonance through its
+// opened chambers. Only live local members in that actual field benefit;
+// elapsed time is still paid by the independently acting participant.
+export function covenantNetworkTempo(s,a,seconds,key){
+ const f=covenantField(s,s.actors[a]?.location),n=network(s,f?.network),m=s.covenant?.[n?.owner],l=s.covenantLaws?.[m?.law];
+ if(s.embodiedAscension!==true||!l?.refinementLaw||f?.mode!=='resonant'||f.owner!==n?.owner||!m?.realmManifestation||f.scope!==m.realmManifestation||rank(s,n.owner)!==15||m.integration!==f.network||key&&key!==f.network||!operational(s,n,s.time+seconds)||a!==n.owner&&!n.pacts.some(k=>pact(s,k).spirit===a))return seconds;
+ const chambers=m.open.filter(k=>l.positions[k]?.group==='chamber').length;
+ return Math.max(1,Math.ceil(seconds/Math.max(1,Math.floor(chambers/3))));
+}
 export function validateApexActor(s,a,l,m){const r=rank(s,a);if(l.maxGrade<15)return ![...keys,'personalProcessions'].some(k=>own(m,k));
  if(!validProcessions(s,a,l,m))return false;
  for(const [i,k] of keys.entries()){const scope=s.worldScopes?.[m[k]],kind=['region','world','realm'][i];if(own(m,k)?r<13+i||scope?.kind!==kind||!m.integration||!known(s,a,scope.fact):r>=13+i)return false;}

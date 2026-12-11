@@ -255,14 +255,36 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  assert.equal(resolve(first.state,req(first.state,a,'hit'),'player').result.reason,'covenant-capability');
  const second=go(first.state,'fire','grant','cultivate-covenant');assert.equal(second.result.covenant.cruDelta,-6);
  const cast=go(second.state,a,'hit');assert.equal(cast.result.covenant.cruDelta,-756);assert.equal(m(cast.state).strain,18);assert.ok(cast.result.combat.damage>1700000);
- assert.deepEqual(state(cast.state).permissions,{});assert.deepEqual(m(cast.state,b),m(second.state,b));assert.deepEqual(m(cast.state,'fire'),m(second.state,'fire'));assert.equal(cast.state.time-s.time,21);
+ assert.deepEqual(state(cast.state).permissions,{});assert.deepEqual(m(cast.state,b),m(second.state,b));assert.deepEqual(m(cast.state,'fire'),m(second.state,'fire'));assert.equal(cast.state.time-s.time,9);assert.equal(first.result.elapsed,2);assert.equal(second.result.elapsed,2);
  assert.equal(covenantProtectionCapacity(cast.state,a,'spiritual'),145800);
  const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.ok(reply.state.actors.a.living.health.hp>0);
  const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
  const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);
- assert.equal(strong.result.combat.damage,2000000-intrinsicDurability(weak.state,a).spiritual-583200);
+ // The shared incoming owner settles active strain before intrinsic anatomy.
+ assert.equal(strong.result.combat.damage,2000000-intrinsicDurability(strong.state,a).spiritual-583200);
  assert.deepEqual(m(strong.state,b),m(s,b));assert.deepEqual(m(strong.state,'fire'),m(s,'fire'));
- const regulated=go(strong.state,a,'regulate','cultivate-covenant');assert.equal(m(regulated.state).strain,0);assert.equal(regulated.state.actors.a.living.health.hp,strong.state.actors.a.living.health.hp);assert.equal(covenantProtectionCapacity(regulated.state,a,'spiritual'),583200);
+ const regulated=go(strong.state,a,'regulate','cultivate-covenant');assert.equal(regulated.result.elapsed,2);assert.equal(m(regulated.state).strain,0);assert.equal(regulated.state.actors.a.living.health.hp,strong.state.actors.a.living.health.hp);assert.equal(covenantProtectionCapacity(regulated.state,a,'spiritual'),583200);
  const departed=go(s,b,'depart','cultivate-covenant');assert.equal(covenantProtectionCapacity(departed.state,a,'spiritual'),0);
+ const {covenantNetworkTempo}=await import('./covenant-apex.mjs');
+ assert.equal(covenantNetworkTempo(departed.state,a,8),8);assert.equal(covenantNetworkTempo(s,'c',8),8);
+ const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(covenantNetworkTempo(silent,a,8),8);
+ const utility=structuredClone(s);delete utility.targets.hit.combat;
+ const ordinaryGrant=go(utility,b,'grant','cultivate-covenant');assert.equal(ordinaryGrant.result.elapsed,8);
+ // Three renewed attacks without resetting either combatant, spirit grants,
+ // resource pools or strain. A willing partner still has to act each time.
+ let chain=structuredClone(s);const records=[];
+ for(let j=0;j<3;j++){
+  const hit='chain-'+j,grant='grant-'+j;chain.targets[hit]=structuredClone(s.targets.hit);chain.targets[grant]=t('authorize-network',{subject:'chorus',target:hit});
+  if(j)chain=go(chain,a,'regulate','cultivate-covenant').state;
+  for(const who of [b,'fire']){
+   if(m(chain,who).cru<6){chain.targets['replenish-'+who]=t('resonate',{amount:4});const replenish=go(chain,who,'replenish-'+who,'cultivate-covenant');assert.equal(replenish.result.elapsed,2);chain=replenish.state;}
+   const permission=go(chain,who,grant,'cultivate-covenant');assert.equal(permission.result.elapsed,2);assert.equal(permission.result.covenant.cruDelta,-6);chain=permission.state;
+  }
+  const out=go(chain,a,hit);chain=out.state;assert.equal(out.result.covenant.cruDelta,-756);assert.deepEqual(state(chain).permissions,{});assert.equal(m(chain).strain,18);
+  records.push({elapsed:chain.time-s.time,damage:out.result.combat.damage});
+ }
+ assert.deepEqual(records.map(x=>x.elapsed),[9,20,35]);assert.equal(m(chain).cru,m(s).cru-2268);
+ assert.ok(chain.actors.c.living.health.hp<s.actors.c.living.health.hp);
+ ctx.diagnostic('Sustained jointly authorised contacts '+JSON.stringify(records));
  ctx.diagnostic('Earned Covenant XV cross contact '+JSON.stringify({damage:cast.result.combat.damage,reverse:reply.result.combat.damage,field:strong.result.combat.covenantProtection,elapsed:cast.state.time-s.time}));
 });
