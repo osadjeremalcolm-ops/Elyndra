@@ -123,10 +123,22 @@ export function arcaneTacticalForm(s,a,t){
  if(!p||!m||p.law!==m.law||s.embodiedAscension!==true)return null;
  const form={'raise-release':'release','raise-domain':'domain','raise-world':'world','sustain-spell':'projection'}[p.kind];
  if(!form)return null;
+ // Ordinary learned sustained circuits are also combat preparation, not
+ // only individually shaped projections. A real proven formula is required.
+ if(form==='projection'&&!p.expression&&!m.middle?.personalProjections?.[p.subject]){
+  const spell=s.arcaneSpells[p.subject],law=s.arcaneLaws[m.law],actor=s.actors[a];
+  return !actor.agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)&&m.circle>=7&&m.spells[p.subject]?.proven&&spell?.sustained&&(!spell.manual||actor.knowledge.includes(spell.manual))&&spell.components.some(k=>law.principles[k]?.applications?.some(x=>['heat','move','bodily-enchantment'].includes(x)))?'sustained':null;
+ }
  const records=form==='world'?m.apex?.personalWorlds:form==='release'?m.advanced?.personalReleases:form==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,x=records?.[p.subject];
  if(x)return form;
  if(!p.expression||!p.subject?.startsWith('original-spell-')||!m.spells[p.subject]?.proven||(form==='projection'?(p.expression.mode==='seed'?!seedFormula(p.subject,s.arcaneSpells[p.subject]):p.expression.mode!=='projection'||!s.arcaneSpells[p.subject]?.sustained):!m.advanced?.integrated?.includes(p.subject))||!s.actors[a].knowledge.includes(s.arcaneSpells[p.subject]?.manual)||!s.world?.entities[p.subject]?.links.some(v=>v.kind==='actor'&&v.id===a))return null;
  return form;
+}
+// An attained Soul presence can be restored without repeating advancement.
+// The native resolver retains anchor, locality, dependency and SU checks.
+export function soulTacticalForm(s,a,t){
+ const p=t.soul,m=s.souls?.[a],i=['project-soul','incarnate-soul','split-soul','raise-soul-domain'].indexOf(p?.kind);
+ return s.embodiedAscension===true&&m&&p?.law===m.law&&i>=0&&m.proofs.length>=9+i&&!s.actors[a].agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)?['projection','incarnation','split','domain'][i]:null;
 }
 export function tacticalAdjustment(s,a,g,p,awareness){
  const actor=s.actors[a],n=actor.agency,h=actor.living.health,c=s.targets[g.targetId].combat,traits=n.personality;
@@ -160,9 +172,15 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // still compete with immediate defence and other goals.
    return matched?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
+  const soulForm=soulTacticalForm(s,a,s.targets[g.targetId]);
+  if(threat&&soulForm){
+   if(traits.ambition<=caution)return -100;
+   return 36+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+5*['projection','incarnation','split','domain'].indexOf(soulForm)-Math.floor(hurt/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+  }
   const arcaneForm=arcaneTacticalForm(s,a,s.targets[g.targetId]);
   if(threat&&arcaneForm){
    const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
+   if(arcaneForm==='sustained')return traits.ambition<=caution?-100:30+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(hurt/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
    if(!magical&&traits.ambition<=caution)return -100;
    const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject);
    // Novel expression has an uncertainty cost. Temperament distinguishes
@@ -377,7 +395,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   const d=recoveryDefinition(s,a,t);
   const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
   const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
-  const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>soulWardChannel(s,a,x.kind));
+  const spiritual=local&&(!!soulTacticalForm(s,a,t)||t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>soulWardChannel(s,a,x.kind)));
   const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
   const genesis=s.transmutation?.[a],g=t.transmutation;
   const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);

@@ -125,7 +125,7 @@ import {validateProfessions,prepareProfession,applyProfession,careerView,validat
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
-import {reactiveCombatGoals,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
+import {reactiveCombatGoals,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,soulTacticalForm} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
@@ -483,6 +483,13 @@ function contextualTraining(s,actorId){
   if(arc?.circle>=0&&arc.open.includes('core')){
    offer('arcane','circulate',{effort:10});offer('arcane','stabilize',{effort:10});
    if(arc.circle>=2&&s.arcaneLaws[arc.law].refinementLaw)offer('arcane','form-mana-barrier',{},5);
+   // Restore already learned ordinary sustained circuits in an open fight.
+   // Do not replace a personal projection with a different expression.
+   if(actor.agency?.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))for(const [subject,proof] of Object.entries(arc.spells)){
+    const spell=s.arcaneSpells[subject];if(!proof.proven||!spell?.sustained||arc.middle?.personalProjections?.[subject])continue;
+    const seconds=Math.max(8,spell.seconds),target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'sustain-spell',subject,seconds,dc:8}};
+    if(arcaneTacticalForm(s,actorId,target)&&!prepareArcane(s,{actorId},target).reason)established('arcane','sustain-spell',{subject},seconds);
+   }
    // A personal proven formula should not require a separately scripted
    // academy target to be refined, integrated and expressed. The existing
    // Arcane law still checks complexity, anatomy, time, costs and location.
@@ -608,6 +615,19 @@ function contextualTraining(s,actorId){
   if(soul?.proofs.length){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
+   // Re-establish learned local Soul presences; never make a new stage
+   // trial or an unowned anchor into a tactical shortcut.
+   if(actor.agency?.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+    const law=s.soulLaws[soul.law];
+    for(const [i,kind] of soulPresenceKinds.entries()){
+     if(soul.proofs.length<9+i)continue;
+     const prior=soul.manifestations?.[['projection','incarnation','split','domain'][i]],subjects=i===3?[undefined]:[...new Set([prior?.anchor,...soul.open.filter(k=>k.startsWith('anchor-'))].filter(Boolean))];
+     for(const subject of subjects){
+      const fields={cost:0,su:law.manifestation.costs[i],...(subject?{subject}:{})},target={location:actor.location,progress:0,soul:{law:soul.law,kind,seconds:3,dc:8,...fields}};
+      if(!prepareSoul(s,{actorId},target).reason){established('soul',kind,fields,3);break;}
+     }
+    }
+   }
    for(const vessel of [soul.manifestations?.vessel,soul.manifestations?.parallelVessel])if(vessel?.remaining&&(vessel.embodied||vessel.location===actor.location)&&vessel.until>s.time){
     const fields={subject:vessel.method,cost:0,su:6},target={location:actor.location,progress:0,soul:{law:soul.law,kind:'restore-soul-vessel',seconds:6,dc:8,...fields}};
     if(!prepareSoul(s,{actorId},target).reason)established('soul','restore-soul-vessel',fields,6);
@@ -5131,7 +5151,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const candidates=contextualTraining(s,q.actorId);
   for(const [id,{key,target:t}] of Object.entries(candidates)){
    const p=t[key],d=recoveryDefinition(s,q.actorId,t);
-   if(!d&&!(key==='martial'&&p.kind==='raise-personal-blades'||key==='arcane'&&(p.kind==='form-mana-barrier'||arcaneTacticalForm(s,q.actorId,t))||key==='soul'&&p.kind==='raise-soul-ward'||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
+   if(!d&&!(key==='martial'&&p.kind==='raise-personal-blades'||key==='arcane'&&(p.kind==='form-mana-barrier'||arcaneTacticalForm(s,q.actorId,t))||key==='soul'&&(p.kind==='raise-soul-ward'||soulTacticalForm(s,q.actorId,t))||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
    if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','runic-integrity','SRU','spatial-strain','GCU','metabolic','regulatory-strain','HP','CRU','covenant-strain','sacred-charge','DEU'].includes(d.resource))continue;
    const local={...s,targets:{...s.targets,[id]:t}};
    const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);

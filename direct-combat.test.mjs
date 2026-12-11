@@ -55,9 +55,43 @@ test('directly authored wardwright and escort encounter',ctx=>{
  const a=run(scene(),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='reposition'));
  assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell&&(x.spell!=='ember-net'||x.investment>1)&&x.damage>1969));
  assert.ok(!a.some(x=>x.native==='circulate'),'minor post-cast depletion is not a funding emergency');
+ assert.ok(a.some(x=>x.a==='smith'&&x.native==='sustain-spell'&&x.mana<0),'learned ordinary sustained preparation was not independently selected');
 });
 test('prepared forge-magus and martial escort at contact distance',ctx=>{
  const a=run(scene(1,true),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'));
+});
+
+// A previously developed Soul adept arrives without any active presence.
+// Directly author the attained native record; do not replay past trials.
+test('an independent Soul adept restores an attained presence during a real encounter',async ctx=>{
+ const {candidateSoulLaw,soulView}=await import('./soul.mjs');
+ const {withSoulRefinement}=await import('./soul-refinement.mjs');
+ const {growEndurance,growEmbodiedHealth}=await import('./physical-health.mjs');
+ let s=scene(1,true);
+ s.actors.warden.agency.routine.nextAt=10000;
+ const law='watch-soul',biography='Oryn Fen is an experienced shrine investigator who can project and incarnate his spirit, and has come to challenge the mage over the ownership of a damaged funerary lantern.';
+ const actor={controller:'world',location:'yard',attribute:16,proficiency:4,mana:100,knowledge:['fact-adept','fact-smith'],living:ordinaryHuman('Oryn Fen'),combatCoordinates:{location:'yard',x:3,y:0},agency:{personality:{ambition:90,diligence:83,caution:25,compassion:65,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
+ const inputs={soulLaws:{[law]:withSoulRefinement(candidateSoulLaw(2))},actors:{adept:actor},entities:{adept:{kind:'person',name:'Oryn Fen',summary:biography,links:[{kind:'actor',id:'adept'}]}},facts:{'fact-adept':{entityId:'adept',text:biography,kind:'fact',discovery:'narrative'}},lifecycles:{adept:{ageSeconds:43*31536000}},soulEnroll:{adept:{law,talent:{group:'spirit',disciplines:['soul'],profile:'B'}}},historicalAttainment:{adept:{fact:'fact-adept',native:{soul:{stage:8}}}}};
+ s=check(resolve(s,{requestId:'create-adept',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
+ const before=structuredClone(s),m=s.souls.adept;
+ m.open.push('veil-1');m.proofs.push('projection','incarnation');
+ m.manifestations={trials:['projection','incarnation'],projection:{location:'yard',until:1,anchor:'anchor-1'},incarnation:{location:'yard',until:1,anchor:'anchor-2'}};
+ m.su=soulView(s,'adept').soul.capacity;
+ growEndurance(before,s,'adept');growEmbodiedHealth(before,s,'adept');s.actors.adept.living.health.stamina=s.actors.adept.living.health.maxStamina;
+ s.actors.smith.knowledge.push('fact-adept');validate(s);
+ const opening=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'adept',tempo:'quick',investment:1}});assert.ok(opening.ready,JSON.stringify(opening));
+ s=check(resolveEncounter(s,request(s,'smith',opening.intent,opening.targetId,opening.inputs),'gm')).state;
+ const actions=[];
+ for(let i=0;i<14;i++){
+  if(!s.actors.adept.living.health.hp||!s.actors.smith.living.health.hp)break;
+  const previous=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
+  s=check(o).state;const r=o.result,t=s.targets[r.npcAction?.targetId],id=t?.context?.actorId??['adept','smith'].find(id=>s.actors[id].agency.routine.nextAt!==previous.actors[id].agency.routine.nextAt);
+  actions.push({id,kind:t?.soul?.kind??r.combat?.kind,form:t?.soulAccess?.form,damage:r.combat?.damage,su:s.souls.adept.su-previous.souls.adept.su,time:s.time});
+  assert.equal(s.souls.adept.proofs.length,10);
+ }
+ ctx.diagnostic('Dormant Soul encounter '+JSON.stringify(actions));
+ assert.ok(actions.some(x=>x.id==='adept'&&x.kind==='project-soul'&&x.su<0),'independent learned presence was never restored');
+ assert.ok(actions.some(x=>x.id==='adept'&&x.kind==='strike'&&x.form&&x.su<0),'restored presence was never used');
 });
 
 
