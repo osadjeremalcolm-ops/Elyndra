@@ -1505,3 +1505,41 @@ test('earned personal Soul identity vessels share the same observed hostile prep
  const again=resolveEncounter(stopped.state,restore,'player');assert.deepEqual(again.state,stopped.state);assert.deepEqual(again.result,stopped.result);validate(stopped.state);
  const restored=resolveEncounter(hurt,q(hurt,'restoreVessel'),'player');assert.ok(restored.result.success,JSON.stringify(restored.result));assert.ok(restored.state.souls.a.integrity>hurt.souls.a.integrity);assert.equal(restored.state.souls.a.manifestations.vessel.remaining,0);validate(restored.state);
 });
+
+
+test('current earned Soul Dominion pays amplified direct spiritual delivery, with funded ward and coherence recovery',ctx=>{
+ let initial=setup('F',false,2,null,true);initial.actors.a.attribute=100;
+ let s=higherReady(2,initial);s=step(step(step(s,'veil-1'),'project-soul'),'projection');
+ for(const k of ['incarnate-soul','incarnation','split-soul','multiplicity'])s=step(s,k);
+ s=fill(s);s=step(step(s,'raise-soul-domain'),'dominion');s=fill(step(s,'stabilize'));
+ assert.equal(rank(s),12);
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Soul Dominion';s.souls.b=structuredClone(s.souls.a);
+ const strike=investment=>({location:'yard',progress:0,context:{actorId:'a',description:'Paid local domain contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:6,form:'domain'},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'spiritual',scaling:'native',repeatable:true,...(investment?{investment}:{})}});
+ s.targets.hitPeer=strike();s.targets.heavyPeer=strike(2);s.targets.wardPeer=t('raise-soul-ward',{su:10,seconds:2});validate(s);
+ const quote=view(s,'a','player').combatOptions.find(x=>x.targetId==='hitPeer');
+ assert.equal(quote.expenditure.find(x=>x.resource==='SU').amount,36);assert.equal(quote.funding.uses,Math.floor(s.souls.a.su/36));
+ const hit=act(s,'hitPeer','attempt'),heavy=act(s,'heavyPeer','attempt');
+ assert.equal(hit.result.status,'committed');assert.equal(heavy.result.status,'committed');
+ assert.equal(hit.result.success,true);assert.equal(heavy.result.success,true);
+ assert.equal(hit.result.soulUse.suDelta,-36);assert.equal(heavy.result.soulUse.suDelta,-72);
+ assert.equal(hit.result.combat.impact.output,quote.delivery.amount);
+ assert.ok(hit.result.combat.damage>0);assert.ok(heavy.result.combat.damage>hit.result.combat.damage);
+ assert.ok(hit.state.souls.b.coherence<s.souls.b.coherence);
+ assert.equal(hit.state.actors.b.living.health.hp,s.actors.b.living.health.hp-hit.result.combat.damage);
+ const stabilised=resolve(hit.state,{...q(hit.state,'stabilize'),actorId:'b'},'defender');
+ assert.equal(stabilised.result.status,'committed');assert.equal(stabilised.result.success,true);
+ assert.ok(stabilised.state.souls.b.coherence>hit.state.souls.b.coherence);
+ assert.equal(stabilised.state.actors.b.living.health.hp,hit.state.actors.b.living.health.hp);
+ assert.equal(stabilised.state.souls.b.su,hit.state.souls.b.su-2);
+ const ward=resolve(s,{...q(s,'wardPeer'),actorId:'b'},'defender');assert.equal(ward.result.status,'committed');assert.ok(ward.result.success);
+ const defended=act(ward.state,'hitPeer','attempt');assert.equal(defended.result.status,'committed');
+ assert.ok(defended.result.combat.spiritualWard.absorbed>0);assert.ok(defended.result.combat.damage<hit.result.combat.damage);
+ assert.equal(ward.state.souls.b.su-defended.state.souls.b.su,defended.result.combat.spiritualWard.suSpent);
+ const scarce=structuredClone(s);scarce.souls.a.su=36;validate(scarce);
+ const req=q(scarce,'hitPeer','attempt'),last=resolve(scarce,req,'player');
+ assert.equal(last.result.status,'committed');assert.equal(last.state.souls.a.su,0);
+ assert.equal(act(last.state,'hitPeer','attempt').result.reason,'soul-units');
+ assert.deepEqual(resolve(last.state,req,'player'),last);
+ for(const state of [hit.state,heavy.state,stabilised.state,defended.state,last.state])validate(state);
+ ctx.diagnostic('Current Soul Dominion delivery '+JSON.stringify({normal:hit.result.combat.damage,heavy:heavy.result.combat.damage,coherenceRecovered:stabilised.state.souls.b.coherence-hit.state.souls.b.coherence,wardSpent:defended.result.combat.spiritualWard.suSpent}));
+});
