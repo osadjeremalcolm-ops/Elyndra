@@ -1272,6 +1272,24 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
      assert.deepEqual(settled.state.souls.d,both.souls.d);
      assert.equal(settled.state.souls.a.su,both.souls.a.su-24);
      assert.equal(settled.worldTurnsUsed,2);assert.deepEqual(resolveEncounter(settled.state,request,'player'),{state:settled.state,result:settled.result});validate(settled.state);
+     // Run the actual same committed exchange through both gameplay
+     // transports. Its two defensive turns exhaust the ordinary one-turn
+     // follow-up budget; neither defender acts a second time.
+     const {lockedGameplayOperation,prepareGameplay,reconcileGameplay}=await import('./gameplay.mjs');
+     const host=lockedGameplayOperation(both,request,'player',{worldTurns:1});
+     assert.equal(host.result.status,'committed',JSON.stringify(host.result));
+     assert.equal(host.result.action.elapsed,2);
+     const mechanical=structuredClone(host.state);delete mechanical.history[request.requestId].result.gameplaySpan;
+     assert.deepEqual(mechanical,settled.state);
+     const window=host.result.action.windows.find(x=>x.kind==='combat-exchange');
+     assert.ok(window?.rows.some(x=>x.label==='b'));assert.ok(window?.rows.some(x=>x.label==='c'));
+     const prepared=prepareGameplay({text:JSON.stringify(both),revision:'opening'},request,'player',{worldTurns:1});
+     assert.equal(prepared.kind,'write');assert.deepEqual(JSON.parse(prepared.after),JSON.parse(JSON.stringify(host.state)));
+     const committed={text:prepared.after,revision:'settled'};
+     assert.deepEqual(reconcileGameplay(committed,request,'player',{worldTurns:1}),host.result);
+     assert.equal(prepareGameplay(committed,request,'player',{worldTurns:1}).kind,'result');
+     assert.deepEqual(lockedGameplayOperation(host.state,request,'player',{worldTurns:1}),host);
+
     }
     // An unlearned application cannot expose another recipient.
     assert.deepEqual(chorusEchoRecipients(duel,'a','b',expression.id,'unknown-application',2),[]);
