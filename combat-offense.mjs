@@ -4,7 +4,7 @@ import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
-import {arcaneAscension} from './arcane-refinement.mjs';
+import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
@@ -205,7 +205,11 @@ export function nativeOffense(s,a,t,plans={}){
  // Scale the paid native output once, independently from bodily delivery.
  // Geographical actions retain their existing geography-specific owner.
  if(system==='martial'&&refined&&!t.martialUse?.scope)bonus*=BigInt(martialAscensionMultiplier(s,s.martial[a]));
- if(system==='arcane'&&refined)bonus*=BigInt(arcaneAscension(s,s.arcaneLaws[s.arcane[a].law],s.arcane[a]));
+ if(system==='arcane'&&refined){
+  const flow=arcaneAscension(s,s.arcaneLaws[s.arcane[a].law],s.arcane[a]);
+  bonus*=BigInt(flow);
+  if(own(plans.arcaneUse,'formulaCost'))bonus=bonus*BigInt(arcaneFocusPercent(flow,Number(investment)))/100n;
+ }
  if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
  if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
  if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));

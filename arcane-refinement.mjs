@@ -24,6 +24,12 @@ export function arcaneDischargeFactor(flow){
  const depth=Math.max(0,flow-16);
  return 1+Math.floor(depth*depth/128);
 }
+// Mastered advanced circuits focus a funded concentrated discharge instead
+// of simply repeating a formula. Price the additional conduction explicitly;
+// nominal spell throughput and complexity limits are still checked separately.
+export function arcaneFocusPercent(flow,investment){
+ return 100+Math.floor(Math.max(0,flow-48)*Math.max(0,investment-1)*100/48);
+}
 // Reprice personal wards in the same native energy economy as discharge;
 // interception remains a separate, finite, channel-specific structure.
 export function arcaneWardEfficiency(flow){return Math.max(1,Math.floor(wardFlowEfficiency(flow)/arcaneDischargeFactor(flow)));}

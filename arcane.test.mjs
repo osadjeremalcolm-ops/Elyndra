@@ -642,9 +642,12 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.equal(quote.funding.uses,Math.floor(initialMana/5610));
  const normal=act(economy,'apexA','attempt'),heavy=act(economy,'apexHeavy','attempt');
  assert.equal(normal.result.status,'committed');assert.equal(heavy.result.status,'committed');
- assert.equal(normal.result.manaDelta,-5610);assert.equal(heavy.result.manaDelta,-16830);
+ assert.equal(normal.result.manaDelta,-5610);assert.equal(heavy.result.manaDelta,-50490);
  assert.equal(normal.result.combat.impact.output,quote.delivery.amount);
  assert.ok(heavy.result.combat.damage>normal.result.combat.damage);
+ const heavyQuote=view(economy,'a','player').combatOptions.find(x=>x.targetId==='apexHeavy');
+ assert.equal(heavyQuote.expenditure.find(x=>x.resource==='mana').amount,50490);assert.equal(heavyQuote.delivery.amount,heavy.result.combat.impact.output);
+ const unfunded=structuredClone(economy);unfunded.actors.a.mana=50489;validate(unfunded);assert.equal(act(unfunded,'apexHeavy','attempt').result.reason,'resource');
  const low=structuredClone(economy);low.actors.a.mana=5610;validate(low);
  const lastRequest=q(low,'apexA','attempt'),last=resolve(low,lastRequest,'player');
  assert.equal(last.result.status,'committed');assert.equal(last.state.actors.a.mana,0);
@@ -1146,7 +1149,7 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
  // Keep the previous moderation bound on the underlying linear anatomy,
  // while explicitly testing the added candidate mature living tolerance.
  const baseHealth=x=>100+25*(x.force-1);
- for(const x of curve)assert.equal(x.hp,100+Math.floor((baseHealth(x)-100)*Math.max(1,Math.sqrt(x.force/16))));
+ for(const x of curve)assert.equal(x.hp,100+Math.floor((baseHealth(x)-100)*Math.max(1,Math.min(32,Math.sqrt(x.force/16)))));
  assert.ok(curve[1].hp>30000);assert.ok(baseHealth(curve[3])<12*baseHealth(curve[1]));
  ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
 });

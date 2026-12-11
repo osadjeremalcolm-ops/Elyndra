@@ -211,7 +211,7 @@ export function growEmbodiedHealth(before,after,id){
  // threshold the same body's deeper architecture extends living tolerance
  // subquadratically; this is shared HP, not a second ward or reserve.
  const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
-  const scale=embodiedScale(s,id,system,depth),growth=s.embodiedAscension===true?Math.max(1,Math.sqrt(scale/16)):1;
+  const scale=embodiedScale(s,id,system,depth),growth=s.embodiedAscension===true?Math.max(1,Math.min(32,Math.sqrt(scale/16))):1;
   return Math.floor(25*(scale-1)*growth);
  }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);

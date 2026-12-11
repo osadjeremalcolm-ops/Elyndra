@@ -447,7 +447,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  const drainedBreakthrough=structuredClone(s);drainedBreakthrough.martial.a.vital=0;assert.equal(available(drainedBreakthrough),undefined);
  const request=q(s,option.targetId),earned=resolve(s,request,'player');assert.equal(earned.result.status,'committed',JSON.stringify(earned.result));assert.equal(earned.result.success,true);assert.equal(rank(earned.state),24);assert.equal(earned.state.martial.a.vital,s.martial.a.vital-apex.primordial.cost);assert.deepEqual(resolve(earned.state,request,'player'),earned);validate(earned.state);s=step(earned.state,'fill');
  assert.equal(currentRulesReason(s),null);assert.equal(currentRulesReason(mage),null);
- assert.equal(s.martial.a.open.length,576);assert.ok(s.actors.a.living.health.maxHp>mage.actors.a.living.health.maxHp);
+ assert.equal(s.martial.a.open.length,576);assert.equal(s.actors.a.living.health.maxHp,52428215);assert.ok(s.actors.a.living.health.maxHp>mage.actors.a.living.health.maxHp);
  // Use the actual earned anatomy for a second, isolated Martial peer.
  // Equal elapsed attack and recovery intervals must not erase every wound.
  {
@@ -491,6 +491,20 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  validate(s);assert.equal(view(s,'a','player').martial.realm.number,24);assert.equal(view(s,'b','defender').arcane.circle.number,20);
  const mageStrike=state=>resolve(state,{...q(state,'mageStrike','attempt'),actorId:'b'},'defender');
  const raw=mageStrike(s);assert.equal(raw.result.status,'committed',JSON.stringify(raw.result));assert.equal(raw.result.success,true);assert.ok(raw.result.combat.damage>0);
+ // Compare independently paid threefold applications from the same earned
+ // opening. Stronger Arcane focus must exceed an equal recovery interval.
+ {
+  const trial=structuredClone(s);trial.targets.bodyStrike.combat.investment=3;trial.targets.mageStrike.combat.investment=3;
+  trial.targets.recoverBody=target('a',{kind:'recover',repeatable:true},{});validate(trial);
+  const body=act(trial,'bodyStrike','attempt'),spell=mageStrike(trial);
+  assert.equal(body.result.status,'committed');assert.equal(spell.result.status,'committed');
+  assert.ok(body.result.success&&spell.result.success);
+  assert.equal(body.result.combat.damage,1934728);assert.equal(spell.result.combat.damage,1956961);assert.equal(body.result.techniqueUse.vitalDelta,-297);assert.equal(spell.result.manaDelta,-50490);
+  const recovered=act(spell.state,'recoverBody','attempt');assert.equal(recovered.result.status,'committed');assert.equal(recovered.result.elapsed,5);assert.equal(recovered.result.combat.hpGain,655352);
+  assert.ok(recovered.state.actors.a.living.health.hp<trial.actors.a.living.health.hp);
+  for(const state of [body.state,spell.state,recovered.state])validate(state);
+  ctx.diagnostic('Cross-native concentrated delivery '+JSON.stringify({martial:body.result.combat.damage,arcane:spell.result.combat.damage,recovery:recovered.result.combat.hpGain,paidMana:-spell.result.manaDelta}));
+ }
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'intercept','attempt').result.reason,'vital-force');
  const tired=structuredClone(s);tired.actors.a.living.health.stamina=0;assert.equal(act(tired,'intercept','attempt').result.reason,'stamina');
  const ward=act(s,'intercept','attempt');assert.equal(ward.result.status,'committed',JSON.stringify(ward.result));assert.equal(ward.result.success,true);assert.equal(ward.state.martial.a.vital,s.martial.a.vital-99);assert.ok(ward.result.staminaDelta<0);

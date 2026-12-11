@@ -1,3 +1,4 @@
+import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 // Explicit authored intensity options extend a prepared native transaction.
 import {mcRealm} from './martial-mc01.mjs';
 import {supremeArcaneLimits,supremeSpellComplexity} from './arcane-identity.mjs';
@@ -50,7 +51,15 @@ export function prepareInvestment(s,q,t,plans){
   // do not revert to conventional Circle anatomy for a combat action.
   const limits=supremeArcaneLimits(s,a,l,m),effective=supremeSpellComplexity(s,a,l,m,spell,complexity);
   if(nominal*BigInt(f)>BigInt(limits.throughput)||effective*f>limits.control*2)return bad;
-  return gate(plans.arcaneUse,own(plans.arcaneUse,'formulaCost')?['cost','formulaCost']:['cost'],4,x=>s.actors[a].mana>=x.cost,'resource');
+  const p=plans.arcaneUse,focus=own(p,'formulaCost')&&['strike','area','guard'].includes(t.combat.kind)?arcaneFocusPercent(arcaneAscension(s,l,m),f):100;
+  if(focus>100){
+   const values=change(p,['cost','formulaCost']);if(!values)return {reason:'overflow'};
+   const cost=(BigInt(values.cost)*BigInt(focus)+99n)/100n;
+   if(cost>max)return {reason:'overflow'};
+   if(BigInt(s.actors[a].mana)<cost)return {reason:'resource'};
+   Object.assign(p,values,{cost:Number(cost)});return {factor:f,system:sys};
+  }
+  return gate(p,own(p,'formulaCost')?['cost','formulaCost']:['cost'],4,x=>s.actors[a].mana>=x.cost,'resource');
  }
  if(sys==='soul'){
   const m=s.souls[a],p=plans.soulAccess;if(p.consume||!directSoul(t))return bad;
