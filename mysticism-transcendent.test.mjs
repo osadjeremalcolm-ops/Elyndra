@@ -2,11 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 const a='a',g='god',b='b',site='shrine';
-function setup(profile='F'){const actor=(location,knowledge=[])=>({location,mana:1000,knowledge,living:{health:{hp:10,maxHp:10,injuries:[]}}});const s={time:0,rng:1234,actors:{a:actor('temple',['shrine-fact']),god:actor('heaven',['shrine-fact']),b:actor('temple'),other:actor('heaven')},targets:{},divinities:{god:{dp:7}},world:{facts:{'shrine-fact':{kind:'fact',entityId:site}}}};registerMysticism(s,{mysticismLaws:{my:withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw()))))},mysticismSites:{[site]:{law:'my',patron:g,location:'temple',fact:'shrine-fact'}},mysticismEnroll:{a:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile}}}});validateMysticism(s);return s;}
+import {withMysticismIdentity as currentMysticismIdentity} from './mysticism-identity.mjs';
+import {withMysticismRefinement as currentMysticismRefinement} from './mysticism-refinement.mjs';
+import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
+function setup(profile='F',current=false){const actor=(location,knowledge=[])=>({location,mana:current?1000000:1000,knowledge,living:{health:current?{hp:100,maxHp:100,stamina:100,maxStamina:100,injuries:[]}:{hp:10,maxHp:10,injuries:[]}}});const s={...(current?{embodiedAscension:true}:{}),time:0,rng:1234,actors:{a:actor('temple',['shrine-fact']),god:actor('heaven',['shrine-fact']),b:actor('temple'),other:actor('heaven')},targets:{},divinities:{god:{dp:7}},world:{facts:{'shrine-fact':{kind:'fact',entityId:site}}}};let law=withTranscendentMysticism(withApexMysticism(withAdvancedMysticism(withMiddleMysticism(candidateMysticismLaw()))));if(current)law=currentMysticismRefinement(currentMysticismIdentity(law));registerMysticism(s,{mysticismLaws:{my:law},mysticismSites:{[site]:{law:'my',patron:g,location:'temple',fact:'shrine-fact'}},mysticismEnroll:{a:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile},...(current?{focus:'vessel'}:{})}}});validateMysticism(s);return s;}
 const t=(kind,extra={},location='temple')=>({location,progress:0,mysticism:{law:'my',kind,seconds:3,dc:12,...(kind==='assess'?{}:{site}),...extra}});
 const petition=(purpose,beneficiary)=>t('petition',{purpose,...(beneficiary?{beneficiary}:{})});const answer=(kind='answer')=>t(kind,{subject:a},'heaven');
 const plan=(s,x,who=a)=>prepareMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},x);
-function act(s,x,who=a,success=true){validateMysticismTarget(s,x);const p=plan(s,x,who);assert.equal(p.reason,undefined,JSON.stringify({x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p,success);validateMysticism(s);return r;}
+function act(s,x,who=a,success=true){validateMysticismTarget(s,x);const p=plan(s,x,who);assert.equal(p.reason,undefined,JSON.stringify({x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);const before=s.embodiedAscension?structuredClone(s):null;s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyMysticism(s,{actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p,success);if(before){growEmbodiedHealth(before,s,who);growEndurance(before,s,who);}validateMysticism(s);return r;}
 const m=s=>s.mysticism.a,grade=s=>m(s).proofs.length,approve=(s,purpose,beneficiary)=>{act(s,petition(purpose,beneficiary));act(s,answer(),g);};
 function consecrate(s){approve(s,'communion');act(s,t('commune'));act(s,t('consecrate'));return s;}
 function charge(s){while(m(s).charge<12)act(s,t('prepare-rite',{amount:3}));}
@@ -55,3 +58,50 @@ test('failed theophany consumes all committed support without ascension or progr
 test('theophany requires two remaining domain uses and live remote peer at delivery',()=>{const {s,x}=theophany();act(s,respond('theophany','seal-theophany','heaven'),g);m(s).domain.remaining=1;assert.ok(plan(s,x).reason);m(s).domain.remaining=2;s.actors.b.location='temple';assert.ok(plan(s,x).reason);s.actors.b.location='hill';s.actors.b.living.health.hp=0;assert.ok(plan(s,x).reason);});
 test('source generation, link revocation, consent expiry and patron death invalidate offers',()=>{const s=peer(sixteen()),x=concord(s);act(s,respond(),b);m(s).sanctum.revoked=true;assert.ok(plan(s,x).reason);m(s).sanctum.revoked=false;s.time=m(s).concordOffer.until;assert.ok(plan(s,x).reason);s.time--;m(s).domain.until++;assert.ok(plan(s,x).reason);m(s).domain.until--;s.actors.god.living.health.hp=0;assert.ok(plan(s,x).reason);});
 test('private offers are visible only to partner, source and required patron; forged proofs rejected',()=>{const {s}=theophany();assert.equal(mysticismView(s,b).incomingConcords[0].source,a);assert.equal(mysticismView(s,g).incomingConcords[0].mode,'theophany');assert.equal(mysticismView(s,'other').incomingConcords,undefined);assert.equal(mysticismView(s,a).mysticism.concordOffer.status,'accepted');m(s).concord.mission='bogus';assert.throws(()=>validateMysticism(s),/invalid Mysticism actor/);});
+
+
+test('current earned Divine Theophany conducts paid sacred contact and preserves finite linked-domain protection',async ctx=>{
+ const {nativeOffense}=await import('./combat-offense.mjs');
+ const {prepareInvestment}=await import('./combat-investment.mjs');
+ const {protectSacredExposure,sacredProtectionCapacity}=await import('./mysticism-apex.mjs');
+ const {intrinsicDurability,applyIntrinsicDurability}=await import('./native-durability.mjs');
+ const s=setup('SS',true),rite18=(purpose,kind)=>{fill(s);approve(s,purpose);act(s,t(kind));};
+ consecrate(s);rite18('benediction','benediction');fill(s);approve(s,'intercession',b);act(s,t('offer-intercession'));act(s,t('accept-intercession'),b);
+ rite18('vessel','form-vessel');rite18('manifestation','manifest');const leg=mission(s);authorise(s);act(s,leg);rite18('sanctification','sanctify');
+ const heal=healMission(s);fill(s);approveMission(s,'miracle','heal');offer(s);accept(s);act(s,heal);rite18('domain','establish-domain');
+ const mandate=mission(s,'mandate','mandate');fill(s);approveMission(s,'mandate','mandate');act(s,mandate);
+ s.actors.manager=structuredClone(s.actors.b);s.organisations={church:{roles:{steward:{permissions:['treasury']},guest:{permissions:[]}},members:{manager:{role:'steward'}}}};s.economy={balances:{church:100,a:0}};
+ const service=healMission(s,'ministry','service');fill(s);approveMission(s,'ministry','service');offer(s,'service');accept(s,'service');act(s,t('approve-ministry',{mission:'service'}),'manager');act(s,service);
+ const restoration=restoreMission(s);fill(s);approveMission(s,'restoration','restore');offerRestoration(s);acceptRestoration(s);act(s,restoration);rite18('incarnation','incarnate');
+ const sovereign=mission(s,'sovereign','sovereign');fill(s);approveMission(s,'sovereignty','sovereign');act(s,sovereign);renewDomain(s);
+ const link=destination(s);s.actors.b.knowledge.push('other-shrine-fact');fill(s);approveMission(s,'sanctum','link');act(s,link);
+ s.actors.b.knowledge.push('shrine-fact');registerMysticism(s,{mysticismEnroll:{b:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile:'F'},focus:'vessel'}}});
+ act(s,petition('communion'),b);act(s,t('answer',{subject:b},'heaven'),g);act(s,t('commune'),b);act(s,t('consecrate'),b);for(let j=0;j<4;j++)act(s,t('prepare-rite',{amount:3}),b);s.actors.b.location='hill';
+ for(const mode of ['concord','theophany']){const x=concord(s,mode);act(s,respond(mode),b);if(mode==='theophany')act(s,respond(mode,'seal-theophany','heaven'),g);act(s,x);}
+ assert.equal(grade(s),18);assert.equal(s.actors.a.living.health.maxHp,5760467);assert.equal(mysticismView(s,a).mysticism.charge.capacity,51840);
+ const contact=(mode,investment=1)=>({...use,context:{...use.context,dc:1},mysticismUse:{...use.mysticismUse,mode},combat:{kind:'strike',opponent:b,damage:1,damageKind:'spiritual',scaling:'native',...(investment>1?{investment}:{})}});
+ const full=state=>{while(m(state).charge<mysticismView(state,a).mysticism.charge.capacity)act(state,t('prepare-rite',{amount:3}));};
+ const applyContact=(state,x,key,investment=1)=>{const q={actorId:a,targetId:key},p=prepareMysticism(state,q,x);assert.ok(!p.reason,JSON.stringify(p));const plans={mysticism:p};if(investment>1){assert.equal(prepareInvestment(state,q,x,plans).factor,investment);plans.investment=investment;}const damage=nativeOffense(state,a,x,plans).potentialDamage;const start=m(state).charge,uses=m(state).domain.remaining;state.time+=p.action.seconds;state.actors.a.mana-=p.action.cost;const receipt=applyMysticism(state,q,p,true);validateMysticism(state);assert.equal(start-m(state).charge,p.charge);return {damage,charge:p.charge,uses:uses-m(state).domain.remaining,receipt};};
+ const domain=structuredClone(s);full(domain);domain.targets.hit=contact('domain',3);
+ const scarce=structuredClone(domain);m(scarce).charge=1139;const quote=plan(scarce,scarce.targets.hit);assert.equal(prepareInvestment(scarce,{actorId:a},scarce.targets.hit,{mysticism:quote}).reason,'mysticism-charge');
+ const ordinary=structuredClone(domain);ordinary.targets.hit=contact('domain');const first=applyContact(ordinary,ordinary.targets.hit,'hit');
+ const strong=applyContact(domain,domain.targets.hit,'hit',3);
+ assert.deepEqual([first.damage,first.charge,first.uses],[597241,380,1]);
+ assert.deepEqual([strong.damage,strong.charge,strong.uses],[1764361,1140,3]);
+ const utility={...contact('domain')};delete utility.combat;assert.equal(plan(domain,utility).charge,0);
+ const exceptional=structuredClone(s);full(exceptional);const x=exceptional.targets.hit=contact('theophany');
+ while(exceptional.mysticism.b.charge<6)act(exceptional,t('prepare-rite',{site:'other-shrine',amount:3},'hill'),b);
+ assert.equal(plan(exceptional,x).reason,'mysticism-capability');
+ approveMission(exceptional,'theophany','hit');act(exceptional,t('offer-concord',{mission:'hit',partner:b}));assert.equal(plan(exceptional,x).reason,'mysticism-capability');
+ const peerBefore=exceptional.mysticism.b.charge;act(exceptional,respond('hit'),b);assert.equal(exceptional.mysticism.b.charge,peerBefore-6);assert.equal(plan(exceptional,x).reason,'mysticism-capability');
+ const patronBefore=exceptional.actors.god.mana;act(exceptional,respond('hit','seal-theophany','heaven'),g);assert.equal(exceptional.actors.god.mana,patronBefore-4);
+ const sealed=applyContact(exceptional,x,'hit');assert.deepEqual([sealed.damage,sealed.charge,sealed.uses],[2084161,684,2]);assert.equal(plan(exceptional,x).reason,'mysticism-capability');assert.equal(exceptional.divinities.god.dp,7);
+ const ward=structuredClone(s),scene={location:'temple',combatImpact:true},incoming=damage=>({onSuccess:{damage,damageKind:'spiritual'}}),uses=m(ward).domain.remaining,charge=m(ward).charge;
+ assert.equal(sacredProtectionCapacity(ward,a,'spiritual'),1212000);
+ const weak=protectSacredExposure(ward,a,scene,incoming(1),true);assert.equal(weak.report,undefined);assert.equal(m(ward).domain.remaining,uses);
+ const defended=protectSacredExposure(ward,a,scene,incoming(2000000),true);assert.equal(defended.report.absorbed,1212000);assert.equal(m(ward).domain.remaining,uses-1);assert.equal(m(ward).charge,charge);
+ assert.equal(applyIntrinsicDurability(ward,a,scene,defended.plan,true).plan.onSuccess.damage,2000000-1212000-intrinsicDurability(ward,a).spiritual);
+ const revoked=structuredClone(s);m(revoked).sanctum.revoked=true;assert.equal(sacredProtectionCapacity(revoked,a,'spiritual'),12000);
+ const committed=structuredClone(s);assert.equal(protectSacredExposure(committed,a,{...scene,committedContactSacredUses:m(committed).domain.remaining},incoming(2000000),true).report,undefined);
+ validateMysticism(ward);ctx.diagnostic(JSON.stringify({ordinary:first.damage,concentrated:strong.damage,theophany:sealed.damage,ward:defended.report.absorbed}));
+});

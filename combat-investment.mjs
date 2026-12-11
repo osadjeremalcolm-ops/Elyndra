@@ -105,11 +105,11 @@ export function prepareInvestment(s,q,t,plans){
   const p=plans.mysticism,source=p.source??a,m=s.mysticism[source],fields=sacredFields[t.mysticismUse.mode];
   // An accessible public field allows ordinary use, not appropriation of
   // multiple prepaid uses. Only its actual owner can amplify a discharge.
-  if(source!==a||!m||!fields||p.charge!==0&&!p.radiance||f>Math.min(4,1+Math.floor(m.proofs.length/5)))return bad;
+  if(source!==a||!m||!fields||p.charge!==0&&!p.radiance&&!p.sacredDischarge||f>Math.min(4,1+Math.floor(m.proofs.length/5)))return bad;
   if(fields.some(k=>!m[k]||m[k].remaining<f))return {reason:'mysticism-uses'};
   // A portable radiance is an exact already approved expression, but
   // every amplified contact must also fund its current sacred charge.
-  if(p.radiance){const charge=mult(p.charge,f);if(charge===null)return {reason:'overflow'};if(m.charge<charge)return {reason:'mysticism-charge'};p.charge=charge;}
+  if(p.radiance||p.sacredDischarge){const charge=mult(p.charge,f);if(charge===null)return {reason:'overflow'};if(m.charge<charge)return {reason:'mysticism-charge'};p.charge=charge;}
   p.combatUses=f;return {factor:f,system:sys};
  }
  if(sys==='godhood'){
