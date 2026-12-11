@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
+import {prepareRunicUse} from './runic.mjs';
+import {nativeOffense} from './combat-offense.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 function earnRunicV(){
@@ -63,6 +65,41 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  // Expanded pattern already spent ordinary warm use before the link.
  const routed=apex('route');assert.deepEqual(routed.runicCultivation.path,chain);assert.equal(sum(chain),beforeRoute);chain.forEach((id,i)=>assert.equal(artifacts()[id].integrity,integrity[i]-1));advance(11);
  order(12);step('charge-4');const array=use('array');assert.equal(array.runeUse.charges.length,2);advance(12);
+ // Exercise the actual earned coordinated array in a disposable combat
+ // branch. Ordinary routed charge is not a second activated inscription.
+ {
+  let duel=structuredClone(h.state);duel.actors.a.attribute=1000;
+  const original=duel.targets[ap+'array'],make=(site,array=false)=>({...structuredClone(original),progress:0,context:{...original.context,dc:1,uses:1},runicUse:{site,application:'warm',...(array?{array:true}:{})},combat:{kind:'strike',damageKind:'magical',scaling:'native',opponent:recipient,damage:10}});
+  duel.targets.arrayContact=make(expanded,true);
+  const output=(state,target)=>{
+   const plan=prepareRunicUse(state,{actorId:'a'},target);assert.ok(!plan.reason,JSON.stringify(plan));
+   const result=nativeOffense(state,'a',target,{runicUse:plan});assert.ok(!result.reason);return result.potentialDamage;
+  };
+  for(let i=0;i<6;i++)duel.targets['donorWear-'+i]={...structuredClone(original),progress:0,context:{...original.context,dc:1,uses:1},runicUse:{site:donor,application:'warm'}};
+  validate(duel);
+  const before=output(duel,duel.targets.arrayContact),primary=output(duel,make(expanded)),secondary=output(duel,make(donor));
+  assert.ok(before>primary&&before>secondary);
+  const request=(state,targetId)=>({requestId:'array-calibration-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'attempt',targetId});
+  const req=request(duel,'arrayContact'),hit=resolve(duel,req,'player');
+  assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.success,true);
+  assert.equal(hit.result.combat.impact.output,before);assert.equal(hit.result.elapsed,2);
+  assert.equal(hit.result.runeUse.charges.length,2);
+  for(const debit of hit.result.runeUse.charges){
+   assert.equal(hit.state.runicArtifacts[debit.site].charge,duel.runicArtifacts[debit.site].charge+debit.chargeDelta);
+   assert.equal(hit.state.runicArtifacts[debit.site].integrity,duel.runicArtifacts[debit.site].integrity+debit.integrityDelta);
+  }
+  validate(hit.state);assert.deepEqual(resolve(hit.state,req,'player'),hit);
+  const primaryOpening=structuredClone(duel.runicArtifacts[expanded]),donorOpening=structuredClone(duel.runicArtifacts[donor]);
+  for(let i=0;i<6;i++){
+   const r=resolve(duel,request(duel,'donorWear-'+i),'player');
+   assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);duel=r.state;
+  }
+  validate(duel);assert.deepEqual(duel.runicArtifacts[expanded],primaryOpening);
+  assert.ok(duel.runicArtifacts[donor].integrity<donorOpening.integrity);
+  const worn=output(duel,duel.targets.arrayContact);
+  assert.ok(worn<before&&worn>primary,'array contribution follows actual secondary wear');
+  ctx.diagnostic('Earned Runic XII array combat '+JSON.stringify({primary,secondary,array:before,worn,charges:hit.result.runeUse.charges}));
+ }
  order(13);apex('commission');order(13);
  const oldCharge=artifacts()[expanded].charge,npcMana=h.state.actors[recipient].mana,operated=h.npc(recipient);
  assert.equal(operated.npcAction.targetId,ap+'operate');assert.equal(h.state.actors[recipient].mana,npcMana);assert.ok(artifacts()[expanded].charge<oldCharge);assert.ok(artifacts()[expanded].apex.construct);advance(13);

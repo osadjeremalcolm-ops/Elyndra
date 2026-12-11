@@ -111,12 +111,27 @@ export function nativeOffense(s,a,t,plans={}){
   const nominal=n(Math.max(1,base))*n(scale);
   const paid=p.apex?p.costs.reduce((v,x)=>v+n(x.charge),0n):n(p.cost)+n(p.charge)+n(p.donorCharge??0)+n(p.latticeSupply?.charge??0);
   if(paid<=0n)return bad;
-  const energy=nominal*investment>paid?nominal*investment:paid;
+  // A coordinated array activates each inscription, unlike a network that
+  // merely routes stored energy into the receiving inscription. Secondary
+  // glyphs must conduct their own paid charge at their own material and
+  // design strength; the primary cannot amplify every donor as its own.
+  const array=s.embodiedAscension===true&&l.refinementLaw&&p.apex&&u.array;
+  const primaryPaid=array?n(p.costs.find(x=>x.site===u.site)?.charge??0):paid;
+  const energy=nominal*investment>primaryPaid?nominal*investment:primaryPaid;
   const material=l.materials[pattern.material],core=l.cores[pattern.core];
   const delivery=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
   // Wear reduces delivery, but remains paid and validated by the existing artifact owner.
   const condition=50n+50n*n(artifact.integrity)/n(material.durability);
   bonus=(energy*delivery*condition/10000n+2n*n(Math.max(0,p.modifier)))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
+  if(array)for(const debit of p.costs){
+   if(debit.site===u.site)continue;
+   const member=s.runicArtifacts[debit.site],design=s.runicPatterns[s.runicSites[debit.site].pattern],law=s.runicLaws[design.law];
+   const glyphs=design.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(k=>k.kind==='root').length;
+   const material=law.materials[design.material],core=law.cores[design.core];
+   const conduction=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
+   const integrity=50n+50n*n(member.integrity)/n(material.durability);
+   bonus+=n(debit.charge)*conduction*integrity/10000n*BigInt(runicArtifactAscension(s,law,design,member));
+  }
  }else if(system==='dimensional'){
   const u=t.dimensionalUse,p=plans.dimensional,m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
   if(!m||!l||!p||p.kind!==u.application||!positive(p.sru)||!m.anchors.includes(u.anchor)||!m.integrity)return bad;

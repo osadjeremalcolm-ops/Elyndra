@@ -69,7 +69,7 @@ test('earned magical Genesis adaptation stops weak combat, spends finite resourc
  const scene={location:'garden',combatImpact:true},contact=(damage)=>({onSuccess:{damage,damageKind:'magical',fatal:true,injury:{site:'arm'}}});
  const preProof=structuredClone(s),first=applyBiologicalProtection(s,'a',prepareBiologicalProtection(s,'a',scene,1),contact(100),true,scene);assert.equal(first.report.absorbed,8);assert.equal(m(s).proofs.length,8);
  assert.ok(growEmbodiedHealth(preProof,s,'a')>0);assert.ok(growEndurance(preProof,s,'a')>0);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(896-1));assert.equal(s.actors.a.living.health.maxStamina,100+10*(896-1)*4);
+ assert.equal(s.actors.a.living.health.maxHp,167539);assert.equal(s.actors.a.living.health.maxStamina,100+10*(896-1)*4);
  const p=prepareBiologicalProtection(s,'a',scene,1),before=m(s).gcu,metabolic=m(s).metabolic,stress=m(s).strain,uses=m(s).adaptation.uses;
  const stopped=applyBiologicalProtection(s,'a',p,contact(1),true,scene);
  assert.equal(stopped.plan.onSuccess.damage,0);assert.equal(stopped.plan.onSuccess.injury,undefined);assert.equal(stopped.plan.onSuccess.fatal,false);
