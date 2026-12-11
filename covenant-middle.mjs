@@ -34,7 +34,9 @@ export function validGuardianUse(s,t){
  const p=t.covenantUse,x=p?.guardian,b=s.covenantPacts?.[p?.pact],l=s.covenantLaws?.[p?.law];
  return s.embodiedAscension===true&&!!l?.refinementLaw&&['cooperative','projection'].includes(p.mode)&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel','enduring'])&&(!own(x,'enduring')||x.enduring===true)&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&only(t.context,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'])&&Array.isArray(t.context.successFacts)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
 }
-const guardianLimit=(s,a,l,m)=>12*covenantAscension(s,l,m);
+// Jointly funded guardians conduct protection through the practitioner's
+// attained pact-link architecture, not an assumed second spirit attack.
+const guardianLimit=(s,a,l,m)=>12*covenantAscension(s,l,m)*(rank(m)>=7?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='link').length/12):1);
 const enduringGuardian=(s,a,l,m)=>rank(m)>=7&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience');
 function guardianEligible(s,a,l,m,c,t){
  const p=t.covenantUse;

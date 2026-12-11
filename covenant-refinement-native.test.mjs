@@ -126,3 +126,42 @@ test('G01 earned remote Covenant projection drafts an exact separately funded sp
  const prior=m(s).cru,used=host(s,rq(s,'a',preview.applicationId));assert.ok(used.r.combat.damage>0);assert.equal(used.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(used.state.covenant[b],s.covenant[b]);assert.deepEqual(used.state.covenant.a.proofs,s.covenant.a.proofs);
  ctx.diagnostic(JSON.stringify({output:used.r.combat.offense.potentialDamage,damage:used.r.combat.damage,cru:prior-m(used.state).cru,spiritCRU:before-m(s,b).cru}));
 });
+
+
+test('current earned harmonic coordination guardian preserves prepaid protection against intrinsic-only contacts',async ctx=>{
+ const {currentFixture,resolve,validate}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const native=setup('F',true,3600,true);harmonyReady(native);
+ const openOnce=k=>{if(!m(native).open.includes(k))open(native,k);};
+ for(let j=1;j<=36;j++){openOnce('channel-'+j);openOnce('node-'+j);openOnce('link-'+j);}
+ for(let j=9;j<=12;j++)openOnce('facet-'+j);
+ refill(native);refill(native,b);
+ for(const [kind,who] of [['offer-pact',a],['accept-pact',b],['seal-pact',a],['contribute-resonance',b],['contribute-resonance',a]])act(native,p(kind,'pact2'),who);
+ act(native,use2);for(let j=2;j<=5;j++)openOnce('chamber-'+j);learn(native,'specificity');refill(native);refill(native,b);
+ act(native,p('propose-amendment','pact2'));act(native,p('accept-amendment','pact2'),b);act(native,p('seal-amendment','pact2'));learn(native,'coordination');refill(native);refill(native,b);
+ native.targets.first={...structuredClone(use2),covenantUse:{...use2.covenantUse,mode:'cooperative'}};
+ act(native,t('authorize-technique',{subject:'pact2',target:'first'}),b);act(native,native.targets.first);refill(native);refill(native,b);
+ assert.equal(v(native).grade.number,7);
+ let s={...currentFixture('covenant-calibration'),...native,revision:0,history:{},targets:{}};s.world.gm='gm';
+ for(const [id,x] of Object.entries(s.actors)){delete x.agency;x.controller=id===a?'player':'spirit-controller';x.attribute=1000;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
+ for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={name:id,summary:'Known local participant',links:[],revision:0,...e};
+ for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:id,discovery:'narrative',revision:0};
+ s.actors.challenger={controller:'challenger',location:'grove',mana:1000,attribute:1000,proficiency:0,knowledge:[],living:ordinaryHuman('Challenger')};
+ s.targets.guard={...structuredClone(use2),context:{...use2.context,description:'Form a guardian'},covenantUse:{...use2.covenantUse,mode:'cooperative',guardian:{name:'Wind shield',appearance:'A spiral of air',channel:'spiritual'}}};
+ s.targets.authGuard=t('authorize-technique',{subject:'pact2',target:'guard'});
+ validate(s);
+ const run=(state,who,targetId,intent='attempt')=>{
+  const req={requestId:'cv-cal-'+state.revision+'-'+targetId,campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,actorId:who,targetId,intent};
+  const r=resolve(state,req,state.actors[who].controller);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.deepEqual(resolve(r.state,req,state.actors[who].controller),r);return r;
+ };
+ const grant=run(s,b,'authGuard','cultivate-covenant');assert.equal(m(s,b).cru-m(grant.state,b).cru,10);
+ const paid=run(grant.state,a,'guard');assert.equal(m(grant.state).cru-m(paid.state).cru,18);
+ s=paid.state;const g=s.covenantPacts.pact2.state.guardian,resistance=intrinsicDurability(s,a).spiritual;assert.equal(g.capacity,576);assert.equal(g.remaining,1);assert.equal(resistance,429);
+ const strike=damage=>({location:'grove',progress:0,context:{actorId:'challenger',description:'Test contact',seconds:4,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:a,damage,damageKind:'spiritual'}});
+ s.targets.weak=strike(Math.floor(resistance/2));s.targets.strong=strike(resistance+1200);validate(s);
+ const weak=run(s,'challenger','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(weak.state.covenantPacts.pact2.state.guardian.remaining,1);
+ const strong=run(weak.state,'challenger','strong');assert.equal(strong.result.combat.damage,624);assert.equal(strong.result.combat.covenantProtection.absorbed,576);assert.equal(strong.state.covenantPacts.pact2.state.guardian.remaining,0);
+ assert.equal(m(strong.state).cru,m(s).cru);assert.deepEqual(m(strong.state,b),m(s,b));
+ ctx.diagnostic(JSON.stringify({guardian:g.capacity,resistance,damage:strong.result.combat.damage,spiritCost:10,practitionerCost:18}));
+});
