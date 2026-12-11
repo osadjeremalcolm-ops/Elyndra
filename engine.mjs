@@ -3379,7 +3379,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  publishHouseVacancies(n,s.revision);
  n.history[q.requestId]={fingerprint,result};
- return {state:n,result,...(exchange?{worldTurnsUsed:1}:{})};
+ return {state:n,result,...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs
 // and local personal practice targets. No rank input, future
