@@ -796,7 +796,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  assert.equal(n.revision,scarce.revision+2);assert.equal(out.result.manaDelta,-cost);
  for(const id of ['a','b']){
   assert.ok(n.actors[id].mana>=0&&n.actors[id].mana<=20);assert.equal(n.arcane[id].architecture[trait],2);assert.equal(n.arcane[id].circle,20);assert.ok(n.actors[id].living.health.hp>0);
-  const absorbed=scarce.arcane[id].barrier.remaining-n.arcane[id].barrier.remaining;assert.equal(cost+20-n.actors[id].mana,cost+2*absorbed);assert.ok(absorbed<=10);
+  const absorbed=scarce.arcane[id].barrier.remaining-n.arcane[id].barrier.remaining;assert.equal(cost+20-n.actors[id].mana,cost+Math.ceil(2*absorbed/801));assert.ok(absorbed<=8010);
  }
  assert.equal(n.actors.a.living.health.hp,scarce.actors.a.living.health.hp-ex.reaction.damage);
  assert.equal(n.actors.b.living.health.hp,scarce.actors.b.living.health.hp-out.result.combat.damage);
@@ -828,17 +828,17 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
    contact.b={kind:reaction.kind,mode:reaction.mode,hit:reply.combat.hit,damage:reply.combat.damage??0,roll:reply.roll,total:reply.total,dc:reply.dc};
    responses.push({kind:reaction.kind,mode:reaction.mode,simultaneous:!!exchange.simultaneous});
    const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
-   assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+2*spent);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+Math.ceil(2*spent/801));
   }else{
    const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
-   assert.equal(s.actors.b.mana-r.state.actors.b.mana,2*spent);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,Math.ceil(2*spent/801));
    responses.push({kind:'none'});
   }
   assert.ok(r.state.time>s.time&&r.state.time<=s.time+5);
   if(!exchange?.interrupted){assert.equal(r.state.time,s.time+5);assert.equal(r.result.manaDelta,-cost);}
   const spent=s.arcane.a.barrier.remaining-r.state.arcane.a.barrier.remaining;assert.ok(spent>=0);
-  assert.equal(reaction?.ownManaDelta??0,-2*spent||0);
-  assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+2*spent);
+  assert.equal(reaction?.ownManaDelta??0,-Math.ceil(2*spent/801)||0);
+  assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+Math.ceil(2*spent/801));
   for(const [id,attacker] of [['a','b'],['b','a']])assert.equal(s.actors[id].living.health.hp-r.state.actors[id].living.health.hp,contact[attacker]?.damage??0);
   contact.remaining={a:{hp:r.state.actors.a.living.health.hp,mana:r.state.actors.a.mana,barrier:r.state.arcane.a.barrier.remaining,stability:r.state.arcane.a.stability},b:{hp:r.state.actors.b.living.health.hp,mana:r.state.actors.b.mana,barrier:r.state.arcane.b.barrier.remaining,stability:r.state.arcane.b.stability}};
   contacts.push(contact);

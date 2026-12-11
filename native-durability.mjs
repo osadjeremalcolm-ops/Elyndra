@@ -164,6 +164,22 @@ export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null){
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);
  return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,absorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
 }
+// Native flow converts owned energy into ward interception. Intact advanced
+// architectures can conduct much more contact energy per native unit; the
+// low-flow curve remains unchanged. Round payment upward and funding down.
+export function wardFlowEfficiency(flow){
+ const depth=Math.max(0,flow-16);
+ return 1+Math.floor(depth*depth/8);
+}
+export function wardFundedCapacity(available,efficiency){
+ const capacity=BigInt(Math.max(0,available))*BigInt(efficiency)/2n;
+ return Number(capacity>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):capacity);
+}
+export function wardEnergyCost(absorbed,efficiency,rate=2){
+ const d=BigInt(efficiency);
+ return Number((BigInt(absorbed)*BigInt(rate)+d-1n)/d);
+}
+
 // High-grade paid wards can fully intercept sufficiently weak channel-matched
 // output. Use remaining funded capacity, not total theoretical capacity.
 export function fundedInterception(damage,percent,funded,advanced){

@@ -1,4 +1,4 @@
-import {fundedInterception,applyIntrinsicDurability} from './native-durability.mjs';
+import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 // SC-01 optional endurance law. Soul units, coherence and identity remain different resources.
 import {recordResonanceAbsorption} from './soul-expressions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
@@ -46,9 +46,10 @@ export function applySpiritualWard(s,a,t,plan,success,g){const m=s.souls?.[a],l=
  // An intact reserve cannot substitute for damaged spiritual control.
  // Only the portion actually intercepted is charged; recovery of coherence
  // or native identity restores capability without refilling the reserve.
- const funded=Math.floor(Math.max(0,m.su-(t.committedContactSU??0))/2);
+ const efficiency=t.combatImpact===true?wardFlowEfficiency(soulAscension(s,l,m)):1;
+ const funded=wardFundedCapacity(m.su-(t.committedContactSU??0),efficiency);
  const controllable=s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(funded)*BigInt(Math.min(100,m.coherence,m.integrity,m.consciousness))/100n):funded;
- const percent=wardStrength(m,g??adaptation(s,a)),absorbed=Math.min(residual,fundedInterception(e.damage,percent,controllable,t.combatImpact===true&&rank(m)>=9));if(absorbed<=0)return {plan};m.su-=absorbed*2;const resonance=recordResonanceAbsorption(s,a,m,l,absorbed);return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,suSpent:absorbed*2,remaining:m.su,...(resonance?{resonanceStored:resonance}:{})}};}
+ const percent=wardStrength(m,g??adaptation(s,a)),absorbed=Math.min(residual,fundedInterception(e.damage,percent,controllable,t.combatImpact===true&&rank(m)>=9));if(absorbed<=0)return {plan};const spent=wardEnergyCost(absorbed,efficiency);m.su-=spent;const resonance=recordResonanceAbsorption(s,a,m,l,absorbed);return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,suSpent:spent,remaining:m.su,...(resonance?{resonanceStored:resonance}:{})}};}
 export function soulRefinementView(l,m,time,g,adaptationGrade=g){return l.refinementLaw?{enduranceRefinement:{reserveRankFactor:tiers(rank(m)),coherenceRankFactor:coherenceTier(rank(m)),...(m.assessed?{reservePotentialPercent:profile(g)[0],coherencePotentialPercent:profile(adaptationGrade)[1],wardPercent:wardStrength(m,adaptationGrade)}:{}),...(m.ward?{wardUntil:m.ward.until,wardActive:wardActive(m,time)}:{})}}:{};}
 
 // Applied insight advances existing study benchmarks, never identity integrity or a transformation.

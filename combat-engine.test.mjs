@@ -1716,3 +1716,25 @@ test('shared spatial combat funding counts the selected marker, never parallel u
  const pressure=ownedCostPressure(s,'a',p);p.dimensional.spatialExchange.id='far';assert.equal(fundingCeiling(s,'a',p).uses,6);assert.ok(ownedCostPressure(s,'a',p)<pressure);
  s.dimensional.a.parallelSpatialMark.remaining=0;assert.equal(fundingCeiling(s,'a',p).uses,0);
 });
+
+
+test('advanced native wards convert only available energy and preserve committed contact funding',async()=>{
+ const {wardFlowEfficiency,wardFundedCapacity,wardEnergyCost}=await import('./native-durability.mjs');
+ const {applyManaBarrier}=await import('./arcane-refinement.mjs'),{applySpiritualWard}=await import('./soul-refinement.mjs');
+ assert.equal(wardFlowEfficiency(16),1);assert.equal(wardFlowEfficiency(96),801);assert.equal(wardFlowEfficiency(84),579);
+ assert.equal(wardFundedCapacity(20,801),8010);assert.equal(wardEnergyCost(8010,801),20);assert.equal(wardEnergyCost(1,801),1);
+ const ac=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),m=ac.arcane.a,l=ac.arcaneLaws.l;
+ ac.embodiedAscension=true;ac.time=0;ac.actors.a.location='yard';ac.actors.a.mana=120;ac.actors.a.living.health.injuries=[];
+ Object.assign(m,{circle:20,stability:100,open:['core'],architecture:{},barrier:{until:300,remaining:422400}});l.stability=100;
+ const hit={onSuccess:{damage:10000000,damageKind:'magical'}},scene={location:'yard',combatImpact:true,committedContactMana:100};
+ const r=applyManaBarrier(ac,'a',scene,hit,true);
+ assert.equal(r.report.absorbed,8010);assert.equal(r.report.manaSpent,20);assert.equal(ac.actors.a.mana,100);assert.equal(m.barrier.remaining,414390);
+ assert.equal(applyManaBarrier(ac,'a',scene,hit,true).report,undefined);
+ const sp=deliveryFixture('souls','soulLaws',soulHeritage(true)),sm=sp.souls.a;
+ sp.embodiedAscension=true;sp.time=0;sp.actors.a.location='yard';sp.actors.a.living.health.injuries=[];
+ Object.assign(sm,{proofs:Array(18).fill('proof'),su:200,coherence:100,integrity:100,consciousness:100,ward:{until:300}});
+ const spirit={onSuccess:{damage:10000000,damageKind:'spiritual'}};
+ const soul=applySpiritualWard(sp,'a',{combatImpact:true,committedContactSU:100},spirit,true);
+ assert.equal(soul.report.absorbed,28950);assert.equal(soul.report.suSpent,100);assert.equal(sm.su,100);
+ assert.equal(applySpiritualWard(sp,'a',{combatImpact:true,committedContactSU:100},spirit,true).report,undefined);
+});
