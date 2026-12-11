@@ -147,7 +147,7 @@ test('current earned harmonic coordination guardian preserves prepaid protection
  for(const [id,x] of Object.entries(s.actors)){delete x.agency;x.controller=id===a?'player':'spirit-controller';x.attribute=1000;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
  for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={name:id,summary:'Known local participant',links:[],revision:0,...e};
  for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:id,discovery:'narrative',revision:0};
- s.actors.challenger={controller:'challenger',location:'grove',mana:1000,attribute:1000,proficiency:0,knowledge:[],living:ordinaryHuman('Challenger')};
+ s.actors.challenger={controller:'challenger',location:'grove',mana:1000,attribute:2000,proficiency:0,knowledge:[],living:ordinaryHuman('Challenger')};
  s.targets.guard={...structuredClone(use2),context:{...use2.context,description:'Form a guardian'},covenantUse:{...use2.covenantUse,mode:'cooperative',guardian:{name:'Wind shield',appearance:'A spiral of air',channel:'spiritual'}}};
  s.targets.authGuard=t('authorize-technique',{subject:'pact2',target:'guard'});
  validate(s);
