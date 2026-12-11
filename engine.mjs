@@ -2451,7 +2451,7 @@ function nativeCombatChoices(s,a,awareness){
 // site-specific technique. Earned physiological healing uses the health owner; no mana or native reserve recovery.
 function contextualBreathing(s,a){
  const actor=s.actors[a],h=actor.living?.health,recovery=activeRecovery(s,a);
- if(!h?.hp||!recovery&&(!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina)&&!naturalRecovery(s,a,10))return null;
+ if(!h?.hp||!recovery&&(!Object.hasOwn(h,'stamina')||h.stamina>=h.maxStamina)&&!naturalRecovery(s,a,10,true))return null;
  // An independently fighting actor can recover only for the remaining
  // physical opening, rather than always losing ten seconds to a rest.
  // Ordinary stamina restoration and explicit player breathing are unchanged.
@@ -5213,7 +5213,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // it is not reserved for a moment when every other action is impossible.
  // The normal ranking, local feasibility and reaction window still apply.
  if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&
-    (Number.isSafeInteger(a.living.health.stamina)&&a.living.health.stamina<=Math.floor(a.living.health.maxStamina/4)||naturalRecovery(s,q.actorId,10)>0)){
+    (Number.isSafeInteger(a.living.health.stamina)&&a.living.health.stamina<=Math.floor(a.living.health.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0)){
   const x=contextualBreathing(s,q.actorId);
   if(x){
    const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
@@ -5293,7 +5293,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const options=threat?[{stance:'brace'},{stance:'evade'},...nativeOptions]:[];
   // A contextual strike establishes the same recovery as an authored one.
   // Let a living combatant catch its breath without a bespoke recovery site.
-  if(activeRecovery(s,q.actorId)||threat&&(Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4)||naturalRecovery(s,q.actorId,10)>0))options.push({breathing:true});
+  if(activeRecovery(s,q.actorId)||threat&&(Number.isSafeInteger(h?.stamina)&&h.stamina<=Math.floor(h.maxStamina/4)||naturalRecovery(s,q.actorId,10,true)>0))options.push({breathing:true});
 
   // Only the recipient of a live surrender may accept it, and never
   // through a hidden private identity or a transfer of equipment ownership.

@@ -465,7 +465,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(activeControl(s,a)&&c.kind!=='recover')return {reason:'combat-held'};
  if(c.kind==='recover'){
   const h=s.actors[a].living.health,staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,Math.floor(seconds/2),s.embodiedAscension===true):0;
-  const hpGain=naturalRecovery(s,a,seconds);
+  const hpGain=naturalRecovery(s,a,seconds,true);
   return activeRecovery(s,a)||staminaGain||hpGain?{kind:'recover',...(staminaGain?{staminaGain}:{}),...(hpGain?{hpGain}:{})}:{reason:'combat-recovery-unneeded'};
  }
  const recovering=activeRecovery(s,a);

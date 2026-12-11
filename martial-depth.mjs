@@ -1,3 +1,4 @@
+import {martialAscensionMultiplier} from './martial-mc01.mjs';
 import {scopeContains,scopeLeaves,terrainCondition,worldAnnihilated} from './world-scope.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {appliedTechniqueBenefit} from './martial-mastery.mjs';
@@ -151,7 +152,7 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
   else if(c?.redirect||!bladeApplication(s,q.actorId,u.technique,u.application)||!b||b.technique!==u.technique||b.location!==s.actors[q.actorId].location||b.until-s.time<t.context.seconds+(guard?30:0)||b.remaining<bladeUses||(!guard&&c?.kind!=='strike')||guard&&(!v.bladeDevelopment||u.application!=='projection'||c.mode!=='counter'||c.against!=='kinetic')||(!guard&&(c.reach??2)>(u.application==='intent'?15:projected?10:2))||c.weapon||c.investment||u.scope)return {reason:'personal-blades-inactive'};
  }
  const apex=apexUse(s,q.actorId,s.martialLaws[m.law],m,u,t.context.seconds);if(apex.reason)return apex;
- const mastery=appliedTechniqueBenefit(s,q.actorId,u);const cost=Math.max(1,Math.ceil(architectureTechniqueCost(s.martialLaws[m.law],m,u.application,x.vitalCost*(bladeUses>1&&!x.bladeConcept?.shared?10:1))*(100-mastery.discount)/100));if(m.vital<cost)return {reason:'vital-force'};// Proven application benefits from actual motor coordination, without buying proof or force.
+ const mastery=appliedTechniqueBenefit(s,q.actorId,u);const baseCost=Math.max(1,Math.ceil(architectureTechniqueCost(s.martialLaws[m.law],m,u.application,x.vitalCost*(bladeUses>1&&!x.bladeConcept?.shared?10:1))*(100-mastery.discount)/100));const direct=!x.personalBlade&&!u.scope&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&['heavenly','sovereignty','worldborne','primordial'].includes(u.application);const flow=martialAscensionMultiplier(s,m),factor=direct?1+Math.floor(Math.max(0,flow-64)/2):1,cost=baseCost*factor;if(!Number.isSafeInteger(cost))return {reason:'overflow'};if(m.vital<cost)return {reason:'vital-force'};// Proven application benefits from actual motor coordination, without buying proof or force.
  const aptitude=aptitudeGrade(s,q.actorId,{kind:'study-technique'});const precision={F:0,E:0,D:1,C:2,B:3,A:5,S:8,SS:12}[aptitude]??0;
  const l=s.martialLaws[m.law],inherited=l.aptitudes||l.refinementLaw?martialTraitBonuses(s,q.actorId,l,{kind:'study-technique'}).control:0;
  const presence=!x.personalBlade&&!u.scope&&['strike','area','guard'].includes(t.combat?.kind)?bladeManifestationPresence(s,q.actorId,t.context.seconds):null;

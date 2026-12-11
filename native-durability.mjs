@@ -339,7 +339,7 @@ export function embodiedCapability(s,a){
 // native reserves and the optional mortal stamina reservoir. Only the new
 // campaign rule uses these candidate rates; no rewrite of historical saves.
 // Longevity is an expected biological span, not a death deadline.
-export function embodiedVitality(s,a){
+export function embodiedVitality(s,a,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
  // The Phoenix constitution has natural recuperation even while latent.
@@ -384,6 +384,18 @@ export function embodiedVitality(s,a){
   // multiplying HP/force curve. The strongest path supplies living recovery.
   // Rest and combat recovery share this rate; strikes never heal implicitly.
   rate+=90*Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))/24);
+  // An ordinary mature Martial body cannot repair its entire expanded HP
+  // tolerance in one combat breath. Quiet recuperation retains the resting
+  // rate; active recovery is limited by the attained body's repair throughput.
+  // Completed restorative architecture and Phoenix marrow remain exceptional.
+  if(inCombat&&system==='martial'){
+   const scale=embodiedScale(s,a,system,depth),m=s.martial?.[a],l=s.martialLaws?.[m?.law];
+   const repair=expressed(s,a,'martial-v1').some(x=>{
+    const law=l?.traits?.[x.id]?.architecture?.repair;
+    return !!law&&(m.architecture?.[x.id]??0)>=law.stage;
+   });
+   if(scale>=576&&!phoenix)rate=Math.min(rate,Math.max(1,Math.floor(360000*(repair?4:2)*scale/h.maxHp)));
+  }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
  }

@@ -222,10 +222,10 @@ export function growEmbodiedHealth(before,after,id){
 }
 // The same earned resting physiology applies to an actual deliberate
 // recovery interval, not every combat turn. No free structural wound cure.
-export function naturalRecovery(s,a,seconds){
+export function naturalRecovery(s,a,seconds,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(!h?.hp||!uint(seconds)||!seconds||deceased(s,a)||actor.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===a&&x.combatHold.until>s.time))return 0;
- const rate=embodiedVitality(s,a).recoveryPerHour;
+ const rate=embodiedVitality(s,a,inCombat).recoveryPerHour;
  const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
