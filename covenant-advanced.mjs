@@ -1,3 +1,4 @@
+import {covenantAscension} from './covenant-refinement.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {remoteCovenantNetwork} from './covenant-identity.mjs';
 // Advanced native Covenant: self-owned spirit transformations and consent-based networks.
@@ -55,7 +56,12 @@ export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const until=Math.min(...n.pacts.map(j=>pact(s,j).state.until),end+120);if(until<end+target.context.seconds)return bad;return spend(6,2,{networkId:key,permit:{j,target:p.target,until,source:t.location},action:{...plan.action,cost:3}});}
  if(k==='channel-harmony'&&p.mode==='network'){if(a!==n.owner||!gate(12)||typeof q.targetId!=='string'||s.targets[q.targetId]!==t||t.context.uses!==1||t.location!==n.location||!active(s,n,end)||x.uses===MAX||!n.pacts.every(j=>{const z=x.permissions[j];return z?.target===q.targetId&&z.until>=end&&z.source===s.actors[pact(s,j).spirit].location&&(remoteCovenantNetwork(s,a)||local(s,a,pact(s,j).spirit));}))return bad;
  const interference=Object.entries(s.covenantNetworks??{}).filter(([k,z])=>k!==key&&z.location===n.location&&active(s,z,end)&&s.actors[z.owner].location===n.location&&members(s,z).every(b=>s.actors[b].location===n.location)).length;
- return spend(28,9,{networkId:key,networkUse:true,proof:r===11?'integration':null,modifier:plan.modifier+12,action:{...plan.action,dc:plan.action.dc+2*Math.min(6,interference)}});}
+ // An earned sovereign nexus channels higher paid output through its
+ // completed links. The permissions still bind the exact target; no
+ // spirit reserve is silently debited or reused.
+ const mature=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&r>=13&&m.sovereignScope&&m.integration===key&&covenantAscension(s,l,m)>44;
+ const factor=mature?1+Math.floor((covenantAscension(s,l,m)-44)**2/256):1;
+ return spend(28*factor,mature?6:9,{networkId:key,networkUse:true,proof:r===11?'integration':null,modifier:plan.modifier+12,action:{...plan.action,dc:plan.action.dc+2*Math.min(6,interference)}});}
  return bad;
 }
 export function consumeAdvancedPermission(s,p){if(p.networkUse)s.covenantNetworks[p.networkId].state.permissions={};}
