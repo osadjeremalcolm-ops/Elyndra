@@ -29,7 +29,7 @@ function earnRunicV(){
  return h;
 }
 
-test('Runic practitioner earns Orders VI–XVI using actual repair, accepted transfer, routed charge, delegated construct, realm relay and unified authority',ctx=>{
+test('Runic practitioner earns Orders VI–XVI using actual repair, accepted transfer, routed charge, delegated construct, realm relay and unified authority',async ctx=>{
  const h=earnRunicV(),m=()=>h.state.runic.a,l=h.state.runicLaws['foundation-runic'],p='continental-runic-',ap='runic-apex-',coreId='continental-inscription-core',recipient='guild-artificers-leader';
  const rest=n=>{for(let i=0;h.state.actors.a.mana<n&&i<5;i++)h.step('rest','mana-rest-'+h.state.actors.a.location);assert.ok(h.state.actors.a.mana>=n,'ordinary recovery funds the paid action');};
  const step=k=>{rest(90);return h.step('cultivate-runic',p+k);},cast=k=>h.step('attempt',p+k);
@@ -118,5 +118,51 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  const pat='continental-runic-unified-pattern';while(m().patterns[pat]<l.mastery)apex('practice-unified');
  apex('build-unified');apex('charge-unified');use('prove-unified');apex('link-unified');apex('authority-unified');
  const final=use('unified'),finalSite='continental-runic-apex-unified';assert.equal(final.runeUse.charges.length,2);assert.ok(artifacts()[finalSite].apex.unified);advance(16);
- assert.equal(m().order,16);ctx.diagnostic('Native Order XVI comparison '+JSON.stringify({route:routed.runicCultivation,array:array.runeUse,construct:operated.runeUse,relay:relay.runeUse,authority:authority.runeUse,unified:final.runeUse}));
+ assert.equal(m().order,16);
+ assert.equal(h.state.actors.a.living.health.maxHp,2289386);
+ // Real fresh funding and authority for the completed design, after the
+ // advancement action has allowed the original finite authority to expire.
+ apex('charge-unified');apex('authority-unified');
+ {
+  const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+  let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
+  const s=structuredClone(h.state),loc=s.actors.a.location,site=finalSite,donor=s.runicArtifacts[site].donor;
+  for(const [id,e] of Object.entries(mage.world.entities))if(!s.world.entities[id])s.world.entities[id]={...e,revision:0};
+  for(const [id,f] of Object.entries(mage.world.facts))if(!s.world.facts[id])s.world.facts[id]={...f,revision:0};
+  Object.assign(s.arcaneLaws,mage.arcaneLaws);Object.assign(s.arcaneSpells,mage.arcaneSpells);
+  s.actors.mage={...structuredClone(mage.actors.a),controller:'defender',attribute:1000,location:loc};s.arcane.mage=structuredClone(mage.arcane.a);
+  for(const id of ['a','mage'])s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;
+  s.actors.a.attribute=1000;
+  const source=s.targets[ap+'unified'],make=u=>({...structuredClone(source),progress:0,context:{...source.context,dc:1,uses:1},runicUse:u,combat:{kind:'strike',opponent:'mage',damage:1,damageKind:'magical',scaling:'native'}});
+  s.targets.direct16=make({site,application:'warm'});s.targets.unified16=make(source.runicUse);
+  s.targets.guard16={...make(source.runicUse),combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native'}};
+  s.targets.reply16={location:loc,progress:0,context:{actorId:'mage',description:'Paid native arcane attack',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',investment:3},arcaneUse:{spell:'spell-20',application:'heat'}};
+  validate(s);
+  const req=(n,id,who)=>({requestId:'runic16-cross-'+n.revision+'-'+id,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,intent:'attempt',targetId:id});
+  const go=(n,id,who='a')=>{const q=req(n,id,who),r=resolve(n,q,n.actors[who].controller);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.deepEqual(resolve(r.state,q,n.actors[who].controller),r);return r;};
+  // Isolate delivered output, not comparative accuracy or an asserted win.
+  const attack=structuredClone(s);attack.actors.a.attribute=2000;
+  const direct=go(attack,'direct16'),unified=go(attack,'unified16');
+  assert.ok(direct.result.combat.damage>0);
+  assert.ok(unified.result.combat.damage>1000000&&unified.result.combat.damage>direct.result.combat.damage);
+  assert.equal(unified.result.runeUse.charges.length,2);
+  for(const debit of unified.result.runeUse.charges){
+   assert.equal(unified.state.runicArtifacts[debit.site].charge,s.runicArtifacts[debit.site].charge+debit.chargeDelta);
+   assert.equal(unified.state.runicArtifacts[debit.site].integrity,s.runicArtifacts[debit.site].integrity+debit.integrityDelta);
+  }
+  const defend=structuredClone(s);defend.actors.mage.attribute=2000;
+  const reply=go(defend,'reply16','mage'),ward=go(defend,'guard16'),guarded=go(ward.state,'reply16','mage');
+  assert.ok(reply.result.combat.damage>1000000);
+  assert.ok(reply.state.actors.a.living.health.hp>0);
+  assert.ok(guarded.result.combat.counter.absorbed>0);
+  assert.ok(guarded.result.combat.damage<reply.result.combat.damage);
+  assert.ok(guarded.state.actors.a.living.health.hp>0);
+  assert.equal(guarded.state.actors.a.combatGuard,undefined);
+  assert.deepEqual(guarded.state.runicArtifacts[site],ward.state.runicArtifacts[site]);
+  assert.deepEqual(guarded.state.runicArtifacts[donor],ward.state.runicArtifacts[donor]);
+  const dry=structuredClone(attack);dry.runicArtifacts[site].charge=0;validate(dry);
+  assert.equal(resolve(dry,req(dry,'unified16','a'),'player').result.reason,'runic-capability');
+  ctx.diagnostic('Earned Order XVI cross contact '+JSON.stringify({hp:s.actors.a.living.health.maxHp,direct:direct.result.combat.damage,unified:unified.result.combat.damage,reply:reply.result.combat.damage,guarded:guarded.result.combat.damage,charge:unified.result.runeUse.charges}));
+ }
+ ctx.diagnostic('Native Order XVI comparison '+JSON.stringify({route:routed.runicCultivation,array:array.runeUse,construct:operated.runeUse,relay:relay.runeUse,authority:authority.runeUse,unified:final.runeUse}));
 });
