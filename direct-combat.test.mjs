@@ -15,12 +15,12 @@ import {isCombatFundingFailure} from './combat-endurance.mjs';
 // histories. No training replay, copied progression or live campaign edits.
 const request=(s,a,intent,targetId,inputs)=>({requestId:'scene-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent,targetId,...(inputs?{inputs}:{})});
 const check=o=>{assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);return o;};
-function scene(distance=8,prepared=false,circle=10){
+function scene(distance=8,prepared=false,circle=10,realm=11){
  let s=currentFixture('stonebridge');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
  const actor=(name,attribute,proficiency,personality,x,knowledge)=>({controller:'world',location:'yard',attribute,proficiency,mana:100,knowledge,living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality,relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
  const al=withArcaneRefinement(candidateArcaneLaw(3)),m=martialProductionFoundation();
- const lineage=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge'];
- const arcaneSpells=Object.fromEntries(Array.from({length:10},(_,i)=>['forge-'+(i+1),{law:'bridge-arcane',name:['Cinder Needle','Lantern Ray','Threaded Flame','Warding Cinder','Glassfire Weave','Lantern Furnace','Dawnfire Lattice','Furnace Sentinel','Sunlit Crucible','Crown of Coals'][i],components:lineage.slice(0,i+2),seconds:2,...(i===7?{sustained:true}:{})}]));
+ const lineage=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold'];
+ const arcaneSpells=Object.fromEntries(Array.from({length:Math.max(10,circle)},(_,i)=>['forge-'+(i+1),{law:'bridge-arcane',name:['Cinder Needle','Lantern Ray','Threaded Flame','Warding Cinder','Glassfire Weave','Lantern Furnace','Dawnfire Lattice','Furnace Sentinel','Sunlit Crucible','Crown of Coals','Tempered Sunfire','Threefold Forge','Crucible of the Dawn'][i],components:lineage.slice(0,i+2),seconds:2,...(i===7?{sustained:true}:{})}]));
  arcaneSpells['ember-net']={law:'bridge-arcane',name:'Ember Net',components:['flame','lance','shape','extend'],seconds:2};
  arcaneSpells['forge-body']={law:'bridge-arcane',name:'Forgeheart Mantle',components:['vigor','lance','persist'],seconds:2,sustained:true};
  const martialTechniques={...m.martialTechniques,'river-fist':{law:martialWorldLaw,name:'River-Reversing Fist',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:36,vitalCost:8,modifier:8,applications:['punch','strike']},'reed-step':{law:martialWorldLaw,name:'Wind Through Reeds',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:30,vitalCost:5,modifier:6,applications:['reinforce']},'stone-kick':{law:martialWorldLaw,name:'Stonebreak Heel',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:60,vitalCost:14,modifier:12,applications:['kick']}};
@@ -28,8 +28,8 @@ function scene(distance=8,prepared=false,circle=10){
  const facts=Object.fromEntries(Object.keys(entities).map(k=>['fact-'+k,{entityId:k,text:entities[k].summary,kind:'fact',discovery:'narrative'}]));
  const actors={smith:actor('Maera Flint',15,4,{ambition:83,diligence:85,caution:45,compassion:45,sociability:40},0,Object.keys(facts)),warden:actor('Joren Vale',16,4,{ambition:78,diligence:75,caution:43,compassion:60,sociability:48},distance,Object.keys(facts))};
  s=check(resolve(s,{requestId:'laws',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{...m,martialTechniques,arcaneLaws:{'bridge-arcane':al},arcaneSpells}},'gm')).state;
- const targets=distance>1?{'close-bridge':{location:'yard',progress:0,context:{actorId:'warden',description:'Advance along the open bridge deck',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:distance,y:0},to:{x:1,y:0},requires:['movement'],repeatable:true}}}:{};
- const inputs={actors,entities,facts,targets,lifecycles:{smith:{ageSeconds:46*31536000},warden:{ageSeconds:39*31536000}},martialEnroll:{warden:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}}},arcaneEnroll:{smith:{law:'bridge-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},historicalAttainment:{smith:{fact:'fact-smith',mana:circle===10?12000:100,native:{arcane:circle===10?{circle,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30},sustainProofs:['forge-8'],refined:['forge-9','forge-10'],fieldProofs:['forge-10'],...(prepared?{sustained:{spell:'forge-8',location:'yard',until:30}}:{})}}:{circle,learnedSpells:Array.from({length:circle},(_,i)=>'forge-'+(i+1))}}},warden:{fact:'fact-warden',native:{martial:{realm:11,learnedTechniques:['river-fist','reed-step','stone-kick'],vital:1000}}}}};
+ const targets=distance>1&&realm<16?{'close-bridge':{location:'yard',progress:0,context:{actorId:'warden',description:'Advance along the open bridge deck',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:distance,y:0},to:{x:1,y:0},requires:['movement'],repeatable:true}}}:{};
+ const inputs={actors,entities,facts,targets,lifecycles:{smith:{ageSeconds:46*31536000},warden:{ageSeconds:39*31536000}},martialEnroll:{warden:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}}},arcaneEnroll:{smith:{law:'bridge-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},historicalAttainment:{smith:{fact:'fact-smith',mana:circle>=10?12000:100,native:{arcane:circle>=10?{circle,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30},sustainProofs:['forge-8'],refined:Array.from({length:circle-8},(_,i)=>'forge-'+(i+9)),fieldProofs:['forge-10'],...(prepared?{sustained:{spell:'forge-8',location:'yard',until:30}}:{})},...(circle===13?{advanced:{integrated:['forge-11','forge-12','forge-13'],release:{spell:'forge-13',location:'yard',until:1},releaseProofs:['forge-13']}}:{})}:{circle,learnedSpells:Array.from({length:circle},(_,i)=>'forge-'+(i+1))}}},warden:{fact:'fact-warden',native:{martial:{realm,learnedTechniques:['river-fist','reed-step','stone-kick'],vital:1000}}}}};
  s=check(resolve(s,{requestId:'create',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
  // Authored opening reserves, not recovery during play.
  s.actors.smith.mana=arcaneView(s,'smith').arcane.capacity;
@@ -41,7 +41,7 @@ function run(s,ctx,openingSpell='ember-net'){
  const start=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:openingSpell,application:'heat',opponent:'warden',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
  const first=check(resolveEncounter(s,request(s,'smith',start.intent,start.targetId,start.inputs),'gm'));s=first.state;
  const awareness=combatAwareness(s,'smith'),cue=awareness.threats.get('warden');assert.ok(cue?.initiated);assert.equal(cue.kind,undefined);
- const actions=[];const add=(r,a)=>actions.push({a,t:s.time,target:r.npcAction?.targetId,native:r.arcaneCultivation?.kind,kind:r.combat?.kind,damage:r.combat?.damage,hit:r.combat?.hit,mana:r.manaDelta,spell:r.spellUse?.spell,investment:s.targets[r.npcAction?.targetId]?.combat?.investment??1,technique:r.techniqueUse?.technique,tempo:s.targets[r.npcAction?.targetId]?.combat?.tempo,hp:s.actors[a]?.living.health.hp});add(first.result,'smith');
+ const actions=[];const add=(r,a)=>actions.push({a,t:s.time,target:r.npcAction?.targetId,native:r.arcaneCultivation?.kind,kind:r.combat?.kind,damage:r.combat?.damage,hit:r.combat?.hit,mana:r.manaDelta,spell:r.spellUse?.spell,manifestation:r.spellUse?.manifestation,application:s.targets[r.npcAction?.targetId]?.martialUse?.application,investment:s.targets[r.npcAction?.targetId]?.combat?.investment??1,technique:r.techniqueUse?.technique,tempo:s.targets[r.npcAction?.targetId]?.combat?.tempo,hp:s.actors[a]?.living.health.hp});add(first.result,'smith');
  for(let i=0;i<18;i++){
   if(['smith','warden'].some(a=>!s.actors[a].living.health.hp||s.actors[a].location!=='yard'||s.actors[a].combatSurrender))break;
   const before=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
@@ -137,4 +137,16 @@ test('a directly authored junior magus cannot match a developed Martial escort m
  const s=scene(1,false,3),a=run(s,ctx,'forge-3');
  assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.technique&&x.damage>0));
  assert.ok(a.filter(x=>x.a==='warden').every(x=>x.hp>0));
+});
+
+// Two established advanced practitioners, not a replay of their training.
+// The bridge is separated by a gap: the external-force practitioner
+// must use the actual attained ranged repertoire, not invented movement.
+test('an advanced forge-magus faces an external-force Martial practitioner across a gap',ctx=>{
+ const state=scene(8,false,13,16);
+ assert.equal(state.arcane.smith.circle,13);
+ assert.ok(state.martial.warden.mc01.embodiment.includes('external'));
+ const actions=run(state,ctx,'forge-13');
+ assert.ok(actions.some(x=>x.a==='warden'&&x.application==='projection'&&x.kind==='strike'),'The attained ranged Martial repertoire was not exercised');
+ assert.ok(actions.some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));
 });

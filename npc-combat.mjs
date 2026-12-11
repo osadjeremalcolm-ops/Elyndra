@@ -136,6 +136,11 @@ export function arcaneTacticalForm(s,a,t){
  }
  const records=form==='world'?m.apex?.personalWorlds:form==='release'?m.advanced?.personalReleases:form==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,x=records?.[p.subject];
  if(x)return form;
+ // Conventional learned manifestations are native preparations too.
+ // A historical witness of the exact conventional spell is enough;
+ // do not demand that every practitioner invent a personal expression.
+ const proofs=form==='release'?m.advanced?.releaseProofs:form==='domain'?m.advanced?.domainProofs:form==='world'?m.apex?.worldProofs:null;
+ if(!p.expression&&proofs?.includes(p.subject)&&m.advanced?.integrated?.includes(p.subject)&&!s.actors[a].agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))return form;
  if(!p.expression||!p.subject?.startsWith('original-spell-')||!m.spells[p.subject]?.proven||(form==='projection'?(p.expression.mode==='seed'?!seedFormula(p.subject,s.arcaneSpells[p.subject]):p.expression.mode!=='projection'||!s.arcaneSpells[p.subject]?.sustained):!m.advanced?.integrated?.includes(p.subject))||!s.actors[a].knowledge.includes(s.arcaneSpells[p.subject]?.manual)||!s.world?.entities[p.subject]?.links.some(v=>v.kind==='actor'&&v.id===a))return null;
  return form;
 }
@@ -198,7 +203,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
     return 30+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(hurt/2)-(personal?35:0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
    }
    if(!magical&&traits.ambition<=caution)return -100;
-   const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject);
+   const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject)||!target.expression&&!records?.[target.subject];
    // Novel expression has an uncertainty cost. Temperament distinguishes
    // spatially distributed preparation from a mobile close-body mantle.
    const style=target.expression?.mode==='relay'?Math.floor((caution-traits.ambition)/8):0;

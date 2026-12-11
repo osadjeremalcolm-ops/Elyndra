@@ -490,6 +490,17 @@ function contextualTraining(s,actorId){
     const seconds=Math.max(8,spell.seconds),target={location:actor.location,progress:0,arcane:{law:arc.law,kind:'sustain-spell',subject,seconds,dc:8}};
     if(arcaneTacticalForm(s,actorId,target)&&!prepareArcane(s,{actorId},target).reason)established('arcane','sustain-spell',{subject},seconds);
    }
+   // Restore conventional attained manifestations through their own
+   // native rules; personal expressions retain their original identity.
+   if(actor.agency?.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))for(const [kind,proofs,personal] of [
+    ['raise-release',arc.advanced?.releaseProofs,arc.advanced?.personalReleases],
+    ['raise-domain',arc.advanced?.domainProofs,arc.advanced?.personalDomains],
+    ['raise-world',arc.apex?.worldProofs,arc.apex?.personalWorlds]
+   ])for(const subject of proofs??[]){
+    if(personal?.[subject]||personalArcaneFormula(s,actorId,subject))continue;
+    const seconds=3,target={location:actor.location,progress:0,arcane:{law:arc.law,kind,subject,seconds,dc:8}};
+    if(arcaneTacticalForm(s,actorId,target)&&!prepareArcane(s,{actorId},target).reason)established('arcane',kind,{subject},seconds);
+   }
    // A personal proven formula should not require a separately scripted
    // academy target to be refined, integrated and expressed. The existing
    // Arcane law still checks complexity, anatomy, time, costs and location.
