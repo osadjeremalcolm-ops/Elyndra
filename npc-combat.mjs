@@ -380,6 +380,27 @@ export function tacticalOutcome(result){
  return 'combat-hit';
 }
 
+// The same eligibility applies to a registered or newly composed preparation.
+export function reactiveNativeGoal(s,a,targetId,t,observed){
+ const actor=s.actors[a],n=actor.agency;
+ if(!n?.combatTactics||!observed.threats.size)return null;
+  const d=recoveryDefinition(s,a,t);
+  const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
+  const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
+  const spiritual=local&&(!!soulTacticalForm(s,a,t)||t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>soulWardChannel(s,a,x.kind)));
+  const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
+  const genesis=s.transmutation?.[a],g=t.transmutation;
+  const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);
+  const form=local&&g?.kind==='activate-metamorphosis'&&g.law===genesis?.law&&genesis.proofs.includes('metamorphosis');
+  const sacred=s.mysticism?.[a],divine=s.divineFirmaments?.[a],req=s.mysticismRequests?.[a],ms=t.mysticism,gd=t.godhood;
+  const approved=local&&!!ms&&!!sacred&&ms.law===sacred.law&&req?.status==='approved'&&req.site===ms?.site&&(ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification');
+  const authority=local&&gd?.law===divine?.law&&divine?.proofs.length>=7&&gd.subject===divine.domain&&['manifest-authority','fortify-manifestation'].includes(gd.kind);
+  const blades=local&&t.martial?.kind==='raise-personal-blades'&&s.martialTechniques?.[t.martial.subject]?.personalBlade===a&&s.martial?.[a]?.depth?.techniques[t.martial.subject]?.proven;
+  const barrier=blades||arcane||spiritual||spatial||adaptation||form||approved||authority,intent=blades?'cultivate-martial':arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
+  if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))return null;
+ return {id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false};
+}
+
 export function reactiveCombatGoals(s,a,contactAwareness){
  const actor=s.actors[a],n=actor.agency;
  if(!n.combatTactics)return [];
@@ -403,27 +424,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   return c.kind==='area'&&c.opponents.every(b=>observed.threats.has(b));
  }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false}));
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
-  const d=recoveryDefinition(s,a,t);
-  const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
-  const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
-  const spiritual=local&&(!!soulTacticalForm(s,a,t)||t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>soulWardChannel(s,a,x.kind)));
-  const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
-  const genesis=s.transmutation?.[a],g=t.transmutation;
-  const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);
-  const form=local&&g?.kind==='activate-metamorphosis'&&g.law===genesis?.law&&genesis.proofs.includes('metamorphosis');
-  const sacred=s.mysticism?.[a],divine=s.divineFirmaments?.[a],req=s.mysticismRequests?.[a],ms=t.mysticism,gd=t.godhood;
-  const approved=local&&!!ms&&!!sacred&&ms.law===sacred.law&&req?.status==='approved'&&req.site===ms?.site&&(ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification');
-  const authority=local&&gd?.law===divine?.law&&divine?.proofs.length>=7&&gd.subject===divine.domain&&['manifest-authority','fortify-manifestation'].includes(gd.kind);
-  const blades=local&&t.martial?.kind==='raise-personal-blades'&&s.martialTechniques?.[t.martial.subject]?.personalBlade===a&&s.martial?.[a]?.depth?.techniques[t.martial.subject]?.proven;
-  const barrier=blades||arcane||spiritual||spatial||adaptation||form||approved||authority,intent=blades?'cultivate-martial':arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
-  if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
-  // A prior contextual personal exercise remains portable, but should
-  // not mask an available direct attack at healthy reserves.
-  if(d&&targetId.startsWith('native-training-')&&s.embodiedAscension===true&&!observed.recoveryApplications?.length){
-   const current=d.resource==='mana'?actor.mana:d.resource==='vital'?s.martial?.[a]?.vital:d.resource==='SU'?s.souls?.[a]?.su:undefined;
-   if(Number.isSafeInteger(current)&&current>t[d.system].effort*5)continue;
-  }
-  actions.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false});
+  const goal=reactiveNativeGoal(s,a,targetId,t,observed);if(goal)actions.push(goal);
  }
  // Self-preservation does not require a pre-authored retreat goal. A cautious
  // combatant may consider an already known local route, not an invented safe

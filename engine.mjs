@@ -125,7 +125,7 @@ import {validateProfessions,prepareProfession,applyProfession,careerView,validat
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
-import {reactiveCombatGoals,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,soulTacticalForm} from './npc-combat.mjs';
+import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
@@ -5148,19 +5148,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-runic',tactic:'lattice-restoration',motive:'survival',priority,repeat:true,done:false});
   }
  }
- // Portable internal recovery and established barrier formation compete
- // with the same survival choices as registered local actions.
+ // Contextual and registered native preparations share the same owner.
+ // Only the selected target is committed; history never changes its eligibility.
  if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
-  const candidates=contextualTraining(s,q.actorId);
-  for(const [id,{key,target:t}] of Object.entries(candidates)){
-   const p=t[key],d=recoveryDefinition(s,q.actorId,t);
-   if(!d&&!(key==='martial'&&p.kind==='raise-personal-blades'||key==='arcane'&&(p.kind==='form-mana-barrier'||arcaneTacticalForm(s,q.actorId,t))||key==='soul'&&(p.kind==='raise-soul-ward'||soulTacticalForm(s,q.actorId,t))||key==='dimensional'&&p.kind==='raise-boundary'||key==='transmutation'&&['activate-adaptation','activate-metamorphosis'].includes(p.kind)||key==='mysticism'&&['manifest','sanctify'].includes(p.kind)||key==='godhood'&&['manifest-authority','fortify-manifestation'].includes(p.kind)))continue;
-   if(d&&!['mana','arcane-stability','vital','SU','soul-coherence','runic-charge','runic-integrity','SRU','spatial-strain','GCU','metabolic','regulatory-strain','HP','CRU','covenant-strain','sacred-charge','DEU'].includes(d.resource))continue;
-   const local={...s,targets:{...s.targets,[id]:t}};
-   const goal=reactiveCombatGoals(local,q.actorId,awareness).find(g=>g.targetId===id);
+  for(const [id,{target:t}] of Object.entries(contextualTraining(s,q.actorId))){
+   const goal=reactiveNativeGoal(s,q.actorId,id,t,awareness);
    if(!goal)continue;
-   const planned=planAction(local,{...q,targetId:id,intent:goal.intent},principal);
-   if(planned.reason||d&&recoveryUrgency(local,q.actorId,d,planned)<35&&!awareness.recoveryApplications?.length)continue;
    growth.targets[id]=t;growth.choices.push(goal);
   }
  }
@@ -5218,6 +5211,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(tactical&&!strategic&&!remote&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget)
     for(const candidate of npcCombatAlternatives(s,q,goal,principal,awareness))consider(candidate);
    continue;
+  }
+  // Native training receipts and fresh contextual recovery use the same
+  // actual funding and urgency check. Authored recovery goals remain intact.
+  if(tactical&&s.embodiedAscension===true&&goal.source==='combat'&&goal.targetId.startsWith('native-training-')&&!awareness.recoveryApplications?.length){
+   const d=recoveryDefinition(planning,q.actorId,t);
+   if(d&&recoveryUrgency(planning,q.actorId,d,planned)<35)continue;
   }
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
   if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
