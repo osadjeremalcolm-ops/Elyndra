@@ -106,7 +106,12 @@ test('independent earlier defence and movement affect a prepared strike on the s
    assert.equal(n.actors.b.living.health.stamina,s.actors.b.living.health.stamina-5);
    assert.equal(r.combat.damage,20);assert.equal(n.time,s.time+8);assert.equal(r.combat.contact.at,n.time);
   }else{
-   assert.equal(exchange.reaction.kind,'reposition');assert.equal(exchange.reaction.at,s.time+4);assert.equal(r.combat.interrupted,'combat-out-of-reach');assert.equal(r.roll,null);assert.equal(r.combat.damage,0);assert.equal(n.time,s.time+4);assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);
+   // The current repertoire includes an intermediate position that can
+   // leave reach before the full route finishes. Check actual settlement,
+   // not the retired preference for the longer authored movement.
+   assert.equal(exchange.reaction.kind,'reposition');assert.ok(exchange.reaction.at>s.time&&exchange.reaction.at<s.time+8);
+   assert.equal(r.combat.interrupted,'combat-out-of-reach');assert.equal(r.roll,null);assert.equal(r.combat.damage,0);assert.equal(n.time,exchange.reaction.at);assert.equal(n.actors.b.living.health.hp,s.actors.b.living.health.hp);
+   assert.ok(Math.hypot(n.actors.a.combatCoordinates.x-n.actors.b.combatCoordinates.x,n.actors.a.combatCoordinates.y-n.actors.b.combatCoordinates.y)>2);
   }
   const committed={revision:'two',text:write.after};assert.equal(reconcileGameplay(committed,q,'player').status,'committed');
   const replay=prepareGameplay(committed,q,'player',{worldTurns:1});assert.equal(replay.kind,'result');assert.deepEqual(replay.result,r);
@@ -126,6 +131,9 @@ test('equal-time reciprocal ordinary strikes both reach contact even when the fi
  s.actors.b.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
  const target=(actorId,opponent,damage,seconds)=>({location:'yard',progress:0,context:{actorId,description:'Reciprocal strike',cost:1,seconds,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',reach:2,repeatable:true}});
  s.targets.probe=target('a','b',1,1);s.targets.clash=target('a','b',120,5);s.targets.response=target('b','a',120,5);
+ // This is a bounded reciprocal-contact timing test, not a claim that a
+ // free combatant must prefer a five-second attack over a quicker one.
+ s.actors.b.agency.goals=[{id:'reciprocal-response',intent:'attempt',targetId:'response',motive:'survival',priority:100,repeat:true,done:false}];
  const req=targetId=>({requestId:targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'attempt',targetId});
  const probe=resolve(s,req('probe'),'player');assert.equal(probe.result.status,'committed');s=probe.state;validate(s);
  const q=req('clash'),write=prepareGameplay({revision:'one',text:JSON.stringify(s)},q,'player',{worldTurns:1});

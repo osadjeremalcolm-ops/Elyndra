@@ -111,7 +111,7 @@ test('prepared apex world boundary cannot protect a moved actor or consume a rep
 test('earned Primordial Space permanently severs and reconstructs known rift connections without rewriting history or moving residents',async()=>{
  const {canCrossRift,riftDisrupted,riftWindow}=await import('./rift-window.mjs');
  const s=reachApex(apex(true),19);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxHp,7471129);
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
  assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
  const cut=here(s,'sever-rift',{subject:'rift',seconds:12}),restore=here(s,'rejoin-rift',{subject:'rift',seconds:12});
@@ -131,7 +131,7 @@ test('earned Primordial Space permanently severs and reconstructs known rift con
 test('Primordial Space severs multiple known attuned connections in an actual registered world without discovering unknown links',async()=>{
  const {registerWorldScopes}=await import('./world-scope.mjs');
  const s=reachApex(apex(true),19);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxHp,7471129);
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
  assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));refill(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
@@ -147,7 +147,7 @@ test('earned spatial dominion spends finite local ward uses to preserve geograph
  const {protectTerrainDominion}=await import('./dimensional-advanced.mjs');
  const {registerWorldScopes,damageHabitatCapacity,changeTerrain}=await import('./world-scope.mjs');
  const s=reachApex(apex(true),19);
- assert.equal(s.actors.a.living.health.maxHp,100+25*(11264-1));
+ assert.equal(s.actors.a.living.health.maxHp,7471129);
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(11264-1)*10);
  assert.equal(s.actors.a.living.health.stamina,100);assert.equal(m(s).proofs.length,19);act(s,ax(s,'leave-genesis'));act(s,exit(s));renewDominion(s);
  for(const [k,kind] of [['realm-scope','realm'],['world-scope','world'],['region-scope','region'],['remote-scope','region']]){s.world.entities[k]={kind};s.world.facts['fact-'+k]={kind:'fact',entityId:k};s.actors.a.knowledge.push('fact-'+k);}
@@ -477,4 +477,45 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
  step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
  step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);
+});
+
+
+test('earned Primordial Space and Absolute Magus exchange funded concentrated contacts with finite inner-world lattice protection',async ctx=>{
+ const {currentFixture,resolve,validate,view}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ const trained=reachApex(apex(true),19);act(trained,ax(trained,'leave-genesis'));act(trained,exit(trained));refill(trained);
+ let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage=arcFill(mage);
+ const s={...currentFixture('spatial19-cross'),...trained,revision:0,history:{},targets:{}};
+ s.world.gm='gm';for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...e};
+ for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:'Known '+id,discovery:'narrative',revision:0};
+ s.world.facts['fact-leg2']={entityId:'road',kind:'fact',text:'Known road segment',discovery:'narrative',revision:0};
+ for(const [id,x] of Object.entries(s.actors)){x.controller=id==='a'?'player':'defender';x.attribute=1000;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
+ for(const [id,e] of Object.entries(mage.world.entities))if(!s.world.entities[id])s.world.entities[id]={...e,revision:0};
+ for(const [id,f] of Object.entries(mage.world.facts))if(!s.world.facts[id])s.world.facts[id]={...f,revision:0};
+ s.actors.b={...structuredClone(mage.actors.a),controller:'defender',attribute:1000,location:'yard'};
+ s.arcane={b:structuredClone(mage.arcane.a)};s.arcaneLaws=mage.arcaneLaws;s.arcaneSpells=mage.arcaneSpells;s.time=Math.max(s.time,mage.time);
+ for(const id of ['a','b'])s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;
+ const strike=(actorId,opponent,use,investment)=>({location:'yard',progress:0,context:{actorId,description:'Native apex contact',dc:1,cost:use.dimensionalUse?1:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:1,damageKind:'magical',scaling:'native',repeatable:true,...(investment>1?{investment}:{})},...use});
+ const fold={dimensionalUse:{law:'da',application:'fold',anchor:'west'}},spell={arcaneUse:{spell:'spell-20',application:'heat'}};
+ s.targets.fold=strike('a','b',fold,3);s.targets.ordinary=strike('a','b',fold,1);s.targets.reply=strike('b','a',spell,3);
+ s.targets.ward=here(s,'raise-boundary',{subject:'west'});
+ s.targets.stabilize=here(s,'stabilize',{effort:10,seconds:10});s.targets.refill=here(s,'recover',{effort:10,seconds:10});
+ s.targets.utility=structuredClone(s.targets.fold);delete s.targets.utility.combat;
+ validate(s);assert.equal(m(s).proofs.length,19);assert.equal(s.arcane.b.circle,20);
+ const req=(n,id,k,intent='attempt')=>({requestId:'space19-'+n.revision+'-'+k,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:id,targetId:k,intent});
+ const go=(n,id,k,intent='attempt')=>{const q=req(n,id,k,intent),out=resolve(n,q,n.actors[id].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[id].controller),out);return out;};
+ const normal=go(s,'a','ordinary'),heavy=go(s,'a','fold'),reply=go(s,'b','reply');
+ assert.equal(normal.result.dimensional.sruDelta,-168);assert.equal(heavy.result.dimensional.sruDelta,-504);assert.equal(heavy.result.dimensional.strainDelta,9);
+ assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage);
+ assert.ok(reply.result.combat.damage>0);
+ const formed=go(s,'a','ward','cultivate-dimensional'),guarded=go(formed.state,'b','reply');
+ assert.equal(formed.result.dimensional.sruDelta,-12);assert.equal(guarded.result.combat.dimensionalWard.absorbed,710400);assert.equal(guarded.result.combat.dimensionalWard.sruDelta,-9600);assert.equal(guarded.result.combat.dimensionalWard.strainDelta,2);
+ assert.equal(guarded.result.combat.damage,reply.result.combat.damage-710400);assert.ok(guarded.result.combat.damage>0);
+ const scarce=structuredClone(s);m(scarce).sru=503;validate(scarce);assert.equal(resolve(scarce,req(scarce,'a','fold'),'player').result.reason,'spatial-resonance');
+ const strained=structuredClone(s);m(strained).strain=l(strained).strain-8;validate(strained);assert.equal(resolve(strained,req(strained,'a','fold'),'player').result.reason,'spatial-resonance');
+ const repaired=go(heavy.state,'a','stabilize','cultivate-dimensional');assert.equal(repaired.result.dimensional.strainDelta,-9);assert.equal(repaired.result.dimensional.sruDelta,0);
+ const recovered=go(repaired.state,'a','refill','cultivate-dimensional');assert.equal(recovered.result.dimensional.sruDelta,504);assert.equal(recovered.state.actors.a.living.health.hp,heavy.state.actors.a.living.health.hp);
+ const utility=go(recovered.state,'a','utility');assert.equal(utility.result.dimensional.sruDelta,-7);
+ ctx.diagnostic('Earned spatial and Arcane apex '+JSON.stringify({fold:heavy.result.combat.damage,reply:reply.result.combat.damage,guarded:guarded.result.combat.damage,resonance:heavy.result.dimensional.sruDelta,ward:guarded.result.combat.dimensionalWard}));
 });

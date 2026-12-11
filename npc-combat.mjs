@@ -1,3 +1,4 @@
+import {soulWardChannel} from './soul-refinement.mjs';
 // Tactical deliberation only reads the actor's own capabilities, goals and observations.
 import {recurringCombat} from './combat-routine.mjs';
 import {seedFormula} from './arcane-middle.mjs';
@@ -17,16 +18,21 @@ import {divineProtectionCapacity} from './godhood-middle.mjs';
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
  const c=t?.combat;if(c?.kind!=='strike')return null;
- if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'');
- if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique;
+ // Retain the actually learned expression, not just its parent spell
+ // or cultivation family. Failures of one delivery do not prove another
+ // personal application ineffective.
+ const personal=t.context?.requiresKnowledge?.find(k=>k.startsWith('fact-original-')&&k.endsWith('-proven'));
+ const suffix=personal?':'+personal:'';
+ if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+(t.arcaneUse.application?':'+t.arcaneUse.application:'')+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'')+(t.arcaneUse.projection?':projection:'+t.arcaneUse.projection:'');
+ if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique+(t.martialUse.application?':'+t.martialUse.application:'');
  // Recognise different applications of an owned anchor or inscription.
  // No hidden susceptibility or target identity enters this method key.
- if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'');
+ if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'')+suffix;
  if(t.runicUse)return 'runic:'+t.runicUse.site+':'+t.runicUse.application;
- if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form;
- if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application;
+ if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form+suffix+(t.soulAccess.chorus?':'+t.soulAccess.chorus+':'+(t.soulAccess.chorusApplication??''):'');
+ if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application+suffix;
  if(t.covenantUse)return 'covenant:'+t.covenantUse.pact+':'+(t.covenantUse.mode??'harmony');
- if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing');
+ if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing')+suffix;
  if(t.godhoodUse)return 'godhood:'+t.godhoodUse.domain+':'+t.godhoodUse.mode;
  if(c.weapon)return 'weapon:'+c.weapon;
  if(c.damageKind==='kinetic')return 'unarmed:'+(c.forceCap??'unrestricted')+':'+(c.tempo??'ordinary');
@@ -49,19 +55,47 @@ function recognizedArcaneLayer(s,a,t){
  return form&&s.arcaneSpells[spell]?.manual&&s.actors[a].knowledge.includes(s.arcaneSpells[spell].manual)?{form,spell}:null;
 }
 export function combatAwareness(s,a){
- const n=s.actors[a].agency,threats=new Map(),history=[],defences=[];
+ const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
  for(let i=n.memory.length-1;i>=0;i--){
-  const e=n.memory[i];if(!recent(s,e))continue;
+  const e=n.memory[i];
+  if(!recent(s,e)){
+   // Past committed encounters remain personal experience, not present
+   // knowledge of a rival. Sample the latest six contacts of each method
+   // from the existing memory owner, without new progression or rewards.
+   if(experience&&e.actorId===a&&outgoing.has(e.outcome)){
+    const t=s.targets[e.targetId],method=t?.context?.actorId===a?strikeMethod(t):null;
+    if(method){
+     const x=experience.get(method)??{successes:0,failures:0};
+     if(x.successes+x.failures<6){
+      if(['combat-hit','combat-staggered','combat-defeated'].includes(e.outcome))x.successes++;
+      else x.failures++;
+      experience.set(method,x);
+     }
+    }
+   }
+   continue;
+  }
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind)&&!(c?.kind==='guard'&&c.redirect===true))continue;
   if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
   if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1});
  }
+ // A hostile contextual strike initiated by this actor also establishes
+ // a local engagement. No incoming channel or preparation is invented.
+ // Bounded authored exchanges retain their own goals and constraints.
+ if(s.embodiedAscension===true&&!s.actors[a].wildlife&&n.personality.ambition>n.personality.caution){
+  const seen=new Set();
+  for(const e of history){
+   const id=e.opponent;if(seen.has(id))continue;seen.add(id);
+   const opponent=s.actors[id],offer=opponent?.combatSurrender;
+   if(!threats.has(id)&&e.targetId.startsWith('composed-combat-')&&e.outcome!=='combat-defeated'&&present(s,a,id)&&opponent?.living?.health.hp>0&&!(offer?.recipient===a&&offer.until>s.time))threats.set(id,{actorId:id,time:e.time,hit:false,initiated:true});
+  }
+ }
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
  for(const e of pursuitContacts(s,a))if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,time:e.time,hit:false});
- return {threats,history,defences,trails:pursuitTrails(s,a)};
+ return {threats,history,defences,trails:pursuitTrails(s,a),...(experience?{experience}:{})};
 }
 export function tacticalAllowed(s,a,g,awareness){
  const t=s.targets[g.targetId];
@@ -111,17 +145,80 @@ export function arcaneTacticalForm(s,a,t){
  if(!p||!m||p.law!==m.law||s.embodiedAscension!==true)return null;
  const form={'raise-release':'release','raise-domain':'domain','raise-world':'world','sustain-spell':'projection'}[p.kind];
  if(!form)return null;
+ // Ordinary learned sustained circuits are also combat preparation, not
+ // only individually shaped projections. A real proven formula is required.
+ if(form==='projection'&&!p.expression&&!m.middle?.personalProjections?.[p.subject]){
+  const spell=s.arcaneSpells[p.subject],law=s.arcaneLaws[m.law],actor=s.actors[a];
+  return !actor.agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)&&m.circle>=7&&m.spells[p.subject]?.proven&&spell?.sustained&&(!spell.manual||actor.knowledge.includes(spell.manual))&&spell.components.some(k=>law.principles[k]?.applications?.some(x=>['heat','move','bodily-enchantment'].includes(x)))?'sustained':null;
+ }
  const records=form==='world'?m.apex?.personalWorlds:form==='release'?m.advanced?.personalReleases:form==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,x=records?.[p.subject];
  if(x)return form;
+ // Conventional learned manifestations are native preparations too.
+ // A historical witness of the exact conventional spell is enough;
+ // do not demand that every practitioner invent a personal expression.
+ const proofs=form==='release'?m.advanced?.releaseProofs:form==='domain'?m.advanced?.domainProofs:form==='world'?m.apex?.worldProofs:null;
+ if(!p.expression&&proofs?.includes(p.subject)&&m.advanced?.integrated?.includes(p.subject)&&!s.actors[a].agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat))return form;
  if(!p.expression||!p.subject?.startsWith('original-spell-')||!m.spells[p.subject]?.proven||(form==='projection'?(p.expression.mode==='seed'?!seedFormula(p.subject,s.arcaneSpells[p.subject]):p.expression.mode!=='projection'||!s.arcaneSpells[p.subject]?.sustained):!m.advanced?.integrated?.includes(p.subject))||!s.actors[a].knowledge.includes(s.arcaneSpells[p.subject]?.manual)||!s.world?.entities[p.subject]?.links.some(v=>v.kind==='actor'&&v.id===a))return null;
  return form;
 }
+// An attained Soul presence can be restored without repeating advancement.
+// The native resolver retains anchor, locality, dependency and SU checks.
+export function soulTacticalForm(s,a,t){
+ const p=t.soul,m=s.souls?.[a],i=['project-soul','incarnate-soul','split-soul','raise-soul-domain'].indexOf(p?.kind);
+ return s.embodiedAscension===true&&m&&p?.law===m.law&&i>=0&&m.proofs.length>=9+i&&!s.actors[a].agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)?['projection','incarnation','split','domain'][i]:null;
+}
+// Personal style is authored from the whole character (training, experience,
+ // temperament, capabilities and objectives), not an extra power or a forced
+ // action. The existing planner still decides which methods are feasible.
+function styleWeight(weights,key){
+ return key&&weights&&Object.hasOwn(weights,key)?weights[key]:0;
+}
+export function personalStyleAdjustment(s,a,g,awareness){
+ const style=s.actors[a].agency.combatStyle,t=s.targets[g.targetId],c=t?.combat;
+ if(!style||!awareness.threats.size||!t)return 0;
+ const method=strikeMethod(t);
+ // Repeated past contact can build or erode confidence in a technique.
+ // This is a small preference, never mastery, access or a damage bonus.
+ const experience=method?awareness.experience?.get(method):null;
+ let preference=styleWeight(style.methods,method)+(experience?clamp(2*(experience.successes-experience.failures),-12,12):0);
+ // A favourite technique is a habit, not immunity to experience. Discount
+ // that habit when the actor has actually seen it fail against this opponent.
+ if(method&&preference>0){
+  const trials=awareness.history.filter(e=>e.opponent===c.opponent&&e.method===method).slice(0,3);
+  const failures=trials.filter(e=>['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome)).length;
+  preference=Math.floor(preference*Math.max(0,2-failures)/2);
+ }
+ if(c){
+  preference+=styleWeight(style.actions,c.kind);
+  for(const detail of new Set([c.mode,c.tempo].filter(Boolean)))preference+=styleWeight(style.actions,c.kind+':'+detail);
+ }else if(g.tactic)preference+=styleWeight(style.actions,'tactic:'+g.tactic);
+ else if(recoveryDefinition(s,a,t))preference+=styleWeight(style.actions,'recover');
+ else if(g.intent.startsWith('cultivate-')){
+  const owner=g.intent.slice('cultivate-'.length),kind=t[owner]?.kind;
+  if(kind)preference+=styleWeight(style.actions,'prepare:'+owner+':'+kind);
+ }
+ return clamp(preference,-40,40);
+}
 export function tacticalAdjustment(s,a,g,p,awareness){
+ return contextualTacticalAdjustment(s,a,g,p,awareness)+personalStyleAdjustment(s,a,g,awareness);
+}
+function contextualTacticalAdjustment(s,a,g,p,awareness){
  const actor=s.actors[a],n=actor.agency,h=actor.living.health,c=s.targets[g.targetId].combat,traits=n.personality;
  const hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp),threat=awareness.threats.size>0;
  const reputation=knownNativeAchievementPressure(s,a,x=>awareness.threats.has(x.actor));
  const fear=Math.max(reputation,...[...awareness.threats.keys()].map(k=>n.relationships[k]?.fear??0));
  const caution=traits.caution,stress=Math.floor((hurt+caution+fear)/3),exhausted=Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10);
+ // Recent wounds through one's own actual attempted defences provide
+ // evidence that remaining on the defensive is not resolving the threat.
+ // Do not use the opponent's unobserved output or read their reserves.
+ const open=s.embodiedAscension===true&&!n.goals?.some(g=>!g.done&&s.targets[g.targetId]?.combat);
+ const defensivePressure=opponent=>{
+  if(!open)return 0;
+  const contacts=(awareness.defences??[]).filter(d=>d.opponent===opponent).slice(0,6);
+  const wounds=contacts.filter(d=>d.damage>0);
+  if(wounds.length<2)return 0;
+  return Math.min(100,Math.floor(100*wounds.reduce((sum,d)=>sum+d.damage,0)/h.maxHp)+Math.min(30,5*(wounds.length-1)));
+ };
  let score=0;
  if(g.tactic==='pursuit')return traits.ambition-caution-hurt+20-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  // A paid geometric preparation competes with direct action; do not
@@ -142,17 +239,34 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    return urgency+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof||s.targets[g.targetId].transmutation?.kind==='activate-adaptation'&&s.transmutation[a]?.proofs.includes('adaptation'))){
-   const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual']:s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
+   const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual','kinetic'].filter(kind=>soulWardChannel(s,a,kind)):s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
    // A funded continuing ward is worth more than a single interception,
    // particularly to a cautious practitioner. Funding and formation time
    // still compete with immediate defence and other goals.
    return matched?65+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
+  const soulForm=soulTacticalForm(s,a,s.targets[g.targetId]);
+  if(threat&&soulForm){
+   if(traits.ambition<=caution)return -100;
+   return 36+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+5*['projection','incarnation','split','domain'].indexOf(soulForm)-Math.floor(hurt/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+  }
   const arcaneForm=arcaneTacticalForm(s,a,s.targets[g.targetId]);
   if(threat&&arcaneForm){
    const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
+   if(arcaneForm==='sustained'){
+    // Do not prepare an ordinary local circuit against a foe outside its
+    // normal direct casting reach. A known mobile or remote manifestation
+    // may instead offer a real response through its own geometry.
+    const pos=actor.combatCoordinates;
+    const local=[...awareness.threats.keys()].some(id=>{const q=s.actors[id]?.combatCoordinates;return !pos||!q||Math.hypot(pos.x-q.x,pos.y-q.y)<=30;});
+    if(!local||traits.ambition<=caution)return -100;
+    const m=s.arcane[a],personal=Object.entries(m.spells).some(([id,x])=>x.proven&&id.startsWith('original-spell-')&&(m.advanced?.integrated?.includes(id)||s.arcaneSpells[id]?.sustained)&&(!s.arcaneSpells[id]?.manual||actor.knowledge.includes(s.arcaneSpells[id].manual)));
+    // A generic sustained circuit remains an option, but does not receive
+    // a preparation preference over an owned specialised expression.
+    return 30+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(hurt/2)-(personal?35:0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+   }
    if(!magical&&traits.ambition<=caution)return -100;
-   const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject);
+   const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject)||!target.expression&&!records?.[target.subject];
    // Novel expression has an uncertainty cost. Temperament distinguishes
    // spatially distributed preparation from a mobile close-body mantle.
    const style=target.expression?.mode==='relay'?Math.floor((caution-traits.ambition)/8):0;
@@ -174,7 +288,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   const lowStamina=stamina>0&&h.stamina<=Math.floor(h.maxStamina/4);
   if(!lowStamina&&!healing)return -100;
   const urgency=s.embodiedAscension===true&&lowStamina?Math.max(0,25-Math.floor(100*h.stamina/h.maxStamina))*3:0;
-  const recoveryValue=healing?Math.floor(100*healing/Math.max(1,h.maxHp-h.hp))+Math.floor(hurt*caution/100):0;
+  const recoveryValue=healing?Math.floor(100*healing/Math.max(1,s.embodiedAscension===true?h.maxHp:h.maxHp-h.hp))+Math.floor(hurt*caution/100):0;
   return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue-Math.min(20,p.action.seconds);
  }
  if(c.kind==='reposition'){
@@ -205,11 +319,26 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(s.embodiedAscension===true){
     const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
     const penetrated=trials.filter(d=>d.damage>0);
-    if(penetrated.length>=2){
+    if(c.mode==='counter'&&p.combat?.counter&&p.combat.counter.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+     // The practitioner knows its own proposed capacity and the wounds
+     // suffered through earlier counters. Stronger feasible investment
+     // competes with movement, recovery and offense, rather than
+     // automatically repeating the weakest interception.
+     const need=Math.max(1,...penetrated.map(d=>d.damage));
+     const capacity=p.combat.counter.capacity;
+     score+=Math.min(35,Math.floor(12*(c.investment-1)*(traits.diligence+caution)/100)+Math.min(12,Math.floor(12*capacity/need)));
+    }
+    // A single severe penetration is already meaningful evidence.
+    // Small wounds need repeated failures to outweigh a sound defence.
+    if(penetrated.length){
      const loss=penetrated.reduce((sum,d)=>sum+d.damage,0);
-     const severity=Math.min(30,Math.floor(100*loss/h.maxHp));
+     const severity=Math.min(45,Math.floor(100*loss/h.maxHp));
      score-=Math.min(75,severity+Math.floor((penetrated.length-1)*(traits.diligence+traits.ambition)/6));
     }
+    // A guarded opponent that continues taking substantial harm should
+    // weigh the opportunity cost of another defensive turn. Daring actors
+    // value changing course more, without eliminating cautious defence.
+    score-=Math.floor(defensivePressure(latest.actorId)*Math.max(0,traits.ambition-caution/2)/100);
    }
    if(s.embodiedAscension===true&&latest.martialPreparation&&c.mode==='counter'&&p.combat?.counter?.system==='martial'){
     // Judge the capacity of one's own prepared interception relative to
@@ -223,7 +352,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    // An imminent visible cast, a depleted barrier or serious injury can
    // still make a separate interception the sensible choice.
    const barrier=s.arcane?.[a]?.barrier;
-   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||latest.kind==='spiritual'&&soul?.ward?.until>=s.time&&soul.su>=2&&soul.coherence>0&&soul.integrity>0&&soul.consciousness>0||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0||divineProtectionCapacity(s,a,latest.kind)>0;
+   const soul=s.souls?.[a],funded=latest.kind==='magical'&&barrier?.until>s.time&&barrier.remaining>0&&actor.mana>=2&&s.arcane[a].stability||soulWardChannel(s,a,latest.kind)&&soul?.ward?.until>=s.time&&soul.su>=2||['kinetic','magical'].includes(latest.kind)&&!!prepareDimensionalWard(s,a,{location:actor.location},0)||!!latest.kind&&prepareBiologicalProtection(s,a,{location:actor.location},0)?.adapt===latest.kind||sacredProtectionCapacity(s,a,latest.kind)>0||covenantProtectionCapacity(s,a,latest.kind)>0||divineProtectionCapacity(s,a,latest.kind)>0;
    if(s.embodiedAscension===true&&!latest.preparing&&funded)
     score-=Math.max(0,30-Math.floor(caution/5)-Math.floor(hurt/3));
   }else score-=15;
@@ -246,7 +375,9 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   if(c.mode==='capture'&&p.combat.acceptedSurrender)score+=traits.compassion+traits.ambition;
  }else if(c.kind==='strike'){
   const foe=awareness.threats.get(c.opponent),rel=n.relationships[c.opponent];
-  if(foe){score+=25+Math.floor((rel?.resentment??0)/4);const until=foe.time+(tempoProfile(foe.tempo)?.recovery??0);
+  if(foe){score+=25+Math.floor((rel?.resentment??0)/4);
+   if(open)score+=Math.floor(defensivePressure(c.opponent)*Math.max(0,traits.ambition-caution)/100);
+   const until=foe.time+(tempoProfile(foe.tempo)?.recovery??0);
    if(!foe.preparing&&until>=s.time+p.action.seconds){
     // Actual observed openings plus earned reflexes, not a free earlier
     // turn. Initiative depends on motive; a hesitant actor may decline.
@@ -274,7 +405,27 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   // today's feasible application, never the rival's hidden resistance.
   // A substantially stronger application deserves a fresh attempt,
   // rather than repeatedly choosing nominally cheap stopped attacks.
+  // Compare our own lawful prepared output, not predicted damage after
+  // the opponent's hidden defences. A serious committed practitioner
+  // values stronger delivery, while caution, duration and reserve costs
+  // still compete through the existing tactical score.
+  const offense=p.combat?.offense;
+  if(s.embodiedAscension===true&&threat&&offense&&offense.system!=='godhood'){
+   const output=p.combat.weapon?.damage??offense.potentialDamage;
+   const resolveWeight=Math.max(0,traits.ambition-Math.floor(caution/2));
+   const scale=Math.max(1,h.maxHp/16);
+   score+=Math.min(48,Math.floor(24*Math.log2(1+output/scale)*resolveWeight/100));
+  }
   const ownUse=s.targets[g.targetId].martialUse;
+  // A failed quick contact can justify a committed or heavy delivery.
+  // Compare the actor's own past attempts, not the rival's hidden defences.
+  if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&ownUse&&!['projection','intent','manifestation'].includes(ownUse.application)&&!c.weapon){
+   const weight=tempo=>({quick:1,committed:2,heavy:3})[tempo]??1;
+   const stopped=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&e.outcome==='combat-countered').slice(0,3);
+   const previous=Math.max(0,...stopped.map(e=>{const t=s.targets[e.targetId];return t?.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)&&!t.combat.weapon?weight(t.combat.tempo):0;}));
+   if(previous>0&&weight(c.tempo)>previous)score+=Math.floor(25+(traits.ambition+traits.diligence)/6);
+  }
+
   if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&['projection','intent','manifestation'].includes(ownUse?.application)){
    const stopped=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&e.outcome==='combat-countered').slice(0,3);
    const previous=stopped.map(e=>{
@@ -302,7 +453,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  if((c.investment??1)>1){const extra=c.investment-1;score+=extra*(Math.floor((traits.ambition-caution)/12)+(threat?4:-8));}
  return clamp(score,-150,200)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
 }
-export function tacticalOutcome(result){
+export function tacticalOutcome(result,detailed=true){
  const c=result.combat;
  if(c?.kind!=='strike')return null;
  if(!c.hit)return (c.authorityPressure?c.authorityPressure==='suppressed':c.authorityContest?.outcome==='suppressed'||c.domainContest?.outcome==='suppressed')?'combat-suppressed':'combat-miss';
@@ -312,9 +463,36 @@ export function tacticalOutcome(result){
  // A nearly defeated target's small remaining HP is not evidence of strong
  // resistance. Conversely, a fully stopped attack reveals a real obstacle.
  const impact=c.impact;
- if(c.damage===0||c.counter?.absorbed>0||c.guard==='brace'||c.coordination?.absorbed>0||
-    impact?.nativeAbsorbed>0&&impact.nativeAbsorbed>=impact.delivered)return 'combat-countered';
+ if(c.damage===0)return 'combat-countered';
+ // A brace, ally cover or paid counter that was mostly penetrated is a
+ // successful contact, not evidence that the whole method failed.
+ // The impact owner already accounts for these separate reductions.
+ if(detailed&&impact&&Number.isFinite(impact.delivered)&&Number.isFinite(impact.nativeAbsorbed)){
+  const stopped=Math.max(0,impact.guardAndCover??0)+Math.max(0,impact.equipmentAbsorbed??0)+Math.max(0,impact.nativeAbsorbed);
+  if(stopped>0&&stopped>=impact.delivered)return 'combat-countered';
+ }else if(c.counter?.absorbed>0||c.guard==='brace'||c.coordination?.absorbed>0||impact?.nativeAbsorbed>0&&impact.nativeAbsorbed>=impact.delivered)return 'combat-countered';
  return 'combat-hit';
+}
+
+// The same eligibility applies to a registered or newly composed preparation.
+export function reactiveNativeGoal(s,a,targetId,t,observed){
+ const actor=s.actors[a],n=actor.agency;
+ if(!n?.combatTactics||!observed.threats.size)return null;
+  const d=recoveryDefinition(s,a,t);
+  const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
+  const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
+  const spiritual=local&&(!!soulTacticalForm(s,a,t)||t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>soulWardChannel(s,a,x.kind)));
+  const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
+  const genesis=s.transmutation?.[a],g=t.transmutation;
+  const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);
+  const form=local&&g?.kind==='activate-metamorphosis'&&g.law===genesis?.law&&genesis.proofs.includes('metamorphosis');
+  const sacred=s.mysticism?.[a],divine=s.divineFirmaments?.[a],req=s.mysticismRequests?.[a],ms=t.mysticism,gd=t.godhood;
+  const approved=local&&!!ms&&!!sacred&&ms.law===sacred.law&&req?.status==='approved'&&req.site===ms?.site&&(ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification');
+  const authority=local&&gd?.law===divine?.law&&divine?.proofs.length>=7&&gd.subject===divine.domain&&['manifest-authority','fortify-manifestation'].includes(gd.kind);
+  const blades=local&&t.martial?.kind==='raise-personal-blades'&&s.martialTechniques?.[t.martial.subject]?.personalBlade===a&&s.martial?.[a]?.depth?.techniques[t.martial.subject]?.proven;
+  const barrier=blades||arcane||spiritual||spatial||adaptation||form||approved||authority,intent=blades?'cultivate-martial':arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
+  if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))return null;
+ return {id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false};
 }
 
 export function reactiveCombatGoals(s,a,contactAwareness){
@@ -328,7 +506,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   // permanently crowd out a newly feasible strike or movement.
   if(id.startsWith('composed-combat-')||id.startsWith('combat-breath-')||t.secret||!recurringCombat(t)||t.context.actorId!==a||t.location!==actor.location||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||n.goals.some(g=>g.targetId===id&&g.intent==='attempt'))return false;
   const c=t.combat;
-  if(c.kind==='recover')return recovering||observed.threats.size>0&&(Number.isSafeInteger(actor.living.health.stamina)&&actor.living.health.stamina<=Math.floor(actor.living.health.maxStamina/4)||naturalRecovery(s,a,t.context.seconds)>0);
+  if(c.kind==='recover')return recovering||observed.threats.size>0&&(Number.isSafeInteger(actor.living.health.stamina)&&actor.living.health.stamina<=Math.floor(actor.living.health.maxStamina/4)||naturalRecovery(s,a,t.context.seconds,true)>0);
   if(!observed.threats.size)return false;
   if(c.kind==='reinforce')return observed.threats.size>0;
   if(c.kind==='guard')return c.mode!=='counter'||[...observed.threats.values()].some(x=>x.kind===c.against);
@@ -340,27 +518,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   return c.kind==='area'&&c.opponents.every(b=>observed.threats.has(b));
  }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false}));
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
-  const d=recoveryDefinition(s,a,t);
-  const local=s.embodiedAscension===true&&!t.secret&&!t.opportunity&&t.location===actor.location;
-  const arcane=local&&(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===s.arcane?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='magical')||!!arcaneTacticalForm(s,a,t));
-  const spiritual=local&&t.soul?.kind==='raise-soul-ward'&&t.soul.law===s.souls?.[a]?.law&&[...observed.threats.values()].some(x=>x.kind==='spiritual');
-  const spatial=local&&t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===s.dimensional?.[a]?.law&&s.dimensional[a].proofs.includes('boundary')&&[...observed.threats.values()].some(x=>['kinetic','magical'].includes(x.kind));
-  const genesis=s.transmutation?.[a],g=t.transmutation;
-  const adaptation=local&&g?.kind==='activate-adaptation'&&g.law===genesis?.law&&genesis.proofs.includes('adaptation')&&[...observed.threats.values()].some(x=>x.kind===g.subject);
-  const form=local&&g?.kind==='activate-metamorphosis'&&g.law===genesis?.law&&genesis.proofs.includes('metamorphosis');
-  const sacred=s.mysticism?.[a],divine=s.divineFirmaments?.[a],req=s.mysticismRequests?.[a],ms=t.mysticism,gd=t.godhood;
-  const approved=local&&!!ms&&!!sacred&&ms.law===sacred.law&&req?.status==='approved'&&req.site===ms?.site&&(ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification');
-  const authority=local&&gd?.law===divine?.law&&divine?.proofs.length>=7&&gd.subject===divine.domain&&['manifest-authority','fortify-manifestation'].includes(gd.kind);
-  const blades=local&&t.martial?.kind==='raise-personal-blades'&&s.martialTechniques?.[t.martial.subject]?.personalBlade===a&&s.martial?.[a]?.depth?.techniques[t.martial.subject]?.proven;
-  const barrier=blades||arcane||spiritual||spatial||adaptation||form||approved||authority,intent=blades?'cultivate-martial':arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
-  if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))continue;
-  // A prior contextual personal exercise remains portable, but should
-  // not mask an available direct attack at healthy reserves.
-  if(d&&targetId.startsWith('native-training-')&&s.embodiedAscension===true&&!observed.recoveryApplications?.length){
-   const current=d.resource==='mana'?actor.mana:d.resource==='vital'?s.martial?.[a]?.vital:d.resource==='SU'?s.souls?.[a]?.su:undefined;
-   if(Number.isSafeInteger(current)&&current>t[d.system].effort*5)continue;
-  }
-  actions.push({id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false});
+  const goal=reactiveNativeGoal(s,a,targetId,t,observed);if(goal)actions.push(goal);
  }
  // Self-preservation does not require a pre-authored retreat goal. A cautious
  // combatant may consider an already known local route, not an invented safe

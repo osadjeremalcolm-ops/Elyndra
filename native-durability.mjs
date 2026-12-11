@@ -164,6 +164,22 @@ export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null){
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);
  return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,absorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
 }
+// Native flow converts owned energy into ward interception. Intact advanced
+// architectures can conduct much more contact energy per native unit; the
+// low-flow curve remains unchanged. Round payment upward and funding down.
+export function wardFlowEfficiency(flow){
+ const depth=Math.max(0,flow-16);
+ return 1+Math.floor(depth*depth/8);
+}
+export function wardFundedCapacity(available,efficiency){
+ const capacity=BigInt(Math.max(0,available))*BigInt(efficiency)/2n;
+ return Number(capacity>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):capacity);
+}
+export function wardEnergyCost(absorbed,efficiency,rate=2){
+ const d=BigInt(efficiency);
+ return Number((BigInt(absorbed)*BigInt(rate)+d-1n)/d);
+}
+
 // High-grade paid wards can fully intercept sufficiently weak channel-matched
 // output. Use remaining funded capacity, not total theoretical capacity.
 export function fundedInterception(damage,percent,funded,advanced){
@@ -323,7 +339,7 @@ export function embodiedCapability(s,a){
 // native reserves and the optional mortal stamina reservoir. Only the new
 // campaign rule uses these candidate rates; no rewrite of historical saves.
 // Longevity is an expected biological span, not a death deadline.
-export function embodiedVitality(s,a){
+export function embodiedVitality(s,a,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
  // The Phoenix constitution has natural recuperation even while latent.
@@ -361,6 +377,24 @@ export function embodiedVitality(s,a){
    if(l?.identity&&genesisGift(s,a,l,m,'regeneration')===3)rate+=6;
    if(['heart','lung'].every(k=>m.integrated?.includes(k)&&!h.injuries.some(i=>i.site===k)))rate+=2;
    rate*=Math.floor(Math.sqrt(genesisAscension(s,l,m)));
+  }
+  // Attained anatomy also supports deliberate restoration over actual time.
+  // Keep native recovery rates and constitutions distinct; strengthen only
+  // mature bodies (scale >= 576), with sublinear growth rather than another
+  // multiplying HP/force curve. The strongest path supplies living recovery.
+  // Rest and combat recovery share this rate; strikes never heal implicitly.
+  rate+=90*Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))/24);
+  // An ordinary mature Martial body cannot repair its entire expanded HP
+  // tolerance in one combat breath. Quiet recuperation retains the resting
+  // rate; active recovery is limited by the attained body's repair throughput.
+  // Completed restorative architecture and Phoenix marrow remain exceptional.
+  if(inCombat&&system==='martial'){
+   const scale=embodiedScale(s,a,system,depth),m=s.martial?.[a],l=s.martialLaws?.[m?.law];
+   const repair=expressed(s,a,'martial-v1').some(x=>{
+    const law=l?.traits?.[x.id]?.architecture?.repair;
+    return !!law&&(m.architecture?.[x.id]??0)>=law.stage;
+   });
+   if(scale>=576&&!phoenix)rate=Math.min(rate,Math.max(1,Math.floor(360000*(repair?4:2)*scale/h.maxHp)));
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);

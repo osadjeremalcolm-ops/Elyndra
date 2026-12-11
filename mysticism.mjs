@@ -120,6 +120,16 @@ export function prepareMysticism(s,q,t){
   if(m.charge<charge)return {reason:'mysticism-charge'};
   plan.charge=charge;
  }
+ // A mature personal sacred vessel conducts additional paid charge through
+ // its existing granted field. A guest cannot draw on the owner's charge,
+ // and new consecration proofs and ordinary utility retain their price.
+ const mode=t.mysticismUse?.mode,flow=mysticismAscension(s,l,m);
+ if(!proof&&flow>60&&(!plan.source||plan.source===a)&&['domain','incarnation','concord','theophany'].includes(mode)&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)){
+  const factor=1+Math.floor((flow-60)**2/96),charge=Math.max(plan.charge,mode==='domain'?10:mode==='incarnation'?16:0)*factor;
+  if(!Number.isSafeInteger(charge))return {reason:'overflow'};
+  if(m.charge<charge)return {reason:'mysticism-charge'};
+  plan.charge=charge;plan.sacredDischarge=true;
+ }
  if(plan.action.dc!==0)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);
  if(t.mysticismUse&&t.mysticismUse.mode!=='sanctum'&&(!plan.source||plan.source===a)&&plan.kind!=='use-blessing'){const presence=votivePresence(s,a,plan.action.seconds);if(presence){plan.presence=presence;plan.modifier+=presence.control;}}
  return plan;

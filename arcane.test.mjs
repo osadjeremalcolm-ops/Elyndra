@@ -603,7 +603,7 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
 test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',async ctx=>{
  const initial=currentApexSetup();
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
- assert.equal(s.actors.a.living.health.maxHp,336075);assert.equal(s.actors.a.living.health.maxStamina,1209610);
+ assert.equal(s.actors.a.living.health.maxHp,9737580);assert.equal(s.actors.a.living.health.maxStamina,1209610);
  const h=s.actors.a.living.health;
  assert.equal(s.arcane.a.circle,20);assert.ok(h.maxHp>1000);assert.ok(h.maxStamina>1000);
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Absolute Magus';s.arcane.b=structuredClone(s.arcane.a);
@@ -623,7 +623,7 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.equal(hit.state.actors.a.mana,0);assert.equal(hit.state.actors.a.living.health.hp,modern.actors.a.living.health.hp);validate(hit.state);
  const disparity=act(s,'apexMortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.result.success,true);assert.equal(disparity.state.actors.c.living.health.hp,0);assert.equal(JSON.stringify(s),before);
  let damage=0;
- for(let i=0;i<4;i++){
+ for(let i=0;i<16;i++){
   const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(s,{...q(s,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);
   if(out.result.combat.hit){const impact=out.result.combat.impact;assert.ok(impact.output>0);assert.equal(impact.output,impact.guardAndCover+impact.nativeAbsorbed+impact.delivered);damage+=out.result.combat.damage;}
@@ -631,9 +631,54 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
   assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);
   s=out.state;validate(s);
  }
- assert.ok(damage>0);assert.equal(s.time,start+20);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
+ assert.ok(damage>0);assert.equal(s.time,start+80);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
  assert.equal(s.actors.a.living.health.hp+s.actors.b.living.health.hp,2*initialHp-damage);
- ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:4,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:16,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ // Test actual discharge economics on the same independently earned opening.
+ const economy=JSON.parse(before);
+ economy.targets.apexHeavy={...structuredClone(economy.targets.apexA),combat:{...economy.targets.apexA.combat,investment:3}};
+ const quote=view(economy,'a','player').combatOptions.find(x=>x.targetId==='apexA');
+ assert.equal(quote.expenditure.find(x=>x.resource==='mana').amount,5610);
+ assert.equal(quote.funding.uses,Math.floor(initialMana/5610));
+ const normal=act(economy,'apexA','attempt'),heavy=act(economy,'apexHeavy','attempt');
+ assert.equal(normal.result.status,'committed');assert.equal(heavy.result.status,'committed');
+ assert.equal(normal.result.manaDelta,-5610);assert.equal(heavy.result.manaDelta,-50490);
+ assert.equal(normal.result.combat.impact.output,quote.delivery.amount);
+ assert.ok(heavy.result.combat.damage>normal.result.combat.damage);
+ const heavyQuote=view(economy,'a','player').combatOptions.find(x=>x.targetId==='apexHeavy');
+ assert.equal(heavyQuote.expenditure.find(x=>x.resource==='mana').amount,50490);assert.equal(heavyQuote.delivery.amount,heavy.result.combat.impact.output);
+ const unfunded=structuredClone(economy);unfunded.actors.a.mana=50489;validate(unfunded);assert.equal(act(unfunded,'apexHeavy','attempt').result.reason,'resource');
+ const low=structuredClone(economy);low.actors.a.mana=5610;validate(low);
+ const lastRequest=q(low,'apexA','attempt'),last=resolve(low,lastRequest,'player');
+ assert.equal(last.result.status,'committed');assert.equal(last.state.actors.a.mana,0);
+ assert.equal(resolve(last.state,q(last.state,'apexA','attempt'),'player').result.reason,'resource');
+ assert.deepEqual(resolve(last.state,lastRequest,'player'),last);
+ const circulated=act(last.state,'fill');
+ assert.equal(circulated.result.status,'committed');assert.equal(circulated.result.manaDelta,18000);assert.equal(circulated.result.elapsed,2);
+ validate(circulated.state);
+ // Deliberate recovery competes with attacks for elapsed time. Exercise the
+ // same earned native anatomy without manufacturing HP or changing rank.
+ let attrition=JSON.parse(before);
+ attrition.targets.apexRecover={location:'yard',progress:0,context:{actorId:'b',description:'Deliberate native recuperation',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ for(let i=0;i<2;i++){
+  const hit=resolve(attrition,q(attrition,'apexA','attempt'),'player');
+  assert.equal(hit.result.status,'committed');assert.ok(hit.result.combat.damage>0);
+  assert.equal(hit.state.actors.b.living.health.hp,attrition.actors.b.living.health.hp-hit.result.combat.damage);
+  attrition=hit.state;
+ }
+ const wounded=attrition.actors.b.living.health,req={...q(attrition,'apexRecover','attempt'),actorId:'b'};
+ const recovered=resolve(attrition,req,'defender');
+ assert.equal(recovered.result.status,'committed');
+ assert.equal(recovered.result.combat.hpGain,129022);
+ assert.equal(recovered.state.actors.b.living.health.hp,wounded.hp+129022);
+ assert.ok(recovered.state.actors.b.living.health.hp<wounded.maxHp);
+ assert.equal(recovered.state.time,attrition.time+10);
+ assert.equal(recovered.state.actors.b.mana,attrition.actors.b.mana);
+ assert.deepEqual(resolve(recovered.state,req,'defender'),recovered);validate(recovered.state);
+ const blocked=structuredClone(attrition);
+ blocked.actors.b.living.health.injuries.push({id:'block-recovery',site:'torso',description:'Recovery obstructed',blocks:['recovery']});
+ validate(blocked);
+ assert.equal(resolve(blocked,req,'defender').result.reason,'combat-recovery-unneeded');
  // A branch of the same genuinely earned opening isolates embodied effort
  // from mana delivery. Recovery is executed, not a seeded stamina refill.
  let body=JSON.parse(before);body.actors.a.mana=body.actors.b.mana=0;
@@ -771,7 +816,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  const initial=currentApexSetup(evolutionSetup(trait));
  const mortalHp=initial.actors.a.living.health.maxHp;
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));s=fill(s);
- assert.equal(s.actors.a.living.health.maxHp,mortalHp+25*(13440-1),'earned Circle XX embodied health');
+ assert.equal(s.actors.a.living.health.maxHp,mortalHp+9737480,'earned Circle XX embodied health');
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(13440-1)*Math.floor(Math.sqrt(96)),'earned Circle XX endurance');
  assert.equal(s.actors.a.living.health.hp,s.actors.a.living.health.maxHp);
  const reg=gm(s,{targets:{barrier:t('form-mana-barrier')}});assert.equal(reg.result.status,'committed',reg.result.detail);s=fill(step(reg.state,'barrier'));
@@ -796,7 +841,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  assert.equal(n.revision,scarce.revision+2);assert.equal(out.result.manaDelta,-cost);
  for(const id of ['a','b']){
   assert.ok(n.actors[id].mana>=0&&n.actors[id].mana<=20);assert.equal(n.arcane[id].architecture[trait],2);assert.equal(n.arcane[id].circle,20);assert.ok(n.actors[id].living.health.hp>0);
-  const absorbed=scarce.arcane[id].barrier.remaining-n.arcane[id].barrier.remaining;assert.equal(cost+20-n.actors[id].mana,cost+2*absorbed);assert.ok(absorbed<=10);
+  const absorbed=scarce.arcane[id].barrier.remaining-n.arcane[id].barrier.remaining;assert.equal(cost+20-n.actors[id].mana,cost+Math.ceil(2*absorbed/15));assert.ok(absorbed<=150);
  }
  assert.equal(n.actors.a.living.health.hp,scarce.actors.a.living.health.hp-ex.reaction.damage);
  assert.equal(n.actors.b.living.health.hp,scarce.actors.b.living.health.hp-out.result.combat.damage);
@@ -828,17 +873,17 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
    contact.b={kind:reaction.kind,mode:reaction.mode,hit:reply.combat.hit,damage:reply.combat.damage??0,roll:reply.roll,total:reply.total,dc:reply.dc};
    responses.push({kind:reaction.kind,mode:reaction.mode,simultaneous:!!exchange.simultaneous});
    const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
-   assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+2*spent);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,-reply.manaDelta+Math.ceil(2*spent/15));
   }else{
    const spent=s.arcane.b.barrier.remaining-r.state.arcane.b.barrier.remaining;assert.ok(spent>=0);
-   assert.equal(s.actors.b.mana-r.state.actors.b.mana,2*spent);
+   assert.equal(s.actors.b.mana-r.state.actors.b.mana,Math.ceil(2*spent/15));
    responses.push({kind:'none'});
   }
   assert.ok(r.state.time>s.time&&r.state.time<=s.time+5);
   if(!exchange?.interrupted){assert.equal(r.state.time,s.time+5);assert.equal(r.result.manaDelta,-cost);}
   const spent=s.arcane.a.barrier.remaining-r.state.arcane.a.barrier.remaining;assert.ok(spent>=0);
-  assert.equal(reaction?.ownManaDelta??0,-2*spent||0);
-  assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+2*spent);
+  assert.equal(reaction?.ownManaDelta??0,-Math.ceil(2*spent/15)||0);
+  assert.equal(s.actors.a.mana-r.state.actors.a.mana,-r.result.manaDelta+Math.ceil(2*spent/15));
   for(const [id,attacker] of [['a','b'],['b','a']])assert.equal(s.actors[id].living.health.hp-r.state.actors[id].living.health.hp,contact[attacker]?.damage??0);
   contact.remaining={a:{hp:r.state.actors.a.living.health.hp,mana:r.state.actors.a.mana,barrier:r.state.arcane.a.barrier.remaining,stability:r.state.arcane.a.stability},b:{hp:r.state.actors.b.living.health.hp,mana:r.state.actors.b.mana,barrier:r.state.arcane.b.barrier.remaining,stability:r.state.arcane.b.stability}};
   contacts.push(contact);
@@ -1101,7 +1146,11 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
   curve.push({circle:av(s).circle.number,force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,barrier:ward.state.arcane.a.barrier.remaining,recovery:embodiedVitality(s,'a').recoveryPerHour,circulation:recovered.result.manaDelta});
  }
  for(const key of ['force','hp','stamina','capacity','resistance','barrier','circulation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
- assert.ok(curve[1].hp>30000);assert.ok(curve[3].hp<12*curve[1].hp);
+ // Keep the previous moderation bound on the underlying linear anatomy,
+ // while explicitly testing the added candidate mature living tolerance.
+ const baseHealth=x=>100+25*(x.force-1);
+ for(const x of curve)assert.equal(x.hp,100+Math.floor((baseHealth(x)-100)*Math.max(1,Math.min(32,Math.sqrt(x.force/16)))));
+ assert.ok(curve[1].hp>30000);assert.ok(baseHealth(curve[3])<12*baseHealth(curve[1]));
  ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
 });
 
@@ -2131,11 +2180,15 @@ test('an individually authored early Arcane projection guides a real remote cast
   duel.actors.b.combatCoordinates.x=2; // Within the existing unarmed kinetic reach.
   duel.targets['projection-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
   validate(duel);const probe=resolve(duel,{...q(duel,'projection-probe','attempt'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));duel=probe.state;
+  // Establish the actual tactical need for a remote figure: at contact
+  // range the current planner can legitimately prefer an ordinary strike.
+  // The rival is now beyond the normal thirty-metre casting reach.
+  duel.actors.b.combatCoordinates.x=31;validate(duel);
   const request=nextNpcTurn(duel,'world');assert.equal(request.actorId,'a');
   const raised=resolve(duel,request,'world');assert.equal(raised.result.status,'committed',JSON.stringify(raised.result));
   assert.equal(raised.result.arcaneCultivation?.kind,'sustain-spell',JSON.stringify(raised.result));assert.ok(raised.result.success,JSON.stringify(raised.result));assert.equal(raised.state.arcane.a.middle.sustained.spell,id);
   assert.equal(raised.state.arcane.a.middle.personalProjections[id].uses,0);assert.equal(raised.result.manaDelta,-2*av(s).spells[id].mu-duel.arcaneLaws.ac.middle.sustainCost);assert.deepEqual(resolve(raised.state,request,'world'),raised);validate(raised.state);
-  const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.ok(follow.ready,JSON.stringify(follow));
+  const follow=inspectCombatComposition(raised.state,'a','gm',{arcaneCast:{spell:id,application:'heat',opponent:'b',tempo:'quick',investment:1,projection:true}});assert.equal(follow.ready,false);
   // A known opponent subsequently withdraws beyond ordinary magical
   // reach. Guiding the figure is its own paid turn; no free attack or
   // hidden repositioning is obtained from the projected geometry.

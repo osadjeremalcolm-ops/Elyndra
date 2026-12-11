@@ -3,6 +3,7 @@
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {bladeDeployment} from './martial-depth.mjs';
 import {markAt} from './dimensional.mjs';
+import {soulWardChannel} from './soul-refinement.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -67,6 +68,7 @@ function knownCombat(s,a,t){
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
 const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-capability':['runic-charge','runic-integrity']};
+export const isCombatFundingFailure=reason=>Object.hasOwn(recoveryFailures,reason);
 // Defensive practitioners need not know an attack to maintain their own
 // attained protective apparatus. No opponent reserve, future consent or
 // hidden capability is used; the ordinary planner still determines funding.
@@ -75,7 +77,7 @@ function defensiveRecovery(s,a,d,threats){
  const actor=s.actors[a],channels=new Set([...threats.values()].map(x=>x.kind));
  const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a];
  if(d.system==='arcane'&&channels.has('magical')&&s.arcaneLaws?.[arc?.law]?.refinementLaw&&arc.circle>=2)return true;
- if(d.system==='soul'&&channels.has('spiritual')&&s.soulLaws?.[soul?.law]?.refinementLaw&&soul.proofs.length>=3)return true;
+ if(d.system==='soul'&&[...channels].some(kind=>soulWardChannel(s,a,kind)))return true;
  if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
  if(d.system==='transmutation'&&d.resource==='HP')return actor.living.health.hp<actor.living.health.maxHp;
  if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;

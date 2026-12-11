@@ -54,10 +54,11 @@ test('mortal sacred enrollment starts uninitiated and requires actual independen
  const priorHealth=structuredClone(s.actors.a.living.health),priorRecipient=structuredClone(s.actors[worker].living.health);
  const consentRequest=q(s,'npc-turn',worker,worker),consent=act('npc-turn',worker,worker);assert.equal(consent.status,'committed',JSON.stringify(consent));assert.equal(consent.npcAction.targetId,prefix+'accept-intercession');assert.equal(m().proofs.length,4);
  const growth=s.actors.a.living.health;
- assert.equal(growth.maxHp-priorHealth.maxHp,400);assert.equal(growth.hp-priorHealth.hp,400);
+ // The independently accepted fourth proof now carries the calibrated bodily tolerance.
+ assert.equal(growth.maxHp-priorHealth.maxHp,617);assert.equal(growth.hp-priorHealth.hp,617);
  assert.equal(growth.maxStamina-priorHealth.maxStamina,430);assert.equal(growth.stamina,priorHealth.stamina);
  assert.deepEqual(s.actors[worker].living.health,priorRecipient);
- assert.deepEqual(consent.mysticism.embodiedGrowth,{actorId:'a',maxStaminaDelta:430,maxHpDelta:400});
+ assert.deepEqual(consent.mysticism.embodiedGrowth,{actorId:'a',maxStaminaDelta:430,maxHpDelta:617});
  assert.deepEqual(resolve(s,consentRequest,'world'),{state:s,result:consent});
  fill(10);approve('vessel');sacred('vessel');assert.equal(m().proofs.length,5);
  while(s.actors.a.mana<75){const rest=act('rest','mana-rest-valedorn-capital');assert.equal(rest.status,'committed',JSON.stringify(rest));}

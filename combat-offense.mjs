@@ -4,7 +4,7 @@ import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
-import {arcaneAscension} from './arcane-refinement.mjs';
+import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
@@ -89,7 +89,8 @@ export function nativeOffense(s,a,t,plans={}){
   const efficiency=100n+3n*n(l.control[m.circle])+n(l.throughput[m.circle])/4n+5n*n(complexity);
   // Economy/identity discounts preserve the woven spell's output; a stronger paid
   // manifestation can exceed nominal formula energy. Precision contributes separately.
-  const energy=nominal*investment>n(p.cost)?nominal*investment:n(p.cost);
+  const formulaCost=n(p.formulaCost??p.cost);
+  const energy=nominal*investment>formulaCost?nominal*investment:formulaCost;
   bonus=energy*efficiency/100n+2n*n(Math.max(0,p.modifier));
  }else if(system==='soul'){
   const m=s.souls?.[a],p=plans.soulAccess,l=s.soulLaws?.[m?.law];
@@ -110,12 +111,27 @@ export function nativeOffense(s,a,t,plans={}){
   const nominal=n(Math.max(1,base))*n(scale);
   const paid=p.apex?p.costs.reduce((v,x)=>v+n(x.charge),0n):n(p.cost)+n(p.charge)+n(p.donorCharge??0)+n(p.latticeSupply?.charge??0);
   if(paid<=0n)return bad;
-  const energy=nominal*investment>paid?nominal*investment:paid;
+  // A coordinated array activates each inscription, unlike a network that
+  // merely routes stored energy into the receiving inscription. Secondary
+  // glyphs must conduct their own paid charge at their own material and
+  // design strength; the primary cannot amplify every donor as its own.
+  const array=s.embodiedAscension===true&&l.refinementLaw&&p.apex&&u.array;
+  const primaryPaid=array?n(p.costs.find(x=>x.site===u.site)?.charge??0):paid;
+  const energy=nominal*investment>primaryPaid?nominal*investment:primaryPaid;
   const material=l.materials[pattern.material],core=l.cores[pattern.core];
   const delivery=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
   // Wear reduces delivery, but remains paid and validated by the existing artifact owner.
   const condition=50n+50n*n(artifact.integrity)/n(material.durability);
   bonus=(energy*delivery*condition/10000n+2n*n(Math.max(0,p.modifier)))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
+  if(array)for(const debit of p.costs){
+   if(debit.site===u.site)continue;
+   const member=s.runicArtifacts[debit.site],design=s.runicPatterns[s.runicSites[debit.site].pattern],law=s.runicLaws[design.law];
+   const glyphs=design.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(k=>k.kind==='root').length;
+   const material=law.materials[design.material],core=law.cores[design.core];
+   const conduction=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
+   const integrity=50n+50n*n(member.integrity)/n(material.durability);
+   bonus+=n(debit.charge)*conduction*integrity/10000n*BigInt(runicArtifactAscension(s,law,design,member));
+  }
  }else if(system==='dimensional'){
   const u=t.dimensionalUse,p=plans.dimensional,m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
   if(!m||!l||!p||p.kind!==u.application||!positive(p.sru)||!m.anchors.includes(u.anchor)||!m.integrity)return bad;
@@ -189,7 +205,11 @@ export function nativeOffense(s,a,t,plans={}){
  // Scale the paid native output once, independently from bodily delivery.
  // Geographical actions retain their existing geography-specific owner.
  if(system==='martial'&&refined&&!t.martialUse?.scope)bonus*=BigInt(martialAscensionMultiplier(s,s.martial[a]));
- if(system==='arcane'&&refined)bonus*=BigInt(arcaneAscension(s,s.arcaneLaws[s.arcane[a].law],s.arcane[a]));
+ if(system==='arcane'&&refined){
+  const flow=arcaneAscension(s,s.arcaneLaws[s.arcane[a].law],s.arcane[a]);
+  bonus*=BigInt(flow);
+  if(own(plans.arcaneUse,'formulaCost'))bonus=bonus*BigInt(arcaneFocusPercent(flow,Number(investment)))/100n;
+ }
  if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
  if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
  if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));

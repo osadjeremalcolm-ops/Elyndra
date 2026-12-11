@@ -52,6 +52,10 @@ function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
  for(const [other,r] of Object.entries(n.relationships))if(!id(other)||other===actorId||!Object.hasOwn(s.actors,other)||!rec(r)||!dimensions.every(k=>bounded(r[k],-100,100)))throw Error('invalid NPC relationship');
  if(Object.hasOwn(n,'politicalStrategy')&&typeof n.politicalStrategy!=='boolean')throw Error('invalid NPC political strategy');
  if(Object.hasOwn(n,'combatTactics')&&typeof n.combatTactics!=='boolean')throw Error('invalid NPC combat tactics');
+ if(Object.hasOwn(n,'combatStyle')){
+  const style=n.combatStyle,weights=x=>rec(x)&&Object.entries(x).every(([k,v])=>label(k)&&k.length<=240&&!['__proto__','constructor','prototype'].includes(k)&&bounded(v,-40,40));
+  if(n.combatTactics!==true||!rec(style)||!label(style.name)||Object.keys(style).some(k=>!['name','methods','actions'].includes(k))||!weights(style.methods)||!weights(style.actions))throw Error('invalid NPC combat style');
+ }
  validateRoutine(n);validateMilitaryStrategy(s,actorId);validateLivelihood(s,actorId);validateStewardship(s,actorId);
  const goals=new Set();
  for(const g of n.goals){if(!rec(g)||!id(g.id)||goals.has(g.id)||!allowedIntents.has(g.intent)||!id(g.targetId)||!Object.hasOwn(s.targets,g.targetId)||!motives.includes(g.motive)||!bounded(g.priority,0,100)||typeof g.repeat!=='boolean'||typeof g.done!=='boolean'||g.repeat&&g.done||g.requiresKnowledge!==undefined&&!label(g.requiresKnowledge))throw Error('invalid NPC goal');if(Object.hasOwn(g,'tactic')&&(n.combatTactics!==true||g.tactic!=='retreat'||g.intent!=='move'||!s.targets[g.targetId].travel||g.motive!=='survival'))throw Error('invalid NPC retreat goal');goals.add(g.id);}
@@ -245,7 +249,7 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
  const a=s.actors[actorId],n=a.agency,g=['opportunity','military','voluntary-aid','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','freight','recognition','institutional-contract','institutional-duty'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
  if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
  advanceRoutine(a,g,s.time,traveling);
- remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result):null)??result.social?.outcome??(result.success?'success':'failure'));
+ remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null)??result.social?.outcome??(result.success?'success':'failure'));
 }
 function carePossible(patient){const n=patient.agency,h=patient.living.health;return h.hp>0&&n.carePolicy!=='never'&&(h.hp<h.maxHp||h.injuries.length>0);}
 function willingCare(patient,actorId){

@@ -12,7 +12,7 @@ export function withRunicRefinement(l){if(l.maxOrder!==16||!l.identity||own(l,'r
 export function validateRefinementLaw(l){if(own(l,'refinementLaw')&&(l.maxOrder!==16||!l.identity||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid Runic refinement law');}
 // Inscription Orders develop precision and resilience, not an internal
 // reservoir of artifact power. The body curve is intentionally distinct.
-const artisanBody=[2,3,5,8,12,18,28,44,72,112,180,280,440,680,1024,1536];
+const artisanBody=[2,3,5,8,12,18,28,44,72,112,180,280,640,1280,2560,5120];
 export function runicBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.order>0?artisanBody[m.order-1]??null:null;}
 // The constructed grammar and material determine output, even if a
 // qualified recipient rather than its creator operates the inscription.
@@ -29,7 +29,11 @@ export function runicDesignMinimum(glyphs,roots,modifiers,core){return Math.max(
 export function runicArtifactAscension(s,l,p,v){
  if(s?.embodiedAscension!==true||!l?.refinementLaw||!v?.proven||!p)return 1;
  const glyphs=p.glyphs.map(k=>l.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length,modifiers=glyphs.filter(g=>g.kind==='modifier').length;
- return designFlow[runicDesignMinimum(glyphs,roots,modifiers,p.core)]??1;
+ const flow=designFlow[runicDesignMinimum(glyphs,roots,modifiers,p.core)]??1;
+ // Advanced glyph architecture amplifies the paid discharge of the proven
+ // inscription itself. Leave early and intermediate designs unchanged.
+ // Neither the operator's Order nor routed charge grants a stronger design.
+ return flow*(1+Math.floor(Math.max(0,flow-140)**2/1600));
 }
 // The inherited hand can refine a proven construction earlier and more
 // deeply; calibration remains an enduring property of the artifact itself.

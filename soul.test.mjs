@@ -45,26 +45,26 @@ test('NPC cultivates through shared autonomous scheduler; no separate time or RN
 test('historical serialization and malformed anatomy, duplicate enrollment and law definitions reject',()=>{const s=setup(),req=q(s,'awaken'),committed=resolve(s,req,'player');assert.equal(committed.result.status,'committed');assert.throws(()=>decodeCurrent(JSON.stringify(s),s.campaignId),/legacy-embodiment/);const n=decode(JSON.stringify(committed.state),'disposable');assert.equal(rank(n),1);assert.deepEqual(resolve(n,req,'player').result,resolve(s,req,'player').result);assert.deepEqual(resolve(n,req,'player').state,n);n.souls.a.open.push('anchor-1');assert.throws(()=>validate(n),/soul architecture/);assert.equal(gm(s,{soulEnroll:{a:{law:'sc'}}}).result.reason,'world-definition');const law=candidateSoulLaw();law.essenceCosts[4]=0;assert.equal(gm(s,{soulLaws:{bad:law}}).result.reason,'world-definition');});
 function higherReady(advanced=true,initial=setup('F',false,advanced)){let s=toPalace(initial);s=fill(s);for(const k of ['anchor-4','anchor-5','anchor-6','refinement','refine'])s=step(s,k);const targets={more:t('gather-essence',{effort:60,stock:60})};for(const [i,k] of ['projection','incarnation','multiplicity','dominion'].entries())targets[k]=t(k,{su:s.soulLaws.sc.stageCosts[i+8]});for(const [i,k] of ['project-soul','incarnate-soul','split-soul','raise-soul-domain'].entries())targets[k]=t(k,{su:s.soulLaws.sc.manifestation.costs[i],...(i<3?{subject:'anchor-'+(i+1)}:{})});for(const [i,k] of ['projection','incarnation','split','domain'].entries())targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply spiritual '+k,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:9+i,su:3,form:k}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return fill(step(r.state,'more'));}
 function projected(advanced=true,initial){let s=higherReady(advanced,initial);s=step(s,'veil-1');s=step(s,'project-soul');return step(s,'projection');}
-function incarnated(advanced=true){let s=projected(advanced);s=step(s,'incarnate-soul');return step(s,'incarnation');}
-function multiple(advanced=true){let s=incarnated(advanced);s=step(s,'split-soul');return step(s,'multiplicity');}
-function domain(advanced=true){let s=multiple(advanced);s=fill(s);s=step(s,'raise-soul-domain');return step(s,'dominion');}
+function incarnated(advanced=true,initial){let s=projected(advanced,initial);s=step(s,'incarnate-soul');return step(s,'incarnation');}
+function multiple(advanced=true,initial){let s=incarnated(advanced,initial);s=step(s,'split-soul');return step(s,'multiplicity');}
+function domain(advanced=true,initial){let s=multiple(advanced,initial);s=fill(s);s=step(s,'raise-soul-domain');return step(s,'dominion');}
 test('Soul Projection requires a formed veil and successful paid manifestation before proof',()=>{let s=higherReady();reject(s,'projection');reject(s,'project-soul');s=step(s,'veil-1');const v=sv(s).su;s=step(s,'project-soul');assert.equal(sv(s).su,v-6);assert.equal(rank(s),8);reject(s,'use-projection','soul-capability','attempt');s=step(s,'projection');assert.equal(rank(s),9);assert.equal(sv(s).essence,48);const r=act(s,'use-projection','attempt');assert.equal(r.result.soulUse.suDelta,-3);assert.equal(r.result.success,true);});
 test('Incarnation and Multiplicity need simultaneous local distinct anchored presences',()=>{let s=projected();reject(s,'split-soul');const n=structuredClone(s);n.targets['incarnate-soul'].soul.subject='anchor-1';reject(n,'incarnate-soul');s=step(s,'incarnate-soul');s=step(s,'incarnation');assert.equal(rank(s),10);const dup=structuredClone(s);dup.targets['split-soul'].soul.subject='anchor-2';reject(dup,'split-soul');s=step(s,'split-soul');s=step(s,'multiplicity');assert.equal(rank(s),11);assert.equal(Object.keys(s.actors).length,1);assert.equal(sv(s).manifestations.split.anchor,'anchor-3');});
 test('Dominion requires multiple presences and grants bounded authority only within the active domain',()=>{let s=multiple();reject(s,'dominion');s=step(fill(s),'raise-soul-domain');s=step(s,'dominion');assert.equal(rank(s),12);assert.equal(sv(s).authority,4);assert.equal(sv(s).transformation.next,'True Soul');s.targets['use-domain'].context.dc=30;const r=act(s,'use-domain','attempt');assert.equal(r.result.success,true);assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+4);});
 test('manifestation access expires, requires original location and lasts through action',()=>{const s=domain(),n=structuredClone(s);n.time=n.souls.a.manifestations.domain.until;reject(n,'use-domain','soul-presence-inactive','attempt');const other=structuredClone(s);other.actors.a.location='elsewhere';other.targets['use-domain'].location='elsewhere';reject(other,'use-domain','soul-presence-inactive','attempt');const long=structuredClone(s);long.targets['use-domain'].context.seconds=31;reject(long,'use-domain','soul-presence-inactive','attempt');reject(s,'raise-soul-domain','soul-presence-active');});
 test('failed manifestation spends SU without evidence; historical serialization and replay preserve one outcome',()=>{let s=step(higherReady(),'veil-1');const n=structuredClone(s);n.actors.a.attribute=10;n.actors.a.proficiency=0;n.targets['project-soul'].soul.dc=20;const r=act(n,'project-soul');assert.equal(r.result.success,false);assert.equal(sv(r.state).su,sv(n).su-6);assert.equal(r.state.souls.a.manifestations,undefined);const req=q(s,'project-soul'),committed=resolve(s,req,'player');assert.equal(committed.result.status,'committed');assert.throws(()=>decodeCurrent(JSON.stringify(s),s.campaignId),/legacy-embodiment/);const after=decode(JSON.stringify(committed.state),'disposable');assert.equal(after.souls.a.manifestations.trials.length,1);assert.deepEqual(resolve(after,req,'player').result,resolve(s,req,'player').result);assert.deepEqual(resolve(after,req,'player').state,after);});
 test('malformed authority and unearned manifestation state reject; legacy law cannot add higher targets',()=>{const s=domain(),n=structuredClone(s);n.souls.a.authority=100;assert.throws(()=>validate(n),/invalid soul manifestation state/);const b=projected();b.souls.a.manifestations.trials.push('dominion');assert.throws(()=>validate(b),/invalid soul manifestation state/);assert.equal(gm(setup(),{targets:{bad:t('project-soul',{subject:'anchor-1',su:6})}}).result.reason,'world-definition');});
-function apexReady(){let s=domain(2);const l=s.soulLaws.sc,targets={refillEssence:t('gather-essence',{effort:100,stock:200}),fatal:{location:'yard',progress:0,physical:{onSuccess:{damage:1000,damageKind:'kinetic',fatal:true},onFailure:{damage:1000,damageKind:'kinetic',fatal:true}}},route:{location:'yard',progress:0,travel:{to:'astral',cost:0,seconds:2}},returnRoute:{location:'astral',progress:0,travel:{to:'yard',cost:0,seconds:2}},astralFill:{...t('meditate',{effort:100}),location:'astral'},astralEssence:{...t('gather-essence',{effort:100,stock:100}),location:'astral'},remoteHit:{...s.targets.spirit,location:'astral'}};
+function apexReady(initial){let s=domain(2,initial);const l=s.soulLaws.sc,targets={refillEssence:t('gather-essence',{effort:100,stock:200}),fatal:{location:'yard',progress:0,physical:{onSuccess:{damage:1000,damageKind:'kinetic',fatal:true},onFailure:{damage:1000,damageKind:'kinetic',fatal:true}}},route:{location:'yard',progress:0,travel:{to:'astral',cost:0,seconds:2}},returnRoute:{location:'astral',progress:0,travel:{to:'yard',cost:0,seconds:2}},astralFill:{...t('meditate',{effort:100}),location:'astral'},astralEssence:{...t('gather-essence',{effort:100,stock:100}),location:'astral'},remoteHit:{...s.targets.spirit,location:'astral'}};
  const stages=['true-soul','undying-soul','sovereign-soul','world-soul','astral-soul','primordial-soul'],kinds=['integrate-identity','anchor-existence','prove-sovereignty','bind-world','trace-astral','unify-origin','mend-identity'];for(const [i,k] of stages.entries())targets[k]={...t(k,{su:l.stageCosts[12+i]}),location:i>=4?'astral':'yard'};for(const [i,k] of kinds.entries())targets[k]={...t(k,{su:l.apex.costs[i],...(i===4?{subject:'fact-world'}:{})}),location:i===4||i===5?'astral':'yard'};
  for(const k of ['channel-13','node-49','anchor-49','veil-2','channel-25','node-25','anchor-97','veil-3'])targets[k]=t('open-structure',{subject:k,su:1});
  for(const [form,min] of [['disembodied',14],['world',16],['astral',17],['primordial',18]])targets['use-'+form]={location:form==='primordial'?'astral':'yard',progress:0,context:{actorId:'a',description:'Study a spiritual trace',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-world'],successFacts:['fact-insight']},soulAccess:{law:'sc',minimum:min,su:3,form}};
  const r=gm(s,{targets,lifecycles:{a:{ageSeconds:100000}},entities:{yard:{kind:'realm',name:'Spirit realm',summary:'Spirit realm',links:[]},astral:{kind:'realm',name:'Astral realm',summary:'Astral realm',links:[]}},facts:{'fact-world':{entityId:'yard',text:'A known spirit realm',kind:'fact',discovery:'narrative'},'fact-insight':{entityId:'yard',text:'The echo is stable',kind:'fact',discovery:'resolved'}}});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;const reveal=resolve(s,{requestId:'know-realm',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-world']}},'gm');assert.equal(reveal.result.status,'committed',reveal.result.detail);return step(reveal.state,'refillEssence');}
 function recharge(s,target='fill',n=150){while(sv(s).su<n)s=step(s,target);return s;}
-function trueReady(){let s=apexReady();for(const k of ['channel-13','node-49','anchor-49','veil-2','integrate-identity','true-soul'])s=step(s,k);return s;}
-function undyingReady(){let s=recharge(trueReady());for(const k of ['channel-25','node-25','anchor-97','veil-3','anchor-existence','undying-soul'])s=step(s,k);return s;}
-function sovereignReady(){let s=recharge(undyingReady());if(!sv(s).manifestations.domain.active){for(const k of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){const form={'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[k];if(!sv(s).manifestations[form].active)s=step(s,k);}}return step(step(s,'prove-sovereignty'),'sovereign-soul');}
-function worldReady(){let s=sovereignReady();s=step(s,'refillEssence');return step(step(s,'bind-world'),'world-soul');}
-function astralReady(){let s=step(worldReady(),'route','move');s=recharge(s,'astralFill',200);return step(step(s,'trace-astral'),'astral-soul');}
+function trueReady(initial){let s=apexReady(initial);for(const k of ['channel-13','node-49','anchor-49','veil-2','integrate-identity','true-soul'])s=step(s,k);return s;}
+function undyingReady(initial){let s=recharge(trueReady(initial));for(const k of ['channel-25','node-25','anchor-97','veil-3','anchor-existence','undying-soul'])s=step(s,k);return s;}
+function sovereignReady(initial){let s=recharge(undyingReady(initial));if(!sv(s).manifestations.domain.active){for(const k of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){const form={'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[k];if(!sv(s).manifestations[form].active)s=step(s,k);}}return step(step(s,'prove-sovereignty'),'sovereign-soul');}
+function worldReady(initial){let s=sovereignReady(initial);s=step(s,'refillEssence');return step(step(s,'bind-world'),'world-soul');}
+function astralReady(initial){let s=step(worldReady(initial),'route','move');s=recharge(s,'astralFill',200);return step(step(s,'trace-astral'),'astral-soul');}
 test('contextual True Soul transformation consolidates earned apex evidence with actual native expenditure',()=>{
  let s=apexReady();for(const k of ['channel-13','node-49','anchor-49','veil-2'])s=step(s,k);
  const candidate=state=>nativeProgressionOptions(state,'a','player').find(x=>x.kind==='true-soul');
@@ -451,8 +451,19 @@ test('earned incarnated consciousness funds physical precision without increasin
  const incoming=resolve(npc,{...q(npc,'probe','attempt'),actorId:'b'},'defender');assert.equal(incoming.result.status,'committed',JSON.stringify(incoming.result));npc=incoming.state;
  const beforeNpc=JSON.stringify(npc),turn=nextNpcTurn(npc,'world');assert.equal(turn?.actorId,'a');assert.equal(JSON.stringify(npc),beforeNpc);
  const response=resolve(npc,turn,'world');assert.equal(response.result.status,'committed',JSON.stringify(response.result));
- assert.equal(response.result.combat.kind,'strike');assert.equal(response.result.combat.opponent,'b');assert.equal(response.result.combat.reinforcement?.system,'soul',JSON.stringify(response.result));
- assert.equal(response.state.souls.a.su,npc.souls.a.su-response.result.combat.reinforcement.suCost);assert.deepEqual(response.state.targets['use-incarnation'],npc.targets['use-incarnation']);validate(response.state);assert.deepEqual(resolve(response.state,turn,'world'),response);
+ assert.equal(response.result.combat.kind,'strike');assert.equal(response.result.combat.opponent,'b');
+ // The independent practitioner may select either its demonstrated
+ // incarnation-assisted contact or a direct paid spiritual release.
+ // Both must use the same native balance; neither gets free precision.
+ if(response.result.combat.reinforcement){
+  assert.equal(response.result.combat.reinforcement.system,'soul');
+  assert.equal(response.state.souls.a.su,npc.souls.a.su-response.result.combat.reinforcement.suCost);
+ }else{
+  assert.equal(response.result.combat.offense?.system,'soul',JSON.stringify(response.result));
+  assert.ok(response.result.soulUse.suDelta<0);
+  assert.equal(response.state.souls.a.su,npc.souls.a.su+response.result.soulUse.suDelta);
+ }
+ assert.deepEqual(response.state.targets['use-incarnation'],npc.targets['use-incarnation']);validate(response.state);assert.deepEqual(resolve(response.state,turn,'world'),response);
  const exhausted=structuredClone(npc);exhausted.souls.a.su=0;
  // The later native recovery integration permits a locally available
  // meditation before retaliation. It must spend real time and restore
@@ -720,12 +731,12 @@ test('earned World Souls exchange local realm-bound pressure while reserving the
   const {nativeEvasion}=await import('./native-combat-delivery.mjs');
   const n=structuredClone(s);for(const id of ['a','b'])n.souls[id].su=9;
   const req=q(n,'clash','attempt'),legacy=resolve(n,req,'player');
-  const revised=structuredClone(n);revised.embodiedAscension=true;
+  const revised=structuredClone(n);revised.embodiedAscension=true;for(const id of ['a','b'])revised.souls[id].su=81;
   const tracking=Math.min(nativeEvasion(revised,'a','spiritual','soul','soul'),nativeEvasion(revised,'b','spiritual','soul','soul'));
   assert.ok(tracking>0);
   const out=resolve(revised,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
   assert.equal(legacy.result.status,'committed');assert.equal(out.result.dc,legacy.result.dc-tracking);
-  assert.equal(out.result.soulUse.suDelta,-3);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+  assert.equal(out.result.soulUse.suDelta,-75);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
  }
  for(const reserve of [3,9]){
   const n=structuredClone(s);for(const id of ['a','b'])n.souls[id].su=reserve;
@@ -904,7 +915,9 @@ test('earned Soul foundations and World Soul scale native identity and reserves 
   curve.push({rank:rank(s),force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,recovery:embodiedVitality(s,'a').recoveryPerHour,meditation:meditation.result.soulCultivation.suDelta});
  }
  for(const key of ['force','hp','stamina','capacity','resistance','meditation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
- assert.ok(curve[1].hp>50000);assert.ok(curve[2].hp<4*curve[1].hp);
+ const baseHealth=x=>100+25*(x.force-1);
+ for(const x of curve)assert.equal(x.hp,100+Math.floor((baseHealth(x)-100)*Math.max(1,Math.min(32,Math.sqrt(x.force/16)))));
+ assert.ok(curve[1].hp>50000);assert.ok(baseHealth(curve[2])<4*baseHealth(curve[1]));
  ctx.diagnostic(JSON.stringify({soulScaling:curve}));
 });
 
@@ -1504,4 +1517,156 @@ test('earned personal Soul identity vessels share the same observed hostile prep
  assert.equal(stopped.state.souls.a.manifestations.vessel.remaining,0);assert.equal(stopped.state.souls.a.manifestations.personalVessels[p.methodId].restorations,0);assert.equal(stopped.state.souls.a.integrity,ready.souls.a.integrity);assert.equal(stopped.state.souls.a.consciousness,ready.souls.a.consciousness);
  const again=resolveEncounter(stopped.state,restore,'player');assert.deepEqual(again.state,stopped.state);assert.deepEqual(again.result,stopped.result);validate(stopped.state);
  const restored=resolveEncounter(hurt,q(hurt,'restoreVessel'),'player');assert.ok(restored.result.success,JSON.stringify(restored.result));assert.ok(restored.state.souls.a.integrity>hurt.souls.a.integrity);assert.equal(restored.state.souls.a.manifestations.vessel.remaining,0);validate(restored.state);
+});
+
+
+test('current earned Soul Dominion pays amplified direct spiritual delivery, with funded ward and coherence recovery',ctx=>{
+ let initial=setup('F',false,2,null,true);initial.actors.a.attribute=100;
+ let s=higherReady(2,initial);s=step(step(step(s,'veil-1'),'project-soul'),'projection');
+ for(const k of ['incarnate-soul','incarnation','split-soul','multiplicity'])s=step(s,k);
+ s=fill(s);s=step(step(s,'raise-soul-domain'),'dominion');s=fill(step(s,'stabilize'));
+ assert.equal(rank(s),12);
+ s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Soul Dominion';s.souls.b=structuredClone(s.souls.a);
+ const strike=investment=>({location:'yard',progress:0,context:{actorId:'a',description:'Paid local domain contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:6,form:'domain'},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'spiritual',scaling:'native',repeatable:true,...(investment?{investment}:{})}});
+ s.targets.hitPeer=strike();s.targets.heavyPeer=strike(2);s.targets.wardPeer=t('raise-soul-ward',{su:10,seconds:2});validate(s);
+ const quote=view(s,'a','player').combatOptions.find(x=>x.targetId==='hitPeer');
+ assert.equal(quote.expenditure.find(x=>x.resource==='SU').amount,36);assert.equal(quote.funding.uses,Math.floor(s.souls.a.su/36));
+ const hit=act(s,'hitPeer','attempt'),heavy=act(s,'heavyPeer','attempt');
+ assert.equal(hit.result.status,'committed');assert.equal(heavy.result.status,'committed');
+ assert.equal(hit.result.success,true);assert.equal(heavy.result.success,true);
+ assert.equal(hit.result.soulUse.suDelta,-36);assert.equal(heavy.result.soulUse.suDelta,-72);
+ assert.equal(hit.result.combat.impact.output,quote.delivery.amount);
+ assert.ok(hit.result.combat.damage>0);assert.ok(heavy.result.combat.damage>hit.result.combat.damage);
+ assert.ok(hit.state.souls.b.coherence<s.souls.b.coherence);
+ assert.equal(hit.state.actors.b.living.health.hp,s.actors.b.living.health.hp-hit.result.combat.damage);
+ const stabilised=resolve(hit.state,{...q(hit.state,'stabilize'),actorId:'b'},'defender');
+ assert.equal(stabilised.result.status,'committed');assert.equal(stabilised.result.success,true);
+ assert.ok(stabilised.state.souls.b.coherence>hit.state.souls.b.coherence);
+ assert.equal(stabilised.state.actors.b.living.health.hp,hit.state.actors.b.living.health.hp);
+ assert.equal(stabilised.state.souls.b.su,hit.state.souls.b.su-2);
+ const ward=resolve(s,{...q(s,'wardPeer'),actorId:'b'},'defender');assert.equal(ward.result.status,'committed');assert.ok(ward.result.success);
+ const defended=act(ward.state,'hitPeer','attempt');assert.equal(defended.result.status,'committed');
+ assert.ok(defended.result.combat.spiritualWard.absorbed>0);assert.ok(defended.result.combat.damage<hit.result.combat.damage);
+ assert.equal(ward.state.souls.b.su-defended.state.souls.b.su,defended.result.combat.spiritualWard.suSpent);
+ const scarce=structuredClone(s);scarce.souls.a.su=36;validate(scarce);
+ const req=q(scarce,'hitPeer','attempt'),last=resolve(scarce,req,'player');
+ assert.equal(last.result.status,'committed');assert.equal(last.state.souls.a.su,0);
+ assert.equal(act(last.state,'hitPeer','attempt').result.reason,'soul-units');
+ assert.deepEqual(resolve(last.state,req,'player'),last);
+ for(const state of [hit.state,heavy.state,stabilised.state,defended.state,last.state])validate(state);
+ ctx.diagnostic('Current Soul Dominion delivery '+JSON.stringify({normal:hit.result.combat.damage,heavy:heavy.result.combat.damage,coherenceRecovered:stabilised.state.souls.b.coherence-hit.state.souls.b.coherence,wardSpent:defended.result.combat.spiritualWard.suSpent}));
+});
+
+
+test('current earned Primordial Soul conducts funded apex pressure without collapsing a healthy peer identity in one ordinary contact',async ctx=>{
+ let initial=setup('F',false,2,null,true);initial.actors.a.attribute=100;
+ let s=astralReady(initial);assert.equal(rank(s),17);
+ const missing=soulStructures.filter(k=>!s.souls.a.open.includes(k));
+ for(let i=0;i<missing.length;i+=80){
+  const targets=Object.fromEntries(missing.slice(i,i+80).map(subject=>['earned-'+subject,{...t('open-structure',{subject,su:s.soulLaws.sc.structureCost}),location:'astral'}]));
+  const out=gm(s,{targets});assert.equal(out.result.status,'committed',out.result.detail);s=out.state;
+ }
+ for(const subject of missing){if(s.souls.a.su<s.soulLaws.sc.structureCost)s=recharge(s,'astralFill',100);s=step(s,'earned-'+subject);}
+ s=step(s,'astralEssence');s=recharge(s,'astralFill',150);s=step(step(s,'unify-origin'),'primordial-soul');
+ assert.equal(rank(s),18);assert.equal(s.souls.a.open.length,268);
+ s.targets.stabilize.location='astral';
+ while(sv(s).coherence<sv(s).maxCoherence)s=step(s,'stabilize');
+ while(sv(s).su<sv(s).capacity)s=step(s,'astralFill');
+ s.actors.a.attribute=1000;s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Primordial Soul';s.souls.b=structuredClone(s.souls.a);s.lifecycles.b=structuredClone(s.lifecycles.a);
+ const strike=investment=>({location:'astral',progress:0,context:{actorId:'a',description:'Funded local primordial contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'spiritual',scaling:'native',repeatable:true,...(investment?{investment}:{})},soulAccess:{law:'sc',minimum:18,su:6,form:'primordial'}});
+ s.targets.apexContact=strike();s.targets.apexConcentrated=strike(3);validate(s);
+ const before=s.souls.b.coherence,ordinary=act(s,'apexContact','attempt'),heavy=act(s,'apexConcentrated','attempt');
+ for(const [out,cost] of [[ordinary,348],[heavy,1044]]){
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.soulUse.suDelta,-cost);
+  assert.ok(out.result.combat.damage>0);assert.equal(out.state.actors.b.living.health.hp,s.actors.b.living.health.hp-out.result.combat.damage);
+  assert.ok(out.state.souls.b.coherence>0&&out.state.souls.b.coherence<before);assert.equal(out.state.souls.b.integrity,100);assert.equal(out.state.souls.b.consciousness,100);validate(out.state);
+ }
+ assert.ok(heavy.result.combat.damage>ordinary.result.combat.damage);
+ assert.ok(heavy.state.souls.b.coherence<ordinary.state.souls.b.coherence);
+ const scarce=structuredClone(s);scarce.souls.a.su=1043;validate(scarce);assert.equal(act(scarce,'apexConcentrated','attempt').result.reason,'soul-units');
+ assert.deepEqual(resolve(ordinary.state,q(s,'apexContact','attempt'),'player'),ordinary);
+ // A local body can draw on the earned realm-bound identity while the
+ // existing ward is live. Exercise the shared incoming owner, not a second
+ // health pool. The controlled challenger isolates landed kinetic contact.
+ const {applySpiritualWard}=await import('./soul-refinement.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ s.targets.anchorWard={...t('raise-soul-ward',{su:10,seconds:2}),location:'astral'};
+ s.actors.c={controller:'challenger',location:'astral',attribute:2000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Kinetic challenger')};
+ const resistance=intrinsicDurability(s,'a').kinetic;
+ s.targets.bodyContact={location:'astral',progress:0,context:{actorId:'c',description:'Controlled penetrating kinetic contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1973640+resistance,damageKind:'kinetic',repeatable:true}};
+ s.targets.bodyRecovery={location:'astral',progress:0,context:{actorId:'a',description:'Recover from wounds',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ validate(s);
+ const raised=act(s,'anchorWard');assert.equal(raised.result.status,'committed');assert.equal(raised.result.success,true);
+ const scene={location:'astral',combatImpact:true},physical={onSuccess:{damage:1973640+resistance,damageKind:'kinetic'}};
+ const outside=structuredClone(raised.state);outside.actors.a.location='elsewhere';
+ assert.equal(applySpiritualWard(outside,'a',scene,physical,true).report,undefined);
+ const mundane=structuredClone(raised.state);
+ assert.equal(applySpiritualWard(mundane,'a',{location:'astral'},physical,true).report,undefined);
+ assert.equal(applySpiritualWard(mundane,'a',scene,{onSuccess:{damage:2000000,damageKind:'magical'}},true).report,undefined);
+ assert.equal(applySpiritualWard(mundane,'a',scene,{onSuccess:{damage:1,damageKind:'kinetic'}},true).report,undefined);
+ assert.equal(applySpiritualWard(mundane,'a',{...scene,committedContactSU:mundane.souls.a.su},physical,true).report,undefined);
+ assert.deepEqual(mundane.souls.a,raised.state.souls.a);
+ const expired=structuredClone(raised.state);expired.time=expired.souls.a.ward.until+1;
+ assert.equal(applySpiritualWard(expired,'a',scene,physical,true).report,undefined);
+ let chain=raised.state;
+ for(let j=0;j<4;j++){
+  const req={...q(chain,'bodyContact','attempt'),actorId:'c'},out=resolve(chain,req,'challenger');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.result.combat.spiritualWard.channel,'kinetic');
+  assert.equal(out.result.combat.spiritualWard.absorbed,1578912);
+  assert.equal(out.result.combat.spiritualWard.suSpent,21930);
+  assert.equal(out.result.combat.damage,394728);
+  assert.equal(chain.souls.a.su-out.state.souls.a.su,21930);
+  assert.equal(chain.actors.a.living.health.hp-out.state.actors.a.living.health.hp,394728);
+  assert.equal(out.state.souls.a.coherence,chain.souls.a.coherence);
+  assert.equal(out.state.souls.a.integrity,chain.souls.a.integrity);
+  validate(out.state);assert.deepEqual(resolve(out.state,req,'challenger'),out);
+  const recovery=act(out.state,'bodyRecovery','attempt');assert.equal(recovery.result.status,'committed');
+  assert.ok(recovery.result.combat.hpGain>0&&recovery.result.combat.hpGain<394728);
+  assert.equal(recovery.state.souls.a.su,out.state.souls.a.su);chain=recovery.state;validate(chain);
+ }
+ assert.equal(chain.time-raised.state.time,40);
+ assert.ok(chain.actors.a.living.health.hp>0&&chain.actors.a.living.health.hp<s.actors.a.living.health.hp);
+ const dry=structuredClone(raised.state);dry.souls.a.su=1;
+ const scarceWard=applySpiritualWard(dry,'a',scene,physical,true);
+ assert.equal(scarceWard.report.absorbed,72);assert.equal(scarceWard.report.suSpent,1);assert.equal(dry.souls.a.su,0);
+ ctx.diagnostic('Earned Primordial Soul contact '+JSON.stringify({ordinary:ordinary.result.combat.damage,concentrated:heavy.result.combat.damage,coherenceBefore:before,coherenceAfter:{ordinary:ordinary.state.souls.b.coherence,concentrated:heavy.state.souls.b.coherence},bodyWard:{hp:chain.actors.a.living.health.hp,spent:raised.state.souls.a.su-chain.souls.a.su}}));
+});
+
+
+test('realm-bound practitioner independently considers a kinetic ward after actual hostile contact',async ctx=>{
+ const {reactiveCombatGoals,combatAwareness}=await import('./npc-combat.mjs');
+ const {soulWardChannel}=await import('./soul-refinement.mjs');
+ // Separate earned histories; neither opponent receives cloned anatomy,
+ // fabricated combat memory, or damage/accuracy inflation for this check.
+ let s=setup('F',false,2,null,true);
+ s.actors.a.living.name='Ilyra, keeper of the threshold';
+ s=worldReady(s);s=fill(s);assert.equal(rank(s),16);
+ const personality={ambition:10,diligence:90,caution:95,compassion:60,sociability:40};
+ const agency=()=>({personality:{...personality},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true});
+ const b={controller:'world',location:'yard',attribute:12,proficiency:2,mana:100,knowledge:[],living:ordinaryHuman('Teren, boundary scout'),combatCoordinates:{location:'yard',x:1,y:0},agency:agency()};
+ const ward=t('raise-soul-ward',{su:10,seconds:1});
+ const contact={location:'yard',progress:0,context:{actorId:'b',description:'Close physical contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:8,damageKind:'kinetic',repeatable:true}};
+ const registered=gm(s,{actors:{b},soulEnroll:{b:{law:'sc',talent:{group:'spirit',disciplines:['soul'],profile:'B'}}},targets:{'threshold-ward':ward,'scout-contact':contact}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ // The scout pursues a separate developmental decision from enrollment.
+ s.actors.b.agency.goals=[{id:'scout-awakening',intent:'cultivate-soul',targetId:'awaken',motive:'growth',priority:100,repeat:false,done:false}];
+ const turn=(id,state)=>({...q(state,id,'npc-turn'),actorId:id});
+ const awakened=resolve(s,turn('b',s),'world');assert.equal(awakened.result.success,true,JSON.stringify(awakened.result));s=awakened.state;
+ assert.deepEqual(s.souls.b.proofs,['awaken']);
+ // Let the scout's ordinary routine interval elapse on the actual shared clock.
+ const pause=resolve(s,q(s,'wait-1','wait'),'player');assert.equal(pause.result.status,'committed',JSON.stringify(pause.result));s=pause.state;
+ s.actors.a.controller='world';s.actors.a.agency=agency();s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+ s.actors.b.agency.personality.ambition=90;s.actors.b.agency.personality.caution=10;
+ s.actors.b.agency.goals=[{id:'scout-challenge',intent:'attempt',targetId:'scout-contact',motive:'survival',priority:100,repeat:true,done:false}];
+ assert.equal(soulWardChannel(s,'a','kinetic'),true);assert.equal(soulWardChannel(s,'b','kinetic'),false);
+ assert.equal(soulWardChannel(s,'a','magical'),false);
+ assert.ok(!reactiveCombatGoals(s,'a').some(g=>g.targetId==='threshold-ward'));
+ const first=resolve(s,turn('b',s),'world');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.npcAction.targetId,'scout-contact');s=first.state;
+ const observed=combatAwareness(s,'a');assert.equal(observed.threats.get('b')?.kind,'kinetic');
+ assert.ok(reactiveCombatGoals(s,'a',observed).some(g=>g.targetId==='threshold-ward'));
+ const away=structuredClone(s);away.actors.a.location='astral';assert.equal(soulWardChannel(away,'a','kinetic'),false);
+ // A real independent choice from the normal planner; the ward is not an
+ // assigned defensive goal. No assertion of peer balance from this mismatch.
+ const reply=resolve(s,turn('a',s),'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));validate(reply.state);
+ ctx.diagnostic('Independent threshold encounter '+JSON.stringify({first:first.result.npcAction,reply:reply.result.npcAction,ward:reply.result.soulCultivation?.ward??null,elapsed:reply.state.time-s.time}));
 });

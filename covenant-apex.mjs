@@ -1,3 +1,4 @@
+import {applyIntrinsicDurability} from './native-durability.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {personalGuardian} from './covenant-middle.mjs';
 import {covenantAuthorityResistance} from './covenant-identity.mjs';
@@ -61,6 +62,15 @@ export function prepareCovenantPassage(s,a,targetId,t){
 export function consumeCovenantPassage(s,receipt){const f=s.covenantFields[receipt.region],p=f.passage;p.remaining--;p.crossings++;if(p.mission){const record=passageHistory(s,f);record.crossings++;record.routes[receipt.route]=(record.routes[receipt.route]??0)+1;}return {...receipt,remaining:p.remaining,crossings:p.crossings,...(p.mission?{manifestation:processionRoot(s,f.owner,p.mission),approvedDesign:p.mission,routeDemonstrations:passageHistory(s,f).routes[receipt.route]}:{})};}
 export function covenantManifestationPresence(s,a,seconds=0){const m=s.covenant?.[a],f=covenantField(s,s.actors[a]?.location),p=f?.passage;if(!m||f?.owner!==a||!p?.remaining||p.until<=s.time||p.until-s.time<seconds||!validPassage(s,f)||m.integration!==f.network||!operational(s,network(s,f.network),s.time+seconds)||!m.cru)return null;const mature=p.crossings>0;return {foundation:p.name,control:mature?4:2,strainRelief:mature?2:1,outputPercent:mature?12:6,...(p.ward?{ward:p.ward}:{}),until:p.until};}
 export function covenantField(s,loc){return s.covenantFields?.[regionAt(s,loc)];}
+// A completed realm network distributes preparatory resonance through its
+// opened chambers. Only live local members in that actual field benefit;
+// elapsed time is still paid by the independently acting participant.
+export function covenantNetworkTempo(s,a,seconds,key){
+ const f=covenantField(s,s.actors[a]?.location),n=network(s,f?.network),m=s.covenant?.[n?.owner],l=s.covenantLaws?.[m?.law];
+ if(s.embodiedAscension!==true||!l?.refinementLaw||f?.mode!=='resonant'||f.owner!==n?.owner||!m?.realmManifestation||f.scope!==m.realmManifestation||rank(s,n.owner)!==15||m.integration!==f.network||key&&key!==f.network||!operational(s,n,s.time+seconds)||a!==n.owner&&!n.pacts.some(k=>pact(s,k).spirit===a))return seconds;
+ const chambers=m.open.filter(k=>l.positions[k]?.group==='chamber').length;
+ return Math.max(1,Math.ceil(seconds/Math.max(1,Math.floor(chambers/3))));
+}
 export function validateApexActor(s,a,l,m){const r=rank(s,a);if(l.maxGrade<15)return ![...keys,'personalProcessions'].some(k=>own(m,k));
  if(!validProcessions(s,a,l,m))return false;
  for(const [i,k] of keys.entries()){const scope=s.worldScopes?.[m[k]],kind=['region','world','realm'][i];if(own(m,k)?r<13+i||scope?.kind!==kind||!m.integration||!known(s,a,scope.fact):r>=13+i)return false;}
@@ -139,8 +149,11 @@ function covenantProtection(s,a,channel,t={},seconds=0){
  const presence=covenantManifestationPresence(s,a,seconds);if(s.embodiedAscension!==true||channel!=='spiritual'&&presence?.ward!==channel||!l||rank(s,a)<13||f?.owner!==a||f.mode!=='resonant'||!operational(s,network(s,f.network),s.time+seconds)||m.integration!==f.network)return null;
  const links=m.open.filter(k=>l.positions[k]?.group==='link').length;
  const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
- const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow))*(presence?.ward===channel&&f.passage.crossings>0?2:1);
- return {m,f,efficiency,capacity:Math.min(Math.floor(links/4)*flow,available*2*efficiency,strain*12*efficiency)};
+ // A completed realm nexus distributes an interception across its
+ // actually opened links and chambers, but still spends CRU and strain.
+ const parallel=l.refinementLaw&&rank(s,a)===15&&m.realmManifestation&&f.scope===m.realmManifestation? (1+Math.floor(links/6))*(1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='chamber').length/3)):1;
+ const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow))*parallel*(presence?.ward===channel&&f.passage.crossings>0?2:1);
+ return {m,f,efficiency,distributed:parallel>1,capacity:Math.min(Math.floor(links/4)*flow*parallel,available*2*efficiency,strain*12*efficiency)};
 }
 export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity||(covenantField(s,s.actors[a]?.location)?.mode!=='silent'?personalGuardian(s,a,channel)?.capacity??0:0);}
 // The established jointly held field may contest spiritual delivery while
@@ -160,12 +173,23 @@ export function protectCovenantExposure(s,a,t,physical,success){
  // sovereign ward, not an extra stacked shield or a second spirit action.
  if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
   const g=personalGuardian(s,a,e.damageKind);
-  if(g){const absorbed=Math.min(e.damage,g.capacity);s.covenantPacts[g.pact].state.guardian.remaining--;
+  if(g){
+   // Do not spend the independently prepaid contact on damage already
+   // stopped by the recipient's permanent native anatomy. Apply only
+   // the residual portion here; the shared incoming owner settles the
+   // actual intrinsic protection and injury exactly once afterwards.
+   const residual=applyIntrinsicDurability(s,a,t,physical,success).plan[key].damage;
+   const absorbed=Math.min(residual,g.capacity);if(!absorbed)return {plan:physical};
+   s.covenantPacts[g.pact].state.guardian.remaining--;
    return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:g.remaining-1}};}
  }
  if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity)return {plan:physical};
- const {m,f,efficiency}=p,absorbed=Math.min(e.damage,p.capacity);
+ const {m,f,efficiency}=p;
+ // As with a personal guardian, do not spend a mature realm field on
+ // a contact already stopped by the recipient's intrinsic architecture.
+ const residual=p.distributed?applyIntrinsicDurability(s,a,t,physical,success).plan[key].damage:e.damage;
+ const absorbed=Math.min(residual,p.capacity);if(!absorbed)return {plan:physical};
  const cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));
  m.cru-=cru;m.strain+=stress;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope,...(protector!==a?{protector,shelter:true}:{}),...(f.passage?.ward===e.damageKind?{manifestation:f.passage.name}:{})}};

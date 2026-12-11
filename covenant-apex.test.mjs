@@ -2,18 +2,23 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
-function setup(){
+import {withCovenantIdentity as currentCovenantIdentity} from './covenant-identity.mjs';
+import {withCovenantRefinement as currentCovenantRefinement} from './covenant-refinement.mjs';
+import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
+function setup(current=false){
  const actor=(knowledge)=>({location:'grove',mana:100000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});
  const s={time:0,rng:1234,actors:{a:actor(['fact-pact','fact-pact2']),spirit:actor(['fact-spirit','fact-song','fact-private','fact-pact','fact-pact2'])},targets:{},world:{entities:{spirit:{kind:'spirit',links:[{kind:'actor',id:b}]},pact:{kind:'covenant'},pact2:{kind:'covenant'}},facts:{'fact-spirit':{entityId:'spirit',kind:'fact'},'fact-song':{entityId:'spirit',kind:'fact'},'fact-private':{entityId:'spirit',kind:'fact'},'fact-pact':{entityId:'pact',kind:'fact'},'fact-pact2':{entityId:'pact2',kind:'fact'}}}};
  s.actors.spirit.agency={shareable:['fact-song','fact-spirit']};
  const pact={law:'cv',initiator:a,spirit:b,fact:'fact-pact',duration:3600,terms:{initiator:3,spirit:4}};
- registerCovenant(s,{covenantLaws:{cv:withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw())))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile:'F'}},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
+ let law=withApexCovenant(withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw())));
+ if(current){s.embodiedAscension=true;law=currentCovenantRefinement(currentCovenantIdentity(law));for(const actor of Object.values(s.actors)){actor.mana=1000000;Object.assign(actor.living.health,{stamina:100,maxStamina:100});}}
+ registerCovenant(s,{covenantLaws:{cv:law},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile:'F'},...(current?{focus:'architecture'}:{})},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'},...(current?{focus:'communication'}:{})}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
 }
 const t=(kind,extra={})=>({location:'grove',progress:0,covenant:{law:'cv',kind,seconds:8,dc:1,...extra}});
 const p=(kind,subject='pact')=>t(kind,{subject});
 const use={location:'grove',progress:0,context:{actorId:a,seconds:4,cost:2,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},covenantUse:{law:'cv',pact:'pact'}};
 const m=(s,x=a)=>s.covenant[x],v=(s,x=a)=>covenantView(s,x).covenant,plan=(s,x,who=a)=>prepareCovenant(s,{actorId:who},x);
-function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyCovenant(s,q,p,success);if(success&&p.travel)s.actors[who].location=p.travel.to;if(x.context&&q.targetId)s.targets[q.targetId]={...x,context:{...x.context,uses:x.context.uses-1}};validateCovenant(s);return r;}
+function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);const before=s.embodiedAscension?structuredClone(s):null;s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyCovenant(s,q,p,success);if(before){growEmbodiedHealth(before,s,who);growEndurance(before,s,who);}if(success&&p.travel)s.actors[who].location=p.travel.to;if(x.context&&q.targetId)s.targets[q.targetId]={...x,context:{...x.context,uses:x.context.uses-1}};validateCovenant(s);return r;}
 function refill(s,who=a){while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);while(m(s,who).cru<v(s,who).resonance.capacity)act(s,t('resonate',{amount:4}),who);while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);}
 function open(s,k){refill(s);act(s,t('open-position',{subject:k}));}
 function learn(s,k){refill(s);act(s,t('study',{subject:k,effort:6}));}
@@ -33,7 +38,7 @@ import {withIntermediateCovenant} from './covenant-middle.mjs';
 const amend=k=>p(k,'pact2'),cooperative={...use2,covenantUse:{...use2.covenantUse,mode:'cooperative'}},projection={...use2,covenantUse:{...use2.covenantUse,mode:'projection'}},embodiment={...use2,covenantUse:{...use2.covenantUse,mode:'embodiment'}};
 const auth=(target='cooperative',kind='authorize-technique',loc='grove')=>({...t(kind,{subject:'pact2',target}),location:loc});
 const move={location:'hill',progress:0,travel:{to:'grove',cost:3,seconds:8,knowledge:'fact-route',requires:['walk']}};
-function ext(){const s=setup();s.targets={cooperative,projection,embodiment,route:move};return s;}
+function ext(current=false){const s=setup(current);s.targets={cooperative,projection,embodiment,route:move};return s;}
 function openOnce(s,k){if(!m(s).open.includes(k))open(s,k);}
 function readyVI(s){harmonyReady(s);for(let j=1;j<=96;j++)openOnce(s,'channel-'+j);for(let j=1;j<=144;j++)openOnce(s,'node-'+j);for(let j=1;j<=264;j++)openOnce(s,'link-'+j);for(let j=9;j<=12;j++)openOnce(s,'facet-'+j);
  refill(s);refill(s,b);act(s,p('offer-pact','pact2'));act(s,p('accept-pact','pact2'),b);act(s,p('seal-pact','pact2'));act(s,p('contribute-resonance','pact2'),b);act(s,p('contribute-resonance','pact2'));act(s,use2);for(let j=2;j<=12;j++)openOnce(s,'chamber-'+j);learn(s,'specificity');refill(s);refill(s,b);return s;}
@@ -46,11 +51,11 @@ const embody={...t('embody-spirit',{subject:'pact2',route:'route'}),location:'hi
 import {withAdvancedCovenant} from './covenant-advanced.mjs';
 const transform=p('transform-spirit','pact2'),integrate=p('integrate-spirit','pact2');
 const network=k=>t(k,{subject:'chorus'}),permit=t('authorize-network',{subject:'chorus',target:'chorusUse'});
-function cosmic(){const s=ext();s.actors.fire={location:'grove',mana:100000,knowledge:['fact-fire','fact-pact3','fact-chorus'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
+function cosmic(current=false){const s=ext(current);s.actors.fire={location:'grove',mana:100000,knowledge:['fact-fire','fact-pact3','fact-chorus'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
  s.world.entities.fire={kind:'spirit',links:[{kind:'actor',id:'fire'}]};s.world.entities.pact3={kind:'covenant'};s.world.entities.chorus={kind:'covenant'};
  s.world.facts['fact-fire']={entityId:'fire',kind:'fact'};s.world.facts['fact-pact3']={entityId:'pact3',kind:'fact'};s.world.facts['fact-chorus']={entityId:'chorus',kind:'fact'};
  s.actors.a.knowledge.push('fact-fire','fact-pact3','fact-chorus');s.actors.spirit.knowledge.push('fact-chorus');
- registerCovenant(s,{covenantEnroll:{fire:{law:'cv',talent:{group:'fire',disciplines:['covenant'],profile:'F'}}},spirits:{fire:{fact:'fact-fire',axis:2,nature:'fire'}},covenantPacts:{pact3:{law:'cv',initiator:a,spirit:'fire',fact:'fact-pact3',duration:3600,terms:{initiator:2,spirit:2}}},covenantNetworks:{chorus:{law:'cv',owner:a,pacts:['pact2','pact3'],fact:'fact-chorus',location:'grove'}}});
+ registerCovenant(s,{covenantEnroll:{fire:{law:'cv',talent:{group:'fire',disciplines:['covenant'],profile:'F'},...(current?{focus:'communication'}:{})}},spirits:{fire:{fact:'fact-fire',axis:2,nature:'fire'}},covenantPacts:{pact3:{law:'cv',initiator:a,spirit:'fire',fact:'fact-pact3',duration:3600,terms:{initiator:2,spirit:2}}},covenantNetworks:{chorus:{law:'cv',owner:a,pacts:['pact2','pact3'],fact:'fact-chorus',location:'grove'}}});
  s.targets.chorusUse={...use2,context:{...use2.context},covenantUse:{law:'cv',network:'chorus',mode:'network'}};s.targets.fireUse={...use2,context:{...use2.context},covenantUse:{law:'cv',pact:'pact3'}};validateCovenant(s);return s;}
 function readyX(s){readyIX(s);act(s,embody,b);refill(s,b);act(s,auth('embodiment'),b);act(s,embodiment);learn(s,'transformation');refill(s);refill(s,b);return s;}
 function readyXI(s){readyX(s);act(s,transform,b);act(s,integrate);learn(s,'network');refill(s);refill(s,b);act(s,p('perceive-spirit','fire'),'fire');refill(s,'fire');act(s,p('offer-attunement',a),'fire');act(s,p('accept-attunement','fire'));act(s,p('offer-pact','pact3'));act(s,p('accept-pact','pact3'),'fire');act(s,p('seal-pact','pact3'));act(s,p('contribute-resonance','pact3'),'fire');act(s,p('contribute-resonance','pact3'));act(s,s.targets.fireUse);refill(s);refill(s,b);refill(s,'fire');return s;}
@@ -62,7 +67,7 @@ import {registerWorldScopes,scopeLeaves,validateWorldScopes} from './world-scope
 const fieldAction=(kind,subject)=>t(kind,{network:'chorus',subject,seconds:12});
 const region=fieldAction('assert-spirit-domain','r1'),world=fieldAction('manifest-world-covenant','w1'),realm=fieldAction('manifest-realm-covenant','realm'),unmake=fieldAction('unmake-resonance','realm'),unmakeWorld=fieldAction('unmake-resonance','w1');
 const permitA=target=>t('authorize-sovereignty',{network:'chorus',target});
-function universe(){const s=cosmic(),worldScopes={},biospheres={};
+function universe(current=false){const s=cosmic(current),worldScopes={},biospheres={};
  for(const [id,kind,parent,locations] of [['realm','realm'],['w1','world','realm'],['w2','world','realm'],['r1','region','w1',['grove']],['r2','region','w1',['hill']],['r3','region','w2',['far']]]){
  const fact='fact-'+id;s.world.entities[id]={kind};s.world.facts[fact]={entityId:id,kind:'fact'};worldScopes[id]={kind,fact,resistance:0,...(parent?{parent}:{}),...(locations?{locations}:{})};if(kind==='region')biospheres[id]={capacity:1000000000000,populations:{}};for(const actor of Object.values(s.actors))actor.knowledge.push(fact);}
  registerWorldScopes(s,{worldScopes,biospheres});Object.assign(s.targets,{region,world,realm,unmake,unmakeWorld});validateCovenant(s);return s;}
@@ -216,4 +221,70 @@ test('a jointly authorised personal spirit procession opens a finite temporary c
  assert.equal(v(s).personalProcessions.find(x=>x.mission==='heron').active,false);assert.equal(v(s).personalProcessions.find(x=>x.mission==='procession').active,true);
  const malformed=structuredClone(s);m(malformed).personalProcessions.procession.routes.fake=1;assert.throws(()=>validateCovenant(malformed),/invalid Covenant actor/);
  validateCovenant(s);
+});
+
+
+test('current earned Primordial Covenant Authority pays exact network grants and distributes realm interception through its complete nexus',async ctx=>{
+ const {currentFixture,resolve,validate}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const {covenantProtectionCapacity}=await import('./covenant-apex.mjs');
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ const trained=full(universe(true));assert.equal(v(trained).grade.number,15);assert.equal(m(trained).open.length,538);assert.equal(trained.actors.a.living.health.maxHp,3009543);
+ let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
+ const s={...currentFixture('covenant15-cross'),...trained,revision:0,history:{}};s.world.gm='gm';
+ for(const [id,x] of Object.entries(s.actors)){delete x.agency;x.controller=id==='a'?'player':id+'-controller';x.attribute=1000;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
+ for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={name:id,summary:'Known local participant',links:[],revision:0,...e};
+ for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:'Known '+id,discovery:'narrative',revision:0};
+ for(const [id,e] of Object.entries(mage.world.entities))if(!s.world.entities[id])s.world.entities[id]={...e,revision:0};
+ for(const [id,f] of Object.entries(mage.world.facts))if(!s.world.facts[id])s.world.facts[id]={...f,revision:0};
+ s.actors.c={...structuredClone(mage.actors.a),controller:'defender',attribute:1000,location:'grove'};s.arcane={c:structuredClone(mage.arcane.a)};s.arcaneLaws=mage.arcaneLaws;s.arcaneSpells=mage.arcaneSpells;
+ for(const id of ['a','c'])s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;
+ const strike=(actorId,opponent,damageKind,extra={},investment)=>({location:'grove',progress:0,context:{actorId,description:'Native apex contact',dc:1,cost:extra.covenantUse?2:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:1,damageKind,scaling:'native',...(investment?{investment}:{})},...extra});
+ s.targets.hit=strike('a','c','spiritual',{covenantUse:{law:'cv',network:'chorus',mode:'network'}},3);
+ s.targets.grant=t('authorize-network',{subject:'chorus',target:'hit'});
+ s.targets.reply=strike('c','a','magical',{arcaneUse:{spell:'spell-20',application:'heat'}},3);
+ s.targets.weak={...strike('c','a','spiritual'),combat:{kind:'strike',opponent:'a',damage:100,damageKind:'spiritual'}};
+ s.targets.strong={...strike('c','a','spiritual'),combat:{kind:'strike',opponent:'a',damage:2000000,damageKind:'spiritual'}};
+ s.targets.regulate=t('regulate',{amount:4});s.targets.depart=network('leave-network');
+ // Native-owner training contexts omit prose; the shared resolver requires it.
+ s.targets=Object.fromEntries(Object.entries(s.targets).map(([id,x])=>[id,x.context?{...x,context:{description:'Earned Covenant application',...x.context}}:x]));validate(s);
+ const req=(n,who,k,intent='attempt')=>({requestId:'cv15-'+n.revision+'-'+k,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,targetId:k,intent});
+ const go=(n,who,k,intent='attempt')=>{n=structuredClone(n);n.actors[who].attribute=3000;const q=req(n,who,k,intent),out=resolve(n,q,n.actors[who].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[who].controller),out);return out;};
+ const first=go(s,b,'grant','cultivate-covenant');assert.equal(first.result.covenant.cruDelta,-6);
+ assert.equal(resolve(first.state,req(first.state,a,'hit'),'player').result.reason,'covenant-capability');
+ const second=go(first.state,'fire','grant','cultivate-covenant');assert.equal(second.result.covenant.cruDelta,-6);
+ const cast=go(second.state,a,'hit');assert.equal(cast.result.covenant.cruDelta,-756);assert.equal(m(cast.state).strain,18);assert.ok(cast.result.combat.damage>1700000);
+ assert.deepEqual(state(cast.state).permissions,{});assert.deepEqual(m(cast.state,b),m(second.state,b));assert.deepEqual(m(cast.state,'fire'),m(second.state,'fire'));assert.equal(cast.state.time-s.time,9);assert.equal(first.result.elapsed,2);assert.equal(second.result.elapsed,2);
+ assert.equal(covenantProtectionCapacity(cast.state,a,'spiritual'),145800);
+ const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.ok(reply.state.actors.a.living.health.hp>0);
+ const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
+ const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);
+ // The shared incoming owner settles active strain before intrinsic anatomy.
+ assert.equal(strong.result.combat.damage,2000000-intrinsicDurability(strong.state,a).spiritual-583200);
+ assert.deepEqual(m(strong.state,b),m(s,b));assert.deepEqual(m(strong.state,'fire'),m(s,'fire'));
+ const regulated=go(strong.state,a,'regulate','cultivate-covenant');assert.equal(regulated.result.elapsed,2);assert.equal(m(regulated.state).strain,0);assert.equal(regulated.state.actors.a.living.health.hp,strong.state.actors.a.living.health.hp);assert.equal(covenantProtectionCapacity(regulated.state,a,'spiritual'),583200);
+ const departed=go(s,b,'depart','cultivate-covenant');assert.equal(covenantProtectionCapacity(departed.state,a,'spiritual'),0);
+ const {covenantNetworkTempo}=await import('./covenant-apex.mjs');
+ assert.equal(covenantNetworkTempo(departed.state,a,8),8);assert.equal(covenantNetworkTempo(s,'c',8),8);
+ const silent=structuredClone(s);silent.covenantFields.r1.mode='silent';assert.equal(covenantNetworkTempo(silent,a,8),8);
+ const utility=structuredClone(s);delete utility.targets.hit.combat;
+ const ordinaryGrant=go(utility,b,'grant','cultivate-covenant');assert.equal(ordinaryGrant.result.elapsed,8);
+ // Three renewed attacks without resetting either combatant, spirit grants,
+ // resource pools or strain. A willing partner still has to act each time.
+ let chain=structuredClone(s);const records=[];
+ for(let j=0;j<3;j++){
+  const hit='chain-'+j,grant='grant-'+j;chain.targets[hit]=structuredClone(s.targets.hit);chain.targets[grant]=t('authorize-network',{subject:'chorus',target:hit});
+  if(j)chain=go(chain,a,'regulate','cultivate-covenant').state;
+  for(const who of [b,'fire']){
+   if(m(chain,who).cru<6){chain.targets['replenish-'+who]=t('resonate',{amount:4});const replenish=go(chain,who,'replenish-'+who,'cultivate-covenant');assert.equal(replenish.result.elapsed,2);chain=replenish.state;}
+   const permission=go(chain,who,grant,'cultivate-covenant');assert.equal(permission.result.elapsed,2);assert.equal(permission.result.covenant.cruDelta,-6);chain=permission.state;
+  }
+  const out=go(chain,a,hit);chain=out.state;assert.equal(out.result.covenant.cruDelta,-756);assert.deepEqual(state(chain).permissions,{});assert.equal(m(chain).strain,18);
+  records.push({elapsed:chain.time-s.time,damage:out.result.combat.damage});
+ }
+ assert.deepEqual(records.map(x=>x.elapsed),[9,20,35]);assert.equal(m(chain).cru,m(s).cru-2268);
+ assert.ok(chain.actors.c.living.health.hp<s.actors.c.living.health.hp);
+ ctx.diagnostic('Sustained jointly authorised contacts '+JSON.stringify(records));
+ ctx.diagnostic('Earned Covenant XV cross contact '+JSON.stringify({damage:cast.result.combat.damage,reverse:reply.result.combat.damage,field:strong.result.combat.covenantProtection,elapsed:cast.state.time-s.time}));
 });

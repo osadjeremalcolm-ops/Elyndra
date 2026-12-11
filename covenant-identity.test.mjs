@@ -203,12 +203,16 @@ test('jointly authored spirit guardian requires exact independent grant and give
  const before=m(s).cru,receipt=act(s,target);assert.equal(receipt.guardian.name,'Lantern of the Wind Fox');assert.equal(m(s).cru,before-paid.cru);assert.equal(v(s).grade.number,7);
  assert.equal(v(s).personalGuardians[0].active,true);assert.equal(v(s,b).personalGuardians[0].spirit,b);
  const capacity=covenantProtectionCapacity(s,a,'kinetic');assert.ok(capacity>0);assert.equal(covenantProtectionCapacity(s,a,'magical'),0);
- const physical={onSuccess:{damage:capacity+5,damageKind:'kinetic',injury:{site:'arm',description:'Actual wound'}}},scene={location:'grove',combatImpact:true};
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const resistance=intrinsicDurability(s,a).kinetic;
+ const physical={onSuccess:{damage:resistance+capacity+5,damageKind:'kinetic',injury:{site:'arm',description:'Actual wound'}}},scene={location:'grove',combatImpact:true};
+ const weak=protectCovenantExposure(s,a,scene,{onSuccess:{damage:1,damageKind:'kinetic'}},true);
+ assert.equal(weak.report,undefined);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,1);
  const moved=structuredClone(s);moved.actors.spirit.location='hill';assert.equal(protectCovenantExposure(moved,a,scene,physical,true).report,undefined);
  const cancelled=structuredClone(s);act(cancelled,dismiss,b);assert.equal(v(cancelled).personalGuardians.length,0);assert.equal(protectCovenantExposure(cancelled,a,scene,physical,true).report,undefined);
  const expired=structuredClone(s);expired.time=expired.covenantPacts.pact2.state.guardian.until;assert.equal(protectCovenantExposure(expired,a,scene,physical,true).report,undefined);
  const owner=m(s).cru,spiritReserve=m(s,b).cru;const protectedHit=protectCovenantExposure(s,a,scene,physical,true);
- assert.equal(protectedHit.report.guardian,true);assert.equal(protectedHit.report.absorbed,capacity);assert.equal(protectedHit.plan.onSuccess.damage,5);assert.ok(protectedHit.plan.onSuccess.injury);assert.equal(m(s).cru,owner);assert.equal(m(s,b).cru,spiritReserve);
+ assert.equal(protectedHit.report.guardian,true);assert.equal(protectedHit.report.absorbed,capacity);assert.equal(protectedHit.plan.onSuccess.damage,resistance+5);assert.ok(protectedHit.plan.onSuccess.injury);assert.equal(m(s).cru,owner);assert.equal(m(s,b).cru,spiritReserve);
  assert.equal(protectCovenantExposure(s,a,scene,physical,true).report,undefined);assert.equal(v(s).personalGuardians[0].active,false);validateCovenant(s);
 });
 
@@ -362,6 +366,11 @@ test('a spirit and practitioner independently authorize and manifest a renewable
   console.log('Covenant renewal cycle '+JSON.stringify({records,elapsed:sustained.time-start,remaining:{covenant:sustained.actors.a.living.health.hp,arcane:sustained.actors.rival.living.health.hp},spiritCRU:m(sustained,b).cru,practitionerCRU:m(sustained).cru}));
  }
  const formation=step(a,'npc-turn',a);assert.equal(formation.npcAction.targetId,'guardian');assert.equal(formation.covenant.guardian.name,'Living veil');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(s.targets.guardian.context.uses,1);
+ // First let a harmless contact meet the permanent body. A guardian
+ // must remain available for an attack that would actually penetrate.
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const weak=step('attacker','attempt','strike','attacker');assert.equal(weak.combat.damage,0);assert.equal(weak.combat.covenantProtection,undefined);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,1);
+ s.targets.strike.context.uses=1;s.targets.strike.combat.damage=intrinsicDurability(s,a).kinetic+1;validate(s);
  const hit=step('attacker','attempt','strike','attacker');assert.equal(hit.combat.covenantProtection.guardian,true);assert.equal(s.covenantPacts.pact2.state.guardian.remaining,0);
  assert.equal(s.targets.guardian.context.uses,1);assert.equal(s.covenantPacts.pact2.state.permission,undefined);
 });

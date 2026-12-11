@@ -2,14 +2,22 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
 import {validateGoods} from './goods.mjs';
-function setup(profile='F'){
+import {withAdvancedTransmutation} from './transmutation-advanced.mjs';
+import {withApexTransmutation} from './transmutation-apex.mjs';
+import {withGenesisIdentity,genesisHeritage} from './transmutation-identity.mjs';
+import {withGenesisRefinement} from './transmutation-refinement.mjs';
+import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
+function setup(profile='F',current=false,renewal=false){
  const s={time:0,rng:1234,actors:{a:{location:'garden',mana:100000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:10000,biomass:1000}}}};
- registerTransmutation(s,{transmutationLaws:{lt:withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass'))},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile}}}});validateTransmutation(s);validateGoods(s);return s;
+ let law=withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass'));
+ if(current){s.embodiedAscension=true;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});law=withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(law))));}
+ if(renewal){const g=genesisHeritage(),id='heart-of-unending-renewal',entry=g.inheritanceCatalog[id];s.inheritanceCatalog=g.inheritanceCatalog;s.supremeInheritances=g.supremeInheritances;s.actors.a.living.development={ancestry:{lineages:[entry.lineage]},constitutions:[{id,nativeLaw:entry.nativeLaw,origin:'inherited',lineage:entry.lineage,expression:'dormant'}],potential:[]};}
+ registerTransmutation(s,{transmutationLaws:{lt:law},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},...(current?{focus:'regulation'}:{})}}});validateTransmutation(s);validateGoods(s);return s;
 }
 const t=(kind,extra={})=>({location:'garden',progress:0,transmutation:{law:'lt',kind,seconds:8,dc:1,...extra}});
 const use=application=>({location:'garden',progress:0,context:{actorId:'a',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'lt',application}});
 const m=s=>s.transmutation.a,l=s=>s.transmutationLaws.lt,v=s=>transmutationView(s,'a').transmutation,q={actorId:'a'},plan=(s,t)=>prepareTransmutation(s,q,t);
-function act(s,t,success=true){validateTransmutationTarget(s,t);const p=plan(s,t);assert.equal(p.reason,undefined,JSON.stringify({target:t,p}));assert.ok(s.actors.a.mana>=p.action.cost);s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;const r=applyTransmutation(s,q,p,success);validateTransmutation(s);validateGoods(s);return r;}
+function act(s,t,success=true){validateTransmutationTarget(s,t);const p=plan(s,t);assert.equal(p.reason,undefined,JSON.stringify({target:t,p}));assert.ok(s.actors.a.mana>=p.action.cost);const before=s.embodiedAscension?structuredClone(s):null;s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;const r=applyTransmutation(s,q,p,success);if(before){growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');}validateTransmutation(s);validateGoods(s);return r;}
 function refill(s){
  while(m(s).strain){if(m(s).metabolic<4)act(s,t('nourish',{amount:4}));act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s).strain/3))}));}
  while(m(s).gcu<v(s).charge.capacity){if(m(s).metabolic<4)act(s,t('nourish',{amount:4}));act(s,t('generate-charge',{amount:4}));}
@@ -35,7 +43,7 @@ function deepen(s,a,n){axis(s,a,4);for(let j=1;j<=Math.min(n,12);j++)open(s,a+'-
 function prepareVI(s,mode='environment'){reach(s,5);for(const k of pairs[mode])deepen(s,axes[k],8);learn(s,'modification');refill(s);return s;}
 function prepareVII(s,mode='environment'){prepareVI(s,mode);for(const k of pairs[mode]){refill(s);act(s,mod(k));}deepen(s,'cellular',12);deepen(s,'metabolic',12);learn(s,'integration');refill(s);return s;}
 function prepareVIII(s,mode='environment'){prepareVII(s,mode);act(s,integration(...pairs[mode]));deepen(s,'regenerative',12);deepen(s,'immune',12);learn(s,'adaptation');refill(s);return s;}
-function hazard(s,kind,damage=20,seconds=2){const target={location:'garden',physical:{onSuccess:{damage,damageKind:kind}}};const p=prepareBiologicalProtection(s,'a',target,seconds);const physical=preparePhysical(s.actors.a,target,s.time,'hazard');s.time+=seconds;const result=applyBiologicalProtection(s,'a',p,physical,true);const health=applyPhysical(s.actors.a,result.plan,true);validateTransmutation(s);return {result,health};}
+function hazard(s,kind,damage=20,seconds=2){const target={location:'garden',physical:{onSuccess:{damage,damageKind:kind}}};const p=prepareBiologicalProtection(s,'a',target,seconds);const physical=preparePhysical(s.actors.a,target,s.time,'hazard');const before=s.embodiedAscension?structuredClone(s):null;s.time+=seconds;const result=applyBiologicalProtection(s,'a',p,physical,true);const health=applyPhysical(s.actors.a,result.plan,true);if(before){growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');}validateTransmutation(s);return {result,health};}
 function prepareIX(s,mode='environment'){prepareVIII(s,mode);act(s,adapt(mode));hazard(s,mode);deepen(s,'endocrine',16);deepen(s,'integrative',16);learn(s,'refinement');refill(s);return s;}
 test('intermediate law opt-in; early profile rejects intermediate actions',()=>{const s=setup();assert.equal(l(s).maxStage,9);assert.throws(()=>withIntermediateTransmutation(l(s)),/builder/);const old=candidateTransmutationLaw('fruit','biomass');assert.throws(()=>validateTransmutationTarget({...s,transmutationLaws:{lt:old}},mod('heart')),/intermediate Genesis target/);});
 test('modification needs learned principle, actual anatomy, healthy organ and real substrate',()=>{const s=prepareVI(setup()),h=s.actors.a.living.health;h.injuries.push({id:'new',site:'heart',description:'injury'});assert.equal(plan(s,mod('heart')).reason,'genesis-capability');h.injuries.pop();const old=s.goods.stocks.a.biomass;s.goods.stocks.a.biomass=3;assert.equal(plan(s,mod('heart')).reason,'substrate');s.goods.stocks.a.biomass=old;const before=m(s).gcu;act(s,mod('heart'),false);assert.equal(m(s).modifications,undefined);assert.equal(s.goods.stocks.a.biomass,old-4);assert.equal(m(s).gcu,before-16);refill(s);act(s,mod('heart'));assert.equal(v(s).stage.number,6);assert.equal(plan(s,mod('heart')).reason,'genesis-capability');});
@@ -47,3 +55,26 @@ test('endurance refinement changes existing metabolic and charge laws without in
 test('resilience path modifies actual kinetic harm and tissue recovery, no duplicate HP owner',()=>{const s=prepareIX(setup(),'kinetic');act(s,refine('resilience'));const hp=s.actors.a.living.health.hp;const y=hazard(s,'kinetic',10);assert.equal(y.result.report.absorbed,6);assert.equal(y.health.hp,hp-4);refill(s);const p=plan(s,t('reconstruct-tissue',{amount:2}));assert.equal(p.heal,14);assert.equal(s.actors.a.living.health.maxHp,100);});
 test('regulation path improves real study and strain relief; acquired benefits require healthy organs',()=>{const s=prepareIX(setup(),'magical');act(s,refine('regulation'));m(s).strain=20;const p=plan(s,t('regulate',{amount:2}));assert.equal(p.relief,12);assert.equal(p.metabolic,1);s.actors.a.living.health.injuries.push({id:'new',site:'immune',description:'injury'});assert.equal(plan(s,t('regulate',{amount:2})).relief,6);assert.equal(plan(s,t('regulate',{amount:2})).metabolic,2);});
 test('all nine stages earned in sequence and forged adaptation or refinement is rejected',()=>{const s=prepareIX(setup());act(s,refine('endurance'));assert.deepEqual(m(s).proofs,['perception','attunement','cellular','tissue','organ','modification','integration','adaptation','refinement']);assert.equal(v(s).stage.next,'Hereditary Manipulation');m(s).adaptationProof='magical';assert.throws(()=>validateTransmutation(s),/invalid Genesis actor/);m(s).adaptationProof='environment';m(s).refinement='resilience';assert.throws(()=>validateTransmutation(s),/invalid Genesis actor/);});
+
+
+test('current earned mature Genesis tissue reconstruction remains funded and inherited renewal retains its advantage',ctx=>{
+ const results=[];
+ for(const inherited of [false,true]){
+  const s=prepareIX(setup('F',true,inherited),'kinetic');act(s,refine('resilience'));refill(s);
+  const h=s.actors.a.living.health;assert.equal(m(s).proofs.length,9);assert.equal(h.maxHp,525639);
+  // A controlled wound on a genuinely earned disposable specimen tests
+  // healing without claiming a manufactured combat history.
+  h.hp=Math.floor(h.maxHp*0.8);
+  const x=inherited?t('renew-tissue',{subject:'heart-of-unending-renewal',amount:4}):t('reconstruct-tissue',{amount:4});
+  const p=plan(s,x);assert.equal(p.heal,inherited?81920:17920);
+  const before={hp:h.hp,gcu:m(s).gcu,metabolic:m(s).metabolic,strain:m(s).strain,substrate:s.goods.stocks.a.biomass,time:s.time,injuries:structuredClone(h.injuries)};
+  act(s,x);assert.equal(h.hp-before.hp,p.heal);assert.equal(s.time-before.time,8);
+  assert.equal(before.gcu-m(s).gcu,inherited?20:12);assert.equal(before.metabolic-m(s).metabolic,4);assert.equal(m(s).strain-before.strain,8);
+  assert.equal(before.substrate-s.goods.stocks.a.biomass,4);assert.deepEqual(h.injuries,before.injuries);
+  refill(s);h.hp=h.maxHp-1;assert.equal(plan(s,x).heal,1);act(s,x);assert.equal(h.hp,h.maxHp);assert.equal(plan(s,x).reason,'genesis-capability');
+  refill(s);h.hp=h.maxHp-100;const failedHp=h.hp,failedStock=s.goods.stocks.a.biomass;act(s,x,false);assert.equal(h.hp,failedHp);assert.equal(s.goods.stocks.a.biomass,failedStock-4);
+  refill(s);h.hp=0;assert.equal(plan(s,x).reason,'genesis-capability');
+  results.push({inherited,heal:p.heal,gcu:p.gcu,metabolic:p.metabolic,strain:p.strain});
+ }
+ ctx.diagnostic(JSON.stringify({genesisReconstruction:results}));
+});

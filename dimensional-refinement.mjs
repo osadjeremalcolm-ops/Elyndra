@@ -1,4 +1,4 @@
-import {fundedInterception,applyIntrinsicDurability} from './native-durability.mjs';
+import {fundedInterception,applyIntrinsicDurability,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // DA-01 refinement: spatial resonance remains separate from shared mana and lattice integrity.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -30,10 +30,19 @@ export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={}){cons
  // A wounded lattice cannot channel its prepared maximum indefinitely.
  // The integrity fraction is an upper bound; strain still limits actual
  // contact expenditure, and a recovery action restores only native state.
- const strength=combat?Number(BigInt(p.strength)*BigInt(Math.min(m.integrity,l.integrity))/BigInt(l.integrity)):p.strength;
- const funded=Math.min(strength,Math.floor((m.sru-(p.committedSru??0))/2));
+ // A formed boundary redirects contact through its actually opened lattice
+ // positions. Parallel boundary channels improve both throughput and SRU
+ // efficiency; neither adds free reserves nor removes the strain ceiling.
+ // Keep environmental protection and pre-Boundary congenital wards unchanged.
+ // An earned Inner World adds parallel chambers to the already opened
+ // boundary channels. Only the personal combat boundary conducts through
+ // them; shelter, passage and world-boundary pools retain their own laws.
+ const chambers=combat&&rank(m)>=15&&m.inner?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='chamber').length/3):1;
+ const channels=(combat&&rank(m)>=7?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='boundary').length/3):1)*chambers;
+ const strength=combat?Number(BigInt(p.strength)*BigInt(channels)*BigInt(Math.min(m.integrity,l.integrity))/BigInt(l.integrity)):p.strength;
+ const funded=Math.min(strength,wardFundedCapacity(m.sru-(p.committedSru??0),channels));
  const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success).plan[k].damage:e.damage;
- const absorbed=Math.min(residual,fundedInterception(e.damage,p.percent,funded,combat&&rank(m)>=7));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,2*absorbed);m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
+ const absorbed=Math.min(residual,fundedInterception(e.damage,p.percent,funded,combat&&rank(m)>=7));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,wardEnergyCost(absorbed,channels));m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
 export function refinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{reserveBand:band(rank(m)),...(s.embodiedAscension===true?{attainedResonanceFactor:dimensionalAscension(s,l,m)}:{}),...(m.assessed?{reservePotentialPercent:profile(s,a,'resonance')[0],establishedPassageDiscount:profile(s,a,'anchoring')[2],constructionLimit:latticeBatchLimit(s,a,l,m)}:{})}}:{};}
 
 // Ordinary multi-position alignment is limited to independent positions of one lattice group.

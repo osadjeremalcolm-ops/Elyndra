@@ -1,4 +1,4 @@
-import {genesisCapacity,tissueYield,innateGenesis} from './transmutation-refinement.mjs';
+import {genesisCapacity,tissueYield,innateGenesis,genesisAscension} from './transmutation-refinement.mjs';
 import {genesisEnterpriseManager} from './transmutation-infrastructure.mjs';
 import {ecologyDepleted} from './world-scope.mjs';
 // Advanced Genesis laws: acquired imprint, mutually agreed symbiosis, metamorphosis, living sites.
@@ -186,12 +186,15 @@ export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume)
 }
 export function prepareMetamorphicUse(s,a,t,l,m,plan,spend,ready){
  if(l.maxStage<13||m.proofs.length<11||m.proofs.length===11&&!ready(l,m,12)||!m.form||m.form.remaining<1||m.form.until<=s.time||plan.action.seconds>m.form.until-s.time||!healthy(s,a,m))return {reason:'genesis-capability'};
+ // Mature metamorphic contact conducts real additional charge and metabolism
+ // through the attained Matrix. Retain the finite form, strain and proof laws.
+ const flow=genesisAscension(s,l,m),factor=m.proofs.length>=13&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)?1+Math.floor(Math.max(0,flow-40)**2/192):1;
  const coupling=t.transmutationUse.coupling;
  if(coupling){
   if(t.transmutationUse.personal!==a||m.proofs.length<12||!m.open.includes(coupling.node)||!m.open.includes(coupling.channel))return {reason:'genesis-capability'};
-  return spend(9,3,1,{modifier:plan.modifier+6,metamorph:true});
+  return spend(9*factor,3*factor,1,{modifier:plan.modifier+6,metamorph:true});
  }
- return spend(6,2,2,{modifier:plan.modifier+6,metamorph:true,proof:m.proofs.length===11?'metamorphosis':null});
+ return spend(6*factor,2*factor,2,{modifier:plan.modifier+6,metamorph:true,proof:m.proofs.length===11?'metamorphosis':null});
 }
 export function applyAdvancedTransmutation(s,a,m,p){
  if(p.imprint){m.hereditary=p.imprint;s.actors[a].living.development.constitutions.push({id:traitId(m),nativeLaw:'transmutation-v1',origin:'acquired',expression:'expressed'});}

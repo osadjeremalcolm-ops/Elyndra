@@ -1,4 +1,4 @@
-import {sacredUses,mercyYield} from './mysticism-refinement.mjs';
+import {sacredUses,mercyYield,sacredDomainGrantFactor,sacredMercyThroughput} from './mysticism-refinement.mjs';
 import {mysticCapacityBonus,mysticHealing} from './mysticism-identity.mjs';
 import {linkedSanctumAt} from './mysticism-apex.mjs';
 // Candidate advanced Consecrations: consent-based miracles, shared domains and paid ministry.
@@ -52,8 +52,8 @@ export function prepareAdvanced(s,q,t,m,l,plan,spend,certain,approved){const a=q
  if(k==='perform-miracle'){const o=m.miracleOffer,h=actor(s,p.patient)?.living?.health,paid=p.purpose==='ministry';if(a!==p.subject||n<threshold[p.purpose]||!approved(p.purpose)||req.mission!==q.targetId||o?.mission!==q.targetId||o.status!=='accepted'||o.until-s.time<seconds||!same(s,a,p.patient)||h.hp>=h.maxHp)return bad;
   if(paid){if(!d||d[0]!==a||!active(m.domain,s,seconds)||!manager(s,o.manager,p.organisation)||s.economy.balances[p.organisation]<p.fee||!int(s.economy.balances[a],0,MAX-p.fee))return bad;}
   else if(m.sanctification?.site!==p.site||!active(m.sanctification,s,seconds))return bad;
-  return spend(paid?16:12,{patient:p.patient,heal:Math.min(mercyYield(s,a,l,m,mysticHealing(s,a,l,m),paid?12:9),h.maxHp-h.hp),mission:q.targetId});}
- if(k==='establish-domain')return n>=9&&approved('domain')&&m.sanctification?.site===p.site&&active(m.sanctification,s,seconds)&&!d&&!linkedSanctumAt(s,p.site)&&!active(m.domain,s)&&s.time<=MAX-seconds-l.advanced.domainSeconds?spend(16):bad;
+  return spend((paid?16:12)*sacredMercyThroughput(s,l,m),{patient:p.patient,heal:Math.min(mercyYield(s,a,l,m,mysticHealing(s,a,l,m),paid?12:9),h.maxHp-h.hp),mission:q.targetId});}
+ if(k==='establish-domain')return n>=9&&approved('domain')&&m.sanctification?.site===p.site&&active(m.sanctification,s,seconds)&&!d&&!linkedSanctumAt(s,p.site)&&!active(m.domain,s)&&s.time<=MAX-seconds-l.advanced.domainSeconds?spend(16*sacredDomainGrantFactor(s,l,m)*(sacredDomainGrantFactor(s,l,m)>1?sacredMercyThroughput(s,l,m):1)):bad;
  if(t.mysticismUse?.mode&&t.context.actorId===a&&d&&live(s,d[0])&&active(d[1].domain,s,seconds)){
   if(p.mode==='domain')return n>=2?{...plan,kind:'use-domain',source:d[0],modifier:6}:bad;
   if(p.mode==='mandate')return n>=10&&d[0]===a&&approved('mandate')&&req.mission===q.targetId?spend(8,{kind:'use-mandate',source:a,modifier:8}):bad;

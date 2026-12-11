@@ -1,0 +1,195 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {currentFixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,inspectCombatComposition} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {candidateArcaneLaw,arcaneView} from './arcane.mjs';
+import {withArcaneRefinement} from './arcane-refinement.mjs';
+import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
+import {martialView} from './martial.mjs';
+import {embodiedCapability} from './native-durability.mjs';
+import {combatAwareness,personalStyleAdjustment} from './npc-combat.mjs';
+import {isCombatFundingFailure} from './combat-endurance.mjs';
+
+// Direct GM authoring: the characters already have their own attained
+// histories. No training replay, copied progression or live campaign edits.
+const request=(s,a,intent,targetId,inputs)=>({requestId:'scene-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent,targetId,...(inputs?{inputs}:{})});
+const check=o=>{assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);return o;};
+function scene(distance=8,prepared=false,circle=10,realm=11){
+ let s=currentFixture('stonebridge');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
+ const actor=(name,attribute,proficiency,personality,x,knowledge)=>({controller:'world',location:'yard',attribute,proficiency,mana:100,knowledge,living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality,relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
+ const al=withArcaneRefinement(candidateArcaneLaw(3)),m=martialProductionFoundation();
+ const lineage=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold'];
+ const arcaneSpells=Object.fromEntries(Array.from({length:Math.max(10,circle)},(_,i)=>['forge-'+(i+1),{law:'bridge-arcane',name:['Cinder Needle','Lantern Ray','Threaded Flame','Warding Cinder','Glassfire Weave','Lantern Furnace','Dawnfire Lattice','Furnace Sentinel','Sunlit Crucible','Crown of Coals','Tempered Sunfire','Threefold Forge','Crucible of the Dawn'][i],components:lineage.slice(0,i+2),seconds:2,...(i===7?{sustained:true}:{})}]));
+ arcaneSpells['ember-net']={law:'bridge-arcane',name:'Ember Net',components:['flame','lance','shape','extend'],seconds:2};
+ arcaneSpells['forge-body']={law:'bridge-arcane',name:'Forgeheart Mantle',components:['vigor','lance','persist'],seconds:2,sustained:true};
+ const martialTechniques={...m.martialTechniques,'river-fist':{law:martialWorldLaw,name:'River-Reversing Fist',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:36,vitalCost:8,modifier:8,applications:['punch','strike']},'reed-step':{law:martialWorldLaw,name:'Wind Through Reeds',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:30,vitalCost:5,modifier:6,applications:['reinforce']},'stone-kick':{law:martialWorldLaw,name:'Stonebreak Heel',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:60,vitalCost:14,modifier:12,applications:['kick']}};
+ const entities={smith:{kind:'person',name:'Maera Flint',summary:'A veteran forge-magus disputing control of the crossing, expert in sustained fire and bodily enchantment.',links:[{kind:'actor',id:'smith'}]},warden:{kind:'person',name:'Joren Vale',summary:'A mountain escort and martial instructor who specialises in rapid closing, forceful kicks and bodily reinforcement.',links:[{kind:'actor',id:'warden'}]}};
+ const facts=Object.fromEntries(Object.keys(entities).map(k=>['fact-'+k,{entityId:k,text:entities[k].summary,kind:'fact',discovery:'narrative'}]));
+ const actors={smith:actor('Maera Flint',15,4,{ambition:83,diligence:85,caution:45,compassion:45,sociability:40},0,Object.keys(facts)),warden:actor('Joren Vale',16,4,{ambition:78,diligence:75,caution:43,compassion:60,sociability:48},distance,Object.keys(facts))};
+ s=check(resolve(s,{requestId:'laws',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{...m,martialTechniques,arcaneLaws:{'bridge-arcane':al},arcaneSpells}},'gm')).state;
+ const targets=distance>1&&realm<16?{'close-bridge':{location:'yard',progress:0,context:{actorId:'warden',description:'Advance along the open bridge deck',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:distance,y:0},to:{x:1,y:0},requires:['movement'],repeatable:true}}}:{};
+ const inputs={actors,entities,facts,targets,lifecycles:{smith:{ageSeconds:46*31536000},warden:{ageSeconds:39*31536000}},martialEnroll:{warden:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}}},arcaneEnroll:{smith:{law:'bridge-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},historicalAttainment:{smith:{fact:'fact-smith',mana:circle>=10?12000:100,native:{arcane:circle>=10?{circle,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30},sustainProofs:['forge-8'],refined:Array.from({length:circle-8},(_,i)=>'forge-'+(i+9)),fieldProofs:['forge-10'],...(prepared?{sustained:{spell:'forge-8',location:'yard',until:30}}:{})},...(circle===13?{advanced:{integrated:['forge-11','forge-12','forge-13'],release:{spell:'forge-13',location:'yard',until:1},releaseProofs:['forge-13']}}:{})}:{circle,learnedSpells:Array.from({length:circle},(_,i)=>'forge-'+(i+1))}}},warden:{fact:'fact-warden',native:{martial:{realm,learnedTechniques:['river-fist','reed-step','stone-kick'],vital:1000}}}}};
+ s=check(resolve(s,{requestId:'create',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
+ // Authored opening reserves, not recovery during play.
+ s.actors.smith.mana=arcaneView(s,'smith').arcane.capacity;
+ s.martial.warden.vital=martialView(s,'warden').martial.capacity;
+ validate(s);return s;
+}
+function run(s,ctx,openingSpell='ember-net',captureState=false){
+ const opening=Object.fromEntries(['smith','warden'].map(a=>[a,{hp:s.actors[a].living.health.hp,body:embodiedCapability(s,a),position:s.actors[a].combatCoordinates,mana:s.actors[a].mana,vital:s.martial?.[a]?.vital}]));
+ const start=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:openingSpell,application:'heat',opponent:'warden',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
+ const first=check(resolveEncounter(s,request(s,'smith',start.intent,start.targetId,start.inputs),'gm'));s=first.state;
+ const awareness=combatAwareness(s,'smith'),cue=awareness.threats.get('warden');assert.ok(cue?.initiated);assert.equal(cue.kind,undefined);
+ const actions=[];const add=(r,a)=>actions.push({a,t:s.time,target:r.npcAction?.targetId,native:r.arcaneCultivation?.kind,kind:r.combat?.kind,damage:r.combat?.damage,hit:r.combat?.hit,mana:r.manaDelta,spell:r.spellUse?.spell,manifestation:r.spellUse?.manifestation,application:s.targets[r.npcAction?.targetId]?.martialUse?.application,investment:s.targets[r.npcAction?.targetId]?.combat?.investment??1,technique:r.techniqueUse?.technique,tempo:s.targets[r.npcAction?.targetId]?.combat?.tempo,hp:s.actors[a]?.living.health.hp});add(first.result,'smith');
+ for(let i=0;i<18;i++){
+  if(['smith','warden'].some(a=>!s.actors[a].living.health.hp||s.actors[a].location!=='yard'||s.actors[a].combatSurrender))break;
+  const before=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
+  s=check(o).state;const a=s.targets[o.result.npcAction?.targetId]?.context?.actorId??Object.keys(s.actors).find(a=>a!=='a'&&s.actors[a].agency.routine.nextAt!==before.actors[a].agency.routine.nextAt);add(o.result,a);
+ }
+ ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,smith:s.actors.smith.living.health.hp,warden:s.actors.warden.living.health.hp,mana:s.actors.smith.mana,vital:s.martial.warden.vital}}));
+ return captureState?{actions,state:s}:actions;
+}
+test('directly authored wardwright and escort encounter',ctx=>{
+ assert.equal(isCombatFundingFailure('resource'),true);assert.equal(isCombatFundingFailure('combat-recovery'),false);assert.equal(isCombatFundingFailure('combat-range'),false);
+ const a=run(scene(),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='reposition'));
+ assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell&&(x.spell!=='ember-net'||x.investment>1)&&x.damage>1969));
+ assert.ok(!a.some(x=>x.native==='circulate'),'minor post-cast depletion is not a funding emergency');
+ assert.ok(a.some(x=>x.a==='smith'&&x.native==='sustain-spell'&&x.mana<0),'learned ordinary sustained preparation was not independently selected');
+});
+test('prepared forge-magus and martial escort at contact distance',ctx=>{
+ const a=run(scene(1,true),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'));
+});
+
+// A previously developed Soul adept arrives without any active presence.
+// Directly author the attained native record; do not replay past trials.
+test('an independent Soul adept restores an attained presence during a real encounter',async ctx=>{
+ const {candidateSoulLaw,soulView}=await import('./soul.mjs');
+ const {withSoulRefinement}=await import('./soul-refinement.mjs');
+ const {growEndurance,growEmbodiedHealth}=await import('./physical-health.mjs');
+ let s=scene(1,true);
+ s.actors.warden.agency.routine.nextAt=10000;
+ const law='watch-soul',biography='Oryn Fen is an experienced shrine investigator who can project and incarnate his spirit, and has come to challenge the mage over the ownership of a damaged funerary lantern.';
+ const actor={controller:'world',location:'yard',attribute:16,proficiency:4,mana:100,knowledge:['fact-adept','fact-smith'],living:ordinaryHuman('Oryn Fen'),combatCoordinates:{location:'yard',x:3,y:0},agency:{personality:{ambition:90,diligence:83,caution:25,compassion:65,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}};
+ const inputs={soulLaws:{[law]:withSoulRefinement(candidateSoulLaw(2))},actors:{adept:actor},entities:{adept:{kind:'person',name:'Oryn Fen',summary:biography,links:[{kind:'actor',id:'adept'}]}},facts:{'fact-adept':{entityId:'adept',text:biography,kind:'fact',discovery:'narrative'}},lifecycles:{adept:{ageSeconds:43*31536000}},soulEnroll:{adept:{law,talent:{group:'spirit',disciplines:['soul'],profile:'B'}}},historicalAttainment:{adept:{fact:'fact-adept',native:{soul:{stage:8}}}}};
+ s=check(resolve(s,{requestId:'create-adept',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
+ const before=structuredClone(s),m=s.souls.adept;
+ m.open.push('veil-1');m.proofs.push('projection','incarnation');
+ m.manifestations={trials:['projection','incarnation'],projection:{location:'yard',until:1,anchor:'anchor-1'},incarnation:{location:'yard',until:1,anchor:'anchor-2'}};
+ m.su=soulView(s,'adept').soul.capacity;
+ growEndurance(before,s,'adept');growEmbodiedHealth(before,s,'adept');s.actors.adept.living.health.stamina=s.actors.adept.living.health.maxStamina;
+ s.actors.smith.knowledge.push('fact-adept');validate(s);
+ const opening=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'adept',tempo:'quick',investment:1}});assert.ok(opening.ready,JSON.stringify(opening));
+ s=check(resolveEncounter(s,request(s,'smith',opening.intent,opening.targetId,opening.inputs),'gm')).state;
+ const actions=[];
+ for(let i=0;i<14;i++){
+  if(!s.actors.adept.living.health.hp||!s.actors.smith.living.health.hp)break;
+  const previous=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
+  s=check(o).state;const r=o.result,t=s.targets[r.npcAction?.targetId],id=t?.context?.actorId??['adept','smith'].find(id=>s.actors[id].agency.routine.nextAt!==previous.actors[id].agency.routine.nextAt);
+  actions.push({id,kind:t?.soul?.kind??r.combat?.kind,form:t?.soulAccess?.form,damage:r.combat?.damage,su:s.souls.adept.su-previous.souls.adept.su,time:s.time});
+  assert.equal(s.souls.adept.proofs.length,10);
+ }
+ ctx.diagnostic('Dormant Soul encounter '+JSON.stringify(actions));
+ assert.ok(actions.some(x=>x.id==='adept'&&x.kind==='project-soul'&&x.su<0),'independent learned presence was never restored');
+ assert.ok(actions.some(x=>x.id==='adept'&&x.kind==='strike'&&x.form&&x.su<0),'restored presence was never used');
+});
+
+
+// Two developing practitioners at a comparable scope, but distinct native
+// economy and terrain needs. A site anchor is not a free combat activation.
+test('Dimensional cartographer and Arcane surveyor contest a known bridge anchor',async ctx=>{
+ const {spatialLifeFoundation}=await import('./world-native-spatial-life.mjs');
+ const {spatialCapacity}=await import('./dimensional-refinement.mjs');
+ let s=currentFixture('anchor-dispute');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Bridge witness');
+ const law='foundation-dimensional',al=withArcaneRefinement(candidateArcaneLaw(3));
+ const components=['flame','lance','focus','extend','shape','stabilize','align'];
+ const arcaneSpells=Object.fromEntries(Array.from({length:6},(_,i)=>['survey-'+(i+1),{law:'survey-arcane',name:['Beacon Dart','Survey Flame','Signal Lance','Kiln Line','Glassflare','Survey Furnace'][i],components:components.slice(0,i+2),seconds:2}]));
+ const entities={surveyor:{kind:'person',name:'Neris Ash',summary:'A surveyor who maintains beacons and uses fire to clear blocked passes.',links:[{kind:'actor',id:'surveyor'}]},cartographer:{kind:'person',name:'Venn Holt',summary:'An anchor cartographer whose folding arts secure caravan routes and who refuses to abandon his local reference.',links:[{kind:'actor',id:'cartographer'}]},'bridge-anchor':{kind:'object',name:'Bridge survey stone',summary:'A surveyed fixed spatial landmark.',links:[]}};
+ const facts=Object.fromEntries(Object.entries(entities).map(([id,e])=>['fact-'+id,{entityId:id,text:e.summary,kind:'fact',discovery:'narrative'}]));
+ const person=(name,x,ambition,caution)=>({controller:'world',location:'yard',attribute:15,proficiency:3,mana:100,knowledge:Object.keys(facts),living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality:{ambition,diligence:78,caution,compassion:50,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
+ const register=inputs=>{s=check(resolve(s,{requestId:'create-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;};
+ register({dimensionalLaws:spatialLifeFoundation().dimensionalLaws,arcaneLaws:{'survey-arcane':al},arcaneSpells});
+ register({actors:{surveyor:person('Neris Ash',0,76,45),cartographer:person('Venn Holt',3,82,48)},entities,facts,dimensionalAnchors:{'bridge-anchor':{law,location:'yard',fact:'fact-bridge-anchor'}},lifecycles:{surveyor:{ageSeconds:31*31536000},cartographer:{ageSeconds:35*31536000}},arcaneEnroll:{surveyor:{law:'survey-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},dimensionalEnroll:{cartographer:{law,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}},historicalAttainment:{surveyor:{fact:'fact-surveyor',native:{arcane:{circle:6,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30}}}}},cartographer:{fact:'fact-cartographer',native:{dimensional:{attainment:6,anchors:['bridge-anchor'],sru:100}}}}});
+ s.actors.surveyor.mana=arcaneView(s,'surveyor').arcane.capacity;s.dimensional.cartographer.sru=spatialCapacity(s,'cartographer',s.dimensionalLaws[law],s.dimensional.cartographer);validate(s);
+ const opening={hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru};
+ const start=inspectCombatComposition(s,'surveyor','gm',{arcaneCast:{spell:'survey-2',application:'heat',opponent:'cartographer',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
+ s=check(resolveEncounter(s,request(s,'surveyor',start.intent,start.targetId,start.inputs),'gm')).state;
+ const offers=['weave','fold'].flatMap(application=>['quick','committed','heavy'].map(tempo=>({application,tempo,plan:inspectCombatComposition(s,'cartographer','gm',{spatialCast:{anchor:'bridge-anchor',application,opponent:'surveyor',tempo,investment:1}})})));
+ assert.ok(offers.every(x=>x.plan.ready),JSON.stringify(offers.map(x=>({application:x.application,tempo:x.tempo,reason:x.plan.reason}))));
+ const actions=[];
+ for(let i=0;i<16;i++){
+  if(['surveyor','cartographer'].some(id=>!s.actors[id].living.health.hp||s.actors[id].combatSurrender))break;
+  const before=s,o=resolveScheduledNpcTurn(s,'world');if(!o){s=check(resolve(s,request(s,'a','wait','wait-1'),'player')).state;continue;}
+  s=check(o).state;const r=o.result,t=s.targets[r.npcAction?.targetId],id=t?.context?.actorId??['surveyor','cartographer'].find(id=>s.actors[id].agency.routine.nextAt!==before.actors[id].agency.routine.nextAt);
+  actions.push({id,time:s.time,kind:r.combat?.kind,damage:r.combat?.damage,spell:r.spellUse?.spell,spatial:t?.dimensionalUse?.application,investment:t?.combat?.investment??1,mana:s.actors.surveyor.mana-before.actors.surveyor.mana,sru:s.dimensional.cartographer.sru-before.dimensional.cartographer.sru});
+ }
+ ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru}}));
+ assert.ok(actions.some(x=>x.id==='cartographer'&&x.spatial&&x.sru<0),'The cartographer must independently select funded spatial combat');
+ // A stronger interception must pay its actual higher native price;
+ // the practitioner may instead seize an opening or withdraw.
+ for(const x of actions.filter(x=>x.id==='cartographer'&&x.spatial&&x.investment>1))assert.ok(x.sru<0);
+ assert.ok(actions.some(x=>x.id==='surveyor'&&x.spell&&x.mana<0)||!s.actors.surveyor.living.health.hp);
+});
+
+// The earlier historical-training crossing fixture is retired. Use the
+// same direct authoring and encounter owners for an unequal matchup.
+test('a directly authored junior magus cannot match a developed Martial escort merely by initiating combat',ctx=>{
+ const s=scene(1,false,3),a=run(s,ctx,'forge-3');
+ assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.technique&&x.damage>0));
+ assert.ok(a.filter(x=>x.a==='warden').every(x=>x.hp>0));
+});
+
+// Two established advanced practitioners, not a replay of their training.
+// The bridge is separated by a gap: the external-force practitioner
+// must use the actual attained ranged repertoire, not invented movement.
+test('an advanced forge-magus faces an external-force Martial practitioner across a gap',ctx=>{
+ const state=scene(8,false,13,16);
+ assert.equal(state.arcane.smith.circle,13);
+ assert.ok(state.martial.warden.mc01.embodiment.includes('external'));
+ const actions=run(state,ctx,'forge-13');
+ assert.ok(actions.some(x=>x.a==='warden'&&x.application==='projection'&&x.kind==='strike'),'The attained ranged Martial repertoire was not exercised');
+ assert.ok(actions.some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));
+});
+
+// Same available Martial methods, native attainment, reserves and personality.
+ // Two authored traditions make different personal choices in the same fight;
+ // the actual encounter still resolves every hit, cost and reaction.
+test('personal styles distinguish two developed escorts with the same capabilities',ctx=>{
+ const fight=(favoured,disfavoured,name)=>{
+  const s=scene(1,true);
+  s.actors.warden.agency.combatStyle={name,methods:{[favoured]:40,[disfavoured]:-40},actions:{}};
+  validate(s);
+  const {actions,state}=run(s,ctx,'ember-net',true);
+  // The actual committed encounters supply enduring personal experience.
+  // A quiet time advance does not grant extra mastery, contacts or powers.
+  const before=state.actors.warden.agency.memory.length;
+  const later=check(resolve(state,request(state,'a','wait','wait-100'),'player')).state;
+  const experience=combatAwareness(later,'warden').experience;
+  assert.ok(experience?.size>0);
+  assert.ok([...experience.values()].every(x=>x.successes+x.failures<=6));
+  assert.equal(later.actors.warden.agency.memory.length,before);
+  return actions.find(x=>x.a==='warden'&&x.kind==='strike'&&x.technique);
+ };
+ const kick=fight('martial:stone-kick:kick','martial:river-fist:punch','Cliff-breaking heel');
+ const fist=fight('martial:river-fist:punch','martial:stone-kick:kick','River-turning hand');
+ assert.equal(kick?.technique,'stone-kick');
+ assert.equal(fist?.technique,'river-fist');
+});
+test('personal method preference yields to witnessed failure without adding capabilities',()=>{
+ const s=scene(1,true),a='warden';
+ s.actors[a].agency.combatStyle={name:'River-turning hand',methods:{'martial:river-fist:punch':40},actions:{}};
+ const t={combat:{kind:'strike',opponent:'smith',damageKind:'kinetic'},martialUse:{technique:'river-fist',application:'punch'}};
+ // Pure scoring preview; no fictitious outcomes are written to the world.
+ const state={...s,targets:{...s.targets,preview:t}};
+ const g={targetId:'preview',intent:'attempt'},awareness={threats:new Map([['smith',{}]]),history:[]};
+ assert.equal(personalStyleAdjustment(state,a,g,awareness),40);
+ const other={...s,actors:{...s.actors,[a]:{...s.actors[a],agency:{...s.actors[a].agency,combatStyle:{name:'Developing style',methods:{},actions:{}}}}},targets:state.targets};
+ assert.equal(personalStyleAdjustment(other,a,g,{...awareness,experience:new Map([['martial:river-fist:punch',{successes:5,failures:1}]])}),8);
+ assert.equal(personalStyleAdjustment(other,a,g,{...awareness,experience:new Map([['martial:river-fist:punch',{successes:1,failures:5}]])}),-8);
+ const observed={opponent:'smith',method:'martial:river-fist:punch',outcome:'combat-countered'};
+ assert.equal(personalStyleAdjustment(state,a,g,{...awareness,history:[observed]}),20);
+ assert.equal(personalStyleAdjustment(state,a,g,{...awareness,history:[observed,observed]}),0);
+ assert.equal(personalStyleAdjustment(state,a,g,{...awareness,threats:new Map()}),0);
+ s.actors[a].agency.combatStyle.methods['martial:river-fist:punch']=41;
+ assert.throws(()=>validate(s),/invalid NPC combat style/);
+});

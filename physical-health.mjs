@@ -205,7 +205,15 @@ export function growEndurance(before,after,id){
 export function growEmbodiedHealth(before,after,id){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
- const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>25*(embodiedScale(s,id,system,depth)-1)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
+ // Current native bodies gain resilience as their attained structural scale
+ // increases, not merely the same linear HP-to-force ratio at every stage.
+ // At scale <= 16 the established capacity remains unchanged. Beyond that
+ // threshold the same body's deeper architecture extends living tolerance
+ // subquadratically; this is shared HP, not a second ward or reserve.
+ const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
+  const scale=embodiedScale(s,id,system,depth),growth=s.embodiedAscension===true?Math.max(1,Math.min(32,Math.sqrt(scale/16))):1;
+  return Math.floor(25*(scale-1)*growth);
+ }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
  // wound deficit; newly formed capacity is not treatment of recorded wounds.
@@ -214,10 +222,10 @@ export function growEmbodiedHealth(before,after,id){
 }
 // The same earned resting physiology applies to an actual deliberate
 // recovery interval, not every combat turn. No free structural wound cure.
-export function naturalRecovery(s,a,seconds){
+export function naturalRecovery(s,a,seconds,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(!h?.hp||!uint(seconds)||!seconds||deceased(s,a)||actor.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===a&&x.combatHold.until>s.time))return 0;
- const rate=embodiedVitality(s,a).recoveryPerHour;
+ const rate=embodiedVitality(s,a,inCombat).recoveryPerHour;
  const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
