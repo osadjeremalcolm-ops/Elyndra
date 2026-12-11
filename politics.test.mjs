@@ -163,6 +163,14 @@ test('a nominated successor independently accepts or explicitly declines without
  s=npcStep(r.state,'b','nominate-successor','peerNomination');assert.equal(act(s,'reject-succession','peerDecline').result.reason,'succession-unavailable');
  for(const willing of [true,false]){
   const n=structuredClone(s),c=n.actors.c;c.agency.politicalStrategy=true;c.agency.relationships.b=willing?relationship(40,20,0,20):relationship(-60,-20,50,-20);
+  // The same autonomous choice must be respected when a GM-authored
+  // pair replaces the open opportunity; explicit single goals are distinct.
+  const paired=structuredClone(n);for(const [id,intent] of [['peerAccept','accept-succession'],['peerDecline','reject-succession']]){
+   delete paired.targets[id].opportunity;
+   paired.actors.c.agency.goals.push({id,targetId:id,intent,motive:'duty',priority:85,repeat:false,done:false});
+  }
+  const chosen=resolve(paired,req(paired,'npc-turn','c','c'),'world');
+  assert.equal(chosen.result.status,'committed',JSON.stringify(chosen.result));assert.equal(chosen.result.political.kind,willing?'accept-succession':'reject-succession');validate(chosen.state);
   const q=req(n,'npc-turn','c','c'),out=resolve(n,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
   assert.equal(out.result.political.kind,willing?'accept-succession':'reject-succession');assert.equal(out.state.organisations.east.members.c.role,willing?'leader':'member');assert.equal(out.state.organisations.east.members.b.role,willing?'member':'leader');assert.deepEqual(out.state.politics.nominations,{});
   assert.equal(out.state.time,n.time+3);assert.deepEqual(resolve(out.state,q,'world'),{state:out.state,result:out.result});validate(out.state);
