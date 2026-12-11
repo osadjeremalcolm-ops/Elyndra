@@ -5257,23 +5257,24 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    consider({goal,planned,traveling:false,q:selected,contextualTarget});
   }
  }
- // A personally funded manifestation must be a real attack alternative,
- // not merely a reactive preparation that gets stranded behind a ward.
- // Respect explicit authored encounter boundaries. Compare only ordinary
- // composed attacks against observed opponents using existing feasibility.
+ // In an open encounter, compare every known feasible native strike
+ // against reactive defence and recovery. Authored combat constraints
+ // remain authoritative; no target-specific or hidden power is granted.
  if(best&&tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
-  const m=s.arcane?.[q.actorId];
-  if(m)for(const option of nativeOptions){
-   const cast=option.arcaneCast,form=cast?.manifestation;
-   if(!cast?.opponent||!form&&!cast.projection)continue;
-   const active=form==='world'||form==='personal'?m.apex?.world:m.advanced?.[form];
-   if(!cast.projection&&!active?.signature)continue;
+  for(const option of nativeOptions){
+   if(!Object.values(option).some(v=>v&&typeof v==='object'&&v.opponent!==undefined))continue;
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
    const contextualTarget=s.targets[x.id]?undefined:x.target,planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
    const goal={id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false};
    const selected={...q,targetId:x.id,intent:'attempt'},planned=planAction(planning,selected,principal);
-   if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
-   consider({goal,planned,traveling:false,q:selected,contextualTarget});
+   if(planned.reason||planned.combat?.kind!=='strike'||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
+   const candidate={goal,planned,traveling:false,q:selected,contextualTarget};
+   if(!eligible(candidate))continue;
+   const h=a.living.health,hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp);
+   const retaliation=Math.floor(Math.max(0,a.agency.personality.ambition-a.agency.personality.caution-hurt)/3);
+   const weapon=planned.combat?.weapon,weaponGain=weapon?Math.floor(Math.min(24,weapon.bonus+2*weapon.precision)*a.agency.personality.ambition/100):0;
+   const score=goalScore(planning,q.actorId,goal)+tacticalAdjustment(planning,q.actorId,goal,planned,awareness)+strategicAdjustment(planning,q.actorId,goal,planned)+retaliation+weaponGain;
+   if(score>bestScore){bestScore=score;best=candidate;}
   }
  }
  // Ordinary contextual fallback: a living combatant need not have an
