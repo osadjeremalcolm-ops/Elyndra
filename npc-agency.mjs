@@ -13,7 +13,7 @@ import {arenaGoals} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
 import {estateIntents} from './lifecycle.mjs';
-import {politicalIntents,politicalGoalAdjustment} from './politics.mjs';
+import {politicalIntents,politicalGoalAdjustment,politicalOpportunityAllowed} from './politics.mjs';
 import {justiceGoals} from './justice.mjs';
 import {hasCredential,prepareMentorshipDialogue,mentorshipGoals} from './professions.mjs';
 import {validateStewardship,civilianGoals} from './civilian-economy.mjs';
@@ -191,6 +191,17 @@ function sacredResponseGoals(s,a){
 }
 function nativeGoalRelevant(s,a,g){
  const t=s.targets[g.targetId],p=t?.covenant,rite=t?.mysticism,m=s.mysticism?.[a],rank=m?.proofs.length??0;
+ // Authored paired alternatives describe a pending independent decision,
+ // not two instructions to accept and refuse the same offer. Apply the
+ // existing political preference only when the opposite choice is also
+ // available. A single explicitly authored goal remains a valid motive.
+ const political=t?.political,actor=s.actors[a],agency=actor.agency;
+ const opposite={'accept-succession':'reject-succession','reject-succession':'accept-succession','ratify-treaty':'reject-treaty','reject-treaty':'ratify-treaty'}[political?.kind];
+ if(agency.politicalStrategy===true&&opposite&&g.intent===political.kind&&t.location===actor.location&&agency.goals.some(other=>{
+  const choice=s.targets[other.targetId],q=choice?.political;
+  return !other.done&&(other.nextAt??0)<=s.time&&other.intent===opposite&&q?.kind===opposite&&q.uses>0&&q.org===political.org&&q.treaty===political.treaty&&q.vacancy===political.vacancy&&choice.location===t.location&&(!other.requiresKnowledge||actor.knowledge.includes(other.requiresKnowledge));
+ })&&!politicalOpportunityAllowed(s,actor,t))return false;
+
  if(g.id.startsWith('firmament-')&&t?.godhood?.kind==='manifest-authority'){
   const f=s.divineFirmaments?.[a],r=f?.proofs.length??0;
   if(r>=7){const contest=Object.values(s.targets).find(x=>x.godhood?.kind==='oppose-manifestation'&&x.godhood.subject===f.domain);const other=s.divineFirmaments?.[contest?.godhood.rival];if(!other||other.proofs.length<7||r>=8&&other.proofs.length>=8)return false;}
