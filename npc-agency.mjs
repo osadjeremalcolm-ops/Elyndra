@@ -13,7 +13,7 @@ import {arenaGoals} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
 import {divineIntents} from './divine-identity.mjs';
 import {estateIntents} from './lifecycle.mjs';
-import {politicalIntents,politicalGoalAdjustment} from './politics.mjs';
+import {politicalIntents,politicalGoalAdjustment,politicalOpportunityAllowed} from './politics.mjs';
 import {justiceGoals} from './justice.mjs';
 import {hasCredential,prepareMentorshipDialogue,mentorshipGoals} from './professions.mjs';
 import {validateStewardship,civilianGoals} from './civilian-economy.mjs';
@@ -56,6 +56,12 @@ function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
  const goals=new Set();
  for(const g of n.goals){if(!rec(g)||!id(g.id)||goals.has(g.id)||!allowedIntents.has(g.intent)||!id(g.targetId)||!Object.hasOwn(s.targets,g.targetId)||!motives.includes(g.motive)||!bounded(g.priority,0,100)||typeof g.repeat!=='boolean'||typeof g.done!=='boolean'||g.repeat&&g.done||g.requiresKnowledge!==undefined&&!label(g.requiresKnowledge))throw Error('invalid NPC goal');if(Object.hasOwn(g,'tactic')&&(n.combatTactics!==true||g.tactic!=='retreat'||g.intent!=='move'||!s.targets[g.targetId].travel||g.motive!=='survival'))throw Error('invalid NPC retreat goal');goals.add(g.id);}
  for(const e of n.memory)if(!rec(e)||!uint(e.revision)||e.revision===0||e.revision>s.revision||!uint(e.time)||e.time>s.time||!id(e.actorId)||!Object.hasOwn(s.actors,e.actorId)||!id(e.targetId)||!allowedIntents.has(e.intent)||!label(e.outcome)||e.defence!==undefined&&(!rec(e.defence)||!['brace','evade','counter'].includes(e.defence.mode)||!uint(e.defence.damage)||!['attacked-hit','attacked-miss'].includes(e.outcome)||e.outcome==='attacked-miss'&&e.defence.damage!==0))throw Error('invalid NPC memory');
+ // An exact projected contact is optional observation evidence, not
+ // knowledge of the assailant's spellbook or private reserve.
+ for(const e of n.memory)if(e.projectionContact!==undefined){
+  const x=e.projectionContact,t=s.targets[e.targetId],u=t?.arcaneUse;
+  if(!rec(x)||Object.keys(x).length!==3||!rec(x.point)||Object.keys(x.point).length!==2||!bounded(x.point.x,-1000000,1000000)||!bounded(x.point.y,-1000000,1000000)||!id(x.spell)||![0,1].includes(x.index)||!['attacked-hit','attacked-miss'].includes(e.outcome)||t?.context?.actorId!==e.actorId||!(t?.combat?.kind==='area'?t.combat.opponents.includes(actorId):t?.combat?.kind==='strike'&&t.combat.opponent===actorId)||!u?.projection||x.spell!==(u.projection===true?u.spell:u.projection)||x.index!==(u.outlet??0))throw Error('invalid observed projection contact');
+ }
  const grants=new Set();
  for(const c of n.consents){if(!rec(c)||!id(c.actorId)||c.actorId===actorId||!Object.hasOwn(s.actors,c.actorId)||!id(c.targetId)||s.targets[c.targetId]?.healthCare?.patient!==actorId||!uint(c.expiresAt)||!uint(c.revision)||c.revision===0||c.revision>s.revision||grants.has(pair(c.actorId,c.targetId)))throw Error('invalid NPC consent');grants.add(pair(c.actorId,c.targetId));}
 }
@@ -69,7 +75,7 @@ export function validateSocial(s,t){
 }
 function relation(n,other){return n.relationships[other]??Object.fromEntries(dimensions.map(k=>[k,0]));}
 function adjust(n,other,delta){const r=n.relationships[other]??=relation(n,other);for(const [k,v] of Object.entries(delta))r[k]=Math.max(-100,Math.min(100,r[k]+v));}
-function remember(s,n,actorId,targetId,intent,outcome,defence){n.memory.push({revision:s.revision,time:s.time,actorId,targetId,intent,outcome,...(defence?{defence}:{})});}
+function remember(s,n,actorId,targetId,intent,outcome,defence,projectionContact){n.memory.push({revision:s.revision,time:s.time,actorId,targetId,intent,outcome,...(defence?{defence}:{}),...(projectionContact?{projectionContact:structuredClone(projectionContact)}:{})});}
 // Actual successful handling uses the existing relationship and memory owner.
 export function recordBeastTraining(s,q,training){
  const n=s.actors[training.actor].agency;
@@ -185,6 +191,17 @@ function sacredResponseGoals(s,a){
 }
 function nativeGoalRelevant(s,a,g){
  const t=s.targets[g.targetId],p=t?.covenant,rite=t?.mysticism,m=s.mysticism?.[a],rank=m?.proofs.length??0;
+ // Authored paired alternatives describe a pending independent decision,
+ // not two instructions to accept and refuse the same offer. Apply the
+ // existing political preference only when the opposite choice is also
+ // available. A single explicitly authored goal remains a valid motive.
+ const political=t?.political,actor=s.actors[a],agency=actor.agency;
+ const opposite={'accept-succession':'reject-succession','reject-succession':'accept-succession','ratify-treaty':'reject-treaty','reject-treaty':'ratify-treaty'}[political?.kind];
+ if(agency.politicalStrategy===true&&opposite&&g.intent===political.kind&&t.location===actor.location&&agency.goals.some(other=>{
+  const choice=s.targets[other.targetId],q=choice?.political;
+  return !other.done&&(other.nextAt??0)<=s.time&&other.intent===opposite&&q?.kind===opposite&&q.uses>0&&q.org===political.org&&q.treaty===political.treaty&&q.vacancy===political.vacancy&&choice.location===t.location&&(!other.requiresKnowledge||actor.knowledge.includes(other.requiresKnowledge));
+ })&&!politicalOpportunityAllowed(s,actor,t))return false;
+
  if(g.id.startsWith('firmament-')&&t?.godhood?.kind==='manifest-authority'){
   const f=s.divineFirmaments?.[a],r=f?.proofs.length??0;
   if(r>=7){const contest=Object.values(s.targets).find(x=>x.godhood?.kind==='oppose-manifestation'&&x.godhood.subject===f.domain);const other=s.divineFirmaments?.[contest?.godhood.rival];if(!other||other.proofs.length<7||r>=8&&other.proofs.length>=8)return false;}
@@ -309,7 +326,7 @@ export function applyInteraction(s,q,p){
 
 // An observed assault changes the defender's own disposition, not its decisions.
 export function observePartyDeparture(s,n,leader,targetId){for(const a of partyWitnesses(s,leader))remember(n,n.actors[a].agency,leader,targetId,'move','party-departure');}
-export function observeCombat(s,defender,attacker,targetId,hit,health,guard){for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',n.combatTactics&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined);for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
+export function observeCombat(s,defender,attacker,targetId,hit,health,guard,projectionContact){for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',n.combatTactics&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,n.combatTactics?projectionContact:undefined);for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
 
 // Observable service outcomes affect only the beneficiary's own relationship.
 export function completeSocialCommitment(s,q,result){
