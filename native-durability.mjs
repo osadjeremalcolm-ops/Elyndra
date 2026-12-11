@@ -378,6 +378,12 @@ export function embodiedVitality(s,a){
    if(['heart','lung'].every(k=>m.integrated?.includes(k)&&!h.injuries.some(i=>i.site===k)))rate+=2;
    rate*=Math.floor(Math.sqrt(genesisAscension(s,l,m)));
   }
+  // Attained anatomy also supports deliberate restoration over actual time.
+  // Keep native recovery rates and constitutions distinct; strengthen only
+  // mature bodies (scale >= 576), with sublinear growth rather than another
+  // multiplying HP/force curve. The strongest path supplies living recovery.
+  // Rest and combat recovery share this rate; strikes never heal implicitly.
+  rate+=90*Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))/24);
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
  }

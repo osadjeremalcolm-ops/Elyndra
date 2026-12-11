@@ -634,6 +634,29 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.ok(damage>0);assert.equal(s.time,start+80);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
  assert.equal(s.actors.a.living.health.hp+s.actors.b.living.health.hp,2*initialHp-damage);
  ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:16,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ // Deliberate recovery competes with attacks for elapsed time. Exercise the
+ // same earned native anatomy without manufacturing HP or changing rank.
+ let attrition=JSON.parse(before);
+ attrition.targets.apexRecover={location:'yard',progress:0,context:{actorId:'b',description:'Deliberate native recuperation',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ for(let i=0;i<2;i++){
+  const hit=resolve(attrition,q(attrition,'apexA','attempt'),'player');
+  assert.equal(hit.result.status,'committed');assert.ok(hit.result.combat.damage>0);
+  assert.equal(hit.state.actors.b.living.health.hp,attrition.actors.b.living.health.hp-hit.result.combat.damage);
+  attrition=hit.state;
+ }
+ const wounded=attrition.actors.b.living.health,req={...q(attrition,'apexRecover','attempt'),actorId:'b'};
+ const recovered=resolve(attrition,req,'defender');
+ assert.equal(recovered.result.status,'committed');
+ assert.equal(recovered.result.combat.hpGain,129022);
+ assert.equal(recovered.state.actors.b.living.health.hp,wounded.hp+129022);
+ assert.ok(recovered.state.actors.b.living.health.hp<wounded.maxHp);
+ assert.equal(recovered.state.time,attrition.time+10);
+ assert.equal(recovered.state.actors.b.mana,attrition.actors.b.mana);
+ assert.deepEqual(resolve(recovered.state,req,'defender'),recovered);validate(recovered.state);
+ const blocked=structuredClone(attrition);
+ blocked.actors.b.living.health.injuries.push({id:'block-recovery',site:'torso',description:'Recovery obstructed',blocks:['recovery']});
+ validate(blocked);
+ assert.equal(resolve(blocked,req,'defender').result.reason,'combat-recovery-unneeded');
  // A branch of the same genuinely earned opening isolates embodied effort
  // from mana delivery. Recovery is executed, not a seeded stamina refill.
  let body=JSON.parse(before);body.actors.a.mana=body.actors.b.mana=0;
