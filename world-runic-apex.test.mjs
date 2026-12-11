@@ -138,8 +138,8 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
   s.targets.guard16={...make(source.runicUse),combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native'}};
   s.targets.reply16={location:loc,progress:0,context:{actorId:'mage',description:'Paid native arcane attack',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',investment:3},arcaneUse:{spell:'spell-20',application:'heat'}};
   validate(s);
-  const req=(n,id,who)=>({requestId:'runic16-cross-'+n.revision+'-'+id,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,intent:'attempt',targetId:id});
-  const go=(n,id,who='a')=>{const q=req(n,id,who),r=resolve(n,q,n.actors[who].controller);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.deepEqual(resolve(r.state,q,n.actors[who].controller),r);return r;};
+  const req=(n,id,who,intent='attempt')=>({requestId:'runic16-cross-'+n.revision+'-'+id,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,intent,targetId:id});
+  const go=(n,id,who='a',intent='attempt')=>{const q=req(n,id,who,intent),r=resolve(n,q,n.actors[who].controller);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.deepEqual(resolve(r.state,q,n.actors[who].controller),r);return r;};
   // Isolate delivered output, not comparative accuracy or an asserted win.
   const attack=structuredClone(s);attack.actors.a.attribute=2000;
   const direct=go(attack,'direct16'),unified=go(attack,'unified16');
@@ -162,6 +162,34 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
   assert.deepEqual(guarded.state.runicArtifacts[donor],ward.state.runicArtifacts[donor]);
   const dry=structuredClone(attack);dry.runicArtifacts[site].charge=0;validate(dry);
   assert.equal(resolve(dry,req(dry,'unified16','a'),'player').result.reason,'runic-capability');
+  // An actual finite authority can support maintenance between contacts.
+  // This branch controls landed accuracy and does not claim a duel result.
+  const {prepareRunic}=await import('./runic.mjs');
+  let sustained=go(attack,'buy-continental-plate','a','buy').state;
+  const start=sustained.time,openingMana=sustained.actors.a.mana,openingStock=sustained.goods.stocks.a['continental-inscription-plate'];
+  for(let j=0;j<4;j++)sustained.targets['burst-'+j]=structuredClone(sustained.targets.unified16);
+  sustained.targets.recharge16={...structuredClone(sustained.targets[ap+'charge-unified']),runic:{...sustained.targets[ap+'charge-unified'].runic,amount:20}};
+  const records=[];
+  for(let j=0;j<3;j++){const out=go(sustained,'burst-'+j);sustained=out.state;records.push(out.result.combat.damage);}
+  assert.equal(sustained.runicArtifacts[site].charge,14);
+  assert.equal(resolve(sustained,req(sustained,'burst-3','a'),'player').result.reason,'runic-capability');
+  const recharge=sustained.targets.recharge16,repair=sustained.targets[ap+'repair-unified'];
+  const expired=structuredClone(sustained);expired.time=expired.runicArtifacts[site].apex.authority.until;
+  assert.equal(prepareRunic(expired,{actorId:'a'},recharge).action.seconds,120);
+  assert.equal(prepareRunic(expired,{actorId:'a'},repair).action.seconds,120);
+  const unfunded=structuredClone(sustained);unfunded.actors.a.mana=19;
+  assert.equal(resolve(unfunded,req(unfunded,'recharge16','a','cultivate-runic'),'player').result.reason,'resource');
+  const noPlate=structuredClone(sustained);delete noPlate.goods.stocks.a['continental-inscription-plate'];
+  assert.equal(prepareRunic(noPlate,{actorId:'a'},repair).reason,'materials-or-tools');
+  const donorBefore=structuredClone(sustained.runicArtifacts[donor]),integrity=sustained.runicArtifacts[site].integrity;
+  const replenished=go(sustained,'recharge16','a','cultivate-runic');assert.equal(replenished.result.elapsed,8);assert.equal(replenished.result.manaDelta,-20);assert.equal(replenished.state.runicArtifacts[site].charge,34);
+  const repaired=go(replenished.state,ap+'repair-unified','a','cultivate-runic');assert.equal(repaired.result.elapsed,8);assert.equal(repaired.result.manaDelta,-2);assert.equal(repaired.state.runicArtifacts[site].integrity,integrity+5);
+  assert.deepEqual(repaired.state.runicArtifacts[donor],donorBefore);assert.equal(repaired.state.goods.stocks.a['continental-inscription-plate']??0,openingStock-1);
+  assert.equal(repaired.state.actors.a.mana,openingMana-22);
+  const fourth=go(repaired.state,'burst-3');assert.ok(fourth.result.combat.damage>0);
+  assert.equal(fourth.state.time-start,24);assert.equal(fourth.state.runicArtifacts[site].charge,16);
+  assert.ok(fourth.state.runicArtifacts[site].apex.authority.until>fourth.state.time);
+  records.push(fourth.result.combat.damage);ctx.diagnostic('Unified maintenance contact sequence '+JSON.stringify({elapsed:24,damage:records,charge:fourth.state.runicArtifacts[site].charge}));
   ctx.diagnostic('Earned Order XVI cross contact '+JSON.stringify({hp:s.actors.a.living.health.maxHp,direct:direct.result.combat.damage,unified:unified.result.combat.damage,reply:reply.result.combat.damage,guarded:guarded.result.combat.damage,charge:unified.result.runeUse.charges}));
  }
  ctx.diagnostic('Native Order XVI comparison '+JSON.stringify({route:routed.runicCultivation,array:array.runeUse,construct:operated.runeUse,relay:relay.runeUse,authority:authority.runeUse,unified:final.runeUse}));

@@ -108,7 +108,25 @@ export function originalRunicPattern(s,a,design){
  const d=metrics(l,p);
  return {pattern:p,applications:d.applications,charge:p.core?d.mu:0};
 }
+// A live unified array can distribute its own maintenance through its
+// proven roots. Only its creator-owner may use this prepared workshop;
+// mana, materials, core capacity, wear and expiry remain authoritative.
+function unifiedMaintenanceSeconds(s,a,t,l,seconds){
+ const p=t.runic,m=s.runic?.[a],v=s.runicArtifacts?.[p.subject],site=s.runicSites?.[p.subject],design=s.runicPatterns?.[site?.pattern];
+ if(s.embodiedAscension!==true||!l.refinementLaw||m?.order!==16||m.law!==p.law||!['charge-core','repair-artifact'].includes(p.kind)||v?.owner!==a||v.creator!==a||!v.proven||!v.integrity||site.portable||site.host||site.location!==s.actors[a].location||m.patterns[site.pattern]!==patternPracticeRequired(l,design))return seconds;
+ for(const [id,root] of Object.entries(s.runicArtifacts)){
+  if(root.owner!==a||root.creator!==a||!root.proven||!root.integrity||!root.apex?.unified||!root.apex.authority||!root.donor||id!==p.subject&&root.donor!==p.subject)continue;
+  const z=s.runicSites[id],d=s.runicPatterns[z.pattern],donor=s.runicArtifacts[root.donor];
+  if(z.location!==site.location||d.law!==p.law||!donor?.integrity||!donor.proven||donor.owner!==a||s.runicSites[root.donor].location!==z.location)continue;
+  const roots=d.glyphs.filter(k=>l.glyphs[k].kind==='root').length;
+  const minimum=p.kind==='charge-core'?Math.ceil(p.amount/l.cores[design.core].throughput):1;
+  const shortened=Math.max(minimum,Math.ceil(seconds/(roots*roots)));
+  if(root.apex.authority.until>=s.time+shortened)return Math.min(seconds,shortened);
+ }
+ return seconds;
+}
 export function prepareRunic(s,q,t){const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
+ if(['charge-core','repair-artifact'].includes(k))result.action.seconds=unifiedMaintenanceSeconds(s,a,t,l,result.action.seconds);
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
  if(environment)result.trainingEnvironment=environment;
  if(['study-glyph','practice-pattern'].includes(k))result.action.cost=runicPracticeCost(s,a,l,k,result.action.cost);
