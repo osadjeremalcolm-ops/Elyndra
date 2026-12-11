@@ -10,6 +10,8 @@ permissions:
   contents: read
 jobs:
   test:
+    outputs:
+      runtime_copy: ${{ steps.runtime_copy.outputs.requested }}
     # Let running routine checks finish; GitHub may coalesce queued runs.
     # Explicit native milestones are protected separately below.
     concurrency:
@@ -139,6 +141,16 @@ jobs:
             run('--test','--test-name-pattern=^G03 ',worldFile);
           }else run('--test',...selected);
           NODE
+      - name: Check explicit working-copy request
+        id: runtime_copy
+        shell: bash
+        run: |
+          message="$(git log -1 --format=%B)"
+          if [[ "$message" == *'[full regression]'* && "$message" == *'[native regression]'* && "$message" == *'[runtime working copy]'* ]]; then
+            echo 'requested=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'requested=false' >> "$GITHUB_OUTPUT"
+          fi
   native-milestone:
     # A commit-message marker explicitly requests this existing long suite.
     # No concurrency group: a later routine PR update must not cancel it.
@@ -168,3 +180,41 @@ jobs:
         run: |
           echo "Exact tested revision: $(git rev-parse HEAD)"
           node --test world-native-spatial-life.test.mjs
+
+  runtime-working-copy:
+    # Explicit delivery of executable source, not a campaign export, backup,
+    # release, or routine CI artifact. Both existing regression jobs must pass.
+    needs: [test, native-milestone]
+    if: github.event_name == 'pull_request' && needs.test.outputs.runtime_copy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Assemble exact source-only working copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t tracked < <(git ls-files -z)
+          sources=()
+          for path in "${tracked[@]}"; do
+            case "$path" in
+              */*|*.test.mjs|*.test.js|*.test.cjs) ;;
+              *.mjs|*.js|*.cjs|README.md|AGENTS.md|NARRATIVE_STANDARD.md|PANEL_STANDARD.md|COMPLETION_ROADMAP.md) sources+=("$path") ;;
+            esac
+          done
+          test -f engine.mjs
+          test -f gm-turn.mjs
+          test -f gameplay.mjs
+          test "${#sources[@]}" -gt 3
+          revision="$(git rev-parse HEAD)"
+          mkdir -p "$RUNNER_TEMP/elyndra-runtime"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/elyndra-runtime/elyndra-source-$revision.tar.gz" "$revision" -- "${sources[@]}"
+          printf '%s\n' "$revision" > "$RUNNER_TEMP/elyndra-runtime/REVISION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elyndra-runtime-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/elyndra-runtime/
+          if-no-files-found: error
+          retention-days: 7
