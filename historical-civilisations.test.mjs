@@ -683,12 +683,28 @@ test('generated expansion recruits a willing steward and contracts a real paid f
  const unwilling=structuredClone(s);Object.assign(unwilling.actors[courier].agency.personality,{ambition:0,sociability:0,caution:100});const refused=turn(unwilling,courier,'staffing-refusal');assert.equal(refused.result.institution.status,'declined');assert.equal(refused.state.organisations[org].members[courier],undefined);assert.equal(refused.state.economy.balances[org],opening);
  Object.assign(s.actors[courier].agency.personality,{ambition:100,sociability:100,diligence:100,caution:0});const hired=turn(s,courier,'staffing-accept');s=hired.state;assert.equal(hired.result.institution.status,'accepted');assert.equal(s.organisations[org].members[courier].role,'steward');assert.equal(s.economy.balances[org],opening-3);assert.equal(s.economy.balances[courier],pay+3);
  const employed=turn(s,courier,'staffing-paid-work');s=employed.state;assert.equal(employed.result.npcAction.targetId,courier+'-work');assert.equal(s.economy.balances[courier],pay+4);
- let freight;for(let i=0;i<25&&!freight;i++){const step=turn(s,leader,'staffing-build-'+i);s=step.state;if(step.result.institution?.kind==='offer-freight')freight=step.result.institution.offer;}
+ let freight,buildWages=0,ordinaryWages=0;
+ for(let i=0;i<25&&!freight;i++){
+  const before=s,step=turn(s,leader,'staffing-build-'+i),r=step.result,definition=before.targets[r.npcAction.targetId];
+  s=step.state;
+  // Actual independently chosen paid work can compete with expansion.
+  // Account for each wage as a genuine transfer, not an unexplained
+  // extra deduction or a fixed assumed sequence of NPC decisions.
+  const craft=r.inventory?.institution===org&&r.inventory.kind==='craft'?definition.goods.institution.wage:0;
+  const work=r.occupation&&definition.profession?.employer===org?definition.profession.wage-definition.profession.fee:0;
+  assert.equal(s.economy.balances[org],before.economy.balances[org]-craft-work,JSON.stringify(r));
+  assert.equal(s.economy.balances[leader],before.economy.balances[leader]+craft+work,JSON.stringify(r));
+  if(craft)assert.equal(r.inventory.treasuryDelta,-craft);
+  if(work)assert.equal(r.occupation.coinDelta,work);
+  buildWages+=craft;ordinaryWages+=work;
+  if(r.institution?.kind==='offer-freight')freight=r.institution.offer;
+ }
+ assert.equal(buildWages,4);
  assert.ok(freight);assert.equal(s.organisations[org].logistics.offers[freight].courier,courier);assert.equal(s.organisations[org].logistics.offers[freight].status,'offered');assert.equal(s.economy.balances[courier],pay+4);
  const declinedState=structuredClone(s);Object.assign(declinedState.actors[courier].agency.personality,{ambition:0,diligence:0,caution:100});const declined=turn(declinedState,courier,'staffing-freight-refused');assert.equal(declined.result.institution.kind,'decline-freight');assert.equal(declined.state.economy.balances[courier],pay+4);
  const accepted=turn(s,courier,'staffing-freight-accepted');s=accepted.state;assert.equal(accepted.result.institution.kind,'accept-freight');const shipment=accepted.result.institution.shipment;assert.equal(s.goods.stocks[shipment][material],1);
  for(let i=0;i<10&&s.organisations[org].logistics.shipments[shipment].status!=='delivered';i++)s=turn(s,courier,'staffing-freight-leg-'+i).state;
- const cargo=s.organisations[org].logistics.shipments[shipment];assert.equal(cargo.status,'delivered');assert.equal(s.goods.stocks[s.organisations[org].logistics.depots[cargo.to]][material],1);assert.equal(s.goods.stocks[org][material],1);assert.equal(s.economy.balances[courier],pay+8);assert.equal(s.economy.balances[org],opening-3-1-4-4);validate(s);
+ const cargo=s.organisations[org].logistics.shipments[shipment];assert.equal(cargo.status,'delivered');assert.equal(s.goods.stocks[s.organisations[org].logistics.depots[cargo.to]][material],1);assert.equal(s.goods.stocks[org][material],1);assert.equal(s.economy.balances[courier],pay+8);assert.equal(s.economy.balances[org],opening-3-1-buildWages-ordinaryWages-4);validate(s);
 });
 
 
