@@ -1143,7 +1143,11 @@ test('earned Arcane middle and apex circles have moderated supernatural growth a
   curve.push({circle:av(s).circle.number,force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,barrier:ward.state.arcane.a.barrier.remaining,recovery:embodiedVitality(s,'a').recoveryPerHour,circulation:recovered.result.manaDelta});
  }
  for(const key of ['force','hp','stamina','capacity','resistance','barrier','circulation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
- assert.ok(curve[1].hp>30000);assert.ok(curve[3].hp<12*curve[1].hp);
+ // Keep the previous moderation bound on the underlying linear anatomy,
+ // while explicitly testing the added candidate mature living tolerance.
+ const baseHealth=x=>100+25*(x.force-1);
+ for(const x of curve)assert.equal(x.hp,100+Math.floor((baseHealth(x)-100)*Math.max(1,Math.sqrt(x.force/16))));
+ assert.ok(curve[1].hp>30000);assert.ok(baseHealth(curve[3])<12*baseHealth(curve[1]));
  ctx.diagnostic(JSON.stringify({arcaneScaling:curve}));
 });
 

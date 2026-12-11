@@ -904,7 +904,9 @@ test('earned Soul foundations and World Soul scale native identity and reserves 
   curve.push({rank:rank(s),force:body.force,hp:s.actors.a.living.health.maxHp,stamina:s.actors.a.living.health.maxStamina,capacity,resistance,recovery:embodiedVitality(s,'a').recoveryPerHour,meditation:meditation.result.soulCultivation.suDelta});
  }
  for(const key of ['force','hp','stamina','capacity','resistance','meditation'])for(let i=1;i<curve.length;i++)assert.ok(curve[i][key]>curve[i-1][key],key+JSON.stringify(curve));
- assert.ok(curve[1].hp>50000);assert.ok(curve[2].hp<4*curve[1].hp);
+ const baseHealth=x=>100+25*(x.force-1);
+ for(const x of curve)assert.equal(x.hp,100+Math.floor((baseHealth(x)-100)*Math.max(1,Math.sqrt(x.force/16))));
+ assert.ok(curve[1].hp>50000);assert.ok(baseHealth(curve[2])<4*baseHealth(curve[1]));
  ctx.diagnostic(JSON.stringify({soulScaling:curve}));
 });
 

@@ -531,7 +531,16 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   independent.actors.a.controller='world';independent.actors.a.agency={personality:{ambition:0,diligence:50,caution:100,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true};
   const attack=mageStrike(independent);assert.equal(attack.result.status,'committed',JSON.stringify(attack.result));independent=attack.state;
   const request={...q(independent,'a','npc-turn'),actorId:'a'},before=independent.martial.a.vital;
-  const defended=resolve(independent,request,'world');assert.equal(defended.result.status,'committed',JSON.stringify(defended.result));assert.equal(defended.result.success,true,JSON.stringify(defended.result));
+  // The recalibrated body may heal the observed wound more efficiently
+  // than paying a counter. Preserve that independent tactical choice.
+  const recovered=resolve(independent,request,'world');assert.equal(recovered.result.status,'committed',JSON.stringify(recovered.result));assert.equal(recovered.result.success,true);
+  assert.equal(recovered.result.combat.kind,'recover');assert.ok(recovered.result.combat.hpGain>0);
+  assert.equal(recovered.state.actors.a.living.health.hp,independent.actors.a.living.health.hp+recovered.result.combat.hpGain);
+  assert.equal(recovered.state.martial.a.vital,before);validate(recovered.state);assert.deepEqual(resolve(recovered.state,request,'world'),recovered);
+  // When that recovery is functionally obstructed, the same witnessed
+  // threat can still elicit the original contextual native ward.
+  const wounded=structuredClone(independent);wounded.actors.a.living.health.injuries.push({id:'recovery-block',site:'chest',description:'Recuperation obstructed',blocks:['recovery']});validate(wounded);
+  const defended=resolve(wounded,request,'world');assert.equal(defended.result.status,'committed',JSON.stringify(defended.result));assert.equal(defended.result.success,true,JSON.stringify(defended.result));
   assert.equal(defended.result.combat.kind,'guard');assert.equal(defended.state.actors.a.combatGuard.counter.system,'martial');assert.equal(defended.state.actors.a.combatGuard.counter.against,'magical');assert.equal(defended.state.martial.a.vital,before-99);assert.ok(defended.result.staminaDelta<0);
   validate(defended.state);assert.deepEqual(resolve(defended.state,request,'world'),defended);
   const next=mageStrike(defended.state);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.ok(next.result.combat.counter.absorbed>0);assert.equal(next.state.actors.a.combatGuard,undefined);validate(next.state);
