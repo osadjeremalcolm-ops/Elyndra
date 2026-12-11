@@ -1337,11 +1337,12 @@ test('method-specific observation distinguishes two spells of the same channel w
  const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
  const s=setup();s.actors.a.agency={personality:{ambition:70,diligence:80,caution:60,compassion:20,sociability:20},relationships:{},memory:[]};
  strike(s,'one',{damageKind:'magical'});strike(s,'two',{damageKind:'magical'});
- s.targets.one.arcaneUse={spell:'flame'};s.targets.two.arcaneUse={spell:'heat'};
+ s.targets.one.arcaneUse={spell:'flame',application:'heat'};s.targets.two.arcaneUse={spell:'heat',application:'heat'};
+ strike(s,'move',{damageKind:'magical'});s.targets.move.arcaneUse={spell:'flame',application:'move'};
  s.actors.a.agency.memory.push({actorId:'a',targetId:'one',time:0,outcome:'combat-miss'});
  const awareness=combatAwareness(s,'a');awareness.threats.set('b',{actorId:'b',kind:'kinetic',time:0});
  const p={action:{cost:0,seconds:5}},score=id=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},p,awareness);
- assert.equal(awareness.history[0].method,'arcane:flame');assert.ok(score('two')>score('one'));
+ assert.equal(awareness.history[0].method,'arcane:flame:heat');assert.ok(score('two')>score('one'));assert.ok(score('move')>score('one'));
  const prev=score('two');s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('two'),prev);
 });
 
@@ -1737,4 +1738,21 @@ test('advanced native wards convert only available energy and preserve committed
  const soul=applySpiritualWard(sp,'a',{combatImpact:true,committedContactSU:100},spirit,true);
  assert.equal(soul.report.absorbed,28950);assert.equal(soul.report.suSpent,100);assert.equal(sm.su,100);
  assert.equal(applySpiritualWard(sp,'a',{combatImpact:true,committedContactSU:100},spirit,true).report,undefined);
+});
+
+// Existing tactical scoring should value a different course after real
+// repeated damage, without pretending to know what an enemy can spend.
+test('repeated penetrated defences favour changing tactics according to temperament',async()=>{
+ const {combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=currentSetup();const a=s.actors.a;
+ a.agency={personality:{ambition:85,diligence:75,caution:35,compassion:45,sociability:40},relationships:{},goals:[],memory:[]};
+ strike(s,'answer');target(s,'brace','a',{kind:'guard',mode:'brace'});
+ target(s,'incoming','b',{kind:'strike',opponent:'a',damage:20,damageKind:'kinetic'});
+ a.agency.memory=[{actorId:'b',targetId:'incoming',time:0,outcome:'attacked-hit',defence:{mode:'brace',damage:10}}];
+ const score=(id,awareness)=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},{action:{cost:0,seconds:5},combat:{}},awareness);
+ const first=combatAwareness(s,'a'),before=score('answer',first)-score('brace',first);
+ a.agency.memory.push(...Array.from({length:3},()=>({actorId:'b',targetId:'incoming',time:0,outcome:'attacked-hit',defence:{mode:'brace',damage:10}})));
+ a.living.health.hp=60;
+ const after=combatAwareness(s,'a'),margin=score('answer',after)-score('brace',after);
+ assert.ok(margin>before);s.actors.b.mana=0;s.actors.b.attribute=999;assert.equal(score('answer',after)-score('brace',after),margin);
 });

@@ -23,8 +23,8 @@ function strikeMethod(t){
  // personal application ineffective.
  const personal=t.context?.requiresKnowledge?.find(k=>k.startsWith('fact-original-')&&k.endsWith('-proven'));
  const suffix=personal?':'+personal:'';
- if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+':'+t.arcaneUse.application+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'')+(t.arcaneUse.projection?':projection:'+t.arcaneUse.projection:'');
- if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique+':'+t.martialUse.application;
+ if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+(t.arcaneUse.application?':'+t.arcaneUse.application:'')+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'')+(t.arcaneUse.projection?':projection:'+t.arcaneUse.projection:'');
+ if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique+(t.martialUse.application?':'+t.martialUse.application:'');
  // Recognise different applications of an owned anchor or inscription.
  // No hidden susceptibility or target identity enters this method key.
  if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'')+suffix;
@@ -156,6 +156,17 @@ export function tacticalAdjustment(s,a,g,p,awareness){
  const reputation=knownNativeAchievementPressure(s,a,x=>awareness.threats.has(x.actor));
  const fear=Math.max(reputation,...[...awareness.threats.keys()].map(k=>n.relationships[k]?.fear??0));
  const caution=traits.caution,stress=Math.floor((hurt+caution+fear)/3),exhausted=Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10);
+ // Recent wounds through one's own actual attempted defences provide
+ // evidence that remaining on the defensive is not resolving the threat.
+ // Do not use the opponent's unobserved output or read their reserves.
+ const open=s.embodiedAscension===true&&!n.goals?.some(g=>!g.done&&s.targets[g.targetId]?.combat);
+ const defensivePressure=opponent=>{
+  if(!open)return 0;
+  const contacts=(awareness.defences??[]).filter(d=>d.opponent===opponent).slice(0,6);
+  const wounds=contacts.filter(d=>d.damage>0);
+  if(wounds.length<2)return 0;
+  return Math.min(100,Math.floor(100*wounds.reduce((sum,d)=>sum+d.damage,0)/h.maxHp)+Math.min(30,5*(wounds.length-1)));
+ };
  let score=0;
  if(g.tactic==='pursuit')return traits.ambition-caution-hurt+20-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  // A paid geometric preparation competes with direct action; do not
@@ -256,7 +267,7 @@ export function tacticalAdjustment(s,a,g,p,awareness){
    if(s.embodiedAscension===true){
     const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
     const penetrated=trials.filter(d=>d.damage>0);
-    if(c.mode==='counter'&&p.combat?.counter?.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
+    if(c.mode==='counter'&&p.combat?.counter&&p.combat.counter.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
      // The practitioner knows its own proposed capacity and the wounds
      // suffered through earlier counters. Stronger feasible investment
      // competes with movement, recovery and offense, rather than
@@ -272,6 +283,10 @@ export function tacticalAdjustment(s,a,g,p,awareness){
      const severity=Math.min(45,Math.floor(100*loss/h.maxHp));
      score-=Math.min(75,severity+Math.floor((penetrated.length-1)*(traits.diligence+traits.ambition)/6));
     }
+    // A guarded opponent that continues taking substantial harm should
+    // weigh the opportunity cost of another defensive turn. Daring actors
+    // value changing course more, without eliminating cautious defence.
+    score-=Math.floor(defensivePressure(latest.actorId)*Math.max(0,traits.ambition-caution/2)/100);
    }
    if(s.embodiedAscension===true&&latest.martialPreparation&&c.mode==='counter'&&p.combat?.counter?.system==='martial'){
     // Judge the capacity of one's own prepared interception relative to
@@ -308,7 +323,9 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   if(c.mode==='capture'&&p.combat.acceptedSurrender)score+=traits.compassion+traits.ambition;
  }else if(c.kind==='strike'){
   const foe=awareness.threats.get(c.opponent),rel=n.relationships[c.opponent];
-  if(foe){score+=25+Math.floor((rel?.resentment??0)/4);const until=foe.time+(tempoProfile(foe.tempo)?.recovery??0);
+  if(foe){score+=25+Math.floor((rel?.resentment??0)/4);
+   if(open)score+=Math.floor(defensivePressure(c.opponent)*Math.max(0,traits.ambition-caution)/100);
+   const until=foe.time+(tempoProfile(foe.tempo)?.recovery??0);
    if(!foe.preparing&&until>=s.time+p.action.seconds){
     // Actual observed openings plus earned reflexes, not a free earlier
     // turn. Initiative depends on motive; a hesitant actor may decline.
