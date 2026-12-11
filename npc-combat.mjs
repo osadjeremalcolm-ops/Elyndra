@@ -180,7 +180,18 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   const arcaneForm=arcaneTacticalForm(s,a,s.targets[g.targetId]);
   if(threat&&arcaneForm){
    const magical=[...awareness.threats.values()].some(x=>x.kind==='magical');
-   if(arcaneForm==='sustained')return traits.ambition<=caution?-100:30+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(hurt/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+   if(arcaneForm==='sustained'){
+    // Do not prepare an ordinary local circuit against a foe outside its
+    // normal direct casting reach. A known mobile or remote manifestation
+    // may instead offer a real response through its own geometry.
+    const pos=actor.combatCoordinates;
+    const local=[...awareness.threats.keys()].some(id=>{const q=s.actors[id]?.combatCoordinates;return !pos||!q||Math.hypot(pos.x-q.x,pos.y-q.y)<=30;});
+    if(!local||traits.ambition<=caution)return -100;
+    const m=s.arcane[a],personal=Object.entries(m.spells).some(([id,x])=>x.proven&&id.startsWith('original-spell-')&&(m.advanced?.integrated?.includes(id)||s.arcaneSpells[id]?.sustained)&&(!s.arcaneSpells[id]?.manual||actor.knowledge.includes(s.arcaneSpells[id].manual)));
+    // A generic sustained circuit remains an option, but does not receive
+    // a preparation preference over an owned specialised expression.
+    return 30+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(hurt/2)-(personal?35:0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+   }
    if(!magical&&traits.ambition<=caution)return -100;
    const target=s.targets[g.targetId].arcane,m=s.arcane[a],records=arcaneForm==='world'?m.apex?.personalWorlds:arcaneForm==='release'?m.advanced?.personalReleases:arcaneForm==='projection'?m.middle?.personalProjections:m.advanced?.personalDomains,learned=arcaneForm==='projection'?records?.[target.subject]?.uses>0:records?.[target.subject]?.witnessed.includes(target.subject);
    // Novel expression has an uncertainty cost. Temperament distinguishes
