@@ -8,7 +8,7 @@ import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 import {martialView} from './martial.mjs';
 import {embodiedCapability} from './native-durability.mjs';
-import {combatAwareness} from './npc-combat.mjs';
+import {combatAwareness,personalStyleAdjustment} from './npc-combat.mjs';
 import {isCombatFundingFailure} from './combat-endurance.mjs';
 
 // Direct GM authoring: the characters already have their own attained
@@ -149,4 +149,36 @@ test('an advanced forge-magus faces an external-force Martial practitioner acros
  const actions=run(state,ctx,'forge-13');
  assert.ok(actions.some(x=>x.a==='warden'&&x.application==='projection'&&x.kind==='strike'),'The attained ranged Martial repertoire was not exercised');
  assert.ok(actions.some(x=>x.a==='smith'&&x.kind==='strike'&&x.spell));
+});
+
+// Same available Martial methods, native attainment, reserves and personality.
+ // Two authored traditions make different personal choices in the same fight;
+ // the actual encounter still resolves every hit, cost and reaction.
+test('personal styles distinguish two developed escorts with the same capabilities',ctx=>{
+ const fight=(favoured,disfavoured,name)=>{
+  const s=scene(1,true);
+  s.actors.warden.agency.combatStyle={name,methods:{[favoured]:40,[disfavoured]:-40},actions:{}};
+  validate(s);
+  const a=run(s,ctx);
+  return a.find(x=>x.a==='warden'&&x.kind==='strike'&&x.technique);
+ };
+ const kick=fight('martial:stone-kick:kick','martial:river-fist:punch','Cliff-breaking heel');
+ const fist=fight('martial:river-fist:punch','martial:stone-kick:kick','River-turning hand');
+ assert.equal(kick?.technique,'stone-kick');
+ assert.equal(fist?.technique,'river-fist');
+});
+test('personal method preference yields to witnessed failure without adding capabilities',()=>{
+ const s=scene(1,true),a='warden';
+ s.actors[a].agency.combatStyle={name:'River-turning hand',methods:{'martial:river-fist:punch':40},actions:{}};
+ const t={combat:{kind:'strike',opponent:'smith',damageKind:'kinetic'},martialUse:{technique:'river-fist',application:'punch'}};
+ // Pure scoring preview; no fictitious outcomes are written to the world.
+ const state={...s,targets:{...s.targets,preview:t}};
+ const g={targetId:'preview',intent:'attempt'},awareness={threats:new Map([['smith',{}]]),history:[]};
+ assert.equal(personalStyleAdjustment(state,a,g,awareness),40);
+ const observed={opponent:'smith',method:'martial:river-fist:punch',outcome:'combat-countered'};
+ assert.equal(personalStyleAdjustment(state,a,g,{...awareness,history:[observed]}),20);
+ assert.equal(personalStyleAdjustment(state,a,g,{...awareness,history:[observed,observed]}),0);
+ assert.equal(personalStyleAdjustment(state,a,g,{...awareness,threats:new Map()}),0);
+ s.actors[a].agency.combatStyle.methods['martial:river-fist:punch']=41;
+ assert.throws(()=>validate(s),/invalid NPC combat style/);
 });

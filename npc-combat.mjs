@@ -150,7 +150,39 @@ export function soulTacticalForm(s,a,t){
  const p=t.soul,m=s.souls?.[a],i=['project-soul','incarnate-soul','split-soul','raise-soul-domain'].indexOf(p?.kind);
  return s.embodiedAscension===true&&m&&p?.law===m.law&&i>=0&&m.proofs.length>=9+i&&!s.actors[a].agency?.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)?['projection','incarnation','split','domain'][i]:null;
 }
+// Personal style is authored from the whole character (training, experience,
+ // temperament, capabilities and objectives), not an extra power or a forced
+ // action. The existing planner still decides which methods are feasible.
+function styleWeight(weights,key){
+ return key&&weights&&Object.hasOwn(weights,key)?weights[key]:0;
+}
+export function personalStyleAdjustment(s,a,g,awareness){
+ const style=s.actors[a].agency.combatStyle,t=s.targets[g.targetId],c=t?.combat;
+ if(!style||!awareness.threats.size||!t)return 0;
+ const method=strikeMethod(t);
+ let preference=styleWeight(style.methods,method);
+ // A favourite technique is a habit, not immunity to experience. Discount
+ // that habit when the actor has actually seen it fail against this opponent.
+ if(method&&preference>0){
+  const trials=awareness.history.filter(e=>e.opponent===c.opponent&&e.method===method).slice(0,3);
+  const failures=trials.filter(e=>['combat-countered','combat-suppressed','combat-miss'].includes(e.outcome)).length;
+  preference=Math.floor(preference*Math.max(0,2-failures)/2);
+ }
+ if(c){
+  preference+=styleWeight(style.actions,c.kind);
+  for(const detail of new Set([c.mode,c.tempo].filter(Boolean)))preference+=styleWeight(style.actions,c.kind+':'+detail);
+ }else if(g.tactic)preference+=styleWeight(style.actions,'tactic:'+g.tactic);
+ else if(recoveryDefinition(s,a,t))preference+=styleWeight(style.actions,'recover');
+ else if(g.intent.startsWith('cultivate-')){
+  const owner=g.intent.slice('cultivate-'.length),kind=t[owner]?.kind;
+  if(kind)preference+=styleWeight(style.actions,'prepare:'+owner+':'+kind);
+ }
+ return clamp(preference,-40,40);
+}
 export function tacticalAdjustment(s,a,g,p,awareness){
+ return contextualTacticalAdjustment(s,a,g,p,awareness)+personalStyleAdjustment(s,a,g,awareness);
+}
+function contextualTacticalAdjustment(s,a,g,p,awareness){
  const actor=s.actors[a],n=actor.agency,h=actor.living.health,c=s.targets[g.targetId].combat,traits=n.personality;
  const hurt=Math.floor(100*(h.maxHp-h.hp)/h.maxHp),threat=awareness.threats.size>0;
  const reputation=knownNativeAchievementPressure(s,a,x=>awareness.threats.has(x.actor));
