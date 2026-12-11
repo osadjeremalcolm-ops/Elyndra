@@ -246,7 +246,9 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  s.targets.reply=strike('c','a','magical',{arcaneUse:{spell:'spell-20',application:'heat'}},3);
  s.targets.weak={...strike('c','a','spiritual'),combat:{kind:'strike',opponent:'a',damage:100,damageKind:'spiritual'}};
  s.targets.strong={...strike('c','a','spiritual'),combat:{kind:'strike',opponent:'a',damage:2000000,damageKind:'spiritual'}};
- s.targets.regulate=t('regulate',{amount:4});s.targets.depart=network('leave-network');validate(s);
+ s.targets.regulate=t('regulate',{amount:4});s.targets.depart=network('leave-network');
+ // Native-owner training contexts omit prose; the shared resolver requires it.
+ s.targets=Object.fromEntries(Object.entries(s.targets).map(([id,x])=>[id,x.context?{...x,context:{description:'Earned Covenant application',...x.context}}:x]));validate(s);
  const req=(n,who,k,intent='attempt')=>({requestId:'cv15-'+n.revision+'-'+k,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,targetId:k,intent});
  const go=(n,who,k,intent='attempt')=>{n=structuredClone(n);n.actors[who].attribute=3000;const q=req(n,who,k,intent),out=resolve(n,q,n.actors[who].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[who].controller),out);return out;};
  const first=go(s,b,'grant','cultivate-covenant');assert.equal(first.result.covenant.cruDelta,-6);

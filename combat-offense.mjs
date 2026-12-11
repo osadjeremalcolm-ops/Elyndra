@@ -184,12 +184,16 @@ export function nativeOffense(s,a,t,plans={}){
   if(!p||p.kind!=='use-'+u.mode)return bad;
   const source=p.source??a,m=s.divineFirmaments?.[source],d=s.divineDomains?.[u.domain];
   if(!m||!d||d.location!==t.location)return bad;
-  const paid=n(p.deu??0)+n(p.sourceDeu??0)+n(p.reserveSpent??0);
+  const paid=n(p.deliveryDeu??p.deu??0)+n(p.sourceDeu??0)+n(p.reserveSpent??0);
   if(paid<=0n)return bad;
   // Divine Essence has its own order of magnitude. A square-root conversion
   // allows genuinely advanced divine expenditure without linear DEU-to-HP inflation.
   const nominal=({domain:1000,anchor:2000,authority:25000,manifestation:5000,delegated:5000,jurisdiction:1000000,kingdom:25000,'personal-law':30100000})[u.mode];
-  const energy=paid>n(nominal)*investment?paid:n(nominal)*investment;
+  let energy=paid>n(nominal)*investment?paid:n(nominal)*investment;
+  // A sovereign personal law sustains authority across its jurisdiction.
+  // A local contact can focus only part of that power; further essence
+  // increases local delivery sublinearly without changing territorial law.
+  if(own(p,'deliveryDeu')&&u.mode==='personal-law'&&energy>25000n)energy=25000n+root((energy-25000n)*2000n);
   const formed=m.open.filter(k=>k.startsWith('node-')||k.startsWith('interface-')||k.startsWith('anchor-')).length;
   const authority=100n+n(formed)/2n+(m.anchor?20n:0n)+(m.personalLaw?50n:0n);
   bonus=root(energy/10n)*authority/100n+3n*n(Math.max(0,p.modifier));
