@@ -314,6 +314,9 @@ test('observed native mitigation is distinguished from small HP loss due to over
  assert.equal(outcome(10,90,2),'combat-hit');
  assert.equal(outcome(60,40,40),'combat-countered');
  assert.equal(outcome(100,0,0),'combat-countered');
+ const contact=(guardAndCover,equipmentAbsorbed,nativeAbsorbed,delivered)=>tacticalOutcome({combat:{kind:'strike',hit:true,guard:'brace',counter:{absorbed:guardAndCover},damage:delivered,impact:{guardAndCover,equipmentAbsorbed,nativeAbsorbed,delivered}}});
+ assert.equal(contact(10,5,5,80),'combat-hit');
+ assert.equal(contact(30,15,10,45),'combat-countered');
 });
 
 import {authorityForm,authorityContest} from './combat-authority.mjs';

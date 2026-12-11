@@ -55,9 +55,26 @@ function recognizedArcaneLayer(s,a,t){
  return form&&s.arcaneSpells[spell]?.manual&&s.actors[a].knowledge.includes(s.arcaneSpells[spell].manual)?{form,spell}:null;
 }
 export function combatAwareness(s,a){
- const n=s.actors[a].agency,threats=new Map(),history=[],defences=[];
+ const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
  for(let i=n.memory.length-1;i>=0;i--){
-  const e=n.memory[i];if(!recent(s,e))continue;
+  const e=n.memory[i];
+  if(!recent(s,e)){
+   // Past committed encounters remain personal experience, not present
+   // knowledge of a rival. Sample the latest six contacts of each method
+   // from the existing memory owner, without new progression or rewards.
+   if(experience&&e.actorId===a&&outgoing.has(e.outcome)){
+    const t=s.targets[e.targetId],method=t?.context?.actorId===a?strikeMethod(t):null;
+    if(method){
+     const x=experience.get(method)??{successes:0,failures:0};
+     if(x.successes+x.failures<6){
+      if(['combat-hit','combat-staggered','combat-defeated'].includes(e.outcome))x.successes++;
+      else x.failures++;
+      experience.set(method,x);
+     }
+    }
+   }
+   continue;
+  }
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind)&&!(c?.kind==='guard'&&c.redirect===true))continue;
   if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
@@ -78,7 +95,7 @@ export function combatAwareness(s,a){
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
  for(const e of pursuitContacts(s,a))if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,time:e.time,hit:false});
- return {threats,history,defences,trails:pursuitTrails(s,a)};
+ return {threats,history,defences,trails:pursuitTrails(s,a),...(experience?{experience}:{})};
 }
 export function tacticalAllowed(s,a,g,awareness){
  const t=s.targets[g.targetId];
@@ -160,7 +177,10 @@ export function personalStyleAdjustment(s,a,g,awareness){
  const style=s.actors[a].agency.combatStyle,t=s.targets[g.targetId],c=t?.combat;
  if(!style||!awareness.threats.size||!t)return 0;
  const method=strikeMethod(t);
- let preference=styleWeight(style.methods,method);
+ // Repeated past contact can build or erode confidence in a technique.
+ // This is a small preference, never mastery, access or a damage bonus.
+ const experience=method?awareness.experience?.get(method):null;
+ let preference=styleWeight(style.methods,method)+(experience?clamp(2*(experience.successes-experience.failures),-12,12):0);
  // A favourite technique is a habit, not immunity to experience. Discount
  // that habit when the actor has actually seen it fail against this opponent.
  if(method&&preference>0){
@@ -443,8 +463,14 @@ export function tacticalOutcome(result){
  // A nearly defeated target's small remaining HP is not evidence of strong
  // resistance. Conversely, a fully stopped attack reveals a real obstacle.
  const impact=c.impact;
- if(c.damage===0||c.counter?.absorbed>0||c.guard==='brace'||c.coordination?.absorbed>0||
-    impact?.nativeAbsorbed>0&&impact.nativeAbsorbed>=impact.delivered)return 'combat-countered';
+ if(c.damage===0)return 'combat-countered';
+ // A brace, ally cover or paid counter that was mostly penetrated is a
+ // successful contact, not evidence that the whole method failed.
+ // The impact owner already accounts for these separate reductions.
+ if(impact&&Number.isFinite(impact.delivered)&&Number.isFinite(impact.nativeAbsorbed)){
+  const stopped=Math.max(0,impact.guardAndCover??0)+Math.max(0,impact.equipmentAbsorbed??0)+Math.max(0,impact.nativeAbsorbed);
+  if(stopped>0&&stopped>=impact.delivered)return 'combat-countered';
+ }else if(c.counter?.absorbed>0||c.guard==='brace'||c.coordination?.absorbed>0)return 'combat-countered';
  return 'combat-hit';
 }
 

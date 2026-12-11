@@ -36,7 +36,7 @@ function scene(distance=8,prepared=false,circle=10,realm=11){
  s.martial.warden.vital=martialView(s,'warden').martial.capacity;
  validate(s);return s;
 }
-function run(s,ctx,openingSpell='ember-net'){
+function run(s,ctx,openingSpell='ember-net',captureState=false){
  const opening=Object.fromEntries(['smith','warden'].map(a=>[a,{hp:s.actors[a].living.health.hp,body:embodiedCapability(s,a),position:s.actors[a].combatCoordinates,mana:s.actors[a].mana,vital:s.martial?.[a]?.vital}]));
  const start=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:openingSpell,application:'heat',opponent:'warden',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
  const first=check(resolveEncounter(s,request(s,'smith',start.intent,start.targetId,start.inputs),'gm'));s=first.state;
@@ -48,7 +48,7 @@ function run(s,ctx,openingSpell='ember-net'){
   s=check(o).state;const a=s.targets[o.result.npcAction?.targetId]?.context?.actorId??Object.keys(s.actors).find(a=>a!=='a'&&s.actors[a].agency.routine.nextAt!==before.actors[a].agency.routine.nextAt);add(o.result,a);
  }
  ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,smith:s.actors.smith.living.health.hp,warden:s.actors.warden.living.health.hp,mana:s.actors.smith.mana,vital:s.martial.warden.vital}}));
- return actions;
+ return captureState?{actions,state:s}:actions;
 }
 test('directly authored wardwright and escort encounter',ctx=>{
  assert.equal(isCombatFundingFailure('resource'),true);assert.equal(isCombatFundingFailure('combat-recovery'),false);assert.equal(isCombatFundingFailure('combat-range'),false);
@@ -159,8 +159,16 @@ test('personal styles distinguish two developed escorts with the same capabiliti
   const s=scene(1,true);
   s.actors.warden.agency.combatStyle={name,methods:{[favoured]:40,[disfavoured]:-40},actions:{}};
   validate(s);
-  const a=run(s,ctx);
-  return a.find(x=>x.a==='warden'&&x.kind==='strike'&&x.technique);
+  const {actions,state}=run(s,ctx,'ember-net',true);
+  // The actual committed encounters supply enduring personal experience.
+  // A quiet time advance does not grant extra mastery, contacts or powers.
+  const before=state.actors.warden.agency.memory.length;
+  const later=check(resolve(state,request(state,'a','wait','wait-100'),'player')).state;
+  const experience=combatAwareness(later,'warden').experience;
+  assert.ok(experience?.size>0);
+  assert.ok([...experience.values()].every(x=>x.successes+x.failures<=6));
+  assert.equal(later.actors.warden.agency.memory.length,before);
+  return actions.find(x=>x.a==='warden'&&x.kind==='strike'&&x.technique);
  };
  const kick=fight('martial:stone-kick:kick','martial:river-fist:punch','Cliff-breaking heel');
  const fist=fight('martial:river-fist:punch','martial:stone-kick:kick','River-turning hand');
@@ -175,6 +183,9 @@ test('personal method preference yields to witnessed failure without adding capa
  const state={...s,targets:{...s.targets,preview:t}};
  const g={targetId:'preview',intent:'attempt'},awareness={threats:new Map([['smith',{}]]),history:[]};
  assert.equal(personalStyleAdjustment(state,a,g,awareness),40);
+ const other={...s,actors:{...s.actors,[a]:{...s.actors[a],agency:{...s.actors[a].agency,combatStyle:{name:'Developing style',methods:{},actions:{}}}}},targets:state.targets};
+ assert.equal(personalStyleAdjustment(other,a,g,{...awareness,experience:new Map([['martial:river-fist:punch',{successes:5,failures:1}]])}),8);
+ assert.equal(personalStyleAdjustment(other,a,g,{...awareness,experience:new Map([['martial:river-fist:punch',{successes:1,failures:5}]])}),-8);
  const observed={opponent:'smith',method:'martial:river-fist:punch',outcome:'combat-countered'};
  assert.equal(personalStyleAdjustment(state,a,g,{...awareness,history:[observed]}),20);
  assert.equal(personalStyleAdjustment(state,a,g,{...awareness,history:[observed,observed]}),0);
