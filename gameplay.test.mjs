@@ -660,3 +660,18 @@ test('LC-01 current rift windows and native funding details are contextual and r
  assert.ok(native.sections[0].rows.some(r=>r.label==='Current funding ceiling'&&r.value===3));assert.ok(native.sections[0].rows.some(r=>r.label==='Renewal required'&&r.value==='pact permission'));
  assert.equal(JSON.stringify(v),before);assert.deepEqual(contextualWindows(v,{scene:'dialogue'}).windows,[]);
 });
+
+// A full personal record is a single selected, read-only chronicle, not a
+// second character projection or a way to retrieve unselected information.
+test('LC-01 expanded personal records have contextual tabs and retain hidden-record boundaries',()=>{
+ const v={revision:11,time:40,location:'yard',living:{name:'<Known Reader>',health:{hp:81,maxHp:100}},mana:97,coins:3,kinship:{parents:['p'],legitimacy:'recognised'},relatives:[{id:'p',name:'Known parent',legitimacy:'recognised'}],persona:{traits:['Curious']},arcane:{circle:{name:'Third Circle'},mana:21,capacity:30},inventory:[{item:'book',name:'Known book',quantity:1}],career:[{title:'Reader',profession:'scribe'}],knowledge:['private-fact']};
+ const snapshot=JSON.stringify(v),select={actorId:'a',records:['character','family','arcane','inventory']};
+ const render=selection=>renderGameplay({revision:11,location:'yard',status:contextualWindows(v,selection)});
+ const html=render(select);
+ assert.match(html,/<section class="profile"/);assert.match(html,/<label for="personal-record-0">Identity<\/label>/);assert.match(html,/<label for="personal-record-1">Lineage<\/label>/);assert.match(html,/<label for="personal-record-2">Abilities<\/label>/);assert.match(html,/<label for="personal-record-3">Possessions<\/label>/);
+ assert.match(html,/Known parent/);assert.match(html,/Third Circle/);assert.match(html,/Known book/);assert.match(html,/&lt;Known Reader&gt;/);assert.doesNotMatch(html,/<Known Reader>|private-fact|data-kind="resources"|<script|<form/);
+ const hidden=render({...select,hidden:['family','arcane']});assert.doesNotMatch(hidden,/>Lineage<|>Abilities<|Known parent|Third Circle/);assert.match(hidden,/>Possessions</);
+ const noble=render({...select,noble:true});assert.doesNotMatch(noble,/>Abilities<|Third Circle/);
+ assert.doesNotMatch(render({actorId:'a'}),/<section class="profile"/);
+ assert.equal(JSON.stringify(v),snapshot);
+});
