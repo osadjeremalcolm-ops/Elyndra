@@ -438,7 +438,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  // Both characters earn their anatomy under current laws from enrollment.
  const mageStart=currentApexSetup();
  let mage=renewWorld(apexReady(20,mageStart));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage=arcFill(mage);
- assert.equal(mage.actors.a.living.health.maxHp,336075);assert.equal(mage.actors.a.living.health.maxStamina,1209610);
+ assert.equal(mage.actors.a.living.health.maxHp,9737580);assert.equal(mage.actors.a.living.health.maxStamina,1209610);
  let s=worldReady(true,true);s=step(s,'fill');
  const available=state=>nativeProgressionOptions(state,'a','player').find(x=>x.kind==='advance-apex'&&x.subject==='primordial');
  const incomplete=structuredClone(s);delete incomplete.targets.primordial;assert.equal(available(incomplete),undefined);

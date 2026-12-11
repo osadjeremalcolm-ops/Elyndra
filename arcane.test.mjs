@@ -603,7 +603,7 @@ test('two independent direct foundational Arcane casts contact simultaneously, e
 test('earned Absolute Magi can exchange real native impacts while an ordinary opponent is decisively outmatched',async ctx=>{
  const initial=currentApexSetup();
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=fill(s);
- assert.equal(s.actors.a.living.health.maxHp,336075);assert.equal(s.actors.a.living.health.maxStamina,1209610);
+ assert.equal(s.actors.a.living.health.maxHp,9737580);assert.equal(s.actors.a.living.health.maxStamina,1209610);
  const h=s.actors.a.living.health;
  assert.equal(s.arcane.a.circle,20);assert.ok(h.maxHp>1000);assert.ok(h.maxStamina>1000);
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer Absolute Magus';s.arcane.b=structuredClone(s.arcane.a);
@@ -623,7 +623,7 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
  assert.equal(hit.state.actors.a.mana,0);assert.equal(hit.state.actors.a.living.health.hp,modern.actors.a.living.health.hp);validate(hit.state);
  const disparity=act(s,'apexMortal','attempt');assert.equal(disparity.result.status,'committed',JSON.stringify(disparity.result));assert.equal(disparity.result.success,true);assert.equal(disparity.state.actors.c.living.health.hp,0);assert.equal(JSON.stringify(s),before);
  let damage=0;
- for(let i=0;i<4;i++){
+ for(let i=0;i<16;i++){
   const actorId=i%2?'b':'a',opponent=actorId==='a'?'b':'a',targetId=actorId==='a'?'apexA':'apexB',out=resolve(s,{...q(s,targetId,'attempt'),actorId},actorId==='a'?'player':'defender');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.manaDelta<0);
   if(out.result.combat.hit){const impact=out.result.combat.impact;assert.ok(impact.output>0);assert.equal(impact.output,impact.guardAndCover+impact.nativeAbsorbed+impact.delivered);damage+=out.result.combat.damage;}
@@ -631,9 +631,9 @@ test('earned Absolute Magi can exchange real native impacts while an ordinary op
   assert.ok(out.state.actors.a.living.health.hp>0&&out.state.actors.b.living.health.hp>0);
   s=out.state;validate(s);
  }
- assert.ok(damage>0);assert.equal(s.time,start+20);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
+ assert.ok(damage>0);assert.equal(s.time,start+80);assert.ok(s.actors.a.mana<initialMana&&s.actors.b.mana<initialMana);
  assert.equal(s.actors.a.living.health.hp+s.actors.b.living.health.hp,2*initialHp-damage);
- ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:4,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
+ ctx.diagnostic('Absolute Magi native exchanges '+JSON.stringify({exchanges:16,elapsed:s.time-start,initialHp,damage,remainingHp:{a:s.actors.a.living.health.hp,b:s.actors.b.living.health.hp},manaSpent:{a:initialMana-s.actors.a.mana,b:initialMana-s.actors.b.mana},mortalDamage:disparity.result.combat.damage}));
  // A branch of the same genuinely earned opening isolates embodied effort
  // from mana delivery. Recovery is executed, not a seeded stamina refill.
  let body=JSON.parse(before);body.actors.a.mana=body.actors.b.mana=0;
@@ -771,7 +771,7 @@ test('earned apex Arcane heart supports reciprocal independently chosen casts an
  const initial=currentApexSetup(evolutionSetup(trait));
  const mortalHp=initial.actors.a.living.health.maxHp;
  let s=renewWorld(apexReady(20,initial));s=step(s,'unity');s=step(s,'circle-20');s=evolveBoth(evolutionTargets(s,trait));s=fill(s);
- assert.equal(s.actors.a.living.health.maxHp,mortalHp+25*(13440-1),'earned Circle XX embodied health');
+ assert.equal(s.actors.a.living.health.maxHp,mortalHp+9737480,'earned Circle XX embodied health');
  assert.equal(s.actors.a.living.health.maxStamina,100+10*(13440-1)*Math.floor(Math.sqrt(96)),'earned Circle XX endurance');
  assert.equal(s.actors.a.living.health.hp,s.actors.a.living.health.maxHp);
  const reg=gm(s,{targets:{barrier:t('form-mana-barrier')}});assert.equal(reg.result.status,'committed',reg.result.detail);s=fill(step(reg.state,'barrier'));

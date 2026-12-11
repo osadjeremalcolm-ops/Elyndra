@@ -205,7 +205,15 @@ export function growEndurance(before,after,id){
 export function growEmbodiedHealth(before,after,id){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
- const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>25*(embodiedScale(s,id,system,depth)-1)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
+ // Current native bodies gain resilience as their attained structural scale
+ // increases, not merely the same linear HP-to-force ratio at every stage.
+ // At scale <= 16 the established capacity remains unchanged. Beyond that
+ // threshold the same body's deeper architecture extends living tolerance
+ // subquadratically; this is shared HP, not a second ward or reserve.
+ const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
+  const scale=embodiedScale(s,id,system,depth),growth=s.embodiedAscension===true?Math.max(1,Math.sqrt(scale/16)):1;
+  return Math.floor(25*(scale-1)*growth);
+ }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
  // wound deficit; newly formed capacity is not treatment of recorded wounds.
