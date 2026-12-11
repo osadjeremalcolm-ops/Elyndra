@@ -104,4 +104,63 @@ test('current earned Divine Theophany conducts paid sacred contact and preserves
  const revoked=structuredClone(s);m(revoked).sanctum.revoked=true;assert.equal(sacredProtectionCapacity(revoked,a,'spiritual'),12000);
  const committed=structuredClone(s);assert.equal(protectSacredExposure(committed,a,{...scene,committedContactSacredUses:m(committed).domain.remaining},incoming(2000000),true).report,undefined);
  validateMysticism(ward);ctx.diagnostic(JSON.stringify({ordinary:first.damage,concentrated:strong.damage,theophany:sealed.damage,ward:defended.report.absorbed}));
+ // Test sustained *capacity*, not a duel winner. No free use is added to
+ // the existing domain when the final consecration is earned.
+ assert.equal(m(s).domain.remaining,7);
+ const sustained=structuredClone(s);full(sustained);
+ assert.equal(m(sustained).domain.remaining,7);
+ act(sustained,t('revoke-domain',{subject:a},'heaven'),g);
+ if(m(sustained).manifestation.remaining>0&&m(sustained).manifestation.until>sustained.time)act(sustained,t('dismiss-manifestation'));
+ for(const [purpose,kind] of [['manifestation','manifest'],['sanctification','sanctify']]){approve(sustained,purpose);act(sustained,t(kind));}
+ const establish=t('establish-domain');
+ assert.ok(plan(sustained,establish).reason);
+ approve(sustained,'domain');
+ const underfunded=structuredClone(sustained);m(underfunded).charge=1823;
+ assert.equal(plan(underfunded,establish).reason,'mysticism-charge');
+ const formationCharge=m(sustained).charge;
+ act(sustained,establish);assert.equal(formationCharge-m(sustained).charge,1824);
+ assert.equal(m(sustained).domain.remaining,36);
+ assert.notEqual(m(sustained).sanctum.domainUntil,m(sustained).domain.until);
+ assert.ok(plan(sustained,establish).reason);
+ approveMission(sustained,'sanctum','link');act(sustained,sustained.targets.link);
+ assert.equal(m(sustained).domain.remaining,35);
+ assert.equal(sacredProtectionCapacity(sustained,a,'spiritual'),1212000);
+ const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
+ sustained.actors.c={...structuredClone(mage.actors.a),location:'temple'};
+ const begin=sustained.time,chargeBefore=m(sustained).charge;
+ for(let j=0;j<8;j++){
+  const id='sustained-hit-'+j,attack=sustained.targets[id]=contact('domain',3);attack.combat.opponent='c';
+  const release=applyContact(sustained,attack,id,3);
+  assert.deepEqual([release.damage,release.charge,release.uses],[1764361,1140,3]);
+  const interception=protectSacredExposure(sustained,a,scene,incoming(2000000),true);
+  assert.equal(interception.report.absorbed,1212000);
+  sustained.time+=5;validateMysticism(sustained);
+  assert.equal(m(sustained).domain.remaining,35-4*(j+1));
+ }
+ assert.equal(sustained.time-begin,80);
+ assert.equal(chargeBefore-m(sustained).charge,9120);
+ assert.equal(m(sustained).domain.remaining,3);
+ // A controlled wound on the independently earned patient exercises
+ // repeated paid ministry. Keep consent, treasury and injury ownership.
+ const patient=sustained.actors.c.living.health;patient.hp=patient.maxHp-2000000;
+ const service2=sustained.targets.sustainedHeal=t('perform-miracle',{subject:a,patient:'c',purpose:'ministry',organisation:'church',fee:15});
+ const injuryBefore=structuredClone(patient.injuries),woundedHp=patient.hp;
+ assert.ok(plan(sustained,service2).reason);
+ approveMission(sustained,'ministry','sustainedHeal');
+ act(sustained,t('offer-miracle',{mission:'sustainedHeal'}));
+ assert.ok(plan(sustained,service2).reason);
+ act(sustained,t('accept-miracle',{mission:'sustainedHeal'}),'c');
+ assert.ok(plan(sustained,service2).reason);
+ act(sustained,t('approve-ministry',{mission:'sustainedHeal'}),'manager');
+ const poor=structuredClone(sustained);m(poor).charge=607;
+ assert.equal(plan(poor,poor.targets.sustainedHeal).reason,'mysticism-charge');
+ const prior=m(sustained).charge,treasury=sustained.economy.balances.church,wage=sustained.economy.balances.a;
+ const healed=act(sustained,service2);
+ assert.equal(healed.hpRestored,1094400);assert.equal(patient.hp-woundedHp,1094400);
+ assert.equal(prior-m(sustained).charge,608);assert.equal(m(sustained).domain.remaining,2);
+ assert.equal(sustained.economy.balances.church,treasury-15);assert.equal(sustained.economy.balances.a,wage+15);
+ assert.deepEqual(patient.injuries,injuryBefore);assert.ok(plan(sustained,service2).reason);
+ validateMysticism(sustained);
+ ctx.diagnostic('Mature sacred grant capacity '+JSON.stringify({initialUses:36,pairedContacts:8,elapsed:80,chargeSpent:9120,healed:healed.hpRestored}));
 });

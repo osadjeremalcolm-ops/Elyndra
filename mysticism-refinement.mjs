@@ -18,11 +18,15 @@ export function sacredCapacity(s,a,l,m,base){return rank(m)<2?0:l.refinementLaw?
 export function ritePreparation(s,a,l,m,base,capacity){if(!l.refinementLaw)return base;const n=Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*Math.floor(Math.sqrt(mysticismAscension(s,l,m)))*profile(s,a,'liturgy')[0]/100);return rank(m)>=9?Math.min(n,Math.max(1,Math.floor(capacity/6))):n;}
 // Each finite grant has exactly one owner and one counter. A higher rank raises
 // the ceiling for subsequent approved grants, never replenishes an active grant.
-export function sacredUses(s,a,l,m,kind,base,inherited=0){if(!l.refinementLaw)return base+inherited;const threshold={manifestation:6,sanctification:8,domain:10,incarnation:14}[kind],family=['manifestation','incarnation'].includes(kind)?'manifestation':'sanctuary';return base+inherited+profile(s,a,family)[1]+Math.floor(Math.max(0,rank(m)-threshold)/3);}
+// A newly approved mature domain supports more sustained contacts. Existing
+// grants are not refilled; the ceiling is used only when a rite is established.
+export function sacredDomainGrantFactor(s,l,m){return 1+Math.ceil(Math.max(0,mysticismAscension(s,l,m)-84)/18);}
+export function sacredMercyThroughput(s,l,m){return 1+Math.floor(Math.max(0,mysticismAscension(s,l,m)-60)**2/96);}
+export function sacredUses(s,a,l,m,kind,base,inherited=0){if(!l.refinementLaw)return base+inherited;const threshold={manifestation:6,sanctification:8,domain:10,incarnation:14}[kind],family=['manifestation','incarnation'].includes(kind)?'manifestation':'sanctuary';const uses=base+inherited+profile(s,a,family)[1]+Math.floor(Math.max(0,rank(m)-threshold)/3);return kind==='domain'?uses*sacredDomainGrantFactor(s,l,m):uses;}
 export function repeatedRiteCost(s,a,l,m,k,n){if(!m)return n;const d={manifest:[6,'manifestation'],sanctify:[8,'sanctuary'],incarnate:[14,'manifestation']}[k];if(!d||rank(m)<d[0])return n;
  const innate=d[1]==='manifestation'?innateMystic(s,a,l,'seraphic-incarnation-bloodline','manifestation'):innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
  const discount=Math.max(l?.refinementLaw?profile(s,a,d[1])[2]:0,innate?40:0);
  return Math.max(1,Math.ceil(n*(100-discount)/100));}
 // First miracle/ministry proof, structural injury restoration, and service fees remain native.
-export function mercyYield(s,a,l,m,base,minimum){return l.refinementLaw&&rank(m)>=minimum?Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*mysticismAscension(s,l,m)*profile(s,a,'mercy')[0]/100):base;}
+export function mercyYield(s,a,l,m,base,minimum){return l.refinementLaw&&rank(m)>=minimum?Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*mysticismAscension(s,l,m)*profile(s,a,'mercy')[0]/100)*sacredMercyThroughput(s,l,m):base;}
 export function sacredRefinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{band:sacredBand(rank(m)),...(s.embodiedAscension===true?{attainedSacredFactor:mysticismAscension(s,l,m)}:{}),...(m.assessed?{vesselPotentialPercent:profile(s,a,'vessel')[0],liturgyPotentialPercent:profile(s,a,'liturgy')[0],mercyPotentialPercent:profile(s,a,'mercy')[0],manifestationAdditionalUses:profile(s,a,'manifestation')[1],sanctuaryAdditionalUses:profile(s,a,'sanctuary')[1]}:{})}}:{};}
