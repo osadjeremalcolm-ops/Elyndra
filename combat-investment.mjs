@@ -121,14 +121,13 @@ export function prepareInvestment(s,q,t,plans){
   }
   if(t.godhoodUse.mode==='kingdom')return gate(p,['reserveSpent'],limit,x=>m.network?.balance>=x.reserveSpent,'divine-essence');
   if(!directDivine(t)||source!==a||!p.deu)return bad;
-  const fields=own(p,'deliveryDeu')?['deu','deliveryDeu']:['deu'];
-  if(t.godhoodUse.mode==='personal-law')return gate(p,[...fields,'reserveSpent'],limit,x=>m.deu>=x.deu&&m.network?.balance>=x.reserveSpent,'divine-essence');
+  if(t.godhoodUse.mode==='personal-law')return gate(p,['deu','reserveSpent'],limit,x=>m.deu>=x.deu&&m.network?.balance>=x.reserveSpent,'divine-essence');
   if(t.godhoodUse.mode==='manifestation'){
    if(m.manifestation?.remaining<f)return {reason:'divine-manifestation-uses'};
-   const result=gate(p,fields,limit,x=>m.deu>=x.deu,'divine-essence');
+   const result=gate(p,['deu'],limit,x=>m.deu>=x.deu,'divine-essence');
    if(!result.reason)p.combatUses=f;return result;
   }
-  return gate(p,fields,limit,x=>m.deu>=x.deu,'divine-essence');
+  return gate(p,['deu'],limit,x=>m.deu>=x.deu,'divine-essence');
  }
  return bad;
 }

@@ -122,17 +122,7 @@ export function validateGodhoodTarget(s,t){if(own(t,'godhood')){const p=t.godhoo
 const occupied=domainOccupied;
 export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;if(!p)return null;const m=mFor(s,a),l=lawFor(s,a),bad={reason:'divine-capability'};if(!live(s,a)||s.actors[a].location!==t.location)return bad;const k=p.kind??'use-'+p.mode,action=t.godhoodUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc},plan={kind:k,p,action,deu:0,modifier:m?profiles[potential(s,a)][1]+godhoodIdentityModifier(s,a,m,l,k,p):0};
  const presence=t.godhoodUse&&['domain','anchor','authority','manifestation','personal-law'].includes(p.mode)&&p.domain===m?.edict?.domain?divineEdictPresence(s,a,action.seconds):null;if(presence){plan.presence=presence;plan.modifier+=presence.control;}
- // Sovereign local contact must sustain the attained firmament as well as
- // deliver the native application. Keep that paid overhead out of the
- // damage calculation; large territorial essence stocks are not free attacks.
- const pay=(n,extra={})=>{
-  const base=refinedAuthorityCost(s,a,l,m,k,n),flow=godhoodAscension(s,l,m);
-  const rate={domain:2000,anchor:1000,authority:500,manifestation:500,'personal-law':100}[p.mode];
-  const local=s.embodiedAscension===true&&l?.refinementLaw&&m?.sovereigntyProof&&flow>1&&rate&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind);
-  const overhead=local?Math.floor(divineReferenceDEU[rank(m)-1]/rate):s.embodiedAscension===true&&l?.refinementLaw&&m?.sovereigntyProof&&k==='fortify-manifestation'?Math.floor(divineReferenceDEU[rank(m)-1]/2000):0;
-  const cost=base+overhead;if(!Number.isSafeInteger(cost))return {reason:'overflow'};
-  return m.deu<cost?{reason:'divine-essence'}:{...plan,deu:cost,...extra,...(local?{deliveryDeu:base}:{})};
- },certain=extra=>({...plan,...extra,action:{...action,dc:0}}),r=m?rank(m):0;
+ const pay=(n,extra={})=>{const cost=refinedAuthorityCost(s,a,l,m,k,n);return m.deu<cost?{reason:'divine-essence'}:{...plan,deu:cost,...extra};},certain=extra=>({...plan,...extra,action:{...action,dc:0}}),r=m?rank(m):0;
  if(['acknowledge-domain','decline-domain'].includes(k)){const d=domain(s,p.subject),x=mFor(s,p.claimant),c=x?.claim;if(a!==d?.custodian||!live(s,p.claimant)||!known(s,a,d.fact)||c?.domain!==p.subject||c.until-s.time<action.seconds||!['pending','acknowledged'].includes(c.status)||k==='acknowledge-domain'&&(c.status!=='pending'||occupied(s,p.subject,p.claimant)))return bad;return certain({claimant:p.claimant});}
  if(m&&l&&!alignmentReady(l,m)&&(divineProofs[r]===k||r===2&&k==='petition-domain'))return {reason:'firmament-alignment'};
  if(identityKinds.includes(k))return prepareIdentity(s,a,m,l,plan,pay);
