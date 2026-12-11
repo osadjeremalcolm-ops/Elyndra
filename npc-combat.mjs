@@ -59,6 +59,17 @@ export function combatAwareness(s,a){
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
   if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1});
  }
+ // A hostile contextual strike initiated by this actor also establishes
+ // a local engagement. No incoming channel or preparation is invented.
+ // Bounded authored exchanges retain their own goals and constraints.
+ if(s.embodiedAscension===true&&!s.actors[a].wildlife&&n.personality.ambition>n.personality.caution){
+  const seen=new Set();
+  for(const e of history){
+   const id=e.opponent;if(seen.has(id))continue;seen.add(id);
+   const opponent=s.actors[id],offer=opponent?.combatSurrender;
+   if(!threats.has(id)&&e.targetId.startsWith('composed-combat-')&&e.outcome!=='combat-defeated'&&present(s,a,id)&&opponent?.living?.health.hp>0&&!(offer?.recipient===a&&offer.until>s.time))threats.set(id,{actorId:id,time:e.time,hit:false,initiated:true});
+  }
+ }
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
  for(const e of pursuitContacts(s,a))if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,time:e.time,hit:false});
@@ -276,6 +287,15 @@ export function tacticalAdjustment(s,a,g,p,awareness){
   // A substantially stronger application deserves a fresh attempt,
   // rather than repeatedly choosing nominally cheap stopped attacks.
   const ownUse=s.targets[g.targetId].martialUse;
+  // A failed quick contact can justify a committed or heavy delivery.
+  // Compare the actor's own past attempts, not the rival's hidden defences.
+  if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&ownUse&&!['projection','intent','manifestation'].includes(ownUse.application)&&!c.weapon){
+   const weight=tempo=>({quick:1,committed:2,heavy:3})[tempo]??1;
+   const stopped=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&e.outcome==='combat-countered').slice(0,3);
+   const previous=Math.max(0,...stopped.map(e=>{const t=s.targets[e.targetId];return t?.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)&&!t.combat.weapon?weight(t.combat.tempo):0;}));
+   if(previous>0&&weight(c.tempo)>previous)score+=Math.floor(25+(traits.ambition+traits.diligence)/6);
+  }
+
   if(s.embodiedAscension===true&&p.combat?.offense?.system==='martial'&&['projection','intent','manifestation'].includes(ownUse?.application)){
    const stopped=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind===c.damageKind&&e.outcome==='combat-countered').slice(0,3);
    const previous=stopped.map(e=>{
