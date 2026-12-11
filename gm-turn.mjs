@@ -87,11 +87,12 @@ export function reconcileGmBatch(s,batch,principal){
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
   const r=direct?reconcileState(s,q,'gm'):reconcileGameplay(snapshot,q,step.principal,step.options??{});
   const receipt=s.history[q.requestId].result;
-  // The existing encounter resolver may journal one independently paid
-  // earlier (or simultaneous) response before the player's own receipt.
+  // The existing encounter resolver journals every independently paid
+  // response before the player's own receipt, including equal-time wards.
   // Exact request reconciliation above still binds the opening revision.
   const exchange=receipt.combat?.exchange??receipt.nativeExchange;
-  if(receipt.revision!==revision+(exchange?2:1))throw Error('batch receipt revision mismatch');
+  const responses=exchange?(exchange.reactions?.length??1):0;
+  if(receipt.revision!==revision+responses+1)throw Error('batch receipt revision mismatch');
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
   revision=direct?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;
