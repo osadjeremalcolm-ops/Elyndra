@@ -185,6 +185,15 @@ export function prepareDimensional(s,q,t){
  const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds):null;
  const plan={p,kind:k0,sru:0,strain:0,gain:0,modifier:modifier+effects.modifier+(presence?.control??0),action,...(presence?{presence}:{})};
  const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
+ // Mature inner-world lattices can conduct a substantially larger paid
+ // local spatial contact. Strain continues to count the geometry being
+ // maintained; no extra energy is created by a passage, proof or movement.
+ const contact=prepared=>{
+  if(prepared.reason||prepared.proof||prepared.travel||!m.inner||r<15||t.combat?.scaling!=='native'||!['strike','area','guard'].includes(t.combat.kind)||!['weave','fold'].includes(k0))return prepared;
+  const flow=dimensionalAscension(s,l,m),factor=1+Math.floor(Math.max(0,flow-52)**2/100),sru=prepared.sru*factor;
+  if(!Number.isSafeInteger(sru))return {reason:'overflow'};
+  return m.sru<sru?{reason:'spatial-resonance'}:{...prepared,sru};
+ };
  if(use){const d=applications[p.application];if(!d||r<d.minimum||r===d.minimum&&!ready(l,m,d.proof)||d.load>loadCapacity(l,m)||p.application!=='orient'&&!localAnchor(s,a,m,p.anchor,t.location))return bad;
   if(own(p,'returnMark')){const exchange=spatialMarkDestination(s,a,p.returnMark,action.seconds,p.markApplication),record=m.personalMarks?.[p.returnMark];if(!exchange||p.anchor!==exchange.anchor||!t.combat||!sameSpatialPoint(t.combat.from,exchange.from)||!sameSpatialPoint(t.combat.to,exchange.to)||record.exchanges===Number.MAX_SAFE_INTEGER)return bad;return spend(12+Math.ceil(Math.hypot(exchange.to.x-exchange.from.x,exchange.to.y-exchange.from.y)/20)+(exchange.mode==='distance'?6:exchange.mode==='stability'?3:0),exchange.mode==='stability'?1:exchange.mode==='distance'?6:4,{spatialExchange:exchange,wear:exchange.mode==='stability'?0:1});}
   if(p.routing){
@@ -192,9 +201,9 @@ export function prepareDimensional(s,q,t){
    // A third personal route buffers fold collapse without granting proof.
    if(p.personal&&(p.personal!==a||p.routing.length>personalRoutingLimit(s,a,l,m))||r<=d.minimum||p.routing.some(k=>!m.open.includes(k))||loadCapacity(l,m)<d.load+1)return bad;
    const redundant=p.routing.length===3;
-   return spend(d.cost+(redundant?4:2),Math.max(0,d.load-(redundant?2:1)),{modifier:plan.modifier+2,wear:p.application==='fold'&&!redundant?1:0});
+   return contact(spend(d.cost+(redundant?4:2),Math.max(0,d.load-(redundant?2:1)),{modifier:plan.modifier+2,wear:p.application==='fold'&&!redundant?1:0}));
   }
-  return authorityApplication(s,a,t,l,m,spend(d.cost,d.load,{proof:r===d.minimum?proofNames[d.proof-1]:null,wear:p.application==='fold'?1:0}));}
+  return contact(authorityApplication(s,a,t,l,m,spend(d.cost,d.load,{proof:r===d.minimum?proofNames[d.proof-1]:null,wear:p.application==='fold'?1:0})));}
  const k=p.kind;
  if(k==='dismiss-spatial-mark'){
   const v=liveSpatialMark(s,a,p.seconds,p.mark);

@@ -34,7 +34,11 @@ export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={}){cons
  // positions. Parallel boundary channels improve both throughput and SRU
  // efficiency; neither adds free reserves nor removes the strain ceiling.
  // Keep environmental protection and pre-Boundary congenital wards unchanged.
- const channels=combat&&rank(m)>=7?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='boundary').length/3):1;
+ // An earned Inner World adds parallel chambers to the already opened
+ // boundary channels. Only the personal combat boundary conducts through
+ // them; shelter, passage and world-boundary pools retain their own laws.
+ const chambers=combat&&rank(m)>=15&&m.inner?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='chamber').length/3):1;
+ const channels=(combat&&rank(m)>=7?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='boundary').length/3):1)*chambers;
  const strength=combat?Number(BigInt(p.strength)*BigInt(channels)*BigInt(Math.min(m.integrity,l.integrity))/BigInt(l.integrity)):p.strength;
  const funded=Math.min(strength,wardFundedCapacity(m.sru-(p.committedSru??0),channels));
  const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success).plan[k].damage:e.damage;
