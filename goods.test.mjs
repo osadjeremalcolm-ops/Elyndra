@@ -1742,3 +1742,8 @@ test('DA-02 local market pressure changes actual finite quote within remote boun
  const {marketPrice}=await import('./goods.mjs');const s=setup(true),p=s.targets.hammer.goods;p.market={stockTarget:2,minPercent:50,maxPercent:200,location:'yard'};assert.equal(marketPrice(s,p),3);
  s.goods.stocks.shop.hammer=1;assert.equal(marketPrice(s,p),5);const r=act(s,'buy','hammer');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.economy.balances.a,5);assert.equal(r.state.economy.balances.shop,25);
 });
+
+ test('copper projection formats nested monetary rows without changing numeric action data',async()=>{
+ const {monetaryRows}=await import('./currency.mjs');const raw=[{rows:[{label:'Coins',value:15000,unit:'coins'}],sections:[{title:'Quote',rows:[{label:'Price',value:15000,unit:'coins'},{label:'Quantity',value:2}]}]}];
+ const shown=monetaryRows(raw,'copper');assert.equal(shown[0].rows[0].value,'1 gold · 50 silver');assert.equal(shown[0].sections[0].rows[0].value,'1 gold · 50 silver');assert.equal(shown[0].sections[0].rows[1].value,2);assert.equal(raw[0].sections[0].rows[0].value,15000);assert.deepEqual(monetaryRows(raw,undefined),raw);assert.deepEqual(monetaryRows(shown,'copper'),shown);
+ });

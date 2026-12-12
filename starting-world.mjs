@@ -286,10 +286,13 @@ function registerHistoricalWorld(s,seed,era,physicalEndurance,authoredOnly=false
  if(Object.keys(annals.entities).length)s=register(s,annals,'historical-annals');
  return s;
 }
+// Prospective genesis assets only. Do not use these values to update saves or
+// overwrite explicitly authored historical institutional capital.
+const institutionalOpeningCapital=(s,id,fallback=500)=>({kingdom:100000,'noble-house':10000,academy:2000}[s.world.entities[id]?.kind]??fallback);
 function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-population-'+(i+1));
-   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?({kingdom:100000,'noble-house':10000,academy:2000}[s.world.entities[id]?.kind]??500):id.startsWith('market-')?100:10;
+   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?institutionalOpeningCapital(s,id):id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
   for(const [i,b] of eraMasterBatches(s,worldSeed,era,helpers).entries()){
@@ -579,7 +582,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
   s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
  }
- for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
+ for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?institutionalOpeningCapital(s,id):id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  if(worldFirst){
   if(physicalEndurance)for(const [id,a] of Object.entries(s.actors))if(id!=='a'&&a.living?.origin==='mortal'&&a.living.health.hp&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}

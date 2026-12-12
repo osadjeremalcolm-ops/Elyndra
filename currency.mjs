@@ -11,10 +11,11 @@ export function moneyText(amount,unit){
 }
 export function monetaryRows(windows,unit){
  if(unit!==currencyUnit)return windows;
- return windows.map(w=>({...w,rows:w.rows.map(r=>{
+ const rows=rs=>rs.map(r=>{
   if(r.unit!=='coins'&&r.label!=='Coins'&&r.label!=='Treasury spent')return r;
   const n=typeof r.value==='string'&&/^[+-]?\d+$/.test(r.value)?Number(r.value):r.value;
   if(!Number.isSafeInteger(n))return r;
   const {unit:discard,...row}=r;return {...row,value:(typeof r.value==='string'&&r.value.startsWith('+')?'+':'')+moneyText(n,unit)};
- })}));
+ });
+ return windows.map(w=>({...w,rows:rows(w.rows),...(w.sections?{sections:w.sections.map(section=>({...section,rows:rows(section.rows)}))}:{})}));
 }
