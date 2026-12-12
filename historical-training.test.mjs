@@ -1197,6 +1197,25 @@ test('WG-03 advanced Arcane milestones preserve personal mastery and expire hist
  }
  const falseMaturity=apply({...plan,manifestations:[{system:'arcane',stage:'Mature',spell:'spell-13',expression:{form:'release',focus:'efficiency'}}]},'false-maturity');assert.equal(falseMaturity.result.status,'rejected');assert.equal(falseMaturity.state,n);
 });
+test('WG-03 Absolute Magus advancement retains real realm identities and compatible native formula applications',()=>{
+ const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+ const components=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion','sovereignty','astral','realm','axiom','unity'];
+ for(let i=6;i<=20;i++)b.arcaneSpells['spell-'+i]={law:'ac',name:'Formation '+i,components:components.slice(0,i+1),seconds:2,...(i===8?{sustained:true}:{})};
+ for(const id of ['distant-hall','astral-realm'])b.entities[id]={kind:'realm',name:id,summary:'Known realm',links:[]};
+ b.facts['fact-astral']={entityId:'astral-realm',text:'Known distinct realm',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-astral');
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells).slice(0,5)}}}};
+ const {n,apply}=retrospectiveFixture(b,'arcane-absolute');
+ const learnedSpells=Object.keys(b.arcaneSpells).slice(5),milestones=Object.fromEntries([6,8,9,10,11,13,14,15,16,17,18,19,20].map(i=>[i,'spell-'+i]));
+ const plan={circle:20,learnedSpells,milestones,realm:'distant-hall',astralFact:'fact-astral',personalApplication:'heat'};
+ const after=assertRetrospective(n,apply({native:{arcane:plan}}),'arcane',5,20),m=after.arcane.elder;
+ assert.equal(m.apex.world.spell,'spell-16');assert.equal(m.apex.world.location,'distant-hall');assert.ok(m.apex.world.until<=after.time);
+ assert.deepEqual(m.apex.link,{fact:'fact-astral',location:'astral-realm'});assert.equal(m.apex.bond,'spell-18');assert.deepEqual(m.apex.personal,{spell:'spell-19',application:'heat'});assert.equal(m.apex.unified,'spell-20');
+ assert.deepEqual(m.apex.worldProofs,['spell-16']);assert.deepEqual(m.apex.astralProofs,['spell-17']);assert.deepEqual(m.apex.personalProofs,['spell-19']);
+ assert.equal(m.apex.personalWorlds,undefined);assert.deepEqual(after.targets,n.targets);assert.equal(after.actors.elder.location,n.actors.elder.location);
+ for(const [label,patch] of Object.entries({remote:{realm:'astral-realm'},unknown:{astralFact:'fact-unknown'},law:{personalApplication:'impossible'},spell:{milestones:{...milestones,20:'spell-16'}}})){
+  const bad=apply({native:{arcane:{...plan,...patch}}},label);assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ }
+});
 test('WG-03 Arcane original formula is personally mastered, not a current release or fabricated contact',()=>{
  const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
  b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}}}};
