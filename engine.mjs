@@ -3459,6 +3459,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  reconcileEquipment(n);reconcileRunicHosts(n);reconcileArtifactSpirits(n);reconcileControl(n);
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  publishHouseVacancies(n,s.revision);
+ if(n.economy?.currencyUnit)result.currencyUnit=n.economy.currencyUnit;
  n.history[q.requestId]={fingerprint,result};
  return {state:n,result,...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }

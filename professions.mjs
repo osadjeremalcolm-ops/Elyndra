@@ -162,7 +162,7 @@ import {validateHuntReport,prepareHuntReport,validateSurveyReport,prepareSurveyR
 export function validateProfessions(s){
  const e=s.economy;
  if(e!==undefined){
-  if(!rec(e)||!rec(e.balances)||!rec(e.professions))throw Error('invalid economy');
+  if(!rec(e)||!rec(e.balances)||!rec(e.professions)||own(e,'currencyUnit')&&e.currencyUnit!=='copper')throw Error('invalid economy');
   for(const [k,v] of Object.entries(e.balances))if(!id(k)||!uint(v))throw Error('invalid balance');
   for(const [k,d] of Object.entries(e.professions)){
    if(!id(k)||!rec(d)||!list(d.skills)||!list(d.qualifications)||!validLevels(d)||!validTalent(d)||!validSpecialisations(s,d))throw Error('invalid profession definition');
@@ -438,5 +438,5 @@ export function careerView(s,actorId){
  if(!own(s.economy?.balances,actorId))return {};
  const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{const d=s.economy.professions[profession],levels=d.levels,a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);let index=0;for(let i=1;i<levels.length;i++){const l=levels[i],r=l.recognition;if(l.cp>c.cp||!meetsRecognition(s,actorId,profession,r))break;index=i;}return {profession,cp:c.cp,level:index+1,title:levels[index].title,nextCP:levels[index+1]?.cp??null,...(levels[index+1]?.recognition?{nextRecognition:structuredClone(levels[index+1].recognition)}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),skillDegrees:Object.fromEntries(c.skills.map(k=>[k,skillProgress(c,k)])),...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}: {})};});
  const agreements=mentorships(s,actorId),lessons=localMentorshipOptions(s,actorId);
- return {coins:s.economy.balances[actorId],career,...(agreements.length?{mentorships:agreements}:{}),...(lessons.length?{mentorshipOptions:lessons}:{})};
+ return {coins:s.economy.balances[actorId],...(s.economy.currencyUnit?{currencyUnit:s.economy.currencyUnit}:{}),career,...(agreements.length?{mentorships:agreements}:{}),...(lessons.length?{mentorshipOptions:lessons}:{})};
 }

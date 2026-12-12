@@ -1,3 +1,4 @@
+import {monetaryRows} from './currency.mjs';
 // Presentation consumes only authorised views and confirmed action receipts.
 // No rolls, resource changes, inferred ranks or undisclosed talent.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),num=Number.isFinite;
@@ -75,7 +76,7 @@ export function statusWindows(v){
  if(v.portableItems?.length)out.push(panel('portable-items','Carried item actions',v.portableItems.map(x=>row(x.name,label(x.intent)+(x.injury?' · '+x.injury:x.hp?' · '+x.hp+' HP':'')))));
  if(v.worldEvents?.length)out.push(panel('events','Known world events',v.worldEvents.flatMap(x=>[row(x.name,x.status),...(x.survey?[row('Survey window closes',x.closesAt)]:[]),...(x.decision?[row('Diplomatic outcome',label(x.decision))]:[]),...(x.service?[row('Requested service',label(x.service)),row('Service wage',x.wage,'coins')]:[]),...(x.recovery?[row('Requested recovery',label(x.recovery)),row('Condition at opening',x.opening),row('Current condition',x.current)]:[])])));
  if(v.justiceCases?.length||v.justiceOptions?.length)out.push(panel('justice','Judicial record',[...(v.justiceCases??[]).flatMap(x=>[row(label(x.law),x.overdue?'Overdue':x.status),row('Injured party',label(x.victim)),row('Attempted offense',x.attempted?'Yes':undefined),row('Custody',label(x.custodyStatus)),row('Custody term',x.custodySeconds,'seconds'),row('Custody ends',x.custodyUntil),row('Property returned',x.propertyReturned?'Yes':undefined),row('Restitution required',x.restitutionRequired?'Yes':undefined),...(x.dueAt!==undefined&&x.status==='assessed'?[row('Payment deadline',x.dueAt)]:[])]),...(v.justiceOptions??[]).map(x=>row(x.description,x.seconds+'s'))],[],{options:(v.justiceOptions??[]).map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
- return {revision:v.revision,time:v.time,...(v.date?{date:structuredClone(v.date)}:{}),windows:out};
+ return {revision:v.revision,time:v.time,...(v.date?{date:structuredClone(v.date)}:{}),windows:monetaryRows(out,v.currencyUnit)};
 }
 // LC-01 presentation selection. The older complete projection remains
 // available to existing callers; the live host chooses only relevant records.
@@ -223,7 +224,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  const selected=records??[...sceneRecords[scene],'combat-condition'],personal=selected.includes('personal');
  const windows=usable.filter(x=>(selected.includes(x.kind)||personal&&personalKinds.has(x.kind))&&!hidden?.includes(x.kind)&&!(hidden?.includes('personal')&&personalKinds.has(x.kind)));
  const character=windows.find(x=>x.kind==='character');
- return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows,...(personal&&character?{personalRecord:{title:character.title,sections:personalRecordSections(windows)}}:{})};
+ return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:monetaryRows(windows,v.currencyUnit),...(personal&&character?{personalRecord:{title:character.title,sections:personalRecordSections(windows)}}:{})};
 }
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
@@ -388,5 +389,5 @@ export function actionWindows(r){
  // The receipt's elapsed value is its own clock increment. The host
  // presents the whole committed exchange, including the earlier action.
  const exchange=r.combat?.exchange??r.nativeExchange;
- return {revision:r.revision,elapsed:exchange?exchange.endedAt-exchange.startedAt:r.elapsed,windows:out};
+ return {revision:r.revision,elapsed:exchange?exchange.endedAt-exchange.startedAt:r.elapsed,windows:monetaryRows(out,r.currencyUnit)};
 }

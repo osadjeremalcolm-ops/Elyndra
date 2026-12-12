@@ -587,6 +587,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);
   s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);
  }
+ s.economy.currencyUnit='copper';
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};
 }
 function registerGenesisPartner(s,playerOnly=false){
@@ -673,7 +674,7 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
  let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
  const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation({progressionDifficulty}),...faithFoundation({progressionDifficulty})};
- s=register(s,base,'authored-base');
+ s=register(s,base,'authored-base');s.economy.currencyUnit='copper';
  s=register(s,spatialLifeFoundation({progressionDifficulty}),'authored-spatial-life');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');

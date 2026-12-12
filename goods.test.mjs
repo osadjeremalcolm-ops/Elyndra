@@ -1,3 +1,4 @@
+import {moneyText} from './currency.mjs';
 import {test} from 'node:test';
 import {actionWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
@@ -1727,4 +1728,12 @@ test('WG-03 independent NPC invention pays real workshop costs and consumes anot
  assert.deepEqual(built.state.economy.balances,before.economy.balances);assert.equal(built.state.time,before.time+built.result.elapsed);
  assert.equal(built.state.targets.frame.goods.uses,before.targets.frame.goods.uses-1);
  assert.deepEqual(resolve(built.state,q,'gm'),built);validate(built.state);
+});
+
+test('DA-01 copper denominations preserve exact balances and render paid receipts without migration',()=>{
+ const s=setup(true);const old=act(s,'buy','hammer');assert.equal(old.result.currencyUnit,undefined);assert.equal(old.state.economy.balances.a,7);
+ s.economy.currencyUnit='copper';s.economy.balances.a=1010103;s.targets.hammer.goods.price=101;
+ const q=req(s,'buy','hammer'),o=resolve(s,q,'player');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.currencyUnit,'copper');assert.equal(o.state.economy.balances.a,1010002);assert.equal(o.state.economy.balances.shop,121);
+ assert.equal(moneyText(1010103,'copper'),'1 platinum · 1 gold · 1 silver · 3 copper');assert.equal(moneyText(7,undefined),7);
+ assert.ok(JSON.stringify(actionWindows(o.result)).includes('−1 silver · 1 copper'));assert.deepEqual(resolve(o.state,q,'player').result,o.result);validate(o.state);
 });

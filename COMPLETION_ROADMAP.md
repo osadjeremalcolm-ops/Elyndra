@@ -1,3 +1,7 @@
+## 12 December — DA-01–03 first economic implementation
+
+Candidate: newly generated worlds explicitly use copper accounting, with exact Bible 100:1 denominations in authorised monetary views and committed receipts. Old campaigns remain unchanged and their unlabelled units are not presumed copper. Existing prices, opening balances and all actual ownership retained; valuation calibration remains open. Opt-in market region ties the existing bounded stock/material quote to actual regional terrain damage, civilian distress and active war. Fixed contracts and conservative remote bounds unchanged. No currency conversion of Ren or other saves. Next complete representative fresh-world market exposure, treasury earmarks and broader purchasing-power calibration; no claim of DA-01–03 closure before these. Focused goods regression requested.
+
 ## 12 December — original design alignment review and correction backlog (user requested)
 
 WG-03 is merged and operational on main 475202f and Library runtime v10. Actual Ren gameplay exposed denomination ambiguity. Reviewed original Campaign Bible §§0–164 by subject, Deep Edition, Development Knowledge Transfer Master and Original Kingdom Work Recovery against released sources and current binding decisions. Full detailed source comparison saved as Library `/Elyndra Campaigns/Engine/Elyndra_Design_Alignment_Log.md`. This is a correction backlog, not another audit framework or blanket reopening of completed packages.
