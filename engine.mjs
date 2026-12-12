@@ -13,6 +13,7 @@ import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
 import {historicalSoul,soulMethodProven,developHistoricalSoul,developHistoricalSoulVessel} from './soul.mjs';
+import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
@@ -3843,6 +3844,12 @@ function applyNpcDevelopment(before,s,plans,world){
      if(!allowed(entry,['system','stage','design'])||!record(entry.design)||Object.hasOwn(entry.design,'evolves')!==(entry.stage==='Evolved'))throw Error('invalid retrospective Genesis manifestation');
      const form=developHistoricalGenesisForm(s,id,entry.design);
      manifestations.push({id:form,system:'transmutation',stage:entry.stage});
+     continue;
+    }
+    if(record(entry)&&entry.system==='soul'&&entry.kind==='chorus'){
+     if(!allowed(entry,['system','stage','kind','design'])||!['Developed','Evolved'].includes(entry.stage)||!record(entry.design))throw Error('invalid retrospective Soul chorus');
+     const chorus=developHistoricalChorus(s,id,entry.design,entry.stage==='Evolved');
+     manifestations.push({id:chorus,system:'soul',stage:entry.stage,kind:entry.kind,...(entry.stage==='Evolved'?{application:entry.design.application.id}:{})});
      continue;
     }
     if(record(entry)&&entry.system==='soul'&&['Developed','Evolved'].includes(entry.stage)){
