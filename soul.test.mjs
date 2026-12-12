@@ -1214,12 +1214,32 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const focus={id:expression.id,owner:'a',application:{id:'single-bell',name:'The Last Toll',mode:'focus'}},dispersion={id:expression.id,owner:'a',application:{id:'scattered-bells',name:'Funeral of Ten Thousand Echoes',mode:'dispersion'}};
  const named=(id,application)=>({...cast(id),soulAccess:{...cast(id).soulAccess,chorusApplication:application}});
  const reg=gm(s,{entities,facts,targets:{'three-bells':t('manifest-soul-chorus',{expression,su:18,seconds:3}),'bell-b':cast('b'),'bell-c':cast('c'),'develop-focus':t('develop-soul-chorus',{expression:focus,su:8,seconds:3}),'develop-dispersion':t('develop-soul-chorus',{expression:dispersion,su:8,seconds:3}),'bell-focus':named('b','single-bell'),'bell-dispersion':named('b','scattered-bells'),'release-bell-c':t('release-soul-chorus',{expression:{id:expression.id,owner:'a',link:'c'},su:2,seconds:3}),'release-bell-d':t('release-soul-chorus',{expression:{id:expression.id,owner:'a',link:'d'},su:2,seconds:3}),'dismiss-bells':t('release-soul-chorus',{expression:{id:expression.id,owner:'a'},su:2,seconds:3}),'peer-raise-ward':t('raise-soul-ward',{su:10}),'peer-lower-ward':t('lower-soul-ward')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;for(const id of ['b','c','d'])s.actors.a.knowledge.push('fact-peer-'+id);validate(s);
+ const {developHistoricalChorus}=await import('./soul-manifestation.mjs');
+ {
+  const dormant=structuredClone(s),prior=structuredClone(s);
+  developHistoricalChorus(dormant,'a',expression);validate(dormant);
+  assert.deepEqual(dormant.souls.a.manifestations.personalChoruses[expression.id],{name:expression.name,appearance:expression.appearance,contacts:0,transmissions:0});
+  assert.equal(dormant.souls.a.manifestations.chorus,undefined);
+  assert.throws(()=>developHistoricalChorus(dormant,'a',focus,true),/chorus application/);
+  for(const k of ['actors','time','rng','history','world','targets'])assert.deepEqual(dormant[k],prior[k]);
+ }
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
  const chorusOpening=structuredClone(s);
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
   if(i===1){
+   {
+    const dormant=structuredClone(s);dormant.time=dormant.souls.a.manifestations.chorus.until;const prior=structuredClone(dormant);
+    assert.throws(()=>developHistoricalChorus(structuredClone(s),'a',focus,true),/Soul chorus/);
+    developHistoricalChorus(dormant,'a',focus,true);validate(dormant);
+    const record=dormant.souls.a.manifestations.personalChoruses[expression.id];
+    assert.deepEqual(record.applications[focus.application.id],{name:focus.application.name,mode:focus.application.mode,contacts:0});
+    assert.equal(record.contacts,prior.souls.a.manifestations.personalChoruses[expression.id].contacts);
+    assert.deepEqual(dormant.souls.a.manifestations.chorus,prior.souls.a.manifestations.chorus);
+    for(const k of ['actors','time','rng','history','world','targets'])assert.deepEqual(dormant[k],prior[k]);
+    for(const id of ['b','c','d'])assert.deepEqual(dormant.souls[id],prior.souls[id]);
+   }
    // Branch from the two actually landed contacts. The linked peer, not the
    // caster, may spend its own SU and action to close the hostile resonance.
    const {prepareSoul}=await import('./soul.mjs');
