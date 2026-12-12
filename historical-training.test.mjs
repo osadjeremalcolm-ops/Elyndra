@@ -1080,7 +1080,7 @@ async function sacredAndDivineLaws(){
 test('WG-03 sacred consecration and liturgy preparation retain established patron and no live blessing',async()=>{
  const b=sacredHistory(),laws=await sacredAndDivineLaws(),law='foundation-mysticism';delete b.historicalTraining;delete b.targets;b.actors.patron.agency.goals=[];
  b.mysticismLaws=laws.mysticismLaws;b.mysticismSites.shrine.law=law;b.mysticismEnroll.elder.law=law;
- b.historicalAttainment={elder:{fact:'fact-elder',native:{mysticism:{consecration:1,site:'shrine',charge:3}}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{mysticism:{consecration:1,site:'shrine',charge:0}}}};
  const {n,apply}=retrospectiveFixture(b,'sacred-life');
  const after=assertRetrospective(n,apply({native:{mysticism:{consecration:2,prepareLiturgy:true}}}),'mysticism',1,2);
  assert.equal(after.mysticism.elder.liturgy[2],after.mysticismLaws[law].liturgyRequirements[2]);assert.equal(after.mysticism.elder.charge,n.mysticism.elder.charge);assert.deepEqual(after.mysticismRequests,n.mysticismRequests);assert.deepEqual(after.mysticismBlessings,n.mysticismBlessings);assert.deepEqual(after.divinities,n.divinities);
