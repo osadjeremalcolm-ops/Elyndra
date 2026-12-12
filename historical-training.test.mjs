@@ -1453,3 +1453,42 @@ test('WG-03 lower spatial lattice preparation supplies no anchor attunement, pas
  assert.equal(combined.dimensional.elder.study.anchoring,l.studyRequirements?.anchoring??l.study);
  assert.deepEqual(combined.dimensional.elder.anchors,n.dimensional.elder.anchors);
 });
+
+test('WG-03 changing ambitions and a new vocation become real independent goals, without invented accomplishment',()=>{
+ const b=person();
+ b.actors.elder.attribute=1000;
+ b.accounts=['elder'];
+ b.professions={carving:{skills:['shaping','finish'],qualifications:['master-license'],levels:[{cp:0,title:'Learner'},{cp:20,title:'Artisan'}]}};
+ const task=(description)=>({location:'distant-hall',progress:0,context:{actorId:'elder',description,seconds:8,dc:1,cost:1,uses:1,requiresKnowledge:['fact-elder'],successFacts:[]}});
+ b.targets={oldstudy:task('Former private study'),newstudy:task('New craft research'),hiddenstudy:{...task('Unknown study'),secret:'hidden'}};
+ b.actors.elder.agency.goals=[{id:'old-ambition',targetId:'oldstudy',intent:'attempt',motive:'growth',priority:60,repeat:true,done:false}];
+ const {n,apply}=retrospectiveFixture(b,'changing-ambition');
+ const newGoal={id:'new-ambition',targetId:'newstudy',intent:'attempt',motive:'growth',priority:100,repeat:false,requiresKnowledge:'fact-elder'};
+ const change={career:{carving:{begin:true,cp:8,skills:['shaping'],mastery:{shaping:20}}},disposition:{personality:{ambition:90},abandonGoals:['old-ambition'],newGoals:[newGoal]}};
+ for(const [label,patch] of Object.entries({
+  hidden:{disposition:{newGoals:[{...newGoal,targetId:'hiddenstudy'}]}},
+  unknown:{disposition:{newGoals:[{...newGoal,requiresKnowledge:'unknown-fact'}]}},
+  completed:{disposition:{newGoals:[{...newGoal,done:true}]}},
+  duplicate:{disposition:{newGoals:[{...newGoal,id:'old-ambition'}]}},
+  missing:{disposition:{abandonGoals:['nonexistent']}},
+  licence:{career:{carving:{begin:true,qualifications:['master-license']}}},
+  publicReputation:{career:{carving:{begin:true,reputation:100}}},
+  noBegin:{career:{carving:{cp:8}}}
+ })){
+  const rejected=apply({...change,...patch},label);assert.equal(rejected.result.status,'rejected',label);assert.equal(rejected.state,n);
+ }
+ const out=apply(change);assert.equal(out.result.status,'committed',out.result.detail);const after=out.state;validate(after);
+ assert.deepEqual(after.actors.elder.career.carving,{cp:8,skills:['shaping'],qualifications:[],reputation:0,mastery:{shaping:20}});
+ assert.deepEqual(out.result.world.npcDevelopment.elder.careers.carving,{before:0,after:8,began:true});
+ assert.deepEqual(after.actors.elder.agency.goals,[{...newGoal,done:false}]);
+ for(const k of ['memory','consents','routine'])assert.deepEqual(after.actors.elder.agency[k],n.actors.elder.agency[k]);
+ for(const k of ['time','rng','targets'])assert.deepEqual(after[k],n[k]);
+ assert.deepEqual(after.economy,n.economy);assert.deepEqual(after.actors.a,n.actors.a);
+ assert.equal(after.actors.elder.mana,n.actors.elder.mana);
+ const turn=resolveScheduledNpcTurn(after,'world',{completeBy:after.time+3600});assert.ok(turn);
+ assert.equal(turn.result.status,'committed',JSON.stringify(turn.result));assert.equal(turn.result.npcAction.targetId,'newstudy');assert.equal(turn.result.success,true);
+ assert.equal(turn.state.targets.oldstudy.progress,n.targets.oldstudy.progress);
+ assert.equal(turn.state.targets.newstudy.progress,n.targets.newstudy.progress+1);
+ assert.equal(turn.state.actors.elder.agency.goals[0].done,true);assert.equal(turn.state.actors.elder.mana,after.actors.elder.mana-1);
+ validate(turn.state);
+});

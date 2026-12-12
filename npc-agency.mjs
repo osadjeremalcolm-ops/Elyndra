@@ -346,7 +346,7 @@ export function completeSocialCommitment(s,q,result){
 // another person's disposition to make a retrospective story convenient.
 export function developNpcDisposition(s,a,plan){
  const n=s.actors[a]?.agency;
- if(!n||!rec(plan)||!Object.keys(plan).length||Object.keys(plan).some(k=>!['personality','relationships','priorities'].includes(k)))throw Error('invalid retrospective disposition');
+ if(!n||!rec(plan)||!Object.keys(plan).length||Object.keys(plan).some(k=>!['personality','relationships','priorities','newGoals','abandonGoals'].includes(k)))throw Error('invalid retrospective disposition');
  if(plan.personality!==undefined){
   if(!rec(plan.personality)||Object.entries(plan.personality).some(([k,v])=>!traits.includes(k)||!bounded(v,0,100)))throw Error('invalid retrospective personality');
   Object.assign(n.personality,plan.personality);
@@ -366,6 +366,23 @@ export function developNpcDisposition(s,a,plan){
    g.priority=priority;
   }
  }
+ // Private intentions can change without completing a task, cancelling a
+ // contract, creating a new opportunity or obtaining another actor's assent.
+ const abandoned=plan.abandonGoals;
+ if(abandoned!==undefined){
+  if(!Array.isArray(abandoned)||!abandoned.length||!abandoned.every(id)||new Set(abandoned).size!==abandoned.length||abandoned.some(k=>!n.goals.some(g=>g.id===k&&!g.done)||Object.hasOwn(plan.priorities??{},k)))throw Error('invalid retrospective abandoned goals');
+ }
+ if(plan.newGoals!==undefined){
+  const goals=plan.newGoals,known=new Set(s.actors[a].knowledge);
+  if(!Array.isArray(goals)||!goals.length||goals.length>32)throw Error('invalid retrospective new goals');
+  const ids=new Set(n.goals.map(g=>g.id));
+  for(const g of goals){
+   const t=s.targets[g?.targetId];
+   if(!rec(g)||Object.keys(g).some(k=>!['id','targetId','intent','motive','priority','repeat','requiresKnowledge'].includes(k))||!id(g.id)||ids.has(g.id)||!id(g.targetId)||!t||Object.hasOwn(t,'secret')||t.context?.actorId&&t.context.actorId!==a||g.requiresKnowledge!==undefined&&(!id(g.requiresKnowledge)||!known.has(g.requiresKnowledge))||t.location!==s.actors[a].location&&!g.requiresKnowledge||[...(t.context?.requiresKnowledge??[]),...(t.opportunity?.knowledge?[t.opportunity.knowledge]:[]),...(t.travel?.knowledge?[t.travel.knowledge]:[])].some(k=>!known.has(k)))throw Error('invalid retrospective new goal');
+   ids.add(g.id);n.goals.push({...structuredClone(g),done:false});
+  }
+ }
+ if(abandoned)n.goals=n.goals.filter(g=>!abandoned.includes(g.id));
  validateAgency(s,a);
  return Object.keys(plan);
 }

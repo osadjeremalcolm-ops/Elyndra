@@ -70,14 +70,15 @@ export function extendNpcBackground(s,a,fact,careerPlans){
  b.events.push({fact,ageSeconds:life.ageSeconds});
  const changes={};
  for(const [k,v] of Object.entries(careerPlans??{})){
-  const d=s.economy?.professions?.[k],old=actor.career?.[k];
-  if(!old||!d||!only(v,['cp','skills','mastery','reputation'])||!Object.keys(v).length||v.cp!==undefined&&(!uint(v.cp)||v.cp<old.cp)||v.skills!==undefined&&(!Array.isArray(v.skills)||new Set(v.skills).size!==v.skills.length||v.skills.some(x=>!d.skills.includes(x)))||v.mastery!==undefined&&(!rec(v.mastery)||Object.entries(v.mastery).some(([key,n])=>!uint(n)||n<Math.max(10,old.mastery?.[key]??0)||n>100||![...old.skills,...(v.skills??[])].includes(key)))||v.reputation!==undefined&&(!Number.isSafeInteger(v.reputation)||Math.abs(v.reputation)>100))throw Error('invalid retrospective career');
+  const d=own(s.economy?.professions,k)?s.economy.professions[k]:null,existing=own(actor.career,k)?actor.career[k]:null,old=existing??{cp:0,skills:[],qualifications:[],reputation:0};
+  if(!d||!only(v,['begin','cp','skills','mastery','reputation'])||own(v,'begin')!==(existing===null)||!existing&&(v.begin!==true||v.reputation!==undefined&&v.reputation!==0)||!Object.keys(v).length||v.cp!==undefined&&(!uint(v.cp)||v.cp<old.cp)||v.skills!==undefined&&(!Array.isArray(v.skills)||new Set(v.skills).size!==v.skills.length||v.skills.some(x=>!d.skills.includes(x)))||v.mastery!==undefined&&(!rec(v.mastery)||Object.entries(v.mastery).some(([key,n])=>!uint(n)||n<Math.max(10,old.mastery?.[key]??0)||n>100||![...old.skills,...(v.skills??[])].includes(key)))||v.reputation!==undefined&&(!Number.isSafeInteger(v.reputation)||Math.abs(v.reputation)>100))throw Error('invalid retrospective career');
   const before=old.cp;
   if(v.cp!==undefined)old.cp=v.cp;
   if(v.skills)old.skills=[...new Set([...old.skills,...v.skills])];
   if(v.mastery)old.mastery={...old.mastery,...v.mastery};
   if(v.reputation!==undefined)old.reputation=v.reputation;
-  b.careers[k]=fact;changes[k]={before,after:old.cp};
+  if(!existing)(actor.career??={})[k]=old;
+  b.careers[k]=fact;changes[k]={before,after:old.cp,...(!existing?{began:true}:{})};
  }
  return changes;
 }
