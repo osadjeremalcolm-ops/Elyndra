@@ -3626,8 +3626,8 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture','pocket','riftHistory','sanctuary','authority','inner'],
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof','hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'],
   covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony'],
-  mysticism:['proofs','assessed','charge','patron','site','vessel','manifestation','legate','sanctification','miracle'],
-  godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof']
+  mysticism:['proofs','assessed','charge','patron','site','vessel','manifestation','legate','sanctification','miracle','liturgy'],
+  godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof','alignment']
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
@@ -3649,9 +3649,9 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(system==='godhood'&&Object.hasOwn(input,'rank'))patch=historicalGodhood(s,id,input,world);
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
    if(system==='transmutation'&&!Object.hasOwn(input,'stage')&&['hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Genesis requires native authoring');
-   if(system==='mysticism'&&!Object.hasOwn(input,'consecration')&&['vessel','manifestation','legate','sanctification','miracle'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Mysticism requires native authoring');
+   if(system==='mysticism'&&!Object.hasOwn(input,'consecration')&&['vessel','manifestation','legate','sanctification','miracle','liturgy'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Mysticism requires native authoring');
    if(system==='runic'&&!Object.hasOwn(input,'learnedPatterns')&&Object.hasOwn(patch,'historicalOrder'))throw Error('historical Runic order requires native authoring');
-   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
+   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof','alignment'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
    const owner=owners[system],current=s[owner]?.[id];
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};
@@ -3770,11 +3770,13 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.runic={before:old,after:m.order};
    }else if(system==='transmutation'){
     const m=s.transmutation?.[id],l=s.transmutationLaws?.[m?.law];
-    if(!l?.refinementLaw||!allowed(input,['stage','organ','modifications','integrated','adaptationProof','refinement'])||!uint(input.stage)||input.stage<m.proofs.length||input.stage>9)throw Error('invalid retrospective Genesis development');
-    const old=m.proofs.length,v=historicalGenesis(s,id,{...input,...(m.modifications?{modifications:add(m.modifications,input.modifications??[])}:{}),...(m.integrated?{integrated:add(m.integrated,input.integrated??[])}:{}),...(m.adaptationProof?{adaptationProof:m.adaptationProof}:{}),...(m.refinement?{refinement:m.refinement}:{})},world);
+    if(!l?.refinementLaw||!allowed(input,['stage','organ','modifications','integrated','adaptationProof','refinement'])||!uint(input.stage)||input.stage<m.proofs.length||input.stage>10||m.proofs.length>=10)throw Error('invalid retrospective Genesis development');
+    const old=m.proofs.length,v=historicalGenesis(s,id,{...input,...(m.modifications?{modifications:add(m.modifications,input.modifications??[])}:{}),...(m.integrated?{integrated:add(m.integrated,input.integrated??[])}:{}),...(m.adaptationProof?{adaptationProof:m.adaptationProof}:{}),...(m.refinement?{refinement:m.refinement}:{}),...(input.stage===10?{legacy:{fact:p.fact}}:{})},world);
+    // The personal hereditary breakthrough uses the existing native
+    // constructor and its acquired constitution. No partner or site proof.
     m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
     for(const k of ['modifications','integrated'])if(v[k])m[k]=add(m[k]??[],v[k]);
-    for(const k of ['adaptationProof','refinement'])if(v[k]!==undefined)m[k]=v[k];
+    for(const k of ['adaptationProof','refinement','hereditary'])if(v[k]!==undefined)m[k]=v[k];
     changes.transmutation={before:old,after:m.proofs.length};
    }else if(system==='covenant'){
     const m=s.covenant?.[id],l=s.covenantLaws?.[m?.law],old=m?.proofs.length;
