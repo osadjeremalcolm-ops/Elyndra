@@ -5,9 +5,9 @@ import {historicalRift,historicalSpatialAuthority} from './dimensional-advanced.
 import {historicalGenesis,developEstablishedGenesis} from './transmutation.mjs';
 import {developHistoricalGenesisForm} from './transmutation-advanced.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
-import {historicalCovenant} from './covenant.mjs';
+import {historicalCovenant,prepareHistoricalCovenant} from './covenant.mjs';
 import {historicalMysticism} from './mysticism.mjs';
-import {historicalGodhood} from './godhood.mjs';
+import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane} from './arcane.mjs';
@@ -3789,6 +3789,7 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.transmutation={before:old,after:m.proofs.length};
    }else if(system==='covenant'){
     const m=s.covenant?.[id],l=s.covenantLaws?.[m?.law],old=m?.proofs.length;
+    if(m&&input.grade===old){changes.covenant=prepareHistoricalCovenant(s,id,input);continue;}
     // Personal attunement may follow an already established communion.
     // Never create a spirit's assent, a paid pact or a live permission.
     if(!l?.refinementLaw||!allowed(input,['grade','spirit'])||!uint(input.grade)||input.grade<old||input.grade>3||old<2&&input.grade>=2||m.perceived&&input.spirit!==undefined&&input.spirit!==m.perceived)throw Error('invalid retrospective Covenant development');
@@ -3809,6 +3810,7 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.mysticism={before:old,after:m.proofs.length};
    }else if(system==='godhood'){
     const m=s.divineFirmaments?.[id],l=s.divineFirmamentLaws?.[m?.law],old=m?.proofs.length;
+    if(old>=3){changes.godhood=developEstablishedGodhood(s,id,input);continue;}
     // Formation of one's own firmament is distinct from another deity's
     // recognition of jurisdiction. No source is drawn or domain seized.
     if(!s.divinities?.[id]||!l?.refinementLaw||!allowed(input,['rank','prepareAlignment'])||!uint(input.rank)||input.rank<old||input.rank>Math.max(old,2)||input.prepareAlignment!==undefined&&input.prepareAlignment!==true)throw Error('invalid retrospective Godhood development');
