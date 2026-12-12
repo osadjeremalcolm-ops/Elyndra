@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateArcaneLaw,circles} from './arcane.mjs';
+import {candidateArcaneLaw,circles,matureHistoricalArcane} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -1067,6 +1067,18 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
   // requirement to develop an application or reach another Circle.
   let mature=fill(result.state);
   const maturation=focus=>({kind:'mature-manifestation',subject:root,expression:{form:'world',focus}});
+  // On this independently earned, witnessed personal World the native
+  // retrospective owner must produce the same permanent maturity, with
+  // no present action, spend, extension, roll or other actor effect.
+  const historical=structuredClone(mature),historicalBefore=structuredClone(mature);
+  for(const focus of ['endurance','efficiency'])matureHistoricalArcane(historical,'a',root,{form:'world',focus});
+  assert.deepEqual(historical.arcane.a.apex.personalWorlds[root].maturation,['endurance','efficiency']);
+  assert.deepEqual(historical.arcane.a.apex.world,historicalBefore.arcane.a.apex.world);
+  assert.deepEqual(historical.actors,historicalBefore.actors);
+  for(const key of ['time','rng','revision','history','targets'])assert.deepEqual(historical[key],historicalBefore[key]);
+  assert.throws(()=>matureHistoricalArcane(historical,'a',root,{form:'world',focus:'efficiency'}),/unavailable/);
+  validate(historical);
+
   for(const focus of ['endurance','efficiency']){
    const preview=inspectArcaneManifestation(mature,'a','player',maturation(focus));assert.ok(preview.ready,JSON.stringify(preview));
    const prior=mature.arcane.a.apex.world.until,request={...q(mature,preview.targetId,preview.intent),inputs:preview.inputs},trained=resolve(mature,request,'player');
