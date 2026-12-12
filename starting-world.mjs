@@ -421,8 +421,9 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
  return s;
 }
-function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},progressionDifficulty='standard',physicalEndurance=progressionDifficulty==='high',generatedWorld=false,era:eraChoice}={},worldFirst=false){
+function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},progressionDifficulty='high',physicalEndurance=true,generatedWorld=false,era:eraChoice}={},worldFirst=false){
  if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
+ if(progressionDifficulty!=='high')throw Error('legacy-native-law');
  const worldSeed=seed;
  const era=chooseHistoricalEra(worldSeed,eraChoice);
  if(era&&!generatedWorld)throw Error('historical era requires a generated world');
@@ -725,8 +726,9 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  const conditions=chooseHistoricalEra(seed,era);
  return {kind:'elyndra-world-draft',foundation:'authored',worldSeed:seed,physicalEndurance,state:s,...(conditions?{era:conditions}:{})};
 }
-export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental',progressionDifficulty='standard'}={}){
+export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental',progressionDifficulty='high'}={}){
  if(!['continental','authored'].includes(mode))throw Error('unknown world foundation');
+ if(progressionDifficulty!=='high')throw Error('legacy-native-law');
  if(mode==='authored'){
   if(worldRegion!==undefined||detailedWildlife||Object.keys(beastHeritages).length)throw Error('author independent geography and wildlife through world fill');
   return prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progressionDifficulty});
