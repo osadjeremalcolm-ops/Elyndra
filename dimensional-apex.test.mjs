@@ -5,6 +5,7 @@ import {withDimensionalRefinement} from './dimensional-refinement.mjs';
 import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareTravel} from './travel-law.mjs';
+import {developHistoricalPocketForm} from './dimensional-middle.mjs';
 function setup(profile='F',current=false){
  const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
  const s={...(current?{embodiedAscension:true}:{}),time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
@@ -434,6 +435,16 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  step('fold','attempt');
  const proof=inspectSpatialMethod(s,'a','player',{name:'Folded Cabinet',template:'fold',junctions:['junction-1','junction-2'],personal:true});assert.ok(proof.ready,JSON.stringify(proof));step(proof.targetId,'attempt',proof.inputs);
  const design={name:'Cabinet Between Horizons',appearance:'An ivory door folded into the palm',method:proof.methodId};
+ // The same genuine Fold supports durable historical design without opening it.
+ {
+  const historical=structuredClone(s),prior=structuredClone(s);
+  developHistoricalPocketForm(historical,'a',{...design,mode:'mobile'});validate(historical);
+  assert.deepEqual(m(historical).pocketForm,{...design,transfers:0});
+  assert.equal(m(historical).pocketAperture,undefined);
+  assert.equal(m(historical).sru,m(prior).sru);
+  for(const k of ['time','rng','actors','goods','targets','history','revision'])assert.deepEqual(historical[k],prior[k]);
+  assert.throws(()=>developHistoricalPocketForm(historical,'a',{...design,mode:'interior'}),/evolution/);
+ }
  const shape=t('shape-pocket-aperture',{subject:'vault',anchor:'west',expression:{...design,mode:'mobile'},seconds:4});
  const inner=t('shape-pocket-aperture',{subject:'vault',expression:{...design,mode:'interior'},seconds:4},'inner-entry');
  const storeAway=t('store-pocket',{subject:'vault',aperture:true,item:'ore',amount:3,seconds:2},'unanchored');
@@ -474,6 +485,16 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  while(m(s).sru<v(s).resonance.capacity)step('innerRecover');
  if(m(s).inner.boundary.until-s.time<10){if(m(s).inner.boundary.until>s.time){s.targets.wait={location:'inner-entry',progress:0,context:{actorId:'a',description:'Allow the old World Boundary to expire',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]}};step('wait','attempt');}step('worldWard');}
  while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
+ // After the actual mobile transfer and actual entry, the evolved
+ // interior design needs no new free opening or extra warehouse ledger.
+ {
+  const historical=structuredClone(s),prior=structuredClone(s);
+  developHistoricalPocketForm(historical,'a',{...design,mode:'interior'});validate(historical);
+  assert.equal(m(historical).pocketForm.interior,true);assert.equal(m(historical).pocketForm.transfers,m(prior).pocketForm.transfers);
+  assert.deepEqual(m(historical).pocketAperture,m(prior).pocketAperture);assert.deepEqual(m(historical).inner,m(prior).inner);
+  assert.equal(m(historical).sru,m(prior).sru);
+  for(const k of ['time','rng','actors','goods','targets','history','revision'])assert.deepEqual(historical[k],prior[k]);
+ }
  const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
  step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
  step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);
