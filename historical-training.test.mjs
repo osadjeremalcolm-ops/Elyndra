@@ -1130,6 +1130,31 @@ test('WG-03 Genesis personal hereditary breakthrough derives its acquired consti
  const bad=apply({native:{transmutation:{stage:11,organ:'bone'}}},'external');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
  const forged=apply({native:{transmutation:{stage:10,organ:'bone',legacy:{fact:'fact-elder'}}}},'forged');assert.equal(forged.result.status,'rejected');assert.equal(forged.state,n);
 });
+test('WG-03 established Genesis prepares symbiosis without granting consent and develops metamorphosis after earned symbiosis',()=>{
+ const fixture=stage=>{
+  const b=person(),peer=historyPeer(b,'peer'),law='foundation-transmutation';Object.assign(b,spatialLifeFoundation());
+  peer.knowledge.push('fact-elder');
+  b.transmutationEnroll={elder:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}},peer:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}}};
+  b.historicalAttainment={elder:{fact:'fact-elder',native:{transmutation:{stage,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:3,metabolic:5,strain:2,legacy:{fact:'fact-elder',...(stage>=11?{partner:'peer'}:{})}}}},peer:{fact:'fact-peer',native:{transmutation:{stage:1}}}};
+  return retrospectiveFixture(b,'genesis-established-'+stage);
+ };
+ const first=fixture(10),prepared=assertRetrospective(first.n,first.apply({native:{transmutation:{stage:10,prepareNext:true}}}),'transmutation',10,10);
+ assert.ok(prepared.transmutation.elder.open.includes('immune-locus-24'));assert.ok(prepared.transmutation.elder.study.symbiosis);
+ assert.equal(prepared.transmutation.elder.bond,undefined);assert.equal(prepared.transmutation.elder.symbioticProof,undefined);
+ assert.deepEqual(prepared.transmutation.peer,first.n.transmutation.peer);
+ assert.deepEqual(prepared.actors.elder.living.development,first.n.actors.elder.living.development);
+ const rejected=first.apply({native:{transmutation:{stage:11}}},'unearned');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,first.n);
+ const {n,apply}=fixture(11),design={id:'living-armor',name:'Living Armor',appearance:'A pale bone lattice',organs:['bone','muscle']};
+ const after=assertRetrospective(n,apply({native:{transmutation:{stage:12,prepareNext:true}},manifestations:[{system:'transmutation',stage:'Developed',design}]}),'transmutation',11,12),m=after.transmutation.elder;
+ assert.equal(m.metamorphicProof,'resilience');assert.equal(m.symbioticProof,'peer');assert.ok(m.open.includes('cellular-integration'));assert.equal(m.architectureProof,undefined);
+ assert.deepEqual(m.personalForms['living-armor'],{...design,owner:'elder',witnessed:[]});assert.equal(m.form,undefined);
+ for(const k of ['gcu','metabolic','strain','hereditary','bond'])assert.deepEqual(m[k],n.transmutation.elder[k]);
+ for(const k of ['goods','genesisSites','targets'])assert.deepEqual(after[k],n[k]);
+ assert.deepEqual(after.actors.elder.living.development,n.actors.elder.living.development);assert.deepEqual(after.transmutation.peer,n.transmutation.peer);
+ for(const [label,plan] of Object.entries({site:{native:{transmutation:{stage:13}}},foreign:{native:{transmutation:{stage:12}},manifestations:[{system:'transmutation',stage:'Developed',design:{...design,organs:['heart']}}]},graft:{native:{transmutation:{stage:12}},manifestations:[{system:'transmutation',stage:'Evolved',design:{...design,evolves:'unwitnessed'}}]}})){
+  const bad=apply(plan,label);assert.equal(bad.result.status,'rejected',label);assert.equal(bad.state,n);
+ }
+});
 test('WG-03 Covenant personal attunement follows existing communion without a fabricated pact',async()=>{
  const {faithFoundation}=await import('./starting-world-faiths.mjs'),b=person(),peer=historyPeer(b,'spirit'),law='foundation-covenant';
  Object.assign(b,faithFoundation());b.actors.elder.knowledge.push('fact-spirit','fact-song');peer.knowledge.push('fact-song');
