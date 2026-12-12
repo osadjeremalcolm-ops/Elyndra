@@ -39,6 +39,17 @@ test('ordinary sacred progression discovers an eligible actual vessel proof only
  delete s.mysticismRequests?.[a];delete s.mysticismBlessings?.[a];s.actors.a.attribute=100;
  validate(s);
  const options=()=>nativeProgressionOptions(s,a,'player');
+ assert.ok(!options().some(o=>o.targetId===petition&&o.purpose==='vessel'));
+ // The historical fourth consecration does not establish the next liturgy.
+ // Earn that preparation with ordinary study and paid mana recovery.
+ const studyId='hearth-study-liturgy';
+ for(let i=0;(s.mysticism[a].liturgy[4]??0)<l.liturgyRequirements[4];i++){
+  assert.ok(i<10000);
+  const p=prepareMysticism(s,{actorId:a},s.targets[studyId]);assert.equal(p.reason,undefined);
+  const targetId=s.actors[a].mana<p.action.cost?'mana-rest-valedorn-capital':studyId;
+  const out=resolve(s,{requestId:'vessel-preparation-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:targetId===studyId?'cultivate-mysticism':'rest',targetId},'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ }
  assert.ok(options().some(o=>o.targetId===petition&&o.purpose==='vessel'));
  assert.ok(!options().some(o=>o.targetId===id));
  const step=targetId=>{const out=resolve(s,{requestId:'sacred-vessel-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-mysticism',targetId},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;};
@@ -63,6 +74,15 @@ test('GM-portrayed deity and independent custodian resolve an actual Firmament d
  const request=(actorId,targetId,intent='cultivate-godhood')=>({requestId:'firmament-scene-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId});
  const step=(actorId,targetId,intent)=>{const q=request(actorId,targetId,intent),out=resolve(s,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify({targetId,result:out.result}));assert.equal(out.result.success,true);s=out.state;return out.result;};
  for(const k of ['axis-domain','facet-1','channel-3','node-3'])step(a,'hearth-open-'+k);
+ assert.equal(resolve(s,request(a,'hearth-petition-domain'),'gm').result.reason,'firmament-alignment');
+ const law=s.divineFirmamentLaws[s.divineFirmaments[a].law];
+ for(let i=0;(s.divineFirmaments[a].alignment[2]??0)<law.alignmentRequirements[2];i++){
+  assert.ok(i<10000);
+  const p=prepareGodhood(s,{actorId:a},s.targets['hearth-align']);
+  if(p.reason==='divine-essence'){step(a,'hearth-draw');continue;}
+  assert.equal(p.reason,undefined);step(a,'hearth-align');
+ }
+ while(s.divineFirmaments[a].deu<2000)step(a,'hearth-draw');
  step(a,'hearth-petition-domain');assert.equal(s.divineFirmaments[a].claim.status,'pending');
  const proof=request(a,'hearth-prove-domain','attempt');
  assert.equal(resolve(s,proof,'gm').result.status,'rejected');
