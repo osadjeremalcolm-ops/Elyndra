@@ -1389,3 +1389,33 @@ test('WG-03 Arcane original formula is personally mastered, not a current releas
  assert.equal(o.state.targets[id+'-prove'].progress,0);assert.equal(o.result.spellUse,undefined);
  const bad=apply({manifestations:[{system:'arcane',stage:'Mastered',design:{name:'Renamed lance',components:['flame','lance']}}]},'duplicate');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+
+test('WG-03 Soul preparation builds next lawful anatomy without a breakthrough, reserve credit or presence',()=>{
+ for(const stage of [1,7,8]){
+  const b=person();for(const part of soulFoundation())Object.assign(b,part);
+  b.soulEnroll={elder:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}};
+  b.historicalAttainment={elder:{fact:'fact-elder',native:{soul:{stage,su:4,essence:3,coherence:55,integrity:80,consciousness:75}}}};
+  const {n,apply}=retrospectiveFixture(b,'soul-preparation-'+stage);
+  const after=assertRetrospective(n,apply({native:{soul:{stage,prepareNext:true}}}),'soul',stage,stage),m=after.souls.elder,l=after.soulLaws[m.law];
+  assert.deepEqual(m.proofs,n.souls.elder.proofs);
+  assert.ok(m.open.length>n.souls.elder.open.length);
+  if(stage===1)assert.equal(m.perception,l.perception);
+  if(stage===7)assert.equal(m.refinement,l.refinement);
+  if(stage===8)assert.ok(m.open.includes('veil-1'));
+  for(const k of ['su','essence','coherence','integrity','consciousness','manifestations','apex'])assert.deepEqual(m[k],n.souls.elder[k]);
+  assert.deepEqual(after.targets,n.targets);assert.equal(after.actors.elder.location,n.actors.elder.location);
+  const bad=apply({native:{soul:{stage,prepareNext:false}}},'invalid');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ }
+});
+test('WG-03 Soul Dominion may prepare True Soul anatomy but cannot manufacture intact identity',()=>{
+ const b=person();for(const part of soulFoundation())Object.assign(b,part);
+ b.soulEnroll={elder:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{soul:{stage:8,su:4,essence:3,coherence:55,integrity:80,consciousness:75}}}};
+ const {n,apply}=retrospectiveFixture(b,'soul-true-preparation');
+ const manifestationAnchors={projection:'anchor-1',incarnation:'anchor-2',split:'anchor-3'};
+ const after=assertRetrospective(n,apply({native:{soul:{stage:12,manifestationAnchors,prepareNext:true}}}),'soul',8,12),m=after.souls.elder;
+ assert.ok(m.open.includes('veil-2'));assert.equal(m.apex,undefined);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(m[k],n.souls.elder[k]);
+ for(const k of ['projection','incarnation','split','domain'])assert.ok(m.manifestations[k].until<=after.time);
+ const bad=apply({native:{soul:{stage:13,manifestationAnchors}}},'unearned');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});

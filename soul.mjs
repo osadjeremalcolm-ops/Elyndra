@@ -147,7 +147,7 @@ export function historicalSoul(s,a,choice){
 // the distinct anchor trials. Only spent presence records are authored.
 export function developHistoricalSoul(s,a,choice){
  const m=s.souls[a],l=lawFor(s,a),old=rank(m),n=choice.stage;
- if(!only(choice,['stage','manifestationAnchors','world','astralFact'])||!l.refinementLaw||!int(n,Math.max(1,old),soulLimit(l))||own(choice,'world')&&!(old<16&&n>=16)||own(choice,'astralFact')&&!(old<17&&n>=17))throw Error('invalid retrospective Soul development');
+ if(!only(choice,['stage','manifestationAnchors','world','astralFact','prepareNext'])||own(choice,'prepareNext')&&(choice.prepareNext!==true||n>=soulLimit(l)||![1,2,3,4,5,6,7,8,12,13,17].includes(n))||!l.refinementLaw||!int(n,Math.max(1,old),soulLimit(l))||own(choice,'world')&&!(old<16&&n>=16)||own(choice,'astralFact')&&!(old<17&&n>=17))throw Error('invalid retrospective Soul development');
  const anchors=choice.manifestationAnchors??{},forms=['projection','incarnation','split','domain'];
  if(!rec(anchors)||Object.keys(anchors).some(k=>!forms.slice(0,3).includes(k)||forms.indexOf(k)+9<=old||forms.indexOf(k)+9>n))throw Error('invalid retrospective Soul anchors');
  const v=historicalSoul(s,a,{stage:Math.min(n,8)});
@@ -191,6 +191,18 @@ export function developHistoricalSoul(s,a,choice){
   }
  }
  m.proofs=stages.slice(0,n);m.authority=apexAuthority(l,m);
+ if(choice.prepareNext){
+  // Private preparation completes only anatomy and study already available
+  // at the attained stage. Trials, live manifestations, essence and the
+  // actual world/astral bindings remain separately owned by native actions.
+  const open=k=>{if(m.open.includes(k))return;const d=anatomy[k];if(!d||d.minimum>n)throw Error('invalid retrospective Soul preparation');for(const dep of d.requires)open(dep);m.open.push(k);};
+  const need=foundationRequirement(l,n);
+  if(need){for(const k of slots(need.group).slice(0,need.required))open(k);const study=({1:'perception',3:'resonance',7:'refinement'})[n];if(study)m[study]=l[study];}
+  else if(n===8)open('veil-1');
+  else if(n===12)open('veil-2');
+  else if(n===13)open('veil-3');
+  else if(n===17)for(const k of soulStructures)open(k);
+ }
  validateSoul(s);
  return {before:old,after:n};
 }
