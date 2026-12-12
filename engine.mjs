@@ -64,7 +64,7 @@ import {replaceInjuredOrgan} from './transmutation-advanced.mjs';
 import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions} from './transmutation.mjs';
 import {prepareGateTravel,applyGateTravel,gateView} from './dimensional-infrastructure.mjs';
 import {spatialTravelAllowed} from './dimensional-apex.mjs';
-import {prepareDimensionalWard,applyDimensionalWard} from './dimensional-middle.mjs';
+import {prepareDimensionalWard,applyDimensionalWard,historicalPocket,historicalNavigation,developHistoricalPocketForm} from './dimensional-middle.mjs';
 import {dimensionalIntent,validateDimensional,prepareDimensional,spatialMarkDestination,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareNativeSupport,supportReport} from './runic-cross-support.mjs';
 import {applyGrandAccess} from './runic-grand.mjs';
@@ -3750,9 +3750,15 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.soul=developHistoricalSoul(s,id,input);
    }else if(system==='dimensional'){
     const m=s.dimensional?.[id];
-    if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(input.attainment)||input.attainment<m.proofs.length||Object.keys(input).some(k=>k!=='attainment'))throw Error('invalid retrospective Dimensional development');
-    const old=m.proofs.length,v=historicalDimensional(s,id,{...input,anchors:m.anchors});
+    const old=m?.proofs.length,n=input.attainment;
+    if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(n)||n<old||n>Math.max(old,9)||!allowed(input,['attainment','pocket','navigation'])||Object.hasOwn(input,'pocket')!==(old<8&&n>=8)||Object.hasOwn(input,'navigation')!==(old<9&&n>=9))throw Error('invalid retrospective Dimensional development');
+    const v=historicalDimensional(s,id,{attainment:n,anchors:m.anchors});
     m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    if(input.pocket!==undefined){
+     if(!allowed(input.pocket,['id','anchor'])||!validId(input.pocket.id)||!validId(input.pocket.anchor))throw Error('invalid retrospective pocket plan');
+     historicalPocket(s,id,m,input.pocket.id,input.pocket.anchor);
+    }
+    if(input.navigation!==undefined)historicalNavigation(s,id,m,input.navigation);
     changes.dimensional={before:old,after:m.proofs.length};
    }else if(system==='runic'){
     const m=s.runic?.[id],l=s.runicLaws?.[m?.law];
@@ -3807,6 +3813,12 @@ function applyNpcDevelopment(before,s,plans,world){
   if(p.manifestations!==undefined){
    if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
    for(const entry of p.manifestations){
+    if(record(entry)&&entry.system==='dimensional'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','design'])||!record(entry.design)||entry.design.mode!==(entry.stage==='Evolved'?'interior':'mobile'))throw Error('invalid retrospective pocket manifestation');
+     developHistoricalPocketForm(s,id,entry.design);
+     manifestations.push({id:s.dimensional[id].pocket,system:'dimensional',stage:entry.stage,method:entry.design.method});
+     continue;
+    }
     if(record(entry)&&entry.system==='arcane'&&entry.stage==='Mature'){
      if(!allowed(entry,['system','stage','spell','expression'])||!validId(entry.spell))throw Error('invalid retrospective Arcane maturation');
      matureHistoricalArcane(s,id,entry.spell,entry.expression);
