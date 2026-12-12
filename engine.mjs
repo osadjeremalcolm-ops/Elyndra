@@ -10,7 +10,7 @@ import {historicalMysticism,developHistoricalMysticism} from './mysticism.mjs';
 import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
-import {historicalArcane,developHistoricalArcane,matureHistoricalArcane} from './arcane.mjs';
+import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
 import {historicalSoul,soulMethodProven,developHistoricalSoul} from './soul.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
@@ -3824,6 +3824,12 @@ function applyNpcDevelopment(before,s,plans,world){
      if(!allowed(entry,['system','stage','design'])||!record(entry.design)||entry.design.mode!==(entry.stage==='Evolved'?'interior':'mobile'))throw Error('invalid retrospective pocket manifestation');
      developHistoricalPocketForm(s,id,entry.design);
      manifestations.push({id:s.dimensional[id].pocket,system:'dimensional',stage:entry.stage,method:entry.design.method});
+     continue;
+    }
+    if(record(entry)&&entry.system==='arcane'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','spell','kind','expression'])||!validId(entry.spell)||entry.stage==='Developed'&&!['develop-application','inscribe-world-layer'].includes(entry.kind)||entry.stage==='Evolved'&&entry.kind!=='evolve-world-horizon')throw Error('invalid retrospective Arcane expression');
+     developHistoricalArcaneExpression(s,id,entry.spell,entry.kind,entry.expression);
+     manifestations.push({id:entry.spell,system:'arcane',stage:entry.stage,kind:entry.kind,expression:structuredClone(entry.expression)});
      continue;
     }
     if(record(entry)&&entry.system==='arcane'&&entry.stage==='Mature'){
