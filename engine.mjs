@@ -1,6 +1,7 @@
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
 import {historicalRunic,interruptedRunicUse,interruptedRunicPreparation} from './runic.mjs';
 import {historicalDimensional} from './dimensional.mjs';
+import {historicalRift,historicalSpatialAuthority} from './dimensional-advanced.mjs';
 import {historicalGenesis,developEstablishedGenesis} from './transmutation.mjs';
 import {developHistoricalGenesisForm} from './transmutation-advanced.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
@@ -3752,7 +3753,7 @@ function applyNpcDevelopment(before,s,plans,world){
    }else if(system==='dimensional'){
     const m=s.dimensional?.[id];
     const old=m?.proofs.length,n=input.attainment;
-    if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(n)||n<old||n>Math.max(old,9)||!allowed(input,['attainment','pocket','navigation'])||Object.hasOwn(input,'pocket')!==(old<8&&n>=8)||Object.hasOwn(input,'navigation')!==(old<9&&n>=9))throw Error('invalid retrospective Dimensional development');
+    if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(n)||n<old||n>Math.max(old,14)||!allowed(input,['attainment','pocket','navigation','rift','authority'])||Object.hasOwn(input,'pocket')!==(old<8&&n>=8)||Object.hasOwn(input,'navigation')!==(old<9&&n>=9)||Object.hasOwn(input,'rift')!==(old<10&&n>=10)||Object.hasOwn(input,'authority')!==(old<n&&n>=11&&old<14))throw Error('invalid retrospective Dimensional development');
     const v=historicalDimensional(s,id,{attainment:n,anchors:m.anchors});
     m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
     if(input.pocket!==undefined){
@@ -3760,6 +3761,11 @@ function applyNpcDevelopment(before,s,plans,world){
      historicalPocket(s,id,m,input.pocket.id,input.pocket.anchor);
     }
     if(input.navigation!==undefined)historicalNavigation(s,id,m,input.navigation);
+    if(input.rift!==undefined){
+     if(!before.dimensionalRifts?.[input.rift?.id])throw Error('retrospective rift must already exist');
+     historicalRift(s,id,m,input.rift,anchor.time);
+    }
+    if(input.authority!==undefined)historicalSpatialAuthority(s,id,m,old,n,input.authority);
     changes.dimensional={before:old,after:m.proofs.length};
    }else if(system==='runic'){
     const m=s.runic?.[id],l=s.runicLaws?.[m?.law];
