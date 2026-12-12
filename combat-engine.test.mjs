@@ -4,8 +4,9 @@ import {fixture,currentRulesReason,resolve,resolveEncounter,resolveScheduledNpcT
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
-import {candidateArcaneLaw,registerArcane,arcaneView} from './arcane.mjs';
+import {candidateArcaneLaw,registerArcane,arcaneView,spellPracticeRequired} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
+import {heritageFoundation} from './starting-world-heritage.mjs';
 import {embodiedCapability as actualBody} from './native-durability.mjs';
 function setup(){const s=fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Attacker');s.actors.a.attribute=80;s.actors.b={...structuredClone(s.actors.a),controller:'defender',attribute:14,living:ordinaryHuman('Defender')};return s;}
 function currentSetup(){const s=setup();s.embodiedAscension=true;assert.equal(currentRulesReason(s),null);return s;}
@@ -157,7 +158,7 @@ test('high-grade Soul resistance uses its real correlated adaptation family and 
 
 test('an exhausted tactical caster independently restores native mana then resumes paid combat; recovery is not an invented turn',()=>{
  let s=setup();s.actors.a.attribute=200;s.actors.b.attribute=220;
- const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ const l=heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'],spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
  registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  train('ignite');
@@ -773,8 +774,17 @@ test('earned Arcane application composes a paid strike without gaining a new spe
  const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
  registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
- train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
- for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity&&i<100;i++)train('circulate',{effort:100});
+ const refill=()=>{for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity;i++){assert.ok(i<1000);train('circulate',{effort:100});}};
+ const earn=(kind,subject,required,progress)=>{
+  for(let i=0;progress()<required;i++){
+   assert.ok(i<1000);refill();const before=progress();train(kind,{subject,effort:4});assert.ok(progress()>before);
+  }
+ };
+ train('ignite');assert.equal(currentRulesReason(s),null);
+ for(const subject of spell.components)earn('study-principle',subject,l.principles[subject].study,()=>s.arcane.b.study[subject]??0);
+ refill();train('weave-spell',{subject:'flame'});
+ earn('practice-spell','flame',spellPracticeRequired(l,spell),()=>s.arcane.b.spells.flame.practice);
+ refill();train('prove-spell',{subject:'flame'});refill();
  target(s,'native-lance','b',{kind:'strike',opponent:'a',damage:3,damageKind:'magical',scaling:'native',repeatable:true},{arcaneUse:{spell:'flame',application:'heat'}});
  s.targets['native-lance'].context.cost=0;s.actors.b.living.health.stamina=10;
  // A legitimately disclosed local opponent does not require another

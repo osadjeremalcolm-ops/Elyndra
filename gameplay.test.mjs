@@ -250,7 +250,7 @@ test('portable native anatomy preserves personal resources and capability gates 
  const {inspectScene}=await import('./gameplay.mjs');
  const {spatialLifeFoundation}=await import('./world-native-spatial-life.mjs');
  const {faithFoundation}=await import('./starting-world-faiths.mjs');
- const current=spatialLifeFoundation(),faith=faithFoundation();
+ const current=spatialLifeFoundation({progressionDifficulty:'high'}),faith=faithFoundation({progressionDifficulty:'high'});
  for(const [key,lawDef,first,locked,recovery,resource] of [
   ['dimensional',current.dimensionalLaws['foundation-dimensional'],'axis-1','facet-1',{kind:'recover',effort:6},'sru'],
   ['transmutation',current.transmutationLaws['foundation-transmutation'],'cellular-axis','cellular-channel-1',{kind:'generate-charge',amount:4},'gcu'],
@@ -401,13 +401,13 @@ test('G03 artisan healer earns competence, purchases finite ingredients, sells a
 });
 
 
-import {apexReady,currentApexSetup,fill,av,q as arcaneRequest} from './arcane-test-fixture.mjs';
+import {apexReady,liveApexSetup,fill,av,q as arcaneRequest} from './arcane-test-fixture.mjs';
 import {inspectProgression} from './gameplay.mjs';
 test('G03 high-level cultivator: earned Dominion Magus funds World manifestation, proves it and advances through the gameplay host',async()=>{
  // Reuse the actual earned native trajectory; no ranks, proof arrays or
  // reserve balances are injected. Exercise the late transition through
  // the same provider used by ordinary natural gameplay.
- const s=fill(apexReady(16,currentApexSetup())),p=provider(s,'after');
+ const s=fill(apexReady(16,liveApexSetup())),p=provider(s,'after');
  assert.equal(av(s).circle.name,'Dominion Magus');
  const read=async()=>JSON.parse((await p.read()).text);
  const inspect=async()=>inspectGameplay(await p.read(),s.campaignId,'player','a',{records:['arcane']}).status.windows.find(x=>x.kind==='arcane');

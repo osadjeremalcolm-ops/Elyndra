@@ -3,18 +3,37 @@ import assert from 'node:assert/strict';
 import {fixture,currentFixture,currentRulesReason,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateArcaneLaw,circles} from './arcane.mjs';
+import {candidateArcaneLaw,circles,spellPracticeRequired,prepareArcane} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
-// Legacy setup helpers remain available for explicit compatibility tests.
-// Current combat trajectories must select the current constructor before earning any proof.
+// Historical/refined low-level fixtures are not publishable campaigns.
+// Live gameplay tests must select the current grouped-law constructor before earning any proof.
 const t=(kind,extra={})=>({location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}});
 const gm=(s,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
 const q=(s,targetId,intent='cultivate-arcane')=>({requestId:'act-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
 const act=(s,k,i)=>resolve(s,q(s,k,i),'player');
-const step=(s,k,i)=>{const r=act(s,k,i);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);return r.state;};
+const once=(s,k,i)=>{const r=act(s,k,i);assert.equal(r.result.status,'committed',JSON.stringify({k,result:r.result}));assert.equal(r.result.success,true);validate(r.state);return r.state;};
+const step=(s,k,i)=>{
+ const l=s.arcaneLaws?.ac,p=s.targets[k]?.arcane;
+ if(l?.mastery>=720&&['study-principle','practice-spell'].includes(p?.kind)){
+  const required=p.kind==='study-principle'?l.principles[p.subject].study:spellPracticeRequired(l,s.arcaneSpells[p.subject]);
+  const progress=()=>p.kind==='study-principle'?(s.arcane.a.study[p.subject]??0):s.arcane.a.spells[p.subject].practice;
+  for(let count=0;progress()<required;count++){
+   assert.ok(count<10000,'native training must terminate');
+   const plan=prepareArcane(s,q(s,k,i),s.targets[k]);
+   if(s.actors.a.mana<plan.action?.cost)s=fill(s);
+   const previous=progress();s=once(s,k,i);assert.ok(progress()>previous);
+  }
+  return s;
+ }
+ if(l?.mastery>=720&&p&&p.kind!=='circulate'){
+  const plan=prepareArcane(s,q(s,k,i),s.targets[k]);
+  if(s.actors.a.mana<plan.action?.cost)s=fill(s);
+ }
+ return once(s,k,i);
+};
 const reject=(s,k,reason='arcane-capability',i)=>{const r=act(s,k,i);assert.equal(r.result.reason,reason);assert.equal(r.state,s);};
 const av=s=>view(s,'a','player').arcane;
-function setup(profile='F',intermediate=false,identity,current=false){let s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Arcanist');s.actors.a.attribute=50;let l=candidateArcaneLaw(intermediate);if(identity){const h=arcaneHeritage(),k=identity.trait;if(k)s.actors.a.living.development={ancestry:{lineages:[h.inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:'arcane-v1',origin:'inherited',lineage:h.inheritanceCatalog[k].lineage,expression:'dormant'}],potential:[]};const r=gm(s,{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;l=withArcaneIdentity(l);if(identity.evolution){l=deepenArcaneLaw(l,identity.evolution===2);l.principles.water={kind:'essence',minimum:0,complexity:1,mu:4,study:4,applications:['cool']};l.principles.wind={kind:'essence',minimum:0,complexity:1,mu:3,study:4,applications:['ventilate']};l.principles.balance={kind:'modifier',minimum:0,complexity:1,mu:2,study:4};l.principles.curve={kind:'modifier',minimum:0,complexity:1,mu:2,study:4};}}if(current)l=withArcaneRefinement(l);const targets={ignite:t('ignite'),fill:t('circulate',{effort:100}),assess:t('assess'),small:t('circulate',{effort:1}),stabilize:t('stabilize',{effort:100})},arcaneSpells={};for(const k of Object.keys(l.principles))targets['study-'+k]=t('study-principle',{subject:k,effort:10});for(let i=1;i<=5;i++){for(const g of ['channel','node','junction','affinity','formation'])targets[g+'-'+i]=t('open-structure',{subject:g+'-'+i});targets['circle-'+i]=t('advance-circle',{subject:i});const k='spell-'+i;arcaneSpells[k]={law:'ac',name:'Flame '+i,components:['flame','lance','focus','extend','shape','stabilize'].slice(0,i+1),seconds:2,manual:'fact-manual'};for(const kind of ['weave','practice','prove'])targets[kind+'-'+i]=t(kind+'-spell',{subject:k,...(kind==='practice'?{effort:6}:{})});}targets.cast={location:'yard',progress:0,context:{actorId:'a',description:'Heat a sealed mechanism',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-opened']},arcaneUse:{spell:'spell-1',application:'heat'}};if(identity){targets.absorb=t('absorb-mana',{stock:75});for(const k of Object.keys(l.identity.traits))if(k===identity.trait)targets.express=t('awaken-arcane-trait',{subject:k});}const r=gm(s,{arcaneLaws:{ac:l},arcaneSpells,arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile},...(identity?{focus:identity.focus}:{})}},entities:{manual:{kind:'manual',name:'Flame manual',summary:'Principles of flame',links:[]},mechanism:{kind:'object',name:'Mechanism',summary:'Sealed mechanism',links:[]}},facts:{'fact-manual':{entityId:'manual',text:'Flame principles',kind:'fact',discovery:'narrative'},'fact-mechanism':{entityId:'mechanism',text:'Heat sensitive seal',kind:'fact',discovery:'narrative'},'fact-opened':{entityId:'mechanism',text:'The seal opens',kind:'fact',discovery:'resolved'}},targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
+function setup(profile='F',intermediate=false,identity,current=false){if(current==='live')profile='SS';let s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Arcanist');s.actors.a.attribute=50;let l=candidateArcaneLaw(intermediate);if(identity){const h=arcaneHeritage(),k=identity.trait;if(k)s.actors.a.living.development={ancestry:{lineages:[h.inheritanceCatalog[k].lineage]},constitutions:[{id:k,nativeLaw:'arcane-v1',origin:'inherited',lineage:h.inheritanceCatalog[k].lineage,expression:'dormant'}],potential:[]};const r=gm(s,{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances});assert.equal(r.result.status,'committed',r.result.detail);s=r.state;l=withArcaneIdentity(l);if(identity.evolution){l=deepenArcaneLaw(l,identity.evolution===2);l.principles.water={kind:'essence',minimum:0,complexity:1,mu:4,study:4,applications:['cool']};l.principles.wind={kind:'essence',minimum:0,complexity:1,mu:3,study:4,applications:['ventilate']};l.principles.balance={kind:'modifier',minimum:0,complexity:1,mu:2,study:4};l.principles.curve={kind:'modifier',minimum:0,complexity:1,mu:2,study:4};}}if(current)l=withArcaneRefinement(l);if(current==='live'){if(!l.identity)l=withArcaneIdentity(l);l.groupedAptitude=true;l.mastery=720;for(const p of Object.values(l.principles))p.study=Math.round(720*1.38**p.minimum*Math.max(1,p.complexity/2));}const targets={ignite:t('ignite'),fill:t('circulate',{effort:100}),assess:t('assess'),small:t('circulate',{effort:1}),stabilize:t('stabilize',{effort:100})},arcaneSpells={};for(const k of Object.keys(l.principles))targets['study-'+k]=t('study-principle',{subject:k,effort:10});for(let i=1;i<=5;i++){for(const g of ['channel','node','junction','affinity','formation'])targets[g+'-'+i]=t('open-structure',{subject:g+'-'+i});targets['circle-'+i]=t('advance-circle',{subject:i});const k='spell-'+i;arcaneSpells[k]={law:'ac',name:'Flame '+i,components:['flame','lance','focus','extend','shape','stabilize'].slice(0,i+1),seconds:2,manual:'fact-manual'};for(const kind of ['weave','practice','prove'])targets[kind+'-'+i]=t(kind+'-spell',{subject:k,...(kind==='practice'?{effort:6}:{})});}targets.cast={location:'yard',progress:0,context:{actorId:'a',description:'Heat a sealed mechanism',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-opened']},arcaneUse:{spell:'spell-1',application:'heat'}};if(identity){targets.absorb=t('absorb-mana',{stock:75});for(const k of Object.keys(l.identity.traits))if(k===identity.trait)targets.express=t('awaken-arcane-trait',{subject:k});}const r=gm(s,{arcaneLaws:{ac:l},arcaneSpells,arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile},...(identity?{focus:identity.focus}:{})}},entities:{manual:{kind:'manual',name:'Flame manual',summary:'Principles of flame',links:[]},mechanism:{kind:'object',name:'Mechanism',summary:'Sealed mechanism',links:[]}},facts:{'fact-manual':{entityId:'manual',text:'Flame principles',kind:'fact',discovery:'narrative'},'fact-mechanism':{entityId:'mechanism',text:'Heat sensitive seal',kind:'fact',discovery:'narrative'},'fact-opened':{entityId:'mechanism',text:'The seal opens',kind:'fact',discovery:'resolved'}},targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
 function know(s,facts=['fact-manual','fact-mechanism']){const r=resolve(s,{requestId:'know-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}},'gm');assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
 function fill(s){while(av(s).mana<av(s).capacity)s=step(s,'fill');return s;}
 function ready(s=setup()){s=know(step(s,'ignite'));for(const k of ['flame','lance'])s=step(s,'study-'+k);for(const k of ['weave','practice','prove'])s=step(s,k+'-1');return s;}
@@ -29,11 +48,12 @@ function apexSetup(identity,current=false){const s=advancedSetup(3,identity,curr
 function renewWorld(s){if(av(s).apex?.world.active)return s;if(!av(s).advanced.domain.active)s=step(s,'manifest-15');return step(s,'world');}
 function apexProof(s,n){s=renewWorld(s);if(n===16)return step(s,'cast-16','attempt');if(n===17)return step(step(know(s,['fact-astral']),'trace'),'cast-17','attempt');if(n===18)return step(s,'bond');if(n===19)return step(step(s,'personal'),'cast-19','attempt');return step(s,'unity');}
 function apexReady(i,initial=apexSetup()){let s=advancedReady(15,initial);s=step(advancedProof(s,15),'circle-15');for(let n=16;n<=i;n++){s=fill(s);s=step(s,'study-'+['sovereignty','astral','realm','axiom','unity'][n-16]);for(const k of ['weave','practice','prove','refine'])s=step(s,k+'-'+n);for(const g of ['channel','node','junction','affinity','formation'])s=step(s,g+'-'+n);s=step(s,'integrate-'+n);if(n===i)return s;s=step(apexProof(s,n),'circle-'+n);}return s;}
-function currentArcaneFixture(s){
+function refinedArcaneFixture(s){
  assert.equal(s.arcane.a.circle,-1,'current rules must precede ignition');
  assert.equal(s.arcane.a.open.length,0,'current rules must precede native anatomy');
- assert.equal(currentRulesReason(s),null);validate(s);return s;
+ assert.equal(s.embodiedAscension,true);assert.equal(s.arcaneLaws.ac.refinementLaw.version,1);validate(s);return s;
 }
-export const currentArcaneSetup=(profile='F',identity)=>currentArcaneFixture(setup(profile,3,identity,true));
-export const currentApexSetup=identity=>currentArcaneFixture(apexSetup(identity,true));
+export const currentArcaneSetup=(profile='F',identity)=>refinedArcaneFixture(setup(profile,3,identity,true));
+export const currentApexSetup=identity=>refinedArcaneFixture(apexSetup(identity,true));
+export const liveApexSetup=()=>{const s=refinedArcaneFixture(apexSetup(undefined,'live'));assert.equal(currentRulesReason(s),null);return s;};
 export {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,renewWorld,apexProof,apexReady};
