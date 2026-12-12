@@ -1199,17 +1199,19 @@ test('WG-03 personal sacred attainment consumes an actual independent approval w
   const b=sacredHistory(),patron=b.actors.patron;delete b.historicalTraining;
   b.mysticismLaws=laws.mysticismLaws;b.mysticismSites.shrine={...b.mysticismSites.shrine,law,location:'distant-hall'};b.mysticismEnroll.elder.law=law;
   b.actors.elder.attribute=1000;patron.attribute=1000;
-  b.actors.elder.agency.goals=[responseGoal('petition','cultivate-mysticism')];patron.agency.goals=[responseGoal(refuse?'decline':'answer','cultivate-mysticism')];
+  b.actors.elder.agency.goals=[responseGoal('petition','cultivate-mysticism',100)];patron.agency.goals=[responseGoal(refuse?'decline':'answer','cultivate-mysticism',100)];
   b.targets={petition:{location:'distant-hall',progress:0,mysticism:{law,kind:'petition',site:'shrine',purpose,seconds:6,dc:1}},answer:{location:'yard',progress:0,mysticism:{law,kind:'answer',site:'shrine',subject:'elder',seconds:6,dc:1}},decline:{location:'yard',progress:0,mysticism:{law,kind:'decline',site:'shrine',subject:'elder',seconds:6,dc:1}}};
   b.historicalAttainment={elder:{fact:'fact-elder',native:{mysticism:{consecration:stage,site:'shrine',charge:0}}}};
-  return retrospectiveFixture(b,'sacred-approved-'+stage+'-'+refuse);
+  const base=retrospectiveFixture(b,'sacred-approved-'+stage+'-'+refuse);
+  const prep=base.apply({native:{mysticism:{consecration:stage,prepareLiturgy:true}}},'preparation');
+  assert.equal(prep.result.status,'committed',prep.result.detail);return {n:prep.state,from:'sacred-approved-'+stage+'-'+refuse+'-preparation'};
  };
  const develop=(n,stage,from,suffix='growth')=>{const fact='fact-sacred-approved-'+stage+'-'+suffix;return resolve(n,request(n,{facts:{[fact]:{entityId:'person-elder',text:'The approved rite was personally cultivated during the absence.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,from,native:{mysticism:{consecration:stage,approvedRite:true,prepareLiturgy:true}}}}},fact),'gm');};
  const turn=(n,a,id)=>{const out=resolve(n,{requestId:id,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:a,intent:'npc-turn',targetId:a},'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);return out.state;};
  for(const [stage,purpose] of [[2,'benediction'],[4,'vessel'],[5,'manifestation']]){
-  const {n}=fixture(stage,purpose),from='sacred-approved-'+stage+'-false-away';
+  const {n,from}=fixture(stage,purpose);
   const missing=develop(n,stage+1,from,'missing');assert.equal(missing.result.status,'rejected');assert.equal(missing.state,n);
-  const p=turn(n,'elder','petition-'+stage);assert.equal(p.mysticismRequests.elder.status,'pending');
+  const p=turn(n,'elder','petition-'+stage);assert.equal(p.mysticismRequests?.elder?.status,'pending');
   const pending=develop(p,stage+1,from,'pending');assert.equal(pending.result.status,'rejected');assert.equal(pending.state,p);
   const approved=turn(p,'patron','approve-'+stage);assert.equal(approved.mysticismRequests.elder.status,'approved');
   const after=assertRetrospective(approved,develop(approved,stage+1,from),'mysticism',stage,stage+1);
@@ -1221,9 +1223,9 @@ test('WG-03 personal sacred attainment consumes an actual independent approval w
   if(stage===5)assert.deepEqual(m.manifestation,{site:'shrine',until:after.time,remaining:0});
   const again=develop(after,stage+1,from,'again');assert.equal(again.result.status,'rejected');assert.equal(again.state,after);
  }
- const {n}=fixture(2,'benediction',true),denied=turn(turn(n,'elder','petition-denied'),'patron','deny');
+ const {n,from}=fixture(2,'benediction',true),denied=turn(turn(n,'elder','petition-denied'),'patron','deny');
  assert.equal(denied.mysticismRequests.elder.status,'declined');
- const bad=develop(denied,3,'sacred-approved-2-true-away','declined');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,denied);
+ const bad=develop(denied,3,from,'declined');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,denied);
 });
 test('WG-03 divine firmament circulation and alignment leave domain recognition and finite essence intact',async()=>{
  const b=person(),laws=await sacredAndDivineLaws(),law='foundation-godhood';b.actors.elder.living.origin='divine';b.divinities={elder:{origin:'traditional'}};
