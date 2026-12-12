@@ -176,6 +176,29 @@ export function historicalDimensional(s,a,choice){
  for(let i=1;i<=2*anchors.length;i++)add(sid('anchor',i));
  return {...rest,anchors,proofs:proofNames.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,studyRequired(l,k)]))};
 }
+// A personally earned, material-backed inner world permits private
+// lattice cultivation. Its actual creation, corridor crossing and genesis
+// region formation are never supplied by retrospective attainment.
+export function developEstablishedDimensional(s,a,choice){
+ const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],r=m&&rank(m),n=choice.attainment;
+ if(!l?.refinementLaw||!live(s,a)||r<14||!only(choice,['attainment','prepareNext'])||!int(n,r,l.maxAttainment)||n!==r&&!(r===15&&n===16||r===18&&n===19)||own(choice,'prepareNext')&&choice.prepareNext!==true)throw Error('invalid established Dimensional development');
+ const i=m.inner,d=i&&s.dimensionalWorldSeeds?.[i.seed];
+ if(n>r){
+  if(!d||d.owner!==a||d.law!==m.law||!m.anchors.includes(d.anchor)||!operational(m,l,0)||m.inner.boundary?.until>s.time||s.actors[a].location!==(n===16?d.entry:d.region)||n===19&&(!i.genesis||!i.visited||!i.corridor?.used))throw Error('retrospective inner-world attainment requires existing owned interior and actual traversal');
+  const v=historicalDimensional(s,a,{attainment:n,anchors:m.anchors});
+  m.open=[...new Set([...m.open,...v.open])];for(const [k,x] of Object.entries(v.study))m.study[k]=Math.max(m.study[k]??0,x);
+  if(!ready(l,m,n))throw Error('invalid retrospective inner-world lattice');
+  if(n===16)i.boundary={until:s.time,remaining:0};else i.primordial=true;
+  m.proofs.push(proofNames[n-1]);
+ }
+ if(choice.prepareNext){
+  if(n>=l.maxAttainment)throw Error('no next Dimensional attainment');
+  const add=k=>{if(m.open.includes(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid retrospective spatial preparation');for(const dep of p.requires)add(dep);m.open.push(k);};
+  for(const [g,count] of Object.entries(latticeRequirement(l,n+1)))for(let j=1;j<=count;j++)add(sid(g,j));
+  const principle=principles[n-1];m.study[principle]=studyRequired(l,principle);
+ }
+ validateDimensional(s);return {before:r,after:n};
+}
 export function registerDimensional(s,inputs){
  for(const k of ['dimensionalLaws','dimensionalAnchors','dimensionalPockets','dimensionalRifts','dimensionalWorldSeeds','dimensionalGates'])if(own(inputs,k)){const dest=s[k]??={};for(const [key,v] of Object.entries(inputs[k])){if(!id(key)||own(dest,key))throw Error('duplicate dimensional identity');if(k==='dimensionalGates'&&own(v,'supply'))throw Error('gate supply must be earned');if(k==='dimensionalRifts'&&own(v,'severedAt'))throw Error('rift severance must be earned');dest[key]=structuredClone(v);}}
  if(own(inputs,'dimensionalEnroll')){const dest=s.dimensional??={};for(const [a,p] of Object.entries(inputs.dimensionalEnroll)){
