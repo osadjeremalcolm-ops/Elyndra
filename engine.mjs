@@ -1,6 +1,6 @@
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
 import {historicalRunic,interruptedRunicUse,interruptedRunicPreparation} from './runic.mjs';
-import {historicalDimensional} from './dimensional.mjs';
+import {historicalDimensional,developHistoricalSpatialMark} from './dimensional.mjs';
 import {historicalRift,historicalSpatialAuthority} from './dimensional-advanced.mjs';
 import {historicalGenesis,developEstablishedGenesis} from './transmutation.mjs';
 import {developHistoricalGenesisForm} from './transmutation-advanced.mjs';
@@ -12,7 +12,7 @@ import {developHistoricalEdict} from './godhood-advanced.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
-import {historicalSoul,soulMethodProven,developHistoricalSoul} from './soul.mjs';
+import {historicalSoul,soulMethodProven,developHistoricalSoul,developHistoricalSoulVessel} from './soul.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
@@ -3825,6 +3825,18 @@ function applyNpcDevelopment(before,s,plans,world){
      if(!allowed(entry,['system','stage','design'])||!record(entry.design)||Object.hasOwn(entry.design,'evolves')!==(entry.stage==='Evolved'))throw Error('invalid retrospective Genesis manifestation');
      const form=developHistoricalGenesisForm(s,id,entry.design);
      manifestations.push({id:form,system:'transmutation',stage:entry.stage});
+     continue;
+    }
+    if(record(entry)&&entry.system==='soul'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','method','design'])||!validId(entry.method)||!record(entry.design)||Object.hasOwn(entry.design,'mode')!==(entry.stage==='Evolved')||entry.stage==='Evolved'&&entry.design.mode!=='embodied')throw Error('invalid retrospective Soul vessel');
+     const method=developHistoricalSoulVessel(s,id,entry.method,entry.design);
+     manifestations.push({id:method,system:'soul',stage:entry.stage});
+     continue;
+    }
+    if(record(entry)&&entry.system==='dimensional'&&entry.kind==='spatial-mark'){
+     if(!allowed(entry,['system','stage','kind','design','foundation'])||!['Developed','Evolved'].includes(entry.stage)||!record(entry.design)||Object.hasOwn(entry,'foundation')!==(entry.stage==='Evolved')||entry.stage==='Evolved'&&!validId(entry.foundation))throw Error('invalid retrospective spatial mark');
+     const mark=developHistoricalSpatialMark(s,id,entry.design,entry.foundation);
+     manifestations.push({id:mark,system:'dimensional',stage:entry.stage,kind:entry.kind,...(entry.foundation?{application:entry.design.id}:{})});
      continue;
     }
     if(record(entry)&&entry.system==='dimensional'&&['Developed','Evolved'].includes(entry.stage)){
