@@ -133,6 +133,33 @@ export function historicalSoul(s,a,choice){
  state.authority=apexAuthority(l,state);state.coherence=choice.coherence??maxCoherence(s,a,l,state);
  return state;
 }
+// WG-03 authored personal spiritual attainment. The native foundation
+// builder supplies lawful structures and the manifestation owner verifies
+// the distinct anchor trials. Only spent presence records are authored.
+export function developHistoricalSoul(s,a,choice){
+ const m=s.souls[a],l=lawFor(s,a),old=rank(m),n=choice.stage;
+ if(!only(choice,['stage','manifestationAnchors'])||!l.refinementLaw||!int(n,Math.max(1,old),Math.min(12,soulLimit(l))))throw Error('invalid retrospective Soul development');
+ const anchors=choice.manifestationAnchors??{},forms=['projection','incarnation','split','domain'];
+ if(!rec(anchors)||Object.keys(anchors).some(k=>!forms.slice(0,3).includes(k)||forms.indexOf(k)+9<=old||forms.indexOf(k)+9>n))throw Error('invalid retrospective Soul anchors');
+ const v=historicalSoul(s,a,{stage:Math.min(n,8)});
+ m.open=[...new Set([...m.open,...v.open])];
+ for(const k of ['perception','resonance','refinement'])m[k]=Math.max(m[k],v[k]);
+ if(n>8){
+  if(!m.open.includes('veil-1')){
+   if(!anatomy['veil-1'].requires.every(k=>m.open.includes(k)))throw Error('missing retrospective Soul veil');
+   m.open.push('veil-1');
+  }
+  const d=m.manifestations??={trials:[]};
+  for(let i=Math.max(0,old-8);i<n-8;i++){
+   const form=forms[i],anchor=anchors[form],earlier=forms.slice(0,i).map(k=>d[k]?.anchor);
+   if(i<3&&(!m.open.includes(anchor)||anatomy[anchor]?.group!=='anchor'||earlier.includes(anchor)))throw Error('invalid retrospective Soul manifestation anchor');
+   d.trials.push(manifestationStages[i]);d[form]={location:s.actors[a].location,until:s.time,...(i<3?{anchor}:{})};
+  }
+ }
+ m.proofs=stages.slice(0,n);m.authority=apexAuthority(l,m);
+ validateSoul(s);
+ return {before:old,after:n};
+}
 export function registerSoul(s,inputs){if(own(inputs,'soulLaws')){const ls=s.soulLaws??={};for(const [k,l] of Object.entries(inputs.soulLaws)){if(!id(k)||own(ls,k))throw Error('duplicate soul law');validLaw(l);ls[k]=structuredClone(l);}}
  if(own(inputs,'soulEnroll')){const ss=s.souls??={};for(const [a,p] of Object.entries(inputs.soulEnroll)){const l=s.actors[a]?.living;if(!l||own(ss,a)||!only(p,['law','talent','focus'])||!own(s.soulLaws,p.law))throw Error('invalid soul enrollment');const old=grade(s,a);if(old!==undefined){if(own(p,'talent')||!own(profiles,old))throw Error('existing soul potential');}else{const t=p.talent;if(!only(t,['group','disciplines','profile'])||!id(t.group)||!Array.isArray(t.disciplines)||!t.disciplines.includes('soul')||!t.disciplines.every(id)||new Set(t.disciplines).size!==t.disciplines.length||t.profile!==undefined&&!own(profiles,t.profile))throw Error('invalid soul potential');const d=l.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(d.potential.some(g=>g.group===t.group||g.disciplines.some(x=>t.disciplines.includes(x))))throw Error('overlapping soul potential');d.potential.push({...t,profile:t.profile??draw(s)});}enrollSoulAptitudes(s,a,s.soulLaws[p.law],p.focus);ss[a]={law:p.law,proofs:[],open:[],su:0,essence:0,perception:0,resonance:0,refinement:0,coherence:100,integrity:100,consciousness:100,authority:0,assessed:false};}}
 }
