@@ -8,7 +8,7 @@ import {historicalMysticism} from './mysticism.mjs';
 import {historicalGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
-import {historicalArcane} from './arcane.mjs';
+import {historicalArcane,developHistoricalArcane,matureHistoricalArcane} from './arcane.mjs';
 import {historicalSoul,soulMethodProven} from './soul.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
@@ -3742,10 +3742,8 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.martial={before:old,after:mcRealm(m)};
    }else if(system==='arcane'){
     const m=s.arcane?.[id];
-    if(!m||!s.arcaneLaws[m.law]?.refinementLaw||!uint(input.circle)||input.circle<m.circle||Object.keys(input).some(k=>!['circle','learnedSpells'].includes(k)))throw Error('invalid retrospective Arcane development');
-    const old=m.circle,v=historicalArcane(s,id,input);
-    m.circle=v.circle;m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);m.spells=learned(m.spells,v.spells);
-    changes.arcane={before:old,after:m.circle};
+    if(!m)throw Error('invalid retrospective Arcane development');
+    changes.arcane=developHistoricalArcane(s,id,input);
    }else if(system==='soul'){
     const m=s.souls?.[id];
     if(!m||!s.soulLaws[m.law]?.refinementLaw||!uint(input.stage)||input.stage<m.proofs.length||Object.keys(input).some(k=>k!=='stage'))throw Error('invalid retrospective Soul development');
@@ -3812,6 +3810,12 @@ function applyNpcDevelopment(before,s,plans,world){
   if(p.manifestations!==undefined){
    if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
    for(const entry of p.manifestations){
+    if(record(entry)&&entry.system==='arcane'&&entry.stage==='Mature'){
+     if(!allowed(entry,['system','stage','spell','expression'])||!validId(entry.spell))throw Error('invalid retrospective Arcane maturation');
+     matureHistoricalArcane(s,id,entry.spell,entry.expression);
+     manifestations.push({id:entry.spell,system:'arcane',stage:entry.stage,expression:structuredClone(entry.expression)});
+     continue;
+    }
     if(record(entry)&&entry.system!==undefined&&entry.system!=='martial'){
      if(!allowed(entry,['system','design','stage'])||!record(entry.design))throw Error('invalid retrospective personal design');
      const system=entry.system,design=entry.design;
