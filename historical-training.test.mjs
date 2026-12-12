@@ -1026,6 +1026,46 @@ function assertRetrospective(n,o,system,old,next){
  assert.deepEqual(o.state.actors.a,n.actors.a);assert.equal(o.state.actors.elder.mana,n.actors.elder.mana);
  return o.state;
 }
+test('WG-03 Martial worldborne and primordial attainment use an actual realm and retain the adapted identity',()=>{
+ const b=person(),law='foundation-martial';Object.assign(b,martialProductionFoundation());
+ b.entities['distant-hall']={kind:'realm',name:'Distant Realm',summary:'The actual place of private cultivation.',links:[]};
+ b.entities['other-realm']={kind:'realm',name:'Other Realm',summary:'A separate realm.',links:[]};
+ b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm:22,vital:7}}}};
+ const {n,apply}=retrospectiveFixture(b,'martial-primordial');
+ for(const [label,plan] of Object.entries({absent:{realm:23},remote:{realm:24,adaptedRealm:'other-realm'},unknown:{realm:23,adaptedRealm:'not-a-realm'}})){
+  const bad=apply({native:{martial:plan}},label);assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ }
+ const after=assertRetrospective(n,apply({native:{martial:{realm:24,adaptedRealm:'distant-hall'}}}),'martial',22,24),m=after.martial.elder;
+ assert.equal(mcRealm(m),24);assert.equal(m.mc01.apex.adaptedRealm,'distant-hall');assert.deepEqual(m.mc01.apex.completed,['domain','soul','heavenly','sovereignty','worldborne','primordial']);
+ assert.equal(m.mc01.apex.field,undefined);assert.equal(m.vital,n.martial.elder.vital);assert.equal(after.actors.elder.location,n.actors.elder.location);
+ assert.ok(after.actors.elder.living.health.maxHp>n.actors.elder.living.health.maxHp);
+});
+test('WG-03 Dimensional pocket and navigation use owned storage and real known travel without moving goods or actors',()=>{
+ const b=person(),law='foundation-dimensional';b.dimensionalLaws=spatialLifeFoundation().dimensionalLaws;
+ b.dimensionalEnroll={elder:{law,talent:{group:'spatial',disciplines:['dimensional'],profile:'B'}}};
+ b.dimensionalAnchors={};
+ for(const [id,loc] of [['west','distant-hall'],['east','far-hall']]){
+  b.entities[id]={kind:'site',name:id,summary:'Known spatial landmark',links:[]};
+  b.facts['fact-'+id]={entityId:id,text:'Known anchor.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-'+id);
+  b.dimensionalAnchors[id]={law,location:loc,fact:'fact-'+id};
+ }
+ b.entities.pocket={kind:'site',name:'Personal pocket',summary:'Empty personal storage',links:[]};
+ b.dimensionalPockets={pocket:{owner:'elder',law}};b.stocks={pocket:{}};
+ b.targets={road1:{location:'distant-hall',progress:0,travel:{to:'middle-hall',cost:0,seconds:10,requires:[],knowledge:'fact-west'}},road2:{location:'middle-hall',progress:0,travel:{to:'far-hall',cost:0,seconds:10,requires:[],knowledge:'fact-east'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{dimensional:{attainment:7,anchors:['west','east'],sru:12,strain:5,integrity:25}}}};
+ const {n,apply}=retrospectiveFixture(b,'spatial-pocket');
+ const pocket={id:'pocket',anchor:'west'},navigation={subject:'west',other:'east',routes:['road1','road2']};
+ const after=assertRetrospective(n,apply({native:{dimensional:{attainment:9,pocket,navigation}}}),'dimensional',7,9),m=after.dimensional.elder;
+ assert.equal(m.pocket,'pocket');assert.equal(m.proofs.at(-1),'navigation');assert.equal(m.boundary,undefined);assert.equal(m.pocketAperture,undefined);
+ for(const k of ['sru','strain','integrity','anchors'])assert.deepEqual(m[k],n.dimensional.elder[k]);
+ for(const k of ['goods','targets','dimensionalPockets'])assert.deepEqual(after[k],n[k]);
+ assert.equal(after.actors.elder.location,n.actors.elder.location);
+ for(const [label,plan] of Object.entries({wrongOwner:{attainment:8,pocket:{id:'unknown',anchor:'west'}},remote:{attainment:8,pocket:{id:'pocket',anchor:'east'}},noRoute:{attainment:9,pocket},broken:{attainment:9,pocket,navigation:{...navigation,routes:['road2','road1']}},rift:{attainment:10,pocket,navigation}})){
+  const bad=apply({native:{dimensional:plan}},label);assert.equal(bad.result.status,'rejected',label);assert.equal(bad.state,n);
+ }
+ const bad=apply({native:{dimensional:{attainment:8,pocket}},manifestations:[{system:'dimensional',stage:'Developed',design:{name:'Fold',appearance:'A silver line',method:'original-spatial-00000000000000000000000000000000',mode:'mobile'}}]},'unproved');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
 test('WG-03 Martial sovereignty retains personal apex anatomy and finite reserve without raising a domain',()=>{
  const b=person(),law='foundation-martial';Object.assign(b,martialProductionFoundation());
  b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
