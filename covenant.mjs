@@ -121,8 +121,8 @@ export function historicalCovenant(s,a,choice,world){
 // Personal nexus study remains possible throughout a practitioner's life,
  // including when the next proof depends on another spirit's own choice.
 export function prepareHistoricalCovenant(s,a,choice,from){
- const m=mFor(s,a),l=lawFor(s,a),r=grade(m),n=choice.grade,advancing=r===4&&n===5;
- if(!l.refinementLaw||r<1||!only(choice,['grade','prepareNext','positions','completedPact'])||n!==r&&!advancing||own(choice,'completedPact')!==advancing||own(choice,'prepareNext')&&choice.prepareNext!==true||own(choice,'positions')&&(!unique(choice.positions)||!choice.positions.length||choice.positions.length>Object.keys(l.positions).length))throw Error('invalid retrospective Covenant preparation');
+ const m=mFor(s,a),l=lawFor(s,a),r=grade(m),n=choice.grade,advancing=r===4&&n===5,integrating=r===9&&n===10;
+ if(!l.refinementLaw||r<1||!only(choice,['grade','prepareNext','positions','completedPact','integratedPact'])||n!==r&&!advancing&&!integrating||own(choice,'completedPact')!==advancing||own(choice,'integratedPact')!==integrating||own(choice,'prepareNext')&&choice.prepareNext!==true||own(choice,'positions')&&(!unique(choice.positions)||!choice.positions.length||choice.positions.length>Object.keys(l.positions).length))throw Error('invalid retrospective Covenant preparation');
  const add=k=>{if(m.open.includes(k))return;const p=l.positions[k];if(!p||p.minimum>r)throw Error('invalid retrospective Covenant position');for(const dep of p.requires)add(dep);m.open.push(k);};
  for(const k of choice.positions??[])add(k);
  if(advancing){
@@ -134,6 +134,17 @@ export function prepareHistoricalCovenant(s,a,choice,from){
   m.study[principles[3]]=studyRequired(l,principles[3]);
   if(!ready(l,m,5))throw Error('invalid retrospective harmony anatomy');
   c.channeled=true;m.harmony=choice.completedPact;m.proofs.push(proofs[4]);
+ }
+ if(integrating){
+  // The spirit's independently attained aspect is already real. The
+  // practitioner may consolidate that cooperation after the pact closes,
+  // without creating the aspect, renewing the pact or using the spirit.
+  const k=choice.integratedPact,p=s.covenantPacts?.[k],c=p?.state,peer=p&&mFor(s,p.spirit);
+  if(!id(k)||!p||p.law!==m.law||p.initiator!==a||!live(s,a)||!live(s,p.spirit)||!attuned(s,a,p.spirit)||!known(s,a,p.fact)||!known(s,p.spirit,p.fact)||peer?.aspect?.pact!==k||c?.status!=='closed'||!c.channeled||!c.embodimentUsed||!termsDone(p,c)||!Number.isSafeInteger(from)||!int(c.until,from+1,s.time))throw Error('retrospective transformation requires an independently transformed spirit and completed pact');
+  for(const [group,count] of Object.entries({chamber:6,node:48,link:48}))for(let i=1;i<=count;i++)add(group+'-'+i);
+  m.study[principles[8]]=studyRequired(l,principles[8]);
+  if(!ready(l,m,10))throw Error('invalid retrospective transformation anatomy');
+  m.transformation=k;m.proofs.push(proofs[9]);
  }
  if(choice.prepareNext){
   if(n>=l.maxGrade)throw Error('no next Covenant grade');

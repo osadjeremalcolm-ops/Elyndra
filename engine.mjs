@@ -3810,7 +3810,7 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.transmutation={before:old,after:m.proofs.length};
    }else if(system==='covenant'){
     const m=s.covenant?.[id],l=s.covenantLaws?.[m?.law],old=m?.proofs.length;
-    if(m&&(input.grade===old||old===4&&input.grade===5)){changes.covenant=prepareHistoricalCovenant(s,id,input,anchor.time);continue;}
+    if(m&&(input.grade===old||old===4&&input.grade===5||old===9&&input.grade===10)){changes.covenant=prepareHistoricalCovenant(s,id,input,anchor.time);continue;}
     // Personal attunement may follow an already established communion.
     // Never create a spirit's assent, a paid pact or a live permission.
     if(!l?.refinementLaw||!allowed(input,['grade','spirit'])||!uint(input.grade)||input.grade<old||input.grade>3||old<2&&input.grade>=2||m.perceived&&input.spirit!==undefined&&input.spirit!==m.perceived)throw Error('invalid retrospective Covenant development');

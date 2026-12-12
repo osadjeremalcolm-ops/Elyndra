@@ -1,3 +1,7 @@
+## 12 December — WG-03 independent ambitions and cooperative transformation
+
+Exact previous 677e786 passed 290/290 focused tests, no failures, skips or cancellations (48976650690). Retain independent vocation and ambition changes through the existing character owners. Add grade-9→10 Covenant personal consolidation only after a genuinely independently transformed spirit and an actually paid, closed reciprocal pact from the elapsed interval. No new assent, altered spirit state or fabricated network. Other external cooperative work stays with its existing actual-action owners. Focused regression requested; no Ren save or main merge.
+
 ## 12 December — WG-03 shared registration repaired; direct nine-path and expression regressions
 
 The helper shadowing regression in d9a526f was corrected at 3d9dfe9 (265/265 focused tests, run 48916001588). Add dedicated tests for Runic, Genesis, Covenant, Mysticism, and Godhood, with existing finite reserves and permissions preserved. Arcane and personal Runic designs use existing native designers and historical mastery; remaining method designers may register foundations only when their actual source and consent conditions are satisfied. Current applications, cooperative permission, active phenomena and external proofs remain native live actions. No Ren save changes.
