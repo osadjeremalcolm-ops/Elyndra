@@ -1600,7 +1600,7 @@ test('a personally forged conditional move law pays to protect actual regional t
 
 
 test('personal Arcane Confluence and Lattice Domain retain separate funded architecture and actual member proofs',async()=>{
- const {advancedConfig,prepareAdvanced,applyAdvanced,advancedUse,recordAdvancedUse,validateAdvancedState,validateAdvancedTarget,advancedView}=await import('./arcane-advanced.mjs');
+ const {advancedConfig,prepareAdvanced,applyAdvanced,advancedUse,recordAdvancedUse,validateAdvancedState,validateAdvancedTarget,advancedView,evolveHistoricalAdvanced}=await import('./arcane-advanced.mjs');
  const one='original-spell-one',two='original-spell-two',other='original-spell-other',child='original-spell-child';
  const l={refinementLaw:{},advanced:advancedConfig(),principles:{fire:{kind:'essence'},wind:{kind:'essence'},light:{kind:'essence'},water:{kind:'essence'}}};
  const formula=(id,components,applications,extra={})=>({law:'ac',manual:'fact-'+id,components,applications,complexity:16,mu:7,...extra});
@@ -1639,6 +1639,20 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
  s.time=d.release.until;s.actors.a.location='yard';
  const transform={...target('evolve-release',child,{mode:'mantle',evolves:one}),seconds:8};
  validateAdvancedTarget(s,l,transform);assert.equal(prepare(transform).cost,l.advanced.releaseCost+7+l.advanced.integrationCost);
+ {
+  const dormant=structuredClone(s),prior=structuredClone(s),native=dormant.arcane.a;
+  evolveHistoricalAdvanced(dormant,'a',l,native,transform,metrics);validateAdvancedState(dormant,'a',l,native,metrics);
+  assert.equal(native.advanced.personalReleases[child].mode,'mantle');assert.deepEqual(native.advanced.personalReleases[child].applications,[two]);assert.deepEqual(native.advanced.personalReleases[child].witnessed,[child,two]);
+  const v=prior.arcane.a.advanced.release;assert.deepEqual(native.advanced.release,{spell:v.spell,location:v.location,until:v.until});
+  for(const k of ['actors','time','world','targets','rng'])assert.deepEqual(dormant[k],prior[k]);
+  assert.throws(()=>evolveHistoricalAdvanced(dormant,'a',l,native,transform,metrics),/re-expression/);
+  const active=structuredClone(s);active.time--;assert.throws(()=>evolveHistoricalAdvanced(active,'a',l,active.arcane.a,transform,metrics),/re-expression/);
+  const latticeEvolution={...target('evolve-domain',one,{mode:'lattice',secondary:child}),seconds:8};
+  const domainState=structuredClone(s);domainState.time=Math.max(domainState.time,domainState.arcane.a.advanced.domain.until);
+  const domainNative=domainState.arcane.a;const original=structuredClone(domainNative.advanced.personalDomains[one]);
+  evolveHistoricalAdvanced(domainState,'a',l,domainNative,latticeEvolution,metrics);validateAdvancedState(domainState,'a',l,domainNative,metrics);
+  assert.equal(domainNative.advanced.personalDomains[one].secondary,child);assert.ok(domainNative.advanced.personalDomains[one].applications.includes(two));assert.deepEqual(domainNative.advanced.personalDomains[one].witnessed,original.witnessed);
+ }
  applyAdvanced(s,'a',l,m,transform);assert.equal(d.personalReleases[child].mode,'mantle');assert.equal(d.personalReleases[child].evolves,one);assert.deepEqual(d.personalReleases[child].applications,[two]);assert.deepEqual(d.personalReleases[child].witnessed,[child,two]);
  assert.equal(cast(two,'move','release').personalRelease,child);validateAdvancedState(s,'a',l,m,metrics);
  const invalid=structuredClone(s);invalid.arcane.a.advanced.personalDomains[one].applications.push(other);assert.throws(()=>validateAdvancedState(invalid,'a',l,invalid.arcane.a,metrics),/invalid personal Domain/);
