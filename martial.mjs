@@ -55,6 +55,7 @@ export function martialAttainedHealth(s,a){
  return gain;
 }
 export function initializeHistoricalMartialHealth(s,a){
+ if(!s.martial?.[a])return;
  const gain=martialAttainedHealth(s,a),h=s.actors[a].living.health;
  if(!Number.isSafeInteger(h.maxHp+gain))throw Error('invalid historical Martial health');
  if(gain)s.actors[a].living=advanceHealth(s.actors[a].living,h.maxHp+gain,s);

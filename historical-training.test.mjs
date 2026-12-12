@@ -1,3 +1,5 @@
+import {spatialLifeFoundation} from './world-native-spatial-life.mjs';
+import {soulFoundation} from './world-native-integration.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -920,7 +922,7 @@ test('historical primordial Genesis proof preserves independent scopes without c
 
 test('WG-03 established off-screen NPC can attain a lawful new Martial realm without historical session replay',()=>{
  const s=setup(true),b=person(),law='foundation-martial';b.actors.elder.location='distant-hall';
- b.martialLaws=martialProductionFoundation().martialLaws;b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ Object.assign(b,martialProductionFoundation());b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
  b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm:6,vital:7}}}};
  let o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);let n=o.state;
  const definition=(id,from,native)=>({facts:{[id]:{entityId:'person-elder',text:'Independent training in the distant hall.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact:id,...(from?{from,native}:{})}}});
@@ -957,4 +959,25 @@ test('WG-03 Arcane authoring retains existing repertoire and rejects unsupported
  }
  const old=n,o2=resolve(n,request(n,def('fact-arcane-growth','arcane-away',{arcane:{circle:2,learnedSpells:['thread']}}),'arcane-growth'),'gm');
  assert.equal(o2.result.status,'committed',o2.result.detail);n=o2.state;validate(n);assert.equal(n.arcane.elder.circle,2);assert.ok(n.arcane.elder.spells.lance.proven&&n.arcane.elder.spells.thread.proven);assert.equal(n.actors.elder.mana,old.actors.elder.mana);assert.equal(n.time,old.time);
+});
+
+
+test('WG-03 Soul and Dimensional growth retains personal conditions, resources and pre-existing study in one authored interval',()=>{
+ const s=setup(true),b=person();b.actors.elder.location='distant-hall';
+ for(const part of soulFoundation())Object.assign(b,part);
+ b.dimensionalLaws=spatialLifeFoundation().dimensionalLaws;
+ b.soulEnroll={elder:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}};
+ b.dimensionalEnroll={elder:{law:'foundation-dimensional',talent:{group:'dimensional',disciplines:['dimensional'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{soul:{stage:1,su:4,essence:0,coherence:55,integrity:80,consciousness:80},dimensional:{attainment:1,sru:3,strain:5,integrity:25}}}};
+ let o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);let n=o.state;
+ const def=(fact,from,native)=>({facts:{[fact]:{entityId:'person-elder',text:'Private cultivation and spatial studies during absence.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,...(from?{from,native}:{})}}});
+ o=resolve(n,request(n,def('fact-away'),'soul-away'),'gm');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ o=resolve(n,{requestId:'soul-time',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ const old=n,q=request(n,def('fact-soul-growth','soul-away',{soul:{stage:2},dimensional:{attainment:2}}),'soul-growth');
+ o=resolve(n,q,'gm');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;validate(n);
+ assert.equal(n.souls.elder.proofs.length,2);assert.equal(n.dimensional.elder.proofs.length,2);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(n.souls.elder[k],old.souls.elder[k],k);
+ for(const k of ['sru','strain','integrity'])assert.equal(n.dimensional.elder[k],old.dimensional.elder[k],k);
+ assert.equal(n.time,old.time);assert.equal(n.rng,old.rng);assert.equal(o.result.world.npcDevelopment.elder.seconds,3600);
+ assert.deepEqual(o.result.world.npcDevelopment.elder.systems,{soul:{before:1,after:2},dimensional:{before:1,after:2}});
 });

@@ -3703,7 +3703,7 @@ export function initializeGenesisHistoricalAttainment(s,plan){
 // WG-03: the GM authors off-screen development, not synthetic live receipts.
 // A narrative registration serves as the elapsed-world-time anchor; no new
 // clock, save schema, scheduler, rank ladder or mutable historical events.
-function applyNpcDevelopment(before,s,plans,world,requestId){
+function applyNpcDevelopment(before,s,plans,world){
  if(!record(plans)||!Object.keys(plans).length||Object.keys(plans).length>10||s.embodiedAscension!==true)throw Error('invalid NPC development');
  const records={},add=(a,b)=>[...new Set([...a,...b])],numbers=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=Math.max(n[k]??0,v);return n;};
  const learned=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]={...v,...n[k],practice:Math.max(n[k]?.practice??0,v.practice),proven:!!(n[k]?.proven||v.proven)};return n;};
@@ -3789,7 +3789,7 @@ function resolveGM(s,q,principal,reject,unpublished=false){
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
    const {npcDevelopment,...inputs}=q.inputs;
    if(unpublished||Object.keys(inputs).some(k=>!['facts','entities'].includes(k)))throw Error('invalid NPC development registration');
-   world=applyRegistration(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world,q.requestId);
+   world=applyRegistration(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world);
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
    const {historicalTraining,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));world=applyRegistration(n,inputs);validate(n);
    const trained=applyHistoricalTraining(existingActors,n,historicalTraining,world,principal);n=trained.state;world.historicalTraining=trained.records;
