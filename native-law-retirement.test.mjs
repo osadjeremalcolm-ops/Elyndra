@@ -42,6 +42,11 @@ test('obsolete and hybrid laws cannot enter a current campaign, even unused',()=
 test('public genesis rejects explicit superseded progression mode',()=>{
  for(const f of [createStartingWorld,prepareStartingWorld])assert.throws(()=>f({campaignId:'native-retired',progressionDifficulty:'standard'}),/legacy-native-law/);
 });
+test('abundant-era Runic instruction and sponsorship retain native effort duration',()=>{
+ const s=prepareStartingWorld({campaignId:'native-abundant',seed:489137,worldRegion:'asteria',era:'enlightenment'}).state;validate(s);assert.equal(currentRulesReason(s),null);
+ for(const t of Object.values(s.targets))if(t.runic?.kind==='study-glyph'&&t.runic.effort!==undefined)assert.ok(t.runic.seconds>=30*t.runic.effort);
+ assert.equal(s.targets['valedorn-patron-runic-training'].runic.effort,8);
+});
 test('default continental staged and direct genesis are current',()=>{
  const staged=prepareStartingWorld({campaignId:'native-staged',seed:1,worldRegion:'valedorn'}).state;
  const direct=createStartingWorld({campaignId:'native-direct',seed:1,playerName:'Test',region:'valedorn',playerAge:18});
