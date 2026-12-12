@@ -75,6 +75,25 @@ function undyingReady(initial){let s=recharge(trueReady(initial));for(const k of
 function sovereignReady(initial){let s=recharge(undyingReady(initial));if(!sv(s).manifestations.domain.active){for(const k of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){const form={'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[k];if(!sv(s).manifestations[form].active)s=step(s,k);}}return step(step(s,'prove-sovereignty'),'sovereign-soul');}
 function worldReady(initial){let s=sovereignReady(initial);s=step(s,'refillEssence');return step(step(s,'bind-world'),'world-soul');}
 function astralReady(initial){let s=step(worldReady(initial),'route','move');s=recharge(s,'astralFill',200);return step(step(s,'trace-astral'),'astral-soul');}
+test('WG-03 Soul apex requires genuine realm identity and lawful prior world before astral unification',()=>{
+ let s=apexReady();s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;validate(s);
+ const before=structuredClone(s);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:16,world:'astral'}),/actual realm/);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:17,world:'yard',astralFact:'fact-world'}),/distinct realm/);
+ const injured=structuredClone(s);injured.souls.a.integrity=80;
+ assert.throws(()=>developHistoricalSoul(injured,'a',{stage:13}),/intact identity/);
+ developHistoricalSoul(s,'a',{stage:16,world:'yard'});validate(s);
+ assert.equal(rank(s),16);assert.equal(s.souls.a.apex.anchor,'yard');assert.equal(s.souls.a.apex.world,'yard');assert.equal(s.souls.a.apex.survival,undefined);
+ assert.deepEqual(s.souls.a.manifestations,before.souls.a.manifestations);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(s.souls.a[k],before.souls.a[k]);
+ for(const k of ['time','rng','history','targets','revision','actors','lifecycles'])assert.deepEqual(s[k],before[k]);
+ s=step(s,'route','move');const arrived=structuredClone(s);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:18,astralFact:'unknown'}),/known distinct realm/);
+ developHistoricalSoul(s,'a',{stage:18,astralFact:'fact-world'});validate(s);
+ assert.equal(rank(s),18);assert.equal(s.souls.a.open.length,268);assert.deepEqual(s.souls.a.apex.astral,{origin:'astral',fact:'fact-world'});assert.equal(s.souls.a.apex.survival,undefined);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(s.souls.a[k],arrived.souls.a[k]);
+ for(const k of ['time','rng','history','targets','revision','actors','lifecycles'])assert.deepEqual(s[k],arrived[k]);
+});
 test('contextual True Soul transformation consolidates earned apex evidence with actual native expenditure',()=>{
  let s=apexReady();for(const k of ['channel-13','node-49','anchor-49','veil-2'])s=step(s,k);
  const candidate=state=>nativeProgressionOptions(state,'a','player').find(x=>x.kind==='true-soul');
