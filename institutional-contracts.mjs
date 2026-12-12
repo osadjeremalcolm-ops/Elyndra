@@ -73,7 +73,7 @@ export function prepareContract(s,a,t,q,p){
  if(p.kind==='open-institutional-contract'){
   if(!treasury(s,p.org,actor)||!a.knowledge.includes(p.knowledge)||c||s.time+action.seconds>=p.closesAt)return {reason:'contract-unavailable'};
   if(Object.entries(p.entries).some(([org,x])=>s.organisations[org].objectives[x.objective].progress!==0||Object.values(s.politics?.contracts??{}).some(c=>c.entries[org]?.objective===x.objective)||responses.some(kind=>own(s.targets,targetId(key,org,kind)))))return {reason:'contract-objective'};
-  if(s.economy.balances[p.org]<p.reward)return {reason:'funds'};
+  if(s.economy.balances[p.org]-(s.economy.currencyUnit==='copper'?(s.organisations[p.org].livelihood?.coinReserve??0):0)<p.reward)return {reason:'funds'};
  }else{
   if(!c||!a.knowledge.includes(c.knowledge)||own(s.organisations[c.issuer].members,actor))return {reason:'contract-unavailable'};
   if(p.kind==='enter-institutional-contract'){

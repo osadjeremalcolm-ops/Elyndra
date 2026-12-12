@@ -27,7 +27,7 @@ export function regionalMarketBatch(h){
   b.targets[buy]={location,progress:0,goods:{...base,kind:'buy',vendor:source,price:x.buy,market:{stockTarget:24,minPercent:50,maxPercent:200,location},tradeStudy:{profession:'commerce',skill:'accounting',challenge:30}}};
   b.targets[sell]={location:x.to+'-capital',progress:0,goods:{...base,kind:'sell',vendor:dest,price:x.sell,market:{stockTarget:2,minPercent:100,maxPercent:200,location:x.to+'-capital'},tradeStudy:{profession:'commerce',skill:'accounting',challenge:40}}};
   person(b,{id:actor,name:x.merchant,location,age:32,story:x.merchant+' is an independent travelling merchant who knows the published '+x.name+' quotations.',traits:x.traits,job:career('commerce',['accounting'],9,8),org:source,share:[info]});
-  b.actors[actor].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:info,[sell]:info},commerce:[{buy,sell,margin:2}]};
+  b.actors[actor].agency.livelihood={coinReserve:2,stock:{},opportunities:{[buy]:info,[sell]:info},commerce:[{buy,sell,margin:1}]};
   b.targets['read-'+x.id]={location,progress:0,social:{npc:actor,kind:'request-knowledge',topic:info,seconds:300}};
   for(const region of [x.from,x.to])b.targets['notice-'+x.id+'-'+region]={location:region+'-capital',progress:0,context:{publicNotice:true,description:'Read the posted '+x.name+' trade quotation',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
  }
