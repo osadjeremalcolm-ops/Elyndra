@@ -1136,7 +1136,7 @@ function workshopNativeQuote(recipe,p){
  return recipe?.creation?.native?.some(n=>n.application)?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:{};
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
  const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
  const recipe=x.state.goods.recipes[x.id];
@@ -1153,7 +1153,7 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
 }
 
 export function inspectOriginalManuscript(s,actorId,principal,design,materials){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
  const x=originalManuscriptPlan(s,actorId,design);if(!x)return {ready:false,reason:'manuscript-design-capability'};
  const inputs={manuscriptDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
@@ -3041,6 +3041,14 @@ function registeredNpcNativeAction(s,a,intent,t){
  }
  return false;
 }
+// Deliberate GM-portrayed invention uses the same paid workshop and
+// provenance owners as ordinary creation. It is not historical stock.
+function npcWorkshopDesign(q){
+ const x=q.inputs;if(q.intent!=='craft'||!record(x)||Object.keys(x).some(k=>!['physicalDesign','manuscriptDesign','reproduceDesign','materials'].includes(k)))return null;
+ const choices=[['physicalDesign',validPhysicalDesign,originalPhysicalPlan],['manuscriptDesign',validManuscriptDesign,originalManuscriptPlan],['reproduceDesign',validReproduction,reproductionPlan]].filter(([k])=>Object.hasOwn(x,k));
+ if(choices.length!==1||!choices[0][1](x[choices[0][0]])||Object.hasOwn(x,'materials')&&!validDesignMaterials(x.materials))return null;
+ return [choices[0][2],x[choices[0][0]]];
+}
 function contextualInstitution(s,q,principal){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
@@ -3048,6 +3056,8 @@ function contextualInstitution(s,q,principal){
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmPersonalBladeDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
  if(nativeNpcDesign(q)||nativeApplicationPlanner(q))return 'native-development';
+ if(npcWorkshopDesign(q))return 'native-development';
+ if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
@@ -3117,6 +3127,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(q.inputs?.techniqueDesign){const x=originalTechniquePlan(s,q.actorId,q.inputs.techniqueDesign);if(!x||x.targetId!==q.targetId)return reject('technique-design-capability');creationState=x.state;}
   const design=nativeNpcDesign(q);
   if(design){const x=design[0](s,q.actorId,design[1]);if(!x||x.targetId!==q.targetId)return reject('personal-method-capability');creationState=x.state;}
+  const workshop=npcWorkshopDesign(q);
+  if(workshop){const x=workshop[0](s,q.actorId,workshop[1]);if(!x||x.targetId!==q.targetId)return reject('workshop-design-capability');creationState=x.state;}
   const application=nativeApplicationPlanner(q);
   planned=application?application(s,q,principal):planAction(creationState??s,q,principal);if(planned.reason)return reject(planned.reason);
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');

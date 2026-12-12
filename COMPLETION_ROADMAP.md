@@ -1,3 +1,7 @@
+## 12 December — WG-03 paid independent NPC creation
+
+Exact 46ab39a passed 291/291 focused tests (48977143048), including genuine independent Covenant transformation. Extend existing direct GM native action route to registered local creation and original physical/manuscript design and reproduction. All physical outputs, native contributions, other makers' actual material provenance, finite stock and paid actions remain with the ordinary workshop owner. Add a direct GM independent inventor and actual contributor trade regression; no new creation framework, autonomous rule change, campaign edits or merge.
+
 ## 12 December — WG-03 independent ambitions and cooperative transformation
 
 Exact previous 677e786 passed 290/290 focused tests, no failures, skips or cancellations (48976650690). Retain independent vocation and ambition changes through the existing character owners. Add grade-9→10 Covenant personal consolidation only after a genuinely independently transformed spirit and an actually paid, closed reciprocal pact from the elapsed interval. No new assent, altered spirit state or fabricated network. Other external cooperative work stays with its existing actual-action owners. Focused regression requested; no Ren save or main merge.
