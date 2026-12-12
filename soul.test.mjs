@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateSoulLaw,transformations,soulGroups,soulStructures} from './soul.mjs';
+import {candidateSoulLaw,transformations,soulGroups,soulStructures,developHistoricalSoul} from './soul.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode,decodeCurrent} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
@@ -49,6 +49,16 @@ function incarnated(advanced=true,initial){let s=projected(advanced,initial);s=s
 function multiple(advanced=true,initial){let s=incarnated(advanced,initial);s=step(s,'split-soul');return step(s,'multiplicity');}
 function domain(advanced=true,initial){let s=multiple(advanced,initial);s=fill(s);s=step(s,'raise-soul-domain');return step(s,'dominion');}
 test('Soul Projection requires a formed veil and successful paid manifestation before proof',()=>{let s=higherReady();reject(s,'projection');reject(s,'project-soul');s=step(s,'veil-1');const v=sv(s).su;s=step(s,'project-soul');assert.equal(sv(s).su,v-6);assert.equal(rank(s),8);reject(s,'use-projection','soul-capability','attempt');s=step(s,'projection');assert.equal(rank(s),9);assert.equal(sv(s).essence,48);const r=act(s,'use-projection','attempt');assert.equal(r.result.soulUse.suDelta,-3);assert.equal(r.result.success,true);});
+test('WG-03 retrospective Soul transformation retains an independently paid presence trial',()=>{
+ let s=higherReady(2,setup('F',false,2,null,true));s=step(step(s,'veil-1'),'project-soul');
+ const before=structuredClone(s),projection=structuredClone(s.souls.a.manifestations.projection);
+ assert.equal(rank(s),8);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:9,manifestationAnchors:{projection:'anchor-2'}}),/conflicting/);
+ developHistoricalSoul(s,'a',{stage:9});validate(s);
+ assert.equal(rank(s),9);assert.deepEqual(s.souls.a.manifestations.trials,['projection']);assert.deepEqual(s.souls.a.manifestations.projection,projection);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(s.souls.a[k],before.souls.a[k]);
+ for(const k of ['actors','time','rng','history','targets','revision'])assert.deepEqual(s[k],before[k]);
+});
 test('Incarnation and Multiplicity need simultaneous local distinct anchored presences',()=>{let s=projected();reject(s,'split-soul');const n=structuredClone(s);n.targets['incarnate-soul'].soul.subject='anchor-1';reject(n,'incarnate-soul');s=step(s,'incarnate-soul');s=step(s,'incarnation');assert.equal(rank(s),10);const dup=structuredClone(s);dup.targets['split-soul'].soul.subject='anchor-2';reject(dup,'split-soul');s=step(s,'split-soul');s=step(s,'multiplicity');assert.equal(rank(s),11);assert.equal(Object.keys(s.actors).length,1);assert.equal(sv(s).manifestations.split.anchor,'anchor-3');});
 test('Dominion requires multiple presences and grants bounded authority only within the active domain',()=>{let s=multiple();reject(s,'dominion');s=step(fill(s),'raise-soul-domain');s=step(s,'dominion');assert.equal(rank(s),12);assert.equal(sv(s).authority,4);assert.equal(sv(s).transformation.next,'True Soul');s.targets['use-domain'].context.dc=30;const r=act(s,'use-domain','attempt');assert.equal(r.result.success,true);assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+4);});
 test('manifestation access expires, requires original location and lasts through action',()=>{const s=domain(),n=structuredClone(s);n.time=n.souls.a.manifestations.domain.until;reject(n,'use-domain','soul-presence-inactive','attempt');const other=structuredClone(s);other.actors.a.location='elsewhere';other.targets['use-domain'].location='elsewhere';reject(other,'use-domain','soul-presence-inactive','attempt');const long=structuredClone(s);long.targets['use-domain'].context.seconds=31;reject(long,'use-domain','soul-presence-inactive','attempt');reject(s,'raise-soul-domain','soul-presence-active');});
