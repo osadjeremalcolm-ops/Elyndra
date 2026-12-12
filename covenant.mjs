@@ -129,7 +129,7 @@ export function prepareHistoricalCovenant(s,a,choice,from){
   // Only actual, mutually paid, closed agreements from the elapsed
   // interval support personal harmony. Never make a new active channel.
   const pact=s.covenantPacts?.[choice.completedPact],c=pact?.state;
-  if(!pact||pact.law!==m.law||pact.initiator!==a||!attuned(s,a,pact.spirit)||!known(s,a,pact.fact)||!known(s,pact.spirit,pact.fact)||c?.status!=='closed'||c.channeled||!termsDone(pact,c)||!int(c.until,from,s.time))throw Error('retrospective harmony requires a completed paid pact');
+  if(!pact||pact.law!==m.law||pact.initiator!==a||!attuned(s,a,pact.spirit)||!known(s,a,pact.fact)||!known(s,pact.spirit,pact.fact)||c?.status!=='closed'||c.channeled||!termsDone(pact,c)||!Number.isSafeInteger(from)||!int(c.until,from+1,s.time))throw Error('retrospective harmony requires a completed paid pact');
   for(const [group,count] of Object.entries(nexusRequirement(l,5)))for(let i=1;i<=count;i++)add(group+'-'+i);
   m.study[principles[3]]=studyRequired(l,principles[3]);
   if(!ready(l,m,5))throw Error('invalid retrospective harmony anatomy');
