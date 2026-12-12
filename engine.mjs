@@ -3727,11 +3727,11 @@ function applyNpcDevelopment(before,s,plans,world){
    if(!record(input))throw Error('invalid retrospective native plan');
    if(system==='martial'){
     const m=s.martial?.[id],l=s.martialLaws?.[m?.law];
-    // The constructor builds lawful conventional anatomy. Late worldborne
-    // proofs, personal-expression evolution and inherited architecture
-    // remain in their own actual application owners.
-    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<mcRealm(m)||input.realm>22||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven))throw Error('invalid retrospective Martial development');
-    const v=historicalMC01(s,id,input),old=mcRealm(m);
+    // Worldborne adaptation must be to the NPC's actual registered realm;
+    // a previously earned adaptation is permanent and cannot be swapped.
+    const old=m?mcRealm(m):0,adapted=m?.mc01?.apex?.adaptedRealm;
+    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<old||input.realm>24||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques','adaptedRealm'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven)||input.realm<23&&input.adaptedRealm!==undefined||input.realm>=23&&(adapted?input.adaptedRealm!==undefined&&input.adaptedRealm!==adapted:input.adaptedRealm!==a.location||s.world.entities[a.location]?.kind!=='realm'))throw Error('invalid retrospective Martial development');
+    const v=historicalMC01(s,id,{...input,...(adapted?{adaptedRealm:adapted}:{})});
     m.training=numbers(m.training,v.training);m.proofs=add(m.proofs,v.proofs);m.awake=m.awake||v.awake;m.open=add(m.open,v.open);
     m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers),...(v.mc01.apex?{apex:{...m.mc01.apex,...v.mc01.apex}}:{})};
     if(v.depth)m.depth={...m.depth,sea:!!(m.depth?.sea||v.depth.sea),refined:numbers(m.depth?.refined??{},v.depth.refined),techniques:learned(m.depth?.techniques??{},v.depth.techniques)};
