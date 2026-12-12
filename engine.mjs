@@ -269,9 +269,21 @@ export function fixture(id='disposable') {
 export function currentFixture(id='disposable'){return {...fixture(id),embodiedAscension:true};}
 // The live boundary accepts only current native laws, even if a legacy law
 // is registered but not yet used. Never upgrade an existing save in place.
-const nativeLawRegistries=['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'];
+// The grouped model and native progression requirements are current rules,
+// not an optional difficulty. A flag alone must not admit a hybrid law.
+const currentNativeProgression={
+ martialLaws:l=>Array.isArray(l.mc01?.refinementMinima),
+ arcaneLaws:l=>l.mastery>=720,
+ soulLaws:l=>Array.isArray(l.foundationAnatomy),
+ runicLaws:l=>l.mastery>=960,
+ dimensionalLaws:l=>!!l.studyRequirements&&Array.isArray(l.latticeRequirements),
+ transmutationLaws:l=>!!l.studyRequirements&&Array.isArray(l.foundationMatrix),
+ covenantLaws:l=>!!l.studyRequirements&&Array.isArray(l.foundationNexus),
+ mysticismLaws:l=>Array.isArray(l.liturgyRequirements)&&Array.isArray(l.breakthroughChargePercent),
+ divineFirmamentLaws:l=>Array.isArray(l.alignmentRequirements)&&Array.isArray(l.openingMultipliers)
+};
 function retiredNativeLaw(definitions){
- return nativeLawRegistries.some(key=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1||l.groupedAptitude!==true));
+ return Object.entries(currentNativeProgression).some(([key,current])=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1||l.groupedAptitude!==true||!current(l)));
 }
 export function currentRulesReason(s){
  if(s?.embodiedAscension!==true)return 'legacy-embodiment';
