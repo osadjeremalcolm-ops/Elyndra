@@ -6,7 +6,7 @@ import {historicalGenesis,developEstablishedGenesis} from './transmutation.mjs';
 import {developHistoricalGenesisForm} from './transmutation-advanced.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
 import {historicalCovenant,prepareHistoricalCovenant} from './covenant.mjs';
-import {historicalMysticism} from './mysticism.mjs';
+import {historicalMysticism,developHistoricalMysticism} from './mysticism.mjs';
 import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
@@ -3798,16 +3798,7 @@ function applyNpcDevelopment(before,s,plans,world){
     for(const k of ['perceived','communion','attuned'])if(v[k]!==undefined)m[k]=v[k];
     changes.covenant={before:old,after:m.proofs.length};
    }else if(system==='mysticism'){
-    const m=s.mysticism?.[id],l=s.mysticismLaws?.[m?.law],old=m?.proofs.length;
-    // Consecration after existing communion is personal work. Later
-    // permission-bound rites still require their native patron response.
-    if(!l?.refinementLaw||!allowed(input,['consecration','prepareLiturgy'])||!old||!uint(input.consecration)||input.consecration<old||input.consecration>Math.max(old,2)||input.prepareLiturgy!==undefined&&input.prepareLiturgy!==true)throw Error('invalid retrospective Mysticism development');
-    if(input.consecration>old){
-     const v=historicalMysticism(s,id,{consecration:input.consecration,site:m.site},world);
-     m.proofs=add(m.proofs,v.proofs);if(v.liturgy)m.liturgy=mergeProgress(m.liturgy??[],v.liturgy);
-    }
-    if(input.prepareLiturgy){const required=l.liturgyRequirements?.[m.proofs.length];if(!required)throw Error('no next sacred liturgy');(m.liturgy??=[])[m.proofs.length]=required;}
-    changes.mysticism={before:old,after:m.proofs.length};
+    changes.mysticism=developHistoricalMysticism(s,id,input);
    }else if(system==='godhood'){
     const m=s.divineFirmaments?.[id],l=s.divineFirmamentLaws?.[m?.law],old=m?.proofs.length;
     if(old>=3){changes.godhood=developEstablishedGodhood(s,id,input);continue;}
