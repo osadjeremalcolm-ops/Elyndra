@@ -118,6 +118,20 @@ export function historicalCovenant(s,a,choice,world){
  }
  return patch;
 }
+// Personal nexus study remains possible throughout a practitioner's life,
+ // including when the next proof depends on another spirit's own choice.
+export function prepareHistoricalCovenant(s,a,choice){
+ const m=mFor(s,a),l=lawFor(s,a),r=grade(m);
+ if(!l.refinementLaw||r<1||!only(choice,['grade','prepareNext','positions'])||choice.grade!==r||own(choice,'prepareNext')&&choice.prepareNext!==true||own(choice,'positions')&&(!unique(choice.positions)||!choice.positions.length||choice.positions.length>Object.keys(l.positions).length))throw Error('invalid retrospective Covenant preparation');
+ const add=k=>{if(m.open.includes(k))return;const p=l.positions[k];if(!p||p.minimum>r)throw Error('invalid retrospective Covenant position');for(const dep of p.requires)add(dep);m.open.push(k);};
+ for(const k of choice.positions??[])add(k);
+ if(choice.prepareNext){
+  if(r>=l.maxGrade)throw Error('no next Covenant grade');
+  const p=principles[r-1];m.study[p]=studyRequired(l,p);
+ }
+ validateCovenant(s);
+ return {before:r,after:r};
+}
 export function registerCovenant(s,inputs){
  for(const [k,l] of Object.entries(inputs.covenantLaws??{})){const d=s.covenantLaws??={};if(!id(k)||own(d,k))throw Error('duplicate Covenant law');validLaw(l);d[k]=structuredClone(l);}
  for(const [a,p] of Object.entries(inputs.covenantEnroll??{})){const actor=s.actors[a],l=s.covenantLaws?.[p?.law],d=s.covenant??={};if(!actor?.living||!l||own(d,a)||!only(p,['law','talent','focus']))throw Error('invalid Covenant enrollment');const old=potential(s,a);
