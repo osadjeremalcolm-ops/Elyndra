@@ -152,6 +152,12 @@ export function developHistoricalSoul(s,a,choice){
   const d=m.manifestations??={trials:[]};
   for(let i=Math.max(0,old-8);i<n-8;i++){
    const form=forms[i],anchor=anchors[form],earlier=forms.slice(0,i).map(k=>d[k]?.anchor);
+   // A paid trial may already exist before its separate breakthrough.
+   // Keep its genuine witness, anchor and remaining lifetime unchanged.
+   if(d.trials[i]===manifestationStages[i]){
+    if(anchor!==undefined&&d[form]?.anchor!==anchor)throw Error('conflicting retrospective Soul manifestation anchor');
+    continue;
+   }
    if(i<3&&(!m.open.includes(anchor)||anatomy[anchor]?.group!=='anchor'||earlier.includes(anchor)))throw Error('invalid retrospective Soul manifestation anchor');
    d.trials.push(manifestationStages[i]);d[form]={location:s.actors[a].location,until:s.time,...(i<3?{anchor}:{})};
   }
