@@ -59,7 +59,7 @@ test('normal Martial character earns physiological realms and awakening, not ela
  assert.equal(view(h.state,'a','player').martial.realm.number,6);assert.equal(h.state.actors.a.living.development.potential.filter(x=>x.group.startsWith('martial')).length,6);
  const paid=(id)=>{const cost=h.state.targets[id].martial.vitalCost;while(h.state.martial.a.vital<cost)h.step('mc-circulate');return h.step(id);};
  for(let i=2;i<=12;i++)paid('mc-open-meridian-primary-'+i);
- for(let i=1;i<=4;i++){const k='meridian-primary-'+i;while((h.state.martial.a.depth.refined[k]??0)<l.depth.refinement[k])paid('mc-refine-'+k);}
+ for(let i=1;i<=4;i++){const k='meridian-primary-'+i;while((h.state.martial.a.depth?.refined[k]??0)<l.depth.refinement[k])paid('mc-refine-'+k);}
  for(let i=2;i<48;i++)paid('mc-open-gate-foundation-'+i);
  assert.equal(h.act('mc-prove-opening').reason,'martial-capability');
  paid('mc-open-gate-foundation-48');paid('mc-prove-opening');
