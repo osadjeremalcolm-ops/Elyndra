@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,currentFixture,resolve,validate,view,nextNpcTurn,worldView,nativeProgressionOptions} from './engine.mjs';
+import {fixture,currentFixture,currentRulesReason,resolve,validate,view,nextNpcTurn,worldView,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -16,8 +16,12 @@ function setup(grade='F',inherited=false){const s=fixture();s.world=emptyWorld('
 function currentConditioningSetup(effort=6){
  const s=currentFixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
  const targets=Object.fromEntries(tissues.flatMap(k=>[['train-'+k,t('condition',{law:martialWorldLaw,subject:k,effort})],['prove-'+k,t('prove',{law:martialWorldLaw,subject:k})]]));
- const r=author(s,{...martialProductionFoundation(),martialEnroll:{a:{law:martialWorldLaw,talent:talent('F'),focus:'motor-coordination'}},targets});
- assert.equal(r.result.status,'committed',JSON.stringify(r.result));return r.state;
+ // This small isolated conditioning fixture exercises transaction accounting,
+ // not production training duration; the law and grouped aptitude are current.
+ const foundation=martialProductionFoundation({progressionDifficulty:'high'});
+ foundation.martialLaws[martialWorldLaw].benchmarks.flesh=24;
+ const r=author(s,{...foundation,martialEnroll:{a:{law:martialWorldLaw,talent:talent('F'),focus:'vital-architecture'}},targets});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(currentRulesReason(r.state),null);return r.state;
 }
 const q=(s,targetId,intent='cultivate-martial',actorId='a')=>({requestId:`act-${s.revision}-${actorId}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId});
 const act=(s,target,intent)=>resolve(s,q(s,target,intent),'player');
@@ -358,7 +362,7 @@ test('sustained conditioning can consolidate hundreds of funded exercises withou
 test('coarse gameplay permits an independently chosen recurring native exercise to become one funded sustained NPC session',()=>{
  let s=currentConditioningSetup();s.targets['train-flesh'].martial.cost=3;s.targets['train-flesh'].martial.seconds=600;
  const b={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Rival'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'train',intent:'cultivate-martial',targetId:'train-flesh',motive:'growth',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:0}}};
- const registered=author(s,{actors:{b},martialEnroll:{b:{law:martialWorldLaw,talent:talent('F'),focus:'motor-coordination'}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const registered=author(s,{actors:{b},martialEnroll:{b:{law:martialWorldLaw,talent:talent('F'),focus:'vital-architecture'}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const request=q(s,'wait-period-86400','wait'),opts={maxSeconds:90000,worldTurns:1};
  const coarse=lockedGameplayOperation(s,request,'player',opts);assert.equal(coarse.result.status,'committed',JSON.stringify(coarse.result));assert.equal(coarse.state.martial.b.training.flesh,24);assert.equal(coarse.state.actors.b.mana,88);assert.equal(coarse.state.actors.b.agency.routine.nextAt,s.time+86400+2400+3600);assert.equal(coarse.state.time,s.time+88800);assert.equal(coarse.state.revision,s.revision+2);assert.equal(coarse.state.targets['train-flesh'].progress,4);assert.deepEqual(coarse.state.martial.b.proofs,[]);assert.deepEqual(coarse.state.martial.a,s.martial.a);assert.equal(coarse.state.rng,s.rng);
  const npcReceipt=Object.values(coarse.state.history).find(x=>x.result.revision===coarse.state.revision).result;assert.equal(npcReceipt.sustained.sessions,4);assert.equal(npcReceipt.npcAction.targetId,'train-flesh');assert.equal(coarse.state.actors.b.agency.memory.length,1);validate(coarse.state);assert.deepEqual(lockedGameplayOperation(coarse.state,request,'player',opts),coarse);
@@ -386,7 +390,7 @@ test('a disclosed scheduled introductory lesson enrolls only through its actual 
  let s=currentFixture('scheduled-native-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;
  const opportunity={intent:'cultivate-martial',motive:'growth',priority:50,knowledge:'fact-lesson',opensAt:s.time,closesAt:s.time+30,uses:1};
  const lesson={...t('condition',{subject:'flesh',effort:2,cost:1,law:'foundation-martial'}),opportunity};
- const registered=author(s,{...martialProductionFoundation(),entities:{school:{kind:'site',name:'Village training yard',summary:'An ordinary training yard.',links:[]}},facts:{'fact-lesson':{entityId:'school',text:'Invitation to a conditioning lesson.',kind:'fact',discovery:'narrative'}},targets:{lesson}});
+ const registered=author(s,{...martialProductionFoundation({progressionDifficulty:'high'}),entities:{school:{kind:'site',name:'Village training yard',summary:'An ordinary training yard.',links:[]}},facts:{'fact-lesson':{entityId:'school',text:'Invitation to a conditioning lesson.',kind:'fact',discovery:'narrative'}},targets:{lesson}});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
  const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.targetId==='lesson');
  assert.equal(options(s).length,0);const refused=act(s,'lesson');assert.equal(refused.result.status,'rejected');assert.deepEqual(refused.state,s);
@@ -443,7 +447,7 @@ test('independent Genesis aspirant can pursue a personal perception proof throug
  let s=currentFixture('npc-genesis-entry');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
  const aspirant={controller:'world',location:'yard',mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman('Life artisan'),agency:{personality:{ambition:90,diligence:90,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'perception',intent:'attempt',targetId:'observe-life',motive:'growth',priority:80,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
  const target={location:'yard',progress:0,context:{actorId:'aspirant',description:'Observe living cells through the Genesis core.',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'foundation-transmutation',application:'perceive'}};
- const registered=author(s,{...spatialLifeFoundation(),actors:{aspirant},targets:{'observe-life':target}});
+ const registered=author(s,{...spatialLifeFoundation({progressionDifficulty:'high'}),actors:{aspirant},targets:{'observe-life':target}});
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
  const empty=structuredClone(s);empty.actors.aspirant.mana=0;assert.equal(nextNpcTurn(empty,'world'),null);
