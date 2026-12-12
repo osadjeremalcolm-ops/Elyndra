@@ -66,6 +66,52 @@ export function historicalArcane(s,a,choice){
  }
  return {...rest,open,study,spells};
 }
+// WG-03: authored historical personal attainment, not a live spell cast.
+ // The GM selects actual repertoire and the formula underlying each newly
+ // achieved milestone. Existing validators check every lower circle,
+ // eligibility, complexity and proof dependency. Expired fields retain
+ // historical evidence without creating present effects or energy.
+export function developHistoricalArcane(s,a,choice){
+ const m=s.arcane[a],l=law(s,m),old=m.circle,c=choice.circle;
+ if(!only(choice,['circle','learnedSpells','milestones'])||!l.refinementLaw||!int(c,Math.max(0,old),circleLimit(l))||c>Math.max(old,15))throw Error('invalid retrospective Arcane development');
+ const {milestones={},...base}=choice;
+ if(!rec(milestones)||Object.keys(milestones).some(k=>!['6','8','9','10','11','13','14','15'].includes(k)||Number(k)<=old||Number(k)>c)||Object.values(milestones).some(k=>!id(k)))throw Error('invalid retrospective Arcane milestones');
+ // A higher already-attained mage may still develop a new repertoire
+ // without replacing their existing advanced architecture.
+ const v=historicalArcane(s,a,base);
+ m.circle=c;m.open=[...new Set([...m.open,...v.open])];
+ for(const [k,n] of Object.entries(v.study))m.study[k]=Math.max(m.study[k]??0,n);
+ for(const [k,z] of Object.entries(v.spells))m.spells[k]={...z,...m.spells[k],practice:Math.max(m.spells[k]?.practice??0,z.practice),proven:true};
+ const add=(o,k,spell)=>{if(!(o[k]??=[]).includes(spell))o[k].push(spell);};
+ const spent=()=>({location:s.actors[a].location,until:s.time});
+ for(const n of [6,8,9,10,11,13,14,15]){
+  if(n<=old||n>c)continue;
+  const k=milestones[n],p=s.arcaneSpells[k];
+  if(!p||!m.spells[k]?.proven||metrics(l,p).complexity<n+1||!eligible(l,{...m,circle:n-1},p)||n===8&&!p.sustained)throw Error('missing eligible retrospective Arcane milestone');
+  const d=m.middle??={};
+  if(n===6){if(!d.field)d.field=spent();}
+  if(n===8)add(d,'sustainProofs',k);
+  if(n>=9)add(d,'refined',k);
+  if(n===10)add(d,'fieldProofs',k);
+  if(n>=11){
+   const h=m.advanced??={};add(h,'integrated',k);
+   if(n===13||n===14){if(!h.release)h.release={...spent(),spell:k};add(h,'releaseProofs',k);if(n===14)add(h,'convergenceProofs',k);}
+   if(n===15){if(!h.domain)h.domain={...spent(),spell:k};add(h,'domainProofs',k);}
+  }
+ }
+ validateArcane(s);
+ return {before:old,after:c};
+}
+// Retrospective refinement of an already demonstrated personal
+// manifestation reuses the ordinary native preparation and mutation.
+// No new use witness, activation, mana credit or roll is manufactured.
+export function matureHistoricalArcane(s,a,subject,expression){
+ const m=s.arcane?.[a],l=m&&law(s,m);
+ if(!m||!l.refinementLaw||!only(expression,['form','focus']))throw Error('invalid retrospective Arcane maturation');
+ const p={law:m.law,kind:'mature-manifestation',subject,expression,seconds:8,dc:8},plan=prepareAdvanced(s,a,l,m,p,metrics);
+ if(!plan||plan.reason)throw Error('unavailable retrospective Arcane maturation');
+ applyAdvanced(s,a,l,m,p);validateArcane(s);
+}
 export function registerArcane(s,inputs){for(const [input,key,validate] of [['arcaneLaws','arcaneLaws',(_,p)=>validLaw(p)],['arcaneSpells','arcaneSpells',validSpell]])if(own(inputs,input)){const dest=s[key]??={};for(const [k,p] of Object.entries(inputs[input])){if(!id(k)||own(dest,k))throw Error('duplicate arcane identity');validate(s,p);dest[k]=structuredClone(p);}}if(own(inputs,'arcaneEnroll')){const dest=s.arcane??={};for(const [a,p] of Object.entries(inputs.arcaneEnroll)){const actor=s.actors[a],l=s.arcaneLaws?.[p?.law];if(!actor?.living||!l||own(dest,a)||!only(p,['law','talent','focus'])||actor.mana>l.baseCapacity)throw Error('invalid arcane enrollment');const old=grade(s,a);if(old!==undefined){if(own(p,'talent')||!own(profiles,old))throw Error('existing arcane potential');}else{const t=p.talent;if(!only(t,['group','disciplines','profile'])||!id(t.group)||!Array.isArray(t.disciplines)||!t.disciplines.includes('arcane')||!t.disciplines.every(id)||new Set(t.disciplines).size!==t.disciplines.length||t.profile!==undefined&&!own(profiles,t.profile))throw Error('invalid arcane potential');const d=actor.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(d.potential.some(g=>g.group===t.group||g.disciplines.some(k=>t.disciplines.includes(k))))throw Error('overlapping arcane potential');d.potential.push({...t,profile:t.profile??draw(s)});}dest[a]={law:p.law,circle:-1,open:[],study:{},spells:{},stability:l.stability,assessed:false};enrollArcaneIdentity(s,a,l,dest[a],p.focus);}}}
 export function arcanePreparationLearning(l,base,learning){
  return l.mastery>=720?learning*Math.max(1,Math.ceil(base/2)):learning;
