@@ -1164,6 +1164,20 @@ test('WG-03 divine firmament circulation and alignment leave domain recognition 
  assert.equal(after.divineFirmaments.elder.alignment[2],after.divineFirmamentLaws[law].alignmentRequirements[2]);assert.equal(after.divineFirmaments.elder.deu,n.divineFirmaments.elder.deu);assert.deepEqual(after.divineDomains,n.divineDomains);assert.deepEqual(after.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(after.divinities,n.divinities);
  const bad=apply({native:{godhood:{rank:3}}},'claim');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+test('WG-03 Soul realm apex is authored through an elapsed NPC interval with actual lifecycle and location',()=>{
+ const b=person();for(const part of soulFoundation())Object.assign(b,part);
+ b.entities['distant-hall']={kind:'realm',name:'Distant realm',summary:'The actual realm of cultivation',links:[]};
+ b.soulEnroll={elder:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{soul:{stage:8,su:4,essence:3,coherence:55,integrity:100,consciousness:100}}}};
+ const {n,apply}=retrospectiveFixture(b,'soul-world');
+ const plan={stage:16,manifestationAnchors:{projection:'anchor-1',incarnation:'anchor-2',split:'anchor-3'},world:'distant-hall'};
+ const after=assertRetrospective(n,apply({native:{soul:plan}}),'soul',8,16),m=after.souls.elder;
+ assert.deepEqual(m.apex.trials,['true-soul','undying-soul','sovereign-soul','world-soul']);assert.equal(m.apex.world,'distant-hall');assert.equal(m.apex.anchor,'distant-hall');
+ assert.equal(m.apex.survival,undefined);assert.equal(after.lifecycles.elder.death,undefined);assert.ok(m.open.includes('veil-2')&&m.open.includes('veil-3'));
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(m[k],n.souls.elder[k]);
+ for(const p of ['projection','incarnation','split','domain'])assert.ok(m.manifestations[p].until<=after.time);
+ assert.deepEqual(after.targets,n.targets);assert.equal(after.actors.elder.location,n.actors.elder.location);
+});
 test('WG-03 advanced Soul progression preserves spiritual wounds and opens no live presence',()=>{
  const b=person();for(const part of soulFoundation())Object.assign(b,part);
  b.soulEnroll={elder:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}};
