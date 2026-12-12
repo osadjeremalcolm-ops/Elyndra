@@ -1,3 +1,4 @@
+import {restrictedMilitary,militaryFunds} from './economic-funding.mjs';
 // Formation-level warfare owns anonymous personnel only. Named actors retain
 // their original health, lifecycle, agency, inventory and action ownership.
 import {prepareTravel} from './travel-law.mjs';
@@ -104,7 +105,7 @@ export function prepareWarfare(s,q,t){
   if(u.home!==undefined&&u.location!==u.home)return {reason:'military-recruitment-location'};
   if(!treasury(s,u.org,a))return bad;
   if(u.reserve<p.count)return {reason:'military-recruits'};
-  if(s.economy.balances[u.org]<p.coins)return {reason:'funds'};
+  if((restrictedMilitary(s,u.org)?militaryFunds(s,u.org):s.economy.balances[u.org])<p.coins)return {reason:'funds'};
  }else if(p.kind==='resupply'){
   if(u.home!==undefined&&u.location!==u.home)return {reason:'military-supply-location'};
   if(!treasury(s,u.org,a))return bad;
@@ -163,7 +164,7 @@ export function applyWarfare(s,q,z,success){
  const r={kind:p.kind,campaign:p.campaign,unit:p.unit};
  if(p.kind==='assemble'){u.assembly={target:q.targetId,front:p.front,until:s.time+86400,revision:s.revision};r.until=u.assembly.until;}
  else if(['stock-depot','draw-depot'].includes(p.kind))Object.assign(r,applyDepot(s,u,p));
- else if(p.kind==='muster'){u.reserve-=p.count;u.active+=p.count;s.economy.balances[u.org]-=p.coins;r.recruited=p.count;r.coinsSpent=p.coins;}
+ else if(p.kind==='muster'){u.reserve-=p.count;u.active+=p.count;if(restrictedMilitary(s,u.org)){s.economy.militaryFunds[u.org]-=p.coins;r.militaryFunds=militaryFunds(s,u.org);}else s.economy.balances[u.org]-=p.coins;r.recruited=p.count;r.coinsSpent=p.coins;}
  else if(p.kind==='resupply'){const stock=s.goods.stocks[u.org],n=stock[u.supplyItem]-p.amount;if(n)stock[u.supplyItem]=n;else delete stock[u.supplyItem];u.supplies+=p.amount;r.transferred=p.amount;}
  else if(['march','withdraw'].includes(p.kind)){r.suppliesSpent=spend(u,ration(u));u.location=z.travel.to;delete u.assembly;clearNativeField(u);if(p.kind==='withdraw')u.morale=Math.max(0,u.morale-5);r.location=u.location;}
  else if(p.kind==='rally'){r.suppliesSpent=spend(u,ration(u));u.morale=Math.min(100,u.morale+15);}

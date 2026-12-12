@@ -1,0 +1,33 @@
+// Restricted funds are real transfers out of the existing spendable treasury.
+// No conversion, automatic credit, or change to pre-existing campaigns.
+const uint=n=>Number.isSafeInteger(n)&&n>=0;
+const own=(o,k)=>!!o&&Object.hasOwn(o,k);
+export function validateFunding(s){
+ const funds=s.economy?.militaryFunds;
+ if(funds!==undefined&&(!funds||typeof funds!=='object'||Array.isArray(funds)||Object.entries(funds).some(([org,n])=>!own(s.organisations,org)||!own(s.economy.balances,org)||!uint(n))))throw Error('invalid military funds');
+}
+export function militaryFunds(s,org){return s.economy.militaryFunds?.[org]??0;}
+export function restrictedMilitary(s,org){return s.economy.currencyUnit==='copper'||own(s.economy.militaryFunds,org);}
+export function canAllocate(s,org,amount,release=false){
+ const b=s.economy.balances[org],f=militaryFunds(s,org),reserve=s.organisations[org]?.livelihood?.coinReserve??0;
+ return uint(amount)&&amount>0&&(release?f>=amount&&uint(b+amount):b-reserve>=amount&&uint(f+amount));
+}
+export function allocateMilitary(s,org,amount,release=false){
+ if(!canAllocate(s,org,amount,release))throw Error('invalid allocation');
+ const d=release?-amount:amount;
+ (s.economy.militaryFunds??={})[org]=militaryFunds(s,org)+d;s.economy.balances[org]-=d;
+ return militaryFunds(s,org);
+}
+export function initialiseMilitaryFunds(s){
+ if(s.economy.currencyUnit!=='copper')return;
+ const sums={};for(const t of Object.values(s.targets)){const p=t.warfare,u=s.militaryUnits?.[p?.unit];if(p?.kind==='muster'&&u&&t.context.uses)sums[u.org]=(sums[u.org]??0)+p.coins;}
+ for(const [org,n] of Object.entries(sums))if(!own(s.economy.militaryFunds,org)){
+  const amount=Math.max(0,Math.min(n,s.economy.balances[org]-(s.organisations[org].livelihood?.coinReserve??0)));
+  if(amount>0)allocateMilitary(s,org,amount);
+ }
+}
+export function releaseExpiredProjects(s){
+ for(const c of Object.values(s.politics?.contracts??{}))if(c.escrow>0&&!c.finish&&s.time>=c.closesAt){
+  const b=s.economy.balances;if(uint(b[c.issuer]+c.escrow)){b[c.issuer]+=c.escrow;c.escrow=0;}
+ }
+}

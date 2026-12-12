@@ -1,3 +1,4 @@
+import {initialiseMilitaryFunds} from './economic-funding.mjs';
 import {cultivationGoods} from './cultivation-aids.mjs';
 import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches,eraTransitionBatches} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
@@ -662,6 +663,11 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(creation?.historicalAttainment){const {biography,knownFacts,...attainment}=creation.historicalAttainment;initializeGenesisHistoricalAttainment(s,attainment);}
  else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
  if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);}
+ initialiseMilitaryFunds(s);
+ // Local treasury controls use the existing organisation action gateway.
+ for(const [id,u] of Object.entries(s.militaryUnits??{}))for(const kind of ['allocate-military','release-military']){
+  const key=id+'-'+kind;if(!Object.hasOwn(s.targets,key))s.targets[key]={location:u.home??u.location,progress:0,organisation:{id:u.org,kind,seconds:3,cost:0,uses:Number.MAX_SAFE_INTEGER,variable:true}};
+ }
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 

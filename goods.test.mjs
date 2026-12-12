@@ -1737,3 +1737,8 @@ test('DA-01 copper denominations preserve exact balances and render paid receipt
  assert.equal(moneyText(1010103,'copper'),'1 platinum · 1 gold · 1 silver · 3 copper');assert.equal(moneyText(7,undefined),7);
  assert.ok(JSON.stringify(actionWindows(o.result)).includes('−1 silver · 1 copper'));assert.deepEqual(resolve(o.state,q,'player').result,o.result);validate(o.state);
 });
+
+test('DA-02 local market pressure changes actual finite quote within remote bounds',async()=>{
+ const {marketPrice}=await import('./goods.mjs');const s=setup(true),p=s.targets.hammer.goods;p.market={stockTarget:2,minPercent:50,maxPercent:200,location:'yard'};assert.equal(marketPrice(s,p),3);
+ s.goods.stocks.shop.hammer=1;assert.equal(marketPrice(s,p),5);const r=act(s,'buy','hammer');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.economy.balances.a,5);assert.equal(r.state.economy.balances.shop,25);
+});

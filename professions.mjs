@@ -1,3 +1,4 @@
+import {validateFunding} from './economic-funding.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {prepareSponsoredTraining} from './academy-sponsorship.mjs';
 import {validateAssessmentTarget,prepareAssessment,applyAssessment} from './academy-assessments.mjs';
@@ -164,6 +165,7 @@ export function validateProfessions(s){
  if(e!==undefined){
   if(!rec(e)||!rec(e.balances)||!rec(e.professions)||own(e,'currencyUnit')&&e.currencyUnit!=='copper')throw Error('invalid economy');
   for(const [k,v] of Object.entries(e.balances))if(!id(k)||!uint(v))throw Error('invalid balance');
+  validateFunding(s);
   for(const [k,d] of Object.entries(e.professions)){
    if(!id(k)||!rec(d)||!list(d.skills)||!list(d.qualifications)||!validLevels(d)||!validTalent(d)||!validSpecialisations(s,d))throw Error('invalid profession definition');
   }
