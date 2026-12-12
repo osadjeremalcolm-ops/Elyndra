@@ -1202,6 +1202,46 @@ test('WG-03 divine firmament circulation and alignment leave domain recognition 
  assert.equal(after.divineFirmaments.elder.alignment[2],after.divineFirmamentLaws[law].alignmentRequirements[2]);assert.equal(after.divineFirmaments.elder.deu,n.divineFirmaments.elder.deu);assert.deepEqual(after.divineDomains,n.divineDomains);assert.deepEqual(after.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(after.divinities,n.divinities);
  const bad=apply({native:{godhood:{rank:3}}},'claim');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+test('WG-03 established Covenant can prepare native Nexus study at high grade without a new pact',async()=>{
+ const {faithFoundation}=await import('./starting-world-faiths.mjs'),b=person(),peer=historyPeer(b,'spirit'),law='foundation-covenant';Object.assign(b,faithFoundation());
+ b.actors.elder.knowledge.push('fact-spirit','fact-song','fact-pact');peer.knowledge.push('fact-song','fact-pact');
+ b.facts['fact-song']={entityId:'person-spirit',text:'Completed shared communion',kind:'fact',discovery:'narrative'};
+ b.entities.pact={kind:'object',name:'Earlier agreement',summary:'A closed pact',links:[]};
+ b.facts['fact-pact']={entityId:'pact',text:'An earlier completed pact',kind:'fact',discovery:'narrative'};
+ b.spirits={spirit:{fact:'fact-spirit',axis:3,nature:'wind'}};
+ b.covenantEnroll={elder:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}},spirit:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}}};
+ b.covenantPacts={pact:{law,initiator:'elder',spirit:'spirit',fact:'fact-pact',terms:{initiator:2,spirit:2},duration:120}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{covenant:{grade:5,spirit:'spirit',communionFact:'fact-song',completedPact:'pact',cru:3}}}};
+ const {n,apply}=retrospectiveFixture(b,'covenant-prep'),after=assertRetrospective(n,apply({native:{covenant:{grade:5,prepareNext:true,positions:['chamber-2','node-12','link-16']}}}),'covenant',5,5);
+ assert.ok(after.covenant.elder.open.includes('chamber-2'));assert.ok(after.covenant.elder.open.includes('link-16'));
+ assert.notDeepEqual(after.covenant.elder.study,n.covenant.elder.study);
+ assert.equal(after.covenant.elder.cru,n.covenant.elder.cru);assert.deepEqual(after.covenantPacts,n.covenantPacts);assert.deepEqual(after.actors.spirit,n.actors.spirit);assert.deepEqual(after.covenant.spirit,n.covenant.spirit);
+ const bad=apply({native:{covenant:{grade:5,positions:['sovereignty']}}},'apex');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ const advance=apply({native:{covenant:{grade:6}}},'unearned');assert.equal(advance.result.status,'rejected');assert.equal(advance.state,n);
+});
+test('WG-03 divine existence and manifestation consolidate only previously held authority',async()=>{
+ const laws=await sacredAndDivineLaws(),law='foundation-godhood';
+ const fixture=(rank,location)=>{
+  const b=person(),custodian=historyPeer(b,'custodian','divine');b.actors.elder.living.origin='divine';b.divinities={elder:{origin:'traditional'},custodian:{origin:'traditional'}};
+  b.divineFirmamentLaws=laws.divineFirmamentLaws;b.divineFirmamentEnroll={elder:{law,talent:{group:'divine',disciplines:['godhood'],profile:'B'}}};
+  b.entities.domain={kind:'site',name:'Established domain',summary:'Previously acknowledged domain',links:[]};b.facts['fact-domain']={entityId:'domain',text:'Established jurisdiction',kind:'fact',discovery:'narrative'};
+  b.actors.elder.knowledge.push('fact-domain');custodian.knowledge.push('fact-domain');
+  b.divineDomains={domain:{law,location,fact:'fact-domain',custodian:'custodian',concept:'growth'}};
+  if(rank===6)b.targets={authority:{location,progress:0,context:{actorId:'elder',description:'Established personal authority',dc:1,cost:0,seconds:6,uses:1,requiresKnowledge:[],successFacts:[]},godhoodUse:{law,domain:'domain',mode:'authority'}}};
+  b.historicalAttainment={elder:{fact:'fact-elder',native:{godhood:{rank,deu:3,domain:'domain',...(rank===6?{authorityMission:'authority',reservoir:0}:{})}}}};
+  return retrospectiveFixture(b,'godhood-established-'+rank+'-'+location);
+ };
+ for(const [rank,next] of [[3,4],[6,7]]){
+  const {n,apply}=fixture(rank,'distant-hall'),o=apply({native:{godhood:{rank:next,preparePositions:true,prepareAlignment:true}}}),after=assertRetrospective(n,o,'godhood',rank,next),m=after.divineFirmaments.elder;
+  assert.equal(m.domain,'domain');assert.deepEqual(m.claim,n.divineFirmaments.elder.claim);
+  assert.equal(m.anchor.location,'distant-hall');assert.equal(m.deu,n.divineFirmaments.elder.deu);
+  if(next===7)assert.deepEqual(m.manifestation,{until:after.time,remaining:0,guard:false});
+  else assert.equal(m.reservoir,undefined);
+  for(const k of ['divineDomains','divineEssenceSources','divinities','targets'])assert.deepEqual(after[k],n[k]);
+  assert.deepEqual(after.actors.custodian,n.actors.custodian);
+  const remote=fixture(rank,'far-hall'),bad=remote.apply({native:{godhood:{rank:next}}},'remote');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,remote.n);
+ }
+});
 test('WG-03 Soul realm apex is authored through an elapsed NPC interval with actual lifecycle and location',()=>{
  const b=person();for(const part of soulFoundation())Object.assign(b,part);
  b.entities['distant-hall']={kind:'realm',name:'Distant realm',summary:'The actual realm of cultivation',links:[]};
