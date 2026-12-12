@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {actionWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
-import {fixture,currentFixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
+import {fixture,currentFixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectOriginalPhysical,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -1692,4 +1692,39 @@ test('LC-01 held material record reveals appraised attributes only after the ord
  const html=renderGameplay(inspect(opening)),detail=html.split('<summary>Rift metal</summary>')[1].split('</details>')[0];assert.match(detail,/hardness/);assert.doesNotMatch(detail,/Test rift deposit|<dt>spatial<\/dt>/);assert.equal(JSON.stringify(opening),snapshot);
  const out=act(opening,'appraise','assay');assert.equal(out.result.success,true);assert.ok(ore(out.state).some(r=>r.label==='spatial'&&r.value===140));assert.ok(!ore(out.state).some(r=>r.label==='Origin'));
  const origin=act(out.state,'appraise','traceOrigin');assert.equal(origin.result.success,true);assert.ok(ore(origin.state).some(r=>r.label==='Origin'&&r.value==='Test rift deposit'));assert.deepEqual(origin.state.goods.stocks.a,opening.goods.stocks.a);
+});
+
+test('WG-03 independent NPC invention pays real workshop costs and consumes another maker’s actual component',()=>{
+ let s=processFixture(95,true);
+ const material=act(s,'craft','refineOre');assert.equal(material.result.success,true);s=material.state;
+ const lot=material.result.inventory.creation.item;
+ const b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('Independent artisan'),knowledge:[],agency:{personality:{ambition:80,diligence:80,caution:30,compassion:30,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};
+ // Opening fixture stock is ordinary raw material and tools, never a
+ // duplicated processed lot or a pre-completed design.
+ s.actors.b=b;s.goods.stocks.b={riftMetal:2,hammer:1};s.economy.balances.b=100;s.economy.balances.a=20;
+ const reg=author(s,{recipes:{frame:{inputs:{riftMetal:1},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['riftMetal']}}}},targets:{frame:target('craft',{recipe:'frame',dc:1}),sellLot:target('sell',{item:lot,vendor:'shop',quantity:20,price:2}),buyLot:target('buy',{item:lot,vendor:'shop',quantity:20,price:3})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ const protoReq=req(s,'craft','frame','b');
+ for(const principal of ['player','world']){const bad=resolve(s,protoReq,principal);assert.equal(bad.result.status,'rejected');assert.equal(bad.state,s);}
+ const proto=resolve(s,protoReq,'gm');assert.equal(proto.result.success,true,JSON.stringify(proto.result));assert.equal(proto.result.inventory.creation.maker,'b');assert.equal(proto.state.goods.stocks.b.riftMetal,1);s=proto.state;
+ const design={workshop:'frame',name:'Independent cooperative frame',components:[{slot:'insert',property:'spatial',quantity:10,requirements:{unit:'gram',form:'ingot',properties:{spatial:80}},contributor:{design:'refine',minimumQuality:50}}]};
+ assert.throws(()=>inspectOriginalPhysical(s,'b','player',design),/unauthorized/);
+ assert.equal(inspectOriginalPhysical(s,'b','gm',design).ready,false);
+ s=step(s,'sell','sellLot');
+ // The independent buyer chooses its own ordinary trade goal; the GM
+ // cannot substitute a component in their stock by declaring cooperation.
+ s.actors.b.agency.goals.push({id:'buy-component',targetId:'buyLot',intent:'buy',motive:'growth',priority:100,repeat:false,done:false});
+ s.actors.b.agency.routine.nextAt=s.time;
+ const purchase=resolve(s,nextNpcTurn(s,'world'),'world');assert.equal(purchase.result.success,true,JSON.stringify(purchase.result));assert.equal(purchase.result.npcAction.targetId,'buyLot');s=purchase.state;
+ const plan=inspectOriginalPhysical(s,'b','gm',design);assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(plan.inputs.materials,{insert:lot});
+ const q={...req(s,'craft',plan.targetId,'b'),inputs:plan.inputs},before=structuredClone(s);
+ const denied=resolve(s,q,'player');assert.equal(denied.result.status,'rejected');assert.equal(denied.state,s);
+ const wrong=resolve(s,{...q,targetId:'frame'},'gm');assert.equal(wrong.result.status,'rejected');assert.equal(wrong.state,s);
+ const built=resolve(s,q,'gm');assert.equal(built.result.success,true,JSON.stringify(built.result));assert.equal(built.result.npcAction.targetId,plan.targetId);
+ const x=built.result.inventory.creation;assert.equal(x.maker,'b');assert.deepEqual(x.contributors,{insert:{item:lot,maker:'a'}});
+ assert.equal(built.state.goods.stocks.b[lot],10);assert.equal(built.state.goods.stocks.b.riftMetal,undefined);
+ assert.equal(built.state.goods.stocks.b.hammer,1);assert.deepEqual(built.state.goods.stocks.a,before.goods.stocks.a);
+ assert.deepEqual(built.state.economy.balances,before.economy.balances);assert.equal(built.state.time,before.time+built.result.elapsed);
+ assert.equal(built.state.targets.frame.goods.uses,before.targets.frame.goods.uses-1);
+ assert.deepEqual(resolve(built.state,q,'gm'),built);validate(built.state);
 });

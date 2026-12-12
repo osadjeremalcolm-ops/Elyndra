@@ -5,6 +5,7 @@ import {withDimensionalRefinement} from './dimensional-refinement.mjs';
 import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
 import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareTravel} from './travel-law.mjs';
+import {developHistoricalPocketForm} from './dimensional-middle.mjs';
 function setup(profile='F',current=false){
  const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
  const s={...(current?{embodiedAscension:true}:{}),time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
@@ -255,6 +256,16 @@ test('a personal spatial marker actually exchanges places with its owner through
  mage=arcFill(arcStep(mage,'circle-1'));
  s.time=Math.max(s.time,mage.time);
  const expression={id:'silken-knot',owner:'a',name:'Silken Knot',appearance:'An intricate floating red knot with a silver tassel'};
+ const {developHistoricalSpatialMark}=await import('./dimensional.mjs');
+ {
+  const dormant=structuredClone(s),before=structuredClone(s);
+  developHistoricalSpatialMark(dormant,'a',expression);validate(dormant);
+  assert.deepEqual(m(dormant).personalMarks[expression.id],{name:expression.name,appearance:expression.appearance,exchanges:0});
+  assert.equal(m(dormant).spatialMark,undefined);
+  assert.throws(()=>developHistoricalSpatialMark(dormant,'a',{id:'still-thread',name:'Still Thread',mode:'stability'},expression.id),/mark application/);
+  for(const k of ['actors','goods','time','rng','history','targets','world'])assert.deepEqual(dormant[k],before[k]);
+  for(const k of ['sru','strain','integrity'])assert.equal(m(dormant)[k],m(before)[k]);
+ }
  const mark=t('manifest-spatial-mark',{subject:'east',expression,seconds:4},'east');
  const route={location:'east',progress:0,context:{actorId:'a',description:'Cross the courtyard',dc:1,cost:1,seconds:20,uses:1,requiresKnowledge:['fact-east'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:40,y:0},requires:['movement'],repeatable:true}};
  const develop=(id,name,mode)=>t('develop-spatial-mark',{subject:expression.id,expression:{id,name,mode},seconds:4},'east');
@@ -286,6 +297,15 @@ test('a personal spatial marker actually exchanges places with its owner through
  const request=req(s,preview.targetId,'attempt',preview.inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);
  assert.equal(out.result.combat.spatialExchange,'silken-knot');assert.ok(out.result.combat.execution.expenditure.some(x=>x.resource==='spatial-marker-uses'&&x.owner===expression.id&&x.amount===1&&!x.onSuccess));assert.equal(out.state.actors.a.combatCoordinates.x,0);assert.deepEqual(m(out.state).spatialMark.point,{x:40,y:0});assert.equal(m(out.state).spatialMark.remaining,2);assert.equal(m(out.state).personalMarks['silken-knot'].exchanges,1);assert.equal(m(out.state).sru,m(s).sru+out.result.dimensional.sruDelta);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const expired=structuredClone(out.state);expired.time=m(expired).spatialMark.until;assert.equal(inspectCombatComposition(expired,'a','player',choice).ready,false);
+ {
+  const dormant=structuredClone(expired),before=structuredClone(expired),design={id:'still-thread',name:'Still Thread',mode:'stability'};
+  assert.throws(()=>developHistoricalSpatialMark(structuredClone(out.state),'a',design,expression.id),/spatial mark/);
+  developHistoricalSpatialMark(dormant,'a',design,expression.id);validate(dormant);
+  assert.deepEqual(m(dormant).personalMarks[expression.id].applications[design.id],{name:design.name,mode:design.mode,uses:0});
+  assert.deepEqual(m(dormant).spatialMark,m(before).spatialMark);assert.equal(m(dormant).personalMarks[expression.id].exchanges,1);
+  for(const k of ['actors','goods','time','rng','history','targets','world'])assert.deepEqual(dormant[k],before[k]);
+  assert.throws(()=>developHistoricalSpatialMark(dormant,'a',design,expression.id),/mark application/);
+ }
  const poor=structuredClone(out.state);m(poor).sru=0;assert.equal(inspectCombatComposition(poor,'a','player',choice).ready,false);
  {
   const independent=structuredClone(out.state),actor=independent.actors.a;
@@ -434,6 +454,16 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  step('fold','attempt');
  const proof=inspectSpatialMethod(s,'a','player',{name:'Folded Cabinet',template:'fold',junctions:['junction-1','junction-2'],personal:true});assert.ok(proof.ready,JSON.stringify(proof));step(proof.targetId,'attempt',proof.inputs);
  const design={name:'Cabinet Between Horizons',appearance:'An ivory door folded into the palm',method:proof.methodId};
+ // The same genuine Fold supports durable historical design without opening it.
+ {
+  const historical=structuredClone(s),prior=structuredClone(s);
+  developHistoricalPocketForm(historical,'a',{...design,mode:'mobile'});validate(historical);
+  assert.deepEqual(m(historical).pocketForm,{...design,transfers:0});
+  assert.equal(m(historical).pocketAperture,undefined);
+  assert.equal(m(historical).sru,m(prior).sru);
+  for(const k of ['time','rng','actors','goods','targets','history','revision'])assert.deepEqual(historical[k],prior[k]);
+  assert.throws(()=>developHistoricalPocketForm(historical,'a',{...design,mode:'interior'}),/evolution/);
+ }
  const shape=t('shape-pocket-aperture',{subject:'vault',anchor:'west',expression:{...design,mode:'mobile'},seconds:4});
  const inner=t('shape-pocket-aperture',{subject:'vault',expression:{...design,mode:'interior'},seconds:4},'inner-entry');
  const storeAway=t('store-pocket',{subject:'vault',aperture:true,item:'ore',amount:3,seconds:2},'unanchored');
@@ -474,6 +504,16 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  while(m(s).sru<v(s).resonance.capacity)step('innerRecover');
  if(m(s).inner.boundary.until-s.time<10){if(m(s).inner.boundary.until>s.time){s.targets.wait={location:'inner-entry',progress:0,context:{actorId:'a',description:'Allow the old World Boundary to expire',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]}};step('wait','attempt');}step('worldWard');}
  while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
+ // After the actual mobile transfer and actual entry, the evolved
+ // interior design needs no new free opening or extra warehouse ledger.
+ {
+  const historical=structuredClone(s),prior=structuredClone(s);
+  developHistoricalPocketForm(historical,'a',{...design,mode:'interior'});validate(historical);
+  assert.equal(m(historical).pocketForm.interior,true);assert.equal(m(historical).pocketForm.transfers,m(prior).pocketForm.transfers);
+  assert.deepEqual(m(historical).pocketAperture,m(prior).pocketAperture);assert.deepEqual(m(historical).inner,m(prior).inner);
+  assert.equal(m(historical).sru,m(prior).sru);
+  for(const k of ['time','rng','actors','goods','targets','history','revision'])assert.deepEqual(historical[k],prior[k]);
+ }
  const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
  step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
  step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);
@@ -518,4 +558,25 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  const recovered=go(repaired.state,'a','refill','cultivate-dimensional');assert.equal(recovered.result.dimensional.sruDelta,504);assert.equal(recovered.state.actors.a.living.health.hp,heavy.state.actors.a.living.health.hp);
  const utility=go(recovered.state,'a','utility');assert.equal(utility.result.dimensional.sruDelta,-7);
  ctx.diagnostic('Earned spatial and Arcane apex '+JSON.stringify({fold:heavy.result.combat.damage,reply:reply.result.combat.damage,guarded:guarded.result.combat.damage,resonance:heavy.result.dimensional.sruDelta,ward:guarded.result.combat.dimensionalWard}));
+});
+
+ test('retrospective Dimensional apex cultivates an existing paid Inner World without fabricating its creation or travel',async()=>{
+ const {developEstablishedDimensional}=await import('./dimensional.mjs');
+ const s=reachApex(apex(true),15);refill(s);
+ assert.throws(()=>developEstablishedDimensional(structuredClone(s),'a',{attainment:16}),/owned interior/);
+ act(s,enter(s));const before=structuredClone(s);
+ assert.deepEqual(developEstablishedDimensional(s,'a',{attainment:16,prepareNext:true}),{before:15,after:16});
+ assert.deepEqual(m(s).inner.boundary,{until:s.time,remaining:0});
+ assert.equal(m(s).inner.corridor,undefined);
+ assert.equal(m(s).study.worldweaving,l(s).studyRequirements?.worldweaving??l(s).study);
+ for(const k of ['actors','goods','time','rng','world','dimensionalRifts','dimensionalWorldSeeds'])assert.deepEqual(s[k],before[k]);
+ assert.throws(()=>developEstablishedDimensional(structuredClone(s),'a',{attainment:17}),/established Dimensional/);
+ const top=reachApex(apex(true),18);
+ assert.throws(()=>developEstablishedDimensional(structuredClone(top),'a',{attainment:19}),/owned interior/);
+ prepareXIX(top);top.time=Math.max(top.time,m(top).inner.boundary.until);const prior=structuredClone(top);
+ assert.deepEqual(developEstablishedDimensional(top,'a',{attainment:19}),{before:18,after:19});
+ assert.equal(m(top).open.length,473);assert.equal(m(top).inner.primordial,true);assert.deepEqual(m(top).inner.boundary,m(prior).inner.boundary);
+ for(const k of ['actors','goods','time','rng','world','dimensionalRifts','dimensionalWorldSeeds'])assert.deepEqual(top[k],prior[k]);
+ for(const k of ['sru','integrity','strain'])assert.equal(m(top)[k],m(prior)[k]);
+ validateDimensional(top);
 });

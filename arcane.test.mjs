@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateArcaneLaw,circles} from './arcane.mjs';
+import {candidateArcaneLaw,circles,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -1067,6 +1067,18 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
   // requirement to develop an application or reach another Circle.
   let mature=fill(result.state);
   const maturation=focus=>({kind:'mature-manifestation',subject:root,expression:{form:'world',focus}});
+  // On this independently earned, witnessed personal World the native
+  // retrospective owner must produce the same permanent maturity, with
+  // no present action, spend, extension, roll or other actor effect.
+  const historical=structuredClone(mature),historicalBefore=structuredClone(mature);
+  for(const focus of ['endurance','efficiency'])matureHistoricalArcane(historical,'a',root,{form:'world',focus});
+  assert.deepEqual(historical.arcane.a.apex.personalWorlds[root].maturation,['endurance','efficiency']);
+  assert.deepEqual(historical.arcane.a.apex.world,historicalBefore.arcane.a.apex.world);
+  assert.deepEqual(historical.actors,historicalBefore.actors);
+  for(const key of ['time','rng','revision','history','targets'])assert.deepEqual(historical[key],historicalBefore[key]);
+  assert.throws(()=>matureHistoricalArcane(historical,'a',root,{form:'world',focus:'efficiency'}),/unavailable/);
+  validate(historical);
+
   for(const focus of ['endurance','efficiency']){
    const preview=inspectArcaneManifestation(mature,'a','player',maturation(focus));assert.ok(preview.ready,JSON.stringify(preview));
    const prior=mature.arcane.a.apex.world.until,request={...q(mature,preview.targetId,preview.intent),inputs:preview.inputs},trained=resolve(mature,request,'player');
@@ -1588,7 +1600,7 @@ test('a personally forged conditional move law pays to protect actual regional t
 
 
 test('personal Arcane Confluence and Lattice Domain retain separate funded architecture and actual member proofs',async()=>{
- const {advancedConfig,prepareAdvanced,applyAdvanced,advancedUse,recordAdvancedUse,validateAdvancedState,validateAdvancedTarget,advancedView}=await import('./arcane-advanced.mjs');
+ const {advancedConfig,prepareAdvanced,applyAdvanced,advancedUse,recordAdvancedUse,validateAdvancedState,validateAdvancedTarget,advancedView,evolveHistoricalAdvanced}=await import('./arcane-advanced.mjs');
  const one='original-spell-one',two='original-spell-two',other='original-spell-other',child='original-spell-child';
  const l={refinementLaw:{},advanced:advancedConfig(),principles:{fire:{kind:'essence'},wind:{kind:'essence'},light:{kind:'essence'},water:{kind:'essence'}}};
  const formula=(id,components,applications,extra={})=>({law:'ac',manual:'fact-'+id,components,applications,complexity:16,mu:7,...extra});
@@ -1627,6 +1639,20 @@ test('personal Arcane Confluence and Lattice Domain retain separate funded archi
  s.time=d.release.until;s.actors.a.location='yard';
  const transform={...target('evolve-release',child,{mode:'mantle',evolves:one}),seconds:8};
  validateAdvancedTarget(s,l,transform);assert.equal(prepare(transform).cost,l.advanced.releaseCost+7+l.advanced.integrationCost);
+ {
+  const dormant=structuredClone(s),prior=structuredClone(s),native=dormant.arcane.a;
+  evolveHistoricalAdvanced(dormant,'a',l,native,transform,metrics);validateAdvancedState(dormant,'a',l,native,metrics);
+  assert.equal(native.advanced.personalReleases[child].mode,'mantle');assert.deepEqual(native.advanced.personalReleases[child].applications,[two]);assert.deepEqual(native.advanced.personalReleases[child].witnessed,[child,two]);
+  const v=prior.arcane.a.advanced.release;assert.deepEqual(native.advanced.release,{spell:v.spell,location:v.location,until:v.until});
+  for(const k of ['actors','time','world','targets','rng'])assert.deepEqual(dormant[k],prior[k]);
+  assert.throws(()=>evolveHistoricalAdvanced(dormant,'a',l,native,transform,metrics),/re-expression/);
+  const active=structuredClone(s);active.time--;assert.throws(()=>evolveHistoricalAdvanced(active,'a',l,active.arcane.a,transform,metrics),/re-expression/);
+  const latticeEvolution={...target('evolve-domain',one,{mode:'lattice',secondary:child}),seconds:8};
+  const domainState=structuredClone(s);domainState.time=Math.max(domainState.time,domainState.arcane.a.advanced.domain.until);
+  const domainNative=domainState.arcane.a;const original=structuredClone(domainNative.advanced.personalDomains[one]);
+  evolveHistoricalAdvanced(domainState,'a',l,domainNative,latticeEvolution,metrics);validateAdvancedState(domainState,'a',l,domainNative,metrics);
+  assert.equal(domainNative.advanced.personalDomains[one].secondary,child);assert.ok(domainNative.advanced.personalDomains[one].applications.includes(two));assert.deepEqual(domainNative.advanced.personalDomains[one].witnessed,original.witnessed);
+ }
  applyAdvanced(s,'a',l,m,transform);assert.equal(d.personalReleases[child].mode,'mantle');assert.equal(d.personalReleases[child].evolves,one);assert.deepEqual(d.personalReleases[child].applications,[two]);assert.deepEqual(d.personalReleases[child].witnessed,[child,two]);
  assert.equal(cast(two,'move','release').personalRelease,child);validateAdvancedState(s,'a',l,m,metrics);
  const invalid=structuredClone(s);invalid.arcane.a.advanced.personalDomains[one].applications.push(other);assert.throws(()=>validateAdvancedState(invalid,'a',l,invalid.arcane.a,metrics),/invalid personal Domain/);
@@ -2007,6 +2033,14 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   const registered=gm(n,{targets:{'inscribe-layer':t('inscribe-world-layer',{subject:root,expression,seconds:6}),'overwrite-layer':t('overwrite-world-layer',{subject:root,expression:{owner:'b',spell:'spell-8'},seconds:6}),'wrong-layer':t('overwrite-world-layer',{subject:root,expression:{owner:'b',spell:'spell-7'},seconds:6})}});
   assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));n=registered.state;
   reject(n,'overwrite-layer');const oldWorld=n.arcane.a.apex.world.until;
+  {
+   const dormant=structuredClone(n);dormant.time=oldWorld;const prior=structuredClone(dormant);
+   developHistoricalArcaneExpression(dormant,'a',root,'inscribe-world-layer',expression);validate(dormant);
+   assert.deepEqual(dormant.arcane.a.apex.personalWorlds[root].layerLaw,{...expression,uses:0});
+   assert.deepEqual(dormant.arcane.a.apex.world,prior.arcane.a.apex.world);
+   for(const k of ['time','rng','actors','world','history','targets','revision'])assert.deepEqual(dormant[k],prior[k]);
+   assert.throws(()=>developHistoricalArcaneExpression(dormant,'a',root,'inscribe-world-layer',expression),/World layer/);
+  }
   const inscribeMana=n.actors.a.mana;n=step(n,'inscribe-layer');assert.equal(n.actors.a.mana,inscribeMana-n.arcaneLaws.ac.apex.lawCost-av(n).spells[root].mu);assert.equal(n.arcane.a.apex.world.until,oldWorld);reject(n,'inscribe-layer');
   reject(n,'overwrite-layer');const funded=resolve(n,{...q(n,'sustain'),actorId:'b'},'defender');assert.ok(funded.result.success,JSON.stringify(funded.result));n=funded.state;validate(n);
   const original=structuredClone(n.arcane.b.middle.sustained),originalPeer=structuredClone(n.arcane.b),peerMana=n.actors.b.mana;
@@ -2751,6 +2785,19 @@ test('a World Magus evolves a personal World of Two Horizons to reconstruct surv
  // alternative-spell selection interface.
  const astralRequest=q(s,'horizon-astral-proof','attempt'),astral=resolve(s,astralRequest,'player');assert.ok(astral.result.success,JSON.stringify(astral.result));assert.equal(astral.result.spellUse.manifestation,'astral');assert.equal(astral.result.spellUse.personalWorld,root);assert.equal(astral.state.actors.a.mana,s.actors.a.mana+astral.result.manaDelta);assert.deepEqual(resolve(astral.state,astralRequest,'player'),astral);s=astral.state;assert.deepEqual(s.arcane.a.apex.personalWorlds[root].astralWitnessed,[root]);assert.ok(s.actors.a.knowledge.includes('fact-horizon-trace'));
  const until=s.arcane.a.apex.world.until,identity=structuredClone(s.arcane.a.apex.personalWorlds[root]),body=s.actors.a.location;
+ // Dormant retrospective development uses the same demonstrated
+ // astral member and mapped destination, without a remote cast or activation.
+ {
+  assert.throws(()=>developHistoricalArcaneExpression(structuredClone(s),'a',root,evolution.kind,evolution.expression),/personal World/);
+  const dormant=structuredClone(s);dormant.time=until;const prior=structuredClone(dormant);
+  const noWitness=structuredClone(dormant);delete noWitness.arcane.a.apex.personalWorlds[root].astralWitnessed;
+  assert.throws(()=>developHistoricalArcaneExpression(noWitness,'a',root,evolution.kind,evolution.expression),/horizon/);
+  developHistoricalArcaneExpression(dormant,'a',root,evolution.kind,evolution.expression);validate(dormant);
+  assert.deepEqual(dormant.arcane.a.apex.personalWorlds[root],{...identity,horizon:evolution.expression});
+  assert.deepEqual(dormant.arcane.a.apex.world,prior.arcane.a.apex.world);
+  for(const k of ['time','rng','actors','world','worldScopes','history','targets','revision'])assert.deepEqual(dormant[k],prior[k]);
+  assert.throws(()=>developHistoricalArcaneExpression(dormant,'a',root,evolution.kind,evolution.expression),/horizon/);
+ }
  const evolved=execute(s,evolution);s=evolved.state;assert.deepEqual(evolved.result.arcaneCultivation.evolvedWorldHorizon,{foundation:root,spell:root,realm:'astral'});
  assert.deepEqual(s.arcane.a.apex.personalWorlds[root],{...identity,horizon:{spell:root,realm:'astral'}});assert.equal(s.arcane.a.apex.world.until,until);assert.equal(s.actors.a.location,body);
  assert.equal(inspect(s,evolution).ready,false);

@@ -44,8 +44,23 @@ export function severChorusLinks(s,a){
 }
 export function prepareChorus(s,a,l,m,p){const x=p.expression,d=m.manifestations,prior=d?.personalChoruses?.[x.id],bad={reason:'soul-capability'};if(p.kind===chorusReleaseKind){const c=activeSoulChorus(s,a,x.id,p.seconds);return s.embodiedAscension===true&&l.refinementLaw&&x.owner===a&&c&&(!own(x,'link')||c.links.includes(x.link))?null:bad;}if(p.kind===chorusDevelopmentKind)return s.embodiedAscension===true&&l.refinementLaw&&m.proofs.length>=12&&living(s,a)&&functional(m)&&x.owner===a&&prior?.contacts>0&&!own(prior.applications,x.application.id)?null:bad;
  if(s.embodiedAscension!==true||!l.refinementLaw||m.proofs.length<12||!living(s,a)||!functional(m)||x.owner!==a||!active(s,a,d?.domain,p.seconds+1)||d.chorus?.until>s.time||prior&&(prior.name!==x.name||prior.appearance!==x.appearance))return bad;return null;}
-export function applyChorus(s,a,m,p){const d=m.manifestations,x=p.expression,records=d.personalChoruses??={};if(p.kind===chorusReleaseKind){const c=d.chorus,released=own(x,'link')?[x.link]:[...c.links];if(own(x,'link'))c.links=c.links.filter(b=>b!==x.link);else delete d.chorus;return {id:x.id,released,dismissed:!own(x,'link'),remaining:d.chorus?.links.length??0};}if(p.kind===chorusDevelopmentKind){const v=x.application;(records[x.id].applications??={})[v.id]={name:v.name,mode:v.mode,contacts:0};return;}
- records[x.id]??={name:x.name,appearance:x.appearance,contacts:0,transmissions:0};d.chorus={id:x.id,location:s.actors[a].location,until:d.domain.until,links:[]};}
+function recordChorusDesign(d,x){const records=d.personalChoruses??={};records[x.id]??={name:x.name,appearance:x.appearance,contacts:0,transmissions:0};}
+function recordChorusApplication(d,x){const v=x.application;(d.personalChoruses[x.id].applications??={})[v.id]={name:v.name,mode:v.mode,contacts:0};}
+// No living resonance link is supplied by a personal design.
+export function developHistoricalChorus(s,a,expression,developing=false){
+ const m=s.souls?.[a],l=s.soulLaws?.[m?.law],d=m?.manifestations,prior=d?.personalChoruses?.[expression?.id];
+ if(s.embodiedAscension!==true||!l?.refinementLaw||m.proofs.length<12||!living(s,a)||!functional(m)||!d||d.chorus?.until>s.time||expression?.owner!==a)throw Error('invalid retrospective Soul chorus');
+ if(developing){
+  if(!developmentDesign(expression)||!prior?.contacts||own(prior.applications,expression.application.id))throw Error('invalid retrospective chorus application');
+  recordChorusApplication(d,expression);
+ }else{
+  if(!design(expression)||prior)throw Error('invalid retrospective chorus design');
+  recordChorusDesign(d,expression);
+ }
+ validateManifestationState(s,a,l,m);return expression.id;
+}
+export function applyChorus(s,a,m,p){const d=m.manifestations,x=p.expression;if(p.kind===chorusReleaseKind){const c=d.chorus,released=own(x,'link')?[x.link]:[...c.links];if(own(x,'link'))c.links=c.links.filter(b=>b!==x.link);else delete d.chorus;return {id:x.id,released,dismissed:!own(x,'link'),remaining:d.chorus?.links.length??0};}if(p.kind===chorusDevelopmentKind){recordChorusApplication(d,x);return;}
+ recordChorusDesign(d,x);d.chorus={id:x.id,location:s.actors[a].location,until:d.domain.until,links:[]};}
 const linked=(s,a,b,c)=>b!==a&&living(s,b)&&s.actors[b].location===c.location&&s.souls[b]?.integrity>0&&s.souls[b]?.consciousness>0&&(()=>{const x=s.actors[a].combatCoordinates,y=s.actors[b].combatCoordinates;return !x&&!y||!!x&&!!y&&Math.hypot(x.x-y.x,x.y-y.y)<=30;})();
 // The same native link geometry governs potential secondary exposure and
 // actual transmission. This query never establishes a link or deals damage.

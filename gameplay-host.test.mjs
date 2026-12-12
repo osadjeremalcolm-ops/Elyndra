@@ -203,3 +203,44 @@ test('authenticated GM prepares, fills and finalizes an established world before
   assert.equal((await gm(finalize)).code,503);assert.equal((await gm({intent:'gameplay-world-view'})).code,400);assert.equal(readFileSync(path,'utf8'),saved);assert.equal(readFileSync(join(root,'beta.json'),'utf8'),other);
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
 });
+
+test('WG-03 authenticated GM performs off-screen NPC invention through the existing durable host',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-hybrid-host-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  const b={controller:'world',location:'distant-hall',attribute:100,proficiency:0,mana:100,knowledge:['fact-artisan'],living:ordinaryHuman('Independent artisan'),agency:{personality:{ambition:80,diligence:80,caution:30,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:3600,nextAt:3600}}};
+  const mat=(name,properties)=>({name,kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,origin:'Local deposits',form:'refined',properties,traits:[]}});
+  const inputs={actors:{b},lifecycles:{b:{ageSeconds:40*31536000}},entities:{artisan:{kind:'person',name:'Independent artisan',summary:'A distant artisan',links:[{kind:'actor',id:'b'}]},workshopSupply:{kind:'site',name:'Workshop supplies',summary:'Finite ordinary opening stock',links:[]}},facts:{'fact-artisan':{entityId:'artisan',kind:'fact',text:'Private professional history.',discovery:'narrative'}},accounts:['b'],professions:{smith:{skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]}},backgrounds:{b:{events:[{fact:'fact-artisan',ageSeconds:30*31536000}],careers:{smith:{fact:'fact-artisan',record:{cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:95}}}},proofs:[]}},items:{frame:mat('Frame alloy',{hardness:100}),lens:mat('Resonant crystal',{resonance:120}),hammer:{name:'Hammer',kind:'tool'},instrument:{name:'Instrument',kind:'tool'},scrap:{name:'Scrap',kind:'material'}},stocks:{b:{},workshopSupply:{frame:2,lens:1,hammer:1}},recipes:{frameDesign:{inputs:{frame:1},outputs:{instrument:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:30,properties:{hardness:['frame']}}}},targets:{makeFrame:{location:'distant-hall',progress:0,goods:{kind:'craft',recipe:'frameDesign',cost:1,seconds:5,dc:1,uses:3}}}};
+  const reg=resolve(s,{campaignId:'alpha',requestId:'artisan-register',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+  // Disposable fixture only: establish the artisan's initial possession by
+  // conserving the registered ordinary supply, before the tested history.
+  // Actor stock registration must remain empty in the real GM API.
+  reg.state.goods.stocks.b=reg.state.goods.stocks.workshopSupply;
+  reg.state.goods.stocks.workshopSupply={};validate(reg.state);
+  writeFileSync(path,JSON.stringify(reg.state));host=await open(root);
+  const read=()=>JSON.parse(readFileSync(path,'utf8')),gm=async q=>{const out=await host.call(q,gmToken);assert.equal(out.code,200,JSON.stringify(out));return out.result;};
+  const request=(id,intent,extra={})=>({campaignId:'alpha',requestId:id,expectedRevision:read().revision,rulesVersion:s.rulesVersion,intent,...extra});
+  const fact=(id,text)=>({[id]:{entityId:'artisan',kind:'fact',discovery:'narrative',text}});
+  const away=request('artisan-away','gm-register',{inputs:{facts:fact('fact-away','A period of independent study.'),npcDevelopment:{b:{fact:'fact-away'}}}});
+  assert.equal((await gm(away)).status,'committed');
+  const wait=request('artisan-interval','wait',{actorId:'a',targetId:'wait-3600'});
+  const elapsed=await host.call({intent:'gameplay-turn',action:wait,worldTurns:0});assert.equal(elapsed.result.status,'committed',JSON.stringify(elapsed));
+  const growth=request('artisan-growth','gm-register',{inputs:{facts:fact('fact-growth','The artisan developed a new private research direction.'),npcDevelopment:{b:{fact:'fact-growth',from:'artisan-away',career:{smith:{cp:8}},disposition:{personality:{ambition:90}}}}}});
+  assert.equal((await gm(growth)).status,'committed');assert.equal(read().actors.b.career.smith.cp,8);
+  const proto=request('artisan-prototype','craft',{actorId:'b',targetId:'makeFrame'});
+  assert.equal((await host.call(proto)).code,403);
+  const first=await gm(proto);assert.equal(first.success,true,JSON.stringify(first));assert.equal(first.inventory.creation.maker,'b');
+  const design={workshop:'makeFrame',name:'Resonant measuring instrument',material:'lens',property:'resonance',quantity:1};
+  const inspection={intent:'gameplay-physical-design',actorId:'b',design},before=readFileSync(path,'utf8');
+  assert.equal((await host.call(inspection)).code,403);
+  const plan=await gm(inspection);assert.equal(plan.ready,true,JSON.stringify(plan));assert.equal(readFileSync(path,'utf8'),before);
+  const build=request('artisan-invention','craft',{actorId:'b',targetId:plan.targetId,inputs:plan.inputs});
+  const made=await gm(build);assert.equal(made.success,true,JSON.stringify(made));assert.equal(made.inventory.creation.maker,'b');assert.ok(made.inventory.creation.properties.resonance>0);
+  const bytes=readFileSync(path,'utf8'),saved=read();validate(saved);assert.equal(saved.goods.stocks.b.frame,undefined);assert.equal(saved.goods.stocks.b.lens,undefined);assert.equal(saved.goods.stocks.b.hammer,1);assert.equal(saved.actors.b.mana,98);assert.deepEqual(saved.actors.a,JSON.parse(before).actors.a);
+  assert.ok(!saved.actors.a.knowledge.includes('fact-growth'));assert.ok(!JSON.stringify((await host.call()).result).includes('new private research direction'));
+  await host.close();host=await open(root);
+  assert.deepEqual(await gm(build),made);assert.equal(readFileSync(path,'utf8'),bytes);
+  const ctx=await gm({intent:'gm-context',actorId:'a',selection:{actorIds:['b']}});assert.ok(ctx.people.some(p=>p.id==='b'));
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});

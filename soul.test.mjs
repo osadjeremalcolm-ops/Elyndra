@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateSoulLaw,transformations,soulGroups,soulStructures} from './soul.mjs';
+import {candidateSoulLaw,transformations,soulGroups,soulStructures,developHistoricalSoul} from './soul.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode,decodeCurrent} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
@@ -49,6 +49,16 @@ function incarnated(advanced=true,initial){let s=projected(advanced,initial);s=s
 function multiple(advanced=true,initial){let s=incarnated(advanced,initial);s=step(s,'split-soul');return step(s,'multiplicity');}
 function domain(advanced=true,initial){let s=multiple(advanced,initial);s=fill(s);s=step(s,'raise-soul-domain');return step(s,'dominion');}
 test('Soul Projection requires a formed veil and successful paid manifestation before proof',()=>{let s=higherReady();reject(s,'projection');reject(s,'project-soul');s=step(s,'veil-1');const v=sv(s).su;s=step(s,'project-soul');assert.equal(sv(s).su,v-6);assert.equal(rank(s),8);reject(s,'use-projection','soul-capability','attempt');s=step(s,'projection');assert.equal(rank(s),9);assert.equal(sv(s).essence,48);const r=act(s,'use-projection','attempt');assert.equal(r.result.soulUse.suDelta,-3);assert.equal(r.result.success,true);});
+test('WG-03 retrospective Soul transformation retains an independently paid presence trial',()=>{
+ let s=higherReady(2,setup('F',false,2,null,true));s=step(step(s,'veil-1'),'project-soul');
+ const before=structuredClone(s),projection=structuredClone(s.souls.a.manifestations.projection);
+ assert.equal(rank(s),8);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:9,manifestationAnchors:{projection:'anchor-2'}}),/conflicting/);
+ developHistoricalSoul(s,'a',{stage:9});validate(s);
+ assert.equal(rank(s),9);assert.deepEqual(s.souls.a.manifestations.trials,['projection']);assert.deepEqual(s.souls.a.manifestations.projection,projection);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(s.souls.a[k],before.souls.a[k]);
+ for(const k of ['actors','time','rng','history','targets','revision'])assert.deepEqual(s[k],before[k]);
+});
 test('Incarnation and Multiplicity need simultaneous local distinct anchored presences',()=>{let s=projected();reject(s,'split-soul');const n=structuredClone(s);n.targets['incarnate-soul'].soul.subject='anchor-1';reject(n,'incarnate-soul');s=step(s,'incarnate-soul');s=step(s,'incarnation');assert.equal(rank(s),10);const dup=structuredClone(s);dup.targets['split-soul'].soul.subject='anchor-2';reject(dup,'split-soul');s=step(s,'split-soul');s=step(s,'multiplicity');assert.equal(rank(s),11);assert.equal(Object.keys(s.actors).length,1);assert.equal(sv(s).manifestations.split.anchor,'anchor-3');});
 test('Dominion requires multiple presences and grants bounded authority only within the active domain',()=>{let s=multiple();reject(s,'dominion');s=step(fill(s),'raise-soul-domain');s=step(s,'dominion');assert.equal(rank(s),12);assert.equal(sv(s).authority,4);assert.equal(sv(s).transformation.next,'True Soul');s.targets['use-domain'].context.dc=30;const r=act(s,'use-domain','attempt');assert.equal(r.result.success,true);assert.equal(r.result.total,r.result.roll+Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+4);});
 test('manifestation access expires, requires original location and lasts through action',()=>{const s=domain(),n=structuredClone(s);n.time=n.souls.a.manifestations.domain.until;reject(n,'use-domain','soul-presence-inactive','attempt');const other=structuredClone(s);other.actors.a.location='elsewhere';other.targets['use-domain'].location='elsewhere';reject(other,'use-domain','soul-presence-inactive','attempt');const long=structuredClone(s);long.targets['use-domain'].context.seconds=31;reject(long,'use-domain','soul-presence-inactive','attempt');reject(s,'raise-soul-domain','soul-presence-active');});
@@ -65,6 +75,25 @@ function undyingReady(initial){let s=recharge(trueReady(initial));for(const k of
 function sovereignReady(initial){let s=recharge(undyingReady(initial));if(!sv(s).manifestations.domain.active){for(const k of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){const form={'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[k];if(!sv(s).manifestations[form].active)s=step(s,k);}}return step(step(s,'prove-sovereignty'),'sovereign-soul');}
 function worldReady(initial){let s=sovereignReady(initial);s=step(s,'refillEssence');return step(step(s,'bind-world'),'world-soul');}
 function astralReady(initial){let s=step(worldReady(initial),'route','move');s=recharge(s,'astralFill',200);return step(step(s,'trace-astral'),'astral-soul');}
+test('WG-03 Soul apex requires genuine realm identity and lawful prior world before astral unification',()=>{
+ let s=apexReady();s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;validate(s);
+ const before=structuredClone(s);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:16,world:'astral'}),/actual realm/);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:17,world:'yard',astralFact:'fact-world'}),/distinct realm/);
+ const injured=structuredClone(s);injured.souls.a.integrity=80;
+ assert.throws(()=>developHistoricalSoul(injured,'a',{stage:13}),/intact identity/);
+ developHistoricalSoul(s,'a',{stage:16,world:'yard'});validate(s);
+ assert.equal(rank(s),16);assert.equal(s.souls.a.apex.anchor,'yard');assert.equal(s.souls.a.apex.world,'yard');assert.equal(s.souls.a.apex.survival,undefined);
+ assert.deepEqual(s.souls.a.manifestations,before.souls.a.manifestations);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(s.souls.a[k],before.souls.a[k]);
+ for(const k of ['time','rng','history','targets','revision','actors','lifecycles'])assert.deepEqual(s[k],before[k]);
+ s=step(s,'route','move');const arrived=structuredClone(s);
+ assert.throws(()=>developHistoricalSoul(structuredClone(s),'a',{stage:18,astralFact:'unknown'}),/known distinct realm/);
+ developHistoricalSoul(s,'a',{stage:18,astralFact:'fact-world'});validate(s);
+ assert.equal(rank(s),18);assert.equal(s.souls.a.open.length,268);assert.deepEqual(s.souls.a.apex.astral,{origin:'astral',fact:'fact-world'});assert.equal(s.souls.a.apex.survival,undefined);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(s.souls.a[k],arrived.souls.a[k]);
+ for(const k of ['time','rng','history','targets','revision','actors','lifecycles'])assert.deepEqual(s[k],arrived[k]);
+});
 test('contextual True Soul transformation consolidates earned apex evidence with actual native expenditure',()=>{
  let s=apexReady();for(const k of ['channel-13','node-49','anchor-49','veil-2'])s=step(s,k);
  const candidate=state=>nativeProgressionOptions(state,'a','player').find(x=>x.kind==='true-soul');
@@ -1185,12 +1214,32 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const focus={id:expression.id,owner:'a',application:{id:'single-bell',name:'The Last Toll',mode:'focus'}},dispersion={id:expression.id,owner:'a',application:{id:'scattered-bells',name:'Funeral of Ten Thousand Echoes',mode:'dispersion'}};
  const named=(id,application)=>({...cast(id),soulAccess:{...cast(id).soulAccess,chorusApplication:application}});
  const reg=gm(s,{entities,facts,targets:{'three-bells':t('manifest-soul-chorus',{expression,su:18,seconds:3}),'bell-b':cast('b'),'bell-c':cast('c'),'develop-focus':t('develop-soul-chorus',{expression:focus,su:8,seconds:3}),'develop-dispersion':t('develop-soul-chorus',{expression:dispersion,su:8,seconds:3}),'bell-focus':named('b','single-bell'),'bell-dispersion':named('b','scattered-bells'),'release-bell-c':t('release-soul-chorus',{expression:{id:expression.id,owner:'a',link:'c'},su:2,seconds:3}),'release-bell-d':t('release-soul-chorus',{expression:{id:expression.id,owner:'a',link:'d'},su:2,seconds:3}),'dismiss-bells':t('release-soul-chorus',{expression:{id:expression.id,owner:'a'},su:2,seconds:3}),'peer-raise-ward':t('raise-soul-ward',{su:10}),'peer-lower-ward':t('lower-soul-ward')}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;for(const id of ['b','c','d'])s.actors.a.knowledge.push('fact-peer-'+id);validate(s);
+ const {developHistoricalChorus}=await import('./soul-manifestation.mjs');
+ {
+  const dormant=structuredClone(s),prior=structuredClone(s);
+  developHistoricalChorus(dormant,'a',expression);validate(dormant);
+  assert.deepEqual(dormant.souls.a.manifestations.personalChoruses[expression.id],{name:expression.name,appearance:expression.appearance,contacts:0,transmissions:0});
+  assert.equal(dormant.souls.a.manifestations.chorus,undefined);
+  assert.throws(()=>developHistoricalChorus(dormant,'a',focus,true),/chorus application/);
+  for(const k of ['actors','time','rng','history','world','targets'])assert.deepEqual(dormant[k],prior[k]);
+ }
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
  const chorusOpening=structuredClone(s);
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
   if(i===1){
+   {
+    const dormant=structuredClone(s);dormant.time=dormant.souls.a.manifestations.chorus.until;const prior=structuredClone(dormant);
+    assert.throws(()=>developHistoricalChorus(structuredClone(s),'a',focus,true),/Soul chorus/);
+    developHistoricalChorus(dormant,'a',focus,true);validate(dormant);
+    const record=dormant.souls.a.manifestations.personalChoruses[expression.id];
+    assert.deepEqual(record.applications[focus.application.id],{name:focus.application.name,mode:focus.application.mode,contacts:0});
+    assert.equal(record.contacts,prior.souls.a.manifestations.personalChoruses[expression.id].contacts);
+    assert.deepEqual(dormant.souls.a.manifestations.chorus,prior.souls.a.manifestations.chorus);
+    for(const k of ['actors','time','rng','history','world','targets'])assert.deepEqual(dormant[k],prior[k]);
+    for(const id of ['b','c','d'])assert.deepEqual(dormant.souls[id],prior.souls[id]);
+   }
    // Branch from the two actually landed contacts. The linked peer, not the
    // caster, may spend its own SU and action to close the hostile resonance.
    const {prepareSoul}=await import('./soul.mjs');
@@ -1384,6 +1433,16 @@ test('an individually authored Soul vessel preserves a finite living identity im
  // The imprint must preserve the existing condition, not conjure a perfect soul.
  s.souls.a.integrity=80;s.souls.a.consciousness=70;
  const design={name:'Vessel of the Returning Self',appearance:'A hollow lantern containing the owner’s spiritual silhouette'};
+ const {developHistoricalSoulVessel}=await import('./soul.mjs');
+ {
+  const dormant=structuredClone(s),before=structuredClone(s);
+  developHistoricalSoulVessel(dormant,'a',p.methodId,design);validate(dormant);
+  assert.deepEqual(dormant.souls.a.manifestations.personalVessels[p.methodId],{...design,restorations:0});
+  assert.equal(dormant.souls.a.manifestations.vessel,undefined);
+  assert.throws(()=>developHistoricalSoulVessel(dormant,'a',p.methodId,{...design,mode:'embodied'}),/embodied vessel/);
+  for(const k of ['actors','world','time','rng','history','targets'])assert.deepEqual(dormant[k],before[k]);
+  for(const k of ['su','essence','integrity','consciousness','coherence'])assert.equal(dormant.souls.a[k],before.souls.a[k]);
+ }
  const reg=gm(s,{targets:{vessel:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression:design}),returnSelf:t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'returnSelf');
  const req=q(s,'vessel'),made=resolve(s,req,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);assert.deepEqual(resolve(made.state,req,'player'),made);
@@ -1412,6 +1471,15 @@ test('an individually authored Soul vessel preserves a finite living identity im
  if(!sv(mobile).manifestations.projection.active)mobile=step(mobile,'project-soul');
  const extra=gm(mobile,{targets:{embodyVessel:t('manifest-soul-vessel',{subject:p.methodId,su:20,seconds:6,expression:{...design,mode:'embodied'}}),vesselRoute:{location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2}},awayRestore:{...t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6}),location:'elsewhere'},awayHit:{...mobile.targets.spirit,progress:0,location:'elsewhere'},awayStabilize:{...mobile.targets.stabilize,progress:0,location:'elsewhere'}}});assert.equal(extra.result.status,'committed',JSON.stringify(extra.result));mobile=extra.state;reject(mobile,'embodyVessel');
  mobile=step(mobile,'incarnate-soul');mobile=step(mobile,'incarnation');mobile=fill(mobile);
+ {
+  const dormant=structuredClone(mobile),before=structuredClone(mobile);
+  developHistoricalSoulVessel(dormant,'a',p.methodId,{...design,mode:'embodied'});validate(dormant);
+  assert.deepEqual(dormant.souls.a.manifestations.personalVessels[p.methodId],{...design,restorations:1,embodied:true});
+  assert.deepEqual(dormant.souls.a.manifestations.vessel,before.souls.a.manifestations.vessel);
+  for(const k of ['actors','world','time','rng','history','targets'])assert.deepEqual(dormant[k],before[k]);
+  for(const k of ['su','essence','integrity','consciousness','coherence'])assert.equal(dormant.souls.a[k],before.souls.a[k]);
+  assert.throws(()=>developHistoricalSoulVessel(dormant,'a',p.methodId,{...design,mode:'embodied'}),/embodied vessel/);
+ }
  if(!sv(mobile).manifestations.incarnation.active){if(!sv(mobile).manifestations.projection.active)mobile=step(mobile,'project-soul');mobile=step(mobile,'incarnate-soul');}
  const paid=resolve(mobile,q(mobile,'embodyVessel'),'player');assert.ok(paid.result.success,JSON.stringify(paid.result));assert.equal(paid.state.souls.a.su,mobile.souls.a.su-20);assert.equal(paid.state.souls.a.essence,mobile.souls.a.essence-7);assert.equal(paid.state.souls.a.manifestations.vessel.embodied,true);mobile=paid.state;
  mobile=step(mobile,'vesselRoute','move');assert.equal(mobile.actors.a.location,'elsewhere');assert.equal(sv(mobile).personalVessels[0].presence.active,true);

@@ -29,6 +29,228 @@ The user explicitly approved both the interactive creation interface **The Threa
 - The personal record follows the approved Osard example: ornamental dark indigo/gold treatment, portrait and identity heading, relevant interactive tabs (Identity, Lineage, Abilities, Possessions in that example), temperament markers, native/anatomical capabilities where known and actual personal possessions. Adapt tabs to the character, e.g. Estate or Cultivation when applicable. Never expose hidden potential or invent mechanical values. Tabs are read-only and consume no world time.
 - End the opening in an ordinary, concrete living-world situation when appropriate, with no imposed destiny, quest, thoughts, dialogue or action. The player chooses what happens next. Do not repeat the full genesis presentation on campaign resume; retain the established aesthetic for subsequent contextual records and let ordinary narrative flow.
 
+### Approved Archive of Attainment (12 December 2026)
+
+The user explicitly approved the live, native-chat **Archive of Attainment** specimen after rejecting static generated concept sheets as slow and non-interactive. Preserve this exact presentation approach alongside the previously approved Lady Wren Vale record and Thread of Origin. The approved design is a live interactive composition, not a screenshot, a new renderer service, a requirement to generate images during gameplay, or an approval of invented progression names. Do not revert to the preceding illustrated approval sheets. No changes to the mechanical engine are required.
+
+- Outer indigo ground #141220, antique gold #B49A60 and #645234, illuminated title #F0D9A4, restrained violet accents; nested gold frame, fine mirrored engraved corner ornaments and a central diamond divider. Centered Elyndra wordmark, Living Chronicle inscription and Archive of Attainment title. Use live text and native vector geometry.
+- The archive has a real discipline selector, a large centered vector insignia (200×200 logical coordinates, approximately 196 display units in the approved specimen), the native discipline and numbered/title attainment below it, a concise description, a stage selector and Previous/Next controls. Change discipline resets selection to the first catalogued attainment; previous/next stops at the ends. Inspection state is local, not a new user action, engine call, roll, world-clock advance or save write. A compact gameplay attainment record uses the same insignia and actual known title without forcing the entire gallery into every turn.
+- The approved specimen is a design preview, not an active character's attained progress. A catalogue count or previewed stage must never be read as earned progression, equivalent strength across paths or known future technique access. Actual character views follow authorised native fields, declared knowledge and noble presentation limits; unrecognised stages may be labelled only as legitimately known. Render no unearned rank, hidden inheritance, assumed divine consent, invented milestones or arbitrary gates.
+- The previous gallery artwork was not recovered. The user approved this replacement visual method and specimen; individual decorative forms are still symbolic and may be refined for clarity. Every stage must have a distinguishable silhouette or internal geometry rather than relying on colour, stars, a numeral, generic rank dots or the title alone. Where two early provisional marks are identical, distinguish them using their native symbolic structure, not a fabricated mechanical count. The eight personal manifestation paths and separately governed Godhood must retain their distinct native laws.
+
+#### Visual grammar retained from the approved specimen
+
+Each vector is framed by a thin circle (centre 100,100 radius 94, fill #1B172D) and a dashed inner engraved border (radius 89); four small cardinal gold diamonds are ornamental only. Use line art with restrained fills, clear mobile contrast and generous negative space. The central motifs below describe presentation, not additional native anatomy or actual counts. Derive the stage from its own law, not a cross-system normalized ladder.
+
+| Discipline | Accent | Native symbolic development |
+|---|---|---|
+| Martial | #E4AD77 | Standing anatomical figure, tempered torso and bones, vital centre, branching meridian paths, dantian centres, developed embodied outline and intent/domain rays. Distinguish later sovereign and worldborne figures through structural halos and body geometry. |
+| Arcane | #BFA1F4 | Central luminous spark, concentric mana circuits, intersecting polygonal formulae, individual circuit ornaments, advanced crossing orbit paths. Spark is zero, not Circle I. |
+| Runic | #8DD4E8 | Angular inscribed hexagonal core, root glyph and engraved terminals, branching circuit paths, integrated squares, linked nodes and network cross-bracing. No automatic artifact ownership or mana gain. |
+| Soul | #D3B2EE | Layered soul flame, condensed inner light/core, inner palace enclosure, independent projected echo petals and overlapping spiritual boundaries. |
+| Dimensional | #90A9F5 | Axes and anchor nodes within an isometric spatial frame, woven boundaries, folded inner planes, nested pockets and crossing world frames/orbits. |
+| Living Transmutation | #9AD7A6 | Organic spindle and paired biological strands, cellular bridges, tissue branches, integrated leaf-like organ contours and advanced living architecture. |
+| Spirit Covenant | #90D6C7 | Two independent linked loops, harmonic centre, nexus junctions, cooperative connections, network and sovereignty perimeter. Never depict an independent spirit as owned or consent as automatic. |
+| Mysticism | #EDE0B4 | Sacred vessel and patron star, consecrated arch, successive ritual geometry, sacred domain enclosure, incarnation wings and theophany structure. Distinguish Sacred Sovereignty from Greater Restoration through its own completed enclosure; no generic divinity grant. |
+| Godhood | #F3CA73 | Divine spark, firmament ring, crown, established domain foundation, increasingly articulated authority and firmament constellation; culminate in sovereign celestial architecture. Godhood is separate from personal manifestation, not a ninth equivalent manifestation ladder. |
+
+Preserve the core figures and palette above in native SVG, with structure-dependent additions appropriate to each attained stage. The approved draft included illustrative repetitions; the user did not individually verify every drawing. Ensure adjacent stages remain distinguishable when used (for example, add the domain foundation to Established Divinity and the sovereignty enclosure to Sacred Sovereignty instead of repeating the preceding crown or ritual mark). These are proposed visual refinements only, not new mechanical powers. Use native vector ornamentation, never generated panel images, and no separate image pipeline.
+
+#### Exact released attainment catalogue
+
+The following ordered names are from released revision `c6ab783` (same source tree as qualified `4b4a1a0`). There are 164 catalogue entries including Arcane's Spark at zero; the counts are not a universal progression metric. Live data remains authoritative if the engine's actual law changes. For unreleased or unknown titles, do not invent replacements.
+
+**Martial — Realm I–XXIV** (`martial-mc01.mjs: realms`)
+
+1. Flesh Tempering
+2. Tendon Refinement
+3. Bone Forging
+4. Marrow Purification
+5. Organ Refinement
+6. Vital Awakening
+7. Meridian Opening
+8. Meridian Expansion
+9. Meridian Unification
+10. Dantian Formation
+11. Vital Sea
+12. Vital Condensation
+13. Vital Core
+14. Physique Integration
+15. Golden Body
+16. External Force
+17. Martial Intent
+18. Intent Manifestation
+19. Martial Domain
+20. Martial Soul
+21. Heavenly Physique
+22. Martial Sovereignty
+23. Worldborne Body
+24. Primordial Physique
+
+**Arcane — Spark (0); Circle I–XX** (`arcane.mjs: circles`)
+
+0. Spark
+1. Initiate
+2. Apprentice
+3. Adept
+4. Magister
+5. High Magister
+6. Grand Magister
+7. Archmage
+8. Grand Archmage
+9. Sage
+10. High Sage
+11. Grand Sage
+12. Mythic Magus
+13. Ascendant Magus
+14. Transcendent Magus
+15. Dominion Magus
+16. Sovereign Magus
+17. Astral Magus
+18. World Magus
+19. Realm Magus
+20. Absolute Magus
+
+**Runic — Order I–XVI** (`runic.mjs: orderNames`)
+
+1. Glyph Initiate
+2. Rune Scribe
+3. Circuit Artisan
+4. Core Artificer
+5. Array Architect
+6. Restoration Architect
+7. Relic Artificer
+8. Network Architect
+9. Greater Formation Architect
+10. Infrastructure Architect
+11. Network Sovereign
+12. Array Sovereign
+13. Construct Architect
+14. Realm Architect
+15. Authority Architect
+16. Supreme Architect
+
+**Soul — Transformation I–XVIII** (`soul.mjs: transformations`)
+
+1. Soul Awakening
+2. Soul Perception
+3. Soul Fortification
+4. Resonance Formation
+5. Soul Condensation
+6. Soul Core
+7. Inner Soul Palace
+8. Soul Refinement
+9. Soul Projection
+10. Soul Incarnation
+11. Soul Multiplicity
+12. Soul Dominion
+13. True Soul
+14. Undying Soul
+15. Sovereign Soul
+16. World Soul
+17. Astral Soul
+18. Primordial Soul
+
+**Dimensional — Attainment I–XIX** (`dimensional.mjs: attainments`)
+
+1. Spatial Awakening
+2. Axis Initiation
+3. Anchor Formation
+4. Spatial Weaving
+5. Fold Attainment
+6. Passage Attainment
+7. Boundary Attainment
+8. Pocket Dimension Attainment
+9. Dimensional Navigation
+10. Rift Attainment
+11. Dimensional Sanctuary
+12. Realmwalker Attainment
+13. Spatial Sovereign
+14. Dimensional Dominion
+15. Inner World Attainment
+16. World Boundary Attainment
+17. Astral Worldweaver
+18. Genesis of Space
+19. Primordial Spatial Existence
+
+**Living Transmutation — Stage I–XVII** (`transmutation.mjs: genesisStages`)
+
+1. Biological Perception
+2. Vital Attunement
+3. Cellular Manipulation
+4. Tissue Reconstruction
+5. Organ Restoration
+6. Organ Modification
+7. System Integration
+8. Adaptive Physiology
+9. Constitution Refinement
+10. Hereditary Manipulation
+11. Symbiotic Integration
+12. Biological Metamorphosis
+13. Living Architecture
+14. Species Reconstruction
+15. Life Dominion
+16. Genesis Formation
+17. Primordial Life Architecture
+
+**Spirit Covenant — Grade I–XV** (`covenant.mjs: covenantGrades`)
+
+1. Spiritual Perception
+2. Spirit Communion
+3. Resonant Attunement
+4. Covenant Formation
+5. Harmonic Channeling
+6. Covenant Refinement
+7. Harmonic Coordination
+8. Spirit Projection
+9. Spirit Embodiment
+10. Spiritual Transformation
+11. Covenant Network
+12. Harmonic Integration
+13. Spiritual Sovereignty
+14. World Covenant Manifestation
+15. Primordial Covenant Authority
+
+**Mysticism — Consecration I–XVIII** (`mysticism.mjs: mysticismNames`)
+
+1. Communion
+2. Consecration
+3. Benediction
+4. Intercession
+5. Sacred Vessel
+6. Divine Manifestation
+7. Divine Legate
+8. Sanctification
+9. Miracle Working
+10. Sacred Domain
+11. Divine Mandate
+12. Sacred Ministry
+13. Greater Restoration
+14. Sacred Incarnation
+15. Sacred Sovereignty
+16. World Sanctum
+17. Transcendent Communion
+18. Divine Theophany
+
+**Godhood — Divine rank I–XVI** (`godhood.mjs: divineRanks`)
+
+1. Divine Spark
+2. Nascent God
+3. Lesser Divinity
+4. Established Divinity
+5. Minor God
+6. True God
+7. Greater God
+8. High God
+9. Divine Lord
+10. Divine King
+11. Divine Emperor
+12. Divine Sovereign
+13. Ancient God
+14. Primordial God
+15. Primordial Sovereign
+16. Supreme Divinity
+
 ## 3. Development reports — THE LIVING CHRONICLE OF ELYNDRA
 The report is an archival volume, not a gameplay character sheet or project-management dashboard.
 1. Open with the recurring geometric Elyndra seal and recognizable wordmark: E L Y N D R A / THE LIVING CHRONICLE. Use the actual Book/Chapter from the current development sequence; do not guess a number. A meaningful thematic title and optional short epigraph introduce the work.
@@ -48,12 +270,12 @@ Gameplay windows are distinct from the Chronicle. They are not development repor
 - Separate techniques, abilities, professions, specialised skills, family, clan, organisation and affiliation records. Activate academy, adventurer, party/companion, contract, reputation, business/trade, research, artifact, crafting, treasury, house, domain, political, military/war, negotiation, exploration/dungeon, travel, religion/divine and criminal records when actually relevant and known. No empty filler panes. Each uses the same visual language, but its content and heraldry reflect its function.
 - Persistent availability follows a meaningful role, asset, responsibility or learned system. Temporary panels activate for an actual situation and disappear when it ends. Prioritize character/current activity/immediate danger, responsibilities, progression, social/reference information. Show only necessary information and changed values. Expanded records on natural-language request; allow show/hide/inspect commands without rigid syntax. Hiding a panel does not alter state.
 - During play, narrative remains primary. Ordinary conversation does not trigger repeated HUDs. Mechanical delta windows report only actual meaningful resolved changes, once. Dedicated ceremonial awakenings, breakthroughs, transformations and evolution displays are reserved for actual earned milestones; never show them in anticipation of an outcome. No invented animation or mechanical effects. Maintain player agency, chronology, and knowledge boundaries.
-- The complete previously approved gallery's exact stage artwork is not recovered by this specification. Preserve it if available; do not invent replacements or claim that a new gallery is approved. Where a visual asset is missing, use restrained labeled native records until the user approves the emblem designs.
+- The exact older gallery artwork was not recovered. The user subsequently approved the Archive of Attainment visual approach above; use its native vector grammar and exact released attainment titles. Distinguish approved presentation from individually unreviewed decorative refinements.
 
 ## 5. Integration and precedence
 Before a development report, read this standard and the latest roadmap/repository state. Before rendering gameplay, choose the contextually appropriate record, use authorized state and actual receipts, then apply the established visual language. The Campaign Bible remains authoritative for content not superseded by later approved decisions. Its historical ASCII and generic CP examples are not mandates for the current visual renderer or native laws. The engineering transfer reference is optional, not a second mandatory presentation standard. Do not rebuild existing engine systems solely to implement appearance.
 
-Existing data projection may expose fields beyond the current context. Filter at the rendering layer; do not confuse data availability with a requirement to show every field. The actual native chat renderer and complete approved stage-emblem collection remain open under G02; this document is not a claim that they are implemented or that the precise interface can be enforced by GitHub alone.
+Existing data projection may expose fields beyond the current context. Filter at the rendering layer; do not confuse data availability with a requirement to show every field. The GM-led native chat presentation and local fallback use the authorised records released in PR #52. The Archive of Attainment is the approved interactive presentation reference. Automatic renderer deployment is not required for tool-mediated play and is not claimed; the individual decorative refinements remain provisional. GitHub records the design and mechanical authority, not an automatic native-chat renderer.
 
 ## 6. Final presentation check
 Is this the correct mode? Is the record recognizably Elyndra, not a generic dashboard? Does every displayed field/diagram have a reason? Are all mechanics and test statuses grounded and knowledge-safe? Is it legible on mobile? Is the actual continuation button present at the end of a development report? If not, correct the presentation before delivering it. Do not create a new verification framework for appearance.

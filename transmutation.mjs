@@ -4,7 +4,7 @@ import {consentKinds,infrastructureKinds,validateGenesisInfrastructure,validateG
 import {genesisGift,genesisIdentityKinds,validateGenesisIdentityLaw,enrollGenesisIdentity,validGenesisIdentity,genesisIdentityEffects,validateGenesisIdentityTarget,prepareGenesisIdentity,applyGenesisIdentity,genesisIdentityView} from './transmutation-identity.mjs';
 import {registerWorldScopes,validateWorldScopes,scopeView,scopeLeaves,worldAnnihilated} from './world-scope.mjs';
 import {apexKinds,apexReady,validApexTransmutation,validateLifeDominions,validateApexTarget,prepareApexTransmutation,applyApexTransmutation,apexTransmutationView} from './transmutation-apex.mjs';
-import {genesisManifestationPresence,advancedKinds,advancedReady,validAdvancedTransmutation,validateGenesisSites,validateAdvancedTarget,prepareAdvancedTransmutation,prepareMetamorphicUse,applyAdvancedTransmutation,advancedTransmutationView} from './transmutation-advanced.mjs';
+import {genesisManifestationPresence,advancedKinds,advancedReady,validAdvancedTransmutation,historicalMetamorphosis,validateGenesisSites,validateAdvancedTarget,prepareAdvancedTransmutation,prepareMetamorphicUse,applyAdvancedTransmutation,advancedTransmutationView} from './transmutation-advanced.mjs';
 import {intermediateKinds,intermediateReady,validIntermediateTransmutation,validateIntermediateTarget,prepareIntermediateTransmutation,applyIntermediateTransmutation,biologicalEffects,intermediateTransmutationView} from './transmutation-middle.mjs';
 // Living Transmutation: candidate early Genesis law, shared health and inventory.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -159,6 +159,32 @@ export function historicalGenesis(s,a,choice,world){
   // changes to living populations, or ongoing sanctuary effects.
  }
  return {...rest,proofs:proofs.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,studyRequired(l,k)]))};
+}
+// Retain earned hereditary and symbiotic proofs, and prepare the next
+// native transformation without acquiring its external dependencies.
+export function developEstablishedGenesis(s,a,choice){
+ const m=s.transmutation[a],l=s.transmutationLaws[m.law],old=rank(m),n=choice.stage;
+ if(!l.refinementLaw||old<10||!only(choice,['stage','prepareNext'])||!int(n,old,Math.max(old,12))||n>old&&!(old===11&&n===12)||own(choice,'prepareNext')&&choice.prepareNext!==true)throw Error('invalid established Genesis development');
+ const open=(k,limit)=>{if(m.open.includes(k))return;const p=l.positions[k];if(!p||p.minimum>limit)throw Error('invalid retrospective Genesis anatomy');for(const dep of p.requires)open(dep,limit);m.open.push(k);};
+ const prepare=(next,limit)=>{
+  if(next>l.maxStage)throw Error('no next Genesis stage');
+  const k=principles[next-2];m.study[k]=studyRequired(l,k);
+  // Native positions become preparable at their own minimum, not by
+  // prematurely granting a proof. Complete only relevant next anatomy.
+  const requirements={11:['immune','integrative'],12:['cellular','regenerative'],13:['hereditary','integrative','cellular','regenerative']};
+  const count={11:24,12:28,13:32}[next];
+  for(const axis of requirements[next]??[]){
+   open(axis+'-axis',limit);
+   for(let i=1;i<=4;i++)open(axis+'-channel-'+i,limit);
+   for(let i=1;i<=Math.min(12,count);i++)open(axis+'-node-'+i,limit);
+   for(let i=1;i<=count;i++)open(axis+'-locus-'+i,limit);
+  }
+  if(next===13)for(const axis of ['cellular','regenerative'])open(axis+'-integration',limit);
+ };
+ if(n>old){prepare(n,n);if(!ready(l,m,n))throw Error('invalid retrospective metamorphic anatomy');historicalMetamorphosis(s,a,m);m.proofs.push(proofs[n-1]);}
+ if(choice.prepareNext)prepare(n+1,n);
+ validateTransmutation(s);
+ return {before:old,after:n};
 }
 export function registerTransmutation(s,inputs){
  registerWorldScopes(s,inputs);

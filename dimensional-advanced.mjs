@@ -2,6 +2,7 @@ import {dimensionalWardBonus,dimensionalAuthorityBonus} from './dimensional-iden
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 // DA-01 advanced spatial laws: witnessed realm corridors and finite prepaid shelters.
 import {prepareTravel} from './travel-law.mjs';
+import {canCrossRift} from './rift-window.mjs';
 import {scopeContains,terrainCondition} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -22,6 +23,31 @@ export function validAdvancedActor(s,a,l,m){const r=m.proofs.length;
  if(own(m,'authority')){const b=m.authority;if(l.maxAttainment<14||r<13||!only(b,['anchor','until','used'])||!anchored(s,m,b)||!int(b.until,1,MAX)||b.until-s.time>120||typeof b.used!=='boolean'||b.used&&m.authorityUsed!==b.anchor)return false;}
  if(own(m,'authorityUsed')&&(l.maxAttainment<14||r<13||!anchor(s,m.authorityUsed,m.law)))return false;
  return r<14||!!m.authorityUsed;
+}
+// Authored traversal evidence belongs to the real known connection and
+// its actual open historical window. It does not resolve a live journey,
+// reveal new knowledge, or move the actor or any other entity.
+export function historicalRift(s,a,m,x,from){
+ const r=knownRift(s,a,m,x?.id),loc=s.actors[a].location;
+ if(!only(x,['id','at'])||!r||!m.anchors.includes(r.from)||!m.anchors.includes(r.to)||![r.from,r.to].some(k=>local(s,a,k,m,loc))||!int(x.at,from,s.time-6)||!canCrossRift(r,x.at,6)||r.severedAt!==undefined&&r.severedAt<x.at+6||prepareTravel(s.actors[a],{travel:{to:anchor(s,r.to,m.law).location,cost:r.mana,seconds:6,requires:r.requires,knowledge:r.fact}},s).reason)throw Error('invalid retrospective rift traversal');
+ if(!(m.riftHistory??=[]).includes(x.id))m.riftHistory.push(x.id);
+}
+export function historicalSpatialAuthority(s,a,m,old,n,x){
+ const loc=s.actors[a].location;
+ if(!only(x,['anchor','other','rift'])||!local(s,a,x.anchor,m,loc)||own(x,'other')!==(old<14&&n>=14)||own(x,'rift')!==(old<12&&n>=12))throw Error('invalid retrospective spatial authority');
+ if(own(x,'rift')){
+  const d=knownRift(s,a,m,x.rift);
+  if(!d||own(d,'severedAt')||!m.riftHistory?.includes(x.rift)||![d.from,d.to].some(k=>local(s,a,k,m,loc))||!m.anchors.includes(d.from)||!m.anchors.includes(d.to))throw Error('invalid retrospective realmwalk');
+ }
+ if(own(x,'other')&&(x.other===x.anchor||!local(s,a,x.other,m,loc)))throw Error('invalid retrospective dominion anchors');
+ const spent={anchor:x.anchor,until:s.time,remaining:0};
+ if(old<11&&n>=11&&!m.sanctuary)m.sanctuary={...spent,mode:'sanctuary'};
+ if(old<13&&n>=13&&!m.authority)m.authority={anchor:x.anchor,until:s.time,used:false};
+ if(old<14&&n>=14){
+  if(m.authority?.until>s.time||m.sanctuary?.until>s.time||m.authorityUsed&&m.authorityUsed!==x.anchor)throw Error('conflicting live spatial authority');
+  m.authorityUsed=x.anchor;m.authority={anchor:x.anchor,until:s.time,used:true};
+  m.sanctuary={...spent,mode:'dominion',other:x.other};
+ }
 }
 export function validateAdvancedTarget(s,l,t){const p=t.dimensional,k=p.kind,base=['law','kind','seconds','dc','subject'],fields=xs=>only(p,[...base,...xs]);let ok=false;
  if(l.maxAttainment<14)throw Error('invalid advanced dimensional law');

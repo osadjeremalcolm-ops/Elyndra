@@ -98,6 +98,26 @@ export function historicalGodhood(s,a,choice,world){
  // independent peers together after all historical participants are initialized.
  return patch;
 }
+// A deity may consolidate an already held domain or personally earned
+// authority, independently of fresh recognition or another god's assent.
+// This does not create a source, transfer essence, or activate a grant.
+export function developEstablishedGodhood(s,a,choice){
+ const m=mFor(s,a),l=lawFor(s,a),r=rank(m),n=choice.rank;
+ if(!l?.refinementLaw||!own(s.divinities,a)||r<3||!only(choice,['rank','prepareAlignment','preparePositions'])||!int(n,r,l.maxRank)||n!==r&&!(r===3&&n===4||r===6&&n===7)||own(choice,'prepareAlignment')&&choice.prepareAlignment!==true||own(choice,'preparePositions')&&choice.preparePositions!==true)throw Error('invalid established Godhood development');
+ const loc=s.actors[a].location,localDomain=k=>{const d=domain(s,k);return !!d&&d.location===loc&&known(s,a,d.fact);};
+ const prepare=(limit)=>{const add=k=>{if(m.open.includes(k))return;const p=early[k];if(!p||p[0]>limit||p[0]>=l.maxRank||own(apexPositions,k)&&![m.domain,m.satellite].some(localDomain))throw Error('invalid retrospective firmament position');for(const dep of p[2])add(dep);m.open.push(k);};for(const k of required(limit))add(k);};
+ const align=i=>{if(l.alignmentRequirements)(m.alignment??=[])[i]=l.alignmentRequirements[i];};
+ if(n>r){
+  if(!holds(s,a,m.domain)||!localDomain(m.domain)||r===6&&!m.authority)throw Error('retrospective divine attainment requires established local authority');
+  prepare(r);align(r);
+  if(r===3)m.anchor={domain:m.domain,location:loc};
+  else m.manifestation={until:s.time,remaining:0,guard:false};
+  m.proofs.push(divineRanks[n-1]);
+ }
+ if(choice.preparePositions){if(n>=l.maxRank)throw Error('no next firmament positions');prepare(n);}
+ if(choice.prepareAlignment){if(!l.alignmentRequirements?.[n])throw Error('no next firmament alignment');align(n);}
+ validateGodhood(s);return {before:r,after:n};
+}
 export function registerGodhood(s,inputs){
  for(const [k,l] of Object.entries(inputs.divineFirmamentLaws??{})){const d=s.divineFirmamentLaws??={};if(!id(k)||own(d,k)||!validLaw(l))throw Error('invalid Divine Firmament registration');d[k]=structuredClone(l);}
  for(const [key,state] of [['divineEssenceSources','remaining'],['divineDomains',null]])for(const [k,v] of Object.entries(inputs[key]??{})){const d=s[key]??={};if(!id(k)||own(d,k)||state&&own(v,state))throw Error('invalid divine world registration');d[k]=state?{...structuredClone(v),remaining:v.capacity}:structuredClone(v);}

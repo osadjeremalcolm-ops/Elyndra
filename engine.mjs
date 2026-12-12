@@ -1,15 +1,19 @@
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
 import {historicalRunic,interruptedRunicUse,interruptedRunicPreparation} from './runic.mjs';
-import {historicalDimensional} from './dimensional.mjs';
-import {historicalGenesis} from './transmutation.mjs';
+import {historicalDimensional,developHistoricalSpatialMark,developEstablishedDimensional} from './dimensional.mjs';
+import {historicalRift,historicalSpatialAuthority} from './dimensional-advanced.mjs';
+import {historicalGenesis,developEstablishedGenesis} from './transmutation.mjs';
+import {developHistoricalGenesisForm} from './transmutation-advanced.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
-import {historicalCovenant} from './covenant.mjs';
-import {historicalMysticism} from './mysticism.mjs';
-import {historicalGodhood} from './godhood.mjs';
+import {historicalCovenant,prepareHistoricalCovenant} from './covenant.mjs';
+import {historicalMysticism,developHistoricalMysticism} from './mysticism.mjs';
+import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
+import {developHistoricalEdict} from './godhood-advanced.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
-import {historicalMC01,mcCompletionCandidates} from './martial-mc01.mjs';
-import {historicalArcane} from './arcane.mjs';
-import {historicalSoul,soulMethodProven} from './soul.mjs';
+import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
+import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
+import {historicalSoul,soulMethodProven,developHistoricalSoul,developHistoricalSoulVessel} from './soul.mjs';
+import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
@@ -64,7 +68,7 @@ import {replaceInjuredOrgan} from './transmutation-advanced.mjs';
 import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions} from './transmutation.mjs';
 import {prepareGateTravel,applyGateTravel,gateView} from './dimensional-infrastructure.mjs';
 import {spatialTravelAllowed} from './dimensional-apex.mjs';
-import {prepareDimensionalWard,applyDimensionalWard} from './dimensional-middle.mjs';
+import {prepareDimensionalWard,applyDimensionalWard,historicalPocket,historicalNavigation,developHistoricalPocketForm} from './dimensional-middle.mjs';
 import {dimensionalIntent,validateDimensional,prepareDimensional,spatialMarkDestination,applyDimensional,dimensionalView} from './dimensional.mjs';
 import {prepareNativeSupport,supportReport} from './runic-cross-support.mjs';
 import {applyGrandAccess} from './runic-grand.mjs';
@@ -97,11 +101,11 @@ import {integrityProtection} from './martial-identity.mjs';
 import {apexProtection} from './martial-apex.mjs';
 import {bodyProtection} from './martial-embodiment.mjs';
 import {prepareHighUse,shieldPhysical} from './martial-high.mjs';
-import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllows,bladeConceptReady,witnessBladeConcept,validBodyForm,bodyEvolutionReady,turnBodyForm,bladeConceptEffects,bladeConceptCost,validBladeForm,captureBladeForce,bladeDeployment} from './martial-depth.mjs';
+import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllows,bladeConceptReady,witnessBladeConcept,validBodyForm,bodyEvolutionReady,turnBodyForm,bladeConceptEffects,bladeConceptCost,validBladeForm,captureBladeForce,bladeDeployment,bladeExpressions,bladeOccupied} from './martial-depth.mjs';
 import {prepareMartialConditioning,applyMartialFeat,prepareMartialTrial,applyMasteryTrial} from './martial.mjs';
-import {martialCapacity,devourVital,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth} from './martial.mjs';
+import {martialCapacity,devourVital,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth,martialAttainedHealth} from './martial.mjs';
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
-import {validateBackgrounds,backgroundView} from './character-history.mjs';
+import {validateBackgrounds,backgroundView,extendNpcBackground} from './character-history.mjs';
 import {seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
 import {registerPatronage,patronageIntent,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,patronageView,patronageGoals,seaContinuityGoals,preparePatronageEffect,applyPatronageEffect} from './patronage.mjs';
 import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineView} from './divine-identity.mjs';
@@ -124,7 +128,7 @@ import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
-import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
+import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
@@ -1132,7 +1136,7 @@ function workshopNativeQuote(recipe,p){
  return recipe?.creation?.native?.some(n=>n.application)?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:{};
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
  const x=originalPhysicalPlan(s,actorId,design);if(!x)return {ready:false,reason:'physical-design-capability'};
  const recipe=x.state.goods.recipes[x.id];
@@ -1149,7 +1153,7 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
 }
 
 export function inspectOriginalManuscript(s,actorId,principal,design,materials){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
  const x=originalManuscriptPlan(s,actorId,design);if(!x)return {ready:false,reason:'manuscript-design-capability'};
  const inputs={manuscriptDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
@@ -3021,6 +3025,30 @@ function localNpcNativeApplication(s,a,t){
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
  return false;
 }
+// GM portrayal may choose an actual registered native action that the
+// practitioner can perform. Autonomous training remains its deliberately
+// narrower catalogue; this is not a change to consent, roll or cost law.
+function registeredNpcNativeAction(s,a,intent,t){
+ for(const [key,owner] of Object.entries(trainingOwners)){
+  const m=s[owner]?.[a],p=t[key];
+  if(intent==='cultivate-'+key&&m&&p?.law===m.law&&Object.keys(t).every(k=>['location','progress',key].includes(k)))return true;
+ }
+ if(intent!=='attempt'||t.context?.actorId!==a||!t.context.uses)return false;
+ const owners={martialUse:'martial',martialIntentUse:'martial',arcaneUse:'arcane',soulAccess:'soul',runicUse:'runic',dimensionalUse:'dimensional',transmutationUse:'transmutation',covenantUse:'covenant',mysticismUse:'mysticism',godhoodUse:'godhood'};
+ for(const [key,system] of Object.entries(owners)){
+  const m=s[trainingOwners[system]]?.[a],p=t[key];
+  if(m&&p&&(!Object.hasOwn(p,'law')||p.law===m.law)&&Object.keys(t).every(k=>['location','progress','context',key].includes(k)))return true;
+ }
+ return false;
+}
+// Deliberate GM-portrayed invention uses the same paid workshop and
+// provenance owners as ordinary creation. It is not historical stock.
+function npcWorkshopDesign(q){
+ const x=q.inputs;if(q.intent!=='craft'||!record(x)||Object.keys(x).some(k=>!['physicalDesign','manuscriptDesign','reproduceDesign','materials'].includes(k)))return null;
+ const choices=[['physicalDesign',validPhysicalDesign,originalPhysicalPlan],['manuscriptDesign',validManuscriptDesign,originalManuscriptPlan],['reproduceDesign',validReproduction,reproductionPlan]].filter(([k])=>Object.hasOwn(x,k));
+ if(choices.length!==1||!choices[0][1](x[choices[0][0]])||Object.hasOwn(x,'materials')&&!validDesignMaterials(x.materials))return null;
+ return [choices[0][2],x[choices[0][0]]];
+}
 function contextualInstitution(s,q,principal){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
@@ -3028,11 +3056,14 @@ function contextualInstitution(s,q,principal){
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmPersonalBladeDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
  if(nativeNpcDesign(q)||nativeApplicationPlanner(q))return 'native-development';
+ if(npcWorkshopDesign(q))return 'native-development';
+ if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
+  if(registeredNpcNativeAction(s,q.actorId,q.intent,t))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
   if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
   if(q.intent==='attempt'&&localNpcNativeApplication(s,q.actorId,t))return 'native-development';
@@ -3096,6 +3127,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(q.inputs?.techniqueDesign){const x=originalTechniquePlan(s,q.actorId,q.inputs.techniqueDesign);if(!x||x.targetId!==q.targetId)return reject('technique-design-capability');creationState=x.state;}
   const design=nativeNpcDesign(q);
   if(design){const x=design[0](s,q.actorId,design[1]);if(!x||x.targetId!==q.targetId)return reject('personal-method-capability');creationState=x.state;}
+  const workshop=npcWorkshopDesign(q);
+  if(workshop){const x=workshop[0](s,q.actorId,workshop[1]);if(!x||x.targetId!==q.targetId)return reject('workshop-design-capability');creationState=x.state;}
   const application=nativeApplicationPlanner(q);
   planned=application?application(s,q,principal):planAction(creationState??s,q,principal);if(planned.reason)return reject(planned.reason);
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
@@ -3626,8 +3659,8 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture','pocket','riftHistory','sanctuary','authority','inner'],
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof','hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'],
   covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony'],
-  mysticism:['proofs','assessed','charge','patron','site','vessel','manifestation','legate','sanctification','miracle'],
-  godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof']
+  mysticism:['proofs','assessed','charge','patron','site','vessel','manifestation','legate','sanctification','miracle','liturgy'],
+  godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof','alignment']
  };
  for(const [id,p] of Object.entries(plans)){
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
@@ -3649,9 +3682,9 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(system==='godhood'&&Object.hasOwn(input,'rank'))patch=historicalGodhood(s,id,input,world);
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');
    if(system==='transmutation'&&!Object.hasOwn(input,'stage')&&['hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Genesis requires native authoring');
-   if(system==='mysticism'&&!Object.hasOwn(input,'consecration')&&['vessel','manifestation','legate','sanctification','miracle'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Mysticism requires native authoring');
+   if(system==='mysticism'&&!Object.hasOwn(input,'consecration')&&['vessel','manifestation','legate','sanctification','miracle','liturgy'].some(k=>Object.hasOwn(patch,k)))throw Error('historical advanced Mysticism requires native authoring');
    if(system==='runic'&&!Object.hasOwn(input,'learnedPatterns')&&Object.hasOwn(patch,'historicalOrder'))throw Error('historical Runic order requires native authoring');
-   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
+   if(system==='godhood'&&!Object.hasOwn(input,'rank')&&['claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof','alignment'].some(k=>Object.hasOwn(patch,k)))throw Error('historical divine recognition requires native authoring');
    const owner=owners[system],current=s[owner]?.[id];
    if(!current)throw Error('historical native enrollment required');
    before[owner]={...s[owner],[id]:structuredClone(current)};
@@ -3700,6 +3733,229 @@ export function initializeGenesisHistoricalAttainment(s,plan){
  // character finalization. Their native owners continue to reject them.
  applyHistoricalAttainment(s,{a:{...plan,fact}},{registered:{actors:[],entities:[],runicSites:[],covenantPacts:[]},accounts:[]},new Set(Object.keys(s.actors)),true);
 }
+// WG-03: the GM authors off-screen development, not synthetic live receipts.
+// A narrative registration serves as the elapsed-world-time anchor; no new
+// clock, save schema, scheduler, rank ladder or mutable historical events.
+function applyNpcDevelopment(before,s,plans,world){
+ if(!record(plans)||!Object.keys(plans).length||Object.keys(plans).length>10||s.embodiedAscension!==true)throw Error('invalid NPC development');
+ const records={},add=(a,b)=>[...new Set([...a,...b])],numbers=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=Math.max(n[k]??0,v);return n;};
+ const learned=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]={...v,...n[k],practice:Math.max(n[k]?.practice??0,v.practice),proven:!!(n[k]?.proven||v.proven)};return n;};
+ const players=Object.entries(before.actors).filter(([,a])=>a.controller!=='world').map(([id])=>id);
+ for(const [id,p] of Object.entries(plans)){
+  const a=before.actors[id],life=before.lifecycles?.[id],f=s.world.facts[p?.fact];
+  if(!validId(id)||a?.controller!=='world'||!a.agency||!['mortal','divine'].includes(a.living?.origin)||a.living.origin==='divine'&&!before.divinities?.[id]||!a.living.health.hp||!life||life.death||a.combatCoordinates||a.combatHold?.until>before.time||players.some(k=>before.actors[k].location===a.location)||partyAgreements(before,id).some(x=>players.includes(x.leader)||players.includes(x.companion))||!record(p)||Object.keys(p).some(k=>!['fact','from','native','career','disposition','manifestations'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!world.registered.facts.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid off-screen NPC development actor');
+  const prior=Object.entries(before.history).filter(([,h])=>h.result.world?.npcDevelopment?.[id]).sort((x,y)=>y[1].result.revision-x[1].result.revision)[0];
+  if(p.from===undefined){
+   if(['native','career','disposition','manifestations'].some(k=>Object.hasOwn(p,k)))throw Error('NPC development needs elapsed anchor');
+   records[id]={fact:p.fact,time:s.time,kind:'anchor'};
+   applyReveal(s,{actorId:id,facts:[p.fact]});continue;
+  }
+  const anchor=prior?.[1].result.world.npcDevelopment[id];
+  if(!validId(p.from)||prior?.[0]!==p.from||!anchor||!uint(anchor.time)||anchor.time>=s.time||a.agency.memory.some(m=>m.revision>prior[1].result.revision&&players.includes(m.actorId))||p.native!==undefined&&(!record(p.native)||!Object.keys(p.native).length))throw Error('invalid NPC development interval');
+  const allowed=(x,keys)=>record(x)&&Object.keys(x).every(k=>keys.includes(k));
+  const mergeProgress=(a,b)=>Object.assign([...a],b.map((v,i)=>Math.max(a[i]??0,v)));
+  const changes={};
+  applyReveal(s,{actorId:id,facts:[p.fact]});
+  for(const [system,input] of Object.entries(p.native??{})){
+   if(!record(input))throw Error('invalid retrospective native plan');
+   if(system==='martial'){
+    const m=s.martial?.[id],l=s.martialLaws?.[m?.law];
+    // Worldborne adaptation must be to the NPC's actual registered realm;
+    // a previously earned adaptation is permanent and cannot be swapped.
+    const old=m?mcRealm(m):0,adapted=m?.mc01?.apex?.adaptedRealm;
+    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<old||input.realm>24||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques','adaptedRealm'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven)||input.realm<23&&input.adaptedRealm!==undefined||input.realm>=23&&(adapted?input.adaptedRealm!==undefined&&input.adaptedRealm!==adapted:input.adaptedRealm!==a.location||s.world.entities[a.location]?.kind!=='realm'))throw Error('invalid retrospective Martial development');
+    const v=historicalMC01(s,id,{...input,...(adapted?{adaptedRealm:adapted}:{})});
+    m.training=numbers(m.training,v.training);m.proofs=add(m.proofs,v.proofs);m.awake=m.awake||v.awake;m.open=add(m.open,v.open);
+    m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers),...(v.mc01.apex?{apex:{...m.mc01.apex,...v.mc01.apex}}:{})};
+    if(v.depth)m.depth={...m.depth,sea:!!(m.depth?.sea||v.depth.sea),refined:numbers(m.depth?.refined??{},v.depth.refined),techniques:learned(m.depth?.techniques??{},v.depth.techniques)};
+    if(mcRealm(m)!==input.realm)throw Error('retrospective Martial attainment mismatch');
+    const gain=martialAttainedHealth(s,id)-martialAttainedHealth(before,id),h=s.actors[id].living.health;
+    if(gain<0||!uint(h.maxHp+gain))throw Error('invalid retrospective Martial health');
+    h.maxHp+=gain;h.hp+=gain;
+    changes.martial={before:old,after:mcRealm(m)};
+   }else if(system==='arcane'){
+    const m=s.arcane?.[id];
+    if(!m)throw Error('invalid retrospective Arcane development');
+    changes.arcane=developHistoricalArcane(s,id,input);
+   }else if(system==='soul'){
+    const m=s.souls?.[id];
+    if(!m)throw Error('invalid retrospective Soul development');
+    changes.soul=developHistoricalSoul(s,id,input);
+   }else if(system==='dimensional'){
+    const m=s.dimensional?.[id];
+    const old=m?.proofs.length,n=input.attainment;
+    if(old>=14||old>=1&&n===old&&input.prepareNext===true){changes.dimensional=developEstablishedDimensional(s,id,input);continue;}
+    if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(n)||n<old||n>Math.max(old,14)||!allowed(input,['attainment','pocket','navigation','rift','authority','prepareNext'])||Object.hasOwn(input,'prepareNext')&&input.prepareNext!==true||Object.hasOwn(input,'pocket')!==(old<8&&n>=8)||Object.hasOwn(input,'navigation')!==(old<9&&n>=9)||Object.hasOwn(input,'rift')!==(old<10&&n>=10)||Object.hasOwn(input,'authority')!==(old<n&&n>=11&&old<14))throw Error('invalid retrospective Dimensional development');
+    const v=historicalDimensional(s,id,{attainment:n,anchors:m.anchors});
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    if(input.pocket!==undefined){
+     if(!allowed(input.pocket,['id','anchor'])||!validId(input.pocket.id)||!validId(input.pocket.anchor))throw Error('invalid retrospective pocket plan');
+     historicalPocket(s,id,m,input.pocket.id,input.pocket.anchor);
+    }
+    if(input.navigation!==undefined)historicalNavigation(s,id,m,input.navigation);
+    if(input.rift!==undefined){
+     if(!before.dimensionalRifts?.[input.rift?.id])throw Error('retrospective rift must already exist');
+     historicalRift(s,id,m,input.rift,anchor.time);
+    }
+    if(input.authority!==undefined)historicalSpatialAuthority(s,id,m,old,n,input.authority);
+    if(input.prepareNext)developEstablishedDimensional(s,id,{attainment:n,prepareNext:true});
+    changes.dimensional={before:old,after:m.proofs.length};
+   }else if(system==='runic'){
+    const m=s.runic?.[id],l=s.runicLaws?.[m?.law];
+    if(!l?.refinementLaw||!allowed(input,['order','learnedPatterns','learnedGlyphs'])||!uint(input.order)||input.order<m.order||input.order>l.maxOrder||!Array.isArray(input.learnedPatterns)||input.learnedPatterns.some(k=>s.runicPatterns?.[k]?.personal&&s.runicPatterns[k].personal!==id))throw Error('invalid retrospective Runic development');
+    const old=m.order,v=historicalRunic(s,id,input,world,p.fact);
+    m.order=v.order;m.study=numbers(m.study,v.study);m.patterns=numbers(m.patterns,v.patterns);
+    // Attainment is historical authorship, not a fabricated current artifact.
+    // Any newly raised order is supported by the same historical-order owner.
+    if(m.order>old)m.historicalOrder=v.historicalOrder;
+    changes.runic={before:old,after:m.order};
+   }else if(system==='transmutation'){
+    const m=s.transmutation?.[id],l=s.transmutationLaws?.[m?.law];
+    if(m?.proofs.length>=10){changes.transmutation=developEstablishedGenesis(s,id,input);continue;}
+    if(!l?.refinementLaw||!allowed(input,['stage','organ','modifications','integrated','adaptationProof','refinement'])||!uint(input.stage)||input.stage<m.proofs.length||input.stage>10||m.proofs.length>=10)throw Error('invalid retrospective Genesis development');
+    const old=m.proofs.length,v=historicalGenesis(s,id,{...input,...(m.modifications?{modifications:add(m.modifications,input.modifications??[])}:{}),...(m.integrated?{integrated:add(m.integrated,input.integrated??[])}:{}),...(m.adaptationProof?{adaptationProof:m.adaptationProof}:{}),...(m.refinement?{refinement:m.refinement}:{}),...(input.stage===10?{legacy:{fact:p.fact}}:{})},world);
+    // The personal hereditary breakthrough uses the existing native
+    // constructor and its acquired constitution. No partner or site proof.
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    for(const k of ['modifications','integrated'])if(v[k])m[k]=add(m[k]??[],v[k]);
+    for(const k of ['adaptationProof','refinement','hereditary'])if(v[k]!==undefined)m[k]=v[k];
+    changes.transmutation={before:old,after:m.proofs.length};
+   }else if(system==='covenant'){
+    const m=s.covenant?.[id],l=s.covenantLaws?.[m?.law],old=m?.proofs.length;
+    if(m&&(input.grade===old||old===4&&input.grade===5||old===9&&input.grade===10)){changes.covenant=prepareHistoricalCovenant(s,id,input,anchor.time);continue;}
+    // Personal attunement may follow an already established communion.
+    // Never create a spirit's assent, a paid pact or a live permission.
+    if(!l?.refinementLaw||!allowed(input,['grade','spirit'])||!uint(input.grade)||input.grade<old||input.grade>3||old<2&&input.grade>=2||m.perceived&&input.spirit!==undefined&&input.spirit!==m.perceived)throw Error('invalid retrospective Covenant development');
+    const v=historicalCovenant(s,id,{grade:input.grade,spirit:input.spirit??m.perceived,...(m.communion?{communionFact:m.communion.fact}:{})},world);
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    for(const k of ['perceived','communion','attuned'])if(v[k]!==undefined)m[k]=v[k];
+    changes.covenant={before:old,after:m.proofs.length};
+   }else if(system==='mysticism'){
+    changes.mysticism=developHistoricalMysticism(s,id,input);
+   }else if(system==='godhood'){
+    const m=s.divineFirmaments?.[id],l=s.divineFirmamentLaws?.[m?.law],old=m?.proofs.length;
+    if(old>=3){changes.godhood=developEstablishedGodhood(s,id,input);continue;}
+    // Formation of one's own firmament is distinct from another deity's
+    // recognition of jurisdiction. No source is drawn or domain seized.
+    if(!s.divinities?.[id]||!l?.refinementLaw||!allowed(input,['rank','prepareAlignment'])||!uint(input.rank)||input.rank<old||input.rank>Math.max(old,2)||input.prepareAlignment!==undefined&&input.prepareAlignment!==true)throw Error('invalid retrospective Godhood development');
+    if(input.rank>old){const v=historicalGodhood(s,id,{rank:input.rank},world);m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);if(v.alignment)m.alignment=mergeProgress(m.alignment??[],v.alignment);}
+    if(input.prepareAlignment){const required=l.alignmentRequirements?.[m.proofs.length];if(!required)throw Error('no next firmament alignment');(m.alignment??=[])[m.proofs.length]=required;}
+    changes.godhood={before:old,after:m.proofs.length};
+   }else throw Error('retrospective native owner not supported');
+  }
+  const manifestations=[];
+  if(p.manifestations!==undefined){
+   if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
+   for(const entry of p.manifestations){
+    if(record(entry)&&entry.system==='godhood'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','design','foundation'])||!record(entry.design)||Object.hasOwn(entry,'foundation')!==(entry.stage==='Evolved')||entry.stage==='Evolved'&&!validId(entry.foundation))throw Error('invalid retrospective divine edict');
+     const edict=developHistoricalEdict(s,id,entry.stage==='Developed'?'design':'application',entry.design,entry.foundation);
+     manifestations.push({id:edict,system:'godhood',stage:entry.stage,...(entry.foundation?{application:entry.design.id}:{})});
+     continue;
+    }
+    if(record(entry)&&entry.system==='transmutation'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','design'])||!record(entry.design)||Object.hasOwn(entry.design,'evolves')!==(entry.stage==='Evolved'))throw Error('invalid retrospective Genesis manifestation');
+     const form=developHistoricalGenesisForm(s,id,entry.design);
+     manifestations.push({id:form,system:'transmutation',stage:entry.stage});
+     continue;
+    }
+    if(record(entry)&&entry.system==='soul'&&entry.kind==='chorus'){
+     if(!allowed(entry,['system','stage','kind','design'])||!['Developed','Evolved'].includes(entry.stage)||!record(entry.design))throw Error('invalid retrospective Soul chorus');
+     const chorus=developHistoricalChorus(s,id,entry.design,entry.stage==='Evolved');
+     manifestations.push({id:chorus,system:'soul',stage:entry.stage,kind:entry.kind,...(entry.stage==='Evolved'?{application:entry.design.application.id}:{})});
+     continue;
+    }
+    if(record(entry)&&entry.system==='soul'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','method','design'])||!validId(entry.method)||!record(entry.design)||Object.hasOwn(entry.design,'mode')!==(entry.stage==='Evolved')||entry.stage==='Evolved'&&entry.design.mode!=='embodied')throw Error('invalid retrospective Soul vessel');
+     const method=developHistoricalSoulVessel(s,id,entry.method,entry.design);
+     manifestations.push({id:method,system:'soul',stage:entry.stage});
+     continue;
+    }
+    if(record(entry)&&entry.system==='dimensional'&&entry.kind==='spatial-mark'){
+     if(!allowed(entry,['system','stage','kind','design','foundation'])||!['Developed','Evolved'].includes(entry.stage)||!record(entry.design)||Object.hasOwn(entry,'foundation')!==(entry.stage==='Evolved')||entry.stage==='Evolved'&&!validId(entry.foundation))throw Error('invalid retrospective spatial mark');
+     const mark=developHistoricalSpatialMark(s,id,entry.design,entry.foundation);
+     manifestations.push({id:mark,system:'dimensional',stage:entry.stage,kind:entry.kind,...(entry.foundation?{application:entry.design.id}:{})});
+     continue;
+    }
+    if(record(entry)&&entry.system==='dimensional'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','design'])||!record(entry.design)||entry.design.mode!==(entry.stage==='Evolved'?'interior':'mobile'))throw Error('invalid retrospective pocket manifestation');
+     developHistoricalPocketForm(s,id,entry.design);
+     manifestations.push({id:s.dimensional[id].pocket,system:'dimensional',stage:entry.stage,method:entry.design.method});
+     continue;
+    }
+    if(record(entry)&&entry.system==='arcane'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','spell','kind','expression'])||!validId(entry.spell)||entry.stage==='Developed'&&!['develop-application','inscribe-world-layer'].includes(entry.kind)||entry.stage==='Evolved'&&!['evolve-world-horizon','evolve-release','evolve-domain'].includes(entry.kind))throw Error('invalid retrospective Arcane expression');
+     developHistoricalArcaneExpression(s,id,entry.spell,entry.kind,entry.expression);
+     manifestations.push({id:entry.spell,system:'arcane',stage:entry.stage,kind:entry.kind,expression:structuredClone(entry.expression)});
+     continue;
+    }
+    if(record(entry)&&entry.system==='arcane'&&entry.stage==='Mature'){
+     if(!allowed(entry,['system','stage','spell','expression'])||!validId(entry.spell))throw Error('invalid retrospective Arcane maturation');
+     matureHistoricalArcane(s,id,entry.spell,entry.expression);
+     manifestations.push({id:entry.spell,system:'arcane',stage:entry.stage,expression:structuredClone(entry.expression)});
+     continue;
+    }
+    if(record(entry)&&entry.system!==undefined&&entry.system!=='martial'){
+     if(!allowed(entry,['system','design','stage'])||!record(entry.design))throw Error('invalid retrospective personal design');
+     const system=entry.system,design=entry.design;
+     // An intellectual foundation is not an activated manifestation. The
+     // existing designers own grammar, witnessed source applications and
+     // required permissions; only Arcane spell and Runic pattern mastery
+     // can be established as personal attainment without a live proof.
+     const designers={arcane:originalFormulaPlan,runic:originalRunicPlan,soul:originalSoulMethodPlan,dimensional:originalSpatialMethodPlan,transmutation:originalGenesisMethodPlan,covenant:originalCovenantMethodPlan,mysticism:originalMysticMethodPlan,godhood:originalDivineMethodPlan};
+     if(!Object.hasOwn(designers,system)||!['Foundation','Mastered'].includes(entry.stage)||entry.stage==='Mastered'&&!['arcane','runic'].includes(system)||['soul','dimensional','transmutation','runic'].includes(system)&&design.personal!==true)throw Error('invalid retrospective personal design stage');
+     const plan=designers[system](s,id,design);
+     if(!plan)throw Error('invalid retrospective native design');
+     Object.assign(s,plan.state);
+     if(entry.stage==='Mastered'&&system==='arcane'){
+      const m=s.arcane[id],v=historicalArcane(s,id,{circle:m.circle,learnedSpells:[plan.id]});
+      m.study=numbers(m.study,v.study);m.spells=learned(m.spells,v.spells);
+     }else if(entry.stage==='Mastered'&&system==='runic'){
+      const m=s.runic[id],v=historicalRunic(s,id,{order:m.order,learnedPatterns:[plan.id]},world,p.fact);
+      m.study=numbers(m.study,v.study);m.patterns=numbers(m.patterns,v.patterns);
+     }
+     manifestations.push({id:plan.id,system,stage:entry.stage});
+     continue;
+    }
+    if(!allowed(entry,['system','design','technique','stage'])||!['Foundation','Emerging','Stabilised','Developed','Mature'].includes(entry.stage)||!!entry.design===!!entry.technique)throw Error('invalid retrospective manifestation plan');
+    let k=entry.technique;
+    if(entry.design){
+     // Use the actual original-technique designer and native registry.
+     // No conceptual combination or evolved form without its real witness.
+     const advanced=['concept','fusion','application'].includes(entry.design.manifestation)||!!entry.design.bodyForm?.evolves;
+     if(!['blade','body','concept','fusion','application'].includes(entry.design.manifestation)||advanced&&entry.stage!=='Foundation')throw Error('unsupported retrospective manifestation form');
+     const plan=originalTechniquePlan(s,id,entry.design);
+     if(!plan)throw Error('invalid retrospective manifestation design');
+     Object.assign(s,plan.state);k=plan.id;
+    }
+    const m=s.martial?.[id],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[k];
+    if(!m?.awake||!l?.refinementLaw||method?.personalBlade!==id||!s.actors[id].knowledge.includes(method.knowledge)||bladeExpressions(m).some(b=>bladeOccupied(s,id,b)))throw Error('invalid retrospective personal manifestation');
+    if(entry.stage==='Foundation'){
+     // Native designers already require actual mature-parent witnesses for
+     // advanced expressions. Author their design, not the new live proof.
+     if(m.depth?.techniques[k]?.proven)throw Error('cannot regress a proven manifestation');
+     manifestations.push({id:k,stage:entry.stage});continue;
+    }
+    if(method.bladeConcept||method.bodyForm?.evolves)throw Error('advanced manifestation requires native proof');
+    const v=m.depth.techniques[k]??={practice:method.benchmark,proven:true};
+    v.practice=method.benchmark;v.proven=true;
+    const requested=['Emerging','Stabilised','Developed','Mature'].indexOf(entry.stage),existing=v.bladeDevelopment==='mature'?3:v.bladeDevelopment==='developed'?2:v.bladeRefined?1:0;
+    if(requested<existing||requested>=1&&!Object.entries(m.depth.refined).some(([key,n])=>n===l.depth.refinement[key])||requested>=2&&!m.mc01.embodiment?.includes('external')||requested>=3&&!m.mc01.embodiment?.includes('intent'))throw Error('invalid retrospective manifestation maturity');
+    if(requested>=1)v.bladeRefined=true;
+    if(requested>=2)v.bladeDevelopment=requested===3?'mature':'developed';
+    manifestations.push({id:k,stage:entry.stage});
+   }
+  }
+  const careers=extendNpcBackground(s,id,p.fact,p.career);
+  const disposition=p.disposition===undefined?[]:developNpcDisposition(s,id,p.disposition);
+  // Do not refill mana, Vital Force, soul units, spatial reserves, stamina
+  // or other finite pools. The ordinary health owner preserves wounds.
+  growEndurance(before,s,id);growEmbodiedHealth(before,s,id);
+  records[id]={fact:p.fact,from:p.from,time:s.time,seconds:s.time-anchor.time,kind:'authored',systems:changes,...(manifestations.length?{manifestations}:{}),...(Object.keys(careers).length?{careers}:{}),...(disposition.length?{disposition}:{})};
+ }
+ return records;
+}
+
 function resolveGM(s,q,principal,reject,unpublished=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
@@ -3719,7 +3975,11 @@ function resolveGM(s,q,principal,reject,unpublished=false){
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
-  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
+   const {npcDevelopment,...inputs}=q.inputs;
+   if(unpublished||Object.keys(inputs).some(k=>!['facts','entities'].includes(k)))throw Error('invalid NPC development registration');
+   world=applyRegistration(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
    const {historicalTraining,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));world=applyRegistration(n,inputs);validate(n);
    const trained=applyHistoricalTraining(existingActors,n,historicalTraining,world,principal);n=trained.state;world.historicalTraining=trained.records;
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalAttainment')){

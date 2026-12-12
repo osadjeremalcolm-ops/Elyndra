@@ -65,6 +65,31 @@ function routeChain(s,p,loc){if(!Array.isArray(p.routes)||p.routes.length<2||p.r
  for(const k of p.routes){const t=s.targets[k];if(!t||!only(t,['location','progress','travel','secret'])||t.location!==here||!t.travel||seen.has(t.travel.to))return null;legs.push(t);here=t.travel.to;seen.add(here);}
  return here===y.location?legs:null;
 }
+// WG-03 personal attainment: owned empty pocket and a navigable known
+// route may be authored after an elapsed absence. No stock or travel changes.
+export function historicalPocket(s,a,m,key,anchorKey){
+ if(m.pocket||!pocket(s,key,a,m.law)||!stock(s,key)||Object.keys(stock(s,key)).length||!local(s,a,anchorKey,m,s.actors[a].location))throw Error('invalid retrospective owned pocket');
+ m.pocket=key;
+}
+export function historicalNavigation(s,a,m,x){
+ if(!only(x,['subject','other','routes'])||!local(s,a,x.subject,m,s.actors[a].location)||!m.anchors.includes(x.other)||!known(s,a,x.other,m))throw Error('invalid retrospective navigation');
+ const legs=routeChain(s,{...x,law:m.law},s.actors[a].location);
+ if(!legs||legs.some(t=>prepareTravel(s.actors[a],t,s).reason))throw Error('invalid retrospective navigation route');
+}
+// Durable design of a personally demonstrated fold, never a free open
+// aperture, transfer, boundary, or interior-world visit.
+export function developHistoricalPocketForm(s,a,design){
+ const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],f=m?.pocketForm;
+ if(!l?.refinementLaw||m.proofs.length<8||!m.pocket||!pocket(s,m.pocket,a,m.law)||!pocketDesign(design)||!foldProof(s,a,m,design.method)||m.pocketAperture?.remaining&&m.pocketAperture.until>s.time||f&&(f.name!==design.name||f.appearance!==design.appearance||f.method!==design.method))throw Error('invalid retrospective pocket form');
+ if(design.mode==='interior'){
+  if(!f?.transfers||f.interior||m.proofs.length<16||!insideOwnWorld(s,a,m,s.actors[a].location))throw Error('invalid retrospective pocket evolution');
+  f.interior=true;
+ }else{
+  if(f)throw Error('pocket form already developed');
+  m.pocketForm={name:design.name,appearance:design.appearance,method:design.method,transfers:0};
+ }
+ if(!validIntermediateActor(s,a,l,m))throw Error('invalid retrospective pocket form');
+}
 export function validateIntermediateTarget(s,l,t){const p=t.dimensional,k=p.kind,base=['law','kind','seconds','dc'],fields=xs=>only(p,[...base,...xs]);let ok=false;
  if(l.maxAttainment<10)throw Error('invalid intermediate dimensional law');
  if(['raise-boundary','release-boundary'].includes(k))ok=fields(['subject'])&&anchor(s,p.subject,p.law)?.location===t.location&&p.seconds>=2;

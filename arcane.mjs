@@ -3,8 +3,8 @@ import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {arcaneAscension,arcaneDischargeFactor,validateArcaneRefinementLaw,refinedManaCapacity,refinedCirculation,refinedSpellCost,barrierKinds,validateBarrierTarget,validateBarrier,prepareBarrier,applyBarrier,validateArcaneExperiments,prepareExperiment,applyExperiment,arcaneRefinementView} from './arcane-refinement.mjs';
 import {validateArcaneIdentityLaw,validateArcaneIdentity,enrollArcaneIdentity,identityGrade,identitySpecialty,identityCapacity,identityLearning,arcanePracticeCost,supremeManaCapacity,supremeArcaneLimits,supremeSpellMinimum,supremeSpellComplexity,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,identityUse,identityView,circulationRecovery,originLaw,originCast} from './arcane-identity.mjs';
-import {apexKinds,apexForms,worldApplicationTarget,apexConfig,validateApexLaw,validateApexTarget,validateApexAccess,validateApexState,prepareApex,applyApex,apexEvidence,apexUse,recordApexUse,apexView} from './arcane-apex.mjs';
-import {advancedKinds,advancedConfig,validateAdvancedLaw,validateAdvancedTarget,validateAdvancedState,prepareAdvanced,applyAdvanced,advancedEvidence,advancedUse,recordAdvancedUse,advancedView} from './arcane-advanced.mjs';
+import {apexKinds,apexForms,worldApplicationTarget,apexConfig,developHistoricalWorld,validateApexLaw,validateApexTarget,validateApexAccess,validateApexState,prepareApex,applyApex,apexEvidence,apexUse,recordApexUse,apexView} from './arcane-apex.mjs';
+import {advancedKinds,advancedConfig,evolveHistoricalAdvanced,validateAdvancedLaw,validateAdvancedTarget,validateAdvancedState,prepareAdvanced,applyAdvanced,advancedEvidence,advancedUse,recordAdvancedUse,advancedView} from './arcane-advanced.mjs';
 import {middleKinds,seedFormula,middleConfig,validateMiddleLaw,circleLimit,validateMiddleState,validateMiddleTarget,prepareMiddle,applyMiddle,middleEvidence,middleUse,recordMiddleUse,middleView} from './arcane-middle.mjs';
 // Arcane 0–20 recovered ladder; early anatomy and calibration are provisional.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -65,6 +65,113 @@ export function historicalArcane(s,a,choice){
   spells[k]={practice:spellPracticeRequired(l,p),proven:true};
  }
  return {...rest,open,study,spells};
+}
+// WG-03: authored historical personal attainment, not a live spell cast.
+ // The GM selects actual repertoire and the formula underlying each newly
+ // achieved milestone. Existing validators check every lower circle,
+ // eligibility, complexity and proof dependency. Expired fields retain
+ // historical evidence without creating present effects or energy.
+export function developHistoricalArcane(s,a,choice){
+ const m=s.arcane[a],l=law(s,m),old=m.circle,c=choice.circle;
+ if(!only(choice,['circle','learnedSpells','milestones','realm','astralFact','personalApplication','prepareNext','studiedPrinciples','preparedSpells'])||!l.refinementLaw||!int(c,Math.max(0,old),circleLimit(l))||own(choice,'realm')&&!(old<16&&c>=16)||own(choice,'astralFact')&&!(old<17&&c>=17)||own(choice,'personalApplication')&&!(old<19&&c>=19))throw Error('invalid retrospective Arcane development');
+ const {milestones={},realm,astralFact,personalApplication,prepareNext,studiedPrinciples=[],preparedSpells=[],...base}=choice;
+ if(own(choice,'prepareNext')&&(prepareNext!==true||c>=circleLimit(l))||![studiedPrinciples,preparedSpells].every(xs=>Array.isArray(xs)&&xs.every(id)&&new Set(xs).size===xs.length))throw Error('invalid retrospective Arcane preparation');
+ if(!rec(milestones)||Object.keys(milestones).some(k=>!['6','8','9','10','11','13','14','15','16','17','18','19','20'].includes(k)||Number(k)<=old||Number(k)>c)||Object.values(milestones).some(k=>!id(k)))throw Error('invalid retrospective Arcane milestones');
+ // A higher already-attained mage may still develop a new repertoire
+ // without replacing their existing advanced architecture.
+ const v=historicalArcane(s,a,base);
+ m.circle=c;m.open=[...new Set([...m.open,...v.open])];
+ for(const [k,n] of Object.entries(v.study))m.study[k]=Math.max(m.study[k]??0,n);
+ for(const [k,z] of Object.entries(v.spells))m.spells[k]={...z,...m.spells[k],practice:Math.max(m.spells[k]?.practice??0,z.practice),proven:true};
+ const add=(o,k,spell)=>{if(!(o[k]??=[]).includes(spell))o[k].push(spell);};
+ const spent=()=>({location:s.actors[a].location,until:s.time});
+ for(const n of [6,8,9,10,11,13,14,15]){
+  if(n<=old||n>c)continue;
+  const k=milestones[n],p=s.arcaneSpells[k];
+  if(!p||!m.spells[k]?.proven||metrics(l,p).complexity<n+1||!eligible(l,{...m,circle:n-1},p)||n===8&&!p.sustained)throw Error('missing eligible retrospective Arcane milestone');
+  const d=m.middle??={};
+  if(n===6){if(!d.field)d.field=spent();}
+  if(n===8)add(d,'sustainProofs',k);
+  if(n>=9)add(d,'refined',k);
+  if(n===10)add(d,'fieldProofs',k);
+  if(n>=11){
+   const h=m.advanced??={};add(h,'integrated',k);
+   if(n===13||n===14){if(!h.release)h.release={...spent(),spell:k};add(h,'releaseProofs',k);if(n===14)add(h,'convergenceProofs',k);}
+   if(n===15){if(!h.domain)h.domain={...spent(),spell:k};add(h,'domainProofs',k);}
+  }
+ }
+ // A World is personal circuit architecture anchored to a real realm,
+ // not ownership of that realm. No astral discovery, geography change,
+ // personal-signature contact or active World is manufactured here.
+ for(let n=Math.max(old+1,16);n<=c;n++){
+  const k=milestones[n],p=s.arcaneSpells[k],loc=s.actors[a].location,h=m.advanced,d=m.apex??={};
+  if(!l.apex||s.world.entities[loc]?.kind!=='realm'||d.world&&d.world.location!==loc||!p||!m.spells[k]?.proven||metrics(l,p).complexity<n+1||!eligible(l,{...m,circle:n-1},p))throw Error('invalid retrospective Arcane apex milestone');
+  add(m.middle,'refined',k);add(h,'integrated',k);
+  if(n===16){
+   if(realm!==undefined&&realm!==loc||!d.world&&realm!==loc||!h.domain||!h.domainProofs?.length)throw Error('retrospective Arcane World requires actual realm and domain');
+   if(!d.world)d.world={...spent(),spell:k};
+   if(d.world.signature&&!d.worldProofs?.includes(k))throw Error('personal World requires actual witness');
+   if(!metrics(l,s.arcaneSpells[d.world.spell]).applications.some(x=>metrics(l,p).applications.includes(x)))throw Error('incompatible retrospective World formula');
+   add(d,'worldProofs',k);
+  }else if(n===17){
+   const fact=astralFact??d.link?.fact,destination=s.world.facts[fact]?.entityId;
+   if(!id(fact)||!s.actors[a].knowledge.includes(fact)||s.world.entities[destination]?.kind!=='realm'||destination===loc||d.link&&d.link.fact!==fact||p.sustained||d.world.signature&&!d.astralProofs?.includes(k)||!metrics(l,s.arcaneSpells[d.world.spell]).applications.some(x=>metrics(l,p).applications.includes(x)))throw Error('invalid retrospective Arcane astral link');
+   if(!d.link)applyApex(s,a,l,m,{kind:'trace-astral',subject:fact});
+   add(d,'astralProofs',k);
+  }else if(n===18){
+   if(!d.astralProofs?.length||d.bond&&d.bond!==k)throw Error('invalid retrospective Arcane realm binding');
+   if(!d.bond)applyApex(s,a,l,m,{kind:'bind-realm',subject:k});
+  }else if(n===19){
+   const application=personalApplication??d.personal?.application;
+   if(!d.bond||!metrics(l,p).applications.includes(application)||!metrics(l,s.arcaneSpells[d.world.spell]).applications.includes(application)||d.personal&&(d.personal.spell!==k||d.personal.application!==application))throw Error('invalid retrospective Arcane personal law');
+   if(!d.personal)applyApex(s,a,l,m,{kind:'forge-personal-law',subject:k,application});
+   add(d,'personalProofs',k);
+  }else{
+   if(!d.personalProofs?.length||!metrics(l,p).applications.includes(d.personal.application)||d.unified&&d.unified!==k)throw Error('invalid retrospective Arcane unified law');
+   if(!d.unified)applyApex(s,a,l,m,{kind:'unify-law',subject:k});
+  }
+ }
+ // Consolidation leaves the next circle and the final proof of any
+ // newly prepared formula to the ordinary native action.
+ if(prepareNext){
+  for(const family of families){const k=family+'-'+(c+1),d=anatomy[k];if(!d||d.minimum>c||!d.requires.every(x=>m.open.includes(x)))throw Error('invalid retrospective Arcane circuit preparation');if(!m.open.includes(k))m.open.push(k);}
+ }
+ const study=k=>{const d=l.principles[k];if(!d||d.minimum>c)throw Error('unavailable retrospective Arcane principle');m.study[k]=d.study;};
+ for(const k of studiedPrinciples)study(k);
+ for(const k of preparedSpells){
+  const p=s.arcaneSpells[k];
+  if(!p||p.law!==m.law||p.manual&&!s.actors[a].knowledge.includes(p.manual)||!eligibleFor(s,a,l,m,p)||base.learnedSpells.includes(k))throw Error('unavailable retrospective Arcane formula preparation');
+  for(const component of p.components)study(component);
+  if(!m.spells[k]?.proven)m.spells[k]={practice:spellPracticeRequired(l,p),proven:false};
+ }
+ validateArcane(s);
+ return {before:old,after:c};
+}
+// Retrospective refinement of an already demonstrated personal
+// manifestation reuses the ordinary native preparation and mutation.
+// No new use witness, activation, mana credit or roll is manufactured.
+export function matureHistoricalArcane(s,a,subject,expression){
+ const m=s.arcane?.[a],l=m&&law(s,m);
+ if(!m||!l.refinementLaw||!only(expression,['form','focus']))throw Error('invalid retrospective Arcane maturation');
+ const p={law:m.law,kind:'mature-manifestation',subject,expression,seconds:8,dc:8},plan=prepareAdvanced(s,a,l,m,p,metrics);
+ if(!plan||plan.reason)throw Error('unavailable retrospective Arcane maturation');
+ applyAdvanced(s,a,l,m,p);validateArcane(s);
+}
+// Durable applications use the ordinary compatibility and ownership
+// tests. A dormant World can also consolidate a witnessed horizon/layer
+// design without becoming active.
+export function developHistoricalArcaneExpression(s,a,subject,kind,expression){
+ const m=s.arcane?.[a],l=m&&law(s,m);
+ if(!m||!l.refinementLaw||!rec(expression)||!['develop-application','evolve-world-horizon','inscribe-world-layer','evolve-release','evolve-domain'].includes(kind))throw Error('invalid retrospective Arcane expression');
+ const p={law:m.law,kind,subject,expression,seconds:8,dc:8};
+ if(kind==='develop-application'){
+  const world=expression.form==='world',prepare=world?prepareApex:prepareAdvanced,apply=world?applyApex:applyAdvanced;
+  if(world)validateApexTarget(s,l,p);else validateAdvancedTarget(s,l,p);
+  const plan=prepare(s,a,l,m,p,metrics);
+  if(!plan||plan.reason)throw Error('invalid retrospective Arcane application');
+  apply(s,a,l,m,p);
+ }else if(['evolve-release','evolve-domain'].includes(kind)){validateAdvancedTarget(s,l,p);evolveHistoricalAdvanced(s,a,l,m,p,metrics);}else{validateApexTarget(s,l,p);developHistoricalWorld(s,a,l,m,p,metrics);}
+ validateArcane(s);
 }
 export function registerArcane(s,inputs){for(const [input,key,validate] of [['arcaneLaws','arcaneLaws',(_,p)=>validLaw(p)],['arcaneSpells','arcaneSpells',validSpell]])if(own(inputs,input)){const dest=s[key]??={};for(const [k,p] of Object.entries(inputs[input])){if(!id(k)||own(dest,k))throw Error('duplicate arcane identity');validate(s,p);dest[k]=structuredClone(p);}}if(own(inputs,'arcaneEnroll')){const dest=s.arcane??={};for(const [a,p] of Object.entries(inputs.arcaneEnroll)){const actor=s.actors[a],l=s.arcaneLaws?.[p?.law];if(!actor?.living||!l||own(dest,a)||!only(p,['law','talent','focus'])||actor.mana>l.baseCapacity)throw Error('invalid arcane enrollment');const old=grade(s,a);if(old!==undefined){if(own(p,'talent')||!own(profiles,old))throw Error('existing arcane potential');}else{const t=p.talent;if(!only(t,['group','disciplines','profile'])||!id(t.group)||!Array.isArray(t.disciplines)||!t.disciplines.includes('arcane')||!t.disciplines.every(id)||new Set(t.disciplines).size!==t.disciplines.length||t.profile!==undefined&&!own(profiles,t.profile))throw Error('invalid arcane potential');const d=actor.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(d.potential.some(g=>g.group===t.group||g.disciplines.some(k=>t.disciplines.includes(k))))throw Error('overlapping arcane potential');d.potential.push({...t,profile:t.profile??draw(s)});}dest[a]={law:p.law,circle:-1,open:[],study:{},spells:{},stability:l.stability,assessed:false};enrollArcaneIdentity(s,a,l,dest[a],p.focus);}}}
 export function arcanePreparationLearning(l,base,learning){

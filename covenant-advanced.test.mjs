@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
 const a='a',b='spirit';
-function setup(){
+function setup(production=false){
  const actor=(knowledge)=>({location:'grove',mana:100000,knowledge,living:{health:{hp:100,maxHp:100,injuries:[]}}});
  const s={time:0,rng:1234,actors:{a:actor(['fact-pact','fact-pact2']),spirit:actor(['fact-spirit','fact-song','fact-private','fact-pact','fact-pact2'])},targets:{},world:{entities:{spirit:{kind:'spirit',links:[{kind:'actor',id:b}]},pact:{kind:'covenant'},pact2:{kind:'covenant'}},facts:{'fact-spirit':{entityId:'spirit',kind:'fact'},'fact-song':{entityId:'spirit',kind:'fact'},'fact-private':{entityId:'spirit',kind:'fact'},'fact-pact':{entityId:'pact',kind:'fact'},'fact-pact2':{entityId:'pact2',kind:'fact'}}}};
  s.actors.spirit.agency={shareable:['fact-song','fact-spirit']};
  const pact={law:'cv',initiator:a,spirit:b,fact:'fact-pact',duration:3600,terms:{initiator:3,spirit:4}};
- registerCovenant(s,{covenantLaws:{cv:withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile:'F'}},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
+ registerCovenant(s,{covenantLaws:{cv:production?faithFoundation().covenantLaws['foundation-covenant']:withAdvancedCovenant(withIntermediateCovenant(candidateCovenantLaw()))},covenantEnroll:{a:{law:'cv',talent:{group:'cv',disciplines:['covenant'],profile:'F'}},spirit:{law:'cv',talent:{group:'spiritual',disciplines:['covenant'],profile:'F'}}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'wind'}},covenantPacts:{pact,pact2:{...pact,fact:'fact-pact2'}}});validateCovenant(s);return s;
 }
 const t=(kind,extra={})=>({location:'grove',progress:0,covenant:{law:'cv',kind,seconds:8,dc:1,...extra}});
 const p=(kind,subject='pact')=>t(kind,{subject});
@@ -33,7 +33,7 @@ import {withIntermediateCovenant} from './covenant-middle.mjs';
 const amend=k=>p(k,'pact2'),cooperative={...use2,covenantUse:{...use2.covenantUse,mode:'cooperative'}},projection={...use2,covenantUse:{...use2.covenantUse,mode:'projection'}},embodiment={...use2,covenantUse:{...use2.covenantUse,mode:'embodiment'}};
 const auth=(target='cooperative',kind='authorize-technique',loc='grove')=>({...t(kind,{subject:'pact2',target}),location:loc});
 const move={location:'hill',progress:0,travel:{to:'grove',cost:3,seconds:8,knowledge:'fact-route',requires:['walk']}};
-function ext(){const s=setup();s.targets={cooperative,projection,embodiment,route:move};return s;}
+function ext(production=false){const s=setup(production);s.targets={cooperative,projection,embodiment,route:move};return s;}
 function openOnce(s,k){if(!m(s).open.includes(k))open(s,k);}
 function readyVI(s){harmonyReady(s);for(let j=1;j<=96;j++){openOnce(s,'channel-'+j);openOnce(s,'node-'+j);openOnce(s,'link-'+j);}for(let j=9;j<=12;j++)openOnce(s,'facet-'+j);
  refill(s);refill(s,b);act(s,p('offer-pact','pact2'));act(s,p('accept-pact','pact2'),b);act(s,p('seal-pact','pact2'));act(s,p('contribute-resonance','pact2'),b);act(s,p('contribute-resonance','pact2'));act(s,use2);for(let j=2;j<=10;j++)openOnce(s,'chamber-'+j);learn(s,'specificity');refill(s);refill(s,b);return s;}
@@ -46,7 +46,7 @@ const embody={...t('embody-spirit',{subject:'pact2',route:'route'}),location:'hi
 import {withAdvancedCovenant} from './covenant-advanced.mjs';
 const transform=p('transform-spirit','pact2'),integrate=p('integrate-spirit','pact2');
 const network=k=>t(k,{subject:'chorus'}),permit=t('authorize-network',{subject:'chorus',target:'chorusUse'});
-function cosmic(){const s=ext();s.actors.fire={location:'grove',mana:100000,knowledge:['fact-fire','fact-pact3','fact-chorus'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
+function cosmic(production=false){const s=ext(production);s.actors.fire={location:'grove',mana:100000,knowledge:['fact-fire','fact-pact3','fact-chorus'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
  s.world.entities.fire={kind:'spirit',links:[{kind:'actor',id:'fire'}]};s.world.entities.pact3={kind:'covenant'};s.world.entities.chorus={kind:'covenant'};
  s.world.facts['fact-fire']={entityId:'fire',kind:'fact'};s.world.facts['fact-pact3']={entityId:'pact3',kind:'fact'};s.world.facts['fact-chorus']={entityId:'chorus',kind:'fact'};
  s.actors.a.knowledge.push('fact-fire','fact-pact3','fact-chorus');s.actors.spirit.knowledge.push('fact-chorus');
@@ -79,3 +79,30 @@ test('failed network context requires newly authorised unused context, not recyc
 test('local independent network produces bounded interference without taking its participants resources',()=>{const s=readyXII(cosmic()),o=readyXII(cosmic());const ids=['a','spirit','fire','pact','pact2','pact3','chorus','fact-pact','fact-pact2','fact-pact3','fact-chorus','fact-fire','fact-spirit','fact-song','fact-private'],mapping=Object.fromEntries(ids.map(k=>[k,'other-'+k]));const rename=x=>typeof x==='string'?(mapping[x]??x):Array.isArray(x)?x.map(rename):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,rename(v)])):x;const merge=(dst,src)=>{for(const [k,v] of Object.entries(src))dst[mapping[k]??k]=rename(v);};
 for(const k of ['actors','covenant','spirits','covenantPacts','covenantNetworks'])merge(s[k],o[k]);merge(s.world.entities,o.world.entities);merge(s.world.facts,o.world.facts);s.covenantNetworks['other-chorus'].state.joined={'other-pact2':true,'other-pact3':true};validateCovenant(s);
 act(s,permit,b);act(s,permit,'fire');const pp=getPlan(s,s.targets.chorusUse,a,'chorusUse');assert.equal(pp.action.dc,3);const before=m(s,'other-spirit').cru;s.actors['other-fire'].location='hill';assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').action.dc,1);s.actors['other-fire'].location='grove';act(s,s.targets.chorusUse);assert.equal(m(s,'other-spirit').cru,before);});
+
+import {faithFoundation} from './starting-world-faiths.mjs';
+import {prepareHistoricalCovenant} from './covenant.mjs';
+test('WG-03 transformation consolidates an independently attained spiritual aspect only after actual reciprocal pact closure',()=>{
+ const s=readyX(cosmic(true)),from=s.time;
+ // All nine earlier grades were actually attained by the ordinary native
+ // actions above. The spirit still needs to choose its own transformation.
+ const early=structuredClone(s);assert.throws(()=>prepareHistoricalCovenant(early,a,{grade:10,integratedPact:'pact2'},from),/independently transformed/);
+ act(s,transform,b);assert.equal(m(s,b).aspect.pact,'pact2');assert.equal(m(s).proofs.length,9);
+ assert.throws(()=>prepareHistoricalCovenant(structuredClone(s),a,{grade:10,integratedPact:'pact2'},from),/completed pact/);
+ s.time=s.covenantPacts.pact2.state.until+1;
+ act(s,p('settle-pact','pact2'));
+ assert.equal(s.covenantPacts.pact2.state.status,'closed');
+ const before=structuredClone(s);
+ for(const [plan,start] of [[{grade:10},from],[{grade:10,integratedPact:'pact'},from],[{grade:10,integratedPact:'pact2'},s.time],[{grade:11,integratedPact:'pact2'},from]]){
+  assert.throws(()=>prepareHistoricalCovenant(structuredClone(s),a,plan,start));
+ }
+ const noAspect=structuredClone(s);delete noAspect.covenant.spirit.aspect;
+ assert.throws(()=>prepareHistoricalCovenant(noAspect,a,{grade:10,integratedPact:'pact2'},from),/independently transformed/);
+ assert.deepEqual(prepareHistoricalCovenant(s,a,{grade:10,integratedPact:'pact2',prepareNext:true},from),{before:9,after:10});
+ assert.equal(m(s).transformation,'pact2');assert.equal(v(s).grade.number,10);
+ assert.deepEqual(s.covenantPacts,before.covenantPacts);assert.deepEqual(s.covenant.spirit,before.covenant.spirit);assert.deepEqual(s.actors,before.actors);
+ for(const k of ['cru','strain','embodiment','attuned'])assert.equal(m(s)[k],before.covenant.a[k]);
+ for(const k of ['time','rng','targets','covenantNetworks'])assert.deepEqual(s[k],before[k]);
+ validateCovenant(s);
+ assert.throws(()=>prepareHistoricalCovenant(s,a,{grade:10,integratedPact:'pact2'},from),/invalid retrospective/);
+});

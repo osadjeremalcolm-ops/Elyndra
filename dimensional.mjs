@@ -93,6 +93,22 @@ export function spatialManifestationPresence(s,a,seconds=0){
  });
  return profiles.sort((a,b)=>b.control-a.control||b.motionPercent-a.motionPercent||b.until-a.until)[0]??null;
 }
+function recordMarkDesign(m,x){const records=m.personalMarks??={};records[x.id]??={name:x.name,appearance:x.appearance,exchanges:0};}
+function recordMarkApplication(m,foundation,x){(m.personalMarks[foundation].applications??={})[x.id]={name:x.name,mode:x.mode,uses:0};}
+// Personal spatial design is durable; an actual placed marker is not.
+export function developHistoricalSpatialMark(s,a,design,foundation){
+ const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law];
+ if(!l||!live(s,a)||!markReady(s,a,l,m)||!operational(m,l,0)||markSlots.some(k=>reservedMark(s,m[k]))||!m.anchors.some(k=>localAnchor(s,a,m,k,s.actors[a].location)))throw Error('invalid retrospective spatial mark');
+ if(foundation===undefined){
+  if(!markDesign(design)||design.owner!==a||own(m.personalMarks,design.id))throw Error('invalid retrospective spatial mark design');
+  recordMarkDesign(m,design);
+ }else{
+  const prior=m.personalMarks?.[foundation];
+  if(!prior?.exchanges||!markApplication(design)||own(prior.applications,design.id))throw Error('invalid retrospective spatial mark application');
+  recordMarkApplication(m,foundation,design);
+ }
+ validateDimensional(s);return foundation??design.id;
+}
 function validPersonalMarks(s,a,l,m){
  if(!own(m,'personalMarks'))return !markSlots.some(slot=>own(m,slot));
  if(!markReady(s,a,l,m)||!rec(m.personalMarks)||!Object.keys(m.personalMarks).length)return false;
@@ -159,6 +175,29 @@ export function historicalDimensional(s,a,choice){
  for(const k of anchors){const anchor=anchorDef(s,k,m.law);if(!anchor||!s.actors[a].knowledge.includes(anchor.fact))throw Error('unknown historical spatial anchor');}
  for(let i=1;i<=2*anchors.length;i++)add(sid('anchor',i));
  return {...rest,anchors,proofs:proofNames.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,studyRequired(l,k)]))};
+}
+// A personally earned, material-backed inner world permits private
+// lattice cultivation. Its actual creation, corridor crossing and genesis
+// region formation are never supplied by retrospective attainment.
+export function developEstablishedDimensional(s,a,choice){
+ const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],r=m&&rank(m),n=choice.attainment;
+ if(!l?.refinementLaw||!live(s,a)||r<1||!only(choice,['attainment','prepareNext'])||!int(n,r,l.maxAttainment)||n!==r&&!(r===15&&n===16||r===18&&n===19)||own(choice,'prepareNext')&&choice.prepareNext!==true)throw Error('invalid established Dimensional development');
+ const i=m.inner,d=i&&s.dimensionalWorldSeeds?.[i.seed];
+ if(n>r){
+  if(!d||d.owner!==a||d.law!==m.law||!m.anchors.includes(d.anchor)||!operational(m,l,0)||m.inner.boundary?.until>s.time||s.actors[a].location!==(n===16?d.entry:d.region)||n===19&&(!i.genesis||!i.visited||!i.corridor?.used))throw Error('retrospective inner-world attainment requires existing owned interior and actual traversal');
+  const v=historicalDimensional(s,a,{attainment:n,anchors:m.anchors});
+  m.open=[...new Set([...m.open,...v.open])];for(const [k,x] of Object.entries(v.study))m.study[k]=Math.max(m.study[k]??0,x);
+  if(!ready(l,m,n))throw Error('invalid retrospective inner-world lattice');
+  if(n===16)i.boundary={until:s.time,remaining:0};else i.primordial=true;
+  m.proofs.push(proofNames[n-1]);
+ }
+ if(choice.prepareNext){
+  if(n>=l.maxAttainment)throw Error('no next Dimensional attainment');
+  const add=k=>{if(m.open.includes(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid retrospective spatial preparation');for(const dep of p.requires)add(dep);m.open.push(k);};
+  for(const [g,count] of Object.entries(latticeRequirement(l,n+1)))for(let j=1;j<=count;j++)add(sid(g,j));
+  const principle=principles[n-1];m.study[principle]=studyRequired(l,principle);
+ }
+ validateDimensional(s);return {before:r,after:n};
 }
 export function registerDimensional(s,inputs){
  for(const k of ['dimensionalLaws','dimensionalAnchors','dimensionalPockets','dimensionalRifts','dimensionalWorldSeeds','dimensionalGates'])if(own(inputs,k)){const dest=s[k]??={};for(const [key,v] of Object.entries(inputs[k])){if(!id(key)||own(dest,key))throw Error('duplicate dimensional identity');if(k==='dimensionalGates'&&own(v,'supply'))throw Error('gate supply must be earned');if(k==='dimensionalRifts'&&own(v,'severedAt'))throw Error('rift severance must be earned');dest[key]=structuredClone(v);}}
@@ -256,8 +295,8 @@ export function applyDimensional(s,q,p,success){
  if(success){
   if(p.dismissedMark){const v=markAt(m,p.dismissedMark.id);if(v?.id===p.dismissedMark.id&&v.remaining>0){v.remaining=0;dismissedMark={...p.dismissedMark,remaining:0};}}
   if(p.markDisruption){const x=p.markDisruption,v=markAt(s.dimensional[x.owner],x.id);if(v?.id===x.id&&v.remaining>0&&v.until>=s.time&&sameSpatialPoint(v.point,x.point)){v.remaining--;disruptedMark={...x,remaining:v.remaining};}}
-  if(p.spatialMark){const x=p.markDesign,records=m.personalMarks??={};records[x.id]??={name:x.name,appearance:x.appearance,exchanges:0};m[p.spatialMarkSlot]=structuredClone(p.spatialMark);}
-  if(p.developedMark){const x=p.developedMark;(m.personalMarks[x.foundation].applications??={})[x.id]={name:x.name,mode:x.mode,uses:0};}
+  if(p.spatialMark){const x=p.markDesign;recordMarkDesign(m,x);m[p.spatialMarkSlot]=structuredClone(p.spatialMark);}
+  if(p.developedMark){const x=p.developedMark;recordMarkApplication(m,x.foundation,x);}
   if(p.spatialExchange){const x=p.spatialExchange,v=markAt(m,x.id);v.point={...x.from};v.remaining--;m.personalMarks[x.id].exchanges++;if(x.application)m.personalMarks[x.id].applications[x.application].uses++;}
   if(k==='awaken'){m.open.push('nucleus-1');m.proofs.push('awaken');m.sru=innateDimensional(s,a,l,'origin-resonance-vessel','resonance')?Math.floor(spatialCapacity(s,a,l,m)/3):spatialCapacity(s,a,l,m);}
   else {if(infrastructureKinds.includes(k))applyGateAction(s,p);else if(dimensionalIdentityKinds.includes(k))applyDimensionalIdentity(s,a,m,p);else if(advancedKinds.includes(k))applyAdvanced(s,m,p);else if(intermediateKinds.includes(k))applyIntermediate(s,m,p);else if(k==='assess')m.assessed=true;else if(k==='study')m.study[p.p.subject]=(m.study[p.p.subject]??0)+p.gain;else if(k==='open-position')m.open.push(p.p.subject);else if(k==='open-lattice-batch')m.open.push(...p.batch);else if(k==='attune-anchor')m.anchors.push(p.p.subject);else if(k==='release-anchor'){m.anchors=m.anchors.filter(x=>x!==p.p.subject);for(const slot of markSlots)if(m[slot]?.anchor===p.p.subject)m[slot].remaining=0;}else if(k==='recover')m.sru+=p.gain;else if(k==='stabilize'){m.strain-=p.relief;m.integrity+=p.repair;}else if(k==='restore-lattice')restoreNativeWound(s,a,'dimensional',p.p.subject);if(k==='cross-rift'&&l.maxAttainment>=14){const h=m.riftHistory??=[];if(!h.includes(p.rift))h.push(p.rift);}if(p.authorityUsed){m.authorityUsed=p.authorityUsed;m.authority.used=true;}if(p.proof)m.proofs.push(p.proof);}

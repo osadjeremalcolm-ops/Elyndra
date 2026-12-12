@@ -80,6 +80,33 @@ export function historicalMysticism(s,a,choice,world){
  // patient consent, manifestation, sanctification, or a temple charter.
  return patch;
 }
+// Personal rites may be consolidated in an elapsed NPC interval only
+// under an independently approved, still valid petition. The grant is
+// consumed exactly once; no present blessing or active field is created.
+// Rites involving another beneficiary, a mission outcome, or a new
+// jurisdictional agreement remain ordinary native actions.
+export function developHistoricalMysticism(s,a,choice){
+ const m=mFor(s,a),l=lawFor(s,a),r=grade(m),n=choice.consecration,req=s.mysticismRequests?.[a];
+ if(!l?.refinementLaw||!r||!only(choice,['consecration','prepareLiturgy','approvedRite'])||!int(n,r,Math.min(r+1,l.maxConsecration))||own(choice,'prepareLiturgy')&&choice.prepareLiturgy!==true||own(choice,'approvedRite')!==(n>r&&n!==2)||own(choice,'approvedRite')&&choice.approvedRite!==true)throw Error('invalid retrospective Mysticism development');
+ const align=i=>{if(l.liturgyRequirements)(m.liturgy??=[])[i]=l.liturgyRequirements[i];};
+ if(n>r){
+  if(n===2){align(r);m.proofs.push(mysticismNames[r]);}
+  else{
+   const purpose={3:'benediction',5:'vessel',6:'manifestation',8:'sanctification',10:'domain',14:'incarnation'}[n],site=s.mysticismSites?.[req?.site],loc=s.actors[a].location;
+   if(!purpose||req?.status!=='approved'||req.purpose!==purpose||req.beneficiary!==a||own(req,'mission')||req.until<=s.time||site?.location!==loc||site.patron!==m.patron||!live(s,m.patron)||!known(s,a,site.fact)||!validRequest(s,a,req))throw Error('retrospective sacred rite requires actual local patron approval');
+   const field=x=>x&&x.until>s.time&&x.remaining>0,spent={site:req.site,until:s.time,remaining:0};
+   if(n===3){const b=s.mysticismBlessings?.[a];if(b&&b.until>s.time&&!['spent','declined'].includes(b.status))throw Error('existing live sacred blessing');}
+   if(n===5){if(m.vessel)throw Error('existing sacred vessel');m.vessel={site:req.site};}
+   if(n===6){if(m.vessel?.site!==req.site||field(m.manifestation))throw Error('invalid retrospective sacred vessel');m.manifestation={...spent};}
+   if(n===8){if(m.manifestation?.site!==req.site||field(m.sanctification))throw Error('invalid retrospective sanctification');m.sanctification={...spent};}
+   if(n===10){if(m.sanctification?.site!==req.site||field(m.domain))throw Error('invalid retrospective sacred domain');m.domain={...spent};}
+   if(n===14){if(m.domain?.site!==req.site||field(m.incarnation))throw Error('invalid retrospective sacred incarnation');m.incarnation={...spent,until:Math.min(s.time,m.domain.until),domainUntil:m.domain.until};}
+   req.status='spent';align(r);m.proofs.push(mysticismNames[r]);
+  }
+ }
+ if(choice.prepareLiturgy){if(!l.liturgyRequirements?.[n])throw Error('no next sacred liturgy');align(n);}
+ validateMysticism(s);return {before:r,after:n};
+}
 export function registerMysticism(s,inputs){
  for(const [k,l] of Object.entries(inputs.mysticismLaws??{})){const d=s.mysticismLaws??={};if(!id(k)||own(d,k))throw Error('duplicate Mysticism law');validateLaw(l);d[k]=structuredClone(l);}
  for(const [k,v] of Object.entries(inputs.mysticismSites??{})){const d=s.mysticismSites??={};if(own(d,k)||!validSite(s,k,v))throw Error('invalid Mysticism site');d[k]=structuredClone(v);}
