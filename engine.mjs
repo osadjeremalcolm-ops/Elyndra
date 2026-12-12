@@ -8,6 +8,7 @@ import {genesisMethodProven} from './transmutation-apex.mjs';
 import {historicalCovenant,prepareHistoricalCovenant} from './covenant.mjs';
 import {historicalMysticism,developHistoricalMysticism} from './mysticism.mjs';
 import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
+import {developHistoricalEdict} from './godhood-advanced.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
@@ -3814,6 +3815,12 @@ function applyNpcDevelopment(before,s,plans,world){
   if(p.manifestations!==undefined){
    if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
    for(const entry of p.manifestations){
+    if(record(entry)&&entry.system==='godhood'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','design','foundation'])||!record(entry.design)||Object.hasOwn(entry,'foundation')!==(entry.stage==='Evolved')||entry.stage==='Evolved'&&!validId(entry.foundation))throw Error('invalid retrospective divine edict');
+     const edict=developHistoricalEdict(s,id,entry.stage==='Developed'?'design':'application',entry.design,entry.foundation);
+     manifestations.push({id:edict,system:'godhood',stage:entry.stage,...(entry.foundation?{application:entry.design.id}:{})});
+     continue;
+    }
     if(record(entry)&&entry.system==='transmutation'&&['Developed','Evolved'].includes(entry.stage)){
      if(!allowed(entry,['system','stage','design'])||!record(entry.design)||Object.hasOwn(entry.design,'evolves')!==(entry.stage==='Evolved'))throw Error('invalid retrospective Genesis manifestation');
      const form=developHistoricalGenesisForm(s,id,entry.design);
