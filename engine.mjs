@@ -9,7 +9,7 @@ import {historicalGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
 import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane} from './arcane.mjs';
-import {historicalSoul,soulMethodProven} from './soul.mjs';
+import {historicalSoul,soulMethodProven,developHistoricalSoul} from './soul.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
@@ -3746,11 +3746,8 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.arcane=developHistoricalArcane(s,id,input);
    }else if(system==='soul'){
     const m=s.souls?.[id];
-    if(!m||!s.soulLaws[m.law]?.refinementLaw||!uint(input.stage)||input.stage<m.proofs.length||Object.keys(input).some(k=>k!=='stage'))throw Error('invalid retrospective Soul development');
-    const old=m.proofs.length,v=historicalSoul(s,id,input);
-    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);
-    for(const k of ['perception','resonance','refinement','authority'])m[k]=Math.max(m[k],v[k]);
-    changes.soul={before:old,after:m.proofs.length};
+    if(!m)throw Error('invalid retrospective Soul development');
+    changes.soul=developHistoricalSoul(s,id,input);
    }else if(system==='dimensional'){
     const m=s.dimensional?.[id];
     if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(input.attainment)||input.attainment<m.proofs.length||Object.keys(input).some(k=>k!=='attainment'))throw Error('invalid retrospective Dimensional development');
