@@ -73,9 +73,9 @@ export function historicalArcane(s,a,choice){
  // historical evidence without creating present effects or energy.
 export function developHistoricalArcane(s,a,choice){
  const m=s.arcane[a],l=law(s,m),old=m.circle,c=choice.circle;
- if(!only(choice,['circle','learnedSpells','milestones'])||!l.refinementLaw||!int(c,Math.max(0,old),circleLimit(l))||c>Math.max(old,15))throw Error('invalid retrospective Arcane development');
- const {milestones={},...base}=choice;
- if(!rec(milestones)||Object.keys(milestones).some(k=>!['6','8','9','10','11','13','14','15'].includes(k)||Number(k)<=old||Number(k)>c)||Object.values(milestones).some(k=>!id(k)))throw Error('invalid retrospective Arcane milestones');
+ if(!only(choice,['circle','learnedSpells','milestones','realm','astralFact','personalApplication'])||!l.refinementLaw||!int(c,Math.max(0,old),circleLimit(l))||own(choice,'realm')&&!(old<16&&c>=16)||own(choice,'astralFact')&&!(old<17&&c>=17)||own(choice,'personalApplication')&&!(old<19&&c>=19))throw Error('invalid retrospective Arcane development');
+ const {milestones={},realm,astralFact,personalApplication,...base}=choice;
+ if(!rec(milestones)||Object.keys(milestones).some(k=>!['6','8','9','10','11','13','14','15','16','17','18','19','20'].includes(k)||Number(k)<=old||Number(k)>c)||Object.values(milestones).some(k=>!id(k)))throw Error('invalid retrospective Arcane milestones');
  // A higher already-attained mage may still develop a new repertoire
  // without replacing their existing advanced architecture.
  const v=historicalArcane(s,a,base);
@@ -97,6 +97,37 @@ export function developHistoricalArcane(s,a,choice){
    const h=m.advanced??={};add(h,'integrated',k);
    if(n===13||n===14){if(!h.release)h.release={...spent(),spell:k};add(h,'releaseProofs',k);if(n===14)add(h,'convergenceProofs',k);}
    if(n===15){if(!h.domain)h.domain={...spent(),spell:k};add(h,'domainProofs',k);}
+  }
+ }
+ // A World is personal circuit architecture anchored to a real realm,
+ // not ownership of that realm. No astral discovery, geography change,
+ // personal-signature contact or active World is manufactured here.
+ for(let n=Math.max(old+1,16);n<=c;n++){
+  const k=milestones[n],p=s.arcaneSpells[k],loc=s.actors[a].location,h=m.advanced,d=m.apex??={};
+  if(!l.apex||s.world.entities[loc]?.kind!=='realm'||d.world&&d.world.location!==loc||!p||!m.spells[k]?.proven||metrics(l,p).complexity<n+1||!eligible(l,{...m,circle:n-1},p))throw Error('invalid retrospective Arcane apex milestone');
+  add(m.middle,'refined',k);add(h,'integrated',k);
+  if(n===16){
+   if(realm!==undefined&&realm!==loc||!d.world&&realm!==loc||!h.domain||!h.domainProofs?.length)throw Error('retrospective Arcane World requires actual realm and domain');
+   if(!d.world)d.world={...spent(),spell:k};
+   if(d.world.signature&&!d.worldProofs?.includes(k))throw Error('personal World requires actual witness');
+   if(!metrics(l,s.arcaneSpells[d.world.spell]).applications.some(x=>metrics(l,p).applications.includes(x)))throw Error('incompatible retrospective World formula');
+   add(d,'worldProofs',k);
+  }else if(n===17){
+   const fact=astralFact??d.link?.fact,destination=s.world.facts[fact]?.entityId;
+   if(!id(fact)||!s.actors[a].knowledge.includes(fact)||s.world.entities[destination]?.kind!=='realm'||destination===loc||d.link&&d.link.fact!==fact||p.sustained||d.world.signature&&!d.astralProofs?.includes(k)||!metrics(l,s.arcaneSpells[d.world.spell]).applications.some(x=>metrics(l,p).applications.includes(x)))throw Error('invalid retrospective Arcane astral link');
+   if(!d.link)applyApex(s,a,l,m,{kind:'trace-astral',subject:fact});
+   add(d,'astralProofs',k);
+  }else if(n===18){
+   if(!d.astralProofs?.length||d.bond&&d.bond!==k)throw Error('invalid retrospective Arcane realm binding');
+   if(!d.bond)applyApex(s,a,l,m,{kind:'bind-realm',subject:k});
+  }else if(n===19){
+   const application=personalApplication??d.personal?.application;
+   if(!d.bond||!metrics(l,p).applications.includes(application)||!metrics(l,s.arcaneSpells[d.world.spell]).applications.includes(application)||d.personal&&(d.personal.spell!==k||d.personal.application!==application))throw Error('invalid retrospective Arcane personal law');
+   if(!d.personal)applyApex(s,a,l,m,{kind:'forge-personal-law',subject:k,application});
+   add(d,'personalProofs',k);
+  }else{
+   if(!d.personalProofs?.length||!metrics(l,p).applications.includes(d.personal.application)||d.unified&&d.unified!==k)throw Error('invalid retrospective Arcane unified law');
+   if(!d.unified)applyApex(s,a,l,m,{kind:'unify-law',subject:k});
   }
  }
  validateArcane(s);
