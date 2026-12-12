@@ -660,3 +660,36 @@ test('LC-01 current rift windows and native funding details are contextual and r
  assert.ok(native.sections[0].rows.some(r=>r.label==='Current funding ceiling'&&r.value===3));assert.ok(native.sections[0].rows.some(r=>r.label==='Renewal required'&&r.value==='pact permission'));
  assert.equal(JSON.stringify(v),before);assert.deepEqual(contextualWindows(v,{scene:'dialogue'}).windows,[]);
 });
+
+// A full personal record is a single selected, read-only chronicle, not a
+// second character projection or a way to retrieve unselected information.
+test('LC-01 expanded personal records have contextual tabs and retain hidden-record boundaries',()=>{
+ const v={revision:11,time:40,location:'yard',living:{name:'<Known Reader>',health:{hp:81,maxHp:100}},mana:97,coins:3,kinship:{parents:['p'],legitimacy:'recognised'},relatives:[{id:'p',name:'Known parent',legitimacy:'recognised'}],persona:{traits:['Curious']},arcane:{circle:{name:'Third Circle'},mana:21,capacity:30},inventory:[{item:'book',name:'Known book',quantity:1}],career:[{title:'Reader',profession:'scribe'}],knowledge:['private-fact']};
+ const snapshot=JSON.stringify(v),select={actorId:'a',records:['character','family','arcane','inventory']};
+ const render=selection=>renderGameplay({revision:11,location:'yard',status:contextualWindows(v,selection)});
+ const html=render(select);
+ assert.match(html,/<section class="profile"/);assert.match(html,/<label for="personal-record-0">Identity<\/label>/);assert.match(html,/<label for="personal-record-1">Lineage<\/label>/);assert.match(html,/<label for="personal-record-2">Abilities<\/label>/);assert.match(html,/<label for="personal-record-3">Possessions<\/label>/);
+ assert.match(html,/Known parent/);assert.match(html,/Third Circle/);assert.match(html,/Known book/);assert.match(html,/&lt;Known Reader&gt;/);assert.doesNotMatch(html,/<Known Reader>|private-fact|data-kind="resources"|<script|<form/);
+ const hidden=render({...select,hidden:['family','arcane']});assert.doesNotMatch(hidden,/>Lineage<|>Abilities<|Known parent|Third Circle/);assert.match(hidden,/>Possessions</);
+ const noble=render({...select,noble:true});assert.doesNotMatch(noble,/>Abilities<|Third Circle/);
+ assert.doesNotMatch(render({actorId:'a'}),/<section class="profile"/);
+ assert.equal(JSON.stringify(v),snapshot);
+});
+
+test('explicit personal record exposes native-chat sections from the same authorised projection',()=>{
+ const v={revision:14,time:12,location:'yard',living:{name:'Reader',health:{hp:70,maxHp:100}},mana:42,coins:9,persona:{traits:['Patient']},kinship:{parents:['p'],legitimacy:'recognised'},relatives:[{id:'p',name:'Known parent',legitimacy:'recognised'}],arcane:{circle:{name:'Third Circle'},mana:42,capacity:60},inventory:[{item:'book',name:'Known book',quantity:1}],knowledge:['private-fact']};
+ const before=JSON.stringify(v),opts={actorId:'a',records:['personal']},p=contextualWindows(v,opts);
+ assert.equal(p.personalRecord.title,'Reader');
+ assert.deepEqual(p.personalRecord.sections.map(x=>x.title),['Identity','Lineage','Abilities','Possessions']);
+ assert.ok(p.personalRecord.sections.flatMap(x=>x.records).every(kind=>p.windows.some(w=>w.kind===kind)));
+ assert.ok(!p.windows.some(w=>w.kind==='resources'));assert.ok(!JSON.stringify(p).includes('private-fact'));
+ const hidden=contextualWindows(v,{...opts,hidden:['family','inventory']});
+ assert.deepEqual(hidden.personalRecord.sections.map(x=>x.title),['Identity','Abilities']);
+ assert.ok(!hidden.windows.some(w=>['family','inventory'].includes(w.kind)));
+ const noble=contextualWindows(v,{...opts,noble:true});assert.ok(!noble.personalRecord.sections.some(x=>x.title==='Abilities'));
+ assert.equal(contextualWindows(v,{...opts,hidden:['character']}).personalRecord,undefined);
+ const allHidden=contextualWindows(v,{...opts,hidden:['personal']});assert.deepEqual(allHidden.windows,[]);assert.equal(allHidden.personalRecord,undefined);
+ const withResources=contextualWindows(v,{...opts,records:['personal','resources']});assert.ok(withResources.windows.some(w=>w.kind==='resources'));assert.ok(!withResources.personalRecord.sections.flatMap(x=>x.records).includes('resources'));
+ const normal=contextualWindows(v,{actorId:'a'});assert.equal(normal.personalRecord,undefined);assert.deepEqual(normal.windows.map(x=>x.kind),['character']);
+ assert.equal(JSON.stringify(v),before);
+});

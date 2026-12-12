@@ -197,3 +197,14 @@ test('GM can portray an independent local researcher, then share route knowledge
  let snapshot=JSON.stringify(s),writes=0;const provider={read:async()=>({text:snapshot,revision:String(writes)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,snapshot);snapshot=after;writes++;}};
  assert.deepEqual(await executeGmBatch(provider,b),out.result);assert.equal(writes,1);assert.equal((await executeGmBatch(provider,b)).reason,'revision-or-replay');assert.equal(writes,1);
 });
+
+test('GM scene opens the authorised native-chat personal record with one read-only selection',()=>{
+ const s=world(),before=JSON.stringify(s),selection={records:['personal']},out=compactScene(s,'a',selection);
+ assert.equal(out.status.personalRecord.title,'Traveller');
+ assert.ok(out.status.personalRecord.sections.some(x=>x.title==='Identity'&&x.records.includes('character')));
+ assert.ok(!out.status.windows.some(w=>w.kind==='resources'));
+ assert.deepEqual(out.status,inspectScene({text:before},'alpha','player','a',selection).status);
+ assert.equal(compactScene(s,'a').status,undefined);
+ assert.equal(compactScene(s,'a',{...selection,hidden:['character']}).status.personalRecord,undefined);
+ assert.equal(out.revision,0);assert.equal(out.time,0);assert.equal(JSON.stringify(s),before);
+});
