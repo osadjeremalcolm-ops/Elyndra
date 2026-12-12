@@ -74,7 +74,7 @@ export function historicalPocket(s,a,m,key,anchorKey){
 export function historicalNavigation(s,a,m,x){
  if(!only(x,['subject','other','routes'])||!local(s,a,x.subject,m,s.actors[a].location)||!m.anchors.includes(x.other)||!known(s,a,x.other,m))throw Error('invalid retrospective navigation');
  const legs=routeChain(s,{...x,law:m.law},s.actors[a].location);
- if(!legs||legs.some(t=>prepareTravel(s.actors[a],t).reason))throw Error('invalid retrospective navigation route');
+ if(!legs||legs.some(t=>prepareTravel(s.actors[a],t,s).reason))throw Error('invalid retrospective navigation route');
 }
 // Durable design of a personally demonstrated fold, never a free open
 // aperture, transfer, boundary, or interior-world visit.
