@@ -97,7 +97,7 @@ import {integrityProtection} from './martial-identity.mjs';
 import {apexProtection} from './martial-apex.mjs';
 import {bodyProtection} from './martial-embodiment.mjs';
 import {prepareHighUse,shieldPhysical} from './martial-high.mjs';
-import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllows,bladeConceptReady,witnessBladeConcept,validBodyForm,bodyEvolutionReady,turnBodyForm,bladeConceptEffects,bladeConceptCost,validBladeForm,captureBladeForce,bladeDeployment} from './martial-depth.mjs';
+import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllows,bladeConceptReady,witnessBladeConcept,validBodyForm,bodyEvolutionReady,turnBodyForm,bladeConceptEffects,bladeConceptCost,validBladeForm,captureBladeForce,bladeDeployment,bladeExpressions,bladeOccupied} from './martial-depth.mjs';
 import {prepareMartialConditioning,applyMartialFeat,prepareMartialTrial,applyMasteryTrial} from './martial.mjs';
 import {martialCapacity,devourVital,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth,martialAttainedHealth} from './martial.mjs';
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
@@ -3635,8 +3635,6 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   const newPlayer=genesisPlayer&&id==='a'&&actor?.controller==='player'&&!actor.agency;
   if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined)throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
-  const allowed=(x,keys)=>record(x)&&Object.keys(x).every(k=>keys.includes(k));
-  const mergeProgress=(a,b)=>Object.assign([...a],b.map((v,i)=>Math.max(a[i]??0,v)));
   for(const [system,input] of Object.entries(p.native??{})){
    let patch=input;
    if(!Object.hasOwn(owners,system)||!s[owners[system]]?.[id])throw Error('historical native enrollment required');
@@ -3721,6 +3719,8 @@ function applyNpcDevelopment(before,s,plans,world){
   }
   const anchor=prior?.[1].result.world.npcDevelopment[id];
   if(!validId(p.from)||prior?.[0]!==p.from||!anchor||!uint(anchor.time)||anchor.time>=s.time||a.agency.memory.some(m=>m.revision>prior[1].result.revision&&players.includes(m.actorId))||p.native!==undefined&&(!record(p.native)||!Object.keys(p.native).length))throw Error('invalid NPC development interval');
+  const allowed=(x,keys)=>record(x)&&Object.keys(x).every(k=>keys.includes(k));
+  const mergeProgress=(a,b)=>Object.assign([...a],b.map((v,i)=>Math.max(a[i]??0,v)));
   const changes={};
   applyReveal(s,{actorId:id,facts:[p.fact]});
   for(const [system,input] of Object.entries(p.native??{})){
