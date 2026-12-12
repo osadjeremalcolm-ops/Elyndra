@@ -271,7 +271,7 @@ export function currentFixture(id='disposable'){return {...fixture(id),embodiedA
 // is registered but not yet used. Never upgrade an existing save in place.
 const nativeLawRegistries=['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'];
 function retiredNativeLaw(definitions){
- return nativeLawRegistries.some(key=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1));
+ return nativeLawRegistries.some(key=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1||l.groupedAptitude!==true));
 }
 export function currentRulesReason(s){
  if(s?.embodiedAscension!==true)return 'legacy-embodiment';
