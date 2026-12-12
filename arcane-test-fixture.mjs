@@ -55,5 +55,6 @@ function refinedArcaneFixture(s){
 }
 export const currentArcaneSetup=(profile='F',identity)=>refinedArcaneFixture(setup(profile,3,identity,true));
 export const currentApexSetup=identity=>refinedArcaneFixture(apexSetup(identity,true));
+export const liveArcaneSetup=()=>{const s=refinedArcaneFixture(setup('SS',3,undefined,'live'));assert.equal(currentRulesReason(s),null);return s;};
 export const liveApexSetup=()=>{const s=refinedArcaneFixture(apexSetup(undefined,'live'));assert.equal(currentRulesReason(s),null);return s;};
 export {t,gm,q,act,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,renewWorld,apexProof,apexReady};

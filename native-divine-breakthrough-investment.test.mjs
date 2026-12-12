@@ -31,9 +31,10 @@ test('sacred breakthrough charge is paid from the personal vessel, not from cons
  const assent=prepareMysticism(s,{actorId:g},answer);assert.equal(assent.reason,undefined);s.time+=assent.action.seconds;applyMysticism(s,{actorId:g},assent,true);
  m.charge=4;assert.equal(prepareMysticism(s,q,t).charge,4);validate(s);
 });
-test('high Firmament construction uses the same paid native opening in single and independent batch paths',()=>{
- for(const difficulty of ['standard','high']){
-  const s=make(difficulty),m=s.divineFirmaments[g],l=s.divineFirmamentLaws[m.law],q={actorId:g};
+test('current Firmament construction uses the same paid native opening in single and independent batch paths',()=>{
+ {
+  assert.throws(()=>make('standard'),/legacy-native-law/);
+  const s=make('high'),m=s.divineFirmaments[g],l=s.divineFirmamentLaws[m.law],q={actorId:g};
   Object.assign(m,historicalGodhood(s,g,{rank:1,deu:1000}));
   const batch={location:s.actors[g].location,progress:0,godhood:{law:m.law,kind:'open-firmament-batch',positions:['axis-identity','axis-essence'],seconds:30,dc:1}};
   const separate=structuredClone(s),before=separate.divineFirmaments[g].deu,combined=prepareGodhood(separate,q,batch);
@@ -45,14 +46,14 @@ test('high Firmament construction uses the same paid native opening in single an
   validate(separate);
   const t=s.targets['hearth-open-axis-identity'];
   const expected=divineOpeningCost(s,g,m,firmamentOpeningInvestment(l,1,100));
-  assert.equal(expected,difficulty==='high'?200:100);
+  assert.equal(expected,200);
   m.deu=expected-1;assert.equal(prepareGodhood(s,q,t).reason,'divine-essence');
   m.deu=1000;const p=prepareGodhood(s,q,t);assert.equal(p.deu,expected);
   s.time+=p.action.seconds;applyGodhood(s,q,p,true);assert.equal(m.deu,1000-expected);assert.ok(m.open.includes('axis-identity'));assert.equal(m.proofs.length,1);validate(s);
-  if(difficulty==='high'){
-   assert.equal(view(s,g,s.actors[g].controller).godhood.nextConstruction.multiplier,2);
-   assert.equal(firmamentOpeningInvestment(l,12,1000000),5000000);
-  }else assert.equal(l.openingMultipliers,undefined);
+  assert.equal(view(s,g,s.actors[g].controller).godhood.nextConstruction.multiplier,2);
+  assert.equal(firmamentOpeningInvestment(l,12,1000000),5000000);
+  const historical={...l};delete historical.openingMultipliers;
+  assert.equal(firmamentOpeningInvestment(historical,1,100),100);
  }
 });
 
