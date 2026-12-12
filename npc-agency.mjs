@@ -339,3 +339,33 @@ export function completeSocialCommitment(s,q,result){
  if(n){if(x.delta)adjust(n,q.actorId,x.delta);remember(s,n,q.actorId,q.targetId,q.intent,x.record.late?'late-promise':'fulfilled-promise');}
  return x.record;
 }
+
+
+// Private attitude and priorities may change independently of reciprocal
+// agreements. Never alter memories, consents, duties, completed goals or
+// another person's disposition to make a retrospective story convenient.
+export function developNpcDisposition(s,a,plan){
+ const n=s.actors[a]?.agency;
+ if(!n||!rec(plan)||!Object.keys(plan).length||Object.keys(plan).some(k=>!['personality','relationships','priorities'].includes(k)))throw Error('invalid retrospective disposition');
+ if(plan.personality!==undefined){
+  if(!rec(plan.personality)||Object.entries(plan.personality).some(([k,v])=>!traits.includes(k)||!bounded(v,0,100)))throw Error('invalid retrospective personality');
+  Object.assign(n.personality,plan.personality);
+ }
+ if(plan.relationships!==undefined){
+  if(!rec(plan.relationships))throw Error('invalid retrospective relationships');
+  for(const [other,r] of Object.entries(plan.relationships)){
+   if(other===a||!s.actors[other]?.agency||!rec(r)||Object.entries(r).some(([k,v])=>!dimensions.includes(k)||!bounded(v,-100,100)))throw Error('invalid retrospective relationship');
+   n.relationships[other]={...relation(n,other),...r};
+  }
+ }
+ if(plan.priorities!==undefined){
+  if(!rec(plan.priorities))throw Error('invalid retrospective priorities');
+  for(const [id,priority] of Object.entries(plan.priorities)){
+   const g=n.goals.find(x=>x.id===id);
+   if(!g||g.done||!bounded(priority,0,100))throw Error('invalid retrospective goal priority');
+   g.priority=priority;
+  }
+ }
+ validateAgency(s,a);
+ return Object.keys(plan);
+}

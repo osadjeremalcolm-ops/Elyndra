@@ -101,7 +101,7 @@ import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllow
 import {prepareMartialConditioning,applyMartialFeat,prepareMartialTrial,applyMasteryTrial} from './martial.mjs';
 import {martialCapacity,devourVital,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth,martialAttainedHealth} from './martial.mjs';
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
-import {validateBackgrounds,backgroundView} from './character-history.mjs';
+import {validateBackgrounds,backgroundView,extendNpcBackground} from './character-history.mjs';
 import {seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
 import {registerPatronage,patronageIntent,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,patronageView,patronageGoals,seaContinuityGoals,preparePatronageEffect,applyPatronageEffect} from './patronage.mjs';
 import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineView} from './divine-identity.mjs';
@@ -124,7 +124,7 @@ import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
-import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment} from './npc-agency.mjs';
+import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
@@ -3635,6 +3635,8 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   const newPlayer=genesisPlayer&&id==='a'&&actor?.controller==='player'&&!actor.agency;
   if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined)throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
+  const allowed=(x,keys)=>record(x)&&Object.keys(x).every(k=>keys.includes(k));
+  const mergeProgress=(a,b)=>Object.assign([...a],b.map((v,i)=>Math.max(a[i]??0,v)));
   for(const [system,input] of Object.entries(p.native??{})){
    let patch=input;
    if(!Object.hasOwn(owners,system)||!s[owners[system]]?.[id])throw Error('historical native enrollment required');
@@ -3710,10 +3712,10 @@ function applyNpcDevelopment(before,s,plans,world){
  const players=Object.entries(before.actors).filter(([,a])=>a.controller!=='world').map(([id])=>id);
  for(const [id,p] of Object.entries(plans)){
   const a=before.actors[id],life=before.lifecycles?.[id],f=s.world.facts[p?.fact];
-  if(!validId(id)||a?.controller!=='world'||!a.agency||a.living?.origin!=='mortal'||!a.living.health.hp||!life||life.death||a.combatCoordinates||a.combatHold?.until>before.time||players.some(k=>before.actors[k].location===a.location)||partyAgreements(before,id).some(x=>players.includes(x.leader)||players.includes(x.companion))||!record(p)||Object.keys(p).some(k=>!['fact','from','native'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!world.registered.facts.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid off-screen NPC development actor');
+  if(!validId(id)||a?.controller!=='world'||!a.agency||!['mortal','divine'].includes(a.living?.origin)||a.living.origin==='divine'&&!before.divinities?.[id]||!a.living.health.hp||!life||life.death||a.combatCoordinates||a.combatHold?.until>before.time||players.some(k=>before.actors[k].location===a.location)||partyAgreements(before,id).some(x=>players.includes(x.leader)||players.includes(x.companion))||!record(p)||Object.keys(p).some(k=>!['fact','from','native','career','disposition','manifestations'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!world.registered.facts.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid off-screen NPC development actor');
   const prior=Object.entries(before.history).filter(([,h])=>h.result.world?.npcDevelopment?.[id]).sort((x,y)=>y[1].result.revision-x[1].result.revision)[0];
   if(p.from===undefined){
-   if(p.native!==undefined)throw Error('NPC development needs elapsed anchor');
+   if(['native','career','disposition','manifestations'].some(k=>Object.hasOwn(p,k)))throw Error('NPC development needs elapsed anchor');
    records[id]={fact:p.fact,time:s.time,kind:'anchor'};
    applyReveal(s,{actorId:id,facts:[p.fact]});continue;
   }
@@ -3757,12 +3759,84 @@ function applyNpcDevelopment(before,s,plans,world){
     const old=m.proofs.length,v=historicalDimensional(s,id,{...input,anchors:m.anchors});
     m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
     changes.dimensional={before:old,after:m.proofs.length};
+   }else if(system==='runic'){
+    const m=s.runic?.[id],l=s.runicLaws?.[m?.law];
+    if(!l?.refinementLaw||!allowed(input,['order','learnedPatterns','learnedGlyphs'])||!uint(input.order)||input.order<m.order||input.order>l.maxOrder||!Array.isArray(input.learnedPatterns)||input.learnedPatterns.some(k=>s.runicPatterns?.[k]?.personal&&s.runicPatterns[k].personal!==id))throw Error('invalid retrospective Runic development');
+    const old=m.order,v=historicalRunic(s,id,input,world,p.fact);
+    m.order=v.order;m.study=numbers(m.study,v.study);m.patterns=numbers(m.patterns,v.patterns);
+    // Attainment is historical authorship, not a fabricated current artifact.
+    // Any newly raised order is supported by the same historical-order owner.
+    if(m.order>old)m.historicalOrder=v.historicalOrder;
+    changes.runic={before:old,after:m.order};
+   }else if(system==='transmutation'){
+    const m=s.transmutation?.[id],l=s.transmutationLaws?.[m?.law];
+    if(!l?.refinementLaw||!allowed(input,['stage','organ','modifications','integrated','adaptationProof','refinement'])||!uint(input.stage)||input.stage<m.proofs.length||input.stage>9)throw Error('invalid retrospective Genesis development');
+    const old=m.proofs.length,v=historicalGenesis(s,id,{...input,...(m.modifications?{modifications:add(m.modifications,input.modifications??[])}:{}),...(m.integrated?{integrated:add(m.integrated,input.integrated??[])}:{}),...(m.adaptationProof?{adaptationProof:m.adaptationProof}:{}),...(m.refinement?{refinement:m.refinement}:{})},world);
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    for(const k of ['modifications','integrated'])if(v[k])m[k]=add(m[k]??[],v[k]);
+    for(const k of ['adaptationProof','refinement'])if(v[k]!==undefined)m[k]=v[k];
+    changes.transmutation={before:old,after:m.proofs.length};
+   }else if(system==='covenant'){
+    const m=s.covenant?.[id],l=s.covenantLaws?.[m?.law],old=m?.proofs.length;
+    // Personal attunement may follow an already established communion.
+    // Never create a spirit's assent, a paid pact or a live permission.
+    if(!l?.refinementLaw||!allowed(input,['grade','spirit'])||!uint(input.grade)||input.grade<old||input.grade>3||old<2&&input.grade>=2||m.perceived&&input.spirit!==undefined&&input.spirit!==m.perceived)throw Error('invalid retrospective Covenant development');
+    const v=historicalCovenant(s,id,{grade:input.grade,spirit:input.spirit??m.perceived,...(m.communion?{communionFact:m.communion.fact}:{})},world);
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    for(const k of ['perceived','communion','attuned'])if(v[k]!==undefined)m[k]=v[k];
+    changes.covenant={before:old,after:m.proofs.length};
+   }else if(system==='mysticism'){
+    const m=s.mysticism?.[id],l=s.mysticismLaws?.[m?.law],old=m?.proofs.length;
+    // Consecration after existing communion is personal work. Later
+    // permission-bound rites still require their native patron response.
+    if(!l?.refinementLaw||!allowed(input,['consecration','prepareLiturgy'])||!old||!uint(input.consecration)||input.consecration<old||input.consecration>Math.max(old,2)||input.prepareLiturgy!==undefined&&input.prepareLiturgy!==true)throw Error('invalid retrospective Mysticism development');
+    if(input.consecration>old){
+     const v=historicalMysticism(s,id,{consecration:input.consecration,site:m.site},world);
+     m.proofs=add(m.proofs,v.proofs);if(v.liturgy)m.liturgy=mergeProgress(m.liturgy??[],v.liturgy);
+    }
+    if(input.prepareLiturgy){const required=l.liturgyRequirements?.[m.proofs.length];if(!required)throw Error('no next sacred liturgy');(m.liturgy??=[])[m.proofs.length]=required;}
+    changes.mysticism={before:old,after:m.proofs.length};
+   }else if(system==='godhood'){
+    const m=s.divineFirmaments?.[id],l=s.divineFirmamentLaws?.[m?.law],old=m?.proofs.length;
+    // Formation of one's own firmament is distinct from another deity's
+    // recognition of jurisdiction. No source is drawn or domain seized.
+    if(!s.divinities?.[id]||!l?.refinementLaw||!allowed(input,['rank','prepareAlignment'])||!uint(input.rank)||input.rank<old||input.rank>Math.max(old,2)||input.prepareAlignment!==undefined&&input.prepareAlignment!==true)throw Error('invalid retrospective Godhood development');
+    if(input.rank>old){const v=historicalGodhood(s,id,{rank:input.rank},world);m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);if(v.alignment)m.alignment=mergeProgress(m.alignment??[],v.alignment);}
+    if(input.prepareAlignment){const required=l.alignmentRequirements?.[m.proofs.length];if(!required)throw Error('no next firmament alignment');(m.alignment??=[])[m.proofs.length]=required;}
+    changes.godhood={before:old,after:m.proofs.length};
    }else throw Error('retrospective native owner not supported');
   }
+  const manifestations=[];
+  if(p.manifestations!==undefined){
+   if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
+   for(const entry of p.manifestations){
+    if(!allowed(entry,['design','technique','stage'])||!['Emerging','Stabilised','Developed','Mature'].includes(entry.stage)||!!entry.design===!!entry.technique)throw Error('invalid retrospective manifestation plan');
+    let k=entry.technique;
+    if(entry.design){
+     // Use the actual original-technique designer and native registry.
+     // No conceptual combination or evolved form without its real witness.
+     if(!['blade','body'].includes(entry.design.manifestation)||entry.design.bodyForm?.evolves)throw Error('unsupported retrospective manifestation form');
+     const plan=originalTechniquePlan(s,id,entry.design);
+     if(!plan)throw Error('invalid retrospective manifestation design');
+     Object.assign(s,plan.state);k=plan.id;
+    }
+    const m=s.martial?.[id],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[k];
+    if(!m?.awake||!l?.refinementLaw||method?.personalBlade!==id||method.bladeConcept||!s.actors[id].knowledge.includes(method.knowledge)||bladeExpressions(m).some(b=>bladeOccupied(s,id,b)))throw Error('invalid retrospective personal manifestation');
+    const v=m.depth.techniques[k]??={practice:method.benchmark,proven:true};
+    v.practice=method.benchmark;v.proven=true;
+    const requested=['Emerging','Stabilised','Developed','Mature'].indexOf(entry.stage),existing=v.bladeDevelopment==='mature'?3:v.bladeDevelopment==='developed'?2:v.bladeRefined?1:0;
+    if(requested<existing||requested>=1&&!Object.entries(m.depth.refined).some(([key,n])=>n===l.depth.refinement[key])||requested>=2&&!m.mc01.embodiment?.includes('external')||requested>=3&&!m.mc01.embodiment?.includes('intent'))throw Error('invalid retrospective manifestation maturity');
+    if(requested>=1)v.bladeRefined=true;
+    if(requested>=2)v.bladeDevelopment=requested===3?'mature':'developed';
+    manifestations.push({id:k,stage:entry.stage});
+   }
+  }
+  const careers=extendNpcBackground(s,id,p.fact,p.career);
+  const disposition=p.disposition===undefined?[]:developNpcDisposition(s,id,p.disposition);
   // Do not refill mana, Vital Force, soul units, spatial reserves, stamina
   // or other finite pools. The ordinary health owner preserves wounds.
   growEndurance(before,s,id);growEmbodiedHealth(before,s,id);
-  records[id]={fact:p.fact,from:p.from,time:s.time,seconds:s.time-anchor.time,kind:'authored',systems:changes};
+  records[id]={fact:p.fact,from:p.from,time:s.time,seconds:s.time-anchor.time,kind:'authored',systems:changes,...(manifestations.length?{manifestations}:{}),...(Object.keys(careers).length?{careers}:{}),...(disposition.length?{disposition}:{})};
  }
  return records;
 }

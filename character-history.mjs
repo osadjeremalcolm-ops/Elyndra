@@ -58,3 +58,26 @@ export function backgroundView(s,a){
  const knows=f=>s.actors[a].knowledge.includes(f);
  return {background:{events:b.events.filter(e=>knows(e.fact)).map(e=>({...e,text:s.world.facts[e.fact].text})),careers:Object.fromEntries(Object.entries(b.careers).filter(([,f])=>knows(f))),memberships:Object.fromEntries(Object.entries(b.memberships).filter(([,f])=>knows(f)))}};
 }
+
+
+// WG-03 uses the same personal background and career owner for retrospective
+// history. No invented professional recognition, licence, income or membership.
+export function extendNpcBackground(s,a,fact,careerPlans){
+ const actor=s.actors[a],life=s.lifecycles?.[a];
+ if(!actor?.agency||!life||!validFact(s,a,fact)||!actor.knowledge.includes(fact)||careerPlans!==undefined&&!rec(careerPlans))throw Error('invalid retrospective background');
+ const b=(s.backgrounds??={})[a]??={events:[],careers:{},memberships:{},revision:s.revision};
+ if(b.events.some(x=>x.fact===fact))throw Error('duplicate retrospective event');
+ b.events.push({fact,ageSeconds:life.ageSeconds});
+ const changes={};
+ for(const [k,v] of Object.entries(careerPlans??{})){
+  const d=s.economy?.professions?.[k],old=actor.career?.[k];
+  if(!old||!d||!only(v,['cp','skills','mastery','reputation'])||!Object.keys(v).length||v.cp!==undefined&&(!uint(v.cp)||v.cp<old.cp)||v.skills!==undefined&&(!Array.isArray(v.skills)||new Set(v.skills).size!==v.skills.length||v.skills.some(x=>!d.skills.includes(x)))||v.mastery!==undefined&&(!rec(v.mastery)||Object.entries(v.mastery).some(([key,n])=>!uint(n)||n<Math.max(10,old.mastery?.[key]??0)||n>100||![...old.skills,...(v.skills??[])].includes(key)))||v.reputation!==undefined&&(!Number.isSafeInteger(v.reputation)||Math.abs(v.reputation)>100))throw Error('invalid retrospective career');
+  const before=old.cp;
+  if(v.cp!==undefined)old.cp=v.cp;
+  if(v.skills)old.skills=[...new Set([...old.skills,...v.skills])];
+  if(v.mastery)old.mastery={...old.mastery,...v.mastery};
+  if(v.reputation!==undefined)old.reputation=v.reputation;
+  b.careers[k]=fact;changes[k]={before,after:old.cp};
+ }
+ return changes;
+}

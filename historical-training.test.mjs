@@ -981,3 +981,29 @@ test('WG-03 Soul and Dimensional growth retains personal conditions, resources a
  assert.equal(n.time,old.time);assert.equal(n.rng,old.rng);assert.equal(o.result.world.npcDevelopment.elder.seconds,3600);
  assert.deepEqual(o.result.world.npcDevelopment.elder.systems,{soul:{before:1,after:2},dimensional:{before:1,after:2}});
 });
+
+
+test('WG-03 private career, disposition and original Martial manifestation develop without current activation or fabricated rolls',()=>{
+ const s=setup(true),b=person(),law='foundation-martial';b.actors.elder.location='distant-hall';
+ const peer=historyPeer(b,'peer');peer.location='distant-hall';
+ Object.assign(b,martialProductionFoundation());
+ b.accounts=['elder'];b.professions={carving:{skills:['shaping','finish'],qualifications:['master-license'],levels:[{cp:0,title:'Learner'},{cp:20,title:'Artisan'}]}};
+ b.backgrounds={elder:{events:[{fact:'fact-elder',ageSeconds:30*YEAR}],careers:{carving:{fact:'fact-elder',record:{cp:8,skills:['shaping'],qualifications:[],reputation:0}}},proofs:[]}};
+ b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm:6,vital:7}}}};
+ let o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);let n=o.state;
+ const def=(fact,extra={})=>({facts:{[fact]:{entityId:'person-elder',text:'Independent craft and personal practice in the distant hall.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,...extra}}});
+ o=resolve(n,request(n,def('fact-craft-away'),'craft-away'),'gm');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ o=resolve(n,{requestId:'craft-time',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ const before=n,plan={from:'craft-away',career:{carving:{cp:28,skills:['finish'],mastery:{shaping:25,finish:10},reputation:5}},disposition:{personality:{ambition:86},relationships:{peer:{respect:32}}},manifestations:[{design:{name:'Reed-force',manifestation:'blade',application:'strike',pathways:[]},stage:'Emerging'}]};
+ for(const [key,bad] of Object.entries({license:{...plan,career:{carving:{qualifications:['master-license']}}},mature:{...plan,manifestations:[{...plan.manifestations[0],stage:'Mature'}]},playerRelation:{...plan,disposition:{relationships:{a:{trust:100}}}}})){
+  const r=resolve(n,request(n,def('fact-'+key,bad),key),'gm');assert.equal(r.result.status,'rejected');assert.equal(r.state,n);
+ }
+ const q=request(n,def('fact-developed-life',plan),'developed-life');o=resolve(n,q,'gm');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;validate(n);
+ const receipt=o.result.world.npcDevelopment.elder,id=receipt.manifestations[0].id;
+ assert.equal(n.martial.elder.depth.techniques[id].proven,true);assert.equal(n.martial.elder.vital,before.martial.elder.vital);assert.equal(n.martial.elder.personalBlades,undefined);
+ assert.equal(n.actors.elder.career.carving.cp,28);assert.deepEqual(n.actors.elder.career.carving.qualifications,[]);assert.equal(n.actors.elder.career.carving.mastery.shaping,25);
+ assert.equal(n.actors.elder.agency.personality.ambition,86);assert.equal(n.actors.elder.agency.relationships.peer.respect,32);assert.deepEqual(n.actors.peer,before.actors.peer);
+ assert.deepEqual(n.actors.elder.agency.memory,before.actors.elder.agency.memory);assert.deepEqual(n.actors.elder.agency.consents,before.actors.elder.agency.consents);
+ assert.equal(n.backgrounds.elder.events.at(-1).fact,'fact-developed-life');assert.deepEqual(n.economy.balances,before.economy.balances);assert.equal(n.time,before.time);assert.equal(n.rng,before.rng);assert.deepEqual(resolve(n,q,'gm'),o);
+});
