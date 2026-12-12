@@ -3024,6 +3024,22 @@ function localNpcNativeApplication(s,a,t){
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
  return false;
 }
+// GM portrayal may choose an actual registered native action that the
+// practitioner can perform. Autonomous training remains its deliberately
+// narrower catalogue; this is not a change to consent, roll or cost law.
+function registeredNpcNativeAction(s,a,intent,t){
+ for(const [key,owner] of Object.entries(trainingOwners)){
+  const m=s[owner]?.[a],p=t[key];
+  if(intent==='cultivate-'+key&&m&&p?.law===m.law&&Object.keys(t).every(k=>['location','progress',key].includes(k)))return true;
+ }
+ if(intent!=='attempt'||t.context?.actorId!==a||!t.context.uses)return false;
+ const owners={martialUse:'martial',martialIntentUse:'martial',arcaneUse:'arcane',soulAccess:'soul',runicUse:'runic',dimensionalUse:'dimensional',transmutationUse:'transmutation',covenantUse:'covenant',mysticismUse:'mysticism',godhoodUse:'godhood'};
+ for(const [key,system] of Object.entries(owners)){
+  const m=s[trainingOwners[system]]?.[a],p=t[key];
+  if(m&&p&&(!Object.hasOwn(p,'law')||p.law===m.law)&&Object.keys(t).every(k=>['location','progress','context',key].includes(k)))return true;
+ }
+ return false;
+}
 function contextualInstitution(s,q,principal){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
@@ -3036,6 +3052,7 @@ function contextualInstitution(s,q,principal){
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
+  if(registeredNpcNativeAction(s,q.actorId,q.intent,t))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
   if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
   if(q.intent==='attempt'&&localNpcNativeApplication(s,q.actorId,t))return 'native-development';
