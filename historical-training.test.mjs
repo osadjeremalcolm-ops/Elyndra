@@ -1124,6 +1124,22 @@ test('WG-03 divine firmament circulation and alignment leave domain recognition 
  assert.equal(after.divineFirmaments.elder.alignment[2],after.divineFirmamentLaws[law].alignmentRequirements[2]);assert.equal(after.divineFirmaments.elder.deu,n.divineFirmaments.elder.deu);assert.deepEqual(after.divineDomains,n.divineDomains);assert.deepEqual(after.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(after.divinities,n.divinities);
  const bad=apply({native:{godhood:{rank:3}}},'claim');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+test('WG-03 advanced Soul progression preserves spiritual wounds and opens no live presence',()=>{
+ const b=person();for(const part of soulFoundation())Object.assign(b,part);
+ b.soulEnroll={elder:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{soul:{stage:8,su:4,essence:3,coherence:55,integrity:80,consciousness:75}}}};
+ const {n,apply}=retrospectiveFixture(b,'soul-dominion');
+ const manifestationAnchors={projection:'anchor-1',incarnation:'anchor-2',split:'anchor-3'};
+ const o=apply({native:{soul:{stage:12,manifestationAnchors}}}),after=assertRetrospective(n,o,'soul',8,12),m=after.souls.elder;
+ assert.equal(m.proofs.at(-1),'dominion');assert.ok(m.open.includes('veil-1'));assert.equal(m.authority,after.soulLaws[m.law].manifestation.authority);
+ assert.deepEqual(m.manifestations.trials,['projection','incarnation','multiplicity','dominion']);
+ for(const form of ['projection','incarnation','split','domain'])assert.ok(m.manifestations[form].until<=after.time);
+ for(const k of ['su','essence','coherence','integrity','consciousness'])assert.equal(m[k],n.souls.elder[k]);
+ assert.deepEqual(after.targets,n.targets);
+ for(const [label,plan] of Object.entries({same:{stage:12,manifestationAnchors:{...manifestationAnchors,split:'anchor-1'}},closed:{stage:12,manifestationAnchors:{...manifestationAnchors,split:'anchor-999'}},apex:{stage:13,manifestationAnchors},active:{stage:12,manifestationAnchors,manifestations:{domain:{until:999999}}}})){
+  const bad=apply({native:{soul:plan}},label);assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ }
+});
 test('WG-03 advanced Arcane milestones preserve personal mastery and expire historical manifestations',()=>{
  const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
  const components=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion'];
