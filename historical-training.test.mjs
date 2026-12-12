@@ -1253,6 +1253,36 @@ test('WG-03 established Covenant can prepare native Nexus study at high grade wi
  const bad=apply({native:{covenant:{grade:5,positions:['sovereignty']}}},'apex');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
  const advance=apply({native:{covenant:{grade:6}}},'unearned');assert.equal(advance.result.status,'rejected');assert.equal(advance.state,n);
 });
+test('WG-03 Covenant Harmony follows an actual mutually fulfilled settled pact during the NPC interval',async()=>{
+ const {faithFoundation}=await import('./starting-world-faiths.mjs'),b=person(),peer=historyPeer(b,'spirit'),law='foundation-covenant';Object.assign(b,faithFoundation());
+ peer.location='distant-hall';b.actors.elder.attribute=1000;peer.attribute=1000;
+ b.actors.elder.knowledge.push('fact-spirit','fact-song','fact-oldpact','fact-newpact');peer.knowledge.push('fact-song','fact-oldpact','fact-newpact');
+ b.facts['fact-song']={entityId:'person-spirit',text:'Earlier shared communion',kind:'fact',discovery:'narrative'};
+ b.spirits={spirit:{fact:'fact-spirit',axis:3,nature:'wind'}};
+ b.covenantEnroll={elder:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}},spirit:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}}};
+ b.covenantPacts={};
+ for(const id of ['oldpact','newpact']){
+  b.entities[id]={kind:'site',name:id,summary:'Independent spirit agreement',links:[]};
+  b.facts['fact-'+id]={entityId:id,text:'Known terms of the agreement',kind:'fact',discovery:'narrative'};
+  b.covenantPacts[id]={law,initiator:'elder',spirit:'spirit',fact:'fact-'+id,terms:{initiator:2,spirit:2},duration:120};
+ }
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{covenant:{grade:4,spirit:'spirit',communionFact:'fact-song',completedPact:'oldpact',cru:20}}},spirit:{fact:'fact-spirit',native:{covenant:{grade:1,spirit:'spirit',cru:10}}}};
+ b.targets=Object.fromEntries(['offer-pact','accept-pact','seal-pact','contribute-resonance','settle-pact'].map(kind=>[kind,{location:'distant-hall',progress:0,covenant:{law,kind,subject:'newpact',seconds:8,dc:1}}]));
+ const {n}=retrospectiveFixture(b,'covenant-harmony');
+ const advance=(s,pact,suffix)=>{const fact='fact-harmony-'+suffix;return resolve(s,request(s,{facts:{[fact]:{entityId:'person-elder',text:'Practice of a previously settled reciprocal agreement.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,from:'covenant-harmony-away',native:{covenant:{grade:5,completedPact:pact}}}}},fact),'gm');};
+ const old=advance(n,'oldpact','old');assert.equal(old.result.status,'rejected');assert.equal(old.state,n);
+ let s=structuredClone(n);
+ const turn=(a,target,tag)=>{s.actors[a].agency.goals=[responseGoal(target,'cultivate-covenant',100)];s.actors[a].agency.routine.nextAt=s.time;const out=resolve(s,{requestId:'harmony-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'npc-turn',targetId:a},'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,target);assert.equal(out.result.success,true);s=out.state;};
+ turn('elder','offer-pact','offer');turn('spirit','accept-pact','accept');turn('elder','seal-pact','seal');turn('elder','contribute-resonance','pay-elder');turn('spirit','contribute-resonance','pay-spirit');
+ assert.equal(s.covenantPacts.newpact.state.status,'fulfilled');
+ const live=advance(s,'newpact','live');assert.equal(live.result.status,'rejected');assert.equal(live.state,s);
+ s=resolve(s,{requestId:'harmony-time',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player').state;
+ turn('elder','settle-pact','settled');assert.equal(s.covenantPacts.newpact.state.status,'closed');
+ const after=assertRetrospective(s,advance(s,'newpact','completed'),'covenant',4,5);
+ assert.equal(after.covenant.elder.harmony,'newpact');assert.deepEqual(after.covenantPacts.newpact.state,{...s.covenantPacts.newpact.state,channeled:true});
+ for(const k of ['cru','strain','binding'])assert.equal(after.covenant.elder[k],s.covenant.elder[k]);
+ assert.deepEqual(after.actors.spirit,s.actors.spirit);assert.deepEqual(after.covenant.spirit,s.covenant.spirit);assert.deepEqual(after.covenantPacts.oldpact,s.covenantPacts.oldpact);
+});
 test('WG-03 divine existence and manifestation consolidate only previously held authority',async()=>{
  const laws=await sacredAndDivineLaws(),law='foundation-godhood';
  const fixture=(rank,location)=>{
