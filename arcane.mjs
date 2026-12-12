@@ -73,8 +73,9 @@ export function historicalArcane(s,a,choice){
  // historical evidence without creating present effects or energy.
 export function developHistoricalArcane(s,a,choice){
  const m=s.arcane[a],l=law(s,m),old=m.circle,c=choice.circle;
- if(!only(choice,['circle','learnedSpells','milestones','realm','astralFact','personalApplication'])||!l.refinementLaw||!int(c,Math.max(0,old),circleLimit(l))||own(choice,'realm')&&!(old<16&&c>=16)||own(choice,'astralFact')&&!(old<17&&c>=17)||own(choice,'personalApplication')&&!(old<19&&c>=19))throw Error('invalid retrospective Arcane development');
- const {milestones={},realm,astralFact,personalApplication,...base}=choice;
+ if(!only(choice,['circle','learnedSpells','milestones','realm','astralFact','personalApplication','prepareNext','studiedPrinciples','preparedSpells'])||!l.refinementLaw||!int(c,Math.max(0,old),circleLimit(l))||own(choice,'realm')&&!(old<16&&c>=16)||own(choice,'astralFact')&&!(old<17&&c>=17)||own(choice,'personalApplication')&&!(old<19&&c>=19))throw Error('invalid retrospective Arcane development');
+ const {milestones={},realm,astralFact,personalApplication,prepareNext,studiedPrinciples=[],preparedSpells=[],...base}=choice;
+ if(own(choice,'prepareNext')&&(prepareNext!==true||c>=circleLimit(l))||![studiedPrinciples,preparedSpells].every(xs=>Array.isArray(xs)&&xs.every(id)&&new Set(xs).size===xs.length))throw Error('invalid retrospective Arcane preparation');
  if(!rec(milestones)||Object.keys(milestones).some(k=>!['6','8','9','10','11','13','14','15','16','17','18','19','20'].includes(k)||Number(k)<=old||Number(k)>c)||Object.values(milestones).some(k=>!id(k)))throw Error('invalid retrospective Arcane milestones');
  // A higher already-attained mage may still develop a new repertoire
  // without replacing their existing advanced architecture.
@@ -129,6 +130,19 @@ export function developHistoricalArcane(s,a,choice){
    if(!d.personalProofs?.length||!metrics(l,p).applications.includes(d.personal.application)||d.unified&&d.unified!==k)throw Error('invalid retrospective Arcane unified law');
    if(!d.unified)applyApex(s,a,l,m,{kind:'unify-law',subject:k});
   }
+ }
+ // Consolidation leaves the next circle and the final proof of any
+ // newly prepared formula to the ordinary native action.
+ if(prepareNext){
+  for(const family of families){const k=family+'-'+(c+1),d=anatomy[k];if(!d||d.minimum>c||!d.requires.every(x=>m.open.includes(x)))throw Error('invalid retrospective Arcane circuit preparation');if(!m.open.includes(k))m.open.push(k);}
+ }
+ const study=k=>{const d=l.principles[k];if(!d||d.minimum>c)throw Error('unavailable retrospective Arcane principle');m.study[k]=d.study;};
+ for(const k of studiedPrinciples)study(k);
+ for(const k of preparedSpells){
+  const p=s.arcaneSpells[k];
+  if(!p||p.law!==m.law||p.manual&&!s.actors[a].knowledge.includes(p.manual)||!eligibleFor(s,a,l,m,p)||base.learnedSpells.includes(k))throw Error('unavailable retrospective Arcane formula preparation');
+  for(const component of p.components)study(component);
+  if(!m.spells[k]?.proven)m.spells[k]={practice:spellPracticeRequired(l,p),proven:false};
  }
  validateArcane(s);
  return {before:old,after:c};

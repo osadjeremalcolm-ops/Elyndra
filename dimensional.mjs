@@ -181,7 +181,7 @@ export function historicalDimensional(s,a,choice){
 // region formation are never supplied by retrospective attainment.
 export function developEstablishedDimensional(s,a,choice){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],r=m&&rank(m),n=choice.attainment;
- if(!l?.refinementLaw||!live(s,a)||r<14||!only(choice,['attainment','prepareNext'])||!int(n,r,l.maxAttainment)||n!==r&&!(r===15&&n===16||r===18&&n===19)||own(choice,'prepareNext')&&choice.prepareNext!==true)throw Error('invalid established Dimensional development');
+ if(!l?.refinementLaw||!live(s,a)||r<1||!only(choice,['attainment','prepareNext'])||!int(n,r,l.maxAttainment)||n!==r&&!(r===15&&n===16||r===18&&n===19)||own(choice,'prepareNext')&&choice.prepareNext!==true)throw Error('invalid established Dimensional development');
  const i=m.inner,d=i&&s.dimensionalWorldSeeds?.[i.seed];
  if(n>r){
   if(!d||d.owner!==a||d.law!==m.law||!m.anchors.includes(d.anchor)||!operational(m,l,0)||m.inner.boundary?.until>s.time||s.actors[a].location!==(n===16?d.entry:d.region)||n===19&&(!i.genesis||!i.visited||!i.corridor?.used))throw Error('retrospective inner-world attainment requires existing owned interior and actual traversal');

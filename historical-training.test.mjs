@@ -1419,3 +1419,37 @@ test('WG-03 Soul Dominion may prepare True Soul anatomy but cannot manufacture i
  for(const k of ['projection','incarnation','split','domain'])assert.ok(m.manifestations[k].until<=after.time);
  const bad=apply({native:{soul:{stage:13,manifestationAnchors}}},'unearned');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+
+test('WG-03 Arcane circuit and formula preparation remains below a new spell proof or circle',async()=>{
+ const {prepareArcane,spellPracticeRequired}=await import('./arcane.mjs');
+ const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:1,learnedSpells:['spell-1']}}}};
+ const {n,apply}=retrospectiveFixture(b,'arcane-preparation');
+ const plan={circle:1,learnedSpells:[],prepareNext:true,studiedPrinciples:['light'],preparedSpells:['spell-2']};
+ const after=assertRetrospective(n,apply({native:{arcane:plan}}),'arcane',1,1),m=after.arcane.elder,l=after.arcaneLaws.ac;
+ assert.equal(m.study.light,l.principles.light.study);assert.equal(m.study.focus,l.principles.focus.study);
+ for(const g of ['channel','node','junction','affinity','formation'])assert.ok(m.open.includes(g+'-2'));
+ assert.deepEqual(m.spells['spell-2'],{practice:spellPracticeRequired(l,after.arcaneSpells['spell-2']),proven:false});
+ assert.deepEqual(m.spells['spell-1'],n.arcane.elder.spells['spell-1']);assert.equal(m.stability,n.arcane.elder.stability);
+ for(const k of ['middle','advanced','apex'])assert.deepEqual(m[k],n.arcane.elder[k]);
+ assert.deepEqual(after.targets,n.targets);
+ const proof={location:'distant-hall',progress:0,arcane:{law:'ac',kind:'prove-spell',subject:'spell-2',seconds:300,dc:8}};
+ assert.equal(prepareArcane(after,{actorId:'elder'},proof).reason,undefined);
+ for(const [label,patch] of Object.entries({premature:{circle:2},unknown:{preparedSpells:['unknown']},advanced:{studiedPrinciples:['unity']},overlap:{learnedSpells:['spell-2']},falseFlag:{prepareNext:false}})){
+  const bad=apply({native:{arcane:{...plan,...patch}}},label);assert.equal(bad.result.status,'rejected',label);assert.equal(bad.state,n);
+ }
+});
+test('WG-03 lower spatial lattice preparation supplies no anchor attunement, passage or boundary',()=>{
+ const b=person(),law='foundation-dimensional';b.dimensionalLaws=spatialLifeFoundation().dimensionalLaws;
+ b.dimensionalEnroll={elder:{law,talent:{group:'spatial',disciplines:['dimensional'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{dimensional:{attainment:1,sru:3,strain:5,integrity:25}}}};
+ const {n,apply}=retrospectiveFixture(b,'spatial-preparation');
+ const after=assertRetrospective(n,apply({native:{dimensional:{attainment:1,prepareNext:true}}}),'dimensional',1,1),m=after.dimensional.elder,l=after.dimensionalLaws[law];
+ assert.ok(m.open.length>n.dimensional.elder.open.length);assert.equal(m.study.orientation,l.studyRequirements?.orientation??l.study);
+ for(const k of ['proofs','sru','strain','integrity','anchors','boundary','pocket','inner'])assert.deepEqual(m[k],n.dimensional.elder[k]);
+ for(const k of ['targets','goods','dimensionalAnchors','dimensionalRifts'])assert.deepEqual(after[k],n[k]);
+ const bad=apply({native:{dimensional:{attainment:1,prepareNext:false}}},'invalid');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ const combined=assertRetrospective(n,apply({native:{dimensional:{attainment:2,prepareNext:true}}},'combined'),'dimensional',1,2);
+ assert.equal(combined.dimensional.elder.study.anchoring,l.studyRequirements?.anchoring??l.study);
+ assert.deepEqual(combined.dimensional.elder.anchors,n.dimensional.elder.anchors);
+});
