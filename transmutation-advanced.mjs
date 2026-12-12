@@ -104,6 +104,20 @@ export function validAdvancedTransmutation(s,a,l,m){
  if(own(m,'architectureProof')&&(r<13||!site(s,m.architectureProof,a,m)?.growth))return false;
  return r<13||!!m.architectureProof;
 }
+// Off-screen design is durable personal biological knowledge, never a
+// funded reserve of spare organs. Use the same native anatomy and witnessed
+// graft prerequisites as the ordinary expression.
+export function developHistoricalGenesisForm(s,a,design){
+ const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],x={...design,owner:a};
+ if(!l?.refinementLaw||s.embodiedAscension!==true||!only(design,['id','name','appearance','organs','evolves','response'])||!expressionValid(x)||m.personalForms?.[x.id]||m.form?.until>s.time&&(m.form.remaining||m.form.signature)||!reserveAllowed(s,a,l,m,x)||!graftDesign(m,x)||x.evolves&&!l.infrastructure)throw Error('invalid retrospective Genesis form');
+ applyAdvancedTransmutation(s,a,m,{personalDesign:x});
+ if(!validAdvancedTransmutation(s,a,l,m))throw Error('invalid retrospective Genesis form');
+ return x.id;
+}
+export function historicalMetamorphosis(s,a,m){
+ if(m.proofs.length!==11||!m.symbioticProof||!healthy(s,a,m)||m.form?.until>s.time&&(m.form.remaining||m.form.signature))throw Error('invalid retrospective Genesis metamorphosis');
+ m.metamorphicProof=m.refinement;
+}
 export const advancedKinds=['imprint-heredity','offer-symbiosis','accept-symbiosis','withdraw-symbiosis','share-genesis','activate-metamorphosis','grow-renewal-form','dismiss-personal-form','replace-organ','regrow-organ','develop-personal-form','use-personal-form','grow-architecture','cultivate-architecture','harvest-architecture'];
 export function validateAdvancedTarget(s,l,t){const p=t.transmutation,k=p.kind,base=['law','kind','seconds','dc','subject'];let ok=false;
  if(l.maxStage<13)throw Error('invalid advanced Genesis law');
