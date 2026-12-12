@@ -1272,8 +1272,14 @@ test('WG-03 Covenant Harmony follows an actual mutually fulfilled settled pact d
  const advance=(s,pact,suffix)=>{const fact='fact-harmony-'+suffix;return resolve(s,request(s,{facts:{[fact]:{entityId:'person-elder',text:'Practice of a previously settled reciprocal agreement.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,from:'covenant-harmony-away',native:{covenant:{grade:5,completedPact:pact}}}}},fact),'gm');};
  const old=advance(n,'oldpact','old');assert.equal(old.result.status,'rejected');assert.equal(old.state,n);
  let s=structuredClone(n);
- const turn=(a,target,tag)=>{s.actors[a].agency.goals=[responseGoal(target,'cultivate-covenant',100)];s.actors[a].agency.routine.nextAt=s.time;const out=resolve(s,{requestId:'harmony-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'npc-turn',targetId:a},'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,target);assert.equal(out.result.success,true);s=out.state;};
- turn('elder','offer-pact','offer');turn('spirit','accept-pact','accept');turn('elder','seal-pact','seal');turn('elder','contribute-resonance','pay-elder');turn('spirit','contribute-resonance','pay-spirit');
+ const nativeRequest=(a,target,tag)=>({requestId:'harmony-'+tag,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-covenant',targetId:target});
+ const turn=(a,target,tag)=>{const req=nativeRequest(a,target,tag),prior=s,out=resolve(s,req,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,target);assert.equal(out.result.success,true);assert.equal(out.state.time,prior.time+out.result.elapsed);assert.deepEqual(resolve(out.state,req,'gm'),out);s=out.state;};
+ const denied=resolve(s,nativeRequest('elder','offer-pact','player'),'player');assert.equal(denied.result.status,'rejected');assert.equal(denied.state,s);
+ const unauthorized=resolve(s,nativeRequest('elder','offer-pact','world'),'world');assert.equal(unauthorized.result.status,'rejected');assert.equal(unauthorized.state,s);
+ turn('elder','offer-pact','offer');
+ const premature=resolve(s,nativeRequest('elder','seal-pact','premature'),'gm');assert.equal(premature.result.status,'rejected');assert.equal(premature.state,s);
+ const impersonated=resolve(s,nativeRequest('elder','accept-pact','wrong-actor'),'gm');assert.equal(impersonated.result.status,'rejected');assert.equal(impersonated.state,s);
+ turn('spirit','accept-pact','accept');turn('elder','seal-pact','seal');turn('elder','contribute-resonance','pay-elder');turn('spirit','contribute-resonance','pay-spirit');
  assert.equal(s.covenantPacts.newpact.state.status,'fulfilled');
  const live=advance(s,'newpact','live');assert.equal(live.result.status,'rejected');assert.equal(live.state,s);
  s=resolve(s,{requestId:'harmony-time',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player').state;
