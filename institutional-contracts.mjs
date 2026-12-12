@@ -92,11 +92,11 @@ export function applyContract(s,q,p){
   if(s.economy.currencyUnit==='copper'){s.economy.balances[p.org]-=p.reward;c.escrow=p.reward;}
   (d.contracts??={})[key]=c;
   for(const org of Object.keys(c.entries))for(const kind of responses)s.targets[targetId(key,org,kind)]={location,progress:0,political:{org,kind,contract:key,seconds:3,cost:0,uses:1}};
-  return {...result,title:c.title,reward:c.reward};
+  return {...result,title:c.title,reward:c.reward,...(own(c,'escrow')?{projectFunds:c.escrow}:{})};
  }
  const c=d.contracts[key];
  if(p.kind==='enter-institutional-contract'){c.enrolled[p.org]={actor,revision:s.revision};return {...result,objective:c.entries[p.org].objective};}
- if(own(c,'escrow'))c.escrow-=c.reward;else s.economy.balances[c.issuer]-=c.reward;s.economy.balances[p.org]+=c.reward;c.claim={institution:p.org,revision:s.revision};return {...result,reward:c.reward,issuer:c.issuer};
+ if(own(c,'escrow'))c.escrow-=c.reward;else s.economy.balances[c.issuer]-=c.reward;s.economy.balances[p.org]+=c.reward;c.claim={institution:p.org,revision:s.revision};return {...result,reward:c.reward,issuer:c.issuer,...(own(c,'escrow')?{projectFunds:c.escrow}:{})};
 }
 // An enrolled project contributes only within its agreed interval. Ordinary
 // work remains available after expiry or another entrant's victory.

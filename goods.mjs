@@ -57,7 +57,8 @@ export function marketPrice(s,p,estimate='local',stockOwner){
  }
  if((p.market.region||p.market.location)&&estimate==='local'){
   // Regional disruption affects opted-in quotations, not agreed fixed prices.
-  const region=p.market.region??regionAt(s,p.market.location),local=loc=>loc===p.market.location||!!region&&regionAt(s,loc)===region,settlements=Object.values(s.civilianSettlements??{}).filter(c=>local(c.location));
+  const district=loc=>s.world?.entities[loc]?.links?.find(l=>l.kind==='entity'&&s.world.entities[l.id]?.kind==='kingdom')?.id;
+  const kingdom=district(p.market.location),region=p.market.region??regionAt(s,p.market.location),local=loc=>loc===p.market.location||!!region&&regionAt(s,loc)===region||!!kingdom&&district(loc)===kingdom,settlements=Object.values(s.civilianSettlements??{}).filter(c=>local(c.location));
   const shortage=settlements.some(c=>c.shortageDays>0&&c.stability<70),damage=100-(s.worldScopes?.[region]?.terrainIntegrity??100);
   const war=Object.values(s.militaryFronts??{}).some(f=>local(f.location)&&s.militaryCampaigns?.[f.campaign]?.status==='active');
   const pressure=100+Math.floor(damage/2)+(shortage?15:0)+(war?20:0);
