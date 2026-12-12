@@ -1413,6 +1413,16 @@ test('an individually authored Soul vessel preserves a finite living identity im
  // The imprint must preserve the existing condition, not conjure a perfect soul.
  s.souls.a.integrity=80;s.souls.a.consciousness=70;
  const design={name:'Vessel of the Returning Self',appearance:'A hollow lantern containing the owner’s spiritual silhouette'};
+ const {developHistoricalSoulVessel}=await import('./soul.mjs');
+ {
+  const dormant=structuredClone(s),before=structuredClone(s);
+  developHistoricalSoulVessel(dormant,'a',p.methodId,design);validate(dormant);
+  assert.deepEqual(dormant.souls.a.manifestations.personalVessels[p.methodId],{...design,restorations:0});
+  assert.equal(dormant.souls.a.manifestations.vessel,undefined);
+  assert.throws(()=>developHistoricalSoulVessel(dormant,'a',p.methodId,{...design,mode:'embodied'}),/embodied vessel/);
+  for(const k of ['actors','world','time','rng','history','targets'])assert.deepEqual(dormant[k],before[k]);
+  for(const k of ['su','essence','integrity','consciousness','coherence'])assert.equal(dormant.souls.a[k],before.souls.a[k]);
+ }
  const reg=gm(s,{targets:{vessel:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression:design}),returnSelf:t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;reject(s,'returnSelf');
  const req=q(s,'vessel'),made=resolve(s,req,'player');assert.equal(made.result.status,'committed',JSON.stringify(made.result));assert.ok(made.result.success);assert.deepEqual(resolve(made.state,req,'player'),made);
@@ -1441,6 +1451,15 @@ test('an individually authored Soul vessel preserves a finite living identity im
  if(!sv(mobile).manifestations.projection.active)mobile=step(mobile,'project-soul');
  const extra=gm(mobile,{targets:{embodyVessel:t('manifest-soul-vessel',{subject:p.methodId,su:20,seconds:6,expression:{...design,mode:'embodied'}}),vesselRoute:{location:'yard',progress:0,travel:{to:'elsewhere',cost:0,seconds:2}},awayRestore:{...t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6}),location:'elsewhere'},awayHit:{...mobile.targets.spirit,progress:0,location:'elsewhere'},awayStabilize:{...mobile.targets.stabilize,progress:0,location:'elsewhere'}}});assert.equal(extra.result.status,'committed',JSON.stringify(extra.result));mobile=extra.state;reject(mobile,'embodyVessel');
  mobile=step(mobile,'incarnate-soul');mobile=step(mobile,'incarnation');mobile=fill(mobile);
+ {
+  const dormant=structuredClone(mobile),before=structuredClone(mobile);
+  developHistoricalSoulVessel(dormant,'a',p.methodId,{...design,mode:'embodied'});validate(dormant);
+  assert.deepEqual(dormant.souls.a.manifestations.personalVessels[p.methodId],{...design,restorations:1,embodied:true});
+  assert.deepEqual(dormant.souls.a.manifestations.vessel,before.souls.a.manifestations.vessel);
+  for(const k of ['actors','world','time','rng','history','targets'])assert.deepEqual(dormant[k],before[k]);
+  for(const k of ['su','essence','integrity','consciousness','coherence'])assert.equal(dormant.souls.a[k],before.souls.a[k]);
+  assert.throws(()=>developHistoricalSoulVessel(dormant,'a',p.methodId,{...design,mode:'embodied'}),/embodied vessel/);
+ }
  if(!sv(mobile).manifestations.incarnation.active){if(!sv(mobile).manifestations.projection.active)mobile=step(mobile,'project-soul');mobile=step(mobile,'incarnate-soul');}
  const paid=resolve(mobile,q(mobile,'embodyVessel'),'player');assert.ok(paid.result.success,JSON.stringify(paid.result));assert.equal(paid.state.souls.a.su,mobile.souls.a.su-20);assert.equal(paid.state.souls.a.essence,mobile.souls.a.essence-7);assert.equal(paid.state.souls.a.manifestations.vessel.embodied,true);mobile=paid.state;
  mobile=step(mobile,'vesselRoute','move');assert.equal(mobile.actors.a.location,'elsewhere');assert.equal(sv(mobile).personalVessels[0].presence.active,true);
