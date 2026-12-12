@@ -1048,6 +1048,19 @@ test('WG-03 Genesis foundational cellular growth preserves biological reserves',
  assert.deepEqual(after.actors.elder.living.development,n.actors.elder.living.development);
  const bad=apply({native:{transmutation:{stage:10,refinement:'resilience'}}},'legacy');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+test('WG-03 Genesis personal hereditary breakthrough derives its acquired constitution without a partner or a refill',()=>{
+ const b=person(),foundation=spatialLifeFoundation(),law='foundation-transmutation';Object.assign(b,foundation);
+ b.transmutationEnroll={elder:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:3,metabolic:5,strain:2}}}};
+ const {n,apply}=retrospectiveFixture(b,'genesis-hereditary');
+ const o=apply({native:{transmutation:{stage:10,organ:'bone'}}}),after=assertRetrospective(n,o,'transmutation',9,10);
+ assert.equal(after.transmutation.elder.hereditary,'resilience');
+ assert.deepEqual(after.actors.elder.living.development.constitutions,[...n.actors.elder.living.development.constitutions,{id:'genesis-imprint-resilience',nativeLaw:'transmutation-v1',origin:'acquired',expression:'expressed'}]);
+ for(const k of ['gcu','metabolic','strain','bond','symbioticProof','form'])assert.deepEqual(after.transmutation.elder[k],n.transmutation.elder[k]);
+ assert.deepEqual(after.genesisSites,n.genesisSites);
+ const bad=apply({native:{transmutation:{stage:11,organ:'bone'}}},'external');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ const forged=apply({native:{transmutation:{stage:10,organ:'bone',legacy:{fact:'fact-elder'}}}},'forged');assert.equal(forged.result.status,'rejected');assert.equal(forged.state,n);
+});
 test('WG-03 Covenant personal attunement follows existing communion without a fabricated pact',async()=>{
  const {faithFoundation}=await import('./starting-world-faiths.mjs'),b=person(),peer=historyPeer(b,'spirit'),law='foundation-covenant';
  Object.assign(b,faithFoundation());b.actors.elder.knowledge.push('fact-spirit','fact-song');peer.knowledge.push('fact-song');
