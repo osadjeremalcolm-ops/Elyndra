@@ -3847,7 +3847,7 @@ function applyNpcDevelopment(before,s,plans,world){
      continue;
     }
     if(record(entry)&&entry.system==='arcane'&&['Developed','Evolved'].includes(entry.stage)){
-     if(!allowed(entry,['system','stage','spell','kind','expression'])||!validId(entry.spell)||entry.stage==='Developed'&&!['develop-application','inscribe-world-layer'].includes(entry.kind)||entry.stage==='Evolved'&&entry.kind!=='evolve-world-horizon')throw Error('invalid retrospective Arcane expression');
+     if(!allowed(entry,['system','stage','spell','kind','expression'])||!validId(entry.spell)||entry.stage==='Developed'&&!['develop-application','inscribe-world-layer'].includes(entry.kind)||entry.stage==='Evolved'&&!['evolve-world-horizon','evolve-release','evolve-domain'].includes(entry.kind))throw Error('invalid retrospective Arcane expression');
      developHistoricalArcaneExpression(s,id,entry.spell,entry.kind,entry.expression);
      manifestations.push({id:entry.spell,system:'arcane',stage:entry.stage,kind:entry.kind,expression:structuredClone(entry.expression)});
      continue;
