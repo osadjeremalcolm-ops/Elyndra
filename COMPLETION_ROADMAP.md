@@ -1,3 +1,7 @@
+## 12 December — WG-03 representative functional closure candidate
+
+Exact 9cfa73b passed 370/370 focused tests, no failures, skips or cancellations (48977379101). Close the practical host gap for actual NPC creation and existing native design/application inspection through the authenticated gateway. Representative disposable host journey covers elapsed private development, persistent career change, actual original invention, resource conservation, player knowledge boundary and exact replay after reopening. Nine native owners, personal expressions, independent character direction and real cooperative action routes are implemented at representative scope; further unrepresented variants should use native actions or be addressed when a real gameplay defect warrants it, not indefinite retrospective expansion. Request existing full ordinary and protected native regression on the candidate. No runtime replacement, campaign edits or main merge.
+
 ## 12 December — WG-03 paid independent NPC creation
 
 Exact 46ab39a passed 291/291 focused tests (48977143048), including genuine independent Covenant transformation. Extend existing direct GM native action route to registered local creation and original physical/manuscript design and reproduction. All physical outputs, native contributions, other makers' actual material provenance, finite stock and paid actions remain with the ordinary workshop owner. Add a direct GM independent inventor and actual contributor trade regression; no new creation framework, autonomous rule change, campaign edits or merge.
