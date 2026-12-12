@@ -158,7 +158,7 @@ test('high-grade Soul resistance uses its real correlated adaptation family and 
 
 test('an exhausted tactical caster independently restores native mana then resumes paid combat; recovery is not an invented turn',()=>{
  let s=setup();s.actors.a.attribute=200;s.actors.b.attribute=220;
- const l=heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'],spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
  registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  train('ignite');
@@ -771,7 +771,7 @@ test('contextual combat composition preserves known targets, paid effort, native
 test('earned Arcane application composes a paid strike without gaining a new spell or granting a rank',async()=>{
  const {inspectComposition}=await import('./gameplay.mjs');
  let s=currentSetup();s.actors.b.attribute=220;
- const l=withArcaneRefinement(candidateArcaneLaw(3)),spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ const l=heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'],spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
  registerArcane(s,{arcaneLaws:{ac:l},arcaneSpells:{flame:spell},arcaneEnroll:{b:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  function train(kind,extra={}){s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=commit(act(s,'train','b','cultivate-arcane'));}
  const refill=()=>{for(let i=0;s.actors.b.mana<arcaneView(s,'b').arcane.capacity;i++){assert.ok(i<1000);train('circulate',{effort:100});}};

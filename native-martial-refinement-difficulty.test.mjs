@@ -65,7 +65,20 @@ test('attained Martial circulation enables actual ordered conventional batches w
 });
 test('Worldborne practitioner can learn the next intrinsic Primordial art at Stillstone and earn the final realm',()=>{
  let s=make('high');s.actors.a.attribute=100;author(s,{realm:22,refined:216,gates:360,vital:1000});
- const step=(id,intent='cultivate-martial')=>{const out=resolve(s,{requestId:'stillstone-'+s.revision+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId:id},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);};
+ const action=(id,intent)=>resolve(s,{requestId:'stillstone-'+s.revision+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId:id},'player');
+ const accept=out=>{assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);};
+ const step=(id,intent='cultivate-martial')=>{
+  let out=action(id,intent);
+  for(let i=0;out.result.reason==='stamina';i++){
+   assert.ok(i<100,'paid physical recovery must make progress');
+   const breath=view(s,'a','player').combatOptions?.find(o=>o.targetId.startsWith('combat-breath-')&&o.ready);
+   assert.ok(breath,'physical recovery must be available');
+   const before=s.actors.a.living.health.stamina;accept(action(breath.targetId,'attempt'));
+   assert.ok(s.actors.a.living.health.stamina>before);
+   out=action(id,intent);
+  }
+  accept(out);
+ };
  const m=()=>s.martial.a,l=s.martialLaws[m().law];
  const fund=(n,id)=>{for(let i=0;m().vital<n&&i<20;i++)step(id);assert.ok(m().vital>=n);};
  const t=s.martialTechniques['mc-worldborne'];
