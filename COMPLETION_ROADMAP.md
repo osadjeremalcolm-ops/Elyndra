@@ -1,3 +1,7 @@
+## 12 December — WG-03 consolidated regression correction
+
+Exact cdbe7e2 run 48977742850: ordinary 2511/2512, protected native 13/13. Sole failure was the newly added host fixture attempting nonempty actor opening-stock registration, correctly rejected by the existing goods owner. Correct only the disposable fixture: register finite non-actor supply, conserve it in the artisan's initial possession before executing the test, validate, and rerun host regression. No production changes, no bypass of actual crafting rules, no campaign edits. Qualification remains pending the corrected host result.
+
 ## 12 December — WG-03 representative functional closure candidate
 
 Exact 9cfa73b passed 370/370 focused tests, no failures, skips or cancellations (48977379101). Close the practical host gap for actual NPC creation and existing native design/application inspection through the authenticated gateway. Representative disposable host journey covers elapsed private development, persistent career change, actual original invention, resource conservation, player knowledge boundary and exact replay after reopening. Nine native owners, personal expressions, independent character direction and real cooperative action routes are implemented at representative scope; further unrepresented variants should use native actions or be addressed when a real gameplay defect warrants it, not indefinite retrospective expansion. Request existing full ordinary and protected native regression on the candidate. No runtime replacement, campaign edits or main merge.
