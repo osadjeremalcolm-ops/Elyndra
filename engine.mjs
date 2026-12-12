@@ -3730,10 +3730,10 @@ function applyNpcDevelopment(before,s,plans,world){
     // The constructor builds lawful conventional anatomy. Late worldborne
     // proofs, personal-expression evolution and inherited architecture
     // remain in their own actual application owners.
-    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<mcRealm(m)||input.realm>18||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven))throw Error('invalid retrospective Martial development');
+    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<mcRealm(m)||input.realm>22||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven))throw Error('invalid retrospective Martial development');
     const v=historicalMC01(s,id,input),old=mcRealm(m);
     m.training=numbers(m.training,v.training);m.proofs=add(m.proofs,v.proofs);m.awake=m.awake||v.awake;m.open=add(m.open,v.open);
-    m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers)};
+    m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers),...(v.mc01.apex?{apex:{...m.mc01.apex,...v.mc01.apex}}:{})};
     if(v.depth)m.depth={...m.depth,sea:!!(m.depth?.sea||v.depth.sea),refined:numbers(m.depth?.refined??{},v.depth.refined),techniques:learned(m.depth?.techniques??{},v.depth.techniques)};
     if(mcRealm(m)!==input.realm)throw Error('retrospective Martial attainment mismatch');
     const gain=martialAttainedHealth(s,id)-martialAttainedHealth(before,id),h=s.actors[id].living.health;
@@ -3834,18 +3834,26 @@ function applyNpcDevelopment(before,s,plans,world){
      manifestations.push({id:plan.id,system,stage:entry.stage});
      continue;
     }
-    if(!allowed(entry,['system','design','technique','stage'])||!['Emerging','Stabilised','Developed','Mature'].includes(entry.stage)||!!entry.design===!!entry.technique)throw Error('invalid retrospective manifestation plan');
+    if(!allowed(entry,['system','design','technique','stage'])||!['Foundation','Emerging','Stabilised','Developed','Mature'].includes(entry.stage)||!!entry.design===!!entry.technique)throw Error('invalid retrospective manifestation plan');
     let k=entry.technique;
     if(entry.design){
      // Use the actual original-technique designer and native registry.
      // No conceptual combination or evolved form without its real witness.
-     if(!['blade','body'].includes(entry.design.manifestation)||entry.design.bodyForm?.evolves)throw Error('unsupported retrospective manifestation form');
+     const advanced=['concept','fusion','application'].includes(entry.design.manifestation)||!!entry.design.bodyForm?.evolves;
+     if(!['blade','body','concept','fusion','application'].includes(entry.design.manifestation)||advanced&&entry.stage!=='Foundation')throw Error('unsupported retrospective manifestation form');
      const plan=originalTechniquePlan(s,id,entry.design);
      if(!plan)throw Error('invalid retrospective manifestation design');
      Object.assign(s,plan.state);k=plan.id;
     }
     const m=s.martial?.[id],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[k];
-    if(!m?.awake||!l?.refinementLaw||method?.personalBlade!==id||method.bladeConcept||!s.actors[id].knowledge.includes(method.knowledge)||bladeExpressions(m).some(b=>bladeOccupied(s,id,b)))throw Error('invalid retrospective personal manifestation');
+    if(!m?.awake||!l?.refinementLaw||method?.personalBlade!==id||!s.actors[id].knowledge.includes(method.knowledge)||bladeExpressions(m).some(b=>bladeOccupied(s,id,b)))throw Error('invalid retrospective personal manifestation');
+    if(entry.stage==='Foundation'){
+     // Native designers already require actual mature-parent witnesses for
+     // advanced expressions. Author their design, not the new live proof.
+     if(m.depth?.techniques[k]?.proven)throw Error('cannot regress a proven manifestation');
+     manifestations.push({id:k,stage:entry.stage});continue;
+    }
+    if(method.bladeConcept||method.bodyForm?.evolves)throw Error('advanced manifestation requires native proof');
     const v=m.depth.techniques[k]??={practice:method.benchmark,proven:true};
     v.practice=method.benchmark;v.proven=true;
     const requested=['Emerging','Stabilised','Developed','Mature'].indexOf(entry.stage),existing=v.bladeDevelopment==='mature'?3:v.bladeDevelopment==='developed'?2:v.bladeRefined?1:0;
