@@ -1,7 +1,8 @@
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
 import {historicalRunic,interruptedRunicUse,interruptedRunicPreparation} from './runic.mjs';
 import {historicalDimensional} from './dimensional.mjs';
-import {historicalGenesis} from './transmutation.mjs';
+import {historicalGenesis,developEstablishedGenesis} from './transmutation.mjs';
+import {developHistoricalGenesisForm} from './transmutation-advanced.mjs';
 import {genesisMethodProven} from './transmutation-apex.mjs';
 import {historicalCovenant} from './covenant.mjs';
 import {historicalMysticism} from './mysticism.mjs';
@@ -3771,6 +3772,7 @@ function applyNpcDevelopment(before,s,plans,world){
     changes.runic={before:old,after:m.order};
    }else if(system==='transmutation'){
     const m=s.transmutation?.[id],l=s.transmutationLaws?.[m?.law];
+    if(m?.proofs.length>=10){changes.transmutation=developEstablishedGenesis(s,id,input);continue;}
     if(!l?.refinementLaw||!allowed(input,['stage','organ','modifications','integrated','adaptationProof','refinement'])||!uint(input.stage)||input.stage<m.proofs.length||input.stage>10||m.proofs.length>=10)throw Error('invalid retrospective Genesis development');
     const old=m.proofs.length,v=historicalGenesis(s,id,{...input,...(m.modifications?{modifications:add(m.modifications,input.modifications??[])}:{}),...(m.integrated?{integrated:add(m.integrated,input.integrated??[])}:{}),...(m.adaptationProof?{adaptationProof:m.adaptationProof}:{}),...(m.refinement?{refinement:m.refinement}:{}),...(input.stage===10?{legacy:{fact:p.fact}}:{})},world);
     // The personal hereditary breakthrough uses the existing native
@@ -3813,6 +3815,12 @@ function applyNpcDevelopment(before,s,plans,world){
   if(p.manifestations!==undefined){
    if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
    for(const entry of p.manifestations){
+    if(record(entry)&&entry.system==='transmutation'&&['Developed','Evolved'].includes(entry.stage)){
+     if(!allowed(entry,['system','stage','design'])||!record(entry.design)||Object.hasOwn(entry.design,'evolves')!==(entry.stage==='Evolved'))throw Error('invalid retrospective Genesis manifestation');
+     const form=developHistoricalGenesisForm(s,id,entry.design);
+     manifestations.push({id:form,system:'transmutation',stage:entry.stage});
+     continue;
+    }
     if(record(entry)&&entry.system==='dimensional'&&['Developed','Evolved'].includes(entry.stage)){
      if(!allowed(entry,['system','stage','design'])||!record(entry.design)||entry.design.mode!==(entry.stage==='Evolved'?'interior':'mobile'))throw Error('invalid retrospective pocket manifestation');
      developHistoricalPocketForm(s,id,entry.design);
