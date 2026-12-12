@@ -1,4 +1,4 @@
-import {initialiseMilitaryFunds} from './economic-funding.mjs';
+import {initialiseMilitaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 import {cultivationGoods} from './cultivation-aids.mjs';
 import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches,eraTransitionBatches} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
@@ -289,7 +289,7 @@ function registerHistoricalWorld(s,seed,era,physicalEndurance,authoredOnly=false
 function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-population-'+(i+1));
-   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
+   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?({kingdom:100000,'noble-house':10000,academy:2000}[s.world.entities[id]?.kind]??500):id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
   for(const [i,b] of eraMasterBatches(s,worldSeed,era,helpers).entries()){
@@ -665,9 +665,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);}
  initialiseMilitaryFunds(s);
  // Local treasury controls use the existing organisation action gateway.
- for(const [id,u] of Object.entries(s.militaryUnits??{}))for(const kind of ['allocate-military','release-military']){
-  const key=id+'-'+kind;if(!Object.hasOwn(s.targets,key))s.targets[key]={location:u.home??u.location,progress:0,organisation:{id:u.org,kind,seconds:3,cost:0,uses:Number.MAX_SAFE_INTEGER,variable:true}};
- }
+ for(const [id,u] of Object.entries(s.militaryUnits??{}))ensureMilitaryControls(s,id,u);
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 

@@ -861,3 +861,19 @@ test('a change of territorial control preserves civilian recovery needs and allo
  s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;const request=req(s,'npc-turn','b','b'),out=resolve(s,request,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'newRepair');s=out.state;
  assert.equal(s.worldEvents.recovery.status,'resolved');assert.equal(s.worldEvents.recovery.actor,'b');assert.equal(s.goods.stocks.east.timber,undefined);assert.equal(s.goods.stocks.west.timber,10);assert.equal(s.civilianSettlements.town.infrastructure,90);assert.equal(s.civilianSettlements.town.displaced,10);assert.equal(s.civilianSettlements.town.governance.confidence.east,40);assert.equal(s.civilianSettlements.town.governance.confidence.west,oldConfidence);assert.deepEqual(resolve(s,request,'world').result,out.result);validate(s);
 });
+
+test('copper formation registered during play requires appropriation and separates command from treasury',()=>{
+ let s=joined();s.economy.currencyUnit='copper';s.economy.balances.east=200;
+ s.organisations.east.roles.command={title:'Commander',rank:1,permissions:['command']};s.organisations.east.members.b.role='command';s.organisations.east.members.a.role='leader';
+ s.goods={items:{rations:{name:'Rations',kind:'food'}},recipes:{},stocks:{east:{rations:100}}};
+ const r=author(s,{militaryCampaigns:{war:{name:'Border defence',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'infantry',location:'yard',capacity:100,training:80,supplyItem:'rations'}},targets:{muster:{location:'yard',progress:0,context:{actorId:'b',description:'Muster recruits',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',kind:'muster',unit:'eastUnit',count:100,coins:100}}}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ assert.equal(turn(s,'b','attempt','muster').result.reason,'no-feasible-goal');
+ const allocate={...req(s,'allocate-military','eastUnit-allocate-military'),inputs:{amount:120}},funded=resolve(s,allocate,'player');
+ assert.equal(funded.result.status,'committed',JSON.stringify(funded.result));s=funded.state;assert.equal(s.economy.balances.east,80);assert.equal(s.economy.militaryFunds.east,120);
+ assert.deepEqual(resolve(s,allocate,'player'),funded);
+ const enlisted=turn(s,'b','attempt','muster');assert.equal(enlisted.result.status,'committed',JSON.stringify(enlisted.result));assert.equal(enlisted.result.military.coinsSpent,100);s=enlisted.state;
+ assert.equal(s.economy.balances.east,80);assert.equal(s.economy.militaryFunds.east,20);assert.equal(s.militaryUnits.eastUnit.active,100);
+ const release={...req(s,'release-military','eastUnit-release-military'),inputs:{amount:20}},returned=resolve(s,release,'player');
+ assert.equal(returned.result.status,'committed',JSON.stringify(returned.result));s=returned.state;assert.equal(s.economy.balances.east,100);assert.equal(s.economy.militaryFunds.east,0);validate(s);
+});

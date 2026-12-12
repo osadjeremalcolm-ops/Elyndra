@@ -1,4 +1,4 @@
-import {restrictedMilitary,militaryFunds} from './economic-funding.mjs';
+import {restrictedMilitary,militaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 // Formation-level warfare owns anonymous personnel only. Named actors retain
 // their original health, lifecycle, agency, inventory and action ownership.
 import {prepareTravel} from './travel-law.mjs';
@@ -32,7 +32,7 @@ export function registerWarfare(s,inputs){
   const dest=s[map]??={};
   for(const [k,v] of Object.entries(inputs[key])){
    if(!id(k)||own(dest,k)||!only(v,key==='militaryUnits'?[...fields,'sourceSettlement']:key==='militaryFronts'?[...fields,'supersedes']:key==='militaryCampaigns'?[...fields,'coalitions']:fields)||fields.some(f=>!own(v,f)))throw Error('invalid military registration');
-   if(key==='militaryUnits'){allocateRecruits(s,v);dest[k]={...structuredClone(v),home:v.location,reserve:v.capacity,active:0,wounded:0,dead:0,deserted:0,morale:70,supplies:0,revision:s.revision};}
+   if(key==='militaryUnits'){allocateRecruits(s,v);dest[k]={...structuredClone(v),home:v.location,reserve:v.capacity,active:0,wounded:0,dead:0,deserted:0,morale:70,supplies:0,revision:s.revision};ensureMilitaryControls(s,k,dest[k]);}
    else if(key==='militaryCampaigns')dest[k]={...structuredClone(v),status:'planned',revision:s.revision,...(v.coalitions?{joined:[]}:{})};
    else dest[k]=newFront(s,k,v);
   }
@@ -103,7 +103,7 @@ export function prepareWarfare(s,q,t){
  if(['stock-depot','draw-depot'].includes(p.kind))return prepareDepot(s,q,t,u);
  if(p.kind==='muster'){
   if(u.home!==undefined&&u.location!==u.home)return {reason:'military-recruitment-location'};
-  if(!treasury(s,u.org,a))return bad;
+  if(!restrictedMilitary(s,u.org)&&!treasury(s,u.org,a))return bad;
   if(u.reserve<p.count)return {reason:'military-recruits'};
   if((restrictedMilitary(s,u.org)?militaryFunds(s,u.org):s.economy.balances[u.org])<p.coins)return {reason:'funds'};
  }else if(p.kind==='resupply'){

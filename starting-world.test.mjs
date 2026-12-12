@@ -1049,3 +1049,11 @@ test('world-first opening retains a GM-filled history before any character ident
  assert.equal(localResident.actors.a.location,place);assert.ok(localResident.actors.a.knowledge.includes(record.fact));assert.ok(localResident.actors.a.knowledge.includes('fact-valedorn-public'));assert.deepEqual(localResident.goods.stocks[record.shop],expanded.draft.state.goods.stocks[record.shop]);assert.equal(localResident.economy.balances[record.shop],expanded.draft.state.economy.balances[record.shop]);assert.deepEqual(localResident.expandedSettlements[place],record);validate(localResident);
  assert.throws(()=>finishStartingWorld(expanded.draft,{playerName:'Wrong region',region:'lythria',location:place,playerAge:21,creation:{origin:'commoner',race:'human',family:'none'}}),/compatible established settlement/);
 });
+
+test('copper genesis separates ordinary purchasing power from institutional capital and premium goods',()=>{
+ const s=start();assert.equal(s.economy.currencyUnit,'copper');assert.equal(s.economy.balances.a,12);
+ assert.equal(s.economy.balances.valedorn,100000);assert.equal(s.economy.balances['valedorn-academy'],2000);
+ const houses=Object.keys(s.organisations).filter(id=>s.world.entities[id]?.kind==='noble-house');assert.ok(houses.length);for(const id of houses)assert.equal(s.economy.balances[id],10000);
+ assert.equal(s.targets['buy-iron-training-weights'].goods.price,30);assert.equal(s.targets['buy-fine-steel-sword'].goods.price,250);assert.equal(s.targets['buy-exceptional-aether-crystal'].goods.price,15000);
+ const q=req(s,'buy','buy-iron-training-weights');assert.equal(resolve(s,q,'player').result.reason,'funds');
+});

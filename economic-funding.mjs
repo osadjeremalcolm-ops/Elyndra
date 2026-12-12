@@ -18,6 +18,33 @@ export function allocateMilitary(s,org,amount,release=false){
  (s.economy.militaryFunds??={})[org]=militaryFunds(s,org)+d;s.economy.balances[org]-=d;
  return militaryFunds(s,org);
 }
+// Budget controls are local, reusable, and never replace authored targets.
+export function ensureMilitaryControls(s,id,u){
+ if(!restrictedMilitary(s,u.org))return;
+ const location=u.home??u.location;
+ for(const kind of ['allocate-military','release-military']){
+  if(Object.values(s.targets).some(t=>t.location===location&&!t.secret&&t.organisation?.id===u.org&&t.organisation.kind===kind&&t.organisation.variable&&t.organisation.uses&&!t.organisation.office))continue;
+  const base=id.slice(0,55)+'-'+kind;let key=base,i=0;
+  while(own(s.targets,key))key=base+'-'+(++i);
+  s.targets[key]={location,progress:0,organisation:{id:u.org,kind,seconds:3,cost:0,uses:Number.MAX_SAFE_INTEGER,variable:true}};
+ }
+}
+export function militaryBudgetGoals(s,a){
+ const actor=s.actors[a],agency=actor.agency,out=[];
+ if(!agency?.militaryStrategy&&!agency?.politicalStrategy)return out;
+ const role=org=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const p=t.organisation;if(p?.kind!=='allocate-military'||!p.variable||!p.uses||t.secret||t.location!==actor.location||!restrictedMilitary(s,p.id)||!role(p.id)?.permissions.includes('treasury'))continue;
+  const knownOrg=actor.knowledge.some(k=>s.world?.facts[k]?.entityId===p.id);
+  const orders=Object.values(s.targets).filter(x=>{
+   const w=x.warfare,u=s.militaryUnits?.[w?.unit],campaign=s.militaryCampaigns?.[w?.campaign];
+   return w?.kind==='muster'&&u?.org===p.id&&u.reserve>=w.count&&u.location===(u.home??u.location)&&x.location===actor.location&&x.context.uses&&!x.secret&&campaign?.status==='active'&&x.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))&&(agency.militaryStrategy?.campaigns.includes(w.campaign)||agency.politicalStrategy&&knownOrg);
+  });
+  const amount=Math.max(0,...orders.map(x=>x.warfare.coins-militaryFunds(s,p.id)));
+  if(canAllocate(s,p.id,amount))out.push({id:targetId,source:'military',targetId,intent:p.kind,inputs:{amount},motive:'duty',priority:45,repeat:true,done:false});
+ }
+ return out;
+}
 export function initialiseMilitaryFunds(s){
  if(s.economy.currencyUnit!=='copper')return;
  const sums={};for(const t of Object.values(s.targets)){const p=t.warfare,u=s.militaryUnits?.[p?.unit];if(p?.kind==='muster'&&u&&t.context.uses)sums[u.org]=(sums[u.org]??0)+p.coins;}
