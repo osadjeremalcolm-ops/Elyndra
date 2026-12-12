@@ -1,3 +1,7 @@
+## 12 December — WG-03 shared registration repaired; direct nine-path and expression regressions
+
+The helper shadowing regression in d9a526f was corrected at 3d9dfe9 (265/265 focused tests, run 48916001588). Add dedicated tests for Runic, Genesis, Covenant, Mysticism, and Godhood, with existing finite reserves and permissions preserved. Arcane and personal Runic designs use existing native designers and historical mastery; remaining method designers may register foundations only when their actual source and consent conditions are satisfied. Current applications, cooperative permission, active phenomena and external proofs remain native live actions. No Ren save changes.
+
 ## 12 December — WG-03 expanded native and personal development candidate
 
 Exact previous 4d03539 passed 200/200 focused tests (run 48915009150). Extend the existing retrospective authoring route to the five other disciplines with native owner validation, preserving external permissions and finite resources; add Martial personal foundation/maturity through original technique designer and existing background, career and agency owners for private life development. No new scheduler, raw state replacement, manufactured live receipts or campaign edits. Bounded foundational native attainment where external proof would otherwise be invented; advanced external achievements and other personal expression systems remain to be addressed through existing owners as required. Verify new focused cases before claiming completion.

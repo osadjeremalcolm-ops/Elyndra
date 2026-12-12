@@ -3810,7 +3810,29 @@ function applyNpcDevelopment(before,s,plans,world){
   if(p.manifestations!==undefined){
    if(!Array.isArray(p.manifestations)||!p.manifestations.length||p.manifestations.length>4)throw Error('invalid retrospective manifestations');
    for(const entry of p.manifestations){
-    if(!allowed(entry,['design','technique','stage'])||!['Emerging','Stabilised','Developed','Mature'].includes(entry.stage)||!!entry.design===!!entry.technique)throw Error('invalid retrospective manifestation plan');
+    if(record(entry)&&entry.system!==undefined&&entry.system!=='martial'){
+     if(!allowed(entry,['system','design','stage'])||!record(entry.design))throw Error('invalid retrospective personal design');
+     const system=entry.system,design=entry.design;
+     // An intellectual foundation is not an activated manifestation. The
+     // existing designers own grammar, witnessed source applications and
+     // required permissions; only Arcane spell and Runic pattern mastery
+     // can be established as personal attainment without a live proof.
+     const designers={arcane:originalFormulaPlan,runic:originalRunicPlan,soul:originalSoulMethodPlan,dimensional:originalSpatialMethodPlan,transmutation:originalGenesisMethodPlan,covenant:originalCovenantMethodPlan,mysticism:originalMysticMethodPlan,godhood:originalDivineMethodPlan};
+     if(!Object.hasOwn(designers,system)||!['Foundation','Mastered'].includes(entry.stage)||entry.stage==='Mastered'&&!['arcane','runic'].includes(system)||['soul','dimensional','transmutation','runic'].includes(system)&&design.personal!==true)throw Error('invalid retrospective personal design stage');
+     const plan=designers[system](s,id,design);
+     if(!plan)throw Error('invalid retrospective native design');
+     Object.assign(s,plan.state);
+     if(entry.stage==='Mastered'&&system==='arcane'){
+      const m=s.arcane[id],v=historicalArcane(s,id,{circle:m.circle,learnedSpells:[plan.id]});
+      m.study=numbers(m.study,v.study);m.spells=learned(m.spells,v.spells);
+     }else if(entry.stage==='Mastered'&&system==='runic'){
+      const m=s.runic[id],v=historicalRunic(s,id,{order:m.order,learnedPatterns:[plan.id]},world,p.fact);
+      m.study=numbers(m.study,v.study);m.patterns=numbers(m.patterns,v.patterns);
+     }
+     manifestations.push({id:plan.id,system,stage:entry.stage});
+     continue;
+    }
+    if(!allowed(entry,['system','design','technique','stage'])||!['Emerging','Stabilised','Developed','Mature'].includes(entry.stage)||!!entry.design===!!entry.technique)throw Error('invalid retrospective manifestation plan');
     let k=entry.technique;
     if(entry.design){
      // Use the actual original-technique designer and native registry.

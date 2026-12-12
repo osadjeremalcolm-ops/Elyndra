@@ -1007,3 +1007,89 @@ test('WG-03 private career, disposition and original Martial manifestation devel
  assert.deepEqual(n.actors.elder.agency.memory,before.actors.elder.agency.memory);assert.deepEqual(n.actors.elder.agency.consents,before.actors.elder.agency.consents);
  assert.equal(n.backgrounds.elder.events.at(-1).fact,'fact-developed-life');assert.deepEqual(n.economy.balances,before.economy.balances);assert.equal(n.time,before.time);assert.equal(n.rng,before.rng);assert.deepEqual(resolve(n,q,'gm'),o);
 });
+
+
+// Each fixture begins as an already registered independent NPC. All growth
+// passes through ordinary authenticated registration after actual elapsed time.
+function retrospectiveFixture(b,tag){
+ const s=setup(true);b.actors.elder.location='distant-hall';
+ let o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);let n=o.state;
+ const def=(fact,extra={})=>({facts:{[fact]:{entityId:'person-elder',text:'Independent study during a period of absence.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,...extra}}});
+ const from=tag+'-away';o=resolve(n,request(n,def('fact-'+from),from),'gm');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ o=resolve(n,{requestId:tag+'-time',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ return {n,apply(extra,suffix='growth'){const name=tag+'-'+suffix;return resolve(n,request(n,def('fact-'+name,{from,...extra}),name),'gm');}};
+}
+function assertRetrospective(n,o,system,old,next){
+ assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);
+ assert.deepEqual(o.result.world.npcDevelopment.elder.systems[system],{before:old,after:next});
+ assert.equal(o.state.time,n.time);assert.equal(o.state.rng,n.rng);assert.equal(o.result.roll,undefined);
+ assert.deepEqual(o.state.actors.a,n.actors.a);assert.equal(o.state.actors.elder.mana,n.actors.elder.mana);
+ return o.state;
+}
+test('WG-03 Runic order and original personal pattern mastery retain actual inscription ownership',async()=>{
+ const {heritageFoundation}=await import('./starting-world-heritage.mjs'),b=person(),foundation=heritageFoundation(),law='foundation-runic',material='continental-inscription-plate';
+ Object.assign(b,foundation);b.runicEnroll={elder:{law,talent:'B',focus:'glyph-comprehension'}};
+ b.runicPatterns={warm:{law,name:'Warm plate',glyphs:['thermal-warm'],material}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{runic:{order:1,learnedPatterns:['warm']}}}};
+ const {n,apply}=retrospectiveFixture(b,'runic-life');
+ const plan={native:{runic:{order:2,learnedPatterns:['warm'],learnedGlyphs:['light-illuminate']}},manifestations:[{system:'runic',stage:'Mastered',design:{name:'Lantern seal',glyphs:['light-illuminate'],material,personal:true}}]};
+ const o=apply(plan),after=assertRetrospective(n,o,'runic',1,2),id=o.result.world.npcDevelopment.elder.manifestations[0].id;
+ assert.equal(after.runicPatterns[id].personal,'elder');assert.ok(after.runic.elder.patterns[id]>0);assert.deepEqual(after.runicArtifacts,n.runicArtifacts);
+ assert.equal(after.runic.elder.historicalOrder.fact,'fact-runic-life-growth');assert.equal(after.runic.elder.patterns.warm,n.runic.elder.patterns.warm);
+ const bad=apply({native:{runic:{order:3,learnedPatterns:[],inscriptions:{fake:{charge:100}}}}},'fabrication');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
+test('WG-03 Genesis foundational cellular growth preserves biological reserves',()=>{
+ const b=person(),foundation=spatialLifeFoundation(),law='foundation-transmutation';Object.assign(b,foundation);
+ b.transmutationEnroll={elder:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{transmutation:{stage:1,gcu:3,metabolic:5,strain:2}}}};
+ const {n,apply}=retrospectiveFixture(b,'genesis-life');
+ const after=assertRetrospective(n,apply({native:{transmutation:{stage:3}}}),'transmutation',1,3);
+ for(const k of ['gcu','metabolic','strain'])assert.equal(after.transmutation.elder[k],n.transmutation.elder[k]);
+ assert.deepEqual(after.actors.elder.living.development,n.actors.elder.living.development);
+ const bad=apply({native:{transmutation:{stage:10,refinement:'resilience'}}},'legacy');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
+test('WG-03 Covenant personal attunement follows existing communion without a fabricated pact',async()=>{
+ const {faithFoundation}=await import('./starting-world-faiths.mjs'),b=person(),peer=historyPeer(b,'spirit'),law='foundation-covenant';
+ Object.assign(b,faithFoundation());b.actors.elder.knowledge.push('fact-spirit','fact-song');peer.knowledge.push('fact-song');
+ b.facts['fact-song']={entityId:'person-spirit',text:'A completed shared communion.',kind:'fact',discovery:'narrative'};
+ b.spirits={spirit:{fact:'fact-spirit',axis:3,nature:'wind'}};
+ b.covenantEnroll={elder:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{covenant:{grade:2,spirit:'spirit',communionFact:'fact-song',cru:3}}}};
+ const {n,apply}=retrospectiveFixture(b,'covenant-life');
+ const after=assertRetrospective(n,apply({native:{covenant:{grade:3}}}),'covenant',2,3);
+ assert.equal(after.covenant.elder.attuned,'spirit');assert.equal(after.covenant.elder.cru,n.covenant.elder.cru);assert.deepEqual(after.covenantPacts,n.covenantPacts);assert.deepEqual(after.actors.spirit,n.actors.spirit);
+ const bad=apply({native:{covenant:{grade:4}}},'pact');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
+async function sacredAndDivineLaws(){
+ const {divineFoundation}=await import('./starting-world-divine.mjs');
+ return divineFoundation({batch:()=>({entities:{},facts:{}}),entity:()=>({}),fact:()=>({})},{progressionDifficulty:'high'});
+}
+test('WG-03 sacred consecration and liturgy preparation retain established patron and no live blessing',async()=>{
+ const b=sacredHistory(),laws=await sacredAndDivineLaws(),law='foundation-mysticism';delete b.historicalTraining;delete b.targets;b.actors.patron.agency.goals=[];
+ b.mysticismLaws=laws.mysticismLaws;b.mysticismSites.shrine.law=law;b.mysticismEnroll.elder.law=law;
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{mysticism:{consecration:1,site:'shrine',charge:3}}}};
+ const {n,apply}=retrospectiveFixture(b,'sacred-life');
+ const after=assertRetrospective(n,apply({native:{mysticism:{consecration:2,prepareLiturgy:true}}}),'mysticism',1,2);
+ assert.equal(after.mysticism.elder.liturgy[2],after.mysticismLaws[law].liturgyRequirements[2]);assert.equal(after.mysticism.elder.charge,n.mysticism.elder.charge);assert.deepEqual(after.mysticismRequests,n.mysticismRequests);assert.deepEqual(after.mysticismBlessings,n.mysticismBlessings);assert.deepEqual(after.divinities,n.divinities);
+ const bad=apply({native:{mysticism:{consecration:3}}},'permission');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
+test('WG-03 divine firmament circulation and alignment leave domain recognition and finite essence intact',async()=>{
+ const b=person(),laws=await sacredAndDivineLaws(),law='foundation-godhood';b.actors.elder.living.origin='divine';b.divinities={elder:{origin:'traditional'}};
+ b.divineFirmamentLaws=laws.divineFirmamentLaws;b.divineFirmamentEnroll={elder:{law,talent:{group:'divine',disciplines:['godhood'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{godhood:{rank:1,deu:3}}}};
+ const {n,apply}=retrospectiveFixture(b,'divine-life');
+ const after=assertRetrospective(n,apply({native:{godhood:{rank:2,prepareAlignment:true}}}),'godhood',1,2);
+ assert.equal(after.divineFirmaments.elder.alignment[2],after.divineFirmamentLaws[law].alignmentRequirements[2]);assert.equal(after.divineFirmaments.elder.deu,n.divineFirmaments.elder.deu);assert.deepEqual(after.divineDomains,n.divineDomains);assert.deepEqual(after.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(after.divinities,n.divinities);
+ const bad=apply({native:{godhood:{rank:3}}},'claim');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
+test('WG-03 Arcane original formula is personally mastered, not a current release or fabricated contact',()=>{
+ const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}}}};
+ const {n,apply}=retrospectiveFixture(b,'arcane-expression');
+ const o=apply({manifestations:[{system:'arcane',stage:'Mastered',design:{name:'Ember Needle',components:['flame','lance','shape']}}]});
+ assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);
+ const id=o.result.world.npcDevelopment.elder.manifestations[0].id;
+ assert.equal(o.state.arcane.elder.spells[id].proven,true);assert.equal(o.state.actors.elder.mana,n.actors.elder.mana);assert.equal(o.state.time,n.time);assert.equal(o.state.rng,n.rng);
+ assert.equal(o.state.targets[id+'-prove'].progress,0);assert.equal(o.result.spellUse,undefined);
+ const bad=apply({manifestations:[{system:'arcane',stage:'Mastered',design:{name:'Renamed lance',components:['flame','lance']}}]},'duplicate');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
