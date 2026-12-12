@@ -1045,15 +1045,18 @@ test('WG-03 Dimensional pocket and navigation use owned storage and real known t
  const b=person(),law='foundation-dimensional';b.dimensionalLaws=spatialLifeFoundation().dimensionalLaws;
  b.dimensionalEnroll={elder:{law,talent:{group:'spatial',disciplines:['dimensional'],profile:'B'}}};
  b.dimensionalAnchors={};
- for(const [id,loc] of [['west','distant-hall'],['east','far-hall']]){
+ for(const [id,loc] of [['west','distant-hall'],['east','far-hall'],['west2','distant-hall']]){
   b.entities[id]={kind:'site',name:id,summary:'Known spatial landmark',links:[]};
   b.facts['fact-'+id]={entityId:id,text:'Known anchor.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-'+id);
   b.dimensionalAnchors[id]={law,location:loc,fact:'fact-'+id};
  }
+ b.entities.rift={kind:'site',name:'Known rift',summary:'A periodic known connection',links:[]};
+ b.facts['fact-rift']={entityId:'rift',text:'Rift between the attuned landmarks',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-rift');
+ b.dimensionalRifts={rift:{law,from:'west',to:'east',fact:'fact-rift',opensAt:10,closesAt:300,requires:[],mana:2}};
  b.entities.pocket={kind:'site',name:'Personal pocket',summary:'Empty personal storage',links:[]};
  b.dimensionalPockets={pocket:{owner:'elder',law}};b.stocks={pocket:{}};
  b.targets={road1:{location:'distant-hall',progress:0,travel:{to:'middle-hall',cost:0,seconds:10,requires:[],knowledge:'fact-west'}},road2:{location:'middle-hall',progress:0,travel:{to:'far-hall',cost:0,seconds:10,requires:[],knowledge:'fact-east'}}};
- b.historicalAttainment={elder:{fact:'fact-elder',native:{dimensional:{attainment:7,anchors:['west','east'],sru:12,strain:5,integrity:25}}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{dimensional:{attainment:7,anchors:['west','east','west2'],sru:12,strain:5,integrity:25}}}};
  const {n,apply}=retrospectiveFixture(b,'spatial-pocket');
  const pocket={id:'pocket',anchor:'west'},navigation={subject:'west',other:'east',routes:['road1','road2']};
  const after=assertRetrospective(n,apply({native:{dimensional:{attainment:9,pocket,navigation}}}),'dimensional',7,9),m=after.dimensional.elder;
@@ -1063,6 +1066,16 @@ test('WG-03 Dimensional pocket and navigation use owned storage and real known t
  assert.equal(after.actors.elder.location,n.actors.elder.location);
  for(const [label,plan] of Object.entries({wrongOwner:{attainment:8,pocket:{id:'unknown',anchor:'west'}},remote:{attainment:8,pocket:{id:'pocket',anchor:'east'}},noRoute:{attainment:9,pocket},broken:{attainment:9,pocket,navigation:{...navigation,routes:['road2','road1']}},rift:{attainment:10,pocket,navigation}})){
   const bad=apply({native:{dimensional:plan}},label);assert.equal(bad.result.status,'rejected',label);assert.equal(bad.state,n);
+ }
+ const rift={id:'rift',at:20},authority={anchor:'west',other:'west2',rift:'rift'};
+ const upper=assertRetrospective(n,apply({native:{dimensional:{attainment:14,pocket,navigation,rift,authority}}},'dominion'),'dimensional',7,14),d=upper.dimensional.elder;
+ assert.deepEqual(d.riftHistory,['rift']);assert.equal(d.authorityUsed,'west');assert.equal(d.authority.until,upper.time);
+ assert.deepEqual(d.sanctuary,{anchor:'west',other:'west2',mode:'dominion',until:upper.time,remaining:0});
+ for(const k of ['sru','strain','integrity','anchors'])assert.deepEqual(d[k],n.dimensional.elder[k]);
+ for(const k of ['goods','dimensionalRifts','targets','dimensionalPockets'])assert.deepEqual(upper[k],n[k]);
+ assert.equal(upper.actors.elder.location,n.actors.elder.location);
+ for(const [label,patch] of Object.entries({closed:{rift:{...rift,at:400}},future:{rift:{...rift,at:n.time}},remote:{authority:{...authority,other:'east'}},missing:{authority:{anchor:'west',other:'west2'}},inner:{attainment:15}})){
+  const bad=apply({native:{dimensional:{attainment:14,pocket,navigation,rift,authority,...patch}}},label);assert.equal(bad.result.status,'rejected',label);assert.equal(bad.state,n);
  }
  const bad=apply({native:{dimensional:{attainment:8,pocket}},manifestations:[{system:'dimensional',stage:'Developed',design:{name:'Fold',appearance:'A silver line',method:'original-spatial-00000000000000000000000000000000',mode:'mobile'}}]},'unproved');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
