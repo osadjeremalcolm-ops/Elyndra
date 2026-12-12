@@ -29,6 +29,23 @@ const edictDesign=x=>only(x,['id','name','appearance','channels'])&&id(x.id)&&la
 const edictApplication=x=>only(x,['id','name','channel','mode'])&&id(x.id)&&label(x.name,80)&&channels.includes(x.channel)&&['levy','fatigue'].includes(x.mode)&& (x.mode!=='fatigue'||x.channel==='kinetic');
 const sameDesign=(x,y)=>x.name===y.name&&x.appearance===y.appearance&&x.channels.length===y.channels.length&&x.channels.every(k=>y.channels.includes(k));
 const edictReady=(s,m,l)=>s.embodiedAscension===true&&!!l?.refinementLaw&&rank(m)>=12&&!!m.personalLaw&&!!m.kingdom&&!!m.network;
+function recordEdictDesign(m,x){
+ const records=m.personalEdicts??={};records[x.id]??={name:x.name,appearance:x.appearance,channels:[...x.channels],enforcements:0};
+}
+function recordEdictApplication(m,id,x){(m.personalEdicts[id].applications??={})[x.id]={name:x.name,channel:x.channel,mode:x.mode,uses:0};}
+export function developHistoricalEdict(s,a,kind,design,foundation){
+ const m=mFor(s,a),l=s.divineFirmamentLaws?.[m?.law],record=m?.personalEdicts?.[foundation];
+ if(!edictReady(s,m,l)||m.edict?.remaining&&m.edict.until>s.time||![m.domain,m.satellite].some(k=>local(s,a,k)&&known(s,a,domain(s,k).fact)))throw Error('invalid retrospective divine edict');
+ if(kind==='design'){
+  if(foundation!==undefined||!edictDesign(design)||own(m.personalEdicts,design.id))throw Error('invalid retrospective edict design');
+  recordEdictDesign(m,design);
+ }else if(kind==='application'){
+  if(!record?.enforcements||!edictApplication(design)||!record.channels.includes(design.channel)||own(record.applications,design.id))throw Error('invalid retrospective edict application');
+  recordEdictApplication(m,foundation,design);
+ }else throw Error('invalid retrospective edict stage');
+ if(!validEdicts(s,a,m,l))throw Error('invalid retrospective divine edict');
+ return kind==='design'?design.id:foundation;
+}
 function validEdicts(s,a,m,l){if(!own(m,'personalEdicts'))return !own(m,'edict');if(!edictReady(s,m,l)||!rec(m.personalEdicts)||!Object.keys(m.personalEdicts).length)return false;
  for(const [k,x] of Object.entries(m.personalEdicts))if(!only(x,['name','appearance','channels','enforcements','applications'])||!edictDesign({id:k,name:x.name,appearance:x.appearance,channels:x.channels})||!int(x.enforcements,0,MAX)||own(x,'applications')&&(!rec(x.applications)||!Object.entries(x.applications).every(([key,v])=>only(v,['name','channel','mode','uses'])&&edictApplication({id:key,name:v.name,channel:v.channel,mode:v.mode})&&x.channels.includes(v.channel)&&int(v.uses,0,x.enforcements))))return false;
  const x=m.edict;return !own(m,'edict')||only(x,['id','domain','until','remaining','application'])&&own(m.personalEdicts,x.id)&&[m.domain,m.satellite].includes(x.domain)&&int(x.until,1,MAX)&&x.until-s.time<=300&&int(x.remaining,0,4)&&(!own(x,'application')||own(m.personalEdicts[x.id].applications,x.application));}
@@ -111,10 +128,10 @@ export function applyAdvanced(s,q,m,l,plan,success,earn){const {kind:k,p}=plan;i
   return {contestedEdict:{...x,suppressed,remaining:v.remaining},manifestationUsesSpent:1};
  }
  if(!success)return {};
- if(k==='develop-personal-edict'){const x=plan.developedEdict;(m.personalEdicts[m.edict.id].applications??={})[x.id]={name:x.name,channel:x.channel,mode:x.mode,uses:0};return {developedApplication:x};}
+ if(k==='develop-personal-edict'){const x=plan.developedEdict;recordEdictApplication(m,m.edict.id,x);return {developedApplication:x};}
  if(k==='invoke-personal-edict'){m.edict.application=plan.selectedEdict;return {edict:structuredClone(m.edict)};}
  if(k==='restore-edict-rule'){delete m.edict.application;return {edict:structuredClone(m.edict),restoredRule:true};}
- if(k==='manifest-personal-edict'){const x=plan.edictDesign,records=m.personalEdicts??={};records[x.id]??={name:x.name,appearance:x.appearance,channels:[...x.channels],enforcements:0};m.edict=structuredClone(plan.edict);return {edict:{...structuredClone(m.edict),...structuredClone(records[x.id])},reserveSpent:plan.reserveSpent};}
+ if(k==='manifest-personal-edict'){const x=plan.edictDesign;recordEdictDesign(m,x);m.edict=structuredClone(plan.edict);return {edict:{...structuredClone(m.edict),...structuredClone(m.personalEdicts[x.id])},reserveSpent:plan.reserveSpent};}
  if(k==='dismiss-personal-edict'){m.edict.remaining=0;return {edict:{id:m.edict.id,remaining:0}};}
  if(k==='petition-jurisdiction')m.jurisdiction={domain:p.subject,status:'pending',until:s.time+l.claimSeconds};
  else if(['acknowledge-jurisdiction','decline-jurisdiction'].includes(k))mFor(s,plan.claimant).jurisdiction.status=k==='acknowledge-jurisdiction'?'acknowledged':'declined';
