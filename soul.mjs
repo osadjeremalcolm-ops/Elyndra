@@ -138,7 +138,7 @@ export function historicalSoul(s,a,choice){
 // the distinct anchor trials. Only spent presence records are authored.
 export function developHistoricalSoul(s,a,choice){
  const m=s.souls[a],l=lawFor(s,a),old=rank(m),n=choice.stage;
- if(!only(choice,['stage','manifestationAnchors'])||!l.refinementLaw||!int(n,Math.max(1,old),Math.min(12,soulLimit(l))))throw Error('invalid retrospective Soul development');
+ if(!only(choice,['stage','manifestationAnchors','world','astralFact'])||!l.refinementLaw||!int(n,Math.max(1,old),soulLimit(l))||own(choice,'world')&&!(old<16&&n>=16)||own(choice,'astralFact')&&!(old<17&&n>=17))throw Error('invalid retrospective Soul development');
  const anchors=choice.manifestationAnchors??{},forms=['projection','incarnation','split','domain'];
  if(!rec(anchors)||Object.keys(anchors).some(k=>!forms.slice(0,3).includes(k)||forms.indexOf(k)+9<=old||forms.indexOf(k)+9>n))throw Error('invalid retrospective Soul anchors');
  const v=historicalSoul(s,a,{stage:Math.min(n,8)});
@@ -150,7 +150,7 @@ export function developHistoricalSoul(s,a,choice){
    m.open.push('veil-1');
   }
   const d=m.manifestations??={trials:[]};
-  for(let i=Math.max(0,old-8);i<n-8;i++){
+  for(let i=Math.max(0,old-8);i<Math.min(4,n-8);i++){
    const form=forms[i],anchor=anchors[form],earlier=forms.slice(0,i).map(k=>d[k]?.anchor);
    // A paid trial may already exist before its separate breakthrough.
    // Keep its genuine witness, anchor and remaining lifetime unchanged.
@@ -160,6 +160,25 @@ export function developHistoricalSoul(s,a,choice){
    }
    if(i<3&&(!m.open.includes(anchor)||anatomy[anchor]?.group!=='anchor'||earlier.includes(anchor)))throw Error('invalid retrospective Soul manifestation anchor');
    d.trials.push(manifestationStages[i]);d[form]={location:s.actors[a].location,until:s.time,...(i<3?{anchor}:{})};
+  }
+ }
+ // The upper Soul architecture belongs to the same apex owner.
+ // An actual location is required for existence/world/astral anchoring;
+ // historic personal trials never fabricate death or a current field.
+ if(n>12){
+  const location=s.actors[a].location,realm=s.world.entities[location]?.kind==='realm';
+  const open=k=>{if(m.open.includes(k))return;for(const dep of anatomy[k].requires)open(dep);m.open.push(k);};
+  for(let i=Math.max(0,old-12);i<n-12;i++){
+   const d=m.apex,existing=d?.trials[i]===apexStages[i];
+   if(i===3&&choice.world!==undefined&&choice.world!==(existing?d.world:location)||i===4&&choice.astralFact!==undefined&&existing&&choice.astralFact!==d.astral.fact)throw Error('conflicting retrospective Soul apex identity');
+   if(existing)continue;
+   if(!m.coherence||!m.integrity||!m.consciousness||(i===0||i===5)&&(m.integrity!==100||m.consciousness!==100))throw Error('retrospective Soul apex requires intact identity');
+   if(i===0)open('veil-2');
+   if(i===1){if(!own(s.lifecycles,a))throw Error('retrospective Soul existence anchor requires lifecycle');open('veil-3');}
+   if(i===3&&(!realm||choice.world!==location))throw Error('retrospective Soul world requires actual realm');
+   if(i===4&&(!realm||location===d.world||!id(choice.astralFact)||s.world.facts[choice.astralFact]?.entityId!==d.world||!s.actors[a].knowledge.includes(choice.astralFact)))throw Error('retrospective Soul astral origin requires known distinct realm');
+   if(i===5){if(location!==d.astral?.origin)throw Error('retrospective Soul unification requires actual astral origin');for(const k of soulStructures)open(k);}
+   applyApex(s,a,l,m,{kind:apexKinds[i],...(i===4?{subject:choice.astralFact}:{})},true);
   }
  }
  m.proofs=stages.slice(0,n);m.authority=apexAuthority(l,m);
