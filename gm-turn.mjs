@@ -3,7 +3,7 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolve, currentRulesReason} from './engine.mjs';
+import {lockedTransaction, resolveCurrent as resolve, currentRulesReason} from './engine.mjs';
 import {inspectScene, lockedGameplayOperation,reconcileGameplay,localContextualChange} from './gameplay.mjs';
 import {reconcileState} from './bridge.mjs';
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';

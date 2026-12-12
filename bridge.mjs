@@ -1,6 +1,6 @@
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {statusWindows,actionWindows} from './system-windows.mjs';
-import {resolve,nextNpcTurn,worldView,view,currentRulesReason} from './engine.mjs';
+import {resolveCurrent as resolve,nextNpcTurn,worldView,view,currentRulesReason} from './engine.mjs';
 import {gmContext} from './world-registry.mjs';
 // Stateless transport boundary. Only the trusted orchestrator supplies snapshots.
 export function prepare(snapshot,q,principal){

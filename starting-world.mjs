@@ -10,7 +10,7 @@ import {greatBestiary} from './starting-world-bestiary.mjs';
 import {griffinHighlands} from './starting-world-highlands.mjs';
 import {dragonTerritory} from './starting-world-dragons.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
-import {currentFixture,currentRulesReason,resolve,validate,resolveGenesisDefinition,initializeGenesisHistoricalAttainment} from './engine.mjs';
+import {currentFixture,currentRulesReason,resolveCurrent as resolve,validate,resolveGenesisDefinition,initializeGenesisHistoricalAttainment} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION,mortalCommunities} from './starting-world-data.mjs';

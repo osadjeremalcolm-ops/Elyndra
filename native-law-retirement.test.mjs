@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld,prepareStartingWorld} from './starting-world.mjs';
-import {currentRulesReason,resolve,validate} from './engine.mjs';
+import {currentFixture,currentRulesReason,resolve,resolveCurrent,validate} from './engine.mjs';
 import {runGmBatch} from './gm-turn.mjs';
+import {prepare} from './bridge.mjs';
+import {emptyWorld} from './world-registry.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {candidateArcaneLaw} from './arcane.mjs';
 
 const removeProgression={
  martialLaws:l=>delete l.mc01.refinementMinima,
@@ -29,7 +33,7 @@ test('obsolete and hybrid laws cannot enter a current campaign, even unused',()=
    const registered={...s,[k]:{...s[k],obsolete:l}};
    assert.equal(currentRulesReason(registered),'legacy-native-law',k);
    assert.equal(runGmBatch(registered,{}).result.reason,'legacy-native-law',k);
-   const out=resolve(s,{campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'reject-old-law',intent:'gm-register',inputs:{[k]:{obsolete:l}}},'gm');
+   const out=resolveCurrent(s,{campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'reject-old-law',intent:'gm-register',inputs:{[k]:{obsolete:l}}},'gm');
    assert.equal(out.state,s,k);assert.equal(out.result.reason,'legacy-native-law',k);
   }
  }
@@ -42,4 +46,15 @@ test('default continental staged and direct genesis are current',()=>{
  const staged=prepareStartingWorld({campaignId:'native-staged',seed:1,worldRegion:'valedorn'}).state;
  const direct=createStartingWorld({campaignId:'native-direct',seed:1,playerName:'Test',region:'valedorn',playerAge:18});
  for(const s of [staged,direct]){validate(s);assert.equal(currentRulesReason(s),null);for(const k of Object.keys(removeProgression))for(const l of Object.values(s[k]))assert.equal(l.groupedAptitude,true,k);}
+});
+
+test('legacy definitions remain usable only in isolated low-level compatibility resolution',()=>{
+ const s=currentFixture('isolated-legacy');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Test');
+ const q={requestId:'historical-fixture',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs:{arcaneLaws:{old:candidateArcaneLaw()}}};
+ const before=JSON.stringify(s),old=resolve(s,q,'gm');assert.equal(old.result.status,'committed');assert.equal(currentRulesReason(old.state),'legacy-native-law');
+ const live=resolveCurrent(s,q,'gm');assert.equal(live.result.reason,'legacy-native-law');assert.equal(live.state,s);
+ assert.equal(prepare({revision:'0',text:before},q,'gm').result.reason,'legacy-native-law');
+ const b=runGmBatch(s,{campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'gm',action:q}]});assert.equal(b.state,s);assert.equal(b.result.steps[0].reason,'legacy-native-law');
+ assert.equal(resolveCurrent(old.state,{...q,requestId:'another',expectedRevision:old.state.revision},'gm').result.reason,'legacy-native-law');
+ assert.equal(JSON.stringify(s),before);
 });

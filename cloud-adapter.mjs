@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {validate,resolve,currentRulesReason} from './engine.mjs';
+import {validate,resolveCurrent as resolve,currentRulesReason} from './engine.mjs';
 export function decode(text,id){const s=JSON.parse(text.replace(/^\uFEFF/,''));validate(s);if(s.campaignId!==id)throw Error('campaign mismatch');return s;}
 // Historical JSON remains inspectable for recovery only. Live transports
 // always use the current decoder; neither operation rewrites the source.
