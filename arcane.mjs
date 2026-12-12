@@ -3,7 +3,7 @@ import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {arcaneAscension,arcaneDischargeFactor,validateArcaneRefinementLaw,refinedManaCapacity,refinedCirculation,refinedSpellCost,barrierKinds,validateBarrierTarget,validateBarrier,prepareBarrier,applyBarrier,validateArcaneExperiments,prepareExperiment,applyExperiment,arcaneRefinementView} from './arcane-refinement.mjs';
 import {validateArcaneIdentityLaw,validateArcaneIdentity,enrollArcaneIdentity,identityGrade,identitySpecialty,identityCapacity,identityLearning,arcanePracticeCost,supremeManaCapacity,supremeArcaneLimits,supremeSpellMinimum,supremeSpellComplexity,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,identityUse,identityView,circulationRecovery,originLaw,originCast} from './arcane-identity.mjs';
-import {apexKinds,apexForms,worldApplicationTarget,apexConfig,validateApexLaw,validateApexTarget,validateApexAccess,validateApexState,prepareApex,applyApex,apexEvidence,apexUse,recordApexUse,apexView} from './arcane-apex.mjs';
+import {apexKinds,apexForms,worldApplicationTarget,apexConfig,developHistoricalWorld,validateApexLaw,validateApexTarget,validateApexAccess,validateApexState,prepareApex,applyApex,apexEvidence,apexUse,recordApexUse,apexView} from './arcane-apex.mjs';
 import {advancedKinds,advancedConfig,validateAdvancedLaw,validateAdvancedTarget,validateAdvancedState,prepareAdvanced,applyAdvanced,advancedEvidence,advancedUse,recordAdvancedUse,advancedView} from './arcane-advanced.mjs';
 import {middleKinds,seedFormula,middleConfig,validateMiddleLaw,circleLimit,validateMiddleState,validateMiddleTarget,prepareMiddle,applyMiddle,middleEvidence,middleUse,recordMiddleUse,middleView} from './arcane-middle.mjs';
 // Arcane 0–20 recovered ladder; early anatomy and calibration are provisional.
@@ -142,6 +142,22 @@ export function matureHistoricalArcane(s,a,subject,expression){
  const p={law:m.law,kind:'mature-manifestation',subject,expression,seconds:8,dc:8},plan=prepareAdvanced(s,a,l,m,p,metrics);
  if(!plan||plan.reason)throw Error('unavailable retrospective Arcane maturation');
  applyAdvanced(s,a,l,m,p);validateArcane(s);
+}
+// Durable applications use the ordinary compatibility and ownership
+// tests. A dormant World can also consolidate a witnessed horizon/layer
+// design without becoming active.
+export function developHistoricalArcaneExpression(s,a,subject,kind,expression){
+ const m=s.arcane?.[a],l=m&&law(s,m);
+ if(!m||!l.refinementLaw||!rec(expression)||!['develop-application','evolve-world-horizon','inscribe-world-layer'].includes(kind))throw Error('invalid retrospective Arcane expression');
+ const p={law:m.law,kind,subject,expression,seconds:8,dc:8};
+ if(kind==='develop-application'){
+  const world=expression.form==='world',prepare=world?prepareApex:prepareAdvanced,apply=world?applyApex:applyAdvanced;
+  if(world)validateApexTarget(s,l,p);else validateAdvancedTarget(s,l,p);
+  const plan=prepare(s,a,l,m,p,metrics);
+  if(!plan||plan.reason)throw Error('invalid retrospective Arcane application');
+  apply(s,a,l,m,p);
+ }else{validateApexTarget(s,l,p);developHistoricalWorld(s,a,l,m,p,metrics);}
+ validateArcane(s);
 }
 export function registerArcane(s,inputs){for(const [input,key,validate] of [['arcaneLaws','arcaneLaws',(_,p)=>validLaw(p)],['arcaneSpells','arcaneSpells',validSpell]])if(own(inputs,input)){const dest=s[key]??={};for(const [k,p] of Object.entries(inputs[input])){if(!id(k)||own(dest,k))throw Error('duplicate arcane identity');validate(s,p);dest[k]=structuredClone(p);}}if(own(inputs,'arcaneEnroll')){const dest=s.arcane??={};for(const [a,p] of Object.entries(inputs.arcaneEnroll)){const actor=s.actors[a],l=s.arcaneLaws?.[p?.law];if(!actor?.living||!l||own(dest,a)||!only(p,['law','talent','focus'])||actor.mana>l.baseCapacity)throw Error('invalid arcane enrollment');const old=grade(s,a);if(old!==undefined){if(own(p,'talent')||!own(profiles,old))throw Error('existing arcane potential');}else{const t=p.talent;if(!only(t,['group','disciplines','profile'])||!id(t.group)||!Array.isArray(t.disciplines)||!t.disciplines.includes('arcane')||!t.disciplines.every(id)||new Set(t.disciplines).size!==t.disciplines.length||t.profile!==undefined&&!own(profiles,t.profile))throw Error('invalid arcane potential');const d=actor.living.development??={ancestry:{lineages:[]},constitutions:[],potential:[]};if(d.potential.some(g=>g.group===t.group||g.disciplines.some(k=>t.disciplines.includes(k))))throw Error('overlapping arcane potential');d.potential.push({...t,profile:t.profile??draw(s)});}dest[a]={law:p.law,circle:-1,open:[],study:{},spells:{},stability:l.stability,assessed:false};enrollArcaneIdentity(s,a,l,dest[a],p.focus);}}}
 export function arcanePreparationLearning(l,base,learning){
