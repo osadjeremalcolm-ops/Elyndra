@@ -1026,6 +1026,35 @@ function assertRetrospective(n,o,system,old,next){
  assert.deepEqual(o.state.actors.a,n.actors.a);assert.equal(o.state.actors.elder.mana,n.actors.elder.mana);
  return o.state;
 }
+test('WG-03 Martial sovereignty retains personal apex anatomy and finite reserve without raising a domain',()=>{
+ const b=person(),law='foundation-martial';Object.assign(b,martialProductionFoundation());
+ b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm:18,vital:7}}}};
+ const {n,apply}=retrospectiveFixture(b,'martial-sovereignty');
+ const o=apply({native:{martial:{realm:22}}}),after=assertRetrospective(n,o,'martial',18,22);
+ assert.equal(mcRealm(after.martial.elder),22);
+ assert.deepEqual(after.martial.elder.mc01.apex.completed,['domain','soul','heavenly','sovereignty']);
+ assert.equal(after.martial.elder.mc01.apex.field,undefined);assert.equal(after.martial.elder.vital,n.martial.elder.vital);
+ assert.ok(after.actors.elder.living.health.maxHp>n.actors.elder.living.health.maxHp);
+ const bad=apply({native:{martial:{realm:23}}},'worldborne');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+});
+test('WG-03 Martial manifestation foundation is private and can mature in a subsequent elapsed interval',()=>{
+ const b=person(),law='foundation-martial';Object.assign(b,martialProductionFoundation());
+ b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm:6,vital:7}}}};
+ const {n,apply}=retrospectiveFixture(b,'martial-foundation');
+ const o=apply({manifestations:[{system:'martial',stage:'Foundation',design:{name:'Reed-force',manifestation:'blade',application:'strike',pathways:[]}}]});
+ assert.equal(o.result.status,'committed',o.result.detail);validate(o.state);
+ const id=o.result.world.npcDevelopment.elder.manifestations[0].id;
+ assert.equal(o.state.martialTechniques[id].personalBlade,'elder');assert.notEqual(o.state.martial.elder.depth.techniques[id]?.proven,true);
+ assert.equal(o.state.targets[id+'-prove'].progress,0);assert.equal(o.state.martial.elder.vital,n.martial.elder.vital);assert.equal(o.state.time,n.time);
+ const waited=resolve(o.state,{requestId:'martial-foundation-next-time',campaignId:n.campaignId,expectedRevision:o.state.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');
+ assert.equal(waited.result.status,'committed',waited.result.detail);
+ const next=waited.state,reg=(key,entry)=>resolve(next,request(next,{facts:{['fact-'+key]:{entityId:'person-elder',text:'Further private practice.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact:'fact-'+key,from:'martial-foundation-growth',manifestations:[entry]}}},key),'gm');
+ const invalid=reg('martial-foundation-no-witness',{system:'martial',stage:'Foundation',design:{name:'Unsupported concept',manifestation:'concept',template:id,application:'intent'}});assert.equal(invalid.result.status,'rejected');assert.equal(invalid.state,next);
+ const matured=reg('martial-foundation-emerging',{system:'martial',stage:'Emerging',technique:id});assert.equal(matured.result.status,'committed',matured.result.detail);validate(matured.state);
+ assert.equal(matured.state.martial.elder.depth.techniques[id].proven,true);assert.equal(matured.state.martial.elder.vital,next.martial.elder.vital);assert.equal(matured.state.targets[id+'-prove'].progress,0);
+});
 test('WG-03 Runic order and original personal pattern mastery retain actual inscription ownership',async()=>{
  const {heritageFoundation}=await import('./starting-world-heritage.mjs'),b=person(),foundation=heritageFoundation(),law='foundation-runic',material='continental-inscription-plate';
  Object.assign(b,foundation);b.runicEnroll={elder:{law,talent:'B',focus:'glyph-comprehension'}};
