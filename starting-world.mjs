@@ -1,3 +1,4 @@
+import {initialiseMilitaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 import {cultivationGoods} from './cultivation-aids.mjs';
 import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches,eraTransitionBatches} from './historical-civilisations.mjs';
 import {frontierEra,eraCivicInstitutions,eraConflictBatch} from './historical-societies.mjs';
@@ -285,10 +286,13 @@ function registerHistoricalWorld(s,seed,era,physicalEndurance,authoredOnly=false
  if(Object.keys(annals.entities).length)s=register(s,annals,'historical-annals');
  return s;
 }
+// Prospective genesis assets only. Do not use these values to update saves or
+// overwrite explicitly authored historical institutional capital.
+const institutionalOpeningCapital=(s,id,fallback=500)=>({kingdom:100000,'noble-house':10000,academy:2000}[s.world.entities[id]?.kind]??fallback);
 function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   for(const [i,b] of seededPopulationBatches(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-population-'+(i+1));
-   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?500:id.startsWith('market-')?100:10;
+   for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?institutionalOpeningCapital(s,id):id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
   for(const [i,b] of eraMasterBatches(s,worldSeed,era,helpers).entries()){
@@ -314,7 +318,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    s=register(s,society.civilian,land.prefix+'-civilian');
    Object.assign(civic.stewards,society.stewards);
    polityPrefixes.push(land.prefix);
-   for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
+   for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?(id===land.prefix+'-authority'?100000:institutionalOpeningCapital(s,id,800)):s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
    for(const [i,b] of eraLineageBatches(s,worldSeed,land,helpers).entries()){
     s=register(s,b,land.prefix+'-lineage-'+(i+1));
@@ -578,7 +582,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   for(const [i,b] of seededInstitutionBatches(worldSeed,frontiers,helpers).entries())s=register(s,b,'seeded-institution-'+(i+1));
   s=register(s,seededRiftSources(worldSeed,frontiers.map((_,i)=>'seeded-frontier-'+(i+1)+'-town'),helpers),'seeded-rift-sources');
  }
- for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?500:id.startsWith('market-')?100:10;
+ for(const id of Object.keys(s.economy.balances))s.economy.balances[id]=id==='a'?(openingStats?.coins??12):s.organisations[id]?institutionalOpeningCapital(s,id):id.startsWith('market-')?100:10;
  s=register(s,divineDefences(s),'native-divine-defences');
  if(worldFirst){
   if(physicalEndurance)for(const [id,a] of Object.entries(s.actors))if(id!=='a'&&a.living?.origin==='mortal'&&a.living.health.hp&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
@@ -587,6 +591,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
   s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);
   s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);
  }
+ s.economy.currencyUnit='copper';
  return {state:s,worldSeed,region,playerAge,creation,openingStats,physicalEndurance,generatedWorld,reliefInfo:relief.info,worldFirst,era};
 }
 function registerGenesisPartner(s,playerOnly=false){
@@ -661,6 +666,9 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(creation?.historicalAttainment){const {biography,knownFacts,...attainment}=creation.historicalAttainment;initializeGenesisHistoricalAttainment(s,attainment);}
  else s=resolveOpeningNativeHistory(s,creation,region,playerAge,register,resolve,established);
  if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);}
+ initialiseMilitaryFunds(s);
+ // Local treasury controls use the existing organisation action gateway.
+ for(const [id,u] of Object.entries(s.militaryUnits??{}))ensureMilitaryControls(s,id,u);
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
 }
 
@@ -673,7 +681,7 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
  let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
  const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation({progressionDifficulty}),...faithFoundation({progressionDifficulty})};
- s=register(s,base,'authored-base');
+ s=register(s,base,'authored-base');s.economy.currencyUnit='copper';
  s=register(s,spatialLifeFoundation({progressionDifficulty}),'authored-spatial-life');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');

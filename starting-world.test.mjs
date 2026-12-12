@@ -629,10 +629,10 @@ test('a prospective scholar starts with an actual public training opportunity ra
 import {inspectWindows,reconcileWindows,prepare as prepareWindowAction} from './bridge.mjs';
 test('fresh-world system windows reflect actual health, opening funds and confirmed purchases without hidden world state',()=>{
  const s=start(),snapshot={revision:'opening',text:JSON.stringify(s)},status=inspectWindows(snapshot,s.campaignId,'player','a'),character=status.windows.find(x=>x.kind==='character');
- assert.equal(character.title,'Mira');assert.equal(character.rows.find(x=>x.label==='Coins').value,12);assert.equal(character.meters[0].current,s.actors.a.living.health.hp);assert.ok(!status.windows.some(x=>x.kind==='arcane'));assert.ok(!JSON.stringify(status).includes('fact-aurevane-ancestral-archive'));
+ assert.equal(character.title,'Mira');assert.equal(character.rows.find(x=>x.label==='Coins').value,'12 copper');assert.equal(character.meters[0].current,s.actors.a.living.health.hp);assert.ok(!status.windows.some(x=>x.kind==='arcane'));assert.ok(!JSON.stringify(status).includes('fact-aurevane-ancestral-archive'));
  const q=req(s,'buy','grain-road-buy'),p=prepareWindowAction(snapshot,q,'player');assert.equal(p.kind,'write');
- const latest={revision:'purchase',text:p.after},notice=reconcileWindows(latest,q,'player'),inventory=notice.windows.find(x=>x.kind==='inventory-change');assert.equal(inventory.rows.find(x=>x.label==='Coins').value,'-3');assert.equal(inventory.rows.find(x=>x.label==='highmere grain').value,'+2');
- const updated=inspectWindows(latest,s.campaignId,'player','a');assert.equal(updated.windows.find(x=>x.kind==='character').rows.find(x=>x.label==='Coins').value,9);assert.equal(updated.windows.find(x=>x.kind==='inventory').rows[0].value,2);assert.deepEqual(reconcileWindows(latest,q,'player'),notice);
+ const latest={revision:'purchase',text:p.after},notice=reconcileWindows(latest,q,'player'),inventory=notice.windows.find(x=>x.kind==='inventory-change');assert.equal(inventory.rows.find(x=>x.label==='Coins').value,'−3 copper');assert.equal(inventory.rows.find(x=>x.label==='highmere grain').value,'+2');
+ const updated=inspectWindows(latest,s.campaignId,'player','a');assert.equal(updated.windows.find(x=>x.kind==='character').rows.find(x=>x.label==='Coins').value,'9 copper');assert.equal(updated.windows.find(x=>x.kind==='inventory').rows[0].value,2);assert.deepEqual(reconcileWindows(latest,q,'player'),notice);
 });
 
 import {prepareGameplay,reconcileGameplay,inspectGameplay,inspectLocalGameplay,inspectInstitutions,executeGameplay,inspectProgression} from './gameplay.mjs';
@@ -1048,4 +1048,13 @@ test('world-first opening retains a GM-filled history before any character ident
  const localResident=finishStartingWorld(expanded.draft,{playerName:'Settlement resident',region:'valedorn',location:place,playerAge:21,creation:{origin:'commoner',race:'human',family:'none',discipline:'none'}});
  assert.equal(localResident.actors.a.location,place);assert.ok(localResident.actors.a.knowledge.includes(record.fact));assert.ok(localResident.actors.a.knowledge.includes('fact-valedorn-public'));assert.deepEqual(localResident.goods.stocks[record.shop],expanded.draft.state.goods.stocks[record.shop]);assert.equal(localResident.economy.balances[record.shop],expanded.draft.state.economy.balances[record.shop]);assert.deepEqual(localResident.expandedSettlements[place],record);validate(localResident);
  assert.throws(()=>finishStartingWorld(expanded.draft,{playerName:'Wrong region',region:'lythria',location:place,playerAge:21,creation:{origin:'commoner',race:'human',family:'none'}}),/compatible established settlement/);
+});
+
+test('copper genesis separates ordinary purchasing power from institutional capital and premium goods',()=>{
+ const s=start();assert.equal(s.economy.currencyUnit,'copper');assert.equal(s.economy.balances.a,12);
+ assert.equal(s.economy.balances.valedorn+(s.economy.militaryFunds?.valedorn??0),100000);assert.equal(s.economy.balances['valedorn-academy'],2000);
+ const houses=Object.keys(s.organisations).filter(id=>s.world.entities[id]?.kind==='noble-house');assert.ok(houses.length);for(const id of houses)assert.equal(s.economy.balances[id],10000);
+ assert.equal(s.targets['buy-iron-training-weights'].goods.price,30);assert.equal(s.targets['buy-fine-steel-sword'].goods.price,250);assert.equal(s.targets['buy-exceptional-aether-crystal'].goods.price,15000);
+ const q=req(s,'buy','buy-iron-training-weights');assert.equal(resolve(s,q,'player').result.reason,'funds');
+ const food=s.targets['grain-road-buy'].goods.price,work=s.targets['power-bridgewardens-assignment'].profession.wage;assert.equal(food,3);assert.equal(work,3);assert.ok(s.organisations['asteria-academy'].academy.tuition>s.organisations['lythria-academy'].academy.tuition);
 });

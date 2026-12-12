@@ -1,3 +1,4 @@
+import {moneyText} from './currency.mjs';
 import {test} from 'node:test';
 import {actionWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
@@ -1728,3 +1729,21 @@ test('WG-03 independent NPC invention pays real workshop costs and consumes anot
  assert.equal(built.state.targets.frame.goods.uses,before.targets.frame.goods.uses-1);
  assert.deepEqual(resolve(built.state,q,'gm'),built);validate(built.state);
 });
+
+test('DA-01 copper denominations preserve exact balances and render paid receipts without migration',()=>{
+ const s=setup(true);const old=act(s,'buy','hammer');assert.equal(old.result.currencyUnit,undefined);assert.equal(old.state.economy.balances.a,7);
+ s.economy.currencyUnit='copper';s.economy.balances.a=1010103;s.targets.hammer.goods.price=101;
+ const q=req(s,'buy','hammer'),o=resolve(s,q,'player');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.currencyUnit,'copper');assert.equal(o.state.economy.balances.a,1010002);assert.equal(o.state.economy.balances.shop,121);
+ assert.equal(moneyText(1010103,'copper'),'1 platinum · 1 gold · 1 silver · 3 copper');assert.equal(moneyText(7,undefined),7);
+ assert.ok(JSON.stringify(actionWindows(o.result)).includes('−1 silver · 1 copper'));assert.deepEqual(resolve(o.state,q,'player').result,o.result);validate(o.state);
+});
+
+test('DA-02 local market pressure changes actual finite quote within remote bounds',async()=>{
+ const {marketPrice}=await import('./goods.mjs');const s=setup(true),p=s.targets.hammer.goods;p.market={stockTarget:2,minPercent:50,maxPercent:200,location:'yard'};assert.equal(marketPrice(s,p),3);
+ s.goods.stocks.shop.hammer=1;assert.equal(marketPrice(s,p),5);const r=act(s,'buy','hammer');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.state.economy.balances.a,5);assert.equal(r.state.economy.balances.shop,25);
+});
+
+ test('copper projection formats nested monetary rows without changing numeric action data',async()=>{
+ const {monetaryRows}=await import('./currency.mjs');const raw=[{rows:[{label:'Coins',value:15000,unit:'coins'}],sections:[{title:'Quote',rows:[{label:'Price',value:15000,unit:'coins'},{label:'Quantity',value:2}]}]}];
+ const shown=monetaryRows(raw,'copper');assert.equal(shown[0].rows[0].value,'1 gold · 50 silver');assert.equal(shown[0].sections[0].rows[0].value,'1 gold · 50 silver');assert.equal(shown[0].sections[0].rows[1].value,2);assert.equal(raw[0].sections[0].rows[0].value,15000);assert.deepEqual(monetaryRows(raw,undefined),raw);assert.deepEqual(monetaryRows(shown,'copper'),shown);
+ });
