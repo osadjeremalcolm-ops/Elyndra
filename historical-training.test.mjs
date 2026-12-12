@@ -1124,6 +1124,23 @@ test('WG-03 divine firmament circulation and alignment leave domain recognition 
  assert.equal(after.divineFirmaments.elder.alignment[2],after.divineFirmamentLaws[law].alignmentRequirements[2]);assert.equal(after.divineFirmaments.elder.deu,n.divineFirmaments.elder.deu);assert.deepEqual(after.divineDomains,n.divineDomains);assert.deepEqual(after.divineEssenceSources,n.divineEssenceSources);assert.deepEqual(after.divinities,n.divinities);
  const bad=apply({native:{godhood:{rank:3}}},'claim');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
+test('WG-03 advanced Arcane milestones preserve personal mastery and expire historical manifestations',()=>{
+ const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+ const components=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion'];
+ for(let i=6;i<=15;i++)b.arcaneSpells['spell-'+i]={law:'ac',name:'Formation '+i,components:components.slice(0,i+1),seconds:2,...(i===8?{sustained:true}:{})};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells).slice(0,5)}}}};
+ const {n,apply}=retrospectiveFixture(b,'arcane-advanced');
+ const learnedSpells=Object.keys(b.arcaneSpells).slice(5),milestones=Object.fromEntries([6,8,9,10,11,13,14,15].map(i=>[i,'spell-'+i]));
+ const plan={native:{arcane:{circle:15,learnedSpells,milestones}}},o=apply(plan),after=assertRetrospective(n,o,'arcane',5,15),m=after.arcane.elder;
+ assert.deepEqual(m.middle.sustainProofs,['spell-8']);assert.deepEqual(m.middle.fieldProofs,['spell-10']);assert.equal(m.middle.sustained,undefined);
+ assert.deepEqual(m.advanced.releaseProofs,['spell-13','spell-14']);assert.deepEqual(m.advanced.convergenceProofs,['spell-14']);assert.deepEqual(m.advanced.domainProofs,['spell-15']);
+ for(const v of [m.middle.field,m.advanced.release,m.advanced.domain])assert.ok(v.until<=after.time);
+ assert.equal(m.apex,undefined);assert.equal(m.stability,n.arcane.elder.stability);assert.deepEqual(after.targets,n.targets);
+ for(const [label,native] of Object.entries({missing:{circle:15,learnedSpells,milestones:{...milestones,13:'spell-1'}},unpaid:{circle:15,learnedSpells,milestones,advanced:{release:{until:999999}}},realm:{circle:16,learnedSpells,milestones}})){
+  const bad=apply({native:{arcane:native}},label);assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ }
+ const falseMaturity=apply({...plan,manifestations:[{system:'arcane',stage:'Mature',spell:'spell-13',expression:{form:'release',focus:'efficiency'}}]},'false-maturity');assert.equal(falseMaturity.result.status,'rejected');assert.equal(falseMaturity.state,n);
+});
 test('WG-03 Arcane original formula is personally mastered, not a current release or fabricated contact',()=>{
  const b=arcane();delete b.historicalTraining;delete b.targets;b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
  b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}}}};
