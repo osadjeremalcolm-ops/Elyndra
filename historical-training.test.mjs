@@ -1,3 +1,4 @@
+import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,validate,registeredOpeningTraining,openingTrainingReady,resolveScheduledNpcTurn} from './engine.mjs';
@@ -914,4 +915,46 @@ test('historical primordial Genesis proof preserves independent scopes without c
  const turn=(targetId,requestId)=>{const a=n.actors.elder;a.agency.goals=[{id:'restoration',targetId,intent:'cultivate-transmutation',motive:'duty',priority:100,repeat:false,done:false}];a.agency.routine.nextAt=n.time;const r=resolve(n,{requestId,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'elder',intent:'npc-turn',targetId:'elder'},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));n=r.state;};
  turn('sanctuary','historical-form-sanctuary');assert.equal(n.genesisSanctuaries.grove.region,'region');assert.equal(n.goods.stocks.elder.biomass,12);
  turn('restore','historical-restore-ecology');assert.equal(n.biospheres.region.capacity,50);assert.equal(n.biospheres.region.populations.newplant,10);assert.equal(n.goods.stocks.elder.biomass,undefined);assert.equal(n.biospheres.annex.capacity,100);assert.equal(n.lifeDominions?.realm,undefined);validate(n);
+});
+
+
+test('WG-03 established off-screen NPC can attain a lawful new Martial realm without historical session replay',()=>{
+ const s=setup(true),b=person(),law='foundation-martial';b.actors.elder.location='distant-hall';
+ b.martialLaws=martialProductionFoundation().martialLaws;b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{realm:6,vital:7}}}};
+ let o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);let n=o.state;
+ const definition=(id,from,native)=>({facts:{[id]:{entityId:'person-elder',text:'Independent training in the distant hall.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact:id,...(from?{from,native}:{})}}});
+ const mark=resolve(n,request(n,definition('fact-departure'),'departure'),'gm');assert.equal(mark.result.status,'committed',mark.result.detail);n=mark.state;
+ const early=resolve(n,request(n,definition('fact-too-early','departure',{martial:{realm:7}}),'early'),'gm');assert.equal(early.result.status,'rejected');assert.equal(early.state,n);
+ const wait=resolve(n,{requestId:'time-away',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(wait.result.status,'committed',wait.result.detail);n=wait.state;
+ const before=structuredClone(n),q=request(n,definition('fact-new-realm','departure',{martial:{realm:7}}),'return-growth');
+ const unauthorized=resolve(n,q,'player');assert.equal(unauthorized.result.status,'rejected');
+ const grown=resolve(n,q,'gm');assert.equal(grown.result.status,'committed',grown.result.detail);n=grown.state;validate(n);
+ assert.equal(mcRealm(n.martial.elder),7);assert.equal(n.time,before.time);assert.equal(n.rng,before.rng);assert.equal(n.revision,before.revision+1);
+ assert.equal(n.martial.elder.vital,before.martial.elder.vital);assert.equal(n.actors.elder.mana,before.actors.elder.mana);
+ assert.deepEqual(n.actors.elder.living.development,before.actors.elder.living.development);assert.deepEqual(n.actors.a,before.actors.a);
+ assert.deepEqual(n.actors.elder.agency,before.actors.elder.agency);assert.deepEqual(n.actors.elder.living.health.injuries,before.actors.elder.living.health.injuries);
+ assert.equal(n.actors.elder.living.health.maxHp-n.actors.elder.living.health.hp,before.actors.elder.living.health.maxHp-before.actors.elder.living.health.hp);
+ assert.equal(n.actors.elder.living.health.stamina,before.actors.elder.living.health.stamina);
+ assert.equal(grown.result.world.npcDevelopment.elder.seconds,3600);assert.equal(grown.result.roll,undefined);assert.equal(grown.result.world.historicalTraining,undefined);
+ assert.deepEqual(resolve(n,q,'gm'),grown);
+ const overlap=resolve(n,request(n,definition('fact-overlap','departure',{martial:{realm:8}}),'overlap'),'gm');assert.equal(overlap.result.status,'rejected');assert.equal(overlap.state,n);
+ assert.ok(!n.actors.a.knowledge.includes('fact-new-realm'));
+});
+test('WG-03 Arcane authoring retains existing repertoire and rejects unsupported or unearned development atomically',()=>{
+ const s=setup(true),b=person();b.actors.elder.location='distant-hall';b.arcaneLaws={ac:candidateArcaneLaw(3)};
+ // Use a complete refined law, as required by the current retrospective route.
+ b.arcaneLaws.ac=withArcaneRefinement(b.arcaneLaws.ac);
+ b.arcaneEnroll={elder:{law:'ac',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}};
+ b.arcaneSpells={lance:{law:'ac',name:'Lance',components:['flame','lance'],seconds:2},thread:{law:'ac',name:'Thread',components:['flame','lance','focus'],seconds:2}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{arcane:{circle:1,learnedSpells:['lance']}}}};
+ let o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);let n=o.state;
+ const def=(fact,from,native)=>({facts:{[fact]:{entityId:'person-elder',text:'Private arcane studies.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,...(from?{from,native}:{})}}});
+ o=resolve(n,request(n,def('fact-arcane-away'),'arcane-away'),'gm');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ o=resolve(n,{requestId:'arcane-time',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(o.result.status,'committed',o.result.detail);n=o.state;
+ for(const [k,native] of Object.entries({impossible:{arcane:{circle:3,learnedSpells:[]}},unsupported:{godhood:{rank:2}},refill:{arcane:{circle:2,learnedSpells:['thread'],mana:999}}})){
+  const bad=resolve(n,request(n,def('fact-'+k,'arcane-away',native),k),'gm');assert.equal(bad.result.status,'rejected',k);assert.equal(bad.state,n);
+ }
+ const old=n,o2=resolve(n,request(n,def('fact-arcane-growth','arcane-away',{arcane:{circle:2,learnedSpells:['thread']}}),'arcane-growth'),'gm');
+ assert.equal(o2.result.status,'committed',o2.result.detail);n=o2.state;validate(n);assert.equal(n.arcane.elder.circle,2);assert.ok(n.arcane.elder.spells.lance.proven&&n.arcane.elder.spells.thread.proven);assert.equal(n.actors.elder.mana,old.actors.elder.mana);assert.equal(n.time,old.time);
 });

@@ -43,15 +43,20 @@ function validateLaw(l){
 // Historical creation derives existing bodily gains from the same native
 // law fields that live Martial advancement uses. The actor has not trained
 // in the current campaign; these are initial capacities, not rewards.
-export function initializeHistoricalMartialHealth(s,a){
- const m=s.martial?.[a];if(!m)return;
- const l=lawFor(s,a),h=s.actors[a].living.health;
+export function martialAttainedHealth(s,a){
+ const m=s.martial?.[a];if(!m)return 0;
+ const l=lawFor(s,a);
  let gain=m.proofs.reduce((n,k)=>n+l.healthGains[k],0);
  if(m.high?.physique)gain+=s.martialHigh[m.law].physique.hp;
  for(const k of m.mc01?.embodiment??[])gain+=l.mc01.embodiment[k].hp??0;
  for(const k of m.mc01?.apex?.completed??[])gain+=l.mc01.apex[k].hp??0;
  for(const [k,stage] of Object.entries(m.architecture??{}))gain+=l.traits[k].architecture.stages.slice(0,stage).reduce((n,b)=>n+b.hp,0);
- if(!Number.isSafeInteger(gain)||gain<0||!Number.isSafeInteger(h.maxHp+gain))throw Error('invalid historical Martial health');
+ if(!Number.isSafeInteger(gain)||gain<0)throw Error('invalid historical Martial health');
+ return gain;
+}
+export function initializeHistoricalMartialHealth(s,a){
+ const gain=martialAttainedHealth(s,a),h=s.actors[a].living.health;
+ if(!Number.isSafeInteger(h.maxHp+gain))throw Error('invalid historical Martial health');
  if(gain)s.actors[a].living=advanceHealth(s.actors[a].living,h.maxHp+gain,s);
 }
 export function validateMartial(s){

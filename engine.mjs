@@ -7,7 +7,7 @@ import {historicalCovenant} from './covenant.mjs';
 import {historicalMysticism} from './mysticism.mjs';
 import {historicalGodhood} from './godhood.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
-import {historicalMC01,mcCompletionCandidates} from './martial-mc01.mjs';
+import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
 import {historicalArcane} from './arcane.mjs';
 import {historicalSoul,soulMethodProven} from './soul.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
@@ -99,7 +99,7 @@ import {bodyProtection} from './martial-embodiment.mjs';
 import {prepareHighUse,shieldPhysical} from './martial-high.mjs';
 import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllows,bladeConceptReady,witnessBladeConcept,validBodyForm,bodyEvolutionReady,turnBodyForm,bladeConceptEffects,bladeConceptCost,validBladeForm,captureBladeForce,bladeDeployment} from './martial-depth.mjs';
 import {prepareMartialConditioning,applyMartialFeat,prepareMartialTrial,applyMasteryTrial} from './martial.mjs';
-import {martialCapacity,devourVital,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth} from './martial.mjs';
+import {martialCapacity,devourVital,martialIntent,validateMartial,prepareMartial,martialLinkedCandidates,applyMartial,martialView,prepareMartialAccess,initializeHistoricalMartialHealth,martialAttainedHealth} from './martial.mjs';
 import {validateImmersion,calendarAllows,reflect,immersionView} from './immersion.mjs';
 import {validateBackgrounds,backgroundView} from './character-history.mjs';
 import {seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
@@ -3700,6 +3700,73 @@ export function initializeGenesisHistoricalAttainment(s,plan){
  // character finalization. Their native owners continue to reject them.
  applyHistoricalAttainment(s,{a:{...plan,fact}},{registered:{actors:[],entities:[],runicSites:[],covenantPacts:[]},accounts:[]},new Set(Object.keys(s.actors)),true);
 }
+// WG-03: the GM authors off-screen development, not synthetic live receipts.
+// A narrative registration serves as the elapsed-world-time anchor; no new
+// clock, save schema, scheduler, rank ladder or mutable historical events.
+function applyNpcDevelopment(before,s,plans,world,requestId){
+ if(!record(plans)||!Object.keys(plans).length||Object.keys(plans).length>10||s.embodiedAscension!==true)throw Error('invalid NPC development');
+ const records={},add=(a,b)=>[...new Set([...a,...b])],numbers=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]=Math.max(n[k]??0,v);return n;};
+ const learned=(a,b)=>{const n={...a};for(const [k,v] of Object.entries(b))n[k]={...v,...n[k],practice:Math.max(n[k]?.practice??0,v.practice),proven:!!(n[k]?.proven||v.proven)};return n;};
+ const players=Object.entries(before.actors).filter(([,a])=>a.controller!=='world').map(([id])=>id);
+ for(const [id,p] of Object.entries(plans)){
+  const a=before.actors[id],life=before.lifecycles?.[id],f=s.world.facts[p?.fact];
+  if(!validId(id)||a?.controller!=='world'||!a.agency||a.living?.origin!=='mortal'||!a.living.health.hp||!life||life.death||a.combatCoordinates||a.combatHold?.until>before.time||players.some(k=>before.actors[k].location===a.location)||partyAgreements(before,id).some(x=>players.includes(x.leader)||players.includes(x.companion))||!record(p)||Object.keys(p).some(k=>!['fact','from','native'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!world.registered.facts.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid off-screen NPC development actor');
+  const prior=Object.entries(before.history).filter(([,h])=>h.result.world?.npcDevelopment?.[id]).sort((x,y)=>y[1].result.revision-x[1].result.revision)[0];
+  if(p.from===undefined){
+   if(p.native!==undefined)throw Error('NPC development needs elapsed anchor');
+   records[id]={fact:p.fact,time:s.time,kind:'anchor'};
+   applyReveal(s,{actorId:id,facts:[p.fact]});continue;
+  }
+  const anchor=prior?.[1].result.world.npcDevelopment[id];
+  if(!validId(p.from)||prior?.[0]!==p.from||!anchor||!uint(anchor.time)||anchor.time>=s.time||a.agency.memory.some(m=>m.revision>prior[1].result.revision&&players.includes(m.actorId))||p.native!==undefined&&(!record(p.native)||!Object.keys(p.native).length))throw Error('invalid NPC development interval');
+  const changes={};
+  applyReveal(s,{actorId:id,facts:[p.fact]});
+  for(const [system,input] of Object.entries(p.native??{})){
+   if(!record(input))throw Error('invalid retrospective native plan');
+   if(system==='martial'){
+    const m=s.martial?.[id],l=s.martialLaws?.[m?.law];
+    // The constructor builds lawful conventional anatomy. Late worldborne
+    // proofs, personal-expression evolution and inherited architecture
+    // remain in their own actual application owners.
+    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<mcRealm(m)||input.realm>18||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven))throw Error('invalid retrospective Martial development');
+    const v=historicalMC01(s,id,input),old=mcRealm(m);
+    m.training=numbers(m.training,v.training);m.proofs=add(m.proofs,v.proofs);m.awake=m.awake||v.awake;m.open=add(m.open,v.open);
+    m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers)};
+    if(v.depth)m.depth={...m.depth,sea:!!(m.depth?.sea||v.depth.sea),refined:numbers(m.depth?.refined??{},v.depth.refined),techniques:learned(m.depth?.techniques??{},v.depth.techniques)};
+    if(mcRealm(m)!==input.realm)throw Error('retrospective Martial attainment mismatch');
+    const gain=martialAttainedHealth(s,id)-martialAttainedHealth(before,id),h=s.actors[id].living.health;
+    if(gain<0||!uint(h.maxHp+gain))throw Error('invalid retrospective Martial health');
+    h.maxHp+=gain;h.hp+=gain;
+    changes.martial={before:old,after:mcRealm(m)};
+   }else if(system==='arcane'){
+    const m=s.arcane?.[id];
+    if(!m||!s.arcaneLaws[m.law]?.refinementLaw||!uint(input.circle)||input.circle<m.circle||Object.keys(input).some(k=>!['circle','learnedSpells'].includes(k)))throw Error('invalid retrospective Arcane development');
+    const old=m.circle,v=historicalArcane(s,id,input);
+    m.circle=v.circle;m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);m.spells=learned(m.spells,v.spells);
+    changes.arcane={before:old,after:m.circle};
+   }else if(system==='soul'){
+    const m=s.souls?.[id];
+    if(!m||!s.soulLaws[m.law]?.refinementLaw||!uint(input.stage)||input.stage<m.proofs.length||Object.keys(input).some(k=>k!=='stage'))throw Error('invalid retrospective Soul development');
+    const old=m.proofs.length,v=historicalSoul(s,id,input);
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);
+    for(const k of ['perception','resonance','refinement','authority'])m[k]=Math.max(m[k],v[k]);
+    changes.soul={before:old,after:m.proofs.length};
+   }else if(system==='dimensional'){
+    const m=s.dimensional?.[id];
+    if(!m||!s.dimensionalLaws[m.law]?.refinementLaw||!uint(input.attainment)||input.attainment<m.proofs.length||Object.keys(input).some(k=>k!=='attainment'))throw Error('invalid retrospective Dimensional development');
+    const old=m.proofs.length,v=historicalDimensional(s,id,{...input,anchors:m.anchors});
+    m.proofs=add(m.proofs,v.proofs);m.open=add(m.open,v.open);m.study=numbers(m.study,v.study);
+    changes.dimensional={before:old,after:m.proofs.length};
+   }else throw Error('retrospective native owner not supported');
+  }
+  // Do not refill mana, Vital Force, soul units, spatial reserves, stamina
+  // or other finite pools. The ordinary health owner preserves wounds.
+  growEndurance(before,s,id);growEmbodiedHealth(before,s,id);
+  records[id]={fact:p.fact,from:p.from,time:s.time,seconds:s.time-anchor.time,kind:'authored',systems:changes};
+ }
+ return records;
+}
+
 function resolveGM(s,q,principal,reject,unpublished=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
@@ -3719,7 +3786,11 @@ function resolveGM(s,q,principal,reject,unpublished=false){
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
-  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
+   const {npcDevelopment,...inputs}=q.inputs;
+   if(unpublished||Object.keys(inputs).some(k=>!['facts','entities'].includes(k)))throw Error('invalid NPC development registration');
+   world=applyRegistration(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world,q.requestId);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
    const {historicalTraining,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));world=applyRegistration(n,inputs);validate(n);
    const trained=applyHistoricalTraining(existingActors,n,historicalTraining,world,principal);n=trained.state;world.historicalTraining=trained.records;
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalAttainment')){
