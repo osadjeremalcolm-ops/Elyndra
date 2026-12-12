@@ -170,7 +170,7 @@ export function developHistoricalSoul(s,a,choice){
   const open=k=>{if(m.open.includes(k))return;for(const dep of anatomy[k].requires)open(dep);m.open.push(k);};
   for(let i=Math.max(0,old-12);i<n-12;i++){
    const d=m.apex,existing=d?.trials[i]===apexStages[i];
-   if(i===3&&choice.world!==undefined&&choice.world!==(existing?d.world:location)||i===4&&choice.astralFact!==undefined&&existing&&choice.astralFact!==d.astral.fact)throw Error('conflicting retrospective Soul apex identity');
+   if(existing&&(i===3&&choice.world!==undefined&&choice.world!==d.world||i===4&&choice.astralFact!==undefined&&choice.astralFact!==d.astral.fact))throw Error('conflicting retrospective Soul apex identity');
    if(existing)continue;
    if(!m.coherence||!m.integrity||!m.consciousness||(i===0||i===5)&&(m.integrity!==100||m.consciousness!==100))throw Error('retrospective Soul apex requires intact identity');
    if(i===0)open('veil-2');
