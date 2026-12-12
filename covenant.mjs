@@ -120,17 +120,27 @@ export function historicalCovenant(s,a,choice,world){
 }
 // Personal nexus study remains possible throughout a practitioner's life,
  // including when the next proof depends on another spirit's own choice.
-export function prepareHistoricalCovenant(s,a,choice){
- const m=mFor(s,a),l=lawFor(s,a),r=grade(m);
- if(!l.refinementLaw||r<1||!only(choice,['grade','prepareNext','positions'])||choice.grade!==r||own(choice,'prepareNext')&&choice.prepareNext!==true||own(choice,'positions')&&(!unique(choice.positions)||!choice.positions.length||choice.positions.length>Object.keys(l.positions).length))throw Error('invalid retrospective Covenant preparation');
+export function prepareHistoricalCovenant(s,a,choice,from){
+ const m=mFor(s,a),l=lawFor(s,a),r=grade(m),n=choice.grade,advancing=r===4&&n===5;
+ if(!l.refinementLaw||r<1||!only(choice,['grade','prepareNext','positions','completedPact'])||n!==r&&!advancing||own(choice,'completedPact')!==advancing||own(choice,'prepareNext')&&choice.prepareNext!==true||own(choice,'positions')&&(!unique(choice.positions)||!choice.positions.length||choice.positions.length>Object.keys(l.positions).length))throw Error('invalid retrospective Covenant preparation');
  const add=k=>{if(m.open.includes(k))return;const p=l.positions[k];if(!p||p.minimum>r)throw Error('invalid retrospective Covenant position');for(const dep of p.requires)add(dep);m.open.push(k);};
  for(const k of choice.positions??[])add(k);
+ if(advancing){
+  // Only actual, mutually paid, closed agreements from the elapsed
+  // interval support personal harmony. Never make a new active channel.
+  const pact=s.covenantPacts?.[choice.completedPact],c=pact?.state;
+  if(!pact||pact.law!==m.law||pact.initiator!==a||!attuned(s,a,pact.spirit)||!known(s,a,pact.fact)||!known(s,pact.spirit,pact.fact)||c?.status!=='closed'||c.channeled||!termsDone(pact,c)||!int(c.until,from,s.time))throw Error('retrospective harmony requires a completed paid pact');
+  for(const [group,count] of Object.entries(nexusRequirement(l,5)))for(let i=1;i<=count;i++)add(group+'-'+i);
+  m.study[principles[3]]=studyRequired(l,principles[3]);
+  if(!ready(l,m,5))throw Error('invalid retrospective harmony anatomy');
+  c.channeled=true;m.harmony=choice.completedPact;m.proofs.push(proofs[4]);
+ }
  if(choice.prepareNext){
-  if(r>=l.maxGrade)throw Error('no next Covenant grade');
-  const p=principles[r-1];m.study[p]=studyRequired(l,p);
+  if(n>=l.maxGrade)throw Error('no next Covenant grade');
+  const p=principles[n-1];m.study[p]=studyRequired(l,p);
  }
  validateCovenant(s);
- return {before:r,after:r};
+ return {before:r,after:n};
 }
 export function registerCovenant(s,inputs){
  for(const [k,l] of Object.entries(inputs.covenantLaws??{})){const d=s.covenantLaws??={};if(!id(k)||own(d,k))throw Error('duplicate Covenant law');validLaw(l);d[k]=structuredClone(l);}
