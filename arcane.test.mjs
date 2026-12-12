@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateArcaneLaw,circles,matureHistoricalArcane} from './arcane.mjs';
+import {candidateArcaneLaw,circles,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -2019,6 +2019,14 @@ test('earned personal Arcane World preserves its individual Domain lineage and e
   const registered=gm(n,{targets:{'inscribe-layer':t('inscribe-world-layer',{subject:root,expression,seconds:6}),'overwrite-layer':t('overwrite-world-layer',{subject:root,expression:{owner:'b',spell:'spell-8'},seconds:6}),'wrong-layer':t('overwrite-world-layer',{subject:root,expression:{owner:'b',spell:'spell-7'},seconds:6})}});
   assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));n=registered.state;
   reject(n,'overwrite-layer');const oldWorld=n.arcane.a.apex.world.until;
+  {
+   const dormant=structuredClone(n);dormant.time=oldWorld;const prior=structuredClone(dormant);
+   developHistoricalArcaneExpression(dormant,'a',root,'inscribe-world-layer',expression);validate(dormant);
+   assert.deepEqual(dormant.arcane.a.apex.personalWorlds[root].layerLaw,{...expression,uses:0});
+   assert.deepEqual(dormant.arcane.a.apex.world,prior.arcane.a.apex.world);
+   for(const k of ['time','rng','actors','world','history','targets','revision'])assert.deepEqual(dormant[k],prior[k]);
+   assert.throws(()=>developHistoricalArcaneExpression(dormant,'a',root,'inscribe-world-layer',expression),/World layer/);
+  }
   const inscribeMana=n.actors.a.mana;n=step(n,'inscribe-layer');assert.equal(n.actors.a.mana,inscribeMana-n.arcaneLaws.ac.apex.lawCost-av(n).spells[root].mu);assert.equal(n.arcane.a.apex.world.until,oldWorld);reject(n,'inscribe-layer');
   reject(n,'overwrite-layer');const funded=resolve(n,{...q(n,'sustain'),actorId:'b'},'defender');assert.ok(funded.result.success,JSON.stringify(funded.result));n=funded.state;validate(n);
   const original=structuredClone(n.arcane.b.middle.sustained),originalPeer=structuredClone(n.arcane.b),peerMana=n.actors.b.mana;
@@ -2763,6 +2771,19 @@ test('a World Magus evolves a personal World of Two Horizons to reconstruct surv
  // alternative-spell selection interface.
  const astralRequest=q(s,'horizon-astral-proof','attempt'),astral=resolve(s,astralRequest,'player');assert.ok(astral.result.success,JSON.stringify(astral.result));assert.equal(astral.result.spellUse.manifestation,'astral');assert.equal(astral.result.spellUse.personalWorld,root);assert.equal(astral.state.actors.a.mana,s.actors.a.mana+astral.result.manaDelta);assert.deepEqual(resolve(astral.state,astralRequest,'player'),astral);s=astral.state;assert.deepEqual(s.arcane.a.apex.personalWorlds[root].astralWitnessed,[root]);assert.ok(s.actors.a.knowledge.includes('fact-horizon-trace'));
  const until=s.arcane.a.apex.world.until,identity=structuredClone(s.arcane.a.apex.personalWorlds[root]),body=s.actors.a.location;
+ // Dormant retrospective development uses the same demonstrated
+ // astral member and mapped destination, without a remote cast or activation.
+ {
+  assert.throws(()=>developHistoricalArcaneExpression(structuredClone(s),'a',root,evolution.kind,evolution.expression),/personal World/);
+  const dormant=structuredClone(s);dormant.time=until;const prior=structuredClone(dormant);
+  const noWitness=structuredClone(dormant);delete noWitness.arcane.a.apex.personalWorlds[root].astralWitnessed;
+  assert.throws(()=>developHistoricalArcaneExpression(noWitness,'a',root,evolution.kind,evolution.expression),/horizon/);
+  developHistoricalArcaneExpression(dormant,'a',root,evolution.kind,evolution.expression);validate(dormant);
+  assert.deepEqual(dormant.arcane.a.apex.personalWorlds[root],{...identity,horizon:evolution.expression});
+  assert.deepEqual(dormant.arcane.a.apex.world,prior.arcane.a.apex.world);
+  for(const k of ['time','rng','actors','world','worldScopes','history','targets','revision'])assert.deepEqual(dormant[k],prior[k]);
+  assert.throws(()=>developHistoricalArcaneExpression(dormant,'a',root,evolution.kind,evolution.expression),/horizon/);
+ }
  const evolved=execute(s,evolution);s=evolved.state;assert.deepEqual(evolved.result.arcaneCultivation.evolvedWorldHorizon,{foundation:root,spell:root,realm:'astral'});
  assert.deepEqual(s.arcane.a.apex.personalWorlds[root],{...identity,horizon:{spell:root,realm:'astral'}});assert.equal(s.arcane.a.apex.world.until,until);assert.equal(s.actors.a.location,body);
  assert.equal(inspect(s,evolution).ready,false);
