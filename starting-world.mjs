@@ -318,7 +318,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    s=register(s,society.civilian,land.prefix+'-civilian');
    Object.assign(civic.stewards,society.stewards);
    polityPrefixes.push(land.prefix);
-   for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?800:s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
+   for(const id of [...society.batch.accounts,...society.civilian.accounts])s.economy.balances[id]=s.organisations[id]?(id===land.prefix+'-authority'?100000:institutionalOpeningCapital(s,id,800)):s.civilianSettlements?.[id]?250:id.endsWith('-market')?200:25;
    if(physicalEndurance)for(const id of Object.keys(society.batch.actors)){const actor=s.actors[id],capacity=100+enduranceDevelopment(s,id);if(actor.living.health.maxStamina===undefined)Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
    for(const [i,b] of eraLineageBatches(s,worldSeed,land,helpers).entries()){
     s=register(s,b,land.prefix+'-lineage-'+(i+1));

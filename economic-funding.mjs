@@ -38,9 +38,9 @@ export function militaryBudgetGoals(s,a){
   const knownOrg=actor.knowledge.some(k=>s.world?.facts[k]?.entityId===p.id);
   const orders=Object.values(s.targets).filter(x=>{
    const w=x.warfare,u=s.militaryUnits?.[w?.unit],campaign=s.militaryCampaigns?.[w?.campaign];
-   return w?.kind==='muster'&&u?.org===p.id&&u.reserve>=w.count&&u.location===(u.home??u.location)&&x.location===actor.location&&x.context.uses&&!x.secret&&campaign?.status==='active'&&x.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))&&(agency.militaryStrategy?.campaigns.includes(w.campaign)||agency.politicalStrategy&&knownOrg);
+   return w?.kind==='muster'&&u?.org===p.id&&u.reserve>=w.count&&u.location===(u.home??u.location)&&x.location===actor.location&&x.context.uses&&!x.secret&&['planned','active'].includes(campaign?.status)&&x.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))&&(agency.militaryStrategy?.campaigns.includes(w.campaign)||agency.politicalStrategy&&knownOrg);
   });
-  const amount=Math.max(0,...orders.map(x=>x.warfare.coins-militaryFunds(s,p.id)));
+  const amount=Math.max(0,...orders.map(x=>x.warfare.coins-militaryFunds(s,p.id)).filter(n=>canAllocate(s,p.id,n)));
   if(canAllocate(s,p.id,amount))out.push({id:targetId,source:'military',targetId,intent:p.kind,inputs:{amount},motive:'duty',priority:45,repeat:true,done:false});
  }
  return out;

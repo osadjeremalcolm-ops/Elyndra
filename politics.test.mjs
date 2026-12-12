@@ -331,7 +331,7 @@ for(const copper of [false,true])test('public institutional competition requires
  assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));s=setup.state;
  for(const a of ['a','b','c','regent']){const r=resolve(s,{requestId:'contest-notice-'+a,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:a,facts:['fact-crown-contest']}},'gm');assert.equal(r.result.status,'committed');s=r.state;}
  s=npcStep(s,'regent','open-institutional-contract','openContest');
- assert.equal(s.economy.balances.crown,copper?15:20);if(copper)assert.equal(s.politics.contracts['research-prize'].escrow,5);
+ assert.equal(s.economy.balances.crown,copper?15:20);if(copper){assert.equal(s.politics.contracts['research-prize'].escrow,5);assert.equal(view(s,'regent','world').institutionalContracts[0].projectFunds,5);assert.equal(view(s,'a','player').institutionalContracts[0].projectFunds,undefined);}
  const key='research-prize',control=(org,kind)=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract===key&&s.targets[k].political.org===org&&s.targets[k].political.kind===kind);
  assert.equal(view(s,'a','player').institutionalContracts[0].status,'scheduled');
  const eastEnter=control('east','enter-institutional-contract'),westEnter=control('west','enter-institutional-contract'),claim=control('east','claim-institutional-contract');
@@ -869,6 +869,9 @@ test('copper formation registered during play requires appropriation and separat
  const r=author(s,{militaryCampaigns:{war:{name:'Border defence',sides:['east','west']}},militaryUnits:{eastUnit:{org:'east',commander:'b',name:'East Guard',kind:'infantry',location:'yard',capacity:100,training:80,supplyItem:'rations'}},targets:{muster:{location:'yard',progress:0,context:{actorId:'b',description:'Muster recruits',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},warfare:{campaign:'war',kind:'muster',unit:'eastUnit',count:100,coins:100}}}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  assert.equal(turn(s,'b','attempt','muster').result.reason,'no-feasible-goal');
+ // Independent finance officer can fund a disclosed local peacetime order.
+ let independent=structuredClone(s);independent.organisations.east.roles.finance={title:'Treasurer',rank:1,permissions:['treasury']};independent.organisations.east.members.c={role:'finance',joinedAt:independent.revision,standing:0};independent.actors.c.agency.militaryStrategy={campaigns:['war'],objective:'defend'};independent.actors.c.agency.goals=[];independent.actors.c.agency.routine.nextAt=independent.time;
+ const budget=resolve(independent,req(independent,'npc-turn','c','c'),'world');assert.equal(budget.result.status,'committed',JSON.stringify(budget.result));assert.equal(budget.result.npcAction.targetId,'eastUnit-allocate-military');assert.equal(budget.state.economy.balances.east,100);assert.equal(budget.state.economy.militaryFunds.east,100);assert.deepEqual(resolve(budget.state,req(independent,'npc-turn','c','c'),'world'),budget);validate(budget.state);
  const allocate={...req(s,'allocate-military','eastUnit-allocate-military'),inputs:{amount:120}},funded=resolve(s,allocate,'player');
  assert.equal(funded.result.status,'committed',JSON.stringify(funded.result));s=funded.state;assert.equal(s.economy.balances.east,80);assert.equal(s.economy.militaryFunds.east,120);
  assert.deepEqual(resolve(s,allocate,'player'),funded);

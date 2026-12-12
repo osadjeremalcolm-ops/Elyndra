@@ -104,6 +104,9 @@ export function militaryGoals(s,a){
 }
 export function strategicAdjustment(s,a,g,planned){
  const actor=s.actors[a],policy=actor.agency.militaryStrategy,t=s.targets[g.targetId],p=militaryOrder(t);
+ // Budget goals have already checked the known local order, available cash,
+ // reserve and treasury permission. They are not battlefield orders.
+ if(g.source==='military'&&g.intent==='allocate-military'&&t.organisation?.kind==='allocate-military')return 40;
  if(!policy||!p||p.independent===true||!policy.campaigns.includes(p.campaign))return 0;
  if(['relief','rebuild','resettle','release-surplus','repatriate'].includes(p.kind)){
   const c=s.civilianSettlements[p.settlement],traits=actor.agency.personality;
