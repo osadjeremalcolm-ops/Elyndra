@@ -99,9 +99,9 @@ test('Soul practitioner earns all eighteen transformations from public native ac
  const advance=(k,i)=>{refill(l.stageCosts[i]);step(k);assert.equal(m().proofs.length,i+1);};
  const essence=()=>{for(let i=0;m().essence<100&&i<10;i++)step('essence');assert.ok(m().essence>=100);};
  step('awaken');open('facet',l.foundationAnatomy[0]);study('perception',l.perception);advance('perceive',1);
- open('facet',l.foundationAnatomy[1]);advance('fortify',2);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
- essence();open('node',l.foundationAnatomy[3]);advance('condense',4);open('facet',6);open('channel',6);open('node',l.foundationAnatomy[4]);advance('core',5);
- open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
+ open('facet',l.foundationAnatomy[1]);advance('fortify',2);open('facet',12);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
+ essence();open('channel',12);open('node',l.foundationAnatomy[3]);advance('condense',4);open('channel',l.foundationAnatomy[4]);open('node',l.foundationAnatomy[4]);advance('core',5);
+ open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('channel',36);open('node',l.foundationAnatomy[6]);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
  // All four presences must coexist on their own anchors and native clock.
  assert.equal(h.act('cultivate-soul',p+'dominion').status,'rejected');
  refill(100);const before=m().su;
@@ -246,7 +246,8 @@ test('Runic Order V requires paid proof, actual purchased cores, and renewable r
  while(h.state.actors.a.mana<100)h.step('rest','mana-rest-asteria-capital');
  h.learn(h.state.targets['wild-asteria-strike-a'].context.requiresKnowledge.filter(k=>!h.state.actors.a.knowledge.includes(k)));
  h.step('move','road-wild-asteria');
- const prefix='wild-asteria-',action=k=>h.step('cultivate-runic',prefix+k),pattern='continental-field-core-ignition',site=prefix+'charged-emplacement';
+ const prefix='wild-asteria-',pattern='continental-field-core-ignition',site=prefix+'charged-emplacement';
+ const action=k=>{if(h.state.actors.a.mana<60){h.step('move','road-wild-asteria-return');while(h.state.actors.a.mana<100)h.step('rest','mana-rest-asteria-capital');h.step('move','road-wild-asteria');}return h.step('cultivate-runic',prefix+k);};
  while((m().study['thermal-ignite']??0)<l.glyphs['thermal-ignite'].study)action('field-rune-study');
  action('field-core-draft');while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))action('field-core-practice');action('field-core-inscribe');
  action('field-core-charge');h.step('attempt',prefix+'field-core-prove');action('field-core-calibrate');action('field-core-charge');

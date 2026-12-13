@@ -1445,7 +1445,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   const pattern={law:'ra',name:'Calibrated Radiant Furnace',glyphs,material:'plate',core:'crystal'};
   const attack={...context(advancedId,'radiate'),combat:{kind:'strike',opponent:'rival',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   const targets={
-   ['draft-'+advancedId]:t('draft-pattern',advancedId),['practice-'+advancedId]:t('practice-pattern',advancedId),
+   ['draft-'+advancedId]:t('draft-pattern',advancedId),['practice-'+advancedId]:t('practice-pattern',advancedId,{effort:8,seconds:240}),
    ['inscribe-'+advancedId]:t('inscribe',advancedId),
    'advanced-charge':t('charge-core',advancedId,{amount:20}),
    'advanced-use':context(advancedId,'radiate'),
@@ -1454,7 +1454,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    'advanced-attack':attack,
    'advanced-overload':{...attack,combat:{...attack.combat,investment:2}}
   };
-  for(const glyph of glyphs)if(!advanced.targets['study-'+glyph])targets['study-'+glyph]=t('study-glyph',glyph);
+  for(const glyph of glyphs)if(!advanced.targets['study-'+glyph])targets['study-'+glyph]=t('study-glyph',glyph,{effort:8,seconds:240});
   const registered=gm(advanced,{entities:{[advancedId]:entity(pattern.name)},runicPatterns:{[advancedId]:pattern},runicSites:{[advancedId]:{location:'yard',pattern:advancedId}},targets});
   assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));advanced=registered.state;
   for(const glyph of glyphs)advanced=study(advanced,glyph);
