@@ -9,12 +9,12 @@ import {potentialImprovement as mysticismPotential} from './mysticism-identity.m
 import {potentialImprovement as godhoodPotential} from './godhood-identity.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {localFacilities,effectiveFacilityProperty} from './material-creation.mjs';
-import {equipmentCondition,spendEquipmentWear} from './crafted-equipment.mjs';
+import {equipmentCondition,spendEquipmentWear,wornItem} from './crafted-equipment.mjs';
 import {craftedMedicine} from './field-items.mjs';
 import {prepareKinship} from './families.mjs';
 import {applyRecipeBatch} from './goods.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
-import {functionalProperties,itemFunctionValue,effectiveItemFunction,ordinaryIntegrity} from './item-functions.mjs';
+import {functionalProperties,itemFunctionValue,effectiveItemFunction,ordinaryIntegrity,wearableSlot} from './item-functions.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 // Native law owns progress and proof. Goods own physical stock, quality,
 // provenance and wear. An assisted session is an explicit alternative.
@@ -86,7 +86,7 @@ function value(s,item,key,kind,mode,practiceDescriptor){
  if(!x)return 0;
  if(kind==='facility')return x.creationRecord?.facility?effectiveFacilityProperty(s,item,prop):0;
  if(kind==='medicine')return x.kind==='medicine'&&craftedMedicine(s,item)?x.creationRecord.properties[prop]??0:0;
- if(kind==='treasure'&&x.kind==='tool'){
+ if(kind==='treasure'&&(x.kind==='tool'||wearableSlot(x))){
   // Narrow reusable instruments assist compatible practice, never grant a
   // breakthrough, external permission, or an unrelated native resource.
   const p=practiceDescriptor?.p;
@@ -100,7 +100,7 @@ export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
  if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection','insight','potential','lesson','loadKg'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.lesson!==undefined&&(typeof a.lesson!=='string'||!a.lesson||a.intensive||a.insight||a.potential||k.breakthrough||k.recovery)||a.potential!==undefined&&(a.potential!==true||a.kind!=='material'||a.insight||a.intensive||k.recovery||k.breakthrough)||a.insight!==undefined&&(a.insight!==true||!k.insight||a.intensive||!['material','medicine'].includes(a.kind))||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  if(a.loadKg!==undefined&&(!Number.isSafeInteger(a.loadKg)||a.loadKg<=0||Object.keys(a).length!==3||a.loadKg>apparatusRating(s,a.item,a.kind,k,true)))return false;
- const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool';
+ const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool'||!!wearableSlot(x);
 }
 function access(s,a,t,k,modeOverride){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
@@ -120,7 +120,8 @@ function access(s,a,t,k,modeOverride){
   if(integrity&&integrity.remaining<wear)return null;
   return {kind:d.kind,item:d.item,owner,value:v,factor:apparatus?1:aidFactor(x,d.kind,v),...effect,...(wear?{wear}:{})};
  }
- const family=d.kind==='treasure'&&t.kinshipAccess?.family,owner=family||a;
+ if(d.kind==='treasure'&&wearableSlot(x)&&!wornItem(s,a,d.item))return null;
+ const family=d.kind==='treasure'&&!wearableSlot(x)&&t.kinshipAccess?.family,owner=family||a;
  if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
  const integrity=ordinaryIntegrity(s,d.item),wear=integrity?x.functionalProperties['durability-wear']:0;
  if(integrity&&!integrity.remaining)return null;
@@ -319,7 +320,7 @@ export function cultivationAidCandidates(s,a,contextual=[],lessons=[]){
  const groups=Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members[a]);
  for(const owner of groups)for(const [id] of localFacilities(s,a,owner))if(!facilities.includes(id)&&hasCultivationProperty(s.goods.items[id]))facilities.push(id);
  const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason&&Object.keys(s.goods.stocks[id]??{}).some(k=>hasCultivationProperty(s.goods.items[k])));
- if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind))&&!facilities.length&&!household.length)return [];
+ if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind)||!!wearableSlot(s.goods.items[id]))&&!facilities.length&&!household.length)return [];
  const result=[];
  for(const t of [...Object.values(s.targets),...contextual]){
   if(t.location!==actor.location||t.cultivationAid||!Object.keys(t).every(k=>['location','progress','affiliation','kinshipAccess','sponsorshipAccess',...Object.keys(specs)].includes(k)))continue;

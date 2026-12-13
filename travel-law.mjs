@@ -1,6 +1,8 @@
 import {localCalendarDate} from './immersion.mjs';
 import {applyRecipeBatch,marketPrice} from './goods.mjs';
 import {applyPhysical} from './physical-health.mjs';
+import {wearableExposureProtection,spendOrdinaryUse} from './crafted-equipment.mjs';
+import {ordinaryIntegrity} from './item-functions.mjs';
 import {naturalAccess} from './species.mjs';
 import {prepareSacredTraversal} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
@@ -59,12 +61,12 @@ function journeyQuote(s,a,t){
  const j=t.travel.journey;if(!j)return null;
  const id=Object.keys(s.actors).find(k=>s.actors[k]===a),stock=s.goods?.stocks[id]??{};
  const missing=Object.fromEntries(Object.entries(j.supplies).flatMap(([k,n])=>(stock[k]??0)<n?[[k,n-(stock[k]??0)]]:[]));
- const sheltered=!j.shelter||(stock[j.shelter]??0)>0,weather=journeyWeather(s,t);
+ const sheltered=!j.shelter||(stock[j.shelter]??0)>0&&ordinaryIntegrity(s,j.shelter)?.remaining!==0,weather=journeyWeather(s,t);
  const scaled=(BigInt(t.travel.seconds)*BigInt(weather?.durationPercent??100)+99n)/100n;
  const seconds=scaled<=BigInt(Number.MAX_SAFE_INTEGER)?Number(scaled):null;
- const exposure=j.shelter&&sheltered?0:(j.exposure??0)+(weather?.extraExposure??0);
+ const rawExposure=j.shelter&&sheltered?0:(j.exposure??0)+(weather?.extraExposure??0),{remaining:exposure,protection}=wearableExposureProtection(s,id,rawExposure);
  const fatigue=Number.isSafeInteger(a.living?.health.stamina)?j.fatigue??0:0;
- return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(j.shelter?{shelter:j.shelter,sheltered}:{}),...(weather?{weather}:{})};
+ return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(j.shelter?{shelter:j.shelter,sheltered}:{}),...(weather?{weather}:{})};
 }
 export function journeyOptions(s,actorId,ready){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
@@ -78,7 +80,8 @@ export function applyJourney(s,actorId,journey){
  const delta=Object.fromEntries(Object.entries(journey.supplies).map(([k,n])=>[k,-n]));
  const supplies=applyRecipeBatch(s,actorId,{success:delta},true);
  const health=journey.exposure?applyPhysical(s.actors[actorId],{onSuccess:{damage:journey.exposure}},true):null;
- return {supplies,...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(health?{health}:{})};
+ const protection=journey.clothingProtection?.map(x=>({...x,...(spendOrdinaryUse(s,x.item)??{})}));
+ return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(health?{health}:{})};
 }
 export function prepareTravel(a,t,s,{provisionPreview=false}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};

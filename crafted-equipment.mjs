@@ -1,6 +1,6 @@
 import {facilityOwner} from './facility-title.mjs';
 import {embodiedCapability} from './native-durability.mjs';
-import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction} from './item-functions.mjs';
+import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots} from './item-functions.mjs';
 // Equipment is a reference to an actual individually manufactured stock item.
 // No new item, power reserve or damage/health owner is introduced.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -73,7 +73,8 @@ function profile(s,item){
  const weight=trainingWeight(s,item);if(weight)return {...weight,...condition};
  // Ordinary finished weapons and armor use the same delivery law as crafted
  // equipment. Their functional ratings are explicit, not inferred from names.
- const ordinary=s.goods?.items[item];
+ const ordinary=s.goods?.items[item],wearable=wearableSlot(ordinary);
+ if(wearable)return {item,slot:wearable,...condition};
  if(ordinary?.functionalProperties&&['weapon','armor','armour'].includes(ordinary.kind)){
   const slot=ordinary.kind==='weapon'?'weapon':'armor',matching=channels.filter(c=>itemFunctionValue(ordinary,slot+'-'+c)>0);
   if(matching.length===1){const channel=matching[0];return {item,slot,channel,capacity:effectiveItemFunction(s,item,slot+'-'+channel),accuracy:slot==='weapon'?Math.min(30,effectiveItemFunction(s,item,'weapon-precision')):0,...condition};}
@@ -100,7 +101,7 @@ export function validateEquipment(s){
  if(wear!==undefined&&(!rec(wear)||Object.entries(wear).some(([item,v])=>!int(v)||!profile(s,item)?.integrity||v>profile(s,item).integrity.maximum)))throw Error('invalid equipment wear');
  const eq=s.goods?.equipment;if(eq===undefined)return;
  if(!rec(eq))throw Error('invalid equipment ledger');
- for(const [a,slots] of Object.entries(eq))if(!s.actors[a]?.living||!only(slots,['weapon','armor',...trainingSlots])||!Object.keys(slots).length||Object.entries(slots).some(([slot,item])=>typeof item!=='string'||profile(s,item)?.slot!==slot||!(s.goods.stocks[a]?.[item]>0)))throw Error('invalid equipped item');
+ for(const [a,slots] of Object.entries(eq))if(!s.actors[a]?.living||!only(slots,['weapon','armor',...trainingSlots,...wearableSlots.map(k=>'wear-'+k)])||!Object.keys(slots).length||Object.entries(slots).some(([slot,item])=>typeof item!=='string'||profile(s,item)?.slot!==slot||!(s.goods.stocks[a]?.[item]>0)))throw Error('invalid equipped item');
 }
 // Every committed action may transfer or consume stock, including non-goods
 // native actions. Reconcile references after all such changes, without refunds.
@@ -137,8 +138,17 @@ export function applyEquipment(s,a,p){
  if(!Object.keys(slots).length)delete eq[a];
  return {...p};
 }
+export function wornItem(s,a,item){const slot=wearableSlot(s.goods?.items[item]);return !!slot&&active(s,a,slot)?.item===item&&ordinaryIntegrity(s,item)?.remaining!==0;}
+export function wearableExposureProtection(s,a,exposure){
+ const protection=[];let remaining=exposure;
+ for(const slot of wearableSlots){const p=active(s,a,'wear-'+slot);if(!p||!remaining||p.integrity?.remaining===0)continue;
+  const amount=Math.min(remaining,effectiveItemFunction(s,p.item,'weather-protection'));if(!amount)continue;
+  remaining-=amount;protection.push({item:p.item,prevented:amount});
+ }
+ return {remaining,protection};
+}
 export function equipmentView(s,a){
- const eq=s.goods?.equipment?.[a];return eq?{equipment:Object.fromEntries(Object.keys(eq).map(slot=>{const p=active(s,a,slot);return [slot,trainingSlots.includes(p.slot)?{item:p.item,massKg:p.massKg,...(p.integrity?{integrity:{...p.integrity}}:{})}:{item:p.item,channel:p.channel,capacity:p.capacity,accuracy:p.accuracy,...(p.system?{system:p.system}:{}),...(p.integrity?{integrity:{...p.integrity}}:{}),...(equipmentTechnique(s,a,p.item)?{technique:equipmentTechnique(s,a,p.item)}:{})}];}))}:{};
+ const eq=s.goods?.equipment?.[a];return eq?{equipment:Object.fromEntries(Object.keys(eq).map(slot=>{const p=active(s,a,slot);return [slot,p.slot.startsWith('wear-')?{item:p.item,...(p.integrity?{integrity:{...p.integrity}}:{})}:trainingSlots.includes(p.slot)?{item:p.item,massKg:p.massKg,...(p.integrity?{integrity:{...p.integrity}}:{})}:{item:p.item,channel:p.channel,capacity:p.capacity,accuracy:p.accuracy,...(p.system?{system:p.system}:{}),...(p.integrity?{integrity:{...p.integrity}}:{}),...(equipmentTechnique(s,a,p.item)?{technique:equipmentTechnique(s,a,p.item)}:{})}];}))}:{};
 }
 export function weaponDelivery(s,a,t,offense,seconds=0,carrierForce=1){
  if(!t.combat.weapon)return null;
