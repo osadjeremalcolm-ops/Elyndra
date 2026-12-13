@@ -211,7 +211,7 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  // changing facility, household privilege, lesson, or special absorption
  // retains its individual resolution; no discount or proof is repeated.
  const repeatableAid=aid&&!aid.mode&&!aid.intensive&&!aid.protection&&!aid.wear&&aid.owner===q.actorId&&['material','medicine','treasure'].includes(aid.kind)&&!p.t.cultivationAid?.lesson;
- if(native?.trainingResistance||p.trainingMentorship||aid&&!repeatableAid||!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy||k==='sponsorshipAccess'&&sponsored||k==='cultivationAid'&&repeatableAid)||p.exertion.cost&&!p.exertion.repeatablePractice||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
+ if(p.trainingMentorship||aid&&!repeatableAid||!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy||k==='sponsorshipAccess'&&sponsored||k==='cultivationAid'&&repeatableAid)||p.exertion.cost&&!p.exertion.repeatablePractice||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
  // Use the same quiet-period boundaries and hostility checks as waiting.
  const unit=p.action.seconds,limit=Math.min(30*86400,completeBy-s.time,Number.MAX_SAFE_INTEGER-s.time),mana=p.action.cost,stamina=p.exertion.cost;
  // Each native owner supplies the ordinary prepared expenditure. Only
@@ -242,8 +242,10 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  const stop=period.boundary?'period-boundary':bounds.find(x=>x[1]===sessions)?.[0]??'time-limit';
  const gross=BigInt(sessions)*BigInt(unitGain),remaining=BigInt(native.sustainedRemaining),gain=Number(gross>remaining?remaining:gross);
  const action={...p.action,seconds:unit*sessions,cost:mana*sessions,sustained:{requested,sessions,stop}};
+ const resistance=native.trainingResistance;
+ const weighted=resistance?{trainingResistance:{...resistance,extraStamina:resistance.extraStamina*sessions,extraConditioning:Math.max(0,gain-Number([remaining,BigInt(unitGain-resistance.extraConditioning)*BigInt(sessions)].reduce((a,b)=>a<b?a:b)))}}:{};
  const paid=key==='martial'?{p:{...native.p,vitalCost:cost*sessions}}:key==='soul'?{p:{...native.p,su:cost*sessions}}:nativeCost?{[nativeCost[1]]:cost*sessions}:{};
- return {...p,action,...(repeatableAid?{cultivationAid:{...aid,...(aid.amount?{amount:aid.amount*sessions}:{}),sessions}}:{}),exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid,...(secondary?{strain:(native.strain??0)*sessions,...(key==='transmutation'?{metabolic:(native.metabolic??0)*sessions}:{})}:{})}};
+ return {...p,action,...(repeatableAid?{cultivationAid:{...aid,...(aid.amount?{amount:aid.amount*sessions}:{}),sessions}}:{}),exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid,...weighted,...(secondary?{strain:(native.strain??0)*sessions,...(key==='transmutation'?{metabolic:(native.metabolic??0)*sessions}:{})}:{})}};
 }
 export function validate(s) {
  if(!s || s.schema!==2 || s.rulesVersion!=='b02b' || !validId(s.campaignId) || !uint(s.revision) || !uint(s.time) || !uint(s.rng) || s.rng>4294967295 || !record(s.actors) || !record(s.targets) || !record(s.history)) throw Error('invalid save');
