@@ -24,8 +24,6 @@ export function itemMass(item,id){
  if(item?.massKg!==undefined)return item.massKg;
  // Mass is a physical quantity, not a material capability discounted by purity.
  const derived=functionalProperties(item,id)['mass-kg'];if(Number.isSafeInteger(derived)&&derived>0)return derived;
- if(item?.kind==='tool'&&id==='oxbell-wristweights'&&item.name==='Pair of cloth wrist weights (1 kg each)')return 2;
- if(item?.kind==='tool'&&id==='oxbell-handweights'&&item.name==='Pair of iron handweights (2 kg each)')return 4;
 }
 export function validateItemPhysical(item){
  validateFunctionalProperties(item);
@@ -45,8 +43,7 @@ function trainingWeight(s,id){
  if(activeLoads.length===1){const i=activeLoads[0];return {item:id,slot:trainingSlots[i],massKg:loads[i]};}
  if(activeLoads.length>1)return null;
  const massKg=itemMass(item,id);
- const legacy=!item.creationRecord&&item.massKg===undefined&&['oxbell-wristweights','oxbell-handweights'].includes(id);
- return (item.trainingWeight===true||legacy)&&massKg?{item:id,slot:'training',massKg}:null;
+ return item.trainingWeight===true&&massKg?{item:id,slot:'training',massKg}:null;
 }
 function equippedLoad(s,a,replace){
  let total=0n;const items=[];
