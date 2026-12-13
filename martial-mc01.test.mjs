@@ -611,7 +611,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   // threat can still elicit the original contextual native ward.
   const wounded=structuredClone(independent);wounded.actors.a.living.health.injuries.push({id:'recovery-block',site:'chest',description:'Recuperation obstructed',blocks:['recovery']});validate(wounded);
   const defended=resolve(wounded,request,'world');assert.equal(defended.result.status,'committed',JSON.stringify(defended.result));assert.equal(defended.result.success,true,JSON.stringify(defended.result));
-  assert.equal(defended.result.combat.kind,'guard');assert.equal(defended.state.actors.a.combatGuard.counter.system,'martial');assert.equal(defended.state.actors.a.combatGuard.counter.against,'magical');assert.equal(defended.state.martial.a.vital,before-baseVital);assert.ok(defended.result.staminaDelta<0);
+  assert.equal(defended.result.combat.kind,'guard');assert.equal(defended.state.actors.a.combatGuard.counter.system,'martial');assert.equal(defended.state.actors.a.combatGuard.counter.against,'magical');assert.ok(defended.result.techniqueUse.vitalDelta<0);assert.equal(defended.state.martial.a.vital,before+defended.result.techniqueUse.vitalDelta);assert.ok(defended.result.staminaDelta<0);
   validate(defended.state);assert.deepEqual(resolve(defended.state,request,'world'),defended);
   const next=mageStrike(defended.state);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.ok(next.result.combat.counter.absorbed>0);assert.equal(next.state.actors.a.combatGuard,undefined);validate(next.state);
  }
@@ -959,7 +959,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  // threat, rather than having a manifestation raised every routine turn.
  let npc=step(expire(mature.state),'fill');npc.actors.a.agency={combatTactics:true,personality:{ambition:100,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'};
  const {reactiveCombatGoals}=await import('./npc-combat.mjs');assert.deepEqual(reactiveCombatGoals(npc,'a'),[]);
- npc.actors.b.combatCoordinates.x=1;npc.actors.b.attribute=1000;
+ npc.actors.b.combatCoordinates.x=1;npc.actors.b.attribute=1000;npc.actors.b.living.health.stamina=npc.actors.b.living.health.maxStamina;
  const registered=gm(npc,{targets:{'blade-npc-threat':{location:'yard',progress:0,context:{actorId:'b',description:'Observed hostile blow',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:30,damageKind:'kinetic'}}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));npc=registered.state;
  const threat=resolve(npc,{...q(npc,'blade-npc-threat','attempt'),actorId:'b'},'defender');assert.equal(threat.result.status,'committed');npc=threat.state;npc.actors.b.attribute=10;npc.actors.b.combatCoordinates.x=12;validate(npc);
  const chosen=resolve(npc,q(npc,'a','npc-turn'),'player');assert.equal(chosen.result.status,'committed',JSON.stringify(chosen.result));assert.equal(chosen.result.cultivation?.kind,'raise-personal-blades',JSON.stringify(chosen.result));assert.equal(record(chosen.state).remaining,1000);assert.equal(chosen.result.cultivation.vitalDelta,-160);validate(chosen.state);

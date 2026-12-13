@@ -1399,8 +1399,8 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  // with its artificer. Compare the real paid common contact.
  {
   const {resolveEncounter}=await import('./engine.mjs');
-  const {middleSetup:acSetup,midReady:acReady,midProof:acProof,step:acStep,fill:acFill}=await import('./arcane-test-fixture.mjs');
-  const mage=acFill(acStep(acProof(acReady(6,acSetup(3,undefined,true)),6),'circle-6'));
+  const {liveApexSetup:acSetup,midReady:acReady,midProof:acProof,step:acStep,fill:acFill}=await import('./arcane-test-fixture.mjs');
+  const mage=acFill(acStep(acProof(acReady(6,acSetup()),6),'circle-6'));
   let duel=structuredClone(original);
   duel.time=Math.max(duel.time,mage.time);
   const entities={},facts={};

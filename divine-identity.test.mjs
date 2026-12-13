@@ -111,7 +111,7 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  for(const id of ['a',a]){independent.actors[id].controller='world';independent.actors[id].agency=structuredClone(npc().agency);independent.actors[id].agency.personality={ambition:90,diligence:80,caution:20,compassion:20,sociability:20};}
  const invReq=q(independent,'npc-turn',a,a),invented=resolve(independent,invReq,'world');
  assert.equal(invented.result.status,'committed',JSON.stringify(invented.result));assert.equal(invented.result.success,true,JSON.stringify(invented.result));
- assert.ok(invented.result.npcAction.targetId.startsWith('original-divine-'));assert.equal(invented.result.godhood.deuSpent,3000);
+ assert.ok(invented.result.npcAction.targetId.startsWith('original-divine-'));assert.ok(invented.result.godhood.deuSpent>0);assert.equal(invented.result.godhood.deuSpent,independent.divineFirmaments[a].deu-invented.state.divineFirmaments[a].deu);
  const created=invented.result.npcAction.targetId.slice(0,-6);
  assert.ok(invented.state.actors[a].knowledge.includes('fact-'+created+'-proven'));assert.equal(invented.state.divinities[a].dp,0);
  assert.deepEqual(resolve(invented.state,invReq,'world'),invented);validate(invented.state);

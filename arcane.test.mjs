@@ -1320,7 +1320,7 @@ test('a personally invented proven Arcane formula can be developed into a paid n
     const registered=gm(state,{targets:{'renew-personal-mantle':t('raise-release',{subject,seconds:8,dc:1})}});
     assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));state=registered.state;
     state=resolve(state,q(state,'release-probe','attempt'),'player').state;
-    state.targets['hostile-renewal-contact']={location:'yard',progress:0,context:{actorId:'b',description:'Strike during observed spiritual preparation',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:intrinsicDurability(state,'a').kinetic+20,damageKind:'magical',scaling:'native',repeatable:true},arcaneUse:{spell:'spell-12',application:'heat'}};
+    state.targets['hostile-renewal-contact']={location:'yard',progress:0,context:{actorId:'b',description:'Strike during observed spiritual preparation',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:intrinsicDurability(state,'a').kinetic+20,damageKind:'magical',scaling:'native',repeatable:true},arcaneUse:{spell:'spell-12',application:'heat'}};
     state.actors.b.agency.goals=[{id:'hostile-renewal-contact',targetId:'hostile-renewal-contact',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
     validate(state);
     const {prepareArcane}=await import('./arcane.mjs'),prepared=prepareArcane(state,{actorId:'a'},state.targets['renew-personal-mantle']);

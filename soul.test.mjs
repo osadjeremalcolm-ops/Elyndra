@@ -628,11 +628,12 @@ test('individual manufacture may require actual Soul Resonance Formation and ori
  assert.deepEqual(resolve(out.state,request,'player').result,out.result);
  // An original derivative adds a real material property and an independently
  // earned Arcane process, preserving the earlier Soul requirement.
- const {candidateArcaneLaw,registerArcane}=await import('./arcane.mjs');
- const {withArcaneRefinement}=await import('./arcane-refinement.mjs');
+ const {registerArcane,spellPracticeRequired}=await import('./arcane.mjs');
+ const {heritageFoundation}=await import('./starting-world-heritage.mjs');
  const {inspectPhysicalDesign}=await import('./gameplay.mjs');
  s=out.state;const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
- registerArcane(s,{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const law=heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'];s.actors.a.mana=Math.min(s.actors.a.mana,law.baseCapacity);
+ registerArcane(s,{arcaneLaws:{ac:law},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  const supply=gm(s,{entities:{'lens-quarry':{kind:'site',name:'Lens seam',summary:'Finite crystal.',links:[]}},items:{lens:{...material,name:'Lens crystal',material:{...material.material,form:'crystal',properties:{light:120}}}},stocks:{'lens-quarry':{lens:1}},targets:{lens:{location:'yard',progress:0,goods:{kind:'gather',item:'lens',vendor:'lens-quarry',quantity:1,price:0,cost:0,seconds:2,dc:0,uses:1}}}});assert.equal(supply.result.status,'committed',JSON.stringify(supply.result));s=supply.state;
  s=step(step(s,'sample','gather'),'lens','gather');
  const spec={workshop:'make',name:'Heated echo lens',material:'lens',property:'light',quantity:1,native:{system:'arcane',subject:'flame',minimum:0,application:'heat'}};
@@ -640,7 +641,7 @@ test('individual manufacture may require actual Soul Resonance Formation and ori
  assert.equal(inspect(s).ready,false);
  s.actors.a.mana=s.arcaneLaws.ac.baseCapacity; // bounded ordinary funding within native capacity
  const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};s=step(s,'train','cultivate-arcane');};
- train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});delete s.targets.train;s=step(s,'fill');
+ train('ignite');const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<law.principles[subject].study){fund();train('study-principle',{subject,effort:8});}fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(law,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();delete s.targets.train;s=step(s,'fill');
  assert.equal(inspect(s,{...spec,native:{...spec.native,application:'imaginary'}}).ready,false);
  assert.equal(inspect(s,{...spec,native:{system:'soul',subject:'sc',minimum:4,application:'resonance'}}).ready,false);
  const before=JSON.stringify(s),offer=inspect(s);assert.ok(offer.ready,JSON.stringify(offer));assert.equal(JSON.stringify(s),before);
