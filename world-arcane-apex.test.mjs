@@ -1,3 +1,4 @@
+import {spellPracticeRequired} from './arcane.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -15,7 +16,7 @@ function earnArcaneV(){
   if(subject)study(subject==='focus'?'focus':'principle-'+subject,subject);
   const spell='academy-'+(key?key+'-':'flame-')+'lance',prefix=key?key+'-':'';
   assert.equal(h.act('cultivate-arcane','asteria-arcane-circle-'+i).status,'rejected');
-  step(prefix+'weave');while(m().spells[spell].practice<l.mastery)step(prefix+'practice');step(prefix+'prove');
+  step(prefix+'weave');while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))step(prefix+'practice');step(prefix+'prove');
   for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-'+i);
   step('circle-'+i);assert.equal(m().circle,i);
  }
@@ -31,7 +32,7 @@ test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral
   const subject=subjects[i-6],spell='academy-circuit-'+i;
   while((m().study[subject]??0)<l.principles[subject].study)paid('principle-'+subject);
   paid('circuit-'+i+'-weave');
-  while(m().spells[spell].practice<l.mastery)paid('circuit-'+i+'-practice');
+  while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))paid('circuit-'+i+'-practice');
   paid('circuit-'+i+'-prove');
   for(const g of ['channel','node','junction','affinity','formation'])paid('open-'+g+'-'+i);
   if(i!==7&&i!==12)assert.equal(h.act('cultivate-arcane',p+'circle-'+i).status,'rejected','missing specific Circle proof '+i);
@@ -81,7 +82,7 @@ test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral
  for(let i=16;i<=20;i++){
   const subject=['sovereignty','astral','realm','axiom','unity'][i-16],spell='academy-circuit-'+i;
   while((m().study[subject]??0)<l.principles[subject].study)pay('study-'+i);
-  pay('weave-'+i);while(m().spells[spell].practice<l.mastery)pay('practice-'+i);pay('prove-'+i);pay('refine-'+i);
+  pay('weave-'+i);while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))pay('practice-'+i);pay('prove-'+i);pay('refine-'+i);
   for(const family of ['channel','node','junction','affinity','formation'])pay(family+'-'+i);
   pay('integrate-'+i);assert.equal(h.act('cultivate-arcane',ap+'circle-'+i).status,'rejected');
   renew();

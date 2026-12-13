@@ -1,3 +1,4 @@
+import {patternPracticeRequired} from './runic-refinement.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -21,7 +22,7 @@ function earnRunicV(){
   const pattern='continental-warm-pattern-'+i,site='continental-inscription-bench-'+i;
   assert.equal(h.act('cultivate-runic','continental-runic-order-'+i).status,'rejected');
   h.step('buy','buy-continental-plate');if(i>=4)h.step('buy','buy-continental-core');
-  step('draft-'+i);while(m().patterns[pattern]<l.mastery)step('practice-'+i);
+  step('draft-'+i);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+i);
   step('inscribe-'+i);assert.equal(h.state.runicArtifacts[site].proven,false);
   if(i>=4){assert.equal(h.state.goods.stocks.a['continental-inscription-core'],undefined);assert.equal(h.act('attempt','continental-runic-prove-'+i).status,'rejected');step('charge-'+i);}
   rest();h.step('attempt','continental-runic-prove-'+i);step('order-'+i);assert.equal(m().order,i);
@@ -47,7 +48,7 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  advance(7);
  const donor='continental-inscription-bench-4',receiver='continental-inscription-bench-5',sum=ids=>ids.reduce((n,id)=>n+artifacts()[id].charge,0);
  order(8);step('link-benches');step('charge-4');const sumBefore=sum([donor,receiver]);step('transfer-benches');assert.equal(sum([donor,receiver]),sumBefore);cast('prove-network');assert.ok(sum([donor,receiver])<sumBefore);advance(8);
- const build=(key,powered)=>{const pattern='continental-runic-pattern-'+key;for(const glyph of h.state.runicPatterns[pattern].glyphs)while((m().study[glyph]??0)<l.glyphs[glyph].study)step('study-'+glyph);buy(powered);step('draft-'+key);while(m().patterns[pattern]<l.mastery)step('practice-'+key);step('build-'+key);};
+ const build=(key,powered)=>{const pattern='continental-runic-pattern-'+key;for(const glyph of h.state.runicPatterns[pattern].glyphs)while((m().study[glyph]??0)<l.glyphs[glyph].study)step('study-'+glyph);buy(powered);step('draft-'+key);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+key);step('build-'+key);};
  order(9);build('extended',false);rest(90);h.step('move','road-runic-annex');cast('prove-extended');assert.equal(h.state.actors.a.location,'continental-runic-annex');h.step('move','road-runic-annex-return');advance(9);
  order(10);build('expanded',true);
  const expanded='continental-runic-site-expanded',baseCapacity=l.cores[coreId].capacity;
@@ -115,7 +116,7 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  // Avoid a 30-minute rest between this timed activation and application.
  const authority=use('authority-use');assert.ok(artifacts()[expanded].apex.authorityUsed);advance(15);
  order(16);while((m().study['light-dim']??0)<l.glyphs['light-dim'].study)apex('study-dim');buy(true);apex('draft-unified');
- const pat='continental-runic-unified-pattern';while(m().patterns[pat]<l.mastery)apex('practice-unified');
+ const pat='continental-runic-unified-pattern';while(m().patterns[pat]<patternPracticeRequired(l,h.state.runicPatterns[pat]))apex('practice-unified');
  apex('build-unified');apex('charge-unified');use('prove-unified');apex('link-unified');apex('authority-unified');
  const final=use('unified'),finalSite='continental-runic-apex-unified';assert.equal(final.runeUse.charges.length,2);assert.ok(artifacts()[finalSite].apex.unified);advance(16);
  assert.equal(m().order,16);
