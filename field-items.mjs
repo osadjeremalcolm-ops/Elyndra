@@ -3,6 +3,7 @@
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
 import {itemFunctionValue,ordinaryIntegrity} from './item-functions.mjs';
 import {validStorageTarget} from './storage-items.mjs';
+import {validLanguageRequirement} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 export const fieldMedicines={
@@ -68,6 +69,21 @@ export function craftedManuscript(s,key){
  const item=s.goods?.items[key],x=item?.creationRecord;
  return x&&['book','manuscript','manual'].includes(item.kind)?s.goods.recipes[x.design]?.creation?.manuscript:null;
 }
+// Ordinary printed books use the same knowledge owner as crafted manuscripts.
+// Content references authored world facts, never a direct native progression grant.
+export function validateOrdinaryManuscript(s,item){
+ const b=item.manuscript;if(b===undefined)return;
+ const facts=x=>Array.isArray(x)&&x.length<=32&&new Set(x).size===x.length&&x.every(k=>typeof k==='string'&&own(s.world?.facts,k));
+ if(item.creationRecord||item.material||!['book','manuscript','manual'].includes(item.kind)||!only(b,['facts','requiresKnowledge','seconds','language'])||!facts(b.facts)||!b.facts.length||!facts(b.requiresKnowledge)||b.facts.some(k=>b.requiresKnowledge.includes(k))||!Number.isSafeInteger(b.seconds)||b.seconds<1||b.seconds>86400||b.language!==undefined&&!validLanguageRequirement(s,b.language))throw Error('invalid ordinary manuscript');
+}
+export function readableManuscript(s,key){
+ const item=s.goods?.items?.[key];return item?.creationRecord?craftedManuscript(s,key):item?.manuscript??null;
+}
+export function contextualReading(s,a,key){
+ const actor=s.actors[a],b=readableManuscript(s,key),targetId='read-'+key;
+ if(!actor?.living?.health.hp||!b||targetId.length>80||own(s.targets,targetId)||!(s.goods.stocks[a]?.[key]>0))return null;
+ return {targetId,target:{location:actor.location,progress:0,portableItem:true,goods:{kind:'read',item:key,cost:0,seconds:b.seconds,dc:0,uses:1}}};
+}
 export function installCraftedManuscript(s,key,location){
  const b=craftedManuscript(s,key);if(!b)return;
  const id='read-'+key;
@@ -75,7 +91,7 @@ export function installCraftedManuscript(s,key,location){
  s.targets[id]={location,progress:0,portableItem:true,goods:{kind:'read',item:key,cost:0,seconds:b.seconds,dc:0,uses:1}};
 }
 export function validManuscriptRead(s,p){
- const b=craftedManuscript(s,p.item);
+ const b=readableManuscript(s,p.item);
  return !!b&&only(p,['kind','item','cost','seconds','dc','uses'])&&p.kind==='read'&&p.cost===0&&p.dc===0&&p.seconds===b.seconds&&p.uses===1;
 }
 export function validateFieldItem(s,t){
@@ -98,13 +114,15 @@ export function fieldItemView(s,a){
  for(const [target,t] of Object.entries(s.targets)){
   if(!t.portableItem||['store-item','retrieve-item'].includes(t.goods?.kind))continue;
   const item=t.goods?.item??t.healthCare?.medicine?.item??t.healthCare?.food?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
-  if(t.goods?.kind==='read'){const b=craftedManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
+  if(t.goods?.kind==='read'){const b=readableManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
   if(['equip','unequip'].includes(t.goods?.kind)&&prepareEquipment(s,a,t.goods).reason)continue;
   options.push({target,item,name:s.goods.items[item].name,intent:t.goods?.kind??t.healthCare.kind,...(t.healthCare?{hp:t.healthCare.hp,...(t.healthCare.food?{stamina:t.healthCare.food.stamina}:{}),...(t.healthCare.remedy?{injury:fieldMedicines[item].site}: {})}:{})});
  }
  // Existing authored actions take precedence; new compatible objects
  // are projected from actual inventory without changing world state.
  for(const [item,quantity] of Object.entries(stock))if(quantity>0){
+  const b=readableManuscript(s,item),read=b&&contextualReading(s,a,item);
+  if(read&&b.facts.some(k=>!s.actors[a].knowledge.includes(k)))options.push({target:read.targetId,item,name:s.goods.items[item].name,intent:'read'});
   const profile=consumableProfile(s,item),use=profile&&contextualConsumption(s,a,item,profile.kind);
   if(use)options.push({target:use.targetId,item,name:s.goods.items[item].name,intent:profile.kind,...(profile.kind==='eat'?{stamina:profile.stamina}:{hp:profile.hp})});
   for(const intent of ['equip','unequip']){

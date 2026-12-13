@@ -109,13 +109,13 @@ function appraisalDefinition(s,p){
  return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
-import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,craftedManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
+import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,readableManuscript,validateOrdinaryManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
 import {validateHuntContract,prepareHuntContract,cooperativeHunt} from './adventurer-contracts.mjs';
 export function validateGoods(s){
  const g=s.goods;
  if(g!==undefined){
   if(!rec(g)||!rec(g.items)||!rec(g.recipes)||!rec(g.stocks))throw Error('invalid goods');
-  for(const [k,v] of Object.entries(g.items)){if(!id(k)||!rec(v)||typeof v.name!=='string'||!v.name.trim()||!id(v.kind))throw Error('invalid item');validateItemPhysical(v);validateMaterial(s,v);validateCreatedItem(s,k,v);validateFacilityTitle(s,k,v);validateAppraisal(s,v);}
+  for(const [k,v] of Object.entries(g.items)){if(!id(k)||!rec(v)||typeof v.name!=='string'||!v.name.trim()||!id(v.kind))throw Error('invalid item');validateItemPhysical(v);validateOrdinaryManuscript(s,v);validateMaterial(s,v);validateCreatedItem(s,k,v);validateFacilityTitle(s,k,v);validateAppraisal(s,v);}
   for(const [k,r] of Object.entries(g.recipes)){
    if(!id(k)||!rec(r)||!validRecipeInputs(s,r)||!quantities(g,r.outputs)||!Object.keys(r.outputs).length||!quantities(g,r.failure)||!quantities(g,r.tools))throw Error('invalid recipe');
    if(r.credential!==undefined)validateCredential(s,r.credential);
@@ -242,7 +242,7 @@ export function prepareGoods(s,a,t,q){
  if(p.kind==='repair'){const policy=a.agency&&(institution?s.organisations[owner]?.livelihood:a.agency.livelihood),reserve=policy?.opportunities[q.targetId]?policy.stock:{};if(count(m,p.repair.material)-p.repair.quantity<(reserve[p.repair.material]??0))return {reason:'materials-or-tools'};const plan=prepareRepair(s,q.actorId,p,stockOwner);return plan.reason?plan:{action,...plan,...(institution?{owner,stockOwner}:{})};}
  if(['equip','unequip'].includes(p.kind)){const plan=prepareEquipment(s,q.actorId,p);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='read'){
-  const b=craftedManuscript(s,p.item);
+  const b=readableManuscript(s,p.item);
   if(!count(m,p.item))return {reason:'manuscript-stock'};
   if(b.requiresKnowledge.some(k=>!a.knowledge.includes(k))||!languageReady(a,b.language))return {reason:'manuscript-comprehension'};
   const learned=b.facts.filter(k=>!a.knowledge.includes(k));if(!learned.length)return {reason:'already-read'};

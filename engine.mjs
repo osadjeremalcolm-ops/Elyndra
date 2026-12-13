@@ -133,7 +133,7 @@ import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailabl
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
-import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,contextualConsumption} from './field-items.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,contextualConsumption,contextualReading} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
@@ -3168,6 +3168,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!Object.hasOwn(s.targets,q.targetId)&&['eat','treat'].includes(q.intent)&&q.targetId.startsWith(q.intent==='eat'?'eat-':'use-')){
    const option=contextualConsumption(s,q.actorId,q.targetId.slice(4),q.intent);if(!option||option.targetId!==q.targetId)return reject('consumable-unavailable');contextualTarget=option.target;
   }
+  if(q.intent==='read'&&!Object.hasOwn(s.targets,q.targetId)&&q.targetId.startsWith('read-')){
+   const option=contextualReading(s,q.actorId,q.targetId.slice(5));if(!option||option.targetId!==q.targetId)return reject('manuscript-unavailable');contextualTarget=option.target;
+  }
   if(q.targetId.startsWith('contextual-greet-')){
    const option=contextualConversations(s,q.actorId).find(x=>x.targetId===q.targetId);
    if(!option||q.intent!=='interact')return reject('unsupported');
@@ -6043,7 +6046,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
  for(const item of fieldItemView(s,actorId).portableItems??[]){
   const targetId=item.target,intent=item.intent;
   if(options.some(x=>x.targetId===targetId&&x.intent===intent))continue;
-  const fitting=Object.hasOwn(s.targets,targetId)?null:contextualFitting(s,actorId,item.item,intent)??contextualConsumption(s,actorId,item.item,intent);
+  const fitting=Object.hasOwn(s.targets,targetId)?null:contextualFitting(s,actorId,item.item,intent)??contextualConsumption(s,actorId,item.item,intent)??(intent==='read'?contextualReading(s,actorId,item.item):null);
   if(!Object.hasOwn(s.targets,targetId)&&(!fitting||fitting.targetId!==targetId))continue;
   const planning=fitting?{...s,targets:{...s.targets,[targetId]:fitting.target}}:s;
   const plan=planAction(planning,{actorId,targetId,intent},principal);

@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createStartingWorld} from './starting-world.mjs';
+import {resolve,validate,view} from './engine.mjs';
+const action=(s,intent,targetId)=>resolve(s,{requestId:'manual-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');
+function fixture(){
+ const s=createStartingWorld({campaignId:'ordinary-manual',playerName:'Mira',region:'valedorn'}),location=s.actors.a.location;
+ for(const [key,text] of [['fact-manual-content','Distribute weight through the stance rather than the knee.'],['fact-manual-basis','This handbook assumes knowledge of the basic stance.']])s.world.facts[key]={entityId:location,kind:'fact',text,discovery:'narrative',revision:s.revision};
+ s.goods.items['practice-handbook']={name:'Elementary conditioning handbook',kind:'book',manuscript:{facts:['fact-manual-content'],requiresKnowledge:['fact-manual-basis'],seconds:120,language:{profession:'linguistics',mastery:{'old-imperial-script':20}}}};
+ s.goods.stocks['market-valedorn']['practice-handbook']=2;s.targets['buy-practice-handbook']={location,progress:0,goods:{kind:'buy',item:'practice-handbook',quantity:1,vendor:'market-valedorn',price:2,cost:0,seconds:30,dc:0,uses:2}};validate(s);return s;
+}
+test('ordinary purchased handbook teaches authored facts without consuming the book or granting attainment',()=>{
+ const s=fixture();assert.equal(action(s,'read','read-practice-handbook').result.reason,'manuscript-unavailable');
+ const bought=action(s,'buy','buy-practice-handbook');assert.equal(bought.result.status,'committed',JSON.stringify(bought.result));const n=bought.state;assert.equal(n.goods.stocks.a['practice-handbook'],1);assert.equal(n.economy.balances.a,s.economy.balances.a-2);assert.equal(action(n,'read','read-practice-handbook').result.reason,'manuscript-comprehension');
+ n.actors.a.knowledge.push('fact-manual-basis');assert.equal(action(n,'read','read-practice-handbook').result.reason,'manuscript-comprehension');(n.actors.a.career??={}).linguistics={cp:6,skills:['old-imperial-script'],qualifications:[],reputation:0,mastery:{'old-imperial-script':20}};validate(n);assert.ok(view(n,'a','player').portableItems.some(x=>x.target==='read-practice-handbook'&&x.intent==='read'));
+ const q={requestId:'actual-manual-read',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'read',targetId:'read-practice-handbook'},r=resolve(n,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.elapsed,120);assert.deepEqual(r.result.inventory.learned,['fact-manual-content']);assert.equal(r.state.goods.stocks.a['practice-handbook'],1);assert.ok(r.state.actors.a.knowledge.includes('fact-manual-content'));assert.deepEqual(r.state.martial,n.martial);assert.deepEqual(r.state.actors.a.career,n.actors.a.career);assert.deepEqual(resolve(r.state,q,'player').result,r.result);assert.equal(action(r.state,'read','read-practice-handbook').result.reason,'already-read');validate(r.state);
+});
+test('ordinary manuscript cannot invent content or declare unrelated item types readable',()=>{
+ const s=fixture(),bad=structuredClone(s);bad.goods.items['practice-handbook'].manuscript.facts=['unknown-fact'];assert.throws(()=>validate(bad),/invalid ordinary manuscript/);const wrong=structuredClone(s);wrong.goods.items['practice-handbook'].kind='tool';assert.throws(()=>validate(wrong),/invalid ordinary manuscript/);
+});
