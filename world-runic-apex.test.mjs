@@ -2,11 +2,17 @@ import {patternPracticeRequired} from './runic-refinement.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,resolveWithinTime,validate,view} from './engine.mjs';
 import {prepareRunicUse} from './runic.mjs';
 import {nativeOffense} from './combat-offense.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
-function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
+function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},train(intent,targetId){
+ const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,inputs:{sustainedSessions:1000}};
+ const r=resolveWithinTime(s,q,'player',s.time+30*86400,true);
+ if(r.result.status==='rejected'&&['sustained-not-safe','period-not-quiet','period-boundary'].includes(r.result.reason))return this.step(intent,targetId);
+ assert.equal(r.result.status,'committed',JSON.stringify({targetId,result:r.result}));assert.equal(r.result.success,true,JSON.stringify(r.result));assert.ok(r.result.sustained?.sessions>=1);
+ s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);return r.result;
+ },step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 function earnRunicV(){
  const s=fresh('runic');
  // The full-world journey exercises paid construction and independently accepted
@@ -18,15 +24,15 @@ function earnRunicV(){
  s.economy.balances.a=120;
  const h=harness(s),m=()=>h.state.runic.a,l=s.runicLaws['foundation-runic'];
  const rest=()=>{while(h.state.actors.a.mana<60)h.step('rest','mana-rest-asteria-capital');};
- const step=k=>{rest();return h.step('cultivate-runic','continental-runic-'+k);};
- const study=(key,glyph)=>{while((m().study[glyph]??0)<l.glyphs[glyph].study)step(key);};
+ const step=(k,batch=false)=>{rest();return h[batch?'train':'step']('cultivate-runic','continental-runic-'+k);};
+ const study=(key,glyph)=>{while((m().study[glyph]??0)<l.glyphs[glyph].study)step(key,true);};
  study('warm','thermal-warm');
  for(let i=1;i<=5;i++){
   if(i===2)study('precision','precision-1');if(i===3)study('light','light-illuminate');if(i===5)study('reinforcement','reinforcement-1');
   const pattern='continental-warm-pattern-'+i,site='continental-inscription-bench-'+i;
   assert.equal(h.act('cultivate-runic','continental-runic-order-'+i).status,'rejected');
   h.step('buy','buy-continental-plate');if(i>=4)h.step('buy','buy-continental-core');
-  step('draft-'+i);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+i);
+  step('draft-'+i);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+i,true);
   step('inscribe-'+i);assert.equal(h.state.runicArtifacts[site].proven,false);
   if(i>=4){assert.equal(h.state.goods.stocks.a['continental-inscription-core'],undefined);assert.equal(h.act('attempt','continental-runic-prove-'+i).status,'rejected');step('charge-'+i);}
   rest();h.step('attempt','continental-runic-prove-'+i);step('order-'+i);assert.equal(m().order,i);
@@ -37,8 +43,8 @@ function earnRunicV(){
 test('Runic practitioner earns Orders VI–XVI using actual repair, accepted transfer, routed charge, delegated construct, realm relay and unified authority',async ctx=>{
  const h=earnRunicV(),m=()=>h.state.runic.a,l=h.state.runicLaws['foundation-runic'],p='continental-runic-',ap='runic-apex-',coreId='continental-inscription-core',recipient='guild-artificers-leader';
  const rest=n=>{for(let i=0;h.state.actors.a.mana<n&&i<5;i++)h.step('rest','mana-rest-'+h.state.actors.a.location);assert.ok(h.state.actors.a.mana>=n,'ordinary recovery funds the paid action');};
- const step=k=>{rest(90);return h.step('cultivate-runic',p+k);},cast=k=>h.step('attempt',p+k);
- const apex=k=>{rest(90);return h.step('cultivate-runic',ap+k);},use=k=>h.step('attempt',ap+k);
+ const step=(k,batch=false)=>{rest(90);return h[batch?'train':'step']('cultivate-runic',p+k);},cast=k=>h.step('attempt',p+k);
+ const apex=(k,batch=false)=>{rest(90);return h[batch?'train':'step']('cultivate-runic',ap+k);},use=k=>h.step('attempt',ap+k);
  const buy=powered=>{h.step('buy','buy-continental-plate');if(powered)h.step('buy','buy-continental-core');};
  const order=n=>{assert.equal(h.act('cultivate-runic',n<=10?p+'order-'+n:ap+'order-'+n).status,'rejected','proof not yet earned '+n);};
  const advance=n=>{if(n<=10)step('order-'+n);else apex('order-'+n);assert.equal(m().order,n);};
@@ -52,7 +58,7 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  advance(7);
  const donor='continental-inscription-bench-4',receiver='continental-inscription-bench-5',sum=ids=>ids.reduce((n,id)=>n+artifacts()[id].charge,0);
  order(8);step('link-benches');step('charge-4');const sumBefore=sum([donor,receiver]);step('transfer-benches');assert.equal(sum([donor,receiver]),sumBefore);cast('prove-network');assert.ok(sum([donor,receiver])<sumBefore);advance(8);
- const build=(key,powered)=>{const pattern='continental-runic-pattern-'+key;for(const glyph of h.state.runicPatterns[pattern].glyphs)while((m().study[glyph]??0)<l.glyphs[glyph].study)step('study-'+glyph);buy(powered);step('draft-'+key);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+key);step('build-'+key);};
+ const build=(key,powered)=>{const pattern='continental-runic-pattern-'+key;for(const glyph of h.state.runicPatterns[pattern].glyphs)while((m().study[glyph]??0)<l.glyphs[glyph].study)step('study-'+glyph,true);buy(powered);step('draft-'+key);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+key,true);step('build-'+key);};
  order(9);build('extended',false);rest(90);h.step('move','road-runic-annex');cast('prove-extended');assert.equal(h.state.actors.a.location,'continental-runic-annex');h.step('move','road-runic-annex-return');advance(9);
  order(10);build('expanded',true);
  const expanded='continental-runic-site-expanded',baseCapacity=l.cores[coreId].capacity;
@@ -119,8 +125,8 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  order(15);rest(90);apex('authority');
  // Avoid a 30-minute rest between this timed activation and application.
  const authority=use('authority-use');assert.ok(artifacts()[expanded].apex.authorityUsed);advance(15);
- order(16);while((m().study['light-dim']??0)<l.glyphs['light-dim'].study)apex('study-dim');buy(true);apex('draft-unified');
- const pat='continental-runic-unified-pattern';while(m().patterns[pat]<patternPracticeRequired(l,h.state.runicPatterns[pat]))apex('practice-unified');
+ order(16);while((m().study['light-dim']??0)<l.glyphs['light-dim'].study)apex('study-dim',true);buy(true);apex('draft-unified');
+ const pat='continental-runic-unified-pattern';while(m().patterns[pat]<patternPracticeRequired(l,h.state.runicPatterns[pat]))apex('practice-unified',true);
  apex('build-unified');apex('charge-unified');use('prove-unified');apex('link-unified');apex('authority-unified');
  const final=use('unified'),finalSite='continental-runic-apex-unified';assert.equal(final.runeUse.charges.length,2);assert.ok(artifacts()[finalSite].apex.unified);advance(16);
  assert.equal(m().order,16);
