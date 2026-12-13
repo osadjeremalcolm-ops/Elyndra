@@ -229,9 +229,9 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {covenantProtectionCapacity}=await import('./covenant-apex.mjs');
  const {intrinsicDurability}=await import('./native-durability.mjs');
- const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ const {liveApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
  const trained=full(universe(true));assert.equal(v(trained).grade.number,15);assert.equal(m(trained).open.length,538);assert.equal(trained.actors.a.living.health.maxHp,3009543);
- let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
+ let mage=renewWorld(arcFill(apexReady(20,liveApexSetup())));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
  const s={...currentFixture('covenant15-cross'),...trained,revision:0,history:{}};s.world.gm='gm';
  for(const [id,x] of Object.entries(s.actors)){delete x.agency;x.controller=id==='a'?'player':id+'-controller';x.attribute=1000;x.proficiency=0;x.living={...ordinaryHuman(id),...x.living};}
  for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={name:id,summary:'Known local participant',links:[],revision:0,...e};

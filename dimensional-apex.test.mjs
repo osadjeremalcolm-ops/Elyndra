@@ -250,8 +250,8 @@ test('a personal spatial marker actually exchanges places with its owner through
  s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
  for(const [id,x] of Object.entries(s.world.facts))s.world.facts[id]={...x,text:'Known '+id,discovery:'narrative',revision:0};
  // Align the independent training clocks before the finite marker is made.
- const {ready:arcReady,currentArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
- let mage=arcReady(currentArcaneSetup());
+ const {ready:arcReady,liveArcaneSetup,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ let mage=arcReady(liveArcaneSetup());
  for(const group of ['channel','node','junction','affinity','formation'])mage=arcStep(mage,group+'-1');
  mage=arcFill(arcStep(mage,'circle-1'));
  s.time=Math.max(s.time,mage.time);
@@ -523,9 +523,9 @@ test('a proven personal pocket becomes a portable aperture and later an independ
 test('earned Primordial Space and Absolute Magus exchange funded concentrated contacts with finite inner-world lattice protection',async ctx=>{
  const {currentFixture,resolve,validate,view}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
- const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ const {liveApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
  const trained=reachApex(apex(true),19);act(trained,ax(trained,'leave-genesis'));act(trained,exit(trained));refill(trained);
- let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage=arcFill(mage);
+ let mage=renewWorld(arcFill(apexReady(20,liveApexSetup())));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage=arcFill(mage);
  const s={...currentFixture('spatial19-cross'),...trained,revision:0,history:{},targets:{}};
  s.world.gm='gm';for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...e};
  for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:'Known '+id,discovery:'narrative',revision:0};

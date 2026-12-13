@@ -1,3 +1,4 @@
+import {spellPracticeRequired} from './arcane.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -41,13 +42,13 @@ test('a real Academy spell proof enables native-focus manufacture and paid comba
  s.actors.a.attribute=100;
  s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0},smithing:{cp:12,skills:['forging','enchantment'],qualifications:['beast-forging','resonant-forging'],mastery:{forging:50,enchantment:50},reputation:0}};
  Object.assign(s.goods.stocks.a,{'glasswing-scale':1,'forge-backing':1,'hunt-smith-tools':1});
- const h=harness(s),step=(id)=>{const r=h.act('cultivate-arcane','asteria-arcane-'+id);assert.equal(r.success,true,JSON.stringify(r));return r;};
+ const h=harness(s),step=(id)=>{if(id!=='ignite'&&id!=='circulate')while(h.state.actors.a.mana<24){const r=h.act('cultivate-arcane','asteria-arcane-circulate');assert.equal(r.success,true,JSON.stringify(r));}const r=h.act('cultivate-arcane','asteria-arcane-'+id);assert.equal(r.success,true,JSON.stringify(r));return r;};
  assert.equal(h.act('move','road-asteria-academy').status,'committed');assert.equal(h.act('join','join-asteria-academy').status,'committed');
  step('ignite');
- for(let i=0;i<4&&(h.state.arcane.a.study.flame??0)<4;i++)step('essence');
- for(let i=0;i<4&&(h.state.arcane.a.study.lance??0)<4;i++)step('form');
+ while((h.state.arcane.a.study.flame??0)<h.state.arcaneLaws['foundation-arcane'].principles.flame.study)step('essence');
+ while((h.state.arcane.a.study.lance??0)<h.state.arcaneLaws['foundation-arcane'].principles.lance.study)step('form');
  step('weave');
- for(let i=0;i<6&&h.state.arcane.a.spells['academy-flame-lance'].practice<6;i++)step('practice');
+ while(h.state.arcane.a.spells['academy-flame-lance'].practice<spellPracticeRequired(h.state.arcaneLaws['foundation-arcane'],h.state.arcaneSpells['academy-flame-lance']))step('practice');
  step('prove');assert.equal(h.state.arcane.a.spells['academy-flame-lance'].proven,true);
  assert.equal(h.act('move','road-asteria-academy-return').status,'committed');
  const r=h.act('craft','craft-glasswing-flame-focus');assert.equal(r.success,true,JSON.stringify(r));const item=r.inventory.creation.item;
