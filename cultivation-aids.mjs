@@ -14,6 +14,7 @@ import {craftedMedicine} from './field-items.mjs';
 import {prepareKinship} from './families.mjs';
 import {applyRecipeBatch} from './goods.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
+import {functionalProperties,itemFunctionValue} from './item-functions.mjs';
 // Native law owns progress and proof. Goods own physical stock, quality,
 // provenance and wear. An assisted session is an explicit alternative.
 const specs={martial:['martial','martialLaws',['condition','refine-pathway','study-technique']],soul:['souls','soulLaws',['study-perception','study-resonance','study-refinement']],arcane:['arcane','arcaneLaws',['study-principle','practice-spell']],runic:['runic','runicLaws',['study-glyph','practice-pattern']],dimensional:['dimensional','dimensionalLaws',['study']],transmutation:['transmutation','transmutationLaws',['study']],covenant:['covenant','covenantLaws',['study']],mysticism:['mysticism','mysticismLaws',['study-liturgy']],godhood:['divineFirmaments','divineFirmamentLaws',['refine-firmament']]};
@@ -59,7 +60,7 @@ const heritageKinds={
 const improvePotential={martial:martialPotential,soul:soulPotential,arcane:arcanePotential,runic:runicPotential,dimensional:dimensionalPotential,transmutation:transmutationPotential,covenant:covenantPotential,mysticism:mysticismPotential,godhood:godhoodPotential};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=(k,mode)=>mode?'native-'+mode+'-'+k:'cultivation-'+k;
-const hasCultivationProperty=x=>Object.entries(x?.creationRecord?.properties??x?.material?.properties??{}).some(([k,v])=>/^(cultivation-|native-recovery-|native-stabilization-|native-protection-|native-reconstruction-|native-structure-|native-heritage-|native-insight-|native-potential-)/.test(k)&&v>=40);
+const hasCultivationProperty=x=>Object.entries(functionalProperties(x)).some(([k,v])=>/^(training-|cultivation-|native-recovery-|native-stabilization-|native-protection-|native-reconstruction-|native-structure-|native-heritage-|native-insight-|native-potential-)/.test(k)&&v>=40);
 const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
 // Concentrated absorption is an explicit risky use of two compatible rare
 // trophies. Affinity is derived from actual material properties, not rank.
@@ -72,12 +73,18 @@ function practice(s,t){
  const insight=p&&specs[key][2].includes(p.kind)?(key==='soul'?p.kind.slice(6):p.subject):undefined;
  return l?.groupedAptitude&&(specs[key][2].includes(p.kind)||transitions[key].includes(p.kind)||recovery)?{key,p,l,breakthrough:transitions[key].includes(p.kind),recovery,insight}:null;
 }
-function value(s,item,key,kind,mode){
+function value(s,item,key,kind,mode,practiceDescriptor){
  const x=s.goods?.items[item],prop=property(key,mode);
  if(!x)return 0;
  if(kind==='facility')return x.creationRecord?.facility?effectiveFacilityProperty(s,item,prop):0;
  if(kind==='medicine')return x.kind==='medicine'&&craftedMedicine(s,item)?x.creationRecord.properties[prop]??0:0;
- if(kind==='treasure'&&x.kind==='tool'&&x.creationRecord)return x.creationRecord.properties[prop]??0;
+ if(kind==='treasure'&&x.kind==='tool'){
+  // Narrow reusable instruments assist compatible practice, never grant a
+  // breakthrough, external permission, or an unrelated native resource.
+  const p=practiceDescriptor?.p;
+  const focused=!mode&&p&&!practiceDescriptor.breakthrough&&!practiceDescriptor.recovery?Math.max(itemFunctionValue(x,'training-'+key+'-'+p.kind),p.subject?itemFunctionValue(x,'training-'+key+'-'+p.kind+'-'+p.subject):0):0;
+  return Math.max(itemFunctionValue(x,prop),focused);
+ }
  if(x.kind!==(kind==='treasure'?'tool':'material')||!x.material)return 0;
  const m=x.material;return Number(BigInt(m.properties[prop]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n);
 }
@@ -90,7 +97,7 @@ function access(s,a,t,k,modeOverride){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
  if(actor.location!==t.location||annihilatedLocation(s,t.location))return null;
  if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
- const descriptor=practice(s,t),mode=modeOverride??(d.potential?'potential':d.insight?'insight-'+descriptor.insight:descriptor?.recovery),v=value(s,d.item,k,d.kind,mode);
+ const descriptor=practice(s,t),mode=modeOverride??(d.potential?'potential':d.insight?'insight-'+descriptor.insight:descriptor?.recovery),v=value(s,d.item,k,d.kind,mode,descriptor);
  if(v<40||d.potential&&(x.material?.grade<9||x.material?.rarity!=='heavenly'||!x.material?.source||v<600)||Object.values(x.appraisal??{}).some(f=>!actor.knowledge.includes(f))||d.intensive&&!concentrated(x,k,v))return null;
  if(d.kind==='facility'){
   const owner=facilityOwner(x),o=s.organisations?.[owner];
@@ -306,7 +313,7 @@ export function cultivationAidCandidates(s,a,contextual=[],lessons=[]){
   const d=practice(s,t);if(!d||s[specs[d.key][0]]?.[a]?.law!==d.p.law)continue;
   const family=t.kinshipAccess?.family,items=family&&household.includes(family)?Object.keys(s.goods.stocks[family]??{}):stock;
   for(const [kind,ids] of [['material',stock],['medicine',stock],['facility',facilities],['treasure',items]]){
-   const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind,d.recovery)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
+   const best=ids.map(item=>({item,kind,value:value(s,item,d.key,kind,d.recovery,d)})).filter(x=>x.value>=40).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{item:x.item,kind}},d.key));
    if(best){
     const target={...structuredClone(t),progress:0,cultivationAid:{kind,item:best.item}};
     result.push({key:d.key,target});
