@@ -50,6 +50,16 @@ test('ordinary sacred progression discovers an eligible actual vessel proof only
   const out=resolve(s,{requestId:'vessel-preparation-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:targetId===studyId?'cultivate-mysticism':'rest',targetId},'player');
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
  }
+ // Study consumes mana; fund the actual vessel's next breakthrough before
+ // requesting permission, so ordinary recovery cannot expire the assent.
+ const need=view(s,a,'player').mysticism.breakthroughCharge.minimum;
+ const prepRequest=(intent,targetId)=>({requestId:'vessel-funding-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent,targetId});
+ for(let i=0;s.mysticism[a].charge<need||s.actors[a].mana<30;i++){
+  assert.ok(i<1000);
+  const rest=s.actors[a].mana<30,targetId=rest?'mana-rest-valedorn-capital':'hearth-pilgrim-prepare';
+  const out=resolve(s,prepRequest(rest?'rest':'cultivate-mysticism',targetId),'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;
+ }
  assert.ok(options().some(o=>o.targetId===petition&&o.purpose==='vessel'));
  assert.ok(!options().some(o=>o.targetId===id));
  const step=targetId=>{const out=resolve(s,{requestId:'sacred-vessel-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-mysticism',targetId},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;};
