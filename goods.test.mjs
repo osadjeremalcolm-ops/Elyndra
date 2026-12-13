@@ -947,6 +947,17 @@ test('research and alchemical creation produce a portable medicine with actual m
  const c=created.result.inventory.creation,item=c.item,use='use-'+item,hp=Math.floor(c.properties.medicine/2);
  assert.deepEqual(c.components,{herb:2});assert.equal(s.goods.stocks.a.herb,undefined);assert.equal(s.goods.stocks.a[item],1);assert.ok(s.actors.a.knowledge.includes('fact-draught-insight'));
  assert.equal(s.targets[use].healthCare.hp,hp);assert.ok(hp>0&&hp<=40);
+ // Independent ownership of this actually manufactured dose is a separate
+ // disposable scenario; its creation record and native potency stay intact.
+ {
+  const npc=structuredClone(s),b=npc.actors.b={...structuredClone(npc.actors.a),controller:'world',living:ordinaryHuman('Injured traveller'),agency:{personality:{ambition:0,diligence:0,caution:100,compassion:0,sociability:0},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  b.living.health.hp=20;delete npc.goods.stocks.a[item];npc.goods.stocks.b={[item]:1};validate(npc);
+  const request=req(npc,'npc-turn','b','b'),healed=resolve(npc,request,'world');
+  assert.equal(healed.result.status,'committed',JSON.stringify(healed.result));assert.equal(healed.result.npcAction.targetId,use);assert.equal(healed.result.health.hpDelta,hp);
+  assert.equal(healed.result.health.medicineConsumed.item,item);assert.equal(healed.state.goods.stocks.b[item],undefined);assert.equal(healed.state.targets[use].healthCare.uses,0);
+  assert.deepEqual(healed.state.goods.items[item],npc.goods.items[item]);assert.deepEqual(healed.state.goods.stocks.a,npc.goods.stocks.a);assert.deepEqual(resolve(healed.state,request,'world').result,healed.result);validate(healed.state);
+ }
+
  // The earned formulation can be adapted to an independently available
  // botanical material, not an arbitrary healing amount or new effect.
  {
