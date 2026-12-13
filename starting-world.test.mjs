@@ -1080,7 +1080,7 @@ test('copper genesis separates ordinary purchasing power from institutional capi
  let s=start();const act=(intent,targetId)=>{const q=req(s,intent,targetId),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
  for(const item of ['trail-rations','drinking-water'])for(let i=0;i<2;i++)act('buy','buy-valedorn-'+item);
  act('buy','buy-valedorn-field-shelter');act('move','road-valedorn-ruin');act('attempt','notice-highmere-survey-route');
- assert.equal(view(s,'a','player').journeyOptions[0].available,true);const r=act('move','highmere-survey-out');assert.equal(r.movement.journey.sheltered,true);assert.equal(s.actors.a.location,'highmere-survey-camp');assert.equal(s.goods.stocks.a['trail-rations'],undefined);assert.equal(view(s,'a','player').journeyOptions[0].available,false);validate(s);
+ assert.equal(view(s,'a','player').journeyOptions[0].available,true);const r=act('move','highmere-survey-out');assert.equal(r.movement.journey.sheltered,true);assert.equal(r.movement.journey.shelterIntegrity,undefined);assert.equal(s.goods.wear?.['field-shelter'],undefined);assert.equal(s.actors.a.location,'highmere-survey-camp');assert.equal(s.goods.stocks.a['trail-rations'],undefined);assert.equal(view(s,'a','player').journeyOptions[0].available,false);validate(s);
  });
 
 test('durable expedition shelter protects once, wears exactly once and leaves later exposed travel possible',()=>{
@@ -1098,7 +1098,8 @@ test('durable expedition shelter protects once, wears exactly once and leaves la
  assert.equal(protectedJourney.shelterIntegrity.remaining,0);assert.equal(protectedJourney.shelterIntegrity.wear,1);
  assert.equal(s.goods.wear[shelter],1);assert.equal(s.goods.stocks.a[shelter],1);
  assert.deepEqual(resolve(s,out.q,'player').result,out.result);
- assert.equal(view(s,'a','player').journeyOptions.find(x=>x.targetId==='highmere-survey-back').sheltered,false);
+ const beforePreview=structuredClone(s),returnQuote=view(s,'a','player').journeyOptions.find(x=>x.targetId==='highmere-survey-back');
+ assert.equal(returnQuote.sheltered,false);assert.equal(returnQuote.exposure,6);assert.deepEqual(s,beforePreview);
  const back=act('move','highmere-survey-back').result.movement.journey;
  assert.equal(back.sheltered,false);assert.equal(back.health.hpDelta,-6);assert.equal(back.shelterIntegrity,undefined);
  assert.equal(s.goods.wear[shelter],1);assert.equal(s.goods.stocks.a[shelter],1);
