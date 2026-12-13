@@ -138,6 +138,7 @@ export function applyEquipment(s,a,p){
  if(!Object.keys(slots).length)delete eq[a];
  return {...p};
 }
+export function heldPracticeWeapon(s,a,item){const p=active(s,a,'weapon');return p?.item===item&&p.integrity?.remaining!==0;}
 export function wornItem(s,a,item){const slot=wearableSlot(s.goods?.items[item]);return !!slot&&active(s,a,slot)?.item===item&&ordinaryIntegrity(s,item)?.remaining!==0;}
 export function wearableExposureProtection(s,a,exposure){
  const protection=[];let remaining=exposure;

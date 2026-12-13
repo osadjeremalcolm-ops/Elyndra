@@ -33,12 +33,14 @@ export function regionalMarketBatch(h){
  }
  // Ordinary expedition supplies are actual finite inventory, available separately from trade cargo.
  for(const [item,name,kind,price,quantity] of [['trail-rations','Trail rations','food',1,40],['drinking-water','Sealed drinking water','food',1,40],['field-shelter','Field shelter roll','tool',5,8]]){
-  b.items[item]={name,kind};for(const region of Object.keys(markets)){const vendor='market-'+region;b.stocks[vendor][item]=quantity;b.targets['buy-'+region+'-'+item]={location:region+'-capital',progress:0,goods:{kind:'buy',cost:0,seconds:60,dc:0,uses:quantity,vendor,item,quantity:1,price}};}
+  const properties={'trail-rations':{'mass-kg':1,'food-stamina':6,'consume-seconds':120},'drinking-water':{'mass-kg':1,'food-stamina':2,'consume-seconds':30},'field-shelter':{'mass-kg':4}}[item];
+  b.items[item]={name,kind,functionalProperties:properties};for(const region of Object.keys(markets)){const vendor='market-'+region;b.stocks[vendor][item]=quantity;b.targets['buy-'+region+'-'+item]={location:region+'-capital',progress:0,goods:{kind:'buy',cost:0,seconds:60,dc:0,uses:quantity,vendor,item,quantity:1,price}};}
  }
  // Explicit authored price tiers, not universal grade multipliers. Ordinary
  // food and wages retain their original small-unit benchmark.
  for(const [item,name,kind,price,stock,region] of [['iron-training-weights','Iron training weights','tool',30,6,'valedorn'],['smith-tool-set','Smith tool set','tool',120,4,'dravaryn'],['surveyors-field-kit','Surveyor field kit','tool',80,4,'lythria'],['fine-steel-sword','Fine steel sword','weapon',250,3,'dravaryn'],['aether-crystal-lot','Refined aether crystal lot','material',1200,2,'asteria'],['exceptional-aether-crystal','Exceptional aether crystal','material',15000,1,'asteria']]){
-  const vendor='market-'+region,location=region+'-capital';b.items[item]={name,kind,...(kind==='material'?{material:{grade:price>=10000?5:2,rarity:price>=10000?'rare':'uncommon',purity:price>=10000?95:75,condition:100,origin:'Luminspire',form:'crystal',unit:'piece',category:'crystal',properties:{conductivity:price>=10000?85:35,resonance:price>=10000?85:30},traits:[]}}:{})};b.stocks[vendor][item]=stock;
+  const physical={'iron-training-weights':{'mass-kg':20,'training-load-hands':20},'smith-tool-set':{'mass-kg':6,forging:80},'surveyors-field-kit':{'mass-kg':3,surveying:80},'fine-steel-sword':{'mass-kg':2,'weapon-kinetic':12,'weapon-precision':3}}[item];
+  const vendor='market-'+region,location=region+'-capital';b.items[item]={name,kind,...(physical?{functionalProperties:physical}:{}),...(kind==='material'?{material:{grade:price>=10000?5:2,rarity:price>=10000?'rare':'uncommon',purity:price>=10000?95:75,condition:100,origin:'Luminspire',form:'crystal',unit:'piece',category:'crystal',properties:{conductivity:price>=10000?85:35,resonance:price>=10000?85:30},traits:[]}}:{})};b.stocks[vendor][item]=stock;
   b.targets['buy-'+item]={location,progress:0,goods:{kind:'buy',cost:0,seconds:60,dc:0,uses:stock,vendor,item,quantity:1,price,market:{stockTarget:stock,minPercent:60,maxPercent:200,location}}};
  }
  return b;

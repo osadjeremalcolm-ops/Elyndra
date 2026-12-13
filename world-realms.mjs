@@ -17,7 +17,7 @@ export function glassreachCivilization(h){
  const notice=add(relief,'event-notice','Glassreach Seasonal Grain Relief','When the outward seasonal passage is closed and the exchange has eight grain units or fewer, it opens a single three-day relief order for two units at eight coins.',[link('entity',market)]);
  const trade='fact-glassreach-trade';
  b.facts[trade]=fact(market,'The Glassreach Exchange sells two resonant quartz for seven coins; the Asterian exchange buys two for eleven and resells received quartz at fourteen to twenty-one coins depending on available stock. Ordinary grain imports pay three coins per two units in Glassreach; emergency relief remains separately funded. Cargo must actually reach the exchange; the seasonal rift does not provide automatic carriage.');
- b.items={[pick]:{name:'Glassreach quarry pick',kind:'tool'}};
+ b.items={[pick]:{name:'Glassreach quarry pick',kind:'tool',functionalProperties:{'mass-kg':3,quarrying:60}}};
  const supplier='glassreach-quarry-supply',supplies=add(supplier,'market','Basin Quarry Supply','A finite local supply of working equipment and grain at the surveyed basin.',[link('entity',basin)]);
  b.accounts.push(supplier);b.stocks[supplier]={[pick]:1,[grain]:2};
  b.worldScopes={

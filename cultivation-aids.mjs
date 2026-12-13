@@ -9,7 +9,7 @@ import {potentialImprovement as mysticismPotential} from './mysticism-identity.m
 import {potentialImprovement as godhoodPotential} from './godhood-identity.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {localFacilities,effectiveFacilityProperty} from './material-creation.mjs';
-import {equipmentCondition,spendEquipmentWear,wornItem} from './crafted-equipment.mjs';
+import {equipmentCondition,spendEquipmentWear,wornItem,heldPracticeWeapon} from './crafted-equipment.mjs';
 import {craftedMedicine} from './field-items.mjs';
 import {prepareKinship} from './families.mjs';
 import {applyRecipeBatch} from './goods.mjs';
@@ -61,6 +61,7 @@ const heritageKinds={
 const improvePotential={martial:martialPotential,soul:soulPotential,arcane:arcanePotential,runic:runicPotential,dimensional:dimensionalPotential,transmutation:transmutationPotential,covenant:covenantPotential,mysticism:mysticismPotential,godhood:godhoodPotential};
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const property=(k,mode)=>mode?'native-'+mode+'-'+k:'cultivation-'+k;
+const practiceWeapon=x=>x?.kind==='weapon'&&!x.creationRecord?.facility;
 const hasCultivationProperty=x=>Object.entries(functionalProperties(x)).some(([k,v])=>/^(training-|cultivation-|native-recovery-|native-stabilization-|native-protection-|native-reconstruction-|native-structure-|native-heritage-|native-insight-|native-potential-)/.test(k)&&(v>=40||k==='training-apparatus-kg'&&v>0));
 const aidFactor=(x,kind,v)=>1+Math.min(kind==='material'&&(x.material?.grade??0)>=5?5:3,Math.floor(v/40));
 // Concentrated absorption is an explicit risky use of two compatible rare
@@ -84,13 +85,16 @@ function apparatusRating(s,item,kind,d,nominal=false){
 function value(s,item,key,kind,mode,practiceDescriptor){
  const x=s.goods?.items[item],prop=property(key,mode);
  if(!x)return 0;
- if(kind==='facility')return x.creationRecord?.facility?effectiveFacilityProperty(s,item,prop):0;
+ const p=practiceDescriptor?.p;
+ // Narrow properties can assist a particular exercise or recovery action.
+ const focusedValue=read=>p&&!practiceDescriptor.breakthrough&&(!mode||mode===practiceDescriptor.recovery)&&!['structure','heritage','reconstruction'].includes(mode)?Math.max(read('training-'+key+'-'+p.kind),p.subject?read('training-'+key+'-'+p.kind+'-'+p.subject):0):0;
+ if(kind==='facility')return x.creationRecord?.facility?Math.max(effectiveFacilityProperty(s,item,prop),focusedValue(k=>effectiveFacilityProperty(s,item,k))):0;
  if(kind==='medicine')return x.kind==='medicine'&&craftedMedicine(s,item)?x.creationRecord.properties[prop]??0:0;
+ if(kind==='treasure'&&practiceWeapon(x))return key==='martial'&&p?.kind==='study-technique'&&!mode?focusedValue(k=>effectiveItemFunction(s,item,k)):0;
  if(kind==='treasure'&&(x.kind==='tool'||wearableSlot(x))){
   // Narrow reusable instruments assist compatible practice, never grant a
   // breakthrough, external permission, or an unrelated native resource.
-  const p=practiceDescriptor?.p;
-  const focused=!mode&&p&&!practiceDescriptor.breakthrough&&!practiceDescriptor.recovery?Math.max(effectiveItemFunction(s,item,'training-'+key+'-'+p.kind),p.subject?effectiveItemFunction(s,item,'training-'+key+'-'+p.kind+'-'+p.subject):0):0;
+  const focused=focusedValue(k=>effectiveItemFunction(s,item,k));
   return Math.max(effectiveItemFunction(s,item,prop),focused);
  }
  if(x.kind!==(kind==='treasure'?'tool':'material')||!x.material)return 0;
@@ -100,7 +104,7 @@ export function validCultivationAid(s,t){
  const a=t.cultivationAid,k=practice(s,t);
  if(!a||typeof a!=='object'||Array.isArray(a)||!k||!['material','medicine','facility','treasure'].includes(a.kind)||typeof a.item!=='string'||!own(s.goods?.items,a.item)||Object.keys(a).some(k=>!['kind','item','intensive','protection','insight','potential','lesson','loadKg'].includes(k))||a.intensive!==undefined&&(a.intensive!==true||a.kind!=='material'||k.breakthrough||k.recovery)||a.lesson!==undefined&&(typeof a.lesson!=='string'||!a.lesson||a.intensive||a.insight||a.potential||k.breakthrough||k.recovery)||a.potential!==undefined&&(a.potential!==true||a.kind!=='material'||a.insight||a.intensive||k.recovery||k.breakthrough)||a.insight!==undefined&&(a.insight!==true||!k.insight||a.intensive||!['material','medicine'].includes(a.kind))||a.protection!==undefined&&(!a.intensive||typeof a.protection!=='string'||a.protection===a.item||s.goods.items[a.protection]?.kind!=='medicine'||!s.goods.items[a.protection]?.creationRecord)||!Object.keys(t).every(k=>['location','progress', 'affiliation','kinshipAccess','sponsorshipAccess','cultivationAid',...Object.keys(specs)].includes(k))||Object.keys(specs).filter(k=>t[k]).length!==1)return false;
  if(a.loadKg!==undefined&&(!Number.isSafeInteger(a.loadKg)||a.loadKg<=0||Object.keys(a).length!==3||a.loadKg>apparatusRating(s,a.item,a.kind,k,true)))return false;
- const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool'||!!wearableSlot(x);
+ const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool'||!!wearableSlot(x)||practiceWeapon(x)&&k.key==='martial'&&k.p.kind==='study-technique';
 }
 function access(s,a,t,k,modeOverride){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
@@ -121,7 +125,8 @@ function access(s,a,t,k,modeOverride){
   return {kind:d.kind,item:d.item,owner,value:v,factor:apparatus?1:aidFactor(x,d.kind,v),...effect,...(wear?{wear}:{})};
  }
  if(d.kind==='treasure'&&wearableSlot(x)&&!wornItem(s,a,d.item))return null;
- const family=d.kind==='treasure'&&!wearableSlot(x)&&t.kinshipAccess?.family,owner=family||a;
+ if(d.kind==='treasure'&&practiceWeapon(x)&&!heldPracticeWeapon(s,a,d.item))return null;
+ const family=d.kind==='treasure'&&!wearableSlot(x)&&!practiceWeapon(x)&&t.kinshipAccess?.family,owner=family||a;
  if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
  const integrity=ordinaryIntegrity(s,d.item),wear=integrity?x.functionalProperties['durability-wear']:0;
  if(integrity&&!integrity.remaining)return null;
@@ -320,12 +325,12 @@ export function cultivationAidCandidates(s,a,contextual=[],lessons=[]){
  const groups=Object.keys(s.organisations??{}).filter(id=>s.organisations[id].members[a]);
  for(const owner of groups)for(const [id] of localFacilities(s,a,owner))if(!facilities.includes(id)&&hasCultivationProperty(s.goods.items[id]))facilities.push(id);
  const household=groups.filter(id=>s.families?.[id]&&!prepareKinship(s,{kinshipAccess:{family:id}},a)?.reason&&Object.keys(s.goods.stocks[id]??{}).some(k=>hasCultivationProperty(s.goods.items[k])));
- if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind)||!!wearableSlot(s.goods.items[id]))&&!facilities.length&&!household.length)return [];
+ if(!stock.some(id=>['material','medicine','tool'].includes(s.goods.items[id]?.kind)||!!wearableSlot(s.goods.items[id])||practiceWeapon(s.goods.items[id]))&&!facilities.length&&!household.length)return [];
  const result=[];
  for(const t of [...Object.values(s.targets),...contextual]){
   if(t.location!==actor.location||t.cultivationAid||!Object.keys(t).every(k=>['location','progress','affiliation','kinshipAccess','sponsorshipAccess',...Object.keys(specs)].includes(k)))continue;
   const d=practice(s,t);if(!d||s[specs[d.key][0]]?.[a]?.law!==d.p.law)continue;
-  const family=t.kinshipAccess?.family,items=family&&household.includes(family)?Object.keys(s.goods.stocks[family]??{}):stock;
+  const family=t.kinshipAccess?.family,items=family&&household.includes(family)?[...new Set([...Object.keys(s.goods.stocks[family]??{}),...stock.filter(id=>wearableSlot(s.goods.items[id])||practiceWeapon(s.goods.items[id]))])]:stock;
   for(const [kind,ids] of [['material',stock],['medicine',stock],['facility',facilities],['treasure',items]]){
    if(['facility','treasure'].includes(kind)&&d.key==='martial'&&d.p.kind==='condition')for(const item of ids){
     const rating=apparatusRating(s,item,kind,d),cap=Math.floor(embodiedCapability(s,a).loadKg??50);if(!rating||!cap)continue;
