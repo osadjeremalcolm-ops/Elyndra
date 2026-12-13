@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {embodiedCapability} from './native-durability.mjs';
-import {itemMass} from './crafted-equipment.mjs';
+import {itemMass,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {itemFunctionValue,ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
@@ -72,6 +72,6 @@ export function prepareStorage(s,a,p){
  if(store&&!within(s,profile,{...inside,[item]:next}))return {reason:'storage-capacity'};
  return {container:p.item,item,quantity,store};
 }
-export function applyStorage(s,a,x){const inside=s.goods.stocks[x.container]??={},outside=s.goods.stocks[a],{item,quantity}=x,from=x.store?outside:inside,to=x.store?inside:outside;from[item]-=quantity;if(!from[item])delete from[item];to[item]=(to[item]??0)+quantity;return {...x};}
+export function applyStorage(s,a,x){const inside=s.goods.stocks[x.container]??={},outside=s.goods.stocks[a],{item,quantity}=x,from=x.store?outside:inside,to=x.store?inside:outside;from[item]-=quantity;if(!from[item])delete from[item];to[item]=(to[item]??0)+quantity;const integrity=spendOrdinaryUse(s,x.container);return {...x,...(integrity?{integrity}:{})};}
 export function storageView(s,a){return Object.keys(s.goods?.stocks[a]??{}).flatMap(key=>{const p=storageProfile(s,key);if(!p)return [];const stock=s.goods.stocks[key]??{},u=usage(s,stock);return [{item:key,name:s.goods.items[key].name,...p,usedUnits:u.units.toString(),usedKg:u.unknown?undefined:u.kg.toString(),contents:Object.entries(stock).map(([item,quantity])=>({item,name:s.goods.items[item].name,quantity}))}];});}
 export function storageOptions(s,a){const out=[];for(const c of storageView(s,a))for(const [intent,stock] of [['store-item',s.goods.stocks[a]],['retrieve-item',s.goods.stocks[c.item]??{}]])for(const item of Object.keys(stock)){const inputs={storage:{container:c.item,item,quantity:1}},q={actorId:a,intent,inputs},x=contextualStorage(s,q);if(x&&!prepareStorage(s,a,x.target.goods).reason)out.push({...x,intent,inputs,name:(intent==='store-item'?'Store ':'Retrieve ')+s.goods.items[item].name+' · '+c.name});}return out;}
