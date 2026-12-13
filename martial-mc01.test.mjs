@@ -5,6 +5,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,currentRulesReason,resolve,resolveEncounter,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {realms,meridians,gates,meridianGroups,gateGroups,historicalMC01} from './martial-mc01.mjs';
 import {initializeHistoricalMartialHealth} from './martial.mjs';
@@ -543,7 +544,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   const body=act(trial,'bodyStrike','attempt'),spell=mageStrike(trial);
   assert.equal(body.result.status,'committed');assert.equal(spell.result.status,'committed');
   assert.ok(body.result.success&&spell.result.success);
-  assert.ok(body.result.combat.damage>0&&spell.result.combat.damage>raw.result.combat.damage);assert.equal(body.result.combat.damage,trial.actors.b.living.health.hp-body.state.actors.b.living.health.hp);assert.equal(spell.result.combat.damage,trial.actors.a.living.health.hp-spell.state.actors.a.living.health.hp);assert.equal(body.result.techniqueUse.vitalDelta,-3*baseVital);assert.equal(spell.result.manaDelta,3*raw.result.manaDelta);
+  assert.ok(body.result.combat.damage>0&&spell.result.combat.damage>raw.result.combat.damage);assert.equal(body.result.combat.damage,trial.actors.b.living.health.hp-body.state.actors.b.living.health.hp);assert.equal(spell.result.combat.damage,trial.actors.a.living.health.hp-spell.state.actors.a.living.health.hp);assert.equal(body.result.techniqueUse.vitalDelta,-3*baseVital);assert.equal(spell.result.manaDelta,-Math.ceil(-3*raw.result.manaDelta*arcaneFocusPercent(arcaneAscension(trial,trial.arcaneLaws.ac,trial.arcane.b),3)/100));assert.equal(spell.result.manaDelta,spell.result.spellUse.manaDelta);
   const recovered=act(spell.state,'recoverBody','attempt');assert.equal(recovered.result.status,'committed');assert.equal(recovered.result.elapsed,5);assert.ok(recovered.result.combat.hpGain>0);assert.equal(recovered.state.actors.a.living.health.hp,spell.state.actors.a.living.health.hp+recovered.result.combat.hpGain);
   assert.ok(recovered.state.actors.a.living.health.hp<trial.actors.a.living.health.hp);
   for(const state of [body.state,spell.state,recovered.state])validate(state);
@@ -808,6 +809,8 @@ test('current original Martial projection uses earned External Force and scales 
  let s=establishedLiveAnatomy();
  assert.equal(currentRulesReason(s),null);
  const host=(state,action)=>{
+  // Replenish through actual recovery before this isolated host action.
+  if(state.actors.a.living.health.stamina<40){const breath=view(state,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);assert.ok(breath);state=step(state,breath.targetId,'attempt');action={...action,requestId:'act-'+state.revision,expectedRevision:state.revision};}
   const batch={campaignId:state.campaignId,actorId:'a',expectedRevision:state.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]};
   const out=runGmBatch(state,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true,JSON.stringify(out.result));
   assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);return out;
@@ -887,10 +890,11 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
   duel.actors.b={...structuredClone(mage.actors.a),controller:'world',combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:90,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
   duel.arcane={b:structuredClone(mage.arcane.a)};
   for(const id of ['a','b']){const h=duel.actors[id].living.health;h.hp=h.maxHp;h.stamina=h.maxStamina;}
-  if(!record(duel).active){duel=step(duel,'fill');duel=step(duel,raise(duel).targetId);}
   duel=step(duel,'fill');
   duel.targets['blade-mage-probe']={location:'yard',progress:0,context:{actorId:'a',description:'Observe the opponent through a probing contact',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',repeatable:true}};
   const observed=act(duel,'blade-mage-probe','attempt');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));duel=observed.state;
+  // Complete unrelated circulation and observation before the timed deployment.
+  duel=step(duel,'fill');if(!record(duel).active){const activation=raise(duel);assert.ok(activation);duel=step(duel,activation.targetId);}
   const preview=cast(duel,{tempo:'committed'});assert.ok(preview.ready,JSON.stringify(preview));
   duel.targets['blade-mage-response']={location:'yard',progress:0,context:{actorId:'b',description:'Respond with a proven flame circuit',dc:1,cost:0,seconds:preview.seconds,uses:1,requiresKnowledge:['fact-manual'],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',scaling:'native',repeatable:true,reach:2},arcaneUse:{spell:'spell-1',application:'heat'}};
   duel.actors.b.agency.goals=[{id:'blade-mage-response',intent:'attempt',targetId:'blade-mage-response',motive:'survival',priority:100,repeat:true,done:false}];

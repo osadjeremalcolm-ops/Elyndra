@@ -9,8 +9,12 @@ const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'nati
 function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 function earnRunicV(){
  const s=fresh('runic');
- // Fixture endows only ordinary money for the multiple purchases; no native
- // rank, material, pattern, glyph or energy is pre-seeded.
+ // The full-world journey exercises paid construction and independently accepted
+ // transfers, not a lifetime of repeated pattern practice. Select coherent SS
+ // aptitude and the existing congenital precision gift before any attainment.
+ const d=s.actors.a.living.development,trait='heavens-inscription-hand';for(const g of d.potential)if(g.disciplines.includes('runic')||g.group.startsWith('runic-'))g.profile='SS';
+ const def=s.inheritanceCatalog[trait];assert.equal(def.grade,'supreme');if(!d.ancestry.lineages.includes(def.lineage))d.ancestry.lineages.push(def.lineage);if(!d.constitutions.some(c=>c.id===trait))d.constitutions.push({id:trait,nativeLaw:def.nativeLaw,origin:'inherited',lineage:def.lineage,expression:'dormant'});validate(s);
+ // Ordinary money only; no native rank, pattern, material, glyph or energy is pre-seeded.
  s.economy.balances.a=120;
  const h=harness(s),m=()=>h.state.runic.a,l=s.runicLaws['foundation-runic'];
  const rest=()=>{while(h.state.actors.a.mana<60)h.step('rest','mana-rest-asteria-capital');};

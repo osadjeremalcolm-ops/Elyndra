@@ -56,6 +56,8 @@ test('a real Academy spell proof enables native-focus manufacture and paid comba
  assert.equal(h.act('attempt','study-glasswing-flame-focus').success,true);
  assert.equal(h.act('equip','equip-'+item).status,'committed');
  assert.equal(h.act('move','road-asteria-valedorn').status,'committed');assert.equal(h.act('move','road-valedorn-dravaryn').status,'committed');assert.equal(h.act('attempt','notice-cinderwake').success,true);assert.equal(h.act('move','road-cinderwake').status,'committed');
+ // A durable sparring specimen isolates cooldown from opponent death.
+ const opponent=h.state.targets['cinderwake-prismatic-release'].combat.opponent,health=h.state.actors[opponent].living.health;health.hp=health.maxHp=Math.max(health.maxHp,100000);
  const before=h.state.actors.a.mana,hit=h.act('attempt','cinderwake-prismatic-release');
  assert.equal(hit.success,true,JSON.stringify(hit));assert.equal(hit.spellUse.spell,'academy-flame-lance');assert.equal(hit.combat.weapon.item,item);assert.equal(hit.combat.weapon.activation.name,'Prismatic Convergence');assert.equal(h.state.actors.a.mana,before+hit.spellUse.manaDelta-3);
  assert.equal(h.act('attempt','cinderwake-prismatic-release').reason,'equipment-cooldown');

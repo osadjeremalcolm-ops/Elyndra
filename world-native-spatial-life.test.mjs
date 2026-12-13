@@ -588,9 +588,31 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  const pairs=[[spirit,'root-player-pact'],[second,secondPact]];
  function bothPermissions(permissions,target,seconds,need){
   const valid=id=>{const p=permissions()?.[id];return p?.target===target&&p.until>=h.state.time+seconds;};
-  for(const [who,id] of pairs)until(()=>valid(id)||(sm(who).cru>=need&&sm(who).strain<20&&h.state.actors[who].mana>=5),who);
-  for(let i=0;i<12&&!pairs.every(([,id])=>valid(id));i++)for(const [who,id] of pairs)if(!valid(id))until(()=>valid(id),who);
-  assert.ok(pairs.every(([,id])=>valid(id)),'two live target-specific permissions required');
+  if(!target.startsWith('root-manifest-')){
+   for(const [who,id] of pairs)until(()=>valid(id)||(sm(who).cru>=need&&sm(who).strain<20&&h.state.actors[who].mana>=5),who);
+   for(let i=0;i<12&&!pairs.every(([,id])=>valid(id));i++)for(const [who,id] of pairs)if(!valid(id))until(()=>valid(id),who);
+  }else{
+   // Prepare both independent spirits before either short-lived authorization.
+   // Isolate the existing recovery goals only during preparation; restore their
+   // ordinary decision lists before seeking any consent. No reserve or permission is seeded.
+   const localTurn=who=>{const delay=h.state.actors[who].agency.routine.nextAt-h.state.time;if(delay>0)h.step('wait','wait-'+Math.min(3600,delay));const r=h.npc(who,true);if(r.reason==='no-feasible-goal')h.step('wait','wait-1');return r;};
+   const prepared=who=>sm(who).cru>=need&&sm(who).strain+3<=l.maxStrain&&h.state.actors[who].mana>=5;
+   for(let round=0;round<12&&!pairs.every(([,id])=>valid(id));round++){
+    maintain();
+    for(const [who,id] of pairs)if(!valid(id)){
+     for(let i=0;!prepared(who)&&i<36;i++){
+      const agency=h.state.actors[who].agency,original=agency.goals;
+      agency.goals=original.filter(g=>{const t=h.state.targets[g.targetId];return t.location===local()&&(g.intent==='rest'&&t.healthCare?.manaRecovery||['resonate','regulate'].includes(t.covenant?.kind));});
+      assert.ok(agency.goals.length,'no local spirit recovery goals');
+      try{localTurn(who);}finally{const live=h.state.actors[who].agency,updates=new Map(live.goals.map(g=>[g.id,g]));live.goals=original.map(g=>updates.get(g.id)??g);}
+     }
+     assert.ok(prepared(who),JSON.stringify({who,cru:sm(who).cru,mana:h.state.actors[who].mana,strain:sm(who).strain}));
+    }
+    // No pact upkeep or long journeys between two prepared decisions.
+    for(const [who,id] of pairs)if(!valid(id)&&prepared(who))localTurn(who);
+   }
+  }
+  assert.ok(pairs.every(([,id])=>valid(id)),JSON.stringify({target,time:h.state.time,permissions:permissions(),partners:pairs.map(([who])=>({who,cru:sm(who).cru,mana:h.state.actors[who].mana,strain:sm(who).strain}))}));
  }
  const networkPermissions=()=>h.state.covenantNetworks[network].state.permissions;
  if(!pairs.every(([,id])=>networkPermissions()[id]?.target==='root-network-use'))assert.equal(h.act('attempt','root-network-use').status,'rejected');
@@ -609,7 +631,7 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   // Re-fund the actual contact and reacquire any permission that expires.
   const permitted=()=>pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12);
   for(let i=0;!(m().cru>=need&&m().strain+stress<=l.maxStrain&&permitted())&&i<12;i++){
-   if(m().cru<need||m().strain+stress>l.maxStrain){fundTimed(need);for(let j=0;m().strain+stress>l.maxStrain&&j<10;j++)raw(regId());}
+   if(m().cru<need||m().strain+stress>l.maxStrain){if(h.state.actors.a.mana<50)fundTimed(need);else reserve(need);for(let j=0;m().strain+stress>l.maxStrain&&j<10;j++)raw(regId());}
    if(!permitted())bothPermissions(scopeState,target,12,10);
   }
   assert.ok(m().cru>=need&&m().strain+stress<=l.maxStrain&&permitted(),JSON.stringify({target,required:need,cru:m().cru,strain:m().strain,time:h.state.time,permissions:scopeState()}));
