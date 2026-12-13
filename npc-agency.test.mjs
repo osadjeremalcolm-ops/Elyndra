@@ -69,6 +69,19 @@ test('independent NPCs use owned functional provisions and medicines only for a 
  assert.equal(turn(third.state).result.status,'rejected');
  const rested=structuredClone(s);Object.assign(rested.actors.b.living.health,{hp:100,stamina:100});assert.equal(turn(rested).result.status,'rejected');assert.deepEqual(rested.goods.stocks.b,s.goods.stocks.b);
 });
+test('independent NPCs choose actual owned legacy remedies, including injuries at full HP, without spending another actor’s stock',()=>{
+ const s=setup(),a=s.actors.b;a.agency.goals=[];a.agency.personality.caution=80;
+ a.living.health.hp=a.living.health.maxHp;
+ a.living.health.injuries=[{id:'fracture',site:'legs',description:'Broken leg',blocks:['walk']},{id:'petrified',site:'legs',description:'Stone-stiffened joints',blocks:['walk']}];
+ s.goods={items:{'stonebreak-elixir':{name:'Stonebreak elixir',kind:'medicine'},'moonleaf-draught':{name:'Moonleaf draught',kind:'medicine'}},recipes:{},stocks:{a:{'stonebreak-elixir':1},b:{'stonebreak-elixir':1,'moonleaf-draught':1}}};
+ s.targets['use-stonebreak-elixir']={location:'yard',progress:0,portableItem:true,healthCare:{kind:'treat',hp:0,cost:0,seconds:45,uses:2,medicine:{item:'stonebreak-elixir',amount:1},remedy:true}};
+ s.targets['use-moonleaf-draught']={location:'yard',progress:0,portableItem:true,healthCare:{kind:'treat',hp:20,cost:0,seconds:30,uses:2,medicine:{item:'moonleaf-draught',amount:1}}};
+ validate(s);
+ const first=q(s,'npc-turn','b','b'),r=resolve(s,first,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'use-stonebreak-elixir');assert.equal(r.result.health.treatedInjury,'petrified');
+ assert.deepEqual(r.state.actors.b.living.health.injuries.map(x=>x.id),['fracture']);assert.equal(r.state.goods.stocks.b['stonebreak-elixir'],undefined);assert.equal(r.state.targets['use-stonebreak-elixir'].healthCare.uses,1);assert.deepEqual(r.state.goods.stocks.a,s.goods.stocks.a);assert.deepEqual(resolve(r.state,first,'world').result,r.result);
+ const n=r.state;n.goods.stocks.b['stonebreak-elixir']=1;assert.equal(turn(n).result.status,'rejected');assert.equal(n.goods.stocks.b['stonebreak-elixir'],1);
+ n.actors.b.living.health.hp=40;const healed=turn(n);assert.equal(healed.result.npcAction.targetId,'use-moonleaf-draught');assert.equal(healed.result.health.hpDelta,20);assert.equal(healed.state.goods.stocks.b['moonleaf-draught'],undefined);assert.equal(healed.state.goods.stocks.b['stonebreak-elixir'],1);validate(healed.state);
+});
 test('NPC treatment requires explicit independently accepted consent and consumes it once',()=>{
  let s=setup();reject(s,'treat','clinic','patient-consent-required');const request=q(s,'request-care','clinic'),a=resolve(s,request,'player');assert.equal(a.result.social.outcome,'accepted');assert.equal(a.state.actors.b.living.health.hp,50);assert.equal(a.state.targets.clinic.healthCare.uses,3);assert.equal(a.state.actors.a.mana,100);s=decode(JSON.stringify(a.state),'disposable');assert.deepEqual(resolve(s,request,'player'),{state:s,result:a.result});const t=act(s,'treat','clinic');assert.equal(t.state.actors.b.living.health.hp,70);assert.equal(t.state.actors.a.mana,98);assert.equal(t.state.actors.b.agency.consents.length,0);assert.equal(t.state.actors.b.agency.relationships.a.trust,53);assert.equal(t.state.targets.clinic.healthCare.uses,2);assert.equal(t.state.time,7);reject(t.state,'treat','clinic','patient-consent-required');
 });
