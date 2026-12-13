@@ -1,14 +1,19 @@
 // A portable inscription bound to a unique crafted object is not a second
 // transferable object. The goods stock is authoritative for physical possession.
-import {equipmentCondition} from './crafted-equipment.mjs';
+import {equipmentCondition,wornItem} from './crafted-equipment.mjs';
+import {ordinaryIntegrity,wearableSlot} from './item-functions.mjs';
 import {inscriptionMaterials} from './runic-materials.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 export function validRunicHost(s,site){
  const h=site.host;if(h===undefined)return true;
  if(!site.portable||!rec(h)||Object.keys(h).length!==3||!['item','property','minimum'].every(k=>own(h,k))||typeof h.item!=='string'||typeof h.property!=='string'||!Number.isSafeInteger(h.minimum)||h.minimum<1)return false;
- const x=s.goods?.items[h.item]?.creationRecord,e=x&&s.goods.recipes[x.design]?.creation?.equipment;
- return !!e&&own(x.properties,h.property)&&x.properties[h.property]>=h.minimum&&!own(inscriptionMaterials(s,site),h.item);
+ const item=s.goods?.items[h.item],x=item?.creationRecord,e=x&&s.goods.recipes[x.design]?.creation?.equipment;
+ // A noncrafted host must be a unique, durable item with explicitly authored
+ // inscription architecture. Native patterns, materials and cultivation still
+ // govern creation and activation; an ordinary item is not itself an artifact.
+ const ordinary=!x&&ordinaryIntegrity(s,h.item)&&h.property==='inscription-capacity'&&architecture(s,h.item)&&item.functionalProperties[h.property]>=h.minimum;
+ return !!(e&&own(x.properties,h.property)&&x.properties[h.property]>=h.minimum||ordinary)&&!own(inscriptionMaterials(s,site),h.item);
 }
 export function hostPossessed(s,a,site){return !site?.host||s.goods?.stocks[a]?.[site.host.item]===1;}
 export function hostSound(s,a,site){
@@ -30,7 +35,7 @@ export function reconcileRunicHosts(s){
 export function hostUse(s,a,t,site){
  if(!site?.host)return true;
  if(!hostSound(s,a,site))return false;
- if(!t.combat)return true;
+ if(!t.combat){const item=site.host.item;return !wearableSlot(s.goods.items[item])||wornItem(s,a,item);}
  return t.combat.kind==='strike'&&t.combat.weapon===true&&s.goods.equipment?.[a]?.weapon===site.host.item;
 }
 export function hostInventoryView(s,a,item){
@@ -38,8 +43,10 @@ export function hostInventoryView(s,a,item){
 }
 
 function architecture(s,item){
- const record=s.goods.items[item].creationRecord,e=s.goods.recipes[record.design].creation.equipment;
- const d=e.inscription;if(!d)return null;
+ const x=s.goods.items[item],record=x.creationRecord;
+ if(!record){const p=x.functionalProperties;return ordinaryIntegrity(s,item)&&Number.isSafeInteger(p?.['inscription-capacity'])&&p['inscription-capacity']>0&&Number.isSafeInteger(p['inscription-layers'])&&p['inscription-layers']>=1&&p['inscription-layers']<=8?{capacity:p['inscription-capacity'],maximumLayers:p['inscription-layers']}:null;}
+ const e=s.goods.recipes[record.design].creation.equipment;
+ const d=e?.inscription;if(!d)return null;
  return {maximumLayers:d.maximumLayers,capacity:Math.floor(record.properties[d.property]/d.divisor)};
 }
 export function validateHostArchitecture(s,metrics){

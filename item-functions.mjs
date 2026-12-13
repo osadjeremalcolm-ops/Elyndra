@@ -3,6 +3,10 @@
 // Exact legacy catalogue identity, not arbitrary name parsing. Explicit
 // authored properties always take precedence; existing saves need no rewrite.
 const legacyCatalogue={
+ 'highmere-grain':['Highmere grain','food',{'mass-kg':1}],
+ 'windholm-spiced-beef-broth':['Spiced beef broth (bowl)','food',{'mass-kg':1,'food-stamina':4,'consume-seconds':120}],
+ 'oxbell-wristweights':['Pair of cloth wrist weights (1 kg each)','tool',{'mass-kg':2,'training-load-kg':2}],
+ 'oxbell-handweights':['Pair of iron handweights (2 kg each)','tool',{'mass-kg':4,'training-load-kg':4}],
  'trail-rations':['Trail rations','food',{'mass-kg':1,'food-stamina':6,'consume-seconds':120}],
  'drinking-water':['Sealed drinking water','food',{'mass-kg':1,'food-stamina':2,'consume-seconds':30}],
  'field-shelter':['Field shelter roll','tool',{'mass-kg':4}],
@@ -40,6 +44,9 @@ export function wearableSlot(item){
 }
 export function validateFunctionalProperties(item){
  const p=item.functionalProperties;if(p===undefined)return;
+ if(Object.hasOwn(p??{},'inscription-capacity')||Object.hasOwn(p??{},'inscription-layers')){
+  if(!['tool','weapon','armor','armour','clothing','accessory'].includes(item.kind)||!Number.isSafeInteger(p['durability-max'])||p['durability-max']<1||!Number.isSafeInteger(p['inscription-capacity'])||p['inscription-capacity']<1||!Number.isSafeInteger(p['inscription-layers'])||p['inscription-layers']<1||p['inscription-layers']>8)throw Error('invalid ordinary inscription architecture');
+ }
  if(Object.hasOwn(p??{},'storage-carried-content-percent')&&(!['tool','container','storage','accessory'].includes(item.kind)||!Number.isSafeInteger(p['storage-carried-content-percent'])||p['storage-carried-content-percent']<0||p['storage-carried-content-percent']>100||!(p['storage-unit-capacity']>0||p['storage-mass-capacity-kg']>0)))throw Error('invalid storage carried fraction');
  if(p&&('durability-max' in Object(p)||'durability-wear' in Object(p))&&(!['tool','weapon','armor','armour','clothing','accessory','storage','container'].includes(item.kind)||!Number.isSafeInteger(p['durability-max'])||p['durability-max']<1||!Number.isSafeInteger(p['durability-wear'])||p['durability-wear']<1||p['durability-wear']>p['durability-max']))throw Error('invalid ordinary durability');
  if(Object.keys(p??{}).some(k=>k.startsWith('wear-slot-'))&&!wearableSlot(item))throw Error('invalid wearable slot');

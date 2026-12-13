@@ -1935,7 +1935,7 @@ export function inspectTechniqueApplication(s,actorId,principal,targetId,techniq
 // direct application, not for its mission, site access, or required facts.
 function planRunicApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.runicApplication,actor=s.actors[a],t=s.targets[q.targetId],site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],bad={reason:'runic-application-capability'};
- if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||!Object.keys(t.runicUse).every(k=>['site','application','network'].includes(k))||!site||site.host||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||!Object.keys(t.runicUse).every(k=>['site','application','network'].includes(k))||!site||site.host&&t.runicUse.network||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,runicUse:{...t.runicUse,site:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateRunic(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);
