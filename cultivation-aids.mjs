@@ -14,7 +14,7 @@ import {craftedMedicine} from './field-items.mjs';
 import {prepareKinship} from './families.mjs';
 import {applyRecipeBatch} from './goods.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
-import {functionalProperties,itemFunctionValue} from './item-functions.mjs';
+import {functionalProperties,itemFunctionValue,effectiveItemFunction,ordinaryIntegrity} from './item-functions.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 // Native law owns progress and proof. Goods own physical stock, quality,
 // provenance and wear. An assisted session is an explicit alternative.
@@ -79,7 +79,7 @@ function practice(s,t){
 function apparatusRating(s,item,kind,d,nominal=false){
  if(d?.key!=='martial'||d.p.kind!=='condition'||!['flesh','tendon','bone'].includes(d.p.subject))return 0;
  const x=s.goods.items[item];
- return kind==='facility'&&x.creationRecord?.facility?(nominal?itemFunctionValue(x,'training-apparatus-kg'):effectiveFacilityProperty(s,item,'training-apparatus-kg')):kind==='treasure'&&x.kind==='tool'&&!x.creationRecord?.facility?itemFunctionValue(x,'training-apparatus-kg'):0;
+ return kind==='facility'&&x.creationRecord?.facility?(nominal?itemFunctionValue(x,'training-apparatus-kg'):effectiveFacilityProperty(s,item,'training-apparatus-kg')):kind==='treasure'&&x.kind==='tool'&&!x.creationRecord?.facility?(nominal?itemFunctionValue(x,'training-apparatus-kg'):effectiveItemFunction(s,item,'training-apparatus-kg')):0;
 }
 function value(s,item,key,kind,mode,practiceDescriptor){
  const x=s.goods?.items[item],prop=property(key,mode);
@@ -90,8 +90,8 @@ function value(s,item,key,kind,mode,practiceDescriptor){
   // Narrow reusable instruments assist compatible practice, never grant a
   // breakthrough, external permission, or an unrelated native resource.
   const p=practiceDescriptor?.p;
-  const focused=!mode&&p&&!practiceDescriptor.breakthrough&&!practiceDescriptor.recovery?Math.max(itemFunctionValue(x,'training-'+key+'-'+p.kind),p.subject?itemFunctionValue(x,'training-'+key+'-'+p.kind+'-'+p.subject):0):0;
-  return Math.max(itemFunctionValue(x,prop),focused);
+  const focused=!mode&&p&&!practiceDescriptor.breakthrough&&!practiceDescriptor.recovery?Math.max(effectiveItemFunction(s,item,'training-'+key+'-'+p.kind),p.subject?effectiveItemFunction(s,item,'training-'+key+'-'+p.kind+'-'+p.subject):0):0;
+  return Math.max(effectiveItemFunction(s,item,prop),focused);
  }
  if(x.kind!==(kind==='treasure'?'tool':'material')||!x.material)return 0;
  const m=x.material;return Number(BigInt(m.properties[prop]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n);
@@ -122,12 +122,14 @@ function access(s,a,t,k,modeOverride){
  }
  const family=d.kind==='treasure'&&t.kinshipAccess?.family,owner=family||a;
  if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
+ const integrity=ordinaryIntegrity(s,d.item),wear=integrity?x.functionalProperties['durability-wear']:0;
+ if(integrity&&!integrity.remaining)return null;
  const amount=d.intensive?2:1;
  if(!((s.goods.stocks[owner]?.[d.item]??0)>=amount))return null;
  // Ordinary autonomous practice may not consume protected livelihood stock.
  if(['material','medicine'].includes(d.kind)&&actor.agency&&(s.goods.stocks[owner][d.item]-amount)<(actor.agency.livelihood?.stock?.[d.item]??0))return null;
  if(d.kind==='medicine'&&t[k].seconds<craftedMedicine(s,d.item).seconds)return null;
- return {kind:d.kind,item:d.item,owner,value:v,factor:apparatus?1:aidFactor(x,d.kind,v)*(d.intensive?2:1),...effect,...(['medicine','material'].includes(d.kind)?{amount}:{}),...(d.intensive?{intensive:true,difficultyIncrease:8}:{})};
+ return {kind:d.kind,item:d.item,owner,value:v,factor:apparatus?1:aidFactor(x,d.kind,v)*(d.intensive?2:1),...effect,...(wear?{wear}:{}),...(['medicine','material'].includes(d.kind)?{amount}:{}),...(d.intensive?{intensive:true,difficultyIncrease:8}:{})};
 }
 // A shared potential group is one existing innate grade. Recompute all
 // its native families atomically, preserving their separate focus and

@@ -325,11 +325,12 @@ export function actionWindows(r){
    row('Action',label(x.kind)),...(x.reading?[row('Manuscript',label(x.reading.item)),row('New facts',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(label(item),signed(v))),
    ...Object.entries(x.tools??{}).map(([property,tool])=>row(label(property),label(tool.item)+' · '+tool.value)),
+   ...(x.toolWear??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum)),
    ...(c?[row('Creation',label(c.item)),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',label(c.design)),row('Grade',c.gradeName??c.grade),...(c.gradeName?[row('Numerical grade',c.grade)]:[]),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
    ...(m?[row('Material',label(x.appraisal.item)),row('Category',label(m.category)),row('Grade',m.grade),row('Rarity',label(m.rarity)),row('Purity',m.purity,'%'),row('Condition',m.condition,'%'),row('Origin',label(m.origin)),row('Source',label(m.source)),...Object.entries(m.properties??{}).map(([k,v])=>row(label(k),v))]:[])
   ],[],{tone:r.success===false?'warning':'neutral'}));
  }
- if(r.trainingResistance){const x=r.trainingResistance;out.push(panel('training-resistance','Weighted conditioning',[row('Load',x.massKg,'kg'),row('Support capacity',x.capacityKg,'kg'),row('Relative load',x.loadPercent,'%'),row('Additional conditioning',x.extraConditioning),row('Additional stamina',x.extraStamina)]));}
+ if(r.trainingResistance){const x=r.trainingResistance;out.push(panel('training-resistance','Weighted conditioning',[row('Load',x.massKg,'kg'),row('Support capacity',x.capacityKg,'kg'),row('Relative load',x.loadPercent,'%'),row('Additional conditioning',x.extraConditioning),row('Additional stamina',x.extraStamina),...(x.condition??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum))]));}
  for(const [key,title] of [['cultivation','Martial cultivation'],['arcaneCultivation','Arcane cultivation'],['runicCultivation','Runic cultivation'],['soulCultivation','Soul cultivation'],['dimensional','Dimensional cultivation'],['transmutation','Transmutation'],['covenant','Covenant'],['mysticism','Mysticism'],['godhood','Divine Firmament'],['patronage','Divine patronage']]){
   const x=r[key];if(!rec(x))continue;
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));

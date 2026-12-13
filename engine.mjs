@@ -123,7 +123,7 @@ import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} 
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension,judicialPursuitGoals} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
-import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance} from './crafted-equipment.mjs';
+import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
@@ -211,7 +211,7 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  // changing facility, household privilege, lesson, or special absorption
  // retains its individual resolution; no discount or proof is repeated.
  const repeatableAid=aid&&!aid.mode&&!aid.intensive&&!aid.protection&&!aid.wear&&aid.owner===q.actorId&&['material','medicine','treasure'].includes(aid.kind)&&!p.t.cultivationAid?.lesson;
- if(p.trainingMentorship||aid&&!repeatableAid||!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy||k==='sponsorshipAccess'&&sponsored||k==='cultivationAid'&&repeatableAid)||p.exertion.cost&&!p.exertion.repeatablePractice||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
+ if(native?.trainingResistance?.wearItems?.length||p.trainingMentorship||aid&&!repeatableAid||!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy||k==='sponsorshipAccess'&&sponsored||k==='cultivationAid'&&repeatableAid)||p.exertion.cost&&!p.exertion.repeatablePractice||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
  // Use the same quiet-period boundaries and hostility checks as waiting.
  const unit=p.action.seconds,limit=Math.min(30*86400,completeBy-s.time,Number.MAX_SAFE_INTEGER-s.time),mana=p.action.cost,stamina=p.exertion.cost;
  // Each native owner supplies the ordinary prepared expenditure. Only
@@ -3456,6 +3456,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Historical sessions have actual personal costs and outcomes but are not
  // current actions, NPC turns, patron rewards, events or world time.
  if(t.soulAccess?.personal||t.dimensionalUse?.personal||t.transmutationUse?.personal){const native=t.soulAccess?'soul':t.dimensionalUse?'dimensional':'transmutation',method=q.inputs?.soulMethodApplication??q.inputs?.spatialMethodApplication??q.inputs?.genesisMethodApplication??Object.keys(n.targets).find(id=>id.endsWith('-prove')&&q.targetId.startsWith(id.slice(0,-6)+'-')&&n.targets[id].context?.actorId===q.actorId&&!!(n.targets[id].soulAccess?.personal||n.targets[id].dimensionalUse?.personal||n.targets[id].transmutationUse?.personal))?.slice(0,-6);if(method)result.personalExpression={system:native,method,actorId:q.actorId,targetId:q.targetId,practical:!!(q.inputs?.soulMethodApplication||q.inputs?.spatialMethodApplication||q.inputs?.genesisMethodApplication)};}
+ if(martial?.trainingResistance?.wearItems?.length)result.trainingResistance.condition=martial.trainingResistance.wearItems.map(item=>spendOrdinaryUse(n,item)).filter(Boolean);
  if(planned.cultivationAid)result.cultivationAid=applyCultivationAid(n,planned.cultivationAid,success);
  if(historical)return {state:n,result};
  if(planned.trainingMentorship){const lesson=planned.trainingMentorship;result.trainingMentorship=lesson;const teacher=n.actors[lesson.mentor].agency;teacher.memory.push({revision:n.revision,time:n.time,actorId:q.actorId,targetId:q.targetId,intent:q.intent,outcome:success?'lesson-taught':'lesson-attempted'});if(teacher.routine){delete teacher.routine.pending;teacher.routine.nextAt=Math.max(teacher.routine.nextAt,n.time+1);}}
