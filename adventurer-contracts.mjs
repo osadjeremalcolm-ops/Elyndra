@@ -2,6 +2,7 @@
 // combat. No separate quest ledger, experience pool or encounter simulator.
 import {beastSenseSignal} from './beast-utility.mjs';
 import {prepareTravel} from './travel-law.mjs';
+import {mountedCargo} from './storage-items.mjs';
 import {managedBreedingReady} from './families.mjs';
 import {wildlifeRelocation} from './world-scope.mjs';
 export const guild='guild-adventurers';
@@ -417,7 +418,8 @@ function mountFeasibility(s,rider,bond,routeId){
  if(!t?.travel||t.location!==a.location||t.secret||t.beastUtility||t.wildlifeInstinct||t.dimensionalGateAccess||t.travel.rift||t.travel.natural?.length||prepareTravel(a,t,s).reason||prepareTravel(b,t,s).reason)return {reason:'mount-route'};
  const relocation=wildlifeRelocation(s,bond.companion,t.travel.to);if(relocation?.reason)return relocation;
  const seconds=Number((BigInt(t.travel.seconds)*BigInt(p.secondsPercent)+99n)/100n);
- return {beast:bond.companion,cost:p.manaCost,seconds:Math.max(1,seconds),agreement:bond.id,...(relocation?{relocation}:{})};
+ const cargo=mountedCargo(s,rider,bond.companion,Math.max(1,seconds),p.cargoKg);if(cargo?.reason)return cargo;
+ return {beast:bond.companion,cost:p.manaCost,seconds:Math.max(1,seconds)+(cargo?.extraSeconds??0),agreement:bond.id,...(cargo?{cargo}:{}),...(relocation?{relocation}:{})};
 }
 // An unmounted creature follows only a witnessed departure through its
 // independently selected existing NPC action.

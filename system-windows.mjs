@@ -259,6 +259,7 @@ export function actionWindows(r){
  for(const [skill,x] of Object.entries(r.occupation?.skillDegrees??{}))rows.push(row(label(skill)+' · attained degree',x.after));
  if(r.discovery?.skillAttainment)rows.push(row('Exceptional skill attainment','Demonstrated'));
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));if(r.movement?.sacredTraversal)rows.push(row('Sacred passage',r.movement.sacredTraversal.name),row('Remaining manifested uses',r.movement.sacredTraversal.remaining));
+ if(r.movement?.mount?.cargo){const x=r.movement.mount.cargo;rows.push(row('Mounted cargo',x.knownKg+' / '+x.capacityKg+' kg'),row('Unmeasured cargo units',x.unknownUnits),row('Additional travel time',x.extraSeconds,'s'));}
  if(r.movement?.carriedLoad){const x=r.movement.carriedLoad;rows.push(row('Carried mass',x.knownKg,'kg'),row('Additional travel time',x.extraSeconds,'s'),row('Burden exertion',-x.stamina,'stamina'));}
  if(r.movement?.journey){const j=r.movement.journey;rows.push(row('Journey supplies consumed',amounts(j.supplies)));if(j.shelter)rows.push(row('Shelter',j.sheltered?'Protected':'Exposed'));if(j.clothingProtection?.length)rows.push(...j.clothingProtection.map(x=>row(label(x.item)+' protection',x.prevented,'HP')));if(j.health)rows.push(row('Exposure damage',j.health.hpDelta,'HP'));if(j.weather)rows.push(row('Weather',j.weather.condition),row('Visibility',label(j.weather.visibility)));if(j.fatigue)rows.push(row('Journey fatigue',-j.fatigue,'stamina'));}
  if(r.death)rows.push(row('Condition','Death recorded'));

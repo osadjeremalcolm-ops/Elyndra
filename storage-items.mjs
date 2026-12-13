@@ -37,6 +37,20 @@ export function carriedTravel(s,a,seconds){
  if(extra+BigInt(seconds)>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
  return {...load,extraSeconds:Number(extra),stamina:Math.ceil(extraPercent/25)};
 }
+// A permitted ride already covers the rider's body. This is the additional
+// baggage on both participants, not a second charge for the rider's weight.
+// Species can declare cargo capacity; permanent supernatural bodily growth
+// adds its existing supported-load increase above the ordinary baseline.
+export function mountedCargo(s,rider,beast,seconds,rating){
+ const a=carriedLoad(s,rider),b=carriedLoad(s,beast);
+ const kg=BigInt(a.knownKg)+BigInt(b.knownKg),unknown=BigInt(a.unknownUnits)+BigInt(b.unknownUnits);
+ const cap=rating===undefined?BigInt(b.capacityKg):BigInt(rating)+BigInt(Math.max(0,b.capacityKg-50));
+ if(kg>cap)return {reason:'mount-load'};
+ if(!kg&&!unknown)return null;
+ const percent=cap>0n?Number(kg*100n/cap):0,extra=(BigInt(seconds)*BigInt(Math.max(0,percent-25))+99n)/100n;
+ if(extra+BigInt(seconds)>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
+ return {knownKg:kg.toString(),unknownUnits:unknown.toString(),capacityKg:cap.toString(),percent,extraSeconds:Number(extra)};
+}
 export function validateStorage(s){
  const g=s.goods;if(!g)return;const owners=new Map();
  for(const stock of Object.values(g.stocks))for(const [key,n] of Object.entries(stock))if(storageProfile(s,key)){if(n!==1||owners.has(key))throw Error('duplicate storage item');owners.set(key,true);}
