@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate} from './engine.mjs';
-import {mountedCargo} from './storage-items.mjs';
+import {mountedCargo,storageTargetId} from './storage-items.mjs';
 function fixture(){
  let s=createStartingWorld({campaignId:'mounted-cargo-test',playerName:'Mira',region:'valedorn'}),b='wildlife-valedorn',scope='wild-valedorn',greet='greet-'+b,road='road-'+scope+'-ruin';
  const req=(state,intent,targetId,inputs)=>({requestId:'cargo-'+state.revision+'-'+intent,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId,...(inputs?{inputs}:{})});
@@ -26,4 +26,18 @@ test('ordinary bag and spatial ring cargo follow real stored content mass',()=>{
  const ordinary=mountedCargo(s,'a',b,1170,100);assert.equal(ordinary.knownKg,'61');assert.equal(ordinary.extraSeconds,422);
  s.goods.items.bag.functionalProperties['storage-carried-content-percent']=0;const spatial=mountedCargo(s,'a',b,1170,100);assert.equal(spatial.knownKg,'21');assert.equal(spatial.extraSeconds,0);
  s.goods.items.unknown={name:'Unweighed goods',kind:'tool'};s.goods.stocks.a.unknown=3;assert.equal(mountedCargo(s,'a',b,1170,100).unknownUnits,'3');
+});
+
+test('durable portable storage wears on committed use and never strands contents when broken',()=>{
+ const {s,req}=fixture();
+ s.goods.items.bag={name:'Durable field bag',kind:'tool',functionalProperties:{'mass-kg':1,'storage-unit-capacity':4,'durability-max':2,'durability-wear':1}};
+ s.goods.items.cargo={name:'Test cargo',kind:'tool',functionalProperties:{'mass-kg':1}};
+ s.goods.stocks.a.bag=1;s.goods.stocks.a.cargo=3;validate(s);
+ const inputs={storage:{container:'bag',item:'cargo',quantity:1}};
+ const use=(state,intent)=>{const q=req(state,intent,storageTargetId(intent,inputs.storage),inputs);return {q,...resolve(state,q,'player')};};
+ const first=use(s,'store-item');assert.equal(first.result.status,'committed',JSON.stringify(first.result));assert.equal(first.result.inventory.storage.integrity.remaining,1);
+ assert.deepEqual(resolve(first.state,first.q,'player').result,first.result);
+ const second=use(first.state,'store-item');assert.equal(second.result.status,'committed',JSON.stringify(second.result));assert.equal(second.result.inventory.storage.integrity.remaining,0);assert.equal(second.state.goods.stocks.bag.cargo,2);
+ const rejected=use(second.state,'store-item');assert.equal(rejected.result.reason,'equipment-unavailable');assert.equal(rejected.state,second.state);
+ const retrieved=use(second.state,'retrieve-item');assert.equal(retrieved.result.status,'committed',JSON.stringify(retrieved.result));assert.equal(retrieved.state.goods.stocks.bag.cargo,1);assert.equal(retrieved.state.goods.stocks.a.cargo,2);assert.equal(retrieved.state.goods.wear.bag,2);validate(retrieved.state);
 });
