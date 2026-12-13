@@ -2622,6 +2622,12 @@ function ownedRunicContact(s,p){
   return !!site&&!site.host&&(site.portable||site.location===t.location)&&v?.owner===a&&v.proven;
  });
 }
+// An attained independent spirit pays its own resonance, with no pact,
+// grant, donor, proof or sustained shared manifestation to settle.
+function independentSpiritContact(p){
+ const t=p.t,c=t.combat,v=p.covenant;
+ return t.covenantUse?.mode==='spirit-form'&&c?.kind==='strike'&&!c.scaling&&!c.weapon&&!c.fatal&&v?.kind==='spirit-attack'&&v.cru>0&&!v.consumePermission&&!v.proof&&!v.networkUse&&!v.presence;
+}
 function preparableStrike(s,p){
  const t=p.t,c=t.combat;
  if(!localExchange(p)||c.kind!=='strike'||c.naturalForm||c.hunterKit)return false;
@@ -2641,6 +2647,7 @@ function preparableStrike(s,p){
  if(c.reinforcement===true&&t.arcaneUse)return c.damageKind==='kinetic'&&p.arcaneUse?.sustained&&t.arcaneUse.application==='bodily-enchantment';
  if(c.reinforcement===true&&t.soulAccess)return c.damageKind==='kinetic'&&t.soulAccess.form==='incarnation'&&!!p.soulAccess&&!p.soulAccess.consume;
  if(c.reinforcement===true&&t.covenantUse)return c.damageKind==='kinetic'&&p.covenant?.consumePermission&&!p.covenant.proof&&!p.covenant.networkUse;
+ if(independentSpiritContact(p))return true;
  if(c.scaling!=='native')return false;
  if(t.arcaneUse)return c.damageKind==='magical'&&(Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k))&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||!c.weapon&&(personalArcaneContact(s,p)||projectedArcaneContact(s,p)));
  if(t.martialUse||t.martialIntentUse)return c.damageKind==='kinetic'&&!!p.technique;
@@ -2695,6 +2702,7 @@ function independentContact(s,plan,incoming){
  // projected. The spirit must remain distinct from both combatants;
  // native preparation has already bound the exact source and mission.
  const cv=s.covenant?.[a],cp=plan.covenant,pact=s.covenantPacts?.[cp?.pactId],mode=t.covenantUse?.mode,grant=pact?.state?.permission;
+ const directSpirit=independentSpiritContact(plan);
  const directCovenant=!!(cv?.proofs.length>=({cooperative:7,projection:8,embodiment:9}[mode]??Infinity)&&['magical','spiritual'].includes(c.damageKind)&&!c.weapon&&cp?.consumePermission&&!cp.proof&&!cp.networkUse&&cp.cru>0&&pact?.initiator===a&&pact.spirit!==incoming.t.context.actorId&&grant?.mode===mode&&s.actors[pact.spirit]?.location===grant.source&&(mode==='projection'?grant.source!==t.location:grant.source===t.location));
  if(!preparableStrike(s,plan)||c.fatal||c.scaling&&!t.arcaneUse&&!directBlade&&!projection&&!directRunic&&!directSpatial&&!directGenesis&&!directDivine&&!directSacred&&!directCovenant||(p.ward&&(p.ward.worldBoundary||p.ward.sanctuary))||p.group?.opening||p.group?.cover||p.guard==='counter')return false;
  // Ordinary prepaid brace/evade and positional adjustments belong to
@@ -2715,8 +2723,8 @@ function independentContact(s,plan,incoming){
  // Retain the veto for other inherited active gifts and votive rescue.
  const personalSacredTraits=directSacred&&!!plan.mysticism.radiance&&!sacred.votive&&traits.every(k=>k.nativeLaw==='mysticism-v1'&&k.origin==='inherited'&&k.id==='seraphic-incarnation-bloodline');
  if(x.wildlife||traits.length&&!personalArcaneTraits&&!personalGenesisTraits&&!personalSacredTraits||x.living.race||s.goods?.equipment?.[a]?.weapon&&s.goods.equipment[a].weapon!==p.weapon?.item)return false;
- if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||s.divineFirmaments?.[a]&&!directDivine||sacred&&!directSacred||cv&&!directCovenant||s.patronages?.[a]||s.lifecycles?.[a]&&(!projection||!z?.apex||s.lifecycles[a].death||s.reincarnations?.[a]))return false;
- if((m||z||v||directRunic||directSpatial||directGenesis||directDivine||directSacred||directCovenant)&&(c.injury||incoming.t.combat.injury))return false;
+ if(s.runic?.[a]&&!directRunic||s.dimensional?.[a]&&!directSpatial||s.transmutation?.[a]&&!directGenesis||s.divineFirmaments?.[a]&&!directDivine||sacred&&!directSacred||cv&&!directCovenant&&!directSpirit||s.patronages?.[a]||s.lifecycles?.[a]&&(!projection||!z?.apex||s.lifecycles[a].death||s.reincarnations?.[a]))return false;
+ if((m||z||v||directRunic||directSpatial||directGenesis||directDivine||directSacred||directCovenant||directSpirit)&&(c.injury||incoming.t.combat.injury))return false;
  if(v&&(!v.awake||Object.keys(v.gifts??{}).length||t.martialIntentUse||t.martialUse&&!(directBlade||c.reinforcement===true&&plan.technique)||c.damageKind!=='kinetic'))return false;
  // Direct cast reserves MU; an early unrefined passive Arcane enrollee
  // has no funded barrier and no competing Arcane state to settle.
