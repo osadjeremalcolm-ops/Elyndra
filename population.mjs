@@ -115,7 +115,7 @@ export function populationInputs(s,p){
   // Preserve the fresh-campaign endurance choice for subsequent residents
   // and recorded births; no retrofit to existing actors.
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(b.actors[a].living.health,{stamina:100,maxStamina:100});
-  b.accounts.push(a);b.stocks[a]={};b.lifecycles[a]={ageSeconds:years*YEAR};
+  b.accounts.push(a);b.stocks[a]={};b.lifecycles[a]={ageSeconds:years*YEAR,...(p.birth?{birthCalendarLocation:p.location}:{generatedBirthday:true})};
   if(p.birth)b.kinship[a]={houses,parents,birthOrder,legitimacy:'recognised',fact:bio};
   b.targets['greet-'+a]={location:p.location,progress:0,social:{npc:a,kind:'greet',seconds:60}};
   if(p.discipline==='arcane')(b.arcaneEnroll??={})[a]={law,talent:{group:'arcane',disciplines:['arcane']}};

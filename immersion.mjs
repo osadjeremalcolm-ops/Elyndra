@@ -15,14 +15,14 @@ function validCalendar(c){return only(c,['name','era','year','day','second','wee
 export function calendarDate(s,key='common',time=s.time){
  const root=own(s.calendars,key)?s.calendars[key]:null;if(!root)return null;
  const epoch=(root.successions??[]).findLast(e=>e.at<=time),c=epoch?{...root,...epoch}:root;
- const elapsed=BigInt(time-(epoch?.at??0))+BigInt(c.second),days=elapsed/86400n,second=Number(elapsed%86400n),yearDays=c.months.reduce((n,m)=>n+m.days,0),absolute=BigInt(c.day)+days;
- const y=BigInt(c.year)+absolute/BigInt(yearDays);let d=Number(absolute%BigInt(yearDays)),i=0;while(d>=c.months[i].days)d-=c.months[i++].days;
- return {calendar:key,name:c.name,era:c.era,year:y<=BigInt(Number.MAX_SAFE_INTEGER)?Number(y):y.toString(),month:c.months[i].name,day:d+1,weekday:c.weekdays[Number((BigInt(c.weekday)+days)%BigInt(c.weekdays.length))],season:c.months[i].season,hour:Math.floor(second/3600),minute:Math.floor(second/60)%60,second:second%60};
+ const mod=(n,d)=>(n%d+d)%d,elapsed=BigInt(time)-BigInt(epoch?.at??0)+BigInt(c.second),seconds=mod(elapsed,86400n),days=(elapsed-seconds)/86400n,second=Number(seconds),yearDays=BigInt(c.months.reduce((n,m)=>n+m.days,0)),absolute=BigInt(c.day)+days,day=mod(absolute,yearDays);
+ const y=BigInt(c.year)+(absolute-day)/yearDays;let d=Number(day),i=0;while(d>=c.months[i].days)d-=c.months[i++].days;
+ return {calendar:key,name:c.name,era:c.era,year:y>=BigInt(Number.MIN_SAFE_INTEGER)&&y<=BigInt(Number.MAX_SAFE_INTEGER)?Number(y):y.toString(),month:c.months[i].name,day:d+1,weekday:c.weekdays[Number(mod(BigInt(c.weekday)+days,BigInt(c.weekdays.length)))],season:c.months[i].season,hour:Math.floor(second/3600),minute:Math.floor(second/60)%60,second:second%60};
 }
 // Era labels are local to worlds, but all calendars project the same clock.
-export function localCalendarDate(s,location){
+export function localCalendarDate(s,location,time=s.time){
  const region=regionAt(s,location),world=s.worldScopes?.[region]?.parent,regional='era-history-'+region,key='era-history-'+world;
- return calendarDate(s,own(s.calendars,regional)?regional:own(s.calendars,key)?key:'common');
+ return calendarDate(s,own(s.calendars,regional)?regional:own(s.calendars,key)?key:'common',time);
 }
 export function validateImmersion(s){
  if(s.calendars!==undefined&&(!rec(s.calendars)||!own(s.calendars,'common')))throw Error('invalid calendar registry');

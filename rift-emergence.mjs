@@ -154,7 +154,7 @@ function batchFor(s,origin,a){
   b.targets[base+'-leave-town']={location:town,progress:0,travel:{to:landing,cost:2,seconds:20,requires:['walk']}};
   b.targets[base+'-survey-town']={location:town,progress:0,context:{description:'Learn about the settlement, governing council and local steward.',dc:5,cost:0,seconds:12,uses:1,requiresKnowledge:[townFact],successFacts:[rg,councilFact,stewardFact],sharedSurvey:true,siteSurvey:region}};
   b.actors??={};b.actors[steward]={controller:'world',location:town,mana:100,attribute:30,proficiency:3,knowledge:[rg,townFact,councilFact,stewardFact],living:ordinaryHuman(x.steward),agency:{personality:{ambition:35+digest[13]%31,diligence:65,caution:60,compassion:55,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:e.opensAt}}};
-  b.lifecycles??={};b.lifecycles[steward]={ageSeconds:30*365*86400};
+  b.lifecycles??={};b.lifecycles[steward]={ageSeconds:30*365*86400,generatedBirthday:true};
 
   b.accounts=[council,steward];
   b.organisations={[council]:{entryRole:'resident',open:false,entryFact:councilFact,roles:{resident:{title:'Resident',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{[steward]:{role:'steward'}},objectives:{}}};
@@ -221,7 +221,7 @@ function batchFor(s,origin,a){
     // permanent personal reserve. His independent recurring sale can
     // execute only when the existing market has funds for a real lot.
     if(x.commerce)b.actors[artisan].agency.goals.push({id:'sell-workshop-output',intent:'sell',targetId:base+'-sell-tool',motive:'growth',priority:70,repeat:true,done:false,cooldown:1800});
-    b.lifecycles[artisan]={ageSeconds:39*365*86400};b.accounts.push(artisan);b.stocks[artisan]={};
+    b.lifecycles[artisan]={ageSeconds:39*365*86400,generatedBirthday:true};b.accounts.push(artisan);b.stocks[artisan]={};
     b.backgrounds[artisan]={events:[{fact:bio,ageSeconds:33*365*86400}],careers:{smithing:{fact:bio,record:{cp:14,skills:['forging'],qualifications:[],reputation:10}},[e.mineralAppraisal.profession]:{fact:bio,record:{cp:7,skills:[e.mineralAppraisal.skill],qualifications:[],reputation:5}}},proofs:[]};
     b.targets[base+'-greet-artisan']={location:town,progress:0,social:{npc:artisan,kind:'greet',seconds:10}};
    }
@@ -266,7 +266,7 @@ function batchFor(s,origin,a){
    const cf=add(creature,'creature',grazer+' of '+name,'An independent individual of the local grazing population.');
    if(!ruinResident){add(refuge,'wilderness',name+' Grazing Refuge','A protected native feeding and resting site.');b.worldScopes[region].locations.push(refuge);}
    b.actors??={};Object.assign(b.actors,{[creature]:{controller:'world',location:range,mana:80,attribute:18,proficiency:3,knowledge:[pf,gf,cf],living:{...ordinaryHuman(grazer+' of '+name),origin:'wildlife',health:{hp:60,maxHp:60,injuries:[]}},wildlife:{species:animal,region,anatomy:['head','torso','legs','horns'],aggressive:false},agency:{personality:{ambition:15,diligence:65,caution:80,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:e.opensAt}}}});
-   b.lifecycles??={};b.lifecycles[creature]={ageSeconds:3*365*86400};
+   b.lifecycles??={};b.lifecycles[creature]={ageSeconds:3*365*86400,generatedBirthday:true};
    installWildlifeInstinct(b,creature,base+'-instinct',range,refuge,(from,to,seconds)=>({location:from,progress:0,travel:{to,cost:0,seconds,requires:['walk']}}),{mealInterval:43200,mealSize:1,feedCost:1,feedSeconds:300,retreatBelow:40,returnAbove:80,warningSeconds:60,restHp:15,restSeconds:1200,travelSeconds:90,feedDescription:'Browse available native producers in the sheltered refuge.'});
    // One actual carcass recovery, tied to the killer's resolved fatal strike.
    b.items[trophy]={name:grazer+' hide',kind:'material',material:{grade:2,rarity:'uncommon',purity:75,condition:100,origin:landing,properties:{hardness:18,resonance:25},traits:['native hide'],form:'hide'}};
