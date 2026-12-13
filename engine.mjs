@@ -133,7 +133,7 @@ import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailabl
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
-import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,consumableProfile,contextualConsumption,contextualReading} from './field-items.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
@@ -5513,15 +5513,18 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // avoid wasting a dose, and let normal personality/goal ranking decide.
  if(!tactical&&!strategic&&!held&&!a.wildlife){
   const h=a.living.health,missingHp=h.maxHp-h.hp,missingStamina=Number.isSafeInteger(h.stamina)?h.maxStamina-h.stamina:0;
-  if(h.hp>0&&(missingHp>0||missingStamina>0))for(const [item,n] of Object.entries(s.goods?.stocks?.[q.actorId]??{})){
+  if(h.hp>0&&(missingHp>0||missingStamina>0||h.injuries.length))for(const [item,n] of Object.entries(s.goods?.stocks?.[q.actorId]??{})){
    if(n<=(a.agency.livelihood?.stock?.[item]??0))continue;
-   const p=consumableProfile(s,item);if(!p)continue;
-   const food=p.kind==='eat',gain=food?p.stamina:p.hp,missing=food?missingStamina:missingHp,maximum=food?h.maxStamina:h.maxHp;
-   if(!gain||missing<gain||missing<Math.ceil(maximum/2))continue;
-   const id=(food?'eat-':'use-')+item,existing=s.targets[id],x=existing?null:contextualConsumption(s,q.actorId,item,p.kind),t=existing??x?.target;
-   if(!t?.portableItem||t.healthCare?.stockBacked!==true||t.healthCare.kind!==p.kind||(t.healthCare.food?.item??t.healthCare.medicine?.item)!==item||a.agency.goals.some(g=>!g.done&&g.targetId===id&&g.intent===p.kind))continue;
+   const kind=s.goods.items[item]?.kind,intent=kind==='food'?'eat':kind==='medicine'?'treat':null;if(!intent)continue;
+   const id=(intent==='eat'?'eat-':'use-')+item,existing=s.targets[id],x=existing?null:contextualConsumption(s,q.actorId,item,intent),t=existing??x?.target,c=t?.healthCare;
+   // Established remedies and individual crafted doses are just as real
+   // as contextual stock-backed care. Preserve their authored use limits.
+   if(!t?.portableItem||!c?.uses||c.kind!==intent||(c.food?.item??c.medicine?.item)!==item||a.agency.goals.some(g=>!g.done&&g.targetId===id&&g.intent===intent))continue;
+   const food=intent==='eat',gain=food?c.food.stamina:c.hp,missing=food?missingStamina:missingHp,maximum=food?h.maxStamina:h.maxHp;
+   const matchingInjury=c.remedy&&fieldRemedy(c,h);
+   if(c.remedy&&!matchingInjury||!matchingInjury&&(!gain||missing<gain||missing<Math.ceil(maximum/2)))continue;
    if(x)growth.targets[id]=x.target;
-   growth.choices.push({id,source:'rehabilitation',targetId:id,intent:p.kind,motive:'survival',priority:Math.floor(35*missing/maximum),repeat:true,done:false});
+   growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
  }
  const goals=[...rankedGoals(s,q.actorId,awareness),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(!tactical&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
