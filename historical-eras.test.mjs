@@ -47,6 +47,15 @@ test('native practice and creature environments reflect distinct historical cond
  applyEraDefinitions({targets},era);
  for(const k of ['martial','dimensional','transmutation','covenant'])assert.equal(targets[k][k].seconds,60);
  assert.equal(targets.mysticism.mysticism.seconds,300);
+ // Fast spirit recovery exercises must retain the Covenant minimum even
+ // when abundant spiritual conditions shorten ordinary training.
+ const fast={targets:{resonate:{covenant:{kind:'resonate',seconds:8,amount:4}},regulate:{covenant:{kind:'regulate',seconds:8,amount:4}},small:{covenant:{kind:'regulate',seconds:10,amount:1}}}};
+ applyEraDefinitions(fast,era);
+ assert.equal(fast.targets.resonate.covenant.seconds,8);
+ assert.equal(fast.targets.regulate.covenant.seconds,8);
+ assert.equal(fast.targets.small.covenant.seconds,2);
+ assert.equal(fast.targets.resonate.covenant.amount,4);
+
  const divine=chooseHistoricalEra(9,'divine');applyEraDefinitions({targets},divine);
  assert.equal(targets.godhood.godhood.seconds,60);
  const b={biospheres:{r:{capacity:100,populations:{plant:50,pred:4,grazer:10}}},wildSpecies:{plant:{family:'plant'},pred:{family:'canid'},grazer:{family:'stag'}},entities:{},organisations:{},targets:{road:{travel:{seconds:300}}}};
