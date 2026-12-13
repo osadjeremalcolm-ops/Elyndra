@@ -4,6 +4,7 @@ import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted
 import {itemFunctionValue,ordinaryIntegrity} from './item-functions.mjs';
 import {validStorageTarget} from './storage-items.mjs';
 import {validLanguageRequirement} from './professions.mjs';
+import {legacyManuscript} from './legacy-item-content.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 export const fieldMedicines={
@@ -77,7 +78,7 @@ export function validateOrdinaryManuscript(s,item){
  if(item.creationRecord||item.material||!['book','manuscript','manual'].includes(item.kind)||!only(b,['facts','requiresKnowledge','seconds','language'])||!facts(b.facts)||!b.facts.length||!facts(b.requiresKnowledge)||b.facts.some(k=>b.requiresKnowledge.includes(k))||!Number.isSafeInteger(b.seconds)||b.seconds<1||b.seconds>86400||b.language!==undefined&&!validLanguageRequirement(s,b.language))throw Error('invalid ordinary manuscript');
 }
 export function readableManuscript(s,key){
- const item=s.goods?.items?.[key];return item?.creationRecord?craftedManuscript(s,key):item?.manuscript??null;
+ const item=s.goods?.items?.[key];return item?.creationRecord?craftedManuscript(s,key):item?.manuscript??legacyManuscript(s,key);
 }
 export function contextualReading(s,a,key){
  const actor=s.actors[a],b=readableManuscript(s,key),targetId='read-'+key;

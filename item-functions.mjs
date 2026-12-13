@@ -1,3 +1,4 @@
+import {legacyFrontierProperties} from './legacy-item-content.mjs';
 // Realised item properties: crafted quality and material condition remain
 // authoritative. Ordinary manufactured goods can declare capabilities too.
 // Exact legacy catalogue identity, not arbitrary name parsing. Explicit
@@ -21,7 +22,7 @@ const legacyCatalogue={
 };
 export function functionalProperties(item,id){
  const x=Object.hasOwn(legacyCatalogue,id)?legacyCatalogue[id]:null;
- return item?.creationRecord?.properties??item?.functionalProperties??item?.material?.properties??(x&&item?.name===x[0]&&item.kind===x[1]?x[2]:{});
+ return item?.creationRecord?.properties??item?.functionalProperties??item?.material?.properties??(x&&item?.name===x[0]&&item.kind===x[1]?x[2]:legacyFrontierProperties(item,id)??{});
 }
 export function itemFunctionValue(item,property,id){
  const props=functionalProperties(item,id),raw=Object.hasOwn(props,property)?props[property]:0;
