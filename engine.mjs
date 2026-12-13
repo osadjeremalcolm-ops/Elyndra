@@ -4020,6 +4020,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
 // actions and once at publication. Never expose this path through a gateway.
 export function resolveGenesisDefinition(s,q,principal){
  if(!record(q)||!validId(q.requestId)||!['gm-register','gm-reveal'].includes(q.intent)||!gmAuthorized(s,principal))throw Error('invalid genesis definition');
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  const out=resolveGM(s,q,principal,reason=>{throw Error('genesis definition: '+reason);},true,true);
  if(out.result.status!=='committed')throw Error('genesis definition rejected');
  return out;

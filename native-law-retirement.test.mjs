@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld,prepareStartingWorld} from './starting-world.mjs';
-import {currentFixture,currentRulesReason,resolve,resolveCurrent,validate} from './engine.mjs';
+import {currentFixture,currentRulesReason,resolve,resolveCurrent,resolveGenesisDefinition,validate} from './engine.mjs';
 import {runGmBatch} from './gm-turn.mjs';
 import {prepare} from './bridge.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
+import {currentArcaneSetup,liveArcaneSetup} from './arcane-test-fixture.mjs';
+import {decode,decodeCurrent} from './cloud-adapter.mjs';
+import {lockedGameplayOperation,inspectProgression} from './gameplay.mjs';
 
 const removeProgression={
  martialLaws:l=>delete l.mc01.refinementMinima,
@@ -62,4 +65,28 @@ test('legacy definitions remain usable only in isolated low-level compatibility 
  const b=runGmBatch(s,{campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'gm',action:q}]});assert.equal(b.state,s);assert.equal(b.result.steps[0].reason,'legacy-native-law');
  assert.equal(resolveCurrent(old.state,{...q,requestId:'another',expectedRevision:old.state.revision},'gm').result.reason,'legacy-native-law');
  assert.equal(JSON.stringify(s),before);
+});
+
+test('a real retired aptitude distribution cannot enter current gameplay or genesis',()=>{
+ const historical=currentArcaneSetup('B',{focus:'circulation'}),live=liveArcaneSetup('B',{focus:'circulation'});
+ validate(historical);validate(live);
+ const oldPotential=historical.actors.a.living.development.potential,newPotential=live.actors.a.living.development.potential;
+ const oldText=JSON.stringify(historical);
+ assert.notDeepEqual(oldPotential,newPotential);
+ assert.deepEqual(decode(oldText,historical.campaignId),historical);
+ assert.throws(()=>decodeCurrent(oldText,historical.campaignId),/legacy-native-law/);
+ const snapshot={text:oldText,revision:String(historical.revision)};
+ assert.throws(()=>inspectProgression(snapshot,historical.campaignId,'player','a'),/legacy-native-law/);
+ const request={requestId:'retired-ignite',campaignId:historical.campaignId,expectedRevision:historical.revision,rulesVersion:historical.rulesVersion,actorId:'a',intent:'cultivate-arcane',targetId:'ignite'};
+ const refused=lockedGameplayOperation(historical,request,'player',{worldTurns:0});
+ assert.equal(refused.state,historical);assert.equal(refused.result.reason,'legacy-native-law');
+ const gmRequest={requestId:'retired-genesis',campaignId:historical.campaignId,expectedRevision:historical.revision,rulesVersion:historical.rulesVersion,intent:'gm-register',inputs:{}};
+ assert.throws(()=>resolveGenesisDefinition(historical,gmRequest,'gm'),/legacy-native-law/);
+ assert.equal(JSON.stringify(historical),oldText);
+ // A current law marker is not permission to import an old grade vector.
+ const mixed=structuredClone(live);mixed.actors.a.living.development.potential=structuredClone(oldPotential);
+ assert.throws(()=>validate(mixed),/invalid correlated arcane aptitude/);
+ const accepted=resolveCurrent(live,{...request,expectedRevision:live.revision},'player');
+ assert.equal(accepted.result.status,'committed');assert.equal(accepted.result.success,true);
+ assert.deepEqual(accepted.state.actors.a.living.development.potential,newPotential);
 });
