@@ -1083,6 +1083,28 @@ test('copper genesis separates ordinary purchasing power from institutional capi
  assert.equal(view(s,'a','player').journeyOptions[0].available,true);const r=act('move','highmere-survey-out');assert.equal(r.movement.journey.sheltered,true);assert.equal(s.actors.a.location,'highmere-survey-camp');assert.equal(s.goods.stocks.a['trail-rations'],undefined);assert.equal(view(s,'a','player').journeyOptions[0].available,false);validate(s);
  });
 
+test('durable expedition shelter protects once, wears exactly once and leaves later exposed travel possible',()=>{
+ let s=start();const shelter='test-durable-shelter';
+ s.goods.items[shelter]={name:'Worn expedition shelter',kind:'tool',functionalProperties:{'mass-kg':4,'durability-max':1,'durability-wear':1}};
+ Object.assign(s.goods.stocks.a,{[shelter]:1,'trail-rations':4,'drinking-water':4});
+ for(const id of ['highmere-survey-out','highmere-survey-back']){
+  const travel=s.targets[id].travel;travel.journey.shelter=shelter;travel.seconds=60;delete travel.journey.weather;
+ }
+ validate(s);
+ const act=(intent,targetId)=>{const q=req(s,intent,targetId),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return {q,result:r.result};};
+ act('move','road-valedorn-ruin');act('attempt','notice-highmere-survey-route');
+ const out=act('move','highmere-survey-out'),protectedJourney=out.result.movement.journey;
+ assert.equal(protectedJourney.sheltered,true);assert.equal(protectedJourney.shelterProtection,6);
+ assert.equal(protectedJourney.shelterIntegrity.remaining,0);assert.equal(protectedJourney.shelterIntegrity.wear,1);
+ assert.equal(s.goods.wear[shelter],1);assert.equal(s.goods.stocks.a[shelter],1);
+ assert.deepEqual(resolve(s,out.q,'player').result,out.result);
+ assert.equal(view(s,'a','player').journeyOptions.find(x=>x.targetId==='highmere-survey-back').sheltered,false);
+ const back=act('move','highmere-survey-back').result.movement.journey;
+ assert.equal(back.sheltered,false);assert.equal(back.health.hpDelta,-6);assert.equal(back.shelterIntegrity,undefined);
+ assert.equal(s.goods.wear[shelter],1);assert.equal(s.goods.stocks.a[shelter],1);
+ assert.equal(s.goods.stocks.a['trail-rations'],undefined);assert.equal(s.goods.stocks.a['drinking-water'],undefined);validate(s);
+});
+
 test('DA-11 a term may contain separately earned and independently published subject examinations',async()=>{
  const {academicGoals}=await import('./academy-assessments.mjs');
  let s=start('asteria'),a='asteria-student-3';
