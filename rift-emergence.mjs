@@ -158,7 +158,7 @@ function batchFor(s,origin,a){
 
   b.accounts=[council,steward];
   b.organisations={[council]:{entryRole:'resident',open:false,entryFact:councilFact,roles:{resident:{title:'Resident',rank:0,permissions:[]},steward:{title:'Steward',rank:1,permissions:['appoint','treasury']}},members:{[steward]:{role:'steward'}},objectives:{}}};
-  b.items[food]={name:x.name+' grain',kind:'food'};
+  b.items[food]={name:x.name+' grain',kind:'food',functionalProperties:{'mass-kg':1}};
   const need=Math.ceil(x.population/10),marketStock=6+digest[14]%7;
   b.stocks[town]={[food]:need*3};b.stocks[council]={[food]:marketStock};b.stocks[steward]={};
   b.civilianSettlements={[town]:{name:x.name,location:town,founder:council,food,population:x.population,storage:need*30,productivity:x.productivity,governance:true}};
@@ -242,7 +242,7 @@ function batchFor(s,origin,a){
   // Real cohort ecology: producer and grazer compete for finite capacity;
   // shortage and starvation use the existing daily pressure law.
   b.biospheres[region]={capacity:100,populations:{[plant]:40+digest[5]%11,[animal]:8+digest[6]%5},reproduction:{[plant]:3,[animal]:1},diet:{[animal]:{prey:plant,daily:2}},pressure:{cohorts:{[animal]:4},starveAfter:3,loss:2,migration:[]}};
-  b.items[food]={name:producer+' provisions',kind:'food'};
+  b.items[food]={name:producer+' provisions',kind:'food',functionalProperties:{'mass-kg':1,'food-stamina':5,'consume-seconds':120}};
   b.targets[base+'-survey-site'].context.successFacts.push(pf,gf,sf);
   b.targets[base+'-survey-site'].physical.onSuccess.damage=exposure;
   b.targets[base+'-survey-site'].physical.onFailure.damage=exposure+4;

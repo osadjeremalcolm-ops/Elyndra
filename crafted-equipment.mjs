@@ -1,6 +1,6 @@
 import {facilityOwner} from './facility-title.mjs';
 import {embodiedCapability} from './native-durability.mjs';
-import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots} from './item-functions.mjs';
+import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots,functionalProperties} from './item-functions.mjs';
 // Equipment is a reference to an actual individually manufactured stock item.
 // No new item, power reserve or damage/health owner is introduced.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -22,7 +22,8 @@ export function validEquipmentDesign(s,d,kind){
 // rewrite or inference from arbitrary item names is required.
 export function itemMass(item,id){
  if(item?.massKg!==undefined)return item.massKg;
- const derived=itemFunctionValue(item,'mass-kg',id);if(derived>0)return derived;
+ // Mass is a physical quantity, not a material capability discounted by purity.
+ const derived=functionalProperties(item,id)['mass-kg'];if(Number.isSafeInteger(derived)&&derived>0)return derived;
  if(item?.kind==='tool'&&id==='oxbell-wristweights'&&item.name==='Pair of cloth wrist weights (1 kg each)')return 2;
  if(item?.kind==='tool'&&id==='oxbell-handweights'&&item.name==='Pair of iron handweights (2 kg each)')return 4;
 }
