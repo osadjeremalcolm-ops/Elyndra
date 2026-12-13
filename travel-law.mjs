@@ -65,9 +65,9 @@ function journeyQuote(s,a,t){
  const sheltered=!j.shelter||(stock[j.shelter]??0)>0&&ordinaryIntegrity(s,j.shelter)?.remaining!==0,weather=journeyWeather(s,t);
  const scaled=(BigInt(t.travel.seconds)*BigInt(weather?.durationPercent??100)+99n)/100n;
  const seconds=scaled<=BigInt(Number.MAX_SAFE_INTEGER)?Number(scaled):null;
- const rawExposure=j.shelter&&sheltered?0:(j.exposure??0)+(weather?.extraExposure??0),{remaining:exposure,protection}=wearableExposureProtection(s,id,rawExposure);
+ const potentialExposure=(j.exposure??0)+(weather?.extraExposure??0),rawExposure=j.shelter&&sheltered?0:potentialExposure,{remaining:exposure,protection}=wearableExposureProtection(s,id,rawExposure);
  const fatigue=Number.isSafeInteger(a.living?.health.stamina)?j.fatigue??0:0;
- return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(j.shelter?{shelter:j.shelter,sheltered}:{}),...(weather?{weather}:{})};
+ return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(j.shelter?{shelter:j.shelter,sheltered,...(sheltered&&ordinaryIntegrity(s,j.shelter)?{shelterProtection:potentialExposure}:{})}:{}),...(weather?{weather}:{})};
 }
 export function journeyOptions(s,actorId,ready){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
@@ -82,7 +82,8 @@ export function applyJourney(s,actorId,journey){
  const supplies=applyRecipeBatch(s,actorId,{success:delta},true);
  const health=journey.exposure?applyPhysical(s.actors[actorId],{onSuccess:{damage:journey.exposure}},true):null;
  const protection=journey.clothingProtection?.map(x=>({...x,...(spendOrdinaryUse(s,x.item)??{})}));
- return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(health?{health}:{})};
+ const shelterIntegrity=journey.shelterProtection?spendOrdinaryUse(s,journey.shelter):null;
+ return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{}),...(health?{health}:{})};
 }
 export function prepareTravel(a,t,s,{provisionPreview=false}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};
