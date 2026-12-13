@@ -16,16 +16,16 @@ const use={location:'grove',progress:0,context:{actorId:a,seconds:4,cost:2,dc:1,
 const m=(s,x=a)=>s.covenant[x],v=(s,x=a)=>covenantView(s,x).covenant,plan=(s,x,who=a)=>prepareCovenant(s,{actorId:who},x);
 function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const before=s.embodiedAscension?structuredClone(s):null;const r=applyCovenant(s,q,p,success);if(before){growEmbodiedHealth(before,s,who);growEndurance(before,s,who);}validateCovenant(s);return r;}
 function refill(s,who=a){while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);while(m(s,who).cru<v(s,who).resonance.capacity)act(s,t('resonate',{amount:4}),who);while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);}
-function open(s,k){refill(s);act(s,t('open-position',{subject:k}));}
-function learn(s,k){refill(s);act(s,t('study',{subject:k,effort:6}));}
+function open(s,k){if(s.covenantLaws.cv.groupedAptitude&&m(s).open.includes(k))return;refill(s);act(s,t('open-position',{subject:k}));}
+function learn(s,k){const required=s.covenantLaws.cv.studyRequirements?.[k];if(!required){refill(s);act(s,t('study',{subject:k,effort:6}));return;}while((m(s).study[k]??0)<required){refill(s);act(s,t('study',{subject:k,effort:6}));}}
 function perception(s){act(s,p('perceive-spirit',b));act(s,p('perceive-spirit',b),b);return s;}
 function communionReady(s){perception(s);for(let j=1;j<=8;j++)open(s,'facet-'+j);learn(s,'communication');refill(s);return s;}
 function commune(s){act(s,t('offer-communion',{subject:a,fact:'fact-song'}),b);act(s,p('receive-communion',b));return s;}
-function attuneReady(s){commune(communionReady(s));for(let j=1;j<=8;j++)open(s,'axis-'+j);for(const j of [1,2,3,4,5,6,7,8,13])open(s,'channel-'+j);learn(s,'resonance');refill(s);return s;}
-function bindingReady(s){attuneReady(s);act(s,p('attune-spirit',b));for(const j of [1,2,3,4,5,6,7,8,13])open(s,'node-'+j);open(s,'chamber-1');learn(s,'reciprocity');refill(s);refill(s,b);return s;}
+function attuneReady(s){commune(communionReady(s));for(let j=1;j<=8;j++)open(s,'axis-'+j);for(const j of (s.covenantLaws.cv.groupedAptitude?Array.from({length:13},(_,i)=>i+1):[1,2,3,4,5,6,7,8,13]))open(s,'channel-'+j);learn(s,'resonance');refill(s);return s;}
+function bindingReady(s){attuneReady(s);act(s,p('attune-spirit',b));for(const j of (s.covenantLaws.cv.groupedAptitude?Array.from({length:13},(_,i)=>i+1):[1,2,3,4,5,6,7,8,13]))open(s,'node-'+j);open(s,'chamber-1');learn(s,'reciprocity');refill(s);refill(s,b);return s;}
 function accepted(s){act(s,p('offer-pact'));act(s,p('accept-pact'),b);return s;}
 function seal(s){accepted(s);act(s,p('seal-pact'));return s;}
-function harmonyReady(s){seal(bindingReady(s));act(s,p('withdraw-pact'));for(let j=1;j<=8;j++)open(s,'link-'+j);learn(s,'harmony');refill(s);refill(s,b);return s;}
+function harmonyReady(s){seal(bindingReady(s));act(s,p('withdraw-pact'));if(s.covenantLaws.cv.groupedAptitude){for(let j=1;j<=24;j++)open(s,'channel-'+j);for(let j=1;j<=24;j++)open(s,'node-'+j);}for(let j=1;j<=(s.covenantLaws.cv.groupedAptitude?24:8);j++)open(s,'link-'+j);learn(s,'harmony');refill(s);refill(s,b);return s;}
 // Prepare harmony anatomy while first pact is withdrawn; second independent pact proves shared practice.
 function completed(s){harmonyReady(s);act(s,p('offer-pact','pact2'));act(s,p('accept-pact','pact2'),b);act(s,p('seal-pact','pact2'));act(s,p('contribute-resonance','pact2'),b);act(s,p('contribute-resonance','pact2'));return s;}
 const use2={...use,covenantUse:{law:'cv',pact:'pact2'}};
@@ -99,7 +99,7 @@ test('G01 earned remote Covenant projection drafts an exact separately funded sp
  const {currentFixture,resolve,validate,inspectCombatComposition}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
- const native=setup('F',true,3600,true);harmonyReady(native);
+ const native=setup('SS',true,3600,true,true);harmonyReady(native);
  const s0=native,openOnce=k=>{if(!m(s0).open.includes(k))open(s0,k);};
  for(let j=1;j<=36;j++){openOnce('channel-'+j);openOnce('node-'+j);openOnce('link-'+j);}for(let j=9;j<=12;j++)openOnce('facet-'+j);
  refill(s0);refill(s0,b);act(s0,p('offer-pact','pact2'));act(s0,p('accept-pact','pact2'),b);act(s0,p('seal-pact','pact2'));act(s0,p('contribute-resonance','pact2'),b);act(s0,p('contribute-resonance','pact2'));act(s0,use2);for(let j=2;j<=5;j++)openOnce('chamber-'+j);learn(s0,'specificity');refill(s0);refill(s0,b);

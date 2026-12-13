@@ -1,3 +1,6 @@
+import {heritageFoundation} from './starting-world-heritage.mjs';
+import {spellPracticeRequired} from './arcane.mjs';
+import {patternPracticeRequired} from './runic-refinement.mjs';
 import {moneyText} from './currency.mjs';
 import {test} from 'node:test';
 import {actionWindows} from './system-windows.mjs';
@@ -551,14 +554,14 @@ import {candidateRunicLaw} from './runic.mjs';
 import {withRunicIdentity} from './runic-identity.mjs';
 import {withRunicRefinement} from './runic-refinement.mjs';
 test('native inscription consumes a genuinely refined lot and retains native law, mastery, provenance and paid activation',()=>{
- let s=processFixture(95,true);s.goods.items.raw.material.traits.push('runic-family-thermal');
+ let s=processFixture(95,true);s.actors.a.mana=10000;s.goods.items.raw.material.traits.push('runic-family-thermal');
  const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;const lot=refined.result.inventory.creation.item,n=s.goods.stocks.a[lot];
- const baseLaw=withRunicIdentity(candidateRunicLaw(2));baseLaw.materials={plate:{tolerance:20,durability:20,families:['thermal']}};const law=withRunicRefinement(baseLaw);
- const rune=(kind,subject)=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:2,dc:1}});
+ const baseLaw=withRunicIdentity(candidateRunicLaw(2));baseLaw.materials={plate:{tolerance:20,durability:20,families:['thermal']}};const law=withRunicRefinement(baseLaw),actual=heritageFoundation({progressionDifficulty:'high'}).runicLaws['foundation-runic'];law.groupedAptitude=true;law.mastery=actual.mastery;for(const [id,g] of Object.entries(law.glyphs))g.study=actual.glyphs[id].study;
+ const rune=(kind,subject)=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:['study-glyph','practice-pattern'].includes(kind)?240:2,dc:1,...(['study-glyph','practice-pattern'].includes(kind)?{effort:8}:{})}});
  const use={location:'yard',progress:0,context:{actorId:'a',description:'Prove the inscription',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},runicUse:{site:'refinedRune',application:'warm'}};
  const o=author(s,{entities:{refinedRune:{kind:'object',name:'Refined inscription',summary:'An inscription',links:[]}},items:{plate:{name:'Standard plate',kind:'material'}},runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warmth',glyphs:['thermal-warm'],material:'plate'}},runicSites:{refinedRune:{location:'yard',pattern:'warm',components:{substrate:{item:lot,unit:'gram',quantity:20,properties:{tolerance:'hardness',durability:'spatial'}}}}},runicEnroll:{a:{law:'ra',talent:'F',focus:'glyph-comprehension'}},targets:{studyWarm:rune('study-glyph','thermal-warm'),draftWarm:rune('draft-pattern','warm'),practiceWarm:rune('practice-pattern','warm'),inscribeWarm:rune('inscribe','refinedRune'),useWarm:use,orderWarm:rune('advance-order',1)}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
- reject(s,'cultivate-runic','inscribeWarm','runic-capability');while((s.runic.a.study['thermal-warm']??0)<law.glyphs['thermal-warm'].study)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');while(s.runic.a.patterns.warm<law.mastery)s=step(s,'cultivate-runic','practiceWarm');
+ reject(s,'cultivate-runic','inscribeWarm','runic-capability');while((s.runic.a.study['thermal-warm']??0)<law.glyphs['thermal-warm'].study)s=step(s,'cultivate-runic','studyWarm');s=step(s,'cultivate-runic','draftWarm');while(s.runic.a.patterns.warm<patternPracticeRequired(law,s.runicPatterns.warm))s=step(s,'cultivate-runic','practiceWarm');
  const empty=structuredClone(s);empty.goods.stocks.a[lot]=19;reject(empty,'cultivate-runic','inscribeWarm','materials-or-tools');
  const invalid=structuredClone(s);invalid.runicSites.refinedRune.components.substrate.properties.durability='missing';assert.throws(()=>validate(invalid),/invalid runic site/);
  const q=req(s,'cultivate-runic','inscribeWarm'),made=resolve(s,q,'player');assert.equal(made.result.success,true);s=made.state;validate(s);assert.equal(s.goods.stocks.a[lot],n-20);assert.deepEqual(s.runicArtifacts.refinedRune.components,{[lot]:20});assert.equal(s.runicArtifacts.refinedRune.integrity,law.materials.plate.durability);assert.equal(s.runicArtifacts.refinedRune.proven,false);
@@ -579,10 +582,12 @@ test('native inscription consumes a genuinely refined lot and retains native law
  // The same actual inscription and independently learned spell can now
  // converge in one manufacturing operation without duplicate resources.
  s=done.state;const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
- registerArcane(s,{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ registerArcane(s,{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
- train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});
- for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ train('ignite');const al=s.arcaneLaws.ac;
+ const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};
+ for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<al.principles[subject].study){fund();train('study-principle',{subject,effort:8});}
+ fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(al,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();
  delete s.targets.train;
  const combined=author(s,{recipes:{combined:{inputs:{[lot]:5},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}]}}},targets:{bothForge:target('craft',{recipe:'combined',cost:2,seconds:2,dc:10})}});
  assert.equal(combined.result.status,'committed',JSON.stringify(combined.result));s=combined.state;
@@ -709,7 +714,7 @@ test('proven cooling inscription can support manufacturing without a hardcoded t
 });
 
 test('cross-discipline manufacture consumes a real independently refined component and requires an earned native spell',()=>{
- let s=processFixture(95,true);
+ let s=processFixture(95,true);s.actors.a.mana=10000;
  const self=act(s,'craft','refineOre');assert.equal(self.result.success,true);s=self.state;const ownLot=self.result.inventory.creation.item;
  s.actors.b={...structuredClone(s.actors.a),controller:'refiner',living:ordinaryHuman('Independent metallurgist'),knowledge:[],career:{}};
  s.goods.stocks.b={};s.economy.balances.b=10;s.economy.balances.a=20;
@@ -718,13 +723,15 @@ test('cross-discipline manufacture consumes a real independently refined compone
  const other=(state,intent,targetId)=>{const r=act(state,intent,targetId,'b','refiner');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);return r;};
  s=other(s,'gather','rawOre').state;s=other(s,'buy','hammer').state;const made=other(s,'craft','specialRefine');s=made.state;const lot=made.result.inventory.creation.item;
  const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
- registerArcane(s,{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ registerArcane(s,{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
  const o=author(s,{recipes:{converged:{inputs:{[ownLot]:20},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:80,properties:{hardness:[ownLot],spatial:[ownLot]},alternatives:{[ownLot]:{form:'ingot'}},contributors:{[ownLot]:{design:'independentRefine',minimumQuality:80}},native:[{system:'arcane',subject:'flame',minimum:0,application:'heat'}]}}},targets:{converge:target('craft',{recipe:'converged',dc:10,cost:2}),sellComponent:target('sell',{item:lot,vendor:'shop',quantity:40,price:2}),buyComponent:target('buy',{item:lot,vendor:'shop',quantity:40,price:3})}});
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
  reject(s,'craft','converge','creation-native-capability');
  const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
- train('ignite');for(const subject of spell.components)train('study-principle',{subject,effort:100});
- for(const kind of ['weave-spell','practice-spell','prove-spell'])train(kind,{subject:'flame',...(kind==='practice-spell'?{effort:100}:{})});
+ train('ignite');const al=s.arcaneLaws.ac;
+ const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};
+ for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<al.principles[subject].study){fund();train('study-principle',{subject,effort:8});}
+ fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(al,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();
  delete s.targets.train;reject(s,'craft','converge','creation-contributor');
  s=other(s,'sell','sellComponent').state;s=step(s,'buy','buyComponent');
  const q={...req(s,'craft','converge'),inputs:{materials:{[ownLot]:lot}}};
