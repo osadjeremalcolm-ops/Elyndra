@@ -621,9 +621,9 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  // inflating HP. Compare the already available native arts on disposable
  // copies, retaining the chosen first receipt as the real opening.
  let opening,bodyInvestment,bodyArt,bodyPaid=0;
- for(const art of ['primordial','worldborne','heavenly','soul','sovereignty']){
+ for(const [art,application] of [['primordial','primordial'],['worldborne','worldborne'],['heavenly','heavenly'],['soul','soul'],['sovereignty','sovereignty'],['external','projection']]){
   for(const investment of [1,2]){
-   const trial=structuredClone(s);trial.targets.bodyStrike.martialUse={law:'mc',technique:art,application:art};trial.targets.bodyStrike.combat.investment=investment;
+   const trial=structuredClone(s);trial.targets.bodyStrike.martialUse={law:'mc',technique:art,application};if(investment>1)trial.targets.bodyStrike.combat.investment=investment;else delete trial.targets.bodyStrike.combat.investment;
    const hit=act(trial,'bodyStrike','attempt');
    if(hit.result.status!=='committed'||!hit.result.success||!(hit.result.combat.damage>0)||hit.result.combat.damage*2>=trial.actors.b.living.health.hp)continue;
    opening=hit;encounter=trial;bodyInvestment=investment;bodyArt=art;break;
@@ -975,10 +975,11 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s.actors.b.combatCoordinates.x=12;assert.equal(cast(s,{application:'projection'}).ready,false);const mature=hitWith(s,'intent');assert.equal(record(mature.state).remaining,994);assert.equal(mature.result.techniqueUse.personalManifestation.application,'intent');
  // An independent practitioner can choose activation in response to an actual
  // threat, rather than having a manifestation raised every routine turn.
- let npc=step(expire(mature.state),'fill');npc.actors.a.agency={combatTactics:true,personality:{ambition:100,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'};
+ // Branch before the final mature intent strike: the struck rival may be incapacitated.
+ let npc=step(expire(structuredClone(s)),'fill');npc.actors.a.agency={combatTactics:true,personality:{ambition:100,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'};
  const {reactiveCombatGoals}=await import('./npc-combat.mjs');assert.deepEqual(reactiveCombatGoals(npc,'a'),[]);
  npc.actors.b.combatCoordinates.x=1;npc.actors.b.attribute=10000;const peerHealth=npc.actors.b.living.health;peerHealth.maxStamina??=100;peerHealth.stamina=peerHealth.maxStamina;
- const registered=gm(npc,{targets:{'blade-npc-threat':{location:'yard',progress:0,context:{actorId:'b',description:'Observed hostile blow',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:30,damageKind:'kinetic'}}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));npc=registered.state;
+ const registered=gm(npc,{targets:{'blade-npc-threat':{location:'yard',progress:0,context:{actorId:'b',description:'Observed hostile blow',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:intrinsicDurability(npc,'a').kinetic+1,damageKind:'kinetic',forceCap:1}}}});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));npc=registered.state;
  const threat=resolve(npc,{...q(npc,'blade-npc-threat','attempt'),actorId:'b'},'defender');assert.equal(threat.result.status,'committed',JSON.stringify(threat.result));assert.equal(threat.result.success,true,JSON.stringify(threat.result));npc=threat.state;npc.actors.b.attribute=10;npc.actors.b.combatCoordinates.x=12;validate(npc);
  const chosen=resolve(npc,q(npc,'a','npc-turn'),'player');assert.equal(chosen.result.status,'committed',JSON.stringify(chosen.result));assert.equal(chosen.result.cultivation?.kind,'raise-personal-blades',JSON.stringify(chosen.result));assert.equal(record(chosen.state).remaining,1000);assert.equal(chosen.result.cultivation.vitalDelta,-160);validate(chosen.state);
  // A GM can portray a world-owned practitioner devising their own expression,

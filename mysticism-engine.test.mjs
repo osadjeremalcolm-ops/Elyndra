@@ -184,12 +184,28 @@ test('G01 earned sacred domain can deliver paid local combat independently of ma
  const {inspectCombatComposition}=await import('./engine.mjs');
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  let s=ready('apex','live');s.economy.balances.church=100;
- const charge=()=>{const v=view(s,'a','player').mysticism,need=Math.min(v.charge.capacity,Math.max(18,(v.breakthroughCharge?.minimum??0)+18));while(s.mysticism.a.charge<need)s=step(s,'prepare');};
- const permit=target=>{s=studyLiturgy(s);charge();s=step(s,target);s=turn(s);};
- const rite=(petition,target)=>{charge();permit(petition);s=step(s,target);};
- rite('petitionBless','bless');charge();permit('petitionOther');s=step(s,'offer');s=turn(s,'b');
- rite('petitionVessel','vessel');rite('petitionManifest','manifest');permit('petitionLegate');s=commit(player(s,'mission','attempt'));rite('petitionSanctify','sanctify');
- charge();permit('petitionHeal');s=step(s,'offerHeal');assert.equal(player(s,'heal').result.reason,'mysticism-capability');s=turn(s,'b');s=step(s,'heal');rite('petitionDomain','domain');
+ // Miracle and ministry treat separate initially wounded people. A successful
+ // high-rank healing must not be undone to create the next patient.
+ const patient2=structuredClone(s.actors.b);patient2.living=ordinaryHuman('Second injured patient');patient2.living.health.hp=2;
+ patient2.agency.goals=[{id:'acceptService',targetId:'acceptService',intent:'cultivate-mysticism',motive:'aid',priority:50,repeat:true,done:false}];
+ s.actors.patient2=patient2;s.targets.service.mysticism.patient='patient2';s.actors.b.agency.goals=s.actors.b.agency.goals.filter(g=>g.targetId!=='acceptService');validate(s);
+ const charge=()=>{const v=view(s,'a','player').mysticism,need=Math.min(v.charge.capacity,Math.max(18,(v.breakthroughCharge?.minimum??0)+64));while(s.mysticism.a.charge<need)s=step(s,'prepare');};
+ const prepare=()=>{s=studyLiturgy(s);charge();};
+ const permit=target=>{s=step(s,target);s=turn(s);};
+ const use=(target,intent='cultivate-mysticism')=>{const r=player(s,target,intent);assert.equal(r.result.status,'committed',JSON.stringify({target,result:r.result}));assert.equal(r.result.success,true,JSON.stringify({target,result:r.result}));s=r.state;};
+ const rite=(petition,target)=>{prepare();permit(petition);use(target);};
+ // Liturgy takes real time. Renew the independently granted short-lived
+ // manifestations after study, before requesting the next binding rite.
+ const active=key=>{const x=s.mysticism.a[key];return x?.remaining>0&&x.until>s.time;};
+ const renewManifest=()=>{if(active('manifestation')&&s.mysticism.a.manifestation.until-s.time<=30)use('dismiss');if(!active('manifestation')){charge();permit('petitionManifest');use('manifest');}};
+ const renewSanctification=()=>{if(!active('sanctification')){charge();renewManifest();permit('petitionSanctify');use('sanctify');}};
+ const renewDomain=()=>{if(active('domain')&&s.mysticism.a.domain.remaining===1)use('drain','attempt');if(!active('domain')){charge();renewSanctification();permit('petitionDomain');use('domain');}};
+ rite('petitionBless','bless');prepare();permit('petitionOther');use('offer');s=turn(s,'b');
+ rite('petitionVessel','vessel');rite('petitionManifest','manifest');
+ prepare();renewManifest();permit('petitionLegate');use('mission','attempt');
+ prepare();renewManifest();permit('petitionSanctify');use('sanctify');
+ prepare();renewSanctification();permit('petitionHeal');use('offerHeal');assert.equal(player(s,'heal').result.reason,'mysticism-capability');s=turn(s,'b');use('heal');
+ prepare();renewSanctification();permit('petitionDomain');use('domain');
  assert.equal(s.mysticism.a.proofs.length,10);
  s=commit(gm(s,'gm-register',{entities:{rival:{kind:'person',name:'Rival',summary:'Known local opponent',links:[{kind:'actor',id:'b'}]}},facts:{'fact-rival':{entityId:'rival',text:'Known local opponent',kind:'fact',discovery:'narrative'}}}));s=commit(gm(s,'gm-reveal',{actorId:'a',facts:['fact-rival']}));
  s.actors.a.attribute=100;s.actors.b.attribute=10;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
@@ -202,9 +218,10 @@ test('G01 earned sacred domain can deliver paid local combat independently of ma
  ctx.diagnostic(JSON.stringify({one:one.r.combat.offense,two:two.r.combat.offense,damage:one.r.combat.damage,damage2:two.r.combat.damage,uses:s.mysticism.a.domain.remaining,mana:one.r.manaDelta}));
  // Continue the same earned sacred path, not a seeded incarnation. The
  // domain combat branches above did not spend this advancement opening.
- charge();permit('petitionMandate');s=commit(player(s,'mandate','attempt'));
- charge();permit('petitionService');s=step(s,'offerService');s=turn(s,'b');s=turn(s,'manager');s=step(s,'service');
- charge();permit('petitionRestore');s=step(s,'offerRestore');s=turn(s,'b');s=step(s,'restore');rite('petitionIncarnate','incarnate');
+ prepare();renewDomain();permit('petitionMandate');use('mandate','attempt');
+ prepare();renewDomain();permit('petitionService');use('offerService');s=turn(s,'patient2');s=turn(s,'manager');use('service');
+ prepare();renewDomain();permit('petitionRestore');use('offerRestore');s=turn(s,'b');use('restore');
+ prepare();renewDomain();permit('petitionIncarnate');use('incarnate');
  assert.equal(s.mysticism.a.proofs.length,14);const incarnation=cast({...spec,mode:'incarnation'});
  assert.equal(incarnation.state.mysticism.a.incarnation.remaining,s.mysticism.a.incarnation.remaining-1);assert.equal(incarnation.state.mysticism.a.domain.remaining,s.mysticism.a.domain.remaining-1);assert.ok(incarnation.r.combat.offense.potentialDamage>one.r.combat.offense.potentialDamage);
  ctx.diagnostic(JSON.stringify({incarnation:incarnation.r.combat.offense,damage:incarnation.r.combat.damage,domainUses:s.mysticism.a.domain.remaining,incarnationUses:s.mysticism.a.incarnation.remaining}));
