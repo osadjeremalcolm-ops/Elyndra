@@ -6,7 +6,7 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 export function storageProfile(s,key){
- const x=s.goods?.items[key];if(!x||x.creationRecord?.facility||!['tool','container','storage','accessory'].includes(x.kind))return null;
+ const x=s.goods?.items?.[key];if(!x||x.creationRecord?.facility||!['tool','container','storage','accessory'].includes(x.kind))return null;
  const units=itemFunctionValue(x,'storage-unit-capacity'),kg=itemFunctionValue(x,'storage-mass-capacity-kg');
  const percent=Math.min(100,functionalProperties(x)['storage-carried-content-percent']??100);
  return units||kg?{units,kg,contentPercent:percent,mana:itemFunctionValue(x,'storage-mana'),seconds:itemFunctionValue(x,'storage-seconds')||5}:null;

@@ -133,12 +133,7 @@ export function prepareEquipment(s,a,p){
  if(p.kind==='equip'&&trainingSlots.includes(e.slot)&&equippedLoad(s,a,e).total>BigInt(Math.floor(embodiedCapability(s,a).loadKg??50)))return {reason:'equipment-load'};
  return {equipment:{item:p.item,slot:e.slot,kind:p.kind}};
 }
-export function applyEquipment(s,a,p){
- const eq=s.goods.equipment??={},slots=eq[a]??={};
- if(p.kind==='equip')slots[p.slot]=p.item;else delete slots[p.slot];
- if(!Object.keys(slots).length)delete eq[a];
- return {...p};
-}
+export {applyEquipment} from './equipment-slots.mjs';
 export function heldPracticeWeapon(s,a,item){const p=active(s,a,'weapon');return p?.item===item&&p.integrity?.remaining!==0;}
 export function wornItem(s,a,item){const slot=wearableSlot(s.goods?.items[item]);return !!slot&&active(s,a,slot)?.item===item&&ordinaryIntegrity(s,item)?.remaining!==0;}
 export function wearableExposureProtection(s,a,exposure){

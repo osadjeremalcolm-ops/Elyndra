@@ -1,5 +1,5 @@
 import {refinedStore} from './godhood-refinement.mjs';
-import {applyEquipment} from './crafted-equipment.mjs';
+import {applyEquipment} from './equipment-slots.mjs';
 import {divineNetworkCapacity,divineGrantCost} from './godhood-identity.mjs';
 // Ranks IX–XII: recognised satellite jurisdiction, conserved network and scoped kingdom law.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));

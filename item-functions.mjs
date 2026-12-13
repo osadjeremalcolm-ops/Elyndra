@@ -29,11 +29,11 @@ export function itemFunctionValue(item,property,id){
 }
 // Ordinary durable goods are individual specimens, not interchangeable stacks.
 export function ordinaryIntegrity(s,key){
- const item=s.goods?.items[key],maximum=item?.functionalProperties?.['durability-max'];
+ const item=s.goods?.items?.[key],maximum=item?.functionalProperties?.['durability-max'];
  return maximum?{maximum,remaining:Math.max(0,maximum-(s.goods.wear?.[key]??0))}:null;
 }
 export function effectiveItemFunction(s,key,property){
- const raw=itemFunctionValue(s.goods.items[key],property,key),c=ordinaryIntegrity(s,key);
+ const raw=itemFunctionValue(s.goods?.items?.[key],property,key),c=ordinaryIntegrity(s,key);
  return c?Number(BigInt(raw)*BigInt(c.remaining)/BigInt(c.maximum)):raw;
 }
 export const wearableSlots=['head','neck','body','cloak','hands','feet','waist','ring'];
