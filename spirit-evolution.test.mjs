@@ -3,7 +3,7 @@ import {statusWindows} from './system-windows.mjs';
 import {prepareCovenant} from './covenant.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture,resolveCurrent,validate,view} from './engine.mjs';
+import {currentFixture,resolveCurrent,resolveEncounter,validate,view} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
@@ -29,3 +29,25 @@ test('seeded individual spiritual potential and rare heritage are coherent and r
 
 test('inherited resonance, resistance and capability are spirit-owned before evolution',()=>{const individual=structuredClone(lineage);individual.heritage={bloodline:'Starborn',constitution:'Stormheart',root:'storm',talent:5,reserve:32,resistance:{spiritual:40},ability:{name:'Star Roar',damage:18,channel:'spiritual',cru:3,strain:1,seconds:8,reach:8}};let s=fixture([],individual);const act=(target,id=target)=>{const r=resolveCurrent(s,request(s,target,id),'gm');assert.equal(r.result.status,'committed');s=r.state;validate(s);};act('perceive');act('resonate');const v=view(s,'lion','world').covenant;assert.equal(v.spiritEvolution.reserveBonus,32);assert.equal(v.spiritEvolution.resistance.spiritual,40);assert.equal(v.spiritEvolution.abilities[0].name,'Star Roar');assert.equal(v.spiritEvolution.heritage,undefined);assert.equal(prepareCovenant(s,{actorId:'lion',intent:'cultivate-covenant'},s.targets.proof).modifier-prepareCovenant(s,{actorId:'lion',intent:'cultivate-covenant'},s.targets.resonate).modifier,5);assert.equal(evolvedProtection(s,'lion',{onSuccess:{damage:20,damageKind:'spiritual'}},true).plan.onSuccess.damage,12);});
 test('fresh seeded world registers a coherent lineage with ordinary owned development goals',()=>{const s=createStartingWorld({campaignId:'spirit-genesis-check',seed:1024,generatedWorld:true,playerName:'Test'});validate(s);const a='seeded-local-spirit',d=s.spirits[a].lineage;assert.equal(d.name,'Rootwater spirit');assert.ok(s.actors[a].living.development.potential.some(p=>p.disciplines.includes('covenant')&&p.profile===d.potential.name));assert.ok(s.actors[a].agency.goals.some(g=>s.targets[g.targetId]?.covenant?.kind==='evolve-spirit'));assert.equal(s.covenant[a].spiritForm,undefined);});
+
+test('earned independent spirit attacks can participate in observed reciprocal combat without a pact',()=>{
+ let s=fixture();const act=(target,id=target)=>{const r=resolveCurrent(s,request(s,target,id),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);};
+ for(const target of ['perceive','resonate','proof','evolve'])act(target);
+ const a=s.actors.a,b=s.actors.lion;a.combatCoordinates={location:'yard',x:0,y:0};b.combatCoordinates={location:'yard',x:5,y:0};
+ for(const actor of [a,b])Object.assign(actor.living.health,{stamina:100,maxStamina:100});
+ Object.assign(b.agency.personality,{ambition:100,caution:0,compassion:0,diligence:90});
+ const strike=(seconds)=>({location:'yard',progress:0,context:{actorId:'a',description:'Local ranged practice strike',cost:1,seconds,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'lion',damage:1,damageKind:'kinetic',reach:8,repeatable:true}});
+ s.targets.probe=strike(1);s.targets.clash=strike(8);
+ const q=(targetId)=>({...request(s,targetId,targetId,'a'),intent:'attempt'});
+ const probe=resolveCurrent(s,q('probe'),'player');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=probe.state;
+ assert.ok(s.actors.lion.agency.memory.some(x=>x.actorId==='a'&&['attacked-hit','attacked-miss'].includes(x.outcome)));
+ s.actors.lion.agency.combatTactics=true;s.actors.lion.agency.routine={interval:1,nextAt:s.time};
+ validate(s);
+ const before=s.covenant.lion.cru,clock=s.time,clash=q('clash'),r=resolveEncounter(s,clash,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));validate(r.state);
+ assert.equal(r.result.combat.exchange.simultaneous,true,JSON.stringify(r.result.combat));
+ assert.equal(r.state.time,clock+8);assert.equal(r.state.covenant.lion.cru,before-2);
+ const contacts=Object.values(r.state.history).map(x=>x.result).filter(x=>x.covenant?.kind==='spirit-attack');
+ assert.equal(contacts.length,1);assert.equal(contacts[0].combat.opponent,'a');assert.equal(contacts[0].combat.contact.at,clock+8);
+ assert.equal(Object.keys(r.state.covenantPacts??{}).length,0);
+ assert.deepEqual(resolveEncounter(r.state,clash,'player').result,r.result);
+});
