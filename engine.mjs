@@ -1,3 +1,4 @@
+import {spiritEncounterAttacks} from './spirit-evolution.mjs';
 import {releaseExpiredProjects} from './economic-funding.mjs';
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
 import {historicalRunic,interruptedRunicUse,interruptedRunicPreparation} from './runic.mjs';
@@ -5268,6 +5269,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(!s.targets[x.id])growth.targets[x.id]=x.target;
    growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
   }
+ }
+ if(tactical&&s.spirits?.[q.actorId]?.lineage)for(const opponent of awareness.threats.keys())for(const target of spiritEncounterAttacks(s,q.actorId,opponent)){
+  const x=composedTarget(s,q.actorId,'spirit-encounter',target);if(!x)continue;
+  if(!s.targets[x.id])growth.targets[x.id]=x.target;
+  growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
  }
  for(const target of expeditionCoverTargets(s,q.actorId)){
   const x=composedTarget(s,q.actorId,'expedition-cover',target);if(!x)continue;

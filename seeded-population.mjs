@@ -1,3 +1,4 @@
+import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // WGEN-01: generation into existing native, history, population and faith owners.
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
@@ -127,6 +128,7 @@ export function seededPopulationBatches(s,seed,h,era){
    b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude(loc)},focus:'communication'};
    native(b,id,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
+   installSpiritLineage(b,{actor:spirit,law,place:loc,nature:b.spirits[spirit].nature,seed:(seed^0x581b22c3)>>>0});
    native(b,spirit,system,loc,'offer','offer-communion',{subject:id,fact:song},98,true);
    native(b,id,system,loc,'receive','receive-communion',{subject:spirit},98);
    native(b,id,system,loc,'study','study',{subject:'communication',effort:6},90,true);
