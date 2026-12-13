@@ -1,3 +1,4 @@
+import {soulGroups} from './soul.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {spellPracticeRequired} from './arcane.mjs';
 import {test} from 'node:test';
@@ -94,14 +95,14 @@ test('continental field opportunities preserve actual opponents, distinct native
 test('Soul practitioner earns all eighteen transformations from public native actions and compares live projection and dominion delivery',ctx=>{
  const h=harness(fresh('soul','elaris')),p='elaris-soul-',step=k=>h.step('cultivate-soul',p+k),m=()=>h.state.souls.a,l=h.state.soulLaws['foundation-soul'];
  const refill=n=>{for(let i=0;m().su<n&&i<50;i++)step('meditate');assert.ok(m().su>=n);};
- const open=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill(l.structureCost);step(g+'-'+i);}};
+ const open=(g,n)=>{assert.ok(n<=soulGroups[g]);for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)open(prev,(i-1)%soulGroups[prev]+1);if(g==='veil')open('anchor',(i-1)*48+1);refill(l.structureCost);step(g+'-'+i);}};
  const study=(k,n)=>{for(let i=0;m()[k]<n&&i<10000;i++){refill(1);step('study-'+k);}assert.equal(m()[k],n);};
  const advance=(k,i)=>{refill(l.stageCosts[i]);step(k);assert.equal(m().proofs.length,i+1);};
  const essence=()=>{for(let i=0;m().essence<100&&i<10;i++)step('essence');assert.ok(m().essence>=100);};
  step('awaken');open('facet',l.foundationAnatomy[0]);study('perception',l.perception);advance('perceive',1);
- open('facet',l.foundationAnatomy[1]);advance('fortify',2);open('facet',12);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
- essence();open('channel',12);open('node',l.foundationAnatomy[3]);advance('condense',4);open('channel',l.foundationAnatomy[4]);open('node',l.foundationAnatomy[4]);advance('core',5);
- open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('channel',36);open('node',l.foundationAnatomy[6]);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
+ open('facet',l.foundationAnatomy[1]);advance('fortify',2);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
+ essence();open('node',l.foundationAnatomy[3]);advance('condense',4);open('node',l.foundationAnatomy[4]);advance('core',5);
+ open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
  // All four presences must coexist on their own anchors and native clock.
  assert.equal(h.act('cultivate-soul',p+'dominion').status,'rejected');
  refill(100);const before=m().su;
