@@ -1,3 +1,4 @@
+import {prepareOwnedMaterial,applyRecipeBatch} from './goods.mjs';
 import {advanceHealth} from './living-actor.mjs';
 // Independent spiritual lineages use the same proof, parent and receipt pattern
 // as biological evolution, but pay their own resonance, not biological resources.
@@ -33,12 +34,12 @@ export function prepareSpiritEvolution(s,q,t,m,plan){const a=q.actorId,p=t.coven
  if(a!==p.actor||!eligible(s,a,p.form)||!parentReady(s,a,f)||!trial||m.proofs.length<f.minimumGrade||s.actors[a].living.health.hp<f.minimumHp||s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-f.hp)return bad;
  const ps=m.spiritTrials?.[p.form]??{};if(proof?own(ps,p.proof):!Object.keys(f.proofs).every(k=>own(ps,k)))return bad;
  if(m.cru<trial.cru)return {reason:'covenant-resonance'};if(m.strain+trial.strain>s.covenantLaws[m.law].maxStrain)return {reason:'covenant-strain'};
- const material=!proof?f.material:undefined;if(material&&(s.goods?.stocks?.[a]?.[material.item]??0)<material.quantity)return {reason:'spirit-evolution-material'};
+ const material=!proof&&f.material?prepareOwnedMaterial(s,a,f.material.item,f.material.quantity):undefined;if(material?.reason)return {reason:'spirit-evolution-material'};
  return {...plan,cru:trial.cru,strain:trial.strain,spiritStep:{actor:a,form:p.form,...(proof?{proof:p.proof}:{}),...(material?{material}: {})}};
 }
-export function applySpiritEvolution(s,q,p,success){const x=p.spiritStep;if(!x)return {};const a=q.actorId,m=s.covenant[a],f=form(s,a,x.form);if(x.material){const stock=s.goods.stocks[a];stock[x.material.item]-=x.material.quantity;if(!stock[x.material.item])delete stock[x.material.item];}if(!success)return {};
+export function applySpiritEvolution(s,q,p,success){const x=p.spiritStep;if(!x)return {};const a=q.actorId,m=s.covenant[a],f=form(s,a,x.form);const materials=x.material?applyRecipeBatch(s,a,x.material,success):undefined;if(!success)return materials?{spiritMaterials:materials}:{};
  if(x.proof){((m.spiritTrials??={})[x.form]??={})[x.proof]=q.requestId;return {spiritTrial:{actor:a,form:x.form,proof:x.proof}};}
- const prior=m.spiritForm,actor=s.actors[a];actor.living=advanceHealth(actor.living,actor.living.health.maxHp+f.hp,s);m.spiritForm={form:x.form,receipt:q.requestId,revision:s.revision,...(prior?{prior}:{})};return {spiritEvolution:{actor:a,form:x.form,name:f.name,appearance:f.appearance,maxHpDelta:f.hp,reserveBonus:spiritReserveBonus(s,a),resistance:{...f.resistance}}};
+ const prior=m.spiritForm,actor=s.actors[a];actor.living=advanceHealth(actor.living,actor.living.health.maxHp+f.hp,s);m.spiritForm={form:x.form,receipt:q.requestId,revision:s.revision,...(prior?{prior}:{})};return {...(materials?{spiritMaterials:materials}:{}),spiritEvolution:{actor:a,form:x.form,name:f.name,appearance:f.appearance,maxHpDelta:f.hp,reserveBonus:spiritReserveBonus(s,a),resistance:{...f.resistance}}};
 }
 export function spiritReserveBonus(s,a){let n=0;for(let x=current(s,a);x;x=x.prior)n+=form(s,a,x.form)?.reserve??0;return n;}
 export const spiritResistance=(s,a,channel)=>form(s,a,current(s,a)?.form)?.resistance?.[channel]??0;
