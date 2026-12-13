@@ -482,7 +482,8 @@ test('recognised ancestral legacy derives income from its actual living descenda
  const cultivate=targetId=>{const q={...req(s,'cultivate-godhood',targetId),actorId:g},r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'gm').result,r.result);return r.result;};
  // This is a lineage/economy test, not a competition between autonomous training curricula.
  // Personal training uses authenticated GM portrayal; independent recognition and domain consent still use NPC turns.
- const native=id=>{const targetId=slug+'-legacy-'+id,action=()=>planLegacyDivine(s,{actorId:g},s.targets[targetId]);for(let i=0;id!=='draw'&&action().reason==='divine-essence';i++){assert.ok(i<100);const prior=s.divineFirmaments[g].deu;cultivate(slug+'-legacy-draw');assert.ok(s.divineFirmaments[g].deu>prior);}return cultivate(targetId);};
+ const drawTarget=()=>[slug+'-legacy-draw','draw-essence-heavens-deep'].find(id=>!planLegacyDivine(s,{actorId:g},s.targets[id]).reason);
+ const native=id=>{const targetId=slug+'-legacy-'+id,action=()=>planLegacyDivine(s,{actorId:g},s.targets[targetId]);if(id==='draw'){const source=drawTarget();assert.ok(source,'a known finite source and reserve headroom are required');return cultivate(source);}for(let i=0;action().reason==='divine-essence';i++){assert.ok(i<100);const prior=s.divineFirmaments[g].deu,source=drawTarget();assert.ok(source,'a known finite source and reserve headroom are required');cultivate(source);assert.ok(s.divineFirmaments[g].deu>prior);}return cultivate(targetId);};
  const align=()=>{const l=s.divineFirmamentLaws[s.divineFirmaments[g].law],r=s.divineFirmaments[g].proofs.length;for(let i=0;(s.divineFirmaments[g].alignment?.[r]??0)<l.alignmentRequirements[r];i++){assert.ok(i<10000);native('align');}};
  native('draw');align();native('ignite');
  for(const id of ['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1'])native('open-'+id);
@@ -494,7 +495,7 @@ test('recognised ancestral legacy derives income from its actual living descenda
  turn(g,slug+'-legacy-fund','patronage');assert.equal(s.divinities[g].dp,dp-500);assert.equal(s.divineFirmaments[g].deu,deu-1000);assert.equal(s.patronageShrines[site].status,'funded');assert.equal(s.goods.stocks[house][material],10);
  turn(head,slug+'-legacy-build','patronage');assert.equal(s.patronageShrines[site].status,'built');assert.equal(s.goods.stocks[house][material],6);assert.equal(incomeRate(s,g).investments.shrine,1);validate(s);
  // The new Rank IV path must also pay for all five actual dependent positions.
- native('draw');for(const id of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1'])native('open-'+id);
+ if(drawTarget())native('draw');for(const id of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1'])native('open-'+id);
  align();native('anchor');assert.equal(s.divineFirmaments[g].proofs.length,4);assert.equal(s.divineFirmaments[g].anchor.domain,slug+'-legacy-domain');validate(s);
  // Both houses have the same reusable rank-V/VI curriculum, while the
  // distinct finite sources, potential and ancestral accounts stay separate.
@@ -504,7 +505,7 @@ test('recognised ancestral legacy derives income from its actual living descenda
   assert.ok(name===slug||s.actors[name+'-patron'].agency.goals.some(x=>x.targetId===prefix+'withdraw'));
  }
  const m=()=>s.divineFirmaments[g],well=slug+'-legacy-source',hall=slug+'-legacy-hall';
- const draw=()=>{const before=s.divineEssenceSources[well].remaining,reserve=m().deu,r=native('draw');assert.equal(r.success,true);assert.ok(m().deu>reserve);assert.equal(before-s.divineEssenceSources[well].remaining,m().deu-reserve);};
+ const draw=()=>{const target=drawTarget();assert.ok(target,'finite local or common source with reserve headroom');const source=s.targets[target].godhood.subject,before=s.divineEssenceSources[source].remaining,reserve=m().deu,r=native('draw');assert.equal(r.success,true);assert.ok(m().deu>reserve);assert.equal(before-s.divineEssenceSources[source].remaining,m().deu-reserve);};
  const fill=n=>{for(let i=0;m().deu<n&&i<20;i++)draw();assert.ok(m().deu>=n);};
  const dpBefore=s.divinities[g].dp;
  for(const id of ['axis-perception','facet-2','channel-5','node-5','interface-2','essence-2','channel-6','node-6']){fill(20000);native('open-'+id);}

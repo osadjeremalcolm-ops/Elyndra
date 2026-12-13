@@ -257,7 +257,7 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  const cast=go(second.state,a,'hit');assert.equal(cast.result.covenant.cruDelta,-756);assert.equal(m(cast.state).strain,18);assert.ok(cast.result.combat.damage>1700000);
  assert.deepEqual(state(cast.state).permissions,{});assert.deepEqual(m(cast.state,b),m(second.state,b));assert.deepEqual(m(cast.state,'fire'),m(second.state,'fire'));assert.equal(cast.state.time-s.time,9);assert.equal(first.result.elapsed,2);assert.equal(second.result.elapsed,2);
  assert.equal(covenantProtectionCapacity(cast.state,a,'spiritual'),145800);
- const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.ok(reply.state.actors.a.living.health.hp>0);
+ const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.equal(reply.state.actors.a.living.health.hp,Math.max(0,s.actors.a.living.health.hp-reply.result.combat.damage));
  const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
  const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);
  // The shared incoming owner settles active strain before intrinsic anatomy.

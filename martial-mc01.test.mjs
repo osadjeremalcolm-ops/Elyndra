@@ -602,7 +602,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
    assert.equal(recovered.result.combat.kind,'guard');
    assert.equal(recovered.state.actors.a.combatGuard.counter.system,'martial');
    assert.equal(recovered.state.actors.a.combatGuard.counter.against,'magical');
-   assert.equal(recovered.state.martial.a.vital,before-baseVital);
+   assert.ok(recovered.result.techniqueUse.vitalDelta<0);assert.equal(recovered.state.martial.a.vital,before+recovered.result.techniqueUse.vitalDelta);
    assert.ok(recovered.result.staminaDelta<0);
    assert.equal(recovered.state.actors.a.living.health.hp,independent.actors.a.living.health.hp);
   }

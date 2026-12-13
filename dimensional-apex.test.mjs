@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import {withDimensionalIdentity} from './dimensional-identity.mjs';
 import {withDimensionalRefinement} from './dimensional-refinement.mjs';
 import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
-import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView} from './dimensional.mjs';
+import {candidateDimensionalLaw,withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,attainments,latticeCounts,registerDimensional,validateDimensional,validateDimensionalTarget,prepareDimensional,applyDimensional,dimensionalView,withDimensionalProgressionDifficulty,developEstablishedDimensional} from './dimensional.mjs';
 import {prepareTravel} from './travel-law.mjs';
 import {developHistoricalPocketForm} from './dimensional-middle.mjs';
 function setup(profile='F',current=false){
  const actor={location:'yard',mana:50000,knowledge:['fact-west','fact-east','fact-road'],living:{health:{hp:100,maxHp:100,injuries:[]}}};
  const s={...(current?{embodiedAscension:true}:{}),time:0,rng:123456789,actors:{a:actor},targets:{road:{location:'yard',progress:0,travel:{to:'east',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}},back:{location:'east',progress:0,travel:{to:'yard',cost:3,seconds:20,knowledge:'fact-road',requires:['walk']}}},world:{entities:{west:{},east:{},road:{}},facts:{'fact-west':{entityId:'west',kind:'fact'},'fact-east':{entityId:'east',kind:'fact'},'fact-road':{entityId:'road',kind:'fact'}}}};
  const law=withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())));
- registerDimensional(s,{dimensionalLaws:{da:current?withDimensionalRefinement(withDimensionalIdentity(law)):law},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},...(current?{focus:'authority'}:{})}}});
+ registerDimensional(s,{dimensionalLaws:{da:current==='live'?withDimensionalProgressionDifficulty(withDimensionalRefinement(withDimensionalIdentity(law)),'high'):current?withDimensionalRefinement(withDimensionalIdentity(law)):law},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'},east:{law:'da',location:'east',fact:'fact-east'}},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile},...(current?{focus:'authority'}:{})}}});
  validateDimensional(s);return s;
 }
 const t=(kind,extra={},location='yard')=>({location,progress:0,dimensional:{law:'da',kind,seconds:2,dc:1,...extra}});
@@ -19,7 +19,7 @@ const q={actorId:'a'},m=s=>s.dimensional.a,l=s=>s.dimensionalLaws.da,v=s=>dimens
 function act(s,t,success=true){validateDimensionalTarget(s,t);const p=plan(s,t);assert.equal(p.reason,undefined,JSON.stringify({target:t,plan:p}));assert.ok(s.actors.a.mana>=p.action.cost);s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;const before=s.embodiedAscension?structuredClone(s):null;const r=applyDimensional(s,q,p,success);if(success&&p.travel)s.actors.a.location=p.travel.to;if(before){growEmbodiedHealth(before,s,'a');growEndurance(before,s,'a');}validateDimensional(s);return r;}
 function refill(s){while(m(s).strain||m(s).integrity<l(s).integrity)act(s,t('stabilize',{effort:10,seconds:10},s.actors.a.location));while(m(s).sru<v(s).resonance.capacity)act(s,t('recover',{effort:10,seconds:10},s.actors.a.location));}
 function opens(s,g,n){for(let i=1;i<=n;i++)if(!m(s).open.includes(g+'-'+i)){refill(s);act(s,t('open-position',{subject:g+'-'+i}));}}
-function study(s,subject){refill(s);act(s,t('study',{subject,effort:6,seconds:6}));}
+function study(s,subject){if(l(s).groupedAptitude){developEstablishedDimensional(s,'a',{attainment:m(s).proofs.length,prepareNext:true});assert.equal(m(s).study[subject],l(s).studyRequirements[subject]);return;}refill(s);act(s,t('study',{subject,effort:6,seconds:6}));}
 function walk(s,target){const p=prepareTravel(s.actors.a,s.targets[target]);assert.equal(p.reason,undefined);s.actors.a.location=p.to;s.actors.a.mana-=p.action.cost;s.time+=p.action.seconds;}
 function reach(s,n){if(n>=1)act(s,t('awaken'));if(n>=2){opens(s,'axis',6);opens(s,'facet',6);study(s,'orientation');refill(s);act(s,use('orient'));}if(n>=3){opens(s,'pathway',6);opens(s,'anchor',4);study(s,'anchoring');refill(s);act(s,t('attune-anchor',{subject:'west'}));}if(n>=4){opens(s,'facet',12);opens(s,'pathway',12);opens(s,'junction',6);study(s,'fabric');refill(s);act(s,use('weave','west'));}if(n>=5){opens(s,'junction',12);opens(s,'boundary',6);study(s,'folding');refill(s);act(s,use('fold','west'));}if(n>=6){opens(s,'boundary',12);opens(s,'chamber',1);study(s,'passage');walk(s,'road');refill(s);act(s,t('attune-anchor',{subject:'east'},'east'));walk(s,'back');refill(s);act(s,t('traverse',{subject:'west',other:'east',route:'road',seconds:4}));}return s;}
 
@@ -38,7 +38,7 @@ function extended(current=false){
 }
 const here=(s,k,extra={})=>t(k,extra,s.actors.a.location);
 function openHere(s,g,n){for(let i=1;i<=n;i++)if(!m(s).open.includes(g+'-'+i)){refill(s);act(s,here(s,'open-position',{subject:g+'-'+i}));}}
-function learn(s,k){refill(s);act(s,here(s,'study',{subject:k,effort:6,seconds:6}));}
+function learn(s,k){if(l(s).groupedAptitude){developEstablishedDimensional(s,'a',{attainment:m(s).proofs.length,prepareNext:true});assert.equal(m(s).study[k],l(s).studyRequirements[k]);return;}refill(s);act(s,here(s,'study',{subject:k,effort:6,seconds:6}));}
 function boundaryReady(s){reach(s,6);openHere(s,'pathway',24);openHere(s,'junction',24);openHere(s,'boundary',24);learn(s,'boundary');refill(s);return s;}
 const raise=s=>here(s,'raise-boundary',{subject:s.actors.a.location==='east'?'east':'west'});
 const form=s=>here(s,'form-pocket',{subject:'vault',anchor:'east',seconds:4});
@@ -172,11 +172,11 @@ test('G01 earned Spatial authority enhances a local combat composition through t
  const {currentFixture,resolve,validate,inspectCombatComposition,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
- const trained=reachAdv(apex(true),13);refill(trained);
+ const trained=reachAdv(apex('live'),13);refill(trained);
  act(trained,here(trained,'release-spatial-authority',{subject:'west'}));act(trained,sovereign(trained,'west'));
  const s={...currentFixture('g01-spatial-authority'),...trained,revision:0,history:{},targets:{}};
  for(const [id,a] of Object.entries(s.actors)){a.controller=id==='a'?'player':'defender';a.attribute=id==='a'?100:10;a.proficiency=0;a.living={...ordinaryHuman(id==='a'?'Spatial sovereign':'Resident'),...a.living};}
- const peer=reachAdv(apex(true),12);s.actors.b={...peer.actors.a,controller:'defender',attribute:10,proficiency:0,location:'yard',living:{...ordinaryHuman('Realmwalker'),...peer.actors.a.living}};s.dimensional.b=peer.dimensional.a;
+ const peer=reachAdv(apex('live'),12);s.actors.b={...peer.actors.a,controller:'defender',attribute:10,proficiency:0,location:'yard',living:{...ordinaryHuman('Realmwalker'),...peer.actors.a.living}};s.dimensional.b=peer.dimensional.a;
  // Each earned pocket retains distinct ownership in the combined fixture.
  s.dimensional.b.pocket='peer-vault';s.dimensionalPockets['peer-vault']={...peer.dimensionalPockets.vault,owner:'b'};s.goods.stocks['peer-vault']=peer.goods.stocks.vault;s.world.entities['peer-vault']={};
  s.time=Math.max(s.time,peer.time);assert.ok(m(s).authority.until>s.time);
@@ -524,7 +524,7 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  const {currentFixture,resolve,validate,view}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {liveApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
- const trained=reachApex(apex(true),19);act(trained,ax(trained,'leave-genesis'));act(trained,exit(trained));refill(trained);
+ const trained=reachApex(apex('live'),19);act(trained,ax(trained,'leave-genesis'));act(trained,exit(trained));refill(trained);
  let mage=renewWorld(arcFill(apexReady(20,liveApexSetup())));mage=arcStep(arcStep(mage,'unity'),'circle-20');mage=arcFill(mage);
  const s={...currentFixture('spatial19-cross'),...trained,revision:0,history:{},targets:{}};
  s.world.gm='gm';for(const [id,e] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...e};
@@ -535,7 +535,7 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  for(const [id,f] of Object.entries(mage.world.facts))if(!s.world.facts[id])s.world.facts[id]={...f,revision:0};
  s.actors.b={...structuredClone(mage.actors.a),controller:'defender',attribute:1000,location:'yard'};
  s.arcane={b:structuredClone(mage.arcane.a)};s.arcaneLaws=mage.arcaneLaws;s.arcaneSpells=mage.arcaneSpells;s.time=Math.max(s.time,mage.time);
- for(const id of ['a','b'])s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;
+ for(const id of ['a','b']){s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;s.actors[id].attribute=3000;}
  const strike=(actorId,opponent,use,investment)=>({location:'yard',progress:0,context:{actorId,description:'Native apex contact',dc:1,cost:use.dimensionalUse?1:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:1,damageKind:'magical',scaling:'native',repeatable:true,...(investment>1?{investment}:{})},...use});
  const fold={dimensionalUse:{law:'da',application:'fold',anchor:'west'}},spell={arcaneUse:{spell:'spell-20',application:'heat'}};
  s.targets.fold=strike('a','b',fold,3);s.targets.ordinary=strike('a','b',fold,1);s.targets.reply=strike('b','a',spell,3);
@@ -544,7 +544,7 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  s.targets.utility=structuredClone(s.targets.fold);delete s.targets.utility.combat;
  validate(s);assert.equal(m(s).proofs.length,19);assert.equal(s.arcane.b.circle,20);
  const req=(n,id,k,intent='attempt')=>({requestId:'space19-'+n.revision+'-'+k,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:id,targetId:k,intent});
- const go=(n,id,k,intent='attempt')=>{const q=req(n,id,k,intent),out=resolve(n,q,n.actors[id].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[id].controller),out);return out;};
+ const go=(n,id,k,intent='attempt')=>{const q=req(n,id,k,intent),out=resolve(n,q,n.actors[id].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify({k,result:out.result}));validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[id].controller),out);return out;};
  const normal=go(s,'a','ordinary'),heavy=go(s,'a','fold'),reply=go(s,'b','reply');
  assert.equal(normal.result.dimensional.sruDelta,-168);assert.equal(heavy.result.dimensional.sruDelta,-504);assert.equal(heavy.result.dimensional.strainDelta,9);
  assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage);
