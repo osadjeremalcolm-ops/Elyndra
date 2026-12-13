@@ -1,6 +1,7 @@
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
+import {itemFunctionValue} from './item-functions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 export const fieldMedicines={
@@ -9,6 +10,30 @@ export const fieldMedicines={
  'stonebreak-elixir':{hp:0,seconds:45,site:'legs',block:'walk',descriptions:['Stone-stiffened joints','Mineralized leg joints']},
  'venomclearing-tonic':{hp:6,seconds:45,site:'arm',block:'grip',descriptions:['Venomous puncture','Envenomed arm wound','Deep venomous puncture']}
 };
+// Portable ordinary provisions and restorative medicine use explicit
+// physical ratings. Legacy purchased broth retains its identity and stock.
+export function consumableProfile(s,key){
+ const item=s.goods?.items[key];if(!item||item.creationRecord?.facility)return null;
+ const seconds=itemFunctionValue(item,'consume-seconds');
+ if(item.kind==='food'){
+  const stamina=itemFunctionValue(item,'food-stamina');
+  if(seconds>0)return {kind:'eat',stamina,seconds};
+  if(key==='windholm-spiced-beef-broth'&&item.name==='Spiced beef broth (bowl)')return {kind:'eat',stamina:4,seconds:120};
+ }
+ if(item.kind==='medicine'&&!item.creationRecord&&!own(fieldMedicines,key)){
+  const hp=itemFunctionValue(item,'medicine-hp');if(hp>0&&seconds>0)return {kind:'treat',hp,seconds};
+ }
+ return null;
+}
+function consumableCare(s,key){
+ const p=consumableProfile(s,key);if(!p)return null;
+ return {kind:p.kind,hp:p.hp??0,cost:0,seconds:p.seconds,uses:1,stockBacked:true,...(p.kind==='eat'?{food:{item:key,amount:1,stamina:p.stamina}}:{medicine:{item:key,amount:1}})};
+}
+export function contextualConsumption(s,a,key,intent){
+ const actor=s.actors[a],care=consumableCare(s,key),targetId=(intent==='eat'?'eat-':'use-')+key;
+ if(!actor?.living?.health.hp||!care||care.kind!==intent||targetId.length>80||own(s.targets,targetId)||!(s.goods.stocks[a]?.[key]>0))return null;
+ return {targetId,target:{location:actor.location,progress:0,portableItem:true,healthCare:care}};
+}
 export function fieldRemedy(c,h){
  const m=fieldMedicines[c.medicine?.item];if(!m?.site)return;
  return h.injuries.find(i=>i.site===m.site&&i.blocks?.includes(m.block)&&m.descriptions.includes(i.description))?.id;
@@ -60,7 +85,9 @@ export function validateFieldItem(s,t){
   const record=s.goods?.items[p.item]?.creationRecord;
   if(!(record&&s.goods.recipes[record.design]?.creation?.equipment||['equip','unequip'].includes(p.kind)&&validEquipmentTarget(s,p))||!['equip','unequip','repair'].includes(p.kind)||!only(p,['kind','item','cost','seconds','dc','uses','repair'])||p.kind==='repair'&&(!p.repair||s.goods.items[p.repair.tool]?.kind!=='tool')||p.kind!=='repair'&&(p.repair!==undefined||p.dc!==0||p.cost!==0))throw Error('invalid portable equipment action');
  }else{
-  const c=t.healthCare,m=own(fieldMedicines,c.medicine?.item)?fieldMedicines[c.medicine.item]:craftedMedicine(s,c.medicine?.item);
+  const c=t.healthCare;
+  if(c.stockBacked===true){const expected=consumableCare(s,c.food?.item??c.medicine?.item);if(!expected||Object.keys(c).length!==Object.keys(expected).length||Object.entries(expected).some(([k,v])=>typeof v==='object'?JSON.stringify(c[k])!==JSON.stringify(v):c[k]!==v))throw Error('invalid stock-backed consumable');return;}
+  const m=own(fieldMedicines,c.medicine?.item)?fieldMedicines[c.medicine.item]:craftedMedicine(s,c.medicine?.item);
   if(!m||s.goods?.items[c.medicine.item]?.kind!=='medicine'||!only(c,['kind','hp','cost','seconds','uses','medicine','remedy'])||c.kind!=='treat'||c.hp!==m.hp||c.cost!==0||c.seconds!==m.seconds||c.medicine.amount!==1||s.goods.items[c.medicine.item].creationRecord&&c.uses>1||!only(c.medicine,['item','amount'])||(m.site?c.remedy!==true:c.remedy!==undefined))throw Error('invalid portable medicine action');
  }
 }
@@ -69,14 +96,16 @@ export function fieldItemView(s,a){
  const stock=s.goods?.stocks[a]??{},options=[];
  for(const [target,t] of Object.entries(s.targets)){
   if(!t.portableItem)continue;
-  const item=t.goods?.item??t.healthCare?.medicine?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
+  const item=t.goods?.item??t.healthCare?.medicine?.item??t.healthCare?.food?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
   if(t.goods?.kind==='read'){const b=craftedManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
   if(['equip','unequip'].includes(t.goods?.kind)&&prepareEquipment(s,a,t.goods).reason)continue;
-  options.push({target,item,name:s.goods.items[item].name,intent:t.goods?.kind??'treat',...(t.healthCare?{hp:t.healthCare.hp,...(t.healthCare.remedy?{injury:fieldMedicines[item].site}: {})}:{})});
+  options.push({target,item,name:s.goods.items[item].name,intent:t.goods?.kind??t.healthCare.kind,...(t.healthCare?{hp:t.healthCare.hp,...(t.healthCare.food?{stamina:t.healthCare.food.stamina}:{}),...(t.healthCare.remedy?{injury:fieldMedicines[item].site}: {})}:{})});
  }
  // Existing authored actions take precedence; new compatible objects
  // are projected from actual inventory without changing world state.
  for(const [item,quantity] of Object.entries(stock))if(quantity>0){
+  const profile=consumableProfile(s,item),use=profile&&contextualConsumption(s,a,item,profile.kind);
+  if(use)options.push({target:use.targetId,item,name:s.goods.items[item].name,intent:profile.kind,...(profile.kind==='eat'?{stamina:profile.stamina}:{hp:profile.hp})});
   for(const intent of ['equip','unequip']){
    const fitting=contextualFitting(s,a,item,intent);
    if(fitting)options.push({target:fitting.targetId,item,name:s.goods.items[item].name,intent});

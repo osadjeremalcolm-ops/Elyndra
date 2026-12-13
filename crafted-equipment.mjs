@@ -54,9 +54,9 @@ function equippedLoad(s,a,replace){
 }
 // Resistance is relative to actual embodied support capacity. Numerical
 // calibration is provisional; no new progression or stamina owner.
-export function trainingResistance(s,a,t){
+export function trainingResistance(s,a,t,aid){
  if(t.martial?.kind!=='condition'||!['flesh','tendon','bone'].includes(t.martial.subject))return null;
- const {total,items}=equippedLoad(s,a);if(!items.length)return null;
+ let {total,items}=equippedLoad(s,a);if(aid?.loadKg){if(items.includes(aid.item))return {reason:'equipment-load'};total+=BigInt(aid.loadKg);items.push(aid.item);}if(!items.length)return null;
  const h=s.actors[a].living.health,capacityKg=Math.floor(embodiedCapability(s,a).loadKg??50);
  if(h.injuries.some(i=>i.blocks?.some(k=>['grip','movement','exertion'].includes(k))))return {reason:'physical-capability'};
  if(total>BigInt(capacityKg))return {reason:'equipment-load'};

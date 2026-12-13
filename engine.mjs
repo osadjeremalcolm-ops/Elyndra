@@ -132,7 +132,7 @@ import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailabl
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
-import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine} from './field-items.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,contextualConsumption} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
@@ -3163,6 +3163,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    if(!option||option.targetId!==q.targetId)return reject('equipment-unavailable');
    contextualTarget=option.target;
   }
+  if(!Object.hasOwn(s.targets,q.targetId)&&['eat','treat'].includes(q.intent)&&q.targetId.startsWith(q.intent==='eat'?'eat-':'use-')){
+   const option=contextualConsumption(s,q.actorId,q.targetId.slice(4),q.intent);if(!option||option.targetId!==q.targetId)return reject('consumable-unavailable');contextualTarget=option.target;
+  }
   if(q.targetId.startsWith('contextual-greet-')){
    const option=contextualConversations(s,q.actorId).find(x=>x.targetId===q.targetId);
    if(!option||q.intent!=='interact')return reject('unsupported');
@@ -4033,7 +4036,7 @@ export function worldView(s,principal,actorId){validate(s);return registryView(s
 function planAction(s,q,principal,remaining){
  const fail=reason=>({reason});
  const waiting=q.intent==='wait',waitSeconds=waiting?waitDuration(q):null,longPeriod=waiting&&waitSeconds>3600;
- const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
+ const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat','eat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||(!waiting&&!Object.hasOwn(s.targets,q.targetId))||(!waiting&&!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
  // Composed manifestation receipts cannot be adopted by other actors,
@@ -4203,7 +4206,7 @@ function planAction(s,q,principal,remaining){
  const grand=prepareRunicFormationAccess(s,q,t,action.seconds);if(grand?.reason)return fail(grand.reason);
  if(combat?.weapon?.activation){const cost=action.cost+combat.weapon.activation.mana;if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  const exertion=preparePhysicalExertion(a,t,combat,action,technique,s.martialLaws?.[t.martial?.law]);if(exertion.reason)return fail(exertion.reason);
- const resistance=martial&&trainingResistance(s,q.actorId,t);
+ const resistance=martial&&trainingResistance(s,q.actorId,t,cultivationAid);
  if(resistance?.reason)return fail(resistance.reason);
  if(resistance){
   const base=Math.max(1,exertion.cost),extra=resistance.loadPercent?Math.max(1,Math.ceil(base*resistance.loadPercent/100)):0;
@@ -6030,7 +6033,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
  for(const item of fieldItemView(s,actorId).portableItems??[]){
   const targetId=item.target,intent=item.intent;
   if(options.some(x=>x.targetId===targetId&&x.intent===intent))continue;
-  const fitting=Object.hasOwn(s.targets,targetId)?null:contextualFitting(s,actorId,item.item,intent);
+  const fitting=Object.hasOwn(s.targets,targetId)?null:contextualFitting(s,actorId,item.item,intent)??contextualConsumption(s,actorId,item.item,intent);
   if(!Object.hasOwn(s.targets,targetId)&&(!fitting||fitting.targetId!==targetId))continue;
   const planning=fitting?{...s,targets:{...s.targets,[targetId]:fitting.target}}:s;
   const plan=planAction(planning,{actorId,targetId,intent},principal);
