@@ -1,3 +1,5 @@
+import {patternPracticeRequired} from './runic-refinement.mjs';
+import {spellPracticeRequired} from './arcane.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareStartingWorld,fillStartingWorld,finishStartingWorld} from './starting-world.mjs';
@@ -376,12 +378,13 @@ test('historically independent traditions within a polity possess separate livin
  const law=n.runicLaws['foundation-runic'],pattern=ruin+'-design';
  assert.equal(n.runicPatterns[pattern].manual,'fact-'+ruin+'-finding');
  assert.equal(act('cultivate-runic',ruin+'-draft-pattern').status,'rejected');
- for(let i=0;i<12&&(n.runic.a.study['light-illuminate']??0)<law.glyphs['light-illuminate'].study;i++)assert.equal(act('cultivate-runic',ruin+'-glyph-1').status,'committed');
+ n.actors.a.mana=10000; // finite disposable training funding
+ for(let i=0;i<10000&&(n.runic.a.study['light-illuminate']??0)<law.glyphs['light-illuminate'].study;i++)assert.equal(act('cultivate-runic',ruin+'-glyph-1').status,'committed');
  assert.equal(n.runic.a.study['light-illuminate'],law.glyphs['light-illuminate'].study);
  assert.equal(act('cultivate-runic',ruin+'-draft-pattern').success,true);
  assert.equal(act('cultivate-runic',ruin+'-inscribe').status,'rejected');
- for(let i=0;i<12&&n.runic.a.patterns[pattern]<law.mastery;i++)assert.equal(act('cultivate-runic',ruin+'-practice-pattern').status,'committed');
- assert.equal(n.runic.a.patterns[pattern],law.mastery);assert.equal(act('cultivate-runic',ruin+'-inscribe').success,true);assert.equal(n.runicArtifacts[ruin+'-surface'].owner,'a');assert.equal(n.runicArtifacts[ruin+'-surface'].proven,false);assert.equal(n.goods.stocks.a['continental-inscription-plate'],undefined);assert.equal(n.runic.a.order,0);assert.equal(act('move',ruin+'-return').status,'committed');validate(n);
+ for(let i=0;i<10000&&n.runic.a.patterns[pattern]<patternPracticeRequired(law,n.runicPatterns[pattern]);i++)assert.equal(act('cultivate-runic',ruin+'-practice-pattern').status,'committed');
+ assert.equal(n.runic.a.patterns[pattern],patternPracticeRequired(law,n.runicPatterns[pattern]));assert.equal(act('cultivate-runic',ruin+'-inscribe').success,true);assert.equal(n.runicArtifacts[ruin+'-surface'].owner,'a');assert.equal(n.runicArtifacts[ruin+'-surface'].proven,false);assert.equal(n.goods.stocks.a['continental-inscription-plate'],undefined);assert.equal(n.runic.a.order,0);assert.equal(act('move',ruin+'-return').status,'committed');validate(n);
 });
 
 
@@ -457,11 +460,11 @@ test('lost Arcane and Martial methods and ordinary manufacturing preserve knowle
  assert.equal(s.arcane.a.spells[spell],undefined);assert.equal(s.actors.a.knowledge.includes(found),true);assert.equal(s.actors['era-polity-lens-elder'].knowledge.includes(found),false);
  assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'rejected');
  assert.equal(act('cultivate-arcane',site+'-exercise-1').success,true);
- const law=s.arcaneLaws['foundation-arcane'];
- for(const [i,k] of ['light','lance'].entries()){for(let n=0;n<12&&(s.arcane.a.study[k]??0)<law.principles[k].study;n++)assert.equal(act('cultivate-arcane',site+'-principle-'+(i+1)).status,'committed');assert.equal(s.arcane.a.study[k],law.principles[k].study);}
+ const law=s.arcaneLaws['foundation-arcane'];s.actors.a.mana=10000; // finite disposable training funding
+ for(const [i,k] of ['light','lance'].entries()){for(let n=0;n<10000&&(s.arcane.a.study[k]??0)<law.principles[k].study;n++)assert.equal(act('cultivate-arcane',site+'-principle-'+(i+1)).status,'committed');assert.equal(s.arcane.a.study[k],law.principles[k].study);}
  for(let n=0;n<12&&!s.arcane.a.spells[spell];n++)assert.equal(act('cultivate-arcane',site+'-weave-spell').status,'committed');
  assert.ok(s.arcane.a.spells[spell]);assert.equal(s.arcane.a.spells[spell].proven,false);
- for(let n=0;n<12&&s.arcane.a.spells[spell].practice<law.mastery;n++)assert.equal(act('cultivate-arcane',site+'-practice-spell').status,'committed');
+ for(let n=0;n<10000&&s.arcane.a.spells[spell].practice<spellPracticeRequired(law,s.arcaneSpells[spell]);n++)assert.equal(act('cultivate-arcane',site+'-practice-spell').status,'committed');
  for(let n=0;n<12&&!s.arcane.a.spells[spell].proven;n++)assert.equal(act('cultivate-arcane',site+'-prove-spell').status,'committed');
  assert.equal(s.arcane.a.spells[spell].proven,true);assert.equal(s.arcane.a.circle,0);assert.equal(act('gather',site+'-salvage').success,true);assert.equal(act('move',site+'-return').status,'committed');
  const before=s.goods.stocks.a[material];assert.equal(act('craft',recipe).success,true);assert.equal(s.goods.stocks.a[material]??0,before-1);assert.equal(s.goods.stocks.a[output],1);assert.equal(act('craft',recipe).status,'rejected');

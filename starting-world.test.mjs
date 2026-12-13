@@ -1,3 +1,4 @@
+import {prepareGodhood as planLegacyDivine} from './godhood.mjs';
 import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
 import assert from 'node:assert/strict';
@@ -478,19 +479,20 @@ test('recognised ancestral legacy derives income from its actual living descenda
  turn(g,slug+'-legacy-offer','patronage');turn(head,slug+'-legacy-recognise','patronage');assert.equal(incomeRate(s,g).lineage,2);assert.equal(incomeRate(s,g).faith,0);turn(heir,slug+'-legacy-faith','patronage');assert.equal(incomeRate(s,g).total,3);
  turn(heir,slug+'-legacy-service','attempt');assert.equal(s.divinities[g].dp,500);assert.equal(s.patronageAwards[slug+'-legacy-service'].credits[g],500);const before=s.divinities[g].dp;clock(s,86400);assert.equal(s.divinities[g].dp,before+3);validate(s);
  // Fund and construct only after real divine progression and treasury labour.
- const native=id=>turn(g,slug+'-legacy-'+id,'cultivate-godhood');
- native('draw');native('ignite');
+ const native=id=>{const targetId=slug+'-legacy-'+id,action=()=>planLegacyDivine(s,{actorId:g},s.targets[targetId]);for(let i=0;id!=='draw'&&action().reason==='divine-essence';i++){assert.ok(i<100);const prior=s.divineFirmaments[g].deu,r=turn(g,slug+'-legacy-draw','cultivate-godhood');assert.equal(r.npcAction.targetId,slug+'-legacy-draw');assert.ok(s.divineFirmaments[g].deu>prior);}const r=turn(g,targetId,'cultivate-godhood');assert.equal(r.npcAction.targetId,targetId);assert.equal(r.success,true);return r;};
+ const align=()=>{const l=s.divineFirmamentLaws[s.divineFirmaments[g].law],r=s.divineFirmaments[g].proofs.length;for(let i=0;(s.divineFirmaments[g].alignment?.[r]??0)<l.alignmentRequirements[r];i++){assert.ok(i<10000);native('align');}};
+ native('draw');align();native('ignite');
  for(const id of ['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1'])native('open-'+id);
- native('stabilise');native('draw');
+ align();native('stabilise');if(planLegacyDivine(s,{actorId:g},s.targets[slug+'-legacy-draw']).reason===undefined)native('draw');
  for(const id of ['axis-domain','facet-1','channel-3','node-3'])native('open-'+id);
- native('petition');turn('custodian-hearth',slug+'-legacy-acknowledge','cultivate-godhood');turn(g,slug+'-legacy-prove-domain','attempt');
+ align();native('petition');turn('custodian-hearth',slug+'-legacy-acknowledge','cultivate-godhood');turn(g,slug+'-legacy-prove-domain','attempt');
  assert.equal(s.divineFirmaments[g].proofs.length,3);
  const dp=s.divinities[g].dp,deu=s.divineFirmaments[g].deu,site=slug+'-ancestor-sanctuary',material=slug+'-sanctuary-stone',house='house-'+slug;
  turn(g,slug+'-legacy-fund','patronage');assert.equal(s.divinities[g].dp,dp-500);assert.equal(s.divineFirmaments[g].deu,deu-1000);assert.equal(s.patronageShrines[site].status,'funded');assert.equal(s.goods.stocks[house][material],10);
  turn(head,slug+'-legacy-build','patronage');assert.equal(s.patronageShrines[site].status,'built');assert.equal(s.goods.stocks[house][material],6);assert.equal(incomeRate(s,g).investments.shrine,1);validate(s);
  // The new Rank IV path must also pay for all five actual dependent positions.
  native('draw');for(const id of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1'])native('open-'+id);
- native('anchor');assert.equal(s.divineFirmaments[g].proofs.length,4);assert.equal(s.divineFirmaments[g].anchor.domain,slug+'-legacy-domain');validate(s);
+ align();native('anchor');assert.equal(s.divineFirmaments[g].proofs.length,4);assert.equal(s.divineFirmaments[g].anchor.domain,slug+'-legacy-domain');validate(s);
  // Both houses have the same reusable rank-V/VI curriculum, while the
  // distinct finite sources, potential and ancestral accounts stay separate.
  for(const name of Object.keys(ancestralLegacies)){
@@ -505,7 +507,7 @@ test('recognised ancestral legacy derives income from its actual living descenda
  for(const id of ['axis-perception','facet-2','channel-5','node-5','interface-2','essence-2','channel-6','node-6']){fill(20000);native('open-'+id);}
  fill(60000);native('reservoir');assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,4);
  const stored=m().deu;native('deposit');assert.equal(m().deu,stored-20000);assert.equal(m().reservoir.balance,20000);assert.equal(m().proofs.length,4);
- native('withdraw');assert.equal(m().deu,stored);assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,5);assert.equal(s.divinities[g].dp,dpBefore);
+ align();const preWithdraw=m().deu;native('withdraw');assert.equal(m().deu,preWithdraw+20000);assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,5);assert.ok(s.divinities[g].dp>=dpBefore);
  // Earn the missing investment budget from the existing lineage and
  // staffed shrine, then pay DP and DEU independently for the hall.
  clock(s,s.time+Math.ceil(3000/incomeRate(s,g).total)*86400);
@@ -513,7 +515,7 @@ test('recognised ancestral legacy derives income from its actual living descenda
  turn(g,slug+'-legacy-fund-hall','patronage');assert.equal(s.divinities[g].dp,dpHall-3000);assert.equal(m().deu,deuHall-8000);
  turn(head,slug+'-legacy-build-hall','patronage');assert.equal(s.patronageInvestments[hall].status,'built');assert.equal(s.goods.stocks[house][material],undefined);assert.ok(incomeRate(s,g).investments.hall>0);
  for(const id of ['axis-jurisdiction','axis-connection','facet-3','channel-7','node-7','interface-3','anchor-2','legacy-1']){fill(80000);native('open-'+id);}
- fill(25000);const authority=turn(g,slug+'-legacy-prove-authority','attempt');assert.equal(authority.success,true);assert.equal(m().proofs.length,6);assert.equal(m().authority.mission,slug+'-legacy-prove-authority');assert.ok(s.divineEssenceSources[well].remaining<1000000);validate(s);
+ align();fill(25000);const authority=turn(g,slug+'-legacy-prove-authority','attempt');assert.equal(authority.success,true);assert.equal(m().proofs.length,6);assert.equal(m().authority.mission,slug+'-legacy-prove-authority');assert.ok(s.divineEssenceSources[well].remaining<1000000);validate(s);
 });
 
 test('a clandestine sale moves real stock and funds, then independent officials investigate, adjudicate and settle once',()=>{

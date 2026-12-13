@@ -28,7 +28,7 @@ const institutionChoice=id=>regionalPowers.find(p=>'power-'+p[0]===id);
 const sacredOrigin={valedorn:'hearth',asteria:'stars',lythria:'tides'};
 export function openingNativeTargets(discipline,region,experienced=false){
  if(discipline==='arcane')return [region+'-arcane-ignite',region+'-arcane-essence',region+'-arcane-form',...(experienced?[region+'-arcane-essence',region+'-arcane-form',region+'-arcane-weave',region+'-arcane-practice',region+'-arcane-prove']:[])];
- if(discipline==='mysticism'&&own(sacredOrigin,region)){const k=sacredOrigin[region];return [k+'-pilgrim-survey',k+'-petition-communion',k+'-commune',...(experienced?[k+'-consecrate',k+'-prepare-rite']:[])];}
+ if(discipline==='mysticism'&&own(sacredOrigin,region)){const k=sacredOrigin[region];return [k+'-pilgrim-survey',k+'-study-liturgy',k+'-petition-communion',k+'-commune',...(experienced?[k+'-study-liturgy',k+'-consecrate',k+'-prepare-rite']:[])];}
  if(discipline==='soul')return [region+'-soul-awaken',region+'-soul-facet-1',region+'-soul-meditate',...(experienced?[...Array.from({length:5},(_,i)=>region+'-soul-facet-'+(i+2)),region+'-soul-study-perception',region+'-soul-perceive']:[])];
  if(discipline==='martial'&&region==='dravaryn')return [...Array(experienced?6:2).fill('mc-condition-flesh'),'mc-prove-flesh',...(experienced?['mc-condition-tendon','mc-condition-tendon','mc-prove-tendon']:[])];
  if(discipline==='runic'&&region==='asteria')return ['continental-runic-warm','continental-runic-warm','continental-runic-precision'];
