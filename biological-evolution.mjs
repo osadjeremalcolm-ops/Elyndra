@@ -1,3 +1,4 @@
+import {spiritResistance} from './spirit-evolution.mjs';
 import {wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 // Distinct biological morphs, not a shared cultivation ladder. Wildlife
 // retains the original species, actor, ecological reservation and history.
@@ -222,7 +223,7 @@ export function evolvedAttack(s,a,t){
 export function applyEvolvedAbility(s,q,t,result){const key=t.beastUtility?.key??t.combat?.naturalForm,u=utilitySpec(key,s),f=naturalSpec(key,s);if(!key||(u?!utilityOutcome(u,result):result.combat?.kind!=='strike'))return;const p=u??f.ability,x={receipt:q.requestId,at:s.time,readyAt:s.time+p.recovery},manifest=u?.kind==='manifest',prior=s.evolvedAbilities?.[q.actorId]?.manifestationReceipt;if(manifest||prior)x.manifestationReceipt=manifest?q.requestId:prior;(s.evolvedAbilities??={})[q.actorId]=x;result.evolvedAbility={actor:q.actorId,form:key,name:p.name,readyAt:x.readyAt,...(u?{utility:u.kind}:{}),...(manifest?{until:s.time+p.duration}:{})};}
 export function evolvedProtection(s,a,plan,success){
  const f=formSpec(s.biologicalForms?.[a]?.form,s),key=success?'onSuccess':'onFailure',x=plan?.[key],w=s.actors[a]?.wildlife,nature=creatureNature(w?.species);
- const morph=x?.damageKind==='kinetic'?f?.resistance:x?.damageKind==='environment'?f?.environment:0,heritage=heritageResistance(w,x?.damageKind,s),innate=nature?.resistances[x?.damageKind]??0,weak=nature?.vulnerabilities[x?.damageKind]??0,manifest=activeBeastManifestation(s,a),release=x?.damageKind==='magical'?manifest?.resistance??0:x?.damageKind==='environment'?manifest?.environment??0:0,rate=Math.max(morph??0,heritage,innate,release);
+ const morph=x?.damageKind==='kinetic'?f?.resistance:x?.damageKind==='environment'?f?.environment:0,heritage=heritageResistance(w,x?.damageKind,s),innate=nature?.resistances[x?.damageKind]??0,weak=nature?.vulnerabilities[x?.damageKind]??0,manifest=activeBeastManifestation(s,a),release=x?.damageKind==='magical'?manifest?.resistance??0:x?.damageKind==='environment'?manifest?.environment??0:0,rate=Math.max(morph??0,heritage,innate,release,spiritResistance(s,a,x?.damageKind));
  if(!Number.isSafeInteger(x?.damage)||x.damage<=0)return {plan};
  // Nature is intrinsic to the manifested body, even after transformation.
  // Same-channel resistances use the strongest, not additive stacking.
