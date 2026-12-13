@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,currentRulesReason} from './engine.mjs';
 import {historicalSoul,prepareSoul} from './soul.mjs';
+import {soulFoundation} from './world-native-integration.mjs';
 const make=progressionDifficulty=>createStartingWorld({campaignId:'soul-anatomy-'+progressionDifficulty,playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty});
 function step(s,name){
  const targetId='elaris-soul-'+name;
@@ -24,23 +25,27 @@ test('high Soul proof demands real expanded architecture even after the study be
  s=step(s,'perceive');assert.equal(s.souls.a.proofs.length,2);
  assert.deepEqual(view(s,'a','player').soul.nextAnatomy,{group:'facet',required:8,formed:4});validate(s);
 });
-test('historical high Soul foundations use the identical thresholds and prerequisite links, standard snapshots retain earlier anatomy',()=>{
- for(const difficulty of ['standard','high']){
-  let s=make(difficulty);s.actors.a.attribute=100;s=step(s,'awaken');const l=s.soulLaws[s.souls.a.law];
+test('historical authoring under current Soul law uses identical thresholds and prerequisite links; old anatomy is isolated',()=>{
+ {
+  let s=make('high');s.actors.a.attribute=100;s=step(s,'awaken');
   for(let stage=1;stage<=8;stage++){
    s.souls.a=historicalSoul(s,'a',{stage});validate(s);
    assert.equal(s.souls.a.proofs.length,stage);
-   if(stage===2)assert.equal(s.souls.a.open.filter(k=>k.startsWith('facet-')).length,difficulty==='high'?4:2);
-   if(stage===8)assert.equal(s.souls.a.open.filter(k=>k.startsWith('anchor-')).length,difficulty==='high'?48:6);
+   if(stage===2)assert.equal(s.souls.a.open.filter(k=>k.startsWith('facet-')).length,4);
+   if(stage===8)assert.equal(s.souls.a.open.filter(k=>k.startsWith('anchor-')).length,48);
   }
-  if(difficulty==='high'){delete l.foundationAnatomy;s.souls.a=historicalSoul(s,'a',{stage:2});validate(s);assert.equal(s.souls.a.open.filter(k=>k.startsWith('facet-')).length,2);}
+  const oldLaw=soulFoundation({progressionDifficulty:'standard'})[1].soulLaws['foundation-soul'];
+  const old={actors:{a:s.actors.a},souls:{a:{law:'historical'}},soulLaws:{historical:oldLaw},embodiedAscension:true};
+  assert.equal(currentRulesReason(old),'legacy-native-law');
+  assert.equal(historicalSoul(old,'a',{stage:2,coherence:100}).open.filter(k=>k.startsWith('facet-')).length,2);
+  assert.equal(historicalSoul(old,'a',{stage:8,coherence:100}).open.filter(k=>k.startsWith('anchor-')).length,6);
  }
 });
 test('independent starting Soul student has ordinary opportunities for the expanded first proof',()=>{
- for(const difficulty of ['standard','high']){
-  const s=make(difficulty),goals=s.actors['elaris-student-1'].agency.goals;
+ {
+  const s=make('high'),goals=s.actors['elaris-student-1'].agency.goals;
   const facets=goals.filter(g=>/^soul-facet-\d+$/.test(g.id));
-  assert.equal(facets.length,difficulty==='high'?4:2);
+  assert.equal(facets.length,4);
   for(const g of facets){assert.equal(g.done,false);assert.equal(s.targets[g.targetId].soul.kind,'open-structure');}
   assert.equal(s.souls['elaris-student-1'].proofs.length,0);
  }

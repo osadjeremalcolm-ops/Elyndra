@@ -10,7 +10,7 @@ import {greatBestiary} from './starting-world-bestiary.mjs';
 import {griffinHighlands} from './starting-world-highlands.mjs';
 import {dragonTerritory} from './starting-world-dragons.mjs';
 import {mortalBody,racialProfile} from './species.mjs';
-import {currentFixture,currentRulesReason,resolve,validate,resolveGenesisDefinition,initializeGenesisHistoricalAttainment} from './engine.mjs';
+import {currentFixture,currentRulesReason,resolveCurrent as resolve,validate,resolveGenesisDefinition,initializeGenesisHistoricalAttainment} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION,mortalCommunities} from './starting-world-data.mjs';
@@ -421,8 +421,9 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
   if(physicalEndurance===true)for(const id of Object.keys(ancestral.batch.actors)){const a=s.actors[id];if(a.living.health.hp>0){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
  return s;
 }
-function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},progressionDifficulty='standard',physicalEndurance=progressionDifficulty==='high',generatedWorld=false,era:eraChoice}={},worldFirst=false){
+function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,creation,detailedWildlife=false,beastHeritages={},progressionDifficulty='high',physicalEndurance=true,generatedWorld=false,era:eraChoice}={},worldFirst=false){
  if(typeof generatedWorld!=='boolean')throw Error('invalid world generation option');
+ if(progressionDifficulty!=='high')throw Error('legacy-native-law');
  const worldSeed=seed;
  const era=chooseHistoricalEra(worldSeed,eraChoice);
  if(era&&!generatedWorld)throw Error('historical era requires a generated world');
@@ -499,7 +500,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}),'power-'+p[0]);
  for(const c of mortalCommunities)s=register(s,communityBatch(c),'community-'+c.id);
  for(const r of regions)s=register(s,regionalCircleContest(r),r.id+'-circle-contest');
- for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:progressionDifficulty==='high'?12:4},sponsorshipAccess:{academy,sponsor:house}};if(progressionDifficulty==='high'){const run=s.targets[id+'-honours-runic'];grants.targets[id+'-patron-runic-training']={...structuredClone(run),runic:{...run.runic,effort:8},sponsorshipAccess:{academy,sponsor:house}};}s=register(s,grants,id+'-sponsorships');}
+ for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:progressionDifficulty==='high'?12:4},sponsorshipAccess:{academy,sponsor:house}};if(progressionDifficulty==='high'){const run=s.targets[id+'-honours-runic'];grants.targets[id+'-patron-runic-training']={...structuredClone(run),runic:{...run.runic,effort:8,seconds:Math.max(240,run.runic.seconds)},sponsorshipAccess:{academy,sponsor:house}};}s=register(s,grants,id+'-sponsorships');}
  const roads={targets:{}};
  for(const [a,b,seconds] of [['valedorn','asteria',172800],['valedorn','dravaryn',259200],['valedorn','lythria',172800],['asteria','elaris',172800],['lythria','elaris',259200]]){
   roads.targets['road-'+a+'-'+b]=route(a+'-capital',b+'-capital',seconds);roads.targets['road-'+b+'-'+a]=route(b+'-capital',a+'-capital',seconds);
@@ -725,8 +726,9 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  const conditions=chooseHistoricalEra(seed,era);
  return {kind:'elyndra-world-draft',foundation:'authored',worldSeed:seed,physicalEndurance,state:s,...(conditions?{era:conditions}:{})};
 }
-export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental',progressionDifficulty='standard'}={}){
+export function prepareStartingWorld({campaignId,seed=123456789,worldRegion,detailedWildlife=false,beastHeritages={},physicalEndurance=true,era,foundation:mode='continental',progressionDifficulty='high'}={}){
  if(!['continental','authored'].includes(mode))throw Error('unknown world foundation');
+ if(progressionDifficulty!=='high')throw Error('legacy-native-law');
  if(mode==='authored'){
   if(worldRegion!==undefined||detailedWildlife||Object.keys(beastHeritages).length)throw Error('author independent geography and wildlife through world fill');
   return prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progressionDifficulty});

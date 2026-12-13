@@ -55,8 +55,8 @@ test('alternative Glasswing branch grants durable anatomy rather than the resona
  assert.equal(turn(scope+'-biology-impact-bracing','demonstrate').success,true);assert.equal(turn(scope+'-biology-scale-density','demonstrate').success,true);
  assert.equal(turn(scope+'-evolve-basalt-glasswing','attempt').evolution.form,'basalt-glasswing');assert.equal(s.actors[a].living.health.maxHp,112);assert.equal(view(s,a,'world').biologicalForm.kineticResistance,20);assert.equal(turn(scope+'-biology-wing-load','demonstrate').status,'rejected');
  const move={requestId:'enter',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:'road-'+scope};s=resolve(s,move,'player').state;
- const old=s.actors[a].mana,ability=scope+'-ability-basalt-glasswing-a';assert.equal(turn(scope+'-ability-prismatic-glasswing-a','attempt').status,'rejected');
- const result=turn(ability,'attempt');assert.equal(result.evolvedAbility.name,'Basalt Ram');assert.equal(s.actors[a].mana,old-5);assert.equal(turn(ability,'attempt').status,'rejected');assert.equal(s.evolvedAbilities[a].readyAt,result.evolvedAbility.readyAt);
+ const old=s.actors[a].mana,stamina=s.actors[a].living.health.stamina,ability=scope+'-ability-basalt-glasswing-a';assert.equal(turn(scope+'-ability-prismatic-glasswing-a','attempt').status,'rejected');
+ const result=turn(ability,'attempt');assert.equal(result.evolvedAbility.name,'Basalt Ram');assert.equal(s.actors[a].mana,old);assert.ok(result.staminaDelta<=-5);assert.equal(s.actors[a].living.health.stamina,stamina+result.staminaDelta);assert.equal(turn(ability,'attempt').status,'rejected');assert.equal(s.evolvedAbilities[a].readyAt,result.evolvedAbility.readyAt);
  const damaged=structuredClone(s);delete damaged.history[damaged.evolvedAbilities[a].receipt];assert.throws(()=>validate(damaged),/evolved ability receipt/);
 });
 test('species aptitude limits coherent branch eligibility without assigning any attained form',()=>{
@@ -72,7 +72,7 @@ test('Shadowfang evolves through distinct predatory proofs and uses a paid pounc
  assert.equal(turn(scope+'-biology-silent-pursuit','demonstrate').success,true);assert.equal(turn(scope+'-biology-precision-bite','demonstrate').success,true);
  assert.equal(turn(scope+'-evolve-shadowfang','attempt').evolution.form,'shadowfang');assert.equal(s.actors[a].living.health.maxHp,68);assert.equal(evolvedAttack(s,a,s.targets[scope+'-retaliate-a']),9);
  const move={requestId:'enter-wolf',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'move',targetId:'road-'+scope};s=resolve(s,move,'player').state;
- assert.equal(turn(scope+'-ability-rimefang-a','attempt').status,'rejected');const before=s.actors[a].mana,r=turn(scope+'-ability-shadowfang-a','attempt');assert.equal(r.evolvedAbility.name,'Shadowfang Pounce');assert.equal(s.actors[a].mana,before-6);assert.equal(r.evolvedAbility.readyAt,s.time+25);
+ assert.equal(turn(scope+'-ability-rimefang-a','attempt').status,'rejected');const before=s.actors[a].mana,stamina=s.actors[a].living.health.stamina,r=turn(scope+'-ability-shadowfang-a','attempt');assert.equal(r.evolvedAbility.name,'Shadowfang Pounce');assert.equal(s.actors[a].mana,before);assert.ok(r.staminaDelta<=-6);assert.equal(s.actors[a].living.health.stamina,stamina+r.staminaDelta);assert.equal(r.evolvedAbility.readyAt,s.time+25);
 });
 
 test('five opening wildlife species have coherent, non-interchangeable branches with real environmental and kinetic adaptations',()=>{

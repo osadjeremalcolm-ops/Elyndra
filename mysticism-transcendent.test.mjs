@@ -125,8 +125,8 @@ test('current earned Divine Theophany conducts paid sacred contact and preserves
  approveMission(sustained,'sanctum','link');act(sustained,sustained.targets.link);
  assert.equal(m(sustained).domain.remaining,35);
  assert.equal(sacredProtectionCapacity(sustained,a,'spiritual'),1212000);
- const {currentApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
- let mage=renewWorld(apexReady(20,currentApexSetup()));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
+ const {liveApexSetup,apexReady,renewWorld,step:arcStep,fill:arcFill}=await import('./arcane-test-fixture.mjs');
+ let mage=renewWorld(arcFill(apexReady(20,liveApexSetup())));mage=arcFill(arcStep(arcStep(mage,'unity'),'circle-20'));
  sustained.actors.c={...structuredClone(mage.actors.a),location:'temple'};
  const begin=sustained.time,chargeBefore=m(sustained).charge;
  for(let j=0;j<8;j++){

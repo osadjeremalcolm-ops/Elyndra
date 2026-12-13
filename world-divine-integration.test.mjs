@@ -1,8 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {incomeRate} from './patronage.mjs';
+import {prepareMysticism} from './mysticism.mjs';
 const fresh=creation=>createStartingWorld({campaignId:'divine-integration',playerName:'Mira',region:'valedorn',...(creation?{creation}:{})});
 const q=(s,intent,targetId,actorId='a')=>({requestId:'div-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId});
 test('normal world activates all existing divine refinement laws without granting new powers or income',()=>{
@@ -26,27 +27,49 @@ test('mortal sacred enrollment starts uninitiated and requires actual independen
  const reveal={requestId:'div-site-fact',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-sacred-site-hearth']}};
  const r=resolve(s,reveal,'gm');assert.equal(r.result.status,'committed');s=r.state;
  step('hearth-assess-sacred');assert.equal(Object.keys(view(s,'a','player').mysticism.aptitudes).length,6);
+ const fundMana=need=>{for(let i=0;s.actors.a.mana<need;i++){assert.ok(i<100);const before=s.actors.a.mana,z=act('rest','mana-rest-valedorn-capital');assert.equal(z.status,'committed',JSON.stringify(z));assert.ok(s.actors.a.mana>before);}};
+ const liturgy=()=>{
+  const targetId='hearth-study-liturgy',r=s.mysticism.a.proofs.length,l=s.mysticismLaws[s.mysticism.a.law];
+  for(let i=0;(s.mysticism.a.liturgy?.[r]??0)<l.liturgyRequirements[r];i++){
+   assert.ok(i<10000);const p=prepareMysticism(s,{actorId:'a'},s.targets[targetId]);assert.equal(p.reason,undefined);
+   fundMana(p.action.cost);
+   const before=s.mysticism.a.liturgy?.[r]??0,request={...q(s,'cultivate-mysticism',targetId),inputs:{sustainedSessions:100}};
+   const out=resolveWithinTime(s,request,'player',s.time+100*p.action.seconds,true);
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.ok(s.mysticism.a.liturgy[r]>before);
+  }
+  fundMana(30);
+ };
+ const minimum=()=>view(s,'a','player').mysticism.breakthroughCharge?.minimum??0;
+ const prepareCharge=(need,target='hearth-pilgrim-prepare')=>{
+  assert.ok(need<=view(s,'a','player').mysticism.charge.capacity);
+  for(let i=0;s.mysticism.a.charge<need;i++){
+   assert.ok(i<1000);const p=prepareMysticism(s,{actorId:'a'},s.targets[target]);assert.equal(p.reason,undefined);fundMana(p.action.cost);
+   const before=s.mysticism.a.charge;step(target);assert.ok(s.mysticism.a.charge>before);
+  }
+  fundMana(30);
+ };
+ liturgy();
  step('hearth-petition-communion');assert.equal(s.mysticismRequests.a.status,'pending');assert.equal(act('cultivate-mysticism','hearth-commune').status,'rejected');
  // Isolate the already registered answer goal to test its real NPC transaction.
  // The fixture does not change the request, grant consent, or issue a deity action directly.
  const deity='deity-hearth';s.actors[deity].agency.goals=s.actors[deity].agency.goals.filter(x=>x.id==='answer-player');s.actors[deity].agency.routine.nextAt=0;
  const answer=act('npc-turn',deity,deity);assert.equal(answer.status,'committed',JSON.stringify(answer));assert.equal(answer.npcAction.targetId,'hearth-answer-player');assert.equal(s.mysticismRequests.a.status,'approved');
  step('hearth-commune');assert.equal(s.mysticism.a.proofs.length,1);assert.equal(s.mysticism.a.patron,deity);assert.equal(s.mysticismRequests.a.status,'spent');
- step('hearth-consecrate');assert.equal(s.mysticism.a.proofs.length,2);assert.equal(s.mysticism.a.charge,0);
+ liturgy();step('hearth-consecrate');assert.equal(s.mysticism.a.proofs.length,2);assert.equal(s.mysticism.a.charge,0);
  const mana=s.actors.a.mana;step('hearth-prepare-rite');assert.ok(s.mysticism.a.charge>0);assert.equal(s.actors.a.mana,mana-2);
  assert.equal(act('cultivate-mysticism','hearth-benediction').status,'rejected');
- for(let i=0;i<4&&s.mysticism.a.charge<4;i++)step('hearth-prepare-rite');
+ liturgy();prepareCharge(Math.max(4,minimum()));
  step('hearth-petition-benediction');assert.equal(s.mysticismRequests.a.status,'pending');
  const second=act('npc-turn',deity,deity);assert.equal(second.status,'committed',JSON.stringify(second));assert.equal(s.mysticismRequests.a.status,'approved');
- const charge=s.mysticism.a.charge,request=q(s,'cultivate-mysticism','hearth-benediction');
+ const charge=s.mysticism.a.charge,cost=prepareMysticism(s,{actorId:'a'},s.targets['hearth-benediction']).charge,request=q(s,'cultivate-mysticism','hearth-benediction');
  const blessing=resolve(s,request,'player');assert.equal(blessing.result.success,true,JSON.stringify(blessing.result));s=blessing.state;validate(s);
- assert.equal(s.mysticism.a.proofs.length,3);assert.equal(s.mysticism.a.charge,charge-4);assert.equal(s.mysticismBlessings.a.status,'ready');assert.deepEqual(resolve(s,request,'player').result,blessing.result);
+ assert.equal(s.mysticism.a.proofs.length,3);assert.equal(s.mysticism.a.charge,charge-cost);assert.equal(s.mysticismBlessings.a.status,'ready');assert.deepEqual(resolve(s,request,'player').result,blessing.result);
  const prefix='hearth-pilgrim-',worker='power-hearth-worker',m=()=>s.mysticism.a;
- const sacred=id=>step(prefix+id),fill=need=>{for(let i=0;m().charge<need&&i<20;i++){if(s.actors.a.mana<15){const rest=act('rest','mana-rest-valedorn-capital');assert.equal(rest.status,'committed',JSON.stringify(rest));}sacred('prepare');}assert.ok(m().charge>=need);};
+ const sacred=id=>step(prefix+id),fill=need=>prepareCharge(need);
  const approve=purpose=>{sacred('petition-'+purpose);const z=act('npc-turn',deity,deity);assert.equal(z.status,'committed',JSON.stringify(z));assert.equal(s.mysticismRequests.a.status,'approved');};
  const attempt=id=>{const z=act('attempt',prefix+id);assert.equal(z.status,'committed',JSON.stringify(z));assert.equal(z.success,true,JSON.stringify(z));return z;};
  attempt('blessing-work');assert.equal(s.mysticismBlessings.a.status,'spent');
- fill(10);approve('intercession');sacred('offer-intercession');assert.equal(m().proofs.length,3);
+ liturgy();fill(Math.max(10,minimum()));approve('intercession');sacred('offer-intercession');assert.equal(m().proofs.length,3);
  assert.equal(act('cultivate-mysticism',prefix+'accept-intercession').status,'rejected');
  // Test harness isolates the already authored recipient decision goal;
  // neither the offer nor acceptance is inserted into state.
@@ -60,15 +83,22 @@ test('mortal sacred enrollment starts uninitiated and requires actual independen
  assert.deepEqual(s.actors[worker].living.health,priorRecipient);
  assert.deepEqual(consent.mysticism.embodiedGrowth,{actorId:'a',maxStaminaDelta:430,maxHpDelta:617});
  assert.deepEqual(resolve(s,consentRequest,'world'),{state:s,result:consent});
- fill(10);approve('vessel');sacred('vessel');assert.equal(m().proofs.length,5);
- while(s.actors.a.mana<75){const rest=act('rest','mana-rest-valedorn-capital');assert.equal(rest.status,'committed',JSON.stringify(rest));}
- fill(24);approve('manifestation');sacred('manifest');assert.equal(m().proofs.length,6);
+ liturgy();fill(Math.max(10,minimum()));approve('vessel');sacred('vessel');assert.equal(m().proofs.length,5);
+ liturgy();fill(Math.max(24,minimum()));approve('manifestation');sacred('manifest');assert.equal(m().proofs.length,6);
+ // A long period of study may expire the prior manifestation; renewal
+ // requires a fresh approval and payment, not artificial extension.
+ const renew=()=>{
+  if(m().manifestation.until>s.time&&m().manifestation.remaining>0){const option=nativeProgressionOptions(s,'a','player').find(o=>o.kind==='dismiss-manifestation');assert.ok(option);step(option.targetId);}
+  approve('manifestation');sacred('manifest');
+ };
+ liturgy();fill(Math.min(view(s,'a','player').mysticism.charge.capacity,minimum()+24));renew();
  const uses=m().manifestation.remaining;approve('legate');attempt('legate-work');assert.equal(m().proofs.length,7);assert.equal(m().manifestation.remaining,uses-1);
- fill(12);approve('sanctification');sacred('sanctify');assert.equal(m().proofs.length,8);
+ liturgy();fill(Math.min(view(s,'a','player').mysticism.charge.capacity,Math.max(12,minimum())+24));renew();
+ approve('sanctification');sacred('sanctify');assert.equal(m().proofs.length,8);
  const shared=m().sanctification.remaining;attempt('sanctified-work');assert.equal(m().sanctification.remaining,shared-1);validate(s);
  // Expired permissions and manifestations cannot create an unapproved renewal.
  s.time=Math.max(s.time,m().sanctification.until,m().manifestation.until)+1;validate(s);
- fill(16);assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='manifest'||x.kind==='sanctify'));
+ fill(Math.min(view(s,'a','player').mysticism.charge.capacity,40));assert.ok(!nativeProgressionOptions(s,'a','player').some(x=>x.kind==='manifest'||x.kind==='sanctify'));
  approve('manifestation');const before=JSON.stringify(s),option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='manifest');assert.ok(option);assert.equal(JSON.stringify(s),before);
  const pre=m().charge;step(option.targetId);assert.ok(m().charge<pre);assert.equal(s.mysticismRequests.a.status,'spent');assert.equal(m().proofs.length,8);
  approve('sanctification');const sanctify=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='sanctify');assert.ok(sanctify);const remaining=m().manifestation.remaining;step(sanctify.targetId);assert.equal(m().manifestation.remaining,remaining-1);assert.equal(s.mysticismRequests.a.status,'spent');assert.equal(m().proofs.length,8);validate(s);

@@ -80,7 +80,7 @@ if(q.intent==='gm-batch'){
  return transact(path,b,principal,{gmBatch:true});
 }
 if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
- if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
+ if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');const obsolete=currentRulesReason(s);if(obsolete)return {status:'rejected',reason:obsolete};if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
  if(q.intent==='gameplay-turn'){
   const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
   return transact(path,action,principal,{gameplay:true,worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence});

@@ -1,21 +1,28 @@
+import {spellPracticeRequired} from './arcane.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,resolveWithinTime,validate,view} from './engine.mjs';
 import {executeGameplay,inspectGameplay} from './gameplay.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
-function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},async hostStep(intent,targetId){let writes=0;const provider={read:async()=>({revision:String(writes),text:JSON.stringify(s)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,JSON.stringify(s));s=JSON.parse(after);validate(s);writes++;}};const q={requestId:'native-host-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const out=await executeGameplay(provider,q,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));assert.equal(out.success,true,JSON.stringify(out));const saved=await provider.read();assert.deepEqual(await executeGameplay(provider,q,'player',{worldTurns:5}),out);assert.deepEqual(await provider.read(),saved);assert.equal(writes,1);return {receipt:s.history[q.requestId].result,out,record:inspectGameplay(saved,s.campaignId,'player','a',{records:['arcane']}).status.windows.find(x=>x.kind==='arcane')};},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
+function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},async hostStep(intent,targetId){let writes=0;const provider={read:async()=>({revision:String(writes),text:JSON.stringify(s)}),replace:async(rev,before,after)=>{assert.equal(rev,String(writes));assert.equal(before,JSON.stringify(s));s=JSON.parse(after);validate(s);writes++;}};const q={requestId:'native-host-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const out=await executeGameplay(provider,q,'player',{worldTurns:0});assert.equal(out.status,'committed',JSON.stringify(out));assert.equal(out.success,true,JSON.stringify(out));const saved=await provider.read();assert.deepEqual(await executeGameplay(provider,q,'player',{worldTurns:5}),out);assert.deepEqual(await provider.read(),saved);assert.equal(writes,1);return {receipt:s.history[q.requestId].result,out,record:inspectGameplay(saved,s.campaignId,'player','a',{records:['arcane']}).status.windows.find(x=>x.kind==='arcane')};},train(intent,targetId){
+ const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,inputs:{sustainedSessions:1000}};
+ const r=resolveWithinTime(s,q,'player',s.time+30*86400,true);
+ if(r.result.status==='rejected'&&['sustained-not-safe','period-not-quiet','period-boundary'].includes(r.result.reason))return this.step(intent,targetId);
+ assert.equal(r.result.status,'committed',JSON.stringify({targetId,result:r.result}));assert.equal(r.result.success,true,JSON.stringify(r.result));assert.ok(r.result.sustained?.sessions>=1);
+ s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);return r.result;
+ },step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 function earnArcaneV(){
- const s=fresh('arcane');s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
- const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=k=>{while(h.state.actors.a.mana<40)h.step('rest','mana-rest-asteria-academy');return h.step('cultivate-arcane','asteria-arcane-'+k);};
+ const s=fresh('arcane');for(const g of s.actors.a.living.development.potential)if(g.disciplines.includes('arcane')||g.group.startsWith('arcane-'))g.profile='SS';validate(s);s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
+ const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=(k,batch=false)=>{while(h.state.actors.a.mana<40)h.step('rest','mana-rest-asteria-academy');return h[batch?'train':'step']('cultivate-arcane','asteria-arcane-'+k);};
  h.step('move','road-asteria-academy');h.step('join','join-asteria-academy');step('ignite');
- const study=(key,subject)=>{while((m().study[subject]??0)<l.principles[subject].study)step(key);};
+ const study=(key,subject)=>{while((m().study[subject]??0)<l.principles[subject].study)step(key,true);};
  study('essence','flame');study('form','lance');
  for(const [i,key,subject] of [[1,'',''],[2,'focused','focus'],[3,'extended','extend'],[4,'shaped','shape'],[5,'stable','stabilize']]){
   if(subject)study(subject==='focus'?'focus':'principle-'+subject,subject);
   const spell='academy-'+(key?key+'-':'flame-')+'lance',prefix=key?key+'-':'';
   assert.equal(h.act('cultivate-arcane','asteria-arcane-circle-'+i).status,'rejected');
-  step(prefix+'weave');while(m().spells[spell].practice<l.mastery)step(prefix+'practice');step(prefix+'prove');
+  step(prefix+'weave');while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))step(prefix+'practice',true);step(prefix+'prove');
   for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-'+i);
   step('circle-'+i);assert.equal(m().circle,i);
  }
@@ -23,15 +30,15 @@ function earnArcaneV(){
 }
 test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral and unified Personal Law proofs',async ctx=>{
  const h=earnArcaneV(),m=()=>h.state.arcane.a,l=h.state.arcaneLaws['foundation-arcane'],p='asteria-arcane-';
- const step=k=>h.step('cultivate-arcane',p+k),refill=n=>{for(let i=0;h.state.actors.a.mana<n&&i<60;i++)step('deep-circulate');assert.ok(h.state.actors.a.mana>=n,'native circulation funds the required proof');};
- const paid=k=>{refill(100);return step(k);};
+ const step=(k,batch=false)=>h[batch?'train':'step']('cultivate-arcane',p+k),refill=n=>{for(let i=0;h.state.actors.a.mana<n&&i<60;i++)step('deep-circulate',true);assert.ok(h.state.actors.a.mana>=n,'native circulation funds the required proof');};
+ const paid=(k,batch=false)=>{refill(100);return step(k,batch);};
  const cast=i=>h.step('attempt',p+'application-'+i);
  const subjects=['align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion'];
  for(let i=6;i<=15;i++){
   const subject=subjects[i-6],spell='academy-circuit-'+i;
-  while((m().study[subject]??0)<l.principles[subject].study)paid('principle-'+subject);
+  while((m().study[subject]??0)<l.principles[subject].study)paid('principle-'+subject,true);
   paid('circuit-'+i+'-weave');
-  while(m().spells[spell].practice<l.mastery)paid('circuit-'+i+'-practice');
+  while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))paid('circuit-'+i+'-practice',true);
   paid('circuit-'+i+'-prove');
   for(const g of ['channel','node','junction','affinity','formation'])paid('open-'+g+'-'+i);
   if(i!==7&&i!==12)assert.equal(h.act('cultivate-arcane',p+'circle-'+i).status,'rejected','missing specific Circle proof '+i);
@@ -68,10 +75,10 @@ test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral
  refill(450);
  assert.equal(h.act('move','road-arcane-prism').status,'rejected');
  step('manifest-15');h.step('attempt','arcane-discover-prism');h.step('move','road-arcane-prism');
- const ap='arcane-apex-',doA=k=>h.step('cultivate-arcane',ap+k),apply=k=>h.step('attempt',ap+k);
+ const ap='arcane-apex-',doA=(k,batch=false)=>h[batch?'train':'step']('cultivate-arcane',ap+k),apply=k=>h.step('attempt',ap+k);
  const home='arcane-prism-realm';
- const fill=n=>{for(let i=0;h.state.actors.a.mana<n&&i<60;i++)doA('circulate');assert.ok(h.state.actors.a.mana>=n,'native apex circulation');};
- const pay=k=>{fill(200);return doA(k);};
+ const fill=n=>{for(let i=0;h.state.actors.a.mana<n&&i<60;i++)doA('circulate',true);assert.ok(h.state.actors.a.mana>=n,'native apex circulation');};
+ const pay=(k,batch=false)=>{fill(200);return doA(k,batch);};
  const renew=()=>{fill(450);if((m().apex?.world.until??0)>h.state.time+25)return;
   if((m().advanced.domain?.until??0)<=h.state.time+10||m().advanced.domain?.location!==home)doA('domain');
   doA('world');
@@ -80,8 +87,8 @@ test('Arcane practitioner earns Circles VI–XX with local Domain, World, Astral
  assert.equal(h.act('attempt',ap+'astral-proof').status,'rejected');
  for(let i=16;i<=20;i++){
   const subject=['sovereignty','astral','realm','axiom','unity'][i-16],spell='academy-circuit-'+i;
-  while((m().study[subject]??0)<l.principles[subject].study)pay('study-'+i);
-  pay('weave-'+i);while(m().spells[spell].practice<l.mastery)pay('practice-'+i);pay('prove-'+i);pay('refine-'+i);
+  while((m().study[subject]??0)<l.principles[subject].study)pay('study-'+i,true);
+  pay('weave-'+i);while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))pay('practice-'+i,true);pay('prove-'+i);pay('refine-'+i);
   for(const family of ['channel','node','junction','affinity','formation'])pay(family+'-'+i);
   pay('integrate-'+i);assert.equal(h.act('cultivate-arcane',ap+'circle-'+i).status,'rejected');
   renew();

@@ -5,9 +5,34 @@ import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from '
 import {meridians,gates} from './martial-mc01.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 const fresh=()=>createStartingWorld({campaignId:'mc01-world',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'}});
-function harness(s){s.actors.a.attribute=100;return {get state(){return s;},act(targetId,intent='cultivate-martial'){const q={requestId:'mc-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);}return r.result;},step(k,intent){const r=this.act(k,intent);assert.equal(r.status,'committed',k+': '+JSON.stringify(r));assert.equal(r.success,true,k+': '+JSON.stringify(r));return r;}};}
+function harness(s){
+ s.actors.a.attribute=100;
+ const request=(targetId,intent='cultivate-martial')=>({requestId:'mc-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
+ const accept=r=>{if(r.result.status==='committed'){s=r.state;validate(s);}return r.result;};
+ const recover=()=>{
+  const before=s.actors.a.living.health.stamina;
+  const breath=view(s,'a','player').combatOptions?.find(o=>o.targetId.startsWith('combat-breath-')&&o.ready);
+  assert.ok(breath,'ordinary breathing recovery must be available');
+  const r=accept(resolve(s,request(breath.targetId,'attempt'),'player'));
+  assert.equal(r.status,'committed',JSON.stringify(r));assert.ok(s.actors.a.living.health.stamina>before);
+ };
+ return {get state(){return s;},act(targetId,intent){return accept(resolve(s,request(targetId,intent),'player'));},
+  step(k,intent){let r=this.act(k,intent);for(let i=0;r.reason==='stamina';i++){assert.ok(i<100);recover();r=this.act(k,intent);}assert.equal(r.status,'committed',k+': '+JSON.stringify(r));assert.equal(r.success,true,k+': '+JSON.stringify(r));return r;},
+  condition(tissue){
+   const k='mc-condition-'+tissue,l=s.martialLaws[martialWorldLaw];
+   for(let i=0;s.martial.a.training[tissue]<l.benchmarks[tissue];i++){
+    assert.ok(i<10000,'conditioning must advance');
+    const before=s.martial.a.training[tissue],q={...request(k),inputs:{sustainedSessions:1000}};
+    const r=accept(resolveWithinTime(s,q,'player',s.time+120000,true));
+    if(r.reason==='stamina'){recover();continue;}
+    assert.equal(r.status,'committed',JSON.stringify(r));assert.ok(s.martial.a.training[tissue]>before);
+   }
+  },
+  recoverFull(){for(let i=0;s.actors.a.living.health.stamina<s.actors.a.living.health.maxStamina;i++){assert.ok(i<100);recover();}}
+ };
+}
 test('production MC-01 has all conventional anatomy, genuine nontrivial dependencies, refinement and 24 realm definitions',()=>{
- const f=martialProductionFoundation(),l=f.martialLaws[martialWorldLaw];assert.equal(meridians.length,216);assert.equal(gates.length,360);
+ const f=martialProductionFoundation({progressionDifficulty:'high'}),l=f.martialLaws[martialWorldLaw];assert.equal(meridians.length,216);assert.equal(gates.length,360);
  for(const k of meridians){assert.ok(l.pathways[k]);assert.ok(l.depth.refinement[k]>2);}
  for(const k of gates)assert.ok(l.pathways[k].requires.some(x=>meridians.includes(x)));
  assert.equal(l.pathways['meridian-primary-1'].requires.length,0);assert.ok(l.pathways['meridian-primary-12'].requires.length);assert.ok(l.pathways['meridian-integration-28'].requires.length);
@@ -20,21 +45,21 @@ test('normal Martial character earns physiological realms and awakening, not ela
  assert.equal(h.act('mc-awaken').status,'rejected');assert.equal(h.act('mc-prove-organ').status,'rejected');assert.equal(h.act('road-stillstone','move').status,'rejected');
  const hp=h.state.actors.a.living.health.maxHp;
  for(const [i,tissue] of ['flesh','tendon','bone','marrow','organ'].entries()){
-  for(let j=0;h.state.martial.a.training[tissue]<l.benchmarks[tissue]&&j<10;j++)h.step('mc-condition-'+tissue);
+  h.condition(tissue);assert.equal(h.state.martial.a.training[tissue],l.benchmarks[tissue]);
   h.step('mc-prove-'+tissue);assert.equal(view(h.state,'a','player').martial.realm.number,i+1);
  }
  assert.equal(h.state.actors.a.living.health.maxHp,hp+529+Math.floor(25*(20-1)*Math.sqrt(20/16))-25*(20-1));h.step('mc-awaken');assert.equal(view(h.state,'a','player').martial.realm.number,6);assert.equal(h.state.martial.a.vital,0);
- assert.equal(h.state.embodiedAscension,true);assert.ok(h.state.actors.a.living.health.maxStamina>100);assert.equal(h.state.actors.a.living.health.stamina,100);
+ assert.equal(h.state.embodiedAscension,true);assert.ok(h.state.actors.a.living.health.maxStamina>100);assert.ok(h.state.actors.a.living.health.stamina>=0&&h.state.actors.a.living.health.stamina<=h.state.actors.a.living.health.maxStamina);
  assert.equal(view(h.state,'a','player').embodiedCapability.force,40);assert.equal(view(h.state,'a','player').embodiedCapability.speed,16);
  assert.equal(h.act('mc-open-meridian-primary-1').reason,'vital-force');h.step('mc-circulate');const v=h.state.martial.a.vital;
  assert.equal(h.act('mc-open-meridian-primary-2').reason,'martial-capability');
  const before=JSON.stringify(h.state),options=nativeProgressionOptions(h.state,'a','player');assert.ok(options.some(x=>x.targetId==='mc-open-meridian-primary-1'));assert.ok(!options.some(x=>x.targetId==='mc-open-meridian-primary-2'));assert.equal(JSON.stringify(h.state),before);assert.throws(()=>nativeProgressionOptions(h.state,'a','other'),/unauthorized/);assert.equal(h.act('mc-open-gate-foundation-1').reason,'martial-capability');
  h.step('mc-open-meridian-primary-1');assert.equal(h.state.martial.a.vital,v-2);
- h.step('mc-open-gate-foundation-1');h.step('mc-refine-meridian-primary-1');assert.equal(h.act('mc-prove-opening').reason,'martial-capability');
+ h.step('mc-open-gate-foundation-1');assert.equal(h.act('mc-prove-opening').reason,'martial-capability');
  assert.equal(view(h.state,'a','player').martial.realm.number,6);assert.equal(h.state.actors.a.living.development.potential.filter(x=>x.group.startsWith('martial')).length,6);
  const paid=(id)=>{const cost=h.state.targets[id].martial.vitalCost;while(h.state.martial.a.vital<cost)h.step('mc-circulate');return h.step(id);};
  for(let i=2;i<=12;i++)paid('mc-open-meridian-primary-'+i);
- for(let i=2;i<=4;i++)paid('mc-refine-meridian-primary-'+i);
+ for(let i=1;i<=4;i++){const k='meridian-primary-'+i;while((h.state.martial.a.depth?.refined[k]??0)<l.depth.refinement[k])paid('mc-refine-'+k);}
  for(let i=2;i<48;i++)paid('mc-open-gate-foundation-'+i);
  assert.equal(h.act('mc-prove-opening').reason,'martial-capability');
  paid('mc-open-gate-foundation-48');paid('mc-prove-opening');
@@ -58,9 +83,12 @@ function inheritedFixture(id){
  validate(s);return s;
 }
 function awakenFixture(s){
+ // These constitution-effect cases isolate the ordinary awakening proof
+ // from the long production conditioning journey tested above.
+ const law=s.martialLaws[martialWorldLaw];for(const tissue of Object.keys(law.benchmarks))law.benchmarks[tissue]=24;
  const h=harness(s),l=h.state.martialLaws[martialWorldLaw];
  for(const tissue of ['flesh','tendon','bone','marrow','organ']){
-  while(h.state.martial.a.training[tissue]<l.benchmarks[tissue])h.step('mc-condition-'+tissue);
+  h.condition(tissue);
   h.step('mc-prove-'+tissue);
  }
  h.step('mc-awaken');return h;

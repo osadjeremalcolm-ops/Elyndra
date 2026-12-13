@@ -33,9 +33,9 @@ test('Vital Condensation needs actually refined pathways and the same ordinary n
  assert.deepEqual(view(s,'a','player').martial.nextRefinement,{required:96,current:72});
  assert.equal(act(s,'mc-core').result.reason,'martial-capability');validate(s);
 });
-test('historical authoring and attained state validation share the new high-only native minima',()=>{
- for(const difficulty of ['standard','high']){
-  const s=make(difficulty),l=s.martialLaws[s.martial.a.law];
+test('historical authoring and attained state validation share current native minima',()=>{
+ {
+  const s=make('high'),l=s.martialLaws[s.martial.a.law];assert.throws(()=>make('standard'),/legacy-native-law/);
   for(const realm of [11,12,13,14,18,19,23,24]){
    author(s,{realm,...(realm>=23?{adaptedRealm:'martial-stillstone-realm'}:{})});
    const v=view(s,'a','player').martial;
@@ -43,13 +43,13 @@ test('historical authoring and attained state validation share the new high-only
    if(l.mc01.refinementMinima&&realm>=12)assert.ok(v.anatomy.refined>=l.mc01.refinementMinima[realm-12]);
    if(realm===24)assert.equal(v.anatomy.refined,216);
   }
-  if(difficulty==='high'){
+  {
    assert.throws(()=>historicalMC01(s,'a',{realm:12,refined:71}),/anatomy counts/);
    author(s,{realm:12});
    const key=meridians.find(k=>s.martial.a.depth.refined[k]&&!l.mc01.chambers.lower.requires.includes(k)&&!l.depth.dantian.requires.includes(k));
    delete s.martial.a.depth.refined[key];
    assert.throws(()=>validate(s),/attained refinement/);
-  }else assert.equal(l.mc01.refinementMinima,undefined);
+  }
  }
 });
 
@@ -64,8 +64,21 @@ test('attained Martial circulation enables actual ordered conventional batches w
  assert.deepEqual(out.state.martial.a.open,[...old,...opt.pathways]);assert.equal(out.state.martial.a.vital,m.vital-cost);assert.deepEqual(out.state.martial.a.mc01,proofs);assert.equal(out.result.elapsed,30*opt.pathways.length);validate(out.state);
 });
 test('Worldborne practitioner can learn the next intrinsic Primordial art at Stillstone and earn the final realm',()=>{
- let s=make('standard');s.actors.a.attribute=100;author(s,{realm:22,refined:216,gates:360,vital:1000});
- const step=(id,intent='cultivate-martial')=>{const out=resolve(s,{requestId:'stillstone-'+s.revision+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId:id},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);};
+ let s=make('high');s.actors.a.attribute=100;author(s,{realm:22,refined:216,gates:360,vital:1000});
+ const action=(id,intent)=>resolve(s,{requestId:'stillstone-'+s.revision+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId:id},'player');
+ const accept=out=>{assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);};
+ const step=(id,intent='cultivate-martial')=>{
+  let out=action(id,intent);
+  for(let i=0;out.result.reason==='stamina';i++){
+   assert.ok(i<100,'paid physical recovery must make progress');
+   const breath=view(s,'a','player').combatOptions?.find(o=>o.targetId.startsWith('combat-breath-')&&o.ready);
+   assert.ok(breath,'physical recovery must be available');
+   const before=s.actors.a.living.health.stamina;accept(action(breath.targetId,'attempt'));
+   assert.ok(s.actors.a.living.health.stamina>before);
+   out=action(id,intent);
+  }
+  accept(out);
+ };
  const m=()=>s.martial.a,l=s.martialLaws[m().law];
  const fund=(n,id)=>{for(let i=0;m().vital<n&&i<20;i++)step(id);assert.ok(m().vital>=n);};
  const t=s.martialTechniques['mc-worldborne'];

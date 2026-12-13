@@ -42,28 +42,29 @@ test('native local Fold offense uses paid spatial geometry and rejects absent an
 
 test('original anchored spatial routing is earned through native lattice actions and reused with paid lower strain',async()=>{
  const {currentFixture,resolve,validate}=await import('./engine.mjs');
- const {withIntermediateDimensional,withAdvancedDimensional,withApexDimensional}=await import('./dimensional.mjs');
+ const {withIntermediateDimensional,withAdvancedDimensional,withApexDimensional,withDimensionalProgressionDifficulty}=await import('./dimensional.mjs');
  const {withDimensionalIdentity}=await import('./dimensional-identity.mjs');
  const {withDimensionalRefinement}=await import('./dimensional-refinement.mjs');
  const {emptyWorld}=await import('./world-registry.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {inspectSpatialDesign,inspectSpatialApplication,inspectSpatialLearning,inspectShareFormula,inspectOfferedFormulas}=await import('./gameplay.mjs');
- let s=currentFixture('personal-spatial');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Cartographer');s.actors.a.attribute=100;
+ let s=currentFixture('personal-spatial');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Cartographer');s.actors.a.attribute=100;s.actors.a.mana=10000;
  const request=(intent,targetId,inputs,actorId='a')=>({requestId:'spatial-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId,...(inputs?{inputs}:{})});
  const gm=inputs=>{const o=resolve(s,{requestId:'define-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;};
  let actorId='a';
  const action=(id,intent='cultivate-dimensional',inputs)=>{const o=resolve(s,request(intent,id,inputs,actorId),'player');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);s=o.state;validate(s);return o.result;};
- const law=withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))),targets={awaken:t('awaken'),recover:t('recover',{effort:6,seconds:6}),stabilize:t('stabilize',{effort:6,seconds:6}),attune:t('attune-anchor',{subject:'west'}),rest:{location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}}};
- for(const [group,n] of Object.entries({axis:6,facet:12,pathway:12,anchor:4,junction:6}))for(let i=1;i<=n;i++)targets[group+'-'+i]=t('open-position',{subject:group+'-'+i});
- for(const k of ['orientation','anchoring','fabric'])targets[k]=t('study',{subject:k,effort:6,seconds:6});
+ const law=withDimensionalProgressionDifficulty(withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw()))))),'high'),targets={awaken:t('awaken'),recover:t('recover',{effort:6,seconds:6}),stabilize:t('stabilize',{effort:6,seconds:6}),attune:t('attune-anchor',{subject:'west'}),rest:{location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}}};
+ for(const [group,n] of Object.entries({axis:6,facet:12,pathway:24,anchor:8,junction:12}))for(let i=1;i<=n;i++)targets[group+'-'+i]=t('open-position',{subject:group+'-'+i});
+ for(const k of ['orientation','anchoring','fabric'])targets[k]=t('study',{subject:k,effort:10,seconds:10});
  for(const [id,application] of [['orient','orient'],['weave','weave'],['second','weave']])targets[id]={...use(application,application==='orient'?undefined:'west'),context:{...use(application).context,description:'Local spatial observation '+id,requiresKnowledge:application==='orient'?[]:['fact-west'],successFacts:id==='second'?['fact-second']:[]}};
  gm({dimensionalLaws:{da:law},dimensionalEnroll:{a:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile:'F'}}},entities:{west:{kind:'place',name:'Western anchor',summary:'A local spatial anchor.',links:[]}},facts:{'fact-west':{entityId:'west',kind:'fact',discovery:'narrative',text:'The western anchor is known.'},'fact-second':{entityId:'west',kind:'fact',discovery:'resolved',text:'A second spatial weave has been resolved.'}},dimensionalAnchors:{west:{law:'da',location:'yard',fact:'fact-west'}},targets});
  const reveal=resolve(s,{requestId:'reveal-west',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-west']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
  const refill=()=>{if(s.actors[actorId].mana<20)action('rest','rest');if(s.dimensional[actorId].strain>=12)action('stabilize');while(s.dimensional[actorId].sru<12){if(s.actors[actorId].mana<6)action('rest','rest');action('recover');}};
  const open=(group,n)=>{for(let i=1;i<=n;i++)if(!s.dimensional[actorId].open.includes(group+'-'+i)){refill();action(group+'-'+i);}};
- action('awaken');open('axis',6);open('facet',6);refill();action('orientation');action('orient','attempt');
+ const study=k=>{while((s.dimensional[actorId].study[k]??0)<law.studyRequirements[k]){refill();action(k);}};
+ action('awaken');open('axis',6);open('facet',12);study('orientation');action('orient','attempt');
  {const {inspectSpatialMethod,inspectSpatialMethodApplication,view}=await import('./engine.mjs');const early={name:'Compass of the Unseen Roads',template:'orient',junctions:['axis-1','axis-2'],personal:true};refill();const p=inspectSpatialMethod(s,'a','player',early);assert.ok(p.ready,JSON.stringify(p));assert.equal(inspectSpatialMethod(s,'a','player',{...early,junctions:['axis-1','junction-1']}).ready,false);assert.equal(inspectSpatialMethod(s,'a','player',{...early,junctions:['axis-1','axis-2','axis-3']}).ready,false);action(p.targetId,'attempt',p.inputs);assert.equal(s.dimensional.a.proofs.length,2);assert.equal(view(s,'a','player').personalSpatialExpressions[0].stage,'Emerging');gm({targets:{'personal-survey':{...use('orient'),context:{...use('orient').context,description:'Survey a disorienting local passage'}}}});refill();const app=inspectSpatialMethodApplication(s,'a','player','personal-survey',p.methodId);assert.ok(app.ready,JSON.stringify(app));const used=action('personal-survey','attempt',app.inputs);assert.equal(used.dimensional.sruDelta,-app.sruCost);assert.equal(used.dimensional.strainDelta,0);assert.equal(view(s,'a','player').personalSpatialExpressions[0].practicalUses,1);assert.equal(s.dimensional.a.proofs.length,2);}
- open('pathway',6);open('anchor',4);refill();action('anchoring');action('attune');open('facet',12);open('pathway',12);open('junction',6);refill();action('fabric');
+ open('pathway',12);open('anchor',8);study('anchoring');action('attune');open('facet',12);open('pathway',24);open('junction',12);study('fabric');
  const design={name:'Twin Junction Weave',template:'weave',junctions:['junction-1','junction-2']},snapshot=()=>({text:JSON.stringify(s)}),inspect=x=>inspectSpatialDesign(snapshot(),s.campaignId,'player','a',x);
  assert.equal(inspect(design).ready,false);refill();action('weave','attempt');assert.equal(s.dimensional.a.proofs.length,4);refill();
  // The earlier orientation expression can now become an actual weaving
@@ -124,14 +125,14 @@ test('original anchored spatial routing is earned through native lattice actions
   assert.equal(inspect(empty).ready,false);
   const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');assert.equal(inspect(unanchored).ready,false);
  }
- assert.equal(inspect({...design,junctions:['junction-1','junction-7']}).ready,false);
+ assert.equal(inspect({...design,junctions:['junction-1','junction-13']}).ready,false);
  const before=JSON.stringify(s),p=inspect(design);assert.ok(p.ready);assert.equal(JSON.stringify(s),before);assert.equal(p.sruCost,7);assert.equal(p.strain,1);
  const req=request(p.intent,p.targetId,p.inputs),prior=s.dimensional.a.sru,out=resolve(s,req,'player');assert.equal(out.result.success,true);s=out.state;validate(s);assert.equal(s.dimensional.a.sru,prior-7);assert.ok(s.actors.a.knowledge.includes('fact-'+p.methodId+'-proven'));assert.deepEqual(resolve(s,req,'player'),out);assert.equal(inspect({...design,name:'Renamed weave'}).ready,false);
  refill();const app=()=>inspectSpatialApplication(snapshot(),s.campaignId,'player','a','second',p.methodId);
  const unanchored=structuredClone(s);unanchored.dimensional.a.anchors=[];assert.equal(inspectSpatialApplication({text:JSON.stringify(unanchored)},s.campaignId,'player','a','second',p.methodId).ready,false);
  const ready=app();assert.ok(ready.ready);const old=s.dimensional.a.sru,stress=s.dimensional.a.strain,receipt=action(ready.targetId,ready.intent,ready.inputs);
  assert.equal(receipt.dimensional.sruDelta,-7);assert.equal(s.dimensional.a.sru,old-7);assert.equal(s.dimensional.a.strain,stress+1);assert.equal(s.dimensional.a.proofs.length,4);assert.ok(s.actors.a.knowledge.includes('fact-second'));assert.equal(s.targets.second.context.uses,0);assert.equal(s.targets.second.dimensionalUse.routing,undefined);assert.equal(app().ready,false);
- s.actors.b={controller:'player',location:'yard',mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman('Student of space')};validate(s);
+ s.actors.b={controller:'player',location:'yard',mana:10000,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman('Student of space')};validate(s);
  const observations=Object.fromEntries(['orient','weave','second'].map(k=>['b-'+k,{...structuredClone(targets[k]),context:{...structuredClone(targets[k].context),actorId:'b'}}]));
  gm({dimensionalEnroll:{b:{law:'da',talent:{group:'spatial',disciplines:['dimensional'],profile:'F'}}},targets:observations});
  // A demonstrated spatial method can also be offered independently by
@@ -154,7 +155,7 @@ test('original anchored spatial routing is earned through native lattice actions
  const lesson=()=>inspectSpatialLearning(snapshot(),s.campaignId,'player','b',{method:p.methodId,template:'b-weave'}),useMethod=()=>inspectSpatialApplication(snapshot(),s.campaignId,'player','b','b-second',p.methodId);
  assert.equal(lesson().ready,false);assert.equal(useMethod().ready,false);assert.equal(s.dimensional.b.proofs.length,0);
  const revealB=resolve(s,{requestId:'reveal-west-b',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-west']}},'gm');assert.equal(revealB.result.status,'committed');s=revealB.state;
- action('awaken');open('axis',6);open('facet',6);refill();action('orientation');action('b-orient','attempt');open('pathway',6);open('anchor',4);refill();action('anchoring');action('attune');open('facet',12);open('pathway',12);open('junction',6);refill();action('fabric');refill();action('b-weave','attempt');refill();
+ action('awaken');open('axis',6);open('facet',12);study('orientation');action('b-orient','attempt');open('pathway',12);open('anchor',8);study('anchoring');action('attune');open('facet',12);open('pathway',24);open('junction',12);study('fabric');refill();action('b-weave','attempt');refill();
  assert.equal(useMethod().ready,false);const training=lesson();assert.ok(training.ready);const beforeStudy=s.dimensional.b.sru;action(training.targetId,training.intent,training.inputs);
  assert.equal(s.dimensional.b.sru,beforeStudy-training.sruCost);assert.ok(s.actors.b.knowledge.includes(proof));assert.equal(s.dimensional.b.proofs.length,4);assert.equal(lesson().ready,false);
  refill();const actual=useMethod();assert.ok(actual.ready);

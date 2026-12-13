@@ -269,9 +269,21 @@ export function fixture(id='disposable') {
 export function currentFixture(id='disposable'){return {...fixture(id),embodiedAscension:true};}
 // The live boundary accepts only current native laws, even if a legacy law
 // is registered but not yet used. Never upgrade an existing save in place.
-const nativeLawRegistries=['martialLaws','arcaneLaws','soulLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'];
+// The grouped model and native progression requirements are current rules,
+// not an optional difficulty. A flag alone must not admit a hybrid law.
+const currentNativeProgression={
+ martialLaws:l=>Array.isArray(l.mc01?.refinementMinima),
+ arcaneLaws:l=>l.mastery>=720,
+ soulLaws:l=>Array.isArray(l.foundationAnatomy),
+ runicLaws:l=>l.mastery>=960,
+ dimensionalLaws:l=>!!l.studyRequirements&&Array.isArray(l.latticeRequirements),
+ transmutationLaws:l=>!!l.studyRequirements&&Array.isArray(l.foundationMatrix),
+ covenantLaws:l=>!!l.studyRequirements&&Array.isArray(l.foundationNexus),
+ mysticismLaws:l=>Array.isArray(l.liturgyRequirements)&&Array.isArray(l.breakthroughChargePercent),
+ divineFirmamentLaws:l=>Array.isArray(l.alignmentRequirements)&&Array.isArray(l.openingMultipliers)
+};
 function retiredNativeLaw(definitions){
- return nativeLawRegistries.some(key=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1));
+ return Object.entries(currentNativeProgression).some(([key,current])=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1||l.groupedAptitude!==true||!current(l)));
 }
 export function currentRulesReason(s){
  if(s?.embodiedAscension!==true)return 'legacy-embodiment';
@@ -2530,7 +2542,15 @@ export function inspectCombatComposition(s,actorId,principal,composition){
 // The gameplay host may allow one already-aware opponent to finish an
 // independently selected, shorter local action during preparation.
 // Both actions still enter the same resolver and shared clock.
+// In-memory mechanical resolution is also used by isolated historical tests.
+// All durable or live GM authoring enters the current-only resolver below.
 export function resolve(s,q,principal){return resolveAction(s,q,principal,false);}
+export function resolveCurrent(s,q,principal){
+ const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};
+ const out=resolveAction(s,q,principal,false,undefined,false,undefined,undefined,undefined,false,true);
+ const invalid=currentRulesReason(out.state);
+ return invalid?{state:s,result:{status:'rejected',reason:invalid}}:out;
+}
 export function resolveEncounter(s,q,principal){return resolveAction(s,q,principal,true);}
 // Use the ordinary resolver's actual prepared duration before any reaction,
 // RNG draw or payment. The gameplay owner has already restricted the request
@@ -3082,11 +3102,11 @@ function contextualInstitution(s,q,principal){
  if(q.intent===godhoodIntent&&contextualFirmamentResponses.has(t?.godhood?.kind))return 'native-development';
  return null;
 }
-function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false) {
+function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false,currentOnly=false) {
  if(!validated)validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
- if(['gm-register','gm-reveal','gm-populate','gm-expand','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject);
+ if(['gm-register','gm-reveal','gm-populate','gm-expand','persona-reflect'].includes(q.intent))return resolveGM(s,q,principal,reject,false,currentOnly);
  if(Object.keys(q).some(k=>!["requestId","campaignId","expectedRevision","actorId","intent","targetId","rulesVersion","inputs"].includes(k))) return reject("request");
  if(!uint(q.expectedRevision)||!validId(q.actorId)||!validId(q.targetId)||!validId(q.intent)||q.inputs!=null&&!validSustained(q)&&!validOrganisationInputs(q.intent,q.inputs)&&!(q.intent==='cultivate-arcane'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validOriginalFormula(q.inputs.formula)||validArcaneExpression(q.inputs.arcaneExpression)))&&!(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validTechniqueDesign(q.inputs.techniqueDesign))&&!(q.intent==='cultivate-runic'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validRunicDesign(q.inputs.runicDesign))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(q.inputs.composition))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validSoulMethod(q.inputs.soulMethod)||validSoulStudy(q.inputs.soulStudy)||validSpatialMethod(q.inputs.spatialMethod)||validSpatialStudy(q.inputs.spatialStudy)||validGenesisMethod(q.inputs.genesisMethod)||validGenesisStudy(q.inputs.genesisStudy)||validMysticEvolution(q.inputs.mysticMethod)||validMysticStudy(q.inputs.mysticStudy)||validCovenantDesign(q.inputs.covenantMethod)||validCovenantReuse(q.inputs.covenantReuse)||validDivineMethod(q.inputs.divineMethod)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validFormulaShare(q.inputs.formulaShare))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&(validSpellApplication(q.inputs.spellApplication)||validId(q.inputs.runicApplication)||validId(q.inputs.techniqueApplication)||validId(q.inputs.soulMethodApplication)||validId(q.inputs.spatialMethodApplication)||validId(q.inputs.genesisMethodApplication)||validId(q.inputs.mysticMethodApplication)||validId(q.inputs.divineMethodApplication)))&&!(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase))&&!(['move','attempt'].includes(q.intent)&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.mount))&&!(q.intent==='interact'&&validDialogue(q.inputs))&&!validContextualCare(q)&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['reproduceDesign','materials'].includes(k))&&validReproduction(q.inputs.reproduceDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['physicalDesign','materials'].includes(k))&&validPhysicalDesign(q.inputs.physicalDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).every(k=>['manuscriptDesign','materials'].includes(k))&&validManuscriptDesign(q.inputs.manuscriptDesign)&&(!Object.hasOwn(q.inputs,'materials')||validDesignMaterials(q.inputs.materials)))&&!(q.intent==='craft'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&record(q.inputs.materials)&&Object.keys(q.inputs.materials).length>0&&Object.keys(q.inputs.materials).length<=32&&Object.entries(q.inputs.materials).every(([k,v])=>validId(k)&&validId(v)))) return reject('request');
  if(q.campaignId!==s.campaignId || q.rulesVersion!==s.rulesVersion) return reject('scope');
@@ -3960,7 +3980,7 @@ function applyNpcDevelopment(before,s,plans,world){
  return records;
 }
 
-function resolveGM(s,q,principal,reject,unpublished=false){
+function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
  if(Object.keys(q).some(k=>!['requestId','campaignId','expectedRevision','rulesVersion','intent','inputs',...(reflection?['actorId']:[])].includes(k))||!uint(q.expectedRevision)||!record(q.inputs))return reject('request');
@@ -3973,7 +3993,7 @@ function resolveGM(s,q,principal,reject,unpublished=false){
  if(s.revision===Number.MAX_SAFE_INTEGER)return reject('overflow');
  // Refuse superseded definitions before applying registration or historical
  // training. A current world never temporarily executes an obsolete law.
- if(q.intent==='gm-register'&&currentRulesReason(s)===null&&retiredNativeLaw(q.inputs))return reject('legacy-native-law');
+ if(q.intent==='gm-register'&&currentOnly&&retiredNativeLaw(q.inputs))return reject('legacy-native-law');
  try{
   let n=unpublished?s:structuredClone(s);n.revision++;
   let world;
@@ -4000,7 +4020,8 @@ function resolveGM(s,q,principal,reject,unpublished=false){
 // actions and once at publication. Never expose this path through a gateway.
 export function resolveGenesisDefinition(s,q,principal){
  if(!record(q)||!validId(q.requestId)||!['gm-register','gm-reveal'].includes(q.intent)||!gmAuthorized(s,principal))throw Error('invalid genesis definition');
- const out=resolveGM(s,q,principal,reason=>{throw Error('genesis definition: '+reason);},true);
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
+ const out=resolveGM(s,q,principal,reason=>{throw Error('genesis definition: '+reason);},true,true);
  if(out.result.status!=='committed')throw Error('genesis definition rejected');
  return out;
 }
@@ -5915,7 +5936,7 @@ export function transact(path,q,principal,options) {
  if(r.status!==0) throw Object.assign(Error(r.stderr||'transaction interrupted'),{code:'TRANSACTION_FAILED'});
  return JSON.parse(r.stdout);
 }
-export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolve) {
+export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=resolveCurrent) {
  const tmp=path+'.tmp';
  {
   const s=JSON.parse(readFileSync(path,'utf8'));validate(s);

@@ -15,12 +15,12 @@ test('related focus grades never penalize ordinary or exceptional practitioners'
   else assert.equal(actual,b);
  }
 });
-test('new high world stores coherent family profiles and validates, standard world retains old generation',()=>{
+test('new worlds store coherent family profiles and reject retired standard genesis',()=>{
  const make=progressionDifficulty=>createStartingWorld({campaignId:'clustered-'+progressionDifficulty,playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty});
- const high=make('high'),standard=make('standard');
+ const high=make('high');assert.throws(()=>make('standard'),/legacy-native-law/);
  const registries=['martialLaws','soulLaws','arcaneLaws','runicLaws','dimensionalLaws','transmutationLaws','covenantLaws','mysticismLaws','divineFirmamentLaws'];
  const keys=[martialWorldLaw,'foundation-soul','foundation-arcane','foundation-runic','foundation-dimensional','foundation-transmutation','foundation-covenant','foundation-mysticism','foundation-godhood'];
- for(let i=0;i<registries.length;i++){assert.equal(high[registries[i]][keys[i]].groupedAptitude,true);assert.equal(standard[registries[i]][keys[i]].groupedAptitude,undefined);}
+ for(let i=0;i<registries.length;i++){assert.equal(high[registries[i]][keys[i]].groupedAptitude,true);}
  const systems=['martial','soul','arcane','runic','dimensional','transmutation','covenant','mysticism','godhood'];
  const seen=new Set();
  for(const actor of Object.values(high.actors)){
@@ -33,7 +33,7 @@ test('new high world stores coherent family profiles and validates, standard wor
   }
  }
  assert.ok(seen.has('arcane')&&seen.has('godhood')&&seen.has('mysticism'));
- validate(high);validate(standard);
+ validate(high);
  const corrupt=structuredClone(high),p=corrupt.actors.a.living.development.potential.find(p=>p.group==='arcane-comprehension');
  assert.ok(p);p.profile='invalid';assert.throws(()=>validate(corrupt));
 });

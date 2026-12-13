@@ -53,7 +53,16 @@ test('Kestrel and Velmar descend from different native constitutions and cannot 
   const act=key=>{const q={requestId:'lineage-'+s.revision+'-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-'+system,targetId:house+'-'+key},r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);}return r.result;};
   const step=key=>{const r=act(key);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));};
   assert.equal(act('awaken').status,'rejected');assert.equal(view(s,'a','player').inheritances,undefined);
-  if(system==='soul')step('initiation');else{const l=s.martialLaws['foundation-martial'];for(const t of ['flesh','tendon','bone','marrow','organ']){for(let i=0;s.martial.a.training[t]<l.benchmarks[t]&&i<10;i++)step('condition-'+t);step('prove-'+t);}step('vital');}
+  if(system==='soul')step('initiation');else{
+   // Isolate inherited expression from the full production workload covered
+   // by world-martial-law.test.mjs. All tissue proofs are still earned.
+   const l=s.martialLaws['foundation-martial'];for(const t of Object.keys(l.benchmarks))l.benchmarks[t]=24;
+   for(const t of ['flesh','tendon','bone','marrow','organ']){
+    for(let i=0;s.martial.a.training[t]<l.benchmarks[t];i++){assert.ok(i<100);step('condition-'+t);}
+    step('prove-'+t);
+   }
+   step('vital');
+  }
   step('awaken');assert.equal(view(s,'a','player').inheritances[0].id,trait);
  }
 });

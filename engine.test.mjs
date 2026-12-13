@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture as fixture,fixture as legacyFixture,lockedTransaction,resolve as rawResolve,transact as rawTransact,view as rawView} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,lockedTransaction,resolve as rawResolve,resolveCurrent,transact as rawTransact,view as rawView} from './engine.mjs';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -46,10 +46,10 @@ test('the local publication owner cannot execute or publish retired mechanics ev
 
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
-import {withArcaneRefinement} from './arcane-refinement.mjs';
+import {heritageFoundation} from './starting-world-heritage.mjs';
 test('current GM registration rejects obsolete native definitions before any authoring',()=>{
  const s=fixture();s.world=emptyWorld('gm');const before=JSON.stringify(s);
  const request={requestId:'register-native-law',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{arcaneLaws:{ac:candidateArcaneLaw(3)}}};
- const rejected=rawResolve(s,request,'gm');assert.equal(rejected.state,s);assert.deepEqual(rejected.result,{status:'rejected',reason:'legacy-native-law'});assert.equal(JSON.stringify(s),before);
- const accepted=rawResolve(s,{...request,inputs:{arcaneLaws:{ac:withArcaneRefinement(candidateArcaneLaw(3))}}},'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.state.arcaneLaws.ac.refinementLaw.version,1);assert.equal(s.revision,0);
+ const rejected=resolveCurrent(s,request,'gm');assert.equal(rejected.state,s);assert.deepEqual(rejected.result,{status:'rejected',reason:'legacy-native-law'});assert.equal(JSON.stringify(s),before);
+ const accepted=resolveCurrent(s,{...request,inputs:{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']}}},'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.state.arcaneLaws.ac.refinementLaw.version,1);assert.equal(s.revision,0);
 });

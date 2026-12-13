@@ -143,12 +143,12 @@ export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
  for(const t of Object.values(batch.targets??{})){
   const a=t.arcane;if(!inheritedCurriculum&&a&&['study-principle','circulate'].includes(a.kind))a.seconds=duration(a.seconds,era.aether);
   const soul=t.soul;if(!inheritedCurriculum&&soul&&['study-perception','study-resonance','study-refinement','meditate'].includes(soul.kind))soul.seconds=duration(soul.seconds,era.spiritual);
-  const r=t.runic;if(!inheritedCurriculum&&r&&r.kind==='study-glyph')r.seconds=duration(r.seconds,era.technical);
+  const r=t.runic;if(!inheritedCurriculum&&r&&r.kind==='study-glyph')r.seconds=Math.max(r.effort===undefined?1:30*r.effort,duration(r.seconds,era.technical));
   // Personal exercises use the appropriate local conditions; no proof,
   // spell casting, divine assent, battle or paid material cost is changed.
   if(!inheritedCurriculum){
    const exercises=[['martial',['condition','circulate'],era.vitality],['dimensional',['study','recover','stabilize'],era.spatial],['transmutation',['study','regulate'],era.vitality],['covenant',['study','resonate','regulate'],era.spiritual],['mysticism',['prepare-rite'],era.devotion],['godhood',['draw-essence','stabilize-circulation'],era.devotion]];
-   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.min(3600,duration(q.seconds,condition));}
+   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.max(q.effort??1,Math.min(3600,duration(q.seconds,condition)));}
   }
   const p=t.profession;if(p?.kind==='apprentice'&&p.profession==='scholarship')p.seconds=duration(p.seconds,era.technical);
  }

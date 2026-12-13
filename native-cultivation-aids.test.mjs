@@ -39,7 +39,7 @@ test('household focus stays in family inventory and cannot be used by an outside
  const teacher=s.actors[id],m=s.arcane[id];if(m.circle<0)applyArcane(s,{actorId:id},prepareArcane(s,{actorId:id},s.targets['aurevane-ignite']),true);
  const assisted={...t,cultivationAid:{kind:'treasure',item}},p=prepareArcane(s,{actorId:id},t),base=p.gain,plan=prepareCultivationAid(s,{actorId:id},assisted,{arcane:p});assert.equal(plan.factor,4);assert.equal(p.gain,base*4);assert.equal(s.goods.stocks[house][item],1);
  s.actors.a.location=teacher.location;assert.equal(prepareCultivationAid(s,{actorId:'a'},assisted,{arcane:p}).reason,'cultivation-aid');
- assert.equal(make('arcane','asteria','standard').goods.items['lucent-quartz'],undefined);
+ assert.throws(()=>make('arcane','asteria','standard'),/legacy-native-law/);
 });
 
 import {beastMaterial} from './hunt-crafting.mjs';

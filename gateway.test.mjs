@@ -9,7 +9,8 @@ import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {dialogueRequest} from './gameplay.mjs';
 import {dispatchGateway} from './gateway.mjs';
-import {currentArcaneSetup as arcaneSetup} from './arcane-test-fixture.mjs';
+import {liveArcaneSetup as arcaneSetup} from './arcane-test-fixture.mjs';
+import {prepareArcane,spellPracticeRequired,arcaneView} from './arcane.mjs';
 test('gateway separate processes, campaign isolation and backup restoration',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-gateway-'));try{for(const id of ['alpha','beta'])writeFileSync(join(d,id+'.json'),JSON.stringify(fixture(id)),{mode:0o600});const call=(q,principal='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};const b=readFileSync(join(d,'beta.json'),'utf8');const first=call(q);assert.equal(first.status,0,first.stderr);assert.equal(JSON.parse(first.stdout).status,'committed');assert.equal(readFileSync(join(d,'beta.json'),'utf8'),b);copyFileSync(join(d,'alpha.json'),join(d,'backup.json'));rmSync(join(d,'alpha.json'));copyFileSync(join(d,'backup.json'),join(d,'alpha.json'));assert.deepEqual(JSON.parse(call(q).stdout),JSON.parse(first.stdout));assert.equal(JSON.parse(call(q,'other').stdout).reason,'unauthorized');assert.notEqual(call({...q,campaignId:'../alpha'}).status,0);assert.equal(JSON.parse(call({campaignId:'alpha',actorId:'a',intent:'view'}).stdout).mana,90);}finally{rmSync(d,{recursive:true,force:true});}});
 
 test('trusted gateway schedules an owned NPC without mutating the save',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-routine-'));try{const s=fixture('alpha');s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('NPC'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[{id:'train',targetId:'stone',intent:'practice',motive:'growth',priority:10,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};const path=join(d,'alpha.json'),before=JSON.stringify(s);writeFileSync(path,before);const call=(q,principal)=>{const r=spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};const query={campaignId:'alpha',intent:'next-npc'};assert.equal(call(query,'player'),null);const request=call(query,'world');assert.equal(request.actorId,'b');assert.equal(readFileSync(path,'utf8'),before);assert.equal(call(request,'world').status,'committed');assert.equal(call(query,'world'),null);assert.equal(JSON.parse(readFileSync(path)).actors.b.agency.routine.nextAt,16);}finally{rmSync(d,{recursive:true,force:true});}});
@@ -51,7 +52,7 @@ test('natural dialogue gateway preserves exact player speech, independent reply 
 
 test('G03 local Arcane journey: unawakened to proven spell, known practical application, actual Circle advancement and persistent replay',()=>{
  const d=mkdtempSync(join(tmpdir(),'elyndra-arcane-'));try{
- const s=arcaneSetup('F');s.actors.a.attribute=14;
+ const s=arcaneSetup();s.actors.a.attribute=50;
  const path=join(d,s.campaignId+'.json');writeFileSync(path,JSON.stringify(s));
  const scope={campaignId:s.campaignId,actorId:'a'};
  const call=(q,p='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,p],{input:JSON.stringify(q),encoding:'utf8'});
@@ -67,18 +68,27 @@ test('G03 local Arcane journey: unawakened to proven spell, known practical appl
  // mechanism; no resolved fact, learned principle or spell is granted.
  const beforeKnown=state(),reveal={campaignId:s.campaignId,requestId:'observed-manual',expectedRevision:beforeKnown.revision,rulesVersion:beforeKnown.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-manual','fact-mechanism']}};
  assert.equal(read(reveal,'gm').status,'committed');
- for(const targetId of ['study-flame','study-lance','weave-1'])act(targetId);
+ const fund=targetId=>{const n=state(),p=prepareArcane(n,{actorId:'a'},n.targets[targetId]);assert.equal(p.reason,undefined,JSON.stringify({targetId,p}));if(n.actors.a.mana<p.action.cost)act('fill');};
+ const train=(targetId,required,progress)=>{
+  for(let i=0;progress(state())<required;i++){
+   assert.ok(i<1000);fund(targetId);const before=progress(state());act(targetId);assert.ok(progress(state())>before);
+  }
+ };
+ for(const subject of ['flame','lance'])train('study-'+subject,state().arcaneLaws.ac.principles[subject].study,n=>n.arcane.a.study[subject]??0);
+ fund('weave-1');act('weave-1');
  let record=query('gameplay-record',{records:['arcane-spells']}).status.windows[0];assert.equal(record.kind,'arcane-spells');assert.equal(record.rows.find(x=>x.label==='Flame 1').value,'Unproven');
  assert.deepEqual(query('gameplay-spell-applications').options,[]);
- act('practice-1');act('prove-1');assert.equal(state().arcane.a.spells['spell-1'].proven,true);
+ const n=state(),required=spellPracticeRequired(n.arcaneLaws.ac,n.arcaneSpells['spell-1']);
+ train('practice-1',required,n=>n.arcane.a.spells['spell-1'].practice);fund('prove-1');act('prove-1');assert.equal(state().arcane.a.spells['spell-1'].practice,required);assert.equal(state().arcane.a.spells['spell-1'].proven,true);
+ if(state().actors.a.mana<arcaneView(state(),'a').arcane.capacity)act('fill');
  record=query('gameplay-record',{records:['arcane-spells']}).status.windows[0];assert.equal(record.rows.find(x=>x.label==='Flame 1').value,'Proven');
- const before=readFileSync(path,'utf8'),list=query('gameplay-spell-applications'),option=list.options.find(x=>x.targetId==='cast');assert.ok(option);assert.equal(option.manaCost,6);
+ const before=readFileSync(path,'utf8'),list=query('gameplay-spell-applications'),option=list.options.find(x=>x.targetId==='cast');assert.ok(option);assert.equal(option.manaCost,5);
  const native=query('gameplay-native-applications').options.find(x=>x.discipline==='arcane'&&x.targetId==='cast');assert.ok(native);assert.deepEqual(native.inputs,option.inputs);assert.equal(native.manaCost,option.manaCost);assert.deepEqual(query('gameplay-native-application',{discipline:'arcane',targetId:'cast',methodId:'spell-1'}),query('gameplay-spell-application',{targetId:'cast',spell:'spell-1'}));assert.deepEqual(query('gameplay-native-design',{discipline:'arcane',design:{}}),query('gameplay-formula',{formula:{}}));assert.notEqual(call({...scope,intent:'gameplay-native-applications'},'other').status,0);assert.notEqual(call({...scope,intent:'gameplay-native-design',discipline:'constructor',design:{}}).status,0);
  const inspected=query('gameplay-spell-application',{targetId:'cast',spell:'spell-1'});assert.equal(inspected.ready,true);assert.deepEqual(inspected.inputs,option.inputs);assert.equal(readFileSync(path,'utf8'),before);
  assert.notEqual(call({...scope,intent:'gameplay-spell-applications'},'other').status,0);
  const mana=state().actors.a.mana,used=act(option.targetId,option.intent,option.inputs),after=readFileSync(path,'utf8');assert.equal(state().actors.a.mana,mana-option.manaCost);assert.ok(state().actors.a.knowledge.includes('fact-opened'));assert.ok(used.result.action.windows.some(x=>x.kind==='spell-application'));
  assert.deepEqual(read(used.envelope),used.result);assert.equal(readFileSync(path,'utf8'),after);assert.deepEqual(query('gameplay-spell-applications').options,[]);assert.deepEqual(query('gameplay-native-applications').options,[]);
- for(const part of ['channel','node','junction','affinity','formation'])act(part+'-1');act('circle-1');assert.equal(state().arcane.a.circle,1);
+ for(const part of ['channel','node','junction','affinity','formation']){fund(part+'-1');act(part+'-1');}fund('circle-1');act('circle-1');assert.equal(state().arcane.a.circle,1);
  assert.ok(state().actors.a.mana>=0);assert.ok(state().time>0);
  }finally{rmSync(d,{recursive:true,force:true});}
 });

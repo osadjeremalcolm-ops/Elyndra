@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
+import {withGenesisProgressionDifficulty,candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
 import {validateGoods} from './goods.mjs';
 import {withApexTransmutation} from './transmutation-apex.mjs';
 import {withGenesisIdentity} from './transmutation-identity.mjs';
 import {withGenesisRefinement} from './transmutation-refinement.mjs';
 function setup(profile='F',current=false){
  const s={...(current?{embodiedAscension:true}:{}),time:0,rng:1234,actors:{a:{location:'garden',mana:100000,knowledge:[],living:{health:{hp:60,maxHp:100,injuries:[{id:'wound-heart',site:'heart',description:'Damaged heart',blocks:['exertion']},{id:'wound-arm',site:'arm',description:'Cut'}]}}}},targets:{},goods:{items:{fruit:{name:'Nutrient fruit',kind:'food'},biomass:{name:'Living substrate',kind:'material'}},recipes:{},stocks:{a:{fruit:10000,biomass:1000}}}};
- const law=withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')));registerTransmutation(s,{transmutationLaws:{lt:current?withGenesisRefinement(withGenesisIdentity(withApexTransmutation(law))):law},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},...(current?{focus:'adaptation'}:{})}}});validateTransmutation(s);validateGoods(s);return s;
+ const law=withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw('fruit','biomass')));registerTransmutation(s,{transmutationLaws:{lt:current==='live'?withGenesisProgressionDifficulty(withGenesisRefinement(withGenesisIdentity(withApexTransmutation(law))),'high'):current?withGenesisRefinement(withGenesisIdentity(withApexTransmutation(law))):law},transmutationEnroll:{a:{law:'lt',talent:{group:'life',disciplines:['transmutation'],profile},...(current?{focus:'adaptation'}:{})}}});validateTransmutation(s);validateGoods(s);return s;
 }
 const t=(kind,extra={})=>({location:'garden',progress:0,transmutation:{law:'lt',kind,seconds:8,dc:1,...extra}});
 const use=application=>({location:'garden',progress:0,context:{actorId:'a',seconds:2,cost:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'lt',application}});
@@ -21,11 +21,11 @@ function refill(s){
 }
 function open(s,k){if(!m(s).open.includes(k)){refill(s);act(s,t('open-position',{subject:k}));}}
 function axis(s,a,n=4,deep=false){open(s,a+'-axis');for(let j=1;j<=n;j++)open(s,a+'-channel-'+j);if(deep){for(let j=1;j<=n;j++)open(s,a+'-node-'+j);for(let j=1;j<=n;j++)open(s,a+'-locus-'+j);}}
-function learn(s,k){refill(s);act(s,t('study',{subject:k,effort:6}));}
-function ready2(s){act(s,use('perceive'));axis(s,'cellular',2);axis(s,'metabolic',2);learn(s,'vital');refill(s);return s;}
-function ready3(s){act(s,t('attune'));axis(s,'cellular',4);for(let j=1;j<=4;j++)open(s,'cellular-node-'+j);learn(s,'cellular');refill(s);return s;}
-function ready4(s){act(s,use('cellular'));axis(s,'regenerative',4,true);learn(s,'tissue');refill(s);return s;}
-function ready5(s){act(s,t('reconstruct-tissue',{amount:2}));axis(s,'circulatory',4,true);learn(s,'organ');refill(s);return s;}
+function learn(s,k){if(!l(s).studyRequirements){refill(s);act(s,t('study',{subject:k,effort:6}));return;}while((m(s).study[k]??0)<l(s).studyRequirements[k]){refill(s);act(s,t('study',{subject:k,effort:10,seconds:10}));}}
+function ready2(s){act(s,use('perceive'));axis(s,'cellular',l(s).foundationMatrix?.[0]??2);axis(s,'metabolic',l(s).foundationMatrix?.[0]??2);learn(s,'vital');refill(s);return s;}
+function ready3(s){act(s,t('attune'));axis(s,'cellular',4);for(let j=1;j<=(l(s).foundationMatrix?.[1]??4);j++)open(s,'cellular-node-'+j);learn(s,'cellular');refill(s);return s;}
+function ready4(s){act(s,use('cellular'));axis(s,'regenerative',4,true);if(l(s).foundationMatrix)deepen(s,'regenerative',l(s).foundationMatrix[2]);learn(s,'tissue');refill(s);return s;}
+function ready5(s){act(s,t('reconstruct-tissue',{amount:2}));axis(s,'circulatory',4,true);if(l(s).foundationMatrix)deepen(s,'circulatory',l(s).foundationMatrix[3]);learn(s,'organ');refill(s);return s;}
 function reach(s,n){if(n===1){act(s,use('perceive'));return s;}ready2(s);if(n===2){act(s,t('attune'));return s;}ready3(s);if(n===3){act(s,use('cellular'));return s;}ready4(s);if(n===4){act(s,t('reconstruct-tissue',{amount:2}));return s;}ready5(s);act(s,t('restore-organ',{subject:'wound-heart',organ:'heart'}));return s;}
 
 import {withIntermediateTransmutation,prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
@@ -50,7 +50,7 @@ import {withAdvancedTransmutation,validateGenesisSites} from './transmutation-ad
 import {validateDevelopment} from './living-actor.mjs';
 import {prepareGoods} from './goods.mjs';
 function extended(current=false){
- const s=setup('F',current);s.world={entities:{grove:{kind:'structure'}},facts:{'grove-fact':{entityId:'grove',kind:'fact'}}};s.actors.a.knowledge.push('grove-fact');
+ const s=setup(current==='live'?'SS':'F',current);s.world={entities:{grove:{kind:'structure'}},facts:{'grove-fact':{entityId:'grove',kind:'fact'}}};s.actors.a.knowledge.push('grove-fact');
  s.actors.b={location:'garden',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100,injuries:[]}}};
  s.goods.stocks.b={};s.goods.stocks.grove={};registerTransmutation(s,{transmutationEnroll:{b:{law:'lt',talent:{group:'other',disciplines:['transmutation'],profile:'F'},...(current?{focus:'adaptation'}:{})}},genesisSites:{grove:{law:'lt',owner:'a',location:'garden',fact:'grove-fact',output:'fruit'}}});
  const p=prepareTransmutation(s,{actorId:'b'},use('perceive'));assert.equal(p.reason,undefined);s.actors.b.mana-=p.action.cost;s.time+=p.action.seconds;applyTransmutation(s,{actorId:'b'},p,true);validateTransmutation(s);return s;
@@ -399,7 +399,7 @@ test('earned Genesis peers settle simultaneous metamorphic strikes and reactive 
 test('G01 current Genesis form investment and tissue recovery use actual paid GM actions',async ctx=>{
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  const {currentRulesReason,nativeProgressionOptions}=await import('./engine.mjs');
- let s=earnedCombatOpening('kinetic',true);assert.equal(currentRulesReason(s),null);
+ let s=earnedCombatOpening('kinetic','live');assert.equal(currentRulesReason(s),null);
  s.world.entities.peer={kind:'person',name:'Matched practitioner',summary:'Known local rival',links:[{kind:'actor',id:'c'}],revision:s.revision};s.world.facts['fact-peer']={entityId:'peer',kind:'fact',text:'Known opponent',discovery:'narrative',revision:s.revision};s.actors.a.knowledge.push('fact-peer');
  s.actors.a.attribute=100;s.actors.a.combatCoordinates={location:'garden',x:0,y:0};s.actors.c.combatCoordinates={location:'garden',x:1,y:0};
  const host=(n,action,worldTurns=0)=>{const batch={campaignId:n.campaignId,actorId:action.actorId,expectedRevision:n.revision,steps:[{principal:n.actors[action.actorId].controller,action,options:{worldTurns}}]},out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);return {state:out.state,result:out.state.history[action.requestId].result};};

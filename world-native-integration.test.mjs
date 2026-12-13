@@ -1,10 +1,19 @@
+import {soulGroups} from './soul.mjs';
+import {patternPracticeRequired} from './runic-refinement.mjs';
+import {spellPracticeRequired} from './arcane.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,resolveWithinTime,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {compactScene,runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
 const fresh=(discipline,region='asteria')=>createStartingWorld({campaignId:'native-world-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
-function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
+function harness(s){s.actors.a.attribute=100;return {get state(){return s;},npc(actorId){const q={requestId:'native-npc-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};const r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);return r.result;},learn(facts){const q={requestId:'native-learn-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts}};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;},act(intent,targetId){const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId};const r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;},train(intent,targetId){
+ const q={requestId:'native-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId,inputs:{sustainedSessions:1000}};
+ const r=resolveWithinTime(s,q,'player',s.time+30*86400,true);
+ if(r.result.status==='rejected'&&['sustained-not-safe','period-not-quiet','period-boundary'].includes(r.result.reason))return this.step(intent,targetId);
+ assert.equal(r.result.status,'committed',JSON.stringify({targetId,result:r.result}));assert.equal(r.result.success,true,JSON.stringify(r.result));assert.ok(r.result.sustained?.sessions>=1);
+ s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);return r.result;
+ },step(intent,targetId){const r=this.act(intent,targetId);assert.equal(r.status,'committed',JSON.stringify(r));assert.equal(r.success,true,JSON.stringify(r));return r;}};}
 test('normal fresh world activates prior Arcane and Runic refinement, without granting attained power',()=>{
  const s=fresh('arcane');validate(s);
  assert.equal(s.arcaneLaws['foundation-arcane'].refinementLaw.version,1);assert.equal(s.runicLaws['foundation-runic'].refinementLaw.version,1);
@@ -18,22 +27,27 @@ test('normal fresh world activates prior Arcane and Runic refinement, without gr
  assert.ok(!s.world.entities['arcane-world-observatory']);
 });
 test('new Soul player genuinely earns third transformation, reserves, and a funded ward through public training',()=>{
- const h=harness(fresh('soul','elaris')),step=k=>h.step('cultivate-soul','elaris-soul-'+k);
+ const h=harness(fresh('soul','elaris')),l=h.state.soulLaws['foundation-soul'],step=k=>h.step('cultivate-soul','elaris-soul-'+k);
  assert.equal(h.state.souls.a.proofs.length,0);assert.equal(h.state.soulLaws['foundation-soul'].refinementLaw.version,1);
  assert.equal(Object.keys(h.state.soulLaws['foundation-soul'].traits).length,47);
  assert.equal(h.act('cultivate-soul','elaris-soul-ward').status,'rejected');
- step('awaken');step('meditate');step('facet-1');step('facet-2');
- for(let i=0;i<4&&h.state.souls.a.perception<4;i++)step('study-perception');
- step('perceive');step('meditate');step('facet-3');step('facet-4');step('fortify');
+ step('awaken');
+ const fund=n=>{while(h.state.souls.a.su<n)step('meditate');};
+ const facets=n=>{for(let i=1;i<=n;i++)if(!h.state.souls.a.open.includes('facet-'+i)){fund(l.structureCost);step('facet-'+i);}};
+ facets(l.foundationAnatomy[0]);
+ while(h.state.souls.a.perception<l.perception){fund(1);step('study-perception');}
+ fund(l.stageCosts[1]);step('perceive');facets(l.foundationAnatomy[1]);fund(l.stageCosts[2]);step('fortify');
  assert.equal(view(h.state,'a','player').soul.transformation.number,3);assert.ok(view(h.state,'a','player').soul.capacity>=50);
  while(h.state.souls.a.su<10)step('meditate');const before=h.state.souls.a.su;step('ward');assert.equal(h.state.souls.a.su,before-10);assert.ok(h.state.souls.a.ward.until>h.state.time);
 });
 test('Runic player earns real Orders I and II through paid material and proven inscriptions in Asteria',()=>{
- const h=harness(fresh('runic')),step=k=>h.step('cultivate-runic','continental-runic-'+k),l=h.state.runicLaws['foundation-runic'];
+ const h=harness(fresh('runic')),l=h.state.runicLaws['foundation-runic'];
+ const rest=()=>{while(h.state.actors.a.mana<60)h.step('rest','mana-rest-asteria-capital');};
+ const step=(k,batch=false)=>{rest();return h[batch?'train':'step']('cultivate-runic','continental-runic-'+k);};
  const options=()=>nativeProgressionOptions(h.state,'a','player'),ready=k=>options().find(x=>x.targetId==='continental-runic-'+k);
  assert.equal(h.state.runic.a.order,0);assert.equal(h.act('cultivate-runic','continental-runic-order-1').status,'rejected');assert.equal(ready('order-1'),undefined);
  for(const [glyph,key] of [['thermal-warm','warm'],['precision-1','precision']]){if(key==='precision')continue;while((h.state.runic.a.study[glyph]??0)<l.glyphs[glyph].study)step(key);}
- for(let i=1;i<=2;i++){if(i===2)while((h.state.runic.a.study['precision-1']??0)<l.glyphs['precision-1'].study)step('precision');assert.ok(ready('draft-'+i));step('draft-'+i);const p='continental-warm-pattern-'+i;while(h.state.runic.a.patterns[p]<l.mastery){assert.ok(ready('practice-'+i));step('practice-'+i);}assert.equal(ready('inscribe-'+i),undefined);h.step('buy','buy-continental-plate');const quote=ready('inscribe-'+i);assert.ok(quote?.expenditure.some(x=>x.resource==='material'&&x.owner==='continental-inscription-plate'&&x.amount===1));const mana=h.state.actors.a.mana;step('inscribe-'+i);assert.equal(mana-h.state.actors.a.mana,quote.manaCost);assert.equal(ready('order-'+i),undefined);h.step('attempt','continental-runic-prove-'+i);assert.ok(ready('order-'+i));step('order-'+i);}
+ for(let i=1;i<=2;i++){if(i===2)while((h.state.runic.a.study['precision-1']??0)<l.glyphs['precision-1'].study)step('precision');assert.ok(ready('draft-'+i));step('draft-'+i);const p='continental-warm-pattern-'+i;while(h.state.runic.a.patterns[p]<patternPracticeRequired(l,h.state.runicPatterns[p])){rest();assert.ok(ready('practice-'+i));step('practice-'+i);}assert.equal(ready('inscribe-'+i),undefined);h.step('buy','buy-continental-plate');const quote=ready('inscribe-'+i);assert.ok(quote?.expenditure.some(x=>x.resource==='material'&&x.owner==='continental-inscription-plate'&&x.amount===1));rest();const mana=h.state.actors.a.mana;step('inscribe-'+i);assert.equal(mana-h.state.actors.a.mana,quote.manaCost);assert.equal(ready('order-'+i),undefined);h.step('attempt','continental-runic-prove-'+i);assert.ok(ready('order-'+i));step('order-'+i);}
  assert.equal(h.state.runic.a.order,2);h.step('buy','buy-continental-plate');step('calibrate-2');assert.equal(h.state.runicArtifacts['continental-inscription-bench-2'].calibration.level,1);
  assert.equal(h.state.goods.stocks.a['continental-inscription-plate'],undefined);
 });
@@ -44,12 +58,12 @@ test('Arcane player earns Circle II and a real mana barrier from the normal Acad
  h.step('move','road-asteria-academy');h.step('join','join-asteria-academy');step('ignite');
  assert.equal(h.act('cultivate-arcane','asteria-arcane-circle-1').status,'rejected');
  assert.equal(h.act('cultivate-arcane','asteria-arcane-barrier').status,'rejected');
- for(const [key,principle] of [['essence','flame'],['form','lance']])while((h.state.arcane.a.study[principle]??0)<4)step(key);
- step('weave');while(h.state.arcane.a.spells['academy-flame-lance'].practice<6)step('practice');step('prove');
+ for(const [key,principle] of [['essence','flame'],['form','lance']])while((h.state.arcane.a.study[principle]??0)<h.state.arcaneLaws['foundation-arcane'].principles[principle].study)step(key);
+ step('weave');while(h.state.arcane.a.spells['academy-flame-lance'].practice<spellPracticeRequired(h.state.arcaneLaws['foundation-arcane'],h.state.arcaneSpells['academy-flame-lance']))step('practice');step('prove');
  for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-1');
  step('circle-1');
- while((h.state.arcane.a.study.focus??0)<4)step('focus');
- step('focused-weave');while(h.state.arcane.a.spells['academy-focused-lance'].practice<6)step('focused-practice');step('focused-prove');
+ while((h.state.arcane.a.study.focus??0)<h.state.arcaneLaws['foundation-arcane'].principles.focus.study)step('focus');
+ step('focused-weave');while(h.state.arcane.a.spells['academy-focused-lance'].practice<spellPracticeRequired(h.state.arcaneLaws['foundation-arcane'],h.state.arcaneSpells['academy-focused-lance']))step('focused-practice');step('focused-prove');
  for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-2');
  step('circle-2');
  while(h.state.actors.a.mana<20)step('circulate');
@@ -87,14 +101,14 @@ test('continental field opportunities preserve actual opponents, distinct native
 test('Soul practitioner earns all eighteen transformations from public native actions and compares live projection and dominion delivery',ctx=>{
  const h=harness(fresh('soul','elaris')),p='elaris-soul-',step=k=>h.step('cultivate-soul',p+k),m=()=>h.state.souls.a,l=h.state.soulLaws['foundation-soul'];
  const refill=n=>{for(let i=0;m().su<n&&i<50;i++)step('meditate');assert.ok(m().su>=n);};
- const open=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill(l.structureCost);step(g+'-'+i);}};
- const study=(k,n)=>{for(let i=0;m()[k]<n&&i<12;i++){refill(1);step('study-'+k);}assert.equal(m()[k],n);};
+ const open=(g,n)=>{assert.ok(n<=soulGroups[g]);for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)open(prev,(i-1)%soulGroups[prev]+1);if(g==='veil')open('anchor',(i-1)*48+1);refill(l.structureCost);step(g+'-'+i);}};
+ const study=(k,n)=>{for(let i=0;m()[k]<n&&i<10000;i++){refill(1);step('study-'+k);}assert.equal(m()[k],n);};
  const advance=(k,i)=>{refill(l.stageCosts[i]);step(k);assert.equal(m().proofs.length,i+1);};
  const essence=()=>{for(let i=0;m().essence<100&&i<10;i++)step('essence');assert.ok(m().essence>=100);};
- step('awaken');open('facet',2);study('perception',l.perception);advance('perceive',1);
- open('facet',4);advance('fortify',2);open('channel',3);study('resonance',l.resonance);advance('resonate',3);
- essence();open('node',3);advance('condense',4);open('facet',6);open('channel',6);open('node',6);advance('core',5);
- open('anchor',3);advance('palace',6);open('anchor',6);open('veil',1);study('refinement',l.refinement);advance('refine',7);
+ step('awaken');open('facet',l.foundationAnatomy[0]);study('perception',l.perception);advance('perceive',1);
+ open('facet',l.foundationAnatomy[1]);advance('fortify',2);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
+ essence();open('node',l.foundationAnatomy[3]);advance('condense',4);open('node',l.foundationAnatomy[4]);advance('core',5);
+ open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
  // All four presences must coexist on their own anchors and native clock.
  assert.equal(h.act('cultivate-soul',p+'dominion').status,'rejected');
  refill(100);const before=m().su;
@@ -186,15 +200,15 @@ test('ordinary settlement mana rest is renewable, bounded, local and replay safe
 });
 function earnArcaneV(){
  const s=fresh('arcane');s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
- const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=k=>{while(h.state.actors.a.mana<40)h.step('rest','mana-rest-asteria-academy');return h.step('cultivate-arcane','asteria-arcane-'+k);};
+ const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=(k,batch=false)=>{while(h.state.actors.a.mana<40)h.step('rest','mana-rest-asteria-academy');return h[batch?'train':'step']('cultivate-arcane','asteria-arcane-'+k);};
  h.step('move','road-asteria-academy');h.step('join','join-asteria-academy');step('ignite');
- const study=(key,subject)=>{while((m().study[subject]??0)<l.principles[subject].study)step(key);};
+ const study=(key,subject)=>{while((m().study[subject]??0)<l.principles[subject].study)step(key,true);};
  study('essence','flame');study('form','lance');
  for(const [i,key,subject] of [[1,'',''],[2,'focused','focus'],[3,'extended','extend'],[4,'shaped','shape'],[5,'stable','stabilize']]){
   if(subject)study(subject==='focus'?'focus':'principle-'+subject,subject);
   const spell='academy-'+(key?key+'-':'flame-')+'lance',prefix=key?key+'-':'';
   assert.equal(h.act('cultivate-arcane','asteria-arcane-circle-'+i).status,'rejected');
-  step(prefix+'weave');while(m().spells[spell].practice<l.mastery)step(prefix+'practice');step(prefix+'prove');
+  step(prefix+'weave');while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))step(prefix+'practice',true);step(prefix+'prove');
   for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-'+i);
   step('circle-'+i);assert.equal(m().circle,i);
  }
@@ -217,15 +231,15 @@ function earnRunicV(){
  s.economy.balances.a=50;
  const h=harness(s),m=()=>h.state.runic.a,l=s.runicLaws['foundation-runic'];
  const rest=()=>{while(h.state.actors.a.mana<60)h.step('rest','mana-rest-asteria-capital');};
- const step=k=>{rest();return h.step('cultivate-runic','continental-runic-'+k);};
- const study=(key,glyph)=>{while((m().study[glyph]??0)<l.glyphs[glyph].study)step(key);};
+ const step=(k,batch=false)=>{rest();return h[batch?'train':'step']('cultivate-runic','continental-runic-'+k);};
+ const study=(key,glyph)=>{while((m().study[glyph]??0)<l.glyphs[glyph].study)step(key,true);};
  study('warm','thermal-warm');
  for(let i=1;i<=5;i++){
   if(i===2)study('precision','precision-1');if(i===3)study('light','light-illuminate');if(i===5)study('reinforcement','reinforcement-1');
   const pattern='continental-warm-pattern-'+i,site='continental-inscription-bench-'+i;
   assert.equal(h.act('cultivate-runic','continental-runic-order-'+i).status,'rejected');
   h.step('buy','buy-continental-plate');if(i>=4)h.step('buy','buy-continental-core');
-  step('draft-'+i);while(m().patterns[pattern]<l.mastery)step('practice-'+i);
+  step('draft-'+i);while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))step('practice-'+i,true);
   step('inscribe-'+i);assert.equal(h.state.runicArtifacts[site].proven,false);
   if(i>=4){assert.equal(h.state.goods.stocks.a['continental-inscription-core'],undefined);assert.equal(h.act('attempt','continental-runic-prove-'+i).status,'rejected');step('charge-'+i);}
   rest();h.step('attempt','continental-runic-prove-'+i);step('order-'+i);assert.equal(m().order,i);
@@ -239,9 +253,10 @@ test('Runic Order V requires paid proof, actual purchased cores, and renewable r
  while(h.state.actors.a.mana<100)h.step('rest','mana-rest-asteria-capital');
  h.learn(h.state.targets['wild-asteria-strike-a'].context.requiresKnowledge.filter(k=>!h.state.actors.a.knowledge.includes(k)));
  h.step('move','road-wild-asteria');
- const prefix='wild-asteria-',action=k=>h.step('cultivate-runic',prefix+k),pattern='continental-field-core-ignition',site=prefix+'charged-emplacement';
+ const prefix='wild-asteria-',pattern='continental-field-core-ignition',site=prefix+'charged-emplacement';
+ const action=k=>{if(h.state.actors.a.mana<60){h.step('move','road-wild-asteria-return');while(h.state.actors.a.mana<100)h.step('rest','mana-rest-asteria-capital');h.step('move','road-wild-asteria');}return h.step('cultivate-runic',prefix+k);};
  while((m().study['thermal-ignite']??0)<l.glyphs['thermal-ignite'].study)action('field-rune-study');
- action('field-core-draft');while(m().patterns[pattern]<l.mastery)action('field-core-practice');action('field-core-inscribe');
+ action('field-core-draft');while(m().patterns[pattern]<patternPracticeRequired(l,h.state.runicPatterns[pattern]))action('field-core-practice');action('field-core-inscribe');
  action('field-core-charge');h.step('attempt',prefix+'field-core-prove');action('field-core-calibrate');action('field-core-charge');
  const opts=view(h.state,'a','player').combatOptions,base=opts.find(x=>x.targetId===prefix+'native-core-rune'),amp=opts.find(x=>x.targetId===prefix+'native-core-rune-amplified');
  assert.ok(base.ready&&amp.ready);assert.ok(amp.delivery.amount>base.delivery.amount);
@@ -276,13 +291,13 @@ test('Soul apex world curriculum registers every conventional structure, distinc
 // and the first realm-bound apex proof. No bestowed native rank or proof.
 test('normal Arcane progression reaches Sovereign Magus through the actual academy and observatory',()=>{
  const h=earnArcaneV(),m=()=>h.state.arcane.a,l=h.state.arcaneLaws['foundation-arcane'];
- const step=(k)=>h.step('cultivate-arcane','asteria-arcane-'+k);
- const refill=()=>{while(view(h.state,'a','player').arcane.mana<view(h.state,'a','player').arcane.capacity)step('deep-circulate');};
+ const step=(k,batch=false)=>h[batch?'train':'step']('cultivate-arcane','asteria-arcane-'+k);
+ const refill=()=>{while(view(h.state,'a','player').arcane.mana<view(h.state,'a','player').arcane.capacity)step('deep-circulate',true);};
  const principles=['align','light','persist','harmonize','converge','integrate','motion','unfold','confluence','dominion'];
  for(let i=6;i<=15;i++){
   refill();const subject=principles[i-6],spell='academy-circuit-'+i;
-  while((m().study[subject]??0)<l.principles[subject].study)step('principle-'+subject);
-  step('circuit-'+i+'-weave');while(m().spells[spell].practice<l.mastery)step('circuit-'+i+'-practice');step('circuit-'+i+'-prove');
+  while((m().study[subject]??0)<l.principles[subject].study)step('principle-'+subject,true);
+  step('circuit-'+i+'-weave');while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))step('circuit-'+i+'-practice',true);step('circuit-'+i+'-prove');
   for(const family of ['channel','node','junction','affinity','formation'])step('open-'+family+'-'+i);
   if(i>=9)step('circuit-'+i+'-refine');
   if(i>=11)step('integrate-'+i);
@@ -295,12 +310,12 @@ test('normal Arcane progression reaches Sovereign Magus through the actual acade
  refill();if(!view(h.state,'a','player').arcane.advanced.domain.active)step('manifest-15');
  h.step('attempt','arcane-discover-prism');
  h.step('move','road-arcane-prism');
- const apex=k=>h.step('cultivate-arcane','arcane-apex-'+k);
+ const apex=(k,batch=false)=>h[batch?'train':'step']('cultivate-arcane','arcane-apex-'+k);
  const spell='academy-circuit-16';
- while(h.state.actors.a.mana<500)apex('circulate');
+ while(h.state.actors.a.mana<500)apex('circulate',true);
  assert.equal(h.act('cultivate-arcane','arcane-apex-circle-16').status,'rejected');
- while((m().study.sovereignty??0)<l.principles.sovereignty.study)apex('study-16');
- apex('weave-16');while(m().spells[spell].practice<l.mastery)apex('practice-16');apex('prove-16');
+ while((m().study.sovereignty??0)<l.principles.sovereignty.study)apex('study-16',true);
+ apex('weave-16');while(m().spells[spell].practice<spellPracticeRequired(l,h.state.arcaneSpells[spell]))apex('practice-16',true);apex('prove-16');
  for(const family of ['channel','node','junction','affinity','formation'])apex(family+'-16');
  apex('refine-16');apex('integrate-16');apex('domain');apex('world');
  assert.ok(nativeProgressionOptions(h.state,'a','player').every(x=>x.targetId!=='arcane-apex-circle-16'));
@@ -369,12 +384,12 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
 
 test('sustained Runic pattern practice pays every session and never proves an inscription',()=>{
  const h=harness(fresh('runic')),l=h.state.runicLaws['foundation-runic'];
- while((h.state.runic.a.study['thermal-warm']??0)<l.glyphs['thermal-warm'].study)h.step('cultivate-runic','continental-runic-warm');
- h.step('cultivate-runic','continental-runic-draft-1');
+ while((h.state.runic.a.study['thermal-warm']??0)<l.glyphs['thermal-warm'].study){while(h.state.actors.a.mana<60)h.step('rest','mana-rest-asteria-capital');h.step('cultivate-runic','continental-runic-warm');}
+ while(h.state.actors.a.mana<90)h.step('rest','mana-rest-asteria-capital');h.step('cultivate-runic','continental-runic-draft-1');
  const s=h.state,p='continental-warm-pattern-1',q={requestId:'runic-sustained-pattern',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-runic',targetId:'continental-runic-practice-1',inputs:{sustainedSessions:20}};
  const r=resolveWithinTime(s,q,'player',s.time+2400,true);
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.ok(r.result.sustained.sessions>=1);
- assert.ok(r.state.runic.a.patterns[p]>0&&r.state.runic.a.patterns[p]<=l.mastery);
+ assert.ok(r.state.runic.a.patterns[p]>0&&r.state.runic.a.patterns[p]<=patternPracticeRequired(l,s.runicPatterns[p]));
  assert.equal(r.state.runic.a.order,0);assert.equal(r.state.runicArtifacts?.['continental-inscription-bench-1'],undefined);
  assert.equal(r.result.elapsed,120*r.result.sustained.sessions);
  assert.equal(r.result.manaDelta,-l.glyphs['thermal-warm'].mu*r.result.sustained.sessions);

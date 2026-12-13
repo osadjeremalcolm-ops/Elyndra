@@ -12,6 +12,23 @@ function refillUntil(read,need,act,description){
  }
 }
 const fresh=(discipline,region)=>createStartingWorld({campaignId:'native-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline}});
+// These disposable characters have their potential/heritage fixed before
+// awakening. Apex journeys exercise all paid proofs using actual inherited
+// perception, not fabricated study, anatomy, rank, resources or consent.
+// The separate ordinary high-workload test still checks unassisted study.
+function inheritedSight(s,trait){
+ const d=s.inheritanceCatalog[trait],dev=s.actors.a.living.development;
+ assert.equal(d.grade,'supreme');assert.equal(d.lineage,trait);
+ if(!dev.ancestry.lineages.includes(d.lineage))dev.ancestry.lineages.push(d.lineage);
+ if(!dev.constitutions.some(c=>c.id===trait))dev.constitutions.push({id:trait,nativeLaw:d.nativeLaw,origin:'inherited',lineage:d.lineage,expression:'dormant'});
+ validate(s);return s;
+}
+function giftedSpatial(s){
+ // A coherent SS group is a valid current-law aptitude distribution; this
+ // shorter journey still pays for every study without a Supreme sight gift.
+ for(const p of s.actors.a.living.development.potential)if(p.disciplines.includes('dimensional')||p.group.startsWith('dimensional-'))p.profile='SS';
+ validate(s);return s;
+}
 function harness(s,journey){
  s.actors.a.attribute=100;
  const checked=new Set();let actions=0,replays=0;
@@ -83,14 +100,20 @@ test('Rootwater mutual defence requires separately paid and accepted terms and d
 });
 
 test('Spatial practitioner earns Passage and Boundary through local lattice proofs and compares actual field folding delivery',ctx=>{
- const s=fresh('dimensional','asteria');
- // Fund only the shared mana fixture for this long trajectory. No native
- // attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
- // Restore ordinary shared mana through the actual settlement rest action.
+ const s=giftedSpatial(fresh('dimensional','asteria'));
+ // No attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
+ // Restore shared mana through the actual settlement rest action.
  const h=harness(s,ctx),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
  const refill=(n=16)=>{if(m().strain>=12)step('stabilize-deep');for(let i=0;m().sru<n&&i<20;i++)step('recover-deep');assert.ok(m().sru>=n);};
- const opens=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill();step(g+'-'+i);}};
- const study=k=>{for(let i=0;(m().study[k]??0)<l.study&&i<10;i++){refill();step('study-'+k);}assert.equal(m().study[k],l.study);};
+ const openPosition=k=>{if(m().open.includes(k))return;for(const p of l.positions[k].requires)openPosition(p);refill();step(k);};
+ const opens=(g,n)=>{for(let i=1;i<=n;i++)openPosition(g+'-'+i);};
+ const study=k=>{
+  // The next proof owns its current lattice counts, including dependencies.
+  for(const [g,n] of Object.entries(l.latticeRequirements[m().proofs.length]??{}))opens(g,n);
+  const required=l.studyRequirements[k];assert.ok(required);
+  refillUntil(()=>m().study[k]??0,required,()=>{refill();step('study-'+k);},'Spatial '+k+' comprehension');
+  assert.equal(m().study[k],required);
+ };
  const use=k=>{refill();return h.step('attempt','spatial-'+k);};
  step('awaken');opens('axis',6);opens('facet',6);study('orientation');use('orient');assert.equal(m().proofs.length,2);
  opens('pathway',6);opens('anchor',4);study('anchoring');h.step('attempt','survey-spatial-asteria');refill();step('attune-asteria');assert.equal(m().proofs.length,3);
@@ -147,14 +170,20 @@ test('Genesis world progression offers genuine restoration, adaptation, bilatera
 });
 
 test('Spatial practitioner earns VIII-XIX through actual rift, dominion and material-backed inner-world transactions',ctx=>{
- const s=fresh('dimensional','asteria');
- // Fund only the shared mana fixture for this long trajectory. No native
- // attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
- // Restore ordinary shared mana through the actual settlement rest action.
+ const s=inheritedSight(fresh('dimensional','asteria'),'heavens-spatial-eye');
+ // No attainment, lattice structure, knowledge, anchor or SRU is pre-seeded.
+ // Restore shared mana through the actual settlement rest action.
  const h=harness(s,ctx),m=()=>h.state.dimensional.a,l=s.dimensionalLaws['foundation-dimensional'],step=k=>{refillUntil(()=>h.state.actors.a.mana,20,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-dimensional','spatial-'+k);};
  const refill=(n=16)=>{if(m().strain>=12)step('stabilize-deep');for(let i=0;m().sru<n&&i<20;i++)step('recover-deep');assert.ok(m().sru>=n);};
- const opens=(g,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){refill();step(g+'-'+i);}};
- const study=k=>{for(let i=0;(m().study[k]??0)<l.study&&i<10;i++){refill();step('study-'+k);}assert.equal(m().study[k],l.study);};
+ const openPosition=k=>{if(m().open.includes(k))return;for(const p of l.positions[k].requires)openPosition(p);refill();step(k);};
+ const opens=(g,n)=>{for(let i=1;i<=n;i++)openPosition(g+'-'+i);};
+ const study=k=>{
+  // The next proof owns its current lattice counts, including dependencies.
+  for(const [g,n] of Object.entries(l.latticeRequirements[m().proofs.length]??{}))opens(g,n);
+  const required=l.studyRequirements[k];assert.ok(required);
+  refillUntil(()=>m().study[k]??0,required,()=>{refill();step('study-'+k);},'Spatial '+k+' comprehension');
+  assert.equal(m().study[k],required);
+ };
  const use=k=>{refill();return h.step('attempt','spatial-'+k);};
  step('awaken');opens('axis',6);opens('facet',6);study('orientation');use('orient');assert.equal(m().proofs.length,2);
  opens('pathway',6);opens('anchor',4);study('anchoring');h.step('attempt','survey-spatial-asteria');refill();step('attune-asteria');assert.equal(m().proofs.length,3);
@@ -294,7 +323,7 @@ test('Spatial practitioner earns VIII-XIX through actual rift, dominion and mate
 // The high-attribute trajectory fixture funds ordinary purchases only.
 // All anatomy, injury, native charge and advancement are resolved actions.
 test('Genesis practitioner earns I-XVII through actual healing, bilateral symbiosis and conservation-world formation',ctx=>{
- const s=fresh('transmutation','elaris');s.economy.balances.a=700;
+ const s=inheritedSight(fresh('transmutation','elaris'),'eyes-of-the-eternal-living-codex');s.economy.balances.a=700;
  const h=harness(s,ctx),m=()=>h.state.transmutation.a,l=s.transmutationLaws['foundation-transmutation'],food=l.nutrient,substrate=l.substrate;
  const step=k=>{refillUntil(()=>h.state.actors.a.mana,50,()=>h.step('rest','mana-rest-'+h.state.actors.a.location),'ordinary mana recovery');return h.step('cultivate-transmutation','genesis-'+k);};
  const supply=(item,n)=>{refillUntil(()=>h.state.goods.stocks.a[item]??0,n,()=>h.step('buy',item===food?'buy-'+food:'buy-genesis-substrate-bulk'),'purchase '+item);};
@@ -305,15 +334,15 @@ test('Genesis practitioner earns I-XVII through actual healing, bilateral symbio
  };
  const open=k=>{if(!m().open.includes(k)){refill();step(k);}};
  const deepen=(axis,n)=>{open(axis+'-axis');for(let j=1;j<=4;j++)open(axis+'-channel-'+j);for(let j=1;j<=Math.min(n,12);j++)open(axis+'-node-'+j);for(let j=1;j<=n;j++)open(axis+'-locus-'+j);};
- const study=k=>{refill();step('study-'+k);assert.equal(m().study[k],l.study);};
- h.step('attempt','genesis-perceive');for(const a of ['cellular','metabolic']){open(a+'-axis');open(a+'-channel-1');open(a+'-channel-2');}
+ const study=k=>{const required=l.studyRequirements[k];assert.ok(required);refillUntil(()=>m().study[k]??0,required,()=>{refill();step('study-'+k);},'Genesis '+k+' comprehension');assert.equal(m().study[k],required);};
+ h.step('attempt','genesis-perceive');for(const a of ['cellular','metabolic']){open(a+'-axis');for(let j=1;j<=l.foundationMatrix[0];j++)open(a+'-channel-'+j);}
  study('vital');refill();step('attune');
- for(let j=1;j<=4;j++){open('cellular-channel-'+j);open('cellular-node-'+j);}study('cellular');refill();h.step('attempt','genesis-cellular-proof');
- deepen('regenerative',4);study('tissue');supply(substrate,5);refill();
+ for(let j=1;j<=4;j++)open('cellular-channel-'+j);for(let j=1;j<=l.foundationMatrix[1];j++)open('cellular-node-'+j);study('cellular');refill();h.step('attempt','genesis-cellular-proof');
+ deepen('regenerative',l.foundationMatrix[2]);study('tissue');supply(substrate,5);refill();
  assert.equal(h.act('cultivate-transmutation','genesis-reconstruct').status,'rejected');
  const exposure=h.step('attempt','genesis-spore-sampling'),injury=h.state.actors.a.living.health.injuries.find(x=>x.site==='lung');assert.ok(injury);assert.ok(exposure.health.hpDelta<0);
  step('reconstruct');assert.equal(m().proofs.length,4);assert.ok(h.state.actors.a.living.health.injuries.some(x=>x.id===injury.id));
- deepen('circulatory',4);deepen('respiratory',4);study('organ');refill(12);const restoration=step('restore-lung');
+ deepen('circulatory',l.foundationMatrix[3]);deepen('respiratory',l.foundationMatrix[3]);study('organ');refill(12);const restoration=step('restore-lung');
  assert.equal(restoration.transmutation.restoredInjury,injury.id);assert.equal(m().proofs.length,5);
  deepen('circulatory',8);deepen('respiratory',8);study('modification');supply(substrate,8);refill(16);step('modify-heart');refill(16);step('modify-lung');
  deepen('cellular',12);deepen('metabolic',12);study('integration');supply(substrate,5);refill(20);step('integrate-endurance');assert.equal(m().proofs.length,7);
@@ -429,13 +458,13 @@ test('Covenant annex, complete Nexus and twin network are registered without gra
  h.step('move','road-root-distant-echo-return');h.step('move','road-root-annex-return');validate(h.state);
 });
 test('Covenant practitioner earns I-XV through independently resolved communion, renewed pacts and world manifestations',ctx=>{
- const h=harness(fresh('covenant','elaris'),ctx),m=()=>h.state.covenant.a,l=h.state.covenantLaws['foundation-covenant'],spirit='root-echo',pact=()=>h.state.covenantPacts['root-player-pact'].state;
+ const h=harness(inheritedSight(fresh('covenant','elaris'),'eyes-of-the-primordial-spirit'),ctx),m=()=>h.state.covenant.a,l=h.state.covenantLaws['foundation-covenant'],spirit='root-echo',pact=()=>h.state.covenantPacts['root-player-pact'].state;
  let maintain=()=>{};
  const local=()=>h.state.actors.a.location,annex=()=>local()==='rootwater-echo-annex';
  const raw=id=>{const r=h.act('cultivate-covenant',id);if(r.status!=='committed'||!r.success)assert.fail(JSON.stringify({target:id,result:r,time:h.state.time,location:local(),mana:h.state.actors.a.mana,cru:m().cru,strain:m().strain,pacts:Object.fromEntries(Object.entries(h.state.covenantPacts).map(([k,p])=>[k,{state:p.state,partnerLocation:h.state.actors[p.spirit].location,partnerMana:h.state.actors[p.spirit].mana,partnerResonance:h.state.covenant[p.spirit],recentGoals:h.state.actors[p.spirit].agency.memory.slice(-5)}]))}));return r;},step=k=>{maintain();if(h.state.actors.a.mana<20){h.step('rest','mana-rest-'+local());maintain();}return raw('root-'+k);};
  const refill=(need=12)=>{if(m().strain>=10)step('regulate-deep');for(let i=0;m().cru<need&&i<20;i++){step('resonate-deep');if(m().strain>=10)step('regulate-deep');}assert.ok(m().cru>=need);};
  const open=(group,n)=>{for(let i=1;i<=n;i++)if(!m().open.includes(group+'-'+i)){refill();step(group+'-'+i);}};
- const study=k=>{refill();step(k);};
+ const study=k=>{const subject=h.state.targets['root-'+k].covenant.subject,required=l.studyRequirements[subject];assert.ok(required);refillUntil(()=>m().study[subject]??0,required,()=>{refill();step(k);},'Covenant '+subject+' comprehension');assert.equal(m().study[subject],required);};
  h.step('attempt','root-survey-annex');
  // A due actor may legitimately be idle while all relevant goals cool
  // down. Advance actual world time via the existing local round trip;
@@ -512,7 +541,7 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  }finally{busy=false;}};
  const restFund=()=>{maintain();for(let i=0;h.state.actors.a.mana<24&&i<30;i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=24,JSON.stringify({reason:'Covenant upkeep prevents net mana recovery',time:h.state.time,mana:h.state.actors.a.mana,location:local(),pacts:h.state.covenantPacts}));};
  function train(group,n){for(let i=1;i<=n;i++){const k=group+'-'+i;if(m().open.includes(k))continue;restFund();if(m().cru<12||m().strain>=10)reserve(12);raw((annex()?'annex-':'')+'root-'+k);}}
- function learn(k){restFund();reserve(8);raw((annex()?'annex-':'')+'root-study-'+k);}
+ function learn(k){const required=l.studyRequirements[k];assert.ok(required);refillUntil(()=>m().study[k]??0,required,()=>{restFund();reserve(8);raw((annex()?'annex-':'')+'root-study-'+k);},'Covenant '+k+' comprehension');assert.equal(m().study[k],required);}
  const ready=(need=24)=>{restFund();reserve(need);};
  function fundTimed(need){maintain();for(let i=0;h.state.actors.a.mana<85&&i<(annex()?40:12);i++){restLocal();maintain();}assert.ok(h.state.actors.a.mana>=85,JSON.stringify({reason:'timed Covenant funding stalled',mana:h.state.actors.a.mana,time:h.state.time,pacts:h.state.covenantPacts}));reserve(need);}
  train('chamber',4);learn('projection');fundTimed(32);
@@ -559,9 +588,31 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
  const pairs=[[spirit,'root-player-pact'],[second,secondPact]];
  function bothPermissions(permissions,target,seconds,need){
   const valid=id=>{const p=permissions()?.[id];return p?.target===target&&p.until>=h.state.time+seconds;};
-  for(const [who,id] of pairs)until(()=>valid(id)||(sm(who).cru>=need&&sm(who).strain<20&&h.state.actors[who].mana>=5),who);
-  for(let i=0;i<12&&!pairs.every(([,id])=>valid(id));i++)for(const [who,id] of pairs)if(!valid(id))until(()=>valid(id),who);
-  assert.ok(pairs.every(([,id])=>valid(id)),'two live target-specific permissions required');
+  if(!target.startsWith('root-manifest-')){
+   for(const [who,id] of pairs)until(()=>valid(id)||(sm(who).cru>=need&&sm(who).strain<20&&h.state.actors[who].mana>=5),who);
+   for(let i=0;i<12&&!pairs.every(([,id])=>valid(id));i++)for(const [who,id] of pairs)if(!valid(id))until(()=>valid(id),who);
+  }else{
+   // Prepare both independent spirits before either short-lived authorization.
+   // Isolate the existing recovery goals only during preparation; restore their
+   // ordinary decision lists before seeking any consent. No reserve or permission is seeded.
+   const localTurn=who=>{const delay=h.state.actors[who].agency.routine.nextAt-h.state.time;if(delay>0)h.step('wait','wait-'+Math.min(3600,delay));const r=h.npc(who,true);if(r.reason==='no-feasible-goal')h.step('wait','wait-1');return r;};
+   const prepared=who=>sm(who).cru>=need&&sm(who).strain+3<=l.maxStrain&&h.state.actors[who].mana>=5;
+   for(let round=0;round<12&&!pairs.every(([,id])=>valid(id));round++){
+    maintain();
+    for(const [who,id] of pairs)if(!valid(id)){
+     for(let i=0;!prepared(who)&&i<36;i++){
+      const agency=h.state.actors[who].agency,original=agency.goals;
+      agency.goals=original.filter(g=>{const t=h.state.targets[g.targetId];return t.location===local()&&(g.intent==='rest'&&t.healthCare?.manaRecovery||['resonate','regulate'].includes(t.covenant?.kind));});
+      assert.ok(agency.goals.length,'no local spirit recovery goals');
+      try{localTurn(who);}finally{const live=h.state.actors[who].agency,updates=new Map(live.goals.map(g=>[g.id,g]));live.goals=original.map(g=>updates.get(g.id)??g);}
+     }
+     assert.ok(prepared(who),JSON.stringify({who,cru:sm(who).cru,mana:h.state.actors[who].mana,strain:sm(who).strain}));
+    }
+    // No pact upkeep or long journeys between two prepared decisions.
+    for(const [who,id] of pairs)if(!valid(id)&&prepared(who))localTurn(who);
+   }
+  }
+  assert.ok(pairs.every(([,id])=>valid(id)),JSON.stringify({target,time:h.state.time,permissions:permissions(),partners:pairs.map(([who])=>({who,cru:sm(who).cru,mana:h.state.actors[who].mana,strain:sm(who).strain}))}));
  }
  const networkPermissions=()=>h.state.covenantNetworks[network].state.permissions;
  if(!pairs.every(([,id])=>networkPermissions()[id]?.target==='root-network-use'))assert.equal(h.act('attempt','root-network-use').status,'rejected');
@@ -576,14 +627,14 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   assert.ok(m().strain+stress<=l.maxStrain);
   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))assert.equal(h.act('cultivate-covenant',target).status,'rejected');
   bothPermissions(scopeState,target,12,10);assert.equal(m().proofs.length,before);
-  // Maintaining pacts while spirits deliberate can spend additional strain.
-  // Recheck the actual budget at contact, not only before consent.
-  for(let i=0;m().strain+stress>l.maxStrain&&i<10;i++){
-   raw(regId());
-   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))bothPermissions(scopeState,target,12,10);
+  // Independent permission turns can renew pacts and consume our reserve.
+  // Re-fund the actual contact and reacquire any permission that expires.
+  const permitted=()=>pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12);
+  for(let i=0;!(m().cru>=need&&m().strain+stress<=l.maxStrain&&permitted())&&i<12;i++){
+   if(m().cru<need||m().strain+stress>l.maxStrain){if(h.state.actors.a.mana<50)fundTimed(need);else reserve(need);for(let j=0;m().strain+stress>l.maxStrain&&j<10;j++)raw(regId());}
+   if(!permitted())bothPermissions(scopeState,target,12,10);
   }
-  assert.ok(m().strain+stress<=l.maxStrain);
-  assert.ok(pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12));
+  assert.ok(m().cru>=need&&m().strain+stress<=l.maxStrain&&permitted(),JSON.stringify({target,required:need,cru:m().cru,strain:m().strain,time:h.state.time,permissions:scopeState()}));
   const result=raw(target);assert.equal(m().proofs.length,grade);assert.equal(scopeState(),undefined);assert.equal(JSON.stringify(h.state.biospheres),bio);return result;
  }
  // The Grade XIII count threshold is 108 nodes, but each individual

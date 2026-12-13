@@ -1,3 +1,4 @@
+import {prepareGodhood as planLegacyDivine} from './godhood.mjs';
 import {test} from 'node:test';
 import {scopeLeaves} from './world-scope.mjs';
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ function start(region='valedorn',detailedWildlife=false){
 }
 const req=(s,intent,targetId)=>({requestId:'test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
 test('fresh canonical foundation instantiates five kingdoms, fifteen dynasties, five academies and eight guilds as actual shared engine entities',()=>{
- const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,undefined);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
+ const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,s.actors.a.living.health.maxStamina);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
  assert.equal(Object.keys(s.lifecycles).length,159+mortalCommunities.length);assert.equal(Object.keys(s.backgrounds).length,134+mortalCommunities.length);
  for(const r of regions){assert.equal(s.organisations[r.id].members[r.id+'-ruler'].role,'leader');assert.equal(s.kinship[r.id+'-heir'].parents[0],r.id+'-ruler');assert.equal(s.organisations[r.id+'-academy'].members[r.id+'-student-1'].role,'member');assert.equal(s.actors[r.id+'-professor'].career.scholarship.skills.includes('instruction'),true);}
  for(const [slug] of guilds)assert.ok(s.organisations['guild-'+slug]);
@@ -137,7 +138,7 @@ import {prepareAcademyAdmission} from './academy-admission.mjs';
 test('elite native entry requires both independently studied glyphs; a lower-ranked academy can develop qualifying specialists',()=>{
  let s=start('lythria'),actorId='lythria-student-2';
  const goal=targetId=>({id:'test-glyph',intent:'cultivate-runic',targetId,motive:'growth',priority:100,repeat:false,done:false});
- const study=targetId=>{s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);s.actors[actorId].agency.goals=[goal(targetId)];const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);};
+ const study=targetId=>{clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));s.actors[actorId].agency.goals=[goal(targetId)];const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);};
  const law=s.runicLaws['foundation-runic'];
  const learnGlyph=(glyph,target)=>{
   const required=law.glyphs[glyph].study;
@@ -152,12 +153,12 @@ test('elite native entry requires both independently studied glyphs; a lower-ran
  learnGlyph('structure-bind','lythria-runic-study');
  // Model the candidate leaving before applying elsewhere, via the existing
  // independent membership action rather than a direct membership mutation.
- s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
+ clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
  const departed=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');assert.equal(departed.result.success,true,JSON.stringify(departed.result));validate(departed.state);
  assert.equal(prepareAcademyAdmission(departed.state,actorId,'asteria-academy').reason,'academy-admission-capability');
  assert.equal(prepareAcademyAdmission(departed.state,actorId,'dravaryn-academy').path,'runic');
  learnGlyph('light-illuminate','lythria-runic-light');
- s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
+ clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
  const final=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');assert.equal(final.result.success,true);validate(final.state);assert.equal(prepareAcademyAdmission(final.state,actorId,'asteria-academy').path,'runic');
 });
 
@@ -172,7 +173,7 @@ test('supervised academy bouts need independent entry by both students, then use
  assert.equal(turn(a,'accept').arena.status,'offered');assert.equal(turn(a,'strike').reason,'no-feasible-goal');
  assert.equal(turn(b,'accept').arena.status,'ready');
  const hp=s.actors[b].living.health.hp,mana=s.actors[a].mana,hit=turn(a,'strike');
- assert.equal(hit.status,'committed');assert.equal(hit.arena.damage,hit.combat.damage);assert.equal(s.actors[b].living.health.hp,hp-hit.combat.damage);assert.equal(s.actors[a].mana,mana-1);
+ assert.equal(hit.status,'committed');assert.equal(hit.arena.damage,hit.combat.damage);assert.equal(s.actors[b].living.health.hp,hp-hit.combat.damage);assert.equal(s.actors[a].mana,mana+hit.manaDelta);assert.ok(hit.staminaDelta<0);
  assert.equal(turn(a,'strike').reason,'no-feasible-goal');const second=turn(b,'strike');assert.equal(second.arena.status,'complete');assert.equal(second.arena.winner,hit.combat.damage===second.combat.damage?'draw':hit.combat.damage>second.combat.damage?a:b);
  for(const actor of [a,b])assert.equal(s.organisations[m.academy].members[actor].standing,second.arena.winner==='draw'?2:second.arena.winner===actor?5:1);
  const board=view(s,a,'world').arenaRanking;assert.equal(board.length,2);assert.equal(board.reduce((sum,r)=>sum+r.damage,0),hit.combat.damage+second.combat.damage);assert.equal(board.reduce((sum,r)=>sum+r.points,0),second.arena.winner==='draw'?2:3);assert.equal(view(s,'a','player').arenaRanking,undefined);
@@ -453,7 +454,7 @@ test('independent divine offer, mortal officer recognition and voluntary faith p
 });
 test('a divine inhabitant earns its first native rank from finite essence rather than opening divinity points',()=>{
  let s=start(),g='deity-stars';const turn=()=>{s.time=Math.max(s.time,s.actors[g].agency.routine.nextAt);const q={...req(s,'npc-turn',g),actorId:g},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);return r.result;};
- assert.equal(turn().npcAction.targetId,'stars-offer');assert.equal(turn().npcAction.targetId,'stars-draw');assert.ok(s.divineFirmaments[g].deu>0);assert.ok(s.divineEssenceSources['essence-stars'].remaining<1000000);assert.equal(turn().npcAction.targetId,'stars-ignite');assert.equal(s.divineFirmaments[g].proofs.length,1);assert.equal(s.divinities[g].dp,0);
+ assert.equal(turn().npcAction.targetId,'stars-offer');assert.equal(turn().npcAction.targetId,'stars-draw');assert.ok(s.divineFirmaments[g].deu>0);assert.ok(s.divineEssenceSources['essence-stars'].remaining<1000000);for(let i=0;s.divineFirmaments[g].proofs.length===0;i++){assert.ok(i<1000);const r=turn();assert.ok(['stars-align','stars-draw','stars-ignite'].includes(r.npcAction.targetId),JSON.stringify(r));}assert.equal(s.divineFirmaments[g].proofs.length,1);assert.equal(s.divinities[g].dp,0);
 });
 test('a genuine postmortem family ascension opens its native zero-DP legacy account only after proof and actual death',()=>{
  let s=start(),mortal='aurevane-head',family='house-aurevane',key='test-lineage-ascension',proof={law:'guided-practice-v1',discipline:'soul',capability:'stability'},location=s.actors[mortal].location,g='aurevane-patron';
@@ -478,19 +479,24 @@ test('recognised ancestral legacy derives income from its actual living descenda
  turn(g,slug+'-legacy-offer','patronage');turn(head,slug+'-legacy-recognise','patronage');assert.equal(incomeRate(s,g).lineage,2);assert.equal(incomeRate(s,g).faith,0);turn(heir,slug+'-legacy-faith','patronage');assert.equal(incomeRate(s,g).total,3);
  turn(heir,slug+'-legacy-service','attempt');assert.equal(s.divinities[g].dp,500);assert.equal(s.patronageAwards[slug+'-legacy-service'].credits[g],500);const before=s.divinities[g].dp;clock(s,86400);assert.equal(s.divinities[g].dp,before+3);validate(s);
  // Fund and construct only after real divine progression and treasury labour.
- const native=id=>turn(g,slug+'-legacy-'+id,'cultivate-godhood');
- native('draw');native('ignite');
+ const cultivate=targetId=>{const q={...req(s,'cultivate-godhood',targetId),actorId:g},r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);assert.deepEqual(resolve(s,q,'gm').result,r.result);return r.result;};
+ // This is a lineage/economy test, not a competition between autonomous training curricula.
+ // Personal training uses authenticated GM portrayal; independent recognition and domain consent still use NPC turns.
+ const drawTarget=()=>[slug+'-legacy-draw','draw-essence-heavens-deep'].find(id=>!planLegacyDivine(s,{actorId:g},s.targets[id]).reason);
+ const native=id=>{const targetId=slug+'-legacy-'+id,action=()=>planLegacyDivine(s,{actorId:g},s.targets[targetId]);if(id==='draw'){const source=drawTarget();assert.ok(source,'a known finite source and reserve headroom are required');return cultivate(source);}for(let i=0;action().reason==='divine-essence';i++){assert.ok(i<100);const prior=s.divineFirmaments[g].deu,source=drawTarget();assert.ok(source,'a known finite source and reserve headroom are required');cultivate(source);assert.ok(s.divineFirmaments[g].deu>prior);}return cultivate(targetId);};
+ const align=()=>{const l=s.divineFirmamentLaws[s.divineFirmaments[g].law],r=s.divineFirmaments[g].proofs.length;for(let i=0;(s.divineFirmaments[g].alignment?.[r]??0)<l.alignmentRequirements[r];i++){assert.ok(i<10000);native('align');}};
+ native('draw');align();native('ignite');
  for(const id of ['axis-identity','axis-essence','channel-1','channel-2','node-1','node-2','essence-1'])native('open-'+id);
- native('stabilise');native('draw');
+ align();native('stabilise');if(planLegacyDivine(s,{actorId:g},s.targets[slug+'-legacy-draw']).reason===undefined)native('draw');
  for(const id of ['axis-domain','facet-1','channel-3','node-3'])native('open-'+id);
- native('petition');turn('custodian-hearth',slug+'-legacy-acknowledge','cultivate-godhood');turn(g,slug+'-legacy-prove-domain','attempt');
+ align();native('petition');turn('custodian-hearth',slug+'-legacy-acknowledge','cultivate-godhood');turn(g,slug+'-legacy-prove-domain','attempt');
  assert.equal(s.divineFirmaments[g].proofs.length,3);
  const dp=s.divinities[g].dp,deu=s.divineFirmaments[g].deu,site=slug+'-ancestor-sanctuary',material=slug+'-sanctuary-stone',house='house-'+slug;
  turn(g,slug+'-legacy-fund','patronage');assert.equal(s.divinities[g].dp,dp-500);assert.equal(s.divineFirmaments[g].deu,deu-1000);assert.equal(s.patronageShrines[site].status,'funded');assert.equal(s.goods.stocks[house][material],10);
  turn(head,slug+'-legacy-build','patronage');assert.equal(s.patronageShrines[site].status,'built');assert.equal(s.goods.stocks[house][material],6);assert.equal(incomeRate(s,g).investments.shrine,1);validate(s);
  // The new Rank IV path must also pay for all five actual dependent positions.
- native('draw');for(const id of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1'])native('open-'+id);
- native('anchor');assert.equal(s.divineFirmaments[g].proofs.length,4);assert.equal(s.divineFirmaments[g].anchor.domain,slug+'-legacy-domain');validate(s);
+ if(drawTarget())native('draw');for(const id of ['axis-anchoring','channel-4','node-4','interface-1','anchor-1'])native('open-'+id);
+ align();native('anchor');assert.equal(s.divineFirmaments[g].proofs.length,4);assert.equal(s.divineFirmaments[g].anchor.domain,slug+'-legacy-domain');validate(s);
  // Both houses have the same reusable rank-V/VI curriculum, while the
  // distinct finite sources, potential and ancestral accounts stay separate.
  for(const name of Object.keys(ancestralLegacies)){
@@ -499,13 +505,13 @@ test('recognised ancestral legacy derives income from its actual living descenda
   assert.ok(name===slug||s.actors[name+'-patron'].agency.goals.some(x=>x.targetId===prefix+'withdraw'));
  }
  const m=()=>s.divineFirmaments[g],well=slug+'-legacy-source',hall=slug+'-legacy-hall';
- const draw=()=>{const before=s.divineEssenceSources[well].remaining,reserve=m().deu,r=native('draw');assert.equal(r.success,true);assert.ok(m().deu>reserve);assert.equal(before-s.divineEssenceSources[well].remaining,m().deu-reserve);};
+ const draw=()=>{const target=drawTarget();assert.ok(target,'finite local or common source with reserve headroom');const source=s.targets[target].godhood.subject,before=s.divineEssenceSources[source].remaining,reserve=m().deu,r=native('draw');assert.equal(r.success,true);assert.ok(m().deu>reserve);assert.equal(before-s.divineEssenceSources[source].remaining,m().deu-reserve);};
  const fill=n=>{for(let i=0;m().deu<n&&i<20;i++)draw();assert.ok(m().deu>=n);};
  const dpBefore=s.divinities[g].dp;
  for(const id of ['axis-perception','facet-2','channel-5','node-5','interface-2','essence-2','channel-6','node-6']){fill(20000);native('open-'+id);}
  fill(60000);native('reservoir');assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,4);
  const stored=m().deu;native('deposit');assert.equal(m().deu,stored-20000);assert.equal(m().reservoir.balance,20000);assert.equal(m().proofs.length,4);
- native('withdraw');assert.equal(m().deu,stored);assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,5);assert.equal(s.divinities[g].dp,dpBefore);
+ align();const preWithdraw=m().deu;native('withdraw');assert.equal(m().deu,preWithdraw+20000);assert.equal(m().reservoir.balance,0);assert.equal(m().proofs.length,5);assert.ok(s.divinities[g].dp>=dpBefore);
  // Earn the missing investment budget from the existing lineage and
  // staffed shrine, then pay DP and DEU independently for the hall.
  clock(s,s.time+Math.ceil(3000/incomeRate(s,g).total)*86400);
@@ -513,7 +519,7 @@ test('recognised ancestral legacy derives income from its actual living descenda
  turn(g,slug+'-legacy-fund-hall','patronage');assert.equal(s.divinities[g].dp,dpHall-3000);assert.equal(m().deu,deuHall-8000);
  turn(head,slug+'-legacy-build-hall','patronage');assert.equal(s.patronageInvestments[hall].status,'built');assert.equal(s.goods.stocks[house][material],undefined);assert.ok(incomeRate(s,g).investments.hall>0);
  for(const id of ['axis-jurisdiction','axis-connection','facet-3','channel-7','node-7','interface-3','anchor-2','legacy-1']){fill(80000);native('open-'+id);}
- fill(25000);const authority=turn(g,slug+'-legacy-prove-authority','attempt');assert.equal(authority.success,true);assert.equal(m().proofs.length,6);assert.equal(m().authority.mission,slug+'-legacy-prove-authority');assert.ok(s.divineEssenceSources[well].remaining<1000000);validate(s);
+ align();fill(25000);const authority=turn(g,slug+'-legacy-prove-authority','attempt');assert.equal(authority.success,true);assert.equal(m().proofs.length,6);assert.equal(m().authority.mission,slug+'-legacy-prove-authority');assert.ok(s.divineEssenceSources[well].remaining<1000000);validate(s);
 });
 
 test('a clandestine sale moves real stock and funds, then independent officials investigate, adjudicate and settle once',()=>{
@@ -977,7 +983,7 @@ test('G03 independent rivals: willing students choose supervised competition and
  const refusal=resolve(cautious,{...req(cautious,'npc-turn',a),actorId:a},'world');assert.equal(refusal.state.arenaMatches[match].accepted[a],undefined);
  assert.equal(turn(a).arena.status,'offered');assert.equal(turn(b).arena.status,'ready');
  const first=turn(a),second=turn(b);assert.equal(first.arena.kind,'strike');assert.equal(second.arena.status,'complete');
- assert.equal(s.actors[a].mana,before.actors[a].mana-1);assert.equal(s.actors[b].mana,before.actors[b].mana-1);
+ assert.equal(s.actors[a].mana,before.actors[a].mana+first.manaDelta);assert.equal(s.actors[b].mana,before.actors[b].mana+second.manaDelta);assert.ok(first.staminaDelta<0&&second.staminaDelta<0);
  assert.equal(s.actors[a].living.health.hp,before.actors[a].living.health.hp-second.combat.damage);assert.equal(s.actors[b].living.health.hp,before.actors[b].living.health.hp-first.combat.damage);
  const final=records(),board=final.status.windows.find(x=>x.kind==='arena-ranking');assert.ok(board);assert.ok(board.rows.some(x=>x.label.includes(s.actors[a].living.name)));assert.ok(board.rows.some(x=>x.label.includes(s.actors[b].living.name)));
  assert.equal(view(s,'a','player').arenaOptions,undefined);assert.equal(view(s,'a','player').agency,undefined);assert.equal(view(s,'a','player').arenaRanking.length,2);validate(s);
