@@ -1076,8 +1076,16 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  assert.equal(inspectOriginalTechnique(s,'a','player',{...three,components:four.components}).ready,false); // Same name cannot substitute a different fusion.
  // An independent practitioner actually awakens and circulates their own force.
  s.actors.b.attribute=1000;const enrollment=gm(s,{martialEnroll:{b:{law:'mc',talent:{group:'body',disciplines:['martial'],profile:'F'}}}});assert.equal(enrollment.result.status,'committed',JSON.stringify(enrollment.result));s=enrollment.state;
- const trainRival=(n,id)=>{const out=resolve(n,{...q(n,id),actorId:'b'},'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);return out.state;};
- for(const tissue of tissues){s=trainRival(s,'train-'+tissue);s=trainRival(s,'prove-'+tissue);}s=trainRival(s,'awake');s=trainRival(s,'fill');s.actors.b.attribute=10;s.actors.b.combatCoordinates.x=6;
+ const trainRival=(n,id)=>{const out=resolve(n,{...q(n,id),actorId:'b'},'defender');assert.equal(out.result.status,'committed',JSON.stringify({target:id,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);return out.state;};
+ // This rival has already conditioned their tissues before taking up Vital
+ // Force. Reuse the established current-law historical initializer for
+ // that unrelated background; awakening and every unit consumed below
+ // still come from actual actions under the rival's own controller.
+ const rivalBefore=structuredClone(s);
+ Object.assign(s.martial.b,historicalMC01(s,'b',{realm:5}));
+ initializeHistoricalMartialHealth(s,'b');growEndurance(rivalBefore,s,'b');growEmbodiedHealth(rivalBefore,s,'b');validate(s);
+ assert.equal(s.martial.b.awake,false);assert.equal(s.martial.b.vital,0);
+ s=trainRival(s,'awake');s=trainRival(s,'fill');assert.ok(s.martial.b.awake&&s.martial.b.vital>0);s.actors.b.attribute=10;s.actors.b.combatCoordinates.x=6;
  s=raiseConcept(s,hunger);const farHunger=structuredClone(s);farHunger.actors.b.combatCoordinates.x=9;assert.equal(hungerPlan(farHunger,hunger).ready,false);
  s.actors.c.combatCoordinates={location:'yard',x:6,y:1};const futile=use(s,hungerPlan(s,hunger,'c'));s=futile.state;assert.equal(conceptRecord(s,hunger).demonstrated,false);assert.equal(futile.result.combat.established,false);assert.equal(conceptRecord(s,hunger).remaining,1);
  const priorA=s.martial.a.vital,priorB=s.martial.b.vital,priorHp=s.actors.b.living.health.hp,drain=use(s,hungerPlan(s,hunger));s=drain.state;
