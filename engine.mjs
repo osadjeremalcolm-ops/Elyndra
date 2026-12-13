@@ -133,7 +133,7 @@ import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailabl
 import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
-import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,contextualConsumption,contextualReading} from './field-items.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,consumableProfile,contextualConsumption,contextualReading} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
@@ -5508,6 +5508,22 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.targets[id]=t;growth.choices.push(goal);
   }
  }
+ // Independent peaceful actors can choose useful owned restorative stock
+ // under the same self-care action as players. Keep livelihood reserves,
+ // avoid wasting a dose, and let normal personality/goal ranking decide.
+ if(!tactical&&!strategic&&!held&&!a.wildlife){
+  const h=a.living.health,missingHp=h.maxHp-h.hp,missingStamina=Number.isSafeInteger(h.stamina)?h.maxStamina-h.stamina:0;
+  if(h.hp>0&&(missingHp>0||missingStamina>0))for(const [item,n] of Object.entries(s.goods?.stocks?.[q.actorId]??{})){
+   if(n<=(a.agency.livelihood?.stock?.[item]??0))continue;
+   const p=consumableProfile(s,item);if(!p)continue;
+   const food=p.kind==='eat',gain=food?p.stamina:p.hp,missing=food?missingStamina:missingHp,maximum=food?h.maxStamina:h.maxHp;
+   if(!gain||missing<gain||missing<Math.ceil(maximum/2))continue;
+   const id=(food?'eat-':'use-')+item,existing=s.targets[id],x=existing?null:contextualConsumption(s,q.actorId,item,p.kind),t=existing??x?.target;
+   if(!t?.portableItem||t.healthCare?.stockBacked!==true||t.healthCare.kind!==p.kind||(t.healthCare.food?.item??t.healthCare.medicine?.item)!==item||a.agency.goals.some(g=>!g.done&&g.targetId===id&&g.intent===p.kind))continue;
+   if(x)growth.targets[id]=x.target;
+   growth.choices.push({id,source:'rehabilitation',targetId:id,intent:p.kind,motive:'survival',priority:Math.floor(35*missing/maximum),repeat:true,done:false});
+  }
+ }
  const goals=[...rankedGoals(s,q.actorId,awareness),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(!tactical&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
   // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
@@ -5515,7 +5531,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(!runicRoutineRelevant(s,goal))continue;
   if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
-  const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget,destination=targetLocation(s,t);
+  const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget,destination=portableFieldAction(t)?a.location:targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.
   if(t.wildlifeInstinct&&destination!==a.location)continue;
   if(a.wildlife&&t.combat?.kind==='strike'&&(!a.wildlife.aggressive&&!a.agency.memory.some(m=>m.actorId===t.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))&&!wildlifeDefenceOpponents(s,q.actorId).includes(t.combat.opponent)||s.actors[t.combat.opponent].location!==a.location))continue;
