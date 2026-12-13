@@ -2,7 +2,7 @@
 // authoritative. Ordinary manufactured goods can declare capabilities too.
 export function functionalProperties(item){return item?.creationRecord?.properties??item?.functionalProperties??item?.material?.properties??{};}
 export function itemFunctionValue(item,property){
- const raw=functionalProperties(item)[property]??0;
+ const props=functionalProperties(item),raw=Object.hasOwn(props,property)?props[property]:0;
  return item?.material&&!item.creationRecord&&!item.functionalProperties?Number(BigInt(raw)*BigInt(item.material.purity)*BigInt(item.material.condition)/10000n):raw;
 }
 export function validateFunctionalProperties(item){

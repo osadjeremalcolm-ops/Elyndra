@@ -30,6 +30,11 @@ export function validateItemPhysical(item){
  validateFunctionalProperties(item);
  if(item.massKg!==undefined&&(!int(item.massKg)||item.creationRecord))throw Error('invalid item mass');
  if(item.trainingWeight!==undefined&&(item.trainingWeight!==true||item.kind!=='tool'||item.creationRecord!==undefined||!int(item.massKg)))throw Error('invalid training weight');
+ const p=item.functionalProperties;if(!p)return;
+ const loads=loadProperties.filter(k=>(p[k]??0)>0);
+ if(loads.length>1||loads.length&&(item.kind!=='tool'||item.trainingWeight!==undefined))throw Error('ambiguous training load');
+ if(item.massKg!==undefined&&p['mass-kg']!==undefined&&item.massKg!==p['mass-kg'])throw Error('conflicting item mass');
+ for(const slot of ['weapon','armor']){const ratings=channels.filter(c=>(p[slot+'-'+c]??0)>0);if(ratings.length>1||ratings.length&&!(slot==='weapon'?item.kind==='weapon':['armor','armour'].includes(item.kind)))throw Error('ambiguous equipment delivery');}
 }
 const trainingSlots=['training','training-ankles','training-torso','training-hands'];
 const loadProperties=['training-load-kg','training-load-ankles','training-load-torso','training-load-hands'];
