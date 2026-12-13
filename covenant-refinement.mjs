@@ -1,3 +1,4 @@
+import {spiritReserveBonus} from './spirit-evolution.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // Covenant endurance is personal resonance, never ownership of another spirit.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -15,7 +16,7 @@ export function covenantAscension(s,l,m){return covenantBodyScale(s,l,m)!==null?
 export function withCovenantRefinement(l){if(l.maxGrade!==15||!l.identity||own(l,'refinementLaw'))throw Error('Covenant refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateCovenantRefinement(l){if(own(l,'refinementLaw')&&(l.maxGrade!==15||!l.identity||!l.refinementLaw||typeof l.refinementLaw!=='object'||Array.isArray(l.refinementLaw)||Object.keys(l.refinementLaw).length!==1||l.refinementLaw.version!==1))throw Error('invalid Covenant refinement law');}
 export function innateCovenant(s,a,l,id,g){return s.embodiedAscension===true&&l?.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'covenant-v1',id);}
-export function resonanceCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.reserve+r*l.reserveGain;const base=l.refinementLaw?Math.floor(n*resonanceBand(r)*profile(s,a,'conduit')[0]/100)*covenantAscension(s,l,m):n;return innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?base*(3+(m.evolutions?.['eternal-harmonic-heart']?.length??0)):base;}
+export function resonanceCapacity(s,a,l,m){const r=rank(m);if(!r)return 0;const n=l.reserve+r*l.reserveGain;const base=l.refinementLaw?Math.floor(n*resonanceBand(r)*profile(s,a,'conduit')[0]/100)*covenantAscension(s,l,m):n;return (innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?base*(3+(m.evolutions?.['eternal-harmonic-heart']?.length??0)):base)+spiritReserveBonus(s,a);}
 export function resonanceRecovery(s,a,l,m,base,field){if(!l.refinementLaw||field==='silent')return base;const n=Math.floor(base*resonanceBand(rank(m))*profile(s,a,'environment')[0]/100)*Math.floor(Math.sqrt(covenantAscension(s,l,m)));return rank(m)>=7?Math.min(n,Math.max(1,Math.floor(resonanceCapacity(s,a,l,m)/6))):n;}
 export function resonanceRelief(s,a,l,m,base){return l.refinementLaw?Math.floor(base*Math.max(1,Math.ceil(resonanceBand(rank(m))/2))*Math.floor(Math.sqrt(covenantAscension(s,l,m)))*profile(s,a,'resilience')[0]/100):base;}
 // Only previously demonstrated personal manifestations. No discounts for transferred CRU,

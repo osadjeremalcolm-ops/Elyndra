@@ -148,7 +148,7 @@ export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
   // spell casting, divine assent, battle or paid material cost is changed.
   if(!inheritedCurriculum){
    const exercises=[['martial',['condition','circulate'],era.vitality],['dimensional',['study','recover','stabilize'],era.spatial],['transmutation',['study','regulate'],era.vitality],['covenant',['study','resonate','regulate'],era.spiritual],['mysticism',['prepare-rite'],era.devotion],['godhood',['draw-essence','stabilize-circulation'],era.devotion]];
-   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.max(q.effort??1,Math.min(3600,duration(q.seconds,condition)));}
+   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.max(q.effort??1,system==='covenant'&&['resonate','regulate'].includes(q.kind)?2*(q.amount??1):1,Math.min(3600,duration(q.seconds,condition)));}
   }
   const p=t.profession;if(p?.kind==='apprentice'&&p.profession==='scholarship')p.seconds=duration(p.seconds,era.technical);
  }

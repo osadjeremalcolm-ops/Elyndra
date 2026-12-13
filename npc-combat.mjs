@@ -31,6 +31,7 @@ function strikeMethod(t){
  if(t.runicUse)return 'runic:'+t.runicUse.site+':'+t.runicUse.application;
  if(t.soulAccess?.form)return 'soul:'+t.soulAccess.form+suffix+(t.soulAccess.chorus?':'+t.soulAccess.chorus+':'+(t.soulAccess.chorusApplication??''):'');
  if(t.transmutationUse)return 'genesis:'+t.transmutationUse.application+suffix;
+ if(t.covenantUse?.mode==='spirit-form')return 'spirit:'+t.covenantUse.ability;
  if(t.covenantUse)return 'covenant:'+t.covenantUse.pact+':'+(t.covenantUse.mode??'harmony');
  if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing')+suffix;
  if(t.godhoodUse)return 'godhood:'+t.godhoodUse.domain+':'+t.godhoodUse.mode;
