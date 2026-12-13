@@ -2,6 +2,7 @@
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
 import {itemFunctionValue} from './item-functions.mjs';
+import {validStorageTarget} from './storage-items.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
 export const fieldMedicines={
@@ -81,7 +82,7 @@ export function validateFieldItem(s,t){
  if(!own(t,'portableItem'))return;
  if(t.portableItem!==true||!only(t,['location','progress','goods','healthCare','portableItem'])||!!t.goods===!!t.healthCare)throw Error('invalid portable item action');
  if(t.goods){
-  const p=t.goods;if(p.kind==='read'){if(!validManuscriptRead(s,p))throw Error('invalid portable manuscript action');return;}
+  const p=t.goods;if(['store-item','retrieve-item'].includes(p.kind)){if(!validStorageTarget(s,p))throw Error('invalid portable storage action');return;}if(p.kind==='read'){if(!validManuscriptRead(s,p))throw Error('invalid portable manuscript action');return;}
   const record=s.goods?.items[p.item]?.creationRecord;
   if(!(record&&s.goods.recipes[record.design]?.creation?.equipment||['equip','unequip'].includes(p.kind)&&validEquipmentTarget(s,p))||!['equip','unequip','repair'].includes(p.kind)||!only(p,['kind','item','cost','seconds','dc','uses','repair'])||p.kind==='repair'&&(!p.repair||s.goods.items[p.repair.tool]?.kind!=='tool')||p.kind!=='repair'&&(p.repair!==undefined||p.dc!==0||p.cost!==0))throw Error('invalid portable equipment action');
  }else{
@@ -95,7 +96,7 @@ export function portableFieldAction(t){return t.portableItem===true;}
 export function fieldItemView(s,a){
  const stock=s.goods?.stocks[a]??{},options=[];
  for(const [target,t] of Object.entries(s.targets)){
-  if(!t.portableItem)continue;
+  if(!t.portableItem||['store-item','retrieve-item'].includes(t.goods?.kind))continue;
   const item=t.goods?.item??t.healthCare?.medicine?.item??t.healthCare?.food?.item;if(!(stock[item]>0)||!(t.goods?.uses??t.healthCare?.uses))continue;
   if(t.goods?.kind==='read'){const b=craftedManuscript(s,item),known=s.actors[a].knowledge;if(b.facts.every(k=>known.includes(k)))continue;}
   if(['equip','unequip'].includes(t.goods?.kind)&&prepareEquipment(s,a,t.goods).reason)continue;
