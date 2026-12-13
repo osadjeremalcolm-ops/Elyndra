@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
-import {itemMass} from './crafted-equipment.mjs';
+import {itemMass,validEquipmentTarget} from './crafted-equipment.mjs';
+import {consumableProfile,validateFieldItem} from './field-items.mjs';
 import {functionalProperties} from './item-functions.mjs';
 const action=(s,intent,targetId)=>resolve(s,{requestId:'manual-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');
 function fixture(){
@@ -33,4 +34,18 @@ test('legacy handbook and generated frontier provisions use existing action owne
 });
 test('ordinary manuscript cannot invent content or declare unrelated item types readable',()=>{
  const s=fixture(),bad=structuredClone(s);bad.goods.items['practice-handbook'].manuscript.facts=['unknown-fact'];assert.throws(()=>validate(bad),/invalid ordinary manuscript/);const wrong=structuredClone(s);wrong.goods.items['practice-handbook'].kind='tool';assert.throws(()=>validate(wrong),/invalid ordinary manuscript/);
+});
+
+test('explicit ordinary properties supersede legacy capabilities and tool-free portable repair validates',()=>{
+ const s=fixture(),food='windholm-spiced-beef-broth',weights='oxbell-wristweights';
+ s.goods.items[food]={name:'Spiced beef broth (bowl)',kind:'food'};s.goods.items[weights]={name:'Pair of cloth wrist weights (1 kg each)',kind:'tool'};
+ assert.equal(consumableProfile(s,food).stamina,4);assert.equal(itemMass(s.goods.items[weights],weights),2);
+ assert.ok(validEquipmentTarget(s,{kind:'equip',item:weights,cost:0,seconds:5,dc:0,uses:1}));
+ s.goods.items[food].functionalProperties={'mass-kg':2};s.goods.items[weights].functionalProperties={'mass-kg':3};
+ assert.equal(consumableProfile(s,food),null);assert.equal(itemMass(s.goods.items[weights],weights),3);
+ assert.equal(validEquipmentTarget(s,{kind:'equip',item:weights,cost:0,seconds:5,dc:0,uses:1}),false);
+ s.goods.items.bag={name:'Field bag',kind:'tool',functionalProperties:{'durability-max':4,'durability-wear':1}};
+ const target={location:s.actors.a.location,progress:0,portableItem:true,goods:{kind:'repair',item:'bag',cost:0,seconds:30,dc:5,uses:1,repair:{profession:'smithing',skill:'forging',minimumMastery:10,challenge:10,material:'forge-backing',quantity:1,restore:1}}};
+ assert.doesNotThrow(()=>validateFieldItem(s,target));
+ target.goods.repair.tool='missing-tool';assert.throws(()=>validateFieldItem(s,target),/invalid portable equipment action/);
 });
