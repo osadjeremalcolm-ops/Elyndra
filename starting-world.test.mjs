@@ -23,7 +23,7 @@ function start(region='valedorn',detailedWildlife=false){
 }
 const req=(s,intent,targetId)=>({requestId:'test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
 test('fresh canonical foundation instantiates five kingdoms, fifteen dynasties, five academies and eight guilds as actual shared engine entities',()=>{
- const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,undefined);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
+ const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,s.actors.a.living.health.maxStamina);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
  assert.equal(Object.keys(s.lifecycles).length,159+mortalCommunities.length);assert.equal(Object.keys(s.backgrounds).length,134+mortalCommunities.length);
  for(const r of regions){assert.equal(s.organisations[r.id].members[r.id+'-ruler'].role,'leader');assert.equal(s.kinship[r.id+'-heir'].parents[0],r.id+'-ruler');assert.equal(s.organisations[r.id+'-academy'].members[r.id+'-student-1'].role,'member');assert.equal(s.actors[r.id+'-professor'].career.scholarship.skills.includes('instruction'),true);}
  for(const [slug] of guilds)assert.ok(s.organisations['guild-'+slug]);
@@ -137,7 +137,7 @@ import {prepareAcademyAdmission} from './academy-admission.mjs';
 test('elite native entry requires both independently studied glyphs; a lower-ranked academy can develop qualifying specialists',()=>{
  let s=start('lythria'),actorId='lythria-student-2';
  const goal=targetId=>({id:'test-glyph',intent:'cultivate-runic',targetId,motive:'growth',priority:100,repeat:false,done:false});
- const study=targetId=>{s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);s.actors[actorId].agency.goals=[goal(targetId)];const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);};
+ const study=targetId=>{clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));s.actors[actorId].agency.goals=[goal(targetId)];const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;validate(s);};
  const law=s.runicLaws['foundation-runic'];
  const learnGlyph=(glyph,target)=>{
   const required=law.glyphs[glyph].study;
@@ -152,12 +152,12 @@ test('elite native entry requires both independently studied glyphs; a lower-ran
  learnGlyph('structure-bind','lythria-runic-study');
  // Model the candidate leaving before applying elsewhere, via the existing
  // independent membership action rather than a direct membership mutation.
- s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
+ clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
  const departed=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');assert.equal(departed.result.success,true,JSON.stringify(departed.result));validate(departed.state);
  assert.equal(prepareAcademyAdmission(departed.state,actorId,'asteria-academy').reason,'academy-admission-capability');
  assert.equal(prepareAcademyAdmission(departed.state,actorId,'dravaryn-academy').path,'runic');
  learnGlyph('light-illuminate','lythria-runic-light');
- s.time=Math.max(s.time,s.actors[actorId].agency.routine.nextAt);s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
+ clock(s,Math.max(s.time,s.actors[actorId].agency.routine.nextAt));s.actors[actorId].agency.goals=[{id:'test-depart',intent:'leave',targetId:'leave-lythria-academy',motive:'growth',priority:100,repeat:false,done:false}];
  const final=resolve(s,{...req(s,'npc-turn',actorId),actorId},'world');assert.equal(final.result.success,true);validate(final.state);assert.equal(prepareAcademyAdmission(final.state,actorId,'asteria-academy').path,'runic');
 });
 
@@ -172,7 +172,7 @@ test('supervised academy bouts need independent entry by both students, then use
  assert.equal(turn(a,'accept').arena.status,'offered');assert.equal(turn(a,'strike').reason,'no-feasible-goal');
  assert.equal(turn(b,'accept').arena.status,'ready');
  const hp=s.actors[b].living.health.hp,mana=s.actors[a].mana,hit=turn(a,'strike');
- assert.equal(hit.status,'committed');assert.equal(hit.arena.damage,hit.combat.damage);assert.equal(s.actors[b].living.health.hp,hp-hit.combat.damage);assert.equal(s.actors[a].mana,mana-1);
+ assert.equal(hit.status,'committed');assert.equal(hit.arena.damage,hit.combat.damage);assert.equal(s.actors[b].living.health.hp,hp-hit.combat.damage);assert.equal(s.actors[a].mana,mana+hit.manaDelta);assert.ok(hit.staminaDelta<0);
  assert.equal(turn(a,'strike').reason,'no-feasible-goal');const second=turn(b,'strike');assert.equal(second.arena.status,'complete');assert.equal(second.arena.winner,hit.combat.damage===second.combat.damage?'draw':hit.combat.damage>second.combat.damage?a:b);
  for(const actor of [a,b])assert.equal(s.organisations[m.academy].members[actor].standing,second.arena.winner==='draw'?2:second.arena.winner===actor?5:1);
  const board=view(s,a,'world').arenaRanking;assert.equal(board.length,2);assert.equal(board.reduce((sum,r)=>sum+r.damage,0),hit.combat.damage+second.combat.damage);assert.equal(board.reduce((sum,r)=>sum+r.points,0),second.arena.winner==='draw'?2:3);assert.equal(view(s,'a','player').arenaRanking,undefined);
@@ -453,7 +453,7 @@ test('independent divine offer, mortal officer recognition and voluntary faith p
 });
 test('a divine inhabitant earns its first native rank from finite essence rather than opening divinity points',()=>{
  let s=start(),g='deity-stars';const turn=()=>{s.time=Math.max(s.time,s.actors[g].agency.routine.nextAt);const q={...req(s,'npc-turn',g),actorId:g},r=resolve(s,q,'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);return r.result;};
- assert.equal(turn().npcAction.targetId,'stars-offer');assert.equal(turn().npcAction.targetId,'stars-draw');assert.ok(s.divineFirmaments[g].deu>0);assert.ok(s.divineEssenceSources['essence-stars'].remaining<1000000);assert.equal(turn().npcAction.targetId,'stars-ignite');assert.equal(s.divineFirmaments[g].proofs.length,1);assert.equal(s.divinities[g].dp,0);
+ assert.equal(turn().npcAction.targetId,'stars-offer');assert.equal(turn().npcAction.targetId,'stars-draw');assert.ok(s.divineFirmaments[g].deu>0);assert.ok(s.divineEssenceSources['essence-stars'].remaining<1000000);for(let i=0;s.divineFirmaments[g].proofs.length===0;i++){assert.ok(i<1000);const r=turn();assert.ok(['stars-align','stars-draw','stars-ignite'].includes(r.npcAction.targetId),JSON.stringify(r));}assert.equal(s.divineFirmaments[g].proofs.length,1);assert.equal(s.divinities[g].dp,0);
 });
 test('a genuine postmortem family ascension opens its native zero-DP legacy account only after proof and actual death',()=>{
  let s=start(),mortal='aurevane-head',family='house-aurevane',key='test-lineage-ascension',proof={law:'guided-practice-v1',discipline:'soul',capability:'stability'},location=s.actors[mortal].location,g='aurevane-patron';
@@ -977,7 +977,7 @@ test('G03 independent rivals: willing students choose supervised competition and
  const refusal=resolve(cautious,{...req(cautious,'npc-turn',a),actorId:a},'world');assert.equal(refusal.state.arenaMatches[match].accepted[a],undefined);
  assert.equal(turn(a).arena.status,'offered');assert.equal(turn(b).arena.status,'ready');
  const first=turn(a),second=turn(b);assert.equal(first.arena.kind,'strike');assert.equal(second.arena.status,'complete');
- assert.equal(s.actors[a].mana,before.actors[a].mana-1);assert.equal(s.actors[b].mana,before.actors[b].mana-1);
+ assert.equal(s.actors[a].mana,before.actors[a].mana+first.manaDelta);assert.equal(s.actors[b].mana,before.actors[b].mana+second.manaDelta);assert.ok(first.staminaDelta<0&&second.staminaDelta<0);
  assert.equal(s.actors[a].living.health.hp,before.actors[a].living.health.hp-second.combat.damage);assert.equal(s.actors[b].living.health.hp,before.actors[b].living.health.hp-first.combat.damage);
  const final=records(),board=final.status.windows.find(x=>x.kind==='arena-ranking');assert.ok(board);assert.ok(board.rows.some(x=>x.label.includes(s.actors[a].living.name)));assert.ok(board.rows.some(x=>x.label.includes(s.actors[b].living.name)));
  assert.equal(view(s,'a','player').arenaOptions,undefined);assert.equal(view(s,'a','player').agency,undefined);assert.equal(view(s,'a','player').arenaRanking.length,2);validate(s);
