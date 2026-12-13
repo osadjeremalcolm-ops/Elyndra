@@ -312,7 +312,7 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
    batch.entities[key]={kind:'person',name,summary:story,links:[{kind:'actor',id},{kind:'entity',id:home},{kind:'entity',id:family}]};
    batch.facts[fact]={entityId:key,text:story,kind:'fact',discovery:'narrative'};
    batch.actors[id]={controller:'world',location:home,mana:60,attribute:14,proficiency:1,knowledge:[fact,bio,familyFact],living:mortalBody(name,p.race,p.subtype,undefined,s),agency:{personality:{ambition:40,diligence:65,caution:60,compassion:65,sociability:50},relationships:{a:{trust:35,respect:15,affection:35,fear:0,resentment:0,loyalty:15,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[fact,familyFact],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
-   batch.accounts.push(id);batch.stocks[id]={};batch.lifecycles[id]={ageSeconds:(age+racialProfile(p.race,s).adultYears+3)*YEAR};
+   batch.accounts.push(id);batch.stocks[id]={};batch.lifecycles[id]={ageSeconds:(age+racialProfile(p.race,s).adultYears+3)*YEAR,generatedBirthday:true};
    batch.kinship[id]={houses:[family],parents:[],birthOrder:1,legitimacy:'recognised',fact};
    batch.targets['greet-'+id]={location:home,progress:0,social:{npc:id,kind:'greet',seconds:60}};
   }

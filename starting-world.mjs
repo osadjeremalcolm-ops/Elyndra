@@ -1,3 +1,4 @@
+import {generatedPlayerLifecycle} from './lifecycle.mjs';
 import {initialiseMilitaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 import {cultivationGoods} from './cultivation-aids.mjs';
 import {eraCivilisationPlans,eraCivilisationLand,eraCivilisationSociety,eraCommercialBatches,eraTraditionBatches,eraRemnantBatches,eraLineageBatches,eraSacredBatches,eraTransitionBatches} from './historical-civilisations.mjs';
@@ -66,7 +67,7 @@ function person(b,{id,name,location,age,story,traits,job,org,group,profile,goal,
  const living=race?mortalBody(name,race,subtype):ordinaryHuman(name);
  if(group)living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group,disciplines:[group],profile}]};
  b.actors[id]={controller:'world',location,mana:100,attribute:job?26:18,proficiency:job?3:1,knowledge:[bio,...share],living,agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map((k,i)=>[k,traits[i]])),relationships:{},goals:goal?[{id:'daily-duty',intent:'work',targetId:goal,motive:'duty',priority:65,repeat:true,done:false,cooldown:86400}]:[],memory:[],consents:[],shareable:[bio,...share],carePolicy:'trusted',routine:{interval:3600,nextAt:3600}}};
- b.accounts.push(id);b.stocks[id]={};b.lifecycles[id]={ageSeconds:age*YEAR};
+ b.accounts.push(id);b.stocks[id]={};b.lifecycles[id]={ageSeconds:age*YEAR,generatedBirthday:true};
  if(job)b.backgrounds[id]={events:[{fact:bio,ageSeconds:Math.max(1,age-2)*YEAR}],careers:{[job.profession]:{fact:bio,record:{cp:job.cp,skills:job.skills,qualifications:[],reputation:job.reputation}}},proofs:[]};
  b.targets['greet-'+id]={location,progress:0,social:{npc:id,kind:'greet',seconds:60}};
  return bio;
@@ -438,7 +439,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  if(typeof campaignId!=='string'||typeof playerName!=='string'||!regions.some(r=>r.id===region)||!Number.isSafeInteger(playerAge)||playerAge<1||playerAge>(racialProfile(creation?.race??'human')?.startingAgeLimit??150)||!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('invalid starting identity');
  validateCreation(creation,region,playerAge,regions,generatedWorld);
  let s=currentFixture(campaignId);s.rng=seed;if(openingStats)s.actors.a.attribute=openingStats.attribute;s.actors.a.location=region+'-capital';s.actors.a.living=creation?.race?mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage):ordinaryHuman(playerName);s.targets={};s.world=emptyWorld('gm');
- const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR};
+ const base=batch();base.accounts.push('a');base.stocks.a={};base.lifecycles.a={ageSeconds:playerAge*YEAR,...(!worldFirst?{generatedBirthday:true}:{})};
  base.professions={governance:prof(['administration','diplomacy'],'Court assistant','Senior administrator'),scholarship:prof(['research','instruction'],'Scholar','Senior scholar'),'guild-service':prof(['administration','assessment'],'Guild assistant','Senior guild officer')};
  Object.assign(base.professions,regionalPowerProfessions(prof),faithProfessions(prof),{adventuring:adventurerProfession(),'beast-training':{skills:['handling'],talent:{handling:'beast-handling'},specialisations:{'biological-conditioning':{mastery:{handling:20},precision:1,workmanship:0},'dangerous-beast-handling':{mastery:{handling:20},precision:1,workmanship:0}},qualifications:[],levels:[{cp:0,title:'Animal Handler'},{cp:6,title:'Beast Trainer',recognition:{mastery:{handling:20}}},{cp:20,title:'Experienced Beast Trainer',recognition:{mastery:{handling:40}}}]}},huntCraftProfessions());
  base.professions.linguistics=prof(['old-imperial-script','old-imperial-speech','hydraulic-terminology','trade-speech','dravaryn-script','elaris-speech','lythrian-nautical-terms'],'Language student','Linguist');
@@ -765,6 +766,6 @@ export function finishStartingWorld(draft,options={}){
  if(draft.foundation==='authored')s=registerHistoricalWorld(s,draft.worldSeed,chooseHistoricalEra(draft.worldSeed,draft.era),draft.physicalEndurance,true);
  const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions,draft.foundation==='authored');
  const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;
- s.lifecycles.a={ageSeconds:playerAge*YEAR,registeredAt:s.time};s.economy.balances.a=openingStats?.coins??12;
+ s.lifecycles.a=generatedPlayerLifecycle(s,'a',playerAge*YEAR);s.economy.balances.a=openingStats?.coins??12;
  return finishFoundation({state:s,worldSeed:draft.worldSeed,region,playerAge,creation,openingStats,physicalEndurance:draft.physicalEndurance,generatedWorld:true,reliefInfo:draft.reliefInfo,worldFirst:true,established:context,era:draft.era===undefined?undefined:chooseHistoricalEra(draft.worldSeed,draft.era)});
 }

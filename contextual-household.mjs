@@ -104,7 +104,7 @@ export function expandHistoricalHousehold(s,inputs){
   const personality=Object.fromEntries(traits.map(k=>[k,m.traits?.[k]??20+drawPopulation(s,61)]));
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(living.health,{stamina:100,maxStamina:100});
   add('actors',a,{controller:'world',location,mana:minor?10+drawPopulation(s,21):30+drawPopulation(s,41),attribute:minor?8+drawPopulation(s,5):10+drawPopulation(s,13),proficiency:0,knowledge,living,agency:{personality,relationships,goals:m.goals??[],memory:[],consents:[],shareable,carePolicy:m.carePolicy??'trusted',...(m.livelihood!==undefined?{livelihood:m.livelihood}:{}),routine:{interval:3600,nextAt:s.time+3600}}});
-  add('lifecycles',a,{ageSeconds:m.age*YEAR});
+  add('lifecycles',a,{ageSeconds:m.age*YEAR,generatedBirthday:true});
   if(isHousehold||houses.length||m.parents!==undefined||m.caregivers!==undefined||h.members.some(x=>x.parents?.includes(a)))add('kinship',a,{houses,parents:m.parents??[],birthOrder:m.birthOrder??1,legitimacy:m.legitimacy??'recognised',fact:bio});
   if(m.caregivers!==undefined){if(!rec(m.caregivers)||own(b.kinshipCaregivers,a))throw Error('invalid contextual caregiver');b.kinshipCaregivers??={};b.kinshipCaregivers[a]=structuredClone(m.caregivers);}
   add('targets','greet-'+a,{location,progress:0,social:{npc:a,kind:'greet',seconds:60}});

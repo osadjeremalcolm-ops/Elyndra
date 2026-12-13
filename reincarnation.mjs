@@ -19,5 +19,5 @@ export function applyReincarnation(s,z,p,offer){const a=z.actor,b=body(s,p.missi
  s.actors[p.mission]=next;
  if(s.economy?.balances)s.economy.balances[p.mission]=0;
  if(s.goods?.stocks)s.goods.stocks[p.mission]={};
- (s.lifecycles??={})[p.mission]={ageSeconds:0,registeredAt:s.time};(s.reincarnations??={})[a]={body:p.mission,offer,revision:s.revision,memories:[...p.memories]};return {incarnation:p.mission,memories:[...p.memories],suSpent:10};}
+ (s.lifecycles??={})[p.mission]={ageSeconds:0,registeredAt:s.time,birthCalendarLocation:b.location};(s.reincarnations??={})[a]={body:p.mission,offer,revision:s.revision,memories:[...p.memories]};return {incarnation:p.mission,memories:[...p.memories],suSpent:10};}
 export function reincarnationView(s,a){const v=link(s,a),previous=Object.entries(s.reincarnations??{}).find(([,x])=>x.body===a);return {...(v?{reincarnation:{body:v.body,revision:v.revision}}:{}),...(previous?{previousIncarnation:{actor:previous[0],revision:previous[1].revision,memories:[...previous[1].memories]}}:{})};}
