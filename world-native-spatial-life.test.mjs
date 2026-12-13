@@ -605,14 +605,14 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
   assert.ok(m().strain+stress<=l.maxStrain);
   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))assert.equal(h.act('cultivate-covenant',target).status,'rejected');
   bothPermissions(scopeState,target,12,10);assert.equal(m().proofs.length,before);
-  // Maintaining pacts while spirits deliberate can spend additional strain.
-  // Recheck the actual budget at contact, not only before consent.
-  for(let i=0;m().strain+stress>l.maxStrain&&i<10;i++){
-   raw(regId());
-   if(!pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12))bothPermissions(scopeState,target,12,10);
+  // Independent permission turns can renew pacts and consume our reserve.
+  // Re-fund the actual contact and reacquire any permission that expires.
+  const permitted=()=>pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12);
+  for(let i=0;!(m().cru>=need&&m().strain+stress<=l.maxStrain&&permitted())&&i<12;i++){
+   if(m().cru<need||m().strain+stress>l.maxStrain){fundTimed(need);for(let j=0;m().strain+stress>l.maxStrain&&j<10;j++)raw(regId());}
+   if(!permitted())bothPermissions(scopeState,target,12,10);
   }
-  assert.ok(m().strain+stress<=l.maxStrain);
-  assert.ok(pairs.every(([,id])=>scopeState()?.[id]?.target===target&&scopeState()[id].until>=h.state.time+12));
+  assert.ok(m().cru>=need&&m().strain+stress<=l.maxStrain&&permitted(),JSON.stringify({target,required:need,cru:m().cru,strain:m().strain,time:h.state.time,permissions:scopeState()}));
   const result=raw(target);assert.equal(m().proofs.length,grade);assert.equal(scopeState(),undefined);assert.equal(JSON.stringify(h.state.biospheres),bio);return result;
  }
  // The Grade XIII count threshold is 108 nodes, but each individual

@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import {fixture,currentRulesReason,resolve,resolveEncounter,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {realms,meridians,gates,meridianGroups,gateGroups} from './martial-mc01.mjs';
+import {realms,meridians,gates,meridianGroups,gateGroups,historicalMC01} from './martial-mc01.mjs';
+import {initializeHistoricalMartialHealth} from './martial.mjs';
+import {growEndurance,growEmbodiedHealth} from './physical-health.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
 const tissues=['flesh','tendon','bone','marrow','organ'];
@@ -40,13 +42,21 @@ const act=(s,k,intent)=>resolve(s,q(s,k,intent),'player');
 const step=(s,k,intent)=>{if(isLiveMartial(s)&&k==='fill'&&s.martial.a.vital===view(s,'a','player').martial.capacity)return s;let r=act(s,k,intent);if(isLiveMartial(s))for(let i=0;r.result.reason==='stamina'||r.result.reason==='vital-force';i++){assert.ok(i<100,JSON.stringify(r.result));if(r.result.reason==='stamina'){const breath=view(s,'a','player').combatOptions?.find(o=>o.targetId.startsWith('combat-breath-')&&o.ready);assert.ok(breath);s=step(s,breath.targetId,'attempt');}else{const before=s.martial.a.vital;s=step(s,'fill');assert.ok(s.martial.a.vital>before);}r=act(s,k,intent);}assert.equal(r.result.status,'committed',JSON.stringify({target:k,result:r.result}));assert.equal(r.result.success,true);validate(r.state);return r.state;};
 const reject=(s,k,why='martial-capability',intent)=>{const r=act(s,k,intent);assert.equal(r.result.reason,why);assert.equal(r.state,s);};
 const rank=s=>view(s,'a','player').martial.realm.number;
-// Reuse only identical, genuinely earned current-law preparations. Each test gets
-// an isolated clone; custom character histories still run every required action.
-const liveMilestones=new Map();
-function earnedLiveStage(name,build){if(!liveMilestones.has(name)){const s=build();assert.equal(currentRulesReason(s),null);validate(s);liveMilestones.set(name,structuredClone(s));}return structuredClone(liveMilestones.get(name));}
-const awake=(advanced=false,heritage=null,embodied=false,current=false)=>current==='live'?earnedLiveStage('awakened',()=>buildAwake(advanced,heritage,embodied,current)):buildAwake(advanced,heritage,embodied,current);
+// Ordinary capability/host tests start with a disposable established person.
+// Select the current law first, and reuse the native historical initializer
+// rather than replaying unrelated cultivation. Never retrofit a retired law.
+// Tests of actual advancement still resolve the specific breakthrough.
+function establishedLiveMartial(realm,full=false){
+ const s=liveMartialSeed(),before=structuredClone(s);
+ Object.assign(s.martial.a,historicalMC01(s,'a',{realm,...(full?{meridians:216,gates:360,refined:216}:{})}));
+ initializeHistoricalMartialHealth(s,'a');growEndurance(before,s,'a');growEmbodiedHealth(before,s,'a');
+ const h=s.actors.a.living.health;if(h.maxStamina!==undefined)h.stamina=h.maxStamina;
+ assert.equal(currentRulesReason(s),null);validate(s);
+ return step(s,'fill');
+}
+const awake=(advanced=false,heritage=null,embodied=false,current=false)=>buildAwake(advanced,heritage,embodied,current);
 const buildAwake=(advanced=false,heritage=null,embodied=false,current=false)=>{let s=setup(advanced,heritage,embodied,current);for(const k of tissues){while(s.martial.a.training[k]<s.martialLaws.mc.benchmarks[k])s=step(s,`train-${k}`);s=step(s,`prove-${k}`);}return step(step(s,'awake'),'fill');};
-const unified=(advanced=false,heritage=null,embodied=false,current=false)=>current==='live'?earnedLiveStage('unified',()=>buildUnified(advanced,heritage,embodied,current)):buildUnified(advanced,heritage,embodied,current);
+const unified=(advanced=false,heritage=null,embodied=false,current=false)=>current==='live'?establishedLiveMartial(9):buildUnified(advanced,heritage,embodied,current);
 const buildUnified=(advanced=false,heritage=null,embodied=false,current=false)=>{let s=awake(advanced,heritage,embodied,current);if(isLiveMartial(s))return liveNetwork(s);for(const k of ['m0','g0','opening','r0','m1','g1','expansion','r1','m2','g2','r2','unification'])s=step(s,k);return s;};
 test('MC-01 contains all 24 recovered realm names and distinct conventional anatomy groups',()=>{assert.equal(realms.length,24);assert.equal(realms[23],'Primordial Physique');assert.equal(meridians.length,216);assert.equal(gates.length,360);assert.equal(new Set([...meridians,...gates]).size,576);assert.equal(meridianGroups.integration,28);assert.equal(gateGroups.sovereign,24);const s=setup();assert.deepEqual(view(s,'a','player').martial.anatomy.dantians.map(x=>x.name),['Sea of Vitality','Furnace of Life','Palace of Intent']);assert.equal(rank(s),0);});
 test('early MC-01 realms follow sequential demonstrated physiological capabilities, not training time',()=>{let s=setup();s.time=1000000;s=step(s,'train-bone');reject(s,'prove-bone');reject(s,'awake');assert.equal(rank(s),0);for(const [i,k] of tissues.entries()){if(k!=='bone')s=step(s,`train-${k}`);s=step(s,`prove-${k}`);assert.equal(rank(s),i+1);}s=step(s,'awake');assert.equal(rank(s),6);});
@@ -60,8 +70,12 @@ test('MC-01 progression persists through bridge and rejects fabricated network e
 const embodiment={physique:{cost:5,hp:20,reserve:30},golden:{cost:6,resistance:10},external:{cost:7,technique:'external'},intent:{cost:8,technique:'intent'},manifestation:{cost:9,technique:'manifestation'}};
 const stages=Object.keys(embodiment);
 const techniques=Object.fromEntries(stages.slice(2).map((k,i)=>[k,{law:'mc',name:k,pathways:[root],sea:true,benchmark:2,vitalCost:3+i,modifier:5+i,applications:[k,...(k==='external'?['projection']:[])]}]));
-function coreReady(advanced=true,embodied=false,current=false,start){return current==='live'&&!start?earnedLiveStage('core',()=>buildCoreReady(advanced,embodied,current)):buildCoreReady(advanced,embodied,current,start);}
-function buildCoreReady(advanced=true,embodied=false,current=false,start){let s=start??unified(advanced,null,embodied,current);if(isLiveMartial(s))s=liveCore(s);else for(const k of ['lower','sea','condense','core','fill','middle','upper'])s=step(s,k);const targets={};for(const k of stages)targets[k]=t('advance-embodiment',{subject:k,vitalCost:s.martialLaws.mc.mc01.embodiment[k].cost});for(const k of stages.slice(2)){targets['study-'+k]=t('study-technique',{subject:k,effort:isLiveMartial(s)?100:2,vitalCost:s.martialTechniques[k].vitalCost});targets['prove-'+k]=t('prove-technique',{subject:k,vitalCost:s.martialTechniques[k].vitalCost});targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply '+k+' to a seal',dc:26,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:['fact-success']},martialUse:{law:'mc',technique:k,application:k}};}for(const [k,damage,damageKind] of [['hit',8,'kinetic'],['heavy',18,'kinetic'],['spell',8,'magical']])targets[k]={location:'yard',progress:0,physical:{onSuccess:{damage,damageKind,injury:{site:'arm',description:'Impact'}},onFailure:{damage,damageKind,injury:{site:'arm',description:'Impact'}}}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
+function coreReady(advanced=true,embodied=false,current=false,start,full=false){return buildCoreReady(advanced,embodied,current,start,full);}
+function buildCoreReady(advanced=true,embodied=false,current=false,start,full=false){let s;if(current==='live'&&!start){
+ s=establishedLiveMartial(13,full);
+ // These two chambers are optional at 13; retain actual formation costs.
+ for(const k of ['middle','upper']){const c=s.martialLaws.mc.mc01.chambers[k];for(const p of c.requires)s=liveRefine(s,p);s=liveFund(s,c.cost);s=step(s,k);}
+ }else{s=start??unified(advanced,null,embodied,current);if(isLiveMartial(s))s=liveCore(s);else for(const k of ['lower','sea','condense','core','fill','middle','upper'])s=step(s,k);}const targets={};for(const k of stages)targets[k]=t('advance-embodiment',{subject:k,vitalCost:s.martialLaws.mc.mc01.embodiment[k].cost});for(const k of stages.slice(2)){targets['study-'+k]=t('study-technique',{subject:k,effort:isLiveMartial(s)?100:2,vitalCost:s.martialTechniques[k].vitalCost});targets['prove-'+k]=t('prove-technique',{subject:k,vitalCost:s.martialTechniques[k].vitalCost});targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply '+k+' to a seal',dc:26,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:['fact-success']},martialUse:{law:'mc',technique:k,application:k}};}for(const [k,damage,damageKind] of [['hit',8,'kinetic'],['heavy',18,'kinetic'],['spell',8,'magical']])targets[k]={location:'yard',progress:0,physical:{onSuccess:{damage,damageKind,injury:{site:'arm',description:'Impact'}},onFailure:{damage,damageKind,injury:{site:'arm',description:'Impact'}}}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
 // Seed only conventional opened anatomy in an isolated test fixture to exercise the
 // recovered high count minima without hundreds of repetitive opening transactions.
 function anatomy(s,m,g){s.martial.a.open=[...meridians.slice(0,m),...gates.filter((_,i)=>i%216<m).slice(0,g)];assert.equal(view(s,'a','player').martial.anatomy.gates,g);return s;}
@@ -84,8 +98,8 @@ function earnAnatomy(s){
  }
  assert.equal(s.martial.a.open.length,576);return step(s,'fill');
 }
-function earnedLiveAnatomy(){return earnedLiveStage('full-anatomy',()=>earnAnatomy(coreReady(2,true,'live')));}
-function physiqueReady(current=false){if(current==='live')return earnedLiveAnatomy();const s=coreReady(true,current,current);return anatomy(s,216,360);}
+function establishedLiveAnatomy(){return coreReady(2,true,'live',undefined,true);}
+function physiqueReady(current=false){if(current==='live')return establishedLiveAnatomy();const s=coreReady(true,current,current);return anatomy(s,216,360);}
 function goldenReady(current=false){return step(step(physiqueReady(current),'physique'),'golden');}
 function learn(s,k){if(!isLiveMartial(s))return step(step(s,'study-'+k),'prove-'+k);while((s.martial.a.depth.techniques[k]?.practice??0)<s.martialTechniques[k].benchmark)s=step(s,'study-'+k);return step(s,'prove-'+k);}
 function advance(s,k){return step(learn(s,k),k);}
@@ -101,7 +115,7 @@ test('each higher realm checks its own recovered lower bounds rather than only t
 const apex={domain:{cost:10,technique:'domain',activationCost:4,duration:10},soul:{cost:11,technique:'soul',resistance:8},heavenly:{cost:12,technique:'heavenly',hp:30,reserve:40},sovereignty:{cost:13,technique:'sovereignty',modifier:6},worldborne:{cost:14,technique:'worldborne',resistance:12},primordial:{cost:15,technique:'primordial',hp:60,reserve:80}};
 const apexNames=Object.keys(apex);
 const apexTechniques=Object.fromEntries(apexNames.map(k=>[k,{law:'mc',name:k,pathways:[root],sea:true,benchmark:2,vitalCost:3,modifier:5,applications:[k]}]));
-function apexReady(current=false,earn=false){let s=current==='live'&&earn?earnedLiveAnatomy():coreReady(2,current,current);if(!(current==='live'&&earn))s=earn?earnAnatomy(s):anatomy(s,216,360);s=step(s,'physique');s=step(s,'golden');for(const k of stages.slice(2)){s=step(s,'fill');s=advance(s,k);}const targets={raiseDomain:t('raise-domain',{vitalCost:s.martialLaws.mc.mc01.apex.domain.activationCost})};for(const k of apexNames){targets[k]=t('advance-apex',{subject:k,vitalCost:s.martialLaws.mc.mc01.apex[k].cost});targets['study-'+k]=t('study-technique',{subject:k,effort:isLiveMartial(s)?100:2,vitalCost:s.martialTechniques[k].vitalCost});targets['prove-'+k]=t('prove-technique',{subject:k,vitalCost:s.martialTechniques[k].vitalCost});targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply '+k+' to a seal',dc:26,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:['fact-success']},martialUse:{law:'mc',technique:k,application:k}};}for(const [k,damageKind] of [['spiritHit','spiritual'],['realmHazard','environment']])targets[k]={location:'yard',progress:0,physical:{onSuccess:{damage:10,damageKind},onFailure:{damage:10,damageKind}}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
+function apexReady(current=false,earn=false){let s=current==='live'&&earn?establishedLiveAnatomy():coreReady(2,current,current);if(!(current==='live'&&earn))s=earn?earnAnatomy(s):anatomy(s,216,360);s=step(s,'physique');s=step(s,'golden');for(const k of stages.slice(2)){s=step(s,'fill');s=advance(s,k);}const targets={raiseDomain:t('raise-domain',{vitalCost:s.martialLaws.mc.mc01.apex.domain.activationCost})};for(const k of apexNames){targets[k]=t('advance-apex',{subject:k,vitalCost:s.martialLaws.mc.mc01.apex[k].cost});targets['study-'+k]=t('study-technique',{subject:k,effort:isLiveMartial(s)?100:2,vitalCost:s.martialTechniques[k].vitalCost});targets['prove-'+k]=t('prove-technique',{subject:k,vitalCost:s.martialTechniques[k].vitalCost});targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply '+k+' to a seal',dc:26,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:['fact-success']},martialUse:{law:'mc',technique:k,application:k}};}for(const [k,damageKind] of [['spiritHit','spiritual'],['realmHazard','environment']])targets[k]={location:'yard',progress:0,physical:{onSuccess:{damage:10,damageKind},onFailure:{damage:10,damageKind}}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return r.state;}
 function apexAdvance(s,k){s=step(s,'fill');return advance(s,k);}
 function toSovereignty(current=false,earn=false){let s=apexReady(current,earn);for(const k of apexNames.slice(0,4))s=apexAdvance(s,k);return s;}
 function worldReady(current=false,earn=false){let s=toSovereignty(current,earn);const r=gm(s,{entities:{yard:{kind:'realm',name:'Test realm',summary:'Isolated realm fixture',links:[]}}});assert.equal(r.result.status,'committed',r.result.detail);return apexAdvance(r.state,'worldborne');}
@@ -791,7 +805,7 @@ test('current original Martial projection uses earned External Force and scales 
  const {inspectOriginalTechnique,inspectCombatComposition}=await import('./engine.mjs');
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  const {martialBodyScale,martialAscensionMultiplier}=await import('./martial-mc01.mjs');
- let s=earnedLiveAnatomy();
+ let s=establishedLiveAnatomy();
  assert.equal(currentRulesReason(s),null);
  const host=(state,action)=>{
   const batch={campaignId:state.campaignId,actorId:'a',expectedRevision:state.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]};
