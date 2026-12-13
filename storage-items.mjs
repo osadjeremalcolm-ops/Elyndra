@@ -1,16 +1,42 @@
 import {createHash} from 'node:crypto';
+import {embodiedCapability} from './native-durability.mjs';
 import {itemMass} from './crafted-equipment.mjs';
-import {itemFunctionValue,ordinaryIntegrity} from './item-functions.mjs';
+import {itemFunctionValue,ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 export function storageProfile(s,key){
  const x=s.goods?.items[key];if(!x||x.creationRecord?.facility||!['tool','container','storage','accessory'].includes(x.kind))return null;
  const units=itemFunctionValue(x,'storage-unit-capacity'),kg=itemFunctionValue(x,'storage-mass-capacity-kg');
- return units||kg?{units,kg,mana:itemFunctionValue(x,'storage-mana'),seconds:itemFunctionValue(x,'storage-seconds')||5}:null;
+ const percent=Math.min(100,functionalProperties(x)['storage-carried-content-percent']??100);
+ return units||kg?{units,kg,contentPercent:percent,mana:itemFunctionValue(x,'storage-mana'),seconds:itemFunctionValue(x,'storage-seconds')||5}:null;
 }
 function usage(s,stock){let units=0n,kg=0n,unknown=false;for(const [key,n] of Object.entries(stock)){units+=BigInt(n);const m=itemMass(s.goods.items[key],key);if(m===undefined)unknown=true;else kg+=BigInt(n)*BigInt(m);}return {units,kg,unknown};}
 function within(s,p,stock){const u=usage(s,stock);return (!p.units||u.units<=BigInt(p.units))&&(!p.kg||!u.unknown&&u.kg<=BigInt(p.kg));}
+// Carrying mass is derived from existing ownership, not a second inventory.
+// Count a container's shell once and its contents at the explicitly defined
+// carried fraction. Unknown mass is disclosed as a lower bound.
+export function carriedLoad(s,a){
+ let kg=0n,unknown=0n;
+ for(const [key,n] of Object.entries(s.goods?.stocks?.[a]??{})){
+  const mass=itemMass(s.goods.items[key],key);if(mass===undefined)unknown+=BigInt(n);else kg+=BigInt(mass)*BigInt(n);
+  const p=storageProfile(s,key);if(!p||!p.contentPercent)continue;
+  for(const [item,count] of Object.entries(s.goods.stocks[key]??{})){
+   const m=itemMass(s.goods.items[item],item);if(m===undefined)unknown+=BigInt(count);else kg+=(BigInt(m)*BigInt(count)*BigInt(p.contentPercent)+99n)/100n;
+  }
+ }
+ const capacity=Math.floor(embodiedCapability(s,a).loadKg??50),cap=BigInt(capacity);
+ return {knownKg:kg.toString(),unknownUnits:unknown.toString(),capacityKg:capacity,overloaded:kg>cap,percent:cap>0n?Number(kg*100n/cap>100n?100n:kg*100n/cap):100};
+}
+export function carriedTravel(s,a,seconds){
+ const load=carriedLoad(s,a);if(load.overloaded)return {reason:'carried-load'};
+ // Small everyday possessions do not penalise ordinary movement. A known
+ // burden above a quarter of supported capacity slows bodily travel.
+ const extraPercent=Math.max(0,load.percent-25);if(!extraPercent)return null;
+ const extra=(BigInt(seconds)*BigInt(extraPercent)+99n)/100n;
+ if(extra+BigInt(seconds)>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
+ return {...load,extraSeconds:Number(extra),stamina:Math.ceil(extraPercent/25)};
+}
 export function validateStorage(s){
  const g=s.goods;if(!g)return;const owners=new Map();
  for(const stock of Object.values(g.stocks))for(const [key,n] of Object.entries(stock))if(storageProfile(s,key)){if(n!==1||owners.has(key))throw Error('duplicate storage item');owners.set(key,true);}

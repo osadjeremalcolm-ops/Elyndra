@@ -22,7 +22,7 @@ export function validEquipmentDesign(s,d,kind){
 // rewrite or inference from arbitrary item names is required.
 export function itemMass(item,id){
  if(item?.massKg!==undefined)return item.massKg;
- const derived=itemFunctionValue(item,'mass-kg');if(derived>0)return derived;
+ const derived=itemFunctionValue(item,'mass-kg',id);if(derived>0)return derived;
  if(item?.kind==='tool'&&id==='oxbell-wristweights'&&item.name==='Pair of cloth wrist weights (1 kg each)')return 2;
  if(item?.kind==='tool'&&id==='oxbell-handweights'&&item.name==='Pair of iron handweights (2 kg each)')return 4;
 }
@@ -40,7 +40,7 @@ const trainingSlots=['training','training-ankles','training-torso','training-han
 const loadProperties=['training-load-kg','training-load-ankles','training-load-torso','training-load-hands'];
 function trainingWeight(s,id){
  const item=s.goods?.items[id];if(item?.kind!=='tool'||item.creationRecord?.facility)return null;
- const loads=loadProperties.map(k=>itemFunctionValue(item,k)),activeLoads=loads.map((n,i)=>n>0?i:-1).filter(i=>i>=0);
+ const loads=loadProperties.map(k=>itemFunctionValue(item,k,id)),activeLoads=loads.map((n,i)=>n>0?i:-1).filter(i=>i>=0);
  if(activeLoads.length===1){const i=activeLoads[0];return {item:id,slot:trainingSlots[i],massKg:loads[i]};}
  if(activeLoads.length>1)return null;
  const massKg=itemMass(item,id);
@@ -75,8 +75,8 @@ function profile(s,item){
  // equipment. Their functional ratings are explicit, not inferred from names.
  const ordinary=s.goods?.items[item],wearable=wearableSlot(ordinary);
  if(wearable)return {item,slot:wearable,...condition};
- if(ordinary?.functionalProperties&&['weapon','armor','armour'].includes(ordinary.kind)){
-  const slot=ordinary.kind==='weapon'?'weapon':'armor',matching=channels.filter(c=>itemFunctionValue(ordinary,slot+'-'+c)>0);
+ if(ordinary&&!ordinary.creationRecord&&['weapon','armor','armour'].includes(ordinary.kind)){
+  const slot=ordinary.kind==='weapon'?'weapon':'armor',matching=channels.filter(c=>itemFunctionValue(ordinary,slot+'-'+c,item)>0);
   if(matching.length===1){const channel=matching[0];return {item,slot,channel,capacity:effectiveItemFunction(s,item,slot+'-'+channel),accuracy:slot==='weapon'?Math.min(30,effectiveItemFunction(s,item,'weapon-precision')):0,...condition};}
  }
  if(integrity)return {item,...condition};

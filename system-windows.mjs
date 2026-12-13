@@ -74,6 +74,7 @@ export function statusWindows(v){
  if(v.localExpeditions?.length)out.push(panel('expeditions','Local expedition agreements',v.localExpeditions.flatMap(x=>[row(x.name,label(x.status)),row('Companion wage share',x.wageShare,'coins'),row('Companion expense share',x.feeShare,'coins'),...(x.personalCoinDelta!==undefined?[row('Your settled coin change',x.personalCoinDelta,'coins')]:[])]),[],{options:v.localExpeditions.filter(x=>x.intent).map(x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})}))}));
  if(v.career?.length)out.push(panel('career','Professions',v.career.map(x=>row(x.title,x.cp,'CP'))));
  if(v.inventory?.length)out.push(panel('inventory','Inventory',v.inventory.map(x=>row(x.name,x.quantity))));
+ if(v.carriedLoad)out.push(panel('carried-load','Carried load',[row('Known mass',v.carriedLoad.knownKg,'kg'),row('Supported capacity',v.carriedLoad.capacityKg,'kg'),row('Unmeasured units',v.carriedLoad.unknownUnits),row('Overloaded',v.carriedLoad.overloaded?'Yes':'No')]));
  if(v.storage?.length)out.push(panel('storage','Storage equipment',v.storage.map(x=>row(x.name,x.kg?x.usedKg+' / '+x.kg+' kg':x.usedUnits+' / '+x.units)),[],{sections:v.storage.map(x=>section(x.name,x.contents.map(i=>row(i.name,i.quantity))))}));
  if(v.portableItems?.length)out.push(panel('portable-items','Carried item actions',v.portableItems.map(x=>row(x.name,label(x.intent)+(x.injury?' · '+x.injury:x.hp?' · '+x.hp+' HP':x.stamina?' · '+x.stamina+' stamina':'')))));
  if(v.worldEvents?.length)out.push(panel('events','Known world events',v.worldEvents.flatMap(x=>[row(x.name,x.status),...(x.survey?[row('Survey window closes',x.closesAt)]:[]),...(x.decision?[row('Diplomatic outcome',label(x.decision))]:[]),...(x.service?[row('Requested service',label(x.service)),row('Service wage',x.wage,'coins')]:[]),...(x.recovery?[row('Requested recovery',label(x.recovery)),row('Condition at opening',x.opening),row('Current condition',x.current)]:[])])));
@@ -117,7 +118,7 @@ const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
  ['Abilities',['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','martial-techniques','arcane-spells','arcane-principles','runic-glyphs','runic-patterns','skills','skill-legacy','beast-power']],
- ['Possessions',['inventory','equipment','runic-artifacts']],
+ ['Possessions',['inventory','equipment','storage','carried-load','runic-artifacts']],
  ['Estate',['domain','treasury']]
 ];
 // One explicit personal-record request expands to already available
@@ -258,6 +259,7 @@ export function actionWindows(r){
  for(const [skill,x] of Object.entries(r.occupation?.skillDegrees??{}))rows.push(row(label(skill)+' · attained degree',x.after));
  if(r.discovery?.skillAttainment)rows.push(row('Exceptional skill attainment','Demonstrated'));
  if(r.movement)rows.push(row('Arrived',label(r.movement.to)));if(r.movement?.sacredTraversal)rows.push(row('Sacred passage',r.movement.sacredTraversal.name),row('Remaining manifested uses',r.movement.sacredTraversal.remaining));
+ if(r.movement?.carriedLoad){const x=r.movement.carriedLoad;rows.push(row('Carried mass',x.knownKg,'kg'),row('Additional travel time',x.extraSeconds,'s'),row('Burden exertion',-x.stamina,'stamina'));}
  if(r.movement?.journey){const j=r.movement.journey;rows.push(row('Journey supplies consumed',amounts(j.supplies)));if(j.shelter)rows.push(row('Shelter',j.sheltered?'Protected':'Exposed'));if(j.clothingProtection?.length)rows.push(...j.clothingProtection.map(x=>row(label(x.item)+' protection',x.prevented,'HP')));if(j.health)rows.push(row('Exposure damage',j.health.hpDelta,'HP'));if(j.weather)rows.push(row('Weather',j.weather.condition),row('Visibility',label(j.weather.visibility)));if(j.fatigue)rows.push(row('Journey fatigue',-j.fatigue,'stamina'));}
  if(r.death)rows.push(row('Condition','Death recorded'));
  if(r.discovery?.learned?.length)rows.push(row('New facts',r.discovery.learned.length));

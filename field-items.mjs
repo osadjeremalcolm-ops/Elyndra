@@ -15,14 +15,14 @@ export const fieldMedicines={
 // physical ratings. Legacy purchased broth retains its identity and stock.
 export function consumableProfile(s,key){
  const item=s.goods?.items[key];if(!item||item.creationRecord?.facility)return null;
- const seconds=itemFunctionValue(item,'consume-seconds');
+ const seconds=itemFunctionValue(item,'consume-seconds',key);
  if(item.kind==='food'){
-  const stamina=itemFunctionValue(item,'food-stamina');
+  const stamina=itemFunctionValue(item,'food-stamina',key);
   if(seconds>0)return {kind:'eat',stamina,seconds};
   if(key==='windholm-spiced-beef-broth'&&item.name==='Spiced beef broth (bowl)')return {kind:'eat',stamina:4,seconds:120};
  }
  if(item.kind==='medicine'&&!item.creationRecord&&!own(fieldMedicines,key)){
-  const hp=itemFunctionValue(item,'medicine-hp');if(hp>0&&seconds>0)return {kind:'treat',hp,seconds};
+  const hp=itemFunctionValue(item,'medicine-hp',key);if(hp>0&&seconds>0)return {kind:'treat',hp,seconds};
  }
  return null;
 }

@@ -3,6 +3,7 @@ import {applyRecipeBatch,marketPrice} from './goods.mjs';
 import {applyPhysical} from './physical-health.mjs';
 import {wearableExposureProtection,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {ordinaryIntegrity} from './item-functions.mjs';
+import {carriedTravel} from './storage-items.mjs';
 import {naturalAccess} from './species.mjs';
 import {prepareSacredTraversal} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
@@ -72,8 +73,8 @@ export function journeyOptions(s,actorId,ready){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
  return Object.entries(s.targets).flatMap(([targetId,t])=>{
   const r=t.travel;if(!r?.journey||t.secret||t.location!==a.location||!a.knowledge.includes(r.knowledge))return [];
-  const quote=journeyQuote(s,a,t),plan=prepareTravel(a,t,s),reason=plan.reason??ready?.(targetId);
-  return [{targetId,to:r.to,...quote,available:!reason,...(reason?{reason}:{})}];
+  const quote=journeyQuote(s,a,t),plan=prepareTravel(a,t,s),burden=quote.seconds===null?null:carriedTravel(s,actorId,quote.seconds),reason=plan.reason??burden?.reason??ready?.(targetId);
+  return [{targetId,to:r.to,...quote,...(burden&&!burden.reason?{seconds:quote.seconds+burden.extraSeconds,fatigue:quote.fatigue+(Object.hasOwn(a.living.health,'stamina')?burden.stamina:0),carriedLoad:burden}:{}),available:!reason,...(reason?{reason}:{})}];
  });
 }
 export function applyJourney(s,actorId,journey){
