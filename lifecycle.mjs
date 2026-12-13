@@ -38,7 +38,7 @@ export function validateLifecycles(s){
 // population stream, leaving all other generation and gameplay RNG intact.
 const YEAR=31536000;
 const ageAt=(l,time)=>l.ageSeconds+time-l.registeredAt;
-function birthdayOffset(s,a,cap){let seed=(s.rng^0x813be927)>>>0;for(const c of s.campaignId+'|birthday|'+a)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;return drawPopulation({rng:seed},Math.max(0,Math.min(YEAR-1,Math.floor(cap)))+1);}
+function birthdayOffset(s,a,cap){let seed=(s.rng^0x813be927)>>>0;for(const c of 'birthday|'+a)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;return drawPopulation({rng:seed},Math.max(0,Math.min(YEAR-1,Math.floor(cap)))+1);}
 function ageCap(s,a,base,at,life,kin,care){let cap=Math.min(YEAR-1,Number.MAX_SAFE_INTEGER-base);
  for(const p of kin??[]){const l=life(p),body=s.actors[p]?.living;if(l&&body?.origin==='mortal')cap=Math.min(cap,ageAt(l,at)-racialAdultYears(body,s)*YEAR-base);}
  for(const [p,r] of Object.entries(care??{})){const l=life(p),body=s.actors[p]?.living;if(l&&body?.origin==='mortal')cap=Math.min(cap,ageAt(l,at)+(r.sinceAge??0)*YEAR-racialAdultYears(body,s)*YEAR-base);}
