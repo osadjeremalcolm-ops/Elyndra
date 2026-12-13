@@ -184,7 +184,7 @@ test('G01 earned sacred domain can deliver paid local combat independently of ma
  const {inspectCombatComposition}=await import('./engine.mjs');
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
  let s=ready('apex','live');s.economy.balances.church=100;
- const charge=()=>{while(s.mysticism.a.charge<18)s=step(s,'prepare');};
+ const charge=()=>{const v=view(s,'a','player').mysticism,need=Math.min(v.charge.capacity,Math.max(18,(v.breakthroughCharge?.minimum??0)+18));while(s.mysticism.a.charge<need)s=step(s,'prepare');};
  const permit=target=>{s=studyLiturgy(s);charge();s=step(s,target);s=turn(s);};
  const rite=(petition,target)=>{charge();permit(petition);s=step(s,target);};
  rite('petitionBless','bless');charge();permit('petitionOther');s=step(s,'offer');s=turn(s,'b');

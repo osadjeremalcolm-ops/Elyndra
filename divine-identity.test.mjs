@@ -116,11 +116,12 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  assert.ok(invented.state.actors[a].knowledge.includes('fact-'+created+'-proven'));assert.equal(invented.state.divinities[a].dp,0);
  assert.deepEqual(resolve(invented.state,invReq,'world'),invented);validate(invented.state);
  // Actual original method and practical reuse, without a new domain or DP.
- const preview=inspectDivineMethod(s,a,'player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.deuCost,4000);
+ const {refinedAuthorityCost}=await import('./godhood-refinement.mjs');const anchorCost=nominal=>refinedAuthorityCost(s,a,s.divineFirmamentLaws[law],s.divineFirmaments[a],'use-anchor',nominal);
+ const preview=inspectDivineMethod(s,a,'player',design);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(preview.deuCost,anchorCost(4000));
  assert.equal(inspectDivineMethod(s,a,'player',{...design,shaping:4}).ready,false);
  assert.equal(inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId).ready,false);
  const proofReq={...q(s,'attempt',preview.targetId,a),inputs:preview.inputs},reserve=s.divineFirmaments[a].deu;
- const proofResult=resolve(s,proofReq,'player');assert.equal(proofResult.result.status,'committed',JSON.stringify(proofResult.result));assert.equal(proofResult.result.success,true);assert.equal(proofResult.result.godhood.deuSpent,4000);assert.equal(proofResult.result.godhood.modifier,10);assert.equal(proofResult.state.divineFirmaments[a].deu,reserve-4000);assert.ok(proofResult.state.actors[a].knowledge.includes('fact-'+preview.methodId+'-proven'));assert.deepEqual(resolve(proofResult.state,proofReq,'player'),proofResult);s=proofResult.state;
+ const proofResult=resolve(s,proofReq,'player');assert.equal(proofResult.result.status,'committed',JSON.stringify(proofResult.result));assert.equal(proofResult.result.success,true);assert.equal(proofResult.result.godhood.deuSpent,preview.deuCost);assert.equal(proofResult.result.godhood.modifier,10);assert.equal(proofResult.state.divineFirmaments[a].deu,reserve-preview.deuCost);assert.ok(proofResult.state.actors[a].knowledge.includes('fact-'+preview.methodId+'-proven'));assert.deepEqual(resolve(proofResult.state,proofReq,'player'),proofResult);s=proofResult.state;
  assert.equal(inspectDivineMethod(s,a,'player',{...design,name:'Duplicate'}).ready,false);
  // A local known custodian may read the manuscript, but cannot gain
  // the author's demonstrated power, anchor or divine identity.
@@ -136,8 +137,8 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  assert.equal(inspectDivineMethod(read.state,b,'reader',{name:'Borrowed hearth',template:'anchorUse',shaping:2,source:preview.methodId}).ready,false);
  assert.deepEqual(read.state.divineFirmaments[a],s.divineFirmaments[a]);validate(read.state);
  const app=inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId);assert.equal(app.ready,true,JSON.stringify(app));
- const dry=structuredClone(s);dry.divineFirmaments[a].deu=3999;assert.equal(inspectDivineMethodApplication(dry,a,'player','secondAnchorUse',preview.methodId).ready,false);
- const useReq={...q(s,'attempt',app.targetId,a),inputs:app.inputs},used=resolve(s,useReq,'player');assert.equal(used.result.status,'committed',JSON.stringify(used.result));assert.equal(used.result.godhood.deuSpent,4000);assert.equal(used.state.targets.secondAnchorUse.context.uses,0);assert.equal(used.state.targets.secondAnchorUse.godhoodUse.shaping,undefined);assert.equal(used.state.divineFirmaments[a].proofs.length,4);assert.equal(used.state.divinities[a].dp,0);assert.deepEqual(resolve(used.state,useReq,'player'),used);s=used.state;
+ const dry=structuredClone(s);dry.divineFirmaments[a].deu=app.deuCost-1;assert.equal(inspectDivineMethodApplication(dry,a,'player','secondAnchorUse',preview.methodId).ready,false);
+ const useReq={...q(s,'attempt',app.targetId,a),inputs:app.inputs},used=resolve(s,useReq,'player');assert.equal(used.result.status,'committed',JSON.stringify(used.result));assert.equal(app.deuCost,anchorCost(4000));assert.equal(used.result.godhood.deuSpent,app.deuCost);assert.equal(used.state.divineFirmaments[a].deu,s.divineFirmaments[a].deu-app.deuCost);assert.equal(used.state.targets.secondAnchorUse.context.uses,0);assert.equal(used.state.targets.secondAnchorUse.godhoodUse.shaping,undefined);assert.equal(used.state.divineFirmaments[a].proofs.length,4);assert.equal(used.state.divinities[a].dp,0);assert.deepEqual(resolve(used.state,useReq,'player'),used);s=used.state;
  assert.equal(inspectDivineMethodApplication(s,a,'player','secondAnchorUse',preview.methodId).ready,false);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);validate(s);
  // Disposable local encounter after the actual earned anchor. A separate
  // ordinary opponent retreats before the committed divine application.
@@ -154,7 +155,7 @@ test('ascended identity independently cultivates native Firmament, resolves cust
  const before=s.time,write=prepareGameplay({revision:'one',text:JSON.stringify(s)},request2,'player',{worldTurns:1});assert.equal(write.kind,'write',JSON.stringify(write));
  const state=decode(write.after,s.campaignId),out={state,result:state.history[request2.requestId].result};
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.interrupted,'combat-out-of-reach');assert.equal(out.result.roll,null);
- assert.equal(out.result.godhood.deuSpent,2000);assert.equal(out.state.divineFirmaments[a].deu,deu-2000);assert.equal(out.state.actors.rival.living.health.hp,s.actors.rival.living.health.hp);
+ assert.equal(out.result.godhood.deuSpent,anchorCost(2000));assert.equal(out.state.divineFirmaments[a].deu,deu-out.result.godhood.deuSpent);assert.equal(out.state.actors.rival.living.health.hp,s.actors.rival.living.health.hp);
  assert.equal(out.state.time,before+2);assert.deepEqual(resolve(out.state,request2,'player'),out);validate(out.state);
 });
 

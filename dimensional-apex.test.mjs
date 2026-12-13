@@ -535,7 +535,7 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  for(const [id,f] of Object.entries(mage.world.facts))if(!s.world.facts[id])s.world.facts[id]={...f,revision:0};
  s.actors.b={...structuredClone(mage.actors.a),controller:'defender',attribute:1000,location:'yard'};
  s.arcane={b:structuredClone(mage.arcane.a)};s.arcaneLaws=mage.arcaneLaws;s.arcaneSpells=mage.arcaneSpells;s.time=Math.max(s.time,mage.time);
- for(const id of ['a','b']){s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;s.actors[id].attribute=3000;}
+ for(const id of ['a','b']){s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;s.actors[id].attribute=10000;}
  const strike=(actorId,opponent,use,investment)=>({location:'yard',progress:0,context:{actorId,description:'Native apex contact',dc:1,cost:use.dimensionalUse?1:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:1,damageKind:'magical',scaling:'native',repeatable:true,...(investment>1?{investment}:{})},...use});
  const fold={dimensionalUse:{law:'da',application:'fold',anchor:'west'}},spell={arcaneUse:{spell:'spell-20',application:'heat'}};
  s.targets.fold=strike('a','b',fold,3);s.targets.ordinary=strike('a','b',fold,1);s.targets.reply=strike('b','a',spell,3);
