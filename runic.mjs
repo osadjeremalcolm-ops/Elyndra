@@ -125,7 +125,13 @@ function unifiedMaintenanceSeconds(s,a,t,l,seconds){
  }
  return seconds;
 }
+// Advancement is a synthesis of proven inscriptions, not another glyph drill.
+export function runicBreakthroughDifficulty(l,p){
+ if(!l.masteryGrowth||p.kind!=='advance-order')return p.dc;
+ return Math.max(p.dc,8+Math.floor((p.subject-1)*12/15));
+}
 export function prepareRunic(s,q,t){const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
+ if(k==='advance-order')result.action.dc=runicBreakthroughDifficulty(l,{...t.runic,dc:result.action.dc});
  if(['charge-core','repair-artifact'].includes(k))result.action.seconds=unifiedMaintenanceSeconds(s,a,t,l,result.action.seconds);
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
  if(environment)result.trainingEnvironment=environment;
