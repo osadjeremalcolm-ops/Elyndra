@@ -108,8 +108,21 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={}){if(!p
  let naturalReport;
  const channel=e.damageKind,congenitalChannel=channel==='environment'||(['kinetic','magical'].includes(channel)&&modes[channel].every(k=>!h.injuries.some(i=>i.site===k)));
  if(!adapted&&p.natural&&congenitalChannel&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
-  const n=Math.min(Math.floor((e.damage-absorb)/2),8+Math.floor(m.proofs.length/3),available.gcu*4,available.metabolic*8);
-  if(n>0){const gcu=Math.max(2,Math.ceil(n/4)),metabolic=Math.ceil(n/8);m.gcu-=gcu;m.metabolic-=metabolic;m.strain++;absorb+=n;naturalReport={natural:true,gcuDelta:-gcu,metabolicDelta:-metabolic,strainDelta:1};}
+  const remaining=e.damage-absorb,base=8+Math.floor(m.proofs.length/3);
+  // A supreme congenital adaptation is not a fixed eight-point shield
+  // forever. At mature steep-law stages it can use the existing biological
+  // flow, but never more than half the injury remaining after permanent
+  // anatomy, and at lower capacity than a deliberately prepared adaptation.
+  // No activation, conventional proof or free resource is granted.
+  const mature=s.embodiedAscension===true&&scene.combatImpact===true&&l.studyRequirements?.vital>=57600&&m.proofs.length>=8;
+  const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success).plan[k].damage:remaining;
+  const adapted=mature?refinedAdaptation(s,a,l,available,remaining,Math.max(1,Math.floor(base/2)),true,Math.floor(residual/2)):null;
+  const n=mature?(adapted?.absorbed??0):Math.min(Math.floor(remaining/2),base,available.gcu*4,available.metabolic*8);
+  if(n>0){
+   const gcu=mature?adapted.gcu:Math.max(2,Math.ceil(n/4)),metabolic=mature?adapted.metabolic:Math.ceil(n/8),strain=mature?adapted.strain:1;
+   m.gcu-=gcu;m.metabolic-=metabolic;m.strain+=strain;absorb+=n;
+   naturalReport={natural:true,gcuDelta:-gcu,metabolicDelta:-metabolic,strainDelta:strain};
+  }
  }
  return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb,...(scene.combatImpact&&absorb===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed:absorb,...naturalReport,...(adapted?{adaptation:selected.mode,gcuDelta:-cost.gcu,metabolicDelta:-cost.metabolic,strainDelta:cost.strain,remaining:selected.uses,stage:m.proofs.length}:{})}}:{plan:physical};
 }

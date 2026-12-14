@@ -4,7 +4,7 @@ import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView} from './dimensional.mjs';
-import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput} from './transmutation.mjs';
+import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput,transmutationView} from './transmutation.mjs';
 import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant} from './covenant.mjs';
 import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood} from './godhood.mjs';
 import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
@@ -1058,4 +1058,54 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  assert.ok(contacts.some(x=>x.id===spatial&&x.action),JSON.stringify(contacts));
  assert.ok(s.actors[spatial].agency.memory.some(x=>x.actorId===mage&&['attacked-hit','attacked-miss'].includes(x.outcome)));
  ctx.diagnostic(JSON.stringify({encounter:'Independent Arcane and Dimensional practitioners',elapsed:s.time-start,contacts}));
+});
+
+test('matched bodily Genesis and Martial contact measures paid congenital and prepared adaptation rather than a free inherited ward',ctx=>{
+ const base=createStartingWorld({campaignId:'genesis-martial-contact',playerName:'Witness',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const location=base.actors.a.location,gen='contact-genesis',mart='contact-martial',law='foundation-transmutation';
+ const agency=()=>({personality:{ambition:90,diligence:80,caution:20,compassion:30,sociability:35},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
+ const actor=(name,attribute)=>({controller:'world',location,mana:100,attribute,proficiency:0,knowledge:[],living:ordinaryHuman(name),agency:agency()});
+ const context=(actorId,seconds)=>({actorId,description:'Local nonlethal contact',seconds,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]});
+ const attack={location,progress:0,context:context(mart,5),combat:{kind:'strike',opponent:gen,damage:12,damageKind:'kinetic',reach:2,repeatable:true}};
+ const adapt={location,progress:0,transmutation:{law,kind:'activate-adaptation',subject:'kinetic',seconds:6,dc:1}};
+ const registered=resolve(base,{requestId:'register-genesis-martial-contact',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[gen]:actor('Integrated Genesis adept',20),[mart]:actor('Martial contact practitioner',100)},transmutationEnroll:{[gen]:{law,talent:{group:'transmutation',disciplines:['transmutation'],profile:'B'}}},martialEnroll:{[mart]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}},targets:{'genesis-adapt-contact':adapt,'martial-genesis-strike':attack,'genesis-return-contact':{location,progress:0,context:context(gen,5),combat:{kind:'strike',opponent:mart,damage:12,damageKind:'kinetic',reach:2,repeatable:true}}}}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state,before=structuredClone(s);
+ Object.assign(s.transmutation[gen],historicalGenesis(s,gen,{stage:8,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',gcu:0,metabolic:0,strain:0}));
+ Object.assign(s.martial[mart],historicalMC01(s,mart,{realm:11,vital:100}));
+ const v=transmutationView(s,gen).transmutation,m=s.transmutation[gen];m.gcu=v.charge.capacity;m.metabolic=v.metabolic.capacity;
+ for(const [i,id] of [gen,mart].entries()){
+  growEmbodiedHealth(before,s,id);growEndurance(before,s,id);
+  const h=s.actors[id].living.health;h.stamina=h.maxStamina;s.actors[id].combatCoordinates={location,x:i,y:0};
+ }
+ const goal=targetId=>({id:targetId,targetId,intent:targetId==='genesis-adapt-contact'?'cultivate-transmutation':'attempt',motive:'survival',priority:100,repeat:false,done:false});
+ s.actors[mart].agency.goals=[goal('martial-genesis-strike')];validate(s);
+ const bodies=[gen,mart].map(id=>({id,force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id)}));
+ assert.ok(bodies[0].force/bodies[1].force>0.5&&bodies[0].force/bodies[1].force<2);
+ const turn=(state,id,requestId)=>{
+  const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(state,q,'world');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);return out;
+ };
+ const gifted=structuredClone(s),id='primordial-adaptive-bloodline',record=gifted.inheritanceCatalog[id],dev=gifted.actors[gen].living.development;
+ dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});validate(gifted);
+ const prepared=structuredClone(s);prepared.actors[gen].agency.goals=[goal('genesis-adapt-contact')];
+ const activated=turn(prepared,gen,'activate-paid-genesis');assert.equal(activated.result.npcAction.targetId,'genesis-adapt-contact');assert.equal(activated.result.success,true);
+ assert.equal(activated.state.transmutation[gen].adaptation.uses,3);assert.ok(activated.state.transmutation[gen].gcu<m.gcu);assert.ok(activated.state.transmutation[gen].metabolic<m.metabolic);
+ const measurements=[];
+ for(const [variant,state] of [['ordinary',s],['congenital',gifted],['prepared',activated.state]]){
+  const out=turn(state,mart,'martial-contact-'+variant),prior=state.transmutation[gen],next=out.state.transmutation[gen],h=state.actors[gen].living.health;
+  assert.equal(out.result.npcAction.targetId,'martial-genesis-strike');assert.equal(out.result.success,true);
+  const damage=h.hp-out.state.actors[gen].living.health.hp;
+  measurements.push({variant,damage,percentHpLost:100*damage/h.maxHp,gcuSpent:prior.gcu-next.gcu,metabolicSpent:prior.metabolic-next.metabolic,strainGained:next.strain-prior.strain,adaptationUses:next.adaptation?.uses});
+  assert.deepEqual(next.proofs,prior.proofs);
+  if(variant!=='ordinary'){assert.ok(next.gcu<prior.gcu);assert.ok(next.metabolic<prior.metabolic);assert.ok(next.strain>prior.strain);}
+  if(variant==='prepared')assert.equal(next.adaptation.uses,2);
+  // Retaliation remains the independent defender's choice, not part of the
+  // inherited protection receipt.
+  const response=turn(out.state,gen,'genesis-response-'+variant);
+  assert.ok(response.result.npcAction.targetId);assert.ok(response.state.time>out.state.time);
+ }
+ assert.ok(measurements[0].damage>measurements[1].damage);
+ assert.ok(measurements[1].damage>=measurements[2].damage);
+ assert.equal(measurements[0].gcuSpent,0);
+ ctx.diagnostic(JSON.stringify({comparison:'Martial Realm XI vs Genesis Stage VIII actual paid biological contact',bodies,measurements}));
 });
