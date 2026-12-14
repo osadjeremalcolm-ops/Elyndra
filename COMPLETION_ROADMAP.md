@@ -2,6 +2,10 @@
 
 On `development/independent-spirit-evolution`, natural non-artifact spirit metamorphosis now uses its own lineage, potential roots, owned capability proofs, resonance, health, materials and independent agency. Form attacks and inherited powers use the existing combat owner; contextual seeded spirits receive coherent aptitude-linked lineage templates and registered goals. LC-01 consumes the authorised attained form, earned abilities and assessed heritage. Focused local tests: 7/7, including fresh world generation. No existing campaign migration, broad regression claim, merge or release. This is a focused candidate, not a replacement for the existing native-law roadmap; representative template balance, artifact-bound spirits and wider non-combat abilities remain outside its scope.
 
+## 14 December — cumulative Ten Thousand Minds contemplation
+
+The existing parallel contemplation gift uses the same current Soul study benchmark, relevant aptitude, congenital advantage and earned circulation as ordinary study and applied insight. On cumulative laws its existing three congenital thought threads share eligible studies or concentrate on the remaining competency; the gift amount measures effort per thread. Earlier laws retain flat gift gains. No extra reserve, automatic proof, altered essence/SU prices or recovery output. The effort allocation is provisional. Tests cover actual paid advanced study, failure, caps and replay.
+
 ## 14 December — independent Soul refinement
 
 The new cumulative study requirement is now available as optional low-priority autonomous growth through the existing NPC decision and action owners, including ordinary meditation to fund a depleted local or remote internal exercise. Local restricted instruction is not copied; other duties and existing agency still compete. No new scheduler or automatic progression. Focused tests requested.

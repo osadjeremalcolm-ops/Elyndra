@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateSoulLaw,transformations,soulGroups,soulStructures,developHistoricalSoul} from './soul.mjs';
+import {candidateSoulLaw,transformations,soulGroups,soulStructures,developHistoricalSoul,historicalSoul,prepareSoul} from './soul.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode,decodeCurrent} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
@@ -1750,4 +1750,35 @@ test('realm-bound practitioner independently considers a kinetic ward after actu
  // assigned defensive goal. No assertion of peer balance from this mismatch.
  const reply=resolve(s,turn('a',s),'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));validate(reply.state);
  ctx.diagnostic('Independent threshold encounter '+JSON.stringify({first:first.result.npcAction,reply:reply.result.npcAction,ward:reply.result.soulCultivation?.ward??null,elapsed:reply.state.time-s.time}));
+});
+
+
+test('current Ten Thousand Minds concentrates parallel thought on cumulative refinement with paid native learning and exact cap',()=>{
+ const k='ten-thousand-minds';
+ let s=setup('B',false,2,{traits:[k],focus:'spiritual-innovation',advanced:2},'live');
+ s.actors.a.attribute=100;
+ const r=gm(s,{targets:{parallel:t('parallel-contemplation',{subject:k,su:6,seconds:8})}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ s.souls.a=historicalSoul(s,'a',{stage:8,su:40,essence:20});validate(s);
+ const m=s.souls.a,l=s.soulLaws.sc,goal=soulStudyRequired(l,m,'refinement');
+ assert.ok(goal>l.refinement);assert.equal(m.refinement,l.refinement);
+ assert.equal(s.actors.a.living.development.constitutions[0].expression,'dormant');
+ const normal={...s.targets.refinement,soul:{...s.targets.refinement.soul,effort:18}};
+ const expected=prepareSoul(s,{actorId:'a'},normal).gain;
+ assert.ok(expected>6);assert.ok(Number.isSafeInteger(expected));
+ assert.ok(nativeProgressionOptions(s,'a','player').some(x=>x.kind==='parallel-contemplation'));
+ const request=q(s,'parallel'),out=resolve(s,request,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.result.soulCultivation.gift.studies.refinement,expected);
+ assert.equal(out.state.souls.a.refinement,m.refinement+expected);
+ assert.equal(out.state.souls.a.su,m.su-6);assert.equal(out.state.souls.a.essence,m.essence-2);
+ assert.equal(out.state.time,s.time+8);assert.deepEqual(out.state.souls.a.proofs,m.proofs);
+ validate(out.state);assert.deepEqual(resolve(out.state,request,'player'),out);
+ const poor=structuredClone(s);poor.souls.a.essence=1;reject(poor,'parallel','soul-essence');
+ const drained=structuredClone(s);drained.souls.a.su=5;reject(drained,'parallel','soul-units');
+ const ordinary=structuredClone(s);ordinary.actors.a.living.development.constitutions=[];reject(ordinary,'parallel');
+ const failed=structuredClone(s);failed.targets.parallel.soul.dc=1000;
+ const loss=act(failed,'parallel');assert.equal(loss.result.status,'committed');assert.equal(loss.result.success,false);assert.equal(loss.state.souls.a.refinement,m.refinement);assert.equal(loss.state.souls.a.su,m.su-6);assert.equal(loss.state.souls.a.essence,m.essence-2);validate(loss.state);
+ const near=structuredClone(s);near.souls.a.refinement=goal-2;const done=act(near,'parallel');
+ assert.equal(done.result.success,true);assert.equal(done.result.soulCultivation.gift.studies.refinement,2);assert.equal(done.state.souls.a.refinement,goal);assert.equal(rank(done.state),8);reject(done.state,'parallel');reject(done.state,'refinement');validate(done.state);
 });
