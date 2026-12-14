@@ -224,7 +224,11 @@ test('independent spatial, Genesis and Covenant students recover and study remot
 
 
 test('independent Arcane and Runic manual comprehension funds missing grammar without granting formula or material proof',()=>{
- const base=createStartingWorld({campaignId:'independent-manual-grammar',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'}),location='elaris-academy';
+ const base=createStartingWorld({campaignId:'independent-manual-grammar',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ // Use a real settlement without grammar instruction. Removing authored
+ // lessons would invalidate other independent actors' existing goals.
+ const targets=Object.values(base.targets),location=targets.find(t=>t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!targets.some(x=>x.location===t.location&&['study-principle','study-glyph'].includes(x.arcane?.kind??x.runic?.kind)))?.location;
+ assert.ok(location,'a settlement with ordinary rest and no local grammar curriculum');
  const al=base.arcaneLaws['foundation-arcane'],rl=base.runicLaws['foundation-runic'];
  const parts=['flame','lance'],glyph='thermal-warm',manual='fact-travelling-manual',unknown='fact-unread-manual';
  assert.ok(parts.every(k=>al.principles[k].minimum===0));assert.equal(rl.glyphs[glyph].minimum,0);
@@ -233,8 +237,6 @@ test('independent Arcane and Runic manual comprehension funds missing grammar wi
  const registration=resolve(base,{requestId:'register-travelling-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));let s=registration.state;
  Object.assign(s.arcane['travelling-arcanist'],historicalArcane(s,'travelling-arcanist',{circle:0,learnedSpells:[],stability:al.stability}));
- // Isolate the remote knowledge exercise from unrelated public curricula.
- for(const [id,t] of Object.entries(s.targets))if(t.location===location&&['study-principle','study-glyph'].includes(t.arcane?.kind??t.runic?.kind))delete s.targets[id];
  validate(s);
  const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
  for(const [key,id,subject,field] of [['arcane','travelling-arcanist','flame','spells'],['runic','travelling-runist',glyph,'patterns']]){
