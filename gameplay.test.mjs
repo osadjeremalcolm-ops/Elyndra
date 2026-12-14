@@ -312,6 +312,10 @@ test('portable native anatomy preserves personal resources and capability gates 
   // practitioner. No authored goal, rank award or remote travel is needed.
   {
    const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+   // Isolate anatomy choice from the new optional required theory. The
+   // original player fixture and all paid opening assertions stay intact.
+   // This independent practitioner has already completed this one study.
+   npc[key].a.study[subject]=lawDef.studyRequirements[subject];validate(npc);
    const turn={requestId:'portable-npc-'+key,campaignId:npc.campaignId,rulesVersion:npc.rulesVersion,expectedRevision:npc.revision,actorId:'a',targetId:'a',intent:'npc-turn'};
    const inactive=structuredClone(npc);inactive.actors.a.agency.personality.ambition=10;inactive.actors.a.agency.personality.diligence=10;
    const idle=resolve(inactive,turn,'world');assert.equal(idle.result.reason,'no-feasible-goal');assert.equal(idle.state,inactive);

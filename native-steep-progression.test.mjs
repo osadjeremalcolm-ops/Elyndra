@@ -166,14 +166,20 @@ test('independent spatial, Genesis and Covenant students recover and study remot
  }
  const registration=resolve(base,{requestId:'register-independent-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));let s=registration.state;
- Object.assign(s.dimensional['independent-dimensional'],historicalDimensional(s,'independent-dimensional',{attainment:1,sru:0}));
+ Object.assign(s.dimensional['independent-dimensional'],historicalDimensional(s,'independent-dimensional',{attainment:1,sru:0,strain:s.dimensionalLaws['foundation-dimensional'].strain}));
  Object.assign(s.transmutation['independent-transmutation'],historicalGenesis(s,'independent-transmutation',{stage:1,gcu:0,metabolic:8,strain:0}));
- Object.assign(s.covenant['independent-covenant'],historicalCovenant(s,'independent-covenant',{grade:1,spirit:peer,cru:0,strain:0}));
+ Object.assign(s.covenant['independent-covenant'],historicalCovenant(s,'independent-covenant',{grade:1,spirit:peer,cru:0,strain:s.covenantLaws['foundation-covenant'].maxStrain}));
  validate(s);
  const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
  for(const [key,subject,reserve] of subjects){
   const id='independent-'+key,m=s[key][id],known=[...s.actors[id].knowledge],pacts=structuredClone(s.covenantPacts);
   assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t[key]?.kind==='study'&&t[key].subject===subject));
+  if(key!=='transmutation'){
+   const relieved=turn(s,id,'relieve-'+key);
+   assert.ok(relieved.state[key][id].strain<m.strain,JSON.stringify(relieved.result));
+   assert.equal(relieved.state[key][id][reserve],0);assert.equal(relieved.state[key][id].study[subject]??0,0);
+   assert.deepEqual(relieved.state[key][id].proofs,m.proofs);s=relieved.state;
+  }
   const funded=turn(s,id,'fund-'+key);
   assert.ok(funded.state[key][id][reserve]>0,JSON.stringify(funded.result));assert.equal(funded.state[key][id].study[subject]??0,0);
   const studied=turn(funded.state,id,'study-'+key),next=studied.state[key][id];
