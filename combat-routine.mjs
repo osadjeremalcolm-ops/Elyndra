@@ -1,6 +1,16 @@
 // Reusable combat applications are not reusable quest proofs or permissions.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 export function recurringCombat(t){return t?.combat?.repeatable===true;}
+// A fulfilled, unspent base harmony application is a genuine tactical
+// option, but never a reusable combat routine. Its actual planner still
+// checks the practitioner, location, cost, independent pact and anatomy.
+export function availableTacticalApplication(s,a,t){
+ if(recurringCombat(t))return true;
+ const u=t?.covenantUse,p=s.covenantPacts?.[u?.pact],m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],c=t?.combat,ctx=t?.context;
+ return !!(s.embodiedAscension===true&&l?.studyRequirements?.communication>=28800&&m.proofs.length>=5&&u&&!u.mode&&u.law===m.law&&
+  p?.law===m.law&&p.initiator===a&&p.state?.status==='fulfilled'&&!p.state.channeled&&p.state.until>=s.time+ctx?.seconds&&s.actors[a].knowledge.includes(p.fact)&&
+  ctx?.actorId===a&&ctx.uses===1&&t.progress===0&&!ctx.successFacts.length&&['strike','area','guard'].includes(c?.kind));
+}
 export function validCombatRoutine(s,t){
  const c=t.combat;
  if(!own(c,'repeatable'))return true;

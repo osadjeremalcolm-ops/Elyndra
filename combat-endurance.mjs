@@ -1,6 +1,7 @@
 // Sustained combat uses existing native recovery actions, not a second regeneration engine.
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
 import {equipmentCondition} from './crafted-equipment.mjs';
+import {availableTacticalApplication} from './combat-routine.mjs';
 import {bladeDeployment} from './martial-depth.mjs';
 import {markAt} from './dimensional.mjs';
 import {soulWardChannel,maxCoherence} from './soul-refinement.mjs';
@@ -63,7 +64,7 @@ export function recoveryCatalogue(s,a,prepare){
 }
 const nativeKey={martial:['martialUse','martialIntentUse'],arcane:['arcaneUse'],soul:['soulAccess'],runic:['runicUse'],dimensional:['dimensionalUse'],transmutation:['transmutationUse'],covenant:['covenantUse'],mysticism:['mysticismUse'],godhood:['godhoodUse']};
 function knownCombat(s,a,t){
- return validLocal(s,a,t)&&t.combat?.repeatable===true&&t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
+ return validLocal(s,a,t)&&availableTacticalApplication(s,a,t)&&t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
 }
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.

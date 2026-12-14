@@ -1,6 +1,6 @@
 import {soulWardChannel} from './soul-refinement.mjs';
 // Tactical deliberation only reads the actor's own capabilities, goals and observations.
-import {recurringCombat} from './combat-routine.mjs';
+import {recurringCombat,availableTacticalApplication} from './combat-routine.mjs';
 import {seedFormula} from './arcane-middle.mjs';
 import {bladeConceptAllows} from './martial-depth.mjs';
 import {knownNativeAchievementPressure} from './military-strategy.mjs';
@@ -537,7 +537,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   // Committed contextual targets are historical receipts, not authored
   // preferences. Recompose them in the fallback so an earlier guard cannot
   // permanently crowd out a newly feasible strike or movement.
-  if(id.startsWith('composed-combat-')||id.startsWith('combat-breath-')||t.secret||!recurringCombat(t)||t.context.actorId!==a||t.location!==actor.location||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||n.goals.some(g=>g.targetId===id&&g.intent==='attempt'))return false;
+  if(id.startsWith('composed-combat-')||id.startsWith('combat-breath-')||t.secret||!availableTacticalApplication(s,a,t)||t.context.actorId!==a||t.location!==actor.location||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||n.goals.some(g=>g.targetId===id&&g.intent==='attempt'))return false;
   const c=t.combat;
   if(c.kind==='recover')return recovering||observed.threats.size>0&&(Number.isSafeInteger(actor.living.health.stamina)&&actor.living.health.stamina<=Math.floor(actor.living.health.maxStamina/4)||naturalRecovery(s,a,t.context.seconds,true)>0);
   if(!observed.threats.size)return false;
@@ -549,7 +549,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
   if(c.kind==='position'&&c.mode==='soul-veiled')return [...observed.threats.values()].some(x=>x.kind==='spiritual');
   // Never generate a reactive area attack that also includes unobserved actors.
   return c.kind==='area'&&c.opponents.every(b=>observed.threats.has(b));
- }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:true,done:false}));
+ }).map(([targetId,t])=>({id:targetId,source:'combat',targetId,intent:'attempt',motive:'survival',priority:20,repeat:recurringCombat(t),done:false}));
  if(observed.threats.size)for(const [targetId,t] of Object.entries(s.targets)){
   const goal=reactiveNativeGoal(s,a,targetId,t,observed);if(goal)actions.push(goal);
  }

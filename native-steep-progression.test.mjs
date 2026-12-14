@@ -5,9 +5,9 @@ import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView} from './dimensional.mjs';
 import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput,transmutationView} from './transmutation.mjs';
-import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant} from './covenant.mjs';
-import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood} from './godhood.mjs';
-import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
+import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant,covenantView} from './covenant.mjs';
+import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood,godhoodView} from './godhood.mjs';
+import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mysticismView} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
@@ -1108,4 +1108,106 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  assert.ok(measurements[1].damage>=measurements[2].damage);
  assert.equal(measurements[0].gcuSpent,0);
  ctx.diagnostic(JSON.stringify({comparison:'Martial Realm XI vs Genesis Stage VIII actual paid biological contact',bodies,measurements}));
+});
+
+test('independent covenant harmony, sacred vessel and held divinity exchange paid applications without manufacturing permission',async ctx=>{
+ const base=createStartingWorld({campaignId:'faith-contact-calibration',playerName:'Witness',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const sacred='faith-sacred-adept',cv='faith-covenant-adept',spirit='faith-independent-spirit',god='faith-divine-adept',custodian='faith-domain-custodian',domain='faith-local-domain',former='faith-prior-pact',pact='faith-current-pact',site='sacred-site-hearth',shrine=base.mysticismSites[site],patron=shrine.patron,location=shrine.location;
+ const cl='foundation-covenant',ml=shrine.law,dl='foundation-godhood',sf='fact-'+spirit,df='fact-'+domain,pf='fact-'+pact,hf='fact-'+former;
+ const agency=()=>({personality:{ambition:90,diligence:80,caution:15,compassion:35,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
+ const actor=(name,knowledge,divine=false)=>({controller:'world',location,mana:1000,attribute:100,proficiency:2,knowledge,living:{...ordinaryHuman(name),...(divine?{origin:'divine'}:{})},agency:agency()});
+ const context=(actorId,seconds,requiresKnowledge=[])=>({actorId,description:'A local paid application',seconds,cost:0,dc:1,uses:1,requiresKnowledge,successFacts:[]});
+ const native=(system,law,kind,extra={},where=location)=>({location:where,progress:0,[system]:{law,kind,seconds:8,dc:1,...extra}});
+ const strike=(actorId,opponent,seconds,application,damageKind,repeatable=true,knowledge=[])=>({location,progress:0,context:context(actorId,seconds,knowledge),...application,combat:{kind:'strike',opponent,damage:1,damageKind,scaling:'native',...(repeatable?{repeatable:true}:{})}});
+ const pactDef={law:cl,initiator:cv,spirit,duration:360,terms:{initiator:3,spirit:4}};
+ const entities={[spirit]:{kind:'spirit',name:'Independent wind spirit',summary:'An independent consenting spirit.',links:[{kind:'actor',id:spirit}]}};
+ for(const id of [domain,former,pact])entities[id]={kind:'object',name:id,summary:'Local calibration record',links:[]};
+ const facts=Object.fromEntries([spirit,domain,former,pact].map(id=>['fact-'+id,{entityId:id,text:'Known '+id,kind:'fact',discovery:'narrative'}]));
+ const targets={
+  'faith-offer':native('covenant',cl,'offer-pact',{subject:pact}),
+  'faith-accept':native('covenant',cl,'accept-pact',{subject:pact}),
+  'faith-seal':native('covenant',cl,'seal-pact',{subject:pact}),
+  'faith-contribute':native('covenant',cl,'contribute-resonance',{subject:pact}),
+  'faith-harmony':strike(cv,god,4,{covenantUse:{law:cl,pact}},'spiritual',false,[pf]),
+  'faith-petition':native('mysticism',ml,'petition',{site,purpose:'manifestation'}),
+  'faith-answer':native('mysticism',ml,'answer',{site,subject:sacred},base.actors[patron].location),
+  'faith-manifest':native('mysticism',ml,'manifest',{site}),
+  'faith-sacred-cast':strike(sacred,god,5,{mysticismUse:{law:ml,site,mode:'manifestation',focus:3}},'magical',true,[shrine.fact]),
+  'faith-divine-cast':strike(god,cv,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'magical',true,[df]),
+  'faith-divine-sacred':strike(god,sacred,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'spiritual',true,[df])
+ };
+ const enroll=(law,group)=>({law,talent:{group,disciplines:[group],profile:'B'}});
+ const inputs={entities,facts,targets,
+  actors:{[cv]:actor('Nexus adept',[sf,hf,pf]),[spirit]:actor('Independent spirit',[sf,hf,pf]),[sacred]:actor('Sacred vessel adept',[shrine.fact]),[god]:actor('Established divinity',[df],true),[custodian]:actor('Domain custodian',[df])},
+  divinities:{[god]:{origin:'traditional'}},spirits:{[spirit]:{fact:sf,axis:1,nature:'wind'}},
+  covenantEnroll:{[cv]:enroll(cl,'covenant'),[spirit]:enroll(cl,'covenant')},
+  mysticismEnroll:{[sacred]:enroll(ml,'mysticism')},divineFirmamentEnroll:{[god]:enroll(dl,'godhood')},
+  covenantPacts:{[former]:{...pactDef,fact:hf},[pact]:{...pactDef,fact:pf}},
+  divineDomains:{[domain]:{law:dl,location,fact:df,custodian,concept:'hearth'}}};
+ const registration=resolve(base,{requestId:'register-faith-contact',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));let s=registration.state;
+ // These are declared pre-encounter personal histories on a disposable
+ // fixture. The closed historical pact and recognised domain are newly
+ // authored; no live permission, current charge or blessing is seeded.
+ const before=structuredClone(s),history={registered:{actors:[cv,spirit,god,custodian],covenantPacts:[former,pact],divineDomains:[domain],targets:[]}};
+ Object.assign(s.covenant[spirit],historicalCovenant(s,spirit,{grade:1,spirit,cru:0,strain:0}));
+ Object.assign(s.covenant[cv],historicalCovenant(s,cv,{grade:5,spirit,communionFact:sf,completedPact:former,cru:0,strain:0},history));
+ Object.assign(s.mysticism[sacred],historicalMysticism(s,sacred,{consecration:6,site,charge:0}));
+ Object.assign(s.divineFirmaments[god],historicalGodhood(s,god,{rank:4,domain,deu:0},history));
+ s.covenant[cv].cru=Math.floor(covenantView(s,cv).covenant.resonance.capacity/2);
+ s.covenant[spirit].cru=Math.floor(covenantView(s,spirit).covenant.resonance.capacity/2);
+ s.mysticism[sacred].charge=mysticismView(s,sacred).mysticism.charge.capacity;
+ s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
+ for(const [i,id] of [cv,sacred,god].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
+ validate(s);
+ const receipts=[];
+ const turn=(state,id,requestId,goal)=>{
+  // The preparatory actions are explicit independent NPC objectives.
+  // Subsequent tactical response is selected without prescribing an action.
+  if(goal)state.actors[id].agency.goals=[{id:goal.targetId,...goal,motive:'survival',priority:100,repeat:false,done:false}];
+  const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');
+  assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.deepEqual(resolve(o.state,q,'world').result,o.result);
+  if(goal){assert.equal(o.result.npcAction.targetId,goal.targetId);assert.equal(o.result.success,true,JSON.stringify(o.result));}
+  receipts.push({actor:id,target:o.result.npcAction?.targetId,kind:o.result.combat?.kind,damage:o.result.combat?.damage,elapsed:o.state.time-state.time});
+  return o.state;
+ };
+ const execute=(id,targetId,intent)=>{s=turn(s,id,'faith-'+receipts.length,{targetId,intent});};
+ for(const [id,key] of [[cv,'faith-offer'],[spirit,'faith-accept'],[cv,'faith-seal'],[spirit,'faith-contribute'],[cv,'faith-contribute']])execute(id,key,'cultivate-covenant');
+ assert.equal(s.covenantPacts[pact].state.status,'fulfilled');
+ const harmony=s.targets['faith-harmony'],prepared=prepareCovenant(s,{actorId:cv},harmony);assert.equal(prepared.reason,undefined);
+ const divine=s.targets['faith-divine-cast'],dp=prepareGodhood(s,{actorId:god},divine);assert.equal(dp.reason,undefined);
+ const prior=structuredClone(s);execute(god,'faith-divine-cast','attempt');
+ assert.equal(s.divineFirmaments[god].deu,prior.divineFirmaments[god].deu-dp.deu);
+ assert.deepEqual(s.divinities,prior.divinities);
+ const {reactiveCombatGoals}=await import('./npc-combat.mjs');
+ assert.ok(reactiveCombatGoals(s,cv).some(g=>g.targetId==='faith-harmony'&&!g.repeat));
+ const {availableTacticalApplication}=await import('./combat-routine.mjs');
+ assert.equal(availableTacticalApplication(s,cv,harmony),true);
+ const refused=structuredClone(s);refused.covenantPacts[pact].state.status='withdrawn';
+ assert.equal(availableTacticalApplication(refused,cv,harmony),false);
+ const metric=(id,target,plans)=>({force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id),output:nativeOffense(s,id,target,plans).potentialDamage});
+ const metrics={covenant:{...metric(cv,harmony,{covenant:prepared}),cru:prepared.cru},godhood:{...metric(god,divine,{godhood:dp}),deu:dp.deu}};
+ // Record what the autonomous defender actually chose. Independently
+ // approved harmony remains available even when it elects another action.
+ s.actors[cv].agency.goals=[];s=turn(s,cv,'faith-autonomous-covenant');
+ // Exercise a ready paid one-shot harmony in a separate contact branch
+ // if the autonomous choice was different. No fake successful receipt.
+ if(s.targets['faith-harmony'].context.uses===1){
+  const c0=structuredClone(s);execute(cv,'faith-harmony','attempt');
+  assert.equal(s.covenantPacts[pact].state.channeled,true);assert.ok(s.covenant[cv].cru<c0.covenant[cv].cru);
+ }
+ assert.equal(s.targets['faith-harmony'].context.uses,0);
+ assert.equal(availableTacticalApplication(s,cv,s.targets['faith-harmony']),false);
+ assert.deepEqual(s.covenant[spirit],prior.covenant[spirit]);
+ execute(sacred,'faith-petition','cultivate-mysticism');assert.equal(s.mysticismRequests[sacred].status,'pending');
+ assert.equal(prepareMysticism(s,{actorId:sacred},s.targets['faith-manifest']).reason,'mysticism-capability');
+ execute(patron,'faith-answer','cultivate-mysticism');assert.equal(s.mysticismRequests[sacred].status,'approved');
+ execute(sacred,'faith-manifest','cultivate-mysticism');
+ const cast=s.targets['faith-sacred-cast'],mp=prepareMysticism(s,{actorId:sacred},cast);
+ assert.equal(mp.reason,undefined);metrics.mysticism={...metric(sacred,cast,{mysticism:mp}),charge:mp.charge};
+ const old=structuredClone(s);execute(sacred,'faith-sacred-cast','attempt');
+ assert.equal(s.mysticism[sacred].charge,old.mysticism[sacred].charge-mp.charge);
+ assert.equal(s.mysticism[sacred].manifestation.remaining,old.mysticism[sacred].manifestation.remaining-1);
+ assert.deepEqual(s.divinities,old.divinities);
+ ctx.diagnostic(JSON.stringify({comparison:'Independent local Covenant, Mysticism and Godhood paid contact',metrics,receipts}));
 });
