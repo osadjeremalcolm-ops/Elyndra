@@ -5103,12 +5103,13 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    for(const [id,t] of candidates){
     if(authored.has(id)||!plainTraining(t,'soul')||t.soul.law!==spirit.law||t.soul.kind!=='study-refinement')continue;
     const p=planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal);
-    if(!p.reason){add('soul',t,id,'growth',10);studying=true;break;}
+    // Necessary refinement has a modest preference over incidental openings.
+    if(!p.reason){add('soul',t,id,'growth',15);studying=true;break;}
     if(p.reason==='soul-units')unfunded=true;
    }
    if(!studying&&unfunded)for(const [id,t] of candidates){
     if(authored.has(id)||!plainTraining(t,'soul')||t.soul.law!==spirit.law||t.soul.kind!=='meditate')continue;
-    if(!planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',10);break;}
+    if(!planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',15);break;}
    }
   }
   const earned=r<12?(spirit.manifestations?.trials.length??0)>r-8:(spirit.apex?.trials.length??0)>r-12;

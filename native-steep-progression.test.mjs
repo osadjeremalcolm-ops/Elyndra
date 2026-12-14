@@ -146,6 +146,6 @@ test('independent advanced Soul cultivator funds and practises cumulative refine
  const first=turn(s,'soul-npc-funding');
  assert.ok(first.state.souls[id].su>0);assert.equal(first.state.souls[id].refinement,m.refinement);assert.ok(first.state.time>s.time);
  const second=turn(first.state,'soul-npc-study');
- assert.ok(second.state.souls[id].refinement>m.refinement);assert.equal(second.state.souls[id].su,first.state.souls[id].su-1);assert.equal(second.state.time-first.state.time,120);
+ assert.ok(second.state.souls[id].refinement>m.refinement,JSON.stringify({first:first.result,second:second.result,su:second.state.souls[id].su}));assert.equal(second.state.souls[id].su,first.state.souls[id].su-1);assert.equal(second.state.time-first.state.time,120);
  assert.deepEqual(second.state.souls[id].proofs,m.proofs);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);assert.deepEqual(second.state.souls.a,s.souls.a);
 });
