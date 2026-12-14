@@ -195,3 +195,27 @@ test('independent attained restoration uses voluntary consent, owned resonance a
  assert.equal(out.state.covenant.lion.cru,fund-3);assert.equal(out.state.time,clock+8);assert.equal(out.state.targets.renew.context.uses,0);assert.deepEqual(out.state.actors.a.living.health.injuries.map(i=>i.id),['fracture']);assert.deepEqual(out.state.actors.lion.living.health,s.actors.lion.living.health);
  assert.equal(prepareCovenant(out.state,{actorId:'lion',intent:'attempt'},out.state.targets.extra).reason,'no-recovery-needed');assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);assert.equal(Object.keys(out.state.covenantPacts??{}).length,0);validate(out.state);
 });
+
+test('paid professional spirit treatment settles conserved coins only on genuine qualified service',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.restoration={name:'Renewing storm',hp:20,stamina:0,cru:3,strain:1,seconds:8};let s=fixture([],individual);
+ // Disposable professional boundary; the existing profession tests cover
+ // earned apprenticeship, qualifications and ordinary payroll.
+ s.economy={balances:{a:30,lion:2},professions:{medicine:{skills:['diagnosis'],qualifications:['healer'],levels:[{cp:0,title:'Student'}]}}};
+ s.actors.a.knowledge.push('fact-lion');s.actors.a.living.health.hp=60;
+ const credential={profession:'medicine',qualification:'healer',skill:'diagnosis',challenge:30};
+ const target=spiritRestorationTarget(s,'lion','form-storm','a','yard','fact-lion',undefined,credential);assert.ok(target);
+ assert.equal(spiritRestorationTarget(s,'lion','form-storm','a','yard','fact-lion',undefined,{...credential,skill:'fake'}),undefined);
+ const r=resolveCurrent(s,{requestId:'professional-register',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs:{targets:{clinic:target}}},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ for(const k of ['perceive','resonate','proof','evolve']){const o=resolveCurrent(s,request(s,k),'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;}
+ assert.equal(prepareCovenant(s,{actorId:'lion',intent:'attempt'},s.targets.clinic).reason,'professional-capability');
+ s.actors.lion.career={medicine:{cp:4,skills:['diagnosis'],qualifications:['healer'],reputation:0}};validate(s);
+ const greet=view(s,'a','player').localConversation.find(x=>x.npcId==='lion');assert.ok(greet);
+ const talk=(state,id,decision,fee=9)=>resolveCurrent(state,{...request(state,greet.targetId,id,'a'),intent:'interact',inputs:{purpose:'request-service',utterance:'Can I hire you to treat this wound?',target:'clinic',fact:'fact-lion',days:1,fee,npcDecision:decision}},'gm');
+ const poor=talk(s,'unaffordable',true,31);assert.equal(poor.result.social.outcome,'declined');assert.deepEqual(poor.state.economy.balances,s.economy.balances);
+ const no=talk(s,'declined-paid',false);assert.equal(no.result.social.outcome,'declined');assert.deepEqual(no.state.economy.balances,s.economy.balances);
+ const yes=talk(s,'accepted-paid',true);assert.equal(yes.result.status,'committed',JSON.stringify(yes.result));assert.equal(yes.result.social.commitment.fee,9);assert.deepEqual(yes.state.economy.balances,s.economy.balances);s=yes.state;
+ const poorLater=structuredClone(s);poorLater.economy.balances.a=8;const rejected=resolveCurrent(poorLater,{...request(poorLater,'clinic','unfunded-action'),intent:'attempt'},'gm');assert.equal(rejected.result.reason,'service-funds');assert.equal(rejected.state,poorLater);
+ const released=resolveCurrent(s,{...request(s,greet.targetId,'release-paid','a'),intent:'interact',inputs:{purpose:'release-promise',utterance:'You are released.',promise:'accepted-paid'}},'player');assert.equal(released.result.social.outcome,'released');assert.deepEqual(released.state.economy.balances,s.economy.balances);assert.equal(resolveCurrent(released.state,{...request(released.state,'clinic','released-action'),intent:'attempt'},'gm').result.reason,'spirit-restoration-consent');
+ const q={...request(s,'lion','paid-care'),intent:'npc-turn'},out=resolveCurrent(s,q,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'clinic');assert.equal(out.result.commitment.kind,'fulfilled');assert.deepEqual(out.result.commitment.payment,{from:'a',to:'lion',amount:9});assert.deepEqual(out.state.economy.balances,{a:21,lion:11});assert.equal(out.result.covenant.restoration.hpDelta,20);assert.equal(out.result.covenant.professionalService.profession,'medicine');assert.ok(out.result.covenant.professionalService.mastery.diagnosis.experience.earned>0);assert.deepEqual(out.state.actors.lion.career.medicine.qualifications,['healer']);assert.equal(out.state.actors.lion.career.medicine.cp,4);assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);assert.deepEqual(resolveCurrent(out.state,q,'world').state.economy.balances,out.state.economy.balances);validate(out.state);
+});
