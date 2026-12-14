@@ -9,7 +9,7 @@ import {historicalCovenant} from './covenant.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial} from './martial.mjs';
-import {arcaneStudyThroughput} from './arcane.mjs';
+import {arcaneStudyThroughput,historicalArcane} from './arcane.mjs';
 import {runicStudyThroughput} from './runic-refinement.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
@@ -186,6 +186,33 @@ test('independent spatial, Genesis and Covenant students recover and study remot
   assert.ok(next.study[subject]>0,JSON.stringify(studied.result));assert.equal(next[reserve],funded.state[key][id][reserve]-1);
   assert.equal(studied.state.time-funded.state.time,120);assert.deepEqual(next.proofs,m.proofs);assert.deepEqual(next.open,m.open);
   assert.deepEqual(studied.state.actors[id].knowledge,known);assert.deepEqual(studied.state.covenantPacts,pacts);
+  assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
+  s=studied.state;
+ }
+});
+
+
+test('independent Arcane and Runic manual comprehension funds missing grammar without granting formula or material proof',()=>{
+ const base=createStartingWorld({campaignId:'independent-manual-grammar',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'}),location='elaris-academy';
+ const al=base.arcaneLaws['foundation-arcane'],rl=base.runicLaws['foundation-runic'];
+ const parts=['flame','lance'],glyph='thermal-warm',manual='fact-travelling-manual',unknown='fact-unread-manual';
+ assert.ok(parts.every(k=>al.principles[k].minimum===0));assert.equal(rl.glyphs[glyph].minimum,0);
+ const actor=(key,knowledge)=>({controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge,living:ordinaryHuman(key),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+ const inputs={entities:{'travelling-manual':{kind:'manual',name:'Travelling manual',summary:'Ordinary recorded grammar',links:[]}},facts:{[manual]:{entityId:'travelling-manual',text:'Known formula and diagram',kind:'fact',discovery:'narrative'},[unknown]:{entityId:'travelling-manual',text:'An unread formula',kind:'fact',discovery:'narrative'}},actors:{'travelling-arcanist':actor('Arcanist',[manual]),'travelling-runist':actor('Runist',[manual])},arcaneEnroll:{'travelling-arcanist':{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}},runicEnroll:{'travelling-runist':{law:'foundation-runic',talent:{group:'runic',disciplines:['runic'],profile:'B'}}},arcaneSpells:{'travelling-formula':{law:'foundation-arcane',name:'Travelling flame',components:parts,seconds:10,manual},'unread-formula':{law:'foundation-arcane',name:'Unread light',components:['light','lance'],seconds:10,manual:unknown}},runicPatterns:{'travelling-diagram':{law:'foundation-runic',name:'Travelling warmer',glyphs:[glyph],material:'continental-inscription-plate',manual}},targets:{'travelling-weave':{location:'asteria-capital',progress:0,arcane:{law:'foundation-arcane',kind:'weave-spell',subject:'travelling-formula',seconds:30,dc:8}},'travelling-draft':{location:'asteria-capital',progress:0,runic:{law:'foundation-runic',kind:'draft-pattern',subject:'travelling-diagram',seconds:30,dc:8}}}};
+ const registration=resolve(base,{requestId:'register-travelling-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));let s=registration.state;
+ Object.assign(s.arcane['travelling-arcanist'],historicalArcane(s,'travelling-arcanist',{circle:0,learnedSpells:[],stability:al.stability}));
+ // Isolate the remote knowledge exercise from unrelated public curricula.
+ for(const [id,t] of Object.entries(s.targets))if(t.location===location&&['study-principle','study-glyph'].includes(t.arcane?.kind??t.runic?.kind))delete s.targets[id];
+ validate(s);
+ const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ for(const [key,id,subject,field] of [['arcane','travelling-arcanist','flame','spells'],['runic','travelling-runist',glyph,'patterns']]){
+  const before=s[key][id],inventory=structuredClone(s.goods?.stocks[id]),known=[...s.actors[id].knowledge];
+  const funded=turn(s,id,'fund-'+key);assert.ok(funded.state.actors[id].mana>0,JSON.stringify(funded.result));assert.deepEqual(funded.state[key][id].study,before.study);
+  const studied=turn(funded.state,id,'study-'+key),next=studied.state[key][id];
+  assert.ok(next.study[subject]>0,JSON.stringify(studied.result));assert.ok(studied.state.actors[id].mana<funded.state.actors[id].mana);
+  assert.equal(studied.state.time-funded.state.time,120);assert.deepEqual(next[field],before[field]);assert.deepEqual(studied.state.actors[id].knowledge,known);
+  assert.deepEqual(studied.state.goods?.stocks[id],inventory);assert.equal(next.study.light,undefined);
   assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
   s=studied.state;
  }

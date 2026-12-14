@@ -465,6 +465,21 @@ const personalNativeStudy=[
  ['transmutation','vital',57600,prepareTransmutation,'genesis-charge'],
  ['covenant','communication',28800,prepareCovenant,'covenant-resonance']
 ];
+// A known formula/diagram supplies a concrete reason to study its
+// missing grammar. Knowledge alone does not grant comprehension or proof.
+function manualStudySubjects(s,a,key){
+ const m=s[trainingOwners[key]]?.[a],l=s[key+'Laws']?.[m?.law],arcane=key==='arcane';
+ if(!l?.masteryGrowth||(arcane?m.circle<0:m.order<0))return [];
+ const grammar=arcane?l.principles:l.glyphs,rank=arcane?m.circle:m.order,known=new Set(s.actors[a].knowledge),out=new Set();
+ for(const [id,p] of Object.entries(s[manualPractice[key].definitions]??{})){
+  if(p.law!==m.law||!p.manual||!known.has(p.manual)||p.personal&&p.personal!==a||p.adapted)continue;
+  if(arcane?m.spells[id]?.proven:Object.hasOwn(m.patterns,id))continue;
+  const parts=arcane?p.components:p.glyphs;
+  if(parts.some(k=>grammar[k].minimum>rank))continue;
+  for(const k of parts)if((m.study[k]??0)<grammar[k].study)out.add(k);
+ }
+ return [...out];
+}
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
@@ -921,6 +936,15 @@ function contextualTraining(s,actorId){
    if(!knownManualPractice(s,actorId,key,t)||local.has(signature(t[key])))continue;
    add(key,{location:actor.location,progress:0,[key]:structuredClone(t[key])});
    local.add(signature(t[key]));
+  }
+ }
+ // Personal comprehension of genuinely known manuals is portable.
+ // Respect any local authored lesson, including its restrictions.
+ if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
+  const m=s[trainingOwners[key]]?.[actorId],kind=key==='arcane'?'study-principle':'study-glyph',subjects=manualStudySubjects(s,actorId,key);
+  for(const subject of subjects){
+   if(Object.values(s.targets).some(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&t[key].subject===subject))continue;
+   add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,subject,effort:4,seconds:120,dc:8}});
   }
  }
  // Hybrid self-practice is a native conversion, not a shared reserve.
@@ -5103,6 +5127,32 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     if(!p.reason){add(key,t,id,'growth',15);break recovery;}
     if(resources[p.reason])blocked.add(resources[p.reason]);
    }
+  }
+ }
+ // Manual comprehension, weaving and pattern practice depend on actual
+ // shared mana. Prefer a lawful local recovery when a known study is
+ // blocked; never create an inscription bench, material or proof.
+ if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
+  const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];if(!l?.masteryGrowth)continue;
+  const kind=key==='arcane'?'study-principle':'study-glyph',subjects=new Set(manualStudySubjects(s,actorId,key));
+  const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>['arcane','runic'].includes(x.key)).map(([id,x])=>[id,x.target])];
+  const plan=(id,t,intent='cultivate-'+key)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  let blocked=false,ready=false,unstable=false;
+  for(const [id,t] of candidates){
+   if(authored.has(id)||!plainTraining(t,key)||t[key].law!==m.law)continue;
+   const study=t[key].kind===kind&&subjects.has(t[key].subject),manual=knownManualPractice(s,actorId,key,t);
+   if(!study&&!manual)continue;
+   const p=plan(id,t);
+   if(!p.reason){if(study)add(key,t,id,'growth',15);ready=true;break;}
+   if(p.reason==='resource')blocked=true;
+   if(key==='arcane'&&m.circle>=0&&!m.stability)unstable=true;
+  }
+  if(ready||!blocked&&!unstable)continue;
+  for(const [id,t] of candidates){
+   if(authored.has(id))continue;
+   const d=recoveryDefinition(s,actorId,t);
+   if(d?.system==='arcane'&&plainTraining(t,'arcane')&&(unstable?d.kind==='stabilize':d.resource==='mana')&&!plan(id,t,d.intent).reason){add('arcane',t,id,'growth',15);break;}
+   if(!unstable&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason){choices.push({id,source:'native-development',targetId:id,intent:'rest',motive:'growth',priority:15,repeat:false,done:false});break;}
   }
  }
  // Martial architecture advances only on earned native evidence and paid
