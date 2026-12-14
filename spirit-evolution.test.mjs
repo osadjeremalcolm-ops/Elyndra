@@ -130,8 +130,10 @@ test('an independent spirit can voluntarily clear a disclosed route without movi
  const travelled=move(r.state,'cross-cleared-road');assert.equal(travelled.result.status,'committed',JSON.stringify(travelled.result));assert.equal(travelled.state.actors.a.location,'archive');assert.equal(travelled.state.actors.lion.location,'yard');assert.equal(travelled.state.covenant.lion.cru,r.state.covenant.lion.cru);assert.equal(Object.keys(travelled.state.covenantPacts??{}).length,0);validate(travelled.state);
  // A separate disposable exposed leg: an attained spirit resists the
  // residual exposure without granting the companion its innate protection.
- s=r.state;const exposed=register({items:{'trail-ration-test':{name:'Trail ration',kind:'food'}},stocks:{a:{'trail-ration-test':1},lion:{'trail-ration-test':1}},targets:{'exposed-road':{location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',journey:{supplies:{'trail-ration-test':1},weather:[{from:0,until:99999999,condition:'Storm',visibility:'poor',durationPercent:100,extraExposure:20,closed:false}]}}}}},'exposed-leg');
+ s=r.state;const exposed=register({items:{'trail-ration-test':{name:'Trail ration',kind:'food'}},targets:{'exposed-road':{location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',journey:{supplies:{'trail-ration-test':1},weather:[{from:0,until:99999999,condition:'Storm',visibility:'poor',durationPercent:100,extraExposure:20,closed:false}]}}}}},'exposed-leg');
  assert.equal(exposed.result.status,'committed',JSON.stringify(exposed.result));s=exposed.state;
+ // Disposable stock boundary, not a live opening-stock registration.
+ s.goods.stocks.a={'trail-ration-test':1};s.goods.stocks.lion={'trail-ration-test':1};validate(s);
  const mortal=resolveCurrent(s,{...request(s,'exposed-road','mortal-exposure','a'),intent:'move'},'player');
  assert.equal(mortal.result.status,'committed',JSON.stringify(mortal.result));assert.equal(mortal.result.movement.journey.health.hpDelta,-20);assert.equal(mortal.result.movement.journey.spiritProtection,undefined);
  s.actors.lion.agency.goals.push({id:'cross-exposure',targetId:'exposed-road',intent:'move',motive:'duty',priority:100,repeat:false,done:false});validate(s);
