@@ -132,3 +132,13 @@ export function prepareSpiritRefinement(s,q,t,m,plan){
  if(m.strain+p.strain>s.covenantLaws[m.law].maxStrain)return {reason:'covenant-strain'};
  return {...plan,cru:p.cru,strain:p.strain,kind:'spirit-refine',spiritRefinement:{form:p.form,law:m.law,property:p.property,target:d.process.treatment.target}};
 }
+
+// A natural spirit can teach an actually attained shared form's exact
+// proof, never grant another individual's lineage, reserve or evolution.
+export function spiritProofLesson(s,a,b,t){
+ const p=t?.covenant,m=s.covenant?.[a],n=s.covenant?.[b],x=lineage(s,a),y=lineage(s,b);
+ if(p?.kind!=='prove-spirit-form'||p.actor!==a||!x||!y||x.name!==y.name||m?.law!==p.law||n?.law!==p.law||!eligible(s,a,p.form)||!parentReady(s,a,form(s,a,p.form))||m.proofs.length<form(s,a,p.form).minimumGrade||own(m.spiritTrials?.[p.form],p.proof))return false;
+ if(!s.actors[a].knowledge.includes(s.spirits[b].fact)||form(s,a,p.form).name!==form(s,b,p.form)?.name||!own(form(s,b,p.form).proofs,p.proof))return false;
+ for(let v=current(s,b);v;v=v.prior)if(v.form===p.form)return proofReceipt(s,b,p.form,p.proof,n.spiritTrials?.[p.form]?.[p.proof]);
+ return false;
+}

@@ -8,7 +8,7 @@ import {currentFixture,resolveCurrent,resolveEncounter,validate,view} from './en
 import {emptyWorld} from './world-registry.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
 import {prepareOrganisation,prepareAffiliation,recruitmentGoals} from './organisations.mjs';
-import {prepareProfession} from './professions.mjs';
+import {prepareProfession,nativeLesson,mentorshipGoals,mentorships} from './professions.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
 import {evolvedProtection} from './biological-evolution.mjs';
@@ -353,7 +353,7 @@ test('earned spirit refinement supplies independently manufactured material thro
  choose(s,'gather','gather');const gathered=turn(s,'gather-ore');assert.equal(gathered.result.status,'committed',JSON.stringify(gathered.result));s=gathered.state;assert.equal(s.goods.stocks.lion.raw,100);
  choose(s,'craft','temper');assert.equal(turn(s,'unearned').result.status,'rejected');s.actors.lion.agency.goals=[];
  for(const k of ['perceive','resonate','proof','evolve']){const r=resolveCurrent(s,request(s,k),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
- assert.equal(view(s,'lion','world').covenant.spiritEvolution.refinements[0].ceiling,180);
+ assert.equal(view(s,'lion','world').covenant.spiritEvolution.refinements[0].ceiling,180);assert.ok(statusWindows(view(s,'lion','world')).windows.find(w=>w.kind==='spirit-evolution').rows.some(r=>r.label==='Resonant tempering'&&r.value.includes('180')));
  choose(s,'craft','temper');const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'dry').result.status,'rejected');
  const excessive=structuredClone(s);excessive.goods.recipes.temper.creation.process.treatment.target=181;validate(excessive);assert.equal(turn(excessive,'ceiling').result.status,'rejected');
  const quick=structuredClone(s);quick.targets.temper.goods.seconds=4;assert.equal(turn(quick,'too-fast').result.status,'rejected');
@@ -364,4 +364,35 @@ test('earned spirit refinement supplies independently manufactured material thro
  choose(s,'sell','sellLot');const sale=turn(s,'sell-tempered');assert.equal(sale.result.status,'committed',JSON.stringify(sale.result));s=sale.state;assert.equal(s.economy.balances.lion,5);assert.equal(s.goods.stocks.lion[lot],stock-20||undefined);
  const buy=resolveCurrent(s,{...request(s,'buyLot','buy-tempered','a'),intent:'buy'},'player');assert.equal(buy.result.status,'committed',JSON.stringify(buy.result));s=buy.state;assert.equal(s.economy.balances.a,14);assert.equal(s.economy.balances.market,21);
  const assembled=resolveCurrent(s,{...request(s,'assemble','assemble-tempered','a'),intent:'craft'},'player');assert.equal(assembled.result.status,'committed',JSON.stringify(assembled.result));assert.equal(assembled.result.success,true,JSON.stringify(assembled.result));assert.deepEqual(assembled.result.inventory.creation.contributors,{[lot]:{item:lot,maker:'lion'}});assert.equal(assembled.state.goods.stocks.a[lot],undefined);assert.equal(assembled.state.covenant.lion.cru,before-3);assert.equal(Object.keys(assembled.state.covenantPacts??{}).length,0);validate(assembled.state);
+});
+
+test('free spirits seek voluntary lineage instruction and professional tuition without borrowing proof or resources',()=>{
+ let s=fixture();
+ s.economy={balances:{a:0,lion:10},professions:{smith:{skills:['tempering'],qualifications:[],levels:[{cp:0,title:'Smith'}]}}};
+ const teacher={...structuredClone(s.actors.lion),living:ordinaryHuman('Elder'),knowledge:['fact-elder','fact-lion','fact-tuition'],career:{smith:{cp:10,skills:['tempering'],qualifications:[],reputation:0,mastery:{tempering:70}}}};
+ teacher.agency.personality.compassion=80;teacher.agency.personality.caution=20;teacher.agency.relationships.lion={trust:60,respect:20,fear:0,resentment:0};
+ const proof=target('prove-spirit-form','storm','stability'),evolve=target('evolve-spirit','storm');proof.covenant.actor='elder';evolve.covenant.actor='elder';
+ const tuition={location:'yard',progress:0,profession:{kind:'apprentice',profession:'smith',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],skill:'tempering',wage:0,fee:3,employer:'elder',reputation:0,mentor:{actor:'elder',fact:'fact-tuition',mastery:{tempering:50}},development:{skills:['tempering'],challenge:30}}};
+ const reg=resolveCurrent(s,{requestId:'teacher-register',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs:{actors:{elder:teacher},accounts:['elder'],entities:{'elder-person':{kind:'spirit',name:'Elder',summary:'An independent spirit tutor',links:[{kind:'actor',id:'elder'}]}},facts:{'fact-elder':{entityId:'elder-person',text:'The elder belongs to the storm lion lineage.',kind:'fact',discovery:'narrative'},'fact-tuition':{entityId:'elder-person',text:'The elder offers tempering lessons.',kind:'fact',discovery:'narrative'}},covenantEnroll:{elder:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}}},spirits:{elder:{fact:'fact-elder',axis:1,nature:'storm',lineage:structuredClone(lineage)}},targets:{elderPerceive:{location:'yard',progress:0,covenant:{law,kind:'perceive-spirit',subject:'elder',seconds:4,dc:1}},elderProof:proof,elderEvolve:evolve,greetElder:{location:'yard',progress:0,social:{kind:'greet',npc:'elder',seconds:5}},tuition}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.actors.lion.knowledge.push('fact-elder','fact-tuition');
+ const train=(a,k,id)=>{const r=resolveCurrent(s,request(s,k,id,a),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;};
+ train('lion','perceive','student-perceive');train('lion','resonate','student-resonate');
+ assert.equal(nativeLesson(s,'lion','elder',s.targets.proof),null);
+ for(const [k,id] of [['elderPerceive','elder-perceive'],['resonate','elder-resonate'],['elderProof','elder-proof'],['elderEvolve','elder-evolve']])train('elder',k,id);
+ assert.equal(nativeLesson(s,'lion','elder',s.targets.proof).spiritProof,true);
+ const turn=(state,id)=>resolveCurrent(state,{...request(state,'lion',id),intent:'npc-turn'},'world');
+ s.actors.lion.agency.goals=[{id:'learn-form',targetId:'proof',intent:'cultivate-covenant',motive:'growth',priority:60,repeat:false,done:false}];
+ const unknown=structuredClone(s);unknown.actors.lion.knowledge=unknown.actors.lion.knowledge.filter(k=>k!=='fact-elder');assert.ok(!mentorshipGoals(unknown,'lion').length);
+ const unrelated=structuredClone(s);unrelated.spirits.elder.lineage.name='Other lineage';assert.equal(nativeLesson(unrelated,'lion','elder',unrelated.targets.proof),null);
+ const unwilling=structuredClone(s);unwilling.actors.elder.agency.relationships.lion.trust=-50;const refused=turn(unwilling,'refuse-lineage');assert.equal(refused.result.social.outcome,'declined',JSON.stringify(refused.result));assert.equal(refused.state.covenant.lion.spiritTrials,undefined);assert.ok(!mentorshipGoals(refused.state,'lion').some(g=>g.intent==='interact'));
+ const nativeBefore=structuredClone(s.covenant.elder),accepted=turn(s,'request-lineage');assert.equal(accepted.result.social.outcome,'accepted',JSON.stringify(accepted.result));s=accepted.state;assert.equal(s.covenant.lion.spiritTrials,undefined);assert.equal(s.covenant.lion.spiritForm,undefined);
+ const agreement=accepted.result.social.mentorship.id;assert.equal(mentorships(s,'lion')[0].status,'active');
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'dry-student').result.status,'rejected');
+ const absent=structuredClone(s);absent.actors.elder.location='elsewhere';assert.equal(turn(absent,'absent-teacher').result.status,'rejected');
+ const q={...request(s,'lion','guided-proof'),intent:'npc-turn'},before=s.covenant.lion.cru,lesson=resolveCurrent(s,q,'world');assert.equal(lesson.result.status,'committed',JSON.stringify(lesson.result));assert.equal(lesson.result.success,true);assert.equal(lesson.result.trainingMentorship.id,agreement);assert.equal(lesson.result.trainingMentorship.proof,'stability');assert.equal(lesson.result.trainingMentorship.factor,3);s=lesson.state;assert.equal(s.covenant.lion.cru,before-2);assert.equal(s.covenant.lion.spiritTrials.storm.stability,q.requestId);assert.equal(s.covenant.lion.spiritForm,undefined);assert.equal(mentorships(s,'lion')[0].status,'completed');assert.deepEqual(s.covenant.elder,nativeBefore);assert.deepEqual(resolveCurrent(s,q,'world').result,lesson.result);validate(s);
+ train('lion','evolve','student-evolves');assert.equal(s.covenant.lion.spiritForm.form,'storm');
+ s.actors.lion.agency.goals=[{id:'learn-trade',targetId:'tuition',intent:'apprentice',motive:'growth',priority:60,repeat:false,done:false}];s.actors.lion.agency.livelihood={coinReserve:8,stock:{},opportunities:{}};assert.ok(!mentorshipGoals(s,'lion').some(g=>g.intent==='interact'));
+ s.actors.lion.agency.livelihood.coinReserve=5;const agreed=turn(s,'request-trade');assert.equal(agreed.result.social.outcome,'accepted',JSON.stringify(agreed.result));s=agreed.state;assert.equal(s.economy.balances.lion,10);assert.equal(s.economy.balances.elder,0);
+ const paid=turn(s,'paid-tuition');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.result.occupation.mentorship,agreed.result.social.mentorship.id);assert.equal(paid.state.economy.balances.lion,7);assert.equal(paid.state.economy.balances.elder,3);assert.ok(paid.state.actors.lion.career.smith.skills.includes('tempering'));assert.equal(paid.state.actors.lion.career.smith.cp,2);assert.equal(Object.keys(paid.state.covenantPacts??{}).length,0);validate(paid.state);
 });
