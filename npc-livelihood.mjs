@@ -24,7 +24,7 @@ function validPolicy(s,owner,policy,institutional){
  // Explicit commercial commitments are finite existing sale offers, not
  // permission to sell communal reserves or a new source of demand.
  if(policy.premises!==undefined&&(!institutional||!record(policy.premises)||Object.keys(policy.premises).length>8||Object.values(policy.premises).filter(x=>x?.office==='headquarters').length!==1||new Set(Object.keys(policy.premises).map(k=>s.targets[k]?.location)).size!==Object.keys(policy.premises).length||Object.entries(policy.premises).some(([k,x])=>{const t=s.targets[k],c=s.targets[x?.control],recipe=s.goods.recipes[t?.goods?.recipe];return !record(x)||Object.keys(x).some(k=>!['control','name','office','supply'].includes(k))||!own(policy.opportunities,k)||t?.goods?.kind!=='craft'||!recipe?.creation?.facility||!['building','facility','structure'].includes(s.goods.items[Object.keys(recipe.outputs)[0]]?.kind)||!['headquarters','branch'].includes(x.office)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||c?.location!==t.location||c.organisation?.id!==owner||c.organisation.kind!=='establish-office'||!c.organisation.variable||c.secret||x.supply!==undefined&&(x.office!=='branch'||!Array.isArray(x.supply)||x.supply.length>8||new Set(x.supply.map(q=>q?.item)).size!==x.supply.length||x.supply.some(q=>!record(q)||Object.keys(q).some(k=>!['item','desired','reserve','batch','courier','wage'].includes(k))||!own(s.goods.items,q.item)||s.goods.items[q.item].creationRecord?.facility||!uint(q.desired)||!q.desired||!uint(q.reserve)||!uint(q.batch)||!q.batch||(q.courier===undefined?q.wage!==undefined:!own(s.actors,q.courier)||!uint(q.wage)||!q.wage)));})))return false;
- if(policy.sales!==undefined&&(!institutional||!Array.isArray(policy.sales)||policy.sales.length>32||new Set(policy.sales).size!==policy.sales.length||policy.sales.some(k=>{const x=s.targets[k]?.goods;return !own(policy.opportunities,k)||x?.kind!=='sell'||x.creationSupply||x.medicineSupply||!x.price;})))return false;
+ if(policy.sales!==undefined&&(!own(s.goods?.stocks,owner)||!Array.isArray(policy.sales)||policy.sales.length>32||new Set(policy.sales).size!==policy.sales.length||policy.sales.some(k=>{const x=s.targets[k]?.goods;return !own(policy.opportunities,k)||x?.kind!=='sell'||x.creationSupply||x.medicineSupply||!x.price;})))return false;
  if(policy.commerce!==undefined){
   if(institutional||!Array.isArray(policy.commerce)||policy.commerce.length>32||!own(s.goods?.stocks,owner))return false;
   const seen=new Set();
@@ -91,7 +91,8 @@ function policyGoals(s,a,owner,p){
  // to produce, but the actual sale still requires that authority.
  const sales=new Map();
  for(const targetId of p.sales??[]){const t=s.targets[targetId],x=t.goods;if(t.location!==actor.location||t.secret||t.opportunity||!x.uses||!actor.knowledge.includes(p.opportunities[targetId])||x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))||prepareTreatyAccess(s,t,a)?.reason)continue;
-  const buyer=s.economy.balances[x.vendor],price=marketPrice(s,x,'local',stockOwner);if(buyer===undefined||buyer<price||!price)continue;
+  const buyer=s.economy.balances[x.vendor],price=marketPrice(s,x,'local',stockOwner);
+  if(x.vendor===stockOwner)continue;if(buyer===undefined||buyer<price||!price)continue;
   sales.set(x.item,Math.max(sales.get(x.item)??0,x.quantity));
  }
  const deficit=(k,t)=>Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(t.location===actor.location?sales.get(k)??0:0))-have(k)-(produced[k]??0)-(fixed.get(t.location+':'+k)??0));

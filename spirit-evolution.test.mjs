@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {currentFixture,resolveCurrent,resolveEncounter,validate,view} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {livelihoodGoals} from './npc-livelihood.mjs';
-import {prepareOrganisation} from './organisations.mjs';
+import {prepareOrganisation,prepareAffiliation,recruitmentGoals} from './organisations.mjs';
 import {prepareProfession} from './professions.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
@@ -240,7 +240,8 @@ test('an independent spirit seeks disclosed guild employment, earns its own wage
  for(const change of [n=>{n.organisations.guild.open=false;},n=>{n.actors.lion.knowledge=n.actors.lion.knowledge.filter(k=>k!=='fact-archive-notice');},n=>{delete n.actors.lion.career;},n=>{n.economy.balances.guild=0;},n=>{n.actors.lion.agency.livelihood.coinReserve=0;},n=>{delete n.actors.lion.agency.livelihood.opportunities.join;}]){
   const n=structuredClone(s);change(n);validate(n);assert.ok(!livelihoodGoals(n,'lion').some(g=>g.intent==='join'));assert.equal(turn(n,'blocked').result.status,'rejected');
  }
- assert.equal(resolveCurrent(s,{...request(s,'work','not-member'),intent:'work'},'gm').result.reason,'organisation-access');
+ assert.equal(prepareAffiliation(s,s.targets.work,'lion').reason,'organisation-access');
+ assert.equal(resolveCurrent(s,{...request(s,'work','not-member'),intent:'work'},'world').result.reason,'npc-autonomous');
  const before=structuredClone(s.covenant.lion);
  const q={...request(s,'lion','join-archive'),intent:'npc-turn'},joined=resolveCurrent(s,q,'world');
  assert.equal(joined.result.status,'committed',JSON.stringify(joined.result));assert.equal(joined.result.npcAction.targetId,'join');assert.equal(joined.state.organisations.guild.members.lion.role,'member');assert.equal(joined.state.organisations.guild.members.lion.standing,0);assert.deepEqual(joined.state.economy.balances,s.economy.balances);assert.deepEqual(resolveCurrent(joined.state,q,'world').result,joined.result);s=joined.state;
@@ -249,5 +250,44 @@ test('an independent spirit seeks disclosed guild employment, earns its own wage
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'work');assert.equal(out.result.occupation.coinDelta,3);assert.equal(out.state.organisations.guild.members.lion.standing,(i+1)*2);assert.equal(out.state.actors.lion.career.archive.cp,i+1);assert.equal(out.state.economy.balances.lion,(i+1)*3);assert.equal(out.state.economy.balances.guild,20-(i+1)*3);assert.deepEqual(resolveCurrent(out.state,workRequest,'world').result,out.result);s=out.state;validate(s);
  }
  assert.deepEqual(s.covenant.lion,before);assert.equal(Object.keys(s.covenantPacts??{}).length,0);assert.equal(turn(s,'satisfied').result.status,'rejected');
- const left=resolveCurrent(s,{...request(s,'leave','leave-archive'),intent:'leave'},'gm');assert.equal(left.result.status,'committed',JSON.stringify(left.result));assert.equal(left.state.organisations.guild.members.lion,undefined);assert.equal(turn(left.state,'not-rejoin').result.status,'rejected');validate(left.state);
+ s.actors.lion.agency.goals.push({id:'leave-archive',targetId:'leave',intent:'leave',motive:'growth',priority:90,repeat:false,done:false});
+ const left=turn(s,'leave-archive');assert.equal(left.result.status,'committed',JSON.stringify(left.result));assert.equal(left.state.organisations.guild.members.lion,undefined);assert.equal(turn(left.state,'not-rejoin').result.status,'rejected');validate(left.state);
+});
+
+test('a free spirit can accept paid closed-guild employment and build its own finite commercial livelihood',()=>{
+ let s=fixture();
+ s.economy={balances:{a:0,lion:0},professions:{artisan:{skills:['weaving'],qualifications:[],levels:[{cp:0,title:'Weaver'}]}}};
+ const keeper={...structuredClone(s.actors.lion),living:ordinaryHuman('Keeper'),knowledge:['fact-lion']};
+ const guild={kind:'guild',name:'Weavers Guild',summary:'A closed voluntary guild.',links:[]};
+ const market={kind:'market',name:'Crossing market',summary:'A finite supply and demand.',links:[]};
+ const fact={entityId:'market',text:'The market buys woven cloth and sells fibre.',kind:'fact',discovery:'narrative'};
+ const work={location:'yard',progress:0,profession:{kind:'work',profession:'artisan',minimumCP:0,cost:1,seconds:5,dc:1,cp:1,uses:1,requiresSkills:['weaving'],requiresQualifications:[],wage:5,fee:0,employer:'guild',reputation:1,development:{skills:['weaving'],challenge:30}},affiliation:{id:'guild',roles:['member'],standing:2}};
+ const control=(kind,variable=false)=>({location:'yard',progress:0,organisation:{id:'guild',kind,seconds:3,cost:0,uses:3,...(variable?{variable:true}:{})}});
+ const good=(kind,extra)=>({location:'yard',progress:0,goods:{kind,cost:0,seconds:3,dc:0,uses:2,...extra}});
+ const inputs={actors:{keeper},accounts:['keeper','guild','market'],entities:{guild,market},facts:{'fact-market-trade':fact},accountEndowments:{market:{coins:20,fact:'fact-market-trade'}},items:{fiber:{name:'Fibre',kind:'material'},cloth:{name:'Cloth',kind:'goods'}},recipes:{cloth:{inputs:{fiber:1},outputs:{cloth:1},failure:{},tools:{}}},stocks:{guild:{},lion:{},market:{fiber:3}},organisations:{guild:{entryRole:'member',open:false,roles:{member:{title:'Associate',rank:0,permissions:[]},leader:{title:'Keeper',rank:1,permissions:['appoint','treasury']}},members:{keeper:{role:'leader'}},objectives:{}}},targets:{invite:control('invite-member',true),join:control('join'),work,buyFiber:good('buy',{vendor:'market',item:'fiber',quantity:1,price:2,uses:3}),makeCloth:good('craft',{recipe:'cloth',dc:1,uses:3}),sellCloth:good('sell',{vendor:'market',item:'cloth',quantity:1,price:5})}};
+ const reg=resolveCurrent(s,{requestId:'commercial-register',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.economy.balances.guild=12;s.actors.lion.career={artisan:{cp:0,skills:['weaving'],qualifications:[],reputation:0}};
+ s.actors.lion.knowledge.push('fact-market-trade');s.actors.lion.agency.livelihood={coinReserve:2,stock:{cloth:1},opportunities:{buyFiber:'fact-market-trade',makeCloth:'fact-market-trade',sellCloth:'fact-market-trade'},sales:['sellCloth']};
+ s.actors.lion.agency.personality.sociability=90;
+ s.organisations.guild.livelihood={coinReserve:4,stock:{},opportunities:{},staffing:[{control:'invite',subject:'lion',fact:'fact-lion',role:'member',bonus:1,work:'work'}]};
+ validate(s);
+ const turn=(state,actor,id)=>resolveCurrent(state,{...request(state,actor,id,actor),intent:'npc-turn'},'world');
+ const blocked=structuredClone(s);blocked.economy.balances.guild=8;assert.ok(!recruitmentGoals(blocked,'keeper').length);
+ const unskilled=structuredClone(s);delete unskilled.actors.lion.career;assert.ok(!recruitmentGoals(unskilled,'keeper').length);
+ const nativeBefore=structuredClone(s.covenant.lion);
+ const invite=turn(s,'keeper','invite-spirit');assert.equal(invite.result.status,'committed',JSON.stringify(invite.result));assert.equal(invite.result.npcAction.targetId,'invite');const key=invite.result.institution.offer;s=invite.state;assert.equal(s.organisations.guild.members.lion,undefined);assert.equal(s.economy.balances.guild,12);
+ const unwilling=structuredClone(s);Object.assign(unwilling.actors.lion.agency.personality,{ambition:0,sociability:0,caution:100});
+ const no=turn(unwilling,'lion','refuse');assert.equal(no.result.institution.status,'declined');assert.equal(no.state.economy.balances.lion,0);assert.equal(no.state.organisations.guild.members.lion,undefined);
+ const broke=structuredClone(s);broke.economy.balances.guild=5;assert.equal(turn(broke,'lion','unfunded').result.institution.status,'declined');
+ const exhausted=structuredClone(s);exhausted.targets.work.profession.uses=0;assert.equal(turn(exhausted,'lion','exhausted').result.institution.status,'declined');
+ const accept=turn(s,'lion','accept');assert.equal(accept.result.institution.status,'accepted',JSON.stringify(accept.result));s=accept.state;assert.equal(s.organisations.guild.recruitment[key].status,'accepted');assert.equal(s.economy.balances.lion,1);
+ const wage=turn(s,'lion','earn');assert.equal(wage.result.npcAction.targetId,'work');s=wage.state;assert.equal(s.economy.balances.lion,6);assert.equal(s.economy.balances.guild,6);assert.equal(s.organisations.guild.members.lion.standing,2);assert.equal(s.actors.lion.career.artisan.cp,1);
+ // With two copper protected, the initial wage buys exactly two lots.
+ // One cloth is retained; after the first sale, its proceeds fund another.
+ const seen=[];
+ for(let i=0;i<12&&s.targets.sellCloth.goods.uses;i++){
+  const q={...request(s,'lion','commerce-'+i),intent:'npc-turn'},out=resolveCurrent(s,q,'world');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));seen.push(out.result.npcAction.targetId);assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);s=out.state;assert.ok(s.economy.balances.lion>=2);assert.equal(s.economy.balances.lion+s.economy.balances.guild+s.economy.balances.market,32);validate(s);
+ }
+ assert.equal(s.targets.sellCloth.goods.uses,0,JSON.stringify(seen));assert.equal(s.goods.stocks.lion.cloth,1);assert.equal(s.goods.stocks.market.cloth,2);assert.equal(s.goods.stocks.market.fiber,undefined);assert.equal(s.economy.balances.lion,10);assert.equal(s.economy.balances.market,16);assert.deepEqual(s.covenant.lion,nativeBefore);assert.equal(Object.keys(s.covenantPacts??{}).length,0);assert.equal(turn(s,'lion','finished').result.status,'rejected');validate(s);
 });
