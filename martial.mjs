@@ -135,14 +135,18 @@ export function martialBreakthroughDifficulty(l,m,p){
  return Math.max(p.dc,floor);
 }
 export function prepareMartial(s,q,t){
- const p=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==p.law)return {reason:'martial-law'};
- const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
+ const raw=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==raw.law)return {reason:'martial-law'};
+ const l=lawFor(s,a),internal=!!l.mc01?.refinementDepthPercent&&['refine-pathway','study-technique'].includes(raw.kind);
+ // Match paid internal effort to the existing conditioning cadence. A
+ // one-effort drill is still possible and talent determines what is learned.
+ const p=internal?{...raw,seconds:Math.max(raw.seconds,10*raw.effort)}:raw;
+ const b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
  // An attained network improves the precision of later internal practice.
  // Keep the gain curve much shallower than the marginal depth workload,
  // and retain the exact learning law in earlier saved snapshots.
  const depthPercent=l.mc01?.refinementDepthPercent&&m.awake&&['refine-pathway','study-technique'].includes(p.kind)?100+10*Math.max(0,mcRealm(m)-6):100;
  const practice=martialPreparationLearning(l,learning,b.learning)*martialInheritedPractice(s,a,l,m,p);
- const advancedPractice=Math.max(1,Math.floor(practice*depthPercent/100));
+ const advancedPractice=Math.max(1,internal?practice*depthPercent/100:Math.floor(practice*depthPercent/100));
  if(p.kind==='transfer-weapon-memory'){const memory=prepareMemoryTransfer(s,a,m,p);if(memory.reason)return memory;if(m.vital<p.vitalCost)return {reason:'vital-force'};return {p,gain,transfer,memory,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(p.kind==='open-linked-pathways'){const linked=prepareLinkedOpening(l,m,p,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch);if(linked.reason)return linked;return {p:{...p,vitalCost:linked.vitalCost},gain,transfer,opened:linked.opened,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
