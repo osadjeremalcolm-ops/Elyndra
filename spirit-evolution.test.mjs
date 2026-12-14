@@ -10,7 +10,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
 import {evolvedProtection} from './biological-evolution.mjs';
 import {contextualSpiritLineage,installSpiritLineage} from './spirit-lineage-authoring.mjs';
-import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget,spiritWorkTarget,spiritWardTarget} from './spirit-evolution.mjs';
+import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget,spiritWorkTarget,spiritWardTarget,spiritRestorationTarget} from './spirit-evolution.mjs';
 const law='foundation-covenant',trial={location:'yard',cru:2,strain:1,seconds:4,dc:1};
 const make=(name,parent)=>({name,appearance:'A luminous '+name, ...(parent?{parent}:{}),proofs:{stability:trial},trial,minimumGrade:1,minimumHp:1,hp:20,reserve:10,resistance:{spiritual:25},ability:{name:name+' Roar',damage:12,channel:'spiritual',cru:2,strain:1,seconds:8,reach:8}});
 const lineage={name:'Storm lion',potential:{name:'Tempest lineage',roots:['storm']},forms:{storm:make('Storm Lion'),tempest:make('Tempest Sovereign','storm'),ember:make('Ember Lion')}};
@@ -168,4 +168,30 @@ test('an attained spirit voluntarily prepays one local protective contact for an
  const attack={...request(s,'b','ward-contact','b'),intent:'npc-turn'},plain=structuredClone(s);plain.covenant.lion.spiritWard.remaining=0;
  const without=resolveCurrent(plain,attack,'world'),withWard=resolveCurrent(s,attack,'world');
  assert.equal(without.result.status,'committed',JSON.stringify(without.result));assert.equal(withWard.result.status,'committed',JSON.stringify(withWard.result));assert.equal(withWard.result.combat.covenantProtection.independentWard,true);assert.equal(withWard.result.combat.covenantProtection.absorbed,8);assert.equal(withWard.result.combat.damage,without.result.combat.damage-8);assert.equal(withWard.state.covenant.lion.spiritWard.remaining,0);assert.equal(withWard.state.covenant.lion.cru,s.covenant.lion.cru);assert.deepEqual(resolveCurrent(withWard.state,attack,'world').result,withWard.result);assert.equal(Object.keys(withWard.state.covenantPacts??{}).length,0);validate(withWard.state);
+});
+
+test('independent attained restoration uses voluntary consent, owned resonance and existing bounded health',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.restoration={name:'Renewing storm',hp:20,stamina:15,surface:true,cru:3,strain:1,seconds:8};let s=fixture([],individual);
+ const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
+ const target=spiritRestorationTarget(s,'lion','form-storm','a','yard','fact-lion','scratch'),blocked=spiritRestorationTarget(s,'lion','form-storm','a','yard','fact-lion','fracture'),extra=spiritRestorationTarget(s,'lion','form-storm','a','yard','fact-lion');
+ const forged=structuredClone(target);forged.context.seconds=1;assert.equal(register({targets:{forged}},'forged-restoration').result.status,'rejected');
+ const r=register({targets:{renew:target,blocked,extra}},'restore-register');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s.actors.a.knowledge.push('fact-lion');
+ const h=s.actors.a.living.health;Object.assign(h,{hp:90,stamina:92,maxStamina:100,injuries:[{id:'scratch',site:'skin',description:'Surface abrasion'},{id:'fracture',site:'legs',description:'Broken leg',blocks:['walk']}]});validate(s);
+ const greet=view(s,'a','player').localConversation.find(x=>x.npcId==='lion');assert.ok(greet);
+ const talk=(state,id,decision,target='renew')=>resolveCurrent(state,{...request(state,greet.targetId,id,'a'),intent:'interact',inputs:{purpose:'request-service',utterance:'Will you help me recover?',target,fact:'fact-lion',days:1,npcDecision:decision}},'gm');
+ assert.equal(talk(s,'unearned-restoration',true).result.status,'rejected');
+ for(const k of ['perceive','resonate','proof','evolve']){const o=resolveCurrent(s,request(s,k),'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;}
+ assert.equal(view(s,'lion','world').covenant.spiritEvolution.restorations[0].name,'Renewing storm');
+ assert.equal(resolveCurrent(s,{...request(s,'renew','no-restoration-consent'),intent:'attempt'},'gm').result.reason,'spirit-restoration-consent');
+ assert.equal(prepareCovenant(s,{actorId:'lion',intent:'attempt'},s.targets.blocked).reason,'spirit-restoration-injury');
+ const refused=talk(s,'restoration-refused',false);assert.equal(refused.result.social.outcome,'declined');assert.deepEqual(refused.state.actors.a.living.health,s.actors.a.living.health);
+ const accepted=talk(s,'restoration-accepted',true);assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.outcome,'accepted');s=accepted.state;
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(prepareCovenant(dry,{actorId:'lion',intent:'attempt'},dry.targets.renew).reason,'covenant-resonance');
+ const remote=structuredClone(s);remote.actors.a.location='elsewhere';assert.equal(prepareCovenant(remote,{actorId:'lion',intent:'attempt'},remote.targets.renew).reason,'spirit-restoration-patient');
+ const dead=structuredClone(s);dead.actors.a.living.health.hp=0;assert.equal(prepareCovenant(dead,{actorId:'lion',intent:'attempt'},dead.targets.renew).reason,'spirit-restoration-patient');
+ const q={...request(s,'lion','restore-recipient'),intent:'npc-turn'},fund=s.covenant.lion.cru,clock=s.time,out=resolveCurrent(s,q,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'renew');assert.equal(out.result.commitment.kind,'fulfilled');assert.equal(out.result.covenant.kind,'spirit-restoration');
+ assert.deepEqual(out.result.covenant.restoration,{patientId:'a',hpDelta:10,hp:100,staminaDelta:8,stamina:100,treatedInjury:'scratch',incapacitated:false});
+ assert.equal(out.state.covenant.lion.cru,fund-3);assert.equal(out.state.time,clock+8);assert.equal(out.state.targets.renew.context.uses,0);assert.deepEqual(out.state.actors.a.living.health.injuries.map(i=>i.id),['fracture']);assert.deepEqual(out.state.actors.lion.living.health,s.actors.lion.living.health);
+ assert.equal(prepareCovenant(out.state,{actorId:'lion',intent:'attempt'},out.state.targets.extra).reason,'no-recovery-needed');assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);assert.equal(Object.keys(out.state.covenantPacts??{}).length,0);validate(out.state);
 });
