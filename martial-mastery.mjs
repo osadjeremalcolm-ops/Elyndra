@@ -21,8 +21,8 @@ export function validateAppliedMastery(s){for(const [k,t] of Object.entries(s.ta
 const earned=v=>Math.min(60,Object.values(v?.trials??{}).reduce((n,x)=>n+x,0)+(v?.practice?.points??0));
 export function masteryPoints(v){return Math.min(60,earned(v)+(v?.transfer?.amount??0));}
 export function appliedTechniqueBenefit(s,a,u){const m=s.martial?.[a],v=entry(m,u.technique,u.application);if(!law(s,m)?.refinementLaw||!v)return {modifier:0,discount:0};const n=stage(masteryPoints(v));return {modifier:[0,2,4,8][n],discount:[0,10,20,30][n],stage:n};}
-export function prepareMasteryTrial(s,q,t,g,inheritedLearning=0){if(!t.martialTrial)return null;const u=t.martialUse,m=s.martial?.[q.actorId],v=entry(m??{},u?.technique,u?.application);if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||!law(s,m)?.refinementLaw||m.law!==u?.law||!m.depth?.techniques[u.technique]?.proven||own(v?.trials,q.targetId)||masteryPoints(v)>=60)return {reason:'technique-capability'};
- const aptitude=(learning[g??grade(s,q.actorId)]??1)+inheritedLearning, intensity=t.martialTrial.intensity;
+export function prepareMasteryTrial(s,q,t,g,inheritedLearning=0,inheritanceFactor=1){if(!t.martialTrial)return null;const u=t.martialUse,m=s.martial?.[q.actorId],v=entry(m??{},u?.technique,u?.application);if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||!law(s,m)?.refinementLaw||m.law!==u?.law||!m.depth?.techniques[u.technique]?.proven||own(v?.trials,q.targetId)||masteryPoints(v)>=60)return {reason:'technique-capability'};
+ const aptitude=((learning[g??grade(s,q.actorId)]??1)+inheritedLearning)*(steep(law(s,m))?inheritanceFactor:1), intensity=t.martialTrial.intensity;
  const points=Math.min(32,60-masteryPoints(v),intensity*aptitude);
  return {technique:u.technique,application:u.application,points,...(steep(law(s,m))||t.martialTrial.training===true?{intensity,aptitude}:{}),...(t.martialTrial.training===true?{training:true}:{})};}
 function applySteepMastery(s,q,p,success,v){
