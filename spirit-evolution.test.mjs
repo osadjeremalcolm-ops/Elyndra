@@ -369,12 +369,14 @@ test('earned spirit refinement supplies independently manufactured material thro
 test('free spirits seek voluntary lineage instruction and professional tuition without borrowing proof or resources',()=>{
  let s=fixture();
  s.economy={balances:{a:0,lion:10},professions:{smith:{skills:['tempering'],qualifications:[],levels:[{cp:0,title:'Smith'}]}}};
- const teacher={...structuredClone(s.actors.lion),living:ordinaryHuman('Elder'),knowledge:['fact-elder','fact-lion','fact-tuition'],career:{smith:{cp:10,skills:['tempering'],qualifications:[],reputation:0,mastery:{tempering:70}}}};
+ const teacher={...structuredClone(s.actors.lion),living:ordinaryHuman('Elder'),knowledge:['fact-elder','fact-lion','fact-tuition']};
  teacher.agency.personality.compassion=80;teacher.agency.personality.caution=20;teacher.agency.relationships.lion={trust:60,respect:20,fear:0,resentment:0};
  const proof=target('prove-spirit-form','storm','stability'),evolve=target('evolve-spirit','storm');proof.covenant.actor='elder';evolve.covenant.actor='elder';
  const tuition={location:'yard',progress:0,profession:{kind:'apprentice',profession:'smith',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:1,requiresSkills:[],requiresQualifications:[],skill:'tempering',wage:0,fee:3,employer:'elder',reputation:0,mentor:{actor:'elder',fact:'fact-tuition',mastery:{tempering:50}},development:{skills:['tempering'],challenge:30}}};
  const reg=resolveCurrent(s,{requestId:'teacher-register',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs:{actors:{elder:teacher},accounts:['elder'],entities:{'elder-person':{kind:'spirit',name:'Elder',summary:'An independent spirit tutor',links:[{kind:'actor',id:'elder'}]}},facts:{'fact-elder':{entityId:'elder-person',text:'The elder belongs to the storm lion lineage.',kind:'fact',discovery:'narrative'},'fact-tuition':{entityId:'elder-person',text:'The elder offers tempering lessons.',kind:'fact',discovery:'narrative'}},covenantEnroll:{elder:{law,talent:{group:'covenant',disciplines:['covenant'],profile:'B'}}},spirits:{elder:{fact:'fact-elder',axis:1,nature:'storm',lineage:structuredClone(lineage)}},targets:{elderPerceive:{location:'yard',progress:0,covenant:{law,kind:'perceive-spirit',subject:'elder',seconds:4,dc:1}},elderProof:proof,elderEvolve:evolve,greetElder:{location:'yard',progress:0,social:{kind:'greet',npc:'elder',seconds:5}},tuition}}},'gm');
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ // Disposable test boundary: existing historical professional competence.
+ s.actors.elder.career={smith:{cp:10,skills:['tempering'],qualifications:[],reputation:0,mastery:{tempering:70}}};
  s.actors.lion.knowledge.push('fact-elder','fact-tuition');
  const train=(a,k,id)=>{const r=resolveCurrent(s,request(s,k,id,a),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);s=r.state;};
  train('lion','perceive','student-perceive');train('lion','resonate','student-resonate');
