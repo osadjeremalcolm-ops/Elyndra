@@ -173,8 +173,8 @@ function policyGoals(s,a,owner,p){
    if(institutional||!cash||t.location!==actor.location||!t.organisation.uses)continue;
    const org=s.organisations[t.organisation.id];
    if(!org?.open||org.members[a]||org.academy||org.circle||prepareOrganisation(s,actor,t,{actorId:a,intent:'join',targetId}).reason)continue;
-   const available=eligible.some(([jobId,job])=>{
-    const f=job.affiliation,p=job.profession;
+   const available=eligible.some(([jobId])=>{
+    const job=s.targets[jobId],f=job.affiliation,p=job.profession;
     return job.location===actor.location&&p?.kind==='work'&&p.uses&&p.employer===t.organisation.id&&p.wage>p.fee&&coins>=p.fee&&f?.id===t.organisation.id&&f.roles.includes(org.entryRole)&&(f.minimumStanding??0)<=0&&(!f.objective||org.objectives[f.objective].progress<org.objectives[f.objective].required)&&!prepareTreatyAccess(s,job,a)?.reason&&!prepareProfession(s,actor,job,{actorId:a,intent:'work',targetId:jobId}).reason;
    });
    if(!available)continue;
