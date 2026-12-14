@@ -22,7 +22,14 @@ const principles=['vital','cellular','tissue','organ','modification','integratio
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 // The persisted steep-law floor identifies new snapshots; earlier laws
 // keep their integer-step throughput. Round only the final study gain.
-export function genesisStudyThroughput(s,l,m){if(!l.studyRequirements)return 1;const flow=Math.sqrt(genesisAscension(s,l,m));return l.studyRequirements[principles[0]]>=57600?Math.max(1,flow):Math.max(1,Math.floor(flow));}
+export function genesisStudyThroughput(s,l,m){
+ if(!l.studyRequirements)return 1;
+ const flow=genesisAscension(s,l,m);
+ // An already functioning living matrix permits more simultaneous
+ // biological comprehension. This is earned preparation efficiency,
+ // not more charge, healing, output or an unearned organ proof.
+ return l.studyRequirements[principles[0]]>=57600?Math.max(1,flow**0.7):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
 export function withGenesisProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
