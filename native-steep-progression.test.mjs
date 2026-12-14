@@ -400,6 +400,33 @@ test('independent spatial, Genesis and Covenant students recover and study remot
  Object.assign(s.covenant['independent-covenant'],historicalCovenant(s,'independent-covenant',{grade:1,spirit:peer,cru:0,strain:s.covenantLaws['foundation-covenant'].maxStrain}));
  validate(s);
  const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ // Exercise the shared mana owner for each hybrid in the same remote
+ // training context. Their native reserves still need their own recovery.
+ const hybridEnroll=Object.fromEntries(subjects.map(([key])=>['independent-'+key,{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}]));
+ const hybridRegistration=resolve(s,{requestId:'register-native-study-hybrids',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{arcaneEnroll:hybridEnroll}},'gm');
+ assert.equal(hybridRegistration.result.status,'committed',JSON.stringify(hybridRegistration.result));
+ let hybrids=hybridRegistration.state;
+ for(const [key,subject,reserve] of subjects){
+  const id='independent-'+key;
+  Object.assign(hybrids.arcane[id],historicalArcane(hybrids,id,{circle:0,learnedSpells:[]}));
+  hybrids.actors[id].mana=0;hybrids[key][id].strain=0;
+  const initial=hybrids[key][id],rests=structuredClone(Object.fromEntries(Object.entries(hybrids.targets).filter(([,t])=>t.healthCare?.manaRecovery)));
+  validate(hybrids);
+  const recovered=turn(hybrids,id,'hybrid-mana-'+key);
+  assert.equal(recovered.result.arcaneCultivation?.kind,'circulate',JSON.stringify(recovered.result));
+  assert.ok(recovered.state.actors[id].mana>0);
+  assert.deepEqual(recovered.state[key][id],initial);
+  assert.deepEqual(Object.fromEntries(Object.entries(recovered.state.targets).filter(([,t])=>t.healthCare?.manaRecovery)),rests);
+  const funded=turn(recovered.state,id,'hybrid-native-'+key);
+  assert.ok(funded.state[key][id][reserve]>0,JSON.stringify(funded.result));
+  const studied=turn(funded.state,id,'hybrid-study-'+key);
+  assert.ok(studied.state[key][id].study[subject]>0,JSON.stringify(studied.result));
+  assert.deepEqual(studied.state[key][id].proofs,initial.proofs);
+  assert.deepEqual(studied.state.arcane[id].spells,hybrids.arcane[id].spells);
+  assert.deepEqual(studied.state.covenantPacts,hybrids.covenantPacts);
+  assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
+  hybrids=studied.state;
+ }
  for(const [key,subject,reserve] of subjects){
   const id='independent-'+key,m=s[key][id],known=[...s.actors[id].knowledge],pacts=structuredClone(s.covenantPacts);
   assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t[key]?.kind==='study'&&t[key].subject===subject));

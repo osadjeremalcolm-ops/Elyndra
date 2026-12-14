@@ -5168,6 +5168,17 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
   if(ready)continue;
   recovery:for(const resource of blocked){
+   // A hybrid's shared mana can be replenished through its actually
+   // attained Arcane circuit before resorting to ordinary settlement rest.
+   // No spatial, biological or spirit reserve is transferred or created.
+   if(resource==='mana'){
+    const recovery=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='arcane').map(([id,x])=>[id,x.target])].find(([id,t])=>{
+     if(authored.has(id))return false;
+     const d=recoveryDefinition(s,actorId,t);
+     return d?.system==='arcane'&&d.resource==='mana'&&plainTraining(t,'arcane')&&!plan(id,t,d.intent).reason;
+    });
+    if(recovery){add('arcane',recovery[1],recovery[0],'growth',15);break recovery;}
+   }
    for(const [id,t] of candidates){
     if(authored.has(id))continue;
     if(resource==='mana'&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason){

@@ -168,3 +168,23 @@ test('earned Self-Aligning Lattice reduces actual construction expenditure and e
  s=step(s,'cultivate-dimensional',option.targetId);
  assert.equal(s.dimensional[a].sru,reserve-p.sru);assert.deepEqual(s.dimensional[a].open,[...oldOpen,...option.positions]);assert.deepEqual(s.dimensional[a].proofs,proofs);validate(s);
 });
+
+test('Origin Genesis Body generates more actual charge from the same paid metabolic conversion',ctx=>{
+ let s=make('transmutation','elaris');s=step(s,'attempt','genesis-perceive');s=step(s,'buy','buy-genesis-nutrient-fruit');s=step(s,'cultivate-transmutation','genesis-nourish');
+ const exceptional=structuredClone(s);gift(exceptional,'a','origin-genesis-body');
+ const q={actorId:'a'},target=s.targets['genesis-charge'],plain=prepareTransmutation(s,q,target),advanced=prepareTransmutation(exceptional,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(advanced.reason,undefined);
+ assert.ok(advanced.chargeGain>=plain.chargeGain*3);
+ assert.equal(advanced.metabolic,plain.metabolic);assert.equal(advanced.strain,plain.strain);assert.deepEqual(advanced.action,plain.action);
+ for(const [label,state,plan] of [['ordinary',s,plain],['inherited',exceptional,advanced]]){
+  const before=state.transmutation.a,req={requestId:'paid-origin-charge-'+label,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'cultivate-transmutation',targetId:'genesis-charge'};
+  const out=resolve(state,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  const after=out.state.transmutation.a;
+  assert.equal(after.gcu-before.gcu,plan.chargeGain);assert.equal(before.metabolic-after.metabolic,plan.metabolic);assert.equal(after.strain-before.strain,plan.strain);
+  assert.equal(state.actors.a.mana-out.state.actors.a.mana,plan.action.cost);
+  assert.equal(out.state.time-state.time,plan.action.seconds);
+  assert.deepEqual(after.proofs,before.proofs);assert.deepEqual(after.open,before.open);
+  assert.deepEqual(out.state.goods.stocks,state.goods.stocks);assert.deepEqual(resolve(out.state,req,'player').result,out.result);validate(out.state);
+ }
+ ctx.diagnostic(JSON.stringify({discipline:'Genesis',gift:'origin-genesis-body',ordinaryCharge:plain.chargeGain,inheritedCharge:advanced.chargeGain,metabolic:plain.metabolic,mana:plain.action.cost,seconds:plain.action.seconds}));
+});
