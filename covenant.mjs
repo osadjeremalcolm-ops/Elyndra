@@ -1,4 +1,4 @@
-import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense,validSpiritWork,prepareSpiritWork,validSpiritWard,prepareSpiritWard,validSpiritRestoration,prepareSpiritRestoration} from './spirit-evolution.mjs';
+import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense,validSpiritWork,prepareSpiritWork,validSpiritWard,prepareSpiritWard,validSpiritRestoration,prepareSpiritRestoration,prepareSpiritRefinement} from './spirit-evolution.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,covenantAscension,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
@@ -193,6 +193,7 @@ export function prepareCovenant(s,q,t){
  if(infrastructureKinds.includes(k))return prepareInfrastructure(s,q,t,l,m,plan,spend,certain);
  if(identityKinds.includes(k))return prepareIdentity(s,q,l,m,plan,spend);
  const field=covenantField(s,t.location);if(t.covenantUse&&field?.mode==='silent'&&covenantSilenceResistance(s,a)===1)return {reason:'covenant-silence'};
+ if(p.mode==='spirit-refine')return prepareSpiritRefinement(s,q,t,m,plan);
  if(p.mode==='spirit-restoration')return prepareSpiritRestoration(s,q,t,m,plan);
  if(p.mode==='spirit-ward')return prepareSpiritWard(s,q,t,m,plan);
  if(p.mode==='spirit-work')return prepareSpiritWork(s,q,t,m,plan);
