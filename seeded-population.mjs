@@ -119,7 +119,11 @@ export function seededPopulationBatches(s,seed,h,era){
    b.actors[id].agency.goals.push({id:'perceive',intent:'attempt',targetId:id+'-perceive',motive:'growth',priority:98,repeat:false,done:false});
   }else if(system==='covenant'){
    const spirit='seeded-local-spirit',spiritEntity='spirit-'+spirit,info='fact-'+spirit,song='fact-'+spirit+'-memory',name=populationName(rng)+' of the Crossing';
-   person(b,{id:spirit,name,location:loc,age:48,story:name+' is a manifested local spirit with its own wishes and recollections.',traits:traits()});
+   person(b,{id:spirit,name,location:loc,age:48,story:name+' is a manifested local spirit with its own wishes and recollections. Earlier independent practice taught it to interpret crossing records; it is considering paid archive work with the local guild.',traits:traits(),job:career(job,[skill],0,2),share:[guildFact]});
+   // The spirit knows a real open guild and the same finite archive work
+   // as its mortal neighbour. It starts outside membership, with its own
+   // ordinary savings goal; neither communion nor a pact is employment.
+   b.actors[spirit].agency.livelihood={coinReserve:12,stock:{},opportunities:{[guild+'-join']:guildFact,[assignment]:guildFact}};
    b.entities[spiritEntity]=entity('spirit',name,'An independent spirit presence.',[link('actor',spirit),link('entity',loc)]);
    b.facts[info]=fact(spiritEntity,'An independent local presence. Awareness does not grant consent.');
    b.facts[song]=fact(spiritEntity,'A remembered encounter at the local crossing.');
