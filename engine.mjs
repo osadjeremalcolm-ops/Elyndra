@@ -130,7 +130,7 @@ import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
-import {constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
+import {spiritWardPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading} from './field-items.mjs';
@@ -3053,7 +3053,7 @@ function nativeApplicationPlanner(q){
 function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
- if(['spirit-sense','spirit-work'].includes(t.covenantUse?.mode)&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k)))return true;
+ if(['spirit-sense','spirit-work','spirit-ward'].includes(t.covenantUse?.mode)&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k)))return true;
  if((ordinaryCovenantApplication(t)||t.covenantUse?.guardian)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
  if(t.arcaneUse&&Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))&&Object.keys(t.arcaneUse).every(k=>['spell','application','point'].includes(k)))return true;
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
@@ -4110,6 +4110,7 @@ function planAction(s,q,principal,remaining){
  if(!!t.mysticism!==mysticismAction)return fail('unsupported');
  let mysticism=prepareMysticism(s,q,nativeTarget);if(mysticism?.reason)return fail(mysticism.reason);
  if(!!t.covenant!==covenantAction)return fail('unsupported');
+ if(t.covenantUse?.mode==='spirit-ward'&&!spiritWardPermission(s,q,t))return fail('spirit-ward-consent');
  let covenant=prepareCovenant(s,q,nativeTarget);if(covenant?.reason)return fail(covenant.reason);
  if(!!t.transmutation!==transmutationAction)return fail('unsupported');
  let transmutation=prepareTransmutation(s,q,nativeTarget);if(transmutation?.reason)return fail(transmutation.reason);
