@@ -27,7 +27,7 @@ export function advancedArcaneSpells(){
 // progression owner. The existing laws validate every study and proof.
 export function arcaneHigherCurriculum(s){
  const location='asteria-academy',law='foundation-arcane',affiliation={id:location,roles:['member','leader','assistant'],standing:1},targets={};
- const add=(key,kind,extra={},seconds=30)=>{targets['asteria-arcane-'+key]={location,progress:0,affiliation,arcane:{law,kind,seconds,dc:8,...extra}};};
+ const add=(key,kind,extra={},seconds=30)=>{const duration=s.arcaneLaws[law].masteryGrowth&&['study-principle','practice-spell'].includes(kind)?Math.max(seconds,20*extra.effort):seconds;targets['asteria-arcane-'+key]={location,progress:0,affiliation,arcane:{law,kind,seconds:duration,dc:8,...extra}};};
  const proof=(i,application,extra={})=>{targets['asteria-arcane-application-'+i]={location,progress:0,affiliation,context:{actorId:'a',description:'Demonstrate the proven circuit through its actual '+application+' application.',dc:8,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},arcaneUse:{spell:'academy-circuit-'+i,application,...extra}};};
  add('deep-circulate','circulate',{effort:30},60);
  add('attune-field','attune-field',{},3);
@@ -82,13 +82,13 @@ export function soulTraining(region,lawDef){
  for(const [i,kind] of ['project-soul','incarnate-soul','split-soul','raise-soul-domain'].entries())add(kind,kind,lawDef.manifestation.costs[i],{seconds:3,...(i<3?{subject:'anchor-'+(i+1)}:{})});
  return {targets};
 }
-export function runicWorkshop(h){
+export function runicWorkshop(h,steep=false){
  const {batch,entity,link}=h,b=batch(),location='asteria-capital',store='continental-runic-supply',material='continental-inscription-plate',law='foundation-runic';
  b.entities[store]=entity('shop','Continental inscription supply','A finite stock of ordinary inscription plates for practical Runic instruction.',[link('entity',location),link('entity','guild-artificers')]);b.accounts.push(store);b.stocks[store]={[material]:24,'continental-inscription-core':12};
  b.targets['buy-continental-plate']={location,progress:0,goods:{kind:'buy',item:material,vendor:store,quantity:1,price:2,cost:0,seconds:60,dc:0,uses:24}};
  b.targets['buy-continental-core']={location,progress:0,goods:{kind:'buy',item:'continental-inscription-core',vendor:store,quantity:1,price:4,cost:0,seconds:60,dc:0,uses:12}};
  b.runicPatterns={};b.runicSites={};
- function action(key,kind,subject,extra={}){b.targets['continental-runic-'+key]={location,progress:0,runic:{law,kind,subject,seconds:120,dc:8,...extra}};}
+ function action(key,kind,subject,extra={}){b.targets['continental-runic-'+key]={location,progress:0,runic:{law,kind,subject,seconds:120,dc:8,...(steep&&['study-glyph','practice-pattern'].includes(kind)?{effort:4}:{}),...extra}};}
  action('warm','study-glyph','thermal-warm');action('precision','study-glyph','precision-1');action('light','study-glyph','light-illuminate');action('reinforcement','study-glyph','reinforcement-1');
  for(const [i,glyphs] of [['1',['thermal-warm']],['2',['thermal-warm','precision-1']],['3',['thermal-warm','light-illuminate']],['4',['thermal-warm','light-illuminate']],['5',['thermal-warm','light-illuminate','precision-1','reinforcement-1']]]){
   const pattern='continental-warm-pattern-'+i,site='continental-inscription-bench-'+i;
@@ -149,10 +149,10 @@ export function soulApexCurriculum(s){
  return batches;
 }
 
-export function runicHigherWorkshop(h){
+export function runicHigherWorkshop(h,steep=false){
  const {entity,link,route}=h,location='asteria-capital',annex='continental-runic-annex',law='foundation-runic',material='continental-inscription-plate',core='continental-inscription-core',recipient='guild-artificers-leader';
  const entities={[annex]:entity('realm','Inscription testing chamber','A bounded workshop chamber with a short ordinary threshold for testing inscription reach.',[link('entity',location)])},targets={},runicPatterns={},runicSites={};
- const add=(key,kind,subject,extra={},loc=location)=>{targets['continental-runic-'+key]={location:loc,progress:0,runic:{law,kind,subject,seconds:120,dc:8,...extra}};};
+ const add=(key,kind,subject,extra={},loc=location)=>{targets['continental-runic-'+key]={location:loc,progress:0,runic:{law,kind,subject,seconds:120,dc:8,...(steep&&['study-glyph','practice-pattern'].includes(kind)?{effort:4}:{}),...extra}};};
  const use=(key,site,application,extra={},loc=location,seconds=2,actorId='a')=>{targets['continental-runic-'+key]={location:loc,progress:0,context:{actorId,description:'Demonstrate the working inscription through '+application+'.',dc:8,cost:0,seconds,uses:1,requiresKnowledge:[],successFacts:[]},runicUse:{site,application,...extra}};};
  const site=(key,pattern,portable=false)=>{const id='continental-runic-site-'+key;entities[id]=entity('object','Runic '+key+' apparatus','An initially empty inscription substrate.',[link('entity',location)]);runicSites[id]={location,pattern,...(portable?{portable:true}:{})};return id;};
  const portable=site('portable','continental-warm-pattern-4',true);
