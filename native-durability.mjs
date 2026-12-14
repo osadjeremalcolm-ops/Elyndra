@@ -362,10 +362,15 @@ export function embodiedVitality(s,a,inCombat=false){
  // The existing rest owner applies HP recovery; no automatic injury repair,
  // passive combat regeneration or creation of Vital Force.
  const phoenix=bornMartial(s,a,'eternal-phoenix-marrow');
- const martialDepth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
+ const depths=embodiedDevelopment(s,a);
+ const martialDepth=depths.find(([k])=>k==='martial')?.[1]??0;
+ // One shared HP pool must not lend a stronger body's repair rate to a
+ // weaker secondary architecture. Apply the mature combat limit to every
+ // contributing path of the same actor, not only the strongest path.
+ const matureCombat=inCombat&&steepEmbodiedLaw(s,a)&&depths.some(([system,depth])=>depth>0&&embodiedScale(s,a,system,depth)>=576);
  const martialMultiplier=martialAscensionMultiplier(s,s.martial?.[a]);
  let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*martialMultiplier*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
- for(const [system,depth] of embodiedDevelopment(s,a)){
+ for(const [system,depth] of depths){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
   let longevity=2**depth;
@@ -419,13 +424,13 @@ export function embodiedVitality(s,a,inCombat=false){
   // a real mature regenerative architecture can restore three. Paid
   // native reconstruction and the exceptional Phoenix remain separate.
   const scale=embodiedScale(s,a,system,depth);
-  if(inCombat&&scale>=576&&steepEmbodiedLaw(s,a,system)&&!(system==='martial'&&phoenix)){
+  if(matureCombat&&!(system==='martial'&&phoenix)){
    const m=s.martial?.[a],l=s.martialLaws?.[m?.law],g=s.transmutation?.[a],gl=s.transmutationLaws?.[g?.law];
    const regenerative=system==='martial'&&expressed(s,a,'martial-v1').some(x=>{
     const repair=l?.traits?.[x.id]?.architecture?.repair;
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    })||system==='transmutation'&&!!gl?.identity&&genesisGift(s,a,gl,g,'regeneration')>=3;
-   rate=Math.min(rate,Math.max(1,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp)));
+   rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp));
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
@@ -433,7 +438,10 @@ export function embodiedVitality(s,a,inCombat=false){
  for(const [system,rank,first] of earlyEmbodiment(s,a)){
   const condition=architectureCondition(s,a,system);
   const earned=Math.floor((system==='martial'?4:3)*rank*condition/(first*100));
-  recoveryPerHour=Math.max(recoveryPerHour,condition===100?Math.max(1,earned):earned);
+  const rate=condition===100?Math.max(1,earned):earned;
+  // Partial early anatomy has at most two units of bodily force. Do not
+  // round a sub-one-percent rate up against another path's vast HP pool.
+  recoveryPerHour=Math.max(recoveryPerHour,matureCombat?Math.min(rate,Math.floor(72000*condition/(100*h.maxHp))):rate);
   longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase
