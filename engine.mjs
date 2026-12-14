@@ -5247,7 +5247,30 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   const m=s.runic[actorId],next=m.order+1;
   const matches=t=>plainTraining(t,'runic')&&t.runic.law===m.law&&t.runic.kind==='advance-order'&&t.runic.subject===next;
   const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='runic'&&matches(x.target)).map(([id,x])=>[id,x.target])];
-  for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-runic'},principal).reason)continue;add('runic',t,id,'growth',10);break;}
+  const steep=!!s.runicLaws[m.law].masteryGrowth;
+  const plan=(id,t,intent='cultivate-runic')=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  let needed=0,ready=false;
+  for(const [id,t] of candidates){
+   if(authored.has(id)&&!steep)continue;
+   const p=plan(id,t);
+   if(!p.reason){if(!authored.has(id))add('runic',t,id,'growth',steep?40:10);ready=true;break;}
+   if(steep&&p.reason==='resource'){
+    const native=prepareRunic(s,{actorId},t);
+    if(!native.reason)needed=native.action.cost;
+   }
+  }
+  if(!ready&&needed){
+   // Real known personal circulation or finite local rest, not free Mana
+   // or a new inscription. The reachable recovery ceiling must fund the Order.
+   const recovery=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='arcane').map(([id,x])=>[id,x.target])];
+   const capacity=s.arcane?.[actorId]?.circle>=0?arcaneView(s,actorId).arcane.capacity:0;
+   const circulate=recovery.find(([id,t])=>!authored.has(id)&&capacity>=needed&&plainTraining(t,'arcane')&&recoveryDefinition(s,actorId,t)?.resource==='mana'&&!plan(id,t,'cultivate-arcane').reason);
+   if(circulate)add('arcane',circulate[1],circulate[0],'growth',30);
+   else {
+    const rest=recovery.find(([id,t])=>!authored.has(id)&&!t.secret&&!t.opportunity&&t.healthCare?.manaRecovery?.ceiling>=needed&&!plan(id,t,'rest').reason);
+    if(rest)choices.push({id:rest[0],source:'native-development',targetId:rest[0],intent:'rest',motive:'growth',priority:30,repeat:false,done:false});
+   }
+  }
  }
  // Earned internal breakthroughs remain independent growth choices.
  // Legacy advancement availability is unchanged. Steep native laws
@@ -5264,7 +5287,25 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   for(const [id,t] of candidates){
    if(!plainTraining(t,key)||t[key].law!==m.law||t[key].kind!==kind||key==='arcane'&&t.arcane.subject!==m.circle+1||!steep&&authored.has(id))continue;
    const p=plan(id,t);
-   if(!p.reason){if(!authored.has(id))add(key,t,id,'growth',steep?40:10);ready=true;break;}
+   if(!p.reason){
+    // Cautious practitioners may choose a genuinely useful stabilization
+    // before an eligible uncertain breakthrough. Preview only the real
+    // prepared gain; neither the preview nor the choice awards progress.
+    if(steep&&!authored.has(id)&&!p.certain&&n.personality.caution>=50){
+     const field=key==='arcane'?'stability':'coherence',owner=trainingOwners[key];
+     const safer=candidates.find(([rid,rt])=>{
+      if(authored.has(rid)||!plainTraining(rt,key)||rt[key].law!==m.law||rt[key].kind!=='stabilize')return false;
+      const recovery=plan(rid,rt);
+      if(recovery.reason||!recovery.certain||!recovery[key]?.gain)return false;
+      const reserve=key==='soul'?{su:m.su-recovery.soul.p.su}:{};
+      const after={...s,[owner]:{...s[owner],[actorId]:{...m,...reserve,[field]:m[field]+recovery[key].gain}},actors:{...s.actors,[actorId]:{...a,mana:a.mana-recovery.action.cost}}};
+      const improved=plan(id,t,after);
+      return !improved.reason&&improved.action.dc-improved.modifier<p.action.dc-p.modifier;
+     });
+     if(safer){add(key,safer[1],safer[0],'growth',40);ready=true;break;}
+    }
+    if(!authored.has(id))add(key,t,id,'growth',steep?40:10);ready=true;break;
+   }
    if(!steep)continue;
    if(key==='arcane'&&p.reason==='resource'){
     const native=prepareArcane(s,{actorId},t);
