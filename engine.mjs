@@ -4788,15 +4788,16 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(!policy||authored.has(id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
  }
- // A deliberate professional lesson or examination may need the same
- // shared mana recovery as native preparation. This is not an automatic
- // career choice: the actor must already have a feasible local goal, and
- // lack of funds, knowledge, consent or qualifications is not cured by rest.
- if(s.economy?.masteryCurve===2){
+ // A deliberate professional lesson, examination or paid shift may need
+ // the same shared mana recovery as native preparation. This is not an
+ // automatic career choice: actual funds, knowledge, consent, credentials
+ // and remaining work must all be available. Skip the goal search when
+ // no local professional task could require mana the actor lacks.
+ if(s.economy?.masteryCurve===2&&localTargets.some(([,t])=>t.profession?.uses&&t.profession.cost>a.mana&&!t.secret&&!t.opportunity)){
   const blocked=rankedGoals(s,actorId).find(g=>{
    const t=s.targets[g.targetId];
-   if(!['apprentice','qualify'].includes(g.intent)||t?.location!==a.location||t.profession?.kind!==g.intent||t.secret||t.opportunity||g.inputs||planAction(s,{actorId,targetId:g.targetId,intent:g.intent},principal).reason!=='resource')return false;
-   // Confirm the actual lesson could proceed with ordinary recovered mana.
+   if(!['work','apprentice','qualify'].includes(g.intent)||t?.location!==a.location||t.profession?.kind!==g.intent||t.secret||t.opportunity||g.inputs||planAction(s,{actorId,targetId:g.targetId,intent:g.intent},principal).reason!=='resource')return false;
+   // Confirm the actual task could proceed with ordinary recovered mana.
    const funded={...s,actors:{...s.actors,[actorId]:{...a,mana:Math.max(100,a.mana)}}};
    return !planAction(funded,{actorId,targetId:g.targetId,intent:g.intent},principal).reason;
   });

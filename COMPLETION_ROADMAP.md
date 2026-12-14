@@ -6,6 +6,10 @@ On `development/independent-spirit-evolution`, natural non-artifact spirit metam
 
 On steep Arcane and Runic laws, known incomplete manuals motivate ordinary paid comprehension of their missing accessible principles or glyphs. Contextual preparation uses the existing native action at four effort and 120 seconds; local authored study retains precedence. An actually blocked known lesson or manual practice can motivate existing mana recovery or Arcane stability repair. Unknown manuals, inaccessible components, private/adapted patterns, material inscription and spell/pattern proofs are not granted. Focused tests requested. No new progression owner, automatic transfer or campaign change.
 
+## 14 December — independently funded professional duties
+
+The existing steep professional recovery choice also covers an actually chosen, otherwise feasible paid local shift. Recovery grants no wages, mastery, standing, credential or use of the work target; the ordinary work owner resolves those after real recovery. Avoid ranking goals for this dependency when no local unrestricted professional task could be underfunded. Tests extend the independent scholar's paid apprenticeship to a separate qualified shift and reject untrained work without recovery. No new career or recovery owner.
+
 ## 14 December — independently funded professional study
 
 A motivated NPC with an already chosen, otherwise feasible local apprenticeship or examination on the steep professional law can recover shared mana through existing learned Arcane circulation or ordinary rest. Recovery does not complete the original goal, grant skill or admission, or evade funds, affiliation, knowledge and qualification restrictions. No new career scheduler or resource owner. Focused paid independent student regression requested.

@@ -268,10 +268,25 @@ test('an independently chosen professional lesson may motivate paid mana recover
  const base=createStartingWorld({campaignId:'independent-professional-study',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  const id='independent-scholar',location='asteria-capital',lesson='asteria-public-preparation',rest='mana-rest-'+location;
  const actor={controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman('Independent scholar'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[{id:'chosen-study',targetId:lesson,intent:'apprentice',motive:'growth',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open'}};
- const registration=resolve(base,{requestId:'register-professional-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},accounts:[id]}},'gm');
+ const {skill:ignored,...publicCourse}=base.targets[lesson].profession;
+ const work='independent-archive-shift',shift={location,progress:0,profession:{...publicCourse,kind:'work',requiresSkills:['research'],minimumMastery:{research:10},uses:2,wage:2,cp:1}};
+ const registration=resolve(base,{requestId:'register-professional-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},accounts:[id],targets:{[work]:shift}}},'gm');
  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));const s=registration.state;validate(s);
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
  const rested=turn(s,'fund-professional-study');assert.equal(rested.result.npcAction.targetId,rest);assert.ok(rested.state.actors[id].mana>0);assert.equal(rested.state.actors[id].career,undefined);assert.equal(rested.state.time-s.time,s.targets[rest].healthCare.seconds);
  const studied=turn(rested.state,'perform-professional-study');assert.equal(studied.result.npcAction.targetId,lesson);assert.ok(studied.state.actors[id].career.scholarship.skills.includes('research'));assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);
  assert.equal(studied.state.targets[lesson].profession.uses,s.targets[lesson].profession.uses-1);assert.equal(studied.state.organisations['asteria-academy'].members[id],undefined);assert.deepEqual(studied.state.actors[id].career.scholarship.qualifications,[]);assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
+ // The same actor can choose paid work after acquiring the actual skill.
+ // A depleted untrained applicant cannot rest their way into a credential.
+ const duty={id:'chosen-shift',targetId:work,intent:'work',motive:'duty',priority:100,repeat:false,done:false};
+ const untrained=structuredClone(s);untrained.actors[id].agency.goals=[duty];validate(untrained);
+ const blocked={requestId:'untrained-shift',campaignId:untrained.campaignId,expectedRevision:untrained.revision,rulesVersion:untrained.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+ assert.equal(resolve(untrained,blocked,'world').result.reason,'no-feasible-goal');
+ const tired=structuredClone(studied.state);tired.actors[id].mana=0;tired.actors[id].agency.goals=[duty];validate(tired);
+ const ready=turn(tired,'fund-professional-shift');assert.equal(ready.result.npcAction.targetId,rest);
+ assert.deepEqual(ready.state.economy.balances,tired.economy.balances);assert.deepEqual(ready.state.targets[work],tired.targets[work]);
+ assert.deepEqual(ready.state.actors[id].career,tired.actors[id].career);assert.equal(ready.state.actors[id].agency.goals[0].done,false);
+ const paid=turn(ready.state,'perform-professional-shift');assert.equal(paid.result.npcAction.targetId,work);assert.equal(paid.result.occupation.coinDelta,2);
+ assert.equal(paid.state.economy.balances[id],ready.state.economy.balances[id]+2);assert.equal(paid.state.economy.balances['asteria-academy'],ready.state.economy.balances['asteria-academy']-2);
+ assert.equal(paid.state.targets[work].profession.uses,ready.state.targets[work].profession.uses-1);assert.ok(paid.state.actors[id].mana<ready.state.actors[id].mana);assert.deepEqual(resolve(paid.state,paid.q,'world').result,paid.result);
 });
