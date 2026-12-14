@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {historicalSoul,prepareSoul,soulStudyThroughput} from './soul.mjs';
+import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial} from './martial.mjs';
 import {arcaneStudyThroughput} from './arcane.mjs';
@@ -64,7 +64,7 @@ test('Soul refinement continues beyond Stage VIII with the existing paid study a
  s.actors.a.attribute=100;s.souls.a=historicalSoul(s,'a',{stage:8,su:20});
  const m=s.souls.a,l=s.soulLaws[m.law];assert.equal(m.refinement,l.refinement);assert.ok(soulStudyRequired(l,m,'refinement')>l.refinement);validate(s);
  const study=s.targets['elaris-soul-study-refinement'],plan=prepareSoul(s,{actorId:'a'},study);
- assert.ok(plan.gain>0);assert.equal(soulStudyThroughput(s,l,m,'refinement'),8);assert.equal(soulStudyThroughput(s,{...l,refinementRequirements:undefined},m,'refinement'),1);assert.equal(plan.sustainedRemaining,l.refinementRequirements[1]-l.refinement);
+ assert.ok(plan.gain>0);assert.equal(soulStudyThroughput(s,l,m,'refinement'),8/7);assert.equal(soulStudyThroughput(s,{...l,refinementRequirements:undefined},m,'refinement'),1);assert.equal(plan.sustainedRemaining,l.refinementRequirements[1]-l.refinement);
  const q={requestId:'new-refinement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-soul',targetId:'elaris-soul-study-refinement'},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.ok(o.state.souls.a.refinement>l.refinement);validate(o.state);
 });
@@ -97,4 +97,38 @@ test('advanced throughput retains native differences and challenging work does n
  const routine=advanceMastery(y,['forging'],20,a,d,s,{seconds:3600,success:true}).forging;
  assert.ok(advanced.experience.earned>routine.experience.earned*10);
  assert.equal(advanced.after,80);assert.equal(routine.after,80);
+});
+
+
+test('each cumulative Soul transformation needs greater marginal refinement at fixed aptitude and effort',()=>{
+ const s=prepareStartingWorld({campaignId:'soul-marginal',foundation:'authored'}).state,l=s.soulLaws['foundation-soul'];
+ for(const base of [1,4,24,128,1280]){
+  let previous=0,priorNeed=0;
+  for(const [i,need] of l.refinementRequirements.entries()){
+   const m={proofs:Array(7+i).fill('attained')},gain=Math.floor(base*soulStudyThroughput(s,l,m,'refinement'));
+   const sessions=(need-priorNeed)/gain;
+   assert.ok(sessions>previous,JSON.stringify({stage:8+i,base,gain,sessions,previous}));
+   assert.ok(Number.isSafeInteger(gain)&&gain>=base);
+   previous=sessions;priorNeed=need;
+  }
+ }
+ const m={proofs:Array(12).fill('attained')};
+ assert.equal(soulStudyThroughput(s,l,m,'resonance'),1);
+ assert.equal(soulStudyThroughput(s,{...l,refinementRequirements:undefined},m,'refinement'),1);
+});
+test('paid Soul refinement and applied insight share integral earned throughput across the first cumulative transition',()=>{
+ const base=createStartingWorld({campaignId:'soul-transition',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'}});
+ base.actors.a.attribute=100;
+ const prepare=stage=>{const s=structuredClone(base);s.souls.a=historicalSoul(s,'a',{stage,su:20});validate(s);return s;};
+ const early=prepare(7),late=prepare(8),target='elaris-soul-study-refinement',q={actorId:'a'};
+ const a=prepareSoul(early,q,early.targets[target]),b=prepareSoul(late,q,late.targets[target]);
+ assert.ok(a.gain>0);assert.equal(b.gain,Math.floor(a.gain*8/7));assert.ok(b.sustainedRemaining/b.gain>a.sustainedRemaining/a.gain);
+ const trial={context:{actorId:'a',uses:1},soulAccess:{law:late.souls.a.law},soulInsight:{study:'refinement',intensity:4}};
+ const insight=prepareAppliedSoulInsight(late,{...q,intent:'attempt'},trial);assert.equal(insight.gain,b.gain);assert.ok(Number.isSafeInteger(insight.gain));
+ const request={...q,requestId:'soul-marginal-paid',campaignId:late.campaignId,expectedRevision:late.revision,rulesVersion:late.rulesVersion,intent:'cultivate-soul',targetId:target};
+ const o=resolve(late,request,'player');assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);
+ assert.equal(o.state.souls.a.refinement,late.souls.a.refinement+b.gain);
+ assert.equal(o.state.souls.a.su,late.souls.a.su-1);
+ assert.deepEqual(o.state.souls.a.proofs,late.souls.a.proofs);validate(o.state);
+ assert.deepEqual(resolve(o.state,request,'player').result,o.result);
 });
