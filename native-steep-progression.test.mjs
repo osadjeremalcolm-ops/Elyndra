@@ -90,6 +90,31 @@ test('deepening an existing meridian remains a paid action and the next layer ca
  assert.equal(prepareMartial(o.state,{actorId:'a'},t).reason,undefined);validate(o.state);
  assert.deepEqual(resolve(o.state,q,'player').result,o.result);
 });
+test('an independent Martial cultivator funds an earned chamber breakthrough without receiving free depth or anatomy',()=>{
+ const base=createStartingWorld({campaignId:'independent-martial-chamber',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ const id='independent-martial-student',location='elaris-academy';
+ const actor={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman('Independent martial student'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ const registered=resolve(base,{requestId:'register-martial-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},martialEnroll:{[id]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}}}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let s=registered.state;
+ Object.assign(s.martial[id],historicalMC01(s,id,{realm:9,vital:0}));
+ const m=s.martial[id],l=s.martialLaws[m.law],chamber={location,progress:0,martial:{law:m.law,kind:'form-chamber',subject:'lower',seconds:30,dc:8,cost:0,vitalCost:l.mc01.chambers.lower.cost}};
+ assert.equal(prepareMartial(s,{actorId:id},chamber).reason,'martial-capability');
+ for(const k of m.open.filter(k=>meridians.includes(k)).slice(0,56))m.depth.refined[k]=meridianPracticeCap(l,m,k);
+ assert.equal(prepareMartial(s,{actorId:id},chamber).reason,'vital-force');validate(s);
+ assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t.martial?.kind==='form-chamber'&&t.martial.subject==='lower'));
+ const originalDepth=structuredClone(m.depth),originalOpen=[...m.open],originalProofs=[...m.proofs],player=structuredClone(s.martial.a);
+ const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ for(let j=0;s.martial[id].vital<chamber.martial.vitalCost&&j<20;j++){
+  const before=s.martial[id].vital,o=turn(s,'martial-funding-'+j),target=o.state.targets[o.result.npcAction.targetId];assert.equal(target.martial.kind,'circulate');
+  assert.ok(o.state.martial[id].vital>before);assert.equal(o.state.time-s.time,target.martial.seconds);
+  assert.deepEqual(o.state.martial[id].mc01.chambers,[]);assert.deepEqual(o.state.martial[id].depth,originalDepth);assert.deepEqual(o.state.martial[id].open,originalOpen);s=o.state;
+ }
+ assert.ok(s.martial[id].vital>=chamber.martial.vitalCost);
+ const o=turn(s,'earn-martial-chamber'),target=o.state.targets[o.result.npcAction.targetId];assert.equal(target.martial.kind,'form-chamber');assert.equal(target.martial.subject,'lower');
+ assert.deepEqual(o.state.martial[id].mc01.chambers,['lower']);assert.equal(o.state.martial[id].vital,s.martial[id].vital-chamber.martial.vitalCost);
+ assert.equal(o.state.time-s.time,target.martial.seconds);assert.deepEqual(o.state.martial[id].depth,originalDepth);assert.deepEqual(o.state.martial[id].open,originalOpen);assert.deepEqual(o.state.martial[id].proofs,originalProofs);
+ assert.deepEqual(o.state.martial.a,player);assert.deepEqual(resolve(o.state,o.q,'world').result,o.result);
+});
 test('advanced throughput retains native differences and challenging work does not bypass mastery',()=>{
  const state={embodiedAscension:true,runic:{a:{order:12}}},arcane={masteryGrowth:1.75,refinementLaw:{version:1}},runic={masteryGrowth:1.82};
  assert.equal(arcaneStudyThroughput(state,arcane,{circle:0,open:['core']}),1);
