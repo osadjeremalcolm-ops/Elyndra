@@ -1580,3 +1580,29 @@ test('congenital resonance network creates an early personal lattice and indepen
  const turn=q(npc,'a','npc-turn'),raised=resolve(npc,turn,'world');assert.equal(raised.result.status,'committed',JSON.stringify(raised.result));assert.equal(raised.result.runicCultivation?.kind,'raise-personal-lattice',JSON.stringify(raised.result));assert.equal(raised.state.runicArtifacts[root].charge,1);assert.equal(raised.state.targets['early-duty'].context.uses,1);assert.deepEqual(resolve(raised.state,turn,'world'),raised);npc=raised.state;
  const use=q(npc,'a','npc-turn'),served=resolve(npc,use,'world');assert.equal(served.result.status,'committed',JSON.stringify(served.result));assert.equal(served.result.npcAction.targetId,'early-duty');assert.equal(served.result.runeUse.latticeSupply.site,reserve);assert.equal(served.state.targets['early-duty'].context.uses,0);assert.equal(served.state.runic.a.order,5);assert.deepEqual(resolve(served.state,use,'world'),served);validate(served.state);
 });
+
+test('an independent depleted Runic artisan funds an earned Order without repeating or inventing inscription proof',()=>{
+ let s=liveRunicSetup({talent:'SS',focus:'glyph-comprehension'});
+ s.runicLaws.ra.masteryGrowth=1.82;
+ s=step(mastered(s,1),'inscribe-1');s=step(s,'use-1','attempt');
+ const rest=gm(s,{targets:{'order-preparation-rest':{location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}}}});
+ assert.equal(rest.result.status,'committed',JSON.stringify(rest.result));s=rest.state;
+ // The proven inscription was earned through actual actions. No existing
+ // authored goal or completed receipt refers to the unused Order target.
+ delete s.targets['order-1'];s.actors.a.controller='world';s.actors.a.mana=0;
+ s.actors.a.agency={personality:{ambition:100,diligence:100,caution:10,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ validate(s);const before=structuredClone(s.runic.a),artifacts=structuredClone(s.runicArtifacts),stock=structuredClone(s.goods.stocks.a);
+ const request={...q(s,'a','npc-turn'),requestId:'fund-earned-runic-order'},funded=resolve(s,request,'world');
+ assert.equal(funded.result.status,'committed',JSON.stringify(funded.result));assert.equal(funded.result.npcAction.targetId,'order-preparation-rest');
+ assert.equal(funded.state.actors.a.mana,25);assert.equal(funded.state.time-s.time,1800);
+ assert.deepEqual(funded.state.runic.a,before);assert.deepEqual(funded.state.runicArtifacts,artifacts);assert.deepEqual(funded.state.goods.stocks.a,stock);validate(funded.state);
+ const next={...q(funded.state,'a','npc-turn'),requestId:'earn-funded-runic-order'},advanced=resolve(funded.state,next,'world');
+ assert.equal(advanced.result.status,'committed',JSON.stringify(advanced.result));assert.equal(advanced.result.success,true);
+ const t=advanced.state.targets[advanced.result.npcAction.targetId];assert.equal(t.runic.kind,'advance-order');assert.equal(t.runic.subject,1);
+ assert.equal(advanced.state.runic.a.order,1);assert.equal(advanced.state.actors.a.mana,25-s.runicLaws.ra.orderCost);
+ assert.deepEqual(advanced.state.runic.a.study,before.study);assert.deepEqual(advanced.state.runic.a.patterns,before.patterns);
+ assert.deepEqual(advanced.state.runicArtifacts,artifacts);assert.deepEqual(advanced.state.goods.stocks.a,stock);validate(advanced.state);
+ assert.deepEqual(resolve(advanced.state,next,'world').result,advanced.result);
+ const noProof=structuredClone(s);noProof.runicArtifacts['site-1'].proven=false;
+ const rejected=resolve(noProof,{...request,requestId:'unearned-order'},'world');assert.notEqual(rejected.result.npcAction?.targetId,'order-preparation-rest');
+});
