@@ -4,6 +4,7 @@ import {mortalBody,naturalCapabilities} from './species.mjs';
 import {validateLiving} from './living-actor.mjs';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view} from './engine.mjs';
+import {validateProfessions} from './professions.mjs';
 import {partyAgreements,partyCanSupport,beastCompanionTruce} from './adventurer-contracts.mjs';
 import {prepareInstinct} from './wildlife-instincts.mjs';
 import {expeditionCoverTargets,prepareGroup} from './combat-team.mjs';
@@ -146,6 +147,13 @@ test('a familiar wild creature may accept local companionship without control, m
 
 test('ordinary handling earns familiarity and coaching offers an independent biological proof rather than granting evolution',()=>{
  let s=createStartingWorld({campaignId:'beast-training',playerName:'Mira',region:'valedorn'}),b='wildlife-valedorn',scope='wild-valedorn';
+ // A gathering subset is rebuilt for each validation. It must never turn
+ // distant or wrong-species sources into valid training materials.
+ validateProfessions(s);
+ const distant=structuredClone(s);distant.targets['wild-valedorn-forage'].location='elaris-capital';assert.throws(()=>validateProfessions(distant),/invalid beast conditioning material/);
+ const wrongPrey=structuredClone(s);wrongPrey.targets['wild-asteria-provision'].goods.harvest.species='species-fen-reed';delete wrongPrey.targets['wild-asteria-approach'];assert.throws(()=>validateProfessions(wrongPrey),/invalid beast provision/);
+ const nongather=structuredClone(s);nongather.targets['wild-valedorn-forage'].goods.kind='buy';assert.throws(()=>validateProfessions(nongather),/invalid beast conditioning material/);
+ validateProfessions(s);
  const handling=scope+'-handling',greeting='greet-'+b;
  const req=(actorId,intent,targetId,inputs)=>({requestId:'training-'+s.revision+'-'+intent,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,intent,targetId,...(inputs?{inputs}:{})});
  const act=(intent,targetId,inputs)=>{const q=req('a',intent,targetId,inputs),out=resolve(s,q,'player');if(out.result.status==='committed')s=out.state;return out.result;};
