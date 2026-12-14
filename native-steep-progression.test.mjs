@@ -80,6 +80,9 @@ test('Soul refinement continues beyond Stage VIII with the existing paid study a
  s.actors.a.attribute=100;s.souls.a=historicalSoul(s,'a',{stage:8,su:20});
  const m=s.souls.a,l=s.soulLaws[m.law];assert.equal(m.refinement,l.refinement);assert.ok(soulStudyRequired(l,m,'refinement')>l.refinement);validate(s);
  const study=s.targets['elaris-soul-study-refinement'],plan=prepareSoul(s,{actorId:'a'},study);
+ const brief=prepareSoul(s,{actorId:'a'},{...study,soul:{...study.soul,seconds:study.soul.effort}});
+ assert.equal(brief.reason,undefined);assert.equal(brief.action.seconds,30*study.soul.effort);assert.equal(brief.gain,plan.gain);assert.equal(brief.p.su,plan.p.su);
+ assert.equal(plan.action.seconds,Math.max(study.soul.seconds,30*study.soul.effort));
  assert.ok(plan.gain>0);assert.equal(soulStudyThroughput(s,l,m,'refinement'),8/7);assert.equal(soulStudyThroughput(s,{...l,refinementRequirements:undefined},m,'refinement'),1);assert.equal(plan.sustainedRemaining,l.refinementRequirements[1]-l.refinement);
  const q={requestId:'new-refinement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-soul',targetId:'elaris-soul-study-refinement'},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.ok(o.state.souls.a.refinement>l.refinement);validate(o.state);
@@ -402,11 +405,11 @@ test('independent spatial, Genesis and Covenant students recover and study remot
   const studied=turn(funded.state,id,'study-'+key),next=studied.state[key][id];
   assert.ok(next.study[subject]>0,JSON.stringify(studied.result));assert.equal(next[reserve],funded.state[key][id][reserve]-1);
   assert.equal(studied.state.time-funded.state.time,120);assert.deepEqual(next.proofs,m.proofs);assert.deepEqual(next.open,m.open);
-  if(key==='covenant'){
-   const t=studied.state.targets[studied.result.npcAction.targetId],p=prepareCovenant(funded.state,{actorId:id},t),short=prepareCovenant(funded.state,{actorId:id},{...t,covenant:{...t.covenant,seconds:1}});
-   assert.equal(short.reason,undefined);assert.equal(short.action.seconds,30*t.covenant.effort);assert.equal(short.studyGain,p.studyGain);assert.equal(short.cru,p.cru);
-   assert.equal(studied.state.time-funded.state.time,p.action.seconds);
-  }
+  // Even the shortest valid authored exercise pays its native effort.
+  const prepare={dimensional:prepareDimensional,transmutation:prepareTransmutation,covenant:prepareCovenant}[key],t=studied.state.targets[studied.result.npcAction.targetId],d=t[key],p=prepare(funded.state,{actorId:id},t),short=prepare(funded.state,{actorId:id},{...t,[key]:{...d,seconds:d.effort}});
+  assert.equal(short.reason,undefined);assert.equal(short.action.seconds,30*d.effort);
+  assert.equal(short.studyGain??short.gain,p.studyGain??p.gain);assert.equal(short[reserve],p[reserve]);
+  assert.equal(studied.state.time-funded.state.time,p.action.seconds);
   assert.deepEqual(studied.state.actors[id].knowledge,known);assert.deepEqual(studied.state.covenantPacts,pacts);
   assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
   s=studied.state;
@@ -458,7 +461,7 @@ test('independent Firmament alignment uses a real known local source and does no
  assert.equal(first.result.godhood.kind,'draw-essence');assert.equal(first.state.divineFirmaments[id].deu,100);assert.equal(first.state.divineEssenceSources[source].remaining,0);assert.equal(first.state.divineEssenceSources[unknown].remaining,100);
  const second=turn(first.state,'align-independent'),m=second.state.divineFirmaments[id],prior=first.state.divineFirmaments[id];
  assert.equal(second.result.godhood.kind,'refine-firmament');assert.ok(m.alignment[1]>0);assert.equal(m.deu,prior.deu-4);assert.equal(second.state.time-first.state.time,120);
- const t=second.state.targets[second.result.npcAction.targetId],p=prepareGodhood(first.state,{actorId:id},t),short=prepareGodhood(first.state,{actorId:id},{...t,godhood:{...t.godhood,seconds:1}});
+ const t=second.state.targets[second.result.npcAction.targetId],p=prepareGodhood(first.state,{actorId:id},t),short=prepareGodhood(first.state,{actorId:id},{...t,godhood:{...t.godhood,seconds:t.godhood.amount}});
  assert.equal(short.reason,undefined);assert.equal(short.action.seconds,30*t.godhood.amount);assert.equal(short.gain,p.gain);assert.equal(short.deu,p.deu);
  assert.deepEqual(m.proofs,prior.proofs);assert.deepEqual(m.open,prior.open);assert.deepEqual(second.state.divinities,s.divinities);assert.deepEqual(second.state.divineDomains,s.divineDomains);
  assert.deepEqual(second.state.divineEssenceSources,first.state.divineEssenceSources);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);
