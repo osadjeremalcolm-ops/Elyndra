@@ -1,5 +1,5 @@
 import {apexAuthority} from './soul-apex.mjs';
-import {soulCombatCondition} from './soul.mjs';
+import {soulCombatCondition} from './soul-refinement.mjs';
 // SC-01 candidate manifestations: local presences share one actor, resource pool and clock.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
