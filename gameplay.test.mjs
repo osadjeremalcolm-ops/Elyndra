@@ -291,6 +291,15 @@ test('portable native anatomy preserves personal resources and capability gates 
   const count=consolidated.state.history[sustained.requestId].result.sustained.sessions;assert.ok(count>1);let ordinary=s;
   for(let i=0;i<count;i++){const r=resolve(ordinary,{...request('sustainedStudy'),requestId:'ordinary-'+i,expectedRevision:ordinary.revision},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));ordinary=r.state;}
   assert.deepEqual(consolidated.state[key],ordinary[key]);assert.deepEqual(consolidated.state.actors,ordinary.actors);assert.deepEqual(consolidated.state.targets,ordinary.targets);assert.equal(consolidated.state.rng,ordinary.rng);assert.equal(consolidated.state.time,ordinary.time);assert.deepEqual(consolidated.state[key].a.proofs,s[key].a.proofs);validate(consolidated.state);
+  // The chronicle and the individual window must show actual owner
+  // deltas, not sessions counted as progress or an absolute reserve.
+  const subject=s.targets.sustainedStudy[key].subject,delta=(consolidated.state[key].a.study[subject]??0)-(s[key].a.study[subject]??0);
+  const title={dimensional:'Dimensional',transmutation:'Genesis',covenant:'Covenant'}[key],resourceLabel={dimensional:'Spatial resonance units',transmutation:'Genesis charge units',covenant:'Covenant resonance units'}[key];
+  const receipt=consolidated.state.history[sustained.requestId].result[key];
+  assert.equal(receipt.subject,subject);assert.equal(receipt.studyDelta,delta);assert.ok(delta>0);
+  assert.equal(consolidated.result.activity.totals.rows.find(x=>x.label===title+' · '+subject+' study').value,'+'+delta);
+  assert.equal(consolidated.result.activity.totals.rows.find(x=>x.label===resourceLabel).value,String(consolidated.state[key].a[resource]-s[key].a[resource]));
+  const window=consolidated.result.action.windows.find(x=>x.kind===key);assert.ok(window.rows.some(x=>x.label==='Study'&&x.value==='+'+delta));assert.ok(window.rows.some(x=>x.label==='Subject'));
   assert.deepEqual(lockedGameplayOperation(consolidated.state,sustained,'player',opts),consolidated);
   const poor=structuredClone(s);poor[key].a[resource]=2;const bounded=lockedGameplayOperation(poor,sustained,'player',opts);assert.equal(bounded.state[key].a[resource],0);assert.equal(bounded.state.history[sustained.requestId].result.sustained.sessions,2);
   const before=JSON.stringify(s),choices=nativeProgressionOptions(s,'a','player'),option=choices.find(x=>x.kind==='open-position'&&x.subject===first);

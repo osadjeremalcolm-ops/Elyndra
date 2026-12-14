@@ -358,7 +358,22 @@ function activityTotals(receipts,actorId){
   const gift=r.social?.support;if(gift?.dependent&&gift.from===actorId){add('Coins',-gift.amount);add('Child provision',gift.amount);}
   const m=r.cultivation;if(m){add('Martial · '+m.subject+' conditioning',m.trainingDelta);add('Martial · '+m.subject+' refinement',m.refinementDelta);add('Martial · '+m.subject+' practice',m.practiceDelta);add('Vital Force',m.vitalDelta);}
   const arcane=r.arcaneCultivation;if(arcane){add('Arcane · '+arcane.subject+' study',arcane.studyDelta);add('Arcane · '+arcane.subject+' practice',arcane.practiceDelta);}
+  // Each native owner records its own exact paid preparation. Keep
+  // subject-specific progress separate, and never add absolute reserves.
+  for(const [field,title] of [['soulCultivation','Soul'],['runicCultivation','Runic'],['dimensional','Dimensional'],['transmutation','Genesis'],['covenant','Covenant']]){
+   const x=r[field];if(!x?.subject)continue;
+   add(title+' · '+x.subject+' study',x.studyDelta);
+   add(title+' · '+x.subject+' practice',x.practiceDelta);
+  }
   add('Soul units',r.soulCultivation?.suDelta);add('Soul essence',r.soulCultivation?.essenceDelta);
+  add('Spatial resonance units',r.dimensional?.sruDelta);
+  add('Genesis charge units',r.transmutation?.gcuDelta);
+  add('Genesis metabolic reserve',r.transmutation?.metabolicDelta);
+  add('Covenant resonance units',r.covenant?.cruDelta);
+  add('Sacred charge',r.mysticism?.chargeDelta);
+  add('Mysticism · liturgy study',r.mysticism?.liturgyGain);
+  add('Divine essence',r.godhood?.deuGained);add('Divine essence',-(r.godhood?.deuSpent??0));
+  add('Godhood · firmament alignment',r.godhood?.alignmentGain);
  }
  return {successful,failed,rows:[...sums].filter(([,n])=>n!==0n).map(([label,n])=>({label,value:(n>0n?'+':'')+String(n)}))};
 }

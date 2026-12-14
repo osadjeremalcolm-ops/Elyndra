@@ -339,6 +339,9 @@ export function actionWindows(r){
  for(const [key,title] of [['cultivation','Martial cultivation'],['arcaneCultivation','Arcane cultivation'],['runicCultivation','Runic cultivation'],['soulCultivation','Soul cultivation'],['dimensional','Dimensional cultivation'],['transmutation','Transmutation'],['covenant','Covenant'],['mysticism','Mysticism'],['godhood','Divine Firmament'],['patronage','Divine patronage']]){
   const x=r[key];if(!rec(x))continue;
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));
+  if(x.subject&&(num(x.studyDelta)||num(x.practiceDelta)))changes.unshift(row('Subject',label(x.subject)));
+  if(key==='mysticism'&&num(x.liturgyGain)&&x.liturgyGain)changes.push(row('Liturgy study',signed(x.liturgyGain)));
+  if(key==='godhood'&&num(x.alignmentGain)&&x.alignmentGain)changes.push(row('Firmament alignment',signed(x.alignmentGain)));
   if(typeof x.kind==='string')changes.unshift(row('Action',label(x.kind)));
   if(key==='patronage'){
    if(x.dpSpent>0)changes.push(row('Divinity points spent',x.dpSpent,'DP'));
