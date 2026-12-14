@@ -258,6 +258,7 @@ export function localContextualChange(before,after,actorId,chosenTarget){
  const actor=before.actors[actorId],current=after.actors[actorId];
  if(actor.location!==current.location)return false;
  const known=new Set(actor.knowledge);
+ let available;
  for(const [id,t] of Object.entries(before.targets)){
   if(t.location!==actor.location||t.secret||id===chosenTarget)continue;
   const next=after.targets[id];
@@ -266,7 +267,14 @@ export function localContextualChange(before,after,actorId,chosenTarget){
    const k=t.travel.requiresCompletion;
    if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
   }
-  const c=t.context,o=t.opportunity;
+  const c=t.context,o=t.opportunity,dependency=c?.requiresCompletion;
+  // Independent work can unlock a disclosed personal task without opening a
+  // road. Reuse the ordinary local-action planner to avoid interrupting for
+  // private, expired, unaffordable or otherwise infeasible opportunities.
+  if(dependency&&dependency!==chosenTarget&&(!own(c,'actorId')||c.actorId===actorId)&&c.uses>0&&next.context?.uses>0&&c.requiresKnowledge.every(k=>known.has(k))&&(!o||o.intent==='attempt'&&known.has(o.knowledge)&&next.opportunity?.uses>0)&&before.targets[dependency]?.progress===0&&after.targets[dependency]?.progress>0){
+   available??=new Set(inspectLocalActions(after,actorId,current.controller).options.filter(x=>x.intent==='attempt').map(x=>x.targetId));
+   if(available.has(id))return true;
+  }
   if(c&&o?.intent==='attempt'&&!own(c,'actorId')&&known.has(o.knowledge)&&c.requiresKnowledge.every(k=>known.has(k))&&o.uses>0&&next.opportunity.uses===0)return true;
  }
  return false;
