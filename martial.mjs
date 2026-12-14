@@ -121,6 +121,19 @@ export function martialLinkedCandidates(s,a){
  }
  return out;
 }
+// The steep MC-01 law puts pressure on an actual completed anatomical
+// transition. The ordinary author may set a harder trial, never an easier
+// copy of the same milestone. Opening an individual pathway is unchanged.
+export function martialBreakthroughDifficulty(l,m,p){
+ if(!l.mc01?.refinementDepthPercent)return p.dc;
+ const rank=mcRealm(m);
+ if(p.kind==='prove'||p.kind==='awaken-vital')return Math.max(p.dc,8+Math.floor(rank/2));
+ if(!['prove-network','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex'].includes(p.kind)&&!(p.kind==='form-chamber'&&p.subject==='lower'))return p.dc;
+ // Opening, unified circulation, compression, embodiment and sovereign
+ // manifestations exert successively greater structural pressure.
+ const floor=rank<9?11:rank<13?14:rank<18?17:20;
+ return Math.max(p.dc,floor);
+}
 export function prepareMartial(s,q,t){
  const p=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==p.law)return {reason:'martial-law'};
  const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
@@ -170,7 +183,7 @@ export function prepareMartial(s,q,t){
  }
  const actual=p.kind==='raise-personal-blades'?{...p,vitalCost:bladeProfile(m.depth.techniques[p.subject],s.martialTechniques[p.subject]).cost}:p;
  if(m.vital<actual.vitalCost)return {reason:'vital-force'};
- return {p:actual,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};
+ return {p:actual,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:martialBreakthroughDifficulty(l,m,p)}};
 }
 export function applyMartial(s,q,{p,gain,transfer,opened,memory,intensiveCultivation,cultivationProtection},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;
