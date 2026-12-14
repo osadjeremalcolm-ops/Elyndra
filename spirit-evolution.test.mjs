@@ -105,7 +105,7 @@ test('earned spirit senses discover a real local environmental fact with paid re
 });
 
 test('an independent spirit can voluntarily clear a disclosed route without moving travellers or granting unknown access',()=>{
- const individual=structuredClone(lineage);individual.forms.storm.work={name:'Gale clearance',cru:2,strain:1,seconds:8};let s=fixture([],individual);
+ const individual=structuredClone(lineage);individual.forms.storm.work={name:'Gale clearance',cru:2,strain:1,seconds:8};individual.forms.storm.resistance.environment=40;let s=fixture([],individual);
  const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
  const loc=register({entities:{yard:{kind:'site',name:'Yard',summary:'Local practice ground',links:[]},archive:{kind:'site',name:'Archive',summary:'Beyond the blocked track',links:[]}},facts:{'fact-road':{entityId:'archive',text:'A fallen branch blocks the track to the archive.',kind:'fact',discovery:'narrative'}}},'route-site');
  assert.equal(loc.result.status,'committed',JSON.stringify(loc.result));s=loc.state;
@@ -128,4 +128,13 @@ test('an independent spirit can voluntarily clear a disclosed route without movi
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'clear-road');assert.equal(r.result.covenant.kind,'spirit-work');assert.equal(r.result.commitment.kind,'fulfilled');assert.equal(r.state.covenant.lion.cru,before-2);assert.equal(r.state.time,clock+8);assert.equal(r.state.targets['clear-road'].progress,1);assert.equal(r.state.targets['clear-road'].context.uses,0);assert.equal(r.state.actors.a.location,'yard');assert.equal(r.state.actors.lion.location,'yard');assert.deepEqual(resolveCurrent(r.state,q,'world').result,r.result);validate(r.state);
  const unknown=structuredClone(r.state);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-road');assert.equal(move(unknown,'unknown-road').result.reason,'route-unknown');
  const travelled=move(r.state,'cross-cleared-road');assert.equal(travelled.result.status,'committed',JSON.stringify(travelled.result));assert.equal(travelled.state.actors.a.location,'archive');assert.equal(travelled.state.actors.lion.location,'yard');assert.equal(travelled.state.covenant.lion.cru,r.state.covenant.lion.cru);assert.equal(Object.keys(travelled.state.covenantPacts??{}).length,0);validate(travelled.state);
+ // A separate disposable exposed leg: an attained spirit resists the
+ // residual exposure without granting the companion its innate protection.
+ s=r.state;const exposed=register({items:{'trail-ration-test':{name:'Trail ration',kind:'food'}},stocks:{a:{'trail-ration-test':1},lion:{'trail-ration-test':1}},targets:{'exposed-road':{location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',journey:{supplies:{'trail-ration-test':1},weather:[{from:0,until:99999999,condition:'Storm',visibility:'poor',durationPercent:100,extraExposure:20,closed:false}]}}}}},'exposed-leg');
+ assert.equal(exposed.result.status,'committed',JSON.stringify(exposed.result));s=exposed.state;
+ const mortal=resolveCurrent(s,{...request(s,'exposed-road','mortal-exposure','a'),intent:'move'},'player');
+ assert.equal(mortal.result.status,'committed',JSON.stringify(mortal.result));assert.equal(mortal.result.movement.journey.health.hpDelta,-20);assert.equal(mortal.result.movement.journey.spiritProtection,undefined);
+ s.actors.lion.agency.goals.push({id:'cross-exposure',targetId:'exposed-road',intent:'move',motive:'duty',priority:100,repeat:false,done:false});validate(s);
+ const crossing={...request(s,'lion','spirit-exposure'),intent:'npc-turn'},out=resolveCurrent(s,crossing,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'exposed-road');assert.equal(out.result.movement.journey.health.hpDelta,-12);assert.equal(out.result.movement.journey.spiritProtection.absorbed,8);assert.equal(out.state.actors.a.location,'yard');assert.equal(out.state.actors.lion.location,'archive');assert.equal(out.state.goods.stocks.lion['trail-ration-test'],undefined);assert.equal(out.state.goods.stocks.a['trail-ration-test'],1);assert.deepEqual(resolveCurrent(out.state,crossing,'world').result,out.result);validate(out.state);
 });
