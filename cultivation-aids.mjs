@@ -269,7 +269,16 @@ export function prepareCultivationAid(s,q,t,plans){
   // A specifically resonant treasure contains a finite insight, not a
   // universal learning multiplier. It adds bounded native preparation.
   if(support.value<120)return {reason:'cultivation-aid'};
-  const base=plan[field],gain=Number([BigInt(remaining),BigInt(base)+BigInt(support.value)*10n].reduce((a,b)=>a<b?a:b));
+  const base=plan[field],material=s.goods.items[support.item].material;
+  const steep=key==='martial'?!!l.mc01?.refinementDepthPercent:key==='soul'?!!l.refinementRequirements:['arcane','runic'].includes(key)?!!l.masteryGrowth:key==='dimensional'?l.studyRequirements?.orientation>=43200:key==='transmutation'?l.studyRequirements?.vital>=57600:key==='covenant'?l.studyRequirements?.communication>=28800:key==='mysticism'?l.liturgyRequirements?.[0]>=3600:l.alignmentRequirements?.[0]>=4800;
+  // A genuinely source-backed heavenly insight reveals a finite portion
+  // of the exact matched native competency. Its relevance survives very
+  // large advanced benchmarks, without a universal transferable currency.
+  // Ordinary trophies, medicines and old law snapshots keep flat insight.
+  const heavenly=steep&&support.kind==='material'&&material?.grade>=9&&material.rarity==='heavenly'&&material.source&&support.value>=600;
+  const flat=BigInt(support.value)*10n,relative=heavenly?BigInt(remaining)*BigInt(Math.min(1000,support.value))/10000n:0n;
+  const insight=relative>flat?relative:flat;
+  const gain=Number([BigInt(remaining),BigInt(base)+insight].reduce((a,b)=>a<b?a:b));
   if(gain<=base)return {reason:'cultivation-aid'};
   plan[field]=gain;delete plan.sustainedRemaining;
   const {factor,...paid}=support;
