@@ -3,8 +3,7 @@
 // existing typed active protections, never to cultivation trials or training.
 import {mcRealm,martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 import {arcaneBodyScale,arcaneAscension} from './arcane-refinement.mjs';
-import {soulBodyScale,soulAscension} from './soul-refinement.mjs';
-import {soulCombatCondition} from './soul.mjs';
+import {soulBodyScale,soulAscension,soulCombatCondition} from './soul-refinement.mjs';
 import {dimensionalBodyScale,dimensionalAscension} from './dimensional-refinement.mjs';
 import {runicBodyScale} from './runic-refinement.mjs';
 import {genesisBodyScale,genesisAscension} from './transmutation-refinement.mjs';
