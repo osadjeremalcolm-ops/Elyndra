@@ -22,6 +22,10 @@ export function validateMartialFeats(s){for(const t of Object.values(s.targets))
 // expressed inherited learning. This is not a damage or HP multiplier.
 export function martialPreparationLearning(l,base,inherited=0){
  const n=base+inherited;
+ // The steep candidate retains enormous differences in natural capability,
+ // but squaring SS aptitude made the entire conventional anatomy attainable
+ // in a few uninterrupted days. Real inherited multipliers remain separate.
+ if(l.mc01?.refinementDepthPercent)return n*Math.max(1,Math.ceil(Math.sqrt(base)));
  return l.benchmarks.flesh>=14400?n*Math.max(1,base):n;
 }
 export function prepareMartialFeat(s,q,t,g,inheritedLearning=0,inheritanceFactor=1){const f=t.martialFeat;if(!f)return null;const m=s.martial?.[q.actorId],l=s.martialLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||m?.law!==f.law||!l?.refinementLaw||m.proofs.includes(f.tissue)||m.training[f.tissue]>=l.benchmarks[f.tissue])return {reason:'martial-capability'};return {tissue:f.tissue,gain:Math.min(l.benchmarks[f.tissue]-m.training[f.tissue],f.intensity*martialPreparationLearning(l,profile(g??baseGrade(s,q.actorId))[3],inheritedLearning)*inheritanceFactor)};}
