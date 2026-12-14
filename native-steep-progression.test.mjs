@@ -219,7 +219,10 @@ test('independent Soul cultivators fund and practise all three required competen
 
 test('early independent Soul and Arcane breakthroughs require earned evidence and paid recovery',()=>{
  const base=createStartingWorld({campaignId:'independent-early-breakthroughs',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
- const location='elaris-academy',soul='early-soul-student',arc='early-arcane-student',formula='early-circle-formula',fact='fact-early-circle-formula';
+ // A remote site with no authored equivalent exercises tests personal
+ // advancement, not permission to use a restricted academy curriculum.
+ const location='elaris-ruin',soul='early-soul-student',arc='early-arcane-student',formula='early-circle-formula',fact='fact-early-circle-formula';
+ assert.ok(!Object.values(base.targets).some(t=>t.location===location&&(t.soul?.kind==='perceive'||t.arcane?.kind==='advance-circle'&&t.arcane.subject===1)));
  const actor=(id,knowledge=[])=>({controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge,living:ordinaryHuman(id),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
  const inputs={actors:{[soul]:actor(soul),[arc]:actor(arc,[fact])},entities:{[formula]:{kind:'manual',name:'Circle foundation formula',summary:'A two-component formula.',links:[]}},facts:{[fact]:{entityId:formula,text:'Flame and lance formula',kind:'fact',discovery:'narrative'}},arcaneSpells:{[formula]:{law:'foundation-arcane',name:'Circle foundation flame',components:['flame','lance'],seconds:10,manual:fact}},soulEnroll:{[soul]:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}},arcaneEnroll:{[arc]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}};
  const reg=resolve(base,{requestId:'register-early-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
@@ -244,6 +247,35 @@ test('early independent Soul and Arcane breakthroughs require earned evidence an
   else{assert.equal(second.state.arcane[id].circle,1);assert.ok(second.state.actors[id].mana<first.state.actors[id].mana);assert.deepEqual(second.state.arcane[id].open,evidence.open);assert.deepEqual(second.state.arcane[id].spells,evidence.spells);}
   assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);assert.deepEqual(second.state.souls.a,player);s=second.state;
  }
+});
+
+
+test('a finite heavenly geode advances the exact steep Soul competency through paid discovery and consumption',()=>{
+ let s=createStartingWorld({campaignId:'heavenly-refinement-insight',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const location='ashglass-cavern',item='ashglass-soulheart-geode',deposit=item+'-deposit',studyId='test-heavenly-refinement';
+ s.actors.a.location=location;s.actors.a.attribute=100;s.actors.a.knowledge=[...new Set([...s.actors.a.knowledge,'fact-ashglass-warning'])];
+ s.souls.a=historicalSoul(s,'a',{stage:8,su:20});
+ const m=s.souls.a,l=s.soulLaws[m.law],originalOpen=[...m.open],originalProofs=[...m.proofs],prior=m.refinement;
+ const normal={location,progress:0,soul:{law:m.law,kind:'study-refinement',seconds:120,cost:0,dc:8,su:1,effort:4}};
+ s.targets[studyId]={...normal,cultivationAid:{kind:'material',item,insight:true}};
+ validate(s);assert.equal(s.goods.stocks[deposit][item],1);assert.equal(s.goods.stocks.a[item]??0,0);
+ const act=(state,intent,targetId,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId},o=resolve(state,q,'player');assert.equal(o.result.status,'committed',JSON.stringify({targetId,result:o.result}));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ const surveyed=act(s,'attempt','survey-'+item,'survey-heavenly-insight');assert.ok(surveyed.state.actors.a.knowledge.includes('fact-'+deposit));
+ const gathered=act(surveyed.state,'gather','gather-'+item,'gather-heavenly-insight');s=gathered.state;
+ assert.equal(s.goods.stocks[deposit][item]??0,0);assert.equal(s.goods.stocks.a[item],1);
+ const p=prepareSoul(s,{actorId:'a'},normal);assert.equal(p.reason,undefined);
+ const v=Math.floor(s.goods.items[item].material.properties['native-insight-refinement-soul']*s.goods.items[item].material.purity*s.goods.items[item].material.condition/10000);
+ const remaining=soulStudyRequired(l,s.souls.a,'refinement')-prior,expected=Math.floor(remaining*Math.min(1000,v)/10000);
+ assert.ok(expected>v*10);assert.ok(p.gain+expected<remaining);
+ const o=act(s,'cultivate-soul',studyId,'absorb-heavenly-insight');
+ assert.equal(o.result.cultivationAid.mode,'insight');assert.equal(o.result.cultivationAid.insightGain,expected);
+ assert.equal(o.state.souls.a.refinement,prior+p.gain+expected);assert.equal(o.state.souls.a.su,s.souls.a.su-1);
+ assert.equal(o.state.time-s.time,120);assert.equal(o.state.goods.stocks.a[item]??0,0);assert.equal(o.state.goods.stocks[deposit][item]??0,0);
+ assert.deepEqual(o.state.souls.a.open,originalOpen);assert.deepEqual(o.state.souls.a.proofs,originalProofs);
+ assert.equal(o.state.souls.a.essence,s.souls.a.essence);assert.equal(o.state.souls.a.perception,s.souls.a.perception);assert.equal(o.state.souls.a.resonance,s.souls.a.resonance);
+ assert.deepEqual(resolve(o.state,o.q,'player').result,o.result);
+ const repeated=resolve(o.state,{...o.q,requestId:'reuse-spent-geode',expectedRevision:o.state.revision},'player');assert.equal(repeated.result.reason,'cultivation-aid');
+ const exhausted=resolve(o.state,{...gathered.q,requestId:'gather-spent-deposit',expectedRevision:o.state.revision},'player');assert.equal(exhausted.result.status,'rejected');
 });
 
 
