@@ -11,6 +11,7 @@ import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.m
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
+import {martialPreparationLearning} from './martial-refinement.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
 import {prepareCombat,reactionPressure} from './combat.mjs';
@@ -94,6 +95,7 @@ test('deepening an existing meridian remains a paid action and the next layer ca
  m.depth.refined[k]=meridianPracticeCap(l,m,k)-1;validate(s);
  const q={requestId:'last-depth',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId:'mc-refine-'+k},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.equal(o.state.martial.a.depth.refined[k],meridianPracticeCap(l,m,k));assert.equal(o.state.martial.a.vital,m.vital-3);
+ assert.equal(o.state.time-s.time,120);
  assert.equal(view(o.state,'a','player').martial.realm.number,9);
  const ready=prepareMartial(o.state,{actorId:'a'},t);
  assert.equal(ready.reason,undefined);assert.equal(ready.action.dc,14);validate(o.state);
@@ -586,4 +588,33 @@ test('mature peer reaction comparison permits actual paid combat while large cap
  assert.ok(recovery>0&&recovery<=a.force);assert.ok(quiet>recovery);
  assert.ok(recovery<12*a.force-intrinsicDurability(hurt,'a').kinetic);
  ctx.diagnostic(JSON.stringify({reflexes:[a.reflexes,b.reflexes],oldDC:old.dc,newDC:plan.dc,hitDamage:result.result.combat.damage,stamina:s.actors.a.living.health.stamina-result.state.actors.a.living.health.stamina,tenSecondRecovery:recovery,quietTenSeconds:quiet}));
+});
+
+test('Martial internal preparation has consistent paid effort and coherent marginal workload across potential grades',ctx=>{
+ const s=createStartingWorld({campaignId:'martial-comparative-workload',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ const m=s.martial.a,l=s.martialLaws[m.law];Object.assign(m,historicalMC01(s,'a',{realm:9,vital:100}));
+ const k=m.open.find(x=>meridians.includes(x)),t=s.targets['mc-refine-'+k],fast={...t,martial:{...t.martial,seconds:1}};
+ const ordinary=prepareMartial(s,{actorId:'a'},t),compressed=prepareMartial(s,{actorId:'a'},fast);
+ assert.equal(ordinary.reason,undefined);assert.equal(compressed.reason,undefined);
+ assert.equal(compressed.action.seconds,120);assert.equal(compressed.gain,ordinary.gain);
+ assert.equal(compressed.p.vitalCost,ordinary.p.vitalCost);
+ const counts=[4,20,48,...l.mc01.foundationRefinementMinima,...l.mc01.refinementMinima];
+ const estimate=(base,steep)=>{let prior=0,previous=0,total=0;
+  for(const [i,count] of counts.entries()){
+   const need=meridians.map(k=>meridianRefinementBenchmark(l,k,i+7)).sort((a,b)=>a-b).slice(0,count).reduce((a,b)=>a+b,0);
+   const learn=steep?martialPreparationLearning(l,base):base*base;
+   const gain=steep?Math.floor(12*learn*(100+10*i)/100):12*Math.max(1,Math.floor(learn*(100+10*i)/100));
+   const hours=Math.ceil((need-prior)/gain)*(steep?120:30)/3600;
+   if(steep)assert.ok(hours>previous,JSON.stringify({base,i,hours,previous}));
+   previous=hours;prior=need;total+=hours;
+  }
+  return total;
+ };
+ assert.equal(martialPreparationLearning(l,1),1);
+ assert.equal(martialPreparationLearning(l,8),24);
+ assert.equal(martialPreparationLearning(l,32),192);
+ for(const base of [1,8,32]){const before=estimate(base,false),after=estimate(base,true);assert.ok(after>before);ctx.diagnostic(JSON.stringify({discipline:'Martial',baseAptitude:base,meridianOnlyBeforeHours:Math.round(before),meridianOnlyAfterHours:Math.round(after)}));}
+ assert.ok(estimate(32,true)<estimate(8,true)/5);
+ assert.ok(estimate(8,true)<estimate(1,true)/15);
+ validate(s);
 });
