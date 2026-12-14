@@ -1175,6 +1175,12 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  for(const [id,key] of [[cv,'faith-offer'],[spirit,'faith-accept'],[cv,'faith-seal'],[spirit,'faith-contribute'],[cv,'faith-contribute']])execute(id,key,'cultivate-covenant');
  assert.equal(s.covenantPacts[pact].state.status,'fulfilled');
  const harmony=s.targets['faith-harmony'],prepared=prepareCovenant(s,{actorId:cv},harmony);assert.equal(prepared.reason,undefined);
+ const {fundingCeiling}=await import('./combat-endurance.mjs');
+ const harmonyBudget={action:prepared.action,covenant:prepared};
+ const limit=fundingCeiling(s,cv,harmonyBudget);
+ assert.equal(limit.uses,1);assert.ok(limit.limitedBy.some(x=>x.resource==='covenant-harmony-uses'&&x.site===pact));
+ const expired=structuredClone(s);expired.time=expired.covenantPacts[pact].state.until+1;
+ assert.equal(fundingCeiling(expired,cv,harmonyBudget).uses,0);
  const divine=s.targets['faith-divine-cast'],dp=prepareGodhood(s,{actorId:god},divine);assert.equal(dp.reason,undefined);
  const prior=structuredClone(s);execute(god,'faith-divine-cast','attempt');
  assert.equal(s.divineFirmaments[god].deu,prior.divineFirmaments[god].deu-dp.deu);
@@ -1198,6 +1204,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  }
  assert.equal(s.targets['faith-harmony'].context.uses,0);
  assert.equal(availableTacticalApplication(s,cv,s.targets['faith-harmony']),false);
+ assert.equal(fundingCeiling(s,cv,harmonyBudget).uses,0);
  assert.deepEqual(s.covenant[spirit],prior.covenant[spirit]);
  execute(sacred,'faith-petition','cultivate-mysticism');assert.equal(s.mysticismRequests[sacred].status,'pending');
  assert.equal(prepareMysticism(s,{actorId:sacred},s.targets['faith-manifest']).reason,'mysticism-capability');

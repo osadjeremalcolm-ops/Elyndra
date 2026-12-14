@@ -217,6 +217,12 @@ export function ownedCombatCosts(s,a,p){
  add('regulatory-strain',p.transmutation?.strain,headroom(s.transmutationLaws?.[genesis?.law]?.strain,genesis?.strain));
  if(p.transmutation?.metamorph)add('metamorphic-uses',1,genesis?.form?.remaining);
  add('CRU',p.covenant?.cru,covenant?.cru);
+ // Base harmony is a paid, independently fulfilled permission, not a
+ // renewable resonance technique. A high reserve never makes it repeatable.
+ if(p.covenant?.channel&&p.covenant.pactId){
+  const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state;
+  if(pact?.initiator===a)add('covenant-harmony-uses',1,state?.status==='fulfilled'&&!state.channeled&&state.until>=s.time+p.action.seconds?1:0,p.covenant.pactId);
+ }
  add('covenant-strain',p.covenant?.strain,headroom(s.covenantLaws?.[covenant?.law]?.maxStrain,covenant?.strain));
  add('sacred-charge',p.mysticism?.charge,sacred?.charge);
  const rites=p.mysticism;
