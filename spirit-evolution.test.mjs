@@ -51,3 +51,19 @@ test('earned independent spirit attacks can participate in observed reciprocal c
  assert.equal(Object.keys(r.state.covenantPacts??{}).length,0);
  assert.deepEqual(resolveEncounter(r.state,clash,'player').result,r.result);
 });
+
+test('an exhausted independent spirit can replenish for its own observed form attack without a registered combat goal',()=>{
+ let s=fixture();const act=(target)=>{const r=resolveCurrent(s,request(s,target),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ for(const target of ['perceive','resonate','proof','evolve'])act(target);
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.lion.combatCoordinates={location:'yard',x:5,y:0};
+ for(const a of [s.actors.a,s.actors.lion])Object.assign(a.living.health,{stamina:100,maxStamina:100});
+ const lion=s.actors.lion;Object.assign(lion.agency.personality,{ambition:100,caution:50,compassion:0,diligence:90});
+ // A disposable local funding-boundary fixture, after actual earned form.
+ s.covenant.lion.cru=0;s.covenant.lion.strain=0;
+ s.targets.probe={location:'yard',progress:0,context:{actorId:'a',description:'Observed practice strike',cost:1,seconds:1,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'lion',damage:1,damageKind:'kinetic',reach:8,repeatable:true}};
+ const probe=resolveCurrent(s,{...request(s,'probe','probe','a'),intent:'attempt'},'player');assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));s=probe.state;s.actors.lion.agency.combatTactics=true;validate(s);
+ const q={...request(s,'lion','restore-owned-resonance'),intent:'npc-turn'},before=s.actors.lion.mana,r=resolveCurrent(s,q,'world');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.intent,'cultivate-covenant');assert.equal(r.state.targets[r.result.npcAction.targetId].covenant.kind,'resonate');
+ assert.ok(r.state.covenant.lion.cru>=2);assert.ok(r.state.actors.lion.mana<before);assert.equal(Object.keys(r.state.covenantPacts??{}).length,0);assert.deepEqual(resolveCurrent(r.state,q,'world').result,r.result);validate(r.state);
+ const hit=resolveCurrent(r.state,{...request(r.state,'lion','restored-contact'),intent:'npc-turn'},'world');assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.covenant.kind,'spirit-attack');assert.equal(hit.state.covenant.lion.cru,r.state.covenant.lion.cru-2);validate(hit.state);
+});
