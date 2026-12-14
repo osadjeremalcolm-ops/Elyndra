@@ -1,6 +1,7 @@
 import {applyIntrinsicDurability} from './native-durability.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {personalGuardian} from './covenant-middle.mjs';
+import {independentSpiritWard} from './spirit-evolution.mjs';
 import {covenantAuthorityResistance} from './covenant-identity.mjs';
 import {covenantAscension} from './covenant-refinement.mjs';
 // Native apex Covenant. Persistent regional resonance, shared world scopes, independent spirit consent.
@@ -184,6 +185,10 @@ export function protectCovenantExposure(s,a,t,physical,success){
    return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:g.remaining-1}};}
  }
  if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
+ if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
+  const g=independentSpiritWard(s,a,e.damageKind,t.location);
+  if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
+ }
  if(!p?.capacity)return {plan:physical};
  const {m,f,efficiency}=p;
  // As with a personal guardian, do not spend a mature realm field on
