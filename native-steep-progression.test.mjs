@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional} from './dimensional.mjs';
-import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation} from './transmutation.mjs';
+import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput} from './dimensional.mjs';
+import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput} from './transmutation.mjs';
 import {historicalCovenant,covenantBreakthroughDifficulty} from './covenant.mjs';
 import {historicalGodhood,godhoodBreakthroughDifficulty} from './godhood.mjs';
 import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
@@ -13,6 +13,11 @@ import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
+import {prepareCombat,reactionPressure} from './combat.mjs';
+import {embodiedCapability,embodiedVitality,intrinsicDurability} from './native-durability.mjs';
+import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
+import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {genesisAscension} from './transmutation-refinement.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane} from './arcane.mjs';
 import {runicStudyThroughput} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty} from './runic.mjs';
@@ -521,4 +526,64 @@ test('earned advanced meridian depth improves actual Martial delivery without in
  // The same preparation cannot give an unrelated native technique.
  const unproven=structuredClone(deeper);delete unproven.martial.a.depth.techniques['mc-external'];
  assert.equal(prepareTechniqueUse(unproven,{actorId:'a'},t).reason,'technique-capability');
+});
+
+test('calibrated attained spatial and Genesis preparation reduces late workload but keeps every marginal step harder',ctx=>{
+ const s=prepareStartingWorld({campaignId:'cross-native-workload-calibration',foundation:'authored'}).state;
+ for(const [name,l,open,throughput,flow,baseLearning] of [
+  ['Dimensional',s.dimensionalLaws['foundation-dimensional'],['nucleus-1'],dimensionalStudyThroughput,dimensionalAscension,18],
+  ['Genesis',s.transmutationLaws['foundation-transmutation'],['genesis-core'],genesisStudyThroughput,genesisAscension,12]
+ ]){
+  let oldHours=0,newHours=0;
+  for(const learning of [1,baseLearning,name==='Dimensional'?200:80]){
+   let previous=0;
+   for(const [i,required] of Object.values(l.studyRequirements).entries()){
+    const m={open,proofs:Array(i+1).fill('attained')};
+    const gain=Math.floor(4*learning*throughput(s,l,m));
+    const before=Math.floor(4*learning*Math.sqrt(flow(s,l,m)));
+    const hours=Math.ceil(required/gain)/30;
+    assert.ok(hours>previous,JSON.stringify({name,i,learning,hours,previous}));
+    assert.ok(gain>=before);if(i===0)assert.equal(gain,before);
+    if(learning===baseLearning){oldHours+=Math.ceil(required/before)/30;newHours+=hours;}
+    previous=hours;
+   }
+  }
+  assert.ok(newHours<oldHours*0.5&&newHours>oldHours*0.25);
+  ctx.diagnostic(JSON.stringify({discipline:name,reference:'B aptitude, uninterrupted four-effort study only',oldHours:Math.round(oldHours),newHours:Math.round(newHours)}));
+ }
+});
+test('mature peer reaction comparison permits actual paid combat while large capability gaps remain decisive',ctx=>{
+ const base=createStartingWorld({campaignId:'peer-native-reaction',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ const id='peer-martial',location=base.actors.a.location;
+ const actor={controller:'peer',location,mana:100,attribute:26,proficiency:3,knowledge:[],living:ordinaryHuman('Peer martial cultivator')};
+ const t={location,progress:0,context:{actorId:'a',description:'A controlled training exchange between advanced cultivators.',seconds:5,cost:0,dc:8,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:id,damage:12,damageKind:'kinetic',reach:2,repeatable:true}};
+ const registered=resolve(base,{requestId:'register-peer-combat',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},martialEnroll:{[id]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}},targets:{'peer-strike':t}}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state,prior=structuredClone(s);
+ Object.assign(s.martial.a,historicalMC01(s,'a',{realm:20,vital:100}));
+ Object.assign(s.martial[id],historicalMC01(s,id,{realm:21,vital:100}));
+ for(const a of ['a',id]){
+  growEmbodiedHealth(prior,s,a);growEndurance(prior,s,a);
+  s.actors[a].living.health.stamina=s.actors[a].living.health.maxStamina;
+  s.actors[a].attribute=26;s.actors[a].proficiency=3;
+ }
+ validate(s);
+ const a=embodiedCapability(s,'a'),b=embodiedCapability(s,id);
+ assert.ok(b.reflexes-a.reflexes>20);assert.ok(reactionPressure(a.reflexes,b.reflexes)<5);
+ assert.equal(reactionPressure(100,100),0);assert.equal(reactionPressure(100,200),-reactionPressure(200,100));
+ assert.ok(reactionPressure(0,b.reflexes)>20);
+ const q={requestId:'peer-actual-strike',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'attempt',targetId:'peer-strike'};
+ const plan=prepareCombat(s,q,s.targets[q.targetId],5);assert.equal(plan.reason,undefined);
+ const legacy=structuredClone(s);delete legacy.martialLaws['foundation-martial'].mc01.refinementDepthPercent;
+ const old=prepareCombat(legacy,q,legacy.targets[q.targetId],5);assert.equal(old.reason,undefined);
+ assert.ok(old.dc-plan.dc>20);
+ s.rng=9716;
+ const result=resolve(s,q,'player');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
+ assert.ok(result.result.combat.hit);assert.ok(result.state.actors.a.living.health.stamina<s.actors.a.living.health.stamina);
+ assert.equal(result.state.time-s.time,5);assert.ok(result.state.actors[id].living.health.hp<s.actors[id].living.health.hp);
+ validate(result.state);assert.deepEqual(resolve(result.state,q,'player').result,result.result);
+ const hurt=structuredClone(s),h=hurt.actors.a.living.health;h.hp=Math.floor(h.maxHp/2);
+ const recovery=naturalRecovery(hurt,'a',10,true),quiet=naturalRecovery(hurt,'a',10,false);
+ assert.ok(recovery>0&&recovery<=a.force);assert.ok(quiet>recovery);
+ assert.ok(recovery<12*a.force-intrinsicDurability(hurt,'a').kinetic);
+ ctx.diagnostic(JSON.stringify({reflexes:[a.reflexes,b.reflexes],oldDC:old.dc,newDC:plan.dc,hitDamage:result.result.combat.damage,stamina:s.actors.a.living.health.stamina-result.state.actors.a.living.health.stamina,tenSecondRecovery:recovery,quietTenSeconds:quiet}));
 });
