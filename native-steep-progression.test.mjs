@@ -132,3 +132,18 @@ test('paid Soul refinement and applied insight share integral earned throughput 
  assert.deepEqual(o.state.souls.a.proofs,late.souls.a.proofs);validate(o.state);
  assert.deepEqual(resolve(o.state,request,'player').result,o.result);
 });
+
+
+test('independent advanced Soul cultivator funds and practises cumulative refinement at a location without an authored lesson',()=>{
+ const s=createStartingWorld({campaignId:'soul-independent-refinement',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'}});
+ const a=s.actors.a;a.attribute=100;a.location='elaris-academy';a.controller='world';
+ a.agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ s.souls.a=historicalSoul(s,'a',{stage:8,su:0,essence:20});
+ const m=s.souls.a;assert.ok(!Object.values(s.targets).some(t=>t.location===a.location&&t.soul?.kind==='study-refinement'));validate(s);
+ const turn=(state,id)=>{const q={requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'npc-turn',targetId:'a'},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ const first=turn(s,'soul-npc-funding');
+ assert.ok(first.state.souls.a.su>0);assert.equal(first.state.souls.a.refinement,m.refinement);assert.ok(first.state.time>s.time);
+ const second=turn(first.state,'soul-npc-study');
+ assert.ok(second.state.souls.a.refinement>m.refinement);assert.equal(second.state.souls.a.su,first.state.souls.a.su-1);assert.equal(second.state.time-first.state.time,120);
+ assert.deepEqual(second.state.souls.a.proofs,m.proofs);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);
+});

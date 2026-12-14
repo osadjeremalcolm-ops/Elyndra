@@ -667,7 +667,10 @@ function contextualTraining(s,actorId){
    const soulLaw=s.soulLaws[soul.law];
    if(soulLaw.refinementRequirements&&soul.proofs.length>=8&&soul.refinement<soulStudyRequired(soulLaw,soul,'refinement')&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.soul?.law===soul.law&&t.soul.kind==='study-refinement')){
     const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'study-refinement',seconds:120,dc:8,cost:0,su:1,effort:4}};
-    if(!prepareSoul(s,{actorId},target).reason)add('soul',target);
+    const plan=prepareSoul(s,{actorId},target);
+    // An unfunded internal exercise may motivate an independent actor to
+    // replenish first. Player discovery still filters through planAction.
+    if(!plan.reason||actor.agency&&plan.reason==='soul-units')add('soul',target);
    }
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
    // Re-establish learned local Soul presences; never make a new stage
@@ -5090,6 +5093,24 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  const spirit=s.souls?.[actorId],r=spirit?.proofs.length;
  if(s.embodiedAscension===true&&r>=8&&r<18){
   const l=s.soulLaws[spirit.law],trial=r<12?soulPresenceKinds[r-8]:soulApexTrialKinds[r-12];
+  // The new cumulative refinement is an actual ongoing competency.
+  // Let an independent practitioner choose paid self-study (or its
+  // required recovery) without inventing an instructor or a new trial.
+  if(l.refinementRequirements&&spirit.refinement<soulStudyRequired(l,spirit,'refinement')){
+   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='soul').map(([id,x])=>[id,x.target])];
+   const planning=(id,t)=>s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   let unfunded=false,studying=false;
+   for(const [id,t] of candidates){
+    if(authored.has(id)||!plainTraining(t,'soul')||t.soul.law!==spirit.law||t.soul.kind!=='study-refinement')continue;
+    const p=planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal);
+    if(!p.reason){add('soul',t,id,'growth',10);studying=true;break;}
+    if(p.reason==='soul-units')unfunded=true;
+   }
+   if(!studying&&unfunded)for(const [id,t] of candidates){
+    if(authored.has(id)||!plainTraining(t,'soul')||t.soul.law!==spirit.law||t.soul.kind!=='meditate')continue;
+    if(!planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',10);break;}
+   }
+  }
   const earned=r<12?(spirit.manifestations?.trials.length??0)>r-8:(spirit.apex?.trials.length??0)>r-12;
   const needed=spirit.essence<l.essenceCosts[r]?['gather-essence']:earned?[]:[trial,...(r<12?soulPresenceKinds.slice(0,r-8):[12,14].includes(r)?[...soulPresenceKinds].reverse():[])];
   for(const kind of needed){

@@ -2,6 +2,10 @@
 
 On `development/independent-spirit-evolution`, natural non-artifact spirit metamorphosis now uses its own lineage, potential roots, owned capability proofs, resonance, health, materials and independent agency. Form attacks and inherited powers use the existing combat owner; contextual seeded spirits receive coherent aptitude-linked lineage templates and registered goals. LC-01 consumes the authorised attained form, earned abilities and assessed heritage. Focused local tests: 7/7, including fresh world generation. No existing campaign migration, broad regression claim, merge or release. This is a focused candidate, not a replacement for the existing native-law roadmap; representative template balance, artifact-bound spirits and wider non-combat abilities remain outside its scope.
 
+## 14 December — independent Soul refinement
+
+The new cumulative study requirement is now available as optional low-priority autonomous growth through the existing NPC decision and action owners, including ordinary meditation to fund a depleted local or remote internal exercise. Local restricted instruction is not copied; other duties and existing agency still compete. No new scheduler or automatic progression. Focused tests requested.
+
 ## 14 December — cumulative Soul refinement calibration
 
 Current cumulative Soul laws now measure attained refinement throughput relative to Stage VII (the first refinement practice), rather than granting an eightfold jump at Stage VIII. Both ordinary paid study and finite applied insight convert the final gain to whole units. Fixed aptitude/effort marginal study demand now increases across the eleven cumulative thresholds, while attained circulation still improves efficiency. Earlier laws without the cumulative curve retain their former behaviour. The 7-unit reference is a provisional calibration choice; no altered combat, recovery, inherited aptitude, transformation proof, resource prices or campaign migration. Focused tests requested, including paid refinement and the first transition.
