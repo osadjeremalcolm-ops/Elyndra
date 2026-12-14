@@ -297,6 +297,17 @@ test('early independent Soul and Arcane breakthroughs require earned evidence an
  for(const group of ['channel','node','junction','affinity','formation'])s.arcane[arc].open.push(group+'-1');
  validate(s);
  const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ // An independent cautious Soul practitioner with complete evidence may
+ // first restore coherence when that actually improves the uncertain trial.
+ const cautious=structuredClone(s);cautious.actors[soul].attribute=18;cautious.actors[soul].agency.personality.caution=100;
+ cautious.souls[soul].su=20;cautious.souls[soul].coherence=1;
+ const prior=structuredClone(cautious.souls[soul]),safe=turn(cautious,soul,'stabilize-before-early-proof');
+ assert.equal(safe.state.targets[safe.result.npcAction.targetId].soul.kind,'stabilize');
+ assert.ok(safe.state.souls[soul].coherence>prior.coherence);
+ assert.deepEqual(safe.state.souls[soul].proofs,prior.proofs);assert.deepEqual(safe.state.souls[soul].open,prior.open);
+ assert.equal(safe.state.souls[soul].perception,prior.perception);
+ assert.ok(safe.state.souls[soul].su<prior.su);assert.ok(safe.state.time>cautious.time);
+ assert.deepEqual(resolve(safe.state,safe.q,'world').result,safe.result);
  const player=structuredClone(s.souls.a);
  for(const [id,key,recovery,transition] of [[soul,'soul','meditate','perceive'],[arc,'arcane','circulate','advance-circle']]){
   const m=s[key==='soul'?'souls':'arcane'][id],evidence=structuredClone(m);
