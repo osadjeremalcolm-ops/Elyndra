@@ -16,7 +16,7 @@ export function contextualDialogue(s,q,principal){return (validContextualCare(q)
 export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='offer-exchange'?['item','quantity','direction','price']:p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','promise','withhold']:[];
+ const fields=p.purpose==='offer-exchange'?['item','quantity','direction','price']:p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days','fee']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','promise','withhold']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields,'npcDecision'].includes(k))||own(p,'npcDecision')&&((!contextualPurposes.has(p.purpose)&&!(['leave-household','withdraw-family-plan'].includes(p.purpose)&&p.npcDecision===true))||typeof p.npcDecision!=='boolean'))return false;
  if(p.purpose==='offer-exchange')return id(p.item)&&bounded(p.quantity,1,Number.MAX_SAFE_INTEGER)&&['give','receive'].includes(p.direction)&&bounded(p.price,0,Number.MAX_SAFE_INTEGER);
  if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
@@ -32,7 +32,7 @@ export function validDialogue(p){
  if(['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose))return id(p.bond);
  if(p.purpose==='request-loan')return bounded(p.amount,1,1000)&&bounded(p.days,1,30);
  if(p.purpose==='repay-loan')return id(p.loan);
- if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
+ if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30)&&(!own(p,'fee')||bounded(p.fee,0,Number.MAX_SAFE_INTEGER));
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
  if(p.purpose==='ask')return (own(p,'topic')!==own(p,'promise'))&&id(p.topic??p.promise)&&(!own(p,'withhold')||typeof p.withhold==='boolean');
  return ['converse','thank','apologise','withdraw-expedition','request-expedition','offer-friendship','propose-household','invite-party','bond-beast','read-beast-signals'].includes(p.purpose);
@@ -155,13 +155,19 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
  if(!terms||!living(s,promisor)||!living(s,beneficiary))return {reason:'promise-capability'};
  if(open.some(x=>x.promisor===promisor&&x.target===p.target))return reply('declined','There is already a commitment for that work.');
  if(!(p.npcDecision??(disposition>=15+Math.floor(person.caution/4)&&(!requesting||person.compassion+person.diligence>=80))))return reply('declined','I cannot agree to that commitment.');
+ const fee=p.fee??0;
+ if(fee&&(!['spirit-sense','spirit-work','spirit-ward','spirit-restoration'].includes(s.targets[p.target]?.covenantUse?.mode)||terms.intent!=='attempt'))return {reason:'service-fee-capability'};
+ if(fee&&!canTransfer(s,beneficiary,promisor,fee,s.actors[beneficiary].agency?.livelihood?.coinReserve??0))return reply('declined','The agreed payment is not available.');
  const due=s.time+seconds+p.days*86400;
  if(!Number.isSafeInteger(due))return {reason:'overflow'};
- return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms});
+ return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms,...(fee?{fee}:{})});
 }
 // Fulfilment consumes exactly one matching successful action, never merely
 // a claim in speech. The existing native action owner has already resolved it.
 export function spiritSupportPermission(s,q,t){return promises(s,q.actorId).some(l=>l.promisor===q.actorId&&l.beneficiary===t.covenantUse.recipient&&l.target===q.targetId&&l.intent==='attempt'&&l.due>=s.time+t.context.seconds&&serviceTerms(s,l,l.promisor,l.beneficiary));}
+// Paid native services use the existing balance owner, not a new account.
+// Check funds at execution, and settle only a successfully fulfilled promise.
+export function spiritServiceFunding(s,q){const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent&&x.fee);return !l||canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0);}
 export function fulfilledService(s,q,result){
  if(!result.success)return null;
  const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
@@ -175,10 +181,11 @@ export function fulfilledService(s,q,result){
   else if(mode!=='spirit-sense'||result.covenant?.kind!==mode||!result.discovery?.learned.includes(t.context.successFacts[0]))return null;
  }
  if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
+ if(l.fee&&!canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0))return null;
  const {status,...record}=l;
  const late=s.time>l.due;
  const prior=Object.values(s.history).some(h=>{const x=h.result.commitment;return x?.kind==='fulfilled'&&x.promisor===l.promisor&&x.beneficiary===l.beneficiary&&x.target===l.target&&!x.late;});
- return {record:{...record,kind:'fulfilled',late},delta:late?{trust:-2,resentment:1}:prior?null:{trust:2,respect:1}};
+ return {record:{...record,kind:'fulfilled',late,...(l.fee?{payment:{from:l.beneficiary,to:l.promisor,amount:l.fee}}:{})},delta:late?{trust:-2,resentment:1}:prior?null:{trust:2,respect:1}};
 }
 export function obligationGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||n.personality.caution+n.personality.diligence<100)return [];
