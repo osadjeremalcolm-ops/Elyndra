@@ -187,7 +187,10 @@ export function deliveryPrecision(s,a,t,system,plans){
   const site=s.runicSites[t.runicUse.site],pattern=s.runicPatterns[site.pattern],law=s.runicLaws[pattern.law],artifact=s.runicArtifacts[t.runicUse.site];
   if(law.masteryGrowth&&artifact?.proven){
    const glyphs=pattern.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length;
-   designControl=Math.floor(runicDesignMinimum(glyphs,roots,glyphs.length-roots,pattern.core)/2);
+   // Round the design's discrete control contribution before wear is applied.
+   // A proved Order III cored pattern retains a point at ordinary service wear,
+   // but cannot retain it when its material is nearly destroyed.
+   designControl=Math.ceil(runicDesignMinimum(glyphs,roots,glyphs.length-roots,pattern.core)/2);
   }
  }
  return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0)+designControl)*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
