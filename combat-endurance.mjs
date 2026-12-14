@@ -3,7 +3,7 @@
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {bladeDeployment} from './martial-depth.mjs';
 import {markAt} from './dimensional.mjs';
-import {soulWardChannel} from './soul-refinement.mjs';
+import {soulWardChannel,maxCoherence} from './soul-refinement.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -123,6 +123,19 @@ export function recoveryUrgency(s,a,d,p){
   // required with zero strain; never treat a real repair as zero recovery.
   const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity))):0;
   return Math.max(strain,integrity);
+ }
+ if(d.resource==='soul-coherence'){
+  const m=s.souls[a],l=s.soulLaws[m.law];
+  if(l.refinementRequirements){
+   const limit=maxCoherence(s,a,l,m);
+   // A mature Soul's condition is proportional to its real coherence
+   // capacity, not the absolute number remaining. As with HP recovery,
+   // credit only a meaningful prepared gain; preserve the urgency of
+   // near-empty reserves, including repeated small stabilization steps.
+   if(!positive(amount)||!positive(limit))return 0;
+   const deficit=Math.max(0,Math.floor(100*(limit-current)/limit));
+   return Math.max(Math.floor(100*amount/(Math.max(1,current)+amount)),Math.min(deficit,Math.ceil(400*amount/limit)));
+  }
  }
  if(d.resource==='arcane-stability'){
   const m=s.arcane[a],limit=s.arcaneLaws?.[m.law]?.stability;
