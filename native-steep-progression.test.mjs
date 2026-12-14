@@ -837,7 +837,7 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
  const agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  for(const profile of profiles){
   const id='calibration-soul-'+profile;
-  actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman(id),agency:structuredClone(agency)};
+  actors[id]={controller:profile==='B'?'calibration-player':'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman(id),...(profile==='B'?{}:{agency:structuredClone(agency)})};
   soulEnroll[id]={law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile},focus:'spiritual-innovation'};
  }
  const r=resolve(base,{requestId:'register-aptitude-comparison',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors,soulEnroll}},'gm');
@@ -878,14 +878,14 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
  const rr=resolve(gifted,{requestId:'register-concurrent-study',campaignId:gifted.campaignId,expectedRevision:gifted.revision,rulesVersion:gifted.rulesVersion,intent:'gm-register',inputs:{targets:{'concurrent-study':parallel}}},'gm');
  assert.equal(rr.result.status,'committed',JSON.stringify(rr.result));
  const before=rr.state.souls[id],request={requestId:'paid-concurrent-study',campaignId:rr.state.campaignId,expectedRevision:rr.state.revision,rulesVersion:rr.state.rulesVersion,actorId:id,intent:'cultivate-soul',targetId:'concurrent-study'};
- const out=resolve(rr.state,request,'gm');
+ const out=resolve(rr.state,request,'calibration-player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
  assert.equal(out.state.time-rr.state.time,30*gift.amount);
  assert.equal(before.su-out.state.souls[id].su,gift.su);
  assert.equal(before.essence-out.state.souls[id].essence,gift.essence);
  assert.ok(out.state.souls[id].refinement-before.refinement>=supreme.gain*3);
  assert.deepEqual(out.state.souls[id].proofs,before.proofs);
- assert.deepEqual(resolve(out.state,request,'gm').result,out.result);validate(out.state);
+ assert.deepEqual(resolve(out.state,request,'calibration-player').result,out.result);validate(out.state);
  // A teacher has actually reached the next cumulative benchmark, not
  // merely completed the initial Stage VIII refinement.
  s.souls[id]=historicalSoul(s,id,{stage:8,su:20});
