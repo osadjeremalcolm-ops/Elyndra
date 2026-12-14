@@ -162,7 +162,10 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   if(!failed&&outcome.instructed){
    const teacher=outcome.mentorMastery?.[k];
    const quality=steep&&Number.isSafeInteger(teacher)?Math.min(50,Math.max(0,teacher-before)):0;
-   earned+=Math.floor(earned*(25+quality)/100);
+   // On the steep curriculum a named teacher must actually know this
+   // skill better than the learner to confer an instructional advantage.
+   // The student's ordinary practice still earns experience.
+   if(!steep||!outcome.mentorMastery||Number.isSafeInteger(teacher)&&teacher>before)earned+=Math.floor(earned*(25+quality)/100);
   }
   if(novel)earned+=Math.floor(earned/4);
   if(failed)earned=Math.max(1,Math.floor(earned/3));

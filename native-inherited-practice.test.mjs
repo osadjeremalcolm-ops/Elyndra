@@ -188,3 +188,18 @@ test('Origin Genesis Body generates more actual charge from the same paid metabo
  }
  ctx.diagnostic(JSON.stringify({discipline:'Genesis',gift:'origin-genesis-body',ordinaryCharge:plain.chargeGain,inheritedCharge:advanced.chargeGain,metabolic:plain.metabolic,mana:plain.action.cost,seconds:plain.action.seconds}));
 });
+
+test('Origin Resonance Vessel replenishes actual spatial resonance faster without opening a lattice',()=>{
+ const s=step(make('dimensional','asteria'),'cultivate-dimensional','spatial-awaken'),a='a',q={actorId:a},m=s.dimensional[a];
+ const x=structuredClone(s);gift(x,a,'origin-resonance-vessel');
+ s.dimensional[a].sru=x.dimensional[a].sru=0;
+ const entry=Object.entries(s.targets).find(([,t])=>t.location===s.actors[a].location&&t.dimensional?.kind==='recover'&&t.dimensional.law===m.law);
+ assert.ok(entry);const [id,t]=entry;
+ const plain=prepareDimensional(s,q,t),gifted=prepareDimensional(x,q,t);
+ assert.equal(plain.reason,undefined);assert.equal(gifted.reason,undefined);
+ assert.ok(gifted.gain>=plain.gain*2);assert.deepEqual(gifted.action,plain.action);
+ const before=structuredClone(x.dimensional[a]),after=step(x,'cultivate-dimensional',id);
+ assert.equal(after.dimensional[a].sru,gifted.gain);assert.deepEqual(after.dimensional[a].proofs,before.proofs);
+ assert.deepEqual(after.dimensional[a].open,before.open);assert.equal(after.time-x.time,gifted.action.seconds);
+ validate(after);
+});

@@ -5179,6 +5179,18 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     });
     if(recovery){add('arcane',recovery[1],recovery[0],'growth',15);break recovery;}
    }
+   // Nutrition is a real material input, not a regenerating reserve.
+   // An eligible local personal purchase may unlock an otherwise blocked
+   // Genesis study; honor actual vendor stock, price and livelihood funds.
+   if(key==='transmutation'&&resource==='metabolic'&&!(s.goods?.stocks[actorId]?.[l.nutrient]>0)){
+    const supply=localTargets.find(([id,t])=>{
+     const g=t.goods;
+     if(authored.has(id)||t.secret||t.opportunity||g?.kind!=='buy'||g.item!==l.nutrient||g.institution||g.creationSupply||g.medicineSupply)return false;
+     const p=plan(id,t,'buy');
+     return !p.reason&&(s.economy?.balances[actorId]??0)+(p.goods?.coin??0)>=(n.livelihood?.coinReserve??0);
+    });
+    if(supply){choices.push({id:supply[0],source:'native-development',targetId:supply[0],intent:'buy',motive:'growth',priority:15,repeat:false,done:false});break recovery;}
+   }
    for(const [id,t] of candidates){
     if(authored.has(id))continue;
     if(resource==='mana'&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason){

@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture as fixture,resolve,validate,view,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {advanceMastery} from './professions.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 const setup=()=>{
@@ -349,4 +350,19 @@ test('contextual private tutoring uses disclosed independent mentors, voluntary 
  s=accepted.state;const poor=structuredClone(s);poor.economy.balances.a=2;reject(poor,'apprentice','learn','funds');
  const req=q(s,'apprentice','learn'),learned=resolve(s,req,'player');assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));assert.equal(learned.result.success,true);assert.equal(learned.state.economy.balances.a,7);assert.equal(learned.state.economy.balances.master,3);assert.equal(learned.state.economy.balances.guild,100);assert.equal(learned.state.actors.a.career.smith.reputation,0);assert.equal(view(learned.state,'a','player').mentorships[0].status,'completed');assert.deepEqual(resolve(learned.state,req,'player'),learned);validate(learned.state);
  const invalid=structuredClone(before);invalid.targets.learn.profession.wage=1;assert.throws(()=>validate(invalid),/invalid professional target/);
+});
+
+test('professional tutoring improves only relevant skills the actual tutor knows better',()=>{
+ const a={living:ordinaryHuman('Student')};
+ a.living.development={potential:[{group:'metalwork',disciplines:['metalwork'],profile:'B'}],ancestry:{lineages:[]},constitutions:[]};
+ const def={talent:{temper:'metalwork'}},state={economy:{masteryCurve:2}};
+ const learn=teacher=>{
+  const c={cp:0,skills:['temper'],qualifications:[],reputation:0,mastery:{temper:50}};
+  const result=advanceMastery(c,['temper'],65,structuredClone(a),def,state,{seconds:300,success:true,instructed:teacher!==null,...(teacher!==null?{mentorMastery:teacher}:{})});
+  return {c,gain:result.temper.experience.earned};
+ };
+ const self=learn(null),unrelated=learn({casting:100}),peer=learn({temper:50}),teacher=learn({temper:60}),master=learn({temper:100});
+ assert.equal(self.gain,unrelated.gain);assert.equal(self.gain,peer.gain);
+ assert.ok(teacher.gain>self.gain);assert.ok(master.gain>teacher.gain);
+ for(const x of [self,unrelated,peer,teacher,master]){assert.equal(x.c.cp,0);assert.deepEqual(x.c.qualifications,[]);assert.ok(x.c.mastery.temper<=65);}
 });

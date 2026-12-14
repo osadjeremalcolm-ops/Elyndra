@@ -400,6 +400,29 @@ test('independent spatial, Genesis and Covenant students recover and study remot
  Object.assign(s.covenant['independent-covenant'],historicalCovenant(s,'independent-covenant',{grade:1,spirit:peer,cru:0,strain:s.covenantLaws['foundation-covenant'].maxStrain}));
  validate(s);
  const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ // A remote student's actual local vendor can supply the missing
+ // substrate. This is a test-only relocated public market offer.
+ const hungry=structuredClone(s),student=genesisId,nutrient=hungry.transmutationLaws['foundation-transmutation'].nutrient,market='local-nutrient-supply';
+ hungry.transmutation[student].metabolic=0;hungry.goods.stocks[student]={};hungry.economy.balances[student]=10;
+ hungry.targets[market]={...structuredClone(hungry.targets['buy-'+nutrient]),location};
+ const offer=hungry.targets[market].goods,stock=hungry.goods.stocks[offer.vendor][nutrient],coins=hungry.economy.balances[student],proofs=structuredClone(hungry.transmutation[student].proofs);
+ validate(hungry);
+ const purchased=turn(hungry,student,'purchase-cultivation-nutrients');
+ assert.equal(purchased.result.npcAction.targetId,market);
+ assert.equal(purchased.result.npcAction.intent,'buy');
+ assert.equal(purchased.state.goods.stocks[student][nutrient],offer.quantity);
+ assert.equal(purchased.state.goods.stocks[offer.vendor][nutrient],stock-offer.quantity);
+ assert.equal(purchased.state.economy.balances[student],coins-offer.price);
+ assert.equal(purchased.state.time-hungry.time,offer.seconds);
+ assert.deepEqual(purchased.state.transmutation[student],hungry.transmutation[student]);
+ const fed=turn(purchased.state,student,'consume-cultivation-nutrients');
+ assert.ok(fed.state.transmutation[student].metabolic>0);assert.equal(fed.state.goods.stocks[student][nutrient],offer.quantity-1);
+ const charged=turn(fed.state,student,'fund-cultivation-after-nutrients');
+ assert.ok(charged.state.transmutation[student].gcu>0);
+ const studiedAfterSupply=turn(charged.state,student,'study-after-nutrients');
+ assert.ok(studiedAfterSupply.state.transmutation[student].study.vital>0);
+ assert.deepEqual(studiedAfterSupply.state.transmutation[student].proofs,proofs);
+ assert.deepEqual(resolve(purchased.state,purchased.q,'world').result,purchased.result);
  // Exercise the shared mana owner for each hybrid in the same remote
  // training context. Their native reserves still need their own recovery.
  const hybridEnroll=Object.fromEntries(subjects.map(([key])=>['independent-'+key,{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}]));
