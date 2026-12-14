@@ -353,6 +353,7 @@ export function observeCombat(s,defender,attacker,targetId,hit,health,guard,proj
 // Observable service outcomes affect only the beneficiary's own relationship.
 export function completeSocialCommitment(s,q,result){
  const x=fulfilledService(s,q,result);if(!x)return null;
+ const payment=x.record.payment;if(payment){s.economy.balances[payment.from]-=payment.amount;s.economy.balances[payment.to]+=payment.amount;}
  const n=s.actors[x.record.beneficiary]?.agency;
  if(n){if(x.delta)adjust(n,q.actorId,x.delta);remember(s,n,q.actorId,q.targetId,q.intent,x.record.late?'late-promise':'fulfilled-promise');}
  return x.record;
