@@ -5,8 +5,8 @@ import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput} from './dimensional.mjs';
 import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput} from './transmutation.mjs';
-import {historicalCovenant,covenantBreakthroughDifficulty} from './covenant.mjs';
-import {historicalGodhood,godhoodBreakthroughDifficulty} from './godhood.mjs';
+import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant} from './covenant.mjs';
+import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood} from './godhood.mjs';
 import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
@@ -402,6 +402,11 @@ test('independent spatial, Genesis and Covenant students recover and study remot
   const studied=turn(funded.state,id,'study-'+key),next=studied.state[key][id];
   assert.ok(next.study[subject]>0,JSON.stringify(studied.result));assert.equal(next[reserve],funded.state[key][id][reserve]-1);
   assert.equal(studied.state.time-funded.state.time,120);assert.deepEqual(next.proofs,m.proofs);assert.deepEqual(next.open,m.open);
+  if(key==='covenant'){
+   const t=studied.state.targets[studied.result.npcAction.targetId],p=prepareCovenant(funded.state,{actorId:id},t),short=prepareCovenant(funded.state,{actorId:id},{...t,covenant:{...t.covenant,seconds:1}});
+   assert.equal(short.reason,undefined);assert.equal(short.action.seconds,30*t.covenant.effort);assert.equal(short.studyGain,p.studyGain);assert.equal(short.cru,p.cru);
+   assert.equal(studied.state.time-funded.state.time,p.action.seconds);
+  }
   assert.deepEqual(studied.state.actors[id].knowledge,known);assert.deepEqual(studied.state.covenantPacts,pacts);
   assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
   s=studied.state;
@@ -453,6 +458,8 @@ test('independent Firmament alignment uses a real known local source and does no
  assert.equal(first.result.godhood.kind,'draw-essence');assert.equal(first.state.divineFirmaments[id].deu,100);assert.equal(first.state.divineEssenceSources[source].remaining,0);assert.equal(first.state.divineEssenceSources[unknown].remaining,100);
  const second=turn(first.state,'align-independent'),m=second.state.divineFirmaments[id],prior=first.state.divineFirmaments[id];
  assert.equal(second.result.godhood.kind,'refine-firmament');assert.ok(m.alignment[1]>0);assert.equal(m.deu,prior.deu-4);assert.equal(second.state.time-first.state.time,120);
+ const t=second.state.targets[second.result.npcAction.targetId],p=prepareGodhood(first.state,{actorId:id},t),short=prepareGodhood(first.state,{actorId:id},{...t,godhood:{...t.godhood,seconds:1}});
+ assert.equal(short.reason,undefined);assert.equal(short.action.seconds,30*t.godhood.amount);assert.equal(short.gain,p.gain);assert.equal(short.deu,p.deu);
  assert.deepEqual(m.proofs,prior.proofs);assert.deepEqual(m.open,prior.open);assert.deepEqual(second.state.divinities,s.divinities);assert.deepEqual(second.state.divineDomains,s.divineDomains);
  assert.deepEqual(second.state.divineEssenceSources,first.state.divineEssenceSources);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);
 });
