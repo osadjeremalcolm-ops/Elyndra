@@ -391,6 +391,7 @@ export function actionWindows(r){
   if(r.success===true&&key==='transmutation'&&x.dismissedForm){const d=x.dismissedForm;changes.push(row('Personal form',d.name),row('Reserve organs withdrawn',d.discarded.length),row('Manifestation','Dismissed'));}
   if(r.success===true&&key==='transmutation'&&x.fieldCare){const c=x.fieldCare;changes.push(row('Formation',label(c.unit)),row('Wounded recovered',c.recovered));}
   if(key==='transmutation'&&x.consumed?.item&&num(x.consumed.amount))changes.push(row('Material consumed',x.consumed.amount+' '+label(x.consumed.item)));
+  if(key==='runicCultivation'&&['charge-core','repair-artifact','transfer-charge','route-charge'].includes(x.kind)){changes.push(row('Artifact',label(x.site)),row('Source artifact',label(x.donor)));}
   if(key==='runicCultivation'&&Array.isArray(x.consumed))for(const item of x.consumed)if(typeof item==='string')changes.push(row('Material consumed',label(item)));
   if(key==='transmutation'&&x.implantedReserve){const z=x.implantedReserve;changes.push(row('Reserve implanted',label(z.organ)),row('Recipient',label(z.patient)),row('Living nursery',label(z.site)));}
   if(key==='transmutation'&&x.discardedReserve)changes.push(row('Implanted reserve','Discarded by recipient'));
