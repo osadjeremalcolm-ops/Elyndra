@@ -5,8 +5,7 @@ import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
-import {soulAscension} from './soul-refinement.mjs';
-import {soulCombatCondition} from './soul.mjs';
+import {soulAscension,soulCombatCondition} from './soul-refinement.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
