@@ -82,7 +82,7 @@ export function martialTrainingBatches(law,techniques,h){
  add('reinforce','reinforce',{vitalCost:4});
  for(const k of [...meridians,...gates]){
   const isGate=k.startsWith('gate-');add('open-'+k,isGate?'open-gate':'open-pathway',{subject:k,vitalCost:isGate?1:2});
-  if(!isGate)add('refine-'+k,'refine-pathway',{subject:k,effort:12,vitalCost:3});
+  if(!isGate)add('refine-'+k,'refine-pathway',{subject:k,effort:12,vitalCost:3,...(law.mc01.refinementDepthPercent?{seconds:120}:{})});
  }
  // Small linked routes allow talented actors to use their native throughput
  // advantage without excluding F-grade actors from any conventional position.
@@ -95,7 +95,7 @@ export function martialTrainingBatches(law,techniques,h){
  for(const [stage,cfg] of Object.entries(law.mc01.apex))add('advance-'+stage,'advance-apex',{subject:stage,vitalCost:cfg.cost,dc:8},stage==='worldborne'||stage==='primordial'?realm:location);
  add('raise-domain','raise-domain',{vitalCost:law.mc01.apex.domain.activationCost});
  for(const [id,t] of Object.entries(techniques)){
-  add('study-'+id,'study-technique',{subject:id,effort:12,vitalCost:t.vitalCost});
+  add('study-'+id,'study-technique',{subject:id,effort:12,vitalCost:t.vitalCost,...(law.mc01.refinementDepthPercent?{seconds:120}:{})});
   add('prove-'+id,'prove-technique',{subject:id,vitalCost:t.vitalCost,dc:8});
  }
  for(const [id,t] of Object.entries(law.traits)){
