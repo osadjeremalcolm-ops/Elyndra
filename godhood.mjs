@@ -142,7 +142,21 @@ export function validateGodhoodTarget(s,t){if(own(t,'godhood')){const p=t.godhoo
   if(p?.mode==='spark'){const x=p.personal,z=source(s,p.source);if(!only(p,['law','mode','source','personal'])||!only(t,['location','progress','context','godhoodUse'])||!t.context||!z||z.law!==p.law||z.location!==t.location||!own(s.divineFirmamentLaws,p.law)||!only(x,['owner','name','investment','reference'])||own(x,'reference')&&!id(x.reference)||x.owner!==t.context.actorId||mFor(s,x.owner)?.law!==p.law||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||!int(x.investment,1,3)||!t.context.requiresKnowledge.includes(z.fact))throw Error('invalid personal divine resonance');return;}
   if(!only(t,['location','progress','context','secret','godhoodUse','combat','physical'])||own(t,'physical')&&(p.mode!=='anchor'||!only(t,['location','progress','context','godhoodUse','physical']))||d?.law!==p.law||!t.context||t.location!==d.location||!(['domain','anchor'].includes(p.mode)&&only(p,['law','domain','mode','shaping'])&&(!own(p,'shaping')||p.mode==='anchor'&&int(p.shaping,1,3)&&(!t.combat||['guard','strike'].includes(t.combat.kind))&&only(t,['location','progress','context','godhoodUse','physical','combat']))||validMiddleUse(s,s.divineFirmamentLaws[p.law],t,p)||validAdvancedUse(s,s.divineFirmamentLaws[p.law],t,p))||!own(s.divineFirmamentLaws,p.law))throw Error('invalid Godhood use');}}
 const occupied=domainOccupied;
-export function prepareGodhood(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;if(!p)return null;const m=mFor(s,a),l=lawFor(s,a),bad={reason:'divine-capability'};if(!live(s,a)||s.actors[a].location!==t.location)return bad;const k=p.kind??'use-'+p.mode,action=t.godhoodUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc},plan={kind:k,p,action,deu:0,modifier:m?profiles[potential(s,a)][1]+godhoodIdentityModifier(s,a,m,l,k,p):0};
+// Firmament advancement tests actual authority; recognition and domain
+// assent retain their independently resolved, sometimes certain, actions.
+export function godhoodBreakthroughDifficulty(l,m,dc){
+ if(!(l.alignmentRequirements?.[0]>=4800)||!dc)return dc;
+ const r=rank(m),floor=r<2?9:r<4?12:r<8?15:r<12?18:21;
+ return Math.max(dc,floor);
+}
+export function prepareGodhood(s,q,t){
+ const plan=prepareGodhoodBase(s,q,t),m=mFor(s,q.actorId),l=lawFor(s,q.actorId);
+ if(plan&&!plan.reason&&m&&divineProofs[rank(m)]===plan.kind&&plan.action.dc>0){
+  plan.action={...plan.action,dc:godhoodBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareGodhoodBase(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;if(!p)return null;const m=mFor(s,a),l=lawFor(s,a),bad={reason:'divine-capability'};if(!live(s,a)||s.actors[a].location!==t.location)return bad;const k=p.kind??'use-'+p.mode,action=t.godhoodUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc},plan={kind:k,p,action,deu:0,modifier:m?profiles[potential(s,a)][1]+godhoodIdentityModifier(s,a,m,l,k,p):0};
  const presence=t.godhoodUse&&['domain','anchor','authority','manifestation','personal-law'].includes(p.mode)&&p.domain===m?.edict?.domain?divineEdictPresence(s,a,action.seconds):null;if(presence){plan.presence=presence;plan.modifier+=presence.control;}
  const pay=(n,extra={})=>{const cost=refinedAuthorityCost(s,a,l,m,k,n);return m.deu<cost?{reason:'divine-essence'}:{...plan,deu:cost,...extra};},certain=extra=>({...plan,...extra,action:{...action,dc:0}}),r=m?rank(m):0;
  if(['acknowledge-domain','decline-domain'].includes(k)){const d=domain(s,p.subject),x=mFor(s,p.claimant),c=x?.claim;if(a!==d?.custodian||!live(s,p.claimant)||!known(s,a,d.fact)||c?.domain!==p.subject||c.until-s.time<action.seconds||!['pending','acknowledged'].includes(c.status)||k==='acknowledge-domain'&&(c.status!=='pending'||occupied(s,p.subject,p.claimant)))return bad;return certain({claimant:p.claimant});}
