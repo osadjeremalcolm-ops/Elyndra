@@ -223,14 +223,35 @@ export function ownedCombatCosts(s,a,p){
   const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state;
   if(pact?.initiator===a)add('covenant-harmony-uses',1,state?.status==='fulfilled'&&!state.channeled&&state.until>=s.time+p.action.seconds?1:0,p.covenant.pactId);
  }
+ if(p.covenant?.consumePermission&&p.covenant.pactId){
+  const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state,grant=state?.permission;
+  if(pact?.initiator===a)add('covenant-permission-uses',1,state?.status==='fulfilled'&&grant&&state.until>=s.time+p.action.seconds&&grant.until>=s.time+p.action.seconds&&s.actors[pact.spirit]?.living?.health?.hp>0&&s.actors[pact.spirit].location===grant.source?1:0,p.covenant.pactId);
+ }
  add('covenant-strain',p.covenant?.strain,headroom(s.covenantLaws?.[covenant?.law]?.maxStrain,covenant?.strain));
  add('sacred-charge',p.mysticism?.charge,sacred?.charge);
  const rites=p.mysticism;
- if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,s.mysticismBlessings?.[a]?.status==='ready'?1:0);
+ const finish=s.time+p.action.seconds,blessing=s.mysticismBlessings?.[a];
+ if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,blessing?.status==='ready'&&blessing.until>=finish?1:0);
+ // The recipient owns an accepted opportunity, not the patron or partner's
+ // reserves. A precise approved mission is spent even on a failed release.
+ const purpose={'use-legate':'legate','use-mandate':'mandate','use-sovereign':'sovereignty','use-concord':'concord','use-theophany':'theophany'}[rites?.kind];
+ if(purpose){
+  const req=s.mysticismRequests?.[a];
+  add('sacred-mission-uses',1,req?.status==='approved'&&req.purpose===purpose&&req.site===rites.p.site&&req.until>=finish?1:0,req?.mission);
+  if(['concord','theophany'].includes(purpose)){
+   const offer=sacred?.concordOffer;
+   add('sacred-concord-uses',1,offer?.status==='accepted'&&offer.mission===req?.mission&&offer.partner===rites.partner&&offer.until>=finish&&(purpose!=='theophany'||offer.sealed)?1:0,offer?.mission);
+  }
+ }
  if(rites&&(rites.source===undefined||rites.source===a)){
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain']};
   for(const k of fields[rites.kind]??[])add('sacred-'+k+'-uses',rites.combatUses??1,sacred?.[k]?.remaining);
   if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,sacred?.domain?.remaining);
+ }
+ const delegated=p.godhood;
+ if(delegated?.kind==='use-delegated'&&delegated.source!==a){
+  const source=s.divineFirmaments?.[delegated.source],grant=source?.delegation;
+  add('divine-delegation-uses',1,grant?.status==='accepted'&&grant.recipient===a&&grant.until>=finish&&source.manifestation?.remaining>0&&source.manifestation.until>=finish&&source.deu>=delegated.sourceDeu&&s.actors[delegated.source]?.living?.health?.hp>0&&s.actors[delegated.source].location===actor.location?1:0,grant?.mission);
  }
  add('DEU',p.godhood?.deu,div?.deu);
  if(p.godhood?.source===a)add('DEU',p.godhood.sourceDeu,div?.deu);

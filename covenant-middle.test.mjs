@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {fundingCeiling} from './combat-endurance.mjs';
 import {covenantMethodProven} from './covenant-middle.mjs';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
@@ -335,8 +336,9 @@ test('a focused projection uses its own native delivery and exact remote spirit 
  validateCovenantTarget(s,s.targets[first]);s.actors.a.knowledge.push(manual);
  const remote=auth(first,'project-spirit','hill');assert.equal(getPlan(s,s.targets[first],a,first).reason,'covenant-capability');
  const before=m(s,b).cru;act(s,remote,b);assert.equal(m(s,b).cru,before-9);assert.equal(getPlan(s,s.targets[first],a,first).cru,16);
+ const paid=getPlan(s,s.targets[first],a,first),budget={action:paid.action,covenant:paid};assert.equal(fundingCeiling(s,a,budget).uses,1);assert.ok(fundingCeiling(s,a,budget).limitedBy.some(x=>x.resource==='covenant-permission-uses'));
  act(s,s.targets[first]);s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);assert.equal(covenantMethodProven(s,a,id),true);
- assert.equal(s.actors.spirit.location,'hill');assert.equal(s.actors.a.location,'grove');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(v(s).grade.number,8);
+ assert.equal(s.actors.spirit.location,'hill');assert.equal(s.actors.a.location,'grove');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(fundingCeiling(s,a,budget).uses,0);assert.equal(v(s).grade.number,8);
  const forged={...structuredClone(s.targets[first]),covenantUse:{...s.targets[first].covenantUse,mode:'cooperative'}};assert.throws(()=>validateCovenantTarget(s,forged),/Covenant use/);validateCovenant(s);
 });
 
