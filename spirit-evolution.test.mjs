@@ -1,6 +1,7 @@
 import {createStartingWorld} from './starting-world.mjs';
 import {statusWindows} from './system-windows.mjs';
 import {prepareCovenant} from './covenant.mjs';
+import {protectCovenantExposure} from './covenant-apex.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolveCurrent,resolveEncounter,validate,view} from './engine.mjs';
@@ -9,7 +10,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
 import {evolvedProtection} from './biological-evolution.mjs';
 import {contextualSpiritLineage,installSpiritLineage} from './spirit-lineage-authoring.mjs';
-import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget,spiritWorkTarget} from './spirit-evolution.mjs';
+import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget,spiritWorkTarget,spiritWardTarget} from './spirit-evolution.mjs';
 const law='foundation-covenant',trial={location:'yard',cru:2,strain:1,seconds:4,dc:1};
 const make=(name,parent)=>({name,appearance:'A luminous '+name, ...(parent?{parent}:{}),proofs:{stability:trial},trial,minimumGrade:1,minimumHp:1,hp:20,reserve:10,resistance:{spiritual:25},ability:{name:name+' Roar',damage:12,channel:'spiritual',cru:2,strain:1,seconds:8,reach:8}});
 const lineage={name:'Storm lion',potential:{name:'Tempest lineage',roots:['storm']},forms:{storm:make('Storm Lion'),tempest:make('Tempest Sovereign','storm'),ember:make('Ember Lion')}};
@@ -139,4 +140,32 @@ test('an independent spirit can voluntarily clear a disclosed route without movi
  s.actors.lion.agency.goals.push({id:'cross-exposure',targetId:'exposed-road',intent:'move',motive:'duty',priority:100,repeat:false,done:false});validate(s);
  const crossing={...request(s,'lion','spirit-exposure'),intent:'npc-turn'},out=resolveCurrent(s,crossing,'world');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'exposed-road');assert.equal(out.result.movement.journey.health.hpDelta,-12);assert.equal(out.result.movement.journey.spiritProtection.absorbed,8);assert.equal(out.state.actors.a.location,'yard');assert.equal(out.state.actors.lion.location,'archive');assert.equal(out.state.goods.stocks.lion['trail-ration-test'],undefined);assert.equal(out.state.goods.stocks.a['trail-ration-test'],1);assert.deepEqual(resolveCurrent(out.state,crossing,'world').result,out.result);validate(out.state);
+});
+
+test('an attained spirit voluntarily prepays one local protective contact for an independent recipient',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.ward={name:'Storm screen',channel:'kinetic',capacity:8,cru:3,strain:1,seconds:8,duration:60};let s=fixture([],individual);
+ const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
+ const attacker={controller:'world',location:'yard',mana:100,attribute:18,proficiency:4,knowledge:[],living:ordinaryHuman('Sparring partner'),agency:{personality:{ambition:0,diligence:50,caution:50,compassion:0,sociability:50},relationships:{},goals:[{id:'spar',targetId:'strike',intent:'attempt',motive:'duty',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'trusted'}};
+ const ward=spiritWardTarget(s,'lion','form-storm','a','yard','fact-lion'),strike={location:'yard',progress:0,context:{actorId:'b',description:'Practice contact',dc:1,cost:1,seconds:8,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:20,damageKind:'kinetic',reach:8,repeatable:true}};
+ const forged=structuredClone(ward);forged.context.seconds=1;assert.equal(register({targets:{forged}},'forged-ward').result.status,'rejected');
+ const r=register({actors:{b:attacker},targets:{ward,strike}},'ward-register');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s.actors.a.knowledge.push('fact-lion');
+ const greet=view(s,'a','player').localConversation.find(x=>x.npcId==='lion');assert.ok(greet);
+ const offer={purpose:'request-service',utterance:'Will you protect me during the practice?',target:'ward',fact:'fact-lion',days:1};
+ const talk=(id,decision)=>resolveCurrent(s,{...request(s,greet.targetId,id,'a'),intent:'interact',inputs:{...offer,npcDecision:decision}},'gm');
+ assert.equal(talk('unearned-ward',true).result.status,'rejected');
+ for(const k of ['perceive','resonate','proof','evolve']){const v=resolveCurrent(s,request(s,k),'gm');assert.equal(v.result.status,'committed',JSON.stringify(v.result));s=v.state;}
+ assert.equal(view(s,'lion','world').covenant.spiritEvolution.wards[0].name,'Storm screen');
+ assert.equal(resolveCurrent(s,{...request(s,'ward','without-consent'),intent:'attempt'},'gm').result.reason,'spirit-ward-consent');
+ const refused=talk('ward-refused',false);assert.equal(refused.result.social.outcome,'declined');assert.equal(refused.state.covenant.lion.spiritWard,undefined);
+ const accepted=talk('ward-accepted',true);assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.outcome,'accepted');s=accepted.state;
+ const q={...request(s,'lion','cast-ward'),intent:'npc-turn'},fund=s.covenant.lion.cru,clock=s.time,out=resolveCurrent(s,q,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'ward');assert.equal(out.result.commitment.kind,'fulfilled');assert.equal(out.state.covenant.lion.cru,fund-3);assert.equal(out.state.time,clock+8);assert.equal(out.state.covenant.lion.spiritWard.remaining,1);assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);validate(out.state);
+ s=out.state;for(const [a,x] of [['a',0],['b',2],['lion',4]]){s.actors[a].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[a].living.health,{stamina:100,maxStamina:100});}validate(s);
+ const contact={location:'yard',combatImpact:true},physical={onSuccess:{damage:20,damageKind:'magical'}};
+ const mismatch=protectCovenantExposure(s,'a',contact,physical,true);assert.equal(mismatch.report,undefined);assert.equal(s.covenant.lion.spiritWard.remaining,1);
+ const remote=structuredClone(s);remote.actors.lion.location='elsewhere';assert.equal(protectCovenantExposure(remote,'a',contact,{onSuccess:{damage:20,damageKind:'kinetic'}},true).report,undefined);
+ const expired=structuredClone(s);expired.time=expired.covenant.lion.spiritWard.until;assert.equal(protectCovenantExposure(expired,'a',contact,{onSuccess:{damage:20,damageKind:'kinetic'}},true).report,undefined);
+ const attack={...request(s,'b','ward-contact','b'),intent:'npc-turn'},plain=structuredClone(s);plain.covenant.lion.spiritWard.remaining=0;
+ const without=resolveCurrent(plain,attack,'world'),withWard=resolveCurrent(s,attack,'world');
+ assert.equal(without.result.status,'committed',JSON.stringify(without.result));assert.equal(withWard.result.status,'committed',JSON.stringify(withWard.result));assert.equal(withWard.result.combat.covenantProtection.independentWard,true);assert.equal(withWard.result.combat.covenantProtection.absorbed,8);assert.equal(withWard.result.combat.damage,without.result.combat.damage-8);assert.equal(withWard.state.covenant.lion.spiritWard.remaining,0);assert.equal(withWard.state.covenant.lion.cru,s.covenant.lion.cru);assert.deepEqual(resolveCurrent(withWard.state,attack,'world').result,withWard.result);assert.equal(Object.keys(withWard.state.covenantPacts??{}).length,0);validate(withWard.state);
 });
