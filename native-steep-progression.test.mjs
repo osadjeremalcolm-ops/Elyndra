@@ -1302,3 +1302,56 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.deepEqual(s.divinities,old.divinities);
  ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,receipts}));
 });
+
+test('steep sacred and Firmament study distinguish every attained aptitude grade and preserve paid Supreme learning',ctx=>{
+ const base=createStartingWorld({campaignId:'sacred-divine-aptitude-calibration',playerName:'Mira',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const site='sacred-site-hearth',d=base.mysticismSites[site],location=d.location,grades=['F','E','D','C','B','A','S','SS'];
+ const agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ const actors={},mysticismEnroll={},divineFirmamentEnroll={},divinities={};
+ const sacredTarget={location,progress:0,mysticism:{law:d.law,kind:'study-liturgy',site,amount:4,seconds:120,dc:1}};
+ const divineTarget={location,progress:0,godhood:{law:'foundation-godhood',kind:'refine-firmament',amount:4,seconds:120,dc:1}};
+ // Enroll each broad grade with several native focus choices, so the
+ // actual specialist grade (including a saturated SS) is the comparator.
+ for(const profile of grades){
+  for(const [system,focus] of [['mysticism','mercy'],['mysticism','liturgy'],['godhood','authority'],['godhood','construction']]){
+   const id=system+'-study-'+profile+'-'+focus;
+   actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[d.fact],living:ordinaryHuman(id),agency:structuredClone(agency)};
+   const enrollment={law:system==='mysticism'?d.law:'foundation-godhood',talent:{group:system,disciplines:[system],profile},focus};
+   if(system==='mysticism')mysticismEnroll[id]=enrollment;
+   else {actors[id].living.origin='divine';divinities[id]={origin:'traditional'};divineFirmamentEnroll[id]=enrollment;}
+  }
+ }
+ const registered=resolve(base,{requestId:'register-sacred-divine-cohort',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors,mysticismEnroll,divineFirmamentEnroll,divinities,targets:{'calibrate-liturgy':sacredTarget,'calibrate-firmament':divineTarget}}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state;
+ for(const id of Object.keys(mysticismEnroll))Object.assign(s.mysticism[id],historicalMysticism(s,id,{consecration:1,site,charge:0}));
+ for(const id of Object.keys(divineFirmamentEnroll))Object.assign(s.divineFirmaments[id],historicalGodhood(s,id,{rank:1,deu:100}));
+ validate(s);
+ for(const [system,ids,discipline,prepare,target,field,gift,targetId,intent] of [
+ ['Mysticism',Object.keys(mysticismEnroll),'mysticism-liturgy',prepareMysticism,s.targets['calibrate-liturgy'],'mysticism','eyes-of-the-sacred-word','calibrate-liturgy','cultivate-mysticism'],
+ ['Godhood',Object.keys(divineFirmamentEnroll),'godhood-construction',prepareGodhood,s.targets['calibrate-firmament'],'divineFirmaments','origin-of-first-firmament','calibrate-firmament','cultivate-godhood']
+ ]){
+  const rows={};
+  for(const id of ids){
+   const aptitude=s.actors[id].living.development.potential.find(g=>g.disciplines.includes(discipline)).profile;
+   const p=prepare(s,{actorId:id,targetId},target);assert.equal(p.reason,undefined,JSON.stringify({id,p}));
+   assert.equal(p.action.seconds,120);
+   if(rows[aptitude])assert.equal(p.gain,rows[aptitude].gain);else rows[aptitude]={id,gain:p.gain};
+  }
+  let prior=0;for(const grade of grades){if(!rows[grade])continue;assert.ok(rows[grade].gain>prior,JSON.stringify({system,grade,rows}));prior=rows[grade].gain;}
+  assert.ok(Object.keys(rows).length>=5);
+  const id=rows.B?.id??rows[Object.keys(rows)[3]].id,ordinary=prepare(s,{actorId:id,targetId},target);
+  const gifted=structuredClone(s),dev=gifted.actors[id].living.development,record=gifted.inheritanceCatalog[gift];
+  dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:gift,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});
+  validate(gifted);
+  const exceptional=prepare(gifted,{actorId:id,targetId},target);assert.equal(exceptional.reason,undefined);
+  assert.ok(exceptional.gain>=ordinary.gain*3);
+  assert.equal(exceptional.action.cost,ordinary.action.cost);assert.equal(exceptional.action.seconds,ordinary.action.seconds);assert.equal(exceptional.deu,ordinary.deu);
+  gifted.actors[id].agency.goals=[{id:targetId,targetId,intent,motive:'growth',priority:100,repeat:false,done:false}];
+  const q={requestId:'paid-'+targetId,campaignId:s.campaignId,expectedRevision:gifted.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const out=resolve(gifted,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,targetId);assert.equal(out.result.success,true);
+  assert.equal(out.state.time-gifted.time,120);assert.deepEqual(out.state[field][id].proofs,gifted[field][id].proofs);
+  assert.equal(system==='Mysticism'?out.result.mysticism.liturgyGain:out.result.godhood.alignmentGain,exceptional.gain);
+  assert.deepEqual(out.state.divinities,gifted.divinities);assert.deepEqual(resolve(out.state,q,'world').result,out.result);validate(out.state);
+  ctx.diagnostic(JSON.stringify({discipline:system,reference:'four-effort first attained study',gains:Object.fromEntries(Object.entries(rows).map(([grade,x])=>[grade,x.gain])),ordinary:ordinary.gain,supreme:exceptional.gain,elapsed:120}));
+ }
+});

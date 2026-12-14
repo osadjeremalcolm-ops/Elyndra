@@ -247,14 +247,19 @@ test('actual blocked native expenditure justifies mana recovery even when the au
  assert.equal(recoveryCatalogue(s,'a',()=>({reason:'resource'}))[0].possibleGain,undefined);
 });
 test('repeatable funding bounds aggregate actual owned debits and never read delegated or foreign reserves',()=>{
- const s={actors:{a:{mana:90},b:{mana:1}},martial:{a:{vital:20}},souls:{a:{su:100,coherence:50}},transmutation:{a:{law:'g',gcu:100,metabolic:50,strain:4,form:{remaining:3}}},transmutationLaws:{g:{strain:10}},divineFirmaments:{a:{deu:200,network:{balance:80}},b:{deu:1,network:{balance:1},manifestation:{remaining:1}}},runicArtifacts:{r:{owner:'a',charge:100,integrity:20},foreign:{owner:'b',charge:1,integrity:1}}};
- const p={action:{cost:3},technique:{cost:4},transmutation:{vital:6,gcu:5,metabolic:3,strain:2,metamorph:true},runicUse:{site:'r',charge:4,wear:1,donor:'foreign',donorCharge:1},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}};
+ const s={time:10,actors:{a:{mana:90},b:{mana:1}},martial:{a:{vital:20}},souls:{a:{su:100,coherence:50}},transmutation:{a:{law:'g',gcu:100,metabolic:50,strain:4,form:{remaining:3}}},transmutationLaws:{g:{strain:10}},divineFirmaments:{a:{deu:200,network:{balance:80}},b:{deu:1,network:{balance:1},manifestation:{remaining:1}}},runicArtifacts:{r:{owner:'a',charge:100,integrity:20},foreign:{owner:'b',charge:1,integrity:1}}};
+ const p={action:{cost:3,seconds:5},technique:{cost:4},transmutation:{vital:6,gcu:5,metabolic:3,strain:2,metamorph:true},runicUse:{site:'r',charge:4,wear:1,donor:'foreign',donorCharge:1}};
  assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'vital'}]});
  assert.equal(ownedCostPressure(s,'a',p),18);
  s.divineFirmaments.b.deu=100000;s.runicArtifacts.foreign.charge=10000;
  assert.equal(fundingCeiling(s,'a',p).uses,2);
  assert.equal(ownedCostPressure(s,'a',p),18);
- assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}}),null);
+ const delegated={action:{cost:0,seconds:5},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}};
+ assert.equal(fundingCeiling(s,'a',delegated).uses,0);
+ s.divineFirmaments.b.delegation={recipient:'a',mission:'grant',status:'accepted',until:20};
+ assert.deepEqual(fundingCeiling(s,'a',delegated),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'divine-delegation-uses',site:'grant'}]});
+ s.divineFirmaments.b.deu=0;s.divineFirmaments.b.manifestation.remaining=0;assert.equal(fundingCeiling(s,'a',delegated).uses,1);
+ s.divineFirmaments.b.delegation.status='spent';assert.equal(fundingCeiling(s,'a',delegated).uses,0);
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-personal-law',deu:10,reserveSpent:40}}),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'divine-network-reserve'}]});
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},runicUse:{apex:true,costs:[{site:'r',charge:40,wear:2},{site:'r',charge:20,wear:2},{site:'foreign',charge:1000,wear:10}]}}),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'runic-charge',site:'r'}]});
 });
@@ -650,9 +655,13 @@ test('recurring combat distinguishes owned endurance from renewed independent su
  s.divineFirmaments={a:{deu:100000,manifestation:{remaining:2},network:{balance:100000}},b:{deu:1000000}};
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},covenant:{cru:10,strain:4,consumePermission:true}}),{scope:'owned-reserves-only',uses:5,limitedBy:[{resource:'covenant-strain'}]});
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},mysticism:{kind:'use-incarnation',charge:0,combatUses:2}}),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'sacred-incarnation-uses'}]});
- assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},mysticism:{kind:'use-theophany',charge:16,domainUses:2}}),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'sacred-domain-uses'}]});
+ s.mysticismRequests={a:{purpose:'theophany',site:'shrine',mission:'rite',status:'approved',until:s.time+20}};
+ s.mysticism.a.concordOffer={mission:'rite',partner:'b',status:'accepted',sealed:true,until:s.time+20};
+ const rite={action:{cost:0,seconds:5},mysticism:{kind:'use-theophany',p:{site:'shrine'},partner:'b',charge:16,domainUses:2}};
+ assert.deepEqual(fundingCeiling(s,'a',rite),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'sacred-mission-uses',site:'rite'},{resource:'sacred-concord-uses',site:'rite'}]});
+ s.mysticism.a.concordOffer.status='spent';assert.equal(fundingCeiling(s,'a',rite).uses,0);
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-manifestation',deu:10000,combatUses:2}}),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'divine-manifestation-uses'}]});
- assert.equal(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-delegated',source:'b',sourceDeu:5000}}),null);
+ assert.equal(fundingCeiling(s,'a',{action:{cost:0,seconds:5},godhood:{kind:'use-delegated',source:'b',sourceDeu:5000}}).uses,0);
  target(s,'pledged','a',{kind:'strike',opponent:'b',damage:10,damageKind:'spiritual',scaling:'native',repeatable:true},{covenantUse:{mode:'projection'}});
  const [option]=combatCatalogue(s,'a',()=>({reason:'covenant-capability'}));
  assert.equal(option.ready,false);assert.deepEqual(option.renewalRequired,['pact-permission']);assert.equal(option.funding,undefined);

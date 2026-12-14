@@ -237,7 +237,7 @@ export function ownedCombatCosts(s,a,p){
  const purpose={'use-legate':'legate','use-mandate':'mandate','use-sovereign':'sovereignty','use-concord':'concord','use-theophany':'theophany'}[rites?.kind];
  if(purpose){
   const req=s.mysticismRequests?.[a];
-  add('sacred-mission-uses',1,req?.status==='approved'&&req.purpose===purpose&&req.site===rites.p.site&&req.until>=finish?1:0,req?.mission);
+  add('sacred-mission-uses',1,req?.status==='approved'&&req.purpose===purpose&&req.site===rites.p?.site&&req.until>=finish?1:0,req?.mission);
   if(['concord','theophany'].includes(purpose)){
    const offer=sacred?.concordOffer;
    add('sacred-concord-uses',1,offer?.status==='accepted'&&offer.mission===req?.mission&&offer.partner===rites.partner&&offer.until>=finish&&(purpose!=='theophany'||offer.sealed)?1:0,offer?.mission);
@@ -248,10 +248,13 @@ export function ownedCombatCosts(s,a,p){
   for(const k of fields[rites.kind]??[])add('sacred-'+k+'-uses',rites.combatUses??1,sacred?.[k]?.remaining);
   if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,sacred?.domain?.remaining);
  }
+ // A prepared delegated action already passed the native source-funding
+ // check. Report the recipient's single accepted permission, never the
+ // donor's current essence, manifestation stock or private health.
  const delegated=p.godhood;
  if(delegated?.kind==='use-delegated'&&delegated.source!==a){
   const source=s.divineFirmaments?.[delegated.source],grant=source?.delegation;
-  add('divine-delegation-uses',1,grant?.status==='accepted'&&grant.recipient===a&&grant.until>=finish&&source.manifestation?.remaining>0&&source.manifestation.until>=finish&&source.deu>=delegated.sourceDeu&&s.actors[delegated.source]?.living?.health?.hp>0&&s.actors[delegated.source].location===actor.location?1:0,grant?.mission);
+  add('divine-delegation-uses',1,grant?.status==='accepted'&&grant.recipient===a&&grant.until>=finish?1:0,grant?.mission);
  }
  add('DEU',p.godhood?.deu,div?.deu);
  if(p.godhood?.source===a)add('DEU',p.godhood.sourceDeu,div?.deu);

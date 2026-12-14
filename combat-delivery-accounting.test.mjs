@@ -11,9 +11,10 @@ test('native output accounting reports only prepared output or counter capacity 
  assert.equal(combatDelivery({combat:{kind:'recover'}}),null);
 });
 test('one ready sacred blessing limits currently funded use independently of donor reserve',()=>{
- const s={actors:{a:{mana:100}},mysticismBlessings:{a:{status:'ready',source:'other'}},mysticism:{other:{charge:100000}}},p={action:{cost:2},mysticism:{kind:'use-blessing',charge:0}};
+ const s={time:10,actors:{a:{mana:100}},mysticismBlessings:{a:{status:'ready',source:'other',until:20}},mysticism:{other:{charge:100000}}},p={action:{cost:2,seconds:5},mysticism:{kind:'use-blessing',charge:0}};
  assert.equal(fundingCeiling(s,'a',p).uses,1);
  assert.deepEqual(fundingCeiling(s,'a',p).limitedBy,[{resource:'sacred-blessing-uses'}]);
+ s.time=16;assert.equal(fundingCeiling(s,'a',p).uses,0);s.time=10;
  s.mysticismBlessings.a.status='spent';assert.equal(fundingCeiling(s,'a',p).uses,0);
 });
 test('capability output scales with earned architecture and condition, while typed counters remain capacity bounded',()=>{
