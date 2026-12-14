@@ -339,6 +339,22 @@ export function embodiedCapability(s,a){
 // native reserves and the optional mortal stamina reservoir. Only the new
 // campaign rule uses these candidate rates; no rewrite of historical saves.
 // Longevity is an expected biological span, not a death deadline.
+// Identify the persisted steep candidate law, not an arbitrary global
+// difficulty setting or an actor's claimed advancement.
+export function steepEmbodiedLaw(s,a,system){
+ const laws={
+  martial:()=>!!s.martialLaws?.[s.martial?.[a]?.law]?.mc01?.refinementDepthPercent,
+  arcane:()=>!!s.arcaneLaws?.[s.arcane?.[a]?.law]?.masteryGrowth,
+  soul:()=>!!s.soulLaws?.[s.souls?.[a]?.law]?.refinementRequirements,
+  runic:()=>!!s.runicLaws?.[s.runic?.[a]?.law]?.masteryGrowth,
+  dimensional:()=>s.dimensionalLaws?.[s.dimensional?.[a]?.law]?.studyRequirements?.orientation>=43200,
+  transmutation:()=>s.transmutationLaws?.[s.transmutation?.[a]?.law]?.studyRequirements?.vital>=57600,
+  covenant:()=>s.covenantLaws?.[s.covenant?.[a]?.law]?.studyRequirements?.communication>=28800,
+  mysticism:()=>s.mysticismLaws?.[s.mysticism?.[a]?.law]?.liturgyRequirements?.[0]>=3600,
+  godhood:()=>s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law]?.alignmentRequirements?.[0]>=4800
+ };
+ return system?!!laws[system]?.():Object.values(laws).some(check=>check());
+}
 export function embodiedVitality(s,a,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
@@ -395,6 +411,21 @@ export function embodiedVitality(s,a,inCombat=false){
     return !!law&&(m.architecture?.[x.id]??0)>=law.stage;
    });
    if(scale>=576&&!phoenix)rate=Math.min(rate,Math.max(1,Math.floor(360000*(repair?4:2)*scale/h.maxHp)));
+  }
+  // Quiet recovery is not a repeatable combat reset. On the steep laws,
+  // compare deliberate short-interval healing to the actual embodied
+  // force scale rather than the expanded HP pool. A ten-second breath
+  // can restore at most one scale unit of ordinary living tolerance;
+  // a real mature regenerative architecture can restore three. Paid
+  // native reconstruction and the exceptional Phoenix remain separate.
+  const scale=embodiedScale(s,a,system,depth);
+  if(inCombat&&scale>=576&&steepEmbodiedLaw(s,a,system)&&!(system==='martial'&&phoenix)){
+   const m=s.martial?.[a],l=s.martialLaws?.[m?.law],g=s.transmutation?.[a],gl=s.transmutationLaws?.[g?.law];
+   const regenerative=system==='martial'&&expressed(s,a,'martial-v1').some(x=>{
+    const repair=l?.traits?.[x.id]?.architecture?.repair;
+    return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
+   })||system==='transmutation'&&!!gl?.identity&&genesisGift(s,a,gl,g,'regeneration')>=3;
+   rate=Math.min(rate,Math.max(1,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp)));
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
