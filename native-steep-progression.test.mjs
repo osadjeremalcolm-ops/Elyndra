@@ -11,6 +11,8 @@ import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.m
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
+import {prepareTechniqueUse} from './martial-depth.mjs';
+import {nativeOffense} from './combat-offense.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane} from './arcane.mjs';
 import {runicStudyThroughput} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty} from './runic.mjs';
@@ -495,4 +497,28 @@ test('an independently chosen professional lesson may motivate paid mana recover
  const paid=turn(ready.state,'perform-professional-shift');assert.equal(paid.result.npcAction.targetId,work);assert.equal(paid.result.occupation.coinDelta,2);
  assert.equal(paid.state.economy.balances[id],ready.state.economy.balances[id]+2);assert.equal(paid.state.economy.balances['asteria-academy'],ready.state.economy.balances['asteria-academy']-2);
  assert.equal(paid.state.targets[work].profession.uses,ready.state.targets[work].profession.uses-1);assert.ok(paid.state.actors[id].mana<ready.state.actors[id].mana);assert.deepEqual(resolve(paid.state,paid.q,'world').result,paid.result);
+});
+
+test('earned advanced meridian depth improves actual Martial delivery without increasing the attained realm or granting technique proof',()=>{
+ const s=createStartingWorld({campaignId:'martial-depth-delivery',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ const m=s.martial.a,l=s.martialLaws[m.law];
+ Object.assign(m,historicalMC01(s,'a',{realm:16,vital:100}));
+ validate(s);
+ const t={location:s.actors.a.location,progress:0,context:{actorId:'a',description:'Release an attained external force art.',seconds:2,cost:0,dc:8,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:{law:m.law,technique:'mc-external',application:'projection'},combat:{kind:'strike',opponent:'test-opponent',damage:1,damageKind:'kinetic',reach:8,scaling:'native'}};
+ const output=state=>{
+  const p=prepareTechniqueUse(state,{actorId:'a'},t);
+  assert.equal(p.reason,undefined);
+  const result=nativeOffense(state,'a',t,{technique:p});
+  assert.equal(result.reason,undefined);
+  return {cost:p.cost,modifier:p.modifier,output:result.potentialDamage};
+ };
+ const base=output(s),deeper=structuredClone(s),m2=deeper.martial.a;
+ for(const k of m2.open.filter(k=>meridians.includes(k)))m2.depth.refined[k]=meridianPracticeCap(l,m2,k);
+ validate(deeper);const earned=output(deeper);
+ assert.ok(earned.output>base.output);assert.equal(earned.cost,base.cost);assert.equal(earned.modifier,base.modifier);
+ assert.deepEqual(m2.mc01,m.mc01);assert.deepEqual(m2.depth.techniques,m.depth.techniques);assert.deepEqual(m2.open,m.open);
+ assert.equal(m2.vital,m.vital);assert.equal(deeper.time,s.time);
+ // The same preparation cannot give an unrelated native technique.
+ const unproven=structuredClone(deeper);delete unproven.martial.a.depth.techniques['mc-external'];
+ assert.equal(prepareTechniqueUse(unproven,{actorId:'a'},t).reason,'technique-capability');
 });
