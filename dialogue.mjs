@@ -3,6 +3,7 @@ import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
 import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
+import {spiritEvolutionView,validSpiritSense} from './spirit-evolution.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
 import {localExpeditionOptions,partyView,partyExpenseOptions} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -123,6 +124,9 @@ function serviceTerms(s,p,promisor,beneficiary){
  const t=s.targets[p.target],fact=s.world?.facts[p.fact];
  if(!t||t.secret||t.location!==s.actors[promisor].location||!fact||fact.kind!=='fact'||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(p.fact)))return null;
  if(t.opportunity&&(!t.opportunity.uses||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(t.opportunity.knowledge))))return null;
+ // An independent spirit may agree to investigate a known cue using an
+ // attained sense. The eventual discovery stays private until reported.
+ if(t.covenantUse?.mode==='spirit-sense'&&t.context?.actorId===promisor&&t.context.uses&&t.context.requiresKnowledge.includes(p.fact)&&!s.actors[promisor].knowledge.includes(t.context.successFacts[0])&&validSpiritSense(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.senses.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
  const body=constructService(s,t,promisor,beneficiary,p.fact);
  if(body&&artifactSpiritActive(s,beneficiary))return {intent:'cultivate-runic',body:body.id};
  if(t.healthCare?.kind==='treat'&&t.healthCare.patient===beneficiary&&t.healthCare.knowledge===p.fact&&t.healthCare.uses)return {intent:'treat'};
@@ -159,6 +163,7 @@ export function fulfilledService(s,q,result){
  const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
  if(!l)return null;
  if(l.intent==='cultivate-runic'&&(result.runicCultivation?.site!==l.body||result.runicCultivation?.patient!==l.beneficiary))return null;
+ if(l.intent==='attempt'&&(s.targets[l.target]?.covenantUse?.mode!=='spirit-sense'||result.covenant?.kind!=='spirit-sense'||!result.discovery?.learned.includes(s.targets[l.target].context.successFacts[0])))return null;
  if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
  const {status,...record}=l;
  const late=s.time>l.due;
@@ -182,6 +187,12 @@ export function obligationGoals(s,a){
 function knownParent(s,child,parent){
  const k=s.kinship?.[child];return k?.parents.includes(parent)&&[child,parent].every(a=>s.actors[a].knowledge.includes(k.fact));
 }
+// An accepted and fulfilled investigation grants only its own beneficiary
+// a report on the actual learned fact, not general access to private knowledge.
+export function promisedSpiritReport(s,spirit,recipient,topic){
+ if(!s.spirits?.[spirit]?.lineage||!s.actors[spirit]?.knowledge.includes(topic))return false;
+ return Object.values(s.history).some(({result:r})=>{const l=r.commitment;return r.success===true&&l?.kind==='fulfilled'&&l.promisor===spirit&&l.beneficiary===recipient&&l.intent==='attempt'&&s.targets[l.target]?.covenantUse?.mode==='spirit-sense'&&r.covenant?.kind==='spirit-sense'&&r.discovery?.learned.includes(topic);});
+}
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
  let outcome,reply,topic,delta;
@@ -190,7 +201,7 @@ export function dialogueDecision(s,q,npcId,disposition){
  if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   // The GM interprets willingness in context; withhold can only restrict disclosure.
-  if(p.npcDecision!==false&&!p.withhold&&n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&own(s.world?.facts,p.topic)){
+  if(p.npcDecision!==false&&!p.withhold&&(n.shareable.includes(p.topic)||promisedSpiritReport(s,npcId,q.actorId,p.topic))&&npc.knowledge.includes(p.topic)&&own(s.world?.facts,p.topic)){
    outcome='shared';topic=p.topic;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
   }else{outcome='declined';reply=person.caution>=60?'I cannot speak to that.':'I have nothing to tell you about that.';}
  }else if(p.purpose==='thank'){
@@ -226,8 +237,8 @@ export function contextualConversations(s,a){
   // A rumour, family or institutional record can reference private actors
   // without identifying them. Only a disclosed individual person record
   // is a basis for conversation; retain its disclosed name or alias.
-  if(fact?.kind!=='fact'||entity?.kind!=='person')continue;
-  const links=entity.links.filter(l=>l.kind==='actor');
+  if(fact?.kind!=='fact'||!['person','spirit'].includes(entity?.kind))continue;
+  const links=entity.links.filter(l=>l.kind==='actor'&&(entity.kind==='person'||s.spirits?.[l.id]?.fact===k));
   if(links.length===1&&!known.has(links[0].id))known.set(links[0].id,entity.name);
  }
  const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
