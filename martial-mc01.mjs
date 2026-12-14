@@ -44,14 +44,15 @@ export function martialAscensionMultiplier(s,m){
 }
 function counts(l,m){return {meridians:meridians.filter(k=>m.open.includes(k)).length,gates:gates.filter(k=>m.open.includes(k)).length,refined:meridians.filter(k=>own(l.depth.refinement,k)&&m.depth?.refined[k]===l.depth.refinement[k]).length};}
 const satisfies=(l,m,b)=>{const c=counts(l,m);return c.meridians>=b.meridians&&c.gates>=b.gates&&c.refined>=b.refined;};
-const refinementMinimum=(l,realm)=>l.mc01.refinementMinima?.[realm-12]??0;
+const refinementMinimum=(l,realm)=>realm===10||realm===11?(l.mc01.foundationRefinementMinima?.[realm-10]??0):(l.mc01.refinementMinima?.[realm-12]??0);
 const upgrade=b=>only(b,['cost','reserve'])&&int(b.cost,1)&&int(b.reserve,1);
 export function validateMC01Law(l){if(l.mc01===undefined)return;const d=l.mc01;
- if(!l.depth||!only(d,['network','chambers','condensation','core','embodiment','apex','refinementMinima'])||!Array.isArray(d.network)||d.network.length!==3||!only(d.chambers,Object.keys(chambers))||!upgrade(d.condensation)||!upgrade(d.core))throw Error('invalid MC-01 law');
+ if(!l.depth||!only(d,['network','chambers','condensation','core','embodiment','apex','refinementMinima','foundationRefinementMinima'])||!Array.isArray(d.network)||d.network.length!==3||!only(d.chambers,Object.keys(chambers))||!upgrade(d.condensation)||!upgrade(d.core))throw Error('invalid MC-01 law');
  if(own(d,'refinementMinima')){
   const v=d.refinementMinima;
   if(!Array.isArray(v)||v.length!==13||!v.every((n,i)=>int(n,0,meridians.length)&&(i===0?n>=d.network[2].refined:n>=v[i-1]))||v[12]!==meridians.length)throw Error('invalid MC-01 refinement minima');
  }
+ if(own(d,'foundationRefinementMinima')){const v=d.foundationRefinementMinima;if(!d.refinementMinima||!Array.isArray(v)||v.length!==2||!v.every(n=>int(n,d.network[2].refined,d.network[2].meridians))||v[1]<v[0]||v[1]>d.refinementMinima[0])throw Error('invalid MC-01 chamber and sea refinement minima');}
  validateEmbodimentLaw(l);validateApexLaw(l);
  for(const k of meridians.concat(gates))if(!own(l.pathways,k)||l.pathways[k].trait)throw Error('missing conventional MC-01 anatomy');
  for(const [k,p] of Object.entries(l.pathways))if(!meridians.includes(k)&&!gates.includes(k)&&!p.trait)throw Error('extra MC-01 anatomy requires trait');
@@ -78,7 +79,7 @@ export function validateMC01Target(l,p){if(mcKinds.includes(p.kind)){const d=l.m
 export function prepareMC01(s,a,l,m,p){if(!l.mc01)return null;const d=m.mc01,rank=mcRealm(m),cfg=l.mc01;const fail={reason:'martial-capability'};
  // Breakthroughs require developed circulation, not just opened slots or
  // a proven art. Ordinary field activation is not a breakthrough.
- if(['condense-vital','form-vital-core','advance-embodiment','advance-apex'].includes(p.kind)&&counts(l,m).refined<refinementMinimum(l,rank+1))return fail;
+ if((['form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex'].includes(p.kind)||p.kind==='form-chamber'&&p.subject==='lower')&&counts(l,m).refined<refinementMinimum(l,rank+1))return fail;
  if(['advance-apex','raise-domain'].includes(p.kind))return prepareApex(s,a,l,m,p,counts(l,m),rank);
  if(p.kind==='advance-embodiment')return prepareEmbodiment(s,a,l,m,p,counts(l,m),rank);
  if(p.kind==='prove'&&p.subject!==tissues[m.proofs.length])return fail;

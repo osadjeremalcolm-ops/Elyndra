@@ -30,13 +30,15 @@ export function skillDegree(value){
 // fund demonstrated mastery but cannot award capability on its own.
 // Retain the existing bounded application record only for novelty bonuses.
 const applicationLimit=value=>value>=100?0:value>=90?3:value>=65?2:0;
-const experienceCost=value=>value>=90?180:value>=80?90:value>=65?30:value>=50?20:10;
+const steepMastery=s=>s?.economy?.masteryCurve===2;
+export function professionalMasteryCost(value,steep=false){return steep?40*3**Math.max(0,Math.min(7,skillDegrees.findLastIndex(d=>value>=d.minimum))):value>=90?180:value>=80?90:value>=65?30:value>=50?20:10;}
+const experienceCost=professionalMasteryCost;
 const nextMastery=value=>skillDegrees.find(d=>d.minimum>value)?.minimum??100;
-const experienceCapacity=value=>experienceCost(value)*(nextMastery(value)-value);
+const experienceCapacity=(value,steep=false)=>experienceCost(value,steep)*(nextMastery(value)-value);
 const validApplication=x=>typeof x==='string'&&x.length<=250&&/^(work|qualify|apprentice|craft|appraise|repair|certify):[a-zA-Z0-9_:-]+$/.test(x);
-function skillProgress(c,k){
+function skillProgress(c,k,steep=false){
  const d=skillDegree(masteryValue(c,k));
- return {...d,...(d.next?{experience:{available:c.masteryExperience?.[k]??0,capacity:experienceCapacity(d.mastery)},demonstratedApplications:c.masteryApplications?.[k]?.length??0}:{})};
+ return {...d,...(d.next?{experience:{available:c.masteryExperience?.[k]??0,capacity:experienceCapacity(d.mastery,steep),...(steep?{nextPointCost:experienceCost(d.mastery,true)}:{})},demonstratedApplications:c.masteryApplications?.[k]?.length??0}:{})};
 }
 function professionalApplication(p){
  // A new target name, employer, duration or DC is not a new method.
@@ -135,7 +137,7 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   const before=masteryValue(c,k),next=nextMastery(before);
   if(before>=100)continue;
   establishProfessionalPotential(state,actor,definition,k);
-  const aptitude=learningRate(actor,definition,k),cost=experienceCost(before),previous=c.masteryExperience?.[k]??0;
+  const steep=steepMastery(state),aptitude=learningRate(actor,definition,k),cost=experienceCost(before,steep),previous=c.masteryExperience?.[k]??0;
   const limit=applicationLimit(before);
   let novel=false;
   if(limit&&!failed&&challenge>=next&&validApplication(outcome.application)&&(c.masteryApplications?.[k]?.length??0)<limit){
@@ -157,8 +159,10 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   // Experience may accelerate a meaningful demonstration, but cannot
   // exceed its challenge or substitute for successful degree advancement.
   const gain=failed?Math.max(1,Math.floor(rate/4)):rate+Math.min(rate,Math.floor(previous/cost));
-  const points=Math.max(0,Math.min(gain,ceiling-before,Math.floor(available/cost)));
-  const after=before+points,used=points*cost,remaining=Math.min(experienceCapacity(after),available-used);
+  let points=0,used=0;
+  if(steep){const limit=Math.max(0,Math.min(gain,ceiling-before));while(points<limit){const price=experienceCost(before+points,true);if(available-used<price)break;used+=price;points++;}}
+  else{points=Math.max(0,Math.min(gain,ceiling-before,Math.floor(available/cost)));used=points*cost;}
+  const after=before+points,remaining=Math.min(experienceCapacity(after,steep),available-used);
   if(points)(c.mastery??={})[k]=after;
   if(remaining)(c.masteryExperience??={})[k]=remaining;
   else if(own(c.masteryExperience,k)){delete c.masteryExperience[k];if(!Object.keys(c.masteryExperience).length)delete c.masteryExperience;}
@@ -174,7 +178,7 @@ import {validateHuntReport,prepareHuntReport,validateSurveyReport,prepareSurveyR
 export function validateProfessions(s){
  const e=s.economy;
  if(e!==undefined){
-  if(!rec(e)||!rec(e.balances)||!rec(e.professions)||own(e,'currencyUnit')&&e.currencyUnit!=='copper')throw Error('invalid economy');
+  if(!rec(e)||!rec(e.balances)||!rec(e.professions)||own(e,'currencyUnit')&&e.currencyUnit!=='copper'||own(e,'masteryCurve')&&e.masteryCurve!==2)throw Error('invalid economy');
   for(const [k,v] of Object.entries(e.balances))if(!id(k)||!uint(v))throw Error('invalid balance');
   validateFunding(s);
   for(const [k,d] of Object.entries(e.professions)){
@@ -190,7 +194,7 @@ export function validateProfessions(s){
   for(const [k,c] of Object.entries(a.career)){
    const d=e.professions[k];if(!own(e.professions,k)||!rec(c)||!uint(c.cp)||!list(c.skills)||!list(c.qualifications)||!Number.isSafeInteger(c.reputation)||Math.abs(c.reputation)>100||c.skills.some(x=>!d.skills.includes(x))||c.qualifications.some(x=>!d.qualifications.includes(x))||c.mastery!==undefined&&(!rec(c.mastery)||Object.entries(c.mastery).some(([k,v])=>!c.skills.includes(k)||!uint(v)||v<10||v>100)))throw Error('invalid career record');
    if(c.masteryApplications!==undefined&&(!rec(c.masteryApplications)||!Object.keys(c.masteryApplications).length||Object.entries(c.masteryApplications).some(([skill,methods])=>!c.skills.includes(skill)||!Array.isArray(methods)||!methods.length||methods.length>applicationLimit(masteryValue(c,skill))||new Set(methods).size!==methods.length||!methods.every(validApplication))))throw Error('invalid professional application evidence');
-   if(c.masteryExperience!==undefined&&(!rec(c.masteryExperience)||!Object.keys(c.masteryExperience).length||Object.entries(c.masteryExperience).some(([skill,x])=>!c.skills.includes(skill)||!uint(x)||!x||x>2400)))throw Error('invalid professional skill experience');
+   if(c.masteryExperience!==undefined&&(!rec(c.masteryExperience)||!Object.keys(c.masteryExperience).length||Object.entries(c.masteryExperience).some(([skill,x])=>!c.skills.includes(skill)||!uint(x)||!x||x>(steepMastery(s)?experienceCapacity(masteryValue(c,skill),true):2400))))throw Error('invalid professional skill experience');
   }
  }
  // Gather-source checks need the same local snapshot, not a fresh scan of
@@ -482,7 +486,7 @@ export function validateCredential(s,r){
 export function hasCredential(a,r){return own(a.career,r.profession)&&a.career[r.profession].qualifications.includes(r.qualification);}
 export function careerView(s,actorId){
  if(!own(s.economy?.balances,actorId))return {};
- const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{const d=s.economy.professions[profession],levels=d.levels,a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);let index=0;for(let i=1;i<levels.length;i++){const l=levels[i],r=l.recognition;if(l.cp>c.cp||!meetsRecognition(s,actorId,profession,r))break;index=i;}return {profession,cp:c.cp,level:index+1,title:levels[index].title,nextCP:levels[index+1]?.cp??null,...(levels[index+1]?.recognition?{nextRecognition:structuredClone(levels[index+1].recognition)}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),skillDegrees:Object.fromEntries(c.skills.map(k=>[k,skillProgress(c,k)])),...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}: {})};});
+ const career=Object.entries(s.actors[actorId].career??{}).map(([profession,c])=>{const d=s.economy.professions[profession],levels=d.levels,a=s.actors[actorId],awards=artisanAwards(s,actorId,profession);let index=0;for(let i=1;i<levels.length;i++){const l=levels[i],r=l.recognition;if(l.cp>c.cp||!meetsRecognition(s,actorId,profession,r))break;index=i;}return {profession,cp:c.cp,level:index+1,title:levels[index].title,nextCP:levels[index+1]?.cp??null,...(levels[index+1]?.recognition?{nextRecognition:structuredClone(levels[index+1].recognition)}:{}),skills:[...c.skills],qualifications:[...c.qualifications],reputation:c.reputation,...(awards.length?{distinctions:awards}:{}),...(c.mastery?{mastery:{...c.mastery}}:{}),skillDegrees:Object.fromEntries(c.skills.map(k=>[k,skillProgress(c,k,steepMastery(s))])),...(d.specialisations?{specialisations:Object.keys(d.specialisations).filter(k=>eligibleSpecialisation(a,d,c,k))}: {})};});
  const agreements=mentorships(s,actorId),lessons=localMentorshipOptions(s,actorId);
  return {coins:s.economy.balances[actorId],...(s.economy.currencyUnit?{currencyUnit:s.economy.currencyUnit}:{}),career,...(agreements.length?{mentorships:agreements}:{}),...(lessons.length?{mentorshipOptions:lessons}:{})};
 }

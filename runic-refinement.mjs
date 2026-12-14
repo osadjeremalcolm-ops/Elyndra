@@ -23,7 +23,7 @@ export function patternPracticeRequired(l,p){
  const glyphs=p.glyphs.map(k=>l.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length,modifiers=glyphs.length-roots;
  const minimum=runicDesignMinimum(glyphs,roots,modifiers,p.core);
  const load=glyphs.reduce((n,g)=>n+g.load,0)+(p.adapted===2?4:p.adapted?2:0);
- return Math.round(l.mastery*1.32**minimum*Math.max(1,load/2));
+ return Math.round(l.mastery*(l.masteryGrowth??1.32)**minimum*Math.max(1,load/2));
 }
 export function runicDesignMinimum(glyphs,roots,modifiers,core){return Math.max(...glyphs.map(g=>g.minimum),roots===4?15:roots===3?9:roots===2?2:0,modifiers?1:0,modifiers>=2?4:0,core?3:0);}
 export function runicArtifactAscension(s,l,p,v){

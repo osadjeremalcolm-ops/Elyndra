@@ -29,11 +29,11 @@ const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(14400*1.43**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(28800*1.85**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxGrade-1),v=l.studyRequirements;
- return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,100000000)&&(i===0||v[k]>v[ks[i-1]]));
+ return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,1000000000)&&(i===0||v[k]>v[ks[i-1]]));
 }
 function topology(){const p={core:{group:'core',minimum:1,requires:[]}};
  for(let j=1;j<=12;j++)p['facet-'+j]={group:'facet',minimum:1,requires:['core']};

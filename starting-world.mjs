@@ -457,7 +457,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  if(era){base.calendars.common.era=era.name;base.calendars.common.year=era.year;for(const f of Object.values(base.facts))f.text=f.text.replaceAll('Concord 742',era.name+' '+era.year);}
  Object.assign(base,heritageFoundation({progressionDifficulty}),academyNativeFoundation(),faithFoundation({progressionDifficulty}));
  if(progressionDifficulty==='high')Object.assign(base.items,cultivationGoods());
- s=register(s,base,'base');
+ s=register(s,base,'base');s.economy.masteryCurve=2;
  s=register(s,spatialLifeFoundation({progressionDifficulty}),'spatial-life-laws');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'mc01-heritage');
@@ -712,7 +712,7 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
  let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
  const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation({progressionDifficulty}),...faithFoundation({progressionDifficulty})};
- s=register(s,base,'authored-base');s.economy.currencyUnit='copper';
+ s=register(s,base,'authored-base');s.economy.currencyUnit='copper';s.economy.masteryCurve=2;
  s=register(s,spatialLifeFoundation({progressionDifficulty}),'authored-spatial-life');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');
