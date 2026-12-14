@@ -6,6 +6,7 @@ import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
+import {runicDesignMinimum} from './runic-refinement.mjs';
 const grades={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
 const apt=(s,a,discipline,family)=>{const p=s.actors[a]?.living?.development?.potential??[];return grades[p.find(x=>x.disciplines.includes(family))?.profile??p.find(x=>x.disciplines.includes(discipline))?.profile]??100;};
 const expressed=(s,a,native)=> (s.actors[a]?.living?.development?.constitutions??[]).filter(x=>x.nativeLaw===native&&x.expression==='expressed');
@@ -175,7 +176,20 @@ export function deliveryPrecision(s,a,t,system,plans){
  if(!p)return 0;
  // Accuracy and energy are separate: additional investment does not grant
  // automatic accuracy. Control, manifested structure and lineage do.
- return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0))*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
+ // Advanced Runic grammar contains its own proved targeting/conduction
+ // structure. Previously a supreme fixed inscription with no calibration
+ // aimed like a foundation glyph, irrespective of its actual design.
+ // This is accuracy only: never magnify its damage, borrow operator Order,
+ // or improve an unproved pattern. Artifact wear still degrades control.
+ let designControl=0;
+ if(system==='runic'){
+  const site=s.runicSites[t.runicUse.site],pattern=s.runicPatterns[site.pattern],law=s.runicLaws[pattern.law],artifact=s.runicArtifacts[t.runicUse.site];
+  if(law.masteryGrowth&&artifact?.proven){
+   const glyphs=pattern.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length;
+   designControl=Math.floor(runicDesignMinimum(glyphs,roots,glyphs.length-roots,pattern.core)/2);
+  }
+ }
+ return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0)+designControl)*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
 }
 export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seconds=0){
  const hp=s.actors[a]?.living?.health;if(!hp?.hp)return 0;
