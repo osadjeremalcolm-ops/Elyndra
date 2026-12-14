@@ -83,6 +83,22 @@ test('earned spirit senses discover a real local environmental fact with paid re
  assert.ok(statusWindows(view(s,'lion','world')).windows.some(w=>w.kind==='spirit-evolution'));
  const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(prepareCovenant(dry,{actorId:'lion',intent:'attempt'},dry.targets.sense).reason,'covenant-resonance');
  const remote=structuredClone(s);remote.actors.lion.location='elsewhere';assert.equal(prepareCovenant(remote,{actorId:'lion',intent:'attempt'},remote.targets.sense).reason,'covenant-capability');
+ // A separate disposable cooperative scenario: no authored goal or pact.
+ {
+  let v=structuredClone(s);v.actors.a.knowledge.push('fact-lion');
+  const local=view(v,'a','player').localConversation.find(x=>x.npcId==='lion');assert.ok(local);
+  const speak=(state,id,inputs,principal='player')=>resolveCurrent(state,{...request(state,local.targetId,id,'a'),intent:'interact',inputs},principal);
+  const service={purpose:'request-service',utterance:'Will you investigate the trace for me?',target:'sense',fact:'fact-lion',days:1};
+  const refusal=speak(v,'decline-help',{...service,npcDecision:false},'gm');assert.equal(refusal.result.social.outcome,'declined');assert.ok(!refusal.result.social.commitment);
+  const accepted=speak(v,'accept-help',{...service,npcDecision:true},'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.outcome,'accepted');assert.equal(accepted.result.social.commitment.target,'sense');v=accepted.state;
+  const question={purpose:'ask',utterance:'What did you discover?',topic:'fact-storm-trace'};
+  const early=speak(v,'early-report',question);assert.equal(early.result.social.outcome,'declined');assert.ok(!early.state.actors.a.knowledge.includes(question.topic));v=early.state;
+  const q={...request(v,'lion','investigation'),intent:'npc-turn'},funding=v.covenant.lion.cru,done=resolveCurrent(v,q,'world');
+  assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.npcAction.targetId,'sense');assert.equal(done.result.commitment.kind,'fulfilled');assert.equal(done.state.covenant.lion.cru,funding-2);assert.ok(!done.state.actors.a.knowledge.includes(question.topic));assert.deepEqual(resolveCurrent(done.state,q,'world').result,done.result);v=done.state;
+  const withheld=speak(v,'withheld-report',{...question,withhold:true});assert.equal(withheld.result.social.outcome,'declined');assert.ok(!withheld.state.actors.a.knowledge.includes(question.topic));
+  const report=speak(v,'report',question);assert.equal(report.result.social.outcome,'shared');assert.ok(report.state.actors.a.knowledge.includes(question.topic));assert.equal(report.state.covenant.lion.cru,v.covenant.lion.cru);validate(report.state);
+  assert.equal(Object.keys(report.state.covenantPacts??{}).length,0);
+ }
  s.actors.lion.agency.goals.push({id:'study-trace',targetId:'sense',intent:'attempt',motive:'growth',priority:100,repeat:false,done:false});validate(s);
  const q={...request(s,'lion','observe-trace'),intent:'npc-turn'},before=s.covenant.lion.cru,clock=s.time,o=resolveCurrent(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));assert.equal(o.result.covenant.kind,'spirit-sense');assert.equal(o.state.covenant.lion.cru,before-2);assert.equal(o.state.time,clock+8);
  assert.ok(o.state.actors.lion.knowledge.includes('fact-storm-trace'));assert.ok(!o.state.actors.a.knowledge.includes('fact-storm-trace'));assert.equal(o.state.targets.sense.context.uses,0);assert.equal(Object.keys(o.state.covenantPacts??{}).length,0);assert.deepEqual(resolveCurrent(o.state,q,'world').result,o.result);validate(o.state);
