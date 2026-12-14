@@ -47,7 +47,7 @@ function balance(s,a,d){
 }
 function gain(p,d){
  if(d.system==='runic'&&d.kind==='charge-core')return p.runic?.p?.amount??0;
- if(d.system==='runic')return 0; // Actual restoration remains in the repair resolver.
+ if(d.system==='runic')return p.runic?.restore??0; // Prepared material-backed restoration, not an assumed full repair.
  const n=p[d.system];return n?.[d.gainField]??0;
 }
 export function recoveryCatalogue(s,a,prepare){
@@ -166,7 +166,13 @@ export function recoveryUrgency(s,a,d,p){
  // reserves, promise recovery success, or add any resource to state.
  if(d.system==='runic'&&d.kind==='repair-artifact'){
   const site=s.runicSites[d.site],pat=s.runicPatterns[site.pattern],limit=s.runicLaws[pat.law].materials[pat.material].durability;
-  return positive(limit)?Math.floor(100*(limit-current)/limit):0;
+  if(!positive(limit))return 0;
+  const deficit=Math.floor(100*(limit-current)/limit);
+  // Existing laws retain their original preference. A steep-law artisan
+  // considers what this specific paid repair actually restores, just as
+  // an embodied practitioner values an actual recovery interval.
+  if(s.runicLaws[pat.law].masteryGrowth)return positive(amount)?Math.min(deficit,Math.ceil(400*amount/limit)):0;
+  return deficit;
  }
  return positive(amount)?Math.floor(100*amount/(Math.max(1,current)+amount)):0;
 }

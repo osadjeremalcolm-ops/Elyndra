@@ -950,10 +950,21 @@ test('earned Runic Order V sustains actual local inscription combat by paying fo
  s=hostRecovery(s,charge);
  assert.equal(s.actors.a.mana,mana-charge.amount);assert.equal(s.runicArtifacts[site].charge,beforeCharge.charge+charge.amount);assert.equal(s.runicArtifacts[site].integrity,beforeCharge.integrity);
  const beforeRepair=structuredClone(s.runicArtifacts[site]),stock=s.goods.stocks.a.plate;
+ // The native planner, recovery catalogue and committed repair share
+ // the same exact material-backed amount, capped by actual missing wear.
+ const {prepareRunic:prepareRepair}=await import('./runic.mjs');
+ const {recoveryDefinition,recoveryUrgency,recoveryCatalogue}=await import('./combat-endurance.mjs');
+ const repairTarget=t('repair-artifact',site),rp=prepareRepair(s,{actorId:'a'},repairTarget);
+ assert.equal(rp.reason,undefined);assert.ok(rp.restore>0);
+ const repairPlanning={...s,targets:{...s.targets,'measure-repair':repairTarget}};
+ const definition=recoveryDefinition(repairPlanning,'a',repairTarget);
+ const catalogue=recoveryCatalogue({...repairPlanning,targets:{'measure-repair':repairTarget}},'a',()=>({runic:rp,action:rp.action}))[0];
+ assert.equal(catalogue.possibleGain,rp.restore);assert.ok(recoveryUrgency(repairPlanning,'a',definition,{runic:rp})>0);
+ assert.equal(recoveryUrgency(repairPlanning,'a',definition,{runic:{...rp,restore:0}}),0);
  // Re-inspect after the recharge, as in actual gameplay.
  const service=option(s,'repair-artifact');assert.ok(service);
  s=hostRecovery(s,service);
- assert.equal(s.goods.stocks.a.plate,stock-1);assert.ok(s.runicArtifacts[site].integrity>beforeRepair.integrity);assert.equal(s.runicArtifacts[site].charge,beforeRepair.charge);
+ assert.equal(s.goods.stocks.a.plate,stock-1);assert.equal(s.runicArtifacts[site].integrity-beforeRepair.integrity,rp.restore);assert.equal(s.runicArtifacts[site].charge,beforeRepair.charge);
  assert.deepEqual(embodiedCapability(s,'a'),body);assert.equal(rv(s).order.number,5);
  // The local core must not appear remotely, without ownership, or with a
  // concealed manual. No actual resource mutation on these read-only copies.
