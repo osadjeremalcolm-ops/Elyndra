@@ -19,9 +19,9 @@ import {embodiedCapability,embodiedVitality,intrinsicDurability} from './native-
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
-import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane} from './arcane.mjs';
-import {runicStudyThroughput} from './runic-refinement.mjs';
-import {runicBreakthroughDifficulty} from './runic.mjs';
+import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
+import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired} from './runic-refinement.mjs';
+import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
 
@@ -617,4 +617,53 @@ test('Martial internal preparation has consistent paid effort and coherent margi
  assert.ok(estimate(32,true)<estimate(8,true)/5);
  assert.ok(estimate(8,true)<estimate(1,true)/15);
  validate(s);
+});
+
+test('high Arcane and Runic curricula pay their actual effort and preserve distinct formula and pattern mastery',ctx=>{
+ const a=createStartingWorld({campaignId:'arcane-workload',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
+ const al=a.arcaneLaws['foundation-arcane'];
+ assert.equal(a.targets['asteria-arcane-circuit-6-practice'].arcane.seconds,120);
+ assert.equal(a.targets['arcane-apex-practice-20'].arcane.seconds,120);
+ a.actors.a.attribute=100;
+ Object.assign(a.arcane.a,historicalArcane(a,'a',{circle:0,learnedSpells:[],stability:al.stability}));
+ const short={location:a.actors.a.location,progress:0,arcane:{law:'foundation-arcane',kind:'study-principle',subject:'flame',seconds:1,effort:6,dc:8}};
+ const reg=resolve(a,{requestId:'register-paid-study',campaignId:a.campaignId,expectedRevision:a.revision,rulesVersion:a.rulesVersion,intent:'gm-register',inputs:{targets:{'paid-principle':short}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const s=reg.state;
+ const plan=prepareArcane(s,{actorId:'a'},short);assert.equal(plan.reason,undefined);assert.equal(plan.action.seconds,120);assert.equal(plan.action.cost>0,true);
+ const q={requestId:'paid-principle',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-arcane',targetId:'paid-principle'};
+ const done=resolve(s,q,'player');assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);
+ assert.equal(done.state.time-s.time,120);assert.equal(s.actors.a.mana-done.state.actors.a.mana,plan.action.cost);
+ assert.equal(done.state.arcane.a.study.flame,plan.gain);assert.deepEqual(done.state.arcane.a.spells,s.arcane.a.spells);assert.equal(done.state.arcane.a.circle,0);validate(done.state);
+ assert.deepEqual(resolve(done.state,q,'player').result,done.result);
+ assert.equal(arcanePreparationSeconds({...al,masteryGrowth:undefined},short.arcane),1);
+ const rune=createStartingWorld({campaignId:'runic-workload',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'runic'},progressionDifficulty:'high'});
+ const rl=rune.runicLaws['foundation-runic'];
+ for(const id of ['continental-runic-warm','continental-runic-practice-1','continental-runic-practice-extended','runic-apex-practice-unified']){
+  assert.equal(rune.targets[id].runic.effort,4);assert.equal(rune.targets[id].runic.seconds,120);
+ }
+ const drill={...rune.targets['continental-runic-warm'],location:rune.actors.a.location,runic:{law:'foundation-runic',kind:'study-glyph',subject:'thermal-warm',seconds:1,dc:8}};
+ const rp=prepareRunic(rune,{actorId:'a'},drill);assert.equal(rp.reason,undefined);assert.equal(rp.action.seconds,30);
+ const ordinary=prepareRunic(rune,{actorId:'a'},{...drill,runic:{...drill.runic,effort:4,seconds:120}});
+ assert.equal(ordinary.gain,4*rp.gain);assert.equal(ordinary.action.cost,rp.action.cost);
+ assert.ok(patternPracticeRequired(rl,rune.runicPatterns['continental-runic-unified-pattern'])>patternPracticeRequired(rl,rune.runicPatterns['continental-warm-pattern-5']));
+ let oldArcane=0,newArcane=0;
+ for(let i=6;i<=20;i++){
+  const formula=a.arcaneSpells['academy-circuit-'+i],m={circle:i-1,open:['core']};
+  const gain=Math.floor(6*arcanePreparationLearning(al,8,8)*arcaneStudyThroughput(a,al,m)),sessions=Math.ceil(spellPracticeRequired(al,formula)/gain);
+  oldArcane+=sessions*30/3600;newArcane+=sessions*120/3600;
+ }
+ assert.ok(newArcane>oldArcane*3.99);
+ const orders=[0,1,2,3,4,8,9,15],patterns=[...Array.from({length:5},(_,i)=>'continental-warm-pattern-'+(i+1)),'continental-runic-pattern-extended','continental-runic-pattern-expanded','continental-runic-unified-pattern'];
+ let oldRunic=0,newRunic=0;
+ for(const [i,id] of patterns.entries()){
+  const p=patternPracticeRequired(rl,rune.runicPatterns[id]),gain=runicPreparationLearning(rl,6,1)*(1+orders[i]/3);
+  oldRunic+=Math.ceil(p/Math.floor(gain))*120/3600;newRunic+=Math.ceil(p/Math.floor(4*gain))*120/3600;
+ }
+ assert.ok(newRunic<oldRunic*0.26);
+ ctx.diagnostic(JSON.stringify({reference:'B-grade authored formula/pattern practice only, no external achievements or recovery',arcane:{before:Math.round(oldArcane),after:Math.round(newArcane)},runic:{before:Math.round(oldRunic),after:Math.round(newRunic)}}));
+ const baseCost=runicPracticeCost(rune,'a',rl,'practice-pattern',60),higher=structuredClone(rune);higher.runic.a.order=9;
+ assert.ok(runicPracticeCost(higher,'a',rl,'practice-pattern',60)<baseCost);
+ assert.equal(runicPracticeCost(higher,'a',rl,'inscribe',60),60);
+ assert.equal(runicPracticeCost(higher,'a',rl,'study-glyph',60),runicPracticeCost(rune,'a',rl,'study-glyph',60));
+ validate(rune);
 });
