@@ -159,7 +159,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
   add('transmutation',g,g?.strainRelief?25:0);
  }else if(channel==='spiritual'){
   const p=soulManifestationPresence(s,a,seconds),div=divineEdictPresence(s,a,seconds);
-  add('soul',p,p?.spiritualEvasion?Math.min(100,p.spiritualEvasion*10):0);
+  add('soul',p,p?.structuralPercent??(p?.spiritualEvasion?Math.min(100,p.spiritualEvasion*10):0));
   if(s.divineFirmaments?.[a]?.personalEdicts?.[div?.foundation]?.channels.includes('spiritual'))add('godhood',div,div?.outputPercent??0);
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
