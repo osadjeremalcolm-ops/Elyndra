@@ -5244,6 +5244,9 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // fallback exceptions for whichever guard or recovery happened to win.
  const openCombat=s.embodiedAscension===true&&tactical&&!strategic&&!held&&!a.wildlife&&awareness.threats.size>0&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
  const nativeOptions=tactical&&!a.wildlife&&awareness.threats.size?nativeCombatChoices(s,q.actorId,awareness):[];
+ // Earned independent spirit forms are direct applications, not pact
+ // spells. Their temporary targets must also inform the funding planner.
+ const spiritOptions=tactical&&s.spirits?.[q.actorId]?.lineage?[...awareness.threats.keys()].flatMap(opponent=>spiritEncounterAttacks(s,q.actorId,opponent).map(target=>composedTarget(s,q.actorId,'spirit-encounter',target)).filter(Boolean)):[];
  if(nativeOptions.length||tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
   const blocked=[];let ready=false;
   // Registered renewable attacks may also have costs supplied by their
@@ -5257,6 +5260,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   }
   for(const option of ready?[]:nativeOptions){
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
+   const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
+   const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
+   if(!p.reason){ready=true;break;}
+   blocked.push({target:x.target,reason:p.reason});
+  }
+  for(const x of ready?[]:spiritOptions){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
    if(!p.reason){ready=true;break;}
@@ -5308,8 +5317,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
   }
  }
- if(tactical&&s.spirits?.[q.actorId]?.lineage)for(const opponent of awareness.threats.keys())for(const target of spiritEncounterAttacks(s,q.actorId,opponent)){
-  const x=composedTarget(s,q.actorId,'spirit-encounter',target);if(!x)continue;
+ for(const x of spiritOptions){
   if(!s.targets[x.id])growth.targets[x.id]=x.target;
   growth.choices.push({id:x.id,source:'combat',targetId:x.id,intent:'attempt',motive:'survival',priority:96,repeat:true,done:false});
  }
@@ -5511,7 +5519,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // Independent peaceful actors can choose useful owned restorative stock
  // under the same self-care action as players. Keep livelihood reserves,
  // avoid wasting a dose, and let normal personality/goal ranking decide.
- if(!tactical&&!strategic&&!held&&!a.wildlife){
+ if((!tactical||!awareness.threats.size)&&!strategic&&!held&&!a.wildlife){
   const h=a.living.health,missingHp=h.maxHp-h.hp,missingStamina=Number.isSafeInteger(h.stamina)?h.maxStamina-h.stamina:0;
   if(h.hp>0&&(missingHp>0||missingStamina>0||h.injuries.length))for(const [item,n] of Object.entries(s.goods?.stocks?.[q.actorId]??{})){
    if(n<=(a.agency.livelihood?.stock?.[item]??0))continue;
