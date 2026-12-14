@@ -8,7 +8,7 @@ import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,gen
 import {historicalCovenant,covenantBreakthroughDifficulty} from './covenant.mjs';
 import {historicalGodhood,godhoodBreakthroughDifficulty} from './godhood.mjs';
 import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
-import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView} from './soul.mjs';
+import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,soulCombatCondition,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {martialPreparationLearning} from './martial-refinement.mjs';
@@ -22,7 +22,8 @@ import {genesisAscension} from './transmutation-refinement.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
-import {soulStudyRequired} from './soul-refinement.mjs';
+import {soulStudyRequired,applySpiritualWard} from './soul-refinement.mjs';
+import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
 
 test('new authored worlds persist distinct steep curves in all nine native laws and shared skills',()=>{
@@ -666,4 +667,53 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
  assert.equal(runicPracticeCost(higher,'a',rl,'inscribe',60),60);
  assert.equal(runicPracticeCost(higher,'a',rl,'study-glyph',60),runicPracticeCost(rune,'a',rl,'study-glyph',60));
  validate(rune);
+});
+
+test('steep Soul coherence depletion reduces real paid spiritual output, evasion, resistance and ward control before collapse',ctx=>{
+ let s=createStartingWorld({campaignId:'soul-condition-combat',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ s.actors.a.attribute=100;
+ const m=s.souls.a,l=s.soulLaws[m.law],location=s.actors.a.location;
+ Object.assign(m,historicalSoul(s,'a',{stage:8,su:20}));
+ developHistoricalSoul(s,'a',{stage:9,manifestationAnchors:{projection:'anchor-1'}});
+ const cap=soulView(s,'a').soul.maxCoherence;
+ m.coherence=cap;m.su=soulView(s,'a').soul.capacity;
+ assert.ok(cap>200);validate(s);
+ const enemy='condition-peer',target={location,progress:0,context:{actorId:'a',description:'Paid local projected spiritual contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:m.law,minimum:9,su:6,form:'projection'},combat:{kind:'strike',opponent:enemy,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}};
+ const r=resolve(s,{requestId:'register-condition-combat',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{[enemy]:{controller:'peer',location,mana:100,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Spiritual training opponent')}},targets:{'condition-strike':target}}},'gm');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const act=(state,id,intent='cultivate-soul')=>{
+  const q={requestId:id+'-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId:id};
+  const out=resolve(state,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);return {q,...out};
+ };
+ s=act(s,'elaris-soul-project-soul').state;
+ const damaged=structuredClone(s);damaged.souls.a.coherence=Math.floor(cap/2);
+ assert.equal(soulCombatCondition(s,'a'),100);assert.ok(damaged.souls.a.coherence>100);
+ assert.ok(soulCombatCondition(damaged,'a')>=49&&soulCombatCondition(damaged,'a')<=50);
+ const legacy=structuredClone(damaged);delete legacy.soulLaws[m.law].refinementRequirements;
+ assert.equal(soulCombatCondition(legacy,'a'),100);
+ const plan=x=>prepareSoulAccess(x,{actorId:'a'},target),p=plan(s),d=plan(damaged);
+ assert.equal(p.reason,undefined);assert.equal(d.reason,undefined);assert.equal(d.su,p.su);
+ const healthy=nativeOffense(s,'a',target,{soulAccess:p}),weak=nativeOffense(damaged,'a',target,{soulAccess:d});
+ assert.ok(healthy.potentialDamage>weak.potentialDamage);
+ assert.ok(nativeEvasion(s,'a','spiritual','soul')>nativeEvasion(damaged,'a','spiritual','soul'));
+ assert.ok(intrinsicDurability(s,'a').spiritual>intrinsicDurability(damaged,'a').spiritual);
+ const full=act(s,'condition-strike','attempt'),half=act(damaged,'condition-strike','attempt');
+ assert.equal(full.result.soulUse.suDelta,half.result.soulUse.suDelta);
+ assert.equal(full.result.combat.offense.potentialDamage,healthy.potentialDamage);
+ assert.equal(half.result.combat.offense.potentialDamage,weak.potentialDamage);
+ assert.equal(full.state.time-s.time,5);assert.equal(half.state.time-damaged.time,5);
+ assert.deepEqual(resolve(half.state,half.q,'player').result,half.result);
+ const recovered=act(damaged,'elaris-soul-stabilize').state;
+ assert.ok(soulCombatCondition(recovered,'a')>soulCombatCondition(damaged,'a'));
+ assert.equal(recovered.souls.a.su,damaged.souls.a.su-s.targets['elaris-soul-stabilize'].soul.su);
+ assert.deepEqual(recovered.souls.a.proofs,damaged.souls.a.proofs);
+ // Ward formation is paid, and the existing interception owner resolves
+ // the same funded impact in both conditions without changing identity.
+ const ready=act(s,'elaris-soul-ward').state,hurtWard=structuredClone(ready);
+ hurtWard.souls.a.coherence=Math.floor(cap/2);
+ const incoming={onSuccess:{damage:100000000,damageKind:'spiritual'}};
+ const w=applySpiritualWard(ready,'a',{combatImpact:true},incoming,true),v=applySpiritualWard(hurtWard,'a',{combatImpact:true},incoming,true);
+ assert.ok(w.report.absorbed>v.report.absorbed);assert.ok(w.report.suSpent>=v.report.suSpent);
+ assert.equal(ready.souls.a.su,w.report.remaining);assert.equal(hurtWard.souls.a.su,v.report.remaining);
+ ctx.diagnostic(JSON.stringify({coherenceCapacity:cap,damagedCoherence:damaged.souls.a.coherence,output:[healthy.potentialDamage,weak.potentialDamage],ward:[w.report.absorbed,v.report.absorbed],suCost:p.su}));
 });
