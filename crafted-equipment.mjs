@@ -1,4 +1,6 @@
 import {facilityOwner} from './facility-title.mjs';
+import {embodiedCapability} from './native-durability.mjs';
+import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots,functionalProperties} from './item-functions.mjs';
 // Equipment is a reference to an actual individually manufactured stock item.
 // No new item, power reserve or damage/health owner is introduced.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -16,7 +18,66 @@ export function validEquipmentDesign(s,d,kind){
  if(e.slot==='weapon')return kind==='weapon'&&(e.precision===undefined||only(e.precision,['property','divisor','maximum'])&&own(d.properties,e.precision.property)&&int(e.precision.divisor)&&int(e.precision.maximum,0,30));
  return e.slot==='armor'&&['armor','armour'].includes(kind)&&e.system===undefined&&e.precision===undefined;
 }
+// Existing named purchases have explicit compatibility profiles. No save
+// rewrite or inference from arbitrary item names is required.
+export function itemMass(item,id){
+ if(item?.massKg!==undefined)return item.massKg;
+ // Mass is a physical quantity, not a material capability discounted by purity.
+ const derived=functionalProperties(item,id)['mass-kg'];if(Number.isSafeInteger(derived)&&derived>0)return derived;
+}
+export function validateItemPhysical(item){
+ validateFunctionalProperties(item);
+ if(item.massKg!==undefined&&(!int(item.massKg)||item.creationRecord))throw Error('invalid item mass');
+ if(item.trainingWeight!==undefined&&(item.trainingWeight!==true||item.kind!=='tool'||item.creationRecord!==undefined||!int(item.massKg)))throw Error('invalid training weight');
+ const p=item.functionalProperties;if(!p)return;
+ const loads=loadProperties.filter(k=>(p[k]??0)>0);
+ if(loads.length>1||loads.length&&(item.kind!=='tool'||item.trainingWeight!==undefined))throw Error('ambiguous training load');
+ if(item.massKg!==undefined&&p['mass-kg']!==undefined&&item.massKg!==p['mass-kg'])throw Error('conflicting item mass');
+ for(const slot of ['weapon','armor']){const ratings=channels.filter(c=>(p[slot+'-'+c]??0)>0);if(ratings.length>1||ratings.length&&!(slot==='weapon'?item.kind==='weapon':['armor','armour'].includes(item.kind)))throw Error('ambiguous equipment delivery');}
+}
+const trainingSlots=['training','training-ankles','training-torso','training-hands'];
+const loadProperties=['training-load-kg','training-load-ankles','training-load-torso','training-load-hands'];
+function trainingWeight(s,id){
+ const item=s.goods?.items[id];if(item?.kind!=='tool'||item.creationRecord?.facility)return null;
+ const loads=loadProperties.map(k=>itemFunctionValue(item,k,id)),activeLoads=loads.map((n,i)=>n>0?i:-1).filter(i=>i>=0);
+ if(activeLoads.length===1){const i=activeLoads[0];return {item:id,slot:trainingSlots[i],massKg:loads[i]};}
+ if(activeLoads.length>1)return null;
+ const massKg=itemMass(item,id);
+ return item.trainingWeight===true&&massKg?{item:id,slot:'training',massKg}:null;
+}
+function equippedLoad(s,a,replace){
+ let total=0n;const items=[];
+ for(const slot of trainingSlots){const p=replace?.slot===slot?replace:active(s,a,slot);if(p){total+=BigInt(p.massKg);items.push(p.item);}}
+ return {total,items};
+}
+// Resistance is relative to actual embodied support capacity. Numerical
+// calibration is provisional; no new progression or stamina owner.
+export function trainingResistance(s,a,t,aid){
+ if(t.martial?.kind!=='condition'||!['flesh','tendon','bone'].includes(t.martial.subject))return null;
+ let {total,items}=equippedLoad(s,a);if(aid?.loadKg){if(items.includes(aid.item))return {reason:'equipment-load'};total+=BigInt(aid.loadKg);items.push(aid.item);}if(!items.length)return null;
+ const wearItems=items.filter(item=>item!==aid?.item&&ordinaryIntegrity(s,item));
+ if(wearItems.some(item=>!ordinaryIntegrity(s,item).remaining))return {reason:'equipment-unavailable'};
+ const h=s.actors[a].living.health,capacityKg=Math.floor(embodiedCapability(s,a).loadKg??50);
+ if(h.injuries.some(i=>i.blocks?.some(k=>['grip','movement','exertion'].includes(k))))return {reason:'physical-capability'};
+ if(total>BigInt(capacityKg))return {reason:'equipment-load'};
+ const percent=Number(total*100n/BigInt(capacityKg));
+ // Moderate resistance helps; approaching support capacity costs more
+ // without increasing the stimulus. Outgrown weights confer no bonus.
+ const stimulus=Math.max(0,Math.min(percent,100-percent,50));
+ return {item:items[0],...(items.length>1?{items}:{}),...(wearItems.length?{wearItems}:{}),massKg:Number(total),capacityKg,loadPercent:percent,stimulusPercent:stimulus>=2?stimulus:0};
+}
 function profile(s,item){
+ const integrity=ordinaryIntegrity(s,item),durability=integrity?{wear:s.goods.items[item].functionalProperties['durability-wear']}:null,condition=integrity?{integrity,durability}:{};
+ const weight=trainingWeight(s,item);if(weight)return {...weight,...condition};
+ // Ordinary finished weapons and armor use the same delivery law as crafted
+ // equipment. Their functional ratings are explicit, not inferred from names.
+ const ordinary=s.goods?.items[item],wearable=wearableSlot(ordinary);
+ if(wearable)return {item,slot:wearable,...condition};
+ if(ordinary&&!ordinary.creationRecord&&['weapon','armor','armour'].includes(ordinary.kind)){
+  const slot=ordinary.kind==='weapon'?'weapon':'armor',matching=channels.filter(c=>itemFunctionValue(ordinary,slot+'-'+c,item)>0);
+  if(matching.length===1){const channel=matching[0];return {item,slot,channel,capacity:effectiveItemFunction(s,item,slot+'-'+channel),accuracy:slot==='weapon'?Math.min(30,effectiveItemFunction(s,item,'weapon-precision')):0,...condition};}
+ }
+ if(integrity)return {item,...condition};
  const x=s.goods?.items[item]?.creationRecord,d=x&&s.goods.recipes[x.design]?.creation,e=d?.equipment;
  if(!e){
   const durability=d?.facility?.durability;if(!x?.facility||!durability)return null;
@@ -38,7 +99,7 @@ export function validateEquipment(s){
  if(wear!==undefined&&(!rec(wear)||Object.entries(wear).some(([item,v])=>!int(v)||!profile(s,item)?.integrity||v>profile(s,item).integrity.maximum)))throw Error('invalid equipment wear');
  const eq=s.goods?.equipment;if(eq===undefined)return;
  if(!rec(eq))throw Error('invalid equipment ledger');
- for(const [a,slots] of Object.entries(eq))if(!s.actors[a]?.living||!only(slots,['weapon','armor'])||!Object.keys(slots).length||Object.entries(slots).some(([slot,item])=>typeof item!=='string'||profile(s,item)?.slot!==slot||!(s.goods.stocks[a]?.[item]>0)))throw Error('invalid equipped item');
+ for(const [a,slots] of Object.entries(eq))if(!s.actors[a]?.living||!only(slots,['weapon','armor',...trainingSlots,...wearableSlots.map(k=>'wear-'+k)])||!Object.keys(slots).length||Object.entries(slots).some(([slot,item])=>typeof item!=='string'||profile(s,item)?.slot!==slot||!(s.goods.stocks[a]?.[item]>0)))throw Error('invalid equipped item');
 }
 // Every committed action may transfer or consume stock, including non-goods
 // native actions. Reconcile references after all such changes, without refunds.
@@ -60,22 +121,28 @@ export function contextualFitting(s,a,item,kind){
  return {targetId,target:{location:s.actors[a].location,progress:0,portableItem:true,goods}};
 }
 export function validEquipmentTarget(s,p){
- const e=profile(s,p.item);return !!e&&!e.facility&&p.dc===0&&p.institution===undefined&&p.quantity===undefined&&p.vendor===undefined&&p.price===undefined&&p.recipe===undefined;
+ const e=profile(s,p.item);return !!e?.slot&&!e.facility&&p.dc===0&&p.institution===undefined&&p.quantity===undefined&&p.vendor===undefined&&p.price===undefined&&p.recipe===undefined;
 }
 export function prepareEquipment(s,a,p){
  const e=profile(s,p.item),slots=s.goods.equipment?.[a]??{};
- if(!e||!(s.goods.stocks[a]?.[p.item]>0)||p.kind==='equip'&&e.integrity?.remaining===0)return {reason:'equipment-unavailable'};
+ if(!e?.slot||!(s.goods.stocks[a]?.[p.item]>0)||p.kind==='equip'&&e.integrity?.remaining===0)return {reason:'equipment-unavailable'};
  if(p.kind==='equip'&&slots[e.slot]===p.item||p.kind==='unequip'&&slots[e.slot]!==p.item)return {reason:'equipment-state'};
+ if(p.kind==='equip'&&trainingSlots.includes(e.slot)&&equippedLoad(s,a,e).total>BigInt(Math.floor(embodiedCapability(s,a).loadKg??50)))return {reason:'equipment-load'};
  return {equipment:{item:p.item,slot:e.slot,kind:p.kind}};
 }
-export function applyEquipment(s,a,p){
- const eq=s.goods.equipment??={},slots=eq[a]??={};
- if(p.kind==='equip')slots[p.slot]=p.item;else delete slots[p.slot];
- if(!Object.keys(slots).length)delete eq[a];
- return {...p};
+export {applyEquipment} from './equipment-slots.mjs';
+export function heldPracticeWeapon(s,a,item){const p=active(s,a,'weapon');return p?.item===item&&p.integrity?.remaining!==0;}
+export function wornItem(s,a,item){const slot=wearableSlot(s.goods?.items[item]);return !!slot&&active(s,a,slot)?.item===item&&ordinaryIntegrity(s,item)?.remaining!==0;}
+export function wearableExposureProtection(s,a,exposure){
+ const protection=[];let remaining=exposure;
+ for(const slot of wearableSlots){const p=active(s,a,'wear-'+slot);if(!p||!remaining||p.integrity?.remaining===0)continue;
+  const amount=Math.min(remaining,effectiveItemFunction(s,p.item,'weather-protection'));if(!amount)continue;
+  remaining-=amount;protection.push({item:p.item,prevented:amount});
+ }
+ return {remaining,protection};
 }
 export function equipmentView(s,a){
- const eq=s.goods?.equipment?.[a];return eq?{equipment:Object.fromEntries(Object.keys(eq).map(slot=>{const p=active(s,a,slot);return [slot,{item:p.item,channel:p.channel,capacity:p.capacity,accuracy:p.accuracy,...(p.system?{system:p.system}:{}),...(p.integrity?{integrity:{...p.integrity}}:{}),...(equipmentTechnique(s,a,p.item)?{technique:equipmentTechnique(s,a,p.item)}:{})}];}))}:{};
+ const eq=s.goods?.equipment?.[a];return eq?{equipment:Object.fromEntries(Object.keys(eq).map(slot=>{const p=active(s,a,slot);return [slot,p.slot.startsWith('wear-')?{item:p.item,...(p.integrity?{integrity:{...p.integrity}}:{})}:trainingSlots.includes(p.slot)?{item:p.item,massKg:p.massKg,...(p.integrity?{integrity:{...p.integrity}}:{})}:{item:p.item,channel:p.channel,capacity:p.capacity,accuracy:p.accuracy,...(p.system?{system:p.system}:{}),...(p.integrity?{integrity:{...p.integrity}}:{}),...(equipmentTechnique(s,a,p.item)?{technique:equipmentTechnique(s,a,p.item)}:{})}];}))}:{};
 }
 export function weaponDelivery(s,a,t,offense,seconds=0,carrierForce=1){
  if(!t.combat.weapon)return null;
@@ -111,6 +178,9 @@ export function armorDelivery(s,a,channel,damage){
 
 export function equipmentCondition(s,item){const p=profile(s,item);return p?.integrity?{...p.integrity}:null;}
 // Wear follows the unique object across owners, not the actor or equipped slot.
+export function spendOrdinaryUse(s,item){
+ const c=ordinaryIntegrity(s,item);return c?.remaining?spendEquipmentWear(s,{item,wear:s.goods.items[item].functionalProperties['durability-wear']}):null;
+}
 export function spendEquipmentWear(s,p){
  if(!p?.wear)return null;
  const before=profile(s,p.item).integrity,delta=Math.min(before.remaining,p.wear),remaining=before.remaining-delta;
@@ -125,7 +195,7 @@ export function prepareRepair(s,a,p,stockOwner=p.institution?.id??a){
  const e=profile(s,p.item),r=p.repair,actor=s.actors[a],c=actor.career?.[r.profession],m=s.goods.stocks[stockOwner],mastery=c?.mastery?.[r.skill]??10;
  if(e.facility?(actor.location!==e.facility.location||facilityOwner(s.goods.items[p.item])!==(p.institution?.id??a)):!(m[p.item]>0))return {reason:'equipment-unavailable'};
  if(e.integrity.remaining===e.integrity.maximum)return {reason:'repair-unneeded'};
- if(!(m[r.material]>=r.quantity)||r.tool&&!(m[r.tool]>0))return {reason:'materials-or-tools'};
+ if(!(m[r.material]>=r.quantity)||r.tool&&(!(m[r.tool]>0)||ordinaryIntegrity(s,r.tool)?.remaining===0))return {reason:'materials-or-tools'};
  if(!c?.skills.includes(r.skill)||mastery<r.minimumMastery)return {reason:'professional-capability'};
  return {repair:{...r,item:p.item,adjustment:Math.floor((mastery-r.challenge)/10),restore:Math.min(r.restore,e.integrity.maximum-e.integrity.remaining)},success:{[r.material]:-r.quantity},failure:{[r.material]:-r.quantity}};
 }

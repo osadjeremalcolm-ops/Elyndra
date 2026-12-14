@@ -5,7 +5,10 @@ import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
 import {validCertification,validateDistinctions,prepareCertification,applyCertification,distinctionView} from './artisan-distinction.mjs';
 import {hostInventoryView} from './runic-host.mjs';
-import {validateEquipment,validEquipmentTarget,prepareEquipment,applyEquipment,equipmentView,equipmentCondition,validRepair,prepareRepair,restoreEquipment,spendEquipmentWear} from './crafted-equipment.mjs';
+import {validateEquipment,validEquipmentTarget,prepareEquipment,applyEquipment,equipmentView,equipmentCondition,validRepair,prepareRepair,restoreEquipment,spendEquipmentWear,itemMass,validateItemPhysical} from './crafted-equipment.mjs';
+import {ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
+import {storageProfile,validateStorage,validStorageTarget,prepareStorage,applyStorage,storageView,carriedLoad} from './storage-items.mjs';
+import {spendOrdinaryUse} from './crafted-equipment.mjs';
 import {ecologyDepleted,regionAt,untrackedPopulation} from './world-scope.mjs';
 import {validateCredential,hasCredential,advanceMastery,professionalPrecision,languageReady} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -13,7 +16,7 @@ const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const positive=x=>uint(x)&&x>0;
-const kinds=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read'];
+const kinds=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','store-item','retrieve-item'];
 const count=(m,k)=>own(m,k)?m[k]:0;
 const empty=()=>({items:{},recipes:{},stocks:{}});
 function quantities(g,m){return rec(m)&&Object.entries(m).every(([k,v])=>own(g.items,k)&&positive(v));}
@@ -106,21 +109,23 @@ function appraisalDefinition(s,p){
  return rec(a)&&Object.keys(a).every(k=>['profession','skill','minimumMastery','challenge','fact','tool','support'].includes(k))&&!!d&&d.skills.includes(a.skill)&&uint(a.minimumMastery)&&a.minimumMastery>=10&&a.minimumMastery<=100&&uint(a.challenge)&&a.challenge>=10&&a.challenge<=100&&!!item?.material&&Object.values(item.appraisal??{}).includes(a.fact)&&(a.tool===undefined||s.goods.items[a.tool]?.kind==='tool')&&(a.support===undefined||rec(a.support)&&Object.keys(a.support).length===2&&id(a.support.property)&&positive(a.support.minimum));
 }
 import {installHuntEquipmentTargets} from './hunt-crafting.mjs';
-import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,craftedManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
+import {installCraftedMedicine,validMedicineSupply,selectMedicineDose,readableManuscript,validateOrdinaryManuscript,installCraftedManuscript,validManuscriptRead} from './field-items.mjs';
 import {validateHuntContract,prepareHuntContract,cooperativeHunt} from './adventurer-contracts.mjs';
 export function validateGoods(s){
  const g=s.goods;
  if(g!==undefined){
   if(!rec(g)||!rec(g.items)||!rec(g.recipes)||!rec(g.stocks))throw Error('invalid goods');
-  for(const [k,v] of Object.entries(g.items)){if(!id(k)||!rec(v)||typeof v.name!=='string'||!v.name.trim()||!id(v.kind))throw Error('invalid item');validateMaterial(s,v);validateCreatedItem(s,k,v);validateFacilityTitle(s,k,v);validateAppraisal(s,v);}
+  for(const [k,v] of Object.entries(g.items)){if(!id(k)||!rec(v)||typeof v.name!=='string'||!v.name.trim()||!id(v.kind))throw Error('invalid item');validateItemPhysical(v);validateOrdinaryManuscript(s,v);validateMaterial(s,v);validateCreatedItem(s,k,v);validateFacilityTitle(s,k,v);validateAppraisal(s,v);}
   for(const [k,r] of Object.entries(g.recipes)){
    if(!id(k)||!rec(r)||!validRecipeInputs(s,r)||!quantities(g,r.outputs)||!Object.keys(r.outputs).length||!quantities(g,r.failure)||!quantities(g,r.tools))throw Error('invalid recipe');
    if(r.credential!==undefined)validateCredential(s,r.credential);
    if(r.manual!==undefined&&(!id(r.manual)||s.world?.facts[r.manual]?.kind!=='fact'))throw Error('invalid recipe manual');
-   if([...Object.keys(r.outputs),...Object.keys(r.failure)].some(k=>g.items[k].creationRecord))throw Error('crafted identity cannot be reproduced');
+   if([...Object.keys(r.outputs),...Object.keys(r.failure)].some(k=>g.items[k].creationRecord||ordinaryIntegrity(s,k)||storageProfile(s,k)))throw Error('individual item identity cannot be reproduced');
    validateCreation(s,r);
   }
-  for(const [k,m] of Object.entries(g.stocks))if(!id(k)||!quantities(g,m)||!own(s.actors,k)&&!own(s.world?.entities,k))throw Error('invalid stock');
+  for(const [k,m] of Object.entries(g.stocks))if(!id(k)||!quantities(g,m)||!own(s.actors,k)&&!own(s.world?.entities,k)&&!storageProfile(s,k))throw Error('invalid stock');
+  validateStorage(s);
+  const counts=new Set();for(const stock of Object.values(g.stocks))for(const [key,n] of Object.entries(stock))if(ordinaryIntegrity(s,key)){if(n!==1||counts.has(key))throw Error('duplicate durable item');counts.add(key);}
  }
  validateEquipment(s);
  for(const t of Object.values(s.targets))if(own(t,'goods')){
@@ -133,6 +138,7 @@ export function validateGoods(s){
    const x=p.theft;
    if(p.kind!=='gather'||!rec(x)||Object.keys(x).length!==1||!id(x.actor)||!s.actors[x.actor]?.living||p.uses>1||!positive(p.dc)||!p.requiresKnowledge?.length||p.price!==0||!own(g?.items,p.item)||g.items[p.item].creationRecord||!positive(p.quantity)||!own(g.stocks,p.vendor)||own(s.actors,p.vendor)||['institution','market','rift','recipe','harvest','carcass','creationSupply','medicineSupply','tradeStudy'].some(k=>own(p,k))||!Object.entries(s.justiceActions??{}).some(([k,v])=>s.targets[k]===t&&v.kind==='offense'))throw Error('invalid theft target');
   }
+  if(['store-item','retrieve-item'].includes(p.kind)){if(t.portableItem!==true||!validStorageTarget(s,p))throw Error('invalid storage target');continue;}
   if(p.requiresKnowledge!==undefined&&(!Array.isArray(p.requiresKnowledge)||!p.requiresKnowledge.length||new Set(p.requiresKnowledge).size!==p.requiresKnowledge.length||p.requiresKnowledge.some(k=>!own(s.world?.facts,k))))throw Error('invalid goods knowledge requirement');
   // Authored practical commercial learning is optional, and never a
   // prerequisite for ordinary exchange or a source of automatic credentials.
@@ -149,6 +155,7 @@ export function validateGoods(s){
   }else if(own(p,'riftAccess'))throw Error('invalid local rift resource access');
   // Gathering equipment is reusable stock, not another progression system.
   if(own(p,'tools')&&(p.kind!=='gather'||!quantities(g,p.tools)||!Object.keys(p.tools).length||Object.keys(p.tools).some(k=>g.items[k].kind!=='tool')))throw Error('invalid gathering tools');
+  if(own(p,'toolCapabilities')&&(p.kind!=='gather'||p.theft||!rec(p.toolCapabilities)||!Object.keys(p.toolCapabilities).length||Object.entries(p.toolCapabilities).some(([k,v])=>!id(k)||!positive(v))))throw Error('invalid gathering tool capabilities');
   if(p.kind!=='certify'&&own(p,'certification'))throw Error('invalid certification target');
   if(p.kind!=='repair'&&own(p,'repair'))throw Error('invalid repair target');
   if(p.kind!=='appraise'&&own(p,'appraisal'))throw Error('invalid appraisal target');
@@ -166,7 +173,7 @@ export function validateGoods(s){
   else if(['equip','unequip'].includes(p.kind)){if(!validEquipmentTarget(s,p))throw Error('invalid equipment target');}
   else if(p.kind==='read'){if(t.portableItem!==true||p.institution!==undefined||!validManuscriptRead(s,p))throw Error('invalid manuscript target');}
   else if(p.kind==='appraise'){if(!positive(p.dc)||p.institution!==undefined||!appraisalDefinition(s,p)||['quantity','vendor','price','recipe'].some(k=>own(p,k)))throw Error('invalid appraisal target');}
-  else if(!own(g?.items,p.item)||!positive(p.quantity)||!own(g?.stocks,p.vendor)||own(s.dimensionalPockets,p.vendor)||own(s.genesisSites,p.vendor)||own(s.actors,p.vendor)||p.dc!==0||!uint(p.price)||p.kind==='gather'&&p.price!==0||p.kind!=='gather'&&(!positive(p.price)||!own(s.economy?.balances,p.vendor)))throw Error('invalid trade target');
+  else if(!own(g?.items,p.item)||!positive(p.quantity)||!own(g?.stocks,p.vendor)||own(s.dimensionalPockets,p.vendor)||storageProfile(s,p.vendor)||own(s.genesisSites,p.vendor)||own(s.actors,p.vendor)||p.dc!==0||!uint(p.price)||p.kind==='gather'&&p.price!==0||p.kind!=='gather'&&(!positive(p.price)||!own(s.economy?.balances,p.vendor)))throw Error('invalid trade target');
  }
  validateCommissions(s);validateDistinctions(s);
 }
@@ -195,7 +202,7 @@ export function prepareRecipeBatch(s,a,recipe,units=1,stockOwner=a,individualCre
  const scale=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v*units]));
  const inputs=scale(selectedInputs??r.inputs),outputs=scale(r.outputs),failure=scale(r.failure);
  if([inputs,outputs,failure].some(o=>Object.values(o).some(v=>!positive(v))))return {reason:'overflow'};
- for(const k of new Set([...Object.keys(inputs),...Object.keys(r.tools)]))if(count(m,k)-count(inputs,k)<count(r.tools,k))return {reason:'materials-or-tools'};
+ for(const k of new Set([...Object.keys(inputs),...Object.keys(r.tools)]))if(count(m,k)-count(inputs,k)<count(r.tools,k)||r.tools[k]&&ordinaryIntegrity(s,k)?.remaining===0)return {reason:'materials-or-tools'};
  const yes=net(inputs,r.creation?{}:outputs),no=net(inputs,failure);
  if(!fits(m,yes)||!fits(m,no))return {reason:'overflow'};
  return {success:yes,failure:no};
@@ -208,6 +215,7 @@ export function prepareGoods(s,a,t,q){
  if(institution&&!localInstitutionalStorage(s,owner,t.location))return {reason:'office-unavailable'};
  if(institution){const o=s.organisations[owner],role=o.roles[o.members[q.actorId]?.role];if(!role||!t.affiliation.roles.includes(o.members[q.actorId].role)||p.kind!=='craft'&&!role.permissions.includes('treasury'))return {reason:'organisation-authority'};}
  if(!p.uses)return {reason:'goods-unavailable'};
+ if(['store-item','retrieve-item'].includes(p.kind)){const storage=prepareStorage(s,q.actorId,p);return storage.reason?storage:{action:{cost:p.cost,seconds:p.seconds,dc:0},success:{},failure:{},storage};}
  if(p.theft&&p.theft.actor!==q.actorId)return {reason:'theft-capability'};
  if(p.requiresKnowledge?.some(k=>!a.knowledge.includes(k)))return {reason:'goods-knowledge'};
  if(p.rift!==undefined){
@@ -219,15 +227,22 @@ export function prepareGoods(s,a,t,q){
  }
  // Check the actual owner of the work's stock (personal or institutional).
  // No item is consumed merely for being used as a gathering tool.
- if(p.tools&&Object.entries(p.tools).some(([k,n])=>count(g.stocks[stockOwner],k)<n))return {reason:'materials-or-tools'};
+ if(p.tools&&Object.entries(p.tools).some(([k,n])=>count(g.stocks[stockOwner],k)<n||ordinaryIntegrity(s,k)?.remaining===0))return {reason:'materials-or-tools'};
  if(p.kind==='gather'&&g.items[p.item]?.kind==='food'&&ecologyDepleted(s,t.location))return {reason:'biosphere-depleted'};
  const m=g.stocks[stockOwner],action={cost:p.cost,seconds:p.seconds,dc:p.dc};
+ const gatheringTools={};
+ for(const [property,minimum] of Object.entries(p.toolCapabilities??{})){
+  const tool=retainedToolCapability(s,stockOwner,property);
+  if(tool.value<minimum)return {reason:'materials-or-tools'};
+  gatheringTools[property]=tool;
+ }
+ const toolReport=Object.keys(gatheringTools).length?{gatheringTools}:{};
  if(['commission','cancel-commission'].includes(p.kind)){const plan=prepareCommission(s,q,t);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='certify'){const plan=prepareCertification(s,q.actorId,t);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='repair'){const policy=a.agency&&(institution?s.organisations[owner]?.livelihood:a.agency.livelihood),reserve=policy?.opportunities[q.targetId]?policy.stock:{};if(count(m,p.repair.material)-p.repair.quantity<(reserve[p.repair.material]??0))return {reason:'materials-or-tools'};const plan=prepareRepair(s,q.actorId,p,stockOwner);return plan.reason?plan:{action,...plan,...(institution?{owner,stockOwner}:{})};}
  if(['equip','unequip'].includes(p.kind)){const plan=prepareEquipment(s,q.actorId,p);return plan.reason?plan:{action,success:{},failure:{},...plan};}
  if(p.kind==='read'){
-  const b=craftedManuscript(s,p.item);
+  const b=readableManuscript(s,p.item);
   if(!count(m,p.item))return {reason:'manuscript-stock'};
   if(b.requiresKnowledge.some(k=>!a.knowledge.includes(k))||!languageReady(a,b.language))return {reason:'manuscript-comprehension'};
   const learned=b.facts.filter(k=>!a.knowledge.includes(k));if(!learned.length)return {reason:'already-read'};
@@ -236,7 +251,7 @@ export function prepareGoods(s,a,t,q){
  if(p.kind==='appraise'){
   const x=p.appraisal,c=a.career?.[x.profession],mastery=c?.mastery?.[x.skill]??10;
   if(a.knowledge.includes(x.fact))return {reason:'already-appraised'};
-  if(!count(m,p.item)||x.tool&&!count(m,x.tool))return {reason:'materials-or-tools'};
+  if(!count(m,p.item)||x.tool&&(!count(m,x.tool)||ordinaryIntegrity(s,x.tool)?.remaining===0))return {reason:'materials-or-tools'};
   if(!c?.skills.includes(x.skill)||mastery<x.minimumMastery)return {reason:'professional-capability'};
   const capability=x.support?retainedToolCapability(s,stockOwner,x.support.property):null;
   const support=capability&&capability.value>=x.support.minimum?Math.min(4,1+Number(BigInt(capability.value-x.support.minimum)*3n/BigInt(x.support.minimum))):0;
@@ -262,14 +277,15 @@ export function prepareGoods(s,a,t,q){
   const wage=institution?.wage??0,b=s.economy?.balances;if(wage&&(!own(b,q.actorId)||b[owner]<wage||b[q.actorId]>Number.MAX_SAFE_INTEGER-wage))return {reason:'funds'};
   return {action,...batch,...(creation?{creation}:{}),...(institution?{owner,stockOwner,wage}:{}),...(sale?{commissionSale:sale}:{})};
  }
- if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
- if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},harvest:{region,species:h.species,individuals:h.individuals}};}
+ if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
+ if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,harvest:{region,species:h.species,individuals:h.individuals}};}
  const hunt=prepareHuntContract(s,q,t);if(hunt?.reason)return hunt;
  const trade=prepareTrade(s,owner,p,stockOwner);
- return trade.reason?trade:{action,...trade,...(hunt?{hunt}:{}),...(institution?{owner,stockOwner}:{})};
+ return trade.reason?trade:{action,...trade,...toolReport,...(hunt?{hunt}:{}),...(institution?{owner,stockOwner}:{})};
 }
 // Shared stock and coin planning; callers own location, authority and usage checks.
 export function prepareTrade(s,owner,p,stockOwner=owner){
+ if(storageProfile(s,p.vendor)||storageProfile(s,stockOwner))return {reason:'storage-access'};
  if(protectedFreightStock(s,owner)||protectedFreightStock(s,p.vendor))return {reason:'freight-access'};
  if(own(s.genesisSites,p.vendor)||own(s.dimensionalPockets,p.vendor)||s.runicArtifacts?.[p.vendor]?.enterprise)return {reason:'enterprise-access'};
  if(own(s.civilianSettlements,p.vendor))return {reason:'civilian-stock-access'};
@@ -310,6 +326,7 @@ function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
 }
 export function applyGoods(s,q,plan,success,resolution={}){
  const p=s.targets[q.targetId].goods;resolution={...resolution,seconds:p.seconds};
+ if(plan.storage)return {kind:p.kind,items:{},coinDelta:0,...(success?{storage:applyStorage(s,q.actorId,plan.storage)}:{})};
  const owner=plan.owner??q.actorId,stockOwner=plan.stockOwner??owner,m=s.goods.stocks[stockOwner],delta=success?plan.success:plan.failure;
  if(success&&plan.vendor)applyTrade(s,owner,plan,stockOwner);else change(m,delta);
  // Carried fitting is repeatable like reading: the object and equipped
@@ -317,18 +334,20 @@ export function applyGoods(s,q,plan,success,resolution={}){
  if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem))p.uses--;
  // The actual completed transfer is the practice; no extra roll, action,
  // money, qualification or professional standing is created.
+ const used=new Set([...Object.keys(p.tools??{}),...Object.keys(p.kind==='craft'?s.goods.recipes[p.recipe].tools:{}),...Object.values(plan.gatheringTools??{}).map(x=>x.item),...Object.values(plan.creation?.tools??{}).map(x=>x.item),plan.appraisal?.tool,plan.appraisal?.instrument?.item,plan.repair?.tool]);
+ const toolWear=[...used].filter(Boolean).map(item=>spendOrdinaryUse(s,item)).filter(Boolean),worn=toolWear.length?{toolWear}:{};
  const study=p.tradeStudy,a=s.actors[q.actorId],career=study&&a.career?.[study.profession];
  const tradeMastery=success&&plan.vendor&&study&&career?.skills.includes(study.skill)
   ?advanceMastery(career,[study.skill],study.challenge,a,s.economy.professions[study.profession],s,{seconds:p.seconds,application:'work:trade-'+p.kind+'-'+p.item}):null;
  if(plan.reading){const learned=success?plan.reading.learned:[];s.actors[q.actorId].knowledge.push(...learned);return {kind:p.kind,items:{},coinDelta:0,reading:{item:p.item},learned};}
  if(p.theft)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{theft:{source:p.vendor,item:p.item,quantity:p.quantity}}:{})};
- if(plan.carcass)return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{carcass:plan.carcass,...(plan.cooperativeHunt?{cooperativeHunt:plan.cooperativeHunt}:{})}:{})};
- if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];let conservation;if(success&&!b.abstract){const available=untrackedPopulation(s,h.region,h.species),remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];const reserve=p.harvest.reserve;if(reserve!==undefined&&available-h.individuals<reserve)conservation={reserve,before:available,remaining:available-h.individuals};}return {kind:p.kind,items:{...delta},coinDelta:0,...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{}),...(conservation?{conservation}:{})}}:{})};}
+ if(plan.carcass)return {kind:p.kind,...worn,items:{...delta},coinDelta:0,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...(success?{carcass:plan.carcass,...(plan.cooperativeHunt?{cooperativeHunt:plan.cooperativeHunt}:{})}:{})};
+ if(plan.harvest){const h=plan.harvest,b=s.biospheres[h.region];let conservation;if(success&&!b.abstract){const available=untrackedPopulation(s,h.region,h.species),remaining=b.populations[h.species]-h.individuals;if(remaining)b.populations[h.species]=remaining;else delete b.populations[h.species];const reserve=p.harvest.reserve;if(reserve!==undefined&&available-h.individuals<reserve)conservation={reserve,before:available,remaining:available-h.individuals};}return {kind:p.kind,...worn,items:{...delta},coinDelta:0,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...(success?{harvest:{...h,...(b.abstract?{abstract:true}:{}),...(conservation?{conservation}:{})}}:{})};}
  if(plan.commissionAction)return {kind:p.kind,items:{},coinDelta:0,...(success?{commission:applyCommissionAction(s,plan.commissionAction)}:{})};
  if(plan.certification){const x=plan.certification,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const distinction=applyCertification(s,q,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'certify:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,distinction,mastery};}
- if(plan.repair){const x=plan.repair,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{...delta},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const repair=restoreEquipment(s,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'repair:'+s.goods.items[p.item].creationRecord.design,seconds:p.seconds});return {kind:p.kind,items:{...delta},coinDelta:0,repair,mastery,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:0}:{})};}
+ if(plan.repair){const x=plan.repair,a=s.actors[q.actorId];if(!success)return {kind:p.kind,...worn,items:{...delta},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};const repair=restoreEquipment(s,x),mastery=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'repair:'+(s.goods.items[p.item].creationRecord?.design??p.item),seconds:p.seconds});return {kind:p.kind,items:{...delta},coinDelta:0,...worn,repair,mastery,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:0}:{})};}
  if(plan.equipment)return {kind:p.kind,items:{},coinDelta:0,...(success?{equipment:applyEquipment(s,q.actorId,plan.equipment)}:{})};
- if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge),...(x.instrument?{instrument:x.instrument}:{})}};}
+ if(plan.appraisal){const x=plan.appraisal,a=s.actors[q.actorId];if(!success)return {kind:p.kind,...worn,items:{},coinDelta:0,...failedGoodsLearning(s,q,x.profession,[x.skill],x.challenge,resolution)};a.knowledge.push(x.fact);const growth=advanceMastery(a.career[x.profession],[x.skill],x.challenge,a,s.economy.professions[x.profession],s,{application:'appraise:'+x.fact,seconds:p.seconds});return {kind:p.kind,items:{},coinDelta:0,learned:[x.fact],...worn,mastery:growth,appraisal:{item:p.item,material:visibleMaterial(s.goods.items[p.item],a.knowledge),...(x.instrument?{instrument:x.instrument}:{})}};}
  // Wear each distinct retained fixed facility once per actual manufacturing
  // attempt, including a failed attempt; its immutable grade remains intact.
  const facilityWear=[];
@@ -344,6 +363,6 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;
  if(made?.key&&!made.record.facility&&commission?.status!=='complete')m[made.key]=made.quantity;
  if(made?.residue)m[made.residue.item]=made.residue.quantity;
- return {kind:p.kind,...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...structuredClone(made.record),gradeName:creationGradeName(s,made.record)},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
+ return {kind:p.kind,...worn,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...structuredClone(made.record),gradeName:creationGradeName(s,made.record)},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
 }
-export function goodsView(s,actorId){return own(s.goods?.stocks,actorId)?{...equipmentView(s,actorId),...commissionView(s,actorId),...facilityView(s,actorId),inventory:Object.entries(s.goods.stocks[actorId]).map(([item,quantity])=>({item,name:s.goods.items[item].name,quantity,...(distinctionView(s,item)?{distinction:distinctionView(s,item)}:{}),...(hostInventoryView(s,actorId,item).length?{inscriptions:hostInventoryView(s,actorId,item)}:{}),...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{}),...(s.goods.items[item].material?{material:visibleMaterial(s.goods.items[item],s.actors[actorId].knowledge)}:{}),...(s.goods.items[item].creationRecord?{creation:{...structuredClone(s.goods.items[item].creationRecord),gradeName:creationGradeName(s,s.goods.items[item].creationRecord)}}:{})}))}:{};}
+export function goodsView(s,actorId){return own(s.goods?.stocks,actorId)?{...equipmentView(s,actorId),...commissionView(s,actorId),...facilityView(s,actorId),storage:storageView(s,actorId),carriedLoad:carriedLoad(s,actorId),inventory:Object.entries(s.goods.stocks[actorId]).map(([item,quantity])=>({item,name:s.goods.items[item].name,quantity,...(!s.goods.items[item].creationRecord&&!s.goods.items[item].material&&Object.keys(functionalProperties(s.goods.items[item],item)).length?{functionalProperties:{...functionalProperties(s.goods.items[item],item)}}:{}),...(itemMass(s.goods.items[item],item)!==undefined?{massKg:itemMass(s.goods.items[item],item)}:{}),...(distinctionView(s,item)?{distinction:distinctionView(s,item)}:{}),...(hostInventoryView(s,actorId,item).length?{inscriptions:hostInventoryView(s,actorId,item)}:{}),...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{}),...(s.goods.items[item].material?{material:visibleMaterial(s.goods.items[item],s.actors[actorId].knowledge)}:{}),...(s.goods.items[item].creationRecord?{creation:{...structuredClone(s.goods.items[item].creationRecord),gradeName:creationGradeName(s,s.goods.items[item].creationRecord)}}:{})}))}:{};}

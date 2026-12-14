@@ -5,17 +5,18 @@ import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-cr
 import {marketPrice,creationSupplyItem} from './goods.mjs';
 import {craftedMedicine,selectMedicineDose} from './field-items.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
-import {professionalStudyNeeded} from './professions.mjs';
+import {professionalStudyNeeded,prepareProfession} from './professions.mjs';
+import {prepareOrganisation} from './organisations.mjs';
 // Opt-in personal livelihood policies create candidates, never transactions.
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
-const intent=t=>t.profession?.kind??t.goods?.kind;
+const intent=t=>t.profession?.kind??t.goods?.kind??(t.organisation?.kind==='join'?'join':undefined);
 function validPolicy(s,owner,policy,institutional){
  if(!record(policy)||Object.keys(policy).some(k=>!['coinReserve','stock','opportunities','commerce','sales','premises','staffing'].includes(k))||
  !uint(policy.coinReserve)||!record(policy.stock)||!record(policy.opportunities)||!own(s.economy?.balances,owner)||
  Object.entries(policy.stock).some(([k,v])=>!own(s.goods?.items,k)||!uint(v)||!v)||
- Object.entries(policy.opportunities).some(([k,v])=>!own(s.targets,k)||!['work','gather','buy','sell','craft','repair',...(!institutional?['apprentice','qualify','appraise']:[])].includes(intent(s.targets[k]))||typeof v!=='string'||!v.trim()||
+ Object.entries(policy.opportunities).some(([k,v])=>!own(s.targets,k)||!['work','gather','buy','sell','craft','repair',...(!institutional?['apprentice','qualify','appraise','join']:[])].includes(intent(s.targets[k]))||typeof v!=='string'||!v.trim()||
  (institutional?s.targets[k].goods?.institution?.id!==owner:!!s.targets[k].goods?.institution)))return false;
  // Staffing refers to disclosed individuals and actual invitation controls;
  // the organisation owner validates the role and job and resolves consent.
@@ -23,7 +24,7 @@ function validPolicy(s,owner,policy,institutional){
  // Explicit commercial commitments are finite existing sale offers, not
  // permission to sell communal reserves or a new source of demand.
  if(policy.premises!==undefined&&(!institutional||!record(policy.premises)||Object.keys(policy.premises).length>8||Object.values(policy.premises).filter(x=>x?.office==='headquarters').length!==1||new Set(Object.keys(policy.premises).map(k=>s.targets[k]?.location)).size!==Object.keys(policy.premises).length||Object.entries(policy.premises).some(([k,x])=>{const t=s.targets[k],c=s.targets[x?.control],recipe=s.goods.recipes[t?.goods?.recipe];return !record(x)||Object.keys(x).some(k=>!['control','name','office','supply'].includes(k))||!own(policy.opportunities,k)||t?.goods?.kind!=='craft'||!recipe?.creation?.facility||!['building','facility','structure'].includes(s.goods.items[Object.keys(recipe.outputs)[0]]?.kind)||!['headquarters','branch'].includes(x.office)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||c?.location!==t.location||c.organisation?.id!==owner||c.organisation.kind!=='establish-office'||!c.organisation.variable||c.secret||x.supply!==undefined&&(x.office!=='branch'||!Array.isArray(x.supply)||x.supply.length>8||new Set(x.supply.map(q=>q?.item)).size!==x.supply.length||x.supply.some(q=>!record(q)||Object.keys(q).some(k=>!['item','desired','reserve','batch','courier','wage'].includes(k))||!own(s.goods.items,q.item)||s.goods.items[q.item].creationRecord?.facility||!uint(q.desired)||!q.desired||!uint(q.reserve)||!uint(q.batch)||!q.batch||(q.courier===undefined?q.wage!==undefined:!own(s.actors,q.courier)||!uint(q.wage)||!q.wage)));})))return false;
- if(policy.sales!==undefined&&(!institutional||!Array.isArray(policy.sales)||policy.sales.length>32||new Set(policy.sales).size!==policy.sales.length||policy.sales.some(k=>{const x=s.targets[k]?.goods;return !own(policy.opportunities,k)||x?.kind!=='sell'||x.creationSupply||x.medicineSupply||!x.price;})))return false;
+ if(policy.sales!==undefined&&(!own(s.goods?.stocks,owner)||!Array.isArray(policy.sales)||policy.sales.length>32||new Set(policy.sales).size!==policy.sales.length||policy.sales.some(k=>{const x=s.targets[k]?.goods;return !own(policy.opportunities,k)||x?.kind!=='sell'||x.creationSupply||x.medicineSupply||!x.price;})))return false;
  if(policy.commerce!==undefined){
   if(institutional||!Array.isArray(policy.commerce)||policy.commerce.length>32||!own(s.goods?.stocks,owner))return false;
   const seen=new Set();
@@ -90,7 +91,8 @@ function policyGoals(s,a,owner,p){
  // to produce, but the actual sale still requires that authority.
  const sales=new Map();
  for(const targetId of p.sales??[]){const t=s.targets[targetId],x=t.goods;if(t.location!==actor.location||t.secret||t.opportunity||!x.uses||!actor.knowledge.includes(p.opportunities[targetId])||x.requiresKnowledge?.some(k=>!actor.knowledge.includes(k))||prepareTreatyAccess(s,t,a)?.reason)continue;
-  const buyer=s.economy.balances[x.vendor],price=marketPrice(s,x,'local',stockOwner);if(buyer===undefined||buyer<price||!price)continue;
+  const buyer=s.economy.balances[x.vendor],price=marketPrice(s,x,'local',stockOwner);
+  if(x.vendor===stockOwner)continue;if(buyer===undefined||buyer<price||!price)continue;
   sales.set(x.item,Math.max(sales.get(x.item)??0,x.quantity));
  }
  const deficit=(k,t)=>Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,wanted(k)+(t.location===actor.location?sales.get(k)??0:0))-have(k)-(produced[k]??0)-(fixed.get(t.location+':'+k)??0));
@@ -166,6 +168,18 @@ function policyGoals(s,a,owner,p){
    const x=t.profession;
    if(!cash||!x.uses||x.wage<=x.fee||coins<x.fee)continue;
    priority=35+urgency(cashTarget-coins,cashTarget);motive='survival';
+  }else if(k==='join'){
+   // Explicitly chosen membership is a means to a known, viable livelihood,
+   // not automatic enrollment, recruitment acceptance or hereditary office.
+   if(institutional||!cash||t.location!==actor.location||!t.organisation.uses)continue;
+   const org=s.organisations[t.organisation.id];
+   if(!org?.open||org.members[a]||org.academy||org.circle||prepareOrganisation(s,actor,t,{actorId:a,intent:'join',targetId}).reason)continue;
+   const available=eligible.some(([jobId])=>{
+    const job=s.targets[jobId],f=job.affiliation,p=job.profession;
+    return job.location===actor.location&&p?.kind==='work'&&p.uses&&p.employer===t.organisation.id&&p.wage>p.fee&&coins>=p.fee&&f?.id===t.organisation.id&&f.roles.includes(org.entryRole)&&(f.minimumStanding??0)<=0&&(!f.objective||org.objectives[f.objective].progress<org.objectives[f.objective].required)&&!prepareTreatyAccess(s,job,a)?.reason&&!prepareProfession(s,actor,job,{actorId:a,intent:'work',targetId:jobId}).reason;
+   });
+   if(!available)continue;
+   priority=45+urgency(cashTarget-coins,cashTarget);motive='survival';
   }else if(k==='appraise'){
    const x=t.goods;if(!x.uses||!have(x.item)||actor.knowledge.includes(x.appraisal.fact))continue;
    priority=55;motive='growth';

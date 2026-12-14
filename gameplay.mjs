@@ -258,6 +258,7 @@ export function localContextualChange(before,after,actorId,chosenTarget){
  const actor=before.actors[actorId],current=after.actors[actorId];
  if(actor.location!==current.location)return false;
  const known=new Set(actor.knowledge);
+ let available;
  for(const [id,t] of Object.entries(before.targets)){
   if(t.location!==actor.location||t.secret||id===chosenTarget)continue;
   const next=after.targets[id];
@@ -266,7 +267,14 @@ export function localContextualChange(before,after,actorId,chosenTarget){
    const k=t.travel.requiresCompletion;
    if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
   }
-  const c=t.context,o=t.opportunity;
+  const c=t.context,o=t.opportunity,dependency=c?.requiresCompletion;
+  // Independent work can unlock a disclosed personal task without opening a
+  // road. Reuse the ordinary local-action planner to avoid interrupting for
+  // private, expired, unaffordable or otherwise infeasible opportunities.
+  if(dependency&&dependency!==chosenTarget&&(!own(c,'actorId')||c.actorId===actorId)&&c.uses>0&&next.context?.uses>0&&c.requiresKnowledge.every(k=>known.has(k))&&(!o||o.intent==='attempt'&&known.has(o.knowledge)&&next.opportunity?.uses>0)&&before.targets[dependency]?.progress===0&&after.targets[dependency]?.progress>0){
+   available??=new Set(inspectLocalActions(after,actorId,current.controller).options.filter(x=>x.intent==='attempt').map(x=>x.targetId));
+   if(available.has(id))return true;
+  }
   if(c&&o?.intent==='attempt'&&!own(c,'actorId')&&known.has(o.knowledge)&&c.requiresKnowledge.every(k=>known.has(k))&&o.uses>0&&next.opportunity.uses===0)return true;
  }
  return false;
@@ -274,6 +282,7 @@ export function localContextualChange(before,after,actorId,chosenTarget){
 function personalMilestones(s,a){
  return JSON.stringify({dependents:familyDependents(s,a).map(x=>x.child),bonds:personalBonds(s,a).map(x=>[x.id,x.status]),plans:familyPlans(s,a).map(x=>[x.id,x.status])});
 }
+export function personalMilestoneChanged(before,after,a){return personalMilestones(before,a)!==personalMilestones(after,a);}
 function localPartyChanges(before,after,a,revision){
  const prior=partyView(before,a),current=partyView(after,a),changes=[];
  for(const p of prior){
@@ -289,7 +298,7 @@ function activityInterruption(before,after,q,r){
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
- if(personalMilestones(before,q.actorId)!==personalMilestones(after,q.actorId))return 'personal-milestone';
+ if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
  if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
@@ -358,7 +367,22 @@ function activityTotals(receipts,actorId){
   const gift=r.social?.support;if(gift?.dependent&&gift.from===actorId){add('Coins',-gift.amount);add('Child provision',gift.amount);}
   const m=r.cultivation;if(m){add('Martial · '+m.subject+' conditioning',m.trainingDelta);add('Martial · '+m.subject+' refinement',m.refinementDelta);add('Martial · '+m.subject+' practice',m.practiceDelta);add('Vital Force',m.vitalDelta);}
   const arcane=r.arcaneCultivation;if(arcane){add('Arcane · '+arcane.subject+' study',arcane.studyDelta);add('Arcane · '+arcane.subject+' practice',arcane.practiceDelta);}
+  // Each native owner records its own exact paid preparation. Keep
+  // subject-specific progress separate, and never add absolute reserves.
+  for(const [field,title] of [['soulCultivation','Soul'],['runicCultivation','Runic'],['dimensional','Dimensional'],['transmutation','Genesis'],['covenant','Covenant']]){
+   const x=r[field];if(!x?.subject)continue;
+   add(title+' · '+x.subject+' study',x.studyDelta);
+   add(title+' · '+x.subject+' practice',x.practiceDelta);
+  }
   add('Soul units',r.soulCultivation?.suDelta);add('Soul essence',r.soulCultivation?.essenceDelta);
+  add('Spatial resonance units',r.dimensional?.sruDelta);
+  add('Genesis charge units',r.transmutation?.gcuDelta);
+  add('Genesis metabolic reserve',r.transmutation?.metabolicDelta);
+  add('Covenant resonance units',r.covenant?.cruDelta);
+  add('Sacred charge',r.mysticism?.chargeDelta);
+  add('Mysticism · liturgy study',r.mysticism?.liturgyGain);
+  add('Divine essence',r.godhood?.deuGained);add('Divine essence',-(r.godhood?.deuSpent??0));
+  add('Godhood · firmament alignment',r.godhood?.alignmentGain);
  }
  return {successful,failed,rows:[...sums].filter(([,n])=>n!==0n).map(([label,n])=>({label,value:(n>0n?'+':'')+String(n)}))};
 }

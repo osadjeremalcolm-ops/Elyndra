@@ -3,8 +3,9 @@ import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
 import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
+import {spiritEvolutionView,validSpiritSense,validSpiritWork,validSpiritWard,validSpiritRestoration} from './spirit-evolution.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
-import {localExpeditionOptions,partyView,partyExpenseOptions} from './adventurer-contracts.mjs';
+import {localExpeditionOptions,partyView,partyExpenseOptions,partyAgreements,ordinaryPartyPerson} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -15,7 +16,7 @@ export function contextualDialogue(s,q,principal){return (validContextualCare(q)
 export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;
- const fields=p.purpose==='offer-exchange'?['item','quantity','direction','price']:p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','withhold']:[];
+ const fields=p.purpose==='offer-exchange'?['item','quantity','direction','price']:p.purpose==='invite-party'?['rewardShare','expenseShare']:p.purpose==='share-party-expense'?['agreement','receipt']:p.purpose==='plan-beast-breeding'?['partner']:['request-mount','request-combat-mount'].includes(p.purpose)?['route']:p.purpose==='request-mentorship'?['target']:['withdraw-mentorship','leave-party'].includes(p.purpose)?['agreement']:p.purpose==='support-child'?['child','amount']:['marry','plan-family'].includes(p.purpose)?['house']:p.purpose==='withdraw-family-plan'?['plan']:p.purpose==='request-household-aid'?['amount']:['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose)?['bond']:p.purpose==='request-loan'?['amount','days']:p.purpose==='repay-loan'?['loan']:['promise-service','request-service'].includes(p.purpose)?['target','fact','days','fee']:['withdraw-promise','release-promise'].includes(p.purpose)?['promise']:p.purpose==='ask'?['topic','promise','withhold']:[];
  if(!Object.keys(p).every(k=>['utterance','purpose',...fields,'npcDecision'].includes(k))||own(p,'npcDecision')&&((!contextualPurposes.has(p.purpose)&&!(['leave-household','withdraw-family-plan'].includes(p.purpose)&&p.npcDecision===true))||typeof p.npcDecision!=='boolean'))return false;
  if(p.purpose==='offer-exchange')return id(p.item)&&bounded(p.quantity,1,Number.MAX_SAFE_INTEGER)&&['give','receive'].includes(p.direction)&&bounded(p.price,0,Number.MAX_SAFE_INTEGER);
  if(p.purpose==='invite-party')return ['rewardShare','expenseShare'].every(k=>!own(p,k)||bounded(p[k],0,100));
@@ -31,9 +32,9 @@ export function validDialogue(p){
  if(['confirm-household','cancel-household','leave-household','end-friendship'].includes(p.purpose))return id(p.bond);
  if(p.purpose==='request-loan')return bounded(p.amount,1,1000)&&bounded(p.days,1,30);
  if(p.purpose==='repay-loan')return id(p.loan);
- if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30);
+ if(['promise-service','request-service'].includes(p.purpose))return id(p.target)&&id(p.fact)&&bounded(p.days,1,30)&&(!own(p,'fee')||bounded(p.fee,0,Number.MAX_SAFE_INTEGER));
  if(['withdraw-promise','release-promise'].includes(p.purpose))return id(p.promise);
- if(p.purpose==='ask')return id(p.topic)&&(!own(p,'withhold')||typeof p.withhold==='boolean');
+ if(p.purpose==='ask')return (own(p,'topic')!==own(p,'promise'))&&id(p.topic??p.promise)&&(!own(p,'withhold')||typeof p.withhold==='boolean');
  return ['converse','thank','apologise','withdraw-expedition','request-expedition','offer-friendship','propose-household','invite-party','bond-beast','read-beast-signals'].includes(p.purpose);
 }
 // The already committed conversation receipts are the obligation record.
@@ -123,6 +124,12 @@ function serviceTerms(s,p,promisor,beneficiary){
  const t=s.targets[p.target],fact=s.world?.facts[p.fact];
  if(!t||t.secret||t.location!==s.actors[promisor].location||!fact||fact.kind!=='fact'||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(p.fact)))return null;
  if(t.opportunity&&(!t.opportunity.uses||![promisor,beneficiary].every(a=>s.actors[a].knowledge.includes(t.opportunity.knowledge))))return null;
+ // An independent spirit may agree to investigate a known cue using an
+ // attained sense. The eventual discovery stays private until reported.
+ if(t.covenantUse?.mode==='spirit-sense'&&t.context?.actorId===promisor&&t.context.uses&&t.context.requiresKnowledge.includes(p.fact)&&!s.actors[promisor].knowledge.includes(t.context.successFacts[0])&&validSpiritSense(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.senses.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
+ if(t.covenantUse?.mode==='spirit-work'&&t.context?.actorId===promisor&&t.context.uses&&!t.progress&&t.context.requiresKnowledge.includes(p.fact)&&validSpiritWork(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.work.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
+ if(t.covenantUse?.mode==='spirit-ward'&&t.context?.actorId===promisor&&t.covenantUse.recipient===beneficiary&&s.actors[beneficiary].location===t.location&&t.context.uses&&!t.progress&&t.context.requiresKnowledge.includes(p.fact)&&validSpiritWard(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.wards.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
+ if(t.covenantUse?.mode==='spirit-restoration'&&t.context?.actorId===promisor&&t.covenantUse.recipient===beneficiary&&s.actors[beneficiary].location===t.location&&t.context.uses&&!t.progress&&t.context.requiresKnowledge.includes(p.fact)&&validSpiritRestoration(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.restorations.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
  const body=constructService(s,t,promisor,beneficiary,p.fact);
  if(body&&artifactSpiritActive(s,beneficiary))return {intent:'cultivate-runic',body:body.id};
  if(t.healthCare?.kind==='treat'&&t.healthCare.patient===beneficiary&&t.healthCare.knowledge===p.fact&&t.healthCare.uses)return {intent:'treat'};
@@ -148,22 +155,37 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
  if(!terms||!living(s,promisor)||!living(s,beneficiary))return {reason:'promise-capability'};
  if(open.some(x=>x.promisor===promisor&&x.target===p.target))return reply('declined','There is already a commitment for that work.');
  if(!(p.npcDecision??(disposition>=15+Math.floor(person.caution/4)&&(!requesting||person.compassion+person.diligence>=80))))return reply('declined','I cannot agree to that commitment.');
+ const fee=p.fee??0;
+ if(fee&&(!['spirit-sense','spirit-work','spirit-ward','spirit-restoration'].includes(s.targets[p.target]?.covenantUse?.mode)||terms.intent!=='attempt'))return {reason:'service-fee-capability'};
+ if(fee&&!canTransfer(s,beneficiary,promisor,fee,s.actors[beneficiary].agency?.livelihood?.coinReserve??0))return reply('declined','The agreed payment is not available.');
  const due=s.time+seconds+p.days*86400;
  if(!Number.isSafeInteger(due))return {reason:'overflow'};
- return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms});
+ return reply('accepted',requesting?'I will undertake the agreed work.':'I accept your offer of assistance.',{kind:'promised',id:q.requestId,promisor,beneficiary,target:p.target,fact:p.fact,due,...terms,...(fee?{fee}:{})});
 }
 // Fulfilment consumes exactly one matching successful action, never merely
 // a claim in speech. The existing native action owner has already resolved it.
+export function spiritSupportPermission(s,q,t){return promises(s,q.actorId).some(l=>l.promisor===q.actorId&&l.beneficiary===t.covenantUse.recipient&&l.target===q.targetId&&l.intent==='attempt'&&l.due>=s.time+t.context.seconds&&serviceTerms(s,l,l.promisor,l.beneficiary));}
+// Paid native services use the existing balance owner, not a new account.
+// Check funds at execution, and settle only a successfully fulfilled promise.
+export function spiritServiceFunding(s,q){const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent&&x.fee);return !l||canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0);}
 export function fulfilledService(s,q,result){
  if(!result.success)return null;
  const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
  if(!l)return null;
  if(l.intent==='cultivate-runic'&&(result.runicCultivation?.site!==l.body||result.runicCultivation?.patient!==l.beneficiary))return null;
+ if(l.intent==='attempt'){
+  const t=s.targets[l.target],mode=t?.covenantUse?.mode;
+  if(mode==='spirit-restoration'){const h=result.covenant?.restoration;if(result.covenant?.kind!==mode||h?.patientId!==l.beneficiary||!(h.hpDelta||h.staminaDelta||h.treatedInjury))return null;}
+  else if(mode==='spirit-ward'){if(result.covenant?.kind!==mode||result.covenant.spiritWard?.recipient!==l.beneficiary)return null;}
+  else if(mode==='spirit-work'){if(result.covenant?.kind!==mode||!t.progress||t.context.uses!==0)return null;}
+  else if(mode!=='spirit-sense'||result.covenant?.kind!==mode||!result.discovery?.learned.includes(t.context.successFacts[0]))return null;
+ }
  if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
+ if(l.fee&&!canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0))return null;
  const {status,...record}=l;
  const late=s.time>l.due;
  const prior=Object.values(s.history).some(h=>{const x=h.result.commitment;return x?.kind==='fulfilled'&&x.promisor===l.promisor&&x.beneficiary===l.beneficiary&&x.target===l.target&&!x.late;});
- return {record:{...record,kind:'fulfilled',late},delta:late?{trust:-2,resentment:1}:prior?null:{trust:2,respect:1}};
+ return {record:{...record,kind:'fulfilled',late,...(l.fee?{payment:{from:l.beneficiary,to:l.promisor,amount:l.fee}}:{})},delta:late?{trust:-2,resentment:1}:prior?null:{trust:2,respect:1}};
 }
 export function obligationGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||n.personality.caution+n.personality.diligence<100)return [];
@@ -182,6 +204,28 @@ export function obligationGoals(s,a){
 function knownParent(s,child,parent){
  const k=s.kinship?.[child];return k?.parents.includes(parent)&&[child,parent].every(a=>s.actors[a].knowledge.includes(k.fact));
 }
+// An accepted and fulfilled investigation grants only its own beneficiary
+// a report on the actual learned fact, not general access to private knowledge.
+function promisedSpiritReport(s,spirit,recipient,topic,promise){
+ if(!s.spirits?.[spirit]?.lineage||!topic&&!promise)return;
+ for(const {result:r} of Object.values(s.history)){const l=r.commitment;if(r.success!==true||l?.kind!=='fulfilled'||l.promisor!==spirit||l.beneficiary!==recipient||l.intent!=='attempt'||promise&&l.id!==promise||s.targets[l.target]?.covenantUse?.mode!=='spirit-sense'||r.covenant?.kind!=='spirit-sense')continue;const fact=s.targets[l.target].context.successFacts[0];if((!topic||fact===topic)&&r.discovery?.learned.includes(fact)&&s.actors[spirit].knowledge.includes(fact))return fact;}
+}
+// The recipient asks about a cue they already know. Only a successful
+// personal spirit-sense receipt during the same active travelling agreement
+// can disclose a finding, and only at its actual site. A party is not
+// blanket access to a companion's knowledge.
+function partySpiritReport(s,spirit,recipient,topic){
+ if(!topic||!s.spirits?.[spirit]?.lineage||s.spirits[spirit].artifact||!s.actors[recipient].knowledge.includes(topic)||s.actors[recipient].location!==s.actors[spirit].location)return;
+ const agreements=partyAgreements(s,spirit).filter(p=>[p.leader,p.companion].includes(recipient)&&!p.beastBond);
+ if(!agreements.length)return;
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const c=t.context;
+  if(t.covenantUse?.mode!=='spirit-sense'||c?.actorId!==spirit||t.secret||t.location!==s.actors[spirit].location||!c.requiresKnowledge.includes(topic)||!s.actors[spirit].knowledge.includes(topic))continue;
+  const fact=c.successFacts[0];
+  if(!s.actors[spirit].knowledge.includes(fact)||s.actors[recipient].knowledge.includes(fact))continue;
+  if(Object.values(s.history).some(h=>{const r=h.result;return r?.success===true&&r.covenant?.kind==='spirit-sense'&&r.discovery?.learned.includes(fact)&&r.npcAction?.targetId===targetId&&agreements.some(p=>r.revision>p.revision);}))return fact;
+ }
+}
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
  let outcome,reply,topic,delta;
@@ -190,8 +234,10 @@ export function dialogueDecision(s,q,npcId,disposition){
  if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   // The GM interprets willingness in context; withhold can only restrict disclosure.
-  if(p.npcDecision!==false&&!p.withhold&&n.shareable.includes(p.topic)&&npc.knowledge.includes(p.topic)&&own(s.world?.facts,p.topic)){
-   outcome='shared';topic=p.topic;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
+  const field=!p.promise&&(p.npcDecision??(disposition>=20&&person.compassion+person.diligence>=100))?partySpiritReport(s,npcId,q.actorId,p.topic):undefined;
+  const subject=p.promise?promisedSpiritReport(s,npcId,q.actorId,undefined,p.promise):field??p.topic;
+  if(subject&&p.npcDecision!==false&&!p.withhold&&(field===subject||n.shareable.includes(subject)||promisedSpiritReport(s,npcId,q.actorId,subject))&&npc.knowledge.includes(subject)&&own(s.world?.facts,subject)){
+   outcome='shared';topic=subject;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
   }else{outcome='declined';reply=person.caution>=60?'I cannot speak to that.':'I have nothing to tell you about that.';}
  }else if(p.purpose==='thank'){
   outcome='acknowledged';reply=person.sociability>=55?'You are welcome.':'Of course.';
@@ -226,8 +272,8 @@ export function contextualConversations(s,a){
   // A rumour, family or institutional record can reference private actors
   // without identifying them. Only a disclosed individual person record
   // is a basis for conversation; retain its disclosed name or alias.
-  if(fact?.kind!=='fact'||entity?.kind!=='person')continue;
-  const links=entity.links.filter(l=>l.kind==='actor');
+  if(fact?.kind!=='fact'||!['person','spirit'].includes(entity?.kind))continue;
+  const links=entity.links.filter(l=>l.kind==='actor'&&(entity.kind==='person'||s.spirits?.[l.id]?.fact===k));
   if(links.length===1&&!known.has(links[0].id))known.set(links[0].id,entity.name);
  }
  const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
@@ -247,6 +293,6 @@ export function dialogueView(s,a){
  const interpreters=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:s.actors[t.social.npc].living.name,interpreter:s.actors[t.social.interpreter.actor].living.name,seconds:t.social.seconds}));
  const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
  // A conversation opportunity is not a prediction of private willingness.
- const invitations=s.actors[a].living?.origin==='mortal'&&s.actors[a].living.health.hp>0&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(s.actors[x.npcId].living.origin==='mortal'||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(interpreters.length?{interpreterOptions:interpreters}:{}),...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

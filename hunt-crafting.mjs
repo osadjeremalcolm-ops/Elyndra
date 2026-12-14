@@ -89,8 +89,8 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
  b.entities[store]=entity('shop','Artificers and alchemists supply exchange','Finite supplies of tools, backing metal and field medicine ingredients.',[link('entity',artificers),link('entity',alchemists)]);
  b.accounts.push(store);b.stocks[store]={'forge-backing':24,'hunt-smith-tools':8,'hunt-alchemy-tools':8,'medicine-solvent':24,moonleaf:6};b.items={
  'forge-backing':{name:'Tempered backing metal',kind:'material',material:material(3,'common',90,100,'Artificers supply exchange','ingot',{toughness:180},['tempered'])},
- 'hunt-smith-tools':{name:'Portable smithing tools',kind:'tool'},
- 'hunt-alchemy-tools':{name:'Alchemical preparation tools',kind:'tool'},
+ 'hunt-smith-tools':{name:'Portable smithing tools',kind:'tool',functionalProperties:{'mass-kg':4,forging:50}},
+ 'hunt-alchemy-tools':{name:'Alchemical preparation tools',kind:'tool',functionalProperties:{'mass-kg':3,preparation:50}},
  'medicine-solvent':{name:'Purified medicine solvent',kind:'material'},
  'hunt-scrap':{name:'Spoiled crafting residue',kind:'material'},
  'moonleaf-draught':{name:'Moonleaf restorative draught',kind:'medicine'},

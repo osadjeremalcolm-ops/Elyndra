@@ -1,7 +1,11 @@
 import {localCalendarDate} from './immersion.mjs';
 import {applyRecipeBatch,marketPrice} from './goods.mjs';
 import {applyPhysical} from './physical-health.mjs';
+import {wearableExposureProtection,spendOrdinaryUse} from './crafted-equipment.mjs';
+import {ordinaryIntegrity} from './item-functions.mjs';
+import {carriedTravel} from './storage-items.mjs';
 import {naturalAccess} from './species.mjs';
+import {evolvedProtection} from './biological-evolution.mjs';
 import {prepareSacredTraversal} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
@@ -22,7 +26,7 @@ export function validNaturalPassage(s,t){
 // as clearing an obstruction. This is not a key, permission or native gate.
 export function validRouteCompletion(s,t){
  const r=t.travel,source=s?.targets?.[r?.requiresCompletion],c=source?.context;
- return typeof r?.requiresCompletion==='string'&&!!c&&[t.location,r.to].includes(source.location)&&!r.rift&&!r.natural&&!t.dimensionalGateAccess&&!t.secret&&!source.secret&&!c.sharedSurvey&&!c.sharedJustice&&!c.research&&!c.publicNotice&&Object.keys(source).every(k=>['location','progress','context','physical','opportunity','affiliation'].includes(k));
+ return typeof r?.requiresCompletion==='string'&&!!c&&[t.location,r.to].includes(source.location)&&!r.rift&&!r.natural&&!t.dimensionalGateAccess&&!t.secret&&!source.secret&&!c.sharedSurvey&&!c.sharedJustice&&!c.research&&!c.publicNotice&&(source.covenantUse?.mode==='spirit-work'?source.location===t.location&&s.targets[source.covenantUse.route]===t&&Object.keys(source).every(k=>['location','progress','context','covenantUse','affiliation'].includes(k)):Object.keys(source).every(k=>['location','progress','context','physical','opportunity','affiliation'].includes(k)));
 }
 // Weather is an explicitly authored local condition, resolved by the
 // common clock. Finite intervals override normal seasonal conditions.
@@ -59,26 +63,32 @@ function journeyQuote(s,a,t){
  const j=t.travel.journey;if(!j)return null;
  const id=Object.keys(s.actors).find(k=>s.actors[k]===a),stock=s.goods?.stocks[id]??{};
  const missing=Object.fromEntries(Object.entries(j.supplies).flatMap(([k,n])=>(stock[k]??0)<n?[[k,n-(stock[k]??0)]]:[]));
- const sheltered=!j.shelter||(stock[j.shelter]??0)>0,weather=journeyWeather(s,t);
+ const sheltered=!j.shelter||(stock[j.shelter]??0)>0&&ordinaryIntegrity(s,j.shelter)?.remaining!==0,weather=journeyWeather(s,t);
  const scaled=(BigInt(t.travel.seconds)*BigInt(weather?.durationPercent??100)+99n)/100n;
  const seconds=scaled<=BigInt(Number.MAX_SAFE_INTEGER)?Number(scaled):null;
- const exposure=j.shelter&&sheltered?0:(j.exposure??0)+(weather?.extraExposure??0);
+ const potentialExposure=(j.exposure??0)+(weather?.extraExposure??0),rawExposure=j.shelter&&sheltered?0:potentialExposure,{remaining:unshielded,protection}=wearableExposureProtection(s,id,rawExposure);
+ // The lineage's attained environmental resistance is intrinsic to the
+ // traveller, not a shared shelter. Use the existing resistance owner.
+ const spirit=s.spirits?.[id]?.lineage&&unshielded?evolvedProtection(s,id,{onSuccess:{damage:unshielded,damageKind:'environment'}},true):null;
+ const exposure=spirit?.plan.onSuccess.damage??unshielded;
  const fatigue=Number.isSafeInteger(a.living?.health.stamina)?j.fatigue??0:0;
- return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(j.shelter?{shelter:j.shelter,sheltered}:{}),...(weather?{weather}:{})};
+ return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(spirit?.report?{spiritProtection:spirit.report}:{}),...(j.shelter?{shelter:j.shelter,sheltered,...(sheltered&&ordinaryIntegrity(s,j.shelter)?{shelterProtection:potentialExposure}:{})}:{}),...(weather?{weather}:{})};
 }
 export function journeyOptions(s,actorId,ready){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
  return Object.entries(s.targets).flatMap(([targetId,t])=>{
   const r=t.travel;if(!r?.journey||t.secret||t.location!==a.location||!a.knowledge.includes(r.knowledge))return [];
-  const quote=journeyQuote(s,a,t),plan=prepareTravel(a,t,s),reason=plan.reason??ready?.(targetId);
-  return [{targetId,to:r.to,...quote,available:!reason,...(reason?{reason}:{})}];
+  const quote=journeyQuote(s,a,t),plan=prepareTravel(a,t,s),burden=quote.seconds===null?null:carriedTravel(s,actorId,quote.seconds),reason=plan.reason??burden?.reason??ready?.(targetId);
+  return [{targetId,to:r.to,...quote,...(burden&&!burden.reason?{seconds:quote.seconds+burden.extraSeconds,fatigue:quote.fatigue+(Object.hasOwn(a.living.health,'stamina')?burden.stamina:0),carriedLoad:burden}:{}),available:!reason,...(reason?{reason}:{})}];
  });
 }
 export function applyJourney(s,actorId,journey){
  const delta=Object.fromEntries(Object.entries(journey.supplies).map(([k,n])=>[k,-n]));
  const supplies=applyRecipeBatch(s,actorId,{success:delta},true);
  const health=journey.exposure?applyPhysical(s.actors[actorId],{onSuccess:{damage:journey.exposure}},true):null;
- return {supplies,...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(health?{health}:{})};
+ const protection=journey.clothingProtection?.map(x=>({...x,...(spendOrdinaryUse(s,x.item)??{})}));
+ const shelterIntegrity=journey.shelterProtection?spendOrdinaryUse(s,journey.shelter):null;
+ return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.spiritProtection?{spiritProtection:journey.spiritProtection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{}),...(health?{health}:{})};
 }
 export function prepareTravel(a,t,s,{provisionPreview=false}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};

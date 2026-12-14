@@ -12,7 +12,7 @@ import {withGenesisRefinement} from './transmutation-refinement.mjs';
 import {withGenesisInfrastructure} from './transmutation-infrastructure.mjs';
 const spatial='foundation-dimensional',genesis='foundation-transmutation',food='genesis-nutrient-fruit',substrate='genesis-living-substrate';
 export function spatialLifeFoundation({progressionDifficulty='standard'}={}){return {
- items:{[food]:{name:'Cultivated nutrient fruit',kind:'food'},[substrate]:{name:'Prepared living substrate',kind:'material'}},
+ items:{[food]:{name:'Cultivated nutrient fruit',kind:'food',functionalProperties:{'mass-kg':1,'food-stamina':8,'consume-seconds':60}},[substrate]:{name:'Prepared living substrate',kind:'material'}},
  dimensionalLaws:{[spatial]:{...withDimensionalProgressionDifficulty(withDimensionalInfrastructure(withDimensionalRefinement(withDimensionalIdentity(withApexDimensional(withAdvancedDimensional(withIntermediateDimensional(candidateDimensionalLaw())))))),progressionDifficulty),name:'Continental Dimensional Arts'}},
  transmutationLaws:{[genesis]:{...withGenesisProgressionDifficulty(withGenesisInfrastructure(withGenesisRefinement(withGenesisIdentity(withApexTransmutation(withAdvancedTransmutation(withIntermediateTransmutation(candidateTransmutationLaw(food,substrate))))))),progressionDifficulty),name:'Continental Living Transmutation'}}
 };}

@@ -131,7 +131,19 @@ test('GM contextual authoring, independent route clearance, and follow-on discov
  const out=runGmBatch(n,run);assert.equal(out.result.stop,'interruption',JSON.stringify(out.result));assert.equal(out.result.steps.length,1);assert.equal(out.state.history.later,undefined);assert.equal(out.state.targets.clear.progress,1);assert.ok(out.state.actors.b.knowledge.includes('fact-private'));assert.ok(!out.state.actors.a.knowledge.includes('fact-private'));
  const skipped=lockedGameplayOperation(n,{...wait.action,expectedRevision:n.revision},'player',{worldTurns:1,repeat:3,maxSeconds:120});
  assert.equal(skipped.result.activity.completed,1);assert.equal(skipped.result.activity.stop,'changed-circumstances');
- const hidden=structuredClone(n);hidden.actors.a.knowledge=[];
+ // The NPC's work must also return control when only the disclosed personal
+ // inspection becomes feasible; there need not be a newly opened road.
+ const taskOnly=structuredClone(n);delete taskOnly.targets.road;validate(taskOnly);
+ const taskBatch=runGmBatch(taskOnly,run);assert.equal(taskBatch.result.stop,'interruption');assert.equal(taskBatch.result.steps.length,1);assert.equal(taskBatch.state.history.later,undefined);assert.equal(taskBatch.state.targets.clear.progress,1);
+ assert.ok(compactScene(taskBatch.state,'a').options.some(x=>x.targetId==='finish'));assert.ok(!taskBatch.state.actors.a.knowledge.includes('fact-private'));
+ assert.deepEqual(reconcileGmBatch(taskBatch.state,run,'gm').steps,taskBatch.result.steps);assert.equal(runGmBatch(taskBatch.state,run).state,taskBatch.state);
+ const req={...wait.action,expectedRevision:taskOnly.revision},options={worldTurns:1,repeat:3,maxSeconds:120};
+ const taskSkip=lockedGameplayOperation(taskOnly,req,'player',options);assert.equal(taskSkip.result.activity.completed,1);assert.equal(taskSkip.result.activity.stop,'changed-circumstances');assert.deepEqual(lockedGameplayOperation(taskSkip.state,req,'player',options),taskSkip);
+ // A known task still requiring more mana than the actor possesses is not
+ // a newly feasible opportunity, so it cannot halt the ordinary batch.
+ const poor=structuredClone(taskOnly);poor.actors.a.mana=0;validate(poor);
+ const unavailable=runGmBatch(poor,run);assert.equal(unavailable.result.stop,'complete');assert.equal(unavailable.result.steps.length,2);assert.equal(unavailable.state.targets.clear.progress,1);assert.ok(!compactScene(unavailable.state,'a').options.some(x=>x.targetId==='finish'));
+ const hidden=structuredClone(taskOnly);hidden.actors.a.knowledge=[];
  const undisclosed=runGmBatch(hidden,run);assert.equal(undisclosed.result.stop,'complete');assert.equal(undisclosed.result.steps.length,2);assert.ok(!compactScene(undisclosed.state,'a',{allFacts:true}).facts.some(f=>f.id==='fact-private'));
  const scene=compactScene(out.state,'a',{allFacts:true});assert.ok(scene.options.some(x=>x.targetId==='road'));assert.ok(scene.options.some(x=>x.targetId==='finish'));assert.ok(!scene.facts.some(f=>f.id==='fact-private'));
  const finish={...step('inspect-site','finish'),action:{...step('inspect-site','finish').action,intent:'attempt'}},move={...step('enter-archive','road'),action:{...step('enter-archive','road').action,intent:'move'}};

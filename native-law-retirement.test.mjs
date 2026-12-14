@@ -90,3 +90,61 @@ test('a real retired aptitude distribution cannot enter current gameplay or gene
  assert.equal(accepted.result.status,'committed');assert.equal(accepted.result.success,true);
  assert.deepEqual(accepted.state.actors.a.living.development.potential,newPotential);
 });
+
+test('dormant current native potential is checked before enrollment, registration and publication',()=>{
+ const historical=currentArcaneSetup('B',{focus:'circulation'}),live=liveArcaneSetup('B',{focus:'circulation'});
+ const oldPotential=structuredClone(historical.actors.a.living.development.potential),newPotential=structuredClone(live.actors.a.living.development.potential);
+ const development=potential=>({ancestry:{lineages:[]},constitutions:[],potential:structuredClone(potential)});
+ const state=currentFixture('dormant-aptitude');state.world=emptyWorld('gm');state.actors.a.living=ordinaryHuman('Observer');
+ const dormant=structuredClone(state);dormant.actors.a.living.development=development(oldPotential);
+ // Historical structure alone is valid: there is no enrolled Arcane owner
+ // to validate the family vector. The current publication boundary must refuse it.
+ validate(dormant);assert.equal(currentRulesReason(dormant),'invalid-native-aptitude');
+ assert.throws(()=>decodeCurrent(JSON.stringify(dormant),dormant.campaignId),/invalid-native-aptitude/);
+ assert.throws(()=>inspectProgression({text:JSON.stringify(dormant),revision:'0'},dormant.campaignId,'player','a'),/invalid-native-aptitude/);
+ const npc={controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:[],living:{...ordinaryHuman('Dormant practitioner'),development:development(oldPotential)},agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted'}};
+ const q={campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,requestId:'dormant-authoring',intent:'gm-register',inputs:{actors:{student:npc}}};
+ const before=JSON.stringify(state),refused=resolveCurrent(state,q,'gm');
+ assert.equal(refused.result.reason,'invalid-native-aptitude');assert.equal(refused.state,state);
+ assert.throws(()=>resolveGenesisDefinition(state,q,'gm'),/invalid-native-aptitude/);assert.equal(JSON.stringify(state),before);
+ // Correctly grouped dormant potential is preserved, never drawn again.
+ const valid=structuredClone(q);valid.inputs.actors.student.living.development=development(newPotential);
+ const accepted=resolveCurrent(state,valid,'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));
+ assert.deepEqual(accepted.state.actors.student.living.development.potential,newPotential);assert.equal(accepted.state.rng,state.rng);
+ assert.equal(currentRulesReason(accepted.state),null);assert.deepEqual(resolveCurrent(accepted.state,valid,'gm').result,accepted.result);
+ const families={martial:'martial-physical-architecture',soul:'soul-origin-architecture',arcane:'arcane-mana-architecture',runic:'runic-glyph-comprehension',dimensional:'dimensional-perception',transmutation:'genesis-perception',covenant:'covenant-perception',mysticism:'mysticism-vessel',godhood:'godhood-origin'};
+ for(const [system,family] of Object.entries(families)){
+  const s=structuredClone(state);s.actors.a.living.development=development([{group:'broad',disciplines:[system],profile:'B'}]);
+  assert.equal(currentRulesReason(s),null,system);
+  s.actors.a.living.development.potential[0].profile='retired-rank';assert.equal(currentRulesReason(s),'invalid-native-aptitude',system);
+  s.actors.a.living.development.potential[0].profile='B';s.actors.a.living.development.potential.push({group:family,disciplines:[family],profile:'B'});
+  assert.equal(currentRulesReason(s),'invalid-native-aptitude',system);
+ }
+ const shared=structuredClone(state);shared.actors.a.living.development=development([{group:'spiritual',disciplines:['soul','covenant'],profile:'A'},{group:'ordinary-craft',disciplines:['smithing'],profile:'apprentice'}]);
+ assert.equal(currentRulesReason(shared),null);validate(shared);
+});
+
+test('current genesis rejects an incompatible dormant family created through native enrollment before historical attainment',()=>{
+ const live=liveArcaneSetup('B',{focus:'circulation'}),state=currentFixture('current-enrollment-boundary');
+ state.world=emptyWorld('gm');state.actors.a.living=ordinaryHuman('New practitioner');
+ const q={requestId:'mixed-native-entry',campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,intent:'gm-register',inputs:{arcaneLaws:{ac:structuredClone(live.arcaneLaws.ac)},arcaneEnroll:{a:{law:'ac',focus:'circulation',talent:{group:'magic',disciplines:['arcane','soul-spiritual-perception'],profile:'B'}}}}};
+ const before=JSON.stringify(state);
+ // Structural low-level registration knows only the enrolled Arcane law.
+ // It creates a dormant Soul family with no broad Soul grade.
+ const old=resolve(state,q,'gm');assert.equal(old.result.status,'committed',JSON.stringify(old.result));validate(old.state);
+ assert.equal(currentRulesReason(old.state),'invalid-native-aptitude');
+ const refused=resolveCurrent(state,q,'gm');assert.equal(refused.result.reason,'invalid-native-aptitude');assert.equal(refused.state,state);assert.equal(JSON.stringify(state),before);
+ assert.throws(()=>resolveGenesisDefinition(structuredClone(state),q,'gm'),/invalid-native-aptitude/);
+ for(const field of ['historicalTraining','historicalAttainment']){
+  const invalid={...q,inputs:{...q.inputs,[field]:null}};
+  const blocked=resolveCurrent(state,invalid,'gm');assert.equal(blocked.result.reason,'invalid-native-aptitude',field);assert.equal(blocked.state,state);
+ }
+ // Genuine shared broad groups remain valid. Existing native families
+ // are drawn by their owner, not copied into an unrelated discipline.
+ const valid=structuredClone(q);valid.inputs.arcaneEnroll.a.talent.disciplines=['arcane','soul'];
+ const accepted=resolveCurrent(state,valid,'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(currentRulesReason(accepted.state),null);
+ assert.deepEqual(accepted.state.actors.a.living.development.potential[0],valid.inputs.arcaneEnroll.a.talent);
+ const authored=resolveGenesisDefinition(structuredClone(state),valid,'gm');assert.equal(currentRulesReason(authored.state),null);validate(authored.state);
+ assert.deepEqual(authored.state.actors.a.living.development.potential,accepted.state.actors.a.living.development.potential);
+ assert.equal(JSON.stringify(state),before);
+});

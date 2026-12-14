@@ -103,7 +103,27 @@ export function publishHouseVacancies(s,previousRevision){
 export function houseSuccessionGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||!actor.living?.health.hp||deceased(s,a))return [];
  const willing=n.personality.ambition+n.personality.diligence>=n.personality.caution+40,intent=willing?'accept-succession':'reject-succession';
- return Object.entries(s.targets).filter(([id,t])=>id.startsWith('house-vacancy-')&&!t.secret&&t.location===actor.location&&t.political?.kind===intent&&t.political.uses&&actor.knowledge.includes(t.political.knowledge)&&vacancySuccessor(s,t.political)===a&&!n.goals.some(g=>!g.done&&g.targetId===id)).map(([targetId])=>({id:targetId,targetId,intent,source:'house-succession',motive:'duty',priority:75,repeat:false,done:false}));
+ const out=Object.entries(s.targets).filter(([id,t])=>id.startsWith('house-vacancy-')&&!t.secret&&t.location===actor.location&&t.political?.kind===intent&&t.political.uses&&actor.knowledge.includes(t.political.knowledge)&&vacancySuccessor(s,t.political)===a&&!n.goals.some(g=>!g.done&&g.targetId===id)).map(([targetId])=>({id:targetId,targetId,intent,source:'house-succession',motive:'duty',priority:75,repeat:false,done:false}));
+ // Ordinary voluntary handovers involving an independent natural spirit
+ // use the same nomination, disposition and role-transfer law. No automatic
+ // promotion, hereditary claim, or new authority follows from lineage.
+ if(n.politicalStrategy!==true)return out;
+ const independent=id=>!!s.spirits?.[id]?.lineage&&!s.spirits[id].artifact;
+ for(const [org,nomination] of Object.entries(s.politics?.nominations??{})){
+  const o=s.organisations[org];
+  if(nomination.incoming!==a||!['guild','company','sect','clan'].includes(s.world.entities[org]?.kind)||!independent(a)&&!independent(nomination.outgoing)||!actor.knowledge.includes(o.entryFact??'fact-'+org)||!o.members[a]||!successionValid(s,o,nomination)||!familyEligible(s,org,a))continue;
+  // Preserve any explicitly authored response, including an authored refusal.
+  if(n.goals.some(g=>!g.done&&['accept-succession','reject-succession'].includes(g.intent)&&s.targets[g.targetId]?.political?.org===org))continue;
+  for(const [targetId,t] of Object.entries(s.targets)){
+   const p=t.political;
+   if(p?.org!==org||p.vacancy!==undefined||!['accept-succession','reject-succession'].includes(p.kind)||!p.uses||t.secret||t.opportunity||t.location!==actor.location||!politicalOpportunityAllowed(s,actor,t))continue;
+   const plan=preparePolitics(s,actor,t,{actorId:a,intent:p.kind,targetId});
+   if(plan.reason)continue;
+   out.push({id:targetId,targetId,intent:p.kind,source:'institutional-succession',motive:'duty',priority:75,repeat:false,done:false});
+   break;
+  }
+ }
+ return out;
 }
 export function preparePolitics(s,a,t,q){
  const p=t.political;if(!p||p.kind!==q.intent)return {reason:'unsupported'};

@@ -29,7 +29,9 @@ export function validatePhysical(t){
 }
 export function validateCare(t,s){
  const c=t.healthCare;
- if(!record(c)||!['rest','treat'].includes(c.kind)||!uint(c.hp)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||!uint(c.uses)||!optionalTags(c.requires))throw Error('invalid health care');
+ if(!record(c)||!['rest','treat','eat'].includes(c.kind)||!uint(c.hp)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||!uint(c.uses)||!optionalTags(c.requires))throw Error('invalid health care');
+ if(c.stockBacked!==undefined&&(c.stockBacked!==true||t.portableItem!==true||!['eat','treat'].includes(c.kind)))throw Error('invalid stock-backed care');
+ if(c.kind==='eat'||c.food!==undefined){if(c.kind!=='eat'||c.stockBacked!==true||!c.food||c.hp!==0||c.cost!==0||c.uses!==1||!uint(c.food.stamina)||c.food.amount!==1||s?.goods?.items[c.food.item]?.kind!=='food'||Object.keys(c).some(k=>!['kind','hp','cost','seconds','uses','stockBacked','food'].includes(k)))throw Error('invalid food use');return;}
  if(c.manaRecovery!==undefined){
   const m=c.manaRecovery;
   if(c.kind!=='rest'||c.hp!==0||c.cost!==0||c.uses!==1||!record(m)||Object.keys(m).length!==2||!uint(m.amount)||!m.amount||m.amount>25||c.seconds<Math.max(360,72*m.amount)||m.ceiling!==100||Object.keys(c).some(k=>!['kind','hp','cost','seconds','uses','requires','manaRecovery'].includes(k))||Object.keys(t).some(k=>!['location','progress','healthCare'].includes(k)))throw Error('invalid ordinary mana rest');
@@ -110,6 +112,11 @@ export function prepareCare(s,a,t,q,principal){
  if(!c.uses)return {reason:'supplies'};
  const medicine=careMedicine(s,q.actorId,t);if(c.medicine&&!medicine)return {reason:'medicine-stock'};
  const h=patient.living.health;
+ if(c.kind==='eat'){
+  if(!h.hp||!(s.goods.stocks[q.actorId]?.[c.food.item]>=c.food.amount))return {reason:'food-stock'};
+  const staminaGain=Object.hasOwn(h,'stamina')?Math.min(c.food.stamina,h.maxStamina-h.stamina):0;
+  return {patientId,actorId:q.actorId,hp:0,staminaGain,food:{item:c.food.item,amount:c.food.amount},action:{cost:0,seconds:c.seconds,dc:0}};
+ }
  if(c.manaRecovery){
   if(a.combatRecovery?.until>s.time)return {reason:'combat-recovery'};
   const manaGain=Math.max(0,Math.min(c.manaRecovery.amount,c.manaRecovery.ceiling-a.mana));
@@ -124,12 +131,20 @@ export function prepareCare(s,a,t,q,principal){
  const hp=Math.min(c.hp,h.maxHp-h.hp,medicine?.potency??Number.MAX_SAFE_INTEGER);if(!hp&&!injuryId)return {reason:'no-recovery-needed'};
  return {patientId,actorId:q.actorId,hp,injuryId,...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
 }
+// All restoration updates the existing living health owner. Native recovery
+// cannot exceed the patient's actual deficit or create an absent injury.
+export function applyHealthRecovery(h,{hp=0,stamina=0,injuryId}){
+ const hpDelta=Math.min(hp,h.maxHp-h.hp);h.hp+=hpDelta;
+ const staminaDelta=Number.isSafeInteger(h.stamina)?Math.min(stamina,h.maxStamina-h.stamina):0;if(staminaDelta)h.stamina+=staminaDelta;
+ const treated=injuryId&&h.injuries.some(i=>i.id===injuryId);if(treated)h.injuries=h.injuries.filter(i=>i.id!==injuryId);
+ return {hpDelta,hp:h.hp,...(staminaDelta?{staminaDelta,stamina:h.stamina}:{}),...(treated?{treatedInjury:injuryId}:{}),incapacitated:h.hp===0};
+}
 export function applyCare(s,targetId,p){
- const h=s.actors[p.patientId].living.health;h.hp+=p.hp;
+ const h=s.actors[p.patientId].living.health;applyHealthRecovery(h,{hp:p.hp,injuryId:p.injuryId});
+ if(p.food){const stock=s.goods.stocks[p.actorId],{item,amount}=p.food;stock[item]-=amount;if(!stock[item])delete stock[item];if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:0,hp:h.hp,foodConsumed:{...p.food},staminaDelta:p.staminaGain,...(Object.hasOwn(h,'stamina')?{stamina:h.stamina}:{}),incapacitated:false};}
  if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),incapacitated:h.hp===0};}
- if(p.injuryId)h.injuries=h.injuries.filter(i=>i.id!==p.injuryId);
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
- s.targets[targetId].healthCare.uses--;
+ if(!s.targets[targetId].healthCare.stockBacked)s.targets[targetId].healthCare.uses--;
  completeCare(s,p.patientId,p.actorId,targetId);
  const c=s.targets[targetId].healthCare,a=s.actors[p.actorId],study=c.study;
  const mastery=study?advanceMastery(a.career[c.credential.profession],[study.skill],study.challenge,a,s.economy.professions[c.credential.profession],s,{seconds:c.seconds,application:'work:clinical-'+(c.medicine.design??c.medicine.item)}):null;

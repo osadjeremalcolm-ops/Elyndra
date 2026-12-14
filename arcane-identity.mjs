@@ -139,3 +139,6 @@ export const originLaw=l=>!!l.identity?.traits[lesserIds.origin]?.architecture;
 export function originCast(s,a,l,p,t){return t.arcaneUse.origin===true&&evolved(s,a,l,lesserIds.origin)&&s.arcane[a].stability===0&&!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&p.components.filter(k=>l.principles[k].kind==='essence').length===1;}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'arcane',arcaneAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'arcane',families:arcaneAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

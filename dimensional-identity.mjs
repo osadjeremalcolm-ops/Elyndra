@@ -100,3 +100,6 @@ export function applyDimensionalIdentity(s,a,m,p){if(p.harmony){m.sru+=p.harmony
 export function dimensionalIdentityView(s,a,l,m){if(!l.identity)return {};return {constitutions:expressed(s,a,l).map(([id,t])=>({id,family:t.family,...(t.gift?{gift:t.gift}:{}),stage:m.architecture?.[id]?.length??0,...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.architecture?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(dimensionalAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'dimensional',dimensionalAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'dimensional',families:dimensionalAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

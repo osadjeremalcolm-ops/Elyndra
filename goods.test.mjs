@@ -464,7 +464,8 @@ test('wear follows the crafted object, reduces delivery, survives transfer and c
  assert.ok(view(f,'a','player').portableItems.some(x=>x.target==='fieldRepairBlade'));
  const noTool=structuredClone(f);delete noTool.goods.stocks.a.hammer;reject(noTool,'repair','fieldRepairBlade','materials-or-tools');
  const noSkill=structuredClone(f);noSkill.actors.a.career.smith.mastery.forging=69;reject(noSkill,'repair','fieldRepairBlade','professional-capability');
- const invalid=structuredClone(f);delete invalid.targets.fieldRepairBlade.goods.repair.tool;assert.throws(()=>validate(invalid),/invalid portable equipment action/);
+ const invalid=structuredClone(f);invalid.targets.fieldRepairBlade.goods.repair.tool='nonexistent-tool';assert.throws(()=>validate(invalid),/invalid portable equipment action/);
+ const toolFree=structuredClone(f);delete toolFree.targets.fieldRepairBlade.goods.repair.tool;delete toolFree.goods.stocks.a.hammer;validate(toolFree);const bare=act(toolFree,'repair','fieldRepairBlade');assert.equal(bare.result.status,'committed',JSON.stringify(bare.result));assert.equal(bare.result.success,true);assert.deepEqual(bare.result.inventory.repair,r.result.inventory.repair);assert.equal(bare.state.goods.stocks.a.riftMetal,r.state.goods.stocks.a.riftMetal);assert.equal(bare.state.goods.stocks.a.hammer,undefined);validate(bare.state);
  const fq=req(f,'repair','fieldRepairBlade'),fr=resolve(f,fq,'player');assert.equal(fr.result.status,'committed',JSON.stringify(fr.result));assert.equal(fr.result.success,true);validate(fr.state);
  assert.deepEqual(fr.result.inventory.repair,r.result.inventory.repair);assert.deepEqual(fr.state.goods.stocks.a,r.state.goods.stocks.a);assert.equal(fr.state.actors.a.location,f.actors.a.location);assert.equal(fr.state.time,f.time+5);assert.deepEqual(resolve(fr.state,fq,'player'),fr);
  assert.equal(r.result.inventory.repair.remaining,Math.min(initial.integrity.maximum,remaining+2));assert.equal(r.state.goods.stocks.a.riftMetal,1);assert.equal(r.state.goods.stocks.a.hammer,1);assert.deepEqual(resolve(r.state,q,'player').result,r.result);
@@ -947,6 +948,17 @@ test('research and alchemical creation produce a portable medicine with actual m
  const c=created.result.inventory.creation,item=c.item,use='use-'+item,hp=Math.floor(c.properties.medicine/2);
  assert.deepEqual(c.components,{herb:2});assert.equal(s.goods.stocks.a.herb,undefined);assert.equal(s.goods.stocks.a[item],1);assert.ok(s.actors.a.knowledge.includes('fact-draught-insight'));
  assert.equal(s.targets[use].healthCare.hp,hp);assert.ok(hp>0&&hp<=40);
+ // Independent ownership of this actually manufactured dose is a separate
+ // disposable scenario; its creation record and native potency stay intact.
+ {
+  const npc=structuredClone(s),b=npc.actors.b={...structuredClone(npc.actors.a),controller:'world',living:ordinaryHuman('Injured traveller'),agency:{personality:{ambition:0,diligence:0,caution:100,compassion:0,sociability:0},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  delete b.career;b.living.health.hp=20;delete npc.goods.stocks.a[item];npc.goods.stocks.b={[item]:1};validate(npc);
+  const request=req(npc,'npc-turn','b','b'),healed=resolve(npc,request,'world');
+  assert.equal(healed.result.status,'committed',JSON.stringify(healed.result));assert.equal(healed.result.npcAction.targetId,use);assert.equal(healed.result.health.hpDelta,hp);
+  assert.equal(healed.result.health.medicineConsumed.item,item);assert.equal(healed.state.goods.stocks.b[item],undefined);assert.equal(healed.state.targets[use].healthCare.uses,0);
+  assert.deepEqual(healed.state.goods.items[item],npc.goods.items[item]);assert.deepEqual(healed.state.goods.stocks.a,npc.goods.stocks.a);assert.deepEqual(resolve(healed.state,request,'world').result,healed.result);validate(healed.state);
+ }
+
  // The earned formulation can be adapted to an independently available
  // botanical material, not an arbitrary healing amount or new effect.
  {

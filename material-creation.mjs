@@ -4,6 +4,7 @@ import {advanceMastery,eligibleSpecialisation,validCreationSpecialisation,validR
 import {validConvergence,nativeCreationReady,contributorMatches,creationContributors,validContributorRecord,validNativeWorkRecord} from './creation-convergence.mjs';
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
+import {effectiveItemFunction} from './item-functions.mjs';
 // Sparse material properties and component-driven personal creations.
 // The goods ledger remains the sole owner of physical items.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -223,8 +224,7 @@ export function retainedToolCapability(s,stockOwner,property,consumed={}){
  for(const [key,n] of Object.entries(s.goods?.stocks?.[stockOwner]??{})){
   const t=s.goods.items[key];
   if(t.kind!=='tool'||n<=(consumed[key]??0))continue;
-  const m=t.material,x=t.creationRecord;
-  const effective=x?x.properties[property]??0:m?Number(BigInt(m.properties[property]??0)*BigInt(m.purity)*BigInt(m.condition)/10000n):0;
+  const effective=effectiveItemFunction(s,key,property);
   if(effective>value){value=effective;item=key;}
  }
  return {item,value};
