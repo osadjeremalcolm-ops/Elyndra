@@ -9,7 +9,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
 import {evolvedProtection} from './biological-evolution.mjs';
 import {contextualSpiritLineage,installSpiritLineage} from './spirit-lineage-authoring.mjs';
-import {validSpiritLineage,spiritAttackTarget} from './spirit-evolution.mjs';
+import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget} from './spirit-evolution.mjs';
 const law='foundation-covenant',trial={location:'yard',cru:2,strain:1,seconds:4,dc:1};
 const make=(name,parent)=>({name,appearance:'A luminous '+name, ...(parent?{parent}:{}),proofs:{stability:trial},trial,minimumGrade:1,minimumHp:1,hp:20,reserve:10,resistance:{spiritual:25},ability:{name:name+' Roar',damage:12,channel:'spiritual',cru:2,strain:1,seconds:8,reach:8}});
 const lineage={name:'Storm lion',potential:{name:'Tempest lineage',roots:['storm']},forms:{storm:make('Storm Lion'),tempest:make('Tempest Sovereign','storm'),ember:make('Ember Lion')}};
@@ -66,4 +66,24 @@ test('an exhausted independent spirit can replenish for its own observed form at
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.intent,'cultivate-covenant');assert.equal(r.state.targets[r.result.npcAction.targetId].covenant.kind,'resonate');
  assert.ok(r.state.covenant.lion.cru>=2);assert.ok(r.state.actors.lion.mana<before);assert.equal(Object.keys(r.state.covenantPacts??{}).length,0);assert.deepEqual(resolveCurrent(r.state,q,'world').result,r.result);validate(r.state);
  const hit=resolveCurrent(r.state,{...request(r.state,'lion','restored-contact'),intent:'npc-turn'},'world');assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.equal(hit.result.covenant.kind,'spirit-attack');assert.equal(hit.state.covenant.lion.cru,r.state.covenant.lion.cru-2);validate(hit.state);
+});
+
+test('earned spirit senses discover a real local environmental fact with paid resonance and independent agency',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.sense={name:'Storm resonance',cru:2,strain:1,seconds:8};let s=fixture([],individual);
+ const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
+ const r=register({entities:{stormTrace:{kind:'site',name:'Weathered standing stone',summary:'A local environmental trace',links:[{kind:'entity',id:'yard'}]},remoteTrace:{kind:'site',name:'Distant trace',summary:'Remote environment',links:[]}},facts:{'fact-storm-trace':{entityId:'stormTrace',text:'A recent storm left a resonant trace.',kind:'fact',discovery:'resolved'},'fact-remote-trace':{entityId:'remoteTrace',text:'Distant trace.',kind:'fact',discovery:'resolved'}}},'trace-register');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const target=spiritSenseTarget(s,'lion','form-storm','yard','fact-lion','fact-storm-trace');assert.ok(target);assert.equal(spiritSenseTarget(s,'lion','form-storm','yard','fact-lion','fact-remote-trace'),undefined);
+ const forged=structuredClone(target);forged.context.seconds=1;assert.equal(register({targets:{forged}},'forged-sense').result.status,'rejected');
+ const added=register({targets:{sense:target}},'sense-register');assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=added.state;
+ const sense=(id,actor='lion')=>({...request(s,'sense',id,actor),intent:'attempt'});
+ assert.equal(resolveCurrent(s,sense('unearned'),'gm').result.status,'rejected');
+ for(const k of ['perceive','resonate','proof','evolve']){const o=resolveCurrent(s,request(s,k),'gm');assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;}
+ assert.equal(view(s,'lion','world').covenant.spiritEvolution.senses[0].name,'Storm resonance');
+ assert.ok(statusWindows(view(s,'lion','world')).windows.some(w=>w.kind==='spirit-evolution'));
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(prepareCovenant(dry,{actorId:'lion',intent:'attempt'},dry.targets.sense).reason,'covenant-resonance');
+ const remote=structuredClone(s);remote.actors.lion.location='elsewhere';assert.equal(prepareCovenant(remote,{actorId:'lion',intent:'attempt'},remote.targets.sense).reason,'covenant-capability');
+ s.actors.lion.agency.goals.push({id:'study-trace',targetId:'sense',intent:'attempt',motive:'growth',priority:100,repeat:false,done:false});validate(s);
+ const q={...request(s,'lion','observe-trace'),intent:'npc-turn'},before=s.covenant.lion.cru,clock=s.time,o=resolveCurrent(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));assert.equal(o.result.covenant.kind,'spirit-sense');assert.equal(o.state.covenant.lion.cru,before-2);assert.equal(o.state.time,clock+8);
+ assert.ok(o.state.actors.lion.knowledge.includes('fact-storm-trace'));assert.ok(!o.state.actors.a.knowledge.includes('fact-storm-trace'));assert.equal(o.state.targets.sense.context.uses,0);assert.equal(Object.keys(o.state.covenantPacts??{}).length,0);assert.deepEqual(resolveCurrent(o.state,q,'world').result,o.result);validate(o.state);
 });
