@@ -218,7 +218,21 @@ const loadCapacity=(l,m)=>rank(m)+Math.floor(count(l,m,'pathway')/6);
 // Native lattice redundancy is attainable conventionally at Boundary
 // Attainment, or earlier through an actual congenital Infinite Lattice.
 const personalRoutingLimit=(s,a,l,m)=>rank(m)>=7||innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3:2;
+// The first real attainment tests lattice integrity under spatial load.
+export function dimensionalBreakthroughDifficulty(l,m,dc){
+ if(!(l.studyRequirements?.orientation>=43200)||!dc)return dc;
+ const r=rank(m),floor=r<3?9:r<7?12:r<12?16:20;
+ const instability=Math.min(4,Math.floor(3*m.strain/l.strain)+Math.floor(3*(l.integrity-m.integrity)/l.integrity));
+ return Math.max(dc,floor)+instability;
+}
 export function prepareDimensional(s,q,t){
+ const plan=prepareDimensionalBase(s,q,t),m=s.dimensional?.[q.actorId],l=s.dimensionalLaws?.[m?.law];
+ if(plan&&!plan.reason&&m&&plan.proof&&plan.proof===proofNames[rank(m)]&&plan.action.dc>0){
+  plan.action={...plan.action,dc:dimensionalBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareDimensionalBase(s,q,t){
  const a=q.actorId,m=s.dimensional?.[a],p=t.dimensional??t.dimensionalUse,l=m&&s.dimensionalLaws[m.law];
  if(!p)return null;if(!l||m.law!==p.law||!live(s,a)||s.actors[a].location!==t.location)return bad;
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),use=!!t.dimensionalUse;
