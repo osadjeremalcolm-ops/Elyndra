@@ -3,16 +3,17 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {historicalDimensional} from './dimensional.mjs';
-import {historicalGenesis} from './transmutation.mjs';
-import {historicalCovenant} from './covenant.mjs';
-import {historicalGodhood} from './godhood.mjs';
-import {historicalMysticism} from './mysticism.mjs';
+import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional} from './dimensional.mjs';
+import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation} from './transmutation.mjs';
+import {historicalCovenant,covenantBreakthroughDifficulty} from './covenant.mjs';
+import {historicalGodhood,godhoodBreakthroughDifficulty} from './godhood.mjs';
+import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane} from './arcane.mjs';
 import {runicStudyThroughput} from './runic-refinement.mjs';
+import {runicBreakthroughDifficulty} from './runic.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
 
@@ -126,6 +127,31 @@ test('steep breakthrough pressure follows each native milestone and current cond
  assert.equal(arcaneBreakthroughDifficulty({...al,masteryGrowth:undefined},arc,{kind:'advance-circle',subject:20,dc:8}),8);
  assert.equal(arcaneBreakthroughDifficulty(al,arc,{kind:'advance-circle',subject:20,dc:30}),30);
  validate(s);
+});
+test('six remaining native laws calibrate actual advancing proof difficulty, with legacy and certain resolutions preserved',()=>{
+ const s=createStartingWorld({campaignId:'remaining-native-pressure',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const laws=[s.dimensionalLaws['foundation-dimensional'],s.transmutationLaws['foundation-transmutation'],s.covenantLaws['foundation-covenant'],Object.values(s.mysticismLaws)[0],Object.values(s.divineFirmamentLaws)[0]];
+ const cases=[
+  [dimensionalBreakthroughDifficulty,laws[0],{strain:0,integrity:laws[0].integrity},18,9,20,{strain:laws[0].strain,integrity:1},4,'studyRequirements'],
+  [genesisBreakthroughDifficulty,laws[1],{strain:0},16,9,21,{strain:laws[1].strain},4,'studyRequirements'],
+  [covenantBreakthroughDifficulty,laws[2],{strain:0},14,8,20,{strain:laws[2].maxStrain},3,'studyRequirements'],
+  [mysticismBreakthroughDifficulty,laws[3],{},17,8,20,{},0,'liturgyRequirements'],
+  [godhoodBreakthroughDifficulty,laws[4],{},15,9,21,{},0,'alignmentRequirements']
+ ];
+ for(const [difficulty,l,condition,last,firstFloor,lastFloor,damage,penalty,flag] of cases){
+  const early={...condition,proofs:[]},late={...condition,proofs:Array(last).fill('proof')};
+  assert.equal(difficulty(l,early,8),firstFloor);
+  assert.equal(difficulty(l,late,8),lastFloor);
+  assert.equal(difficulty(l,{...late,...damage},8),lastFloor+penalty);
+  assert.equal(difficulty(l,late,30),30);
+  assert.equal(difficulty(l,{...late,...damage},0),0);
+  assert.equal(difficulty({...l,[flag]:undefined},late,8),8);
+ }
+ const rl=s.runicLaws['foundation-runic'];
+ assert.equal(runicBreakthroughDifficulty(rl,{kind:'advance-order',subject:1,dc:8}),8);
+ assert.equal(runicBreakthroughDifficulty(rl,{kind:'advance-order',subject:16,dc:8}),20);
+ assert.equal(runicBreakthroughDifficulty(rl,{kind:'study-glyph',subject:'thermal-warm',dc:8}),8);
+ assert.equal(runicBreakthroughDifficulty({...rl,masteryGrowth:undefined},{kind:'advance-order',subject:16,dc:8}),8);
 });
 test('an independent Martial cultivator funds an earned chamber breakthrough without receiving free depth or anatomy',()=>{
  const base=createStartingWorld({campaignId:'independent-martial-chamber',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
@@ -328,6 +354,13 @@ test('independent spatial, Genesis and Covenant students recover and study remot
  }
  const registration=resolve(base,{requestId:'register-independent-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));let s=registration.state;
+ // Check the real native planners before installing the attained histories.
+ const dimensionalId='independent-dimensional',genesisId='independent-transmutation';
+ const awakening={location,progress:0,dimensional:{law:'foundation-dimensional',kind:'awaken',seconds:30,dc:8}};
+ const perception={location,progress:0,context:{actorId:genesisId,description:'Perceive living anatomy.',seconds:30,cost:0,dc:8,uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:'foundation-transmutation',application:'perceive'}};
+ const dp=prepareDimensional(s,{actorId:dimensionalId},awakening),gp=prepareTransmutation(s,{actorId:genesisId},perception);
+ assert.equal(dp.reason,undefined);assert.equal(dp.proof,'awaken');assert.equal(dp.action.dc,9);
+ assert.equal(gp.reason,undefined);assert.equal(gp.proof,'perception');assert.equal(gp.action.dc,9);
  Object.assign(s.dimensional['independent-dimensional'],historicalDimensional(s,'independent-dimensional',{attainment:1,sru:0,strain:s.dimensionalLaws['foundation-dimensional'].strain}));
  Object.assign(s.transmutation['independent-transmutation'],historicalGenesis(s,'independent-transmutation',{stage:1,gcu:0,metabolic:8,strain:0}));
  Object.assign(s.covenant['independent-covenant'],historicalCovenant(s,'independent-covenant',{grade:1,spirit:peer,cru:0,strain:s.covenantLaws['foundation-covenant'].maxStrain}));
