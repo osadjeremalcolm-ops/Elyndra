@@ -838,6 +838,19 @@ function contextualTraining(s,actorId){
    }
   }
   const divine=s.divineFirmaments?.[actorId],domain=s.divineDomains?.[divine?.domain];
+  const firmamentLaw=s.divineFirmamentLaws?.[divine?.law],alignment=firmamentLaw?.alignmentRequirements;
+  if(alignment?.[0]>=4800&&(divine.alignment?.[divine.proofs.length]??0)<alignment[divine.proofs.length]){
+   // Firmament alignment is owned internal preparation; no claimed domain
+   // or externally scripted lesson is required. Its native cost still applies.
+   if(!Object.values(s.targets).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='refine-firmament'))offer('godhood','refine-firmament',{amount:4},120);
+   // A known finite local source can be drawn through its native owner.
+   // Do not copy a remote source or bypass an existing authored restriction.
+   for(const [subject,z] of Object.entries(s.divineEssenceSources??{})){
+    if(z.law!==divine.law||z.location!==actor.location||!z.remaining||!actor.knowledge.includes(z.fact)||Object.values(s.targets).some(t=>t.location===actor.location&&t.godhood?.kind==='draw-essence'&&t.godhood.subject===subject))continue;
+    const fields={subject,amount:Math.min(100000,firmamentLaw.sourceDrawMax,z.remaining)},target={location:actor.location,progress:0,godhood:{law:divine.law,kind:'draw-essence',seconds:30,dc:8,...fields}};
+    if(!prepareGodhood(s,{actorId},target).reason)established('godhood','draw-essence',fields,30);
+   }
+  }
   if(divine?.proofs.length>=7&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)){
    offer('godhood','manifest-authority',{subject:divine.domain},5);offer('godhood','fortify-manifestation',{subject:divine.domain},3);
    if(divine.manifestation)established('godhood','dismiss-authority',{subject:divine.domain},3);
@@ -5236,16 +5249,24 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  if(firmament&&firmament.proofs.length<s.divineFirmamentLaws[firmament.law].maxRank){
   const structural=new Set(['refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence']);
   const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'godhood')&&t.godhood.law===firmament.law),...Object.entries(portable).filter(([,x])=>x.key==='godhood').map(([id,x])=>[id,x.target])];
-  const feasible=(id,t)=>{
-   if(authored.has(id))return false;
-   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
-   return !planAction(planning,{actorId,targetId:id,intent:'cultivate-godhood'},principal).reason;
-  };
-  const next=candidates.find(([id,t])=>t.godhood.kind==='refine-firmament'&&feasible(id,t))??candidates.find(([id,t])=>structural.has(t.godhood.kind)&&feasible(id,t));
-  if(next)add('godhood',next[1],next[0],'growth',10);
-  else if(!firmament.claim||firmament.claim.until<=s.time||!['pending','acknowledged'].includes(firmament.claim.status)){
-   const draw=candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t));
-   if(draw)add('godhood',draw[1],draw[0],'growth',10);
+  const plan=(id,t)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent:'cultivate-godhood'},principal);
+  const feasible=(id,t)=>!authored.has(id)&&!plan(id,t).reason;
+  const steep=s.divineFirmamentLaws[firmament.law].alignmentRequirements?.[0]>=4800;
+  const blocked=steep&&candidates.some(([id,t])=>t.godhood.kind==='refine-firmament'&&plan(id,t).reason==='divine-essence');
+  // An actual unfunded alignment can motivate withdrawal from an earned
+  // personal reservoir or a known finite draw. Rank-IV withdrawal is a
+  // distinct breakthrough, not a generic recovery action.
+  const funding=blocked&&(firmament.proofs.length>=5?candidates.find(([id,t])=>t.godhood.kind==='withdraw-domain'&&feasible(id,t)):null)||blocked&&candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t));
+  const next=candidates.find(([id,t])=>t.godhood.kind==='refine-firmament'&&feasible(id,t));
+  if(next)add('godhood',next[1],next[0],'growth',steep?15:10);
+  else if(funding)add('godhood',funding[1],funding[0],'growth',15);
+  else {
+   const structure=candidates.find(([id,t])=>structural.has(t.godhood.kind)&&feasible(id,t));
+   if(structure)add('godhood',structure[1],structure[0],'growth',10);
+   else if(!firmament.claim||firmament.claim.until<=s.time||!['pending','acknowledged'].includes(firmament.claim.status)){
+    const draw=candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t));
+    if(draw)add('godhood',draw[1],draw[0],'growth',10);
+   }
   }
  }
  // Faithful autonomous practitioners can use the existing local
@@ -5271,12 +5292,39 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  }
  if(sacredLaw?.liturgyRequirements&&sacredStudent.proofs.length<sacredLaw.maxConsecration){
   const r=sacredStudent.proofs.length;
-  if((sacredStudent.liturgy?.[r]??0)<sacredLaw.liturgyRequirements[r]){
-   const lessons=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='mysticism').map(([id,x])=>[id,x.target])];
+  const lessons=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='mysticism').map(([id,x])=>[id,x.target])];
+  const plan=(id,t,intent='cultivate-mysticism')=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  const steep=sacredLaw.liturgyRequirements[0]>=3600,unfinished=(sacredStudent.liturgy?.[r]??0)<sacredLaw.liturgyRequirements[r];
+  let needsMana=false;
+  if(unfinished){
    for(const [id,t] of lessons){
-    if(authored.has(id)||t.mysticism?.kind!=='study-liturgy'||t.mysticism.law!==sacredStudent.law||!plainTraining(t,'mysticism'))continue;
-    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
-    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-mysticism'},principal).reason){add('mysticism',t,id,'growth',10);break;}
+    if(t.mysticism?.kind!=='study-liturgy'||t.mysticism.law!==sacredStudent.law||!plainTraining(t,'mysticism')||!steep&&authored.has(id))continue;
+    const p=plan(id,t);
+    if(!p.reason){if(!authored.has(id))add('mysticism',t,id,'growth',steep?15:10);needsMana=false;break;}
+    if(steep&&p.reason==='resource')needsMana=true;
+   }
+  }else if(steep&&r===1){
+   // Communion was already independently approved and earned. Ordinary
+   // consecration still needs the complete liturgy and actual payment.
+   for(const [id,t] of lessons){
+    if(t.mysticism?.kind!=='consecrate'||t.mysticism.law!==sacredStudent.law||!plainTraining(t,'mysticism'))continue;
+    const p=plan(id,t);
+    if(!p.reason){if(!authored.has(id))add('mysticism',t,id,'growth',15);needsMana=false;break;}
+    if(p.reason==='resource')needsMana=true;
+   }
+  }
+  if(steep){
+   // Recover charge only for a genuine blocked sacred action the actor
+   // has chosen. Never invent a petition, assent or recipient permission.
+   const chargeGoal=rankedGoals(s,actorId).find(g=>['cultivate-mysticism','attempt'].includes(g.intent)&&localTargets.some(([id,t])=>id===g.targetId&&(t.mysticism?.law===sacredStudent.law||t.mysticismUse?.law===sacredStudent.law)&&plan(id,t,g.intent).reason==='mysticism-charge'));
+   if(chargeGoal)for(const [id,t] of lessons){
+    if(t.mysticism?.kind!=='prepare-rite'||t.mysticism.law!==sacredStudent.law||!plainTraining(t,'mysticism'))continue;
+    const p=plan(id,t);
+    if(!p.reason){if(!authored.has(id))add('mysticism',t,id,chargeGoal.motive,Math.min(100,chargeGoal.priority));break;}
+    if(p.reason==='resource')needsMana=true;
+   }
+   if(needsMana)for(const [id,t] of localTargets){
+    if(!authored.has(id)&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason){choices.push({id,source:'native-development',targetId:id,intent:'rest',motive:'growth',priority:15,repeat:false,done:false});break;}
    }
   }
  }

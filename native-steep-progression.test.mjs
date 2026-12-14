@@ -6,6 +6,8 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {historicalDimensional} from './dimensional.mjs';
 import {historicalGenesis} from './transmutation.mjs';
 import {historicalCovenant} from './covenant.mjs';
+import {historicalGodhood} from './godhood.mjs';
+import {historicalMysticism} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial} from './martial.mjs';
@@ -216,4 +218,40 @@ test('independent Arcane and Runic manual comprehension funds missing grammar wi
   assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
   s=studied.state;
  }
+});
+
+
+test('independent Firmament alignment uses a real known local source and does not create domain recognition or divinity points',()=>{
+ const base=createStartingWorld({campaignId:'independent-divine-alignment',playerName:'Mira',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const id='quiet-firmament-student',location='valedorn-academy',source='quiet-essence-well',fact='fact-'+source,unknown='undisclosed-essence-well';
+ const agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ const law='foundation-godhood',inputs={actors:{[id]:{controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[fact],living:{...ordinaryHuman('Independent divinity'),origin:'divine'},agency}},divinities:{[id]:{origin:'traditional'}},divineFirmamentEnroll:{[id]:{law,talent:{group:'godhood',disciplines:['godhood'],profile:'B'}}},entities:{},facts:{},divineEssenceSources:{}};
+ for(const k of [source,unknown]){inputs.entities[k]={kind:'divine-source',name:k,summary:'Finite essence',links:[]};inputs.facts['fact-'+k]={entityId:k,text:'A finite deposit.',kind:'fact',discovery:'narrative'};inputs.divineEssenceSources[k]={law,location,fact:'fact-'+k,capacity:100};}
+ const registered=resolve(base,{requestId:'register-divine-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state;
+ Object.assign(s.divineFirmaments[id],historicalGodhood(s,id,{rank:1,deu:0}));
+ validate(s);assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t.godhood?.kind==='refine-firmament'));
+ const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ const first=turn(s,'draw-independent');
+ assert.equal(first.result.godhood.kind,'draw-essence');assert.equal(first.state.divineFirmaments[id].deu,100);assert.equal(first.state.divineEssenceSources[source].remaining,0);assert.equal(first.state.divineEssenceSources[unknown].remaining,100);
+ const second=turn(first.state,'align-independent'),m=second.state.divineFirmaments[id],prior=first.state.divineFirmaments[id];
+ assert.equal(second.result.godhood.kind,'refine-firmament');assert.ok(m.alignment[1]>0);assert.equal(m.deu,prior.deu-4);assert.equal(second.state.time-first.state.time,120);
+ assert.deepEqual(m.proofs,prior.proofs);assert.deepEqual(m.open,prior.open);assert.deepEqual(second.state.divinities,s.divinities);assert.deepEqual(second.state.divineDomains,s.divineDomains);
+ assert.deepEqual(second.state.divineEssenceSources,first.state.divineEssenceSources);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);
+});
+
+test('independent sacred student restores actual mana, completes liturgy and consecrates without a new patron decision',()=>{
+ const base=createStartingWorld({campaignId:'independent-sacred-liturgy',playerName:'Mira',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const id='quiet-sacred-student',site='sacred-site-hearth',d=base.mysticismSites[site],law=d.law,location=d.location;
+ const actor={controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge:[d.fact],living:ordinaryHuman('Independent sacred student'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ const registered=resolve(base,{requestId:'register-sacred-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},mysticismEnroll:{[id]:{law,talent:{group:'mysticism',disciplines:['mysticism'],profile:'B'}}}}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state;
+ Object.assign(s.mysticism[id],historicalMysticism(s,id,{consecration:1,site,charge:0}));
+ const required=s.mysticismLaws[law].liturgyRequirements[1];s.mysticism[id].liturgy[1]=required-1;validate(s);
+ const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ const rested=turn(s,'rest-sacred');assert.ok(rested.state.actors[id].mana>0);assert.deepEqual(rested.state.mysticism[id],s.mysticism[id]);
+ const studied=turn(rested.state,'study-sacred');assert.equal(studied.result.mysticism.kind,'study-liturgy');assert.equal(studied.state.mysticism[id].liturgy[1],required);
+ assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);assert.equal(studied.state.mysticism[id].proofs.length,1);
+ const consecrated=turn(studied.state,'consecrate-sacred');assert.equal(consecrated.result.mysticism.kind,'consecrate');assert.equal(consecrated.state.mysticism[id].proofs.length,2);assert.equal(consecrated.state.actors[id].mana,studied.state.actors[id].mana-6);
+ assert.deepEqual(consecrated.state.mysticismRequests,s.mysticismRequests);assert.deepEqual(consecrated.state.mysticismBlessings,s.mysticismBlessings);assert.deepEqual(consecrated.state.divinities,s.divinities);assert.deepEqual(resolve(consecrated.state,consecrated.q,'world').result,consecrated.result);
 });
