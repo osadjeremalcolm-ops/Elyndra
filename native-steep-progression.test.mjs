@@ -249,6 +249,13 @@ test('independent sacred student restores actual mana, completes liturgy and con
  Object.assign(s.mysticism[id],historicalMysticism(s,id,{consecration:1,site,charge:0}));
  const required=s.mysticismLaws[law].liturgyRequirements[1];s.mysticism[id].liturgy[1]=required-1;validate(s);
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ // A hybrid with real prior Arcane ignition may fund exactly the same
+ // sacred study through its own mana instead of the finite rest target.
+ const extra=resolve(s,{requestId:'register-hybrid-sacred',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{arcaneEnroll:{[id]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}}},'gm');
+ assert.equal(extra.result.status,'committed',JSON.stringify(extra.result));const hybrid=extra.state;
+ Object.assign(hybrid.arcane[id],historicalArcane(hybrid,id,{circle:0,learnedSpells:[]}));validate(hybrid);
+ const personal=turn(hybrid,'circulate-sacred');assert.equal(personal.result.arcaneCultivation.kind,'circulate');assert.ok(personal.state.actors[id].mana>0);assert.deepEqual(personal.state.mysticism[id],hybrid.mysticism[id]);
+ const restId='mana-rest-'+location;assert.deepEqual(personal.state.targets[restId],hybrid.targets[restId]);
  const rested=turn(s,'rest-sacred');assert.ok(rested.state.actors[id].mana>0);assert.deepEqual(rested.state.mysticism[id],s.mysticism[id]);
  const studied=turn(rested.state,'study-sacred');assert.equal(studied.result.mysticism.kind,'study-liturgy');assert.equal(studied.state.mysticism[id].liturgy[1],required);
  assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);assert.equal(studied.state.mysticism[id].proofs.length,1);
