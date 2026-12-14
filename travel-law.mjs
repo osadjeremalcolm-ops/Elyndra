@@ -5,6 +5,7 @@ import {wearableExposureProtection,spendOrdinaryUse} from './crafted-equipment.m
 import {ordinaryIntegrity} from './item-functions.mjs';
 import {carriedTravel} from './storage-items.mjs';
 import {naturalAccess} from './species.mjs';
+import {evolvedProtection} from './biological-evolution.mjs';
 import {prepareSacredTraversal} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
@@ -65,9 +66,13 @@ function journeyQuote(s,a,t){
  const sheltered=!j.shelter||(stock[j.shelter]??0)>0&&ordinaryIntegrity(s,j.shelter)?.remaining!==0,weather=journeyWeather(s,t);
  const scaled=(BigInt(t.travel.seconds)*BigInt(weather?.durationPercent??100)+99n)/100n;
  const seconds=scaled<=BigInt(Number.MAX_SAFE_INTEGER)?Number(scaled):null;
- const potentialExposure=(j.exposure??0)+(weather?.extraExposure??0),rawExposure=j.shelter&&sheltered?0:potentialExposure,{remaining:exposure,protection}=wearableExposureProtection(s,id,rawExposure);
+ const potentialExposure=(j.exposure??0)+(weather?.extraExposure??0),rawExposure=j.shelter&&sheltered?0:potentialExposure,{remaining:unshielded,protection}=wearableExposureProtection(s,id,rawExposure);
+ // The lineage's attained environmental resistance is intrinsic to the
+ // traveller, not a shared shelter. Use the existing resistance owner.
+ const spirit=s.spirits?.[id]?.lineage&&unshielded?evolvedProtection(s,id,{onSuccess:{damage:unshielded,damageKind:'environment'}},true):null;
+ const exposure=spirit?.plan.onSuccess.damage??unshielded;
  const fatigue=Number.isSafeInteger(a.living?.health.stamina)?j.fatigue??0:0;
- return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(j.shelter?{shelter:j.shelter,sheltered,...(sheltered&&ordinaryIntegrity(s,j.shelter)?{shelterProtection:potentialExposure}:{})}:{}),...(weather?{weather}:{})};
+ return {supplies:{...j.supplies},missing,seconds,exposure,fatigue,...(protection.length?{clothingProtection:protection}:{}),...(spirit?.report?{spiritProtection:spirit.report}:{}),...(j.shelter?{shelter:j.shelter,sheltered,...(sheltered&&ordinaryIntegrity(s,j.shelter)?{shelterProtection:potentialExposure}:{})}:{}),...(weather?{weather}:{})};
 }
 export function journeyOptions(s,actorId,ready){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
@@ -83,7 +88,7 @@ export function applyJourney(s,actorId,journey){
  const health=journey.exposure?applyPhysical(s.actors[actorId],{onSuccess:{damage:journey.exposure}},true):null;
  const protection=journey.clothingProtection?.map(x=>({...x,...(spendOrdinaryUse(s,x.item)??{})}));
  const shelterIntegrity=journey.shelterProtection?spendOrdinaryUse(s,journey.shelter):null;
- return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{}),...(health?{health}:{})};
+ return {supplies,...(protection?.length?{clothingProtection:protection}:{}),...(journey.spiritProtection?{spiritProtection:journey.spiritProtection}:{}),...(journey.weather?{weather:journey.weather}:{}),...(journey.fatigue?{fatigue:journey.fatigue}:{}),...(journey.shelter?{shelter:journey.shelter,sheltered:journey.sheltered}:{}),...(shelterIntegrity?{shelterIntegrity,shelterProtection:journey.shelterProtection}:{}),...(health?{health}:{})};
 }
 export function prepareTravel(a,t,s,{provisionPreview=false}={}){
  const r=t.travel;if(!r)return {reason:'unsupported'};
