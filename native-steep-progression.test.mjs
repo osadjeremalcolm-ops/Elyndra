@@ -25,7 +25,7 @@ import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
 import {recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
-import {advanceMastery,professionalMasteryCost} from './professions.mjs';
+import {advanceMastery,professionalMasteryCost,nativeLesson} from './professions.mjs';
 
 test('new authored worlds persist distinct steep curves in all nine native laws and shared skills',()=>{
  const s=prepareStartingWorld({campaignId:'steep-native',foundation:'authored'}).state;
@@ -575,6 +575,9 @@ test('mature peer reaction comparison permits actual paid combat while large cap
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state,prior=structuredClone(s);
  Object.assign(s.martial.a,historicalMC01(s,'a',{realm:20,vital:100}));
  Object.assign(s.martial[id],historicalMC01(s,id,{realm:21,vital:100}));
+ // Initial fixture geometry uses the existing location-bound owner.
+ s.actors.a.combatCoordinates={location,x:0,y:0};
+ s.actors[id].combatCoordinates={location,x:1,y:0};
  for(const a of ['a',id]){
   growEmbodiedHealth(prior,s,a);growEndurance(prior,s,a);
   s.actors[a].living.health.stamina=s.actors[a].living.health.maxStamina;
@@ -625,7 +628,7 @@ test('Martial internal preparation has consistent paid effort and coherent margi
  assert.equal(martialPreparationLearning(l,1),1);
  assert.equal(martialPreparationLearning(l,8),24);
  assert.equal(martialPreparationLearning(l,32),192);
- for(const base of [1,8,32]){const before=estimate(base,false),after=estimate(base,true);assert.ok(after>before);ctx.diagnostic(JSON.stringify({discipline:'Martial',baseAptitude:base,meridianOnlyBeforeHours:Math.round(before),meridianOnlyAfterHours:Math.round(after)}));}
+ for(const base of [1,2,3,5,8,12,20,32]){const before=estimate(base,false),after=estimate(base,true);assert.ok(after>before);ctx.diagnostic(JSON.stringify({discipline:'Martial',baseAptitude:base,meridianOnlyBeforeHours:Math.round(before),meridianOnlyAfterHours:Math.round(after)}));}
  assert.ok(estimate(32,true)<estimate(8,true)/5);
  assert.ok(estimate(8,true)<estimate(1,true)/15);
  validate(s);
@@ -766,4 +769,75 @@ test('a secondary early Martial body cannot borrow mature Soul HP to bypass comb
  assert.deepEqual(out.state.actors[a].living.health.injuries,s.actors[a].living.health.injuries);
  assert.deepEqual(resolve(out.state,q,'player').result,out.result);validate(out.state);
  ctx.diagnostic(JSON.stringify({sharedHp:h.maxHp,damagedPrimaryRecovery:pure,hybridRecovery:hybrid,quietRecovery:naturalRecovery(s,a,10,false)}));
+});
+
+test('native professional mastery trajectory follows demonstrated work at every aptitude',ctx=>{
+ const d={skills:['forging'],talent:{forging:'metalwork'},qualifications:[],levels:[{cp:0,title:'Smith'}]},state={economy:{masteryCurve:2}};
+ let previous=Infinity;
+ for(const profile of ['F','E','D','C','B','A','S','SS']){
+  const actor={living:ordinaryHuman('Smith')};
+  actor.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'metalwork',disciplines:['metalwork'],profile}]};
+  const career={skills:['forging'],qualifications:[],cp:0,reputation:0},milestones={};
+  let sessions=0,mastery=10;
+  // Successful one-hour work at the next degree's challenge. This is
+  // deliberately an uninterrupted opportunity estimate, not a biography.
+  for(;mastery<100&&sessions<20000;){
+   const challenge=[20,30,40,50,65,80,90,100].find(x=>x>mastery);
+   const old=mastery;
+   advanceMastery(career,['forging'],challenge,actor,d,state,{seconds:3600,success:true});
+   sessions++;mastery=career.mastery?.forging??10;
+   if(mastery>=challenge)milestones[challenge]=sessions;
+   assert.ok(mastery>=old&&mastery<=challenge);
+  }
+  assert.equal(mastery,100);assert.ok(sessions<=previous);previous=sessions;
+  ctx.diagnostic(JSON.stringify({discipline:'Profession',profile,reference:'actual mastery owner, successful one-hour next-degree work',milestoneHours:milestones,totalHours:sessions}));
+ }
+});
+
+test('grouped Soul aptitude, congenital cognition and advanced instruction alter real native preparation',ctx=>{
+ const base=createStartingWorld({campaignId:'soul-calibration-aptitudes',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const location=base.actors.a.location,profiles=['F','E','D','C','B','A','S','SS'],actors={},soulEnroll={};
+ const agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ for(const profile of profiles){
+  const id='calibration-soul-'+profile;
+  actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman(id),agency:structuredClone(agency)};
+  soulEnroll[id]={law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile},focus:'spiritual-innovation'};
+ }
+ const r=resolve(base,{requestId:'register-aptitude-comparison',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,actorId:'a',intent:'gm-register',inputs:{actors,soulEnroll}},'gm');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));const s=r.state,l=s.soulLaws['foundation-soul'];
+ const t={location,progress:0,soul:{law:'foundation-soul',kind:'study-refinement',seconds:120,cost:0,dc:8,su:1,effort:4}};
+ const measure=(state,id)=>{
+  const p=prepareSoul(state,{actorId:id},t);assert.equal(p.reason,undefined);assert.ok(p.gain>0);return p;
+ };
+ let previous=0;
+ for(const profile of profiles){
+  const id='calibration-soul-'+profile;
+  s.souls[id]=historicalSoul(s,id,{stage:7,su:20});
+  const plan=measure(s,id),initial=plan.gain;
+  assert.ok(initial>=previous);previous=initial;
+  let last=0,total=0;const hours=[];
+  for(const [i,need] of l.refinementRequirements.entries()){
+   const body={proofs:Array(7+i).fill('attained')};
+   const gain=Math.floor(initial*soulStudyThroughput(s,l,body,'refinement'));
+   const h=Math.ceil((need-last)/gain)*plan.action.seconds/3600;
+   total+=h;last=need;hours.push(Math.round(h));
+  }
+  ctx.diagnostic(JSON.stringify({discipline:'Soul',profile,focus:s.actors[id].living.development.potential.find(x=>x.disciplines.includes('soul-spiritual-innovation')).profile,initialGain:initial,refinementOnlyHours:Math.round(total),milestoneHours:hours}));
+ }
+ const id='calibration-soul-B',ordinary=measure(s,id),gifted=structuredClone(s),dev=gifted.actors[id].living.development;
+ dev.ancestry.lineages.push('ten-thousand-minds');
+ dev.constitutions.push({id:'ten-thousand-minds',nativeLaw:'soul-v1',origin:'inherited',lineage:'ten-thousand-minds',expression:'dormant'});
+ validate(gifted);const supreme=measure(gifted,id);
+ assert.ok(supreme.gain>=3*ordinary.gain);assert.equal(supreme.action.seconds,ordinary.action.seconds);assert.equal(supreme.p.su,ordinary.p.su);
+ ctx.diagnostic(JSON.stringify({discipline:'Soul',inheritance:'ten-thousand-minds',ordinaryGain:ordinary.gain,supremeGain:supreme.gain,seconds:supreme.action.seconds}));
+ // A teacher has actually reached the next cumulative benchmark, not
+ // merely completed the initial Stage VIII refinement.
+ s.souls[id]=historicalSoul(s,id,{stage:8,su:20});
+ const mentor='calibration-soul-SS',m=s.souls[mentor]=historicalSoul(s,mentor,{stage:8,su:20});
+ developHistoricalSoul(s,mentor,{stage:9,manifestationAnchors:{projection:'anchor-1'}});
+ assert.ok(m.refinement>=soulStudyRequired(l,s.souls[id],'refinement'));
+ assert.ok(nativeLesson(s,id,mentor,t));
+ const underprepared=structuredClone(s);underprepared.souls[mentor].refinement=l.refinement;
+ assert.equal(nativeLesson(underprepared,id,mentor,t),null);
+ validate(s);
 });

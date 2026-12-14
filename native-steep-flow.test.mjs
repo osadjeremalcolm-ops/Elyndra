@@ -13,32 +13,35 @@ import {arcaneStudyThroughput} from './arcane.mjs';
 import {runicStudyThroughput} from './runic-refinement.mjs';
 const s={embodiedAscension:true};
 const first=o=>Object.values(o)[0];
-function increasing(requirements, factor, offset=1){
+function increasing(requirements, factor, offset=1, report){
  for(const base of [4,24,128,1280]){
-  let previous=0;
+  let previous=0,total=0;const hours=[];
   for(const [i,need] of requirements.entries()){
    const gain=Math.floor(base*factor(i+offset));
    assert.ok(Number.isSafeInteger(gain)&&gain>0);
    const effort=need/gain;
    assert.ok(effort>previous,JSON.stringify({i,base,need,gain,effort,previous}));
    previous=effort;
+   const h=Math.ceil(effort)/30;total+=h;hours.push(Math.round(h));
   }
+  if(report)report({reference:'normalized initial gain per 120-second study session; not complete advancement',baseGain:base,milestoneHours:hours,totalHours:Math.round(total)});
  }
 }
 const body=(n,root)=>({proofs:Array(n).fill('attained'),open:[root],patron:'patron'});
-test('comparable steep native study stays increasingly demanding at fixed aptitude and environment',()=>{
+test('comparable steep native study stays increasingly demanding at fixed aptitude and environment',ctx=>{
+ const report=discipline=>v=>ctx.diagnostic(JSON.stringify({discipline,...v}));
  const w=spatialLifeFoundation({progressionDifficulty:'high'}),f=faithFoundation({progressionDifficulty:'high'});
  const d=first(w.dimensionalLaws),g=first(w.transmutationLaws),c=first(f.covenantLaws);
- increasing(Object.values(d.studyRequirements),n=>dimensionalStudyThroughput(s,d,body(n,'nucleus-1')));
- increasing(Object.values(g.studyRequirements),n=>genesisStudyThroughput(s,g,body(n,'genesis-core')));
- increasing(Object.values(c.studyRequirements),n=>covenantStudyThroughput(s,c,body(n,'core')));
+ increasing(Object.values(d.studyRequirements),n=>dimensionalStudyThroughput(s,d,body(n,'nucleus-1')),1,report('Dimensional'));
+ increasing(Object.values(g.studyRequirements),n=>genesisStudyThroughput(s,g,body(n,'genesis-core')),1,report('Genesis'));
+ increasing(Object.values(c.studyRequirements),n=>covenantStudyThroughput(s,c,body(n,'core')),1,report('Covenant'));
  const world=prepareStartingWorld({campaignId:'steep-flow',foundation:'authored'}).state;
  const m=first(world.mysticismLaws),v=first(world.divineFirmamentLaws);
- increasing(m.liturgyRequirements,n=>mysticismStudyThroughput(s,m,body(n,'vessel')),0);
- increasing(v.alignmentRequirements,n=>godhoodStudyThroughput(s,v,body(n,'spark')),0);
+ increasing(m.liturgyRequirements,n=>mysticismStudyThroughput(s,m,body(n,'vessel')),0,report('Mysticism'));
+ increasing(v.alignmentRequirements,n=>godhoodStudyThroughput(s,v,body(n,'spark')),0,report('Godhood'));
  const h=heritageFoundation({progressionDifficulty:'high'}),a=first(h.arcaneLaws),r=first(h.runicLaws);
- increasing(Array.from({length:21},(_,i)=>Math.round(a.mastery*a.masteryGrowth**i)),n=>arcaneStudyThroughput(s,a,{circle:n,open:['core']}),0);
- increasing(Array.from({length:16},(_,i)=>Math.round(r.mastery*r.masteryGrowth**i)),n=>runicStudyThroughput({...s,runic:{a:{order:n}}},'a',r),0);
+ increasing(Array.from({length:21},(_,i)=>Math.round(a.mastery*a.masteryGrowth**i)),n=>arcaneStudyThroughput(s,a,{circle:n,open:['core']}),0,report('Arcane reference mastery'));
+ increasing(Array.from({length:16},(_,i)=>Math.round(r.mastery*r.masteryGrowth**i)),n=>runicStudyThroughput({...s,runic:{a:{order:n}}},'a',r),0,report('Runic reference mastery'));
 });
 test('old high-law study retains its previous rounding while the new laws smooth it',()=>{
  const w=spatialLifeFoundation({progressionDifficulty:'high'}),d=first(w.dimensionalLaws),g=first(w.transmutationLaws),c=first(faithFoundation({progressionDifficulty:'high'}).covenantLaws);

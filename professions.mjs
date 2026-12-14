@@ -1,4 +1,6 @@
 import {spiritProofLesson} from './spirit-evolution.mjs';
+import {meridianPracticeCap} from './martial-mc01.mjs';
+import {soulStudyRequired} from './soul-refinement.mjs';
 import {validateFunding} from './economic-funding.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {prepareSponsoredTraining} from './academy-sponsorship.mjs';
@@ -274,10 +276,13 @@ export function nativeLesson(s,a,b,t){
   let proven=false,rank=0,manual;
   if(key==='martial'){
    rank=n.proofs.length; if(p.kind==='condition')proven=n.proofs.includes(p.subject);
-   if(p.kind==='refine-pathway')proven=n.depth?.refined?.[p.subject]===l.depth?.refinement[p.subject]&&!!l.depth?.refinement[p.subject];
+   if(p.kind==='refine-pathway'&&l.depth?.refinement[p.subject]){
+    const required=l.mc01?.refinementDepthPercent&&m.mc01?meridianPracticeCap(l,m,p.subject):l.depth.refinement[p.subject];
+    proven=(n.depth?.refined?.[p.subject]??0)>=required;
+   }
    if(p.kind==='study-technique'){proven=n.depth?.techniques?.[p.subject]?.proven===true;manual=s.martialTechniques?.[p.subject]?.knowledge;}
   }else if(key==='soul'){
-   rank=n.proofs.length;const subject=p.kind.slice(6);proven=['perception','resonance','refinement'].includes(subject)&&p.kind.startsWith('study-')&&n[subject]===l[subject]&&rank>m.proofs.length;
+   rank=n.proofs.length;const subject=p.kind.slice(6);proven=['perception','resonance','refinement'].includes(subject)&&p.kind.startsWith('study-')&&n[subject]>=soulStudyRequired(l,m,subject)&&rank>m.proofs.length;
   }else if(key==='arcane'){
    rank=n.circle+1;if(p.kind==='study-principle')proven=n.circle>=0&&n.study[p.subject]===l.principles[p.subject]?.study;
    if(p.kind==='practice-spell'){proven=n.spells[p.subject]?.proven===true;manual=s.arcaneSpells?.[p.subject]?.manual;}
@@ -327,7 +332,7 @@ export function prepareNativeMentorship(s,q,t,plans){
   if(!isDeepStrictEqual(assisted,agreed))return {reason:'mentorship-capability'};
  }
  const lesson=nativeLesson(s,q.actorId,record.mentor,original),plan=lesson&&plans[lesson.key];
- if(!lesson||!plan||s.time+lesson.seconds>record.until)return {reason:'mentorship-unavailable'};
+ if(!lesson||!plan||s.time+Math.max(lesson.seconds,plan.action.seconds)>record.until)return {reason:'mentorship-unavailable'};
  // Do not batch teacher time or multiply already-completed evidence. The
  // native owner provides the exact remaining workload; retain its costs.
  const field=plan.sustainedGainField??(lesson.key==='transmutation'||lesson.key==='covenant'?'studyGain':'gain'),remaining=plan.sustainedRemaining??lesson.remaining;
