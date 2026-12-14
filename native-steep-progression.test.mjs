@@ -135,15 +135,17 @@ test('paid Soul refinement and applied insight share integral earned throughput 
 
 
 test('independent advanced Soul cultivator funds and practises cumulative refinement at a location without an authored lesson',()=>{
- const s=createStartingWorld({campaignId:'soul-independent-refinement',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'}});
- const a=s.actors.a;a.attribute=100;a.location='elaris-academy';a.controller='world';
- a.agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
- s.souls.a=historicalSoul(s,'a',{stage:8,su:0,essence:20});
- const m=s.souls.a;assert.ok(!Object.values(s.targets).some(t=>t.location===a.location&&t.soul?.kind==='study-refinement'));validate(s);
- const turn=(state,id)=>{const q={requestId:id,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'npc-turn',targetId:'a'},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ const base=createStartingWorld({campaignId:'soul-independent-refinement',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'}});
+ const id='quiet-soul-scholar',location='elaris-academy';
+ const actor={controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman('Independent scholar'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ const registration=resolve(base,{requestId:'register-independent-scholar',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},soulEnroll:{[id]:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}}}},'gm');
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));const s=registration.state;
+ s.souls[id]=historicalSoul(s,id,{stage:8,su:0,essence:20});
+ const m=s.souls[id];assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t.soul?.kind==='study-refinement'));validate(s);
+ const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
  const first=turn(s,'soul-npc-funding');
- assert.ok(first.state.souls.a.su>0);assert.equal(first.state.souls.a.refinement,m.refinement);assert.ok(first.state.time>s.time);
+ assert.ok(first.state.souls[id].su>0);assert.equal(first.state.souls[id].refinement,m.refinement);assert.ok(first.state.time>s.time);
  const second=turn(first.state,'soul-npc-study');
- assert.ok(second.state.souls.a.refinement>m.refinement);assert.equal(second.state.souls.a.su,first.state.souls.a.su-1);assert.equal(second.state.time-first.state.time,120);
- assert.deepEqual(second.state.souls.a.proofs,m.proofs);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);
+ assert.ok(second.state.souls[id].refinement>m.refinement);assert.equal(second.state.souls[id].su,first.state.souls[id].su-1);assert.equal(second.state.time-first.state.time,120);
+ assert.deepEqual(second.state.souls[id].proofs,m.proofs);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);assert.deepEqual(second.state.souls.a,s.souls.a);
 });

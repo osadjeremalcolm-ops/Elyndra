@@ -9,7 +9,7 @@ import {candidateSoulLaw,transformations,soulGroups,soulStructures,developHistor
 import {prepare,reconcile} from './bridge.mjs';
 import {decode,decodeCurrent} from './cloud-adapter.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
-import {withSoulRefinement} from './soul-refinement.mjs';
+import {withSoulRefinement,soulStudyRequired} from './soul-refinement.mjs';
 import {soulFoundation} from './world-native-integration.mjs';
 import {currentRulesReason,resolveWithinTime} from './engine.mjs';
 const t=(kind,extra={})=>({location:'yard',progress:0,soul:{law:'sc',kind,seconds:1,cost:0,dc:1,su:0,...extra}});
@@ -33,7 +33,7 @@ function setup(profile='F',inherited=false,advanced=false,identity=null,current=
 function liveSoulSetup(profile='F',omitTarget){const s=setup(profile,false,2,null,'live',omitTarget);assert.equal(currentRulesReason(s),null);return s;}
 function fill(s){if(s.embodiedAscension!==true)return sv(s).su===sv(s).capacity?s:step(s,'fill');while(sv(s).su<sv(s).capacity)s=step(s,'fill');return s;}
 function open(s,g,n){for(let i=1;i<=n;i++){const k=g+'-'+i;if(s.soulLaws.sc.groupedAptitude){if(s.souls.a.open.includes(k))continue;const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)s=open(s,prev,(i-1)%soulGroups[prev]+1);if(s.souls.a.su<1)s=fill(s);}s=step(s,k);}return s;}
-function liveStudy(s,k,actorId='a'){const l=s.soulLaws.sc,m=()=>s.souls[actorId];while(m()[k]<l[k]){if(m().su<1){const r=resolve(s,{...q(s,'fill'),actorId},'player');assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}},r=resolveWithinTime(s,req,'player',s.time+86400,true);assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}return s;}
+function liveStudy(s,k,actorId='a'){const l=s.soulLaws.sc,m=()=>s.souls[actorId];while(m()[k]<soulStudyRequired(l,m(),k)){if(m().su<1){const r=resolve(s,{...q(s,'fill'),actorId},'player');assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}},r=resolveWithinTime(s,req,'player',s.time+86400,true);assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}return s;}
 function perception(s=setup()){s=fill(step(s,'awaken'));if(s.soulLaws.sc.groupedAptitude){s=open(s,'facet',s.soulLaws.sc.foundationAnatomy[0]);s=fill(liveStudy(s,'perception'));}else{s=open(s,'facet',2);s=step(s,'perception');}return step(s,'perceive');}
 function fortified(s=setup()){s=perception(s);if(s.soulLaws.sc.groupedAptitude)s=fill(open(s,'facet',s.soulLaws.sc.foundationAnatomy[1]));else s=step(step(s,'facet-3'),'facet-4');return step(s,'fortify');}
 function resonance(s=setup()){s=fill(fortified(s));if(s.soulLaws.sc.groupedAptitude){s=open(s,'channel',s.soulLaws.sc.foundationAnatomy[2]);s=fill(liveStudy(s,'resonance'));}else{s=open(s,'channel',3);s=step(s,'resonance');}return step(s,'resonate');}
@@ -49,10 +49,19 @@ test('shared private aptitude and inherited expression remain independent from r
 test('NPC cultivates through shared autonomous scheduler; no separate time or RNG owner',()=>{const s=setup(),b={controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[],living:ordinaryHuman('Rival'),agency:{personality:{ambition:80,diligence:70,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'awaken',intent:'cultivate-soul',targetId:'awaken',motive:'growth',priority:50,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};const o=gm(s,{actors:{b},soulEnroll:{b:{law:'sc',talent:{group:'spirit',disciplines:['soul'],profile:'A'}}}});assert.equal(o.result.status,'committed',o.result.detail);const r=resolve(o.state,nextNpcTurn(o.state,'world'),'world');assert.equal(r.result.npcAction.intent,'cultivate-soul');assert.deepEqual(r.state.souls.b.proofs,['awaken']);assert.equal(rank(r.state),0);assert.equal(r.state.time,s.time+1);validate(r.state);});
 test('historical serialization and malformed anatomy, duplicate enrollment and law definitions reject',()=>{const s=setup(),req=q(s,'awaken'),committed=resolve(s,req,'player');assert.equal(committed.result.status,'committed');assert.throws(()=>decodeCurrent(JSON.stringify(s),s.campaignId),/legacy-embodiment/);const n=decode(JSON.stringify(committed.state),'disposable');assert.equal(rank(n),1);assert.deepEqual(resolve(n,req,'player').result,resolve(s,req,'player').result);assert.deepEqual(resolve(n,req,'player').state,n);n.souls.a.open.push('anchor-1');assert.throws(()=>validate(n),/soul architecture/);assert.equal(gm(s,{soulEnroll:{a:{law:'sc'}}}).result.reason,'world-definition');const law=candidateSoulLaw();law.essenceCosts[4]=0;assert.equal(gm(s,{soulLaws:{bad:law}}).result.reason,'world-definition');});
 function higherReady(advanced=true,initial=setup('F',false,advanced)){let s=toPalace(initial);s=fill(s);if(s.soulLaws.sc.groupedAptitude){s=open(s,'anchor',s.soulLaws.sc.foundationAnatomy[6]);s=fill(liveStudy(s,'refinement'));s=step(s,'refine');}else for(const k of ['anchor-4','anchor-5','anchor-6','refinement','refine'])s=step(s,k);const targets={more:t('gather-essence',{effort:60,stock:60})};for(const [i,k] of ['projection','incarnation','multiplicity','dominion'].entries())targets[k]=t(k,{su:s.soulLaws.sc.stageCosts[i+8]});for(const [i,k] of ['project-soul','incarnate-soul','split-soul','raise-soul-domain'].entries())targets[k]=t(k,{su:s.soulLaws.sc.manifestation.costs[i],...(i<3?{subject:'anchor-'+(i+1)}:{})});for(const [i,k] of ['projection','incarnation','split','domain'].entries())targets['use-'+k]={location:'yard',progress:0,context:{actorId:'a',description:'Apply spiritual '+k,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:9+i,su:3,form:k}};const r=gm(s,{targets});assert.equal(r.result.status,'committed',r.result.detail);return fill(step(r.state,'more'));}
-function projected(advanced=true,initial){let s=higherReady(advanced,initial);s=step(s,'veil-1');s=step(s,'project-soul');return step(s,'projection');}
-function incarnated(advanced=true,initial){let s=projected(advanced,initial);s=step(s,'incarnate-soul');return step(s,'incarnation');}
-function multiple(advanced=true,initial){let s=incarnated(advanced,initial);s=step(s,'split-soul');return step(s,'multiplicity');}
-function domain(advanced=true,initial){let s=multiple(advanced,initial);s=fill(s);s=step(s,'raise-soul-domain');return step(s,'dominion');}
+// Current-law combat fixtures must earn the actual cumulative preparation,
+// then renew any expired prerequisite presences before the next trial.
+function liveManifestationPreparation(s,previous){
+ if(!s.soulLaws.sc.refinementRequirements)return s;
+ s.targets.refinement.soul.effort=100;
+ s=fill(liveStudy(s,'refinement'));
+ for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split']].slice(0,previous))if(!sv(s).manifestations[form]?.active)s=step(s,kind);
+ return s;
+}
+function projected(advanced=true,initial){let s=higherReady(advanced,initial);s=liveManifestationPreparation(s,0);s=step(s,'veil-1');s=step(s,'project-soul');return step(s,'projection');}
+function incarnated(advanced=true,initial){let s=projected(advanced,initial);s=liveManifestationPreparation(s,1);s=step(s,'incarnate-soul');return step(s,'incarnation');}
+function multiple(advanced=true,initial){let s=incarnated(advanced,initial);s=liveManifestationPreparation(s,2);s=step(s,'split-soul');return step(s,'multiplicity');}
+function domain(advanced=true,initial){let s=multiple(advanced,initial);s=fill(s);s=liveManifestationPreparation(s,3);s=step(s,'raise-soul-domain');return step(s,'dominion');}
 test('Soul Projection requires a formed veil and successful paid manifestation before proof',()=>{let s=higherReady();reject(s,'projection');reject(s,'project-soul');s=step(s,'veil-1');const v=sv(s).su;s=step(s,'project-soul');assert.equal(sv(s).su,v-6);assert.equal(rank(s),8);reject(s,'use-projection','soul-capability','attempt');s=step(s,'projection');assert.equal(rank(s),9);assert.equal(sv(s).essence,48);const r=act(s,'use-projection','attempt');assert.equal(r.result.soulUse.suDelta,-3);assert.equal(r.result.success,true);});
 test('WG-03 retrospective Soul transformation retains an independently paid presence trial',()=>{
  let s=higherReady(2,setup('F',false,2,null,true));s=step(step(s,'veil-1'),'project-soul');
@@ -1209,9 +1218,7 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
 
 test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async()=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
- let s=projected(2,liveSoulSetup());s=step(s,'incarnate-soul');s=step(s,'incarnation');s=step(s,'split-soul');s=step(s,'multiplicity');s=fill(s);
- for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split']])if(!sv(s).manifestations[form].active)s=step(s,kind);
- s=step(s,'raise-soul-domain');s=step(s,'dominion');s=fill(s);
+ let s=fill(domain(2,liveSoulSetup()));
  for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
  s.actors.a.attribute=1000;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  const entities={},facts={};for(const [i,id] of ['b','c','d'].entries()){s.actors[id]={...structuredClone(s.actors.a),controller:id,attribute:10,combatCoordinates:{location:'yard',x:i+1,y:0}};s.souls[id]=structuredClone(s.souls.a);entities['soul-peer-'+id]={kind:'person',name:'Peer '+id,summary:'Recognised spiritual practitioner',links:[{kind:'actor',id}]};facts['fact-peer-'+id]={entityId:'soul-peer-'+id,kind:'fact',text:'Known peer '+id,discovery:'narrative'};}
