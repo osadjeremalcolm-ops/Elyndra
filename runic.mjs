@@ -130,8 +130,8 @@ export function prepareRunic(s,q,t){const result=prepareRunicBase(s,q,t);if(!res
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
  if(environment)result.trainingEnvironment=environment;
  if(['study-glyph','practice-pattern'].includes(k))result.action.cost=runicPracticeCost(s,a,l,k,result.action.cost);
- if(k==='study-glyph'){const remaining=l.glyphs[t.runic.subject].study-(s.runic[a].study[t.runic.subject]??0);result.sustainedRemaining=remaining;result.gain=Math.min(remaining,(t.runic.effort??1)*quality*refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k)));}
- if(k==='practice-pattern'){const remaining=patternPracticeRequired(l,s.runicPatterns[t.runic.subject])-s.runic[a].patterns[t.runic.subject];result.sustainedRemaining=remaining;result.gain=Math.min(remaining,innateRunicGift(s,a,l,'precision')?remaining:(t.runic.effort??1)*quality*(refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k))+lesserPractice(s,a,l,s.runicPatterns[t.runic.subject])));}}
+ if(k==='study-glyph'){const remaining=l.glyphs[t.runic.subject].study-(s.runic[a].study[t.runic.subject]??0);result.sustainedRemaining=remaining;result.gain=Math.min(remaining,Math.floor((t.runic.effort??1)*quality*refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k))));}
+ if(k==='practice-pattern'){const remaining=patternPracticeRequired(l,s.runicPatterns[t.runic.subject])-s.runic[a].patterns[t.runic.subject];result.sustainedRemaining=remaining;result.gain=Math.min(remaining,innateRunicGift(s,a,l,'precision')?remaining:Math.floor((t.runic.effort??1)*quality*(refinedStudyGain(s,a,l,k,identityGain(s,a,l,k,false),inheritedStudyBonus(s,a,l,k))+lesserPractice(s,a,l,s.runicPatterns[t.runic.subject]))));}}
  return result;}
 // Locomotion is the native powered body's own expenditure on the ordinary
 // world route. It uses the full calibrated circuit at the normal two-second

@@ -55,7 +55,7 @@ export function runicPreparationLearning(l,aptitude,base,inherited=0){
  const n=Math.max(base,aptitude)+inherited;
  return l.mastery>=960?n*Math.max(1,Math.ceil(aptitude/2)):n;
 }
-export function runicStudyThroughput(s,a,l){const m=s.runic?.[a];return l.masteryGrowth&&m?1+Math.floor(m.order/3):1;}
+export function runicStudyThroughput(s,a,l){const m=s.runic?.[a];return l.masteryGrowth&&m?1+m.order/3:1;}
 export function refinedStudyGain(s,a,l,kind,base,inherited=0){return runicPreparationLearning(l,l.refinementLaw?profile(s,a,['study-glyph','study-codex','study-manual-glyph'].includes(kind)?'glyph-comprehension':'inscription-control')[0]:base,base,inherited)*runicStudyThroughput(s,a,l);}
 // Trials extend learned glyph knowledge from a demonstrated ordinary artifact, not from generic XP.
 export function validateRunicTrials(s){for(const t of Object.values(s.targets)){if(!own(t,'runicTrial'))continue;const f=t.runicTrial,u=t.runicUse,z=s.runicSites?.[u?.site],sp=z&&s.runicPatterns[z.pattern],l=s.runicLaws?.[sp?.law],m=s.runic?.[t.context?.actorId],g=l?.glyphs[f?.glyph];if(!only(f,['glyph','intensity'])||!l?.refinementLaw||!g||g.kind!=='modifier'||sp.glyphs.includes(f.glyph)||!m||m.law!==sp.law||!int(f.intensity,1,4)||!int(t.context?.uses,0,1)||u.network||u.array||u.construct||u.relay||u.authority||t.martialFeat||t.martialTrial||t.soulInsight||t.arcaneExperiment)throw Error('invalid Runic applied trial');}}
