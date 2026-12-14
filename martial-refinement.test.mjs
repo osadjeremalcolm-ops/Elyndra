@@ -22,3 +22,16 @@ test('physical feats use talent-scaled benchmark-capped learning, not time or ra
 test('feats require correct actor, actual physical risk and surviving completion; completed benchmarks cannot be farmed',()=>{const s=setup(),t=feat(),q={actorId:'a',targetId:'feat',intent:'attempt'};s.targets.feat=t;assert.ok(prepareMartialConditioning(s,{...q,actorId:'b'},t).reason);const p=prepareMartialConditioning(s,q,t);s.actors.a.living.health.hp=0;assert.equal(applyMartialFeat(s,q,p,true),null);s.actors.a.living.health.hp=100;s.martial.a.training.flesh=99;assert.equal(prepareMartialConditioning(s,q,t).gain,1);s.martial.a.training.flesh=100;assert.ok(prepareMartialConditioning(s,q,t).reason);delete t.physical;assert.throws(()=>validateMartial(s),/conditioning feat/);});
 
 test('already expressed constitution benefits carry into demonstrated conditioning, not proof or automatic awakening',()=>{const s=setup('F'),t=s.targets.feat=feat(),q={actorId:'a',targetId:'feat',intent:'attempt'};s.martialLaws.mc.traits.body={learning:3,control:0,reserve:0,requires:[],specialties:{condition:{learning:2}}};const d=s.actors.a.living.development;d.ancestry.lineages=['body-line'];d.constitutions=[{id:'body',nativeLaw:'martial-v1',origin:'inherited',lineage:'body-line',expression:'dormant'}];assert.equal(prepareMartialConditioning(s,q,t).gain,2);d.constitutions[0].expression='expressed';const p=prepareMartialConditioning(s,q,t);assert.equal(p.gain,12);assert.equal(applyMartialFeat(s,q,p,false),null);assert.equal(applyMartialFeat(s,q,p,true).trainingDelta,12);assert.equal(s.martial.a.awake,false);assert.deepEqual(s.martial.a.proofs,[]);});
+
+test('steep applied conditioning honours congenital Titan anatomy without granting a realm or bypassing the tissue benchmark',()=>{
+ const s=setup('F'),l=s.martialLaws.mc,id='world-bearing-titan-body',d=s.actors.a.living.development,t=s.targets.feat=feat(),q={actorId:'a',targetId:'feat',intent:'attempt'};
+ l.groupedAptitude=true;l.mc01.refinementDepthPercent=[100];l.benchmarks.flesh=28800;l.traits[id]={learning:0,control:0,reserve:0,requires:[]};
+ s.embodiedAscension=true;s.inheritanceCatalog={[id]:{nativeLaw:'martial-v1',grade:'supreme',lineage:id}};s.supremeInheritances={[id]:{nativeLaw:'martial-v1'}};
+ const ordinary=prepareMartialConditioning(s,q,t);assert.equal(ordinary.gain,2);
+ d.constitutions=[{id,nativeLaw:'martial-v1',origin:'inherited',lineage:id,expression:'dormant'}];
+ const gifted=prepareMartialConditioning(s,q,t);assert.equal(gifted.gain,ordinary.gain*3);
+ assert.equal(applyMartialFeat(s,q,gifted,false),null);assert.equal(s.martial.a.training.flesh,0);
+ assert.equal(applyMartialFeat(s,q,gifted,true).trainingDelta,6);assert.deepEqual(s.martial.a.proofs,[]);
+ s.martial.a.training.flesh=l.benchmarks.flesh-1;assert.equal(prepareMartialConditioning(s,q,t).gain,1);
+ delete l.mc01.refinementDepthPercent;s.martial.a.training.flesh=0;assert.equal(prepareMartialConditioning(s,q,t).gain,ordinary.gain);
+});
