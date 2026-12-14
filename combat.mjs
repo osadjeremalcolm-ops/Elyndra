@@ -569,6 +569,28 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  // independent channel costs; a weapon or creature is not an unarmed blow.
  return {...p,...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
 }
+// Absolute supernatural reflex scores are not d20 modifiers. Compare the
+// actual relative reaction advantage, keeping small differences intact.
+// Every doubling of usable reaction capacity creates eight points of
+// pressure; a vast superiority still overwhelms the roll. Damage, reach,
+// movement, guard, native evasion and the paid reinforcement remain separate.
+export function reactionPressure(attacker,defender){
+ const difference=defender-attacker;
+ if(!difference)return 0;
+ const ratio=(Math.max(attacker,defender)+8)/(Math.min(attacker,defender)+8);
+ return Math.sign(difference)*Math.min(Math.abs(difference),Math.round(8*Math.log2(ratio)));
+}
+function steepReactionLaw(s,a){
+ return !!(s.martialLaws?.[s.martial?.[a]?.law]?.mc01?.refinementDepthPercent||
+  s.arcaneLaws?.[s.arcane?.[a]?.law]?.masteryGrowth||
+  s.soulLaws?.[s.souls?.[a]?.law]?.refinementRequirements||
+  s.runicLaws?.[s.runic?.[a]?.law]?.masteryGrowth||
+  s.dimensionalLaws?.[s.dimensional?.[a]?.law]?.studyRequirements?.orientation>=43200||
+  s.transmutationLaws?.[s.transmutation?.[a]?.law]?.studyRequirements?.vital>=57600||
+  s.covenantLaws?.[s.covenant?.[a]?.law]?.studyRequirements?.communication>=28800||
+  s.mysticismLaws?.[s.mysticism?.[a]?.law]?.liturgyRequirements?.[0]>=3600||
+  s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law]?.alignmentRequirements?.[0]>=4800);
+}
 function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed=false){
  const c=t.combat,b=c.opponent,x=s.actors[b];
  const opening=exposedDefence(s,b,seconds),group=prepareGroupStrike(s,q,t,seconds);
@@ -594,7 +616,13 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  // foreign discipline's evasion or erase a different type of defence.
  const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem,0,seconds),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds)):0;
  const evasion=nativeEvasion(s,b,c.damageKind,bodilyTracking?'martial':offense?.system,undefined,tracking,seconds);
- const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0) +evasion+pressure+(c.damageKind==='kinetic'?(embodiedCapability(s,b).reflexes??embodiedCapability(s,b).agility)-(embodiedCapability(s,q.actorId).reflexes??embodiedCapability(s,q.actorId).agility)-(reinforcement?.addedReflexes??0)+(reactive?.addedReflexes??0):0));if(!int(dc,1))return {reason:'overflow'};
+ let reaction=0;
+ if(c.damageKind==='kinetic'){
+  const attacker=embodiedCapability(s,q.actorId),defender=embodiedCapability(s,b);
+  const attack=(attacker.reflexes??attacker.agility)+(reinforcement?.addedReflexes??0),defence=(defender.reflexes??defender.agility)+(reactive?.addedReflexes??0);
+  reaction=s.embodiedAscension===true&&(steepReactionLaw(s,q.actorId)||steepReactionLaw(s,b))?reactionPressure(attack,defence):defence-attack;
+ }
+ const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0)+evasion+pressure+reaction);if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};
 }
