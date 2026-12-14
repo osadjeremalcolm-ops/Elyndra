@@ -42,6 +42,15 @@ const reserveGrade=(s,a,l)=>aptitudeGrade(s,a,l,{kind:'meditate'})??grade(s,a);
 const adaptationGrade=(s,a,l)=>aptitudeGrade(s,a,l,{kind:'stabilize'})??grade(s,a);
 const capacity=(s,a,l,m)=>rank(m)?supremeSoulCapacity(s,a,l,m,refinedSoulReserve(l,m,l.reserve+l.reserveGains.slice(0,rank(m)).reduce((a,b)=>a+b,0)+bonuses(s,a,l).reserve+lesserCapacity(l,m,'reserve'),reserveGrade(s,a,l)))*soulAscension(s,l,m):0;
 const maxCoherence=(s,a,l,m)=>supremeSoulCoherence(s,a,l,m,refinedCoherence(l,m,100+(rank(m)>=3?l.fortification:0)+soulHeritageCapacity(s,a,l,'coherence')+lesserCapacity(l,m,'coherence'),adaptationGrade(s,a,l)));
+// Combat condition follows the same native capacity used by stabilization
+// and breakthrough difficulty. More coherence still absorbs more actual
+// pressure; it no longer hides depletion above a fixed 100-point floor.
+export function soulCombatCondition(s,a){
+ const m=s.souls?.[a],l=s.soulLaws?.[m?.law];
+ if(!m||!l||!m.coherence||!m.integrity||!m.consciousness)return 0;
+ const coherence=l.refinementRequirements?Math.max(1,Math.floor(100*m.coherence/maxCoherence(s,a,l,m))):m.coherence;
+ return Math.min(100,coherence,m.integrity,m.consciousness);
+}
 const essenceCapacity=(s,a,l)=>supremeEssenceCapacity(s,a,l,l.essenceCapacity+soulHeritageCapacity(s,a,l,'essence')+lesserCapacity(l,s.souls[a],'essence'));
 function validLaw(l){if(!only(l,['name','reserve','essenceCapacity','perception','resonance','refinement','fortification','structureCost','stageCosts','essenceCosts','reserveGains','traits','manifestation','apex','aptitudes','refinementLaw','foundationAnatomy','groupedAptitude','refinementRequirements'])||l.groupedAptitude!==undefined&&(l.groupedAptitude!==true||!l.aptitudes)||typeof l.name!=='string'||!l.name.trim()||!['reserve','essenceCapacity','perception','resonance','refinement','fortification','structureCost'].every(k=>int(l[k],1))||!['stageCosts','essenceCosts','reserveGains'].every(k=>Array.isArray(l[k])&&l[k].length===soulLimit(l)&&l[k].every(x=>int(x)))||l.stageCosts[0]||l.essenceCosts[0]||l.stageCosts.slice(1).some(x=>!x)||l.essenceCosts.slice(4).some(x=>!x)||!rec(l.traits))throw Error('invalid soul law');validateFoundationAnatomy(l);if(own(l,'refinementRequirements')){const v=l.refinementRequirements;if(!l.groupedAptitude||!Array.isArray(v)||v.length!==soulLimit(l)-7||v[0]!==l.refinement||!v.every((n,i)=>int(n,1,2000000000)&&(i===0||n>v[i-1])))throw Error('invalid Soul cumulative refinement curve');}validateSoulRefinementLaw(l);validateManifestationLaw(l);validateApexLaw(l);validateSoulIdentityLaw(l);validateSoulArchitectureLaw(l,anatomy);for(const [k,t] of Object.entries(l.traits))if(!id(k)||!only(t,['learning','reserve','minimum','specialties','coherence','essence','gift','architecture'])||!int(t.learning,0,100)||!int(t.reserve)||!int(t.minimum,1,soulLimit(l)))throw Error('invalid soul trait');}
 // Each foundational transformation requires its own actual spiritual anatomy.
