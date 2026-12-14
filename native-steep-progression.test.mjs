@@ -11,7 +11,7 @@ import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mys
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
-import {martialPreparationLearning} from './martial-refinement.mjs';
+import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
 import {prepareCombat,reactionPressure} from './combat.mjs';
@@ -623,11 +623,11 @@ test('Martial internal preparation has consistent paid effort and coherent margi
  assert.equal(compressed.action.seconds,120);assert.equal(compressed.gain,ordinary.gain);
  assert.equal(compressed.p.vitalCost,ordinary.p.vitalCost);
  const counts=[4,20,48,...l.mc01.foundationRefinementMinima,...l.mc01.refinementMinima];
- const estimate=(base,steep)=>{let prior=0,previous=0,total=0;
+ const estimate=(base,steep,earned=true)=>{let prior=0,previous=0,total=0;
   for(const [i,count] of counts.entries()){
    const need=meridians.map(k=>meridianRefinementBenchmark(l,k,i+7)).sort((a,b)=>a-b).slice(0,count).reduce((a,b)=>a+b,0);
    const learn=steep?martialPreparationLearning(l,base):base*base;
-   const gain=steep?Math.floor(12*learn*(100+10*i)/100):12*Math.max(1,Math.floor(learn*(100+10*i)/100));
+   const gain=steep?Math.floor(12*(earned?martialInternalPractice(l,learn,i+6):learn*(100+10*i)/100)):12*Math.max(1,Math.floor(learn*(100+10*i)/100));
    const hours=Math.ceil((need-prior)/gain)*(steep?120:30)/3600;
    if(steep)assert.ok(hours>previous,JSON.stringify({base,i,hours,previous}));
    previous=hours;prior=need;total+=hours;
@@ -637,9 +637,14 @@ test('Martial internal preparation has consistent paid effort and coherent margi
  assert.equal(martialPreparationLearning(l,1),1);
  assert.equal(martialPreparationLearning(l,8),24);
  assert.equal(martialPreparationLearning(l,32),192);
- for(const base of [1,2,3,5,8,12,20,32]){const before=estimate(base,false),after=estimate(base,true);assert.ok(after>before);ctx.diagnostic(JSON.stringify({discipline:'Martial',baseAptitude:base,meridianOnlyBeforeHours:Math.round(before),meridianOnlyAfterHours:Math.round(after)}));}
+ for(const base of [1,2,3,5,8,12,20,32]){const before=estimate(base,false),previous=estimate(base,true,false),after=estimate(base,true);assert.ok(after>before);assert.ok(after<previous);ctx.diagnostic(JSON.stringify({discipline:'Martial',baseAptitude:base,meridianOnlyBeforeHours:Math.round(before),previousSteepHours:Math.round(previous),meridianOnlyAfterHours:Math.round(after)}));}
+ assert.ok(estimate(1,true)<estimate(1,true,false)*0.4);
+ assert.ok(estimate(32,true)>estimate(32,true,false)*0.98);
  assert.ok(estimate(32,true)<estimate(8,true)/5);
- assert.ok(estimate(8,true)<estimate(1,true)/15);
+ assert.ok(estimate(8,true)<estimate(1,true)/8);
+ assert.equal(martialInternalPractice(l,1,6),1);
+ assert.equal(martialInternalPractice(l,1,22,3),3*martialInternalPractice(l,1,22));
+ assert.equal(martialInternalPractice({...l,mc01:{...l.mc01,refinementDepthPercent:undefined}},1,22),1);
  validate(s);
 });
 
@@ -1354,4 +1359,35 @@ test('steep sacred and Firmament study distinguish every attained aptitude grade
   assert.deepEqual(out.state.divinities,gifted.divinities);assert.deepEqual(resolve(out.state,q,'world').result,out.result);validate(out.state);
   ctx.diagnostic(JSON.stringify({discipline:system,reference:'four-effort first attained study',gains:Object.fromEntries(Object.entries(rows).map(([grade,x])=>[grade,x.gain])),ordinary:ordinary.gain,supreme:exceptional.gain,elapsed:120}));
  }
+});
+
+test('acquired Martial circulation accelerates actual low-aptitude refinement and a congenital meridian gift still multiplies it',ctx=>{
+ const base=createStartingWorld({campaignId:'earned-martial-circulation',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
+ const location=base.actors.a.location,law='foundation-martial',id='patient-meridian-student';
+ const actor={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman('Patient meridian student'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ const registered=resolve(base,{requestId:'register-patient-meridian-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},martialEnroll:{[id]:{law,talent:{group:'martial',disciplines:['martial'],profile:'F'},focus:'physical-architecture'}}}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state;
+ Object.assign(s.martial[id],historicalMC01(s,id,{realm:19,vital:1000}));
+ const m=s.martial[id],l=s.martialLaws[law],key=m.open.find(k=>meridians.includes(k)&&meridianPracticeCap(l,m,k)-(m.depth.refined[k]??0)>1000);
+ assert.ok(key);
+ const targetId='patient-meridian-refinement',target={location,progress:0,martial:{law,kind:'refine-pathway',subject:key,effort:12,vitalCost:3,seconds:120,dc:1,cost:0}};
+ const reg=resolve(s,{requestId:'register-patient-refinement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{[targetId]:target}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const state=reg.state;validate(state);
+ const plan=prepareMartial(state,{actorId:id},target);assert.equal(plan.reason,undefined);
+ assert.equal(state.actors[id].living.development.potential.find(g=>g.disciplines.includes('martial-vital-regulation')).profile,'F');
+ assert.ok(plan.gain>=Math.floor(12*martialInternalPractice(l,1,19)));
+ assert.ok(plan.gain>Math.floor(12*2.3));
+ const gifted=structuredClone(state),gift='thousandfold-heavenly-meridian',record=gifted.inheritanceCatalog[gift],dev=gifted.actors[id].living.development;
+ dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:gift,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});validate(gifted);
+ const exceptional=prepareMartial(gifted,{actorId:id},target);assert.equal(exceptional.reason,undefined);assert.ok(exceptional.gain>=3*plan.gain);
+ for(const [label,initial,p] of [['ordinary',state,plan],['supreme',gifted,exceptional]]){
+  initial.actors[id].agency.goals=[{id:targetId,targetId,intent:'cultivate-martial',motive:'growth',priority:100,repeat:false,done:false}];
+  const q={requestId:'patient-refinement-'+label,campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const out=resolve(initial,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,targetId);assert.equal(out.result.success,true);
+  assert.equal(out.state.time-initial.time,120);assert.equal(out.state.martial[id].vital,initial.martial[id].vital-p.p.vitalCost);
+  assert.equal(out.state.martial[id].depth.refined[key]-(initial.martial[id].depth.refined[key]??0),p.gain);
+  assert.deepEqual(out.state.martial[id].mc01,initial.martial[id].mc01);assert.deepEqual(out.state.martial[id].proofs,initial.martial[id].proofs);
+  assert.deepEqual(resolve(out.state,q,'world').result,out.result);validate(out.state);
+ }
+ ctx.diagnostic(JSON.stringify({discipline:'Martial',realm:19,aptitude:'F',ordinaryGain:plan.gain,supremeGain:exceptional.gain,seconds:120,vital:plan.p.vitalCost,longevityFactor:embodiedVitality(state,id).longevityFactor}));
 });

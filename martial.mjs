@@ -1,5 +1,5 @@
 import {protectedCultivationLoss} from './native-trauma.mjs';
-import {martialPreparationLearning} from './martial-refinement.mjs';
+import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
 import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,linkedOpeningLimit,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
@@ -144,9 +144,9 @@ export function prepareMartial(s,q,t){
  // An attained network improves the precision of later internal practice.
  // Keep the gain curve much shallower than the marginal depth workload,
  // and retain the exact learning law in earlier saved snapshots.
- const depthPercent=l.mc01?.refinementDepthPercent&&m.awake&&['refine-pathway','study-technique'].includes(p.kind)?100+10*Math.max(0,mcRealm(m)-6):100;
- const practice=martialPreparationLearning(l,learning,b.learning)*martialInheritedPractice(s,a,l,m,p);
- const advancedPractice=Math.max(1,internal?practice*depthPercent/100:Math.floor(practice*depthPercent/100));
+ const aptitudePractice=martialPreparationLearning(l,learning,b.learning),inheritedFactor=martialInheritedPractice(s,a,l,m,p);
+ const practice=aptitudePractice*inheritedFactor;
+ const advancedPractice=Math.max(1,internal&&m.awake?martialInternalPractice(l,aptitudePractice,mcRealm(m),inheritedFactor):Math.floor(practice));
  if(p.kind==='transfer-weapon-memory'){const memory=prepareMemoryTransfer(s,a,m,p);if(memory.reason)return memory;if(m.vital<p.vitalCost)return {reason:'vital-force'};return {p,gain,transfer,memory,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(p.kind==='open-linked-pathways'){const linked=prepareLinkedOpening(l,m,p,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch);if(linked.reason)return linked;return {p:{...p,vitalCost:linked.vitalCost},gain,transfer,opened:linked.opened,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
