@@ -7,7 +7,7 @@ import {soulCombatCondition} from './soul-refinement.mjs';
 import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
-import {runicDesignMinimum} from './runic-refinement.mjs';
+import {runicDesignMinimum,patternPracticeRequired} from './runic-refinement.mjs';
 const grades={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
 const apt=(s,a,discipline,family)=>{const p=s.actors[a]?.living?.development?.potential??[];return grades[p.find(x=>x.disciplines.includes(family))?.profile??p.find(x=>x.disciplines.includes(discipline))?.profile]??100;};
 const expressed=(s,a,native)=> (s.actors[a]?.living?.development?.constitutions??[]).filter(x=>x.nativeLaw===native&&x.expression==='expressed');
@@ -191,6 +191,17 @@ export function deliveryPrecision(s,a,t,system,plans){
    // A proved Order III cored pattern retains a point at ordinary service wear,
    // but cannot retain it when its material is nearly destroyed.
    designControl=Math.ceil(runicDesignMinimum(glyphs,roots,glyphs.length-roots,pattern.core)/2);
+   // Calibration is actual enduring physical alignment. At level one the
+   // old architecture rounding often credited no targeting improvement.
+   // This is control of the existing discharge, not extra artifact power.
+   designControl+=2*(artifact.calibration?.level??0);
+   const operator=s.runic?.[a],id='heavens-inscription-hand';
+   // The congenital hand can direct its own understood inscription with
+   // exceptional accuracy. It cannot make an unknown or borrowed design
+   // stronger, create charge, or substitute for a damaged hand.
+   const functional=!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['grip','dexterity','manipulation'].includes(k)));
+   if(s.embodiedAscension===true&&artifact.creator===a&&operator?.law===pattern.law&&operator.patterns[site.pattern]===patternPracticeRequired(law,pattern)&&functional&&innate(s,a,law,'runic-v1',id,t=>t.gift==='precision'))
+    designControl+=4+2*stage(operator.architecture?.[id]);
   }
  }
  return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0)+designControl)*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);

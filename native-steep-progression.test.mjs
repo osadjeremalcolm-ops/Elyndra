@@ -1147,7 +1147,8 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   'faith-divine-sacred':strike(god,sacred,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'spiritual',true,[df]),
   'faith-runic-charge':native('runic',rl,'charge-core',{subject:rune,amount:20}),
   'faith-runic-cast':strike(artisan,god,2,{runicUse:{site:rune,application:'warm'}},'magical',true,[rf]),
-  'faith-divine-runic':strike(god,artisan,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'magical',true,[df])
+  'faith-divine-runic':strike(god,artisan,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'magical',true,[df]),
+  'faith-runic-guard':{location,progress:0,context:context(artisan,2,[rf]),runicUse:{site:rune,application:'warm'},combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}}
  };
  const enroll=(law,group)=>({law,talent:{group,disciplines:[group],profile:'B'}});
  const inputs={entities,facts,targets,
@@ -1249,7 +1250,31 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.deepEqual(gifted.runicArtifacts[rune],core);
  const gp=prepareRunicUse(gifted,{actorId:artisan},runicTarget);
  assert.equal(gp.reason,undefined);
- metrics.runic.gift={output:nativeOffense(gifted,artisan,runicTarget,{runicUse:gp}).potentialDamage,charge:gp.charge,wear:gp.wear};
+ const precision=deliveryPrecision(s,artisan,runicTarget,'runic',{runicUse:rp}),giftPrecision=deliveryPrecision(gifted,artisan,runicTarget,'runic',{runicUse:gp});
+ assert.ok(giftPrecision>precision);
+ assert.equal(gp.charge,rp.charge);assert.equal(gp.wear,rp.wear);
+ metrics.runic.precision=precision;
+ metrics.runic.gift={output:nativeOffense(gifted,artisan,runicTarget,{runicUse:gp}).potentialDamage,charge:gp.charge,wear:gp.wear,precision:giftPrecision};
+ assert.equal(metrics.runic.gift.output,metrics.runic.output);
+ // A real separately paid guard can intercept a divine application.
+ // Compare its recorded contact, not a synthetic resistance bonus.
+ const guardState=structuredClone(s),guardTarget=guardState.targets['faith-runic-guard'],guardPlan=prepareRunicUse(guardState,{actorId:artisan},guardTarget);
+ assert.equal(guardPlan.reason,undefined);
+ const contact=(state,actorId,targetId,requestId)=>{
+  state.actors[actorId].agency.goals=[{id:targetId,targetId,intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+  const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};
+  const out=resolve(state,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,targetId);validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);return out;
+ };
+ const guard=contact(guardState,artisan,'faith-runic-guard','faith-runic-defend');
+ assert.equal(guard.result.success,true,JSON.stringify(guard.result));
+ assert.equal(guard.state.runicArtifacts[rune].charge,core.charge-guardPlan.charge);
+ assert.equal(guard.state.runicArtifacts[rune].integrity,core.integrity-guardPlan.wear);
+ const counter=guard.state.actors[artisan].combatGuard.counter;assert.equal(counter.system,'runic');assert.equal(counter.against,'magical');
+ const incoming=contact(guard.state,god,'faith-divine-runic','faith-divine-vs-guard');
+ assert.equal(incoming.result.combat.counter?.system,'runic');assert.equal(incoming.state.actors[artisan].combatGuard,undefined);
+ assert.deepEqual(incoming.state.runicArtifacts[rune],guard.state.runicArtifacts[rune]);
+ assert.equal(incoming.state.runic[artisan].order,9);
+ ctx.diagnostic(JSON.stringify({encounter:'Paid Runic interception of Godhood',capacity:counter.capacity,hit:incoming.result.success,damage:incoming.result.combat.damage,absorbed:incoming.result.combat.counter.absorbed,roll:incoming.result.roll,total:incoming.result.total,dc:incoming.result.dc,charge:guardPlan.charge,wear:guardPlan.wear}));
  execute(artisan,'faith-runic-cast','attempt');
  assert.equal(s.runicArtifacts[rune].charge,core.charge-rp.charge);
  assert.equal(s.runicArtifacts[rune].integrity,core.integrity-rp.wear);

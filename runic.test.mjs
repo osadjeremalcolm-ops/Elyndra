@@ -1567,7 +1567,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.equal(exchange.state.runicArtifacts[root].charge,opening.runicArtifacts[root].charge);
    assert.equal(exchange.state.actors.rival.living.health.hp,opening.actors.rival.living.health.hp-exchange.result.combat.damage);
    assert.deepEqual(resolveEncounter(exchange.state,request,'player'),{state:exchange.state,result:exchange.result});validate(exchange.state);
-   measured.push({manifested,output:exchange.result.combat.offense.potentialDamage,damage:exchange.result.combat.damage,replyDamage:exchange.result.combat.exchange?.reaction?.damage??0,charge:payment.charge,wear:payment.wear,elapsed:exchange.state.time-opening.time});
+   measured.push({manifested,output:exchange.result.combat.offense.potentialDamage,hit:exchange.result.combat.hit,roll:exchange.result.roll,total:exchange.result.total,dc:exchange.result.dc,damage:exchange.result.combat.damage,replyDamage:exchange.result.combat.exchange?.reaction?.damage??0,charge:payment.charge,wear:payment.wear,elapsed:exchange.state.time-opening.time,actor:{order:opening.runic.a.order,attribute:opening.actors.a.attribute,hp:opening.actors.a.living.health.maxHp},opponent:{circle:opening.arcane.rival.circle,attribute:opening.actors.rival.attribute,hp:opening.actors.rival.living.health.maxHp}});
   }
   assert.ok(measured[0].output>out.result.combat.offense.potentialDamage,JSON.stringify(measured));
   assert.ok(measured[1].output>measured[0].output,JSON.stringify(measured));
