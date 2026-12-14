@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput} from './dimensional.mjs';
+import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView} from './dimensional.mjs';
 import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput} from './transmutation.mjs';
 import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant} from './covenant.mjs';
 import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood} from './godhood.mjs';
@@ -20,7 +20,7 @@ import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-healt
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
-import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
+import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,prepareArcaneUse,arcaneView,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
@@ -971,4 +971,71 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
  const underprepared=structuredClone(s);underprepared.souls[mentor].refinement=l.refinement;
  assert.equal(nativeLesson(underprepared,id,mentor,t),null);
  validate(s);
+});
+
+test('independently attained Arcane and Dimensional practitioners exchange paid native techniques with distinct reserves and congenital perception',ctx=>{
+ const base=createStartingWorld({campaignId:'spatial-arcane-contact',playerName:'Witness',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const mage='contact-arcanist',spatial='contact-spatialist',anchor='continental-spatial-anchor-valedorn',landmark=base.dimensionalAnchors[anchor],location=landmark.location;
+ const repertoire=['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance'];
+ const manuals=repertoire.map(k=>base.arcaneSpells[k].manual).filter(Boolean);
+ const agency=()=>({personality:{ambition:90,diligence:80,caution:25,compassion:30,sociability:35},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
+ const actor=(name,knowledge)=>({controller:'world',location,mana:0,attribute:50,proficiency:2,knowledge:[...new Set(knowledge)],living:ordinaryHuman(name),agency:agency()});
+ const context=(actorId,seconds,cost=0)=>({actorId,description:'A local nonlethal exchange of attained applications.',seconds,cost,dc:1,uses:1,requiresKnowledge:[],successFacts:[]});
+ const cast={location,progress:0,context:context(mage,6),arcaneUse:{spell:'academy-stable-lance',application:'heat'},combat:{kind:'strike',opponent:spatial,damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ const fold={location,progress:0,context:{...context(spatial,4),requiresKnowledge:[landmark.fact]},dimensionalUse:{law:landmark.law,application:'fold',anchor},combat:{kind:'strike',opponent:mage,damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
+ const inputs={
+  actors:{[mage]:actor('A trained arcanist',manuals),[spatial]:actor('An independent spatial adept',[landmark.fact])},
+  arcaneEnroll:{[mage]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}},
+  dimensionalEnroll:{[spatial]:{law:landmark.law,talent:{group:'dimensional',disciplines:['dimensional'],profile:'B'}}},
+  targets:{'peer-arcane-cast':cast,'peer-spatial-fold':fold,
+   'peer-arcane-evade':{location,progress:0,context:context(mage,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
+   'peer-spatial-evade':{location,progress:0,context:context(spatial,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
+   'peer-spatial-recover':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:5,dc:8,effort:2}},
+   'peer-spatial-stabilize':{location,progress:0,dimensional:{law:landmark.law,kind:'stabilize',seconds:5,dc:8,effort:2}},
+   'peer-arcane-recover':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:5,dc:8,effort:2}}}
+ };
+ const registered=resolve(base,{requestId:'register-spatial-arcane',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let s=registered.state;const before=structuredClone(s);
+ Object.assign(s.arcane[mage],historicalArcane(s,mage,{circle:5,learnedSpells:repertoire,stability:s.arcaneLaws['foundation-arcane'].stability}));
+ Object.assign(s.dimensional[spatial],historicalDimensional(s,spatial,{attainment:5,anchors:[anchor],sru:0,strain:0,integrity:s.dimensionalLaws[landmark.law].integrity}));
+ s.actors[mage].mana=arcaneView(s,mage).arcane.capacity;
+ s.dimensional[spatial].sru=dimensionalView(s,spatial).dimensional.resonance.capacity;
+ for(const [i,id] of [mage,spatial].entries()){
+  growEmbodiedHealth(before,s,id);growEndurance(before,s,id);
+  const h=s.actors[id].living.health;h.stamina=h.maxStamina;
+  s.actors[id].combatCoordinates={location,x:i*2,y:0};
+ }
+ validate(s);
+ const plans=[[mage,cast,'arcane',{arcaneUse:prepareArcaneUse(s,{actorId:mage},cast)}],[spatial,fold,'dimensional',{dimensional:prepareDimensional(s,{actorId:spatial},fold)}]];
+ const metrics=[];
+ for(const [id,t,system,p] of plans){
+  const plan=Object.values(p)[0];assert.equal(plan.reason,undefined);
+  const output=nativeOffense(s,id,t,p);assert.equal(output.system,system);assert.ok(output.potentialDamage>0);
+  const hp=s.actors[id].living.health.maxHp;
+  const gifted=structuredClone(s),gift=system==='arcane'?'eyes-first-arcana':'heavens-spatial-eye',record=gifted.inheritanceCatalog[gift],dev=gifted.actors[id].living.development;
+  dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:gift,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});validate(gifted);
+  const gp=system==='arcane'?{arcaneUse:prepareArcaneUse(gifted,{actorId:id},t)}:{dimensional:prepareDimensional(gifted,{actorId:id},t)};
+  assert.equal(Object.values(gp)[0].reason,undefined);
+  const precision=deliveryPrecision(s,id,t,system,p),giftPrecision=deliveryPrecision(gifted,id,t,system,gp);
+  assert.ok(giftPrecision>precision);
+  metrics.push({system,force:embodiedCapability(s,id).force,hp,resistance:intrinsicDurability(s,id),output:output.potentialDamage,precision,gift,giftPrecision,paid:system==='arcane'?p.arcaneUse.cost:p.dimensional.sru});
+ }
+ assert.ok(metrics[0].hp/metrics[1].hp>0.5&&metrics[0].hp/metrics[1].hp<2);
+ ctx.diagnostic(JSON.stringify({comparison:'Arcane Circle V and Dimensional Attainment V; measured actual prepared capabilities, not equivalence of rank',metrics}));
+ s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ const start=s.time,contacts=[];
+ for(let i=0;i<10;i++){
+  const id=i%2===0?mage:spatial,other=id===mage?spatial:mage;
+  if(!s.actors[id].living.health.hp||!s.actors[other].living.health.hp)break;
+  const q={requestId:'spatial-arcane-turn-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(s,q,'world');
+  if(out.result.status!=='committed'){contacts.push({id,rejected:out.result.reason});continue;}
+  assert.ok(out.state.time>s.time);validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);
+  const x=out.result;
+  contacts.push({id,action:x.npcAction?.targetId,kind:x.combat?.kind??'native',success:x.success,damage:x.combat?.damage??0,mana:out.state.actors[mage].mana,sru:out.state.dimensional[spatial].sru,strain:out.state.dimensional[spatial].strain,integrity:out.state.dimensional[spatial].integrity,hp:[out.state.actors[mage].living.health.hp,out.state.actors[spatial].living.health.hp],elapsed:out.state.time-s.time});
+  s=out.state;
+ }
+ assert.ok(contacts.some(x=>x.id===mage&&x.kind==='strike'));
+ assert.ok(contacts.some(x=>x.id===spatial&&x.action),JSON.stringify(contacts));
+ assert.ok(s.actors[spatial].agency.memory.some(x=>x.actorId===mage&&['attacked-hit','attacked-miss'].includes(x.outcome)));
+ ctx.diagnostic(JSON.stringify({encounter:'Independent Arcane and Dimensional practitioners',elapsed:s.time-start,contacts}));
 });
