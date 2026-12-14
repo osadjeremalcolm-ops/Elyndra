@@ -1113,6 +1113,7 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
 test('independent covenant harmony, sacred vessel and held divinity exchange paid applications without manufacturing permission',async ctx=>{
  const base=createStartingWorld({campaignId:'faith-contact-calibration',playerName:'Witness',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  const sacred='faith-sacred-adept',cv='faith-covenant-adept',spirit='faith-independent-spirit',god='faith-divine-adept',custodian='faith-domain-custodian',domain='faith-local-domain',former='faith-prior-pact',pact='faith-current-pact',site='sacred-site-hearth',shrine=base.mysticismSites[site],patron=shrine.patron,location=shrine.location;
+ const artisan='faith-runic-adept',rune='faith-runic-circuit',rf='fact-'+rune,rl='foundation-runic',design='continental-runic-pattern-expanded';
  const cl='foundation-covenant',ml=shrine.law,dl='foundation-godhood',sf='fact-'+spirit,df='fact-'+domain,pf='fact-'+pact,hf='fact-'+former;
  const agency=()=>({personality:{ambition:90,diligence:80,caution:15,compassion:35,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
  const actor=(name,knowledge,divine=false)=>({controller:'world',location,mana:1000,attribute:100,proficiency:2,knowledge,living:{...ordinaryHuman(name),...(divine?{origin:'divine'}:{})},agency:agency()});
@@ -1121,8 +1122,9 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  const strike=(actorId,opponent,seconds,application,damageKind,repeatable=true,knowledge=[])=>({location,progress:0,context:context(actorId,seconds,knowledge),...application,combat:{kind:'strike',opponent,damage:1,damageKind,scaling:'native',...(repeatable?{repeatable:true}:{})}});
  const pactDef={law:cl,initiator:cv,spirit,duration:360,terms:{initiator:3,spirit:4}};
  const entities={[spirit]:{kind:'spirit',name:'Independent wind spirit',summary:'An independent consenting spirit.',links:[{kind:'actor',id:spirit}]}};
+ entities[rune]={kind:'object',name:'Established thermal circuit',summary:'The independent artisan’s known historical inscription.',links:[{kind:'actor',id:artisan}]};
  for(const id of [domain,former,pact])entities[id]={kind:'object',name:id,summary:'Local calibration record',links:[]};
- const facts=Object.fromEntries([spirit,domain,former,pact].map(id=>['fact-'+id,{entityId:id,text:'Known '+id,kind:'fact',discovery:'narrative'}]));
+ const facts=Object.fromEntries([spirit,domain,former,pact,rune].map(id=>['fact-'+id,{entityId:id,text:'Known '+id,kind:'fact',discovery:'narrative'}]));
  const targets={
   'faith-offer':native('covenant',cl,'offer-pact',{subject:pact}),
   'faith-accept':native('covenant',cl,'accept-pact',{subject:pact}),
@@ -1134,12 +1136,16 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   'faith-manifest':native('mysticism',ml,'manifest',{site}),
   'faith-sacred-cast':strike(sacred,god,5,{mysticismUse:{law:ml,site,mode:'manifestation',focus:3}},'magical',true,[shrine.fact]),
   'faith-divine-cast':strike(god,cv,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'magical',true,[df]),
-  'faith-divine-sacred':strike(god,sacred,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'spiritual',true,[df])
+  'faith-divine-sacred':strike(god,sacred,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'spiritual',true,[df]),
+  'faith-runic-charge':native('runic',rl,'charge-core',{subject:rune,amount:20}),
+  'faith-runic-cast':strike(artisan,god,2,{runicUse:{site:rune,application:'warm'}},'magical',true,[rf]),
+  'faith-divine-runic':strike(god,artisan,5,{godhoodUse:{law:dl,domain,mode:'anchor'}},'magical',true,[df])
  };
  const enroll=(law,group)=>({law,talent:{group,disciplines:[group],profile:'B'}});
  const inputs={entities,facts,targets,
-  actors:{[cv]:actor('Nexus adept',[sf,hf,pf]),[spirit]:actor('Independent spirit',[sf,hf,pf]),[sacred]:actor('Sacred vessel adept',[shrine.fact]),[god]:actor('Established divinity',[df],true),[custodian]:actor('Domain custodian',[df])},
+  actors:{[cv]:actor('Nexus adept',[sf,hf,pf]),[spirit]:actor('Independent spirit',[sf,hf,pf]),[sacred]:actor('Sacred vessel adept',[shrine.fact]),[god]:actor('Established divinity',[df],true),[custodian]:actor('Domain custodian',[df]),[artisan]:actor('Independent inscription architect',[rf])},
   divinities:{[god]:{origin:'traditional'}},spirits:{[spirit]:{fact:sf,axis:1,nature:'wind'}},
+  runicEnroll:{[artisan]:{law:rl,talent:'B',focus:'inscription-control'}},runicSites:{[rune]:{location,pattern:design}},
   covenantEnroll:{[cv]:enroll(cl,'covenant'),[spirit]:enroll(cl,'covenant')},
   mysticismEnroll:{[sacred]:enroll(ml,'mysticism')},divineFirmamentEnroll:{[god]:enroll(dl,'godhood')},
   covenantPacts:{[former]:{...pactDef,fact:hf},[pact]:{...pactDef,fact:pf}},
@@ -1149,7 +1155,9 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  // These are declared pre-encounter personal histories on a disposable
  // fixture. The closed historical pact and recognised domain are newly
  // authored; no live permission, current charge or blessing is seeded.
- const before=structuredClone(s),history={registered:{actors:[cv,spirit,god,custodian],covenantPacts:[former,pact],divineDomains:[domain],targets:[]}};
+ const before=structuredClone(s),history={registered:{actors:[cv,spirit,god,custodian,artisan],covenantPacts:[former,pact],divineDomains:[domain],targets:[],runicSites:[rune],entities:[rune]}};
+ const {historicalRunic,prepareRunicUse}=await import('./runic.mjs');
+ Object.assign(s.runic[artisan],historicalRunic(s,artisan,{order:9,learnedPatterns:[design],inscriptions:{[rune]:{charge:0}}},history,rf));
  Object.assign(s.covenant[spirit],historicalCovenant(s,spirit,{grade:1,spirit,cru:0,strain:0}));
  Object.assign(s.covenant[cv],historicalCovenant(s,cv,{grade:5,spirit,communionFact:sf,completedPact:former,cru:0,strain:0},history));
  Object.assign(s.mysticism[sacred],historicalMysticism(s,sacred,{consecration:6,site,charge:0}));
@@ -1158,7 +1166,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.covenant[spirit].cru=Math.floor(covenantView(s,spirit).covenant.resonance.capacity/2);
  s.mysticism[sacred].charge=mysticismView(s,sacred).mysticism.charge.capacity;
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
- for(const [i,id] of [cv,sacred,god].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
+ for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
  const receipts=[];
  const turn=(state,id,requestId,goal)=>{
@@ -1168,7 +1176,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');
   assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);assert.deepEqual(resolve(o.state,q,'world').result,o.result);
   if(goal){assert.equal(o.result.npcAction.targetId,goal.targetId);assert.equal(o.result.success,true,JSON.stringify(o.result));}
-  receipts.push({actor:id,target:o.result.npcAction?.targetId,kind:o.result.combat?.kind,damage:o.result.combat?.damage,elapsed:o.state.time-state.time});
+  receipts.push({actor:id,target:o.result.npcAction?.targetId,kind:o.result.combat?.kind,success:o.result.success,damage:o.result.combat?.damage,elapsed:o.state.time-state.time,hp:Object.fromEntries([cv,sacred,god,artisan].map(k=>[k,o.state.actors[k].living.health.hp])),...(o.result.runeUse?{runeUse:o.result.runeUse}:{}),...(o.result.combat?.interrupted?{interrupted:o.result.combat.interrupted}:{})});
   return o.state;
  };
  const execute=(id,targetId,intent)=>{s=turn(s,id,'faith-'+receipts.length,{targetId,intent});};
@@ -1216,5 +1224,34 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.equal(s.mysticism[sacred].charge,old.mysticism[sacred].charge-mp.charge);
  assert.equal(s.mysticism[sacred].manifestation.remaining,old.mysticism[sacred].manifestation.remaining-1);
  assert.deepEqual(s.divinities,old.divinities);
- ctx.diagnostic(JSON.stringify({comparison:'Independent local Covenant, Mysticism and Godhood paid contact',metrics,receipts}));
+ // The Runic architect enters the same local encounter with a known
+ // demonstrated design, initially empty. Actual charging and discharge
+ // retain distinct material/energy owners rather than borrowing divine power.
+ const mana=s.actors[artisan].mana;
+ execute(artisan,'faith-runic-charge','cultivate-runic');
+ assert.equal(s.actors[artisan].mana,mana-20);assert.equal(s.runicArtifacts[rune].charge,20);
+ const runicTarget=s.targets['faith-runic-cast'],rp=prepareRunicUse(s,{actorId:artisan},runicTarget);
+ assert.equal(rp.reason,undefined);
+ metrics.runic={...metric(artisan,runicTarget,{runicUse:rp}),charge:rp.charge,wear:rp.wear};
+ const core=structuredClone(s.runicArtifacts[rune]);
+ // Same paid inscription, a separate innate advantage cannot manufacture
+ // additional charge, mastery or artifact damage merely by being inherited.
+ const gifted=structuredClone(s),gift='heavens-inscription-hand',record=gifted.inheritanceCatalog[gift],dev=gifted.actors[artisan].living.development;
+ dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:gift,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});validate(gifted);
+ assert.deepEqual(gifted.runicArtifacts[rune],core);
+ const gp=prepareRunicUse(gifted,{actorId:artisan},runicTarget);
+ assert.equal(gp.reason,undefined);
+ metrics.runic.gift={output:nativeOffense(gifted,artisan,runicTarget,{runicUse:gp}).potentialDamage,charge:gp.charge,wear:gp.wear};
+ execute(artisan,'faith-runic-cast','attempt');
+ assert.equal(s.runicArtifacts[rune].charge,core.charge-rp.charge);
+ assert.equal(s.runicArtifacts[rune].integrity,core.integrity-rp.wear);
+ assert.equal(s.runic[artisan].order,9);
+ // The next round is autonomous: no prescribed attack, target or success.
+ for(const id of [god,artisan,sacred,cv]){
+  if(!s.actors[id].living.health.hp)continue;
+  s.actors[id].agency.goals=[];
+  s=turn(s,id,'faith-collective-'+id);
+ }
+ assert.deepEqual(s.divinities,old.divinities);
+ ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,receipts}));
 });
