@@ -198,7 +198,20 @@ export function registerTransmutation(s,inputs){
  dest[a]={law:p.law,proofs:[],open:[],study:{},gcu:0,metabolic:0,strain:0,assessed:false};}
  if(own(inputs,'genesisSites')){const d=s.genesisSites??={};for(const [k,x] of Object.entries(inputs.genesisSites)){if(!id(k)||own(d,k)||own(x,'growth')||own(x,'nursery'))throw Error('invalid Genesis site registration');d[k]=structuredClone(x);}}
 }
+// A first biological proof must regulate the existing living matrix.
+export function genesisBreakthroughDifficulty(l,m,dc){
+ if(!(l.studyRequirements?.vital>=57600)||!dc)return dc;
+ const r=rank(m),floor=r<3?9:r<6?12:r<10?15:r<13?18:21;
+ return Math.max(dc,floor)+Math.min(4,Math.floor(4*m.strain/l.strain));
+}
 export function prepareTransmutation(s,q,t){
+ const plan=prepareTransmutationBase(s,q,t),m=s.transmutation?.[q.actorId],l=s.transmutationLaws?.[m?.law];
+ if(plan&&!plan.reason&&m&&plan.proof&&plan.proof===proofs[rank(m)]&&plan.action.dc>0){
+  plan.action={...plan.action,dc:genesisBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareTransmutationBase(s,q,t){
  const a=q.actorId,actor=s.actors[a],m=s.transmutation?.[a],p=t.transmutation??t.transmutationUse,l=m&&s.transmutationLaws[m.law],bad={reason:'genesis-capability'};
  if(!p)return null;if(consentKinds.includes(p.kind))return prepareGenesisConsent(s,q,t);if(!l||p.law!==m.law||!live(s,a)||actor.location!==t.location)return bad;
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),k=p.kind??p.application,h=actor.living.health;
