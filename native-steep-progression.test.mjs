@@ -1269,6 +1269,39 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const recovered=action(state,'heart-resonate');assert.equal(recovered.covenant[cv].cru,gain1.gain);assert.deepEqual(recovered.covenantPacts,pacts);assert.deepEqual(recovered.covenant[cv].proofs,proofs);
   ctx.diagnostic(JSON.stringify({discipline:'Covenant',inheritance:trait,grade:5,congenitalRecovery:gain0.gain,evolvedRecovery:gain1.gain,congenitalRelief:relief0.relief,evolvedRelief:relief1.relief}));
  }
+ // The Sacred adept's own earned vessel evolution improves funded
+ // preparation, without altering the patron or any current authorization.
+ {
+  const x=structuredClone(s),trait='heart-of-the-living-reliquary',record=x.inheritanceCatalog[trait],dev=x.actors[sacred].living.development;
+  dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:trait,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});
+  const defs={
+   'reliquary-awaken':native('mysticism',ml,'awaken-mysticism-trait',{subject:trait}),
+   'reliquary-evolve':native('mysticism',ml,'evolve-mysticism-trait',{subject:trait,stage:1}),
+   'reliquary-prepare':native('mysticism',ml,'prepare-rite',{site,amount:2})
+  };
+  validate(x);
+  const reg=resolve(x,{requestId:'register-reliquary-evolution',campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,intent:'gm-register',inputs:{targets:defs}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let state=reg.state;
+  const action=(initial,targetId)=>{
+   initial.actors[sacred].agency.goals=[{id:targetId,targetId,intent:'cultivate-mysticism',motive:'growth',priority:100,repeat:false,done:false}];
+   const q={requestId:'paid-'+targetId,campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,actorId:sacred,intent:'npc-turn',targetId:sacred};
+   const out=resolve(initial,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.npcAction.targetId,targetId);assert.deepEqual(resolve(out.state,q,'world').result,out.result);validate(out.state);return out.state;
+  };
+  state=action(state,'reliquary-awaken');
+  const pre=structuredClone(state),proofs=[...state.mysticism[sacred].proofs],requests=structuredClone(state.mysticismRequests),blessings=structuredClone(state.mysticismBlessings);
+  const evolution=prepareMysticism(state,{actorId:sacred},state.targets['reliquary-evolve']);assert.equal(evolution.reason,undefined);
+  state=action(state,'reliquary-evolve');
+  assert.equal(pre.mysticism[sacred].charge-state.mysticism[sacred].charge,evolution.charge);
+  assert.equal(state.mysticism[sacred].evolutions[trait],1);assert.deepEqual(state.mysticism[sacred].proofs,proofs);
+  for(const z of [pre,state])z.mysticism[sacred].charge=0;
+  const q={actorId:sacred},old=prepareMysticism(pre,q,pre.targets['reliquary-prepare']),next=prepareMysticism(state,q,state.targets['reliquary-prepare']);
+  assert.equal(old.reason,undefined);assert.equal(next.reason,undefined);assert.ok(next.gain>=old.gain*1.5);
+  assert.equal(next.action.cost,old.action.cost);assert.equal(next.action.seconds,old.action.seconds);
+  const restored=action(state,'reliquary-prepare');
+  assert.equal(restored.mysticism[sacred].charge,next.gain);assert.deepEqual(restored.mysticism[sacred].proofs,proofs);
+  assert.deepEqual(restored.mysticismRequests,requests);assert.deepEqual(restored.mysticismBlessings,blessings);assert.deepEqual(restored.divinities,state.divinities);
+  ctx.diagnostic(JSON.stringify({discipline:'Mysticism',inheritance:trait,consecration:6,congenitalRecovery:old.gain,evolvedRecovery:next.gain,mana:next.action.cost,seconds:next.action.seconds}));
+ }
  const receipts=[];
  const turn=(state,id,requestId,goal)=>{
   // The preparatory actions are explicit independent NPC objectives.

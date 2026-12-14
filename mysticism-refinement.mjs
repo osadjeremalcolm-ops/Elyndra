@@ -15,7 +15,15 @@ export function mysticismAscension(s,l,m){return mysticismBodyScale(s,l,m)!==nul
 export function withMysticismRefinement(l){if(l.maxConsecration!==18||!l.identity||own(l,'refinementLaw'))throw Error('Mysticism refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validMysticismRefinement(l){return !own(l,'refinementLaw')||l.maxConsecration===18&&!!l.identity&&!!l.refinementLaw&&typeof l.refinementLaw==='object'&&!Array.isArray(l.refinementLaw)&&Object.keys(l.refinementLaw).length===1&&l.refinementLaw.version===1;}
 export function sacredCapacity(s,a,l,m,base){return rank(m)<2?0:l.refinementLaw?Math.floor(base*sacredBand(rank(m))*profile(s,a,'vessel')[0]/100)*mysticismAscension(s,l,m):base;}
-export function ritePreparation(s,a,l,m,base,capacity){if(!l.refinementLaw)return base;const n=Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*Math.floor(Math.sqrt(mysticismAscension(s,l,m)))*profile(s,a,'liturgy')[0]/100);return rank(m)>=9?Math.min(n,Math.max(1,Math.floor(capacity/6))):n;}
+export function ritePreparation(s,a,l,m,base,capacity){
+ if(!l.refinementLaw)return base;
+ const n=Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*Math.floor(Math.sqrt(mysticismAscension(s,l,m)))*profile(s,a,'liturgy')[0]/100);
+ // A formed, evolved congenital reliquary conducts more personal charge
+ // per paid rite. This never amplifies liturgy study, blessings or grants.
+ const evolution=rank(m)>=2&&l.liturgyRequirements?.[0]>=3600&&innateMystic(s,a,l,'heart-of-the-living-reliquary','vessel')?(m.evolutions?.['heart-of-the-living-reliquary']??0):0;
+ const prepared=Math.floor(n*(2+evolution)/2);
+ return rank(m)>=9?Math.min(prepared,Math.max(1,Math.floor(capacity/6))):prepared;
+}
 // Each finite grant has exactly one owner and one counter. A higher rank raises
 // the ceiling for subsequent approved grants, never replenishes an active grant.
 // A newly approved mature domain supports more sustained contacts. Existing
