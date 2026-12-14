@@ -147,7 +147,8 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   // Challenging work earns more learning than familiar exercises; even
   // routine practice has diminishing but positive returns. A longer real
   // lesson and a genuinely new method improve learning, not task rewards.
-  const base=aptitude*10*duration;
+  const challengeDepth=steep&&challenge>=next?Math.max(1,Math.floor((next/20)**2)):1;
+  const base=aptitude*10*duration*challengeDepth;
   let earned=challenge>before?base:Math.max(1,Math.floor(base*challenge*challenge/(4*before*before)));
   if(!failed&&outcome.instructed)earned+=Math.floor(earned/4);
   if(novel)earned+=Math.floor(earned/4);

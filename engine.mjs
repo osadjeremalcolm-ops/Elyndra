@@ -1313,7 +1313,7 @@ function originalTechniquePlan(s,a,x){
  const conceptual=['concept','fusion','application'].includes(x.manifestation),personal=['blade','body'].includes(x.manifestation)||conceptual;
  if(!l?.depth||!m.awake||(!m.depth&&!personal)||personal&&(!s.embodiedAscension||!l.refinementLaw||!m.mc01))return null;
  const independent=Object.hasOwn(x,'pathways'),routed=conceptual?[]:independent?x.pathways:x.additionalPathways;
- if(routed.some(k=>!m.open.includes(k)||!Object.hasOwn(l.depth.refinement,k)||m.depth.refined[k]!==l.depth.refinement[k]))return null;
+ if(routed.some(k=>!m.open.includes(k)||!Object.hasOwn(l.depth.refinement,k)||(m.depth.refined[k]??0)<l.depth.refinement[k]))return null;
  let technique,pathways;
  if(conceptual){
   if(source?.personalBlade!==a||source.bladeConcept||m.depth?.techniques[x.template]?.bladeDevelopment!=='mature'||!Object.values(s.history).some(({result:r})=>r.techniqueUse?.technique===x.template&&r.techniqueUse.personalManifestation?.stage==='Mature'&&r.techniqueUse.personalManifestation.application==='intent'&&r.combat?.hit===true))return null;
@@ -4001,7 +4001,7 @@ function applyNpcDevelopment(before,s,plans,world){
     const v=m.depth.techniques[k]??={practice:method.benchmark,proven:true};
     v.practice=method.benchmark;v.proven=true;
     const requested=['Emerging','Stabilised','Developed','Mature'].indexOf(entry.stage),existing=v.bladeDevelopment==='mature'?3:v.bladeDevelopment==='developed'?2:v.bladeRefined?1:0;
-    if(requested<existing||requested>=1&&!Object.entries(m.depth.refined).some(([key,n])=>n===l.depth.refinement[key])||requested>=2&&!m.mc01.embodiment?.includes('external')||requested>=3&&!m.mc01.embodiment?.includes('intent'))throw Error('invalid retrospective manifestation maturity');
+    if(requested<existing||requested>=1&&!Object.entries(m.depth.refined).some(([key,n])=>n>=l.depth.refinement[key])||requested>=2&&!m.mc01.embodiment?.includes('external')||requested>=3&&!m.mc01.embodiment?.includes('intent'))throw Error('invalid retrospective manifestation maturity');
     if(requested>=1)v.bladeRefined=true;
     if(requested>=2)v.bladeDevelopment=requested===3?'mature':'developed';
     manifestations.push({id:k,stage:entry.stage});
@@ -4362,7 +4362,7 @@ function npcOriginalMartial(s,a){
   if(!m.depth.techniques[id].proven)continue;
   const source=s.martialTechniques[id];
   for(const k of Object.keys(m.depth.refined).sort()){
-   if(source.pathways.includes(k)||m.depth.refined[k]!==l.depth.refinement[k])continue;
+   if(source.pathways.includes(k)||(m.depth.refined[k]??0)<l.depth.refinement[k])continue;
    for(const application of source.applications){
     const design={name:('Personal '+source.name+' '+k).slice(0,80),template:id,application,additionalPathways:[k]};
     const x=originalTechniquePlan(s,a,design);

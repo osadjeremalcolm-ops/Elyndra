@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {historicalSoul,prepareSoul} from './soul.mjs';
+import {historicalSoul,prepareSoul,soulStudyThroughput} from './soul.mjs';
+import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
+import {prepareMartial} from './martial.mjs';
+import {arcaneStudyThroughput} from './arcane.mjs';
+import {runicStudyThroughput} from './runic-refinement.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
 
@@ -15,6 +19,14 @@ test('new authored worlds persist distinct steep curves in all nine native laws 
  assert.deepEqual(m.mc01.foundationRefinementMinima,[56,64]);
  const values=Object.entries(m.depth.refinement).filter(([k])=>k.startsWith('meridian-')).map(([,v])=>v).sort((a,b)=>a-b);
  assert.ok(values.slice(0,192).reduce((n,x)=>n+x,0)>30000000);
+ const counts=[4,20,48,...m.mc01.foundationRefinementMinima,...m.mc01.refinementMinima];
+ let previous=0,increment=0;
+ for(const [i,n] of counts.entries()){
+  const required=meridians.map(k=>meridianRefinementBenchmark(m,k,i+7)).sort((a,b)=>a-b).slice(0,n).reduce((s,x)=>s+x,0),delta=required-previous;
+  assert.ok(delta>=increment*1.30,'later marginal refinement must grow at least 30%');
+  previous=required;increment=delta;
+ }
+ assert.ok(previous>438000000);
  assert.equal(s.martialTechniques['mc-soul'].benchmark,281250);
  assert.equal(a.masteryGrowth,1.75);assert.equal(r.masteryGrowth,1.82);
  assert.equal(soul.refinementRequirements.length,11);assert.ok(soul.refinementRequirements.at(-1)>1000000000);
@@ -52,7 +64,37 @@ test('Soul refinement continues beyond Stage VIII with the existing paid study a
  s.actors.a.attribute=100;s.souls.a=historicalSoul(s,'a',{stage:8,su:20});
  const m=s.souls.a,l=s.soulLaws[m.law];assert.equal(m.refinement,l.refinement);assert.ok(soulStudyRequired(l,m,'refinement')>l.refinement);validate(s);
  const study=s.targets['elaris-soul-study-refinement'],plan=prepareSoul(s,{actorId:'a'},study);
- assert.ok(plan.gain>0);assert.equal(plan.sustainedRemaining,l.refinementRequirements[1]-l.refinement);
+ assert.ok(plan.gain>0);assert.equal(soulStudyThroughput(s,l,m,'refinement'),8);assert.equal(soulStudyThroughput(s,{...l,refinementRequirements:undefined},m,'refinement'),1);assert.equal(plan.sustainedRemaining,l.refinementRequirements[1]-l.refinement);
  const q={requestId:'new-refinement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-soul',targetId:'elaris-soul-study-refinement'},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.ok(o.state.souls.a.refinement>l.refinement);validate(o.state);
+});
+
+test('deepening an existing meridian remains a paid action and the next layer cannot be bypassed',()=>{
+ let s=createStartingWorld({campaignId:'steep-layered',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'}});
+ s.actors.a.attribute=100;
+ const old=s.martial.a,l=s.martialLaws[old.law];s.martial.a={...old,...historicalMC01(s,'a',{realm:9,vital:100})};
+ const m=s.martial.a,t=s.targets['mc-chamber-lower'];
+ assert.equal(prepareMartial(s,{actorId:'a'},t).reason,'martial-capability');
+ assert.deepEqual(view(s,'a','player').martial.nextRefinement,{required:56,current:0,depthPercent:139});
+ const ks=m.open.filter(k=>meridians.includes(k)).slice(0,56),k=ks.at(-1);
+ for(const key of ks.slice(0,-1))m.depth.refined[key]=meridianPracticeCap(l,m,key);
+ m.depth.refined[k]=meridianPracticeCap(l,m,k)-1;validate(s);
+ const q={requestId:'last-depth',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId:'mc-refine-'+k},o=resolve(s,q,'player');
+ assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.equal(o.state.martial.a.depth.refined[k],meridianPracticeCap(l,m,k));assert.equal(o.state.martial.a.vital,m.vital-3);
+ assert.equal(view(o.state,'a','player').martial.realm.number,9);
+ assert.equal(prepareMartial(o.state,{actorId:'a'},t).reason,undefined);validate(o.state);
+ assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+});
+test('advanced throughput retains native differences and challenging work does not bypass mastery',()=>{
+ const state={embodiedAscension:true,runic:{a:{order:12}}},arcane={masteryGrowth:1.75,refinementLaw:{version:1}},runic={masteryGrowth:1.82};
+ assert.equal(arcaneStudyThroughput(state,arcane,{circle:0,open:['core']}),1);
+ assert.ok(arcaneStudyThroughput(state,arcane,{circle:12,open:['core']})>1);
+ assert.equal(arcaneStudyThroughput(state,{}, {circle:12,open:['core']}),1);
+ assert.equal(runicStudyThroughput(state,'a',runic),5);assert.equal(runicStudyThroughput(state,'a',{}),1);
+ const d={skills:['forging'],qualifications:[],levels:[{cp:0,title:'Smith'}]},a={living:ordinaryHuman('Smith')};
+ const c=()=>({skills:['forging'],qualifications:[],cp:0,reputation:0,mastery:{forging:80}}),x=c(),y=c(),s={economy:{masteryCurve:2}};
+ const advanced=advanceMastery(x,['forging'],90,a,d,s,{seconds:3600,success:true}).forging;
+ const routine=advanceMastery(y,['forging'],20,a,d,s,{seconds:3600,success:true}).forging;
+ assert.ok(advanced.experience.earned>routine.experience.earned*10);
+ assert.equal(advanced.after,80);assert.equal(routine.after,80);
 });

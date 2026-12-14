@@ -1,4 +1,4 @@
-import {martialAscensionMultiplier} from './martial-mc01.mjs';
+import {martialAscensionMultiplier,meridianPracticeCap} from './martial-mc01.mjs';
 import {scopeContains,scopeLeaves,terrainCondition,worldAnnihilated} from './world-scope.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {appliedTechniqueBenefit} from './martial-mastery.mjs';
@@ -88,7 +88,7 @@ export function bodyRoleWitness(s,a,k,stage,until){
 export function bodyEvolutionReady(s,a,form){
  if(!form?.evolves)return true;
  const t=s.martialTechniques?.[form.evolves],m=s.martial?.[a];
- return t?.personalBlade===a&&t.bodyForm?.focus==='guard'&&!t.bodyForm.evolves&&m?.depth?.techniques[form.evolves]?.proven&&Object.entries(m.depth.refined).some(([k,n])=>n===s.martialLaws[m.law].depth.refinement[k]);
+ return t?.personalBlade===a&&t.bodyForm?.focus==='guard'&&!t.bodyForm.evolves&&m?.depth?.techniques[form.evolves]?.proven&&Object.entries(m.depth.refined).some(([k,n])=>n>=s.martialLaws[m.law].depth.refinement[k]);
 }
 export function bladeExpression(m,k){return bladeExpressions(m).find(b=>b.technique===k);}
 export function bladeOccupied(s,a,b){return b.location===s.actors[a].location&&b.until>s.time&&(b.remaining>0||Object.values(s.actors).some(v=>v.location===b.location&&v.combatHold?.holder===a&&v.combatHold.phase==='bound'&&v.combatHold.until>s.time&&bladeApplicationParent(s,s.targets[v.combatHold.targetId]?.martialUse?.technique)===b.technique));}
@@ -119,9 +119,9 @@ export function validateTechniques(s){
 export function validateDepth(s,m){
  if(m.depth===undefined)return;const d=m.depth,l=s.martialLaws[m.law];
  if(!only(d,['refined','sea','techniques'])||!rec(d.refined)||typeof d.sea!=='boolean'||!rec(d.techniques)||!m.awake)throw Error('invalid martial depth');
- for(const [k,v] of Object.entries(d.refined))if(!m.open.includes(k)||!own(l.depth?.refinement,k)||!int(v,1,l.depth.refinement[k]))throw Error('invalid pathway refinement');
- if(d.sea&&(!l.depth||!l.depth.dantian.requires.every(k=>d.refined[k]===l.depth.refinement[k])))throw Error('invalid dantian state');
- for(const [k,v] of Object.entries(d.techniques)){const t=tech(s,k,m.law);if(!t||!eligible(m,t)||!embodimentStudyAllowed(l,m,k)||!apexStudyAllowed(l,m,k)||!only(v,['practice','proven','bladeRefined','bladeDevelopment','bladeWitness'])||own(v,'bladeWitness')&&(v.bladeWitness!==true||!v.proven||!bladeConceptEffects.includes(t.bladeConcept?.effect))||own(v,'bladeDevelopment')&&(!t.personalBlade||!v.bladeRefined||!['developed','mature'].includes(v.bladeDevelopment)||!m.mc01?.embodiment?.includes('external')||v.bladeDevelopment==='mature'&&!m.mc01.embodiment.includes('intent'))||own(v,'bladeRefined')&&(v.bladeRefined!==true||!t.personalBlade||!v.proven||!Object.entries(d.refined).some(([k,n])=>n===l.depth.refinement[k]))||!int(v.practice,1,t.benchmark)||typeof v.proven!=='boolean'||v.proven&&v.practice!==t.benchmark)throw Error('invalid technique mastery');}
+ for(const [k,v] of Object.entries(d.refined))if(!m.open.includes(k)||!own(l.depth?.refinement,k)||!int(v,1,meridianPracticeCap(l,m,k)))throw Error('invalid pathway refinement');
+ if(d.sea&&(!l.depth||!l.depth.dantian.requires.every(k=>(d.refined[k]??0)>=l.depth.refinement[k])))throw Error('invalid dantian state');
+ for(const [k,v] of Object.entries(d.techniques)){const t=tech(s,k,m.law);if(!t||!eligible(m,t)||!embodimentStudyAllowed(l,m,k)||!apexStudyAllowed(l,m,k)||!only(v,['practice','proven','bladeRefined','bladeDevelopment','bladeWitness'])||own(v,'bladeWitness')&&(v.bladeWitness!==true||!v.proven||!bladeConceptEffects.includes(t.bladeConcept?.effect))||own(v,'bladeDevelopment')&&(!t.personalBlade||!v.bladeRefined||!['developed','mature'].includes(v.bladeDevelopment)||!m.mc01?.embodiment?.includes('external')||v.bladeDevelopment==='mature'&&!m.mc01.embodiment.includes('intent'))||own(v,'bladeRefined')&&(v.bladeRefined!==true||!t.personalBlade||!v.proven||!Object.entries(d.refined).some(([k,n])=>n>=l.depth.refinement[k]))||!int(v.practice,1,t.benchmark)||typeof v.proven!=='boolean'||v.proven&&v.practice!==t.benchmark)throw Error('invalid technique mastery');}
 }
 export const seaReserve=(l,m)=>m.depth?.sea?l.depth.dantian.reserve:0;
 export function validateDepthTarget(s,p,l){
@@ -132,8 +132,8 @@ export function validateDepthTarget(s,p,l){
 export function prepareDepth(s,m,p,learning,a){
  const d=m.depth??empty(),l=s.martialLaws[m.law];let gain=0,transfer=null,sustainedRemaining=0;
  if(!m.awake)return {reason:'martial-capability'};
- if(p.kind==='refine-pathway'){if(!m.open.includes(p.subject))return {reason:'martial-capability'};sustainedRemaining=l.depth.refinement[p.subject]-(d.refined[p.subject]??0);gain=Math.min(sustainedRemaining,p.effort*learning);if(!gain)return {reason:'benchmark-ready'};}
- else if(p.kind==='form-dantian'){if(d.sea||!l.depth.dantian.requires.every(k=>d.refined[k]===l.depth.refinement[k]))return {reason:'martial-capability'};}
+ if(p.kind==='refine-pathway'){if(!m.open.includes(p.subject))return {reason:'martial-capability'};sustainedRemaining=meridianPracticeCap(l,m,p.subject)-(d.refined[p.subject]??0);gain=Math.min(sustainedRemaining,p.effort*learning);if(!gain)return {reason:'benchmark-ready'};}
+ else if(p.kind==='form-dantian'){if(d.sea||!l.depth.dantian.requires.every(k=>(d.refined[k]??0)>=l.depth.refinement[k]))return {reason:'martial-capability'};}
  else{const t=tech(s,p.subject,m.law),v=d.techniques[p.subject];if(t.personalBlade&&(t.personalBlade!==a||!bladeConceptReady(s,a,t))||!eligible(m,t)||!embodimentStudyAllowed(l,m,p.subject)||!apexStudyAllowed(l,m,p.subject)||t.knowledge&&!s.actors[a].knowledge.includes(t.knowledge))return {reason:'martial-capability'};
   if(p.kind==='study-technique'){transfer=weaponTransfer(s,a,p.subject,p.seconds);sustainedRemaining=t.benchmark-(v?.practice??0);gain=Math.min(sustainedRemaining,p.effort*learning+(transfer?.practice??0));if(!gain)return {reason:'benchmark-ready'};}
   if(p.kind==='prove-technique'&&(v?.practice!==t.benchmark||v.proven))return {reason:'martial-capability'};
