@@ -217,6 +217,36 @@ test('independent Soul cultivators fund and practise all three required competen
 });
 
 
+test('early independent Soul and Arcane breakthroughs require earned evidence and paid recovery',()=>{
+ const base=createStartingWorld({campaignId:'independent-early-breakthroughs',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const location='elaris-academy',soul='early-soul-student',arc='early-arcane-student',formula='early-circle-formula',fact='fact-early-circle-formula';
+ const actor=(id,knowledge=[])=>({controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge,living:ordinaryHuman(id),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+ const inputs={actors:{[soul]:actor(soul),[arc]:actor(arc,[fact])},entities:{[formula]:{kind:'manual',name:'Circle foundation formula',summary:'A two-component formula.',links:[]}},facts:{[fact]:{entityId:formula,text:'Flame and lance formula',kind:'fact',discovery:'narrative'}},arcaneSpells:{[formula]:{law:'foundation-arcane',name:'Circle foundation flame',components:['flame','lance'],seconds:10,manual:fact}},soulEnroll:{[soul]:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}},arcaneEnroll:{[arc]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}};
+ const reg=resolve(base,{requestId:'register-early-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let s=reg.state;
+ const al=s.arcaneLaws['foundation-arcane'],sl=s.soulLaws['foundation-soul'];
+ s.souls[soul]=historicalSoul(s,soul,{stage:1,su:0});const prepared=historicalSoul(s,soul,{stage:2});
+ s.souls[soul].open=prepared.open;s.souls[soul].perception=prepared.perception;
+ Object.assign(s.arcane[arc],historicalArcane(s,arc,{circle:0,learnedSpells:[formula],stability:al.stability}));
+ for(const group of ['channel','node','junction','affinity','formation'])s.arcane[arc].open.push(group+'-1');
+ validate(s);
+ const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ const player=structuredClone(s.souls.a);
+ for(const [id,key,recovery,transition] of [[soul,'soul','meditate','perceive'],[arc,'arcane','circulate','advance-circle']]){
+  const m=s[key==='soul'?'souls':'arcane'][id],evidence=structuredClone(m);
+  const first=turn(s,id,'fund-early-'+key),t=first.state.targets[first.result.npcAction.targetId];
+  assert.equal(t[key].kind,recovery);assert.equal(first.state.time-s.time,t[key].seconds);
+  if(key==='soul'){assert.ok(first.state.souls[id].su>=sl.stageCosts[1]);assert.deepEqual(first.state.souls[id].proofs,evidence.proofs);}
+  else{assert.ok(first.state.actors[id].mana>=al.circleCosts[1]);assert.equal(first.state.arcane[id].circle,0);}
+  const second=turn(first.state,id,'advance-early-'+key),next=second.state.targets[second.result.npcAction.targetId];
+  assert.equal(next[key].kind,transition);assert.equal(second.state.time-first.state.time,next[key].seconds);
+  if(key==='soul'){assert.equal(second.state.souls[id].proofs.length,2);assert.equal(second.state.souls[id].su,first.state.souls[id].su-sl.stageCosts[1]);assert.deepEqual(second.state.souls[id].open,evidence.open);assert.equal(second.state.souls[id].perception,evidence.perception);}
+  else{assert.equal(second.state.arcane[id].circle,1);assert.ok(second.state.actors[id].mana<first.state.actors[id].mana);assert.deepEqual(second.state.arcane[id].open,evidence.open);assert.deepEqual(second.state.arcane[id].spells,evidence.spells);}
+  assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);assert.deepEqual(second.state.souls.a,player);s=second.state;
+ }
+});
+
+
 test('independent spatial, Genesis and Covenant students recover and study remotely without inventing an external proof or pact',()=>{
  const base=createStartingWorld({campaignId:'independent-native-studies',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  const location='elaris-academy',peer='root-echo',peerFact=base.spirits[peer].fact;
