@@ -1258,7 +1258,21 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  for(const id of [god,artisan,sacred,cv]){
   if(!s.actors[id].living.health.hp)continue;
   s.actors[id].agency.goals=[];
-  s=turn(s,id,'faith-collective-'+id);
+  const q={requestId:'faith-collective-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const before=structuredClone(s),out=resolve(s,q,'world');
+  if(out.result.status==='rejected'){
+   // Spending a pact or exhausting an independent actor's options can
+   // legitimately leave no feasible goal. Do not invent a replacement action.
+   assert.equal(out.result.reason,'no-feasible-goal',JSON.stringify({actor:id,result:out.result}));
+   assert.deepEqual(out.state,before);
+   assert.equal(out.state.history[q.requestId],undefined);
+   receipts.push({actor:id,kind:'idle',reason:out.result.reason,elapsed:0});
+   continue;
+  }
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);
+  receipts.push({actor:id,target:out.result.npcAction?.targetId,kind:out.result.combat?.kind??'native',success:out.result.success,damage:out.result.combat?.damage,elapsed:out.state.time-s.time,hp:Object.fromEntries([cv,sacred,god,artisan].map(k=>[k,out.state.actors[k].living.health.hp])),...(out.result.runeUse?{runeUse:out.result.runeUse}:{})});
+  s=out.state;
  }
  assert.deepEqual(s.divinities,old.divinities);
  ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,receipts}));
