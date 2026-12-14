@@ -5148,11 +5148,17 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(key==='arcane'&&m.circle>=0&&!m.stability)unstable=true;
   }
   if(ready||!blocked&&!unstable)continue;
-  for(const [id,t] of candidates){
-   if(authored.has(id))continue;
+  // Use personal circulation first, preserving scarce finite rest
+  // opportunities for practitioners who cannot circulate their own mana.
+  const recovery=candidates.find(([id,t])=>{
+   if(authored.has(id))return false;
    const d=recoveryDefinition(s,actorId,t);
-   if(d?.system==='arcane'&&plainTraining(t,'arcane')&&(unstable?d.kind==='stabilize':d.resource==='mana')&&!plan(id,t,d.intent).reason){add('arcane',t,id,'growth',15);break;}
-   if(!unstable&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason){choices.push({id,source:'native-development',targetId:id,intent:'rest',motive:'growth',priority:15,repeat:false,done:false});break;}
+   return d?.system==='arcane'&&plainTraining(t,'arcane')&&(unstable?d.kind==='stabilize':d.resource==='mana')&&!plan(id,t,d.intent).reason;
+  });
+  if(recovery){add('arcane',recovery[1],recovery[0],'growth',15);continue;}
+  if(!unstable){
+   const rest=candidates.find(([id,t])=>!authored.has(id)&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason);
+   if(rest)choices.push({id:rest[0],source:'native-development',targetId:rest[0],intent:'rest',motive:'growth',priority:15,repeat:false,done:false});
   }
  }
  // Martial architecture advances only on earned native evidence and paid
