@@ -12,13 +12,11 @@ jobs:
   test:
     outputs:
       runtime_copy: ${{ steps.runtime_copy.outputs.requested }}
-    # Let running routine checks finish; GitHub may coalesce queued runs.
-    # Explicit native milestones are protected separately below.
+    # A newer PR revision supersedes an obsolete routine run. Manual/push
+    # checks and the separate explicitly requested native milestone stay protected.
     concurrency:
-      # Rotate the existing queue once so the blocked pre-guard run can finish
-      # independently. Subsequent routine checks still serialise/coalesce.
       group: engine-routine-v2-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: false
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:

@@ -203,3 +203,16 @@ test('Origin Resonance Vessel replenishes actual spatial resonance faster withou
  assert.deepEqual(after.dimensional[a].open,before.open);assert.equal(after.time-x.time,gifted.action.seconds);
  validate(after);
 });
+
+test('Eternal Harmonic Heart replenishes its own resonance and does not grant another spirit permission',()=>{
+ const s=step(make('covenant','elaris'),'cultivate-covenant','root-perceive'),a='a',q={actorId:a},x=structuredClone(s);
+ gift(x,a,'eternal-harmonic-heart');
+ for(const z of [s,x])z.covenant[a].cru=0;
+ const target=s.targets['root-resonate'],plain=prepareCovenant(s,q,target),gifted=prepareCovenant(x,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(gifted.reason,undefined);
+ assert.ok(gifted.gain>plain.gain);assert.deepEqual(gifted.action,plain.action);
+ const after=step(x,'cultivate-covenant','root-resonate');
+ assert.equal(after.covenant[a].cru,gifted.gain);
+ assert.deepEqual(after.covenant[a].proofs,x.covenant[a].proofs);
+ assert.deepEqual(after.covenantPacts,x.covenantPacts);validate(after);
+});

@@ -1232,6 +1232,43 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ // An independently attained Grade V practitioner earns the first
+ // congenital heart evolution through the real native action. Compare
+ // funded recovery at the same grade and field before/after the evolution,
+ // on a separate branch of the disposable combat fixture.
+ {
+  const x=structuredClone(s),trait='eternal-harmonic-heart',record=x.inheritanceCatalog[trait],dev=x.actors[cv].living.development,law=x.covenant[cv].law;
+  dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:trait,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});
+  const defs={
+   'heart-awaken':{location,progress:0,covenant:{law,kind:'awaken-covenant-trait',subject:trait,seconds:30,dc:1}},
+   'heart-evolve':{location,progress:0,covenant:{law,kind:'evolve-covenant-trait',subject:trait,stage:1,seconds:30,dc:1}},
+   'heart-resonate':{location,progress:0,covenant:{law,kind:'resonate',amount:2,seconds:30,dc:1}},
+   'heart-regulate':{location,progress:0,covenant:{law,kind:'regulate',amount:2,seconds:30,dc:1}}
+  };
+  validate(x);
+  const reg=resolve(x,{requestId:'register-heart-evolution',campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,intent:'gm-register',inputs:{targets:defs}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let state=reg.state;
+  const action=(initial,targetId)=>{
+   initial.actors[cv].agency.goals=[{id:targetId,targetId,intent:'cultivate-covenant',motive:'growth',priority:100,repeat:false,done:false}];
+   const q={requestId:'paid-'+targetId,campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,actorId:cv,intent:'npc-turn',targetId:cv};
+   const out=resolve(initial,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.npcAction.targetId,targetId);assert.deepEqual(resolve(out.state,q,'world').result,out.result);validate(out.state);return out.state;
+  };
+  state=action(state,'heart-awaken');
+  const pre=structuredClone(state),proofs=[...state.covenant[cv].proofs],pacts=structuredClone(state.covenantPacts);
+  const evolution=prepareCovenant(state,{actorId:cv},state.targets['heart-evolve']);assert.equal(evolution.reason,undefined);
+  state=action(state,'heart-evolve');
+  assert.equal(pre.covenant[cv].cru-state.covenant[cv].cru,evolution.cru);
+  assert.deepEqual(state.covenant[cv].proofs,proofs);assert.deepEqual(state.covenantPacts,pacts);
+  assert.deepEqual(state.covenant[cv].evolutions[trait],['harmony']);
+  // Both comparisons have ample unfilled reserve and actual strain.
+  for(const z of [pre,state]){z.covenant[cv].cru=0;z.covenant[cv].strain=Math.floor(z.covenantLaws[law].maxStrain/2);}
+  const gain0=prepareCovenant(pre,{actorId:cv},pre.targets['heart-resonate']),gain1=prepareCovenant(state,{actorId:cv},state.targets['heart-resonate']);
+  assert.equal(gain0.reason,undefined);assert.equal(gain1.reason,undefined);assert.ok(gain1.gain>gain0.gain);assert.equal(gain0.action.cost,gain1.action.cost);assert.equal(gain0.action.seconds,gain1.action.seconds);
+  const relief0=prepareCovenant(pre,{actorId:cv},pre.targets['heart-regulate']),relief1=prepareCovenant(state,{actorId:cv},state.targets['heart-regulate']);
+  assert.equal(relief0.reason,undefined);assert.equal(relief1.reason,undefined);assert.ok(relief1.relief>=relief0.relief);assert.equal(relief0.action.cost,relief1.action.cost);
+  const recovered=action(state,'heart-resonate');assert.equal(recovered.covenant[cv].cru,gain1.gain);assert.deepEqual(recovered.covenantPacts,pacts);assert.deepEqual(recovered.covenant[cv].proofs,proofs);
+  ctx.diagnostic(JSON.stringify({discipline:'Covenant',inheritance:trait,grade:5,congenitalRecovery:gain0.gain,evolvedRecovery:gain1.gain,congenitalRelief:relief0.relief,evolvedRelief:relief1.relief}));
+ }
  const receipts=[];
  const turn=(state,id,requestId,goal)=>{
   // The preparatory actions are explicit independent NPC objectives.
