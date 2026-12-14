@@ -130,7 +130,13 @@ export function runicBreakthroughDifficulty(l,p){
  if(!l.masteryGrowth||p.kind!=='advance-order')return p.dc;
  return Math.max(p.dc,8+Math.floor((p.subject-1)*12/15));
 }
-export function prepareRunic(s,q,t){const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
+export function prepareRunic(s,q,t){
+ const l=s.runicLaws[t.runic.law],p=t.runic;
+ // The ordinary implicit effort unit also requires its working interval.
+ // Explicit four-effort workshop sessions retain their existing 120 seconds.
+ const duration=l.masteryGrowth&&['study-glyph','practice-pattern'].includes(p.kind)?Math.max(p.seconds,30*(p.effort??1)):p.seconds;
+ if(duration!==p.seconds)t={...t,runic:{...p,seconds:duration}};
+ const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
  if(k==='advance-order')result.action.dc=runicBreakthroughDifficulty(l,{...t.runic,dc:result.action.dc});
  if(['charge-core','repair-artifact'].includes(k))result.action.seconds=unifiedMaintenanceSeconds(s,a,t,l,result.action.seconds);
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
