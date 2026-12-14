@@ -291,3 +291,45 @@ test('a free spirit can accept paid closed-guild employment and build its own fi
  }
  assert.equal(s.targets.sellCloth.goods.uses,0,JSON.stringify(seen));assert.equal(s.goods.stocks.lion.cloth,1);assert.equal(s.goods.stocks.market.cloth,2);assert.equal(s.goods.stocks.market.fiber,undefined);assert.equal(s.economy.balances.lion,10);assert.equal(s.economy.balances.market,16);assert.deepEqual(s.covenant.lion,nativeBefore);assert.equal(Object.keys(s.covenantPacts??{}).length,0);assert.equal(turn(s,'lion','finished').result.status,'rejected');validate(s);
 });
+
+test('independent qualified spirit fulfils an enrolled civil commission through actual route clearance',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.work={name:'Gale clearance',cru:2,strain:1,seconds:8};let s=fixture([],individual);
+ s.economy={currencyUnit:'copper',balances:{a:0,lion:0},professions:{engineering:{skills:['clearance'],qualifications:['roadkeeper'],levels:[{cp:0,title:'Engineer'}]}}};
+ const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
+ const founder=name=>({...structuredClone(s.actors.lion),living:ordinaryHuman(name),knowledge:['fact-commission','fact-guild'],agency:{...structuredClone(s.actors.lion.agency),politicalStrategy:true}});
+ const entity=(kind,name)=>({kind,name,summary:'Local '+name,links:[]});
+ const institution=(a,objective)=>({entryRole:'member',open:true,roles:{member:{title:'Member',rank:0,permissions:[]},leader:{title:'Master',rank:2,permissions:['appoint','treasury']}},members:{[a]:{role:'leader'}},objectives:objective?{clearance:{description:'Clear the road',required:1,progress:0}}:{}});
+ const notice=(entityId,text)=>({entityId,text,kind:'fact',discovery:'narrative'});
+ const reg=register({actors:{issuer:founder('Issuer'),keeper:founder('Keeper')},entities:{yard:entity('site','Yard'),archive:entity('site','Archive'),guild:entity('guild','Roadkeepers'),council:entity('guild','Crossing Council')},accounts:['issuer','keeper','guild','council'],stocks:{guild:{}},facts:{'fact-road':notice('archive','A fallen branch blocks the road.'),'fact-commission':notice('council','Commissioned clearance of the road.'),'fact-guild':notice('guild','Roadkeeper membership.')},organisations:{guild:{...institution('keeper',true),entryFact:'fact-guild'},council:institution('issuer',false)},targets:{join:{location:'yard',progress:0,organisation:{id:'guild',kind:'join',seconds:3,cost:0,uses:1}}}},'commission-foundation');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ s.economy.balances.council=30;s.organisations.guild.livelihood={coinReserve:0,stock:{},opportunities:{}};
+ s.actors.lion.knowledge.push('fact-road','fact-commission','fact-guild');s.actors.a.knowledge.push('fact-road');
+ const credential={profession:'engineering',qualification:'roadkeeper',skill:'clearance',challenge:30},affiliation={id:'guild',roles:['member'],objective:'clearance',progress:1,standing:3};
+ const work=spiritWorkTarget(s,'lion','form-storm','yard','road','fact-road',credential,affiliation);
+ assert.ok(work);assert.equal(spiritWorkTarget(s,'lion','form-storm','yard','road','fact-road',undefined,affiliation),undefined);
+ const road={location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'clear-road'}};
+ const open={location:'yard',progress:0,political:{org:'council',kind:'open-institutional-contract',contract:'road-commission',type:'commission',title:'Clear the blocked road',reward:12,opensAt:s.time,closesAt:s.time+1000,knowledge:'fact-commission',entries:{guild:{objective:'clearance'}},cost:0,seconds:3,uses:1}};
+ const targets=register({targets:{road,'clear-road':work,open}},'commission-targets');assert.equal(targets.result.status,'committed',JSON.stringify(targets.result));s=targets.state;
+ const turn=(state,a,id)=>resolveCurrent(state,{...request(state,a,id,a),intent:'npc-turn'},'world');
+ const goal=(state,a,intent,targetId)=>{state.actors[a].agency.goals=[{id:'chosen',targetId,intent,motive:'duty',priority:100,repeat:false,done:false}];};
+ const step=(a,intent,target,id)=>{goal(s,a,intent,target);const r=turn(s,a,id);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,target);s=r.state;validate(s);return r.result;};
+ for(const k of ['perceive','resonate','proof','evolve']){const r=resolveCurrent(s,request(s,k),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
+ assert.equal(prepareCovenant(s,{actorId:'lion',intent:'attempt'},s.targets['clear-road']).reason,'professional-capability');
+ s.actors.lion.career={engineering:{cp:4,skills:['clearance'],qualifications:['roadkeeper'],reputation:0}};
+ goal(s,'lion','attempt','clear-road');assert.equal(turn(s,'lion','nonmember').result.status,'rejected');
+ step('lion','join','join','join-commission-guild');
+ goal(s,'lion','attempt','clear-road');assert.equal(turn(s,'lion','before-contract').result.status,'rejected');
+ s.actors.lion.agency.goals=[];
+ step('issuer','open-institutional-contract','open','publish-commission');assert.equal(s.economy.balances.council,18);assert.equal(s.politics.contracts['road-commission'].escrow,12);
+ goal(s,'lion','attempt','clear-road');assert.equal(turn(s,'lion','not-enrolled').result.status,'rejected');s.actors.lion.agency.goals=[];
+ const control=kind=>Object.keys(s.targets).find(k=>s.targets[k].political?.contract==='road-commission'&&s.targets[k].political.kind===kind);
+ step('keeper','enter-institutional-contract',control('enter-institutional-contract'),'enroll-commission');
+ const blocked=structuredClone(s);blocked.actors.lion.knowledge=blocked.actors.lion.knowledge.filter(k=>k!=='fact-commission');assert.equal(turn(blocked,'lion','unknown-commission').result.status,'rejected');
+ const unqualified=structuredClone(s);delete unqualified.actors.lion.career;assert.equal(turn(unqualified,'lion','unqualified').result.status,'rejected');
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'lion','unfunded-resonance').result.status,'rejected');
+ const late=structuredClone(s);late.time=late.politics.contracts['road-commission'].closesAt-4;assert.equal(turn(late,'lion','late-service').result.status,'rejected');
+ const q={...request(s,'lion','commission-clearance'),intent:'npc-turn'},before=s.covenant.lion.cru,out=resolveCurrent(s,q,'world');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'clear-road');assert.equal(out.result.success,true);assert.equal(out.result.covenant.cruDelta,-2);assert.equal(out.result.covenant.professionalService.profession,'engineering');assert.ok(out.result.covenant.professionalService.mastery.clearance.experience.earned>0);assert.equal(out.result.affiliation.complete,true);assert.equal(out.result.institutionalContract.kind,'finish');assert.deepEqual(resolveCurrent(out.state,q,'world').result,out.result);s=out.state;assert.equal(s.covenant.lion.cru,before-2);assert.equal(s.organisations.guild.members.lion.standing,3);assert.equal(s.actors.lion.career.engineering.cp,4);assert.equal(s.economy.balances.guild,0);assert.equal(s.actors.a.location,'yard');assert.equal(s.actors.lion.location,'yard');validate(s);
+ const claim=control('claim-institutional-contract');step('keeper','claim-institutional-contract',claim,'claim-commission');assert.equal(s.economy.balances.guild,12);assert.equal(s.economy.balances.lion,0);assert.equal(s.economy.balances.council,18);assert.equal(s.politics.contracts['road-commission'].escrow,0);
+ const move=resolveCurrent(s,{...request(s,'road','use-cleared-route','a'),intent:'move'},'player');assert.equal(move.result.status,'committed',JSON.stringify(move.result));assert.equal(move.state.actors.a.location,'archive');assert.equal(move.state.actors.lion.location,'yard');assert.equal(Object.keys(move.state.covenantPacts??{}).length,0);validate(move.state);
+});

@@ -47,6 +47,13 @@ export function contractedBattlefieldService(s,a,t,seconds){
  if(!f?.objective||!m||!f.roles.includes(s.organisations[f.id].members[a].role)||!live(s,a))return false;
  return Object.values(s.politics?.contracts??{}).some(c=>c.type==='commission'&&c.issuer===t.combat?.org&&c.entries[f.id]?.objective===f.objective&&activeEntry(s,c,f.id)&&seconds<=c.closesAt-s.time&&s.actors[a].knowledge.includes(c.knowledge)&&proof(s,c,f.id));
 }
+// Affiliated route clearance assigned to a contract objective is a finite
+// commissioned service, not a way to complete an objective before entry.
+function contractedSpiritWork(s,a,t,seconds){
+ const f=t?.affiliation,m=f&&role(s,f.id,a);
+ if(t?.covenantUse?.mode!=='spirit-work'||!t.covenantUse.professional||!f?.objective||!m||!f.roles.includes(s.organisations[f.id].members[a].role)||t.context.actorId!==a||!live(s,a))return false;
+ return Object.values(s.politics?.contracts??{}).some(c=>c.type==='commission'&&c.entries[f.id]?.objective===f.objective&&activeEntry(s,c,f.id)&&seconds<=c.closesAt-s.time&&s.actors[a].knowledge.includes(c.knowledge)&&proof(s,c,f.id));
+}
 function proof(s,c,org){const x=c.entries[org];return !x.recognition||recognised(s,x.recognition,org,c.issuer);}
 export function validateInstitutionalContracts(s,d){
  if(d.contracts===undefined)return;
@@ -108,6 +115,7 @@ export function applyContract(s,q,p){
 // work remains available after expiry or another entrant's victory.
 export function contractContributionAllowed(s,f,seconds,actorId,targetId){
  if(!f?.objective)return true;
+ const t=s.targets[targetId];if(t?.covenantUse?.mode==='spirit-work')return contractedSpiritWork(s,actorId,t,seconds);
  for(const c of Object.values(s.politics?.contracts??{})){
   if(c.entries[f.id]?.objective!==f.objective)continue;
   if(c.type==='clandestine'){
@@ -158,7 +166,7 @@ export function institutionalContractGoals(s,a){
     continue;
    }
    if(!n.politicalStrategy&&!s.organisations[org].livelihood&&!n.militaryStrategy)continue;
-   for(const [targetId,t] of Object.entries(s.targets))if(t.location===actor.location&&!t.secret&&!t.opportunity&&t.affiliation?.id===org&&t.affiliation.objective===x.objective&&(t.profession?.kind==='work'&&t.profession.uses&&(n.politicalStrategy||s.organisations[org].livelihood)||t.combat?.kind==='battlefield'&&t.context?.actorId===a&&t.context.uses&&n.militaryStrategy?.campaigns.includes(t.combat.campaign)&&contractedBattlefieldService(s,a,t,t.context.seconds)))out.push({id:targetId,targetId,intent:t.combat?'attempt':'work',source:'institutional-contract',motive:'duty',priority:68,repeat:true,done:false});
+   for(const [targetId,t] of Object.entries(s.targets))if(t.location===actor.location&&!t.secret&&!t.opportunity&&t.affiliation?.id===org&&t.affiliation.objective===x.objective&&(t.profession?.kind==='work'&&t.profession.uses&&(n.politicalStrategy||s.organisations[org].livelihood)||t.combat?.kind==='battlefield'&&t.context?.actorId===a&&t.context.uses&&n.militaryStrategy?.campaigns.includes(t.combat.campaign)&&contractedBattlefieldService(s,a,t,t.context.seconds)||t.context?.uses&&contractedSpiritWork(s,a,t,t.context.seconds)&&(n.politicalStrategy||s.organisations[org].livelihood)))out.push({id:targetId,targetId,intent:t.context?'attempt':'work',source:'institutional-contract',motive:'duty',priority:68,repeat:true,done:false});
   }
  }
  return out;
