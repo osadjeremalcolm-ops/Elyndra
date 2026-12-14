@@ -217,10 +217,12 @@ export function registerSoul(s,inputs){if(own(inputs,'soulLaws')){const ls=s.sou
 export function soulStudyThroughput(s,l,m,subject){
  if(!l.refinementRequirements||subject!=='refinement'||rank(m)<7)return 1;
  const flow=soulAscension(s,l,m);
- // Preserve the first two cumulative preparation stages exactly. The
- // attained higher soul's concurrent refinement accelerates the extreme
- // later workload, while marginal depth still rises at fixed aptitude.
- return Math.max(1,flow/7)*Math.sqrt(Math.max(1,flow/8));
+ // Preserve the first two cumulative preparation stages exactly. An
+ // advanced integrated soul can conduct more concurrent refinement,
+ // even without a rare constitution. Only the new steep curriculum
+ // receives the additional late efficiency; gifts remain independent.
+ const concurrent=Math.max(1,flow/8);
+ return Math.max(1,flow/7)*concurrent**(l.perception>=7200?0.75:0.5);
 }
 export function soulPreparationLearning(l,base,inherited){
  return l.perception>=3600?(base+inherited)*Math.max(1,Math.floor(Math.sqrt(base))):(base+inherited);

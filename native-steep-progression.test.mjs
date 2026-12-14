@@ -18,6 +18,7 @@ import {prepareCombat,reactionPressure} from './combat.mjs';
 import {embodiedCapability,embodiedVitality,intrinsicDurability} from './native-durability.mjs';
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {soulAscension} from './soul-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired} from './runic-refinement.mjs';
@@ -239,17 +240,24 @@ test('advanced throughput retains native differences and challenging work does n
 });
 
 
-test('each cumulative Soul transformation needs greater marginal refinement at fixed aptitude and effort',()=>{
+test('each cumulative Soul transformation needs greater marginal refinement at fixed aptitude and effort',ctx=>{
  const s=prepareStartingWorld({campaignId:'soul-marginal',foundation:'authored'}).state,l=s.soulLaws['foundation-soul'];
- for(const base of [1,4,24,128,1280]){
-  let previous=0,priorNeed=0;
+ for(const base of [1,4,24,64,144,128,640,1280]){
+  let previous=0,priorNeed=0,oldHours=0,newHours=0;const marginalHours=[];
   for(const [i,need] of l.refinementRequirements.entries()){
    const m={proofs:Array(7+i).fill('attained')},gain=Math.floor(base*soulStudyThroughput(s,l,m,'refinement'));
+   const before=Math.floor(base*soulStudyThroughput(s,{...l,perception:3600},m,'refinement'));
+   const flow=soulAscension(s,l,m);
+   assert.equal(before,Math.floor(base*Math.max(1,flow/7)*Math.sqrt(Math.max(1,flow/8))));
+   assert.ok(gain>=before);if(i<2)assert.equal(gain,before);
    const sessions=(need-priorNeed)/gain;
    assert.ok(sessions>previous,JSON.stringify({stage:8+i,base,gain,sessions,previous}));
    assert.ok(Number.isSafeInteger(gain)&&gain>=base);
+   const h=Math.ceil(sessions)/30;newHours+=h;oldHours+=Math.ceil((need-priorNeed)/before)/30;marginalHours.push(Math.round(h));
    previous=sessions;priorNeed=need;
   }
+  assert.ok(newHours<oldHours*0.8&&newHours>oldHours*0.45);
+  ctx.diagnostic(JSON.stringify({discipline:'Soul refinement',reference:'normalized gain per four-effort 120-second session',baseGain:base,oldHours:Math.round(oldHours),newHours:Math.round(newHours),marginalHours}));
  }
  const m={proofs:Array(12).fill('attained')};
  assert.equal(soulStudyThroughput(s,l,m,'resonance'),1);
@@ -717,6 +725,32 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  assert.equal(half.result.combat.offense.potentialDamage,weak.potentialDamage);
  assert.equal(full.state.time-s.time,5);assert.equal(half.state.time-damaged.time,5);
  assert.deepEqual(resolve(half.state,half.q,'player').result,half.result);
+ // Compare the same paid spiritual release against two lawful native
+ // defenders, using their actual body and channel-specific resistance.
+ const opponents=[];
+ for(const system of ['martial','soul']){
+  const skill=system==='martial'?'martial':'soul',law='foundation-'+skill;
+  const reg=resolve(s,{requestId:'enroll-spiritual-opponent-'+system,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{[skill+'Enroll']:{[enemy]:{law,talent:{group:skill,disciplines:[skill],profile:'B'}}}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const state=reg.state,prior=structuredClone(state);
+  if(system==='martial')Object.assign(state.martial[enemy],historicalMC01(state,enemy,{realm:13,vital:100}));
+  else Object.assign(state.souls[enemy],historicalSoul(state,enemy,{stage:8,su:0}));
+  growEmbodiedHealth(prior,state,enemy);growEndurance(prior,state,enemy);validate(state);
+  const defence=intrinsicDurability(state,enemy),hp=state.actors[enemy].living.health.hp;
+  const hit=act(state,'condition-strike','attempt');
+  assert.equal(hit.result.combat.offense.potentialDamage,full.result.combat.offense.potentialDamage);
+  assert.equal(hit.result.soulUse.suDelta,full.result.soulUse.suDelta);
+  assert.equal(hit.state.time-state.time,5);
+  assert.ok(hit.state.actors[enemy].living.health.hp<hp);
+  assert.deepEqual(resolve(hit.state,hit.q,'player').result,hit.result);
+  if(system==='martial')assert.equal(hit.state.martial[enemy].vital,state.martial[enemy].vital);
+  else assert.equal(hit.state.souls[enemy].su,state.souls[enemy].su);
+  validate(hit.state);
+  opponents.push({system,defence,hp,damage:hp-hit.state.actors[enemy].living.health.hp,output:hit.result.combat.offense.potentialDamage});
+ }
+ assert.equal(opponents[0].defence.spiritual,0);
+ assert.ok(opponents[1].defence.spiritual>0);
+ assert.ok(opponents[0].damage>opponents[1].damage);
+ ctx.diagnostic(JSON.stringify({crossSystem:'Soul projection against Martial and Soul bodies',opponents}));
  const lesson=damaged.targets['elaris-soul-stabilize'],recovery=prepareSoul(damaged,{actorId:'a'},lesson),definition=recoveryDefinition(damaged,'a',lesson);
  assert.equal(recovery.reason,undefined);assert.ok(recovery.gain>0);
  const urgency=recoveryUrgency(damaged,'a',definition,{soul:recovery});
