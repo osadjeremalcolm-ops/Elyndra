@@ -181,7 +181,20 @@ export function validateCovenantTarget(s,t){
  if(!ok)throw Error('invalid Covenant action');}
  if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='spirit-restoration'){if(!validSpiritRestoration(s,t))throw Error('invalid spirit restoration');return;}if(p?.mode==='spirit-ward'){if(!validSpiritWard(s,t))throw Error('invalid spirit ward');return;}if(p?.mode==='spirit-work'){if(!validSpiritWork(s,t))throw Error('invalid spirit work');return;}if(p?.mode==='spirit-sense'){if(!validSpiritSense(s,t))throw Error('invalid spirit sense');return;}if(p?.mode==='spirit-form'){if(!validSpiritAttack(s,t))throw Error('invalid spirit ability');return;}if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus','source','guardian'])||own(p,'guardian')&&!validGuardianUse(s,t)||(own(p,'method')||own(p,'focus')||own(p,'source'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
 }
+// Resonance integration is distinct from a partner's autonomous consent.
+export function covenantBreakthroughDifficulty(l,m,dc){
+ if(!(l.studyRequirements?.communication>=28800)||!dc)return dc;
+ const r=grade(m),floor=r<3?8:r<5?11:r<9?14:r<12?17:20;
+ return Math.max(dc,floor)+Math.min(3,Math.floor(3*m.strain/l.maxStrain));
+}
 export function prepareCovenant(s,q,t){
+ const plan=prepareCovenantBase(s,q,t),m=s.covenant?.[q.actorId],l=s.covenantLaws?.[m?.law];
+ if(plan&&!plan.reason&&m&&plan.proof&&plan.proof===proofs[grade(m)]&&plan.action.dc>0){
+  plan.action={...plan.action,dc:covenantBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareCovenantBase(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};
  if(!p)return null;if(!m||!l||m.law!==p.law||(!live(s,a)&&!disembodiedCovenantAction(s,q,t))||s.actors[a].location!==t.location)return bad;
  const r=grade(m),[learning,modifier]=profiles[potential(s,a)],k=p.kind??'channel-harmony',identity=covenantIdentityEffects(s,a,l,m,k,p),plan={p,kind:k,cru:0,strain:0,modifier:modifier+identity.modifier,action:t.covenantUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc}};
