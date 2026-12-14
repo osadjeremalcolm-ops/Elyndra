@@ -131,11 +131,18 @@ export function prepareCare(s,a,t,q,principal){
  const hp=Math.min(c.hp,h.maxHp-h.hp,medicine?.potency??Number.MAX_SAFE_INTEGER);if(!hp&&!injuryId)return {reason:'no-recovery-needed'};
  return {patientId,actorId:q.actorId,hp,injuryId,...(medicine?{medicine}:{}),action:{cost:c.cost,seconds:c.seconds,dc:0}};
 }
+// All restoration updates the existing living health owner. Native recovery
+// cannot exceed the patient's actual deficit or create an absent injury.
+export function applyHealthRecovery(h,{hp=0,stamina=0,injuryId}){
+ const hpDelta=Math.min(hp,h.maxHp-h.hp);h.hp+=hpDelta;
+ const staminaDelta=Number.isSafeInteger(h.stamina)?Math.min(stamina,h.maxStamina-h.stamina):0;if(staminaDelta)h.stamina+=staminaDelta;
+ const treated=injuryId&&h.injuries.some(i=>i.id===injuryId);if(treated)h.injuries=h.injuries.filter(i=>i.id!==injuryId);
+ return {hpDelta,hp:h.hp,...(staminaDelta?{staminaDelta,stamina:h.stamina}:{}),...(treated?{treatedInjury:injuryId}:{}),incapacitated:h.hp===0};
+}
 export function applyCare(s,targetId,p){
- const h=s.actors[p.patientId].living.health;h.hp+=p.hp;
+ const h=s.actors[p.patientId].living.health;applyHealthRecovery(h,{hp:p.hp,injuryId:p.injuryId});
  if(p.food){const stock=s.goods.stocks[p.actorId],{item,amount}=p.food;stock[item]-=amount;if(!stock[item])delete stock[item];if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:0,hp:h.hp,foodConsumed:{...p.food},staminaDelta:p.staminaGain,...(Object.hasOwn(h,'stamina')?{stamina:h.stamina}:{}),incapacitated:false};}
  if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),incapacitated:h.hp===0};}
- if(p.injuryId)h.injuries=h.injuries.filter(i=>i.id!==p.injuryId);
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
  if(!s.targets[targetId].healthCare.stockBacked)s.targets[targetId].healthCare.uses--;
  completeCare(s,p.patientId,p.actorId,targetId);
