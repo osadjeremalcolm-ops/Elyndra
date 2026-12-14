@@ -559,7 +559,7 @@ test('calibrated attained spatial and Genesis preparation reduces late workload 
 test('mature peer reaction comparison permits actual paid combat while large capability gaps remain decisive',ctx=>{
  const base=createStartingWorld({campaignId:'peer-native-reaction',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
  const id='peer-martial',location=base.actors.a.location;
- const actor={controller:'peer',location,mana:100,attribute:26,proficiency:3,knowledge:[],living:ordinaryHuman('Peer martial cultivator')};
+ const actor={controller:'world',location,mana:100,attribute:26,proficiency:3,knowledge:[],living:ordinaryHuman('Peer martial cultivator'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
  const t={location,progress:0,context:{actorId:'a',description:'A controlled training exchange between advanced cultivators.',seconds:5,cost:0,dc:8,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:id,damage:12,damageKind:'kinetic',reach:2,repeatable:true}};
  const registered=resolve(base,{requestId:'register-peer-combat',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},martialEnroll:{[id]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}},targets:{'peer-strike':t}}},'gm');
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state,prior=structuredClone(s);
@@ -582,7 +582,7 @@ test('mature peer reaction comparison permits actual paid combat while large cap
  assert.ok(old.dc-plan.dc>20);
  s.rng=9716;
  const result=resolve(s,q,'player');assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
- assert.ok(result.result.combat.hit);assert.ok(result.state.actors.a.living.health.stamina<s.actors.a.living.health.stamina);
+ assert.ok(result.result.combat.damage>0);assert.ok(result.state.actors.a.living.health.stamina<s.actors.a.living.health.stamina);
  assert.equal(result.state.time-s.time,5);assert.ok(result.state.actors[id].living.health.hp<s.actors[id].living.health.hp);
  validate(result.state);assert.deepEqual(resolve(result.state,q,'player').result,result.result);
  const hurt=structuredClone(s),h=hurt.actors.a.living.health;h.hp=Math.floor(h.maxHp/2);
@@ -680,7 +680,7 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  m.coherence=cap;m.su=soulView(s,'a').soul.capacity;
  assert.ok(cap>200);validate(s);
  const enemy='condition-peer',target={location,progress:0,context:{actorId:'a',description:'Paid local projected spiritual contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:m.law,minimum:9,su:6,form:'projection'},combat:{kind:'strike',opponent:enemy,damage:1,damageKind:'spiritual',scaling:'native',repeatable:true}};
- const r=resolve(s,{requestId:'register-condition-combat',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{[enemy]:{controller:'peer',location,mana:100,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Spiritual training opponent')}},targets:{'condition-strike':target}}},'gm');
+ const r=resolve(s,{requestId:'register-condition-combat',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{[enemy]:{controller:'world',location,mana:100,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Spiritual training opponent'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}}},targets:{'condition-strike':target}}},'gm');
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  const act=(state,id,intent='cultivate-soul')=>{
   const q={requestId:id+'-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent,targetId:id};
