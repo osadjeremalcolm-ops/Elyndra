@@ -23,6 +23,19 @@ function start(region='valedorn',detailedWildlife=false){
  return structuredClone(openingFixtures.get(key));
 }
 const req=(s,intent,targetId)=>({requestId:'test-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
+// The steep law charges every earned mastery point. Exercise the actual
+// public course to the published admission threshold, not a fixed old
+// number of lessons; use existing ordinary rest if shared mana is low.
+function preparePublicAdmission(s,region){
+ const t=region+'-public-preparation',skill='research',o=s.organisations[region+'-academy'];
+ const required=o.academy.paths.find(p=>p.kind==='professional'&&p.profession==='scholarship'&&p.subject===skill).minimum;
+ for(let i=0;(s.actors.a.career?.scholarship?.mastery?.[skill]??0)<required;i++){
+  assert.ok(i<360,'ordinary public training must remain attainable');
+  if(s.actors.a.mana<2){const rest=resolve(s,req(s,'rest','mana-rest-'+s.actors.a.location),'player');assert.equal(rest.result.status,'committed',JSON.stringify(rest.result));s=rest.state;}
+  const r=resolve(s,req(s,'apprentice',t),'player');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;
+ }
+ return s;
+}
 test('fresh canonical foundation instantiates five kingdoms, fifteen dynasties, five academies and eight guilds as actual shared engine entities',()=>{
  const s=start();validate(s);assert.equal(s.embodiedAscension,true);assert.equal(s.actors.a.living.health.stamina,s.actors.a.living.health.maxStamina);assert.equal(Object.keys(s.actors).length,161+mortalCommunities.length);assert.equal(Object.keys(s.families).length,15);assert.equal(Object.keys(s.organisations).length,61);
  assert.equal(Object.keys(s.lifecycles).length,159+mortalCommunities.length);assert.equal(Object.keys(s.backgrounds).length,134+mortalCommunities.length);
@@ -37,7 +50,7 @@ test('fresh canonical foundation instantiates five kingdoms, fifteen dynasties, 
 });
 test('a new campaign can travel through real routes, enrol locally, and learn a published historical register without exposing hidden profiles',()=>{
  let s=start();const opening=s.time;let q=req(s,'move','road-valedorn-asteria'),r=resolve(s,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;assert.equal(s.time,opening+172800);assert.equal(s.actors.a.location,'asteria-capital');
- for(let i=0;i<12;i++){r=resolve(s,req(s,'apprentice','asteria-public-preparation'),'player');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;}r=resolve(s,req(s,'move','road-asteria-academy'),'player');assert.equal(r.result.status,'committed');s=r.state;r=resolve(s,req(s,'join','join-asteria-academy'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ s=preparePublicAdmission(s,'asteria');r=resolve(s,req(s,'move','road-asteria-academy'),'player');assert.equal(r.result.status,'committed');s=r.state;r=resolve(s,req(s,'join','join-asteria-academy'),'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  assert.equal(s.organisations['asteria-academy'].members.a.role,'member');assert.equal(view(s,'a','player').publishedRegisters,undefined);
  const learn={requestId:'learn-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-foundation-youth-register']}};
  r=resolve(s,learn,'gm');assert.equal(r.result.status,'committed');s=r.state;const v=view(s,'a','player').publishedRegisters;assert.equal(v.length,1);assert.equal(v[0].entries.length,10);assert.equal(v[0].entries[0].name,'Neris Quill');assert.equal(v[0].entries[0].rank,1);assert.ok(v[0].entries.every(e=>e.eligible&&!Object.hasOwn(e,'profile')));
@@ -80,7 +93,7 @@ import {EXAM_EDITION,EXAM_FACT} from './starting-world-academics.mjs';
 test('expanded academy has individual faculty and students; academic talent affects actual apprenticeship mastery',()=>{
  let s=start('asteria');assert.equal(s.actors['asteria-student-3'].living.name,'Tessa Vale');assert.equal(s.organisations['asteria-academy'].members['asteria-faculty-2'].role,'assistant');
  const actorId='asteria-student-3';assert.equal(s.actors[actorId].living.development.potential.find(g=>g.disciplines.includes('academic')).profile,'SS');assert.equal(s.targets['asteria-research-apprentice'].profession.development.challenge,40);s.time=3600;s.actors[actorId].agency.goals=[{id:'test-apprentice',intent:'apprentice',targetId:'asteria-research-apprentice',motive:'growth',priority:100,repeat:false,done:false}];const q={...req(s,'npc-turn',actorId),actorId};
- const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.equal(r.state.actors[actorId].career.scholarship.mastery.research,40);assert.equal(r.result.occupation.coinDelta,-1);
+ const r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);assert.equal(r.state.actors[actorId].career.scholarship.mastery.research,25);assert.equal(r.result.occupation.coinDelta,-1);
  assert.deepEqual(resolve(r.state,q,'world').result,r.result);
 });
 test('real examinations require local enrolment, age, knowledge, mastery and time; marks persist and are only locally published',()=>{
@@ -90,11 +103,11 @@ test('real examinations require local enrolment, age, knowledge, mastery and tim
  s.time=3600;s.actors[actorId].agency.goals=[goal('qualify','asteria-research-exam')];assert.equal(turn(s).result.reason,'no-feasible-goal');
  s.actors[actorId].agency.goals=[goal('apprentice','asteria-research-apprentice')];const learned=turn(s);assert.equal(learned.result.success,true);s=learned.state;clock(s,86400);s.actors[actorId].agency.goals=[goal('qualify','asteria-research-exam')];
  const q={...req(s,'npc-turn',actorId),actorId},r=resolve(s,q,'world');assert.equal(r.result.success,true,JSON.stringify(r.result));validate(r.state);s=r.state;
- assert.equal(r.result.occupation.assessment.score,40);assert.equal(r.result.occupation.assessment.edition,EXAM_EDITION);assert.equal(r.result.occupation.qualification,'concord-742-research');
+ assert.equal(r.result.occupation.assessment.score,25);assert.equal(r.result.occupation.assessment.edition,EXAM_EDITION);assert.equal(r.result.occupation.qualification,'concord-742-research');
  const repeat=structuredClone(s);repeat.time+=3600;repeat.actors[actorId].agency.goals=[goal('qualify','asteria-research-exam')];assert.equal(turn(repeat).result.reason,'no-feasible-goal');assert.deepEqual(resolve(s,q,'world').result,r.result);
  assert.equal(view(s,actorId,'world').academicBoards[0].entries[0].name,'Tessa Vale');assert.equal(view(s,'a','player').academicBoards,undefined);
- assert.equal(view(s,'asteria-student-1','world').academicBoards[0].entries[0].score,40);
- const other=structuredClone(s);other.actors[actorId].location='valedorn-academy';assert.equal(view(other,actorId,'world').academicAssessments[0].score,40);
+ assert.equal(view(s,'asteria-student-1','world').academicBoards[0].entries[0].score,25);
+ const other=structuredClone(s);other.actors[actorId].location='valedorn-academy';assert.equal(view(other,actorId,'world').academicAssessments[0].score,25);
  const bad=structuredClone(s);Object.values(bad.academicAssessments)[0].score=99;assert.throws(()=>validate(bad),/invalid academic assessment record/);
 });
 
@@ -126,7 +139,7 @@ test('elite admission requires earned capability, tuition and a free place; entr
  assert.equal(action(s,'join','join-asteria-academy').result.reason,'academy-admission-capability');
  const talented=structuredClone(s);talented.actors.a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'academic',disciplines:['academic'],profile:'SS'}]};assert.equal(action(talented,'join','join-asteria-academy').result.reason,'academy-admission-capability');
  s=action(s,'move','road-asteria-academy-return').state;
- for(let i=0;i<12;i++){r=action(s,'apprentice','asteria-public-preparation');assert.equal(r.result.success,true);s=r.state;}
+ s=preparePublicAdmission(s,'asteria');
  s=action(s,'move','road-asteria-academy').state;
  const full=structuredClone(s);full.organisations['asteria-academy'].academy.capacity=6;assert.equal(action(full,'join','join-asteria-academy').result.reason,'academy-full');
  const poor=structuredClone(s);poor.economy.balances.a=7;assert.equal(action(poor,'join','join-asteria-academy').result.reason,'funds');
@@ -307,7 +320,7 @@ test('regional charter assignments require membership and earned professional ca
  const act=(intent,targetId)=>{const q=req(s,intent,targetId),r=resolve(s,q,'player');if(r.result.status==='committed'){s=r.state;validate(s);assert.deepEqual(resolve(s,q,'player').result,r.result);}return r.result;};
  assert.equal(act('work',id+'-assignment').status,'rejected');
  assert.equal(act('join','join-'+id).status,'committed');assert.equal(act('work',id+'-assignment').status,'rejected');
- for(let i=0;i<4;i++)assert.equal(act('apprentice',id+'-training').success,true);
+ for(let i=0;(s.actors.a.career?.[profession]?.mastery?.patrol??0)<20;i++){assert.ok(i<30);assert.equal(act('apprentice',id+'-training').success,true);}
  assert.equal(act('qualify',id+'-exam').success,true);
  const before=s.economy.balances[id],personal=s.economy.balances.a;
  let done=false;for(let i=0;i<6&&!done;i++)done=act('work',id+'-assignment').success;
@@ -710,7 +723,8 @@ test('Ironwatch relief district turns earned professional qualifications and act
  assert.equal(act('join','join-'+org).status,'committed');
  assert.equal(act('attempt',service).reason,'civilian-capability');
  assert.equal(act('attempt','ironwatch-fund-district').reason,'civilian-capability');
- for(let i=0;i<4;i++)assert.equal(act('apprentice',org+'-training').success,true);
+ const lesson=s.targets[org+'-training'].profession;
+ for(let i=0;(s.actors.a.career?.[lesson.profession]?.mastery?.[lesson.skill]??0)<20;i++){assert.ok(i<30);assert.equal(act('apprentice',org+'-training').success,true);}
  assert.equal(act('qualify',org+'-exam').success,true);
  assert.equal(options().some(x=>x.targetId===service),true);
  // Six days of real travel exhaust the district's limited grain reserve.
@@ -927,7 +941,13 @@ test('G03 academy: earn faculty confidence, secure a real lesson and develop Arc
  assert.equal(s.arcane.a.circle,0);assert.ok(s.arcane.a.open.includes('core'));
  for(const [subject,target] of [['light','lythria-arcane-essence'],['lance','lythria-arcane-form']]){
   const required=s.arcaneLaws[s.arcane.a.law].principles[subject].study;
-  for(let i=0;i<12&&(s.arcane.a.study[subject]??0)<required;i++)await act('cultivate-arcane',target);
+  // The published curriculum retains its actual current workload and
+  // ordinary resource prices. Study in paid sessions until competent.
+  for(let i=0;(s.arcane.a.study[subject]??0)<required;i++){
+   assert.ok(i<2000,'native study must eventually complete at fixed aptitude');
+   if(s.actors.a.mana<4)await act('cultivate-arcane','lythria-arcane-circulate');
+   await act('cultivate-arcane',target);
+  }
   assert.ok(s.arcane.a.study[subject]>=required);
  }
  for(let i=0;i<8&&!s.arcane.a.spells['academy-luminous-lance'];i++)await act('cultivate-arcane','lythria-arcane-weave');
@@ -1122,7 +1142,7 @@ test('DA-11 a term may contain separately earned and independently published sub
  clock(s,86400*2);assert.equal(turn('term-application','qualify').occupation.assessment.track,'application');
  const v=view(s,a,'world');assert.deepEqual(v.academicAssessments.map(x=>x.track),['theory','application']);
  assert.equal(v.academicBoards.find(x=>x.track==='theory').entries[0].actor,a);assert.equal(v.academicBoards.find(x=>x.track==='theory').cohort,'foundation-cohort');
- assert.equal(v.academicBoards.find(x=>x.track==='application').entries[0].score,40);
+ assert.equal(v.academicBoards.find(x=>x.track==='application').entries[0].score,25);
  assert.equal(v.academicBoards.find(x=>!x.track).entries.length,0);
  assert.equal(view(s,'a','player').academicBoards,undefined);
  const bad=structuredClone(s);Object.values(bad.academicAssessments)[0].track='invented';assert.throws(()=>validate(bad),/invalid academic assessment record/);
