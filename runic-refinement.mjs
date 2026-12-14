@@ -42,7 +42,12 @@ const perfectHand=(s,a,l)=>s.embodiedAscension===true&&l.identity?.traits['heave
 export function runicPracticeCost(s,a,l,k,cost){
  if(!l.groupedAptitude||!['study-glyph','practice-pattern'].includes(k))return cost;
  const discount=Math.max(profile(s,a,'energy-circulation')[1],k==='practice-pattern'&&perfectHand(s,a,l)?50:0);
- return Math.max(1,Math.ceil(cost*(100-discount)/100));
+ // Pattern rehearsal traces the formula rather than fully discharging an
+ // artifact at every practice attempt. Earned Order improves the efficiency
+ // of that dry work; actual construction, proof, repair and combat still
+ // pay their own full native prices. Foundation and legacy work unchanged.
+ const rehearsal=k==='practice-pattern'&&l.masteryGrowth?1+Math.floor((s.runic?.[a]?.order??0)/3):1;
+ return Math.max(1,Math.ceil(cost*(100-discount)/(100*rehearsal)));
 }
 const quality=(s,a,l,m)=>Math.min(3,1+Math.floor(m.order/5)+(perfectHand(s,a,l)&&m.order>=1?1:0));
 export function validateCalibration(s,l,v,m){if(!own(v,'calibration'))return true;const c=v.calibration;return !!l.refinementLaw&&v.proven&&only(c,['level','energy','wear'])&&int(c.level,1,quality(s,v.creator,l,m))&&int(c.energy,0,profile(s,v.creator,'energy-circulation')[1])&&int(c.wear,0,profile(s,v.creator,'inscription-control')[2]);}
