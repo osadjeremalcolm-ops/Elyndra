@@ -3,6 +3,7 @@
 import {mcRealm} from './martial-mc01.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
+import {soulCombatCondition} from './soul.mjs';
 import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
@@ -151,7 +152,7 @@ function deliveryControlCondition(s,a,t,system){
  const hp=s.actors[a]?.living?.health;
  if(system==='martial')return Math.max(50,fraction(hp?.hp,hp?.maxHp));
  if(system==='soul'){
-  const m=s.souls[a];return Math.min(100,m.coherence??100,m.integrity??100,m.consciousness??100);
+  return soulCombatCondition(s,a);
  }
  if(system==='runic'){
   const site=s.runicSites[t.runicUse.site],p=s.runicPatterns[site.pattern],l=s.runicLaws[p.law];
@@ -241,7 +242,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    // comprehension while keeping the actual attained transformations,
    // specialty, spiritual condition and independent tracking intact.
    const learned=soulPerceptionContribution(l,m)/2;
-   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)),Math.floor(architectureCondition(s,a,'soul')*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100));
+   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*soulCombatCondition(s,a)/20000)),Math.floor(architectureCondition(s,a,'soul')*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100));
   }
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
