@@ -1,7 +1,8 @@
 import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 // SC-01 optional endurance law. Soul units, coherence and identity remain different resources.
 import {recordResonanceAbsorption} from './soul-expressions.mjs';
-import {soulCombatCondition} from './soul.mjs';
+import {aptitudeGrade,soulHeritageCapacity,supremeSoulCoherence} from './soul-identity.mjs';
+import {lesserCapacity} from './soul-architecture.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const MAX=Number.MAX_SAFE_INTEGER,rank=m=>m.proofs.length;
 const profiles=Object.freeze({F:[100,100,0],E:[110,105,2],D:[125,110,4],C:[145,120,6],B:[170,135,9],A:[200,150,12],S:[250,175,16],SS:[300,200,20]});
@@ -34,6 +35,16 @@ export function withSoulRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw E
 export function validateSoulRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid soul refinement law');}
 export const refinedSoulReserve=(l,m,n,g)=>l.refinementLaw?Math.floor(n*tiers(rank(m))*profile(g)[0]/100):n;
 export const refinedCoherence=(l,m,n,g)=>l.refinementLaw&&rank(m)>=3?Math.floor(n*coherenceTier(rank(m))*profile(g)[1]/100):n;
+export const maxCoherence=(s,a,l,m)=>supremeSoulCoherence(s,a,l,m,refinedCoherence(l,m,100+(rank(m)>=3?l.fortification:0)+soulHeritageCapacity(s,a,l,'coherence')+lesserCapacity(l,m,'coherence'),aptitudeGrade(s,a,l,{kind:'stabilize'})??grade(s,a)));
+// Combat condition follows the same native capacity used by stabilization
+// and breakthrough difficulty. More coherence still absorbs more actual
+// pressure; it no longer hides depletion above a fixed 100-point floor.
+export function soulCombatCondition(s,a){
+ const m=s.souls?.[a],l=s.soulLaws?.[m?.law];
+ if(!m||!l||!m.coherence||!m.integrity||!m.consciousness)return 0;
+ const coherence=l.refinementRequirements?Math.max(1,Math.floor(100*m.coherence/maxCoherence(s,a,l,m))):m.coherence;
+ return Math.min(100,coherence,m.integrity,m.consciousness);
+}
 export const recoveryScale=(l,m)=>l.refinementLaw?tiers(rank(m)):1;
 // Advanced recovery is substantial but cannot refill an entire reserve in one ordinary action.
 export const refinedRecoveryLimit=(l,m,cap)=>l.refinementLaw&&rank(m)>=6?Math.max(1,Math.floor(cap/6)):cap;
