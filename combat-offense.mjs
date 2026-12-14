@@ -6,6 +6,7 @@ import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
+import {soulCombatCondition} from './soul.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
@@ -108,7 +109,7 @@ export function nativeOffense(s,a,t,plans={}){
   const grade=soulGrade(s,a,l,{kind:'study-resonance'})??baseGrade(s,a,'soul');
   const specialty=soulSpecialty(s,a,l,{kind:'study-resonance'});
   const structure=100n+(l.groupedAptitude?comprehensionContribution(m.resonance,l.resonance,30)+comprehensionContribution(m.refinement,l.refinement,32):5n*n(m.resonance)+4n*n(m.refinement))+n(nodes)+n(anchors)/2n+5n*n(Math.max(0,p.modifier))+2n*n(specialty);
-  const condition=n(Math.min(100,m.coherence,m.integrity,m.consciousness));
+  const condition=n(soulCombatCondition(s,a));
   bonus=n(p.su)*structure*n(resonance[grade]??100)*condition/1000000n;
  }else if(system==='runic'){
   const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u.site],artifact=s.runicArtifacts?.[u.site],pattern=s.runicPatterns?.[site?.pattern],l=s.runicLaws?.[pattern?.law];
