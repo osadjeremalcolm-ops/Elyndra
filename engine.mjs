@@ -5249,24 +5249,35 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='runic'&&matches(x.target)).map(([id,x])=>[id,x.target])];
   for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-runic'},principal).reason)continue;add('runic',t,id,'growth',10);break;}
  }
- // Mature arcanists can choose an earned breakthrough as a voluntary
- // personal goal. Invention and existing duties retain their priority.
- if(s.arcane?.[actorId]?.circle>=5){
-  const next=s.arcane[actorId].circle+1;
-  const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'arcane')&&t.arcane.law===s.arcane[actorId].law&&t.arcane.kind==='advance-circle'&&t.arcane.subject===next),...Object.entries(portable).filter(([,x])=>x.key==='arcane'&&x.target.arcane.kind==='advance-circle').map(([id,x])=>[id,x.target])];
-  for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)continue;add('arcane',t,id,'growth',10);break;}
- }
- // A completed personal Soul proof can be consolidated without an
- // authored objective; no automatic trial, manifestation or essence gain.
- if(s.embodiedAscension===true&&s.souls?.[actorId]?.proofs.length>=8){
-  const m=s.souls[actorId],kind=soulTransformationKinds[m.proofs.length];
-  // A prior practitioner may already have realised this same contextual
-  // target. Reuse it instead of starving later compatible practitioners.
-  const candidates=[...localTargets.filter(([,t])=>plainTraining(t,'soul')&&t.soul.law===m.law&&t.soul.kind===kind),...Object.entries(portable).filter(([,x])=>x.key==='soul'&&x.target.soul.kind===kind).map(([id,x])=>[id,x.target])];
+ // Earned internal breakthroughs remain independent growth choices.
+ // Legacy advancement availability is unchanged. Steep native laws
+ // also motivate necessary paid recovery and early transformations.
+ for(const key of ['arcane','soul']){
+  const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];
+  const steep=key==='arcane'?!!l?.masteryGrowth:!!l?.refinementRequirements;
+  if(!m||key==='arcane'&&(m.circle<0||!steep&&m.circle<5)||key==='soul'&&(s.embodiedAscension!==true||m.proofs.length<(steep?1:8)))continue;
+  const kind=key==='arcane'?'advance-circle':soulTransformationKinds[m.proofs.length];
+  if(!kind)continue;
+  const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key===key).map(([id,x])=>[id,x.target])];
+  const plan=(id,t,state=s)=>planAction(state.targets[id]?state:{...state,targets:{...state.targets,[id]:t}},{actorId,targetId:id,intent:'cultivate-'+key},principal);
+  const blocked=new Set();let ready=false;
   for(const [id,t] of candidates){
-   if(authored.has(id))continue;
-   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
-   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',10);break;}
+   if(!plainTraining(t,key)||t[key].law!==m.law||t[key].kind!==kind||key==='arcane'&&t.arcane.subject!==m.circle+1||!steep&&authored.has(id))continue;
+   const p=plan(id,t);
+   if(!p.reason){if(!authored.has(id))add(key,t,id,'growth',steep?15:10);ready=true;break;}
+   if(!steep)continue;
+   if(key==='arcane'&&p.reason==='resource'){
+    const native=prepareArcane(s,{actorId},t);
+    if(!native.reason&&native.action.cost<=arcaneView(s,actorId).arcane.capacity)blocked.add('circulate');
+   }
+   if(key==='soul'&&p.reason==='soul-units'&&t.soul.su<=soulView(s,actorId).soul.capacity)blocked.add('meditate');
+   if(key==='soul'&&p.reason==='soul-essence'&&l.essenceCosts[m.proofs.length]<=soulView(s,actorId).soul.essenceCapacity)blocked.add('gather-essence');
+  }
+  if(ready||!blocked.size)continue;
+  for(const [id,t] of candidates){
+   const p=t[key];
+   if(authored.has(id)||p?.law!==m.law||!blocked.has(p.kind)||!(plainTraining(t,key)||key==='soul'&&registeredSoulTraining(s,actorId,t))||plan(id,t).reason)continue;
+   add(key,t,id,'growth',15);break;
   }
  }
  // An independent Soul practitioner can pursue the next existing
