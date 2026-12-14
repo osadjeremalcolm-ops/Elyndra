@@ -1777,8 +1777,9 @@ test('current Ten Thousand Minds concentrates parallel thought on cumulative ref
  const poor=structuredClone(s);poor.souls.a.essence=1;reject(poor,'parallel','soul-essence');
  const drained=structuredClone(s);drained.souls.a.su=5;reject(drained,'parallel','soul-units');
  const ordinary=structuredClone(s);ordinary.actors.a.living.development.constitutions=[];reject(ordinary,'parallel');
- const failed=structuredClone(s);failed.targets.parallel.soul.dc=1000;
- const loss=act(failed,'parallel');assert.equal(loss.result.status,'committed');assert.equal(loss.result.success,false);assert.equal(loss.state.souls.a.refinement,m.refinement);assert.equal(loss.state.souls.a.su,m.su-6);assert.equal(loss.state.souls.a.essence,m.essence-2);validate(loss.state);
+ const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.rng=0;let loss;
+ for(let dc=20;dc<=1000;dc++){failed.targets.parallel.soul.dc=dc;const attempt=act(failed,'parallel');if(attempt.result.status==='committed'&&!attempt.result.success){loss=attempt;break;}if(attempt.result.reason==='capability')break;}
+ assert.ok(loss,'a feasible failed contemplation must remain possible');assert.equal(loss.result.status,'committed');assert.equal(loss.result.success,false);assert.equal(loss.state.souls.a.refinement,m.refinement);assert.equal(loss.state.souls.a.su,m.su-6);assert.equal(loss.state.souls.a.essence,m.essence-2);validate(loss.state);
  const near=structuredClone(s);near.souls.a.refinement=goal-2;const done=act(near,'parallel');
  assert.equal(done.result.success,true);assert.equal(done.result.soulCultivation.gift.studies.refinement,2);assert.equal(done.state.souls.a.refinement,goal);assert.equal(rank(done.state),8);reject(done.state,'parallel');reject(done.state,'refinement');validate(done.state);
 });

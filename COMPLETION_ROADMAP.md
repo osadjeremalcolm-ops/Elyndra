@@ -2,6 +2,10 @@
 
 On `development/independent-spirit-evolution`, natural non-artifact spirit metamorphosis now uses its own lineage, potential roots, owned capability proofs, resonance, health, materials and independent agency. Form attacks and inherited powers use the existing combat owner; contextual seeded spirits receive coherent aptitude-linked lineage templates and registered goals. LC-01 consumes the authorised attained form, earned abilities and assessed heritage. Focused local tests: 7/7, including fresh world generation. No existing campaign migration, broad regression claim, merge or release. This is a focused candidate, not a replacement for the existing native-law roadmap; representative template balance, artifact-bound spirits and wider non-combat abilities remain outside its scope.
 
+## 14 December — Arcane Heavenly Learning Current
+
+The evolved legendary circulation constitution's existing known-manual flow study now gains one ordinary effort of relevant essence learning on steep laws, including attained Circle throughput and inherited affinity. Mana recovery remains capped at four and the study cannot bypass the principle ceiling, manual knowledge, constitutional architecture or separate formula proof. Legacy laws keep one insight per use. Actual paid elapsed action and exact study receipt are covered by focused tests.
+
 ## 14 December — cumulative Ten Thousand Minds contemplation
 
 The existing parallel contemplation gift uses the same current Soul study benchmark, relevant aptitude, congenital advantage and earned circulation as ordinary study and applied insight. On cumulative laws its existing three congenital thought threads share eligible studies or concentrate on the remaining competency; the gift amount measures effort per thread. Earlier laws retain flat gift gains. No extra reserve, automatic proof, altered essence/SU prices or recovery output. The effort allocation is provisional. Tests cover actual paid advanced study, failure, caps and replay.
