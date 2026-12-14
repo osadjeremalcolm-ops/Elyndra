@@ -130,7 +130,7 @@ import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
-import {spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
+import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading} from './field-items.mjs';
@@ -4111,6 +4111,7 @@ function planAction(s,q,principal,remaining){
  let mysticism=prepareMysticism(s,q,nativeTarget);if(mysticism?.reason)return fail(mysticism.reason);
  if(!!t.covenant!==covenantAction)return fail('unsupported');
  if(['spirit-ward','spirit-restoration'].includes(t.covenantUse?.mode)&&!spiritSupportPermission(s,q,t))return fail(t.covenantUse.mode+'-consent');
+ if(t.covenantUse?.mode?.startsWith('spirit-')&&!spiritServiceFunding(s,q))return fail('service-funds');
  let covenant=prepareCovenant(s,q,nativeTarget);if(covenant?.reason)return fail(covenant.reason);
  if(!!t.transmutation!==transmutationAction)return fail('unsupported');
  let transmutation=prepareTransmutation(s,q,nativeTarget);if(transmutation?.reason)return fail(transmutation.reason);
