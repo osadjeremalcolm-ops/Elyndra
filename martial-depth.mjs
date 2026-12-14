@@ -132,10 +132,10 @@ export function validateDepthTarget(s,p,l){
 export function prepareDepth(s,m,p,learning,a){
  const d=m.depth??empty(),l=s.martialLaws[m.law];let gain=0,transfer=null,sustainedRemaining=0;
  if(!m.awake)return {reason:'martial-capability'};
- if(p.kind==='refine-pathway'){if(!m.open.includes(p.subject))return {reason:'martial-capability'};sustainedRemaining=meridianPracticeCap(l,m,p.subject)-(d.refined[p.subject]??0);gain=Math.min(sustainedRemaining,p.effort*learning);if(!gain)return {reason:'benchmark-ready'};}
+ if(p.kind==='refine-pathway'){if(!m.open.includes(p.subject))return {reason:'martial-capability'};sustainedRemaining=meridianPracticeCap(l,m,p.subject)-(d.refined[p.subject]??0);gain=Math.min(sustainedRemaining,Math.floor(p.effort*learning));if(!gain)return {reason:'benchmark-ready'};}
  else if(p.kind==='form-dantian'){if(d.sea||!l.depth.dantian.requires.every(k=>(d.refined[k]??0)>=l.depth.refinement[k]))return {reason:'martial-capability'};}
  else{const t=tech(s,p.subject,m.law),v=d.techniques[p.subject];if(t.personalBlade&&(t.personalBlade!==a||!bladeConceptReady(s,a,t))||!eligible(m,t)||!embodimentStudyAllowed(l,m,p.subject)||!apexStudyAllowed(l,m,p.subject)||t.knowledge&&!s.actors[a].knowledge.includes(t.knowledge))return {reason:'martial-capability'};
-  if(p.kind==='study-technique'){transfer=weaponTransfer(s,a,p.subject,p.seconds);sustainedRemaining=t.benchmark-(v?.practice??0);gain=Math.min(sustainedRemaining,p.effort*learning+(transfer?.practice??0));if(!gain)return {reason:'benchmark-ready'};}
+  if(p.kind==='study-technique'){transfer=weaponTransfer(s,a,p.subject,p.seconds);sustainedRemaining=t.benchmark-(v?.practice??0);gain=Math.min(sustainedRemaining,Math.floor(p.effort*learning)+(transfer?.practice??0));if(!gain)return {reason:'benchmark-ready'};}
   if(p.kind==='prove-technique'&&(v?.practice!==t.benchmark||v.proven))return {reason:'martial-capability'};
  }
  return {gain,transfer,sustainedRemaining};
