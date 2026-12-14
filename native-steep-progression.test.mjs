@@ -8,7 +8,7 @@ import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,gen
 import {historicalCovenant,covenantBreakthroughDifficulty} from './covenant.mjs';
 import {historicalGodhood,godhoodBreakthroughDifficulty} from './godhood.mjs';
 import {historicalMysticism,mysticismBreakthroughDifficulty} from './mysticism.mjs';
-import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,soulCombatCondition,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
+import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {martialPreparationLearning} from './martial-refinement.mjs';
@@ -22,7 +22,7 @@ import {genesisAscension} from './transmutation-refinement.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
-import {soulStudyRequired,applySpiritualWard} from './soul-refinement.mjs';
+import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
 
