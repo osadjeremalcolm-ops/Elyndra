@@ -112,11 +112,11 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={}){if(!p
   // A supreme congenital adaptation is not a fixed eight-point shield
   // forever. At mature steep-law stages it can use the existing biological
   // flow, but never more than half the injury remaining after permanent
-  // anatomy, and at lower capacity than a deliberately prepared adaptation.
+  // anatomy. Deliberate preparation of the same bloodline has no such half cap.
   // No activation, conventional proof or free resource is granted.
   const mature=s.embodiedAscension===true&&scene.combatImpact===true&&l.studyRequirements?.vital>=57600&&m.proofs.length>=8;
   const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success).plan[k].damage:remaining;
-  const adapted=mature?refinedAdaptation(s,a,l,available,remaining,Math.max(1,Math.floor(base/2)),true,Math.floor(residual/2)):null;
+  const adapted=mature?refinedAdaptation(s,a,l,available,remaining,base,true,Math.floor(residual/2)):null;
   const n=mature?(adapted?.absorbed??0):Math.min(Math.floor(remaining/2),base,available.gcu*4,available.metabolic*8);
   if(n>0){
    const gcu=mature?adapted.gcu:Math.max(2,Math.ceil(n/4)),metabolic=mature?adapted.metabolic:Math.ceil(n/8),strain=mature?adapted.strain:1;

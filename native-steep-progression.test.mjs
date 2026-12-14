@@ -1090,22 +1090,30 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  const prepared=structuredClone(s);prepared.actors[gen].agency.goals=[goal('genesis-adapt-contact')];
  const activated=turn(prepared,gen,'activate-paid-genesis');assert.equal(activated.result.npcAction.targetId,'genesis-adapt-contact');assert.equal(activated.result.success,true);
  assert.equal(activated.state.transmutation[gen].adaptation.uses,3);assert.ok(activated.state.transmutation[gen].gcu<m.gcu);assert.ok(activated.state.transmutation[gen].metabolic<m.metabolic);
+ const preparedGift=structuredClone(gifted);preparedGift.actors[gen].agency.goals=[goal('genesis-adapt-contact')];
+ const giftedActivation=turn(preparedGift,gen,'activate-paid-inherited-genesis');assert.equal(giftedActivation.result.success,true);
+ assert.equal(giftedActivation.state.transmutation[gen].adaptation.uses,3);
+ const drained=structuredClone(gifted);drained.transmutation[gen].gcu=0;validate(drained);
  const measurements=[];
- for(const [variant,state] of [['ordinary',s],['congenital',gifted],['prepared',activated.state]]){
+ for(const [variant,state] of [['ordinary',s],['congenital',gifted],['prepared',activated.state],['congenital-prepared',giftedActivation.state],['congenital-drained',drained]]){
   const out=turn(state,mart,'martial-contact-'+variant),prior=state.transmutation[gen],next=out.state.transmutation[gen],h=state.actors[gen].living.health;
   assert.equal(out.result.npcAction.targetId,'martial-genesis-strike');assert.equal(out.result.success,true);
   const damage=h.hp-out.state.actors[gen].living.health.hp;
   measurements.push({variant,damage,percentHpLost:100*damage/h.maxHp,gcuSpent:prior.gcu-next.gcu,metabolicSpent:prior.metabolic-next.metabolic,strainGained:next.strain-prior.strain,adaptationUses:next.adaptation?.uses});
   assert.deepEqual(next.proofs,prior.proofs);
-  if(variant!=='ordinary'){assert.ok(next.gcu<prior.gcu);assert.ok(next.metabolic<prior.metabolic);assert.ok(next.strain>prior.strain);}
-  if(variant==='prepared')assert.equal(next.adaptation.uses,2);
+  if(!['ordinary','congenital-drained'].includes(variant)){assert.ok(next.gcu<prior.gcu);assert.ok(next.metabolic<prior.metabolic);assert.ok(next.strain>prior.strain);}
+  if(['prepared','congenital-prepared'].includes(variant))assert.equal(next.adaptation.uses,2);
+  else assert.equal(next.adaptation,undefined);
+  if(variant==='congenital-drained'){assert.equal(next.gcu,0);assert.equal(next.metabolic,prior.metabolic);assert.equal(next.strain,prior.strain);}
   // Retaliation remains the independent defender's choice, not part of the
   // inherited protection receipt.
   const response=turn(out.state,gen,'genesis-response-'+variant);
   assert.ok(response.result.npcAction.targetId);assert.ok(response.state.time>out.state.time);
  }
- assert.ok(measurements[0].damage>measurements[1].damage);
- assert.ok(measurements[1].damage>=measurements[2].damage);
+ assert.ok(measurements[1].damage<measurements[0].damage*0.9);
+ assert.ok(measurements[2].damage<measurements[0].damage);
+ assert.ok(measurements[3].damage<Math.min(measurements[1].damage,measurements[2].damage));
+ assert.equal(measurements[4].damage,measurements[0].damage);
  assert.equal(measurements[0].gcuSpent,0);
  ctx.diagnostic(JSON.stringify({comparison:'Martial Realm XI vs Genesis Stage VIII actual paid biological contact',bodies,measurements}));
 });
