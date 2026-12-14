@@ -812,10 +812,10 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  // engagement rather than an invented enemy resistance profile.
  const scoreState=structuredClone(registration.state);
  scoreState.actors.a.agency=agency();
- const q={actorId:'a'},g={targetId:'condition-strike',intent:'attempt'},plan=prepareCombat(scoreState,q,scoreState.targets[g.targetId],5,{soulAccess:prepareSoulAccess(scoreState,q,scoreState.targets[g.targetId])});
- assert.equal(plan.reason,undefined);
+ const q={actorId:'a'},g={targetId:'condition-strike',intent:'attempt'},scorePlan=prepareCombat(scoreState,q,scoreState.targets[g.targetId],5,{soulAccess:prepareSoulAccess(scoreState,q,scoreState.targets[g.targetId])});
+ assert.equal(scorePlan.reason,undefined);
  const awareness={threats:new Map([[enemy,{actorId:enemy,kind:'kinetic',time:scoreState.time}]]),history:[],defences:[],trails:[]};
- const prepared={combat:plan,action:{cost:0,seconds:5}};
+ const prepared={combat:scorePlan,action:{cost:0,seconds:5}};
  const oldScore=tacticalAdjustment(scoreState,'a',g,prepared,awareness);
  scoreState.actors.a.living.health.hp*=2;scoreState.actors.a.living.health.maxHp*=2;
  assert.equal(tacticalAdjustment(scoreState,'a',g,prepared,awareness),oldScore);
