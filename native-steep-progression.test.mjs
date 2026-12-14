@@ -8,10 +8,10 @@ import {historicalGenesis} from './transmutation.mjs';
 import {historicalCovenant} from './covenant.mjs';
 import {historicalGodhood} from './godhood.mjs';
 import {historicalMysticism} from './mysticism.mjs';
-import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight} from './soul.mjs';
+import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
-import {prepareMartial} from './martial.mjs';
-import {arcaneStudyThroughput,historicalArcane} from './arcane.mjs';
+import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
+import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane} from './arcane.mjs';
 import {runicStudyThroughput} from './runic-refinement.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
@@ -87,8 +87,45 @@ test('deepening an existing meridian remains a paid action and the next layer ca
  const q={requestId:'last-depth',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId:'mc-refine-'+k},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.equal(o.state.martial.a.depth.refined[k],meridianPracticeCap(l,m,k));assert.equal(o.state.martial.a.vital,m.vital-3);
  assert.equal(view(o.state,'a','player').martial.realm.number,9);
- assert.equal(prepareMartial(o.state,{actorId:'a'},t).reason,undefined);validate(o.state);
+ const ready=prepareMartial(o.state,{actorId:'a'},t);
+ assert.equal(ready.reason,undefined);assert.equal(ready.action.dc,14);validate(o.state);
  assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+ // A low-roll attempt is paid even after complete anatomical readiness;
+ // the very same ready body can succeed with sufficient control.
+ const weak=structuredClone(o.state);weak.actors.a.attribute=10;weak.actors.a.proficiency=0;weak.rng=7133;
+ const failedPlan=prepareMartial(weak,{actorId:'a'},t);assert.ok(failedPlan.modifier+1<failedPlan.action.dc);
+ const attempt={...q,requestId:'earned-chamber-low-roll',expectedRevision:weak.revision,targetId:'mc-chamber-lower'};
+ const failure=resolve(weak,attempt,'player');
+ assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.roll,1);assert.equal(failure.result.dc,14);assert.equal(failure.result.success,false);
+ assert.equal(failure.state.martial.a.vital,weak.martial.a.vital-t.martial.vitalCost);assert.equal(failure.state.time-weak.time,t.martial.seconds);
+ assert.deepEqual(failure.state.martial.a.mc01,weak.martial.a.mc01);assert.deepEqual(failure.state.martial.a.depth,weak.martial.a.depth);assert.deepEqual(failure.state.martial.a.open,weak.martial.a.open);
+ assert.deepEqual(resolve(failure.state,attempt,'player').result,failure.result);validate(failure.state);
+ const success=resolve(o.state,{...attempt,requestId:'earned-chamber-controlled'},'player');
+ assert.equal(success.result.status,'committed',JSON.stringify(success.result));assert.equal(success.result.success,true);assert.equal(success.result.dc,14);
+ assert.deepEqual(success.state.martial.a.mc01.chambers,['lower']);validate(success.state);
+});
+test('steep breakthrough pressure follows each native milestone and current condition without changing ordinary practice',()=>{
+ const s=createStartingWorld({campaignId:'native-breakthrough-pressure',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const sl=s.soulLaws['foundation-soul'],al=s.arcaneLaws['foundation-arcane'];
+ s.souls.a=historicalSoul(s,'a',{stage:1,su:20});
+ const m=s.souls.a,pre=historicalSoul(s,'a',{stage:2});m.open=pre.open;m.perception=pre.perception;
+ const t=s.targets['elaris-soul-perceive'],stable=prepareSoul(s,{actorId:'a'},t);
+ assert.equal(stable.reason,undefined);assert.equal(stable.action.dc,8);
+ const damaged=structuredClone(s);damaged.souls.a.coherence=1;
+ const unsettled=prepareSoul(damaged,{actorId:'a'},t);
+ assert.equal(unsettled.action.dc,11);assert.equal(unsettled.p.su,stable.p.su);assert.equal(unsettled.action.seconds,stable.action.seconds);
+ const coherent=soulView(s,'a').soul.maxCoherence;
+ assert.equal(soulBreakthroughDifficulty(s,'a',sl,{...m,coherence:coherent},{kind:'primordial-soul',dc:8}),19);
+ assert.equal(soulBreakthroughDifficulty(s,'a',{...sl,refinementRequirements:undefined},m,{kind:'primordial-soul',dc:8}),8);
+ assert.equal(soulBreakthroughDifficulty(s,'a',sl,{...m,coherence:1},{kind:'meditate',dc:8}),8);
+ const arc={circle:0,stability:al.stability};
+ assert.equal(arcaneBreakthroughDifficulty(al,arc,{kind:'advance-circle',subject:1,dc:8}),8);
+ assert.equal(arcaneBreakthroughDifficulty(al,arc,{kind:'advance-circle',subject:20,dc:8}),19);
+ assert.equal(arcaneBreakthroughDifficulty(al,{...arc,stability:1},{kind:'advance-circle',subject:20,dc:8}),22);
+ assert.equal(arcaneBreakthroughDifficulty(al,{...arc,stability:1},{kind:'practice-spell',dc:8}),8);
+ assert.equal(arcaneBreakthroughDifficulty({...al,masteryGrowth:undefined},arc,{kind:'advance-circle',subject:20,dc:8}),8);
+ assert.equal(arcaneBreakthroughDifficulty(al,arc,{kind:'advance-circle',subject:20,dc:30}),30);
+ validate(s);
 });
 test('an independent Martial cultivator funds an earned chamber breakthrough without receiving free depth or anatomy',()=>{
  const base=createStartingWorld({campaignId:'independent-martial-chamber',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
@@ -221,7 +258,7 @@ test('early independent Soul and Arcane breakthroughs require earned evidence an
  const base=createStartingWorld({campaignId:'independent-early-breakthroughs',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  // A remote site with no authored equivalent exercises tests personal
  // advancement, not permission to use a restricted academy curriculum.
- const location='elaris-ruin',soul='early-soul-student',arc='early-arcane-student',formula='early-circle-formula',fact='fact-early-circle-formula';
+ const location='ashglass-cavern',soul='early-soul-student',arc='early-arcane-student',formula='early-circle-formula',fact='fact-early-circle-formula';
  assert.ok(!Object.values(base.targets).some(t=>t.location===location&&(t.soul?.kind==='perceive'||t.arcane?.kind==='advance-circle'&&t.arcane.subject===1)));
  const actor=(id,knowledge=[])=>({controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge,living:ordinaryHuman(id),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
  const inputs={actors:{[soul]:actor(soul),[arc]:actor(arc,[fact])},entities:{[formula]:{kind:'manual',name:'Circle foundation formula',summary:'A two-component formula.',links:[]}},facts:{[fact]:{entityId:formula,text:'Flame and lance formula',kind:'fact',discovery:'narrative'}},arcaneSpells:{[formula]:{law:'foundation-arcane',name:'Circle foundation flame',components:['flame','lance'],seconds:10,manual:fact}},soulEnroll:{[soul]:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'B'}}},arcaneEnroll:{[arc]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}};
