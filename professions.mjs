@@ -33,7 +33,14 @@ export function skillDegree(value){
 // Retain the existing bounded application record only for novelty bonuses.
 const applicationLimit=value=>value>=100?0:value>=90?3:value>=65?2:0;
 const steepMastery=s=>s?.economy?.masteryCurve===2;
-export function professionalMasteryCost(value,steep=false){return steep?40*3**Math.max(0,Math.min(7,skillDegrees.findLastIndex(d=>value>=d.minimum))):value>=90?180:value>=80?90:value>=65?30:value>=50?20:10;}
+// Success at a difficult task earns learning but does not establish an
+// entire craft in a handful of demonstrations. Greater mastery prices
+// increasingly fine judgement, consistency and breadth of application.
+export function professionalMasteryCost(value,steep=false){
+ if(!steep)return value>=90?180:value>=80?90:value>=65?30:value>=50?20:10;
+ const degree=Math.max(0,Math.min(7,skillDegrees.findLastIndex(d=>value>=d.minimum)));
+ return 40*3**degree*[4,4,4,4,5,8,12,24][degree];
+}
 const experienceCost=professionalMasteryCost;
 const nextMastery=value=>skillDegrees.find(d=>d.minimum>value)?.minimum??100;
 const experienceCapacity=(value,steep=false)=>experienceCost(value,steep)*(nextMastery(value)-value);

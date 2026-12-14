@@ -57,7 +57,7 @@ test('prospective professional mastery prices every actual point, including degr
  const a={living:ordinaryHuman('Smith')};a.living.development={ancestry:{lineages:[]},constitutions:[],potential:[{group:'metalwork',disciplines:['metalwork'],profile:'SS'}]};
  const make=()=>({cp:0,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:19}});
  const c=make(),old=make(),newState={economy:{masteryCurve:2}};
- assert.equal(professionalMasteryCost(19,true),40);assert.equal(professionalMasteryCost(20,true),120);assert.equal(professionalMasteryCost(99,true),87480);
+ assert.equal(professionalMasteryCost(19,true),160);assert.equal(professionalMasteryCost(20,true),480);assert.equal(professionalMasteryCost(99,true),2099520);
  const result=advanceMastery(c,['forging'],40,a,def,newState,{seconds:3600,success:true}).forging;
  let used=0;for(let i=19;i<result.after;i++)used+=professionalMasteryCost(i,true);
  assert.equal(result.experience.used,used);assert.ok(result.after>20);
@@ -72,8 +72,8 @@ test('actual paid work uses the new curve and preserves exactly-once receipts',(
  s.targets.trial={location:s.actors.a.location,progress:0,profession:{kind:'work',profession:'smithing',minimumCP:0,cost:0,seconds:3600,dc:1,cp:1,uses:1,requiresSkills:['forging'],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:0,development:{skills:['forging'],challenge:20}}};
  validate(s);const q={requestId:'work-steep',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'work',targetId:'trial'},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.equal(o.state.economy.balances.a,12);
- const growth=o.result.occupation.mastery.forging;assert.equal(growth.experience.used,40*(growth.after-10));
- assert.equal(view(o.state,'a','player').career[0].skillDegrees.forging.experience.nextPointCost,40);
+ const growth=o.result.occupation.mastery.forging;assert.equal(growth.experience.used,160*(growth.after-10));assert.ok(growth.experience.available>0);
+ assert.equal(view(o.state,'a','player').career[0].skillDegrees.forging.experience.nextPointCost,160);
  assert.deepEqual(resolve(o.state,q,'player').result,o.result);validate(o.state);
 });
 test('Soul refinement continues beyond Stage VIII with the existing paid study action',()=>{
@@ -824,6 +824,9 @@ test('native professional mastery trajectory follows demonstrated work at every 
    assert.ok(mastery>=old&&mastery<=challenge);
   }
   assert.equal(mastery,100);assert.ok(sessions<=previous);previous=sessions;
+  assert.ok(sessions>=1000&&sessions<20000);
+  const degrees=[20,30,40,50,65,80,90,100];
+  for(let i=2;i<degrees.length;i++)assert.ok(milestones[degrees[i]]-milestones[degrees[i-1]]>=milestones[degrees[i-1]]-milestones[degrees[i-2]],JSON.stringify({profile,milestones}));
   ctx.diagnostic(JSON.stringify({discipline:'Profession',profile,reference:'actual mastery owner, successful one-hour next-degree work',milestoneHours:milestones,totalHours:sessions}));
  }
 });
@@ -837,7 +840,7 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
   actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman(id),agency:structuredClone(agency)};
   soulEnroll[id]={law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile},focus:'spiritual-innovation'};
  }
- const r=resolve(base,{requestId:'register-aptitude-comparison',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,actorId:'a',intent:'gm-register',inputs:{actors,soulEnroll}},'gm');
+ const r=resolve(base,{requestId:'register-aptitude-comparison',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors,soulEnroll}},'gm');
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));const s=r.state,l=s.soulLaws['foundation-soul'];
  const t={location,progress:0,soul:{law:'foundation-soul',kind:'study-refinement',seconds:120,cost:0,dc:8,su:1,effort:4}};
  const measure=(state,id)=>{
@@ -864,6 +867,25 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
  validate(gifted);const supreme=measure(gifted,id);
  assert.ok(supreme.gain>=3*ordinary.gain);assert.equal(supreme.action.seconds,ordinary.action.seconds);assert.equal(supreme.p.su,ordinary.p.su);
  ctx.diagnostic(JSON.stringify({discipline:'Soul',inheritance:'ten-thousand-minds',ordinaryGain:ordinary.gain,supremeGain:supreme.gain,seconds:supreme.action.seconds}));
+ // Parallel contemplation retains its simultaneous thought capacity,
+ // but an authored one-second session cannot compress six effort units.
+ const gift=l.traits['ten-thousand-minds'].gift;
+ gifted.souls[id].essence=gift.essence;
+ const parallel={location,progress:0,soul:{law:'foundation-soul',kind:'parallel-contemplation',subject:'ten-thousand-minds',seconds:1,cost:0,dc:1,su:gift.su}};
+ const pr=prepareSoul(gifted,{actorId:id},parallel);
+ assert.equal(pr.reason,undefined);assert.equal(pr.action.seconds,30*gift.amount);
+ assert.equal(pr.p.su,gift.su);
+ const rr=resolve(gifted,{requestId:'register-concurrent-study',campaignId:gifted.campaignId,expectedRevision:gifted.revision,rulesVersion:gifted.rulesVersion,intent:'gm-register',inputs:{targets:{'concurrent-study':parallel}}},'gm');
+ assert.equal(rr.result.status,'committed',JSON.stringify(rr.result));
+ const before=rr.state.souls[id],request={requestId:'paid-concurrent-study',campaignId:rr.state.campaignId,expectedRevision:rr.state.revision,rulesVersion:rr.state.rulesVersion,actorId:id,intent:'cultivate-soul',targetId:'concurrent-study'};
+ const out=resolve(rr.state,request,'gm');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.time-rr.state.time,30*gift.amount);
+ assert.equal(before.su-out.state.souls[id].su,gift.su);
+ assert.equal(before.essence-out.state.souls[id].essence,gift.essence);
+ assert.ok(out.state.souls[id].refinement-before.refinement>=supreme.gain*3);
+ assert.deepEqual(out.state.souls[id].proofs,before.proofs);
+ assert.deepEqual(resolve(out.state,request,'gm').result,out.result);validate(out.state);
  // A teacher has actually reached the next cumulative benchmark, not
  // merely completed the initial Stage VIII refinement.
  s.souls[id]=historicalSoul(s,id,{stage:8,su:20});

@@ -62,7 +62,7 @@ test('high sacred preparation improves through earned vessel circulation without
  const s=make('high'),m=s.mysticism[a],l=s.mysticismLaws[m.law],site=s.targets['hearth-benediction'].mysticism.site;
  Object.assign(m,historicalMysticism(s,a,{consecration:6,site}));validate(s);
  const t=s.targets['hearth-study-liturgy'],q={actorId:a},p=prepareMysticism(s,q,t),baseline=structuredClone(s);delete baseline.embodiedAscension;
- const ordinary=prepareMysticism(baseline,q,t),factor=Math.sqrt(mysticismAscension(s,l,m));
+ const ordinary=prepareMysticism(baseline,q,t),factor=mysticismAscension(s,l,m)**0.65;
  assert.ok(factor>1);assert.equal(p.reason,undefined);assert.equal(p.gain,Math.floor(ordinary.gain*factor));assert.equal(p.action.cost,ordinary.action.cost);assert.equal(p.action.seconds,ordinary.action.seconds);
  const shorter={...t,mysticism:{...t.mysticism,seconds:t.mysticism.amount}},short=prepareMysticism(s,q,shorter);
  assert.equal(short.action.seconds,30*t.mysticism.amount);assert.equal(short.gain,p.gain);assert.equal(short.action.cost,p.action.cost);

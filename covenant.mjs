@@ -28,7 +28,13 @@ const proofs=['perception','communion','attunement','binding','harmony',...middl
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 // The persisted steep-law floor identifies new snapshots; earlier laws
 // keep their integer-step throughput. Round only the final study gain.
-export function covenantStudyThroughput(s,l,m){if(!l.studyRequirements)return 1;const flow=Math.sqrt(covenantAscension(s,l,m));return l.studyRequirements[principles[0]]>=28800?Math.max(1,flow):Math.max(1,Math.floor(flow));}
+export function covenantStudyThroughput(s,l,m){
+ if(!l.studyRequirements)return 1;
+ const flow=covenantAscension(s,l,m);
+ // Mature nexus resonance supports more concurrent comprehension.
+ // Pact, field and hereditary advantages remain separate from attainment.
+ return l.studyRequirements[principles[0]]>=28800?Math.max(1,flow**0.7):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;

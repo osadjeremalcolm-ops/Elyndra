@@ -34,7 +34,12 @@ export function withMysticismProgressionDifficulty(l,mode='standard'){
  return mode==='high'?{...l,groupedAptitude:true,liturgyRequirements:Array.from({length:l.maxConsecration},(_,i)=>Math.round(3600*1.85**i)),breakthroughChargePercent:[0,0,30,35,40,42,44,46,48,50,52,54,56,58,60,62,64,66].slice(0,l.maxConsecration)}:l;
 }
 // Preserve earlier persisted laws; new steep study rounds only the final gain.
-export function mysticismStudyThroughput(s,l,m){const flow=Math.sqrt(mysticismAscension(s,l,m));return l.liturgyRequirements?.[0]>=3600?Math.max(1,flow):Math.max(1,Math.floor(flow));}
+export function mysticismStudyThroughput(s,l,m){
+ const flow=mysticismAscension(s,l,m);
+ // The formed vessel supports deeper sacred comprehension, not free
+ // patron permission, rites or charge. Retain the historical flow law.
+ return l.liturgyRequirements?.[0]>=3600?Math.max(1,flow**0.65):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
 const liturgyReady=(l,m)=>!l?.liturgyRequirements||!m||grade(m)>=l.maxConsecration||(m.liturgy?.[grade(m)]??0)===l.liturgyRequirements[grade(m)];
 function validLiturgy(l,m){
  if(!l.liturgyRequirements)return m.liturgy===undefined;

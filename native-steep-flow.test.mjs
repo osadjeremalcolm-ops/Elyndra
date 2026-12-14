@@ -7,6 +7,8 @@ import {prepareStartingWorld} from './starting-world.mjs';
 import {dimensionalStudyThroughput} from './dimensional.mjs';
 import {genesisStudyThroughput} from './transmutation.mjs';
 import {covenantStudyThroughput} from './covenant.mjs';
+import {covenantAscension} from './covenant-refinement.mjs';
+import {mysticismAscension} from './mysticism-refinement.mjs';
 import {mysticismStudyThroughput} from './mysticism.mjs';
 import {godhoodStudyThroughput} from './godhood.mjs';
 import {arcaneStudyThroughput} from './arcane.mjs';
@@ -84,4 +86,23 @@ test('finite applied Runic research uses attained order and inherited comprehens
  t.context.uses=0;t.progress=1;assert.equal(applyRunicTrial(s,q,p,true).gain,p.gain);assert.equal(m.study['precision-1'],p.gain);assert.equal(m.order,2);assert.deepEqual(m.patterns,{});assert.equal(prepareRunicTrial(s,q,t).reason,'runic-capability');
  const near=appliedRunicState();near.targets.trial={...structuredClone(t),progress:0};const n=near.runic.a;n.study['precision-1']=near.runicLaws.ra.glyphs['precision-1'].study-2;
  const receipt=applyRunicTrial(near,q,p,false,{total:9,dc:10});assert.equal(receipt.gain,1);assert.equal(receipt.learnedFromFailure,true);assert.equal(n.study['precision-1'],near.runicLaws.ra.glyphs['precision-1'].study-1);assert.equal(applyRunicTrial(near,q,p,false,{total:9,dc:10,interrupted:true}),null);
+});
+
+test('mature resonance and sacred circulation reduce actual marginal study effort without flattening advancement',ctx=>{
+ const c=first(faithFoundation({progressionDifficulty:'high'}).covenantLaws),world=prepareStartingWorld({campaignId:'sacred-resonance-calibration',foundation:'authored'}).state,m=first(world.mysticismLaws);
+ for(const [discipline,l,requirements,fn,flow,root,offset] of [
+  ['Covenant',c,Object.values(c.studyRequirements),covenantStudyThroughput,covenantAscension,'core',1],
+  ['Mysticism',m,m.liturgyRequirements,mysticismStudyThroughput,mysticismAscension,'vessel',0]
+ ]){
+  for(const base of [4,24,128,1280]){
+   let prior=0,oldHours=0,newHours=0;
+   for(const [i,need] of requirements.entries()){
+    const b=body(i+offset,root),gain=Math.floor(base*fn(s,l,b)),old=Math.floor(base*Math.sqrt(flow(s,l,b))),effort=need/gain;
+    assert.ok(effort>prior);assert.ok(gain>=old);if(i===0)assert.equal(gain,old);
+    oldHours+=Math.ceil(need/old)/30;newHours+=Math.ceil(effort)/30;prior=effort;
+   }
+   assert.ok(newHours<oldHours*0.65&&newHours>oldHours*0.35);
+   ctx.diagnostic(JSON.stringify({discipline,baseGain:base,oldHours:Math.round(oldHours),newHours:Math.round(newHours)}));
+  }
+ }
 });
