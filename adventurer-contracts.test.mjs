@@ -85,6 +85,10 @@ test('general party terms split real guild proceeds and settle a real shared hun
  assert.equal(voluntary.state.economy.balances[companion],s.economy.balances[companion]-1);
  assert.equal(view(voluntary.state,'a','player').partyExpenses,undefined);
  const observed=view(voluntary.state,'a','player').recentDialogue.find(x=>x.revision===voluntary.result.revision);assert.deepEqual(observed.partyExpense,{amount:1,from:companion,to:'a'});
+ // Both travellers have moved beyond the original greeting site. The
+ // same receipt remains payable locally, without returning to that site.
+ const relocated=structuredClone(independent);relocated.actors.a.location='field-camp';relocated.actors[companion].location='field-camp';
+ assert.ok(expeditionGoals(relocated,companion).some(x=>x.inputs?.purpose==='share-party-expense'));const fieldPayment=resolve(relocated,{...request(relocated,'npc-turn',companion),actorId:companion},'world');assert.equal(fieldPayment.result.status,'committed',JSON.stringify(fieldPayment.result));assert.equal(fieldPayment.result.social.support.partyExpense.agreement,agreement);assert.equal(fieldPayment.state.economy.balances.a,relocated.economy.balances.a+1);validate(fieldPayment.state);
  const protectedFunds=structuredClone(independent);protectedFunds.economy.balances[companion]=0;
  assert.ok(!expeditionGoals(protectedFunds,companion).some(x=>x.inputs?.purpose==='share-party-expense'));
  const separated=structuredClone(independent);separated.actors[companion].location='elsewhere';assert.ok(!expeditionGoals(separated,companion).some(x=>x.inputs?.purpose==='share-party-expense'));

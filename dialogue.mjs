@@ -5,7 +5,7 @@ import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
 import {spiritEvolutionView,validSpiritSense,validSpiritWork,validSpiritWard,validSpiritRestoration} from './spirit-evolution.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
-import {localExpeditionOptions,partyView,partyExpenseOptions} from './adventurer-contracts.mjs';
+import {localExpeditionOptions,partyView,partyExpenseOptions,partyAgreements,ordinaryPartyPerson} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -210,6 +210,22 @@ function promisedSpiritReport(s,spirit,recipient,topic,promise){
  if(!s.spirits?.[spirit]?.lineage||!topic&&!promise)return;
  for(const {result:r} of Object.values(s.history)){const l=r.commitment;if(r.success!==true||l?.kind!=='fulfilled'||l.promisor!==spirit||l.beneficiary!==recipient||l.intent!=='attempt'||promise&&l.id!==promise||s.targets[l.target]?.covenantUse?.mode!=='spirit-sense'||r.covenant?.kind!=='spirit-sense')continue;const fact=s.targets[l.target].context.successFacts[0];if((!topic||fact===topic)&&r.discovery?.learned.includes(fact)&&s.actors[spirit].knowledge.includes(fact))return fact;}
 }
+// The recipient asks about a cue they already know. Only a successful
+// personal spirit-sense receipt during the same active travelling agreement
+// can disclose a finding, and only at its actual site. A party is not
+// blanket access to a companion's knowledge.
+function partySpiritReport(s,spirit,recipient,topic){
+ if(!topic||!s.spirits?.[spirit]?.lineage||s.spirits[spirit].artifact||!s.actors[recipient].knowledge.includes(topic)||s.actors[recipient].location!==s.actors[spirit].location)return;
+ const agreements=partyAgreements(s,spirit).filter(p=>[p.leader,p.companion].includes(recipient)&&!p.beastBond);
+ if(!agreements.length)return;
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const c=t.context;
+  if(t.covenantUse?.mode!=='spirit-sense'||c?.actorId!==spirit||t.secret||t.location!==s.actors[spirit].location||!c.requiresKnowledge.includes(topic)||!s.actors[spirit].knowledge.includes(topic))continue;
+  const fact=c.successFacts[0];
+  if(!s.actors[spirit].knowledge.includes(fact)||s.actors[recipient].knowledge.includes(fact))continue;
+  if(Object.values(s.history).some(h=>{const r=h.result;return r?.success===true&&r.covenant?.kind==='spirit-sense'&&r.discovery?.learned.includes(fact)&&r.npcAction?.targetId===targetId&&agreements.some(p=>r.revision>p.revision);}))return fact;
+ }
+}
 export function dialogueDecision(s,q,npcId,disposition){
  const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
  let outcome,reply,topic,delta;
@@ -218,8 +234,9 @@ export function dialogueDecision(s,q,npcId,disposition){
  if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
  if(p.purpose==='ask'){
   // The GM interprets willingness in context; withhold can only restrict disclosure.
-  const subject=p.promise?promisedSpiritReport(s,npcId,q.actorId,undefined,p.promise):p.topic;
-  if(subject&&p.npcDecision!==false&&!p.withhold&&(n.shareable.includes(subject)||promisedSpiritReport(s,npcId,q.actorId,subject))&&npc.knowledge.includes(subject)&&own(s.world?.facts,subject)){
+  const field=!p.promise&&(p.npcDecision??(disposition>=20&&person.compassion+person.diligence>=100))?partySpiritReport(s,npcId,q.actorId,p.topic):undefined;
+  const subject=p.promise?promisedSpiritReport(s,npcId,q.actorId,undefined,p.promise):field??p.topic;
+  if(subject&&p.npcDecision!==false&&!p.withhold&&(field===subject||n.shareable.includes(subject)||promisedSpiritReport(s,npcId,q.actorId,subject))&&npc.knowledge.includes(subject)&&own(s.world?.facts,subject)){
    outcome='shared';topic=subject;reply=(career.includes('scholarship')?'The records establish this: ':career.includes('governance')?'What I can tell you is this: ':'Here is what I know: ')+s.world.facts[topic].text;
   }else{outcome='declined';reply=person.caution>=60?'I cannot speak to that.':'I have nothing to tell you about that.';}
  }else if(p.purpose==='thank'){
@@ -276,6 +293,6 @@ export function dialogueView(s,a){
  const interpreters=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:s.actors[t.social.npc].living.name,interpreter:s.actors[t.social.interpreter.actor].living.name,seconds:t.social.seconds}));
  const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
  // A conversation opportunity is not a prediction of private willingness.
- const invitations=s.actors[a].living?.origin==='mortal'&&s.actors[a].living.health.hp>0&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(s.actors[x.npcId].living.origin==='mortal'||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
+ const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(interpreters.length?{interpreterOptions:interpreters}:{}),...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};
 }

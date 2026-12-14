@@ -437,3 +437,35 @@ test('independent spirit founders lead ordinary guilds and transfer responsibili
  step('partner','nominate-successor','returnLeadership','nominate-spirit');s.actors.lion.agency.personality.caution=10;
  const back=turn(s,'lion','accept-spirit-leadership');assert.equal(back.result.political.kind,'accept-succession',JSON.stringify(back.result));s=back.state;assert.equal(s.organisations[org].members.lion.role,'leader');assert.equal(s.organisations[org].members.partner.role,'member');assert.equal(s.economy.balances.lion+s.economy.balances.partner+s.economy.balances[org]+s.economy.balances.registrar,30);assert.deepEqual(s.covenant.lion,native);assert.equal(Object.keys(s.covenantPacts??{}).length,0);assert.equal(houseSuccessionGoals(s,'lion').length,0);validate(s);
 });
+
+test('free spirit travelling companion scouts and reports earned local findings without a pact or shared knowledge shortcut',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.sense={name:'Storm resonance',cru:2,strain:1,seconds:8};let s=fixture([],individual);
+ // A distinct spiritual origin must not be mistaken for a beast or a
+ // mortal-only eligibility requirement; the existing health owner remains.
+ s.actors.lion.living.origin='spirit';
+ s.actors.lion.agency.personality.compassion=80;s.actors.lion.agency.relationships.a={trust:60,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
+ const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
+ const loc=register({entities:{yard:{kind:'site',name:'Yard',summary:'Local practice ground',links:[]},archive:{kind:'site',name:'Archive',summary:'Survey destination',links:[]}},facts:{'fact-trail':{entityId:'archive',text:'An ordinary local trail.',kind:'fact',discovery:'narrative'},'fact-cue':{entityId:'archive',text:'Unusual atmospheric traces at the archive.',kind:'fact',discovery:'narrative'},'fact-finding':{entityId:'archive',text:'A past storm left a resonant imprint.',kind:'fact',discovery:'resolved'}},targets:{road:{location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-trail'}}}},'scouting-site');
+ assert.equal(loc.result.status,'committed',JSON.stringify(loc.result));s=loc.state;
+ const sense=spiritSenseTarget(s,'lion','form-storm','archive','fact-cue','fact-finding');
+ const added=register({targets:{scout:sense}},'scouting-target');assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=added.state;
+ s.actors.a.knowledge.push('fact-lion','fact-trail','fact-cue');s.actors.lion.knowledge.push('fact-trail','fact-cue');
+ for(const k of ['perceive','resonate','proof','evolve']){const r=resolveCurrent(s,request(s,k),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
+ const opt=view(s,'a','player').partyInvitations.find(x=>x.npcId==='lion'&&x.purpose==='invite-party');assert.ok(opt);
+ const talk=(state,id,inputs)=>resolveCurrent(state,{...request(state,opt.targetId,id,'a'),intent:'interact',inputs},'player');
+ const invitation={purpose:'invite-party',utterance:'Shall we explore the archive together?'};
+ const hostile=structuredClone(s);hostile.actors.lion.agency.relationships.a.trust=-60;assert.equal(talk(hostile,'refuse-travel',invitation).result.social.outcome,'declined');
+ const accepted=talk(s,'travel-agreement',invitation);assert.equal(accepted.result.social.party.kind,'accepted',JSON.stringify(accepted.result));s=accepted.state;assert.equal(accepted.result.social.party.beastBond,undefined);
+ const move=resolveCurrent(s,{...request(s,'road','leader-departs','a'),intent:'move'},'player');assert.equal(move.result.status,'committed',JSON.stringify(move.result));s=move.state;assert.equal(s.actors.lion.location,'yard');
+ const turn=(state,id)=>resolveCurrent(state,{...request(state,'lion',id),intent:'npc-turn'},'world');
+ const unknown=structuredClone(s);unknown.actors.lion.knowledge=unknown.actors.lion.knowledge.filter(k=>k!=='fact-trail');assert.equal(turn(unknown,'unknown-trail').result.status,'rejected');
+ const follow=turn(s,'spirit-follows');assert.equal(follow.result.status,'committed',JSON.stringify(follow.result));assert.equal(follow.result.npcAction.targetId,'road');s=follow.state;assert.equal(s.actors.lion.location,'archive');assert.equal(s.actors.a.location,'archive');
+ const ask={purpose:'ask',topic:'fact-cue',utterance:'What did you find in the traces?'};
+ const early=talk(s,'before-scout',ask);assert.equal(early.result.social.outcome,'declined');assert.ok(!early.state.actors.a.knowledge.includes('fact-finding'));
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(turn(dry,'dry-scout').result.status,'rejected');
+ const privateCue=structuredClone(s);privateCue.actors.a.knowledge=privateCue.actors.a.knowledge.filter(k=>k!=='fact-cue');assert.equal(turn(privateCue,'private-cue').result.status,'rejected');
+ const q={...request(s,'lion','scout-action'),intent:'npc-turn'},cru=s.covenant.lion.cru,out=resolveCurrent(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.npcAction.targetId,'scout');assert.equal(out.result.covenant.kind,'spirit-sense');s=out.state;assert.equal(s.covenant.lion.cru,cru-2);assert.ok(s.actors.lion.knowledge.includes('fact-finding'));assert.ok(!s.actors.a.knowledge.includes('fact-finding'));assert.deepEqual(resolveCurrent(s,q,'world').result,out.result);
+ const withheld=talk(s,'withheld-scout',{...ask,withhold:true});assert.equal(withheld.result.social.outcome,'declined');const distrust=structuredClone(s);distrust.actors.lion.agency.relationships.a.trust=-60;assert.equal(talk(distrust,'unwilling-report',ask).result.social.outcome,'declined');
+ const reported=talk(s,'actual-report',ask);assert.equal(reported.result.social.outcome,'shared',JSON.stringify(reported.result));assert.ok(reported.state.actors.a.knowledge.includes('fact-finding'));assert.equal(reported.state.covenant.lion.cru,cru-2);validate(reported.state);
+ const left=talk(s,'leave-field',{purpose:'leave-party',agreement:'travel-agreement',utterance:'We part here.'});assert.equal(left.result.social.outcome,'withdrawn',JSON.stringify(left.result));assert.equal(talk(left.state,'after-leaving',ask).result.social.outcome,'declined');assert.equal(Object.keys(reported.state.covenantPacts??{}).length,0);validate(left.state);
+});

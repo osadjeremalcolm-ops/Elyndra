@@ -5,6 +5,7 @@ import {prepareTravel} from './travel-law.mjs';
 import {mountedCargo} from './storage-items.mjs';
 import {managedBreedingReady} from './families.mjs';
 import {wildlifeRelocation} from './world-scope.mjs';
+import {spiritEvolutionView} from './spirit-evolution.mjs';
 export const guild='guild-adventurers';
 export const license={profession:'adventuring',qualification:'field-license'};
 export const advancedLicense={profession:'adventuring',qualification:'hazard-license'};
@@ -138,6 +139,9 @@ export function expeditionWithdrawalWilling(s,agreementId){
  return a.location===leader.location&&h.hp>0&&leader.living.health.hp>0&&(h.hp*2<h.maxHp||(r?.trust??0)-(r?.resentment??0)<-20);
 }
 const activePerson=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
+const naturalSpirit=(s,a)=>!!s.spirits?.[a]?.lineage&&!s.spirits[a].artifact;
+// A free spirit is an independent party member, not a beast or a host.
+export function ordinaryPartyPerson(s,a){return activePerson(s,a)&&!s.actors[a].wildlife&&(s.actors[a].living.origin==='mortal'||naturalSpirit(s,a));}
 function willingFieldwork(s,a,leader){
  const x=s.actors[a],n=x.agency,r=n.relationships[leader],h=x.living.health;
  return activePerson(s,a)&&h.hp*2>=h.maxHp&&(r?.trust??0)-(r?.resentment??0)>=-20&&n.personality.ambition+n.personality.diligence>=100&&x.career?.adventuring?.skills.includes('fieldcraft');
@@ -326,7 +330,7 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
   if(!x)return {reason:'party-agreement'};
   return reply('withdrawn',a===npcId||b.wildlife?undefined:'Then our travelling agreement ends.',{...x,kind:'left',by:a});
  }
- if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||s.actors[a].living.origin!=='mortal'||s.actors[a].wildlife||!b.wildlife&&b.living.origin!=='mortal'||s.actors[a].location!==b.location)return {reason:'party-capability'};
+ if(a===npcId||!activePerson(s,a)||!activePerson(s,npcId)||!ordinaryPartyPerson(s,a)||!b.wildlife&&!ordinaryPartyPerson(s,npcId)||s.actors[a].location!==b.location)return {reason:'party-capability'};
  if(p.purpose==='bond-beast'&&(!b.wildlife||!s.actors[a].career?.['beast-training']?.skills.includes('handling')))return {reason:'beast-bond-capability'};
  const existing=partyAgreements(s,npcId),prior=p.purpose==='bond-beast'&&b.wildlife&&existing.length===1&&existing[0].leader===a&&existing[0].companion===npcId&&!existing[0].beastBond?existing[0]:null;
  if(partyAgreements(s,a).some(x=>x.companion===a)||existing.length&&!prior)return reply('declined',b.wildlife?undefined:'I already have a travelling commitment.');
@@ -361,13 +365,26 @@ function partyGoals(s,a,allowTravel){
   }
   // An accepted travelling agreement does not suppress personal work or
   // growth goals. Paying a known actual debt competes with those goals.
-  if(together(s,p)&&s.targets[p.targetId]?.location===actor.location){
+  if(together(s,p)&&s.targets[p.targetId]?.social?.npc===a){
    for(const receipt of Object.keys(s.history??{})){
     const expense=partyExpenseClaim(s,p,receipt);
     if(!expense||expense.from!==a||!willingPartyExpense(s,p,expense))continue;
     out.push({id:'expense-'+receipt,source:'expedition',targetId:p.targetId,intent:'interact',inputs:{purpose:'share-party-expense',agreement:p.id,receipt,utterance:'Here is my agreed share of the field expense.'},motive:'duty',priority:88,repeat:false,done:false});
     break;
    }
+  }
+  // Free spirits can volunteer a disclosed local investigation when both
+  // participants know its cue. Only an attained sense is a candidate; the
+  // ordinary native planner charges resonance and resolves the actual action.
+  // This is not permission for treatment, a paid commission or a pact.
+  if(allowTravel&&naturalSpirit(s,a)&&partyCanSupport(s,p.id)&&together(s,p)){
+   const leader=s.actors[p.leader],r=n.relationships[p.leader],e=spiritEvolutionView(s,a).spiritEvolution;
+   if((r?.trust??0)-(r?.resentment??0)>=20&&n.personality.compassion+n.personality.diligence>=100)
+    for(const [targetId,t] of Object.entries(s.targets)){
+     const c=t.context,u=t.covenantUse;
+     if(u?.mode!=='spirit-sense'||c?.actorId!==a||!c.uses||t.location!==actor.location||t.secret||t.opportunity||!c.requiresKnowledge.every(k=>actor.knowledge.includes(k)&&leader.knowledge.includes(k))||c.successFacts.some(k=>actor.knowledge.includes(k))||!e?.senses.some(x=>x.key===u.ability)||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
+     out.push({id:targetId,source:'expedition',targetId,intent:'attempt',motive:'aid',priority:55,repeat:false,done:false});
+    }
   }
   // A paid, successful local coaching session can invite one independent
   // native trial. The normal planner still checks anatomy, proof, cost and
