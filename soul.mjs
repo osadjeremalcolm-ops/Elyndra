@@ -223,6 +223,17 @@ function soulStudyLearning(s,a,l,m,subject){
  const p={kind:'study-'+subject},base=profiles[aptitudeGrade(s,a,l,p)??grade(s,a)][0];
  return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p))*soulInheritedStudy(s,a,l,p)*soulStudyThroughput(s,l,m,subject);
 }
+// Soul transformation requires a coherent identity, not merely adequate
+// SU. Preserve the existing native proofs and use the actual coherence
+// relative to this actor's reserve of structural integrity.
+export function soulBreakthroughDifficulty(s,a,l,m,p){
+ const i=stages.indexOf(p.kind);
+ if(!l.refinementRequirements||i<0)return p.dc;
+ const floor=i<3?8:i<7?11:i<12?15:19;
+ const maximum=maxCoherence(s,a,l,m);
+ const fragmentation=Math.min(3,Math.floor(4*(maximum-m.coherence)/maximum));
+ return Math.max(p.dc,floor)+fragmentation;
+}
 export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p=t.soul;if(!m||m.law!==p.law)return {reason:'soul-law'};const l=lawFor(s,a),r=rank(m),i=stages.indexOf(p.kind),b=bonuses(s,a,l),[learning,control]=profiles[aptitudeGrade(s,a,l,p)??grade(s,a)],specialty=soulSpecialty(s,a,l,p),fail={reason:'soul-capability'};let gain=0;
  if(p.kind!=='awaken'&&!r)return fail;if(!m.integrity||!m.consciousness)return fail;if(!m.coherence&&p.kind!=='stabilize'&&p.kind!=='meditate'&&!(p.kind==='lotus-renewal'&&(evolved(l,m,p.subject,'lotus-renewal')||innateLotus(s,a,l,m))))return fail;
  if(chorusKinds.includes(p.kind)){const unavailable=prepareChorus(s,a,l,m,p);return unavailable??(m.su<p.su?{reason:'soul-units'}:{p,gain:0,modifier:control+Math.ceil(specialty/3),action:{cost:p.cost,seconds:p.seconds,dc:p.kind===chorusReleaseKind?0:p.dc}});}
@@ -271,7 +282,7 @@ export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p=t.soul;if(
  else if(p.kind==='restore-soul-anchor'){if(!l.refinementLaw||r<9||m.refinement<l.refinement||m.coherence<Math.ceil(maxCoherence(s,a,l,m)/2)||!nativeWound(s,a,'soul',p.subject))return fail;gain=1;}
  else if(p.kind==='stabilize')gain=Math.min(maxCoherence(s,a,l,m)-m.coherence,refinedRecoveryLimit(l,m,maxCoherence(s,a,l,m)),p.effort*(learning+b.learning+specialty)*recoveryScale(l,m));
  else if(p.kind.startsWith('study-')){const k=p.kind.slice(6),minimum={perception:1,resonance:3,refinement:7}[k];if(r<minimum)return fail;gain=Math.min(soulStudyRequired(l,m,k)-m[k],Math.floor(p.effort*soulStudyLearning(s,a,l,m,k)));}
- if(i<0&&![...manifestationKinds,...apexKinds,...identityKinds,...extraSoulKinds,'evolve-soul-constitution','cycle-renewal','prepare-supreme-origin','open-structure','assess','awaken-trait'].includes(p.kind)&&!gain)return fail;if(m.su<p.su)return {reason:'soul-units'};return {p,gain,...(p.kind.startsWith('study-')?{sustainedRemaining:soulStudyRequired(l,m,p.kind.slice(6))-m[p.kind.slice(6)]}:p.kind==='meditate'&&l.perception>=3600?{sustainedRemaining:capacity(s,a,l,m)-m.su,sustainedStop:'reserve-full'}:p.kind==='stabilize'&&l.perception>=3600?{sustainedRemaining:maxCoherence(s,a,l,m)-m.coherence,sustainedStop:'coherence-restored'}:{}),modifier:control+Math.ceil(specialty/3),action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
+ if(i<0&&![...manifestationKinds,...apexKinds,...identityKinds,...extraSoulKinds,'evolve-soul-constitution','cycle-renewal','prepare-supreme-origin','open-structure','assess','awaken-trait'].includes(p.kind)&&!gain)return fail;if(m.su<p.su)return {reason:'soul-units'};return {p,gain,...(p.kind.startsWith('study-')?{sustainedRemaining:soulStudyRequired(l,m,p.kind.slice(6))-m[p.kind.slice(6)]}:p.kind==='meditate'&&l.perception>=3600?{sustainedRemaining:capacity(s,a,l,m)-m.su,sustainedStop:'reserve-full'}:p.kind==='stabilize'&&l.perception>=3600?{sustainedRemaining:maxCoherence(s,a,l,m)-m.coherence,sustainedStop:'coherence-restored'}:{}),modifier:control+Math.ceil(specialty/3),action:{cost:p.cost,seconds:p.seconds,dc:soulBreakthroughDifficulty(s,a,l,m,p)}};}
 // A transformation is an internal completion of native evidence. Do
 // not supply the manifestation, external trial or essence it requires.
 export function contextualSoulTransformation(s,a){
