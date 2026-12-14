@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {historicalDimensional} from './dimensional.mjs';
+import {historicalGenesis} from './transmutation.mjs';
+import {historicalCovenant} from './covenant.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial} from './martial.mjs';
@@ -148,4 +151,36 @@ test('independent advanced Soul cultivator funds and practises cumulative refine
  const second=turn(first.state,'soul-npc-study');
  assert.ok(second.state.souls[id].refinement>m.refinement,JSON.stringify({first:first.result,second:second.result,su:second.state.souls[id].su}));assert.equal(second.state.souls[id].su,first.state.souls[id].su-1);assert.equal(second.state.time-first.state.time,120);
  assert.deepEqual(second.state.souls[id].proofs,m.proofs);assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);assert.deepEqual(second.state.souls.a,s.souls.a);
+});
+
+
+test('independent spatial, Genesis and Covenant students recover and study remotely without inventing an external proof or pact',()=>{
+ const base=createStartingWorld({campaignId:'independent-native-studies',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const location='elaris-academy',peer='root-echo',peerFact=base.spirits[peer].fact;
+ const subjects=[['dimensional','orientation','sru'],['transmutation','vital','gcu'],['covenant','communication','cru']];
+ const inputs={actors:{}};
+ for(const [key] of subjects){
+  const id='independent-'+key;
+  inputs.actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:key==='covenant'?[peerFact]:[],living:ordinaryHuman(id),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  inputs[key+'Enroll']={[id]:{law:'foundation-'+key,talent:{group:key,disciplines:[key],profile:'B'}}};
+ }
+ const registration=resolve(base,{requestId:'register-independent-students',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));let s=registration.state;
+ Object.assign(s.dimensional['independent-dimensional'],historicalDimensional(s,'independent-dimensional',{attainment:1,sru:0}));
+ Object.assign(s.transmutation['independent-transmutation'],historicalGenesis(s,'independent-transmutation',{stage:1,gcu:0,metabolic:8,strain:0}));
+ Object.assign(s.covenant['independent-covenant'],historicalCovenant(s,'independent-covenant',{grade:1,spirit:peer,cru:0,strain:0}));
+ validate(s);
+ const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
+ for(const [key,subject,reserve] of subjects){
+  const id='independent-'+key,m=s[key][id],known=[...s.actors[id].knowledge],pacts=structuredClone(s.covenantPacts);
+  assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t[key]?.kind==='study'&&t[key].subject===subject));
+  const funded=turn(s,id,'fund-'+key);
+  assert.ok(funded.state[key][id][reserve]>0,JSON.stringify(funded.result));assert.equal(funded.state[key][id].study[subject]??0,0);
+  const studied=turn(funded.state,id,'study-'+key),next=studied.state[key][id];
+  assert.ok(next.study[subject]>0,JSON.stringify(studied.result));assert.equal(next[reserve],funded.state[key][id][reserve]-1);
+  assert.equal(studied.state.time-funded.state.time,120);assert.deepEqual(next.proofs,m.proofs);assert.deepEqual(next.open,m.open);
+  assert.deepEqual(studied.state.actors[id].knowledge,known);assert.deepEqual(studied.state.covenantPacts,pacts);
+  assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
+  s=studied.state;
+ }
 });

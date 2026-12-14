@@ -458,6 +458,13 @@ const internalTraining={
   transmutation:{recovery:'generate-charge',kinds:['open-position']},
   covenant:{recovery:'resonate',kinds:['open-position']}
  };
+// These native studies are internal preparation, not external proofs.
+// The persisted first-study floor identifies the current steep laws.
+const personalNativeStudy=[
+ ['dimensional','orientation',43200,prepareDimensional,'spatial-resonance'],
+ ['transmutation','vital',57600,prepareTransmutation,'genesis-charge'],
+ ['covenant','communication',28800,prepareCovenant,'covenant-resonance']
+];
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
@@ -884,6 +891,22 @@ function contextualTraining(s,actorId){
    }
    const target={location:actor.location,progress:0,[key]:structuredClone(p)};
    add(key,target);known.add(JSON.stringify(p));
+  }
+ }
+ // Ordinary personal theory can travel with an initiated practitioner.
+ // Copy only a registered unrestricted study, not a secret lesson, named
+ // spirit, proof or institution. Remote practice is deliberately modest.
+ if(s.embodiedAscension===true)for(const [key,first,floor,prepare,reserveReason] of personalNativeStudy){
+  const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];
+  if(m?.law!=='foundation-'+key||!m.proofs.length||!(l?.studyRequirements?.[first]>=floor))continue;
+  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind==='study').map(t=>t[key].subject));
+  for(const t of Object.values(s.targets)){
+   const p=t[key];if(!plainTraining(t,key)||p.law!==m.law||p.kind!=='study'||local.has(p.subject)||!((m.study[p.subject]??0)<l.studyRequirements[p.subject]))continue;
+   const target={location:actor.location,progress:0,[key]:{...p,effort:Math.min(4,p.effort),seconds:Math.max(120,p.seconds)}};
+   const plan=prepare(s,{actorId},target);
+   if(!plan.reason||plan.reason===reserveReason||plan.reason==='dimensional-strain'){
+    add(key,target);break;
+   }
   }
  }
  // A genuinely known manual is portable personal knowledge. An ordinary
@@ -5049,6 +5072,37 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(!d||!plainTraining(t,d.system)||!blocked.some(b=>b.resource===d.resource&&(b.key===d.system||d.resource==='mana')))continue;
    if(planAction(s,{actorId,targetId:id,intent:d.intent},principal).reason)continue;
    add(d.system,t,id,'growth',10);break;
+  }
+ }
+ // Required personal study competes with optional anatomy and other duties.
+ // Fund only an actually blocked eligible exercise, using the same ordinary
+ // recovery actions. A failed replenishment may itself identify a missing
+ // resource (e.g. Genesis nutrition or Covenant strain regulation).
+ if(s.embodiedAscension===true)for(const [key,first,floor] of personalNativeStudy){
+  const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];
+  if(!m?.proofs.length||!(l?.studyRequirements?.[first]>=floor))continue;
+  const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key===key).map(([id,x])=>[id,x.target])];
+  const plan=(id,t,intent='cultivate-'+key)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
+  const resources={'spatial-resonance':'SRU','dimensional-strain':'spatial-strain','genesis-charge':'GCU','metabolic-reserve':'metabolic','regulatory-strain':'regulatory-strain','covenant-resonance':'CRU','covenant-strain':'covenant-strain',resource:'mana'};
+  const blocked=new Set();let ready=false;
+  for(const [id,t] of candidates){
+   if(authored.has(id)||!plainTraining(t,key)||t[key].law!==m.law||t[key].kind!=='study')continue;
+   const p=plan(id,t);if(!p.reason){add(key,t,id,'growth',15);ready=true;break;}
+   if(resources[p.reason])blocked.add(resources[p.reason]);
+  }
+  if(ready)continue;
+  recovery:for(const resource of blocked){
+   for(const [id,t] of candidates){
+    if(authored.has(id))continue;
+    if(resource==='mana'&&t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!plan(id,t,'rest').reason){
+     choices.push({id,source:'native-development',targetId:id,intent:'rest',motive:'growth',priority:15,repeat:false,done:false});break recovery;
+    }
+    const d=recoveryDefinition(s,actorId,t);
+    if(d?.system!==key||d.resource!==resource||!plainTraining(t,key))continue;
+    const p=plan(id,t,d.intent);
+    if(!p.reason){add(key,t,id,'growth',15);break recovery;}
+    if(resources[p.reason])blocked.add(resources[p.reason]);
+   }
   }
  }
  // Martial architecture advances only on earned native evidence and paid

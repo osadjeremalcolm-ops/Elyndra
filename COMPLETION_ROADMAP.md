@@ -2,6 +2,10 @@
 
 On `development/independent-spirit-evolution`, natural non-artifact spirit metamorphosis now uses its own lineage, potential roots, owned capability proofs, resonance, health, materials and independent agency. Form attacks and inherited powers use the existing combat owner; contextual seeded spirits receive coherent aptitude-linked lineage templates and registered goals. LC-01 consumes the authorised attained form, earned abilities and assessed heritage. Focused local tests: 7/7, including fresh world generation. No existing campaign migration, broad regression claim, merge or release. This is a focused candidate, not a replacement for the existing native-law roadmap; representative template balance, artifact-bound spirits and wider non-combat abilities remain outside its scope.
 
+## 14 December — independent native theoretical study
+
+On current steep Dimensional, Genesis and Covenant laws, initiated practitioners can choose required ordinary study as optional growth. Existing unrestricted exercises supply modest contextual self-study when no local study of the subject is authored; external proofs, restricted instruction, sources, pact consent and knowledge remain separate. Actual blocked study can motivate ordinary reserve recovery and its immediate resource prerequisites. The provisional remote exercise takes at least 120 seconds with up to four effort; optional study priority 15 competes with other native work and duties. No new progression owner or automatic resource transfer. Focused tests requested, including independently funded remote practice for all three disciplines.
+
 ## 14 December — Arcane Heavenly Learning Current
 
 The evolved legendary circulation constitution's existing known-manual flow study now gains one ordinary effort of relevant essence learning on steep laws, including attained Circle throughput and inherited affinity. Mana recovery remains capped at four and the study cannot bypass the principle ceiling, manual knowledge, constitutional architecture or separate formula proof. Legacy laws keep one insight per use. Actual paid elapsed action and exact study receipt are covered by focused tests.
