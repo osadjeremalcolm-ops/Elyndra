@@ -22,7 +22,15 @@ const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[4,2,100],B:[6,3,60],A:[9,
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
 // The persisted steep-law floor identifies new snapshots; earlier laws
 // keep their integer-step throughput. Round only the final study gain.
-export function dimensionalStudyThroughput(s,l,m){if(!l.studyRequirements)return 1;const flow=Math.sqrt(dimensionalAscension(s,l,m));return l.studyRequirements[principles[0]]>=43200?Math.max(1,flow):Math.max(1,Math.floor(flow));}
+export function dimensionalStudyThroughput(s,l,m){
+ if(!l.studyRequirements)return 1;
+ const flow=dimensionalAscension(s,l,m);
+ // The functioning higher lattice processes spatial relations in parallel.
+ // At the current steep benchmarks the square-root rate leaves ordinary
+ // spatial study disproportionately longer than other complete disciplines.
+ // Keep every study threshold, round the final gain, and retain the old law.
+ return l.studyRequirements[principles[0]]>=43200?Math.max(1,flow**0.75):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
 export function withDimensionalProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
