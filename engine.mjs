@@ -684,7 +684,10 @@ function contextualTraining(s,actorId){
    for(const p of mcCompletionCandidates(s,actorId)){
     if(Object.values(s.targets).some(t=>t.location===actor.location&&t.martial?.law===martial.law&&t.martial.kind===p.kind&&t.martial.subject===p.subject))continue;
     const target={location:actor.location,progress:0,martial:{law:martial.law,seconds:30,dc:8,cost:0,...p}};
-    if(!prepareMartial(s,{actorId},target).reason)add('martial',target);
+    const plan=prepareMartial(s,{actorId},target);
+    // Preserve a real but temporarily unfunded completion for independent
+    // decision making. Player discovery still uses the ordinary planner.
+    if(!plan.reason||actor.agency&&s.martialLaws[martial.law].mc01?.refinementDepthPercent&&plan.reason==='vital-force'&&p.vitalCost<=martialCapacity(s,actorId))add('martial',target);
    }
   }
   const transformation=contextualSoulTransformation(s,actorId);if(transformation)add('soul',transformation);
@@ -5213,10 +5216,26 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // Martial architecture advances only on earned native evidence and paid
  // Vital Force; no automatic acquisition of pathways or technique proofs.
  if(s.embodiedAscension===true&&s.martial?.[actorId]?.mc01){
-  const m=s.martial[actorId],next=mcCompletionCandidates(s,actorId);
+  const m=s.martial[actorId],next=mcCompletionCandidates(s,actorId),l=s.martialLaws[m.law],steep=!!l.mc01?.refinementDepthPercent;
   const matches=t=>plainTraining(t,'martial')&&t.martial.law===m.law&&next.some(p=>p.kind===t.martial.kind&&p.subject===t.martial.subject);
-  const candidates=[...localTargets.filter(([,t])=>matches(t)),...Object.entries(portable).filter(([,x])=>x.key==='martial'&&matches(x.target)).map(([id,x])=>[id,x.target])];
-  for(const [id,t] of candidates){if(authored.has(id))continue;const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};if(planAction(planning,{actorId,targetId:id,intent:'cultivate-martial'},principal).reason)continue;add('martial',t,id,'growth',10);break;}
+  const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='martial').map(([id,x])=>[id,x.target])];
+  const plan=(id,t,state=s)=>planAction(state.targets[id]?state:{...state,targets:{...state.targets,[id]:t}},{actorId,targetId:id,intent:'cultivate-martial'},principal);
+  let ready=false,blocked=false;
+  for(const [id,t] of candidates){
+   if(!matches(t)||!steep&&authored.has(id))continue;
+   const p=plan(id,t);
+   if(!p.reason){if(!authored.has(id))add('martial',t,id,'growth',steep?15:10);ready=true;break;}
+   if(steep&&p.reason==='vital-force'&&t.martial.vitalCost<=martialCapacity(s,actorId)){
+    // Check the rest of the existing action constraints at actual capacity,
+    // rather than recovering for an ineligible or impossible breakthrough.
+    const funded={...s,martial:{...s.martial,[actorId]:{...m,vital:martialCapacity(s,actorId)}}};
+    if(!plan(id,t,funded).reason)blocked=true;
+   }
+  }
+  if(!ready&&blocked)for(const [id,t] of candidates){
+   if(authored.has(id)||!plainTraining(t,'martial')||t.martial.law!==m.law||t.martial.kind!=='circulate'||plan(id,t).reason)continue;
+   add('martial',t,id,'growth',15);break;
+  }
  }
  // Runic Orders recognise the practitioner's actual proven inscriptions.
  if(s.embodiedAscension===true&&s.runic?.[actorId]){
