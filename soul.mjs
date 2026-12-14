@@ -225,7 +225,7 @@ export function soulStudyThroughput(s,l,m,subject){
  return Math.max(1,flow/7)*concurrent**(l.perception>=7200?0.75:0.5);
 }
 export function soulPreparationLearning(l,base,inherited,stage=7,subject='refinement'){
- const learned=l.perception>=7200&&l.refinementRequirements&&subject==='refinement'?Math.max(0,stage-8)/8:0;
+ const learned=l.perception>=7200&&l.refinementRequirements&&subject==='refinement'?Math.max(0,stage-9)/8:0;
  return l.perception>=3600?(base+inherited)*Math.max(1,Math.floor(Math.sqrt(base)))+learned:(base+inherited);
 }
 // One native learning rate for ordinary study, applied insight and gifted contemplation.

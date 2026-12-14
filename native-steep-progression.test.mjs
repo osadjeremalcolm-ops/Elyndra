@@ -944,7 +944,7 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
   let last=0,total=0;const hours=[];
   for(const [i,need] of l.refinementRequirements.entries()){
    const body={proofs:Array(7+i).fill('attained')};
-   const gain=Math.floor((initial+4*Math.max(0,i-1)/8)*soulStudyThroughput(s,l,body,'refinement'));
+   const gain=Math.floor((initial+4*Math.max(0,i-2)/8)*soulStudyThroughput(s,l,body,'refinement'));
    const h=Math.ceil((need-last)/gain)*plan.action.seconds/3600;
    total+=h;last=need;hours.push(Math.round(h));
   }
