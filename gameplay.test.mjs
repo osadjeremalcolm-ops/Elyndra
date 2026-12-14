@@ -299,7 +299,7 @@ test('portable native anatomy preserves personal resources and capability gates 
   assert.equal(receipt.subject,subject);assert.equal(receipt.studyDelta,delta);assert.ok(delta>0);
   assert.equal(consolidated.result.activity.totals.rows.find(x=>x.label===title+' · '+subject+' study').value,'+'+delta);
   assert.equal(consolidated.result.activity.totals.rows.find(x=>x.label===resourceLabel).value,String(consolidated.state[key].a[resource]-s[key].a[resource]));
-  const window=consolidated.result.action.windows.find(x=>x.kind===key);assert.ok(window.rows.some(x=>x.label==='Study'&&x.value==='+'+delta));assert.ok(window.rows.some(x=>x.label==='Subject'));
+  const window=consolidated.result.action.windows.find(x=>x.kind===key);assert.ok(window.rows.some(x=>x.label==='study'&&x.value==='+'+delta));assert.ok(window.rows.some(x=>x.label==='Subject'));
   assert.deepEqual(lockedGameplayOperation(consolidated.state,sustained,'player',opts),consolidated);
   const poor=structuredClone(s);poor[key].a[resource]=2;const bounded=lockedGameplayOperation(poor,sustained,'player',opts);assert.equal(bounded.state[key].a[resource],0);assert.equal(bounded.state.history[sustained.requestId].result.sustained.sessions,2);
   const before=JSON.stringify(s),choices=nativeProgressionOptions(s,'a','player'),option=choices.find(x=>x.kind==='open-position'&&x.subject===first);
