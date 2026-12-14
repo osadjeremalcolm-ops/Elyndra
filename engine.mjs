@@ -1001,13 +1001,13 @@ function contextualTraining(s,actorId){
  // Public intrinsic next-realm arts can be studied at a real local
  // circulation site. Never copy secret or knowledge-restricted manuals.
  const mc=s.martial?.[actorId],ml=s.martialLaws?.[mc?.law];
- if(mc?.awake&&ml?.mc01&&Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'martial')&&t.martial.law===mc.law&&t.martial.kind==='circulate')){
+ if(mc?.awake&&ml?.mc01&&(Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'martial')&&t.martial.law===mc.law&&t.martial.kind==='circulate')||ml.mc01.refinementDepthPercent&&Object.values(result).some(x=>x.key==='martial'&&x.target.martial.kind==='circulate'))){
   const next=mcCompletionCandidates(s,actorId).find(p=>p.kind==='advance-embodiment'||p.kind==='advance-apex');
   const art=next&&(ml.mc01.embodiment?.[next.subject]??ml.mc01.apex?.[next.subject])?.technique;
   if(art&&s.martialTechniques?.[art]&&!s.martialTechniques[art].knowledge){
    for(const kind of ['study-technique','prove-technique']){
     const matches=t=>plainTraining(t,'martial')&&t.martial.law===mc.law&&t.martial.kind===kind&&t.martial.subject===art;
-    if(Object.values(s.targets).some(t=>t.location===actor.location&&matches(t)))continue;
+    if(Object.values(s.targets).some(t=>t.location===actor.location&&(ml.mc01.refinementDepthPercent?t.martial?.law===mc.law&&t.martial.kind===kind&&t.martial.subject===art:matches(t))))continue;
     const source=Object.values(s.targets).find(matches);
     if(source)add('martial',{location:actor.location,progress:0,martial:structuredClone(source.martial)});
    }
@@ -5217,7 +5217,12 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // Vital Force; no automatic acquisition of pathways or technique proofs.
  if(s.embodiedAscension===true&&s.martial?.[actorId]?.mc01){
   const m=s.martial[actorId],next=mcCompletionCandidates(s,actorId),l=s.martialLaws[m.law],steep=!!l.mc01?.refinementDepthPercent;
-  const matches=t=>plainTraining(t,'martial')&&t.martial.law===m.law&&next.some(p=>p.kind===t.martial.kind&&p.subject===t.martial.subject);
+  const advancement=next.find(p=>p.kind==='advance-embodiment'||p.kind==='advance-apex'),art=steep&&advancement&&(l.mc01.embodiment?.[advancement.subject]??l.mc01.apex?.[advancement.subject])?.technique;
+  const requiredArt=art&&s.martialTechniques[art],learned=art&&m.depth?.techniques[art];
+  // A required art remains a native study and proof, never a free grant
+  // from reaching the preceding realm. Private manuals still need knowledge.
+  const artKind=requiredArt&&!learned?.proven?((learned?.practice??0)<requiredArt.benchmark?'study-technique':'prove-technique'):null;
+  const matches=t=>plainTraining(t,'martial')&&t.martial.law===m.law&&(next.some(p=>p.kind===t.martial.kind&&p.subject===t.martial.subject)||artKind&&t.martial.kind===artKind&&t.martial.subject===art);
   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='martial').map(([id,x])=>[id,x.target])];
   const plan=(id,t,state=s)=>planAction(state.targets[id]?state:{...state,targets:{...state.targets,[id]:t}},{actorId,targetId:id,intent:'cultivate-martial'},principal);
   let ready=false,blocked=false;
