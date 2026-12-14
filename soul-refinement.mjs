@@ -1,6 +1,7 @@
 import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 // SC-01 optional endurance law. Soul units, coherence and identity remain different resources.
 import {recordResonanceAbsorption} from './soul-expressions.mjs';
+import {soulCombatCondition} from './soul.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const MAX=Number.MAX_SAFE_INTEGER,rank=m=>m.proofs.length;
 const profiles=Object.freeze({F:[100,100,0],E:[110,105,2],D:[125,110,4],C:[145,120,6],B:[170,135,9],A:[200,150,12],S:[250,175,16],SS:[300,200,20]});
@@ -66,7 +67,7 @@ export function applySpiritualWard(s,a,t,plan,success,g){const m=s.souls?.[a],l=
  const flow=wardFlowEfficiency(soulAscension(s,l,m));
  const efficiency=anchored?Math.max(1,Math.floor(flow/4)):t.combatImpact===true?flow:1;
  const funded=wardFundedCapacity(m.su-(t.committedContactSU??0),efficiency);
- const controllable=s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(funded)*BigInt(Math.min(100,m.coherence,m.integrity,m.consciousness))/100n):funded;
+ const controllable=s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(funded)*BigInt(soulCombatCondition(s,a))/100n):funded;
  const percent=wardStrength(m,g??adaptation(s,a)),absorbed=anchored?Math.min(controllable,Math.floor(residual*(20+20*m.open.filter(k=>k.startsWith('veil-')).length)/100)):Math.min(residual,fundedInterception(e.damage,percent,controllable,t.combatImpact===true&&rank(m)>=9));if(absorbed<=0)return {plan};const spent=wardEnergyCost(absorbed,efficiency);m.su-=spent;const resonance=anchored?null:recordResonanceAbsorption(s,a,m,l,absorbed);return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,suSpent:spent,remaining:m.su,...(anchored?{channel:'kinetic'}:{}),...(resonance?{resonanceStored:resonance}:{})}};}
 export function soulRefinementView(l,m,time,g,adaptationGrade=g){return l.refinementLaw?{enduranceRefinement:{reserveRankFactor:tiers(rank(m)),coherenceRankFactor:coherenceTier(rank(m)),...(m.assessed?{reservePotentialPercent:profile(g)[0],coherencePotentialPercent:profile(adaptationGrade)[1],wardPercent:wardStrength(m,adaptationGrade)}:{}),...(m.ward?{wardUntil:m.ward.until,wardActive:wardActive(m,time)}:{})}}:{};}
 
