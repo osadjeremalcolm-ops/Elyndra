@@ -787,6 +787,9 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
   actor.combatCoordinates={location,x:i,y:0};
   actor.living.health.stamina=actor.living.health.maxStamina;
  }
+ // This is a disposable test branch, not a transfer of any campaign
+ // character. The cloned player persona is intentionally not an NPC record.
+ delete encounter.personas?.a;
  encounter.actors.a.agency.goals=[{id:'opening-contact',targetId:'condition-strike',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  validate(encounter);
  const beforeCombat=encounter.time,contacts=[];
@@ -819,6 +822,19 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  const oldScore=tacticalAdjustment(scoreState,'a',g,prepared,awareness);
  scoreState.actors.a.living.health.hp*=2;scoreState.actors.a.living.health.maxHp*=2;
  assert.equal(tacticalAdjustment(scoreState,'a',g,prepared,awareness),oldScore);
+ // A prepared bodily strike is judged by its actual output too. Use the
+ // same target, motive, timing and remembered contact for the comparison.
+ const physical=structuredClone(scoreState);
+ physical.targets['condition-strike']={...physical.targets['condition-strike'],combat:{kind:'strike',opponent:enemy,damage:12,damageKind:'kinetic',reach:2,repeatable:true}};
+ delete physical.targets['condition-strike'].soulAccess;
+ physical.actors.a.combatCoordinates={location,x:0,y:0};physical.actors[enemy].combatCoordinates={location,x:1,y:0};
+ const strong=prepareCombat(physical,{actorId:'a'},physical.targets['condition-strike'],5);
+ assert.equal(strong.reason,undefined);
+ const weakTarget={...physical.targets['condition-strike'],combat:{...physical.targets['condition-strike'].combat,forceCap:1}};
+ const weakBody=prepareCombat(physical,{actorId:'a'},weakTarget,5);
+ assert.equal(weakBody.reason,undefined);
+ assert.ok(strong.physical.onSuccess.damage>weakBody.physical.onSuccess.damage);
+ assert.ok(tacticalAdjustment(physical,'a',g,{...prepared,combat:strong},awareness)>tacticalAdjustment(physical,'a',g,{...prepared,combat:weakBody},awareness));
  const lesson=damaged.targets['elaris-soul-stabilize'],recovery=prepareSoul(damaged,{actorId:'a'},lesson),definition=recoveryDefinition(damaged,'a',lesson);
  assert.equal(recovery.reason,undefined);assert.ok(recovery.gain>0);
  const urgency=recoveryUrgency(damaged,'a',definition,{soul:recovery});

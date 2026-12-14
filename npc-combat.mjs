@@ -414,15 +414,16 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   // the opponent's hidden defences. A serious committed practitioner
   // values stronger delivery, while caution, duration and reserve costs
   // still compete through the existing tactical score.
-  const offense=p.combat?.offense;
-  if(s.embodiedAscension===true&&threat&&offense&&(offense.system!=='godhood'||steepEmbodiedLaw(s,a,'godhood'))){
-   const output=p.combat.weapon?.damage??offense.potentialDamage;
+  const offense=p.combat?.offense,steep=steepEmbodiedLaw(s,a);
+  // Compare the actual prepared impact, including an ordinary embodied
+  // blow or weapon carrier. A low-output native formula must not gain
+  // preference merely because it has an offense record, while a more
+  // powerful physical contact is invisible to the scoring function.
+  // Neither comparison reads an opponent's hidden resistance or reserves.
+  const output=steep?p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??offense?.potentialDamage:offense&&(p.combat.weapon?.damage??offense.potentialDamage);
+  if(s.embodiedAscension===true&&threat&&Number.isSafeInteger(output)&&output>0&&(offense?.system!=='godhood'||steepEmbodiedLaw(s,a,'godhood'))){
    const resolveWeight=Math.max(0,traits.ambition-Math.floor(caution/2));
-   // The character judges the available release against its own embodied
-   // force, not its expanded HP tolerance. Increasing resilience alone
-   // must not make a viable technique appear weaker. Divine actors use
-   // the same tactical evaluation; their paid output remains native.
-   const scale=steepEmbodiedLaw(s,a)?Math.max(1,8*embodiedCapability(s,a).force):Math.max(1,h.maxHp/16);
+   const scale=steep?Math.max(1,8*embodiedCapability(s,a).force):Math.max(1,h.maxHp/16);
    score+=Math.min(48,Math.floor(24*Math.log2(1+output/scale)*resolveWeight/100));
   }
   const ownUse=s.targets[g.targetId].martialUse;
