@@ -7,7 +7,7 @@ import {knownNativeAchievementPressure} from './military-strategy.mjs';
 import {pursuitTrails,pursuitContacts} from './combat-pursuit.mjs';
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure} from './combat-endurance.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
-import {embodiedCapability} from './native-durability.mjs';
+import {embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
 import {naturalRecovery} from './physical-health.mjs';
 import {prepareDimensionalWard} from './dimensional-middle.mjs';
 import {prepareBiologicalProtection} from './transmutation-middle.mjs';
@@ -289,7 +289,11 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   const lowStamina=stamina>0&&h.stamina<=Math.floor(h.maxStamina/4);
   if(!lowStamina&&!healing)return -100;
   const urgency=s.embodiedAscension===true&&lowStamina?Math.max(0,25-Math.floor(100*h.stamina/h.maxStamina))*3:0;
-  const recoveryValue=healing?Math.floor(100*healing/Math.max(1,s.embodiedAscension===true?h.maxHp:h.maxHp-h.hp))+Math.floor(hurt*caution/100):0;
+  // A large absolute wound is not evidence that an ineffective breath
+  // is worth spending another combat turn. Preserve the established
+  // recovery preference for authored routines and legacy laws; independent
+  // steep-law actors judge how much this actual interval can repair.
+  const recoveryValue=healing?Math.floor(100*healing/Math.max(1,s.embodiedAscension===true?h.maxHp:h.maxHp-h.hp))+(open&&steepEmbodiedLaw(s,a)?Math.min(Math.floor(hurt*caution/100),Math.ceil(400*healing/h.maxHp)):Math.floor(hurt*caution/100)):0;
   return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue-Math.min(20,p.action.seconds);
  }
  if(c.kind==='reposition'){
@@ -411,10 +415,14 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   // values stronger delivery, while caution, duration and reserve costs
   // still compete through the existing tactical score.
   const offense=p.combat?.offense;
-  if(s.embodiedAscension===true&&threat&&offense&&offense.system!=='godhood'){
+  if(s.embodiedAscension===true&&threat&&offense&&(offense.system!=='godhood'||steepEmbodiedLaw(s,a,'godhood'))){
    const output=p.combat.weapon?.damage??offense.potentialDamage;
    const resolveWeight=Math.max(0,traits.ambition-Math.floor(caution/2));
-   const scale=Math.max(1,h.maxHp/16);
+   // The character judges the available release against its own embodied
+   // force, not its expanded HP tolerance. Increasing resilience alone
+   // must not make a viable technique appear weaker. Divine actors use
+   // the same tactical evaluation; their paid output remains native.
+   const scale=steepEmbodiedLaw(s,a)?Math.max(1,8*embodiedCapability(s,a).force):Math.max(1,h.maxHp/16);
    score+=Math.min(48,Math.floor(24*Math.log2(1+output/scale)*resolveWeight/100));
   }
   const ownUse=s.targets[g.targetId].martialUse;

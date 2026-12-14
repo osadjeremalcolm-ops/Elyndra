@@ -27,6 +27,7 @@ import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-r
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
 import {recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
 import {advanceMastery,professionalMasteryCost,nativeLesson} from './professions.mjs';
+import {tacticalAdjustment,combatAwareness} from './npc-combat.mjs';
 
 test('new authored worlds persist distinct steep curves in all nine native laws and shared skills',()=>{
  const s=prepareStartingWorld({campaignId:'steep-native',foundation:'authored'}).state;
@@ -728,7 +729,7 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  assert.deepEqual(resolve(half.state,half.q,'player').result,half.result);
  // Compare the same paid spiritual release against two lawful native
  // defenders, using their actual body and channel-specific resistance.
- const opponents=[];
+ const opponents=[];let encounter;
  for(const [system,stage,band] of [['martial',8,'matched-force'],['soul',8,'matched-force'],['martial',10,'advanced-contact'],['soul',9,'advanced-contact']]){
   const skill=system==='martial'?'martial':'soul',law='foundation-'+skill;
   const reg=resolve(s,{requestId:'enroll-spiritual-opponent-'+system+'-'+stage,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{[skill+'Enroll']:{[enemy]:{law,talent:{group:skill,disciplines:[skill],profile:'B'}}}}},'gm');
@@ -751,6 +752,7 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
   else assert.equal(hit.state.souls[enemy].su,state.souls[enemy].su);
   validate(hit.state);
   const damage=hp-hit.state.actors[enemy].living.health.hp;
+  if(system==='martial'&&stage===10)encounter=structuredClone(state);
   opponents.push({system,stage,band,force:embodiedCapability(state,enemy).force,defence,hp,damage,percentHpLost:100*damage/hp,output:hit.result.combat.offense.potentialDamage,suSpent:-hit.result.soulUse.suDelta});
  }
  // First compare equal physical capability, not matching rank numbers.
@@ -765,6 +767,58 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  assert.ok(opponents[2].damage>opponents[3].damage);
  assert.ok(opponents.every(x=>x.percentHpLost>0&&x.percentHpLost<100));
  ctx.diagnostic(JSON.stringify({crossSystem:'Paid Soul projection, matched physical capability and advanced-contact bands; not full encounters',attacker:{force:embodiedCapability(s,'a').force,hp:s.actors.a.living.health.maxHp},opponents}));
+ // The same lawful histories now act as independent combatants. Their
+ // initial challenge is a one-time goal, not a scripted sequence of
+ // reactions. Subsequent choices use actual observed hostile contact.
+ const context=(actorId,seconds,cost=0)=>({actorId,description:'Local training encounter',seconds,cost,dc:1,uses:1,requiresKnowledge:[],successFacts:[]});
+ const targets={
+  'calibration-return':{location,progress:0,context:context(enemy,5),combat:{kind:'strike',opponent:'a',damage:12,damageKind:'kinetic',reach:2,repeatable:true}},
+  'calibration-recover-a':{location,progress:0,context:context('a',10),combat:{kind:'recover',repeatable:true}},
+  'calibration-recover-b':{location,progress:0,context:context(enemy,10),combat:{kind:'recover',repeatable:true}},
+  'calibration-evade':{location,progress:0,context:context(enemy,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
+  'calibration-withdraw':{location,progress:0,context:context(enemy,3,1),combat:{kind:'reposition',from:{x:1,y:0},to:{x:5,y:0},repeatable:true}},
+  'calibration-close':{location,progress:0,context:context(enemy,3,1),combat:{kind:'reposition',from:{x:5,y:0},to:{x:1,y:0},repeatable:true}}
+ };
+ const registration=resolve(encounter,{requestId:'register-adaptive-contact',campaignId:encounter.campaignId,expectedRevision:encounter.revision,rulesVersion:encounter.rulesVersion,intent:'gm-register',inputs:{targets}},'gm');
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));encounter=registration.state;
+ const agency=()=>({personality:{ambition:90,diligence:80,caution:20,compassion:30,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
+ for(const [i,id] of ['a',enemy].entries()){
+  const actor=encounter.actors[id];actor.controller='world';actor.agency=agency();actor.attribute=100;
+  actor.combatCoordinates={location,x:i,y:0};
+  actor.living.health.stamina=actor.living.health.maxStamina;
+ }
+ encounter.actors.a.agency.goals=[{id:'opening-contact',targetId:'condition-strike',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ validate(encounter);
+ const beforeCombat=encounter.time,contacts=[];
+ for(let i=0;i<12;i++){
+  const id=i%2===0?'a':enemy;
+  if(!encounter.actors[id].living.health.hp||!encounter.actors[id==='a'?enemy:'a'].living.health.hp)break;
+  const q={requestId:'adaptive-contact-'+i,campaignId:encounter.campaignId,expectedRevision:encounter.revision,rulesVersion:encounter.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const result=resolve(encounter,q,'world');
+  if(result.result.status!=='committed'){contacts.push({actor:id,rejected:result.result.reason});continue;}
+  assert.ok(result.state.time>encounter.time);
+  assert.deepEqual(resolve(result.state,q,'world').result,result.result);
+  validate(result.state);
+  const h=result.state.actors[id].living.health;
+  contacts.push({actor:id,action:result.result.npcAction?.targetId,kind:result.result.combat?.kind??'native',success:result.result.success,damage:result.result.combat?.damage??0,elapsed:result.state.time-encounter.time,hp:h.hp,stamina:h.stamina,su:result.state.souls?.[id]?.su,vital:result.state.martial?.[id]?.vital,position:result.state.actors[id].combatCoordinates});
+  encounter=result.state;
+ }
+ assert.ok(contacts.some(x=>x.actor==='a'&&x.action==='condition-strike'));
+ assert.ok(contacts.some(x=>x.actor===enemy&&x.action),JSON.stringify(contacts));
+ assert.ok(combatAwareness(encounter,enemy).history.length||encounter.actors[enemy].agency.memory.length);
+ ctx.diagnostic(JSON.stringify({encounter:'Independent Soul projection and Martial physical response',elapsed:encounter.time-beforeCombat,contacts}));
+ // A health-only change cannot change an undamaged current actor's
+ // offensive tactical assessment. Use the prepared opening and witnessed
+ // engagement rather than an invented enemy resistance profile.
+ const scoreState=structuredClone(registration.state);
+ scoreState.actors.a.agency=agency();
+ const q={actorId:'a'},g={targetId:'condition-strike',intent:'attempt'},plan=prepareCombat(scoreState,q,scoreState.targets[g.targetId],5,{soulAccess:prepareSoulAccess(scoreState,q,scoreState.targets[g.targetId])});
+ assert.equal(plan.reason,undefined);
+ const awareness={threats:new Map([[enemy,{actorId:enemy,kind:'kinetic',time:scoreState.time}]]),history:[],defences:[],trails:[]};
+ const prepared={combat:plan,action:{cost:0,seconds:5}};
+ const oldScore=tacticalAdjustment(scoreState,'a',g,prepared,awareness);
+ scoreState.actors.a.living.health.hp*=2;scoreState.actors.a.living.health.maxHp*=2;
+ assert.equal(tacticalAdjustment(scoreState,'a',g,prepared,awareness),oldScore);
  const lesson=damaged.targets['elaris-soul-stabilize'],recovery=prepareSoul(damaged,{actorId:'a'},lesson),definition=recoveryDefinition(damaged,'a',lesson);
  assert.equal(recovery.reason,undefined);assert.ok(recovery.gain>0);
  const urgency=recoveryUrgency(damaged,'a',definition,{soul:recovery});
