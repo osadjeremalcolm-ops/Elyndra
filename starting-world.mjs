@@ -487,9 +487,9 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const g of guilds)s=register(s,guildBatch(g),'guild-'+g[0]);
  const nobleCharters={};for(const r of regions){const terms=charterTerms[r.id];nobleCharters['charter-'+r.id+'-noble-house']=localCharter(r.id,'noble-house',terms.noble,charterRoles('Head of House','House steward','House member'),{source:'guild-'+terms.source,objective:'public-service-review',minimumStanding:10,legitimacy:['recognised']});}
  s=register(s,{targets:nobleCharters},'regional-noble-charters');
- s=register(s,runicWorkshop({batch,entity,link}),'continental-runic-workshop');
- s=register(s,runicHigherWorkshop({entity,link,route}),'continental-runic-higher-workshop');
- s=register(s,runicApexWorkshop({entity,link,route}),'continental-runic-apex-workshop');
+ s=register(s,runicWorkshop({batch,entity,link},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-workshop');
+ s=register(s,runicHigherWorkshop({entity,link,route},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-higher-workshop');
+ s=register(s,runicApexWorkshop({entity,link,route},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-apex-workshop');
  s.actors['guild-artificers-leader'].agency.goals.push({id:'operate-commissioned-array',intent:'attempt',targetId:'runic-apex-operate',motive:'duty',priority:100,repeat:false,done:false});
  s.actors['guild-artificers-leader'].agency.goals.push({id:'accept-proven-portable',intent:'cultivate-runic',targetId:'continental-runic-accept-portable',motive:'duty',priority:100,repeat:false,done:false});
  s.actors['guild-artificers-leader'].agency.goals.push({id:'demonstrate-portable',intent:'attempt',targetId:'continental-runic-recipient-portable-use',motive:'duty',priority:99,repeat:false,done:false});
