@@ -3,7 +3,7 @@ import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
 import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
-import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
+import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
@@ -59,9 +59,18 @@ export function nativeOffense(s,a,t,plans={}){
   const m=s.martial?.[a],p=plans.technique,l=s.martialLaws?.[m?.law],u=t.martialUse;
   if(!m?.awake||!l||!positive(p?.cost)||(u?p.technique!==u.technique||!m.depth?.techniques[u.technique]?.proven:p.intent!==t.martialIntentUse.domain||!m.high?.intent))return bad;
   const nominal=u?s.martialTechniques[u.technique].vitalCost:s.martialHigh[m.law].intent.cost;
-  const refined=Object.entries(m.depth?.refined??{}).filter(([k,v])=>v===l.depth?.refinement[k]).length;
+  const refined=Object.entries(m.depth?.refined??{}).filter(([k,v])=>v>=l.depth?.refinement[k]).length;
   // Open conduits, completed tempering and actual formed reservoirs improve delivery.
-  const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0));
+  // On steep MC-01 laws deepening a meridian must not erase its original
+  // contribution. Additional earned conventional depth improves conduction
+  // modestly even once the original anatomical count bonus is saturated.
+  // Normalize each pathway against its own foundation, not the absolute
+  // preparation workload; inherited extra pathways do not duplicate it.
+  const depthBonus=l.mc01?.refinementDepthPercent?Math.min(100,Math.floor(meridians.reduce((sum,k)=>{
+   const base=l.depth.refinement[k],earned=m.depth?.refined[k]??0;
+   return sum+Math.max(0,Math.floor((earned-base)*100/base));
+  },0)/(10*meridians.length))):0;
+  const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0))+depthBonus;
   const grade=martialGrade(s,a,{kind:'study-technique'})??baseGrade(s,a,'martial');
   const energy=n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost);
   bonus=energy*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
