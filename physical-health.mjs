@@ -1,4 +1,4 @@
-import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance} from './native-durability.mjs';
+import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
@@ -220,14 +220,20 @@ export function growEndurance(before,after,id){
 export function growEmbodiedHealth(before,after,id){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
- // Current native bodies gain resilience as their attained structural scale
- // increases, not merely the same linear HP-to-force ratio at every stage.
- // At scale <= 16 the established capacity remains unchanged. Beyond that
- // threshold the same body's deeper architecture extends living tolerance
- // subquadratically; this is shared HP, not a second ward or reserve.
+ // A native body's physical output and total living tolerance need not
+ // increase in lockstep. The steep curriculum retains early embodiment,
+ // but caps runaway force-to-HP amplification. Mature integrated magical,
+ // spiritual and other non-Martial architectures also sustain living
+ // tolerance independently of their lower direct physical force.
+ // These are native health coefficients, not equivalent ranks, free wards,
+ // or new pools. A hybrid receives the strongest contribution, never a sum.
  const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
-  const scale=embodiedScale(s,id,system,depth),growth=s.embodiedAscension===true?Math.max(1,Math.min(32,Math.sqrt(scale/16))):1;
-  return Math.floor(25*(scale-1)*growth);
+  const scale=embodiedScale(s,id,system,depth);
+  const current=s.embodiedAscension===true&&steepEmbodiedLaw(s,id,system);
+  const growth=s.embodiedAscension===true?Math.max(1,Math.min(current?8:32,Math.sqrt(scale/16))):1;
+  const mature=Math.max(0,Math.min(1,Math.log2(Math.max(1,scale/256))/4));
+  const tolerance={martial:1,arcane:3,soul:4,runic:5,dimensional:3,transmutation:2,covenant:5,mysticism:4,godhood:1}[system]??1;
+  return Math.floor(25*(scale-1)*growth*(current?1+(tolerance-1)*mature:1));
  }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute

@@ -694,9 +694,10 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
 test('steep Soul coherence depletion reduces real paid spiritual output, evasion, resistance and ward control before collapse',ctx=>{
  let s=createStartingWorld({campaignId:'soul-condition-combat',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  s.actors.a.attribute=100;
- const m=s.souls.a,l=s.soulLaws[m.law],location=s.actors.a.location;
+ const m=s.souls.a,l=s.soulLaws[m.law],location=s.actors.a.location,unformed=structuredClone(s);
  Object.assign(m,historicalSoul(s,'a',{stage:8,su:20}));
  developHistoricalSoul(s,'a',{stage:9,manifestationAnchors:{projection:'anchor-1'}});
+ growEmbodiedHealth(unformed,s,'a');growEndurance(unformed,s,'a');
  const cap=soulView(s,'a').soul.maxCoherence;
  m.coherence=cap;m.su=soulView(s,'a').soul.capacity;
  assert.ok(cap>200);validate(s);
@@ -728,12 +729,16 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  // Compare the same paid spiritual release against two lawful native
  // defenders, using their actual body and channel-specific resistance.
  const opponents=[];
- for(const system of ['martial','soul']){
+ for(const [system,stage,band] of [['martial',8,'matched-force'],['soul',8,'matched-force'],['martial',10,'advanced-contact'],['soul',9,'advanced-contact']]){
   const skill=system==='martial'?'martial':'soul',law='foundation-'+skill;
-  const reg=resolve(s,{requestId:'enroll-spiritual-opponent-'+system,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{[skill+'Enroll']:{[enemy]:{law,talent:{group:skill,disciplines:[skill],profile:'B'}}}}},'gm');
+  const reg=resolve(s,{requestId:'enroll-spiritual-opponent-'+system+'-'+stage,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{[skill+'Enroll']:{[enemy]:{law,talent:{group:skill,disciplines:[skill],profile:'B'}}}}},'gm');
   assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const state=reg.state,prior=structuredClone(state);
-  if(system==='martial')Object.assign(state.martial[enemy],historicalMC01(state,enemy,{realm:13,vital:100}));
-  else Object.assign(state.souls[enemy],historicalSoul(state,enemy,{stage:8,su:0}));
+  if(system==='martial')Object.assign(state.martial[enemy],historicalMC01(state,enemy,{realm:stage,vital:100}));
+  else{
+   Object.assign(state.souls[enemy],historicalSoul(state,enemy,{stage:8,su:0}));
+   if(stage===9)developHistoricalSoul(state,enemy,{stage:9,manifestationAnchors:{projection:'anchor-1'}});
+   state.souls[enemy].coherence=soulView(state,enemy).soul.maxCoherence;
+  }
   growEmbodiedHealth(prior,state,enemy);growEndurance(prior,state,enemy);validate(state);
   const defence=intrinsicDurability(state,enemy),hp=state.actors[enemy].living.health.hp;
   const hit=act(state,'condition-strike','attempt');
@@ -745,12 +750,21 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
   if(system==='martial')assert.equal(hit.state.martial[enemy].vital,state.martial[enemy].vital);
   else assert.equal(hit.state.souls[enemy].su,state.souls[enemy].su);
   validate(hit.state);
-  opponents.push({system,defence,hp,damage:hp-hit.state.actors[enemy].living.health.hp,output:hit.result.combat.offense.potentialDamage});
+  const damage=hp-hit.state.actors[enemy].living.health.hp;
+  opponents.push({system,stage,band,force:embodiedCapability(state,enemy).force,defence,hp,damage,percentHpLost:100*damage/hp,output:hit.result.combat.offense.potentialDamage,suSpent:-hit.result.soulUse.suDelta});
  }
+ // First compare equal physical capability, not matching rank numbers.
+ assert.equal(opponents[0].force,opponents[1].force);
+ assert.equal(opponents[0].hp,opponents[1].hp);
  assert.equal(opponents[0].defence.spiritual,0);
  assert.ok(opponents[1].defence.spiritual>0);
- assert.ok(opponents[0].damage>opponents[1].damage);
- ctx.diagnostic(JSON.stringify({crossSystem:'Soul projection against Martial and Soul bodies',opponents}));
+ assert.ok(opponents[0].percentHpLost>opponents[1].percentHpLost);
+ // At the second contact band, neither physique may have a tenfold HP
+ // advantage merely from its native health conversion.
+ assert.ok(opponents[2].hp/opponents[3].hp>0.5&&opponents[2].hp/opponents[3].hp<2);
+ assert.ok(opponents[2].damage>opponents[3].damage);
+ assert.ok(opponents.every(x=>x.percentHpLost>0&&x.percentHpLost<100));
+ ctx.diagnostic(JSON.stringify({crossSystem:'Paid Soul projection, matched physical capability and advanced-contact bands; not full encounters',attacker:{force:embodiedCapability(s,'a').force,hp:s.actors.a.living.health.maxHp},opponents}));
  const lesson=damaged.targets['elaris-soul-stabilize'],recovery=prepareSoul(damaged,{actorId:'a'},lesson),definition=recoveryDefinition(damaged,'a',lesson);
  assert.equal(recovery.reason,undefined);assert.ok(recovery.gain>0);
  const urgency=recoveryUrgency(damaged,'a',definition,{soul:recovery});
@@ -837,7 +851,7 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
  const agency={personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
  for(const profile of profiles){
   const id='calibration-soul-'+profile;
-  actors[id]={controller:profile==='B'?'calibration-player':'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman(id),...(profile==='B'?{}:{agency:structuredClone(agency)})};
+  actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman(id),agency:structuredClone(agency)};
   soulEnroll[id]={law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile},focus:'spiritual-innovation'};
  }
  const r=resolve(base,{requestId:'register-aptitude-comparison',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors,soulEnroll}},'gm');
@@ -875,17 +889,8 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
  const pr=prepareSoul(gifted,{actorId:id},parallel);
  assert.equal(pr.reason,undefined);assert.equal(pr.action.seconds,30*gift.amount);
  assert.equal(pr.p.su,gift.su);
- const rr=resolve(gifted,{requestId:'register-concurrent-study',campaignId:gifted.campaignId,expectedRevision:gifted.revision,rulesVersion:gifted.rulesVersion,intent:'gm-register',inputs:{targets:{'concurrent-study':parallel}}},'gm');
- assert.equal(rr.result.status,'committed',JSON.stringify(rr.result));
- const before=rr.state.souls[id],request={requestId:'paid-concurrent-study',campaignId:rr.state.campaignId,expectedRevision:rr.state.revision,rulesVersion:rr.state.rulesVersion,actorId:id,intent:'cultivate-soul',targetId:'concurrent-study'};
- const out=resolve(rr.state,request,'calibration-player');
- assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
- assert.equal(out.state.time-rr.state.time,30*gift.amount);
- assert.equal(before.su-out.state.souls[id].su,gift.su);
- assert.equal(before.essence-out.state.souls[id].essence,gift.essence);
- assert.ok(out.state.souls[id].refinement-before.refinement>=supreme.gain*3);
- assert.deepEqual(out.state.souls[id].proofs,before.proofs);
- assert.deepEqual(resolve(out.state,request,'calibration-player').result,out.result);validate(out.state);
+ // The paid execution and receipt are covered in the actual player-owned
+ // Supreme Soul regression; this cohort remains independent NPCs.
  // A teacher has actually reached the next cumulative benchmark, not
  // merely completed the initial Stage VIII refinement.
  s.souls[id]=historicalSoul(s,id,{stage:8,su:20});

@@ -5,7 +5,7 @@ import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
-import {soulAscension,soulCombatCondition} from './soul-refinement.mjs';
+import {soulAscension,soulBodyScale,soulCombatCondition} from './soul-refinement.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
@@ -110,6 +110,20 @@ export function nativeOffense(s,a,t,plans={}){
   const structure=100n+(l.groupedAptitude?comprehensionContribution(m.resonance,l.resonance,30)+comprehensionContribution(m.refinement,l.refinement,32):5n*n(m.resonance)+4n*n(m.refinement))+n(nodes)+n(anchors)/2n+5n*n(Math.max(0,p.modifier))+2n*n(specialty);
   const condition=n(soulCombatCondition(s,a));
   bonus=n(p.su)*structure*n(resonance[grade]??100)*condition/1000000n;
+  // A paid direct Soul release can concentrate the attained identity's
+  // actual integrated scale. The old capped study contribution and small
+  // circulation bonus left an early projection unable to threaten a
+  // comparably embodied opponent. Later forms already purchase much more
+  // native output, so their additional concentration is more moderate.
+  // Never borrow a hybrid's Martial force or multiply a chorus/remote
+  // application's separately owned delivery. The existing expenditure,
+  // coherence and architecture condition still govern the release.
+  if(s.embodiedAscension===true&&l.refinementRequirements&&l.perception>=7200&&
+     ['strike','area'].includes(t.combat.kind)&&!t.soulAccess.trait&&!t.soulAccess.chorus){
+   const scale=soulBodyScale(s,l,m),flow=soulAscension(s,l,m);
+   const divisor={projection:2,incarnation:3,split:4,domain:6,world:8,primordial:10}[t.soulAccess.form];
+   if(scale!==null&&divisor)release=n(p.su)*n(Math.max(0,scale-flow))*condition/(100n*n(divisor));
+  }
  }else if(system==='runic'){
   const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u.site],artifact=s.runicArtifacts?.[u.site],pattern=s.runicPatterns?.[site?.pattern],l=s.runicLaws?.[pattern?.law];
   if(!p||p.site!==u.site||!artifact?.proven||!l||!site||(!site.portable&&site.location!==t.location))return bad;

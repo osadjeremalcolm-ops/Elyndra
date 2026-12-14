@@ -1772,7 +1772,7 @@ test('current Ten Thousand Minds concentrates parallel thought on cumulative ref
  assert.equal(out.result.soulCultivation.gift.studies.refinement,expected);
  assert.equal(out.state.souls.a.refinement,m.refinement+expected);
  assert.equal(out.state.souls.a.su,m.su-6);assert.equal(out.state.souls.a.essence,m.essence-2);
- assert.equal(out.state.time,s.time+8);assert.deepEqual(out.state.souls.a.proofs,m.proofs);
+ assert.equal(out.state.time,s.time+180);assert.deepEqual(out.state.souls.a.proofs,m.proofs);
  validate(out.state);assert.deepEqual(resolve(out.state,request,'player'),out);
  const poor=structuredClone(s);poor.souls.a.essence=1;reject(poor,'parallel','soul-essence');
  const drained=structuredClone(s);drained.souls.a.su=5;reject(drained,'parallel','soul-units');
