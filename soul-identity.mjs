@@ -84,3 +84,6 @@ export function soulInheritedStudy(s,a,l,p){
 }
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'soul',soulAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'soul',families:soulAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

@@ -84,3 +84,6 @@ export function applyGenesisIdentity(s,a,m,p){if(p.pair)m.open.push(...p.pair);e
 export function genesisIdentityView(s,a,l,m){if(!l.identity)return {};return {inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,stage:m.evolutions?.[id]?.length??0,...(t.gift?{gift:t.gift}:{}),...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.evolutions?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(genesisAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'transmutation',genesisAptitudes,(b,i,j)=>focused(b,i,j,l),key):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'transmutation',families:genesisAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

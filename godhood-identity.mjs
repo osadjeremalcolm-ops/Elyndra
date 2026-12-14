@@ -49,3 +49,6 @@ export function applyIdentity(s,a,m,plan,success){if(!success)return {};const p=
 export function identityView(s,a,m,l){if(!l.identity)return {};return {inheritedArchitectures:dev(s,a).constitutions.filter(c=>c.nativeLaw===native&&c.expression==='expressed').map(c=>({id:c.id,stage:stage(m,c.id),...(defs.traits[c.id].anatomy?{anatomy:Object.fromEntries(Object.entries(defs.traits[c.id].anatomy).map(([g,total])=>[g,{opened:count(m,c.id,g),available:limit(m,c.id,g),total}]))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(godhoodAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'godhood',godhoodAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'godhood',families:godhoodAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

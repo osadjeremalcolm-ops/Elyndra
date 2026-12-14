@@ -71,3 +71,6 @@ export function applyIdentity(s,a,m,p){if(p.pair)m.open.push(...p.pair);else if(
 export function covenantIdentityView(s,a,l,m){return l.identity?{inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,stage:m.evolutions?.[id]?.length??0,...(t.gift?{gift:t.gift}:{}),...(t.stages?{evolutions:t.stages.map((e,i)=>({name:e.name,minimum:e.minimum,earned:(m.evolutions?.[id]?.length??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(covenantAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})}:{};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'covenant',covenantAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'covenant',families:covenantAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

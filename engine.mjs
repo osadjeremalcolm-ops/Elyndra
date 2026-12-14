@@ -1,3 +1,13 @@
+import {currentPotentialValidator} from './aptitude-profiles.mjs';
+import {currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
+import {currentAptitudeProfile as soulCurrentAptitude} from './soul-identity.mjs';
+import {currentAptitudeProfile as arcaneCurrentAptitude} from './arcane-identity.mjs';
+import {currentAptitudeProfile as runicCurrentAptitude} from './runic-identity.mjs';
+import {currentAptitudeProfile as dimensionalCurrentAptitude} from './dimensional-identity.mjs';
+import {currentAptitudeProfile as transmutationCurrentAptitude} from './transmutation-identity.mjs';
+import {currentAptitudeProfile as covenantCurrentAptitude} from './covenant-identity.mjs';
+import {currentAptitudeProfile as mysticismCurrentAptitude} from './mysticism-identity.mjs';
+import {currentAptitudeProfile as godhoodCurrentAptitude} from './godhood-identity.mjs';
 import {spiritEncounterAttacks} from './spirit-evolution.mjs';
 import {releaseExpiredProjects} from './economic-funding.mjs';
 import {validCultivationAid,prepareCultivationAid,applyCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
@@ -289,9 +299,14 @@ const currentNativeProgression={
 function retiredNativeLaw(definitions){
  return Object.entries(currentNativeProgression).some(([key,current])=>Object.values(definitions?.[key]??{}).some(l=>l?.refinementLaw?.version!==1||l.groupedAptitude!==true||!current(l)));
 }
+const validCurrentPotential=currentPotentialValidator([martialCurrentAptitude,soulCurrentAptitude,arcaneCurrentAptitude,runicCurrentAptitude,dimensionalCurrentAptitude,transmutationCurrentAptitude,covenantCurrentAptitude,mysticismCurrentAptitude,godhoodCurrentAptitude]);
+function invalidCurrentPotential(actors){
+ return Object.values(actors??{}).some(a=>a?.living?.development!==undefined&&!validCurrentPotential(a.living.development?.potential));
+}
 export function currentRulesReason(s){
  if(s?.embodiedAscension!==true)return 'legacy-embodiment';
- return retiredNativeLaw(s)?'legacy-native-law':null;
+ if(retiredNativeLaw(s))return 'legacy-native-law';
+ return invalidCurrentPotential(s.actors)?'invalid-native-aptitude':null;
 }
 // Only conventional self-training may be made available contextually.
 // A registered local training opportunity establishes a suitable place.
@@ -4016,6 +4031,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
  // Refuse superseded definitions before applying registration or historical
  // training. A current world never temporarily executes an obsolete law.
  if(q.intent==='gm-register'&&currentOnly&&retiredNativeLaw(q.inputs))return reject('legacy-native-law');
+ if(q.intent==='gm-register'&&currentOnly&&invalidCurrentPotential(q.inputs.actors))return reject('invalid-native-aptitude');
  try{
   let n=unpublished?s:structuredClone(s);n.revision++;
   let world;

@@ -57,3 +57,6 @@ export function applyIdentity(s,q,plan,success){if(evolutionKinds.includes(plan.
 export function identityView(s,a,l,m){return l.identity?{constitutions:expressed(s,a,l).map(([id,t])=>({id,...(t.gift?{gift:t.gift}:{}),...architectureView(m,id,t)})),...foundryView(s,a,m),...(m.assessed?{potential:profile(s,a,'runic'),aptitudes:Object.fromEntries(runicAptitudes.map(k=>[k,profile(s,a,familyKey(k))]))}:{})}:{};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'runic',runicAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'runic',families:runicAptitudes.map(familyKey),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};

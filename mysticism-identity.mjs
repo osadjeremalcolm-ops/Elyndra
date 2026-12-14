@@ -51,3 +51,6 @@ export function applyMysticIdentity(s,a,m,plan,success){if(!success)return {};co
 export function mysticIdentityView(s,a,l,m){return l?.identity?{inheritedArchitectures:expressed(s,a,l).map(([id,t])=>({id,family:t.family,supreme:!!t.gift,stage:m.evolutions?.[id]??0,...(t.stages?{evolutions:t.stages.map((e,i)=>({...e,earned:(m.evolutions?.[id]??0)>i}))}:{})})),...(m.assessed?{aptitudes:Object.fromEntries(mysticismAptitudes.map(f=>[f,profile(s,a,key(f))]))}:{})}:{};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'mysticism',mysticismAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
+
+// The current publication boundary reuses this native family's own correlation law even before enrollment.
+export const currentAptitudeProfile={discipline:'mysticism',families:mysticismAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};
