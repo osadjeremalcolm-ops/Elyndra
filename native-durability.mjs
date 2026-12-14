@@ -4,6 +4,7 @@
 import {mcRealm,martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 import {arcaneBodyScale,arcaneAscension} from './arcane-refinement.mjs';
 import {soulBodyScale,soulAscension} from './soul-refinement.mjs';
+import {soulCombatCondition} from './soul.mjs';
 import {dimensionalBodyScale,dimensionalAscension} from './dimensional-refinement.mjs';
 import {runicBodyScale} from './runic-refinement.mjs';
 import {genesisBodyScale,genesisAscension} from './transmutation-refinement.mjs';
@@ -44,7 +45,7 @@ function soulStructure(s,a){
  const heritage=Math.max(0,...expressed(s,a,'soul-v1').map(c=>{
   const t=l.traits?.[c.id];return t?.specialties?.['spiritual-adaptation']??t?.specialties?.['adaptation']??t?.specialties?.['soul-adaptation']??0;
  }));
- const stability=Math.min(100,m.coherence,m.integrity,m.consciousness);
+ const stability=soulCombatCondition(s,a);
  // Realm-integrated Soul anchors reinforce the whole native spiritual
  // structure; this is permanent anatomy, not SU-funded ward capacity.
  const integration=s.embodiedAscension===true&&rank>=14?1+Math.floor(anchors/6):1;
