@@ -9,7 +9,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
 import {evolvedProtection} from './biological-evolution.mjs';
 import {contextualSpiritLineage,installSpiritLineage} from './spirit-lineage-authoring.mjs';
-import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget} from './spirit-evolution.mjs';
+import {validSpiritLineage,spiritAttackTarget,spiritSenseTarget,spiritWorkTarget} from './spirit-evolution.mjs';
 const law='foundation-covenant',trial={location:'yard',cru:2,strain:1,seconds:4,dc:1};
 const make=(name,parent)=>({name,appearance:'A luminous '+name, ...(parent?{parent}:{}),proofs:{stability:trial},trial,minimumGrade:1,minimumHp:1,hp:20,reserve:10,resistance:{spiritual:25},ability:{name:name+' Roar',damage:12,channel:'spiritual',cru:2,strain:1,seconds:8,reach:8}});
 const lineage={name:'Storm lion',potential:{name:'Tempest lineage',roots:['storm']},forms:{storm:make('Storm Lion'),tempest:make('Tempest Sovereign','storm'),ember:make('Ember Lion')}};
@@ -102,4 +102,30 @@ test('earned spirit senses discover a real local environmental fact with paid re
  s.actors.lion.agency.goals.push({id:'study-trace',targetId:'sense',intent:'attempt',motive:'growth',priority:100,repeat:false,done:false});validate(s);
  const q={...request(s,'lion','observe-trace'),intent:'npc-turn'},before=s.covenant.lion.cru,clock=s.time,o=resolveCurrent(s,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));assert.equal(o.result.covenant.kind,'spirit-sense');assert.equal(o.state.covenant.lion.cru,before-2);assert.equal(o.state.time,clock+8);
  assert.ok(o.state.actors.lion.knowledge.includes('fact-storm-trace'));assert.ok(!o.state.actors.a.knowledge.includes('fact-storm-trace'));assert.equal(o.state.targets.sense.context.uses,0);assert.equal(Object.keys(o.state.covenantPacts??{}).length,0);assert.deepEqual(resolveCurrent(o.state,q,'world').result,o.result);validate(o.state);
+});
+
+test('an independent spirit can voluntarily clear a disclosed route without moving travellers or granting unknown access',()=>{
+ const individual=structuredClone(lineage);individual.forms.storm.work={name:'Gale clearance',cru:2,strain:1,seconds:8};let s=fixture([],individual);
+ const register=(inputs,id)=>resolveCurrent(s,{requestId:id,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-register',inputs},'gm');
+ const loc=register({entities:{yard:{kind:'site',name:'Yard',summary:'Local practice ground',links:[]},archive:{kind:'site',name:'Archive',summary:'Beyond the blocked track',links:[]}},facts:{'fact-road':{entityId:'archive',text:'A fallen branch blocks the track to the archive.',kind:'fact',discovery:'narrative'}}},'route-site');
+ assert.equal(loc.result.status,'committed',JSON.stringify(loc.result));s=loc.state;
+ s.actors.a.knowledge.push('fact-road','fact-lion');s.actors.lion.knowledge.push('fact-road');
+ const work=spiritWorkTarget(s,'lion','form-storm','yard','road','fact-road'),road={location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:'fact-road',requiresCompletion:'clear-road'}};
+ assert.ok(work);const forged=structuredClone(work);forged.context.seconds=1;
+ assert.equal(register({targets:{road,'clear-road':forged}},'forged-clearance').result.status,'rejected');
+ const registered=register({targets:{road,'clear-road':work}},'register-clearance');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const move=(state,id)=>resolveCurrent(state,{...request(state,'road',id,'a'),intent:'move'},'player');
+ assert.equal(move(s,'blocked').result.reason,'route-obstructed');assert.equal(resolveCurrent(s,{...request(s,'clear-road','unearned-work'),intent:'attempt'},'gm').result.status,'rejected');
+ for(const k of ['perceive','resonate','proof','evolve']){const r=resolveCurrent(s,request(s,k),'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;}
+ assert.equal(view(s,'lion','world').covenant.spiritEvolution.work[0].name,'Gale clearance');
+ const dry=structuredClone(s);dry.covenant.lion.cru=0;assert.equal(prepareCovenant(dry,{actorId:'lion',intent:'attempt'},dry.targets['clear-road']).reason,'covenant-resonance');
+ const greet=view(s,'a','player').localConversation.find(x=>x.npcId==='lion');assert.ok(greet);
+ const offer={purpose:'request-service',utterance:'Will you clear the fallen branch?',target:'clear-road',fact:'fact-road',days:1};
+ const talk=(id,decision)=>resolveCurrent(s,{...request(s,greet.targetId,id,'a'),intent:'interact',inputs:{...offer,npcDecision:decision}},'gm');
+ const refused=talk('refused-clearance',false);assert.equal(refused.result.social.outcome,'declined');assert.equal(refused.state.targets['clear-road'].progress,0);
+ const accepted=talk('accepted-clearance',true);assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(accepted.result.social.outcome,'accepted');s=accepted.state;assert.equal(move(s,'still-blocked').result.reason,'route-obstructed');
+ const q={...request(s,'lion','clearance-action'),intent:'npc-turn'},before=s.covenant.lion.cru,clock=s.time,r=resolveCurrent(s,q,'world');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.npcAction.targetId,'clear-road');assert.equal(r.result.covenant.kind,'spirit-work');assert.equal(r.result.commitment.kind,'fulfilled');assert.equal(r.state.covenant.lion.cru,before-2);assert.equal(r.state.time,clock+8);assert.equal(r.state.targets['clear-road'].progress,1);assert.equal(r.state.targets['clear-road'].context.uses,0);assert.equal(r.state.actors.a.location,'yard');assert.equal(r.state.actors.lion.location,'yard');assert.deepEqual(resolveCurrent(r.state,q,'world').result,r.result);validate(r.state);
+ const unknown=structuredClone(r.state);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-road');assert.equal(move(unknown,'unknown-road').result.reason,'route-unknown');
+ const travelled=move(r.state,'cross-cleared-road');assert.equal(travelled.result.status,'committed',JSON.stringify(travelled.result));assert.equal(travelled.state.actors.a.location,'archive');assert.equal(travelled.state.actors.lion.location,'yard');assert.equal(travelled.state.covenant.lion.cru,r.state.covenant.lion.cru);assert.equal(Object.keys(travelled.state.covenantPacts??{}).length,0);validate(travelled.state);
 });
