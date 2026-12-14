@@ -139,6 +139,13 @@ export function validateMysticismTarget(s,t){
 // The conventional vessel sets the reference investment, not the actor's
 // larger inherited reserve. Gifted vessels keep their extra headroom.
 const breakthroughCharge=(s,l,m)=>Math.ceil(l.capacity*sacredBand(grade(m))*mysticismAscension(s,l,m)*(l.breakthroughChargePercent?.[grade(m)]??0)/100);
+// A sacred vessel must demonstrate its attained consecration. Assent,
+ // petitions, and other certain social actions are not converted to rolls.
+export function mysticismBreakthroughDifficulty(l,m,dc){
+ if(!(l.liturgyRequirements?.[0]>=3600)||!dc)return dc;
+ const r=grade(m),floor=r<3?8:r<6?11:r<10?14:r<14?17:20;
+ return Math.max(dc,floor);
+}
 export function prepareMysticism(s,q,t){
  const plan=prepareNativeMysticism(s,q,t),a=q.actorId,m=mFor(s,a),l=lawFor(s,a);
  if(!plan||plan.reason||!m)return plan;
@@ -148,6 +155,7 @@ export function prepareMysticism(s,q,t){
   const charge=Math.max(plan.charge,breakthroughCharge(s,l,m));
   if(m.charge<charge)return {reason:'mysticism-charge'};
   plan.charge=charge;
+  plan.action={...plan.action,dc:mysticismBreakthroughDifficulty(l,m,plan.action.dc)};
  }
  // A mature personal sacred vessel conducts additional paid charge through
  // its existing granted field. A guest cannot draw on the owner's charge,
