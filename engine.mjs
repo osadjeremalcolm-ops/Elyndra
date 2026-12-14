@@ -4032,6 +4032,15 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
  // training. A current world never temporarily executes an obsolete law.
  if(q.intent==='gm-register'&&currentOnly&&retiredNativeLaw(q.inputs))return reject('legacy-native-law');
  if(q.intent==='gm-register'&&currentOnly&&invalidCurrentPotential(q.inputs.actors))return reject('invalid-native-aptitude');
+ // Enrollment can add aptitude groups after the incoming actor definitions
+ // have passed inspection. Check the actual registered result before any
+ // historical practice or direct attainment may use it. The same law
+ // applies to an unpublished genesis; historical compatibility stays local.
+ const register=(state,inputs)=>{
+  const world=applyRegistration(state,inputs),reason=currentOnly?currentRulesReason(state):null;
+  if(reason)throw Error(reason);
+  return world;
+ };
  try{
   let n=unpublished?s:structuredClone(s);n.revision++;
   let world;
@@ -4040,17 +4049,18 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
    const {npcDevelopment,...inputs}=q.inputs;
    if(unpublished||Object.keys(inputs).some(k=>!['facts','entities'].includes(k)))throw Error('invalid NPC development registration');
-   world=applyRegistration(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world);
+   world=register(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world);
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalTraining')){
-   const {historicalTraining,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));world=applyRegistration(n,inputs);validate(n);
+   const {historicalTraining,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));world=register(n,inputs);validate(n);
    const trained=applyHistoricalTraining(existingActors,n,historicalTraining,world,principal);n=trained.state;world.historicalTraining=trained.records;
   }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'historicalAttainment')){
    const {historicalAttainment,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));
-   world=applyRegistration(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors);
-  }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?applyRegistration(n,q.inputs):applyReveal(n,q.inputs);
+   world=register(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors);
+  }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?register(n,q.inputs):applyReveal(n,q.inputs);
+  const invalid=currentOnly?currentRulesReason(n):null;if(invalid)return reject(invalid);
   const result={status:'committed',revision:n.revision,elapsed:0,world};
   n.history[q.requestId]={fingerprint,result};if(!unpublished)validate(n);return {state:n,result};
- }catch(e){if(unpublished)throw e;return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
+ }catch(e){if(unpublished)throw e;if(currentOnly&&['legacy-embodiment','legacy-native-law','invalid-native-aptitude'].includes(e.message))return reject(e.message);return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
 }
 // Internal fresh-world authoring only: the constructor exclusively owns this
 // unpublished state and discards it on any error. Preserve ordinary request

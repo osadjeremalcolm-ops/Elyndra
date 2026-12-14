@@ -123,3 +123,28 @@ test('dormant current native potential is checked before enrollment, registratio
  const shared=structuredClone(state);shared.actors.a.living.development=development([{group:'spiritual',disciplines:['soul','covenant'],profile:'A'},{group:'ordinary-craft',disciplines:['smithing'],profile:'apprentice'}]);
  assert.equal(currentRulesReason(shared),null);validate(shared);
 });
+
+test('current genesis rejects an incompatible dormant family created through native enrollment before historical attainment',()=>{
+ const live=liveArcaneSetup('B',{focus:'circulation'}),state=currentFixture('current-enrollment-boundary');
+ state.world=emptyWorld('gm');state.actors.a.living=ordinaryHuman('New practitioner');
+ const q={requestId:'mixed-native-entry',campaignId:state.campaignId,rulesVersion:state.rulesVersion,expectedRevision:state.revision,intent:'gm-register',inputs:{arcaneLaws:{ac:structuredClone(live.arcaneLaws.ac)},arcaneEnroll:{a:{law:'ac',focus:'circulation',talent:{group:'magic',disciplines:['arcane','soul-spiritual-perception'],profile:'B'}}}}};
+ const before=JSON.stringify(state);
+ // Structural low-level registration knows only the enrolled Arcane law.
+ // It creates a dormant Soul family with no broad Soul grade.
+ const old=resolve(state,q,'gm');assert.equal(old.result.status,'committed',JSON.stringify(old.result));validate(old.state);
+ assert.equal(currentRulesReason(old.state),'invalid-native-aptitude');
+ const refused=resolveCurrent(state,q,'gm');assert.equal(refused.result.reason,'invalid-native-aptitude');assert.equal(refused.state,state);assert.equal(JSON.stringify(state),before);
+ assert.throws(()=>resolveGenesisDefinition(structuredClone(state),q,'gm'),/invalid-native-aptitude/);
+ for(const field of ['historicalTraining','historicalAttainment']){
+  const invalid={...q,inputs:{...q.inputs,[field]:null}};
+  const blocked=resolveCurrent(state,invalid,'gm');assert.equal(blocked.result.reason,'invalid-native-aptitude',field);assert.equal(blocked.state,state);
+ }
+ // Genuine shared broad groups remain valid. Existing native families
+ // are drawn by their owner, not copied into an unrelated discipline.
+ const valid=structuredClone(q);valid.inputs.arcaneEnroll.a.talent.disciplines=['arcane','soul'];
+ const accepted=resolveCurrent(state,valid,'gm');assert.equal(accepted.result.status,'committed',JSON.stringify(accepted.result));assert.equal(currentRulesReason(accepted.state),null);
+ assert.deepEqual(accepted.state.actors.a.living.development.potential[0],valid.inputs.arcaneEnroll.a.talent);
+ const authored=resolveGenesisDefinition(structuredClone(state),valid,'gm');assert.equal(currentRulesReason(authored.state),null);validate(authored.state);
+ assert.deepEqual(authored.state.actors.a.living.development.potential,accepted.state.actors.a.living.development.potential);
+ assert.equal(JSON.stringify(state),before);
+});
