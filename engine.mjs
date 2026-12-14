@@ -3053,6 +3053,7 @@ function nativeApplicationPlanner(q){
 function localNpcNativeApplication(s,a,t){
  if(!t?.context||t.location!==s.actors[a].location||Object.hasOwn(t,'secret')||t.context.actorId!==a||!t.context.uses||t.context.requiresKnowledge.some(k=>!s.actors[a].knowledge.includes(k)))return false;
  if(ordinarySoulObservation(t)||ordinarySpatialApplication(t,true)||ordinaryGenesisApplication(t,true))return true;
+ if(t.covenantUse?.mode==='spirit-sense'&&Object.keys(t).every(k=>['location','progress','context','covenantUse'].includes(k)))return true;
  if((ordinaryCovenantApplication(t)||t.covenantUse?.guardian)&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===a)return true;
  if(t.arcaneUse&&Object.keys(t).every(k=>['location','progress','context','arcaneUse'].includes(k))&&Object.keys(t.arcaneUse).every(k=>['spell','application','point'].includes(k)))return true;
  if(t.runicUse&&Object.keys(t).every(k=>['location','progress','context','runicUse'].includes(k))&&Object.keys(t.runicUse).every(k=>['site','application'].includes(k))&&s.runicArtifacts?.[t.runicUse.site]?.owner===a)return true;
