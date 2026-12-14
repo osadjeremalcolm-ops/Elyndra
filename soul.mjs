@@ -224,13 +224,14 @@ export function soulStudyThroughput(s,l,m,subject){
  const concurrent=Math.max(1,flow/8);
  return Math.max(1,flow/7)*concurrent**(l.perception>=7200?0.75:0.5);
 }
-export function soulPreparationLearning(l,base,inherited){
- return l.perception>=3600?(base+inherited)*Math.max(1,Math.floor(Math.sqrt(base))):(base+inherited);
+export function soulPreparationLearning(l,base,inherited,stage=7,subject='refinement'){
+ const learned=l.perception>=7200&&l.refinementRequirements&&subject==='refinement'?Math.max(0,stage-8)/8:0;
+ return l.perception>=3600?(base+inherited)*Math.max(1,Math.floor(Math.sqrt(base)))+learned:(base+inherited);
 }
 // One native learning rate for ordinary study, applied insight and gifted contemplation.
 function soulStudyLearning(s,a,l,m,subject){
  const p={kind:'study-'+subject},base=profiles[aptitudeGrade(s,a,l,p)??grade(s,a)][0];
- return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p))*soulInheritedStudy(s,a,l,p)*soulStudyThroughput(s,l,m,subject);
+ return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p),rank(m),subject)*soulInheritedStudy(s,a,l,p)*soulStudyThroughput(s,l,m,subject);
 }
 // Soul transformation requires a coherent identity, not merely adequate
 // SU. Preserve the existing native proofs and use the actual coherence

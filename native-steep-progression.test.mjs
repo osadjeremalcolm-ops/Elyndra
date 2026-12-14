@@ -678,14 +678,14 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
  let oldArcane=0,newArcane=0;
  for(let i=6;i<=20;i++){
   const formula=a.arcaneSpells['academy-circuit-'+i],m={circle:i-1,open:['core']};
-  const gain=Math.floor(6*arcanePreparationLearning(al,8,8)*arcaneStudyThroughput(a,al,m)),sessions=Math.ceil(spellPracticeRequired(al,formula)/gain);
+  const gain=Math.floor(6*arcanePreparationLearning(al,8,8,m.circle)*arcaneStudyThroughput(a,al,m)),sessions=Math.ceil(spellPracticeRequired(al,formula)/gain);
   oldArcane+=sessions*30/3600;newArcane+=sessions*120/3600;
  }
  assert.ok(newArcane>oldArcane*3.99);
  const orders=[0,1,2,3,4,8,9,15],patterns=[...Array.from({length:5},(_,i)=>'continental-warm-pattern-'+(i+1)),'continental-runic-pattern-extended','continental-runic-pattern-expanded','continental-runic-unified-pattern'];
  let oldRunic=0,newRunic=0;
  for(const [i,id] of patterns.entries()){
-  const p=patternPracticeRequired(rl,rune.runicPatterns[id]),gain=runicPreparationLearning(rl,6,1)*(1+orders[i]/3);
+  const p=patternPracticeRequired(rl,rune.runicPatterns[id]),gain=runicPreparationLearning(rl,6,1,0,orders[i])*(1+orders[i]/3);
   oldRunic+=Math.ceil(p/Math.floor(gain))*120/3600;newRunic+=Math.ceil(p/Math.floor(4*gain))*120/3600;
  }
  assert.ok(newRunic<oldRunic*0.26);
@@ -944,7 +944,7 @@ test('grouped Soul aptitude, congenital cognition and advanced instruction alter
   let last=0,total=0;const hours=[];
   for(const [i,need] of l.refinementRequirements.entries()){
    const body={proofs:Array(7+i).fill('attained')};
-   const gain=Math.floor(initial*soulStudyThroughput(s,l,body,'refinement'));
+   const gain=Math.floor((initial+4*Math.max(0,i-1)/8)*soulStudyThroughput(s,l,body,'refinement'));
    const h=Math.ceil((need-last)/gain)*plan.action.seconds/3600;
    total+=h;last=need;hours.push(Math.round(h));
   }

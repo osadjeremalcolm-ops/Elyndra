@@ -159,7 +159,11 @@ export function advanceMastery(c,skills,challenge,actor,definition,state,outcome
   const challengeDepth=steep&&challenge>=next?Math.max(1,Math.floor((next/20)**2)):1;
   const base=aptitude*10*duration*challengeDepth;
   let earned=challenge>before?base:Math.max(1,Math.floor(base*challenge*challenge/(4*before*before)));
-  if(!failed&&outcome.instructed)earned+=Math.floor(earned/4);
+  if(!failed&&outcome.instructed){
+   const teacher=outcome.mentorMastery?.[k];
+   const quality=steep&&Number.isSafeInteger(teacher)?Math.min(50,Math.max(0,teacher-before)):0;
+   earned+=Math.floor(earned*(25+quality)/100);
+  }
   if(novel)earned+=Math.floor(earned/4);
   if(failed)earned=Math.max(1,Math.floor(earned/3));
   const available=previous+earned;
@@ -481,7 +485,9 @@ export function applyProfession(s,q,plan,success,resolution={}){
  s.targets[q.targetId].profession.uses--;
  const career=a.career??={},c=career[p.profession]??=empty();
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
- const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p),seconds:p.seconds,instructed:!!plan.mentorship}):null;
+ const teacher=plan.mentorship?s.actors[p.mentor.actor].career?.[p.profession]:null;
+ const mentorMastery=teacher&&p.development?Object.fromEntries(p.development.skills.filter(k=>teacher.skills.includes(k)).map(k=>[k,masteryValue(teacher,k)])):undefined;
+ const growth=p.development?advanceMastery(c,p.development.skills,p.development.challenge,a,s.economy.professions?.[p.profession],s,{...resolution,success,application:professionalApplication(p),seconds:p.seconds,instructed:!!plan.mentorship,mentorMastery}):null;
  if(plan.mentorship){
   const mentor=s.actors[p.mentor.actor].agency;
   mentor.memory.push({revision:s.revision,time:s.time,actorId:q.actorId,targetId:q.targetId,intent:q.intent,outcome:success?'lesson-taught':'lesson-attempted'});

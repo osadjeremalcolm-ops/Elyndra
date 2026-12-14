@@ -35,6 +35,12 @@ export function covenantStudyThroughput(s,l,m){
  // Pact, field and hereditary advantages remain separate from attainment.
  return l.studyRequirements[principles[0]]>=28800?Math.max(1,flow**0.7):Math.max(1,Math.floor(Math.sqrt(flow)));
 }
+export function covenantPreparationLearning(l,aptitude,extra=0,grade=1){
+ // An attained nexus carries familiar patterns of resonance; this is
+ // personal comprehension, not the consent or resources of a partner.
+ const acquired=l.studyRequirements?.communication>=28800?Math.max(0,grade-1)/10:0;
+ return Math.max(1,aptitude+extra)*(l.studyRequirements?Math.max(1,Math.ceil(aptitude/3)):1)+acquired;
+}
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
@@ -238,7 +244,7 @@ function prepareCovenantBase(s,q,t){
   // The peer is present under an already fulfilled, mutually funded pact.
   // Study is personal; no new consent, contribution or peer action is assumed.
   const peer=l.groupedAptitude&&!field&&Object.values(s.covenantPacts??{}).some(b=>b.law===m.law&&member(b,a)&&b.state?.status==='fulfilled'&&b.state.until>=s.time+plan.action.seconds&&known(s,a,b.fact)&&known(s,other(b,a),b.fact)&&local(s,a,other(b,a)));
-  const environment=l.studyRequirements?(field?.mode==='resonant'?4:field?.mode==='silent'?0.25:peer?2:1):1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[identity.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?required:Math.max(1,Math.floor(Math.max(1,aptitude+identity.learning)*p.effort*(l.studyRequirements?Math.max(1,Math.ceil(aptitude/3)):1)*environment*inherited*covenantStudyThroughput(s,l,m))));return j>=0&&r>=j+1&&gain>0?spend(1,0,{studyGain:gain,...(l.studyRequirements&&(field||peer)?{trainingEnvironment:{kind:field?'spirit-field':'fulfilled-pact',factor:environment}}:{sustainedRemaining:required-(m.study[p.subject]??0)})}):bad;}
+  const environment=l.studyRequirements?(field?.mode==='resonant'?4:field?.mode==='silent'?0.25:peer?2:1):1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[identity.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?required:Math.max(1,Math.floor(covenantPreparationLearning(l,aptitude,identity.learning,r)*p.effort*environment*inherited*covenantStudyThroughput(s,l,m))));return j>=0&&r>=j+1&&gain>0?spend(1,0,{studyGain:gain,...(l.studyRequirements&&(field||peer)?{trainingEnvironment:{kind:field?'spirit-field':'fulfilled-pact',factor:environment}}:{sustainedRemaining:required-(m.study[p.subject]??0)})}):bad;}
  if(k==='offer-communion'){
  if(!spirit(s,a)||a===p.subject||!local(s,a,p.subject)||!known(s,a,p.fact)||s.actors[a].agency&&!s.actors[a].agency.shareable.includes(p.fact)||mFor(s,p.subject)?.law!==m.law||!communionChannel(s,p.subject,a)||s.spiritMessages?.[p.subject]?.until>s.time||s.time>MAX-p.seconds-120)return bad;
  return certain({message:{recipient:p.subject,spirit:a,fact:p.fact,until:s.time+p.seconds+120}});}
