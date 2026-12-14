@@ -480,6 +480,13 @@ function manualStudySubjects(s,a,key){
  }
  return [...out];
 }
+// Current Soul laws require three distinct internal competencies. Only
+// offer the one needed for the next transformation, not arbitrary study.
+function pendingSoulStudy(l,m){
+ if(!l?.refinementRequirements||!m)return null;
+ const r=m.proofs.length,k=r===1?'perception':r===3?'resonance':r>=7&&r<18?'refinement':null;
+ return k&&m[k]<soulStudyRequired(l,m,k)?k:null;
+}
 function contextualTraining(s,actorId){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
@@ -683,12 +690,12 @@ function contextualTraining(s,actorId){
   const transformation=contextualSoulTransformation(s,actorId);if(transformation)add('soul',transformation);
   if(soul?.proofs.length){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
-   // Once Soul Refinement is attained, the same internal competency can
-   // be practised in an isolated trial realm. Existing local instruction
-   // takes precedence, including restricted targets. Pay the normal SU.
-   const soulLaw=s.soulLaws[soul.law];
-   if(soulLaw.refinementRequirements&&soul.proofs.length>=8&&soul.refinement<soulStudyRequired(soulLaw,soul,'refinement')&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.soul?.law===soul.law&&t.soul.kind==='study-refinement')){
-    const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'study-refinement',seconds:120,dc:8,cost:0,su:1,effort:4}};
+   // Internal perception, resonance and refinement can be practised
+   // outside a school once their native foundation is attained. Existing
+   // local instruction takes precedence, including restricted targets.
+   const soulLaw=s.soulLaws[soul.law],study=pendingSoulStudy(soulLaw,soul);
+   if(study&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.soul?.law===soul.law&&t.soul.kind==='study-'+study)){
+    const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'study-'+study,seconds:120,dc:8,cost:0,su:1,effort:4}};
     const plan=prepareSoul(s,{actorId},target);
     // An unfunded internal exercise may motivate an independent actor to
     // replenish first. Player discovery still filters through planAction.
@@ -5243,20 +5250,20 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // Only necessary local presences, exact apex evidence, and finite
  // Essence for the next transformation compete as ordinary growth.
  const spirit=s.souls?.[actorId],r=spirit?.proofs.length;
- if(s.embodiedAscension===true&&r>=8&&r<18){
-  const l=s.soulLaws[spirit.law],trial=r<12?soulPresenceKinds[r-8]:soulApexTrialKinds[r-12];
-  // The new cumulative refinement is an actual ongoing competency.
-  // Let an independent practitioner choose paid self-study (or its
-  // required recovery) without inventing an instructor or a new trial.
-  if(l.refinementRequirements&&spirit.refinement<soulStudyRequired(l,spirit,'refinement')){
+ if(s.embodiedAscension===true&&spirit){
+  const study=pendingSoulStudy(s.soulLaws[spirit.law],spirit);
+  // Foundational perception and resonance need the same independently
+  // paid preparation as later cumulative refinement. Do not grant proofs.
+  if(study){
    const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='soul').map(([id,x])=>[id,x.target])];
    const planning=(id,t)=>s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
    let unfunded=false,studying=false;
    for(const [id,t] of candidates){
-    if(authored.has(id)||!plainTraining(t,'soul')||t.soul.law!==spirit.law||t.soul.kind!=='study-refinement')continue;
+    if(!plainTraining(t,'soul')||t.soul.law!==spirit.law||t.soul.kind!=='study-'+study)continue;
     const p=planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal);
-    // Necessary refinement has a modest preference over incidental openings.
-    if(!p.reason){add('soul',t,id,'growth',15);studying=true;break;}
+    // Necessary study has a modest preference over incidental openings.
+    // An existing goal already competes through the ordinary scheduler.
+    if(!p.reason){if(!authored.has(id))add('soul',t,id,'growth',15);studying=true;break;}
     if(p.reason==='soul-units')unfunded=true;
    }
    if(!studying&&unfunded)for(const [id,t] of candidates){
@@ -5264,6 +5271,9 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     if(!planAction(planning(id,t),{actorId,targetId:id,intent:'cultivate-soul'},principal).reason){add('soul',t,id,'growth',15);break;}
    }
   }
+ }
+ if(s.embodiedAscension===true&&r>=8&&r<18){
+  const l=s.soulLaws[spirit.law],trial=r<12?soulPresenceKinds[r-8]:soulApexTrialKinds[r-12];
   const earned=r<12?(spirit.manifestations?.trials.length??0)>r-8:(spirit.apex?.trials.length??0)>r-12;
   const needed=spirit.essence<l.essenceCosts[r]?['gather-essence']:earned?[]:[trial,...(r<12?soulPresenceKinds.slice(0,r-8):[12,14].includes(r)?[...soulPresenceKinds].reverse():[])];
   for(const kind of needed){
