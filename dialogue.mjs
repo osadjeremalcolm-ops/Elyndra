@@ -3,7 +3,7 @@ import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
 import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {householdPartners} from './families.mjs';
-import {spiritEvolutionView,validSpiritSense} from './spirit-evolution.mjs';
+import {spiritEvolutionView,validSpiritSense,validSpiritWork} from './spirit-evolution.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
 import {localExpeditionOptions,partyView,partyExpenseOptions} from './adventurer-contracts.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -127,6 +127,7 @@ function serviceTerms(s,p,promisor,beneficiary){
  // An independent spirit may agree to investigate a known cue using an
  // attained sense. The eventual discovery stays private until reported.
  if(t.covenantUse?.mode==='spirit-sense'&&t.context?.actorId===promisor&&t.context.uses&&t.context.requiresKnowledge.includes(p.fact)&&!s.actors[promisor].knowledge.includes(t.context.successFacts[0])&&validSpiritSense(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.senses.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
+ if(t.covenantUse?.mode==='spirit-work'&&t.context?.actorId===promisor&&t.context.uses&&!t.progress&&t.context.requiresKnowledge.includes(p.fact)&&validSpiritWork(s,t)&&spiritEvolutionView(s,promisor).spiritEvolution?.work.some(x=>x.key===t.covenantUse.ability))return {intent:'attempt'};
  const body=constructService(s,t,promisor,beneficiary,p.fact);
  if(body&&artifactSpiritActive(s,beneficiary))return {intent:'cultivate-runic',body:body.id};
  if(t.healthCare?.kind==='treat'&&t.healthCare.patient===beneficiary&&t.healthCare.knowledge===p.fact&&t.healthCare.uses)return {intent:'treat'};
@@ -163,7 +164,11 @@ export function fulfilledService(s,q,result){
  const l=promises(s,q.actorId).find(x=>x.promisor===q.actorId&&x.target===q.targetId&&x.intent===q.intent);
  if(!l)return null;
  if(l.intent==='cultivate-runic'&&(result.runicCultivation?.site!==l.body||result.runicCultivation?.patient!==l.beneficiary))return null;
- if(l.intent==='attempt'&&(s.targets[l.target]?.covenantUse?.mode!=='spirit-sense'||result.covenant?.kind!=='spirit-sense'||!result.discovery?.learned.includes(s.targets[l.target].context.successFacts[0])))return null;
+ if(l.intent==='attempt'){
+  const t=s.targets[l.target],mode=t?.covenantUse?.mode;
+  if(mode==='spirit-work'){if(result.covenant?.kind!==mode||!t.progress||t.context.uses!==0)return null;}
+  else if(mode!=='spirit-sense'||result.covenant?.kind!==mode||!result.discovery?.learned.includes(t.context.successFacts[0]))return null;
+ }
  if(l.intent==='work'&&!result.occupation||l.intent==='treat'&&result.health?.patientId!==l.beneficiary||['craft','repair','gather'].includes(l.intent)&&result.inventory?.institution!==l.organisation)return null;
  const {status,...record}=l;
  const late=s.time>l.due;
