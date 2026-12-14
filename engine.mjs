@@ -5229,7 +5229,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   for(const [id,t] of candidates){
    if(!matches(t)||!steep&&authored.has(id))continue;
    const p=plan(id,t);
-   if(!p.reason){if(!authored.has(id))add('martial',t,id,'growth',steep?15:10);ready=true;break;}
+   if(!p.reason){if(!authored.has(id))add('martial',t,id,'growth',steep?40:10);ready=true;break;}
    if(steep&&p.reason==='vital-force'&&t.martial.vitalCost<=martialCapacity(s,actorId)){
     // Check the rest of the existing action constraints at actual capacity,
     // rather than recovering for an ineligible or impossible breakthrough.
@@ -5239,7 +5239,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
   if(!ready&&blocked)for(const [id,t] of candidates){
    if(authored.has(id)||!plainTraining(t,'martial')||t.martial.law!==m.law||t.martial.kind!=='circulate'||plan(id,t).reason)continue;
-   add('martial',t,id,'growth',15);break;
+   add('martial',t,id,'growth',30);break;
   }
  }
  // Runic Orders recognise the practitioner's actual proven inscriptions.
@@ -5264,7 +5264,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   for(const [id,t] of candidates){
    if(!plainTraining(t,key)||t[key].law!==m.law||t[key].kind!==kind||key==='arcane'&&t.arcane.subject!==m.circle+1||!steep&&authored.has(id))continue;
    const p=plan(id,t);
-   if(!p.reason){if(!authored.has(id))add(key,t,id,'growth',steep?15:10);ready=true;break;}
+   if(!p.reason){if(!authored.has(id))add(key,t,id,'growth',steep?40:10);ready=true;break;}
    if(!steep)continue;
    if(key==='arcane'&&p.reason==='resource'){
     const native=prepareArcane(s,{actorId},t);
@@ -5277,7 +5277,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   for(const [id,t] of candidates){
    const p=t[key];
    if(authored.has(id)||p?.law!==m.law||!blocked.has(p.kind)||!(plainTraining(t,key)||key==='soul'&&registeredSoulTraining(s,actorId,t))||plan(id,t).reason)continue;
-   add(key,t,id,'growth',15);break;
+   add(key,t,id,'growth',30);break;
   }
  }
  // An independent Soul practitioner can pursue the next existing
