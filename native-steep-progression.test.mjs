@@ -24,6 +24,7 @@ import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternP
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
+import {recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
 import {advanceMastery,professionalMasteryCost} from './professions.mjs';
 
 test('new authored worlds persist distinct steep curves in all nine native laws and shared skills',()=>{
@@ -703,6 +704,10 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  assert.equal(half.result.combat.offense.potentialDamage,weak.potentialDamage);
  assert.equal(full.state.time-s.time,5);assert.equal(half.state.time-damaged.time,5);
  assert.deepEqual(resolve(half.state,half.q,'player').result,half.result);
+ const lesson=damaged.targets['elaris-soul-stabilize'],recovery=prepareSoul(damaged,{actorId:'a'},lesson),definition=recoveryDefinition(damaged,'a',lesson);
+ assert.equal(recovery.reason,undefined);assert.ok(recovery.gain>0);
+ const urgency=recoveryUrgency(damaged,'a',definition,{soul:recovery});
+ assert.ok(urgency>=Math.min(50,Math.ceil(400*recovery.gain/cap)));
  const recovered=act(damaged,'elaris-soul-stabilize').state;
  assert.ok(soulCombatCondition(recovered,'a')>soulCombatCondition(damaged,'a'));
  assert.equal(recovered.souls.a.su,damaged.souls.a.su-s.targets['elaris-soul-stabilize'].soul.su);
@@ -716,4 +721,39 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  assert.ok(w.report.absorbed>v.report.absorbed);assert.ok(w.report.suSpent>=v.report.suSpent);
  assert.equal(ready.souls.a.su,w.report.remaining);assert.equal(hurtWard.souls.a.su,v.report.remaining);
  ctx.diagnostic(JSON.stringify({coherenceCapacity:cap,damagedCoherence:damaged.souls.a.coherence,output:[healthy.potentialDamage,weak.potentialDamage],ward:[w.report.absorbed,v.report.absorbed],suCost:p.su}));
+});
+
+test('a secondary early Martial body cannot borrow mature Soul HP to bypass combat recovery limits',ctx=>{
+ let s=createStartingWorld({campaignId:'hybrid-recovery-balance',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const a='a',before=structuredClone(s),m=s.souls[a];
+ Object.assign(m,historicalSoul(s,a,{stage:8,su:20}));
+ const anchors=m.open.filter(k=>k.startsWith('anchor-'));
+ assert.ok(anchors.length>=3);
+ developHistoricalSoul(s,a,{stage:12,manifestationAnchors:{projection:anchors[0],incarnation:anchors[1],split:anchors[2]}});
+ m.coherence=soulView(s,a).soul.maxCoherence;
+ growEmbodiedHealth(before,s,a);growEndurance(before,s,a);
+ const h=s.actors[a].living.health;
+ h.hp=Math.floor(h.maxHp/2);
+ for(let i=0;i<3;i++)h.injuries.push({id:'old-anchor-wound-'+i,site:'soul-anchor',description:'Damaged spiritual anchor'});
+ validate(s);
+ const pure=naturalRecovery(s,a,10,true),quiet=naturalRecovery(s,a,10,false);
+ assert.ok(pure>0);assert.ok(quiet>=pure);
+ const enrollment={law:'foundation-martial',...(!s.actors[a].living.development.potential.some(g=>g.disciplines.includes('martial'))?{talent:{group:'martial',disciplines:['martial'],profile:'B'}}:{})};
+ const target={location:s.actors[a].location,progress:0,context:{actorId:a,description:'Recover deliberately after a hostile exchange.',seconds:10,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ const reg=resolve(s,{requestId:'enroll-secondary-martial',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{martialEnroll:{a:enrollment},targets:{'hybrid-recovery':target}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
+ Object.assign(s.martial[a],historicalMC01(s,a,{realm:9,vital:100}));
+ validate(s);
+ assert.equal(s.actors[a].living.health.maxHp,h.maxHp);
+ const hybrid=naturalRecovery(s,a,10,true);
+ assert.equal(hybrid,pure);
+ assert.ok(naturalRecovery(s,a,10,false)>=quiet);
+ const q={requestId:'hybrid-recovery',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,targetId:'hybrid-recovery',intent:'attempt'};
+ const out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.actors[a].living.health.hp-s.actors[a].living.health.hp,hybrid);
+ assert.equal(out.state.time-s.time,10);
+ assert.deepEqual(out.state.souls[a],s.souls[a]);assert.deepEqual(out.state.martial[a],s.martial[a]);
+ assert.deepEqual(out.state.actors[a].living.health.injuries,s.actors[a].living.health.injuries);
+ assert.deepEqual(resolve(out.state,q,'player').result,out.result);validate(out.state);
+ ctx.diagnostic(JSON.stringify({sharedHp:h.maxHp,damagedPrimaryRecovery:pure,hybridRecovery:hybrid,quietRecovery:naturalRecovery(s,a,10,false)}));
 });
