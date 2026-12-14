@@ -100,7 +100,7 @@ import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
 import {retainSoul,disembodiedAction,remoteSoulAction} from './soul-apex.mjs';
 import {spatialMethodProven} from './dimensional-apex.mjs';
-import {applySpiritualWard,soulWardChannel} from './soul-refinement.mjs';
+import {applySpiritualWard,soulWardChannel,soulStudyRequired} from './soul-refinement.mjs';
 import {latticeBatchLimit} from './dimensional-refinement.mjs';
 import {genesisBatchLimit} from './transmutation-refinement.mjs';
 import {nexusBatchLimit} from './covenant-refinement.mjs';
@@ -661,6 +661,14 @@ function contextualTraining(s,actorId){
   const transformation=contextualSoulTransformation(s,actorId);if(transformation)add('soul',transformation);
   if(soul?.proofs.length){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
+   // Once Soul Refinement is attained, the same internal competency can
+   // be practised in an isolated trial realm. Existing local instruction
+   // takes precedence, including restricted targets. Pay the normal SU.
+   const soulLaw=s.soulLaws[soul.law];
+   if(soulLaw.refinementRequirements&&soul.proofs.length>=8&&soul.refinement<soulStudyRequired(soulLaw,soul,'refinement')&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.soul?.law===soul.law&&t.soul.kind==='study-refinement')){
+    const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'study-refinement',seconds:120,dc:8,cost:0,su:1,effort:4}};
+    if(!prepareSoul(s,{actorId},target).reason)add('soul',target);
+   }
    if(soul.proofs.length>=3&&s.soulLaws[soul.law].refinementLaw)offer('soul','raise-soul-ward',{cost:0,su:10},5);
    // Re-establish learned local Soul presences; never make a new stage
    // trial or an unowned anchor into a tactical shortcut.

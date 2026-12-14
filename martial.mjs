@@ -124,13 +124,18 @@ export function martialLinkedCandidates(s,a){
 export function prepareMartial(s,q,t){
  const p=t.martial,m=s.martial?.[q.actorId],a=q.actorId;if(!m||m.law!==p.law)return {reason:'martial-law'};
  const l=lawFor(s,a),b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
+ // An attained network improves the precision of later internal practice.
+ // Keep the gain curve much shallower than the marginal depth workload,
+ // and retain the exact learning law in earlier saved snapshots.
+ const depthPercent=l.mc01?.refinementDepthPercent&&m.awake&&['refine-pathway','study-technique'].includes(p.kind)?100+10*Math.max(0,mcRealm(m)-6):100;
  const practice=martialPreparationLearning(l,learning,b.learning)*martialInheritedPractice(s,a,l,m,p);
+ const advancedPractice=Math.max(1,Math.floor(practice*depthPercent/100));
  if(p.kind==='transfer-weapon-memory'){const memory=prepareMemoryTransfer(s,a,m,p);if(memory.reason)return memory;if(m.vital<p.vitalCost)return {reason:'vital-force'};return {p,gain,transfer,memory,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(p.kind==='open-linked-pathways'){const linked=prepareLinkedOpening(l,m,p,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch);if(linked.reason)return linked;return {p:{...p,vitalCost:linked.vitalCost},gain,transfer,opened:linked.opened,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
  if(p.kind==='express-gift'){const g=prepareGift(s,a,l,m,p,mcRealm(m));if(g?.reason)return g;}
  const mc=prepareMC01(s,a,l,m,p);if(mc?.reason)return mc;
- if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,practice,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;sustainedRemaining=d.sustainedRemaining??0;}
+ if(deepKinds.includes(p.kind)){const d=prepareDepth(s,m,p,advancedPractice,a);if(d.reason)return d;gain=d.gain;transfer=d.transfer;sustainedRemaining=d.sustainedRemaining??0;}
  if(highKinds.includes(p.kind)){const h=prepareHigh(s,a,m,p);if(h.reason)return h;}
  switch(p.kind){
  case 'raise-personal-blades':{if(s.martialTechniques?.[p.subject]?.bladeConcept?.shared)return {reason:'martial-capability'};const active=bladeExpressions(m).filter(b=>bladeOccupied(s,a,b));if(!m.awake||!s.embodiedAscension||s.martialTechniques?.[p.subject]?.personalBlade!==a||!m.depth?.techniques[p.subject]?.proven||!bladeConceptReady(s,a,s.martialTechniques[p.subject])||active.length&&(active.some(b=>b.technique===p.subject)||active.length>=bladeControlLimit(s,a)||!independentBlade(s,a,p.subject)||!active.every(b=>independentBlade(s,a,b.technique)))||s.time>Number.MAX_SAFE_INTEGER-p.seconds-bladeProfile(m.depth.techniques[p.subject],s.martialTechniques[p.subject]).duration)return {reason:'martial-capability'};break;}
