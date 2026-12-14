@@ -262,3 +262,16 @@ test('independent sacred student restores actual mana, completes liturgy and con
  const consecrated=turn(studied.state,'consecrate-sacred');assert.equal(consecrated.result.mysticism.kind,'consecrate');assert.equal(consecrated.state.mysticism[id].proofs.length,2);assert.equal(consecrated.state.actors[id].mana,studied.state.actors[id].mana-6);
  assert.deepEqual(consecrated.state.mysticismRequests,s.mysticismRequests);assert.deepEqual(consecrated.state.mysticismBlessings,s.mysticismBlessings);assert.deepEqual(consecrated.state.divinities,s.divinities);assert.deepEqual(resolve(consecrated.state,consecrated.q,'world').result,consecrated.result);
 });
+
+
+test('an independently chosen professional lesson may motivate paid mana recovery before actual mastery, without granting admission',()=>{
+ const base=createStartingWorld({campaignId:'independent-professional-study',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const id='independent-scholar',location='asteria-capital',lesson='asteria-public-preparation',rest='mana-rest-'+location;
+ const actor={controller:'world',location,mana:0,attribute:100,proficiency:0,knowledge:[],living:ordinaryHuman('Independent scholar'),agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[{id:'chosen-study',targetId:lesson,intent:'apprentice',motive:'growth',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ const registration=resolve(base,{requestId:'register-professional-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},accounts:[id]}},'gm');
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));const s=registration.state;validate(s);
+ const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ const rested=turn(s,'fund-professional-study');assert.equal(rested.result.npcAction.targetId,rest);assert.ok(rested.state.actors[id].mana>0);assert.equal(rested.state.actors[id].career,undefined);assert.equal(rested.state.time-s.time,s.targets[rest].healthCare.seconds);
+ const studied=turn(rested.state,'perform-professional-study');assert.equal(studied.result.npcAction.targetId,lesson);assert.ok(studied.state.actors[id].career.scholarship.skills.includes('research'));assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);
+ assert.equal(studied.state.targets[lesson].profession.uses,s.targets[lesson].profession.uses-1);assert.equal(studied.state.organisations['asteria-academy'].members[id],undefined);assert.deepEqual(studied.state.actors[id].career.scholarship.qualifications,[]);assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
+});

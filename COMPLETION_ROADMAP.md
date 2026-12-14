@@ -6,6 +6,10 @@ On `development/independent-spirit-evolution`, natural non-artifact spirit metam
 
 On steep Arcane and Runic laws, known incomplete manuals motivate ordinary paid comprehension of their missing accessible principles or glyphs. Contextual preparation uses the existing native action at four effort and 120 seconds; local authored study retains precedence. An actually blocked known lesson or manual practice can motivate existing mana recovery or Arcane stability repair. Unknown manuals, inaccessible components, private/adapted patterns, material inscription and spell/pattern proofs are not granted. Focused tests requested. No new progression owner, automatic transfer or campaign change.
 
+## 14 December — independently funded professional study
+
+A motivated NPC with an already chosen, otherwise feasible local apprenticeship or examination on the steep professional law can recover shared mana through existing learned Arcane circulation or ordinary rest. Recovery does not complete the original goal, grant skill or admission, or evade funds, affiliation, knowledge and qualification restrictions. No new career scheduler or resource owner. Focused paid independent student regression requested.
+
 ## 14 December — steep world curriculum compatibility
 
 The expanded starting-world regression exposed stale fixed lesson counts and assessment marks, plus an incorrectly structured Runic enrollment fixture. Public preparation now has 360 finite teaching uses rather than 100, allowing ordinary potential to complete the existing demanding professional admission threshold without relaxing the earned mastery curve. Integration tests pursue the actual published requirements, pay existing mana/rest and training costs, and retain tuition, qualification, assessment publication, and native formula proof checks. No campaign changes. Focused regression requested.

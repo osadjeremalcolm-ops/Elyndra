@@ -4788,6 +4788,34 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   if(!policy||authored.has(id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
  }
+ // A deliberate professional lesson or examination may need the same
+ // shared mana recovery as native preparation. This is not an automatic
+ // career choice: the actor must already have a feasible local goal, and
+ // lack of funds, knowledge, consent or qualifications is not cured by rest.
+ if(s.economy?.masteryCurve===2){
+  const blocked=rankedGoals(s,actorId).find(g=>{
+   const t=s.targets[g.targetId];
+   if(!['apprentice','qualify'].includes(g.intent)||t?.location!==a.location||t.profession?.kind!==g.intent||t.secret||t.opportunity||g.inputs||planAction(s,{actorId,targetId:g.targetId,intent:g.intent},principal).reason!=='resource')return false;
+   // Confirm the actual lesson could proceed with ordinary recovered mana.
+   const funded={...s,actors:{...s.actors,[actorId]:{...a,mana:Math.max(100,a.mana)}}};
+   return !planAction(funded,{actorId,targetId:g.targetId,intent:g.intent},principal).reason;
+  });
+  if(blocked){
+   const choose=(id,t,intent)=>{
+    if(authored.has(id))return false;
+    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+    if(planAction(planning,{actorId,targetId:id,intent},principal).reason)return false;
+    if(!s.targets[id])targets[id]=t;
+    choices.push({id,source:'native-development',targetId:id,intent,motive:blocked.motive,priority:blocked.priority,repeat:false,done:false});return true;
+   };
+   let recovered=false;
+   if(s.arcane?.[actorId]?.circle>=0){
+    const options=[...localTargets,...Object.entries(contextualTraining(s,actorId)).filter(([,x])=>x.key==='arcane').map(([id,x])=>[id,x.target])];
+    for(const [id,t] of options){const d=recoveryDefinition(s,actorId,t);if(d?.system==='arcane'&&d.resource==='mana'&&plainTraining(t,'arcane')&&choose(id,t,d.intent)){recovered=true;break;}}
+   }
+   if(!recovered)for(const [id,t] of localTargets)if(t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&choose(id,t,'rest'))break;
+  }
+ }
  // Avoid expensive native planning for actors with neither a native discipline nor a workshop career.
  // A mobile construct can fund its own intended journey without acquiring
  // a Runic discipline or a separately authored charging station. Only
