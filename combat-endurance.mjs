@@ -81,6 +81,27 @@ function defensiveRecovery(s,a,d,threats){
  if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
  if(d.system==='transmutation'&&d.resource==='HP')return actor.living.health.hp<actor.living.health.maxHp;
  if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
+ // Sacred and divine preparation may itself be unfunded, before a live
+ // cast is available. Recognise only the actor's actual attained and
+ // locally known route to a defensive expression. An approved petition
+ // is still finite and every preparation must pass the native planner.
+ const local=t=>validLocal(s,a,t);
+ if(d.system==='mysticism'&&d.resource==='sacred-charge'&&['magical','spiritual'].some(k=>channels.has(k))){
+  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],req=s.mysticismRequests?.[a],site=s.mysticismSites?.[req?.site];
+  if(l?.liturgyRequirements&&m.vessel&&req?.status==='approved'&&req.until>s.time&&site?.location===actor.location&&site.law===m.law&&actor.knowledge.includes(site.fact)&&Object.values(s.targets).some(t=>{
+   const p=t.mysticism;
+   return local(t)&&p?.law===m.law&&p.site===req.site&&req.until>=s.time+p.seconds&&
+    (p.kind==='manifest'&&m.proofs.length>=6&&req.purpose==='manifestation'||p.kind==='sanctify'&&m.proofs.length>=8&&req.purpose==='sanctification'&&m.manifestation?.site===p.site&&m.manifestation.remaining>0&&m.manifestation.until>=s.time+p.seconds);
+  }))return true;
+ }
+ if(d.system==='godhood'&&d.resource==='DEU'&&['magical','spiritual'].some(k=>channels.has(k))){
+  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law],domain=s.divineDomains?.[m?.domain];
+  if(l?.alignmentRequirements&&m.proofs.length>=7&&m.anchor?.domain===m.domain&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&Object.values(s.targets).some(t=>{
+   const p=t.godhood;
+   return local(t)&&p?.law===m.law&&p.subject===m.domain&&
+    (p.kind==='manifest-authority'&&!(m.manifestation?.remaining>0&&m.manifestation.until>s.time)||p.kind==='fortify-manifestation'&&m.manifestation?.remaining>0&&m.manifestation.until>=s.time+p.seconds&&!m.manifestation.guard);
+  }))return true;
+ }
  return false;
 }
 export function observedCombatApplication(s,a,t,threats){

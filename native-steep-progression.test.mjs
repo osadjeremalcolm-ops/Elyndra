@@ -815,7 +815,7 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  // engagement rather than an invented enemy resistance profile.
  const scoreState=structuredClone(registration.state);
  scoreState.actors.a.agency=agency();
- const q={actorId:'a'},g={targetId:'condition-strike',intent:'attempt'},scorePlan=prepareCombat(scoreState,q,scoreState.targets[g.targetId],5,{soulAccess:prepareSoulAccess(scoreState,q,scoreState.targets[g.targetId])});
+ const q={actorId:'a',intent:'attempt',targetId:'condition-strike'},g={targetId:'condition-strike',intent:'attempt'},scorePlan=prepareCombat(scoreState,q,scoreState.targets[g.targetId],5,{soulAccess:prepareSoulAccess(scoreState,q,scoreState.targets[g.targetId])});
  assert.equal(scorePlan.reason,undefined);
  const awareness={threats:new Map([[enemy,{actorId:enemy,kind:'kinetic',time:scoreState.time}]]),history:[],defences:[],trails:[]};
  const prepared={combat:scorePlan,action:{cost:0,seconds:5}};
@@ -828,10 +828,10 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  physical.targets['condition-strike']={...physical.targets['condition-strike'],combat:{kind:'strike',opponent:enemy,damage:12,damageKind:'kinetic',reach:2,repeatable:true}};
  delete physical.targets['condition-strike'].soulAccess;
  physical.actors.a.combatCoordinates={location,x:0,y:0};physical.actors[enemy].combatCoordinates={location,x:1,y:0};
- const strong=prepareCombat(physical,{actorId:'a'},physical.targets['condition-strike'],5);
+ const strong=prepareCombat(physical,q,physical.targets['condition-strike'],5);
  assert.equal(strong.reason,undefined);
  const weakTarget={...physical.targets['condition-strike'],combat:{...physical.targets['condition-strike'].combat,forceCap:1}};
- const weakBody=prepareCombat(physical,{actorId:'a'},weakTarget,5);
+ const weakBody=prepareCombat(physical,q,weakTarget,5);
  assert.equal(weakBody.reason,undefined);
  assert.ok(strong.physical.onSuccess.damage>weakBody.physical.onSuccess.damage);
  assert.ok(tacticalAdjustment(physical,'a',g,{...prepared,combat:strong},awareness)>tacticalAdjustment(physical,'a',g,{...prepared,combat:weakBody},awareness));

@@ -284,7 +284,19 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   if(threat)score+=g.intent==='rest'||g.intent==='treat'?hurt-25:-35;return score-costPressure(s,a,p);
  }
  if(c.kind==='recover'){
-  if(activeRecovery(s,a))return 70+Math.min(30,activeRecovery(s,a).until-s.time)*2-costPressure(s,a,p);
+  const opening=activeRecovery(s,a);
+  if(opening){
+   const remaining=opening.until-s.time;
+   // A ten-second breath may waste most of a two-second exertion
+   // opening. Prefer recovering just long enough to act again, unless
+   // low endurance or meaningful physical healing justifies the time.
+   // Explicit authored routines and existing campaign laws are unchanged.
+   const extended=Math.max(0,p.action.seconds-remaining);
+   const depleted=Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/4);
+   const healing=Math.floor(100*(p.combat?.hpGain??0)/h.maxHp);
+   const delay=open&&steepEmbodiedLaw(s,a)&&!depleted?Math.max(0,Math.min(30,3*extended)-healing):0;
+   return 70+Math.min(30,remaining)*2-costPressure(s,a,p)-delay;
+  }
   const healing=p.combat?.hpGain??0,stamina=p.combat?.staminaGain??0;
   const lowStamina=stamina>0&&h.stamina<=Math.floor(h.maxStamina/4);
   if(!lowStamina&&!healing)return -100;

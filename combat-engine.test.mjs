@@ -1821,3 +1821,46 @@ test('DA-09 delegated custody requires actual travel, local authority, and a dis
  const forged=structuredClone(s);forged.justiceCases.entry.custody.until+=120;assert.throws(()=>validate(forged),/judicial custody evidence/);
 });
 
+
+test('steep-law autonomous recovery values the actual opening and preserves legitimate prolonged rest',async()=>{
+ const {tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=currentSetup(),a=s.actors.a,h=a.living.health;
+ // The actual tactical owner uses the steep-law marker and real elapsed
+ // recovery interval; no opponent health or capability is consulted.
+ s.arcane={a:{law:'ac'}};s.arcaneLaws={ac:{masteryGrowth:1.75}};
+ Object.assign(h,{hp:50000,maxHp:100000,stamina:800,maxStamina:1000});
+ a.agency={personality:{ambition:80,diligence:80,caution:30,compassion:20,sociability:20},relationships:{},goals:[],memory:[]};
+ a.combatRecovery={until:s.time+2,cause:'exertion'};
+ target(s,'short-breath','a',{kind:'recover',repeatable:true});
+ target(s,'long-breath','a',{kind:'recover',repeatable:true});
+ const awareness={threats:new Map([['b',{actorId:'b',kind:'kinetic',time:s.time}]]),history:[],defences:[],trails:[]};
+ const score=(id,seconds,hpGain)=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},{action:{cost:0,seconds},combat:{kind:'recover',hpGain,staminaGain:10}},awareness);
+ assert.ok(score('short-breath',2,4)>score('long-breath',10,20));
+ h.stamina=100;assert.equal(score('short-breath',2,4),score('long-breath',10,20));
+ h.stamina=800;a.agency.goals=[{targetId:'long-breath',done:false}];
+ assert.equal(score('short-breath',2,4),score('long-breath',10,20));
+ a.agency.goals=[];delete s.arcaneLaws.ac.masteryGrowth;
+ assert.equal(score('short-breath',2,4),score('long-breath',10,20));
+});
+
+test('unfunded sacred and divine defence recognise only existing local preparation and independent approval',()=>{
+ const s={time:10,embodiedAscension:true,actors:{a:{location:'yard',mana:100,knowledge:['shrine-fact','domain-fact'],living:{health:{hp:100,maxHp:100}}}},targets:{},
+  mysticism:{a:{law:'m',proofs:Array(8).fill('attained'),vessel:{site:'shrine'},charge:0,manifestation:{site:'shrine',until:100,remaining:2}}},
+  mysticismLaws:{m:{liturgyRequirements:[3600]}},mysticismSites:{shrine:{law:'m',location:'yard',fact:'shrine-fact'}},
+  mysticismRequests:{a:{status:'approved',site:'shrine',purpose:'sanctification',until:100}},
+  divineFirmaments:{a:{law:'d',proofs:Array(7).fill('attained'),domain:'home',anchor:{domain:'home',location:'yard'},deu:0,manifestation:{until:100,remaining:2,guard:false}}},
+  divineFirmamentLaws:{d:{alignmentRequirements:[4800]}},divineDomains:{home:{location:'yard',fact:'domain-fact'}},
+  divineEssenceSources:{well:{location:'yard',law:'d',fact:'domain-fact'}}};
+ const sacred={location:'yard',mysticism:{law:'m',kind:'prepare-rite',site:'shrine',amount:1,seconds:5}},divine={location:'yard',godhood:{law:'d',kind:'draw-essence',subject:'well',amount:10000,seconds:5}};
+ s.targets={sacred,divine,sanctify:{location:'yard',mysticism:{law:'m',kind:'sanctify',site:'shrine',seconds:5}},fortify:{location:'yard',godhood:{law:'d',kind:'fortify-manifestation',subject:'home',seconds:5}}};
+ const sd=recoveryDefinition(s,'a',sacred),dd=recoveryDefinition(s,'a',divine),threats=new Map([['b',{kind:'spiritual'}]]);
+ assert.ok(sd&&dd);assert.equal(relevantRecovery(s,'a',sd,threats),true);assert.equal(relevantRecovery(s,'a',dd,threats),true);
+ assert.equal(relevantRecovery(s,'a',sd,new Map([['b',{kind:'kinetic'}]])),false);
+ assert.equal(relevantRecovery(s,'a',dd,new Map()),false);
+ s.mysticismRequests.a.status='pending';assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.mysticismRequests.a.status='approved';s.mysticismRequests.a.until=11;assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.mysticismRequests.a.until=100;s.mysticism.a.manifestation.remaining=0;assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.divineFirmaments.a.manifestation.guard=true;assert.equal(relevantRecovery(s,'a',dd,threats),false);
+ s.divineFirmaments.a.manifestation.guard=false;s.actors.a.knowledge=[];assert.equal(relevantRecovery(s,'a',dd,threats),false);
+ s.actors.a.knowledge=['domain-fact'];s.divineDomains.home.location='elsewhere';assert.equal(relevantRecovery(s,'a',dd,threats),false);
+});
