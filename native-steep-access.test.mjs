@@ -39,3 +39,29 @@ test('advanced Soul refinement can continue in an isolated realm, pays SU, and g
  const m=s.souls.a,option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='study-refinement');assert.ok(option);assert.equal(option.source,'contextual');
  const o=action(s,option.targetId,'cultivate-soul');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.ok(o.state.souls.a.refinement>m.refinement);assert.equal(o.state.souls.a.su,m.su-1);assert.equal(o.state.souls.a.proofs.length,8);validate(o.state);
 });
+test('applied Martial mastery requires escalating demonstrated experience, not two successful trials',()=>{
+ let s=make();place(s);martial(s,'SS',16);
+ const use={law:'foundation-martial',technique:'mc-external',application:'external'};
+ const drill=(intensity)=>({location:realm,progress:0,context:{actorId:'a',description:'Practise the attained external-force application.',dc:1,cost:0,seconds:120,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:use,martialTrial:{intensity,training:true}});
+ s.targets.simple=drill(1);s.targets.advanced=drill(10);validate(s);
+ const current=()=>s.martial.a.appliedMastery?.['mc-external']?.external;
+ const step=id=>{const o=action(s,id,'attempt');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));assert.ok(o.state.martial.a.vital<s.martial.a.vital);s=o.state;validate(s);return o.result;};
+ for(let i=0;i<6;i++)step('simple');assert.equal(current().practice.points,6);assert.ok(current().practice.experience<4);
+ let previous=current().practice.points,spent=0;
+ for(let i=0;i<5;i++){
+  const r=step('advanced'),x=current().practice;let price=0;
+  for(let n=previous;n<x.points;n++)price+=n<10?4:n<30?24:144;
+  spent+=price;assert.equal(r.martialMastery.experience.used,price);previous=x.points;
+ }
+ assert.ok(previous>6&&previous<60);assert.ok(spent>0);assert.equal(s.targets.advanced.context.uses,1);
+});
+test('risky application trials use the new marginal costs and retain old-law behaviour',()=>{
+ const makeTrial=(s,intensity=10)=>({location:realm,progress:0,context:{actorId:'a',description:'Demonstrate external force against a demanding obstacle.',dc:1,cost:0,seconds:120,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:{law:'foundation-martial',technique:'mc-external',application:'external'},martialTrial:{intensity},physical:{onFailure:{damage:5}}});
+ for(const current of [true,false]){
+  let s=make();place(s);if(!current)delete s.martialLaws['foundation-martial'].mc01.refinementDepthPercent;martial(s,'SS',16);
+  s.targets.first=makeTrial(s);s.targets.second=makeTrial(s);validate(s);
+  for(const id of ['first','second']){const o=action(s,id,'attempt');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.state.targets[id].context.uses,0);s=o.state;validate(s);}
+  const v=s.martial.a.appliedMastery['mc-external'].external,points=Object.values(v.trials).reduce((n,x)=>n+x,0);
+  assert.ok(current?points>0&&points<60:points===60,JSON.stringify({current,points}));
+ }
+});
