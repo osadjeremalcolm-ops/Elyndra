@@ -1,4 +1,4 @@
-import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack} from './spirit-evolution.mjs';
+import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense} from './spirit-evolution.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,covenantAscension,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
@@ -176,7 +176,7 @@ export function validateCovenantTarget(s,t){
  else if(['resonate','regulate'].includes(p.kind))ok=fields(['amount'])&&int(p.amount,1,4)&&p.seconds>=2*p.amount;
  else ok=fields(['subject'])&&s.covenantPacts?.[p.subject]?.law===p.law&&p.seconds>=2;
  if(!ok)throw Error('invalid Covenant action');}
- if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='spirit-form'){if(!validSpiritAttack(s,t))throw Error('invalid spirit ability');return;}if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus','source','guardian'])||own(p,'guardian')&&!validGuardianUse(s,t)||(own(p,'method')||own(p,'focus')||own(p,'source'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
+ if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='spirit-sense'){if(!validSpiritSense(s,t))throw Error('invalid spirit sense');return;}if(p?.mode==='spirit-form'){if(!validSpiritAttack(s,t))throw Error('invalid spirit ability');return;}if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus','source','guardian'])||own(p,'guardian')&&!validGuardianUse(s,t)||(own(p,'method')||own(p,'focus')||own(p,'source'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
 }
 export function prepareCovenant(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};
@@ -193,6 +193,7 @@ export function prepareCovenant(s,q,t){
  if(infrastructureKinds.includes(k))return prepareInfrastructure(s,q,t,l,m,plan,spend,certain);
  if(identityKinds.includes(k))return prepareIdentity(s,q,l,m,plan,spend);
  const field=covenantField(s,t.location);if(t.covenantUse&&field?.mode==='silent'&&covenantSilenceResistance(s,a)===1)return {reason:'covenant-silence'};
+ if(p.mode==='spirit-sense')return prepareSpiritSense(s,q,t,m,plan);
  if(p.mode==='spirit-form')return prepareSpiritAttack(s,q,t,m,plan);
  if(apexKinds.includes(k))return prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready);
  if(advancedKinds.includes(k)||p.mode==='network')return prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready);
