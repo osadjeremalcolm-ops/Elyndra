@@ -1021,7 +1021,25 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   metrics.push({system,force:embodiedCapability(s,id).force,hp,resistance:intrinsicDurability(s,id),output:output.potentialDamage,precision,gift,giftPrecision,paid:system==='arcane'?p.arcaneUse.cost:p.dimensional.sru});
  }
  assert.ok(metrics[0].hp/metrics[1].hp>0.5&&metrics[0].hp/metrics[1].hp<2);
- ctx.diagnostic(JSON.stringify({comparison:'Arcane Circle V and Dimensional Attainment V; measured actual prepared capabilities, not equivalence of rank',metrics}));
+ // Measure the completed fold against the old flow-only law on the exact
+ // same attained lattice, including real expenditure and degraded control.
+ const legacy=structuredClone(s);legacy.dimensionalLaws[landmark.law].studyRequirements.orientation=43199;
+ const sp=prepareDimensional(s,{actorId:spatial},fold),old=nativeOffense(legacy,spatial,fold,{dimensional:sp});
+ const full=nativeOffense(s,spatial,fold,{dimensional:sp});
+ assert.ok(full.potentialDamage>old.potentialDamage);
+ assert.equal(sp.sru,7);
+ assert.ok(full.potentialDamage-metrics[0].resistance.magical>0);
+ assert.ok((full.potentialDamage-metrics[0].resistance.magical)/(metrics[0].output-metrics[1].resistance.magical)>0.75);
+ const worn=structuredClone(s);worn.dimensional[spatial].integrity=Math.floor(s.dimensional[spatial].integrity/2);worn.dimensional[spatial].strain=Math.floor(s.dimensionalLaws[landmark.law].strain/2);
+ const wornPlan=prepareDimensional(worn,{actorId:spatial},fold);
+ assert.equal(wornPlan.reason,undefined);
+ assert.ok(nativeOffense(worn,spatial,fold,{dimensional:wornPlan}).potentialDamage<full.potentialDamage);
+ // Prepared interception uses the same paid native geometry; it does
+ // not grant a free ward or another roll.
+ const counter={...fold,combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}};
+ const counterPlan=prepareCombat(s,{actorId:spatial,intent:'attempt',targetId:'peer-spatial-fold'},counter,4,{dimensional:sp});
+ assert.equal(counterPlan.reason,undefined);assert.equal(counterPlan.counter.capacity,full.bonus);
+ ctx.diagnostic(JSON.stringify({comparison:'Arcane Circle V and Dimensional Attainment V; measured actual prepared capabilities, not equivalence of rank',metrics,priorFold:old.potentialDamage,currentFold:full.potentialDamage,counterCapacity:counterPlan.counter.capacity}));
  s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  const start=s.time,contacts=[];
  for(let i=0;i<10;i++){
@@ -1031,7 +1049,9 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   if(out.result.status!=='committed'){contacts.push({id,rejected:out.result.reason});continue;}
   assert.ok(out.state.time>s.time);validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);
   const x=out.result;
-  contacts.push({id,action:x.npcAction?.targetId,kind:x.combat?.kind??'native',success:x.success,damage:x.combat?.damage??0,mana:out.state.actors[mage].mana,sru:out.state.dimensional[spatial].sru,strain:out.state.dimensional[spatial].strain,integrity:out.state.dimensional[spatial].integrity,hp:[out.state.actors[mage].living.health.hp,out.state.actors[spatial].living.health.hp],elapsed:out.state.time-s.time});
+  const applied=out.state.targets[x.npcAction?.targetId],sruDelta=out.state.dimensional[spatial].sru-s.dimensional[spatial].sru;
+  contacts.push({id,action:x.npcAction?.targetId,kind:x.combat?.kind??'native',application:applied?.dimensionalUse?.application,success:x.success,damage:x.combat?.damage??0,mana:out.state.actors[mage].mana,sru:out.state.dimensional[spatial].sru,sruDelta,strain:out.state.dimensional[spatial].strain,integrity:out.state.dimensional[spatial].integrity,hp:[out.state.actors[mage].living.health.hp,out.state.actors[spatial].living.health.hp],elapsed:out.state.time-s.time});
+  if(id===spatial&&applied?.dimensionalUse&&['strike','guard'].includes(x.combat?.kind))assert.ok(sruDelta<0);
   s=out.state;
  }
  assert.ok(contacts.some(x=>x.id===mage&&x.kind==='strike'));

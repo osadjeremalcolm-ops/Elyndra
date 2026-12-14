@@ -6,7 +6,7 @@ import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {soulAscension,soulBodyScale,soulCombatCondition} from './soul-refinement.mjs';
-import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {dimensionalAscension,dimensionalBodyScale} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
 import {covenantAscension} from './covenant-refinement.mjs';
@@ -163,6 +163,17 @@ export function nativeOffense(s,a,t,plans={}){
   const geometry=100n+(l.studyRequirements?comprehensionContribution(m.study[fold?'folding':'fabric'],l.studyRequirements[fold?'folding':'fabric'],8*l.study):8n*n(m.study[fold?'folding':'fabric']??0))+2n*n(count('pathway'))+n(count('junction'))/2n+n(count('boundary'))/2n+(fold?20n:0n);
   const integrity=50n+50n*n(m.integrity)/n(l.integrity),stability=100n-50n*n(m.strain)/n(l.strain);
   bonus=energy*geometry*integrity*stability/1000000n+2n*n(Math.max(0,p.modifier));
+  // A completed local fold focuses the paid resonance through the attained
+  // lattice. The flow-only contribution fell behind the same native
+  // body's resistance even at Attainment V. Weave disperses the effect;
+  // fold concentrates it, but both keep their actual load, wear and cost.
+  // No borrowed hybrid physique, authority field, remote displacement,
+  // geography effect or unearned fold is included in this release.
+  if(s.embodiedAscension===true&&l.studyRequirements?.orientation>=43200&&
+     !u.authority&&['strike','area'].includes(t.combat.kind)&&m.proofs.includes(u.application)){
+   const scale=dimensionalBodyScale(s,l,m),flow=dimensionalAscension(s,l,m);
+   if(scale!==null)release=n(p.sru)*n(Math.max(0,scale-flow))*integrity*stability/(10000n*(fold?1n:3n));
+  }
  }else if(system==='transmutation'){
   const p=plans.transmutation,m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],h=s.actors[a].living.health;
   // This is self-directed physical amplification. It never rewrites the victim's

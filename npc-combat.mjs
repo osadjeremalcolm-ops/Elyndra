@@ -412,7 +412,18 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   if(recentAttempt?.outcome==='combat-suppressed')score-=40-8*((c.investment??1)-1);
   // Known alternative channels are considered from one's own observed results,
   // never a target's private susceptibility or current resource balance.
-  if(awareness.history.some(e=>e.opponent===c.opponent&&e.kind!==c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome))&&!recentAttempt)score+=12;
+  if(awareness.history.some(e=>e.opponent===c.opponent&&e.kind!==c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome))&&!recentAttempt){
+   score+=12;
+   // A demonstrated obstruction to one channel is more useful than
+   // absolute bodily force. A willing, experienced practitioner should
+   // try a different owned channel before another speculative physical
+   // blow. Keep the preference modest, only after observed failure,
+   // and leave cautious defence, surrender and funding in competition.
+   if(open&&steepEmbodiedLaw(s,a)&&p.combat?.offense&&traits.ambition>caution){
+    const failed=awareness.history.filter(e=>e.opponent===c.opponent&&e.kind!==c.damageKind&&['combat-countered','combat-suppressed'].includes(e.outcome)).slice(0,3).length;
+    score+=Math.min(30,Math.floor(failed*(traits.diligence+traits.ambition-caution)/8));
+   }
+  }
   if(recentAttempt?.outcome==='combat-miss')score-=15;
   const learning=adaptation(awareness,c.opponent,traits);
   if(recentAttempt&&['combat-countered','combat-suppressed','combat-miss'].includes(recentAttempt.outcome))score-=learning;
