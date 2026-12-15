@@ -50,6 +50,7 @@ test('compatible architecture disperses peer contact, not overwhelming attacks o
   // Concentration changes only the residual spreading of an otherwise
   // identical contact. The real funded delivery is exercised below.
   const focused=[2,3,4].map(nativeConcentration=>damage(s,id,output,'magical',{nativeConcentration}));
+  for(const invalid of [0,1,5,2.5])assert.equal(damage(s,id,output,'magical',{nativeConcentration:invalid}).plan.onSuccess.damage,n);
   assert.ok(focused[0].plan.onSuccess.damage>n);
   assert.ok(focused.every((x,i)=>i===0||x.plan.onSuccess.damage>=focused[i-1].plan.onSuccess.damage));
   for(const [i,x] of focused.entries()){

@@ -181,7 +181,7 @@ function dispersedContact(s,a,permanent,impact,remaining,breach,concentration){
  // the integrated body's spreading advantage falls with its square.
  // This changes only residual dispersion, never flat resistance,
  // funded wards, counter absorption or the overwhelm threshold.
- const focus=int(concentration,2,4)?concentration:1;
+ const focus=int(concentration)&&concentration>=2&&concentration<=4?concentration:1;
  const factor=Math.ceil(spread/(focus*focus));
  const r=BigInt(resistance),d=BigInt(impact);
  if(d>=12n*r)return remaining;
