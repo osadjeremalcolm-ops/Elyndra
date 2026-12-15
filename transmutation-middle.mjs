@@ -94,7 +94,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={},contac
  if(selected?.mode===e.damageKind&&e.damage>absorb&&selected.uses>0&&selected.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&functional(s,a,selected.mode)&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
  const combat=s.embodiedAscension===true&&scene.combatImpact===true;
  const remaining=e.damage-absorb,base=8+genesisAdaptationBonus(s,a,l,m);
- const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.()).plan[k].damage:remaining;
+ const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.(),false).plan[k].damage:remaining;
  const refined=refinedAdaptation(s,a,l,available,remaining,base,combat,residual);
  if(refined&&(!refined.absorbed||selected.until<s.time||s.lifecycles?.[a]?.death||s.actors[a].living.health.hp<=0))return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb}}:{plan:physical};
  if(refined)cost=refined;
@@ -115,7 +115,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={},contac
   // anatomy. Deliberate preparation of the same bloodline has no such half cap.
   // No activation, conventional proof or free resource is granted.
   const mature=s.embodiedAscension===true&&scene.combatImpact===true&&l.studyRequirements?.vital>=57600&&m.proofs.length>=8;
-  const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.()).plan[k].damage:remaining;
+  const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.(),false).plan[k].damage:remaining;
   const adapted=mature?refinedAdaptation(s,a,l,available,remaining,base,true,Math.floor(residual/2)):null;
   const n=mature?(adapted?.absorbed??0):Math.min(Math.floor(remaining/2),base,available.gcu*4,available.metabolic*8);
   if(n>0){

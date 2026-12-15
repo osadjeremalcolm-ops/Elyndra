@@ -166,17 +166,33 @@ export function intrinsicDurability(s,a){
  const p=intrinsicProfiles(s,a);
  return {kinetic:p.kinetic.resistance,spiritual:p.spiritual.resistance,...(p.magical.resistance?{magical:p.magical.resistance}:{})};
 }
-export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null){
+// Compatible attained architecture spreads the residual contact through its
+// integrated structure. Concentrated output can overload it; absent or
+// damaged channel resistance cannot be replaced by unrelated bodily power.
+function structuralDispersionFactor(scale){return scale<16?0:Math.floor(8*Math.log2(scale/8));}
+function dispersedContact(s,a,permanent,impact,remaining,breach){
+ if(!remaining||!permanent?.system||!steepEmbodiedLaw(s,a,permanent.system))return remaining;
+ const depth=embodiedDevelopment(s,a).find(([k])=>k===permanent.system)?.[1]??0;
+ const factor=depth?structuralDispersionFactor(embodiedScale(s,a,permanent.system,depth)):0;
+ const resistance=permanent.resistance-breachResistance(permanent.resistance,impact,breach);
+ if(!factor||!resistance)return remaining;
+ const r=BigInt(resistance),d=BigInt(impact);
+ if(d>=12n*r)return remaining;
+ const taper=d<=2n*r?10n*r:12n*r-d,base=10n*r*d,denom=base+BigInt(factor)*r*taper;
+ return Number((BigInt(remaining)*base+denom-1n)/denom);
+}
+export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null,disperse=true){
  const k=success?'onSuccess':'onFailure',e=plan?.[k];
  if(!t.combatImpact||!e?.damage||!s.actors[a]?.living?.health.hp)return {plan};
  const permanent=intrinsicProfiles(s,a)[e.damageKind],profile=manifestation?.channel===e.damageKind&&manifestation.resistance>(permanent?.resistance??0)?manifestation:permanent,resistance=profile?.resistance??0;
  if(!int(resistance)||!resistance)return {plan};
  const bypass=breachResistance(resistance,e.damage,t.tacticalBreach),effective=resistance-bypass;
- const absorbed=Math.min(e.damage,effective),damage=e.damage-absorbed,penetrated=Math.min(e.damage,resistance)-absorbed;
+ const flatAbsorbed=Math.min(e.damage,effective),residual=e.damage-flatAbsorbed;
+ const damage=disperse?dispersedContact(s,a,permanent,e.damage,residual,t.tacticalBreach):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
  // An attack that barely exceeds intrinsic resistance cannot force the
  // scenario's injury tag through fully integrated anatomy.
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);
- return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,absorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
+ return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(residual>damage?{dispersed:residual-damage}:{}),...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,flatAbsorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
 }
 // Native flow converts owned energy into ward interception. Intact advanced
 // architectures can conduct much more contact energy per native unit; the
@@ -439,7 +455,8 @@ export function embodiedVitality(s,a,inCombat=false){
   // compare deliberate short-interval healing to the actual embodied
   // force scale rather than the expanded HP pool. A ten-second breath
   // can restore at most one scale unit of ordinary living tolerance;
-  // a real mature regenerative architecture can restore three. Paid
+  // a real mature regenerative architecture can restore three, before
+  // accounting for the reduced residual load of integrated structure. Paid
   // native reconstruction and the exceptional Phoenix remain separate.
   const scale=embodiedScale(s,a,system,depth);
   if(matureCombat&&!(system==='martial'&&phoenix)){
@@ -448,7 +465,7 @@ export function embodiedVitality(s,a,inCombat=false){
     const repair=l?.traits?.[x.id]?.architecture?.repair;
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    })||system==='transmutation'&&!!gl?.identity&&(genesisGift(s,a,gl,g,'regeneration')>=3||gl.studyRequirements?.vital>=57600&&g.proofs.length>=2&&innateGenesis(s,a,gl,'heart-of-unending-renewal','regeneration'));
-   rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp));
+   rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/(h.maxHp*(1+Math.floor(structuralDispersionFactor(scale)/3)))));
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);

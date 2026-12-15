@@ -140,7 +140,7 @@ export function prepareMartial(s,q,t){
  const l=lawFor(s,a),internal=!!l.mc01?.refinementDepthPercent&&['refine-pathway','study-technique'].includes(raw.kind);
  // Match paid internal effort to the existing conditioning cadence. A
  // one-effort drill is still possible and talent determines what is learned.
- const p=internal?{...raw,seconds:nativePreparationSeconds('martial',l,raw)}:raw;
+ const p=l.mc01?.refinementDepthPercent?{...raw,seconds:nativePreparationSeconds('martial',l,raw)}:raw;
  const b=bonuses(s,a,l,p),[learning,control]=profiles[aptitudeGrade(s,a,p)]??profile(s,a);let gain=0,transfer=null,sustainedRemaining=0;
  // An attained network improves the precision of later internal practice.
  // Keep the gain curve much shallower than the marginal depth workload,

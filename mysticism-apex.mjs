@@ -128,7 +128,7 @@ export function protectSacredExposure(s,a,t,physical,success,contactStructure){
  if(!t.combatImpact||t.location!==actor(s,a)?.location||!e?.damage)return {plan:physical};
  const p=sacredProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
  const {field,domain,linked,z,capacity}=p;
- const residual=p.distributed||s.mysticismLaws?.[mFor(s,a)?.law]?.liturgyRequirements?.[0]>=3600?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage:e.damage;
+ const residual=p.distributed||s.mysticismLaws?.[mFor(s,a)?.law]?.liturgyRequirements?.[0]>=3600?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage;
  const absorbed=Math.min(residual,capacity);if(!absorbed)return {plan:physical};
  field.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};

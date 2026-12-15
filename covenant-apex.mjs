@@ -181,7 +181,7 @@ export function protectCovenantExposure(s,a,t,physical,success,contactStructure)
    // stopped by the recipient's permanent native anatomy. Apply only
    // the residual portion here; the shared incoming owner settles the
    // actual intrinsic protection and injury exactly once afterwards.
-   const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage;
+   const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage;
    const absorbed=Math.min(residual,g.capacity);if(!absorbed)return {plan:physical};
    s.covenantPacts[g.pact].state.guardian.remaining--;
    return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:g.remaining-1}};}
@@ -189,13 +189,13 @@ export function protectCovenantExposure(s,a,t,physical,success,contactStructure)
  if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
   const g=independentSpiritWard(s,a,e.damageKind,t.location);
-  if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
+  if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
  }
  if(!p?.capacity)return {plan:physical};
  const {m,f,efficiency}=p;
  // As with a personal guardian, do not spend a mature realm field on
  // a contact already stopped by the recipient's intrinsic architecture.
- const residual=(p.distributed||s.covenantLaws[m.law]?.studyRequirements?.communication>=28800)?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage:e.damage;
+ const residual=(p.distributed||s.covenantLaws[m.law]?.studyRequirements?.communication>=28800)?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage;
  const absorbed=Math.min(residual,p.capacity);if(!absorbed)return {plan:physical};
  const cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));
  m.cru-=cru;m.strain+=stress;

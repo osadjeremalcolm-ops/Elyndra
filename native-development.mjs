@@ -50,7 +50,7 @@ export function nativePreparationSeconds(system,l,p){
  let minimum=0;
  switch(system){
   case 'martial':
-   if(l.mc01?.refinementDepthPercent&&['refine-pathway','study-technique'].includes(p.kind))minimum=10*(p.effort??1);
+   if(l.mc01?.refinementDepthPercent&&['condition','refine-pathway','study-technique'].includes(p.kind))minimum=10*(p.effort??1);
    break;
   case 'soul':
    if(l.perception>=7200&&l.refinementRequirements){

@@ -43,7 +43,7 @@ export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={},conta
  const strength=combat?Number(BigInt(p.strength)*BigInt(channels)*BigInt(Math.min(m.integrity,l.integrity))/BigInt(l.integrity)):p.strength;
  const available=Math.min(strength,wardFundedCapacity(m.sru-(p.committedSru??0),channels));
  const funded=combat&&l.studyRequirements?.orientation>=43200?Number(BigInt(available)*BigInt(architectureCondition(s,a,'dimensional'))/100n):available;
- const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success,contactStructure?.()).plan[k].damage:e.damage;
+ const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success,contactStructure?.(),false).plan[k].damage:e.damage;
  const absorbed=Math.min(residual,fundedInterception(e.damage,p.percent,funded,combat&&rank(m)>=7));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,wardEnergyCost(absorbed,channels));m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
 export function refinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{reserveBand:band(rank(m)),...(s.embodiedAscension===true?{attainedResonanceFactor:dimensionalAscension(s,l,m)}:{}),...(m.assessed?{reservePotentialPercent:profile(s,a,'resonance')[0],establishedPassageDiscount:profile(s,a,'anchoring')[2],constructionLimit:latticeBatchLimit(s,a,l,m)}:{})}}:{};}
 

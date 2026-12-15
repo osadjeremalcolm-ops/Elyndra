@@ -51,7 +51,7 @@ export function applyManaBarrier(s,a,t,plan,success,g,contactStructure){const m=
  // and let that owner settle the remaining impact once as usual.
  // A territorial barrier protects the landscape, not the practitioner's
  // body. Their personal circuit resilience cannot absorb regional output.
- const residual=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?applyIntrinsicDurability(s,a,t,plan,success,contactStructure?.()).plan[success?'onSuccess':'onFailure'].damage:e.damage;
+ const residual=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?applyIntrinsicDurability(s,a,t,plan,success,contactStructure?.(),false).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  // Stored barrier capacity is not the same as currently controllable interception.
  const efficiency=t.combatImpact===true&&!t.regionalProtection?arcaneWardEfficiency(arcaneAscension(s,l,m)):1;
  const funded=Math.min(m.barrier.remaining,wardFundedCapacity(actor.mana-(t.committedContactMana??0),efficiency));

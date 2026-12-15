@@ -72,7 +72,7 @@ export function applySpiritualWard(s,a,t,plan,success,g,contactStructure){const 
  // existing ward, not spiritual immunity or a second health pool.
  const anchored=t.combatImpact===true&&e.damageKind==='kinetic'&&soulWardChannel(s,a,'kinetic');
  if(e.damageKind!=='spiritual'&&!anchored)return {plan};
- const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success,contactStructure?.()).plan[success?'onSuccess':'onFailure'].damage:e.damage;
+ const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success,contactStructure?.(),false).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  // An intact reserve cannot substitute for damaged spiritual control.
  // Only the portion actually intercepted is charged; recovery of coherence
  // or native identity restores capability without refilling the reserve.
