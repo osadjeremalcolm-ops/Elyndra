@@ -1,3 +1,4 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense,validSpiritWork,prepareSpiritWork,validSpiritWard,prepareSpiritWard,validSpiritRestoration,prepareSpiritRestoration,prepareSpiritRefinement} from './spirit-evolution.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
@@ -239,7 +240,7 @@ function prepareCovenantBase(s,q,t){
  if(k==='study'){
   // A steep-law exercise represents paid concentration, not merely a
   // declared effort number. Retain longer authored sessions and old laws.
-  if(l.studyRequirements?.communication>=28800)plan.action={...plan.action,seconds:Math.max(p.seconds,30*p.effort)};
+  if(l.studyRequirements?.communication>=28800)plan.action={...plan.action,seconds:nativePreparationSeconds('covenant',l,p)};
   const inherited=l.groupedAptitude&&['resonance','harmony','refinement'].includes(p.subject)&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?3+(m.evolutions?.['eternal-harmonic-heart']?.length??0):1;
   // The peer is present under an already fulfilled, mutually funded pact.
   // Study is personal; no new consent, contribution or peer action is assumed.

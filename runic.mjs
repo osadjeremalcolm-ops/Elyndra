@@ -1,3 +1,4 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {scopeContains,worldAnnihilated} from './world-scope.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
@@ -134,7 +135,7 @@ export function prepareRunic(s,q,t){
  const l=s.runicLaws[t.runic.law],p=t.runic;
  // The ordinary implicit effort unit also requires its working interval.
  // Explicit four-effort workshop sessions retain their existing 120 seconds.
- const duration=l.masteryGrowth&&['study-glyph','practice-pattern'].includes(p.kind)?Math.max(p.seconds,30*(p.effort??1)):p.seconds;
+ const duration=nativePreparationSeconds('runic',l,p);
  if(duration!==p.seconds)t={...t,runic:{...p,seconds:duration}};
  const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
  if(k==='advance-order')result.action.dc=runicBreakthroughDifficulty(l,{...t.runic,dc:result.action.dc});

@@ -1,3 +1,4 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
 import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
@@ -312,7 +313,9 @@ export function nativeLesson(s,a,b,t){
   }else if(key==='godhood'){
    rank=n.proofs.length;const i=m.proofs.length;proven=p.kind==='refine-firmament'&&rank>i&&n.alignment?.[i]===l.alignmentRequirements?.[i]&&!!l.alignmentRequirements?.[i];if(proven)remaining=l.alignmentRequirements[i]-(m.alignment?.[i]??0);
   }
-  if(!proven||manual&&(!teacher.knowledge.includes(manual)||!student.knowledge.includes(manual))||prepareSponsoredTraining(s,a,t,p.seconds)?.reason)continue;
+  if(!proven||manual&&(!teacher.knowledge.includes(manual)||!student.knowledge.includes(manual)))continue;
+  const seconds=nativePreparationSeconds(key,l,p);
+  if(prepareSponsoredTraining(s,a,t,seconds)?.reason)continue;
   const f=t.affiliation,o=s.organisations?.[f?.id],member=o?.members[a];
   if(f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100)||!student.knowledge.includes(o.entryFact??'fact-'+f.id)))continue;
   // A higher standing or a family title never substitutes for native proof.
@@ -327,7 +330,7 @@ export function nativeLesson(s,a,b,t){
   const studentRank=key==='martial'&&m.mc01?mcRealm(m):key==='arcane'?m.circle+1:key==='runic'?m.order:m.proofs.length;
   if(current)instruction.factor+=Math.min(2,Math.max(0,Math.floor((rank-studentRank)/3)));
   if(!Number.isSafeInteger(remaining)||remaining<=0)continue;
-  return {key,rank,seconds:p.seconds,remaining,...instruction};
+  return {key,rank,seconds,remaining,...instruction};
  }
  return null;
 }

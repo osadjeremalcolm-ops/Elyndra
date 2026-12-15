@@ -1,3 +1,4 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -92,6 +93,13 @@ test('all nine native curricula reward proven advanced instruction without trans
    s[owner].b=attain(start+gap);
    const before=structuredClone(s),lesson=nativeLesson(s,'a','b',t);
    assert.equal(lesson?.key,key,JSON.stringify({key,gap,lesson}));
+   const brief={...t,[key]:{...t[key],seconds:1,effort:6,amount:4}};
+   const briefLesson=nativeLesson(s,'a','b',brief);
+   assert.equal(briefLesson?.seconds,key==='martial'?1:key==='arcane'||key==='mysticism'||key==='godhood'?120:180,key);
+   const expires=structuredClone(s);expires.history.consent.result.social.mentorship.until=100;
+   const briefPlan={[field]:20,sustainedRemaining:1000,action:{cost:4,seconds:briefLesson.seconds,dc:1}};
+   const limited=prepareNativeMentorship(expires,{actorId:'a',targetId:'training'},brief,{[key]:briefPlan});
+   if(key!=='martial')assert.equal(limited.reason,'mentorship-unavailable',key);
    assert.equal(lesson.factor,3+Math.floor(gap/3));
    const plan={[field]:20,sustainedRemaining:1000,action:{cost:4,seconds:120,dc:1}},nativeCost={...plan.action};
    const prepared=prepareNativeMentorship(s,{actorId:'a',targetId:'training'},t,{[key]:plan});
@@ -127,4 +135,25 @@ test('all nine native curricula reward proven advanced instruction without trans
   assert.equal(nativeLesson(s,'a','b',t),null);
   ctx.diagnostic(JSON.stringify({discipline:key,paidLessonGain:gains,scope:'native preparation modifier only'}));
  }
+});
+
+test('all nine native lesson durations use actual effort cadence and retain older laws',()=>{
+ const cases=[
+  ['martial',{mc01:{refinementDepthPercent:[100]}},{kind:'refine-pathway',effort:12},120],
+  ['soul',{perception:7200,refinementRequirements:[1]},{kind:'study-refinement',effort:4},120],
+  ['arcane',{masteryGrowth:1.75},{kind:'study-principle',effort:6},120],
+  ['runic',{masteryGrowth:1.82},{kind:'practice-pattern',effort:4},120],
+  ['dimensional',{studyRequirements:{orientation:43200}},{kind:'study',effort:4},120],
+  ['transmutation',{studyRequirements:{vital:57600}},{kind:'study',effort:4},120],
+  ['covenant',{studyRequirements:{communication:28800}},{kind:'study',effort:4},120],
+  ['mysticism',{liturgyRequirements:[3600]},{kind:'study-liturgy',amount:4},120],
+  ['godhood',{alignmentRequirements:[4800]},{kind:'refine-firmament',amount:4},120]
+ ];
+ for(const [key,law,p,seconds] of cases){
+  assert.equal(nativePreparationSeconds(key,law,{...p,seconds:1}),seconds,key);
+  assert.equal(nativePreparationSeconds(key,law,{...p,seconds:200}),200,key);
+  assert.equal(nativePreparationSeconds(key,{}, {...p,seconds:1}),1,key);
+  assert.equal(nativePreparationSeconds(key,law,{kind:'assess',seconds:1}),1,key);
+ }
+ assert.equal(nativePreparationSeconds('runic',{masteryGrowth:1.82},{kind:'study-glyph',seconds:1}),30);
 });
