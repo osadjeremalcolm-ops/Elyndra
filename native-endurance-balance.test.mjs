@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareStartingWorld} from './starting-world.mjs';
+import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {registerMartial,prepareMartial} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
-import {conventionalMartialPreparationHours,historicalGuildMartialRealm} from './historical-eras.mjs';
+import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
 import {growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
@@ -71,4 +71,24 @@ test('ordinary historical guild attainment follows native paid workload rather t
   ctx.diagnostic(JSON.stringify({profile,openingHours:Math.round(h[7]),coreHours:Math.round(h[13]),sovereigntyHours:Math.round(h[22]),apexHours:Math.round(h[24]),ordinaryGuildRealm:ordinary}));
  }
  assert.ok(historicalGuildMartialRealm(l,'B',1e9,24)===24); // no live grade ceiling
+});
+
+test('generated personal historical curricula respect actual preparation and potential without granting external permissions',ctx=>{
+ const s=createStartingWorld({campaignId:'historical-native-workload',region:'valedorn',playerName:'Witness',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ for(const [system,key,maximum] of [['arcane','circle',5],['soul','stage',8],['runic','order',5],['dimensional','attainment',2],['transmutation','stage',3]]){
+  const low=conventionalGuildCurriculum(s,system,'F'),high=conventionalGuildCurriculum(s,system,'SS');
+  assert.equal(low.at(-1).native[key],maximum,system);
+  assert.ok(low.at(-1).hours>high.at(-1).hours,system);
+  for(const profile of ['F','E','D','C','B','A','S','SS']){
+   const entries=conventionalGuildCurriculum(s,system,profile);
+   for(let i=1;i<entries.length;i++)assert.ok(entries[i].hours>=entries[i-1].hours);
+   for(const budget of [0,1,30,300,3000]){
+    const history=historicalGuildCurriculum(s,system,profile,budget,maximum);
+    const attainable=entries.filter(x=>x.hours<=budget).at(-1);
+    assert.deepEqual(history,attainable?.native);
+    if(history)assert.ok(!history.inscriptions&&!history.anchors&&!history.modifications&&!history.pacts);
+   }
+  }
+  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours)}));
+ }
 });
