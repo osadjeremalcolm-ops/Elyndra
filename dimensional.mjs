@@ -3,7 +3,7 @@ import {protectedCultivationLoss} from './native-trauma.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {innateDimensional,validateDimensionalRefinementLaw,spatialCapacity,spatialRecovery,spatialStabilization,dimensionalAscension,refinedPassage,refinementView,validateLatticeBatch,prepareLatticeBatch} from './dimensional-refinement.mjs';
 import {infrastructureKinds,validateDimensionalGates,validateGateTarget,validateGateAccess,prepareGateAction,applyGateAction,gateAnchorFree} from './dimensional-infrastructure.mjs';
-import {validateDimensionalIdentityLaw,enrollDimensionalIdentity,validDimensionalIdentity,dimensionalIdentityEffects,dimensionalIdentityKinds,validateDimensionalIdentityTarget,prepareDimensionalIdentity,applyDimensionalIdentity,dimensionalIdentityView} from './dimensional-identity.mjs';
+import {validateDimensionalIdentityLaw,enrollDimensionalIdentity,validDimensionalIdentity,dimensionalIdentityEffects,dimensionalIdentityKinds,validateDimensionalIdentityTarget,prepareDimensionalIdentity,applyDimensionalIdentity,dimensionalIdentityView ,spatialReconstructionCost} from './dimensional-identity.mjs';
 import {apexKinds,validateApexRegistry,validApexActor,validateApexTarget,prepareApex,applyApex,apexAnchorFree,apexView} from './dimensional-apex.mjs';
 import {advancedKinds,validAdvancedActor,validateAdvancedTarget,prepareAdvanced,authorityApplication,applyAdvanced,advancedView,validateSanctuaryAccess} from './dimensional-advanced.mjs';
 import {intermediateKinds,validateIntermediateRegistry,validIntermediateActor,validateIntermediateTarget,prepareIntermediate,applyIntermediate,intermediateView} from './dimensional-middle.mjs';
@@ -299,7 +299,7 @@ function prepareDimensionalBase(s,q,t){
  if(!r)return bad;
  if(k==='recover'){const gain=Math.min(spatialCapacity(s,a,l,m)-m.sru,spatialRecovery(s,a,l,m,p.effort*(l.recovery+effects.recovery)));if(l.studyRequirements?.orientation>=43200&&gain>0&&(!m.integrity||m.strain>=l.strain))return {reason:'dimensional-strain'};return gain>0&&m.integrity>0&&m.strain<l.strain?{...plan,gain,...(l.studyRequirements?{sustainedRemaining:spatialCapacity(s,a,l,m)-m.sru,sustainedStop:'reserve-full'}:{}),action:{...action,cost:p.effort}}:bad;}
  if(k==='stabilize'){const restored=spatialStabilization(s,a,l,m,p.effort*(2+effects.recovery),p.effort*(1+effects.recovery)),relief=Math.min(m.strain,restored.relief),repair=Math.min(l.integrity-m.integrity,restored.repair);return relief||repair?{...plan,relief,repair,action:{...action,cost:2*p.effort}}:bad;}
- if(k==='restore-lattice'){if(!l.refinementLaw||r<10||m.integrity<Math.ceil(l.integrity/2)||!nativeWound(s,a,'dimensional',p.subject))return bad;return spend(12,4,{action:{...action,cost:4}});}
+ if(k==='restore-lattice'){if(!l.refinementLaw||r<10||m.integrity<Math.ceil(l.integrity/2)||!nativeWound(s,a,'dimensional',p.subject))return bad;const repair=spatialReconstructionCost(s,a,l,m,12,4);return spend(repair.sru,repair.strain,{action:{...action,cost:4}});}
  if(k==='release-anchor')return localAnchor(s,a,m,p.subject,t.location)&&m.boundary?.anchor!==p.subject&&m.sanctuary?.anchor!==p.subject&&m.sanctuary?.other!==p.subject&&m.authority?.anchor!==p.subject&&apexAnchorFree(s,m,p.subject)&&gateAnchorFree(s,a,p.subject)?{...plan,action:{...action,dc:0}}:bad;
  // A real, known spatial anchor provides a stable reference frame. A
  // personally attuned anchor improves that frame further, not cumulatively.

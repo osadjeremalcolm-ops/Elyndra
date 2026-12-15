@@ -60,3 +60,12 @@ export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitud
 
 // The current publication boundary reuses this native family's own correlation law even before enrollment.
 export const currentAptitudeProfile={discipline:'runic',families:runicAptitudes.map(familyKey),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};
+
+// Material resonance improves restoration per consumed repair material.
+// The artifact's existing material, maximum durability and service
+// permissions remain authoritative; neither charge nor stock is created.
+export function inheritedRepairYield(s,a,l,m,base){
+ if(!l.masteryGrowth||!m?.order||!innateRunicGift(s,a,l,'material'))return base;
+ const stage=m.architecture?.['origin-material-vessel']??0;
+ return base*(2+(Array.isArray(stage)?stage.length:stage));
+}

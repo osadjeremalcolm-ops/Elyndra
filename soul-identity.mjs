@@ -92,3 +92,10 @@ export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitud
 
 // The current publication boundary reuses this native family's own correlation law even before enrollment.
 export const currentAptitudeProfile={discipline:'soul',families:soulAptitudes.map(key),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};
+
+// Innate Lotus reconstruction conserves personal SU only. Soul integrity,
+// consciousness, essence and the exact wound remain separately owned.
+export function soulReconstructionCost(s,a,l,m,base){
+ const gifted=l.perception>=7200&&innateLotus(s,a,l,m);
+ return gifted?Math.max(1,Math.ceil(base*Math.max(25,50-5*(m.architecture?.['eternal-lotus']?.length??0))/100)):base;
+}

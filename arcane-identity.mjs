@@ -35,6 +35,13 @@ export const identityCapacity=(s,a,l)=>expressed(s,a,l).reduce((n,[k,t])=>n+t.ca
 // congenital advantage; legacy non-embodied laws retain prior behaviour.
 const congenital=(s,a,l,id,g)=>s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'arcane-v1',id);
 export function arcanePracticeCost(s,a,l,m,k,cost){
+ if(k==='restore-circuit'){
+  // A congenital circuit can rejoin its own pathways more efficiently.
+  // The reconstruction planner still requires the attained circle, a real
+  // wound and adequate stability. This is not a free restoration.
+  const gifted=l.groupedAptitude&&congenital(s,a,l,'heavens-perfect-circuit','circuit');
+  return gifted?Math.max(1,Math.ceil(cost*Math.max(25,50-5*(m.architecture?.['heavens-perfect-circuit']??0))/100)):cost;
+ }
  if(!l.groupedAptitude||!['study-principle','practice-spell'].includes(k))return cost;
  const g=find(s,a,'circulation')?.profile??'F',aptitude=[0,3,5,8,12,16,20,25][grades.indexOf(g)]??0;
  const innate=congenital(s,a,l,'heavens-perfect-circuit','circuit')?50+5*(m.architecture?.['heavens-perfect-circuit']??0):0;

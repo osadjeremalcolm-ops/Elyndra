@@ -14,7 +14,7 @@ import {enterpriseKinds,validEnterpriseArtifact,validateEnterpriseTarget,prepare
 import {industryKinds,validIndustryArtifact,validateIndustryTarget,prepareIndustry,applyIndustry,industryView} from './runic-industry.mjs';
 import {lesserRepair,lesserPractice,lesserDirectCost} from './runic-lesser.mjs';
 import {evolvedGift,runicEvolutionCandidates as evolutionCandidates} from './runic-evolution.mjs';
-import {validateIdentityLaw,validateIdentity,enrollIdentity,hasGift,innateRunicGift,identityModifier,identityGain,inheritedStudyBonus,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,identityView} from './runic-identity.mjs';
+import {validateIdentityLaw,validateIdentity,enrollIdentity,hasGift,innateRunicGift,inheritedRepairYield,identityModifier,identityGain,inheritedStudyBonus,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,identityView} from './runic-identity.mjs';
 // RA-01 candidate foundations. The recovered counts are authoritative; names and values are provisional.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -406,7 +406,7 @@ function prepareMiddle(s,q,t,l,m){const a=q.actorId,p=t.runic,k=p.kind,site=s.ru
  if(!service&&(v.owner!==a||!atSite(s,a,site,v,t.location)))return bad;
  if(k==='offer-artifact')return site.portable&&!own(v,'salePrice')&&p.other!==a&&v.offer!==p.other&&s.actors[p.other].location===t.location&&s.actors[p.other].living.health.hp>0&&v.proven?plan:bad;
  if(!m||m.law!==p.law)return bad;
- if(k==='repair-artifact'){if(m.order<5||v.integrity>=l.materials[sp.material].durability||m.patterns[site.pattern]!==patternPracticeRequired(l,sp))return bad;const consume=prepareRunicRepairMaterial(s,a,sp,p.repairMaterial);if(!consume)return {reason:'materials-or-tools'};plan.consume=consume;const repair=lesserRepair(s,a,l);plan.action.cost=repair.cost;plan.restore=Math.min(repair.restore,l.materials[sp.material].durability-v.integrity);if(service)plan.patient=service.beneficiary;return plan;}
+ if(k==='repair-artifact'){if(m.order<5||v.integrity>=l.materials[sp.material].durability||m.patterns[site.pattern]!==patternPracticeRequired(l,sp))return bad;const consume=prepareRunicRepairMaterial(s,a,sp,p.repairMaterial);if(!consume)return {reason:'materials-or-tools'};plan.consume=consume;const repair=lesserRepair(s,a,l);plan.action.cost=repair.cost;plan.restore=Math.min(inheritedRepairYield(s,a,l,m,repair.restore),l.materials[sp.material].durability-v.integrity);if(service)plan.patient=service.beneficiary;return plan;}
  const donor=s.runicArtifacts?.[p.other],dp=s.runicPatterns[s.runicSites[p.other].pattern];if(m.order<7||!v.proven||!donor?.proven||donor.owner!==a||!v.integrity||!donor.integrity)return bad;
  if(k==='link-core')return !v.donor&&v.creator===a?{...plan,action:{...plan.action,cost:3}}:bad;
  return v.donor===p.other&&p.amount<=donor.charge&&p.amount<=l.cores[dp.core].throughput&&p.amount<=l.cores[sp.core].throughput&&p.amount<=coreCapacity(l,sp)-v.charge?plan:bad;}

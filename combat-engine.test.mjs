@@ -2178,3 +2178,21 @@ test('congenital Genesis Renewal Heart improves deliberate living recuperation w
  const before=structuredClone(s),enhanced=embodiedVitality(s,'a');assert.ok(enhanced.recoveryPerHour>plain.recoveryPerHour);assert.equal(enhanced.longevityFactor,plain.longevityFactor);assert.deepEqual(s,before);
  h.injuries=[{site:'arm',blocks:['recovery']}];assert.equal(embodiedVitality(s,'a').recoveryPerHour,0);
 });
+
+import {arcanePracticeCost} from './arcane-identity.mjs';
+import {soulReconstructionCost} from './soul-identity.mjs';
+import {spatialReconstructionCost} from './dimensional-identity.mjs';
+import {runicHeritage,inheritedRepairYield} from './runic-identity.mjs';
+test('distinct inherited reconstruction benefits reduce owned costs or improve material yield without changing stored state',()=>{
+ const a='a';
+ const arc=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),am=arc.arcane.a,al=arc.arcaneLaws.l;al.groupedAptitude=true;am.circle=8;
+ assert.equal(arcanePracticeCost(arc,a,al,am,'restore-circuit',12),12);congenitalDelivery(arc,arcaneHeritage(),'heavens-perfect-circuit');
+ assert.equal(arcanePracticeCost(arc,a,al,am,'restore-circuit',12),6);
+ const soul=deliveryFixture('souls','soulLaws',soulHeritage(true)),sm=soul.souls.a,sl=soul.soulLaws.l;sl.traits=soulHeritage(true).traits;sl.aptitudes=true;sl.perception=7200;sm.proofs=Array(9).fill('proof');
+ assert.equal(soulReconstructionCost(soul,a,sl,sm,12),12);congenitalDelivery(soul,soulHeritage(true),'eternal-lotus');assert.equal(soulReconstructionCost(soul,a,sl,sm,12),6);
+ const space=deliveryFixture('dimensional','dimensionalLaws',dimensionalHeritage()),dm=space.dimensional.a,dl=space.dimensionalLaws.l;dl.studyRequirements={orientation:43200};dm.proofs=Array(10).fill('proof');
+ assert.deepEqual(spatialReconstructionCost(space,a,dl,dm,12,4),{sru:12,strain:4});congenitalDelivery(space,dimensionalHeritage(),'absolute-boundary-body');assert.deepEqual(spatialReconstructionCost(space,a,dl,dm,12,4),{sru:6,strain:2});
+ const rune=deliveryFixture('runic','runicLaws',runicHeritage()),rm=rune.runic.a,rl=rune.runicLaws.l;rl.masteryGrowth=1.4;rm.order=5;
+ assert.equal(inheritedRepairYield(rune,a,rl,rm,5),5);congenitalDelivery(rune,runicHeritage(),'origin-material-vessel');assert.equal(inheritedRepairYield(rune,a,rl,rm,5),10);
+ for(const state of [arc,soul,space,rune]){const before=structuredClone(state);state.embodiedAscension=false;state.embodiedAscension=true;assert.deepEqual(state,before);}
+});
