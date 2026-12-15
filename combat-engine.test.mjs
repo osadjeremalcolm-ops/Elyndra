@@ -2399,7 +2399,7 @@ test('witnessed native contacts favour meaningfully stronger prepared output ove
  const {observedStrikeContact,combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
  const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),a=s.actors.a;
  s.embodiedAscension=true;s.time=20;Object.assign(a,{location:'yard',mana:100,knowledge:[],agency:{personality:{ambition:90,diligence:90,caution:30,compassion:20,sociability:20},relationships:{},goals:[],memory:[],combatTactics:true}});
- s.actors.b.location='yard';s.arcaneLaws.l.masteryGrowth=1.75;s.arcaneLaws.l.stability=100;Object.assign(s.arcane.a,{circle:5,stability:100});
+ s.actors.b.location='yard';a.living.health.injuries=[];s.actors.b.living.health.injuries=[];s.arcaneLaws.l.masteryGrowth=1.75;s.arcaneLaws.l.stability=100;Object.assign(s.arcane.a,{circle:5,stability:100});
  const strike=(damageKind,tempo='quick')=>({location:'yard',context:{actorId:'a'},combat:{kind:'strike',opponent:'b',damageKind,tempo}});
  s.targets={probe:strike('kinetic'),weak:strike('kinetic','committed'),strong:strike('kinetic','heavy'),other:strike('magical')};
  const result={combat:{kind:'strike',hit:true,damage:0,impact:{output:800,delivered:0,nativeAbsorbed:800},manaBarrier:{manaSpent:12}}};
