@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
 import {fundingCeiling,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
-import {scaleNativeBonus} from './native-combat-delivery.mjs';
+import {scaleNativeBonus,scaleConcentratedRelease} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
  assert.deepEqual(combatDelivery({combat:{kind:'strike',offense:{potentialDamage:120},dc:90,opponent:'hidden'}}),{kind:'output',amount:120,scope:'before-defence'});
@@ -143,4 +143,16 @@ test('native combat recovery follows a real prerequisite only when no direct rec
  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],[['own',rune],['arc',arc]],()=>({reason:'resource'})),[]);
  const spatial={target:attack({dimensionalUse:{anchor:'here'}}),reason:'spatial-resonance'};
  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[spatial],[['blocked',space],['arc',arc],['ready',{...space,dimensional:{...space.dimensional,seconds:10}}]],id=>id==='ready'?{action:{cost:1,seconds:10}}:{reason:'resource'}),[]);
+});
+
+
+test('concentrated release retains its matching heritage share without repeating native architecture or talent',()=>{
+ const ordinary={architecture:400,talent:170,heritage:0},gift={...ordinary,heritage:100};
+ assert.equal(scaleConcentratedRelease(1000n,ordinary,true),1000n);
+ assert.equal(scaleConcentratedRelease(1000n,gift,true),1250n);
+ assert.equal(scaleConcentratedRelease(1000n,{...gift,condition:50},true),625n);
+ assert.equal(scaleConcentratedRelease(1000n,gift,false),1000n);
+ assert.equal(scaleConcentratedRelease(1000n,null,true),1000n);
+ assert.equal(scaleConcentratedRelease(0n,gift,true),0n);
+ assert.equal(scaleConcentratedRelease(1000n,{...gift,talent:300},true),1250n);
 });

@@ -1,8 +1,8 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
-import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
-import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
+import {refinedNative,scaleNativeBonus,scaleConcentratedRelease,comprehensionContribution} from './native-combat-delivery.mjs';
+import {embodiedCapability,embodiedDevelopment,steepEmbodiedLaw} from './native-durability.mjs';
 import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {soulAscension,soulBodyScale,soulCombatCondition} from './soul-refinement.mjs';
@@ -263,7 +263,7 @@ export function nativeOffense(s,a,t,plans={}){
  if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a]));
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
- bonus+=release*BigInt(refined?.condition??100)/100n;
+ bonus+=scaleConcentratedRelease(release,refined,s.embodiedAscension===true&&steepEmbodiedLaw(s,a,system));
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;

@@ -2447,3 +2447,34 @@ test('witnessed obstruction distinguishes an affordable stopped attack from a me
  assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:{...application,secret:true},reason:'resource'}),false);
  assert.equal(recoveryAddressesFailure(s,'a',{system:'soul',resource:'SU'},awareness.threats,{target:application,reason:'resource'}),false);
 });
+
+
+test('current native output inheritances do not implicitly grant unrelated delivery precision',()=>{
+ for(const [system,owner,registry,h,id,law,target,formation,plans] of [
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),'infinite-lattice-body',{studyRequirements:{orientation:43200}},{dimensionalUse:{application:'fold'}},{proofs:['fold'],integrity:100,strain:0},{}],
+  ['soul','souls','soulLaws',soulHeritage(true),'sovereign-resonance-heart',{refinementRequirements:[7200],perception:7200},{soulAccess:{form:'projection'}},{proofs:['projection'],coherence:100,integrity:100,consciousness:100},{}],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'primordial-adaptive-bloodline',{studyRequirements:{vital:57600}},{transmutationUse:{application:'metamorphic'}},{proofs:['form'],form:{remaining:1},strain:0},{}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'throne-of-ten-thousand-spirits',{studyRequirements:{communication:28800}},{covenantUse:{mode:'network'}},{proofs:['network'],strain:0},{covenant:{networkUse:true}}],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'seraphic-incarnation-bloodline',{liturgyRequirements:[3600]},{mysticismUse:{mode:'incarnation'}},{proofs:['vessel'],vessel:{}},{}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'blood-of-celestial-dynasty',{alignmentRequirements:[4800]},{godhoodUse:{mode:'delegated'}},{proofs:['spark'],open:['spark']},{godhood:{source:'a'}}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(l,law);Object.assign(m,formation);s.embodiedAscension=true;
+  if(system==='soul')l.traits=h.traits;
+  const output=()=>scaleNativeBonus(10000n,refinedNative(s,'a',target,system,plans));
+  const precision=()=>deliveryPrecision(s,'a',target,system,plans),base=output(),accuracy=precision();
+  congenitalDelivery(s,h,id);
+  assert.ok(output()>base,system);assert.equal(precision(),accuracy,system);
+  const snapshot=structuredClone(s);output();precision();assert.deepEqual(s,snapshot,system);
+ }
+});
+test('current Martial Origin sight improves paid native delivery control without altering force',async()=>{
+ const {martialHeritage}=await import('./martial-heritage.mjs'),h=martialHeritage(),s=deliveryFixture('martial','martialLaws',h),m=s.martial.a,l=s.martialLaws.l;
+ l.traits=h.traits;l.mc01={refinementDepthPercent:[100]};m.awake=true;s.embodiedAscension=true;
+ // This isolated delivery fixture deliberately uses no MC-01 rank record:
+ // the actual native planner owns the attained technique and anatomy.
+ const target={martialUse:{application:'reinforce'}},profile=()=>refinedNative(s,'a',target,'martial',{}),precision=()=>deliveryPrecision(s,'a',target,'martial',{}),base=precision(),power=scaleNativeBonus(10000n,profile());
+ congenitalDelivery(s,h,'eyes-of-martial-origin');
+ assert.equal(precision(),base+6);assert.equal(scaleNativeBonus(10000n,profile()),power);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);
+});

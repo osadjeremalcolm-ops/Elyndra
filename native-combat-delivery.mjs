@@ -85,6 +85,9 @@ export function refinedNative(s,a,t,system,plans={}){
   const realm=m.mc01?mcRealm(m):0,integrated=Math.max(0,realm-13);
   architecture+=integrated*(integrated+3)*5;
   heritage=max(expressed(s,a,'martial-v1').map(c=>{const x=l.traits?.[c.id];return 5*(x?.specialties?.reinforce?.control??0)+4*(x?.specialties?.['study-technique']?.control??0);}));
+  // Origin sight reads the trajectory of a real Martial application as
+  // well as incoming physical contact; neither use increases Vital output.
+  precisionGift=martialSight(s,a,l,m);
  }else if(system==='arcane'){
   const circle=Math.max(0,m.circle);
   architecture+=8*circle+Math.floor(circle*circle/2)+2*count(m,k=>k.startsWith('formation-'));
@@ -184,6 +187,22 @@ export function refinedNative(s,a,t,system,plans={}){
 export function scaleNativeBonus(bonus,profile){
  return profile?bonus*BigInt(profile.architecture+profile.heritage)*BigInt(profile.talent)*BigInt(profile.condition??100)/1000000n:bonus;
 }
+// Concentrated delivery already contains its attained structure and native
+// expenditure. Preserve the relative matching heritage contribution, not
+// a second architecture/talent multiplier or an extra reserve expenditure.
+// This keeps an output gift meaningful when concentration dominates the
+// ordinary flow term. No effect is applied to unmatched or control-only gifts.
+export function scaleConcentratedRelease(release,profile,current){
+ if(!profile)return release;
+ const condition=BigInt(profile.condition??100);
+ if(!current||!profile.heritage)return release*condition/100n;
+ return release*BigInt(profile.architecture+profile.heritage)*condition/(100n*BigInt(profile.architecture));
+}
+function currentDeliveryLaw(s,a,t,system,plans){
+ if(s.embodiedAscension!==true)return false;
+ const [m,laws]=pair(s,system,a,t,plans),l=laws?.[m?.law];
+ return !!(system==='martial'?l?.mc01?.refinementDepthPercent:system==='arcane'||system==='runic'?l?.masteryGrowth:system==='soul'?l?.refinementRequirements&&l.perception>=7200:system==='dimensional'?l?.studyRequirements?.orientation>=43200:system==='transmutation'?l?.studyRequirements?.vital>=57600:system==='covenant'?l?.studyRequirements?.communication>=28800:system==='mysticism'?l?.liturgyRequirements?.[0]>=3600:system==='godhood'?l?.alignmentRequirements?.[0]>=4800:false);
+}
 
 // Native output already accounts for several kinds of wear and strain.
  // Accuracy must also reflect the actual delivery apparatus, without
@@ -245,7 +264,19 @@ export function deliveryPrecision(s,a,t,system,plans){
     congenitalControl=4+2*stage(operator.architecture?.[id]);
   }
  }
- const learned=Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+designControl;
+ // An output-only inherited affinity is not also a targeting gift.
+ // Preserve the explicit Martial control and Arcane magical-control
+ // specialties, along with each system's own perception expression and
+ // the proved Runic design. Historical laws retain their original coupling.
+ let controlHeritage=p.heritage;
+ if(currentDeliveryLaw(s,a,t,system,plans)&&system!=='martial'){
+  controlHeritage=0;
+  if(system==='arcane'){
+   const m=s.arcane[a],l=s.arcaneLaws[m.law];
+   controlHeritage=3*specialty(s,a,l,m,'arcane-v1','magical-control');
+  }
+ }
+ const learned=Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(controlHeritage/40)+designControl;
  const inherited=(p.precisionGift??0)+congenitalControl;
  // A fully mastered conventional application does not erase exceptional
  // inherited control. Keep the ordinary ceiling and give actual innate
