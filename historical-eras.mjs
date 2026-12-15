@@ -8,6 +8,8 @@ import {martialRefinementProfiles,martialPreparationLearning,martialInternalPrac
 import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
 import {soulPreparationLearning,soulStudyThroughput} from './soul.mjs';
 import {patternPracticeRequired,runicPreparationLearning} from './runic-refinement.mjs';
+import {dimensionalPreparationLearning,dimensionalStudyThroughput} from './dimensional.mjs';
+import {genesisPreparationLearning,genesisStudyThroughput} from './transmutation.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
 const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
@@ -424,11 +426,24 @@ export function conventionalGuildCurriculum(s,system,profile){
    // ownership of an artifact or permission to spend its charge today.
    entries.push({hours,native:{order,learnedPatterns:[...patterns],learnedGlyphs:[...learned]}});
   }
+ }else if(system==='dimensional'||system==='transmutation'){
+  const spatial=system==='dimensional',l=spatial?s.dimensionalLaws[law]:s.transmutationLaws[law];
+  const aptitude=({F:1,E:2,D:3,C:4,B:6,A:9,S:14,SS:20})[profile]??1;
+  const prep=spatial?dimensionalPreparationLearning:genesisPreparationLearning,throughput=spatial?dimensionalStudyThroughput:genesisStudyThroughput;
+  const native=rank=>spatial?{attainment:rank,sru:0}:{stage:rank,gcu:0,metabolic:0};
+  entries.push({hours,native:native(1)});
+  // Only personal foundational milestones are established by this biography.
+  // Further architecture and external proofs belong to live native owners.
+  for(const [i,required] of Object.values(l.studyRequirements??{}).slice(0,spatial?1:2).entries()){
+   const rank=i+1,m={open:[spatial?'nucleus-1':'genesis-core'],proofs:Array(rank).fill('attained')};
+   hours+=work(required,4*prep(l,aptitude,0,rank)*throughput(s,l,m),120);
+   entries.push({hours,native:native(rank+1)});
+  }
  }else throw Error('unknown guild curriculum');
  return entries;
 }
 export function historicalGuildCurriculum(s,system,profile,practiceHours,requested){
- const rank=system==='arcane'?'circle':system==='runic'?'order':'stage';
+ const rank=system==='arcane'?'circle':system==='runic'?'order':system==='dimensional'?'attainment':'stage';
  return conventionalGuildCurriculum(s,system,profile).filter(x=>x.hours<=practiceHours&&x.native[rank]<=requested).at(-1)?.native;
 }
 export function eraMasterBatches(s,seed,era,h){
