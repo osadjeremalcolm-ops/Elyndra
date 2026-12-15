@@ -1,5 +1,6 @@
 import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
+import {architectureCondition} from './native-trauma.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
 import {hasCredential,advanceMastery} from './professions.mjs';
@@ -120,7 +121,7 @@ export function prepareCare(s,a,t,q,principal){
  if(c.manaRecovery){
   if(a.combatRecovery?.until>s.time)return {reason:'combat-recovery'};
   const manaGain=Math.max(0,Math.min(c.manaRecovery.amount,c.manaRecovery.ceiling-a.mana));
-  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true):0;
+  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true,functionalStaminaCapacity(s,patientId)):0;
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
@@ -191,12 +192,13 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
 
 // Only earned bodily capabilities extend endurance. Aptitude affects the
 // route to attainment, not an arbitrary second stamina grade.
-export function enduranceDevelopment(s,id){
+export function enduranceDevelopment(s,id,functional=false){
  const m=s.martial?.[id],g=s.transmutation?.[id];
  const realm=m?.mc01?mcRealm(m):m?.proofs?.length??0;
  const integrated=['heart','lung'].every(k=>g?.integrated?.includes(k));
- const original=10*realm+(integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0);
- return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>embodiedEndurance(s,id,system,depth)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(10*rank/first)));
+ const condition=system=>functional?architectureCondition(s,id,system):100;
+ const original=Math.floor(10*realm*condition('martial')/100)+Math.floor(((integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0))*condition('transmutation')/100);
+ return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>Math.floor(embodiedEndurance(s,id,system,depth)*condition(system)/100)),...earlyEmbodiment(s,id).map(([system,rank,first])=>Math.floor(10*rank*condition(system)/(first*100))));
 }
 export function growEndurance(before,after,id){
  const h=after.actors[id].living?.health;
@@ -250,10 +252,23 @@ export function naturalRecovery(s,a,seconds,inCombat=false){
  const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
-export function staminaRecovery(h,base,embodied=false){
+// A wound can impair the presently functional architecture without changing
+// the permanent stamina ceiling. Compare the strongest intact contribution
+// and the strongest currently usable contribution; a secondary path cannot
+// stack its capacity or inherit another path's recovery throughput.
+// Preserve the ordinary baseline and existing stored stamina.
+export function functionalStaminaCapacity(s,a){
+ const h=s.actors[a]?.living?.health,max=h?.maxStamina;
+ if(!uint(max)||s.embodiedAscension!==true||!h.injuries?.length)return max;
+ const earned=enduranceDevelopment(s,a),usable=enduranceDevelopment(s,a,true);
+ if(!earned||usable>=earned)return max;
+ const baseline=Math.min(100,max);
+ return baseline+Number(BigInt(max-baseline)*BigInt(usable)/BigInt(earned));
+}
+export function staminaRecovery(h,base,embodied=false,capacity=h.maxStamina){
  // The existing explicit functional recovery injury must impair physical
  // recuperation as well as HP restoration. It does not erase anatomy,
  // remove remaining stamina or block an independently valid native refill.
  if(!Object.hasOwn(h,'stamina')||embodied&&h.injuries.some(i=>i.blocks?.includes('recovery')))return 0;
- return Math.min(h.maxStamina-h.stamina,Number(BigInt(base)*BigInt(h.maxStamina)/100n));
+ return Math.min(h.maxStamina-h.stamina,Number(BigInt(base)*BigInt(Math.min(h.maxStamina,capacity))/100n));
 }

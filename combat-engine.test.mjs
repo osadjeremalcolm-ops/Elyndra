@@ -1969,3 +1969,54 @@ test('divine recovery considers only locally known owned reserves and charges th
  s.actors.a.knowledge=[];assert.deepEqual(recoveryCatalogue(s,'a',()=>plan),[]);
  s.actors.a.knowledge=['known'];s.divineFirmaments.a.network.balance=0;assert.deepEqual(recoveryCatalogue(s,'a',()=>plan),[]);
 });
+
+import {enduranceDevelopment,functionalStaminaCapacity,staminaRecovery,growEndurance} from './physical-health.mjs';
+test('all native bodies use earned endurance while functional wounds impair recovery without changing stored stamina capacity',()=>{
+ const systems=[
+  ['martial','martial','martialLaws',{awake:true,proofs:Array(9).fill('proof')},'meridian'],
+  ['arcane','arcane','arcaneLaws',{circle:9,open:['core']},'mana-circuit'],
+  ['soul','souls','soulLaws',{},'soul-anchor'],
+  ['runic','runic','runicLaws',{order:9},null],
+  ['dimensional','dimensional','dimensionalLaws',{open:['nucleus-1']},'spatial-lattice'],
+  ['transmutation','transmutation','transmutationLaws',{open:['genesis-core']},'genesis-core'],
+  ['covenant','covenant','covenantLaws',{open:['core']},null],
+  ['mysticism','mysticism','mysticismLaws',{patron:'patron'},null],
+  ['godhood','divineFirmaments','divineFirmamentLaws',{open:['spark']},null]
+ ];
+ for(const [system,owner,registry,fields,site] of systems){
+  const s={embodiedAscension:true,actors:{a:deliveryActor()},[owner]:{a:{law:'l',proofs:Array(9).fill('proof'),open:[],...fields}},[registry]:{l:{refinementLaw:{version:1}}}};
+  const h=s.actors.a.living.health;
+  const earned=enduranceDevelopment(s,'a');assert.ok(earned>0,system);
+  Object.assign(h,{stamina:0,maxStamina:100+earned,injuries:[]});
+  const capacity=functionalStaminaCapacity(s,'a'),gain=staminaRecovery(h,10,true,capacity),intact=structuredClone(s);
+  assert.equal(capacity,h.maxStamina);assert.ok(gain>0,system);
+  if(site){
+   h.injuries=[{id:'wound',site,blocks:[]}];
+   const impaired=functionalStaminaCapacity(s,'a');
+   assert.ok(impaired<capacity,system);
+   assert.ok(staminaRecovery(h,10,true,impaired)<gain,system);
+   assert.equal(enduranceDevelopment(s,'a'),earned);
+   const wounded=structuredClone(s);
+   h.injuries=[];assert.equal(growEndurance(wounded,s,'a'),0,system);
+   assert.equal(functionalStaminaCapacity(s,'a'),capacity);
+   assert.equal(h.maxStamina,intact.actors.a.living.health.maxStamina);
+  }
+  h.injuries=[{id:'ordinary',site:'arm',blocks:['recovery']}];
+  assert.equal(staminaRecovery(h,10,true,functionalStaminaCapacity(s,'a')),0);
+  assert.equal(h.stamina,0);
+ }
+});
+test('intact secondary native architecture supports recovery without stacking the shared stamina pool',()=>{
+ const s=deliveryFixture('souls','soulLaws',soulHeritage(true));s.embodiedAscension=true;
+ const a='a',m=s.souls.a,h=s.actors.a.living.health;
+ m.proofs=Array(9).fill('proof');s.arcane={a:{law:'arc',circle:8,open:['core']}};s.arcaneLaws={arc:{refinementLaw:{version:1}}};
+ const earned=enduranceDevelopment(s,a);Object.assign(h,{stamina:0,maxStamina:100+earned,injuries:[]});
+ const initial=functionalStaminaCapacity(s,a),soul=structuredClone(s),arcane=structuredClone(s);
+ delete soul.arcane;delete arcane.souls;
+ assert.equal(earned,Math.max(enduranceDevelopment(soul,a),enduranceDevelopment(arcane,a)));
+ h.injuries=[{site:'soul-anchor',blocks:[]},{site:'mana-circuit',blocks:[]}];
+ const impaired=functionalStaminaCapacity(s,a);assert.ok(impaired<initial);
+ h.injuries=[{site:'soul-anchor',blocks:[]}];
+ assert.ok(functionalStaminaCapacity(s,a)>=impaired);
+ assert.equal(h.maxStamina,initial);assert.equal(h.stamina,0);
+});
