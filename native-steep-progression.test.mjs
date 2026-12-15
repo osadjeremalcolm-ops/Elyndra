@@ -5,9 +5,9 @@ import {validate,resolve,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView} from './dimensional.mjs';
 import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput,transmutationView} from './transmutation.mjs';
-import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant,covenantView} from './covenant.mjs';
-import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood,godhoodView} from './godhood.mjs';
-import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mysticismView} from './mysticism.mjs';
+import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant,covenantView,covenantPreparationLearning,covenantStudyThroughput} from './covenant.mjs';
+import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood,godhoodView,godhoodPreparationLearning,godhoodStudyThroughput} from './godhood.mjs';
+import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mysticismView,mysticismPreparationLearning,mysticismStudyThroughput} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,applyMartial,martialBreakthroughDifficulty} from './martial.mjs';
@@ -1082,6 +1082,7 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   arcaneEnroll:{[mage]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}},
   dimensionalEnroll:{[spatial]:{law:landmark.law,talent:{group:'dimensional',disciplines:['dimensional'],profile:'B'}}},
   targets:{'peer-arcane-cast':cast,'peer-spatial-fold':fold,
+   'peer-spatial-counter':{...fold,combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}},
    'peer-arcane-evade':{location,progress:0,context:context(mage,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
    'peer-spatial-evade':{location,progress:0,context:context(spatial,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
    'peer-spatial-recover':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:5,dc:8,effort:2}},
@@ -1138,9 +1139,36 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  const counterPlan=prepareCombat(s,{actorId:spatial,intent:'attempt',targetId:'peer-spatial-fold'},counter,4,{dimensional:sp});
  assert.equal(counterPlan.reason,undefined);assert.equal(counterPlan.counter.capacity,full.bonus);
  ctx.diagnostic(JSON.stringify({comparison:'Arcane Circle V and Dimensional Attainment V; measured actual prepared capabilities, not equivalence of rank',metrics,priorFold:old.potentialDamage,currentFold:full.potentialDamage,counterCapacity:counterPlan.counter.capacity}));
+ // Repeated controlled exchanges use the ordinary resolution owner. Start
+ // from the same attained fixture, not fabricated HP loss or replenishment.
+ let sustained=structuredClone(s);sustained.actors[spatial].mana=100;
+ const paid=[];
+ const execute=(id,targetId,intent='attempt')=>{
+  sustained.actors[id].agency.goals=[{id:targetId,targetId,intent,motive:'survival',priority:100,repeat:false,done:false}];
+  const q={requestId:'sustained-peer-'+paid.length,campaignId:sustained.campaignId,expectedRevision:sustained.revision,rulesVersion:sustained.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const old=sustained,out=resolve(old,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  assert.equal(out.result.npcAction.targetId,targetId);
+  assert.ok(out.state.time>old.time);validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);
+  sustained=out.state;
+  const record={targetId,success:out.result.success,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,sru:sustained.dimensional[spatial].sru-old.dimensional[spatial].sru,mana:sustained.actors[mage].mana-old.actors[mage].mana,elapsed:sustained.time-old.time};
+  paid.push(record);return record;
+ };
+ for(let i=0;i<4;i++){
+  if(!sustained.actors[mage].living.health.hp||!sustained.actors[spatial].living.health.hp)break;
+  const guard=execute(spatial,'peer-spatial-counter');assert.ok(guard.sru<0);
+  const strike=execute(mage,'peer-arcane-cast');assert.ok(strike.mana<0);
+  if(!sustained.actors[spatial].living.health.hp)break;
+  const regain=execute(spatial,'peer-spatial-recover','cultivate-dimensional');if(regain.success)assert.ok(regain.sru>0);
+  const circulate=execute(mage,'peer-arcane-recover','cultivate-arcane');if(circulate.success)assert.ok(circulate.mana>0);
+ }
+ assert.ok(paid.filter(x=>x.targetId==='peer-spatial-counter').length>=2);
+ assert.ok(paid.some(x=>x.absorbed>0),JSON.stringify(paid));
+ assert.ok(paid.some(x=>x.targetId==='peer-spatial-recover'&&x.sru>0));
+ assert.ok(paid.some(x=>x.targetId==='peer-arcane-recover'&&x.mana>0));
+ ctx.diagnostic(JSON.stringify({encounter:'Repeated funded spatial counters and real native reserve recovery',elapsed:sustained.time-s.time,paid}));
  s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  const start=s.time,contacts=[];
- for(let i=0;i<10;i++){
+ for(let i=0;i<40;i++){
   const id=i%2===0?mage:spatial,other=id===mage?spatial:mage;
   if(!s.actors[id].living.health.hp||!s.actors[other].living.health.hp)break;
   const q={requestId:'spatial-arcane-turn-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(s,q,'world');
@@ -1660,4 +1688,29 @@ test('professional prerequisites connect actual skill, mastery and qualification
  assert.equal(professionalGoalDependency({...trained,qualifications:['guild-smith']},exam,job),false);
  assert.equal(professionalGoalDependency(trained,{...practice,profession:'alchemy'},job),false);
  assert.equal(professionalGoalDependency(trained,{...exam,uses:0},job),false);
+});
+
+test('effective Covenant, Mysticism and Godhood marginal personal preparation remains progressively harder across aptitude',ctx=>{
+ const s=prepareStartingWorld({campaignId:'remaining-native-workload',foundation:'authored'}).state;
+ const cases=[
+  {system:'Covenant',law:s.covenantLaws['foundation-covenant'],requirements:l=>Object.values(l.studyRequirements),prep:(l,a,r)=>covenantPreparationLearning(l,a,0,r),throughput:covenantStudyThroughput,aptitudes:[1,2,3,4,6,9,14,20],first:1,open:['core']},
+  {system:'Mysticism',law:s.mysticismLaws['foundation-mysticism'],requirements:l=>l.liturgyRequirements,prep:(l,a,r)=>mysticismPreparationLearning(l,a,0,r),throughput:mysticismStudyThroughput,aptitudes:[1,1.5,2,2.5,3,4,5.5,7],first:0,open:[],patron:'reference'},
+  {system:'Godhood',law:s.divineFirmamentLaws['foundation-godhood'],requirements:l=>l.alignmentRequirements,prep:godhoodPreparationLearning,throughput:godhoodStudyThroughput,aptitudes:[1,1.5,2,2.5,3,4,6,8],first:0,open:['spark']}
+ ];
+ for(const {system,law,requirements,prep,throughput,aptitudes,first,open,patron} of cases){
+  let priorTotal=Infinity;
+  for(const [j,aptitude] of aptitudes.entries()){
+   let prior=0,total=0;
+   const marginal=[];
+   for(const [i,required] of requirements(law).entries()){
+    const rank=i+first,m={open,proofs:Array(rank).fill('attained'),...(patron?{patron}:{})};
+    const gain=Math.max(1,Math.floor(4*prep(law,aptitude,rank)*throughput(s,law,m)));
+    const intervals=Math.ceil(required/gain);
+    assert.ok(intervals>prior,JSON.stringify({system,aptitude,rank,intervals,prior}));
+    prior=intervals;total+=intervals;marginal.push(intervals);
+   }
+   assert.ok(total<priorTotal,system);priorTotal=total;
+   ctx.diagnostic(JSON.stringify({system,profile:['F','E','D','C','B','A','S','SS'][j],fourEffortIntervals:total,first:marginal[0],last:marginal.at(-1)}));
+  }
+ }
 });
