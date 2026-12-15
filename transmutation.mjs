@@ -239,8 +239,9 @@ function prepareTransmutationBase(s,q,t){
  if(!p)return null;if(consentKinds.includes(p.kind))return prepareGenesisConsent(s,q,t);if(!l||p.law!==m.law||!live(s,a)||actor.location!==t.location)return bad;
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),k=p.kind??p.application,h=actor.living.health;
  const effects=biologicalEffects(s,a,m),identity=genesisIdentityEffects(s,a,l,m,k,p);
- const presence=['cellular','metamorphic','reconstruct-tissue','restore-organ','regulate','use-personal-form'].includes(k)?genesisManifestationPresence(s,a,t.context?.seconds??p.seconds):null;
- const plan={p,kind:k,gcu:0,metabolic:0,strain:0,...(presence?{presence}:{}),modifier:modifier+identity.modifier+(presence?.control??0),action:t.transmutationUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('transmutation',l,p),dc:p.dc}};
+ const seconds=t.transmutationUse?t.context.seconds:nativePreparationSeconds('transmutation',l,p);
+ const presence=['cellular','metamorphic','reconstruct-tissue','restore-organ','regulate','use-personal-form'].includes(k)?genesisManifestationPresence(s,a,seconds):null;
+ const plan={p,kind:k,gcu:0,metabolic:0,strain:0,...(presence?{presence}:{}),modifier:modifier+identity.modifier+(presence?.control??0),action:t.transmutationUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds,dc:p.dc}};
  const spend=(gcu,metabolic,strain,extra={})=>{const cost=Math.max(gcu?1:0,gcu-identity.gcu),stress=Math.max(0,strain-identity.strain-(presence?.strainRelief??0));metabolic=Math.max(metabolic?1:0,metabolic-(presence?.metabolicRelief??0));return m.gcu<cost?{reason:'genesis-charge'}:m.metabolic<metabolic?{reason:'metabolic-reserve'}:m.strain+stress>l.strain?{reason:'regulatory-strain'}:{...plan,...extra,gcu:cost,metabolic,strain:stress};};
  const stock=s.goods?.stocks[a],consume=(item,n)=>{const units=Math.max(1,n-(item===l.substrate?identity.material:0));return stock?.[item]>=units?{item,amount:units}:null;};
  const gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
