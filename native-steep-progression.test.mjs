@@ -1089,7 +1089,9 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
    'peer-spatial-evade':{location,progress:0,context:context(spatial,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
    'peer-spatial-recover':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:5,dc:8,effort:2}},
    'peer-spatial-stabilize':{location,progress:0,dimensional:{law:landmark.law,kind:'stabilize',seconds:5,dc:8,effort:2}},
-   'peer-arcane-recover':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:5,dc:8,effort:2}}}
+   'peer-arcane-recover':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:5,dc:8,effort:2}}},
+   'peer-arcane-compressed-refill':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:1,dc:8,effort:20}},
+   'peer-spatial-compressed-refill':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:10,dc:8,effort:10}}}
  };
  const registered=resolve(base,{requestId:'register-spatial-arcane',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));let s=registered.state;const before=structuredClone(s);
@@ -1198,6 +1200,19 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  assert.ok(refill.success&&refill.mana>0);
  assert.equal(sustained.time,opening.until);
  ctx.diagnostic(JSON.stringify({encounter:'Actual paid exertion interval; separate read-only tactical comparison',regainScore,breathScore,refill}));
+ // Refill actions declare actual effort, not an arbitrarily short duration.
+ // Compare prepared yield/cost at identical effort, then commit the timed
+ // transaction against the separate controlled specimen.
+ sustained=controlled();sustained.actors[mage].mana=100;sustained.dimensional[spatial].sru=0;sustained.actors[spatial].mana=100;
+ for(const [actor,id,key,prepare,seconds] of [[mage,'peer-arcane-compressed-refill','arcane',prepareArcane,40],[spatial,'peer-spatial-compressed-refill','dimensional',prepareDimensional,20]]){
+  const target=sustained.targets[id],p=prepare(sustained,{actorId:actor},target);
+  const q=prepare(sustained,{actorId:actor},{...target,[key]:{...target[key],seconds}});
+  assert.equal(p.reason,undefined);assert.equal(p.action.seconds,seconds);assert.equal(p.gain,q.gain);assert.equal(p.action.cost,q.action.cost);
+  const committed=execute(actor,id,'cultivate-'+key);
+  assert.equal(committed.elapsed,seconds);assert.equal(committed.success,true);
+  assert.ok(key==='arcane'?committed.mana>0:committed.sru>0);
+ }
+
 
  s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  const start=s.time,contacts=[],stressed=structuredClone(s);
