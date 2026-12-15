@@ -2394,3 +2394,30 @@ test('current native boundary and sacred fortifications retain capacity on stopp
  div.actors.a.living.health.injuries=[{site:'divine-firmament'}];assert.equal(divineProtectionCapacity(div,a,'magical'),Math.floor(cap*0.8));
  const divine=protectDivineManifestation(div,a,scene,large,true);assert.equal(divine.report.absorbed,Math.floor(cap*0.8));assert.equal(dm.manifestation.remaining,1);assert.equal(dm.manifestation.guard,false);
 });
+
+test('witnessed native contacts favour meaningfully stronger prepared output over repeating fully stopped blows',async()=>{
+ const {observedStrikeContact,combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),a=s.actors.a;
+ s.embodiedAscension=true;s.time=20;Object.assign(a,{location:'yard',mana:100,knowledge:[],agency:{personality:{ambition:90,diligence:90,caution:30,compassion:20,sociability:20},relationships:{},goals:[],memory:[],combatTactics:true}});
+ s.actors.b.location='yard';s.arcaneLaws.l.masteryGrowth=1.75;s.arcaneLaws.l.stability=100;Object.assign(s.arcane.a,{circle:5,stability:100});
+ const strike=(damageKind,tempo='quick')=>({location:'yard',context:{actorId:'a'},combat:{kind:'strike',opponent:'b',damageKind,tempo}});
+ s.targets={probe:strike('kinetic'),weak:strike('kinetic','committed'),strong:strike('kinetic','heavy'),other:strike('magical')};
+ const result={combat:{kind:'strike',hit:true,damage:0,impact:{output:800,delivered:0,nativeAbsorbed:800},manaBarrier:{manaSpent:12}}};
+ assert.deepEqual(observedStrikeContact(result),{output:800,delivered:0});
+ assert.equal(observedStrikeContact({combat:{...result.combat,hit:false}}),null);
+ assert.equal(observedStrikeContact({combat:{...result.combat,impact:{output:800,delivered:801}}}),null);
+ const before=combatAwareness(s,'a');before.threats.set('b',{kind:'kinetic',time:20});
+ const score=(id,output,awareness)=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},{action:{cost:0,seconds:5},combat:{physical:{onSuccess:{damage:output}}}},awareness);
+ for(let i=0;i<3;i++)a.agency.memory.push({actorId:'a',targetId:'probe',time:18+i,outcome:'combat-countered',strikeContact:observedStrikeContact(result)});
+ const after=combatAwareness(s,'a');after.threats.set('b',{kind:'kinetic',time:20});
+ assert.deepEqual(after.history[0].strikeContact,{output:800,delivered:0});
+ const weak=score('weak',400,after),strong=score('strong',1600,after);
+ assert.ok(strong-weak>score('strong',1600,before)-score('weak',400,before));
+ assert.ok(score('other',400,after)>weak);
+ s.actors.b.mana=0;s.actors.b.living.health.hp=1;assert.equal(score('weak',400,after),weak);assert.equal(score('strong',1600,after),strong);
+ // A more recent successful penetration supersedes stale obstruction.
+ a.agency.memory.push({actorId:'a',targetId:'weak',time:20,outcome:'combat-hit',strikeContact:{output:400,delivered:350}});
+ const effective=combatAwareness(s,'a');effective.threats.set('b',{kind:'kinetic',time:20});
+ assert.ok(score('weak',400,effective)>weak);
+ s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);
+});

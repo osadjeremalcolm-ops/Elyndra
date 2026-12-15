@@ -5657,7 +5657,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  };
  let methods;
  const applicationMethods=()=>methods??=npcApplicationMethods(s,q.actorId);
- const growth=tactical||strategic?{choices:[],targets:{}}:npcDevelopmentChoices(s,q.actorId,principal,applicationMethods);
+ // Combat training is a capability, not a permanent occupation. An
+ // unthreatened current-law practitioner may resume ordinary cultivation,
+ // livelihood-linked learning and teaching between encounters. Do not
+ // initiate peaceful study during recovery, pursuit or a live combat goal.
+ const peacefulTactics=tactical&&!strategic&&!held&&!a.wildlife&&s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)&&!awareness.threats.size&&!awareness.trails.length&&!activeRecovery(s,q.actorId)&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
+ const growth=(!tactical||peacefulTactics)&&!strategic?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods):{choices:[],targets:{}};
  // A combat-trained Arcanist remains a practitioner between encounters.
  // Permit only peaceful Arcane preparation, not costly idle activation
  // or a general change to tactical/strategic scheduling for other paths.
@@ -5665,7 +5670,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const authored=new Set(a.agency.goals.filter(g=>!g.done).map(g=>g.targetId));
   const allowed=t=>t?.arcane?.law===s.arcane[q.actorId].law&&t.location===a.location&&(['refine-spell','integrate-circuit','develop-application','mature-manifestation'].includes(t.arcane.kind)&&personalArcaneFormula(s,q.actorId,t.arcane.subject)||['develop-projection','temper-projection'].includes(t.arcane.kind));
   const offer=(id,t)=>{
-   if(authored.has(id)||!allowed(t))return;
+   if(authored.has(id)||growth.choices.some(g=>g.targetId===id)||!allowed(t))return;
    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
    if(planAction(planning,{actorId:q.actorId,targetId:id,intent:'cultivate-arcane'},principal).reason)return;
    if(!s.targets[id])growth.targets[id]=t;

@@ -181,6 +181,9 @@ test('an independent Martial cultivator funds an earned chamber breakthrough wit
  for(const k of m.open.filter(k=>meridians.includes(k)).slice(0,56))m.depth.refined[k]=meridianPracticeCap(l,m,k);
  assert.equal(prepareMartial(s,{actorId:id},chamber).reason,'vital-force');validate(s);
  assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t.martial?.kind==='form-chamber'&&t.martial.subject==='lower'));
+ // Combat-capable actors must still be able to progress in peace.
+ const ordinaryStudent=structuredClone(s);
+ s.actors[id].agency.combatTactics=true;validate(s);
  const originalDepth=structuredClone(m.depth),originalOpen=[...m.open],originalProofs=[...m.proofs],player=structuredClone(s.martial.a);
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
  for(let j=0;s.martial[id].vital<chamber.martial.vitalCost&&j<20;j++){
@@ -189,6 +192,7 @@ test('an independent Martial cultivator funds an earned chamber breakthrough wit
   assert.deepEqual(o.state.martial[id].mc01.chambers,[]);assert.deepEqual(o.state.martial[id].depth,originalDepth);assert.deepEqual(o.state.martial[id].open,originalOpen);s=o.state;
  }
  assert.ok(s.martial[id].vital>=chamber.martial.vitalCost);
+ const normal=turn(ordinaryStudent,'ordinary-martial-funding');assert.ok(normal.state.martial[id].vital>ordinaryStudent.martial[id].vital);
  const o=turn(s,'earn-martial-chamber'),target=o.state.targets[o.result.npcAction.targetId];assert.equal(target.martial.kind,'form-chamber');assert.equal(target.martial.subject,'lower');
  assert.deepEqual(o.state.martial[id].mc01.chambers,['lower']);assert.equal(o.state.martial[id].vital,s.martial[id].vital-chamber.martial.vitalCost);
  assert.equal(o.state.time-s.time,target.martial.seconds);assert.deepEqual(o.state.martial[id].depth,originalDepth);assert.deepEqual(o.state.martial[id].open,originalOpen);assert.deepEqual(o.state.martial[id].proofs,originalProofs);
@@ -291,6 +295,7 @@ test('independent Soul cultivators fund and practise all three required competen
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
  for(const [stage,study] of [[1,'perception'],[3,'resonance'],[7,'refinement'],[8,'refinement']]){
   const start=structuredClone(s);start.souls[id]=historicalSoul(start,id,{stage,su:0,essence:20});
+  if(stage>=7)start.actors[id].agency.combatTactics=true;
   const m=start.souls[id];assert.ok(!Object.values(start.targets).some(t=>t.location===location&&t.soul?.kind==='study-'+study));validate(start);
   const first=turn(start,'soul-npc-funding-'+stage);
   assert.ok(first.state.souls[id].su>0,JSON.stringify(first.result));assert.equal(first.state.souls[id][study],m[study]);assert.ok(first.state.time>start.time);
@@ -299,6 +304,7 @@ test('independent Soul cultivators fund and practise all three required competen
   assert.deepEqual(second.state.souls[id].proofs,m.proofs);assert.deepEqual(second.state.souls[id].open,m.open);
   for(const other of ['perception','resonance','refinement'].filter(k=>k!==study))assert.equal(second.state.souls[id][other],m[other]);
   assert.deepEqual(resolve(second.state,second.q,'world').result,second.result);assert.deepEqual(second.state.souls.a,start.souls.a);
+  if(stage>=7)assert.equal(second.state.actors[id].agency.combatTactics,true);
  }
 });
 
@@ -862,6 +868,12 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
   const result=resolve(encounter,q,'world');
   if(result.result.status!=='committed'){contacts.push({actor:id,rejected:result.result.reason});continue;}
   assert.ok(result.state.time>encounter.time);
+  const contact=result.result.combat;
+  if(contact?.kind==='strike'&&contact.hit&&contact.impact?.output>0){
+   const memory=result.state.actors[id].agency.memory.at(-1);
+   assert.deepEqual(memory.strikeContact,{output:contact.impact.output,delivered:contact.impact.delivered});
+   assert.equal(memory.actorId,id);
+  }
   assert.deepEqual(resolve(result.state,q,'world').result,result.result);
   validate(result.state);
   const h=result.state.actors[id].living.health;

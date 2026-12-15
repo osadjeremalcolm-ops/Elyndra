@@ -24,7 +24,8 @@ function strikeMethod(t){
  const personal=t.context?.requiresKnowledge?.find(k=>k.startsWith('fact-original-')&&k.endsWith('-proven'));
  const suffix=personal?':'+personal:'';
  if(t.arcaneUse?.spell)return 'arcane:'+t.arcaneUse.spell+(t.arcaneUse.application?':'+t.arcaneUse.application:'')+(t.arcaneUse.manifestation?':'+t.arcaneUse.manifestation:'')+(t.arcaneUse.projection?':projection:'+t.arcaneUse.projection:'');
- if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique+(t.martialUse.application?':'+t.martialUse.application:'');
+ if(t.martialUse?.technique)return 'martial:'+t.martialUse.technique+(t.martialUse.application?':'+t.martialUse.application:'')+(c.weapon?':weapon:'+c.weapon:'');
+ if(t.martialIntentUse)return 'martial-intent:'+t.martialIntentUse.domain;
  // Recognise different applications of an owned anchor or inscription.
  // No hidden susceptibility or target identity enters this method key.
  if(t.dimensionalUse)return 'dimensional:'+t.dimensionalUse.application+':'+(t.dimensionalUse.anchor??'')+(t.dimensionalUse.authority?':authority':'')+suffix;
@@ -36,8 +37,8 @@ function strikeMethod(t){
  if(t.mysticismUse)return 'mysticism:'+t.mysticismUse.site+':'+(t.mysticismUse.mode??'blessing')+suffix;
  if(t.godhoodUse)return 'godhood:'+t.godhoodUse.domain+':'+t.godhoodUse.mode;
  if(c.weapon)return 'weapon:'+c.weapon;
- if(c.damageKind==='kinetic')return 'unarmed:'+(c.forceCap??'unrestricted')+':'+(c.tempo??'ordinary');
  if(c.naturalForm)return 'natural:'+c.naturalForm;
+ if(c.damageKind==='kinetic')return 'unarmed:'+(c.forceCap??'unrestricted')+':'+(c.tempo??'ordinary');
  return null;
 }
 const observed=new Set(['attacked-hit','attacked-miss']);
@@ -80,7 +81,7 @@ export function combatAwareness(s,a){
   if(!['strike','area','control'].includes(c?.kind)&&!(c?.kind==='guard'&&c.redirect===true))continue;
   if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
-  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1});
+  if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
  }
  // A hostile contextual strike initiated by this actor also establishes
  // a local engagement. No incoming channel or preparation is invented.
@@ -449,6 +450,34 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    const scale=steep?Math.max(1,8*embodiedCapability(s,a).force):Math.max(1,h.maxHp/16);
    score+=Math.min(48,Math.floor(24*Math.log2(1+output/scale)*resolveWeight/100));
   }
+  // Compare witnessed contact against the actual output of a newly
+  // prepared attack. A different quick blow is not a meaningful response
+  // to a stronger blow that already failed against this channel.
+  // This is a preference, not a damage prediction or a permanent immunity:
+  // old evidence expires, guards change, and different channels compete.
+  if(open&&steep&&threat&&Number.isSafeInteger(output)&&output>0){
+   const contacts=awareness.history.filter(e=>e.opponent===c.opponent&&e.strikeContact).slice(0,6);
+   const same=contacts.filter(e=>e.kind===c.damageKind).slice(0,3);
+   const resolveWeight=Math.floor((traits.diligence+caution+traits.ambition)/3);
+   const latest=same[0]?.strikeContact;
+   if(latest&&latest.delivered*2<=latest.output){
+    const stopped=same.filter(e=>e.strikeContact.delivered*2<=e.strikeContact.output);
+    const witnessed=Math.max(...stopped.map(e=>e.strikeContact.output-e.strikeContact.delivered));
+    if(output<=witnessed){
+     const deficit=Math.floor(100*(witnessed-output)/Math.max(1,witnessed));
+     score-=Math.floor(Math.min(95,25+15*stopped.length+deficit/2)*resolveWeight/100);
+    }else{
+     const improvement=Math.min(100,Math.floor(100*(output-witnessed)/Math.max(1,witnessed)));
+     score+=Math.floor((12+improvement/3)*resolveWeight/100);
+    }
+   }else if(latest&&latest.delivered>0&&method===same[0].method){
+    // A demonstrated effective release remains a reasonable choice even
+    // when its earlier interception was classified as a counter.
+    score+=Math.floor(12*latest.delivered/latest.output);
+   }else if(!latest&&contacts.some(e=>e.strikeContact.delivered===0)){
+    score+=Math.floor(resolveWeight/5);
+   }
+  }
   const ownUse=s.targets[g.targetId].martialUse;
   // A failed quick contact can justify a committed or heavy delivery.
   // Compare the actor's own past attempts, not the rival's hidden defences.
@@ -485,6 +514,13 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
  }
  if((c.investment??1)>1){const extra=c.investment-1;score+=extra*(Math.floor((traits.ambition-caution)/12)+(threat?4:-8));}
  return clamp(score,-150,200)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
+}
+// The existing strike receipt gives the actor its own prepared release
+// and actual delivered contact. No enemy-specific hidden data is stored.
+export function observedStrikeContact(result){
+ const c=result.combat,x=c?.impact;
+ if(c?.kind!=='strike'||!c.hit||!Number.isSafeInteger(x?.output)||x.output<=0||!Number.isSafeInteger(x.delivered)||x.delivered<0||x.delivered>x.output)return null;
+ return {output:x.output,delivered:x.delivered};
 }
 export function tacticalOutcome(result,detailed=true){
  const c=result.combat;
