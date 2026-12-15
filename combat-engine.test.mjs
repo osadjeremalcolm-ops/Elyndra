@@ -1853,19 +1853,24 @@ test('steep-law autonomous recovery values the actual opening and preserves legi
 });
 
 test('unfunded sacred and divine defence recognise only existing local preparation and independent approval',()=>{
- const s={time:10,embodiedAscension:true,actors:{a:{location:'yard',mana:100,knowledge:['shrine-fact','domain-fact'],living:{health:{hp:100,maxHp:100}}}},targets:{},
-  mysticism:{a:{law:'m',proofs:Array(8).fill('attained'),vessel:{site:'shrine'},charge:0,manifestation:{site:'shrine',until:100,remaining:2}}},
-  mysticismLaws:{m:{liturgyRequirements:[3600]}},mysticismSites:{shrine:{law:'m',location:'yard',fact:'shrine-fact'}},
-  mysticismRequests:{a:{status:'approved',site:'shrine',purpose:'sanctification',until:100}},
+ // Isolated predicate specimen: include the native planner's relevant
+ // attained law, aptitude, living patron and ownership inputs. This is
+ // deliberately not an enrolled or advancing campaign actor.
+ const s={time:10,embodiedAscension:true,actors:{a:{location:'yard',mana:100,knowledge:['shrine-fact','domain-fact'],living:{health:{hp:100,maxHp:100},development:{potential:[{disciplines:['mysticism','godhood'],profile:'F'}],constitutions:[]}}},patron:{location:'yard',living:{health:{hp:100}}}},targets:{},
+  mysticism:{a:{law:'m',patron:'patron',site:'shrine',proofs:Array(8).fill('attained'),vessel:{site:'shrine'},charge:0,manifestation:{site:'shrine',until:100,remaining:2}}},
+  mysticismLaws:{m:{liturgyRequirements:[3600],middle:{manifestSeconds:180,manifestUses:3,sanctifySeconds:240,sanctifyUses:4}}},mysticismSites:{shrine:{law:'m',location:'yard',fact:'shrine-fact',patron:'patron'}},
+  mysticismRequests:{a:{status:'approved',site:'shrine',purpose:'sanctification',beneficiary:'a',until:100}},
   divineFirmaments:{a:{law:'d',proofs:Array(7).fill('attained'),domain:'home',anchor:{domain:'home',location:'yard'},deu:0,manifestation:{until:100,remaining:2,guard:false}}},
-  divineFirmamentLaws:{d:{alignmentRequirements:[4800]}},divineDomains:{home:{location:'yard',fact:'domain-fact'}},
-  divineEssenceSources:{well:{location:'yard',law:'d',fact:'domain-fact'}}};
+  divineFirmamentLaws:{d:{alignmentRequirements:[4800],middle:{reserveCapacity:200000,manifestSeconds:300,manifestUses:4,grantSeconds:120}}},divineDomains:{home:{law:'d',location:'yard',fact:'domain-fact'}},
+  divineEssenceSources:{well:{location:'yard',law:'d',fact:'domain-fact',remaining:10000}}};
  const sacred={location:'yard',mysticism:{law:'m',kind:'prepare-rite',site:'shrine',amount:1,seconds:5}},divine={location:'yard',godhood:{law:'d',kind:'draw-essence',subject:'well',amount:10000,seconds:5}};
  s.targets={sacred,divine,sanctify:{location:'yard',mysticism:{law:'m',kind:'sanctify',site:'shrine',seconds:5}},fortify:{location:'yard',godhood:{law:'d',kind:'fortify-manifestation',subject:'home',seconds:5}}};
  const sd=recoveryDefinition(s,'a',sacred),dd=recoveryDefinition(s,'a',divine),threats=new Map([['b',{kind:'spiritual'}]]);
  assert.ok(sd&&dd);assert.equal(relevantRecovery(s,'a',sd,threats),true);assert.equal(relevantRecovery(s,'a',dd,threats),true);
  assert.equal(relevantRecovery(s,'a',sd,new Map([['b',{kind:'kinetic'}]])),false);
  assert.equal(relevantRecovery(s,'a',dd,new Map()),false);
+ s.actors.patron.living.health.hp=0;assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.actors.patron.living.health.hp=100;
  s.mysticismRequests.a.status='pending';assert.equal(relevantRecovery(s,'a',sd,threats),false);
  s.mysticismRequests.a.status='approved';s.mysticismRequests.a.until=11;assert.equal(relevantRecovery(s,'a',sd,threats),false);
  s.mysticismRequests.a.until=100;s.mysticism.a.manifestation.remaining=0;assert.equal(relevantRecovery(s,'a',sd,threats),false);
