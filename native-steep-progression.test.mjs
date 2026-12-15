@@ -437,6 +437,7 @@ test('independent spatial, Genesis and Covenant students recover and study remot
  let hybrids=hybridRegistration.state;
  for(const [key,subject,reserve] of subjects){
   const id='independent-'+key;
+  hybrids.actors[id].agency.combatTactics=true;
   Object.assign(hybrids.arcane[id],historicalArcane(hybrids,id,{circle:0,learnedSpells:[]}));
   hybrids.actors[id].mana=0;hybrids[key][id].strain=0;
   const initial=hybrids[key][id],rests=structuredClone(Object.fromEntries(Object.entries(hybrids.targets).filter(([,t])=>t.healthCare?.manaRecovery)));
@@ -499,6 +500,7 @@ test('independent Arcane and Runic manual comprehension funds missing grammar wi
  validate(s);
  const turn=(state,id,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true,JSON.stringify(o.result));validate(o.state);return {q,...o};};
  for(const [key,id,subject,field] of [['arcane','travelling-arcanist','flame','spells'],['runic','travelling-runist',glyph,'patterns']]){
+  s.actors[id].agency.combatTactics=true;validate(s);
   const before=s[key][id],inventory=structuredClone(s.goods?.stocks[id]),known=[...s.actors[id].knowledge];
   const funded=turn(s,id,'fund-'+key);assert.ok(funded.state.actors[id].mana>0,JSON.stringify(funded.result));assert.deepEqual(funded.state[key][id].study,before.study);
   const studied=turn(funded.state,id,'study-'+key),next=studied.state[key][id];
@@ -519,7 +521,7 @@ test('independent Firmament alignment uses a real known local source and does no
  for(const k of [source,unknown]){inputs.entities[k]={kind:'divine-source',name:k,summary:'Finite essence',links:[]};inputs.facts['fact-'+k]={entityId:k,text:'A finite deposit.',kind:'fact',discovery:'narrative'};inputs.divineEssenceSources[k]={law,location,fact:'fact-'+k,capacity:100};}
  const registered=resolve(base,{requestId:'register-divine-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state;
- Object.assign(s.divineFirmaments[id],historicalGodhood(s,id,{rank:1,deu:0}));
+ Object.assign(s.divineFirmaments[id],historicalGodhood(s,id,{rank:1,deu:0}));s.actors[id].agency.combatTactics=true;
  validate(s);assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t.godhood?.kind==='refine-firmament'));
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
  const first=turn(s,'draw-independent');
@@ -539,7 +541,7 @@ test('independent sacred student restores actual mana, completes liturgy and con
  const registered=resolve(base,{requestId:'register-sacred-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},mysticismEnroll:{[id]:{law,talent:{group:'mysticism',disciplines:['mysticism'],profile:'B'}}}}},'gm');
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));const s=registered.state;
  Object.assign(s.mysticism[id],historicalMysticism(s,id,{consecration:1,site,charge:0}));
- const required=s.mysticismLaws[law].liturgyRequirements[1];s.mysticism[id].liturgy[1]=required-1;validate(s);
+ const required=s.mysticismLaws[law].liturgyRequirements[1];s.mysticism[id].liturgy[1]=required-1;s.actors[id].agency.combatTactics=true;validate(s);
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
  // A hybrid with real prior Arcane ignition may fund exactly the same
  // sacred study through its own mana instead of the finite rest target.
@@ -565,6 +567,7 @@ test('an independently chosen professional lesson may motivate paid mana recover
  const registration=resolve(base,{requestId:'register-professional-student',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs:{actors:{[id]:actor},accounts:[id],targets:{[work]:shift}}},'gm');
  assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));const s=registration.state;validate(s);
  const turn=(state,requestId)=>{const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},o=resolve(state,q,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {q,...o};};
+ s.actors[id].agency.combatTactics=true;validate(s);
  const rested=turn(s,'fund-professional-study');assert.equal(rested.result.npcAction.targetId,rest);assert.ok(rested.state.actors[id].mana>0);assert.equal(rested.state.actors[id].career,undefined);assert.equal(rested.state.time-s.time,s.targets[rest].healthCare.seconds);
  const studied=turn(rested.state,'perform-professional-study');assert.equal(studied.result.npcAction.targetId,lesson);assert.ok(studied.state.actors[id].career.scholarship.skills.includes('research'));assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);
  assert.equal(studied.state.targets[lesson].profession.uses,s.targets[lesson].profession.uses-1);assert.equal(studied.state.organisations['asteria-academy'].members[id],undefined);assert.deepEqual(studied.state.actors[id].career.scholarship.qualifications,[]);assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);

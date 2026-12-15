@@ -101,6 +101,7 @@ export function combatAwareness(s,a){
 }
 export function tacticalAllowed(s,a,g,awareness){
  const t=s.targets[g.targetId];
+ if(!t)return false;
  if(g.tactic==='retreat')return awareness.threats.size>0&&t.location===s.actors[a].location;
  if(g.tactic==='pursuit')return awareness.trails.some(x=>x.targetId===g.targetId)&&!awareness.threats.size;
  // No remote pursuit based on hidden enemy coordinates.

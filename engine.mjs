@@ -5648,11 +5648,19 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // need before depletion. Keep the ready candidates read-only.
   if(s.embodiedAscension===true)awareness={...awareness,nativeOptions};
  }
+ // Combat training is not an occupation. Use ordinary decisions between
+ // encounters, including for non-cultivators with chosen professional work.
+ const professionalCommitment=s.economy?.masteryCurve===2&&a.agency.goals.some(g=>!g.done&&['work','apprentice','qualify'].includes(g.intent)&&s.targets[g.targetId]?.profession);
+ const peacefulTactics=tactical&&!strategic&&!held&&!apprehensions.length&&!a.wildlife&&s.embodiedAscension===true&&(steepEmbodiedLaw(s,q.actorId)||professionalCommitment)&&!awareness.threats.size&&!awareness.trails.length&&!activeRecovery(s,q.actorId)&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
+ const ordinaryDecision=!tactical||peacefulTactics;
+ // A serious chosen survival or duty commitment takes precedence over
+ // optional study when feasible; blocked goals still fall through.
+ const commitmentPriority=g=>peacefulTactics&&!g.source&&g.priority>=80&&['survival','duty'].includes(g.motive)?60:0;
  let best=null,bestScore=-Infinity;
  const consider=(candidate,bonus=0)=>{
   if(!eligible(candidate))return;
-  const planning=candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s;
-  const score=goalScore(planning,q.actorId,candidate.goal)+(tactical?tacticalAdjustment(planning,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(planning,q.actorId,candidate.goal,candidate.planned)+bonus;
+  const planning=candidate.creationState??(candidate.contextualTarget?{...s,targets:{...s.targets,[candidate.goal.targetId]:candidate.contextualTarget}}:s);
+  const score=goalScore(planning,q.actorId,candidate.goal)+commitmentPriority(candidate.goal)+(tactical&&!peacefulTactics?tacticalAdjustment(planning,q.actorId,candidate.goal,candidate.planned,awareness):0)+strategicAdjustment(planning,q.actorId,candidate.goal,candidate.planned)+bonus;
   if(score>bestScore){bestScore=score;best=candidate;}
  };
  let methods;
@@ -5661,8 +5669,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // unthreatened current-law practitioner may resume ordinary cultivation,
  // livelihood-linked learning and teaching between encounters. Do not
  // initiate peaceful study during recovery, pursuit or a live combat goal.
- const peacefulTactics=tactical&&!strategic&&!held&&!a.wildlife&&s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)&&!awareness.threats.size&&!awareness.trails.length&&!activeRecovery(s,q.actorId)&&!a.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
- const growth=(!tactical||peacefulTactics)&&!strategic?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods):{choices:[],targets:{}};
+ const growth=ordinaryDecision&&!strategic?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods):{choices:[],targets:{}};
  // A combat-trained Arcanist remains a practitioner between encounters.
  // Permit only peaceful Arcane preparation, not costly idle activation
  // or a general change to tactical/strategic scheduling for other paths.
@@ -5917,14 +5924,16 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
  }
- const goals=[...rankedGoals(s,q.actorId,awareness),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(!tactical&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ const goals=[...rankedGoals(s,q.actorId,awareness),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
   // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
   if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&score<=0)continue;
   if(!runicRoutineRelevant(s,goal))continue;
-  if(tactical&&!tacticalAllowed(growth.targets[goal.targetId]?{...s,targets:{...s.targets,[goal.targetId]:growth.targets[goal.targetId]}}:s,q.actorId,goal,awareness))continue;
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
-  const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget,destination=portableFieldAction(t)?a.location:targetLocation(s,t);
+  const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget;
+  if(!t)continue;
+  if(tactical&&!tacticalAllowed(invention?.state??(contextualTarget?{...s,targets:{...s.targets,[goal.targetId]:contextualTarget}}:s),q.actorId,goal,awareness))continue;
+  const destination=portableFieldAction(t)?a.location:targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.
   if(t.wildlifeInstinct&&destination!==a.location)continue;
   if(a.wildlife&&t.combat?.kind==='strike'&&(!a.wildlife.aggressive&&!a.agency.memory.some(m=>m.actorId===t.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))&&!wildlifeDefenceOpponents(s,q.actorId).includes(t.combat.opponent)||s.actors[t.combat.opponent].location!==a.location))continue;
@@ -5939,7 +5948,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    for(const targetId of routeToward(s,a,destination)){
     const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
     if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=destinationCost&&(!t.opportunity||leg.action.seconds+(t.political?.seconds??t.goods.seconds)<=t.opportunity.closesAt-s.time)){
-     const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;
+     const candidate={goal,planned:leg,traveling:true,q:step};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;
     }
    }
    continue;
@@ -5956,11 +5965,11 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // A duty or personal objective is not a request to use a particular
   // formula. If the ordinary route fails, consider a personally proven
   // alternative while preserving the same goal, context and permissions.
-  if(planned.reason&&!entry&&!remote&&!tactical&&!strategic&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget){
+  if(planned.reason&&!entry&&!remote&&ordinaryDecision&&!strategic&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget){
    const alternative=npcApplicationAlternative(s,q.actorId,goal.targetId,principal,applicationMethods());
    if(alternative){selected={...selected,inputs:alternative.inputs};planned=alternative.planned;}
   }
-  if(!tactical&&!strategic&&!remote&&!entry&&!invention&&!contextualTarget&&intent==='attempt'&&!selected.inputs){
+  if(ordinaryDecision&&!strategic&&!remote&&!entry&&!invention&&!contextualTarget&&intent==='attempt'&&!selected.inputs){
    const alternative=npcSpatialReturn(s,q,goal,principal,planned);
    if(alternative&&eligible(alternative))return alternative;
   }
@@ -5968,7 +5977,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    intent='request-care';selected={...selected,intent};planned=planAction(hypothetical,selected,principal);
   }
   if(planned.reason){
-   if(tactical&&!strategic&&!remote&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget)
+   if(!ordinaryDecision&&tactical&&!strategic&&!remote&&intent==='attempt'&&!selected.inputs&&!invention&&!contextualTarget)
     for(const candidate of npcCombatAlternatives(s,q,goal,principal,awareness))consider(candidate);
    continue;
   }
@@ -5980,10 +5989,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   }
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
   if(goal.source==='event'&&s.time+planned.action.seconds>goal.deadline)continue;
-  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
+  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
-   if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)&&(goal.source!=='event'||leg.action.seconds+planned.action.seconds+(a.agency.routine?.interval??0)<=goal.deadline-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(!tactical&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
+   if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)&&(goal.source!=='event'||leg.action.seconds+planned.action.seconds+(a.agency.routine?.interval??0)<=goal.deadline-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
   }
  }
  // Survival, local movement and learned counters use the same candidate
