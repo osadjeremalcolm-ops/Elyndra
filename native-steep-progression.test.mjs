@@ -1089,7 +1089,7 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
    'peer-spatial-evade':{location,progress:0,context:context(spatial,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
    'peer-spatial-recover':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:5,dc:8,effort:2}},
    'peer-spatial-stabilize':{location,progress:0,dimensional:{law:landmark.law,kind:'stabilize',seconds:5,dc:8,effort:2}},
-   'peer-arcane-recover':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:5,dc:8,effort:2}}},
+   'peer-arcane-recover':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:5,dc:8,effort:2}},
    'peer-arcane-compressed-refill':{location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',seconds:1,dc:8,effort:20}},
    'peer-spatial-compressed-refill':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:10,dc:8,effort:10}}}
  };
@@ -1099,6 +1099,9 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  Object.assign(s.dimensional[spatial],historicalDimensional(s,spatial,{attainment:5,anchors:[anchor],sru:0,strain:0,integrity:s.dimensionalLaws[landmark.law].integrity}));
  s.actors[mage].mana=arcaneView(s,mage).arcane.capacity;
  s.dimensional[spatial].sru=dimensionalView(s,spatial).dimensional.resonance.capacity;
+ // Both native specialists enter with their own ordinary mana budget.
+ // Spatial stabilization consumes this reserve; no in-fight refill is granted.
+ s.actors[spatial].mana=100;
  for(const [i,id] of [mage,spatial].entries()){
   growEmbodiedHealth(before,s,id);growEndurance(before,s,id);
   const h=s.actors[id].living.health;h.stamina=h.maxStamina;
