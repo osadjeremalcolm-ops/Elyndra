@@ -1,140 +1,21 @@
 name: Engine tests
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review]
-  workflow_dispatch:
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 jobs:
-  test:
-    outputs:
-      runtime_copy: ${{ steps.runtime_copy.outputs.requested }}
-    # A newer PR revision supersedes an obsolete routine run. Manual/push
-    # checks and the separate explicitly requested native milestone stay protected.
-    concurrency:
-      group: engine-routine-v2-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Syntax and focused engine tests
-        env:
-          EVENT: ${{ github.event_name }}
-          ACTION: ${{ github.event.action }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          node --input-type=module <<'NODE'
-          import {execFileSync} from 'node:child_process';
-          import {readFileSync,existsSync} from 'node:fs';
-          const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
-          const run=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'});
-          const tracked=git('ls-files','-z').split('\0').filter(Boolean);
-          const tests=tracked.filter(f=>!f.includes('/')&&f.endsWith('.test.mjs')).sort();
-          if(!tests.length)throw Error('No engine tests found');
-          const head=git('rev-parse','HEAD').trim();
-          console.log('Exact tested revision:',head);
-          const message=git('log','-1','--format=%B');
-          const directive=message.match(/^Focused-tests:[ \t]*(.+)$/m);
-          const requested=directive?directive[1].trim().split(/\s+/):[];
-          if(directive&&(!requested.length||requested.some(f=>!tests.includes(f))))throw Error('Invalid Focused-tests directive; name existing relevant tests');
-          const worldDirective=message.match(/^Focused-world:[ \t]*(.*)$/m);
-          const worldFile='starting-world.test.mjs',nativeLong='world-native-spatial-life.test.mjs';
-          const nativeRequested=message.includes('[native regression]')&&process.env.EVENT==='pull_request';
-          if(message.includes('[full regression]'))console.log('Obsolete full regression marker ignored: user requires focused testing only.');
-          if(worldDirective&&(!requested.includes(worldFile)||worldDirective[1].trim()!=='G03'))throw Error('Focused-world: G03 requires explicit starting-world.test.mjs coverage');
-          // Only explicit relevant tests plus small smoke coverage. Neither
-          // missing metadata, shared module fan-out, push/merge, nor manual
-          // dispatch can fall back to the entire repository.
-          let changed=[];
-          try{
-            let base=process.env.BEFORE;
-            if(!/^[a-f0-9]{40}$/.test(base??'')||process.env.EVENT!=='pull_request')base='HEAD^';
-            git('merge-base','--is-ancestor',base,head);
-            changed=git('diff','--name-only','-z',base,head).split('\0').filter(Boolean);
-          }catch{
-            try{changed=git('diff','--name-only','-z','HEAD^','HEAD').split('\0').filter(Boolean);}
-            catch{console.log('No comparison available; use explicitly selected tests and smoke only.');}
-          }
-          const smoke=['engine.test.mjs','gameplay.test.mjs','bridge.test.mjs','combat-engine.test.mjs'].filter(f=>tests.includes(f));
-          // Explicit selection is authoritative. On a merge/push or when a
-          // directive is missing, avoid importing the entire historical diff.
-          const changedTests=process.env.EVENT==='pull_request'&&directive?changed.filter(f=>tests.includes(f)&&f!==nativeLong):[];
-          const selected=[...new Set([...smoke,...requested,...changedTests])].filter(f=>f!==nativeLong).sort();
-          if(!selected.length||selected.length>=tests.length-1)throw Error('Choose a relevant focused package, not the entire suite');
-          if(requested.includes(nativeLong)&&!nativeRequested)throw Error('Use [native regression] for the individually requested protected native test file');
-          const syntax=[...new Set([...changed,...selected])].filter(f=>/\.(mjs|js|cjs)$/.test(f)&&existsSync(f));
-          for(const f of syntax)run('--check',f);
-          console.log('FOCUSED regression: '+selected.length+' / '+tests.length+' test files');
-          console.log(selected.join('\n'));
-          if(worldDirective){
-            const names=[...readFileSync(worldFile,'utf8').matchAll(/^test\('G03 ([^']+)'/gm)];
-            if(!names.length)throw Error('No G03 foundation journeys found');
-            const other=selected.filter(f=>f!==worldFile);
-            if(other.length)run('--test',...other);
-            run('--test','--test-name-pattern=^G03 ',worldFile);
-          }else run('--test',...selected);
-          NODE
-      - name: Check explicit working-copy request
-        id: runtime_copy
-        shell: bash
-        run: |
-          message="$(git log -1 --format=%B)"
-          if [[ "$message" == *'[runtime working copy]'* ]]; then
-            echo 'requested=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'requested=false' >> "$GITHUB_OUTPUT"
-          fi
-  native-milestone:
-    # A commit-message marker explicitly requests this existing long suite.
-    # No concurrency group: a later routine PR update must not cancel it.
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - name: Determine whether native milestone requested
-        id: milestone
-        shell: bash
-        run: |
-          if git log -1 --format=%B | grep -Fq '[native regression]'; then
-            echo 'requested=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'requested=false' >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/setup-node@v4
-        if: steps.milestone.outputs.requested == 'true'
-        with:
-          node-version: '22'
-      - name: Native world-scale regression at exact revision
-        if: steps.milestone.outputs.requested == 'true'
-        run: |
-          echo "Exact tested revision: $(git rev-parse HEAD)"
-          node --test world-native-spatial-life.test.mjs
-
   runtime-working-copy:
-    # Explicit delivery of executable source, not a campaign export, backup,
-    # release, or routine CI artifact. The selected checks must pass.
-    needs: [test, native-milestone]
-    if: github.event_name == 'pull_request' && needs.test.outputs.runtime_copy == 'true'
+    # Delivery-only branch; never merge. Existing qualified production source:
+    # focused 49648747574; native 49628147108. Exact merged main.
+    # Reuse ordinary source-only packaging without rerunning those suites.
+    if: github.event_name == 'pull_request' && github.head_ref == 'delivery/afe8713-runtime'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: afe87139efc7d181620522596259e42e0c1ed9d9
           persist-credentials: false
       - name: Assemble exact source-only working copy
         shell: bash
@@ -153,12 +34,13 @@ jobs:
           test -f gameplay.mjs
           test "${#sources[@]}" -gt 3
           revision="$(git rev-parse HEAD)"
+          test "$revision" = "afe87139efc7d181620522596259e42e0c1ed9d9"
           mkdir -p "$RUNNER_TEMP/elyndra-runtime"
           git archive --format=tar.gz --output="$RUNNER_TEMP/elyndra-runtime/elyndra-source-$revision.tar.gz" "$revision" -- "${sources[@]}"
           printf '%s\n' "$revision" > "$RUNNER_TEMP/elyndra-runtime/REVISION"
       - uses: actions/upload-artifact@v4
         with:
-          name: elyndra-runtime-${{ github.event.pull_request.head.sha }}
+          name: elyndra-runtime-afe87139efc7d181620522596259e42e0c1ed9d9
           path: ${{ runner.temp }}/elyndra-runtime/
           if-no-files-found: error
           retention-days: 7
