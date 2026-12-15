@@ -149,6 +149,14 @@ export function prepareRunic(s,q,t){
    result.action.seconds=Math.min(result.action.seconds,Math.max(minimum,Math.ceil(p.seconds/2)));
   }
  }
+ // The physical core's throughput bounds every actual recharge, including
+ // gifted conductors, unified workshops and independently operated bodies.
+ // A large authored amount cannot be transferred instantaneously. Neither
+ // the mana debit nor the core's stored capacity is increased by this rule.
+ if(k==='charge-core'&&l.masteryGrowth){
+  const site=s.runicSites?.[p.subject],design=s.runicPatterns?.[site?.pattern],core=l.cores[design?.core];
+  if(core)result.action.seconds=Math.max(result.action.seconds,Math.ceil(p.amount/core.throughput));
+ }
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
  if(environment)result.trainingEnvironment=environment;
  if(['study-glyph','practice-pattern'].includes(k))result.action.cost=runicPracticeCost(s,a,l,k,result.action.cost);

@@ -1451,6 +1451,22 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const plain=prepareNetworkCharge(s,q,target),gifted=prepareNetworkCharge(x,q,target);
   assert.equal(plain.reason,undefined);assert.equal(gifted.reason,undefined);assert.equal(gifted.action.cost,plain.action.cost);
   assert.ok(gifted.action.seconds<plain.action.seconds);
+  // Compare large compressed recharges against the very same core.
+  // Resolve a genuine paid transaction on a separate controlled specimen.
+  const z=structuredClone(x),core=z.runicLaws[rl].cores[z.runicPatterns[design].core],amount=3*core.throughput+1;
+  const fast={...target,runic:{...target.runic,seconds:1,amount,dc:1}};
+  const ordinary=prepareRunic(s,q,fast),enhanced=prepareRunic(z,q,fast);
+  for(const p of [ordinary,enhanced]){assert.equal(p.reason,undefined);assert.equal(p.action.seconds,4);assert.equal(p.action.cost,amount);}
+  z.targets['faith-large-recharge']=fast;
+  delete z.actors[artisan].agency;z.actors[artisan].controller='test-runic';
+  validate(z);
+  const req={requestId:'faith-large-recharge',campaignId:z.campaignId,expectedRevision:z.revision,rulesVersion:z.rulesVersion,actorId:artisan,intent:'cultivate-runic',targetId:'faith-large-recharge'};
+  const funded=resolve(z,req,'test-runic');
+  assert.equal(funded.result.status,'committed',JSON.stringify(funded.result));assert.equal(funded.result.success,true);
+  assert.equal(funded.state.time-z.time,4);assert.equal(z.actors[artisan].mana-funded.state.actors[artisan].mana,amount);
+  assert.equal(funded.state.runicArtifacts[rune].charge-z.runicArtifacts[rune].charge,amount);
+  assert.equal(funded.state.runicArtifacts[rune].integrity,z.runicArtifacts[rune].integrity);
+  assert.deepEqual(resolve(funded.state,req,'test-runic').result,funded.result);validate(funded.state);
   const v=x.runicArtifacts[rune],beforeCharge=v.charge,integrity=v.integrity,mana=x.actors[artisan].mana,order=x.runic[artisan].order;
   x.actors[artisan].mana-=gifted.action.cost;x.time+=gifted.action.seconds;applyNetworkCharge(x,q,gifted,true);
   assert.equal(v.charge-beforeCharge,target.runic.amount);assert.equal(v.integrity,integrity);assert.equal(x.actors[artisan].mana,mana-gifted.action.cost);assert.equal(x.runic[artisan].order,order);validate(x);
