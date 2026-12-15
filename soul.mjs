@@ -128,9 +128,8 @@ export function validateSoul(s){if(s.soulLaws!==undefined&&!rec(s.soulLaws)||s.s
 function draw(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [k,p] of Object.entries(profiles)){if(n<p[2])return k;n-=p[2];}throw Error('invalid soul potential');}
 // Personal foundation through Soul Refinement. More unusual expressions
 // and upper-stage manifestations can retain their explicit native records.
-export function historicalSoul(s,a,choice){
- const m=s.souls[a],l=lawFor(s,a),n=choice.stage;
- if(!only(choice,['stage','su','essence','coherence','integrity','consciousness'])||!int(n,1,Math.min(8,soulLimit(l))))throw Error('invalid historical Soul foundation');
+export function soulFoundationStructures(l,n){
+ if(!int(n,1,Math.min(8,soulLimit(l))))throw Error('invalid Soul foundation stage');
  const open=['seed-1'];
  for(let i=1;i<n;i++){
   const {group,required}=foundationRequirement(l,i);
@@ -139,7 +138,12 @@ export function historicalSoul(s,a,choice){
  // Close prerequisite links, rather than leaving isolated soul structures.
  const seen=new Set(),ordered=[],add=k=>{if(seen.has(k))return;for(const dep of anatomy[k].requires)add(dep);seen.add(k);ordered.push(k);};
  for(const k of open)add(k);
- const state={...m,proofs:stages.slice(0,n),open:ordered,perception:n>=2?l.perception:0,resonance:n>=4?l.resonance:0,refinement:n>=8?l.refinement:0,su:choice.su??0,essence:choice.essence??0,integrity:choice.integrity??100,consciousness:choice.consciousness??100};
+ return ordered;
+}
+export function historicalSoul(s,a,choice){
+ const m=s.souls[a],l=lawFor(s,a),n=choice.stage;
+ if(!only(choice,['stage','su','essence','coherence','integrity','consciousness'])||!int(n,1,Math.min(8,soulLimit(l))))throw Error('invalid historical Soul foundation');
+ const state={...m,proofs:stages.slice(0,n),open:soulFoundationStructures(l,n),perception:n>=2?l.perception:0,resonance:n>=4?l.resonance:0,refinement:n>=8?l.refinement:0,su:choice.su??0,essence:choice.essence??0,integrity:choice.integrity??100,consciousness:choice.consciousness??100};
  state.authority=apexAuthority(l,state);state.coherence=choice.coherence??maxCoherence(s,a,l,state);
  return state;
 }

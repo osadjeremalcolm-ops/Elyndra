@@ -1673,6 +1673,30 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  execute(sacred,'faith-petition','cultivate-mysticism');assert.equal(s.mysticismRequests[sacred].status,'pending');
  assert.equal(prepareMysticism(s,{actorId:sacred},s.targets['faith-manifest']).reason,'mysticism-capability');
  execute(patron,'faith-answer','cultivate-mysticism');assert.equal(s.mysticismRequests[sacred].status,'approved');
+ {
+  const depleted=structuredClone(s),manifest=depleted.targets['faith-manifest'];
+  depleted.mysticism[sacred].charge=0;
+  const rite=native('mysticism',ml,'prepare-rite',{site,amount:4}),threats=new Map([[god,{kind:'magical'}]]);
+  const d=recoveryDefinition(depleted,sacred,rite),blocked=prepareMysticism(depleted,{actorId:sacred},manifest);
+  assert.equal(blocked.reason,'mysticism-charge');
+  assert.equal(observedProtectivePreparation(depleted,sacred,manifest,threats),'cultivate-mysticism');
+  assert.ok(recoveryAddressesFailure(depleted,sacred,d,threats,{target:manifest,reason:blocked.reason}));
+  const noConsent=structuredClone(depleted);noConsent.mysticismRequests[sacred].status='pending';
+  assert.equal(observedProtectivePreparation(noConsent,sacred,manifest,threats),null);
+  assert.equal(observedProtectivePreparation(depleted,sacred,manifest,new Map([[god,{kind:'kinetic'}]])),null);
+  const p=prepareMysticism(depleted,{actorId:sacred},rite);assert.equal(p.reason,undefined);assert.ok(p.gain>0);
+  depleted.targets['faith-defensive-rite']=rite;
+  delete depleted.actors[sacred].agency;depleted.actors[sacred].controller='test-sacred';
+  validate(depleted);
+  const q={requestId:'faith-defensive-rite',campaignId:depleted.campaignId,expectedRevision:depleted.revision,rulesVersion:depleted.rulesVersion,actorId:sacred,intent:'cultivate-mysticism',targetId:'faith-defensive-rite'};
+  const out=resolve(depleted,q,'test-sacred');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.state.mysticism[sacred].charge,p.gain);assert.equal(out.state.time-depleted.time,p.action.seconds);
+  assert.equal(depleted.actors[sacred].mana-out.state.actors[sacred].mana,p.action.cost);
+  assert.deepEqual(out.state.mysticismRequests,depleted.mysticismRequests);
+  assert.deepEqual(out.state.divinities,depleted.divinities);
+  assert.deepEqual(resolve(out.state,q,'test-sacred').result,out.result);validate(out.state);
+ }
  execute(sacred,'faith-manifest','cultivate-mysticism');
  const cast=s.targets['faith-sacred-cast'],mp=prepareMysticism(s,{actorId:sacred},cast);
  assert.equal(mp.reason,undefined);metrics.mysticism={...metric(sacred,cast,{mysticism:mp}),charge:mp.charge};
@@ -1726,11 +1750,23 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.equal(s.runicArtifacts[rune].charge,core.charge-rp.charge);
  assert.equal(s.runicArtifacts[rune].integrity,core.integrity-rp.wear);
  assert.equal(s.runic[artisan].order,9);
- // The next round is autonomous: no prescribed attack, target or success.
- for(const id of [god,artisan,sacred,cv]){
+ // Several autonomous rounds exercise the remaining native reserves,
+ // independently chosen defence, exhausted permissions and real outcomes.
+ // These existing local recovery actions do not grant an extra pact,
+ // manifestation, domain, artifact or source of divine essence.
+ const maintenance={
+  'faith-local-rite':native('mysticism',ml,'prepare-rite',{site,amount:4}),
+  'faith-local-resonance':native('covenant',cl,'resonate',{amount:4}),
+  'faith-local-regulation':native('covenant',cl,'regulate',{amount:4})
+ };
+ const registered=resolve(s,{requestId:'faith-maintenance-targets',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:maintenance}},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const combatStart=s.time,permissionBefore=structuredClone(s.covenantPacts[pact].state),spiritBefore=structuredClone(s.covenant[spirit]);
+ const independentStart=receipts.length;
+ for(const id of Array.from({length:6},()=>[god,artisan,sacred,cv]).flat()){
   if(!s.actors[id].living.health.hp)continue;
   s.actors[id].agency.goals=[];
-  const q={requestId:'faith-collective-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+  const q={requestId:'faith-collective-'+receipts.length+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
   const before=structuredClone(s),out=resolve(s,q,'world');
   if(out.result.status==='rejected'){
    // Spending a pact or exhausting an independent actor's options can
@@ -1747,7 +1783,9 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   s=out.state;
  }
  assert.deepEqual(s.divinities,old.divinities);
- ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,receipts}));
+ assert.deepEqual(s.covenant[spirit],spiritBefore);
+ assert.equal(s.covenantPacts[pact].state.channeled,permissionBefore.channeled);
+ ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,elapsed:s.time-combatStart,independentActions:receipts.slice(independentStart).filter(r=>r.kind!=='idle').length,receipts}));
 });
 
 test('steep sacred and Firmament study distinguish every attained aptitude grade and preserve paid Supreme learning',ctx=>{

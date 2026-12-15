@@ -105,23 +105,8 @@ function defensiveRecovery(s,a,d,threats){
  // cast is available. Recognise only the actor's actual attained and
  // locally known route to a defensive expression. An approved petition
  // is still finite and every preparation must pass the native planner.
- const local=t=>validLocal(s,a,t);
- if(d.system==='mysticism'&&d.resource==='sacred-charge'&&['magical','spiritual'].some(k=>channels.has(k))){
-  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],req=s.mysticismRequests?.[a],site=s.mysticismSites?.[req?.site];
-  if(l?.liturgyRequirements&&m.vessel&&req?.status==='approved'&&req.until>s.time&&site?.location===actor.location&&site.law===m.law&&actor.knowledge.includes(site.fact)&&Object.values(s.targets).some(t=>{
-   const p=t.mysticism;
-   return local(t)&&p?.law===m.law&&p.site===req.site&&req.until>=s.time+p.seconds&&
-    (p.kind==='manifest'&&m.proofs.length>=6&&req.purpose==='manifestation'||p.kind==='sanctify'&&m.proofs.length>=8&&req.purpose==='sanctification'&&m.manifestation?.site===p.site&&m.manifestation.remaining>0&&m.manifestation.until>=s.time+p.seconds);
-  }))return true;
- }
- if(d.system==='godhood'&&d.resource==='DEU'&&['magical','spiritual'].some(k=>channels.has(k))){
-  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law],domain=s.divineDomains?.[m?.domain];
-  if(l?.alignmentRequirements&&m.proofs.length>=7&&m.anchor?.domain===m.domain&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&Object.values(s.targets).some(t=>{
-   const p=t.godhood;
-   return local(t)&&p?.law===m.law&&p.subject===m.domain&&
-    (p.kind==='manifest-authority'&&!(m.manifestation?.remaining>0&&m.manifestation.until>s.time)||p.kind==='fortify-manifestation'&&m.manifestation?.remaining>0&&m.manifestation.until>=s.time+p.seconds&&!m.manifestation.guard);
-  }))return true;
- }
+ if(d.system==='mysticism'&&d.resource==='sacred-charge'||d.system==='godhood'&&d.resource==='DEU')
+  return Object.values(s.targets).some(t=>observedProtectivePreparation(s,a,t,threats)===d.intent);
  return false;
 }
 export function observedCombatApplication(s,a,t,threats){
@@ -143,6 +128,24 @@ export function observedProtectivePreparation(s,a,t,threats){
  if(t.soul?.kind==='raise-soul-ward'&&t.soul.law===soul?.law&&[...channels].some(kind=>soulWardChannel(s,a,kind)))return 'cultivate-soul';
  if(t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===space?.law&&space.proofs.includes('boundary')&&['kinetic','magical'].some(k=>channels.has(k)))return 'cultivate-dimensional';
  if(t.transmutation?.kind==='activate-adaptation'&&t.transmutation.law===gen?.law&&gen.proofs.includes('adaptation')&&channels.has(t.transmutation.subject))return 'cultivate-transmutation';
+ if(!['magical','spiritual'].some(k=>channels.has(k)))return null;
+ const actor=s.actors[a],sacred=s.mysticism?.[a],req=s.mysticismRequests?.[a],ms=t.mysticism;
+ if(ms&&sacred?.vessel&&s.mysticismLaws?.[sacred.law]?.liturgyRequirements&&ms.law===sacred.law&&req?.status==='approved'&&req.site===ms.site&&req.until>=s.time+ms.seconds){
+  const site=s.mysticismSites?.[ms.site];
+  if(site?.location===actor.location&&site.law===sacred.law&&actor.knowledge.includes(site.fact)&&
+   (ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||
+    ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification'&&sacred.manifestation?.site===ms.site&&sacred.manifestation.remaining>0&&sacred.manifestation.until>=s.time+ms.seconds))
+   return 'cultivate-mysticism';
+ }
+ // Preserve the existing divine anchor protection only. This is not a new
+ // personal Manifestation path, renewed delegation or authority grant.
+ const divine=s.divineFirmaments?.[a],gd=t.godhood;
+ if(gd&&divine?.proofs.length>=7&&s.divineFirmamentLaws?.[divine.law]?.alignmentRequirements&&gd.law===divine.law&&gd.subject===divine.domain&&divine.anchor?.domain===divine.domain){
+  const domain=s.divineDomains?.[divine.domain],v=divine.manifestation;
+  if(domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&
+   (gd.kind==='manifest-authority'&&!(v?.remaining>0&&v.until>s.time)||gd.kind==='fortify-manifestation'&&v?.remaining>0&&v.until>=s.time+gd.seconds&&!v.guard))
+   return 'cultivate-godhood';
+ }
  return null;
 }
 // Share the precise blocked-action check with tactical recovery scoring.

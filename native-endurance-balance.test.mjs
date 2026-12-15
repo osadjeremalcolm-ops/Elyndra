@@ -194,7 +194,10 @@ test('generated personal historical curricula respect actual preparation and pot
   assert.ok(low.at(-1).hours>high.at(-1).hours,system);
   for(const profile of ['F','E','D','C','B','A','S','SS']){
    const entries=conventionalGuildCurriculum(s,system,profile);
-   for(let i=1;i<entries.length;i++)assert.ok(entries[i].hours>=entries[i-1].hours);
+   for(let i=1;i<entries.length;i++){
+    assert.ok(entries[i].hours>=entries[i-1].hours);
+    if(system==='soul')assert.ok(entries[i].hours>entries[i-1].hours,'actual new structure or transformation consumes work');
+   }
    for(const budget of [0,1,30,300,3000]){
     const history=historicalGuildCurriculum(s,system,profile,budget,maximum);
     const attainable=entries.filter(x=>x.hours<=budget).at(-1);

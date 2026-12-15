@@ -6,7 +6,8 @@ import {mortalBody,racialProfile,YEAR} from './species.mjs';
 import {meridians,meridianRefinementBenchmark,realms} from './martial-mc01.mjs';
 import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
-import {soulPreparationLearning,soulStudyThroughput} from './soul.mjs';
+import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
+import {nativePreparationSeconds} from './native-development.mjs';
 import {patternPracticeRequired,runicPreparationLearning} from './runic-refinement.mjs';
 import {dimensionalPreparationLearning,dimensionalStudyThroughput} from './dimensional.mjs';
 import {genesisPreparationLearning,genesisStudyThroughput} from './transmutation.mjs';
@@ -402,8 +403,21 @@ export function conventionalGuildCurriculum(s,system,profile){
    spells.push(id);entries.push({hours,native:{circle:i+1,learnedSpells:[...spells]}});
   }
  }else if(system==='soul'){
-  const l=s.soulLaws[law];
+  const l=s.soulLaws[law],lessons=new Map();
+  // Count real formation work and transformations in addition to study.
+  // Use the quickest existing ordinary native target for each operation
+  // as a conservative successful-work estimate, not a live age gate.
+  for(const t of Object.values(s.targets??{})){
+   const p=t.soul;if(p?.law!==law||t.secret||t.opportunity)continue;
+   const key=p.kind==='open-structure'?p.subject:p.kind,seconds=nativePreparationSeconds('soul',l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
   for(let stage=1;stage<=8;stage++){
+   for(const structure of soulFoundationStructures(l,stage)){
+    if(structure==='seed-1'||learned.has(structure))continue;
+    hours+=(lessons.get(structure)??120)/3600;learned.add(structure);
+   }
+   hours+=(lessons.get(soulTransformationKinds[stage-1])??3)/3600;
    const subject={2:'perception',4:'resonance',8:'refinement'}[stage];
    if(subject){
     const m={proofs:Array(stage-1).fill('attained')};
