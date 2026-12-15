@@ -1083,6 +1083,8 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   dimensionalEnroll:{[spatial]:{law:landmark.law,talent:{group:'dimensional',disciplines:['dimensional'],profile:'B'}}},
   targets:{'peer-arcane-cast':cast,'peer-spatial-fold':fold,
    'peer-spatial-counter':{...fold,combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}},
+   'peer-arcane-committed':{...cast,combat:{...cast.combat,tempo:'committed'}},
+   'peer-arcane-breath':{location,progress:0,context:context(mage,5),combat:{kind:'recover',repeatable:true}},
    'peer-arcane-evade':{location,progress:0,context:context(mage,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
    'peer-spatial-evade':{location,progress:0,context:context(spatial,3,1),combat:{kind:'guard',mode:'evade',repeatable:true}},
    'peer-spatial-recover':{location,progress:0,dimensional:{law:landmark.law,kind:'recover',seconds:5,dc:8,effort:2}},
@@ -1170,6 +1172,31 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  assert.ok(paid.some(x=>x.targetId==='peer-spatial-recover'&&x.sru>0));
  assert.ok(paid.some(x=>x.targetId==='peer-arcane-recover'&&x.mana>0));
  ctx.diagnostic(JSON.stringify({encounter:'Repeated funded spatial counters and real native reserve recovery',elapsed:sustained.time-s.time,paid}));
+ // A real committed release leaves an exertion interval. Compare the
+ // registered, feasible native circulation to a breath that only waits
+ // out that same deadline; neither preview changes any resource.
+ sustained=structuredClone(s);
+ for(const id of [mage,spatial])sustained.actors[id].agency.combatTactics=false;
+ sustained.actors[mage].mana=plans[0][3].arcaneUse.cost+30;
+ execute(spatial,'peer-spatial-fold');
+ execute(mage,'peer-arcane-committed');
+ const opening=sustained.actors[mage].combatRecovery;
+ assert.equal(opening?.cause,'exertion');assert.equal(opening.until-sustained.time,5);
+ sustained.actors[mage].agency.goals=[];sustained.actors[mage].agency.combatTactics=true;
+ const observed=combatAwareness(sustained,mage);
+ assert.ok(observed.threats.has(spatial));
+ const recoveryTarget=sustained.targets['peer-arcane-recover'],recovery=prepareArcane(sustained,{actorId:mage},recoveryTarget);
+ const breathTarget=sustained.targets['peer-arcane-breath'],breath=prepareCombat(sustained,{actorId:mage,intent:'attempt'},breathTarget,5);
+ assert.equal(recovery.reason,undefined);assert.equal(breath.reason,undefined);
+ assert.ok(recovery.gain>0);
+ const regainScore=tacticalAdjustment(sustained,mage,{targetId:'peer-arcane-recover',intent:'cultivate-arcane'},{arcane:recovery,action:recovery.action},observed);
+ const breathScore=tacticalAdjustment(sustained,mage,{targetId:'peer-arcane-breath',intent:'attempt'},{combat:breath,action:{seconds:5,cost:0}},observed);
+ if(sustained.actors[mage].living.health.hp>0.75*sustained.actors[mage].living.health.maxHp)assert.ok(regainScore>breathScore);
+ const beforeRefill=sustained,q={requestId:'independent-opening-refill',campaignId:sustained.campaignId,expectedRevision:sustained.revision,rulesVersion:sustained.rulesVersion,actorId:mage,intent:'npc-turn',targetId:mage},refill=resolve(sustained,q,'world');
+ assert.equal(refill.result.status,'committed',JSON.stringify(refill.result));validate(refill.state);
+ assert.deepEqual(resolve(refill.state,q,'world').result,refill.result);
+ ctx.diagnostic(JSON.stringify({encounter:'Actual independent exertion interval',action:refill.result.npcAction,regainScore,breathScore,elapsed:refill.state.time-beforeRefill.time,manaDelta:refill.state.actors[mage].mana-beforeRefill.actors[mage].mana}));
+
  s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  const start=s.time,contacts=[];
  for(let i=0;i<40;i++){
