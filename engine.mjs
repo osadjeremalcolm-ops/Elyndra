@@ -60,7 +60,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,fundingCeiling,isCombatFundingFailure} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,fundingCeiling,isCombatFundingFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -5713,7 +5713,17 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // Only witnessed ineffective contact changes that readiness test; a
   // feasible guard/weak attack remains selectable in the final ranking.
   const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason));
-  if(!ready&&unfunded.length)awareness={...awareness,recoveryApplications:unfunded};
+  if(!ready&&unfunded.length){
+   let prerequisites=[];
+   if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){
+    const candidates=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,q.actorId)).map(([id,x])=>[id,x.target])];
+    prerequisites=blockedRecoveryPrerequisites(s,q.actorId,awareness.threats,unfunded,candidates,(id,t,intent)=>{
+     const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+     return planAction(planning,{actorId:q.actorId,targetId:id,intent},principal);
+    });
+   }
+   awareness={...awareness,recoveryApplications:[...unfunded,...prerequisites]};
+  }
   // A personally owned direct application is also evidence of a resource
   // need before depletion. Keep the ready candidates read-only.
   if(s.embodiedAscension===true)awareness={...awareness,nativeOptions};

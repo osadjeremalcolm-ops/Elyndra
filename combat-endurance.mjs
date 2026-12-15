@@ -132,8 +132,38 @@ export function observedCombatApplication(s,a,t,threats){
 // Share the precise blocked-action check with tactical recovery scoring.
 // A mismatched artifact, unknown application or nonfunding failure cannot
 // motivate spending resources merely because the actor is fighting.
-export function recoveryAddressesFailure(s,a,d,threats,{target,reason}){
- return !!d&&(recoveryFailures[reason]??[]).includes(d.resource)&&observedCombatApplication(s,a,target,threats)&&(d.system!=='runic'||target.runicUse?.site===d.site);
+export function recoveryAddressesFailure(s,a,d,threats,{target,reason,recoveryTarget,applicationReason}){
+ if(!d||!(recoveryFailures[reason]??[]).includes(d.resource)||!observedCombatApplication(s,a,target,threats))return false;
+ if(recoveryTarget){
+  // A prerequisite is evidence of a blocked, locally legal recovery route,
+  // not permission to use an unrelated reserve or an unknown application.
+  const needed=recoveryDefinition(s,a,recoveryTarget);
+  return !!needed&&needed.resource!==d.resource&&reason!=='runic-capability'&&d.system!=='runic'&&
+   recoveryAddressesFailure(s,a,needed,threats,{target,reason:applicationReason});
+ }
+ return d.system!=='runic'||target.runicUse?.site===d.site;
+}
+// Consider a single prerequisite of an actually unfunded combat method.
+// The original native planner supplies the failed resource; preparation
+// is read-only and a funded direct recovery takes precedence over a chain.
+// Re-evaluate after every committed action instead of promising a sequence.
+export function blockedRecoveryPrerequisites(s,a,threats,applications,candidates,prepare){
+ const routes=candidates.flatMap(([id,t])=>{const d=recoveryDefinition(s,a,t);return d?[{id,t,d}]:[];}),plans=new Map(),result=[];
+ for(const app of applications){
+  const matching=routes.filter(x=>recoveryAddressesFailure(s,a,x.d,threats,app));
+  if(!matching.length)continue;
+  const attempted=matching.map(x=>{
+   if(!plans.has(x.id))plans.set(x.id,prepare(x.id,x.t,x.d.intent));
+   return {...x,reason:plans.get(x.id).reason};
+  });
+  if(attempted.some(x=>!x.reason))continue;
+  for(const x of attempted){
+   if(x.reason==='runic-capability'||!isCombatFundingFailure(x.reason))continue;
+   const entry={target:app.target,reason:x.reason,recoveryTarget:x.t,applicationReason:app.reason};
+   if(routes.some(y=>recoveryAddressesFailure(s,a,y.d,threats,entry)))result.push(entry);
+  }
+ }
+ return result;
 }
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an

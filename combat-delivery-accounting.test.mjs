@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
-import {fundingCeiling,ownedCostPressure,recoveryUrgency} from './combat-endurance.mjs';
+import {fundingCeiling,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {scaleNativeBonus} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
@@ -110,4 +110,37 @@ test('current native condition recovery is valued by the actual prepared improve
  assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:1}}),4);
  assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:25}}),90);
  s.embodiedAscension=false;assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:1}}),90);
+});
+
+
+test('native combat recovery follows a real prerequisite only when no direct recovery is funded',()=>{
+ const s={actors:{a:{location:'yard',mana:0,knowledge:[],living:{health:{hp:100,maxHp:100}}}},arcane:{a:{law:'a'}},dimensional:{a:{law:'d'}},transmutation:{a:{law:'g'}},martial:{a:{law:'m',awake:true}},covenant:{a:{law:'c'}},runic:{a:{law:'r'}},runicArtifacts:{own:{owner:'a'},foreign:{owner:'b'}},runicSites:{own:{pattern:'p'},foreign:{pattern:'p'}},runicPatterns:{p:{law:'r'}},targets:{}};
+ const recovery=(system,law,kind,extra={})=>({location:'yard',[system]:{law,kind,seconds:5,...extra}});
+ const arc=recovery('arcane','a','circulate'),space=recovery('dimensional','d','recover'),genesis=recovery('transmutation','g','generate-charge'),food=recovery('transmutation','g','nourish'),vital=recovery('martial','m','circulate'),convert=recovery('transmutation','g','convert-vital'),pact=recovery('covenant','c','resonate'),rune=recovery('runic','r','charge-core',{subject:'own'});
+ const attack=extra=>({location:'yard',context:{actorId:'a',cost:0,requiresKnowledge:[]},combat:{kind:'strike',opponent:'b',repeatable:true},...extra});
+ const threats=new Map([['b',{kind:'magical'}]]);
+ for(const [target,applicationReason,blocked,reason,prerequisite] of [
+  [attack({dimensionalUse:{anchor:'here'}}),'spatial-resonance',space,'resource',arc],
+  [attack({transmutationUse:{application:'metamorphic'}}),'genesis-charge',genesis,'metabolic-reserve',food],
+  [attack({transmutationUse:{application:'metamorphic'}}),'genesis-charge',convert,'vital-force',vital],
+  [attack({covenantUse:{pact:'p'}}),'covenant-resonance',pact,'resource',arc],
+  [attack({runicUse:{site:'own'}}),'runic-capability',rune,'resource',arc]
+ ]){
+  const app={target,reason:applicationReason},d=recoveryDefinition(s,'a',prerequisite);
+  const candidates=[['blocked',blocked],['prerequisite',prerequisite]],before=structuredClone(s),calls=[];
+  const entries=blockedRecoveryPrerequisites(s,'a',threats,[app],candidates,(id,t,intent)=>{calls.push([id,intent]);return {reason};});
+  assert.equal(entries.length,1);assert.equal(calls.length,1);assert.equal(calls[0][0],'blocked');
+  assert.equal(recoveryAddressesFailure(s,'a',d,threats,entries[0]),true);
+  assert.equal(relevantRecovery(s,'a',d,threats,entries),true);
+  assert.equal(recoveryAddressesFailure(s,'a',d,new Map(),entries[0]),false);
+  assert.equal(recoveryAddressesFailure(s,'a',d,threats,{...entries[0],target:{...target,secret:'hidden'}}),false);
+  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],candidates,()=>({action:{seconds:5,cost:0}})),[]);
+  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],candidates,()=>({reason:'capability'})),[]);
+  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],candidates.map(([id,t])=>[id,id==='blocked'?{...t,location:'elsewhere'}:t]),()=>({reason})),[]);
+  assert.deepEqual(s,before);
+ }
+ const app={target:attack({runicUse:{site:'foreign'}}),reason:'runic-capability'};
+ assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],[['own',rune],['arc',arc]],()=>({reason:'resource'})),[]);
+ const spatial={target:attack({dimensionalUse:{anchor:'here'}}),reason:'spatial-resonance'};
+ assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[spatial],[['blocked',space],['arc',arc],['ready',{...space,dimensional:{...space.dimensional,seconds:10}}]],id=>id==='ready'?{action:{cost:1,seconds:10}}:{reason:'resource'}),[]);
 });
