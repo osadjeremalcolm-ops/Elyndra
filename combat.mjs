@@ -457,7 +457,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(q.intent!=='attempt'||t.context.actorId!==a||!live(s,a)||s.actors[a].location!==t.location||s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>c.requires?.includes(k))))return bad;
  // Functional native wounds can disable a specific delivery apparatus;
  // ordinary structural wear still scales output rather than forbidding it.
- if(combatNativeFunctionBlocked(s,a,t))return {reason:'combat-native-function-blocked'};
+ if(combatNativeFunctionBlocked(s,a,t,plans))return {reason:'combat-native-function-blocked'};
  if(c.kind==='control'){
   if(activeRecovery(s,a)&&!['escape','release','surrender'].includes(c.mode))return {reason:'combat-recovering'};
   return prepareControl(s,q,t,seconds);

@@ -2076,3 +2076,60 @@ test('matching personal spiritual and divine delivery can oppose its own percept
  for(const mode of ['blessing','legate','mandate','sovereign','sanctum','concord','theophany'])assert.equal(matchedNativeTracking({mysticismUse:{mode}},'mysticism','spiritual'),false);
  for(const mode of ['delegated','kingdom'])assert.equal(matchedNativeTracking({godhoodUse:{mode,source:'b'}},'godhood','magical'),false);
 });
+
+import {combatNativeFunctionBlocked,nativeWound,restoreNativeWound} from './native-trauma.mjs';
+import {nativeStructuralResistance} from './native-durability.mjs';
+test('formed Covenant, Sacred and Firmament architectures sustain actual typed structural injury, not reserve or permission loss',()=>{
+ for(const [system,owner,registry,heritage,site,tag,formation,target,channel] of [
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'covenant-nexus','covenant-conduction',{open:['core'],strain:0,cru:100},{covenantUse:{mode:'projection'}},'spiritual'],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'sacred-vessel','sacred-conduction',{vessel:{},patron:'patron',charge:100},{mysticismUse:{mode:'manifestation'}},'magical'],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'divine-firmament','firmament-conduction',{open:['spark'],deu:1000},{godhoodUse:{mode:'manifestation'}},'spiritual']
+ ]){
+  const s=deliveryFixture(owner,registry,heritage),a='a',m=s[owner][a],l=s[registry].l,h=s.actors[a].living.health;
+  s.embodiedAscension=true;Object.assign(m,formation,{proofs:Array(6).fill('proof')});l.maxStrain=100;h.injuries=[];
+  const pristine=structuredClone(m),intrinsic=nativeStructuralResistance(s,a,system,channel),profile=refinedNative(s,a,target,system,{});
+  assert.ok(intrinsic>0,system);assert.equal(intrinsic,intrinsicDurability(s,a)[channel]);
+  const reserve=system==='covenant'?'cru':system==='mysticism'?'charge':'deu';
+  h.injuries.push({id:'unrelated',site:'arm',blocks:[tag]});
+  assert.equal(combatNativeFunctionBlocked(s,a,target),false);
+  assert.equal(architectureCondition(s,a,system),100);
+  h.injuries.push({id:'native',site,blocks:[tag]});
+  const impact={onSuccess:{damage:20,damageKind:channel,injury:{site}}};
+  assert.equal(applyArchitectureTrauma(s,a,{},impact,true,{injuryId:'native',hpDelta:-20}),null);
+  const trauma=applyArchitectureTrauma(s,a,{combatImpact:true},impact,true,{injuryId:'native',hpDelta:-20});
+  assert.deepEqual(trauma,{system,injuryId:'native',...(system==='covenant'?{strainDelta:5}:{})});
+  assert.equal(m[reserve],pristine[reserve]);assert.deepEqual(m.proofs,pristine.proofs);
+  assert.equal(architectureCondition(s,a,system),80);
+  assert.ok(nativeStructuralResistance(s,a,system,channel)<intrinsic);
+  assert.equal(refinedNative(s,a,target,system,{}).condition,80);
+  assert.ok(scaleNativeBonus(100n,refinedNative(s,a,target,system,{}))<scaleNativeBonus(100n,profile));
+  assert.equal(combatNativeFunctionBlocked(s,a,target),true);
+  assert.equal(nativeWound(s,a,system,'native'),true);
+  assert.equal(restoreNativeWound(s,a,system,'native'),true);
+  assert.equal(combatNativeFunctionBlocked(s,a,target),false);assert.equal(architectureCondition(s,a,system),100);
+  assert.equal(m[reserve],pristine[reserve]);assert.equal(h.injuries.length,1);
+  // Remove the living formation: a merely registered capability cannot
+  // be wounded as if it had completed its native anatomy.
+  if(system==='covenant'||system==='godhood')m.open=[];else delete m.vessel;
+  h.injuries.push({id:'unformed',site,blocks:[tag]});
+  assert.equal(nativeWound(s,a,system,'unformed'),false);
+  assert.equal(combatNativeFunctionBlocked(s,a,target),false);
+ }
+});
+test('delegated sacred and divine conductance follows the actual source, not the recipient',()=>{
+ for(const [system,owner,registry,heritage,site,tag,formation,target] of [
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'sacred-vessel','sacred-conduction',{vessel:{},patron:'patron'},{mysticismUse:{mode:'sanctum'}}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'divine-firmament','firmament-conduction',{open:['spark']},{godhoodUse:{mode:'delegated'}}]
+ ]){
+  const s=deliveryFixture(owner,registry,heritage);s.embodiedAscension=true;
+  for(const a of ['a','b']){Object.assign(s[owner][a],structuredClone(formation),{proofs:['proof']});s.actors[a].living.health.injuries=[];}
+  const plans={[system]:{source:'b'}},wound={id:'wound',site,blocks:[tag]};
+  s.actors.a.living.health.injuries=[wound];
+  assert.equal(combatNativeFunctionBlocked(s,'a',target,plans),false);
+  assert.equal(refinedNative(s,'a',target,system,plans).condition,undefined);
+  s.actors.b.living.health.injuries=[wound];
+  assert.equal(combatNativeFunctionBlocked(s,'a',target,plans),true);
+  assert.equal(refinedNative(s,'a',target,system,plans).condition,80);
+  if(system==='mysticism')assert.equal(combatNativeFunctionBlocked(s,'a',{mysticismUse:{mode:'blessing'}},plans),false);
+ }
+});

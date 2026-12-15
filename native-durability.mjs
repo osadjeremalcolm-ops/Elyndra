@@ -142,9 +142,9 @@ export function nativeStructuralResistance(s,a,system,channel){
   if(!depth)return 0;
   native=Math.max(8*(embodiedScale(s,a,system,depth)-1),system==='martial'?martialStructure(s,a):genesisStructure(s,a,channel));
  }else if(channel==='magical'){
-  native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):0;
+  native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }else if(channel==='spiritual'){
-  native=system==='soul'?soulStructure(s,a):system==='godhood'?divineStructure(s,a,channel):0;
+  native=system==='soul'?soulStructure(s,a):system==='covenant'?covenantStructure(s,a):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }
  return Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(native*architectureCondition(s,a,system)/100)));
 }

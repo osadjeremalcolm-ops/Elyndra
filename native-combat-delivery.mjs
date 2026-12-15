@@ -287,17 +287,17 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
  }
  if(kind==='spiritual'&&incomingSystem==='covenant'&&(!onlySystem||onlySystem==='covenant')){
   const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
-  if(l?.refinementLaw&&m.strain<l.maxStrain)add('covenant',Math.floor(covenantSight(s,a,l,m)*(100-fraction(m.strain,l.maxStrain))/100));
+  if(l?.refinementLaw&&m.strain<l.maxStrain)add('covenant',Math.floor(covenantSight(s,a,l,m)*architectureCondition(s,a,'covenant')*(100-fraction(m.strain,l.maxStrain))/10000));
  }
  // These senses recognise their own incoming expressions only. They
  // never consume a patron's power, establish a claim, or confer a ward.
  if(['magical','spiritual'].includes(kind)&&incomingSystem==='mysticism'&&(!onlySystem||onlySystem==='mysticism')){
   const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law];
-  if(l?.refinementLaw&&m.vessel)add('mysticism',sacredSight(s,a,l,m));
+  if(l?.refinementLaw&&m.vessel)add('mysticism',Math.floor(sacredSight(s,a,l,m)*architectureCondition(s,a,'mysticism')/100));
  }
  if(['magical','spiritual'].includes(kind)&&incomingSystem==='godhood'&&(!onlySystem||onlySystem==='godhood')){
   const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law];
-  if(l?.refinementLaw&&m.open?.includes('spark'))add('godhood',jurisdictionSight(s,a,l,m));
+  if(l?.refinementLaw&&m.open?.includes('spark'))add('godhood',Math.floor(jurisdictionSight(s,a,l,m)*architectureCondition(s,a,'godhood')/100));
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
  return Math.max(...candidates);
