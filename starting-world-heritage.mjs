@@ -1,6 +1,6 @@
 import {deepenRunicLaw} from './runic-evolution.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
-import {withRunicRefinement} from './runic-refinement.mjs';
+import {withRunicRefinement,runicApexGlyphs} from './runic-refinement.mjs';
 import {withRunicIndustry} from './runic-industry.mjs';
 import {withRunicEnterprise} from './runic-enterprise.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
@@ -36,6 +36,7 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   arcane.mastery=1440;arcane.masteryGrowth=1.75;
   // Glyph load and native minimum Order govern inscription comprehension.
   // Keep pattern accuracy, actual substrate and proof of function separate.
+  Object.assign(runic.glyphs,runicApexGlyphs());
   for(const g of Object.values(runic.glyphs))g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4));
   runic.mastery=1920;runic.masteryGrowth=1.82;
  }

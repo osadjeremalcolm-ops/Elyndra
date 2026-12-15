@@ -15,6 +15,26 @@ export function validateRefinementLaw(l){if(own(l,'refinementLaw')&&(l.maxOrder!
 // reservoir of artifact power. The body curve is intentionally distinct.
 const artisanBody=[2,3,5,8,12,18,28,44,72,112,180,280,640,1280,2560,5120];
 export function runicBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.order>0?artisanBody[m.order-1]??null:null;}
+// These are advanced inscription principles, expressed through the same
+// studied glyph grammar and physical inscriptions as every other design.
+// Their increasing minimum Orders express new architectural capabilities;
+// the separate routed, array, construct, relay and authority proofs still
+// require actual working artifacts. They are not a second advancement pool.
+const apexGrammar=[
+ ['routing-synchrony','efficiency',10,4,0,4,0],
+ ['array-concord','balance',11,4,4,0,0],
+ ['construct-continuity','duration',12,5,0,0,0],
+ ['realm-reference','range',13,5,0,0,0],
+ ['authority-coherence','stability',14,6,0,0,4],
+ ['unified-grammar','precision',15,6,6,0,0]
+];
+export function runicApexGlyphs(){
+ return Object.fromEntries(apexGrammar.map(([id,family,minimum,load,bonus,discount,guard])=>[id,{kind:'modifier',family,minimum,load,mu:load,study:1,bonus,discount,guard}]));
+}
+export function runicOrderStudy(l,order){
+ const id=apexGrammar[order-11]?.[0];
+ return id&&l.masteryGrowth&&l.glyphs[id]?id:null;
+}
 // The constructed grammar and material determine output, even if a
 // qualified recipient rather than its creator operates the inscription.
 const designFlow=[2,3,5,8,12,18,26,38,54,76,104,140,184,240,320,400];

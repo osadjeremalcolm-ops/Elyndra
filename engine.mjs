@@ -85,7 +85,7 @@ import {dimensionalIntent,validateDimensional,prepareDimensional,spatialMarkDest
 import {prepareNativeSupport,supportReport} from './runic-cross-support.mjs';
 import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
-import {prepareRunicTrial,applyRunicTrial} from './runic-refinement.mjs';
+import {prepareRunicTrial,applyRunicTrial,runicOrderStudy} from './runic-refinement.mjs';
 import {machineryView} from './runic-machinery.mjs';
 import {runicIntent,validateRunic,prepareRunic,applyRunic,prepareRunicUse,applyRunicUse,runicView,prepareRunicFormationAccess,advanceRunicMachinery,originalRunicPattern,personalPortableRunic,personalLatticeAccess,runicRoutineRelevant,runicEvolutionCandidates,portableChargeCandidates,portableMaintenanceCandidates,contextualRunicOrder,prepareMobileRunicTravel,mobileChargeForTravel} from './runic.mjs';
 import {remoteArcaneAction} from './arcane-apex.mjs';
@@ -5386,6 +5386,19 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(steep&&p.reason==='resource'){
     const native=prepareRunic(s,{actorId},t);
     if(!native.reason)needed=native.action.cost;
+   }
+  }
+  // The next native Order's real glyph comprehension can be studied at a
+  // known local workshop, independently of the later construction proof.
+  // Use the same paid study and funding routes as other Runic learning.
+  const glyph=runicOrderStudy(s.runicLaws[m.law],next);
+  if(!ready&&glyph&&(m.study[glyph]??0)<s.runicLaws[m.law].glyphs[glyph].study){
+   const lessons=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='runic').map(([id,x])=>[id,x.target])];
+   for(const [id,t] of lessons){
+    if(authored.has(id)||!plainTraining(t,'runic')||t.runic.law!==m.law||t.runic.kind!=='study-glyph'||t.runic.subject!==glyph)continue;
+    const p=plan(id,t);
+    if(!p.reason){add('runic',t,id,'growth',25);ready=true;break;}
+    if(p.reason==='resource'){const native=prepareRunic(s,{actorId},t);if(!native.reason)needed=native.action.cost;}
    }
   }
   if(!ready&&needed){

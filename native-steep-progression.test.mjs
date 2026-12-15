@@ -21,7 +21,7 @@ import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,prepareArcaneUse,arcaneView,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
-import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired} from './runic-refinement.mjs';
+import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired,runicOrderStudy} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
@@ -772,6 +772,25 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
   oldRunic+=Math.ceil(p/Math.floor(gain))*120/3600;newRunic+=Math.ceil(p/Math.floor(4*gain))*120/3600;
  }
  assert.ok(newRunic<oldRunic*0.26);
+ // Each sovereign architectural principle now has its own actual native
+ // glyph workload, in addition to the corresponding functioning proof.
+ const grades=[1,2,3,4,6,8,12,16];let previousTotal=Infinity;
+ for(const [index,aptitude] of grades.entries()){
+  let previous=0,total=0;const marginal=[];
+  for(let n=11;n<=16;n++){
+   const glyph=runicOrderStudy(rl,n),g=rl.glyphs[glyph],order=n-1,t=rune.targets['runic-apex-study-order-'+n];
+   assert.equal(g.minimum,order);assert.equal(t.runic.subject,glyph);assert.equal(t.runic.effort,4);
+   const gain=Math.floor(4*runicPreparationLearning(rl,aptitude,1,0,order)*(1+order/3));
+   const sessions=Math.ceil(g.study/gain);
+   assert.ok(sessions>previous,JSON.stringify({aptitude,n,sessions,previous}));previous=sessions;total+=sessions;marginal.push(sessions);
+  }
+  assert.ok(total<previousTotal);previousTotal=total;
+  ctx.diagnostic(JSON.stringify({discipline:'Runic sovereign glyph preparation',profile:['F','E','D','C','B','A','S','SS'][index],hours:Math.round(total/30),marginalHours:marginal.map(x=>Math.round(x/30))}));
+ }
+ const scholar=structuredClone(rune);scholar.runic.a.order=10;
+ const lesson={...scholar.targets['runic-apex-study-order-11'],location:scholar.actors.a.location};
+ const prepared=prepareRunic(scholar,{actorId:'a'},lesson);assert.equal(prepared.reason,undefined);assert.equal(prepared.action.seconds,120);assert.ok(prepared.gain>0);
+ assert.equal(runicOrderStudy({...rl,masteryGrowth:undefined},11),null);
  ctx.diagnostic(JSON.stringify({reference:'B-grade authored formula/pattern practice only, no external achievements or recovery',arcane:{before:Math.round(oldArcane),after:Math.round(newArcane)},runic:{before:Math.round(oldRunic),after:Math.round(newRunic)}}));
  const baseCost=runicPracticeCost(rune,'a',rl,'practice-pattern',60),higher=structuredClone(rune);higher.runic.a.order=9;
  assert.ok(runicPracticeCost(higher,'a',rl,'practice-pattern',60)<baseCost);

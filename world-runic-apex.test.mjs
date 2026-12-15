@@ -1,4 +1,4 @@
-import {patternPracticeRequired} from './runic-refinement.mjs';
+import {patternPracticeRequired,runicOrderStudy} from './runic-refinement.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -47,7 +47,14 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  const apex=(k,batch=false)=>{rest(90);return h[batch?'train':'step']('cultivate-runic',ap+k);},use=k=>h.step('attempt',ap+k);
  const buy=powered=>{h.step('buy','buy-continental-plate');if(powered)h.step('buy','buy-continental-core');};
  const order=n=>{assert.equal(h.act('cultivate-runic',n<=10?p+'order-'+n:ap+'order-'+n).status,'rejected','proof not yet earned '+n);};
- const advance=n=>{if(n<=10)step('order-'+n);else apex('order-'+n);assert.equal(m().order,n);};
+ const advance=n=>{
+  const glyph=runicOrderStudy(l,n);
+  if(glyph){
+   assert.equal(h.act('cultivate-runic',ap+'order-'+n).status,'rejected','sovereign glyph not mastered');
+   while((m().study[glyph]??0)<l.glyphs[glyph].study)apex('study-order-'+n,true);
+  }
+  if(n<=10)step('order-'+n);else apex('order-'+n);assert.equal(m().order,n);
+ };
  const artifacts=()=>h.state.runicArtifacts;
  order(6);buy(false);step('repair-1');advance(6);
  buy(true);step('build-portable');step('charge-portable');cast('prove-portable');
