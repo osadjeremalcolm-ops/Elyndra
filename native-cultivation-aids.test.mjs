@@ -5,7 +5,7 @@ import {resolve,validate,nativeProgressionOptions} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepareArcane,applyArcane} from './arcane.mjs';
 import {prepareMartial} from './martial.mjs';
-import {prepareCultivationAid,cultivationAidCandidates} from './cultivation-aids.mjs';
+import {prepareCultivationAid,cultivationAidCandidates,applyCultivationAid} from './cultivation-aids.mjs';
 import {equipmentCondition} from './crafted-equipment.mjs';
 const make=(discipline='arcane',region='asteria',progressionDifficulty='high')=>createStartingWorld({campaignId:'native-aid-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty});
 const q=(s,intent,targetId)=>({requestId:'aid-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId});
@@ -650,4 +650,44 @@ test('sustained practice cannot batch risky concentrated absorption',async()=>{
  const out=resolveWithinTime(s,request,'player',s.time+3600,true);assert.equal(out.result.reason,'sustained-not-safe');assert.equal(out.state.goods.stocks.a[item],4);
  const before=JSON.stringify(s),host=lockedGameplayOperation(s,request,'player',{maxSeconds:3600,worldTurns:1});
  assert.equal(host.result.reason,'sustained-not-safe');assert.equal(host.state,s);assert.equal(JSON.stringify(s),before);
+});
+
+// Cross-native coverage of the ordinary aid owner: these are the actual
+// finite authored specimens and their exact native preparation contracts.
+test('source-backed heavenly insight covers all nine disciplines without substituting proof or reserve',()=>{
+ const s=make(),a='a',loc=s.actors[a].location;
+ const cases=[
+  ['martial','martial','martialLaws','tidevault-pressure-pearl',{kind:'condition',subject:'bone',effort:4},'bone','gain'],
+  ['soul','souls','soulLaws','ashglass-soulheart-geode',{kind:'study-refinement',effort:4},'refinement','gain'],
+  ['arcane','arcane','arcaneLaws','cinderwake-stellar-seed',{kind:'study-principle',subject:'flame',effort:6},'flame','gain'],
+  ['runic','runic','runicLaws','cinderwake-stellar-seed',{kind:'study-glyph',subject:'thermal-warm',effort:4},'thermal-warm','gain'],
+  ['dimensional','dimensional','dimensionalLaws','ashglass-dream-prism',{kind:'study',subject:'orientation',effort:4},'orientation','gain'],
+  ['transmutation','transmutation','transmutationLaws','redspire-genesis-bloom',{kind:'study',subject:'vital',effort:4},'vital','studyGain'],
+  ['covenant','covenant','covenantLaws','oathgrave-origin-amber',{kind:'study',subject:'communication',effort:4},'communication','studyGain'],
+  ['mysticism','mysticism','mysticismLaws','oathgrave-origin-amber',{kind:'study-liturgy',amount:4},'liturgy','gain'],
+  ['godhood','divineFirmaments','divineFirmamentLaws','oathgrave-origin-amber',{kind:'refine-firmament',amount:4},'alignment','gain']
+ ];
+ for(const [key,owner,registry,item,p,subject,field] of cases){
+  const state=structuredClone(s),law='foundation-'+key;
+  assert.ok(state[registry][law]?.groupedAptitude,key);
+  // Deliberately exercise the shared modifier separately from native proof
+  // eligibility, which remains the individual native planner's job.
+  state[owner][a]={law,proofs:[]};
+  delete state.goods.stocks[item+'-deposit'][item];state.goods.stocks[a][item]=1;
+  const target={location:loc,progress:0,[key]:{law,seconds:120,dc:1,...p},cultivationAid:{kind:'material',item,insight:true}};
+  const plan={[field]:20,sustainedRemaining:1000000,action:{cost:5,seconds:120,dc:1},modifier:2};
+  const before=structuredClone(state),result=prepareCultivationAid(state,{actorId:a},target,{[key]:plan});
+  assert.equal(result.mode,'insight',key);assert.equal(result.subject,subject,key);
+  assert.ok(result.insightGain>10000,key);assert.ok(plan[field]<1000000,key);
+  assert.deepEqual(plan.action,{cost:5,seconds:120,dc:1});assert.equal(plan.modifier,2);
+  assert.equal(plan.sustainedRemaining,undefined);assert.deepEqual(state,before);
+  const near={[field]:20,sustainedRemaining:25,action:{cost:5,seconds:120,dc:1},modifier:2};
+  assert.equal(prepareCultivationAid(state,{actorId:a},target,{[key]:near}).insightGain,5,key);
+  assert.equal(near[field],25);
+  const wrong=structuredClone(state);delete wrong.goods.items[item].material.properties['native-insight-'+subject+'-'+key];
+  assert.equal(prepareCultivationAid(wrong,{actorId:a},target,{[key]:{...plan,sustainedRemaining:1000000}}).reason,'cultivation-aid',key);
+  applyCultivationAid(state,result,true);
+  assert.equal(state.goods.stocks[a][item],undefined);assert.deepEqual(state[owner][a],before[owner][a]);
+  assert.equal(prepareCultivationAid(state,{actorId:a},target,{[key]:plan}).reason,'cultivation-aid',key);
+ }
 });
