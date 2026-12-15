@@ -6,6 +6,7 @@ import {bladeDeployment} from './martial-depth.mjs';
 import {markAt} from './dimensional.mjs';
 import {soulWardChannel,maxCoherence} from './soul-refinement.mjs';
 import {arcaneRecoveryYield} from './arcane-identity.mjs';
+import {steepEmbodiedLaw} from './native-durability.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],'absorb-mana':['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -162,10 +163,12 @@ export function recoveryUrgency(s,a,d,p){
  }
  if(d.field==='strain'){
   const m=s[states[d.system]??d.system][a],l=s[d.system+'Laws']?.[m.law],limit=l?.maxStrain??l?.strain;
-  const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;
+  const currentLaw=s.embodiedAscension===true&&steepEmbodiedLaw(s,a,d.system);
+  // A small paid relief must not be valued as though it removes all accumulated strain.
+  const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit),currentLaw?Math.ceil(400*amount/limit):100):0;
   // Stabilization also repairs lattice integrity. It can be urgently
   // required with zero strain; never treat a real repair as zero recovery.
-  const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity))):0;
+  const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity),currentLaw?Math.ceil(400*p.dimensional.repair/l.integrity):100)):0;
   return Math.max(strain,integrity);
  }
  if(d.resource==='soul-coherence'){
@@ -183,7 +186,7 @@ export function recoveryUrgency(s,a,d,p){
  }
  if(d.resource==='arcane-stability'){
   const m=s.arcane[a],limit=s.arcaneLaws?.[m.law]?.stability;
-  if(positive(limit))return positive(amount)?Math.max(0,Math.min(100,Math.floor(100*(limit-current)/limit))):0;
+  if(positive(limit))return positive(amount)?Math.max(0,Math.min(100,Math.floor(100*(limit-current)/limit),s.embodiedAscension===true&&steepEmbodiedLaw(s,a,'arcane')?Math.ceil(400*amount/limit):100)):0;
  }
  // Gain relative to actual remaining reserve. This does not estimate enemy
  // reserves, promise recovery success, or add any resource to state.
@@ -225,6 +228,9 @@ export function ownedCombatCosts(s,a,p){
   else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
  };
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
+ // The prepared patronage blessing is a mission-specific, single-use grant.
+ // It cannot be renewed by the recipient's mana or the patron's wealth.
+ if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id);}
  const weapon=p.combat?.weapon;
  if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item&&s.goods.stocks?.[a]?.[weapon.item]>0){
   add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
@@ -338,10 +344,16 @@ export function fundingCeiling(s,a,p){
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }
+// An independently granted, exact one-use opportunity is not a renewable
+// energy reserve. Do not hoard valid consent as though using it exhausted
+// a cultivator's personal power. Funding ceilings still count every grant;
+// an absent, expired or already spent permission remains unfunded.
+const cooperativePermissions=new Set(['covenant-harmony-uses','covenant-permission-uses','covenant-network-permissions','sacred-blessing-uses','sacred-mission-uses','sacred-concord-uses','divine-delegation-uses','divine-kingdom-grant-uses','accepted-patronage-blessing']);
 export function ownedCostPressure(s,a,p){
- const costs=ownedCombatCosts(s,a,p);
+ const costs=ownedCombatCosts(s,a,p),current=s.embodiedAscension===true&&steepEmbodiedLaw(s,a);
  return costs.reduce((pressure,x)=>{
   const available=BigInt(x.available);
+  if(current&&cooperativePermissions.has(x.resource)&&available>=x.cost)return pressure;
   const ratio=available===0n?35n:(x.cost*70n+available)/(2n*available);
   return Math.max(pressure,Number(ratio>35n?35n:ratio));
  },0);

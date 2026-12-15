@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
-import {fundingCeiling} from './combat-endurance.mjs';
+import {fundingCeiling,ownedCostPressure,recoveryUrgency} from './combat-endurance.mjs';
 import {scaleNativeBonus} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
@@ -77,4 +77,37 @@ test('prepared finite domain and continuity costs are attributed once to their a
  const continuity={action,godhood:{kind:'restore-continuity',reserveSpent:25}};
  assert.equal(fundingCeiling(s,'a',continuity).uses,4);
  assert.deepEqual(combatExpenditure(continuity),[{resource:'divine-continuity-reserve',amount:25,owner:'actor'}]);
+});
+
+
+test('current cooperative permissions constrain funding but do not masquerade as personal resource depletion',()=>{
+ const s={time:10,embodiedAscension:true,actors:{a:{mana:1000},b:{living:{health:{hp:1}},location:'grove'}},covenant:{a:{law:'current',cru:100,strain:0}},covenantLaws:{current:{studyRequirements:{communication:28800},maxStrain:100}},covenantPacts:{p:{initiator:'a',spirit:'b',state:{status:'fulfilled',until:30,permission:{until:30,source:'grove'}}}},mysticism:{a:{charge:100}},mysticismBlessings:{a:{status:'ready',until:30}},divineFirmaments:{b:{kingdom:{grant:{status:'ready',recipient:'a',mission:'aid',until:30}},network:{balance:10000}}},patronageBlessings:{blessing:{status:'accepted',until:30}}};
+ const action={cost:2,seconds:5};
+ const cases=[
+  {action,covenant:{cru:10,pactId:'p',channel:true}},
+  {action,covenant:{cru:10,pactId:'p',consumePermission:true}},
+  {action,mysticism:{kind:'use-blessing',charge:10}},
+  {action,godhood:{kind:'use-kingdom',source:'b',reserveSpent:100}},
+  {action,patronageEffect:{id:'blessing'}}
+ ];
+ for(const p of cases){const before=structuredClone(s);assert.equal(fundingCeiling(s,'a',p).uses,1);assert.ok(ownedCostPressure(s,'a',p)<35);assert.deepEqual(s,before);}
+ s.covenant.a.cru=10;assert.equal(ownedCostPressure(s,'a',cases[0]),35);s.covenant.a.cru=100;
+ s.time=26;for(const p of cases){assert.equal(fundingCeiling(s,'a',p).uses,0);assert.equal(ownedCostPressure(s,'a',p),35);}
+ s.time=10;s.embodiedAscension=false;assert.equal(ownedCostPressure(s,'a',cases[0]),35);
+});
+
+test('current native condition recovery is valued by the actual prepared improvement, not the whole deficit',()=>{
+ const s={embodiedAscension:true,actors:{a:{mana:100}},arcane:{a:{law:'a',stability:10}},arcaneLaws:{a:{masteryGrowth:true,stability:100}},dimensional:{a:{law:'d',strain:80,integrity:20}},dimensionalLaws:{d:{studyRequirements:{orientation:43200},strain:100,integrity:100}},transmutation:{a:{law:'g',strain:80}},transmutationLaws:{g:{studyRequirements:{vital:57600},strain:100}},covenant:{a:{law:'c',strain:80}},covenantLaws:{c:{studyRequirements:{communication:28800},maxStrain:100}}};
+ for(const [system,resource,kind] of [['dimensional','spatial-strain','stabilize'],['transmutation','regulatory-strain','regulate'],['covenant','covenant-strain','regulate']]){
+  const d={system,resource,kind,field:'strain',gainField:'relief'};
+  assert.equal(recoveryUrgency(s,'a',d,{[system]:{relief:1}}),4);
+  assert.equal(recoveryUrgency(s,'a',d,{[system]:{relief:20}}),80);
+  assert.equal(recoveryUrgency(s,'a',d,{[system]:{relief:0}}),0);
+ }
+ const spatial={system:'dimensional',resource:'spatial-strain',kind:'stabilize',field:'strain',gainField:'relief'};
+ assert.equal(recoveryUrgency(s,'a',spatial,{dimensional:{relief:0,repair:2}}),8);
+ const arcane={system:'arcane',resource:'arcane-stability',kind:'stabilize',field:'stability',gainField:'gain'};
+ assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:1}}),4);
+ assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:25}}),90);
+ s.embodiedAscension=false;assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:1}}),90);
 });
