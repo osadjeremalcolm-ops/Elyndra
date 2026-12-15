@@ -25,7 +25,7 @@ import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternP
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
-import {recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
+import {recoveryDefinition,recoveryUrgency,recoveryAddressesFailure} from './combat-endurance.mjs';
 import {advanceMastery,professionalMasteryCost,nativeLesson,professionalGoalDependency} from './professions.mjs';
 import {tacticalAdjustment,combatAwareness} from './npc-combat.mjs';
 
@@ -1200,8 +1200,8 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  ctx.diagnostic(JSON.stringify({encounter:'Actual paid exertion interval; separate read-only tactical comparison',regainScore,breathScore,refill}));
 
  s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
- const start=s.time,contacts=[];
- for(let i=0;i<40;i++){
+ const start=s.time,contacts=[],stressed=structuredClone(s);
+ for(let i=0;i<64;i++){
   const id=i%2===0?mage:spatial,other=id===mage?spatial:mage;
   if(!s.actors[id].living.health.hp||!s.actors[other].living.health.hp)break;
   const q={requestId:'spatial-arcane-turn-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(s,q,'world');
@@ -1209,14 +1209,44 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   assert.ok(out.state.time>s.time);validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);
   const x=out.result;
   const applied=out.state.targets[x.npcAction?.targetId],sruDelta=out.state.dimensional[spatial].sru-s.dimensional[spatial].sru;
-  contacts.push({id,action:x.npcAction?.targetId,kind:x.combat?.kind??'native',application:applied?.dimensionalUse?.application,success:x.success,damage:x.combat?.damage??0,mana:out.state.actors[mage].mana,sru:out.state.dimensional[spatial].sru,sruDelta,strain:out.state.dimensional[spatial].strain,integrity:out.state.dimensional[spatial].integrity,hp:[out.state.actors[mage].living.health.hp,out.state.actors[spatial].living.health.hp],elapsed:out.state.time-s.time});
+  contacts.push({id,action:x.npcAction?.targetId,kind:x.combat?.kind??'native',application:applied?.dimensionalUse?.application,success:x.success,damage:x.combat?.damage??0,mana:out.state.actors[mage].mana,sru:out.state.dimensional[spatial].sru,sruDelta,strain:out.state.dimensional[spatial].strain,strainDelta:out.state.dimensional[spatial].strain-s.dimensional[spatial].strain,integrity:out.state.dimensional[spatial].integrity,hp:[out.state.actors[mage].living.health.hp,out.state.actors[spatial].living.health.hp],elapsed:out.state.time-s.time});
   if(id===spatial&&applied?.dimensionalUse&&['strike','guard'].includes(x.combat?.kind))assert.ok(sruDelta<0);
   s=out.state;
  }
  assert.ok(contacts.some(x=>x.id===mage&&x.kind==='strike'));
  assert.ok(contacts.some(x=>x.id===spatial&&x.action),JSON.stringify(contacts));
  assert.ok(s.actors[spatial].agency.memory.some(x=>x.actorId===mage&&['attacked-hit','attacked-miss'].includes(x.outcome)));
- ctx.diagnostic(JSON.stringify({encounter:'Independent Arcane and Dimensional practitioners',elapsed:s.time-start,contacts}));
+ // Saturation fixture uses the original attained architecture and a
+ // valid adverse operating condition. Compare actual prepared recovery
+ // to the same action without the independently known blocked method.
+ stressed.actors[mage].agency.goals=[];
+ stressed.dimensional[spatial].strain=stressed.dimensionalLaws[landmark.law].strain;
+ validate(stressed);
+ const blocked=prepareDimensional(stressed,{actorId:spatial},fold);
+ assert.equal(blocked.reason,'dimensional-strain');
+ const target=stressed.targets['peer-spatial-stabilize'],repair=prepareDimensional(stressed,{actorId:spatial},target),definition=recoveryDefinition(stressed,spatial,target);
+ assert.equal(repair.reason,undefined);assert.ok(repair.relief>0);
+ const threat={threats:new Map([[mage,{actorId:mage,kind:'magical',time:stressed.time}]]),history:[],defences:[],trails:[]};
+ assert.equal(recoveryUrgency(stressed,spatial,definition,{dimensional:repair}),100);
+ const failure={target:fold,reason:blocked.reason};
+ assert.ok(recoveryAddressesFailure(stressed,spatial,definition,threat.threats,failure));
+ const goal={targetId:'peer-spatial-stabilize',intent:'cultivate-dimensional'},prepared={dimensional:repair,action:repair.action};
+ const pressure=tacticalAdjustment(stressed,spatial,goal,prepared,threat);
+ const blockedPressure=tacticalAdjustment(stressed,spatial,goal,prepared,{...threat,recoveryApplications:[failure]});
+ assert.ok(blockedPressure>pressure);
+ // Resolve the same restoration through its real transaction, without
+ // changing the independently simulated encounter or its chosen actions.
+ delete stressed.actors[spatial].agency;stressed.actors[spatial].controller='test-'+spatial;
+ const recoveryRequest={requestId:'saturated-lattice-recovery',campaignId:stressed.campaignId,expectedRevision:stressed.revision,rulesVersion:stressed.rulesVersion,actorId:spatial,intent:goal.intent,targetId:goal.targetId};
+ const restored=resolve(stressed,recoveryRequest,'test-'+spatial);
+ assert.equal(restored.result.status,'committed',JSON.stringify(restored.result));assert.equal(restored.result.success,true);
+ assert.equal(restored.state.time-stressed.time,repair.action.seconds);
+ assert.equal(stressed.actors[spatial].mana-restored.state.actors[spatial].mana,repair.action.cost);
+ assert.equal(stressed.dimensional[spatial].strain-restored.state.dimensional[spatial].strain,repair.relief);
+ assert.equal(restored.state.dimensional[spatial].sru,stressed.dimensional[spatial].sru);
+ assert.deepEqual(resolve(restored.state,recoveryRequest,'test-'+spatial).result,restored.result);
+ validate(restored.state);
+ ctx.diagnostic(JSON.stringify({encounter:'Independent Arcane and Dimensional practitioners',elapsed:s.time-start,stabilizations:contacts.filter(x=>x.id===spatial&&x.strainDelta<0).length,contacts}));
 });
 
 test('matched bodily Genesis and Martial contact measures paid congenital and prepared adaptation rather than a free inherited ward',ctx=>{
