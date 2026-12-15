@@ -146,7 +146,7 @@ import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,ar
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
-import {validateNativeTarget,prepareNative,applyNative} from './native-development.mjs';
+import {validateNativeTarget,prepareNative,applyNative,nativePreparationSeconds} from './native-development.mjs';
 import {validateLiving,livingView} from './living-actor.mjs';
 import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
@@ -396,8 +396,8 @@ function registeredRunicTraining(s,a,t,targetId){
  return true;
 }
 function institutionalTraining(s,a,t,key){
- const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a];
- return !!o&&!!t[key]&&conventionalTraining[key].has(t[key].kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation','opportunity','sponsorshipAccess'].includes(k))&&!prepareSponsoredTraining(s,a,t,t[key].seconds)?.reason&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&(!t.opportunity||opportunityAvailable(s,actor,t)&&opportunityIntent(t,'cultivate-'+key))&&!prepareAffiliation(s,t,a)?.reason;
+ const f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a],p=t[key],law=s[key==='godhood'?'divineFirmamentLaws':key+'Laws']?.[p?.law];
+ return !!o&&!!p&&!!law&&conventionalTraining[key].has(p.kind)&&Object.keys(t).every(k=>['location','progress',key,'affiliation','opportunity','sponsorshipAccess'].includes(k))&&!prepareSponsoredTraining(s,a,t,nativePreparationSeconds(key,law,p))?.reason&&actor.location===t.location&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&(!t.opportunity||opportunityAvailable(s,actor,t)&&opportunityIntent(t,'cultivate-'+key))&&!prepareAffiliation(s,t,a)?.reason;
 }
 // First native study is an explicit action, not a new rank or a background
 // edit. The ordinary native registration owner assigns any missing aptitude

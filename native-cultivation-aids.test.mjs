@@ -189,15 +189,24 @@ test('sacred and Firmament intensive failure spends only personal reserves, neve
  });
 });
 
-import {historicalMC01} from './martial-mc01.mjs';
+import {historicalMC01,meridians,meridianPracticeCap} from './martial-mc01.mjs';
+// Historical authorship supplies attained depth. Explicitly prepare the next
+// layer for a breakthrough test; never weaken the actual readiness gate.
+function condensationFixture(s,a,shortfall=0){
+ const l=s.martialLaws[s.martial[a].law],required=l.mc01.refinementMinima[0],count=required-shortfall;
+ const m=s.martial[a]={...s.martial[a],...historicalMC01(s,a,{realm:11,refined:count,vital:1000})};
+ for(const k of meridians.slice(0,count))m.depth.refined[k]=meridianPracticeCap(l,m,k);
+ validate(s);
+ return m;
+}
 test('breakthrough aid cannot replace meridian refinement, but affects the real ready condensation roll',()=>{
  let s=make('martial','dravaryn'),a='a',item='tidevault-scale';
- s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:71,vital:1000})};
+ condensationFixture(s,a,1);
  s.goods.stocks.a[item]=1;
  const base=s.targets['mc-condense'],target={...base,cultivationAid:{kind:'material',item}};
  s.targets['aided-condensation']=target;
  assert.equal(resolve(s,q(s,'cultivate-martial','aided-condensation'),'player').result.reason,'martial-capability');assert.equal(s.goods.stocks.a[item],1);
- s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:72,vital:1000})};
+ condensationFixture(s,a);
  s.actors.a.attribute=20;
  const p=prepareMartial(s,{actorId:a},base);assert.equal(p.reason,undefined);
  const modifier=Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency+p.modifier;
@@ -212,7 +221,7 @@ test('breakthrough aid cannot replace meridian refinement, but affects the real 
 });
 test('already certain breakthroughs do not consume aid, and proof cannot use intensive absorption',()=>{
  const s=make('martial','dravaryn'),a='a',item='tidevault-scale';
- s.martial.a={...s.martial.a,...historicalMC01(s,a,{realm:11,refined:72,vital:1000})};s.goods.stocks.a[item]=2;s.actors.a.attribute=100;
+ condensationFixture(s,a);s.goods.stocks.a[item]=2;s.actors.a.attribute=100;
  const base=s.targets['mc-condense'],target={...base,cultivationAid:{kind:'material',item}};
  s.targets['aided-certain']=target;
  assert.equal(resolve(s,q(s,'cultivate-martial','aided-certain'),'player').result.reason,'cultivation-aid');
