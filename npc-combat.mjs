@@ -279,6 +279,14 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // when an inexpensive but ineffective attack remains affordable.
    const restores=urgency>0&&(awareness.recoveryApplications??[]).some(x=>recoveryAddressesFailure(s,a,d,awareness.threats,x));
    const need=restores&&open&&steepEmbodiedLaw(s,a)?12+Math.min(12,Math.floor(urgency/4)):0;
+   const opening=activeRecovery(s,a),remaining=opening?opening.until-s.time:0;
+   // An independently chosen native replenishment can use an existing
+   // exertion interval instead of spending it on an empty breath. This
+   // only ranks a feasible, useful action that completes inside the
+   // actual opening. Its original cost, roll and time remain unchanged;
+   // stagger, major wounds and depleted stamina still favour safety.
+   const spareOpening=open&&steepEmbodiedLaw(s,a)&&opening?.cause==='exertion'&&p.action.seconds<=remaining&&urgency>0&&hurt<25&&(!Number.isSafeInteger(h.stamina)||h.stamina>Math.floor(h.maxStamina/2));
+   if(spareOpening)return 70+2*Math.min(30,remaining)+Math.min(12,Math.ceil(urgency/4))-costPressure(s,a,p);
    return urgency+need+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof||s.targets[g.targetId].transmutation?.kind==='activate-adaptation'&&s.transmutation[a]?.proofs.includes('adaptation'))){
