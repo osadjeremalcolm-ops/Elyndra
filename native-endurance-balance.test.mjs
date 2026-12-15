@@ -203,6 +203,10 @@ test('ordinary historical guild attainment follows native paid workload rather t
   assert.ok(learner<=ordinary);
   ctx.diagnostic(JSON.stringify({profile,openingHours:Math.round(h[7]),coreHours:Math.round(h[13]),sovereigntyHours:Math.round(h[22]),apexHours:Math.round(h[24]),ordinaryGuildRealm:ordinary}));
  }
+ const broad=conventionalMartialPreparationHours(l,'F'),body=conventionalMartialPreparationHours(l,'F','physical-architecture'),regulation=conventionalMartialPreparationHours(l,'F','vital-regulation');
+ assert.ok(body[5]<broad[5]);assert.equal(regulation[5],broad[5]);assert.ok(regulation[24]<broad[24]);assert.ok(regulation[24]<body[24]);
+ assert.equal(historicalGuildMartialRealm(l,'F',regulation[24],24,'vital-regulation'),24);
+ assert.ok(historicalGuildMartialRealm(l,'F',regulation[24],24)<24);
  assert.ok(historicalGuildMartialRealm(l,'B',1e9,24)===24); // no live grade ceiling
 });
 
@@ -229,6 +233,12 @@ test('generated personal historical curricula respect actual preparation and pot
     if(history)assert.ok(!history.inscriptions&&!history.anchors&&!history.modifications&&!history.pacts);
    }
   }
-  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours)}));
+  const focus={arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension',dimensional:'perception',transmutation:'regulation'}[system];
+  const focused=conventionalGuildCurriculum(s,system,'F',focus);
+  assert.ok(focused.at(-1).hours<low.at(-1).hours,system);
+  const budget=focused.at(-1).hours;
+  assert.deepEqual(historicalGuildCurriculum(s,system,'F',budget,maximum,focus),focused.at(-1).native);
+  assert.ok((historicalGuildCurriculum(s,system,'F',budget,maximum)?.[key]??-1)<maximum);
+  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours),focusedFHours:Math.round(budget),focus}));
  }
 });
