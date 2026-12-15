@@ -94,7 +94,7 @@ export function seededPopulationBatches(s,seed,h,era){
    // Experienced specialists can have completed the personal tissue
    // integration curriculum, if their own earlier work supports it.
    // No organ, garden, modification or external authority is implied.
-   const native=steep?historicalGuildCurriculum(s,system,profile,hours,spatial?2:tissue&&years>=15?4:3,focus):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
+   const native=steep?historicalGuildCurriculum(s,system,profile,hours,spatial?2:tissue?4:3,focus):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
    const experience=!native?'began ordinary personal study alongside their apprenticeship':spatial?(native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage===4?'integrated personal tissue control through earlier Genesis work':native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
    b.facts[key]=fact('person-'+id,name+' '+experience+'. They continue to develop their own capabilities; no authority over other people follows from this history.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);

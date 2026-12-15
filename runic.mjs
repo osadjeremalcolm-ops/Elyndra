@@ -401,7 +401,16 @@ export function portableChargeCandidates(s,a){
   if(v.owner!==a||!v.proven||!v.integrity||!site.portable&&(!l.refinementLaw||site.location!==actor.location)||site.host||p.law!==m.law||!p.core||p.manual&&!actor.knowledge.includes(p.manual))return [];
   const amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);
   if(amount<1)return [];
-  return [{location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds:10,dc:8}}];
+  const target=(amount,seconds)=>({location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds,dc:8}});
+  const full=target(amount,10);
+  // A shorter local operation can choose a proportionally smaller
+  // transfer instead of exposing the operator for the whole interval.
+  // The ten-second contextual transfer sets the ordinary work rate;
+  // native throughput, gifts and actual mana debit still own settlement.
+  // Keep standard law and restricted authored actions unchanged.
+  if(!l.masteryGrowth)return [full];
+  const partial=Math.min(amount,Math.floor(Math.min(10000,l.cores[p.core].throughput)*4/10));
+  return partial>0&&partial<amount?[full,target(partial,4)]:[full];
  });
 }
 const artifactGrade=(l,p)=>{const d=metrics(l,p);return d.minimum>=15?'sovereign':d.minimum>=9?'masterwork':d.minimum>=6?'advanced':d.minimum>=3?'refined':'foundation';};
