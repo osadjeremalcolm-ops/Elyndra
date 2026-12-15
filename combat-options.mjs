@@ -26,7 +26,7 @@ export function combatExpenditure(p){
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain'],'use-blessing':['blessing']};
   for(const field of fields[sacred.kind]??[])add('sacred-'+field+'-uses',sacred.combatUses??1,sacred.source??'actor');
   if(sacred.domainUses)add('sacred-domain-uses',sacred.domainUses);
-  if(['use-mandate','use-sovereign','use-concord','use-theophany'].includes(sacred.kind))add('sacred-request',1);
+  if(['use-legate','use-mandate','use-sovereign','use-concord','use-theophany'].includes(sacred.kind))add('sacred-request',1);
   if(['use-concord','use-theophany'].includes(sacred.kind))add('concord-consent',1);
  }
  const div=p.godhood;
@@ -48,7 +48,7 @@ export function combatRenewal(t){
  else if(t.covenantUse)requirements.push('unspent-pact-harmony');
  const mode=t.mysticismUse?.mode;
  if(t.mysticismUse&&(!mode||mode==='blessing'))requirements.push('sacred-blessing');
- if(['mandate','sovereign','concord','theophany'].includes(mode))requirements.push('sacred-request');
+ if(['legate','mandate','sovereign','concord','theophany'].includes(mode))requirements.push('sacred-request');
  if(['concord','theophany'].includes(mode))requirements.push('concord-consent');
  if(['delegated','kingdom'].includes(t.godhoodUse?.mode))requirements.push('divine-grant');
  if(t.combat?.scaling==='patronage')requirements.push('patronage-blessing');

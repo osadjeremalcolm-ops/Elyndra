@@ -183,8 +183,17 @@ export function recoveryUrgency(s,a,d,p){
 // counts only current funding at the prepared price, not future availability,
 // successful hits, renewed consent, duration, damage or passive recovery.
 const headroom=(limit,used)=>Number.isSafeInteger(limit)&&Number.isSafeInteger(used)?Math.max(0,limit-used):undefined;
+// An established finite expression has both a use budget and a lifetime.
+// Bound sequential applications at the actual prepared duration. Legacy
+// untimed counters retain their existing stock-only bound.
+function timedStock(record,now,seconds,cost=1,field='remaining'){
+ const stock=record?.[field];
+ if(!Number.isSafeInteger(stock)||stock<0)return undefined;
+ if(!Number.isSafeInteger(record.until)||!Number.isSafeInteger(now)||!positive(seconds)||!positive(cost))return stock;
+ return Math.min(stock,Math.floor(Math.max(0,record.until-now)/seconds)*cost);
+}
 export function ownedCombatCosts(s,a,p){
- const pools=new Map(),actor=s.actors[a],add=(resource,cost,available,site)=>{
+ const pools=new Map(),actor=s.actors[a],seconds=p.action.seconds,finish=s.time+seconds,timed=(record,cost=1,field='remaining')=>timedStock(record,s.time,seconds,cost,field),add=(resource,cost,available,site)=>{
   if(!positive(cost)||!Number.isSafeInteger(available)||available<0)return;
   const key=JSON.stringify([resource,site??null]),old=pools.get(key);
   if(old)old.cost+=BigInt(cost);
@@ -197,12 +206,12 @@ export function ownedCombatCosts(s,a,p){
  }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);
  const technique=p.technique,warrior=s.martial?.[a];
- if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){add('personal-blade-uses',technique.bladeUses,b.remaining,b.technique);if(technique.capturedForce)add('captured-force',technique.capturedForce,b.captured,b.technique);}}
+ if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){add('personal-blade-uses',technique.bladeUses,timed(b,technique.bladeUses),b.technique);if(technique.capturedForce)add('captured-force',technique.capturedForce,timed(b,technique.capturedForce,'captured'),b.technique);}}
  add('vital',p.martial?.p?.vitalCost,s.martial?.[a]?.vital);
  add('vital',p.transmutation?.vital,s.martial?.[a]?.vital);
  const soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a],covenant=s.covenant?.[a],sacred=s.mysticism?.[a],div=s.divineFirmaments?.[a];
  add('SU',p.soulAccess?.su,soul?.su);add('SU',p.soul?.p?.su,soul?.su);
- if(p.soulAccess?.consume)add('soul-origin-uses',1,soul?.origins?.[p.soulAccess.consume]?.remaining,p.soulAccess.consume);
+ if(p.soulAccess?.consume)add('soul-origin-uses',1,timed(soul?.origins?.[p.soulAccess.consume]),p.soulAccess.consume);
  // A repeatable invested spiritual application requires strictly more
  // coherence than its expenditure; leave the final functional unit intact.
  add('soul-coherence',p.soulAccess?.coherence,Number.isSafeInteger(soul?.coherence)?Math.max(0,soul.coherence-1):undefined);
@@ -210,12 +219,12 @@ export function ownedCombatCosts(s,a,p){
  // A successful exchange spends the selected physical reference, not the
  // sum of all active inherited markers. Failed exchanges keep that contact.
  const mark=p.dimensional?.spatialExchange?.id;
- if(mark)add('spatial-marker-uses',1,markAt(space,mark)?.remaining,mark);
+ if(mark)add('spatial-marker-uses',1,timed(markAt(space,mark)),mark);
  add('spatial-strain',p.dimensional?.strain,headroom(s.dimensionalLaws?.[space?.law]?.strain,space?.strain));
  add('GCU',p.transmutation?.gcu,genesis?.gcu);
  add('metabolic',p.transmutation?.metabolic,genesis?.metabolic);
  add('regulatory-strain',p.transmutation?.strain,headroom(s.transmutationLaws?.[genesis?.law]?.strain,genesis?.strain));
- if(p.transmutation?.metamorph)add('metamorphic-uses',1,genesis?.form?.remaining);
+ if(p.transmutation?.metamorph)add('metamorphic-uses',1,timed(genesis?.form));
  add('CRU',p.covenant?.cru,covenant?.cru);
  // Base harmony is a paid, independently fulfilled permission, not a
  // renewable resonance technique. A high reserve never makes it repeatable.
@@ -227,10 +236,17 @@ export function ownedCombatCosts(s,a,p){
   const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state,grant=state?.permission;
   if(pact?.initiator===a)add('covenant-permission-uses',1,state?.status==='fulfilled'&&grant&&state.until>=s.time+p.action.seconds&&grant.until>=s.time+p.action.seconds&&s.actors[pact.spirit]?.living?.health?.hp>0&&s.actors[pact.spirit].location===grant.source?1:0,p.covenant.pactId);
  }
+ // A coordinated network consumes the whole permission set, not a
+ // permanent right to draw on its members. Native preparation still owns
+ // the exact target, location and independent participant eligibility.
+ if(p.covenant?.networkUse&&p.covenant.networkId){
+  const n=s.covenantNetworks?.[p.covenant.networkId],perm=n?.state?.permissions;
+  if(n?.owner===a)add('covenant-network-permissions',1,Array.isArray(n.pacts)&&n.pacts.length>0&&n.pacts.every(id=>perm?.[id]?.until>=finish)?1:0,p.covenant.networkId);
+ }
  add('covenant-strain',p.covenant?.strain,headroom(s.covenantLaws?.[covenant?.law]?.maxStrain,covenant?.strain));
  add('sacred-charge',p.mysticism?.charge,sacred?.charge);
  const rites=p.mysticism;
- const finish=s.time+p.action.seconds,blessing=s.mysticismBlessings?.[a];
+ const blessing=s.mysticismBlessings?.[a];
  if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,blessing?.status==='ready'&&blessing.until>=finish?1:0);
  // The recipient owns an accepted opportunity, not the patron or partner's
  // reserves. A precise approved mission is spent even on a failed release.
@@ -245,8 +261,8 @@ export function ownedCombatCosts(s,a,p){
  }
  if(rites&&(rites.source===undefined||rites.source===a)){
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain']};
-  for(const k of fields[rites.kind]??[])add('sacred-'+k+'-uses',rites.combatUses??1,sacred?.[k]?.remaining);
-  if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,sacred?.domain?.remaining);
+  for(const k of fields[rites.kind]??[])add('sacred-'+k+'-uses',rites.combatUses??1,timed(sacred?.[k],rites.combatUses??1));
+  if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,timed(sacred?.domain,rites.domainUses));
  }
  // A prepared delegated action already passed the native source-funding
  // check. Report the recipient's single accepted permission, never the
@@ -256,12 +272,16 @@ export function ownedCombatCosts(s,a,p){
   const source=s.divineFirmaments?.[delegated.source],grant=source?.delegation;
   add('divine-delegation-uses',1,grant?.status==='accepted'&&grant.recipient===a&&grant.until>=finish?1:0,grant?.mission);
  }
+ if(delegated?.kind==='use-kingdom'&&delegated.source!==a){
+  const grant=s.divineFirmaments?.[delegated.source]?.kingdom?.grant;
+  add('divine-kingdom-grant-uses',1,grant?.recipient===a&&grant.status==='accepted'&&grant.until>=finish?1:0,grant?.mission);
+ }
  add('DEU',p.godhood?.deu,div?.deu);
  if(p.godhood?.source===a)add('DEU',p.godhood.sourceDeu,div?.deu);
  if(p.godhood&&(p.godhood.source===undefined||p.godhood.source===a)){
   if(['use-kingdom','use-personal-law'].includes(p.godhood.kind))add('divine-network-reserve',p.godhood.reserveSpent,div?.network?.balance);
   if(p.godhood.kind==='restore-continuity')add('divine-continuity-reserve',p.godhood.reserveSpent,div?.continuity?.balance);
-  if(p.godhood.kind==='use-manifestation'||p.godhood.kind==='use-delegated')add('divine-manifestation-uses',p.godhood.combatUses??1,div?.manifestation?.remaining);
+  if(p.godhood.kind==='use-manifestation'||p.godhood.kind==='use-delegated')add('divine-manifestation-uses',p.godhood.combatUses??1,timed(div?.manifestation,p.godhood.combatUses??1));
  }
  const artifact=(site,charge,wear)=>{
   const v=s.runicArtifacts?.[site];if(v?.owner!==a)return;
