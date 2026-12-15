@@ -5798,8 +5798,12 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // Only witnessed ineffective contact changes that readiness test; a
   // feasible guard/weak attack remains selectable in the final ranking.
   // A viable fallback suppresses ordinary reserve desperation, but does
-  // not erase known condition-blocked native applications.
-  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&isCombatConditionFailure(x.reason)));
+  // not erase known condition-blocked native applications or an exactly
+  // identified empty owned Runic circuit. The latter has no benefit from
+  // an affordable unarmed attack. Generic Runic incapability still does
+  // not qualify through this exception; native preparation and scoring
+  // decide whether a real recharge is worthwhile.
+  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&(isCombatConditionFailure(x.reason)||x.reason==='runic-charge')));
   if(unfunded.length){
    let prerequisites=[];
    if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){
@@ -6893,7 +6897,7 @@ function resolveCombatImpact(n,q,t,p,success){
   observeCombat(n,q.actorId,b,guardTarget,true,reflectedHarm);
  }
  const refraction=hit?refractDomainContact(n,q.actorId,b,p.contact?.origin,hit,p.committedContactMana??0):null;
- if(hit){const scene={location:t.location,combatImpact:true,...(t.combat.kind==='strike'&&t.soulAccess?.chorus?{chorusContact:{owner:q.actorId,id:t.soulAccess.chorus,...(t.soulAccess.chorusApplication?{application:t.soulAccess.chorusApplication}:{})}}:{}),...(p.committedContactMana?{committedContactMana:p.committedContactMana}:{}),...(p.committedContactSU?{committedContactSU:p.committedContactSU}:{}),...(p.committedBlade?{committedBlade:p.committedBlade}:{}),committedContactCRU:p.committedContactCRU??0,committedContactCovenantStrain:p.committedContactCovenantStrain??0,committedContactSacredUses:p.committedContactSacredUses??0,committedContactSanctificationUses:p.committedContactSanctificationUses??0,committedContactDivineUses:p.committedContactDivineUses??0,...(p.breach?{tacticalBreach:p.breach}:{})};harm=resolveIncomingDamage(n,b,scene,refraction.physical,true,{dimensionalWard:p.ward,biologicalProtection:p.biological,targetId:q.targetId}).health;
+ if(hit){const scene={location:t.location,combatImpact:true,...(t.combat.kind==='strike'&&t.soulAccess?.chorus?{chorusContact:{owner:q.actorId,id:t.soulAccess.chorus,...(t.soulAccess.chorusApplication?{application:t.soulAccess.chorusApplication}:{})}}:{}),...(p.committedContactMana?{committedContactMana:p.committedContactMana}:{}),...(p.committedContactSU?{committedContactSU:p.committedContactSU}:{}),...(p.committedBlade?{committedBlade:p.committedBlade}:{}),committedContactCRU:p.committedContactCRU??0,committedContactCovenantStrain:p.committedContactCovenantStrain??0,committedContactSacredUses:p.committedContactSacredUses??0,committedContactSanctificationUses:p.committedContactSanctificationUses??0,committedContactDivineUses:p.committedContactDivineUses??0,...(p.breach?{tacticalBreach:p.breach}:{}),...(p.nativeConcentration?{nativeConcentration:p.nativeConcentration}:{})};harm=resolveIncomingDamage(n,b,scene,refraction.physical,true,{dimensionalWard:p.ward,biologicalProtection:p.biological,targetId:q.targetId}).health;
   death=recordDeath(n,b,q.targetId,harm);if(death)removeWildDeath(n,b);const soul=retainSoul(n,b,death,p.committedContactSU??0);retainCovenantSpirit(n,b,death,soul);
  }
  const edict=enforceDivineEdict(n,q.actorId,b,p.weapon,t.combat.damageKind,success);

@@ -14,7 +14,7 @@ import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
 import {validBattlefield,prepareBattlefield} from './military-native.mjs';
 import {recurringCombat,validCombatRoutine,completedCombat} from './combat-routine.mjs';
-import {deliveryPrecision,nativeEvasion,refinedNative,matchedNativeTracking} from './native-combat-delivery.mjs';
+import {deliveryPrecision,nativeEvasion,refinedNative,matchedNativeTracking,currentDeliveryLaw} from './native-combat-delivery.mjs';
 import {authorityContest} from './combat-authority.mjs';
 import {tacticalBreach,supportedPressure} from './combat-survival.mjs';
 import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
@@ -565,11 +565,17 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system):1;
  const force=unarmed?Math.min(maximum,c.forceCap??maximum):weapon?.bodilyForce??nativeForce;
  const damage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
- const p=prepareImpact(s,q,t,seconds,damage,offense,!!offense&&!!refinedNative(s,a,t,offense.system,plans),reinforcement,unarmed||closeWeapon);if(p.reason)return p;
+ const refined=!!offense&&!!refinedNative(s,a,t,offense.system,plans);
+ const p=prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed||closeWeapon);if(p.reason)return p;
+ // Focus a funded direct native release on one local point. The
+ // investment planner has already charged the actual native reserve
+ // and verified control; no authored extra damage or unspent energy
+ // qualifies. Area and weapon carriers retain their existing delivery.
+ const nativeConcentration=c.kind==='strike'&&!c.weapon&&refined&&int(plans.investment,2,4)&&currentDeliveryLaw(s,a,t,offense.system,plans)?plans.investment:0;
  // The same actual bodily force used to deliver this ordinary impact
  // determines its physical expenditure. Native applications keep their
  // independent channel costs; a weapon or creature is not an unarmed blow.
- return {...p,...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
+ return {...p,...(nativeConcentration?{nativeConcentration}:{}),...(releasedForce?{releasedForce}:{}),...(reinforcement?{reinforcement}:{}),...((unarmed||nativeForce>1||weapon?.bodilyForce)&&(force>1||c.forceCap!==undefined)?{bodilyForce:force,bodilyOutput:damage}:{}),...(c.forceCap!==undefined?{controlledForce:{expressed:force,cap:c.forceCap}}:{}),...(approach?{contact:approach}:{}),...(kit?{kit}:{}),...(tempo?{tempo}:{}),...(offense?{offense}:{}),...(weapon?{weapon}:{}),...(offense||weapon?{precision:(offense?deliveryPrecision(s,a,t,offense.system,plans):0)+(weapon?.precision??0)}:{})};
 }
 // Absolute supernatural reflex scores are not d20 modifiers. Compare the
 // actual relative reaction advantage, keeping small differences intact.

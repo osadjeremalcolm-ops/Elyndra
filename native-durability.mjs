@@ -170,12 +170,19 @@ export function intrinsicDurability(s,a){
 // integrated structure. Concentrated output can overload it; absent or
 // damaged channel resistance cannot be replaced by unrelated bodily power.
 function structuralDispersionFactor(scale){return scale<16?0:Math.floor(8*Math.log2(scale/8));}
-function dispersedContact(s,a,permanent,impact,remaining,breach){
+function dispersedContact(s,a,permanent,impact,remaining,breach,concentration){
  if(!remaining||!permanent?.system||!steepEmbodiedLaw(s,a,permanent.system))return remaining;
  const depth=embodiedDevelopment(s,a).find(([k])=>k===permanent.system)?.[1]??0;
- const factor=depth?structuralDispersionFactor(embodiedScale(s,a,permanent.system,depth)):0;
+ const spread=depth?structuralDispersionFactor(embodiedScale(s,a,permanent.system,depth)):0;
  const resistance=permanent.resistance-breachResistance(permanent.resistance,impact,breach);
- if(!factor||!resistance)return remaining;
+ if(!spread||!resistance)return remaining;
+ // A genuinely focused release occupies a smaller contact footprint.
+ // Existing concentration investment is the linear focus measure;
+ // the integrated body's spreading advantage falls with its square.
+ // This changes only residual dispersion, never flat resistance,
+ // funded wards, counter absorption or the overwhelm threshold.
+ const focus=int(concentration,2,4)?concentration:1;
+ const factor=Math.ceil(spread/(focus*focus));
  const r=BigInt(resistance),d=BigInt(impact);
  if(d>=12n*r)return remaining;
  const taper=d<=2n*r?10n*r:12n*r-d,base=10n*r*d,denom=base+BigInt(factor)*r*taper;
@@ -188,7 +195,7 @@ export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null,d
  if(!int(resistance)||!resistance)return {plan};
  const bypass=breachResistance(resistance,e.damage,t.tacticalBreach),effective=resistance-bypass;
  const flatAbsorbed=Math.min(e.damage,effective),residual=e.damage-flatAbsorbed;
- const damage=disperse?dispersedContact(s,a,permanent,e.damage,residual,t.tacticalBreach):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
+ const damage=disperse?dispersedContact(s,a,permanent,e.damage,residual,t.tacticalBreach,t.nativeConcentration):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
  // An attack that barely exceeds intrinsic resistance cannot force the
  // scenario's injury tag through fully integrated anatomy.
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);

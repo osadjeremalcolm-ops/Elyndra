@@ -31,8 +31,16 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    assert.equal((s.actors[id].living.evidence??[]).length,0);
    if(['dimensional','transmutation'].includes(system)){
     const bio='fact-'+id+'-native-history',native=s[registry][id];assert.ok(s.backgrounds[id].events.some(x=>x.fact===bio));assert.ok(s.actors[id].knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));
-    if(system==='dimensional'){assert.deepEqual(native.proofs,['awaken','orient']);assert.deepEqual(native.anchors,[]);assert.equal(native.sru,0);}
-    else{assert.ok([2,3].includes(native.proofs.length));assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.modifications,undefined);}
+    if(system==='dimensional'){
+     const steep=s.dimensionalLaws[native.law].studyRequirements?.orientation>=43200;
+     if(steep)assert.ok([0,1,2].includes(native.proofs.length));else assert.deepEqual(native.proofs,['awaken','orient']);
+     assert.deepEqual(native.anchors,[]);assert.equal(native.sru,0);
+    }else{
+     const l=s.transmutationLaws[native.law],steep=l.studyRequirements?.vital>=57600;
+     assert.ok((steep?[0,1,2,3,4]:[2,3]).includes(native.proofs.length));
+     if(native.proofs.length===4){assert.equal(native.proofs.at(-1),'tissue');assert.equal(native.study.tissue,l.studyRequirements.tissue);}
+     assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.modifications,undefined);
+    }
    }
   }
   const god='deity-seeded-tradition',worker='power-seeded-tradition-worker';

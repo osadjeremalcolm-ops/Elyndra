@@ -47,6 +47,17 @@ test('compatible architecture disperses peer contact, not overwhelming attacks o
   assert.equal(damage(s,id,output,'spiritual').plan.onSuccess.damage,output);
   const heavy=damage(s,id,output*2,'magical').plan.onSuccess.damage;
   assert.ok(heavy>2*n);
+  // Concentration changes only the residual spreading of an otherwise
+  // identical contact. The real funded delivery is exercised below.
+  const focused=[2,3,4].map(nativeConcentration=>damage(s,id,output,'magical',{nativeConcentration}));
+  assert.ok(focused[0].plan.onSuccess.damage>n);
+  assert.ok(focused.every((x,i)=>i===0||x.plan.onSuccess.damage>=focused[i-1].plan.onSuccess.damage));
+  for(const [i,x] of focused.entries()){
+   assert.equal(x.report.absorbed+x.plan.onSuccess.damage,output);
+   assert.ok(x.plan.onSuccess.damage<=output-r);
+   assert.equal(damage(s,id,r,'magical',{nativeConcentration:i+2}).plan.onSuccess.damage,0);
+   assert.equal(damage(s,id,12*r,'magical',{nativeConcentration:i+2}).plan.onSuccess.damage,11*r);
+  }
   t.diagnostic(JSON.stringify({id,hp:s.actors[id].living.health.maxHp,resistance:r,old:output-r,delivered:n,heavy,contacts:Math.ceil(s.actors[id].living.health.maxHp/n)}));
   // A disposable already-wounded specimen performs a real ten-second
   // deliberate recovery, rather than receiving an implicit heal on a turn.
@@ -95,6 +106,7 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   s.targets[id+'-concentrate']={location,progress:0,context:context(8),martialUse:use,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'heavy',investment:2,repeatable:true}};
   const soul={law:use.law,technique:s.martialLaws[use.law].mc01.apex.soul.technique,application:'soul'};
   s.targets[id+'-advanced']={location,progress:0,context:context(8),martialUse:soul,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'heavy',investment:2,repeatable:true}};
+  s.targets[id+'-full']={...structuredClone(s.targets[id+'-advanced']),combat:{...s.targets[id+'-advanced'].combat,investment:4}};
   for(const key of ['release','advanced']){
    const target=s.targets[id+'-'+key],plan=prepareTechniqueUse(s,{actorId:id},target);
    assert.equal(plan.reason,undefined);
@@ -126,10 +138,14 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   const r=out.result;s=out.state;
   assert.ok(s.time>before.time);assert.deepEqual(resolve(s,q,s.actors[id].controller).result,r);
   const vital=s.martial[id].vital-before.martial[id].vital;
-  if(['release','advanced','concentrate','intercept'].includes(suffix))assert.ok(vital<0);
+  if(['release','advanced','full','concentrate','intercept'].includes(suffix))assert.ok(vital<0);
+  if(suffix==='full'){
+   const target=before.targets[id+'-full'],plan=prepareTechniqueUse(before,{actorId:id},target);
+   assert.equal(-vital,4*plan.cost);
+  }
   if(suffix==='circulate'&&r.success)assert.ok(vital>0);
   if(suffix==='breath')assert.equal(vital,0);
-  receipts.push({id,suffix,success:r.success,damage:r.combat?.damage??0,absorbed:r.combat?.counter?.absorbed??0,hpGain:r.combat?.hpGain??0,vital,seconds:s.time-before.time});
+  receipts.push({id,suffix,success:r.success,damage:r.combat?.damage??0,output:r.combat?.impact?.output??0,dispersed:r.combat?.intrinsicProtection?.dispersed??0,absorbed:r.combat?.counter?.absorbed??0,hpGain:r.combat?.hpGain??0,vital,seconds:s.time-before.time});
   validate(s);return true;
  };
  // Directly controlled peers, not forced NPC choices. Real committed
@@ -142,10 +158,12 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   // intercept a contact, or devote the interval to their own maintenance.
   // A paid counter may legitimately stop even a doubled release entirely.
   // The alternative is not a forced NPC choice or a change to resistance.
-  if(i%6===5){
+  if(i%6>=4){
    if(s.martial[defender].vital<martialCapacity(s,defender))act(defender,'circulate','cultivate-martial');
    else act(defender,'breath');
-   act(attacker,'advanced');
+   // Both controlled peers get an opportunity to focus; neither is
+   // assigned a favourable roll or a reduced defensive reserve.
+   act(attacker,Math.floor(i/6)%2?'full':'advanced');
   }else{
    act(defender,'intercept');act(attacker,i%3===2?'concentrate':'release');
   }
@@ -160,6 +178,7 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
  assert.ok(receipts.some(r=>r.suffix==='release'&&r.absorbed>0),JSON.stringify(receipts));
  assert.ok(receipts.some(r=>r.suffix==='concentrate'&&r.vital<0),JSON.stringify(receipts.slice(-12)));
  assert.ok(receipts.some(r=>r.suffix==='advanced'&&r.vital<0),JSON.stringify(receipts.slice(-12)));
+ assert.ok(receipts.some(r=>r.suffix==='full'&&r.vital<0&&r.damage>0),JSON.stringify(receipts.filter(r=>r.suffix==='full')));
  assert.ok(receipts.some(r=>r.damage>0),JSON.stringify(receipts.slice(-12)));
  assert.ok(receipts.some(r=>r.hpGain>0),JSON.stringify(receipts.slice(-12)));
  for(const id of ['a','peer']){
@@ -167,7 +186,7 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   assert.deepEqual(s.martial[id].depth,initial.martial[id].depth);
   assert.equal(s.actors[id].living.health.maxHp,initial.actors[id].living.health.maxHp);
  }
- ctx.diagnostic(JSON.stringify({encounter:'Mature paid Martial peer exchange',elapsed:s.time-start,committed:receipts.filter(r=>!r.rejected).length,rejected:receipts.filter(r=>r.rejected),damage:receipts.reduce((n,r)=>n+(r.damage??0),0),absorbed:receipts.reduce((n,r)=>n+(r.absorbed??0),0),restored:receipts.reduce((n,r)=>n+(r.hpGain??0),0),actors:['a','peer'].map(id=>({id,hp:s.actors[id].living.health.hp,maxHp:s.actors[id].living.health.maxHp,vital:s.martial[id].vital}))}));
+ ctx.diagnostic(JSON.stringify({encounter:'Mature paid Martial peer exchange',elapsed:s.time-start,committed:receipts.filter(r=>!r.rejected).length,focusedContacts:receipts.filter(r=>['advanced','full'].includes(r.suffix)),netWounds:['a','peer'].reduce((sum,id)=>sum+initial.actors[id].living.health.hp-s.actors[id].living.health.hp,0),rejected:receipts.filter(r=>r.rejected),damage:receipts.reduce((n,r)=>n+(r.damage??0),0),absorbed:receipts.reduce((n,r)=>n+(r.absorbed??0),0),restored:receipts.reduce((n,r)=>n+(r.hpGain??0),0),actors:['a','peer'].map(id=>({id,hp:s.actors[id].living.health.hp,maxHp:s.actors[id].living.health.maxHp,vital:s.martial[id].vital}))}));
 });
 
 test('ordinary historical guild attainment follows native paid workload rather than an inflated title',ctx=>{
