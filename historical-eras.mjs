@@ -5,6 +5,9 @@ import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
 import {meridians,meridianRefinementBenchmark,realms} from './martial-mc01.mjs';
 import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
+import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
+import {soulPreparationLearning,soulStudyThroughput} from './soul.mjs';
+import {patternPracticeRequired,runicPreparationLearning} from './runic-refinement.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
 const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
@@ -375,6 +378,59 @@ export function historicalGuildMartialRealm(l,profile,practiceHours,requested){
  }
  return attained;
 }
+// Conventional local curricula use the actual native preparation owners.
+// Hours below are successful preparation only: failed proofs, materials,
+// instruction, reserve restoration and personal discovery are additional.
+// This estimates generated prehistory, never eligibility for a live action.
+const guildLearning={F:1,E:2,D:3,C:5,B:8,A:12,S:20,SS:32};
+const guildRunicLearning={F:1,E:2,D:3,C:4,B:6,A:8,S:12,SS:16};
+const guildArcaneSpells=['academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance'];
+export function conventionalGuildCurriculum(s,system,profile){
+ const law='foundation-'+system,base=guildLearning[profile]??1,entries=[];
+ let hours=0;const learned=new Set(),work=(units,rate,seconds)=>Math.ceil(units/Math.max(1,Math.floor(rate)))*seconds/3600;
+ if(system==='arcane'){
+  const l=s.arcaneLaws[law],spells=[];
+  entries.push({hours,native:{circle:0,learnedSpells:[]}});
+  for(const [i,id] of guildArcaneSpells.entries()){
+   const p=s.arcaneSpells[id],m={circle:i,open:['core']};
+   if(!p)break;
+   const rate=6*arcanePreparationLearning(l,base,base,i)*arcaneStudyThroughput(s,l,m);
+   for(const k of p.components)if(!learned.has(k)){hours+=work(l.principles[k].study,rate,120);learned.add(k);}
+   hours+=work(spellPracticeRequired(l,p),rate,120);
+   spells.push(id);entries.push({hours,native:{circle:i+1,learnedSpells:[...spells]}});
+  }
+ }else if(system==='soul'){
+  const l=s.soulLaws[law];
+  for(let stage=1;stage<=8;stage++){
+   const subject={2:'perception',4:'resonance',8:'refinement'}[stage];
+   if(subject){
+    const m={proofs:Array(stage-1).fill('attained')};
+    const rate=6*soulPreparationLearning(l,base,0,stage-1,subject)*soulStudyThroughput(s,l,m,subject);
+    hours+=work(l[subject],rate,180);
+   }
+   entries.push({hours,native:{stage,su:0,essence:0}});
+  }
+ }else if(system==='runic'){
+  const l=s.runicLaws[law],aptitude=guildRunicLearning[profile]??1,patterns=[];
+  entries.push({hours,native:{order:0,learnedPatterns:[],learnedGlyphs:[]}});
+  for(let order=1;order<=5;order++){
+   const id='continental-warm-pattern-'+order,p=s.runicPatterns[id];
+   if(!p)break;
+   const prior=order-1,rate=4*runicPreparationLearning(l,aptitude,1,0,prior)*(1+prior/3);
+   for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate,120);learned.add(k);}
+   hours+=work(patternPracticeRequired(l,p),rate,120);
+   patterns.push(id);
+   // A historical order records completed work in the biography, not
+   // ownership of an artifact or permission to spend its charge today.
+   entries.push({hours,native:{order,learnedPatterns:[...patterns],learnedGlyphs:[...learned]}});
+  }
+ }else throw Error('unknown guild curriculum');
+ return entries;
+}
+export function historicalGuildCurriculum(s,system,profile,practiceHours,requested){
+ const rank=system==='arcane'?'circle':system==='runic'?'order':'stage';
+ return conventionalGuildCurriculum(s,system,profile).filter(x=>x.hours<=practiceHours&&x.native[rank]<=requested).at(-1)?.native;
+}
 export function eraMasterBatches(s,seed,era,h){
  if(!era)return [];
  const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n),{batch,person,career}=h;
@@ -403,15 +459,16 @@ export function eraMasterBatches(s,seed,era,h){
   // Paid work, family and ordinary life compete with cultivation. Estimate
   // the actual history of this generated specialist rather than converting
   // their guild title into a free Realm XVIII–XX. No live time gate.
-  const studyHours=steepMartial?Math.max(0,age-racialProfile(race,s).adultYears)*((conditions.masters==='abundant'?480:300)):0;
+  const studyHours=Math.max(0,age-racialProfile(race,s).adultYears)*(conditions.masters==='abundant'?480:300);
   const realm=system==='martial'?(steepMartial?historicalGuildMartialRealm(s.martialLaws[law],profile,studyHours,8+d(6)):18+d(3)):0;
-  const native=system==='martial'?{realm,vital:realm>=6?100:0}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
-  const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
+  const steep=system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:false;
+  const native=system==='martial'?{realm,vital:realm>=6?100:0}:steep?historicalGuildCurriculum(s,system,profile,studyHours,system==='soul'?2+d(7):1+d(5)):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':'personal Order '+native.order+' Runic practice';
   const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
   b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
-  if(system!=='martial'||realm>0)b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
+  if(native&&(system!=='martial'||realm>0))b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
   out.push(b);
  }
  return out;
