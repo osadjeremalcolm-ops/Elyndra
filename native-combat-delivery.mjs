@@ -198,7 +198,7 @@ export function scaleConcentratedRelease(release,profile,current){
  if(!current||!profile.heritage)return release*condition/100n;
  return release*BigInt(profile.architecture+profile.heritage)*condition/(100n*BigInt(profile.architecture));
 }
-function currentDeliveryLaw(s,a,t,system,plans){
+export function currentDeliveryLaw(s,a,t,system,plans={}){
  if(s.embodiedAscension!==true)return false;
  const [m,laws]=pair(s,system,a,t,plans),l=laws?.[m?.law];
  return !!(system==='martial'?l?.mc01?.refinementDepthPercent:system==='arcane'||system==='runic'?l?.masteryGrowth:system==='soul'?l?.refinementRequirements&&l.perception>=7200:system==='dimensional'?l?.studyRequirements?.orientation>=43200:system==='transmutation'?l?.studyRequirements?.vital>=57600:system==='covenant'?l?.studyRequirements?.communication>=28800:system==='mysticism'?l?.liturgyRequirements?.[0]>=3600:system==='godhood'?l?.alignmentRequirements?.[0]>=4800:false);

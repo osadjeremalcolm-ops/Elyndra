@@ -2469,8 +2469,8 @@ test('current native output inheritances do not implicitly grant unrelated deliv
  }
 });
 test('current Martial Origin sight improves paid native delivery control without altering force',async()=>{
- const {martialHeritage}=await import('./martial-heritage.mjs'),h=martialHeritage(),s=deliveryFixture('martial','martialLaws',h),m=s.martial.a,l=s.martialLaws.l;
- l.traits=h.traits;l.mc01={refinementDepthPercent:[100]};m.awake=true;s.embodiedAscension=true;
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs'),h=martialProductionFoundation({progressionDifficulty:'high'}),l=h.martialLaws['foundation-martial'],s=deliveryFixture('martial','martialLaws',{traits:l.traits,inheritanceCatalog:h.inheritanceCatalog}),m=s.martial.a;
+ s.martialLaws.l=l;m.awake=true;s.embodiedAscension=true;
  // This isolated delivery fixture deliberately uses no MC-01 rank record:
  // the actual native planner owns the attained technique and anatomy.
  const target={martialUse:{application:'reinforce'}},profile=()=>refinedNative(s,'a',target,'martial',{}),precision=()=>deliveryPrecision(s,'a',target,'martial',{}),base=precision(),power=scaleNativeBonus(10000n,profile());
