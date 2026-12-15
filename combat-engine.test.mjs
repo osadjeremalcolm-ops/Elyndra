@@ -1873,3 +1873,38 @@ test('unfunded sacred and divine defence recognise only existing local preparati
  s.divineFirmaments.a.manifestation.guard=false;s.actors.a.knowledge=[];assert.equal(relevantRecovery(s,'a',dd,threats),false);
  s.actors.a.knowledge=['domain-fact'];s.divineDomains.home.location='elsewhere';assert.equal(relevantRecovery(s,'a',dd,threats),false);
 });
+
+test('congenital Genesis and Covenant perception improves matching precision, never output or unrelated evasion',()=>{
+ for(const [system,owner,registry,h,id,target,channel] of [
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'eyes-of-the-eternal-living-codex',{transmutationUse:{application:'metamorphic'}},'kinetic'],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'eyes-of-the-primordial-spirit',{covenantUse:{mode:'projection'}},'spiritual']
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(m,{proofs:['proof'],strain:0});l.strain=100;l.maxStrain=100;
+  const profile=()=>refinedNative(s,'a',target,system,{}),precision=()=>deliveryPrecision(s,'a',target,system,{});
+  const before=precision(),power=scaleNativeBonus(100n,profile());
+  congenitalDelivery(s,h,id);
+  assert.ok(precision()>before,system);assert.equal(scaleNativeBonus(100n,profile()),power);
+  const evade=nativeEvasion(s,'a',channel,system,system);assert.ok(evade>0,system);
+  assert.equal(nativeEvasion(s,'a',channel,'arcane',system),0);
+  assert.equal(nativeEvasion(s,'a','magical',system,system),0);
+  assert.equal(nativeEvasion(s,'a',channel,system,system,evade),0);
+  m.strain=50;assert.ok(nativeEvasion(s,'a',channel,system,system)<evade);
+  m.strain=0;s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];
+  assert.equal(precision(),before);assert.equal(nativeEvasion(s,'a',channel,system,system),0);
+  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';
+  assert.equal(precision(),before);
+ }
+});
+test('Sacred Word sight belongs to the actual source of a prepared rite',()=>{
+ const h=mysticismHeritage(),s=deliveryFixture('mysticism','mysticismLaws',h),id='eyes-of-the-sacred-word';
+ s.mysticism.a.proofs=s.mysticism.b.proofs=['proof'];
+ const target={mysticismUse:{mode:'sanctum'}},plans={mysticism:{source:'b'}};
+ const profile=()=>refinedNative(s,'a',target,'mysticism',plans),precision=()=>deliveryPrecision(s,'a',target,'mysticism',plans);
+ const base=precision(),power=scaleNativeBonus(100n,profile());
+ congenitalDelivery(s,h,id);assert.equal(precision(),base);
+ s.actors.b.living.development.constitutions=structuredClone(s.actors.a.living.development.constitutions);
+ assert.equal(precision(),base+4);assert.equal(scaleNativeBonus(100n,profile()),power);
+ s.mysticism.b.evolutions={[id]:1};assert.equal(precision(),base+6);
+ s.actors.b.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);
+});

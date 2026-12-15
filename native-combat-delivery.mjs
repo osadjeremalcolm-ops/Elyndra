@@ -37,6 +37,12 @@ const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'ar
 // perception injury suppresses the congenital spiritual sense.
 const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>['soul-anchor','soul-core'].includes(i.site)&&i.blocks?.includes('perception'))&&innate(s,a,l,'soul-v1','eternal-eyes',t=>t.gift?.kind==='eyes')?10+4*stage(m.architecture?.['eternal-eyes']):0;
 const spatialSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'dimensional-v1','heavens-spatial-eye',t=>t.gift==='perception')?6+2*stage(m.architecture?.['heavens-spatial-eye']):0;
+// Living Codex sight resolves biological movement; it cannot read spells.
+// Primordial Spirit sight follows actual spiritual conduits. Sacred Word
+// sight follows an invoked rite, not another patron's ungranted authority.
+const genesisSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'transmutation-v1','eyes-of-the-eternal-living-codex',t=>t.gift==='perception')?4+2*stage(m.evolutions?.['eyes-of-the-eternal-living-codex']):0;
+const covenantSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'covenant-v1','eyes-of-the-primordial-spirit',t=>t.gift==='perception')?6+2*stage(m.evolutions?.['eyes-of-the-primordial-spirit']):0;
+const sacredSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'mysticism-v1','eyes-of-the-sacred-word',t=>t.gift===true&&t.family==='liturgy')?4+2*stage(m.evolutions?.['eyes-of-the-sacred-word']):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
 export function soulPerceptionContribution(l,m){return l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/100:(m.perception??0);}
@@ -112,16 +118,21 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=3*count(m,k=>['skeletal','muscular','circulatory','respiratory'].includes(l.positions[k].axis))+10*proofCount(m);
   talent=apt(s,a,'transmutation','genesis-adaptation');
   heritage=8*familyInheritance(s,a,l,m,'transmutation-v1','adaptation');
+  if(t.transmutationUse.application==='metamorphic')precisionGift=genesisSight(s,a,l,m);
  }else if(system==='covenant'){
   const mode=t.covenantUse.mode,family=mode==='network'?'network':mode==='cooperative'?'coordination':mode?'manifestation':'conduit';
   architecture+=8*proofCount(m)+Math.floor(m.open.length/3)+({cooperative:20,projection:45,embodiment:75,network:110}[mode]??0);
   talent=apt(s,a,'covenant','covenant-'+family);
   heritage=8*familyInheritance(s,a,l,m,'covenant-v1',family);
+  if(['cooperative','projection','embodiment','network'].includes(mode))precisionGift=covenantSight(s,a,l,m);
  }else if(system==='mysticism'){
   const mode=t.mysticismUse.mode??'blessing',family=['manifestation','legate','incarnation','sovereign'].includes(mode)?'manifestation':['domain','sanctified','sanctum','mandate'].includes(mode)?'sanctuary':['concord','theophany'].includes(mode)?'concord':'liturgy';
   architecture+=12*proofCount(m)+({incarnation:65,sovereign:100,concord:120,theophany:200}[mode]??0);
   talent=apt(s,source,'mysticism','mysticism-'+family);
   heritage=8*familyInheritance(s,source,l,m,'mysticism-v1',family);
+  // The actual source interprets and conducts the rite. A recipient's eyes
+  // cannot improve the precision of another practitioner's manifestation.
+  if(mode!=='blessing')precisionGift=sacredSight(s,source,l,m);
  }else if(system==='godhood'){
   const mode=t.godhoodUse.mode,family=mode==='personal-law'?'sovereignty':mode==='manifestation'?'manifestation':mode==='delegated'||mode==='kingdom'?'legacy':mode==='anchor'?'construction':mode==='authority'?'authority':'affinity';
   const sovereign=Math.max(0,proofCount(m)-8);
@@ -258,6 +269,16 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    const learned=soulPerceptionContribution(l,m)/2;
    add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*soulCombatCondition(s,a)/20000)),Math.floor(architectureCondition(s,a,'soul')*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100));
   }
+ }
+ // Reading an incoming biological or spiritual pattern is not automatic
+ // absorption, a new counter, or generic cross-channel evasion.
+ if(kind==='kinetic'&&incomingSystem==='transmutation'&&(!onlySystem||onlySystem==='transmutation')){
+  const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
+  if(l?.refinementLaw&&m.strain<l.strain)add('transmutation',Math.floor(genesisSight(s,a,l,m)*architectureCondition(s,a,'transmutation')*(100-fraction(m.strain,l.strain))/10000));
+ }
+ if(kind==='spiritual'&&incomingSystem==='covenant'&&(!onlySystem||onlySystem==='covenant')){
+  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
+  if(l?.refinementLaw&&m.strain<l.maxStrain)add('covenant',Math.floor(covenantSight(s,a,l,m)*(100-fraction(m.strain,l.maxStrain))/100));
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
  return Math.max(...candidates);

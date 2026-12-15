@@ -232,11 +232,15 @@ test('Astral Heart improves actual paid circulation without free refill or advan
  assert.equal(out.actors[a].mana,advanced.gain);assert.deepEqual(out.arcane[a],before);assert.equal(out.time-x.time,advanced.action.seconds);validate(out);
 });
 import {prepareSoul} from './soul.mjs';
+import {inheritedSoulRecovery} from './soul-identity.mjs';
 test('Sovereign Resonance Heart replenishes actual Soul Units without manufacturing essence or transformation',()=>{
  const s=step(make('soul','elaris'),'cultivate-soul','elaris-soul-awaken'),a='a',x=structuredClone(s);
  gift(x,a,'sovereign-resonance-heart');s.souls.a.su=x.souls.a.su=0;
- const t=s.targets['elaris-soul-meditate'],plain=prepareSoul(s,{actorId:a},t),enhanced=prepareSoul(x,{actorId:a},t);
- assert.equal(plain.reason,undefined);assert.equal(enhanced.reason,undefined);assert.ok(enhanced.gain>=2*plain.gain);assert.deepEqual(enhanced.action,plain.action);
+ const t={...s.targets['elaris-soul-meditate'],soul:{...s.targets['elaris-soul-meditate'].soul,effort:1}};
+ s.targets['elaris-soul-meditate']=t;x.targets['elaris-soul-meditate']=t;
+ const plain=prepareSoul(s,{actorId:a},t),enhanced=prepareSoul(x,{actorId:a},t);
+ assert.equal(plain.reason,undefined);assert.equal(enhanced.reason,undefined);assert.equal(inheritedSoulRecovery(x,a,x.soulLaws[x.souls.a.law],x.souls.a),2);
+ assert.equal(enhanced.gain,Math.min(view(x,a,'player').soul.capacity,2*plain.gain));assert.ok(enhanced.gain>plain.gain);assert.deepEqual(enhanced.action,plain.action);
  const out=step(x,'cultivate-soul','elaris-soul-meditate');
  assert.equal(out.souls.a.su,enhanced.gain);assert.equal(out.souls.a.essence,x.souls.a.essence);assert.deepEqual(out.souls.a.proofs,x.souls.a.proofs);validate(out);
 });

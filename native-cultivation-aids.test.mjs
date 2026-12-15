@@ -671,7 +671,7 @@ test('source-backed heavenly insight covers all nine disciplines without substit
   assert.ok(state[registry][law]?.groupedAptitude,key);
   // Deliberately exercise the shared modifier separately from native proof
   // eligibility, which remains the individual native planner's job.
-  state[owner][a]={law,proofs:[]};
+  (state[owner]??={})[a]={law,proofs:[]};
   delete state.goods.stocks[item+'-deposit'][item];state.goods.stocks[a][item]=1;
   const target={location:loc,progress:0,[key]:{law,seconds:120,dc:1,...p},cultivationAid:{kind:'material',item,insight:true}};
   const plan={[field]:20,sustainedRemaining:1000000,action:{cost:5,seconds:120,dc:1},modifier:2};

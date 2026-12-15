@@ -49,7 +49,7 @@ test('funded sequential uses respect actual expression lifetimes and per-use cos
   [{godhood:{kind:'use-manifestation',deu:1,combatUses:2}},'divine-manifestation-uses']
  ]){
   const before=structuredClone(s),plan={action,...p};
-  assert.deepEqual(fundingCeiling(s,'a',plan),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource}]});
+  assert.deepEqual(fundingCeiling(s,'a',plan),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource,...(resource==='soul-origin-uses'?{site:'origin'}:{})}]});
   assert.deepEqual(s,before);
   s.time=20;assert.equal(fundingCeiling(s,'a',plan).uses,0);s.time=10;
  }
