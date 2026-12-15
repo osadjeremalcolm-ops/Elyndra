@@ -32,10 +32,10 @@ function specialty(s,a,l,m,native,family){
 // not its raw output, cost, proof or ownership.
 const innate=(s,a,l,native,id,g)=>s.embodiedAscension===true&&bornSupreme(s,a,native,id)&&!!(l.identity?.traits??l.traits)?.[id]&&g((l.identity?.traits??l.traits)[id]);
 const sightFunctional=(s,a)=>!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['sight','vision','perception'].includes(k)));
-const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'arcane-v1','eyes-first-arcana',t=>t.gift==='eyes')?6+3*stage(m.architecture?.['eyes-first-arcana']):0;
+export const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'arcane-v1','eyes-first-arcana',t=>t.gift==='eyes')?6+3*stage(m.architecture?.['eyes-first-arcana']):0;
 // Spiritual sight is not physical eyesight; only a functional spiritual
 // perception injury suppresses the congenital spiritual sense.
-const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>['soul-anchor','soul-core'].includes(i.site)&&i.blocks?.includes('perception'))&&innate(s,a,l,'soul-v1','eternal-eyes',t=>t.gift?.kind==='eyes')?10+4*stage(m.architecture?.['eternal-eyes']):0;
+export const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>['soul-anchor','soul-core'].includes(i.site)&&i.blocks?.includes('perception'))&&innate(s,a,l,'soul-v1','eternal-eyes',t=>t.gift?.kind==='eyes')?10+4*stage(m.architecture?.['eternal-eyes']):0;
 const spatialSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'dimensional-v1','heavens-spatial-eye',t=>t.gift==='perception')?6+2*stage(m.architecture?.['heavens-spatial-eye']):0;
 // Living Codex sight resolves biological movement; it cannot read spells.
 // Primordial Spirit sight follows actual spiritual conduits. Sacred Word
@@ -217,6 +217,14 @@ export function deliveryPrecision(s,a,t,system,plans){
   }
  }
  return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0)+designControl)*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
+}
+// A personal release can contest matching perception, not a different
+// discipline's evasion. Delegated rites must not borrow recipient sight.
+export function matchedNativeTracking(t,system,channel){
+ if(system==='covenant')return channel==='spiritual'&&['cooperative','projection','embodiment','network'].includes(t.covenantUse?.mode);
+ if(system==='mysticism')return ['magical','spiritual'].includes(channel)&&['manifestation','incarnation'].includes(t.mysticismUse?.mode);
+ if(system==='godhood')return ['magical','spiritual'].includes(channel)&&['anchor','authority','manifestation','personal-law'].includes(t.godhoodUse?.mode)&&!t.godhoodUse.source;
+ return false;
 }
 export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seconds=0){
  const hp=s.actors[a]?.living?.health;if(!hp?.hp)return 0;

@@ -14,7 +14,7 @@ import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
 import {validBattlefield,prepareBattlefield} from './military-native.mjs';
 import {recurringCombat,validCombatRoutine,completedCombat} from './combat-routine.mjs';
-import {deliveryPrecision,nativeEvasion,refinedNative} from './native-combat-delivery.mjs';
+import {deliveryPrecision,nativeEvasion,refinedNative,matchedNativeTracking} from './native-combat-delivery.mjs';
 import {authorityContest} from './combat-authority.mjs';
 import {tacticalBreach,supportedPressure} from './combat-survival.mjs';
 import {domainContest,combinedAuthorityPressure} from './combat-domains.mjs';
@@ -600,7 +600,7 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  const martialCarrier=unarmed||offense?.system==='martial'&&nativeBodilyForce(s,q.actorId,t,'martial')>1;
  const bodilyTracking=s.embodiedAscension===true&&martialCarrier&&c.damageKind==='kinetic'&&s.martialLaws?.[s.martial?.[q.actorId]?.law]?.refinementLaw?.version===1;
  const trackingSystem=bodilyTracking?'martial':s.embodiedAscension===true&&refined?offense?.system:null;
- const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
+ const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority||matchedNativeTracking(t,trackingSystem,c.damageKind);
  // A native release can track its own channel, not borrow a stronger
  // foreign discipline's evasion or erase a different type of defence.
  const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem,0,seconds),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds)):0;

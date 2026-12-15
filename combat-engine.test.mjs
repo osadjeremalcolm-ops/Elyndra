@@ -2043,3 +2043,36 @@ test('Soul meditation forecasts only its net SU increase after authored investme
  assert.equal(recoveryUrgency(s,'a',d,p),Math.floor(700/12));
  assert.equal(recoveryUrgency(s,'a',d,{...p,soul:{...p.soul,gain:3}}),0);
 });
+
+import {matchedNativeTracking} from './native-combat-delivery.mjs';
+import {prepareTracking} from './combat-pursuit.mjs';
+test('paid Arcane and Soul pursuit uses congenital senses consistently with native combat perception',()=>{
+ for(const [system,owner,registry,h,id,fields] of [
+  ['arcane','arcane','arcaneLaws',arcaneHeritage(),'eyes-first-arcana',{circle:3,stability:100,architecture:{}}],
+  ['soul','souls','soulLaws',soulHeritage(true),'eternal-eyes',{proofs:['proof','proof'],perception:4,coherence:100,integrity:100,consciousness:100}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),a='a',m=s[owner].a,l=s[registry].l;
+  Object.assign(m,fields);l.stability=100;l.perception=4;
+  s.actors.a.location='yard';s.actors.a.knowledge=[];s.targets={route:{location:'yard',travel:{to:'next'}}};
+  const t={location:'yard',context:{actorId:a,successFacts:[]},combat:{kind:'track',opponent:'b',route:'route'},...(system==='arcane'?{arcaneUse:{application:'track'}}:{soulAccess:{form:'projection'}})};
+  const plans=system==='arcane'?{arcaneUse:{cost:3}}:{soulAccess:{su:3}},track=()=>prepareTracking(s,{actorId:a},t,plans).strength;
+  const base=track();congenitalDelivery(s,h,id);
+  assert.ok(track()>base,system);
+  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];
+  if(system==='arcane')assert.equal(track(),base);else {assert.ok(track()>base);s.actors.a.living.health.injuries=[{site:'soul-anchor',blocks:['perception']}];assert.ok(track()<=base);}
+  assert.equal(prepareTracking(s,{actorId:a},t,{}).reason,'tracking-capability');
+ }
+});
+test('matching personal spiritual and divine delivery can oppose its own perception but never delegated sight',()=>{
+ for(const [system,channel,t] of [
+  ['covenant','spiritual',{covenantUse:{mode:'projection'}}],
+  ['mysticism','magical',{mysticismUse:{mode:'manifestation'}}],
+  ['godhood','spiritual',{godhoodUse:{mode:'authority'}}]
+ ]){
+  assert.equal(matchedNativeTracking(t,system,channel),true);
+  assert.equal(matchedNativeTracking(t,system,'kinetic'),false);
+  assert.equal(matchedNativeTracking(t,'arcane',channel),false);
+ }
+ for(const mode of ['blessing','legate','mandate','sovereign','sanctum','concord','theophany'])assert.equal(matchedNativeTracking({mysticismUse:{mode}},'mysticism','spiritual'),false);
+ for(const mode of ['delegated','kingdom'])assert.equal(matchedNativeTracking({godhoodUse:{mode,source:'b'}},'godhood','magical'),false);
+});
