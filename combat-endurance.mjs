@@ -87,10 +87,10 @@ function knownCombat(s,a,t){
 }
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
-const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'soul-coherence':['soul-coherence'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-capability':['runic-charge','runic-integrity']};
+const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'soul-coherence':['soul-coherence'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-charge':['runic-charge'],'runic-integrity':['runic-integrity'],'runic-capability':['runic-charge','runic-integrity']};
 export const isCombatFundingFailure=reason=>Object.hasOwn(recoveryFailures,reason);
 // Condition exhaustion can disable a native route even with energy remaining.
-export const isCombatConditionFailure=reason=>['soul-coherence','dimensional-strain','regulatory-strain','covenant-strain'].includes(reason);
+export const isCombatConditionFailure=reason=>['soul-coherence','dimensional-strain','regulatory-strain','covenant-strain','runic-integrity'].includes(reason);
 // Defensive practitioners need not know an attack to maintain their own
 // attained protective apparatus. No opponent reserve, future consent or
 // hidden capability is used; the ordinary planner still determines funding.

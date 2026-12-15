@@ -393,6 +393,14 @@ export function conventionalGuildCurriculum(s,system,profile){
  let hours=0;const learned=new Set(),work=(units,rate,seconds)=>Math.ceil(units/Math.max(1,Math.floor(rate)))*seconds/3600;
  if(system==='arcane'){
   const l=s.arcaneLaws[law],spells=[];
+  const lessons=new Map();
+  for(const t of Object.values(s.targets??{})){
+   const p=t.arcane;if(p?.law!==law||t.secret||t.opportunity)continue;
+   const key=JSON.stringify([p.kind,p.subject??null]),seconds=nativePreparationSeconds('arcane',l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  const action=(kind,subject,minimum=1)=>Math.max(minimum,lessons.get(JSON.stringify([kind,subject??null]))??minimum)/3600;
+  hours+=action('ignite');
   entries.push({hours,native:{circle:0,learnedSpells:[]}});
   for(const [i,id] of guildArcaneSpells.entries()){
    const p=s.arcaneSpells[id],m={circle:i,open:['core']};
@@ -400,6 +408,10 @@ export function conventionalGuildCurriculum(s,system,profile){
    const rate=6*arcanePreparationLearning(l,base,base,i)*arcaneStudyThroughput(s,l,m);
    for(const k of p.components)if(!learned.has(k)){hours+=work(l.principles[k].study,rate,120);learned.add(k);}
    hours+=work(spellPracticeRequired(l,p),rate,120);
+   // Successful formula work alone does not open the five next-circuit
+   // structures, weave the spell, demonstrate it or integrate the Circle.
+   for(const family of ['channel','node','junction','affinity','formation'])hours+=action('open-structure',family+'-'+(i+1));
+   hours+=action('weave-spell',id)+action('prove-spell',id,p.seconds)+action('advance-circle',i+1);
    spells.push(id);entries.push({hours,native:{circle:i+1,learnedSpells:[...spells]}});
   }
  }else if(system==='soul'){
@@ -428,6 +440,14 @@ export function conventionalGuildCurriculum(s,system,profile){
   }
  }else if(system==='runic'){
   const l=s.runicLaws[law],aptitude=guildRunicLearning[profile]??1,patterns=[];
+  const lessons=new Map();
+  for(const t of Object.values(s.targets??{})){
+   const p=t.runic;if(p?.law!==law||t.secret||t.opportunity)continue;
+   const subject=p.kind==='inscribe'?s.runicSites?.[p.subject]?.pattern:p.subject;
+   const key=JSON.stringify([p.kind,subject]),seconds=nativePreparationSeconds('runic',l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  const action=(kind,subject,minimum=1)=>(lessons.get(JSON.stringify([kind,subject]))??minimum)/3600;
   entries.push({hours,native:{order:0,learnedPatterns:[],learnedGlyphs:[]}});
   for(let order=1;order<=5;order++){
    const id='continental-warm-pattern-'+order,p=s.runicPatterns[id];
@@ -435,6 +455,10 @@ export function conventionalGuildCurriculum(s,system,profile){
    const prior=order-1,rate=4*runicPreparationLearning(l,aptitude,1,0,prior)*(1+prior/3);
    for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate,120);learned.add(k);}
    hours+=work(patternPracticeRequired(l,p),rate,120);
+   // The conventional proof requires a real historical inscription and
+   // activation, not merely memorising a diagram. These are successful
+   // work estimates; no present artifact, stock or permission is granted.
+   hours+=action('draft-pattern',id)+action('inscribe',id)+2/3600+action('advance-order',order);
    patterns.push(id);
    // A historical order records completed work in the biography, not
    // ownership of an artifact or permission to spend its charge today.

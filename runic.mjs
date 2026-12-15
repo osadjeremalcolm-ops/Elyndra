@@ -430,12 +430,20 @@ function prepareMiddleUse(s,q,t,site,v,m,p,l,d,self=false){const a=q.actorId,r=t
  const knownMaterial=l.masteryGrowth&&v?.proven&&v.creator===a&&v.owner===a&&m?.law===p.law&&m.order>0&&m.patterns?.[site.pattern]===patternPracticeRequired(l,p)&&!remote&&!r.network&&!self&&innateRunicGift(s,a,l,'material');
  const stages=m?.architecture?.['origin-material-vessel'],depth=Array.isArray(stages)?stages.length:stages??0;
  const unitWear=knownMaterial?Math.max(1,Math.ceil(d.wear*(100-Math.min(75,50+10*depth))/100)):d.wear;
- if(!v||v.owner!==a&&!self||(!site.portable&&(!m||m.law!==p.law))||v.integrity<unitWear||seconds>2+ext.duration)return bad;
+ if(!v||v.owner!==a&&!self||(!site.portable&&(!m||m.law!==p.law))||seconds>2+ext.duration)return bad;
  if(remote&&(!ext.range||!Object.values(s.targets).some(x=>x.location===t.location&&x.travel?.to===site.location&&x.travel.seconds<=ext.range&&(!x.travel.knowledge||s.actors[a].knowledge.includes(x.travel.knowledge)))))return bad;
- const scale=Math.ceil(seconds/2),mu=d.mu*scale,wear=unitWear*scale;if(v.integrity<wear||p.core&&d.mu>l.cores[p.core].throughput)return bad;let donor=null,donorCharge=0,charge=p.core?mu:0;
+ const scale=Math.ceil(seconds/2),mu=d.mu*scale,wear=unitWear*scale;
+ if(p.core&&d.mu>l.cores[p.core].throughput)return bad;
+ // An independently owned, proven local circuit has two different
+ // exhausted budgets. Repair cannot supply charge, and charging cannot
+ // reconstruct a broken inscription. Keep older and network-specific
+ // rejection semantics; only current direct combat exposes the distinction.
+ const directFunding=s.embodiedAscension===true&&!!l.masteryGrowth&&!!t.combat&&v.owner===a&&v.proven&&!remote&&!r.network&&!self;
+ if(v.integrity<wear)return directFunding?{reason:'runic-integrity'}:bad;
+ let donor=null,donorCharge=0,charge=p.core?mu:0;
  if(r.network){donor=v.donor;const dv=s.runicArtifacts?.[donor],dp=dv&&s.runicPatterns[s.runicSites[donor].pattern];if(!p.core||!dv||!dp?.core||dv.owner!==a||!dv.integrity||!m||m.order<7)return bad;donorCharge=Math.min(mu, dv.charge,l.cores[dp.core].throughput*scale);if(!donorCharge)return bad;charge-=donorCharge;}
  let latticeSupply;if(v.charge<charge&&!r.network&&p.core&&!remote&&!site.portable&&!site.host){const deficit=charge-v.charge,presence=runicManifestationPresence(s,a,r.site,seconds,deficit,r.application);if(presence){charge-=deficit;latticeSupply={site:presence.supplySite??presence.foundation,charge:deficit};}}
- if(v.charge<charge)return bad;return {site:r.site,actor:a,cost:p.core?0:mu,charge,wear,modifier:d.bonus,...(latticeSupply?{latticeSupply}:{}),...(donor?{donor,donorCharge}:{}),extended:m?.order>=8&&(remote||seconds>2)};}
+ if(v.charge<charge)return directFunding?{reason:'runic-charge'}:bad;return {site:r.site,actor:a,cost:p.core?0:mu,charge,wear,modifier:d.bonus,...(latticeSupply?{latticeSupply}:{}),...(donor?{donor,donorCharge}:{}),extended:m?.order>=8&&(remote||seconds>2)};}
 function portableView(s,a){const artifacts=Object.entries(s.runicArtifacts??{}).filter(([k,v])=>s.runicSites[k].portable&&hostPossessed(s,a,s.runicSites[k])&&(v.owner===a||v.offer===a)).map(([k,v])=>[k,{...v,...(v.components?{components:{...v.components}}:{}),...(s.runicSites[k].host?{host:{...s.runicSites[k].host}}:{}),pattern:s.runicSites[k].pattern,location:s.actors[v.owner].location,grade:artifactGrade(s.runicLaws[s.runicPatterns[s.runicSites[k].pattern].law],s.runicPatterns[s.runicSites[k].pattern]),capacity:coreCapacity(s.runicLaws[s.runicPatterns[s.runicSites[k].pattern].law],s.runicPatterns[s.runicSites[k].pattern])}]);return artifacts.length?{portableRunes:Object.fromEntries(artifacts)}:{};}
 
 // Advanced RA-01: bounded routing, coordinated applications, delegated constructs and scoped authority.

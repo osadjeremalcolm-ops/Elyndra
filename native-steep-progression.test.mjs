@@ -1740,6 +1740,25 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  // Compare its recorded contact, not a synthetic resistance bonus.
  const guardState=structuredClone(s),guardTarget=guardState.targets['faith-runic-guard'],guardPlan=prepareRunicUse(guardState,{actorId:artisan},guardTarget);
  assert.equal(guardPlan.reason,undefined);
+ // The actual direct circuit planner distinguishes depleted charge from
+ // physical wear. The recovery scorer must not spend mana on the wrong
+ // resource or treat a repaired circuit as a replenished core.
+ {
+  const empty=structuredClone(guardState),broken=structuredClone(guardState),threats=new Map([[god,{kind:'magical'}]]);
+  empty.runicArtifacts[rune].charge=0;
+  broken.runicArtifacts[rune].integrity=0;
+  const target=empty.targets['faith-runic-guard'],q={actorId:artisan};
+  const recharge=empty.targets['faith-runic-charge'];
+  const repair=native('runic',rl,'repair-artifact',{subject:rune});
+  const a=recoveryDefinition(empty,artisan,recharge),b=recoveryDefinition(empty,artisan,repair);
+  assert.equal(prepareRunicUse(empty,q,target).reason,'runic-charge');
+  assert.equal(prepareRunicUse(broken,q,target).reason,'runic-integrity');
+  const lack={target,reason:'runic-charge'},wear={target,reason:'runic-integrity'};
+  assert.ok(recoveryAddressesFailure(empty,artisan,a,threats,lack));
+  assert.equal(recoveryAddressesFailure(empty,artisan,b,threats,lack),false);
+  assert.ok(recoveryAddressesFailure(broken,artisan,b,threats,wear));
+  assert.equal(recoveryAddressesFailure(broken,artisan,a,threats,wear),false);
+ }
  const contact=(state,actorId,targetId,requestId)=>{
   state.actors[actorId].agency.goals=[{id:targetId,targetId,intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
   const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent:'npc-turn',targetId:actorId};
@@ -1772,9 +1791,13 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
  const combatStart=s.time,permissionBefore=structuredClone(s.covenantPacts[pact].state),spiritBefore=structuredClone(s.covenant[spirit]);
  const independentStart=receipts.length;
+ // The initial objectives are completed. Do not rewrite a participant's
+ // goals every turn. Once no participant has a known local engagement,
+ // ordinary cultivation is not part of the combat duration.
+ for(const id of [god,artisan,sacred,cv])s.actors[id].agency.goals=s.actors[id].agency.goals.filter(g=>!g.done);
  for(const id of Array.from({length:6},()=>[god,artisan,sacred,cv]).flat()){
-  if(!s.actors[id].living.health.hp)continue;
-  s.actors[id].agency.goals=[];
+  if(![god,artisan,sacred,cv].some(a=>s.actors[a].living.health.hp&&combatAwareness(s,a).threats.size))break;
+  if(!s.actors[id].living.health.hp||!combatAwareness(s,id).threats.size)continue;
   const q={requestId:'faith-collective-'+receipts.length+'-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
   const before=structuredClone(s),out=resolve(s,q,'world');
   if(out.result.status==='rejected'){
@@ -1794,7 +1817,8 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.deepEqual(s.divinities,old.divinities);
  assert.deepEqual(s.covenant[spirit],spiritBefore);
  assert.equal(s.covenantPacts[pact].state.channeled,permissionBefore.channeled);
- ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,elapsed:s.time-combatStart,independentActions:receipts.slice(independentStart).filter(r=>r.kind!=='idle').length,receipts}));
+ const autonomous=receipts.slice(independentStart).filter(r=>r.kind!=='idle');
+ ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,engagementWindow:s.time-combatStart,independentActions:autonomous.length,actualCombatActions:autonomous.filter(r=>['strike','area','guard','recover','reposition','control'].includes(r.kind)).length,receipts}));
 });
 
 test('steep sacred and Firmament study distinguish every attained aptitude grade and preserve paid Supreme learning',ctx=>{
