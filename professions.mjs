@@ -1,5 +1,5 @@
 import {spiritProofLesson} from './spirit-evolution.mjs';
-import {meridianPracticeCap} from './martial-mc01.mjs';
+import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
 import {validateFunding} from './economic-funding.mjs';
 import {isDeepStrictEqual} from 'node:util';
@@ -289,7 +289,7 @@ export function nativeLesson(s,a,b,t){
   const p=t[key],m=s[owner]?.[a],n=s[owner]?.[b],l=s[registry]?.[p?.law];if(!p||!l?.groupedAptitude||m?.law!==p.law||n?.law!==p.law)continue;
   let proven=false,rank=0,manual;
   if(key==='martial'){
-   rank=n.proofs.length; if(p.kind==='condition')proven=n.proofs.includes(p.subject);
+   rank=n.mc01?mcRealm(n):n.proofs.length; if(p.kind==='condition')proven=n.proofs.includes(p.subject);
    if(p.kind==='refine-pathway'&&l.depth?.refinement[p.subject]){
     const required=l.mc01?.refinementDepthPercent&&m.mc01?meridianPracticeCap(l,m,p.subject):l.depth.refinement[p.subject];
     proven=(n.depth?.refined?.[p.subject]??0)>=required;
@@ -317,6 +317,13 @@ export function nativeLesson(s,a,b,t){
   // Shared known institutional membership supports a better lesson only
   // when the teacher occupies an actual senior role.
   const instruction=nativeTeachingQuality(s,a,b);
+  // Instruction quality is additional to the exact demonstrated subject,
+  // not a substitute for it. Compare advancement ONLY within this law;
+  // no cross-system rank equivalence, inherited gift transfer or automatic
+  // proof. The steep curricula reward depth of attained experience.
+  const current=key==='martial'?!!l.mc01?.refinementDepthPercent:key==='arcane'||key==='runic'?!!l.masteryGrowth:key==='soul'?l.perception>=7200&&!!l.refinementRequirements:key==='dimensional'?l.studyRequirements?.orientation>=43200:key==='transmutation'?l.studyRequirements?.vital>=57600:key==='covenant'?l.studyRequirements?.communication>=28800:key==='mysticism'?l.liturgyRequirements?.[0]>=3600:l.alignmentRequirements?.[0]>=4800;
+  const studentRank=key==='martial'&&m.mc01?mcRealm(m):key==='arcane'?m.circle+1:key==='runic'?m.order:m.proofs.length;
+  if(current)instruction.factor+=Math.min(2,Math.max(0,Math.floor((rank-studentRank)/3)));
   const remaining=key==='mysticism'?l.liturgyRequirements[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements[p.subject]-(m.study[p.subject]??0):undefined;
   if(remaining!==undefined&&remaining<=0)continue;
   return {key,rank,seconds:p.seconds,remaining,...instruction};

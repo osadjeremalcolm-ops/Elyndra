@@ -34,6 +34,12 @@ export function withMysticismProgressionDifficulty(l,mode='standard'){
  return mode==='high'?{...l,groupedAptitude:true,liturgyRequirements:Array.from({length:l.maxConsecration},(_,i)=>Math.round(3600*1.85**i)),breakthroughChargePercent:[0,0,30,35,40,42,44,46,48,50,52,54,56,58,60,62,64,66].slice(0,l.maxConsecration)}:l;
 }
 // Preserve earlier persisted laws; new steep study rounds only the final gain.
+export function mysticismPreparationLearning(l,aptitude,riteBonus=0,consecration=0){
+ const base=Math.max(1,aptitude+riteBonus)*Math.max(1,aptitude);
+ // Communion is not a formed vessel. Only a consecrated personal vessel
+ // supplies acquired familiarity in addition to native liturgy aptitude.
+ return base+(l.liturgyRequirements?.[0]>=3600?Math.max(0,consecration-4)/6:0);
+}
 export function mysticismStudyThroughput(s,l,m){
  const flow=mysticismAscension(s,l,m);
  // The formed vessel supports deeper sacred comprehension, not free
@@ -203,7 +209,7 @@ function prepareNativeMysticism(s,q,t){
  if(k==='assess')return m.assessed?bad:cost(1);
  if(!site||!known(s,a,site.fact)||r&&m.patron!==site.patron||!live(s,site.patron))return bad;
  const free=b=>!active(s.mysticismBlessings?.[b],s)||['spent','declined'].includes(s.mysticismBlessings[b].status);
- if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:Math.max(p.seconds,30*p.amount)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=l.liturgyRequirements?.[0]>=3600?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7}[aptitudeGrade]??efficiency):(profiles[aptitudeGrade]?.[0]??efficiency);const temple=s.mysticismTemples?.[p.site],environment=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*Math.max(1,aptitude+mysticRiteGain(s,a,l,m))*Math.max(1,aptitude)*environment*inherited*mysticismStudyThroughput(s,l,m)));return gain>0?cost(2*p.amount,{gain,...(environment>1?{trainingEnvironment:{kind:'chartered-temple',factor:environment}}:{sustainedRemaining:remaining})}):bad;}
+ if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:Math.max(p.seconds,30*p.amount)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=l.liturgyRequirements?.[0]>=3600?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7}[aptitudeGrade]??efficiency):(profiles[aptitudeGrade]?.[0]??efficiency);const temple=s.mysticismTemples?.[p.site],environment=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*mysticismPreparationLearning(l,aptitude,mysticRiteGain(s,a,l,m),r)*environment*inherited*mysticismStudyThroughput(s,l,m)));return gain>0?cost(2*p.amount,{gain,...(environment>1?{trainingEnvironment:{kind:'chartered-temple',factor:environment}}:{sustainedRemaining:remaining})}):bad;}
  if(k==='petition'){const b=p.beneficiary??a;return (!active(req,s)||['declined','spent'].includes(req.status))&&(infrastructurePurposes.includes(p.purpose)?infrastructurePetition(s,a,m,l,p):transcendentPurposes.includes(p.purpose)?transcendentPetition(s,a,m,l,p):apexPurposes.includes(p.purpose)?apexPetition(s,a,m,l,p):advancedPurposes.includes(p.purpose)?advancedPetition(s,a,m,l,p):middlePurposes.includes(p.purpose)?middlePetition(s,a,m,l,p):p.purpose==='communion'?!r:p.purpose==='benediction'?r>=2:r>=3&&a!==b&&local(s,a,b))&&s.time<=MAX-p.seconds-l.permissionSeconds?cost(2,{beneficiary:b}):bad;}
  if(k==='commune')return !r&&approved('communion')?cost(3):bad;
  if(k==='consecrate')return r===1?cost(6):bad;

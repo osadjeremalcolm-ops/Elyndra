@@ -9,8 +9,8 @@ import {genesisStudyThroughput,genesisPreparationLearning} from './transmutation
 import {covenantStudyThroughput,covenantPreparationLearning} from './covenant.mjs';
 import {covenantAscension} from './covenant-refinement.mjs';
 import {mysticismAscension} from './mysticism-refinement.mjs';
-import {mysticismStudyThroughput} from './mysticism.mjs';
-import {godhoodStudyThroughput} from './godhood.mjs';
+import {mysticismStudyThroughput,mysticismPreparationLearning} from './mysticism.mjs';
+import {godhoodStudyThroughput,godhoodPreparationLearning} from './godhood.mjs';
 import {arcaneStudyThroughput,arcanePreparationLearning} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning} from './runic-refinement.mjs';
 const s={embodiedAscension:true};
@@ -111,17 +111,21 @@ import {soulPreparationLearning,soulStudyThroughput} from './soul.mjs';
 test('earned native preparation helps ordinary specialists without flattening marginal difficulty or exceptional aptitude',ctx=>{
  const world=prepareStartingWorld({campaignId:'acquired-native-study',foundation:'authored'}).state;
  const a=world.arcaneLaws['foundation-arcane'],r=world.runicLaws['foundation-runic'],so=world.soulLaws['foundation-soul'],d=world.dimensionalLaws['foundation-dimensional'],g=world.transmutationLaws['foundation-transmutation'],c=world.covenantLaws['foundation-covenant'];
+ const my=world.mysticismLaws['foundation-mysticism'],gd=world.divineFirmamentLaws['foundation-godhood'];
  const cases=[
  ['Arcane',Array.from({length:21},(_,i)=>Math.round(a.mastery*a.masteryGrowth**i)),(v,i,earned)=>arcanePreparationLearning(a,v,v,earned?i:0)*arcaneStudyThroughput(world,a,{circle:i,open:['core']})],
  ['Runic',Array.from({length:16},(_,i)=>Math.round(r.mastery*r.masteryGrowth**i)),(v,i,earned)=>runicPreparationLearning(r,v,v,0,earned?i:0)*runicStudyThroughput({...world,runic:{a:{order:i}}},'a',r)],
  ['Soul',so.refinementRequirements.map((v,i)=>v-(so.refinementRequirements[i-1]??0)),(v,i,earned)=>soulPreparationLearning(so,v,0,earned?i+7:7)*soulStudyThroughput(world,so,body(i+7,'seed-1'),'refinement')],
  ['Dimensional',Object.values(d.studyRequirements),(v,i,earned)=>dimensionalPreparationLearning(d,v,0,earned?i+1:1)*dimensionalStudyThroughput(world,d,body(i+1,'nucleus-1'))],
  ['Genesis',Object.values(g.studyRequirements),(v,i,earned)=>genesisPreparationLearning(g,v,0,earned?i+1:1)*genesisStudyThroughput(world,g,body(i+1,'genesis-core'))],
- ['Covenant',Object.values(c.studyRequirements),(v,i,earned)=>covenantPreparationLearning(c,v,0,earned?i+1:1)*covenantStudyThroughput(world,c,body(i+1,'core'))]
+ ['Covenant',Object.values(c.studyRequirements),(v,i,earned)=>covenantPreparationLearning(c,v,0,earned?i+1:1)*covenantStudyThroughput(world,c,body(i+1,'core'))],
+ ['Mysticism',my.liturgyRequirements,(v,i,earned)=>mysticismPreparationLearning(my,v,0,earned?i:0)*mysticismStudyThroughput(world,my,body(i,'vessel'))],
+ ['Godhood',gd.alignmentRequirements,(v,i,earned)=>godhoodPreparationLearning(gd,v,earned?i:0)*godhoodStudyThroughput(world,gd,body(i,'spark'))]
  ];
  for(const [discipline,needs,rate] of cases){
   const totals=[];
-  for(const aptitude of [1,3,8,16]){
+  const aptitudes=discipline==='Mysticism'?[1,1.5,2,2.5,3,4,5.5,7]:discipline==='Godhood'?[1,1.5,2,2.5,3,4,6,8]:discipline==='Runic'?[1,2,3,4,6,8,12,16]:['Dimensional','Genesis','Covenant'].includes(discipline)?[1,2,3,4,6,9,14,20]:[1,2,3,5,8,12,20,32];
+  for(const aptitude of aptitudes){
    let old=0,now=0,prior=0;
    for(const [i,need] of needs.entries()){
     const previous=Math.floor(4*rate(aptitude,i,false)),gain=Math.floor(4*rate(aptitude,i,true));
@@ -142,4 +146,6 @@ test('earned native preparation helps ordinary specialists without flattening ma
  assert.equal(dimensionalPreparationLearning({...d,studyRequirements:undefined},1,0,19),1);
  assert.equal(genesisPreparationLearning({...g,studyRequirements:undefined},1,0,17),1);
  assert.equal(covenantPreparationLearning({...c,studyRequirements:undefined},1,0,15),1);
+ assert.equal(mysticismPreparationLearning({...my,liturgyRequirements:[1800]},1,0,17),1);
+ assert.equal(godhoodPreparationLearning({...gd,alignmentRequirements:[2400]},1,15),1);
 });
