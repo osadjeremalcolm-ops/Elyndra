@@ -1495,6 +1495,50 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ // On a separate disposable branch, use the ordinary historical
+ // owners for a previously recognised satellite and a spent opposition
+ // proof. No present divine grant, source refill or recognition is
+ // created by the actual withdrawal and subsequent alignment exercise.
+ {
+  const satellite='faith-calibration-satellite',rival='faith-calibration-rival',rivalDomain='faith-rival-domain',satCustodian='faith-satellite-custodian',rivalCustodian='faith-rival-custodian';
+  const elsewhere=location==='valedorn-academy'?'elaris-academy':'valedorn-academy';
+  const satFact='fact-'+satellite,rivalFact='fact-'+rivalDomain;
+  const keys=['faith-past-authority','faith-rival-authority','faith-past-opposition'];
+  const more={entities:{},facts:{},actors:{[satCustodian]:{...actor('Satellite custodian',[satFact]),location:elsewhere},[rivalCustodian]:actor('Rival custodian',[rivalFact]),[rival]:actor('Former divine rival',[rivalFact],true)},divinities:{[rival]:{origin:'traditional'}},divineFirmamentEnroll:{[rival]:enroll(dl,'godhood')},divineDomains:{[satellite]:{law:dl,location:elsewhere,fact:satFact,custodian:satCustodian,concept:'hearth'},[rivalDomain]:{law:dl,location,fact:rivalFact,custodian:rivalCustodian,concept:'hearth'}},targets:{}};
+  for(const [id,f] of [[satellite,satFact],[rivalDomain,rivalFact]]){
+   more.entities[id]={kind:'object',name:id,summary:'Historical recognition',links:[]};
+   more.facts[f]={entityId:id,text:'Recorded historical recognition',kind:'fact',discovery:'narrative'};
+  }
+  more.targets[keys[0]]={location,progress:0,context:context(god,5,[df]),godhoodUse:{law:dl,domain,mode:'authority'}};
+  more.targets[keys[1]]={location,progress:0,context:context(rival,5,[rivalFact]),godhoodUse:{law:dl,domain:rivalDomain,mode:'authority'}};
+  more.targets[keys[2]]=native('godhood',dl,'oppose-manifestation',{subject:domain,rival});
+  const r=resolve(s,{requestId:'register-historical-network-fixture',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:more},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+  let x=r.state;const initial=structuredClone(x),w={registered:{actors:[...history.registered.actors,satCustodian,rivalCustodian,rival],divineDomains:[domain,satellite,rivalDomain],targets:keys}};
+  x.actors[god].knowledge.push(satFact);
+  Object.assign(x.divineFirmaments[rival],historicalGodhood(x,rival,{rank:7,domain:rivalDomain,authorityMission:keys[1],deu:0},w));
+  Object.assign(x.divineFirmaments[god],historicalGodhood(x,god,{rank:10,domain,satellite,authorityMission:keys[0],oppositionMission:keys[2],network:100000,deu:0},w));
+  for(const id of [god,rival]){growEmbodiedHealth(initial,x,id);growEndurance(initial,x,id);}
+  x.actors[god].location=elsewhere;delete x.actors[god].combatCoordinates;
+  x.actors[god].agency.goals=[];validate(x);
+  const before=x.divineFirmaments[god],total=m=>m.deu+m.network.balance+m.reservoir.balance;
+  const turn=(state,requestId)=>{
+   const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:god,intent:'npc-turn',targetId:god},out=resolve(state,q,'world');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);return out;
+  };
+  const first=turn(x,'withdraw-earned-network');
+  assert.equal(first.result.godhood.kind,'withdraw-network',JSON.stringify(first.result));
+  assert.equal(first.state.divineFirmaments[god].deu,100000);assert.equal(first.state.divineFirmaments[god].network.balance,0);
+  assert.equal(total(first.state.divineFirmaments[god]),total(before));assert.equal(first.state.time-x.time,5);
+  const second=turn(first.state,'study-earned-network'),m=second.state.divineFirmaments[god];
+  assert.equal(second.result.godhood.kind,'refine-firmament');assert.ok(m.alignment[10]>0);assert.ok(m.deu<100000);
+  assert.deepEqual(m.proofs,before.proofs);assert.deepEqual(m.open,before.open);assert.deepEqual(m.jurisdiction,before.jurisdiction);
+  assert.deepEqual(second.state.divinities,x.divinities);assert.deepEqual(second.state.divineDomains,x.divineDomains);
+  assert.deepEqual(second.state.divineEssenceSources,x.divineEssenceSources);
+  const withdraw=first.state.targets[first.result.npcAction.targetId],outside=structuredClone(x);outside.actors[god].location=location;
+  assert.ok(prepareGodhood(outside,{actorId:god},withdraw).reason);
+  ctx.diagnostic(JSON.stringify({discipline:'Godhood',rank:10,withdrawal:100000,alignment:m.alignment[10],deuSpent:100000-m.deu,elapsed:second.state.time-x.time}));
+ }
  // Actual independent native treatments spend owned reserves, restore
  // exactly one recorded wound, and neither grant proof nor request assent.
  {

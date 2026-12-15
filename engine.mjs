@@ -321,7 +321,7 @@ const conventionalTraining={
  transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','grow-renewal-form','shape-living-nursery','discard-genesis-reserve','dismiss-personal-form','replace-organ','regrow-organ','use-personal-form','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','restore-nexus','propose-renewal','accept-renewal','reject-renewal','seal-renewal','align-nexus-pair','evolve-covenant-trait']),
  mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','restore-sacred-vessel','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait']),
- godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','restore-firmament','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
+ godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','restore-firmament','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','withdraw-network','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
@@ -887,6 +887,19 @@ function contextualTraining(s,actorId){
   if(divine?.reservoir?.balance>0&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&divine.proofs.length>=5){
    const cap=godhoodView(s,actorId).godhood.essence.capacity,amount=Math.min(1000000,divine.reservoir.balance,cap-divine.deu);
    if(amount>0&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-domain'&&t.godhood.subject===divine.domain))established('godhood','withdraw-domain',{subject:divine.domain,amount},5);
+  }
+  // A previously formed network is a personal finite store. It is
+  // accessible at its actual satellite, not wherever the deity travels.
+  // Only the already earned network is offered; routing and recognition
+  // remain independent native proofs.
+  const satellite=s.divineDomains?.[divine?.satellite];
+  if(firmamentLaw?.alignmentRequirements?.[0]>=4800&&divine?.proofs.length>=9&&divine.network?.balance>0&&satellite?.location===actor.location&&actor.knowledge.includes(satellite.fact)){
+   const cap=godhoodView(s,actorId).godhood.essence.capacity,amount=Math.min(100000000,divine.network.balance,cap-divine.deu);
+   if(amount>0&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='withdraw-network'&&t.godhood.subject===divine.satellite)){
+    const fields={subject:divine.satellite,amount};
+    const target={location:actor.location,progress:0,godhood:{law:divine.law,kind:'withdraw-network',seconds:5,dc:8,...fields}};
+    if(!prepareGodhood(s,{actorId},target).reason)established('godhood','withdraw-network',fields,5);
+   }
   }
   const sacred=s.mysticism?.[actorId],req=s.mysticismRequests?.[actorId],site=s.mysticismSites?.[req?.site];
   if(sacred)for(const [kind,field] of [['dismiss-manifestation','manifestation'],['dismiss-incarnation','incarnation']]){
@@ -2948,7 +2961,7 @@ function contestedNative(s,q,p){
    if(site&&!site.host&&v?.proven&&v.owner===a&&(site.portable||site.location===s.actors[a].location))return true;
   }
   if(d.system==='transmutation'&&d.resource==='HP'&&p.transmutation&&!p.transmutation.proof&&!p.transmutation.treatment&&s.transmutation[a].proofs.includes('tissue'))return true;
-  if(d.system==='godhood'&&d.kind==='withdraw-domain'&&p.godhood&&s.divineFirmaments[a].proofs.length>=5)return true;
+  if(d.system==='godhood'&&p.godhood&&(d.kind==='withdraw-domain'&&s.divineFirmaments[a].proofs.length>=5||d.kind==='withdraw-network'&&s.divineFirmaments[a].proofs.length>=9))return true;
  }
  for(const [key,kinds] of Object.entries({arcane:['circulate','stabilize','form-mana-barrier'],martial:['circulate'],soul:['meditate','stabilize','raise-soul-ward'],runic:['charge-core'],dimensional:['recover','stabilize','raise-boundary'],transmutation:['generate-charge','regulate','nourish','convert-vital','activate-adaptation','activate-metamorphosis'],covenant:['resonate','regulate'],mysticism:['prepare-rite','manifest','sanctify'],godhood:['draw-essence','manifest-authority','fortify-manifestation']})){
   if(q.intent==='cultivate-'+key&&plainTraining(p.t,key)&&kinds.includes(p.t[key].kind)&&p[key]&&
@@ -5525,9 +5538,9 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   const steep=s.divineFirmamentLaws[firmament.law].alignmentRequirements?.[0]>=4800;
   const blocked=steep&&candidates.some(([id,t])=>t.godhood.kind==='refine-firmament'&&plan(id,t).reason==='divine-essence');
   // An actual unfunded alignment can motivate withdrawal from an earned
-  // personal reservoir or a known finite draw. Rank-IV withdrawal is a
-  // distinct breakthrough, not a generic recovery action.
-  const funding=blocked&&(firmament.proofs.length>=5?candidates.find(([id,t])=>t.godhood.kind==='withdraw-domain'&&feasible(id,t)):null)||blocked&&candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t));
+  // personal reservoir, established network or a known finite draw.
+  // Rank-IV withdrawal is a distinct breakthrough, not generic recovery.
+  const funding=blocked&&(candidates.find(([id,t])=>(firmament.proofs.length>=5&&t.godhood.kind==='withdraw-domain'||firmament.proofs.length>=9&&t.godhood.kind==='withdraw-network')&&feasible(id,t))||candidates.find(([id,t])=>t.godhood.kind==='draw-essence'&&feasible(id,t)));
   const next=candidates.find(([id,t])=>t.godhood.kind==='refine-firmament'&&feasible(id,t));
   if(next)add('godhood',next[1],next[0],'growth',steep?15:10);
   else if(funding)add('godhood',funding[1],funding[0],'growth',15);
