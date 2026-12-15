@@ -25,7 +25,7 @@ import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternP
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
-import {recoveryDefinition,recoveryUrgency,recoveryAddressesFailure,recoveryFundingOpportunity,fundingCeiling} from './combat-endurance.mjs';
+import {recoveryDefinition,recoveryUrgency,recoveryAddressesFailure,recoveryFundingOpportunity,fundingCeiling,observedProtectivePreparation,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {advanceMastery,professionalMasteryCost,nativeLesson,professionalGoalDependency} from './professions.mjs';
 import {tacticalAdjustment,combatAwareness} from './npc-combat.mjs';
 
@@ -1381,6 +1381,50 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  assert.equal(measurements[4].damage,measurements[0].damage);
  assert.equal(measurements[0].gcuSpent,0);
  ctx.diagnostic(JSON.stringify({comparison:'Martial Realm XI vs Genesis Stage VIII actual paid biological contact',bodies,measurements}));
+ // A known available fist does not replace a disabled biological defence.
+ // Use an independently witnessed contact, and the same real recovery
+ // owners as the normal encounter, without manufacturing a new capability.
+ const depleted=structuredClone(s);
+ depleted.transmutation[gen].gcu=0;depleted.transmutation[gen].metabolic=0;
+ const recover=(kind,amount)=>({location,progress:0,transmutation:{law,kind,amount,seconds:2*amount,dc:1}});
+ depleted.targets['contact-nourish']=recover('nourish',4);
+ depleted.targets['contact-generate']=recover('generate-charge',4);
+ depleted.targets['contact-regulate']=recover('regulate',4);
+ const nutrient=depleted.transmutationLaws[law].nutrient;
+ depleted.goods.stocks[gen]??={};
+ depleted.goods.stocks[gen][nutrient]=40; // finite supplies brought into the fixture
+ validate(depleted);
+ const hit=turn(depleted,mart,'contact-opening-pressure');
+ let x=hit.state;
+ const awareness=combatAwareness(x,gen);
+ assert.ok(awareness.threats.has(mart));
+ assert.equal(observedProtectivePreparation(x,gen,adapt,awareness.threats),'cultivate-transmutation');
+ const missing=prepareTransmutation(x,{actorId:gen},adapt);assert.equal(missing.reason,'genesis-charge');
+ const generate=x.targets['contact-generate'],food=x.targets['contact-nourish'],d=recoveryDefinition(x,gen,food);
+ const app={target:adapt,reason:missing.reason,protective:true};
+ assert.ok(recoveryAddressesFailure(x,gen,recoveryDefinition(x,gen,generate),awareness.threats,app));
+ assert.equal(prepareTransmutation(x,{actorId:gen},generate).reason,'metabolic-reserve');
+ const prerequisites=blockedRecoveryPrerequisites(x,gen,awareness.threats,[app],[['contact-generate',generate],['contact-nourish',food]],(id,t)=>prepareTransmutation(x,{actorId:gen},t));
+ assert.ok(prerequisites.some(p=>p.reason==='metabolic-reserve'&&recoveryAddressesFailure(x,gen,d,awareness.threats,p)));
+ assert.equal(observedProtectivePreparation(x,gen,adapt,new Map([[mart,{kind:'spiritual'}]])),null);
+ assert.equal(observedProtectivePreparation(x,gen,{...adapt,secret:true},awareness.threats),null);
+ // Allow normal independent choices, with no prescribed recovery sequence.
+ // Record actual changes to finite nutrition, condition, charge and HP.
+ const opening=x.time,initialStock=x.goods.stocks[gen][nutrient],steps=[];
+ for(let i=0;i<24;i++){
+  if(!x.actors[gen].living.health.hp||!x.actors[mart].living.health.hp)break;
+  const who=i%2?mart:gen,old=x;
+  const q={requestId:'contact-sustain-'+i,campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,actorId:who,intent:'npc-turn',targetId:who},out=resolve(x,q,'world');
+  if(out.result.status!=='committed')break;
+  x=out.state;validate(x);assert.deepEqual(resolve(x,q,'world').result,out.result);
+  assert.ok(x.time>old.time);
+  assert.deepEqual(x.transmutation[gen].proofs,m.proofs);
+  const prev=old.transmutation[gen],next=x.transmutation[gen];
+  steps.push({actor:who,target:out.result.npcAction?.targetId,seconds:x.time-old.time,gcu:next.gcu-prev.gcu,metabolic:next.metabolic-prev.metabolic,strain:next.strain-prev.strain,food:(old.goods.stocks[gen][nutrient]??0)-(x.goods.stocks[gen][nutrient]??0),hp:x.actors[gen].living.health.hp});
+ }
+ assert.ok(steps.length>=2,JSON.stringify(steps));
+ assert.ok((x.goods.stocks[gen][nutrient]??0)<=initialStock);
+ ctx.diagnostic(JSON.stringify({encounter:'Independent Genesis maintenance under Martial pressure',elapsed:x.time-opening,initialStock,finalStock:x.goods.stocks[gen][nutrient]??0,steps}));
 });
 
 test('independent covenant harmony, sacred vessel and held divinity exchange paid applications without manufacturing permission',async ctx=>{

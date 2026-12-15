@@ -60,7 +60,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,observedProtectivePreparation,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -5768,12 +5768,26 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(useful(x.target,p)){ready=true;noteBudget(p);break;}
    if(p.reason)blocked.push({target:x.target,reason:p.reason});
   }
+  // A viable strike does not solve an exhausted personal ward. Preview
+  // only already earned local protection against a witnessed channel.
+  // A successful preparation is not a renewable release budget: its
+  // temporary lifetime and interception cost remain with the native owner.
+  if(sustained){
+   const targets=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,q.actorId)).map(([id,x])=>[id,x.target])];
+   for(const [targetId,t] of targets){
+    const intent=observedProtectivePreparation(s,q.actorId,t,awareness.threats);
+    if(!intent)continue;
+    const planning=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:t}};
+    const p=planAction(planning,{...q,targetId,intent},principal);
+    if(isCombatFundingFailure(p.reason))blocked.push({target:t,reason:p.reason,protective:true});
+   }
+  }
   // An actually viable alternative still prevents unnecessary recovery.
   // Only witnessed ineffective contact changes that readiness test; a
   // feasible guard/weak attack remains selectable in the final ranking.
   // A viable fallback suppresses ordinary reserve desperation, but does
   // not erase known condition-blocked native applications.
-  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||sustained&&isCombatConditionFailure(x.reason)));
+  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&isCombatConditionFailure(x.reason)));
   if(unfunded.length){
    let prerequisites=[];
    if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){

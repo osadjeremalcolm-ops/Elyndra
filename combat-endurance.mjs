@@ -131,11 +131,25 @@ export function observedCombatApplication(s,a,t,threats){
  if(c.kind==='guard'&&c.mode==='counter'&&![...threats.values()].some(x=>x.kind===c.against))return false;
  return ['strike','area','guard'].includes(c.kind);
 }
+// Forming an earned personal defence is itself a combat application.
+// Its funding is separate from the attacker's unobserved reserves. Only
+// local, already attained, relevant personal protections are considered;
+// no new pact, patron approval, ward proof or manifestation is inferred.
+export function observedProtectivePreparation(s,a,t,threats){
+ if(s.embodiedAscension!==true||!threats.size||!validLocal(s,a,t))return null;
+ const channels=new Set([...threats.values()].map(x=>x.kind));
+ const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a],gen=s.transmutation?.[a];
+ if(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===arc?.law&&arc.circle>=2&&channels.has('magical'))return 'cultivate-arcane';
+ if(t.soul?.kind==='raise-soul-ward'&&t.soul.law===soul?.law&&[...channels].some(kind=>soulWardChannel(s,a,kind)))return 'cultivate-soul';
+ if(t.dimensional?.kind==='raise-boundary'&&t.dimensional.law===space?.law&&space.proofs.includes('boundary')&&['kinetic','magical'].some(k=>channels.has(k)))return 'cultivate-dimensional';
+ if(t.transmutation?.kind==='activate-adaptation'&&t.transmutation.law===gen?.law&&gen.proofs.includes('adaptation')&&channels.has(t.transmutation.subject))return 'cultivate-transmutation';
+ return null;
+}
 // Share the precise blocked-action check with tactical recovery scoring.
 // A mismatched artifact, unknown application or nonfunding failure cannot
 // motivate spending resources merely because the actor is fighting.
 export function recoveryAddressesFailure(s,a,d,threats,{target,reason,recoveryTarget,applicationReason}){
- if(!d||!(recoveryFailures[reason]??[]).includes(d.resource)||!observedCombatApplication(s,a,target,threats))return false;
+ if(!d||!(recoveryFailures[reason]??[]).includes(d.resource)||!(observedCombatApplication(s,a,target,threats)||observedProtectivePreparation(s,a,target,threats)))return false;
  if(recoveryTarget){
   // A prerequisite is evidence of a blocked, locally legal recovery route,
   // not permission to use an unrelated reserve or an unknown application.
