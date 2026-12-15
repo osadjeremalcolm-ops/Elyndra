@@ -5733,8 +5733,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // spells. Their temporary targets must also inform the funding planner.
  const spiritOptions=tactical&&s.spirits?.[q.actorId]?.lineage?[...awareness.threats.keys()].flatMap(opponent=>spiritEncounterAttacks(s,q.actorId,opponent).map(target=>composedTarget(s,q.actorId,'spirit-encounter',target)).filter(Boolean)):[];
  if(nativeOptions.length||tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
-  const blocked=[];let ready=false;
+  const blocked=[],recoveryBudgets=[];let ready=false;
   const sustained=openCombat&&steepEmbodiedLaw(s,q.actorId);
+  const noteBudget=p=>{
+   if(!sustained)return;
+   const budget=fundingCeiling(s,q.actorId,p);
+   if(budget?.uses>=1&&budget.uses<=2)recoveryBudgets.push(p);
+  };
   const obstructed=sustained&&witnessedCombatObstruction(awareness);
   const useful=(t,p)=>!p.reason&&(!obstructed||preparedCombatAlternative(awareness,t,p));
   // Registered renewable attacks may also have costs supplied by their
@@ -5743,20 +5748,20 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(s.embodiedAscension===true)for(const [targetId,t] of Object.entries(s.targets)){
    if(targetId.startsWith('composed-combat-')||!observedCombatApplication(s,q.actorId,t,awareness.threats))continue;
    const p=planAction(s,{...q,targetId,intent:'attempt'},principal);
-   if(useful(t,p)){ready=true;if(!sustained)break;}
+   if(useful(t,p)){ready=true;noteBudget(p);if(!sustained)break;}
    if(p.reason)blocked.push({target:t,reason:p.reason});
   }
   for(const option of ready?[]:nativeOptions){
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
-   if(useful(x.target,p)){ready=true;break;}
+   if(useful(x.target,p)){ready=true;noteBudget(p);break;}
    if(p.reason)blocked.push({target:x.target,reason:p.reason});
   }
   for(const x of ready?[]:spiritOptions){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
-   if(useful(x.target,p)){ready=true;break;}
+   if(useful(x.target,p)){ready=true;noteBudget(p);break;}
    if(p.reason)blocked.push({target:x.target,reason:p.reason});
   }
   // An actually viable alternative still prevents unnecessary recovery.
@@ -5778,7 +5783,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   }
   // A personally owned direct application is also evidence of a resource
   // need before depletion. Keep the ready candidates read-only.
-  if(s.embodiedAscension===true)awareness={...awareness,nativeOptions};
+  if(s.embodiedAscension===true)awareness={...awareness,nativeOptions,...(recoveryBudgets.length?{recoveryBudgets}:{})};
  }
  // Combat training is not an occupation. Use ordinary decisions between
  // encounters, including for non-cultivators with chosen professional work.

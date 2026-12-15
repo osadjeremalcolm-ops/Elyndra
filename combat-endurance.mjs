@@ -378,6 +378,35 @@ export function fundingCeiling(s,a,p){
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }
+// Compare a prepared restoration with currently affordable repeat releases.
+// This is a private, read-only budgeting estimate, not a future commitment.
+// Finite permissions and temporary expressions are never treated as refillable.
+export function recoveryFundingOpportunity(s,a,d,p,applications=[]){
+ if(!d||!applications.length)return 0;
+ let restored=gain(s,a,p,d);
+ // Meditation's catalogue yield is already net SU. Use gross here because
+ // the same debit is included in ownedCombatCosts below.
+ if(d.system==='soul'&&d.kind==='meditate')restored=p.soul?.gain??0;
+ if(!positive(restored))return 0;
+ const match=x=>x.resource===d.resource&&(x.site??null)===(d.site??null);
+ const debits=ownedCombatCosts(s,a,p);
+ let best=0;
+ for(const application of applications){
+  const costs=ownedCombatCosts(s,a,application);
+  if(!costs.some(match)||costs.some(x=>/(-uses|-permissions)$/.test(x.resource)||x.resource==='accepted-patronage-blessing'||x.resource==='captured-force'))continue;
+  const before=fundingCeiling(s,a,application)?.uses??0;
+  if(before<1||before>2)continue;
+  let after=Infinity;
+  for(const x of costs){
+   const paid=debits.filter(y=>y.resource===x.resource&&y.site===x.site).reduce((n,y)=>n+y.cost,0n);
+   const balance=BigInt(x.available)-paid+(match(x)?BigInt(restored):0n);
+   const uses=Number((balance>0n?balance:0n)/x.cost);
+   after=Math.min(after,uses);
+  }
+  best=Math.max(best,Math.min(2,after-before));
+ }
+ return best;
+}
 // An independently granted, exact one-use opportunity is not a renewable
 // energy reserve. Do not hoard valid consent as though using it exhausted
 // a cultivator's personal power. Funding ceilings still count every grant;

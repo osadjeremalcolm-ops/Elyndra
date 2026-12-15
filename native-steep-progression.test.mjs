@@ -25,7 +25,7 @@ import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternP
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
-import {recoveryDefinition,recoveryUrgency,recoveryAddressesFailure} from './combat-endurance.mjs';
+import {recoveryDefinition,recoveryUrgency,recoveryAddressesFailure,recoveryFundingOpportunity,fundingCeiling} from './combat-endurance.mjs';
 import {advanceMastery,professionalMasteryCost,nativeLesson,professionalGoalDependency} from './professions.mjs';
 import {tacticalAdjustment,combatAwareness} from './npc-combat.mjs';
 
@@ -1271,6 +1271,17 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  const pressure=tacticalAdjustment(stressed,spatial,goal,prepared,threat);
  const blockedPressure=tacticalAdjustment(stressed,spatial,goal,prepared,{...threat,recoveryApplications:[failure]});
  assert.ok(blockedPressure>pressure);
+ // One still-funded spatial release is not a healthy operating margin.
+ // Use the exact prepared fold and restoration, not an invented future hit.
+ const near=structuredClone(stressed);
+ near.dimensional[spatial].strain=near.dimensionalLaws[landmark.law].strain-sp.strain;
+ const lastFold=prepareDimensional(near,{actorId:spatial},fold),lastPlan={dimensional:lastFold,action:lastFold.action};
+ assert.equal(lastFold.reason,undefined);assert.equal(fundingCeiling(near,spatial,lastPlan).uses,1);
+ const earlyRepair=prepareDimensional(near,{actorId:spatial},target),early={dimensional:earlyRepair,action:earlyRepair.action};
+ assert.equal(earlyRepair.reason,undefined);
+ const saved=structuredClone(near),extra=recoveryFundingOpportunity(near,spatial,definition,early,[lastPlan]);
+ assert.ok(extra>0);assert.deepEqual(near,saved);
+ assert.ok(tacticalAdjustment(near,spatial,goal,early,{...threat,recoveryBudgets:[lastPlan]})>tacticalAdjustment(near,spatial,goal,early,threat));
  // Resolve the same restoration through its real transaction, without
  // changing the independently simulated encounter or its chosen actions.
  delete stressed.actors[spatial].agency;stressed.actors[spatial].controller='test-'+spatial;
