@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {registerMartial,prepareMartial} from './martial.mjs';
+import {registerMartial,prepareMartial,martialCapacity} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
 import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
-import {growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
+import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
 import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability} from './native-durability.mjs';
 const talent=discipline=>({group:discipline,disciplines:[discipline],profile:'B'});
 const world=()=>prepareStartingWorld({campaignId:'endurance-calibration',foundation:'authored'}).state;
@@ -46,6 +46,26 @@ test('compatible architecture disperses peer contact, not overwhelming attacks o
   const heavy=damage(s,id,output*2,'magical').plan.onSuccess.damage;
   assert.ok(heavy>2*n);
   t.diagnostic(JSON.stringify({id,hp:s.actors[id].living.health.maxHp,resistance:r,old:output-r,delivered:n,heavy,contacts:Math.ceil(s.actors[id].living.health.maxHp/n)}));
+  // A disposable already-wounded specimen performs a real ten-second
+  // deliberate recovery, rather than receiving an implicit heal on a turn.
+  const wounded=structuredClone(s),a=wounded.actors[id],h=a.living.health;
+  h.hp-=n;
+  const gain=naturalRecovery(wounded,id,10,true),quiet=naturalRecovery(wounded,id,10,false);
+  assert.ok(gain>0&&gain<n,JSON.stringify({id,gain,n}));assert.ok(quiet>=gain);
+  const key='recover-'+id;
+  wounded.targets[key]={location:a.location,progress:0,context:{actorId:id,description:'Deliberately restore bodily function',seconds:10,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+  if(id!=='a')a.controller='test-'+id;
+  validate(wounded);
+  const q={requestId:key,campaignId:wounded.campaignId,expectedRevision:wounded.revision,rulesVersion:wounded.rulesVersion,actorId:id,intent:'attempt',targetId:key};
+  const out=resolve(wounded,q,a.controller);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.hpGain,gain);
+  assert.equal(out.state.time-wounded.time,10);assert.equal(out.state.actors[id].living.health.hp-h.hp,gain);
+  assert.equal(out.state.actors[id].mana,a.mana);assert.deepEqual(out.state.arcane,wounded.arcane);assert.deepEqual(out.state.dimensional,wounded.dimensional);
+  assert.deepEqual(resolve(out.state,q,a.controller).result,out.result);validate(out.state);
+  const disabled=structuredClone(wounded);
+  disabled.actors[id].living.health.injuries.push({id:'repair-disabled',site:'torso',description:'Functional wound',blocks:['recovery']});
+  assert.equal(naturalRecovery(disabled,id,10,true),0);
+  t.diagnostic(JSON.stringify({discipline:id,deliberateRecovery:gain,quietRecovery:quiet,elapsed:10}));
  }
 });
 test('mature bodily endurance does not grant a weaker actor protection or unrestricted healing',t=>{
@@ -55,6 +75,63 @@ test('mature bodily endurance does not grant a weaker actor protection or unrest
  const weaker=damage(s,'novice',output).plan.onSuccess.damage;assert.ok(weaker>=s.actors.novice.living.health.maxHp);
  h.hp=Math.floor(h.maxHp/2);const recovery=naturalRecovery(s,'peer',10,true);assert.ok(recovery>0);assert.ok(recovery<2*n);assert.ok(naturalRecovery(s,'peer',10,false)>recovery);
  t.diagnostic(JSON.stringify({output,delivered:n,hp:h.maxHp,recovery,unopposedContacts:Math.ceil(h.maxHp/n)}));
+});
+
+test('mature Martial peers exchange actual funded techniques, interceptions and deliberate recuperation',ctx=>{
+ let s=world();for(const id of ['a','peer'])enrollMartial(s,id);
+ const unformed=structuredClone(s),location=s.actors.a.location;
+ for(const [i,id] of ['a','peer'].entries()){
+  attain(s,id,20);growEndurance(unformed,s,id);
+  const actor=s.actors[id],h=actor.living.health;
+  actor.attribute=100;actor.proficiency=3;actor.combatCoordinates={location,x:i,y:0};
+  if(id!=='a')actor.controller='test-peer';
+  if(Object.hasOwn(h,'stamina'))h.stamina=h.maxStamina;
+  s.martial[id].vital=martialCapacity(s,id);
+  const other=id==='a'?'peer':'a',context=(seconds)=>({actorId:id,description:'Mature native encounter',seconds,cost:0,dc:8,uses:1,requiresKnowledge:[],successFacts:[]});
+  const use={law:'foundation-martial',technique:'mc-external',application:'projection'};
+  s.targets[id+'-release']={location,progress:0,context:context(5),martialUse:use,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'committed',repeatable:true}};
+  s.targets[id+'-intercept']={location,progress:0,context:context(5),martialUse:use,combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',repeatable:true}};
+  s.targets[id+'-breath']={location,progress:0,context:{...context(10),dc:1},combat:{kind:'recover',repeatable:true}};
+  s.targets[id+'-circulate']={location,progress:0,martial:{law:'foundation-martial',kind:'circulate',seconds:10,cost:0,vitalCost:0,dc:8,effort:5}};
+ }
+ validate(s);
+ const start=s.time,initial=structuredClone(s),receipts=[];
+ let seq=0;
+ const act=(id,suffix,intent='attempt')=>{
+  const q={requestId:'mature-contact-'+seq++,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent,targetId:id+'-'+suffix};
+  const before=s,out=resolve(s,q,s.actors[id].controller);
+  if(out.result.status!=='committed'){receipts.push({id,suffix,rejected:out.result.reason});return false;}
+  const r=out.result;s=out.state;
+  assert.ok(s.time>before.time);assert.deepEqual(resolve(s,q,s.actors[id].controller).result,r);
+  const vital=s.martial[id].vital-before.martial[id].vital;
+  if(['release','intercept'].includes(suffix))assert.ok(vital<0);
+  if(suffix==='circulate'&&r.success)assert.ok(vital>0);
+  if(suffix==='breath')assert.equal(vital,0);
+  receipts.push({id,suffix,success:r.success,damage:r.combat?.damage??0,absorbed:r.combat?.counter?.absorbed??0,hpGain:r.combat?.hpGain??0,vital,seconds:s.time-before.time});
+  validate(s);return true;
+ };
+ // Directly controlled peers, not forced NPC choices. Real committed
+ // releases, finite counters and their recovery openings compete with
+ // ordinary circulation. No mid-fight balance is edited or dice supplied.
+ for(let i=0;i<24;i++){
+  if(!s.actors.a.living.health.hp||!s.actors.peer.living.health.hp)break;
+  const attacker=i%2?'peer':'a',defender=attacker==='a'?'peer':'a';
+  act(defender,'intercept');act(attacker,'release');
+  if(!s.actors[defender].living.health.hp)break;
+  act(attacker,'breath');act(defender,'breath');
+  if(s.martial[attacker].vital<martialCapacity(s,attacker))act(attacker,'circulate','cultivate-martial');
+  if(s.martial[defender].vital<martialCapacity(s,defender))act(defender,'circulate','cultivate-martial');
+ }
+ assert.ok(receipts.filter(r=>r.suffix==='release'&&!r.rejected).length>=2,JSON.stringify(receipts));
+ assert.ok(receipts.some(r=>r.suffix==='intercept'&&r.vital<0));
+ assert.ok(receipts.some(r=>r.suffix==='circulate'&&r.vital>0));
+ assert.ok(receipts.some(r=>r.suffix==='release'&&r.absorbed>0),JSON.stringify(receipts));
+ for(const id of ['a','peer']){
+  assert.deepEqual(s.martial[id].mc01,initial.martial[id].mc01);
+  assert.deepEqual(s.martial[id].depth,initial.martial[id].depth);
+  assert.equal(s.actors[id].living.health.maxHp,initial.actors[id].living.health.maxHp);
+ }
+ ctx.diagnostic(JSON.stringify({encounter:'Mature paid Martial peer exchange',elapsed:s.time-start,committed:receipts.filter(r=>!r.rejected).length,rejected:receipts.filter(r=>r.rejected),damage:receipts.reduce((n,r)=>n+(r.damage??0),0),absorbed:receipts.reduce((n,r)=>n+(r.absorbed??0),0),restored:receipts.reduce((n,r)=>n+(r.hpGain??0),0),actors:['a','peer'].map(id=>({id,hp:s.actors[id].living.health.hp,maxHp:s.actors[id].living.health.maxHp,vital:s.martial[id].vital}))}));
 });
 
 test('ordinary historical guild attainment follows native paid workload rather than an inflated title',ctx=>{

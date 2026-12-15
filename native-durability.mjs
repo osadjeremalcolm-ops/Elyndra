@@ -404,7 +404,7 @@ export function embodiedVitality(s,a,inCombat=false){
  // percentages of a vast HP pool otherwise round small but genuine
  // recovery down to zero, or inflate a secondary path by rounding up.
  const hourly=rate=>BigInt(h.maxHp)*BigInt(Math.max(0,Math.floor(rate)))/100n;
- let recoveryHp=hourly(recoveryPerHour);
+ let recoveryHp=hourly(recoveryPerHour),integratedFloor=0n;
  const maxHourly=(rate,cap,condition)=>{
   const own=hourly(rate),bounded=cap===null||own<cap?own:cap;
   const actual=bounded*BigInt(condition)/100n;
@@ -469,6 +469,17 @@ export function embodiedVitality(s,a,inCombat=false){
   // accounting for the reduced residual load of integrated structure. Paid
   // native reconstruction and the exceptional Phoenix remain separate.
   const scale=embodiedScale(s,a,system,depth);
+  // Before mature embodiment, percentage-only regeneration rounded an
+  // entire deliberate combat recovery to zero even on integrated bodies.
+  // Retain the native rate as the underlying repair faculty, but give it
+  // an absolute throughput proportional to its own compatible anatomy.
+  // Quiet rest is stronger, and the mature absolute cap is unchanged.
+  if(!matureCombat&&steepEmbodiedLaw(s,a,system)&&structuralDispersionFactor(scale)>0){
+   const strength=Math.max(0,Math.min(12,Math.floor(rate)));
+   const work=30n*BigInt(scale)*BigInt(strength)*BigInt(inCombat?1:2)/BigInt(1+Math.floor(structuralDispersionFactor(scale)/3));
+   const usable=work*BigInt(architectureCondition(s,a,system))/100n;
+   if(usable>integratedFloor)integratedFloor=usable;
+  }
   if(matureCombat&&!(system==='martial'&&phoenix)){
    const m=s.martial?.[a],l=s.martialLaws?.[m?.law],g=s.transmutation?.[a],gl=s.transmutationLaws?.[g?.law];
    const regenerative=system==='martial'&&expressed(s,a,'martial-v1').some(x=>{
@@ -493,7 +504,12 @@ export function embodiedVitality(s,a,inCombat=false){
  }
  // A functional wound can impair rest, but does not retroactively erase
  // earned anatomical advancement or decrease the recorded lifespan.
- if(h.injuries.some(i=>i.blocks?.includes('recovery'))){recoveryPerHour=0;recoveryHp=0n;}
+ if(h.injuries.some(i=>i.blocks?.includes('recovery'))){recoveryPerHour=0;recoveryHp=0n;integratedFloor=0n;}
+ if(!matureCombat&&integratedFloor>hourly(recoveryPerHour)){
+  recoveryHp=integratedFloor;
+  const bounded=recoveryHp>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):recoveryHp;
+  return {recoveryPerHour:Number(bounded*100n/BigInt(h.maxHp)),recoveryHpPerHour:Number(bounded),longevityFactor};
+ }
  if(matureCombat){
   const bounded=recoveryHp>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):recoveryHp;
   return {recoveryPerHour:Number(bounded*100n/BigInt(h.maxHp)),recoveryHpPerHour:Number(bounded),longevityFactor};
