@@ -5,7 +5,7 @@ import {seedFormula} from './arcane-middle.mjs';
 import {bladeConceptAllows} from './martial-depth.mjs';
 import {knownNativeAchievementPressure} from './military-strategy.mjs';
 import {pursuitTrails,pursuitContacts} from './combat-pursuit.mjs';
-import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure,recoveryAddressesFailure} from './combat-endurance.mjs';
+import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure,recoveryAddressesFailure,isCombatConditionFailure} from './combat-endurance.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
 import {embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
 import {naturalRecovery} from './physical-health.mjs';
@@ -279,6 +279,12 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // when an inexpensive but ineffective attack remains affordable.
    const restores=urgency>0&&(awareness.recoveryApplications??[]).some(x=>recoveryAddressesFailure(s,a,d,awareness.threats,x));
    const need=restores&&open&&steepEmbodiedLaw(s,a)?12+Math.min(12,Math.floor(urgency/4)):0;
+   // An actually blocked learned technique matters even if a cheap
+   // fallback is affordable. Existing costs and personal priorities
+   // still decide whether to take the restoration interval.
+   const operational=restores&&open&&steepEmbodiedLaw(s,a)&&
+    (awareness.recoveryApplications??[]).some(x=>isCombatConditionFailure(x.reason)&&recoveryAddressesFailure(s,a,d,awareness.threats,x))
+    ?Math.floor(urgency*traits.diligence/400):0;
    const opening=activeRecovery(s,a),remaining=opening?opening.until-s.time:0;
    // An independently chosen native replenishment can use an existing
    // exertion interval instead of spending it on an empty breath. This
@@ -287,7 +293,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // stagger, major wounds and depleted stamina still favour safety.
    const spareOpening=open&&steepEmbodiedLaw(s,a)&&opening?.cause==='exertion'&&p.action.seconds<=remaining&&urgency>0&&hurt<25&&(!Number.isSafeInteger(h.stamina)||h.stamina>Math.floor(h.maxStamina/2));
    if(spareOpening)return 70+2*Math.min(30,remaining)+Math.min(12,Math.ceil(urgency/4))-costPressure(s,a,p);
-   return urgency+need+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+   return urgency+need+operational+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof||s.targets[g.targetId].transmutation?.kind==='activate-adaptation'&&s.transmutation[a]?.proofs.includes('adaptation'))){
    const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual','kinetic'].filter(kind=>soulWardChannel(s,a,kind)):s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
