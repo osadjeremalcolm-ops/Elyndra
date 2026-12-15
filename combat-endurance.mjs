@@ -7,6 +7,8 @@ import {markAt} from './dimensional.mjs';
 import {soulWardChannel,maxCoherence} from './soul-refinement.mjs';
 import {arcaneRecoveryYield} from './arcane-identity.mjs';
 import {steepEmbodiedLaw} from './native-durability.mjs';
+import {prepareMysticism} from './mysticism.mjs';
+import {prepareGodhood} from './godhood.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],'absorb-mana':['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -134,8 +136,12 @@ export function observedProtectivePreparation(s,a,t,threats){
   const site=s.mysticismSites?.[ms.site];
   if(site?.location===actor.location&&site.law===sacred.law&&actor.knowledge.includes(site.fact)&&
    (ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||
-    ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification'&&sacred.manifestation?.site===ms.site&&sacred.manifestation.remaining>0&&sacred.manifestation.until>=s.time+ms.seconds))
-   return 'cultivate-mysticism';
+    ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification'&&sacred.manifestation?.site===ms.site&&sacred.manifestation.remaining>0&&sacred.manifestation.until>=s.time+ms.seconds)){
+   // Only the native owner can establish that the vessel, patron, exact
+   // mission and current manifestations actually permit this action.
+   const p=prepareMysticism(s,{actorId:a,targetId:req.mission},t);
+   if(p&&(!p.reason||p.reason==='mysticism-charge'))return 'cultivate-mysticism';
+  }
  }
  // Preserve the existing divine anchor protection only. This is not a new
  // personal Manifestation path, renewed delegation or authority grant.
@@ -143,8 +149,10 @@ export function observedProtectivePreparation(s,a,t,threats){
  if(gd&&divine?.proofs.length>=7&&s.divineFirmamentLaws?.[divine.law]?.alignmentRequirements&&gd.law===divine.law&&gd.subject===divine.domain&&divine.anchor?.domain===divine.domain){
   const domain=s.divineDomains?.[divine.domain],v=divine.manifestation;
   if(domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&
-   (gd.kind==='manifest-authority'&&!(v?.remaining>0&&v.until>s.time)||gd.kind==='fortify-manifestation'&&v?.remaining>0&&v.until>=s.time+gd.seconds&&!v.guard))
-   return 'cultivate-godhood';
+   (gd.kind==='manifest-authority'&&!(v?.remaining>0&&v.until>s.time)||gd.kind==='fortify-manifestation'&&v?.remaining>0&&v.until>=s.time+gd.seconds&&!v.guard)){
+   const p=prepareGodhood(s,{actorId:a},t);
+   if(p&&(!p.reason||p.reason==='divine-essence'))return 'cultivate-godhood';
+  }
  }
  return null;
 }

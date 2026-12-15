@@ -9,8 +9,8 @@ import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} f
 import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {patternPracticeRequired,runicPreparationLearning} from './runic-refinement.mjs';
-import {dimensionalPreparationLearning,dimensionalStudyThroughput} from './dimensional.mjs';
-import {genesisPreparationLearning,genesisStudyThroughput} from './transmutation.mjs';
+import {dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
+import {genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
 const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
@@ -445,12 +445,27 @@ export function conventionalGuildCurriculum(s,system,profile){
   const aptitude=({F:1,E:2,D:3,C:4,B:6,A:9,S:14,SS:20})[profile]??1;
   const prep=spatial?dimensionalPreparationLearning:genesisPreparationLearning,throughput=spatial?dimensionalStudyThroughput:genesisStudyThroughput;
   const native=rank=>spatial?{attainment:rank,sru:0}:{stage:rank,gcu:0,metabolic:0};
+  const structures=spatial?dimensionalFoundationStructures:genesisFoundationStructures;
+  const lessons=new Map();
+  for(const t of Object.values(s.targets??{})){
+   const p=t[system];if(p?.law!==law||t.secret||t.opportunity)continue;
+   const key=p.kind==='open-position'?p.subject:p.kind;
+   const seconds=nativePreparationSeconds(system,l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  // A seed is formed by the first native proof, not by a zero-hour gift.
+  hours+=(lessons.get(spatial?'awaken':'perceive')??1)/3600;
   entries.push({hours,native:native(1)});
-  // Only personal foundational milestones are established by this biography.
-  // Further architecture and external proofs belong to live native owners.
+  // Count the same prerequisite-closed anatomy as the attained biography.
+  // A missing local lesson only admits a conservative one-second lower
+  // bound on successful opening; it does not establish its availability.
+  // External anchor, organ, permission and material proofs remain live.
   for(const [i,required] of Object.values(l.studyRequirements??{}).slice(0,spatial?1:2).entries()){
-   const rank=i+1,m={open:[spatial?'nucleus-1':'genesis-core'],proofs:Array(rank).fill('attained')};
+   const rank=i+1,open=structures(l,rank),m={open,proofs:Array(rank).fill('attained')};
    hours+=work(required,4*prep(l,aptitude,0,rank)*throughput(s,l,m),120);
+   for(const k of structures(l,rank+1))if(!open.includes(k))hours+=(lessons.get(k)??1)/3600;
+   const proof=spatial?'orient':rank===1?'attune':'cellular';
+   hours+=(lessons.get(proof)??1)/3600;
    entries.push({hours,native:native(rank+1)});
   }
  }else throw Error('unknown guild curriculum');

@@ -179,17 +179,23 @@ export function validateDimensional(s){
  }
  for(const t of Object.values(s.targets))validateDimensionalTarget(s,t);
 }
+// Both historical attainment and its workload use the same native lattice.
+export function dimensionalFoundationStructures(l,n,anchorCount=0){
+ if(!int(n,1,l.maxAttainment))throw Error('invalid historical Dimensional attainment');
+ const open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical spatial position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
+ add('nucleus-1');
+ for(const gate of (l.latticeRequirements??gates).slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
+ for(let i=1;i<=2*anchorCount;i++)add(sid('anchor',i));
+ return open;
+}
 // Derive the conventional lattice from native gates and retain personally
 // known anchors. Advanced owned constructs can be specified explicitly.
 export function historicalDimensional(s,a,choice){
  const m=s.dimensional[a],l=s.dimensionalLaws[m.law],n=choice.attainment;
  if(!only(choice,['attainment','anchors','sru','strain','integrity','architecture','pocket','riftHistory','sanctuary','authority','inner'])||!int(n,1,l.maxAttainment)||!unique(choice.anchors??[]))throw Error('invalid historical Dimensional attainment');
- const {attainment,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical spatial position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
- add('nucleus-1');
- for(const gate of (l.latticeRequirements??gates).slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
- const anchors=choice.anchors??[];
+ const {attainment,...rest}=choice,anchors=choice.anchors??[];
  for(const k of anchors){const anchor=anchorDef(s,k,m.law);if(!anchor||!s.actors[a].knowledge.includes(anchor.fact))throw Error('unknown historical spatial anchor');}
- for(let i=1;i<=2*anchors.length;i++)add(sid('anchor',i));
+ const open=dimensionalFoundationStructures(l,n,anchors.length);
  return {...rest,anchors,proofs:proofNames.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,studyRequired(l,k)]))};
 }
 // A personally earned, material-backed inner world permits private

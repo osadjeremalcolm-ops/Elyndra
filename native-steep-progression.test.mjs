@@ -917,7 +917,9 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  encounter.actors.a.agency.goals=[{id:'opening-contact',targetId:'condition-strike',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  validate(encounter);
  const beforeCombat=encounter.time,contacts=[];
- for(let i=0;i<12;i++){
+ // Longer autonomous exchange: actors choose their own maintenance,
+ // attacks, retreat or disengagement; no scripted continuation.
+ for(let i=0;i<36;i++){
   const id=i%2===0?'a':enemy;
   if(!encounter.actors[id].living.health.hp||!encounter.actors[id==='a'?enemy:'a'].living.health.hp)break;
   const q={requestId:'adaptive-contact-'+i,campaignId:encounter.campaignId,expectedRevision:encounter.revision,rulesVersion:encounter.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
@@ -1683,6 +1685,13 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   assert.ok(recoveryAddressesFailure(depleted,sacred,d,threats,{target:manifest,reason:blocked.reason}));
   const noConsent=structuredClone(depleted);noConsent.mysticismRequests[sacred].status='pending';
   assert.equal(observedProtectivePreparation(noConsent,sacred,manifest,threats),null);
+  // A petition cannot justify repeated recovery for a manifestation that
+  // the native owner will reject while one is already active.
+  const active=structuredClone(depleted);
+  active.mysticism[sacred].manifestation={site,until:active.time+20,remaining:1};
+  assert.equal(prepareMysticism(active,{actorId:sacred},manifest).reason,'mysticism-capability');
+  assert.equal(observedProtectivePreparation(active,sacred,manifest,threats),null);
+  assert.equal(recoveryAddressesFailure(active,sacred,d,threats,{target:manifest,reason:blocked.reason}),false);
   assert.equal(observedProtectivePreparation(depleted,sacred,manifest,new Map([[god,{kind:'kinetic'}]])),null);
   const p=prepareMysticism(depleted,{actorId:sacred},rite);assert.equal(p.reason,undefined);assert.ok(p.gain>0);
   depleted.targets['faith-defensive-rite']=rite;
