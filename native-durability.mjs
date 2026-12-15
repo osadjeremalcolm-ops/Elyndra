@@ -22,6 +22,13 @@ const expressed=(s,a,native)=>(s.actors[a]?.living?.development?.constitutions??
 // active manifestation or proof. Only these canonical inherited identities
 // receive the corresponding passive function under embodied ascension.
 const bornMartial=(s,a,id)=>bornSupreme(s,a,'martial-v1',id);
+// Reinforce the already attained native structure, never a hybrid's foreign
+// body or another ward. Existing callers determine channel and condition.
+const inheritedStructure=(s,a,l,m,native,id,value,percent,step,earned)=>{
+ if(!value||s.embodiedAscension!==true||!(l.identity?.traits??l.traits)?.[id]||!bornSupreme(s,a,native,id))return value;
+ const raw=m.evolutions?.[id]??m.architecture?.[id],stage=earned??(Array.isArray(raw)?raw.length:raw??0);
+ return Math.floor(value*(100+Math.min(150,percent+step*stage))/100);
+};
 function martialStructure(s,a){
  const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
  if(!l?.refinementLaw||!m.mc01||!m.awake)return 0;
@@ -52,7 +59,8 @@ function soulStructure(s,a){
  // manifestation milestones. Retain the stronger established anchor
  // integration curve, rather than stacking a second intrinsic defence.
  const base=Math.max((extra*(extra+1)+Math.floor(anchors/6))*integration,embodied?Math.ceil(rank*rank/2):0);
- return Math.floor((base+heritage)*soulAscension(s,l,m)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ const resistance=Math.floor((base+heritage)*soulAscension(s,l,m)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ return l.refinementRequirements&&l.perception>=7200?inheritedStructure(s,a,l,m,'soul-v1','unbroken-origin',resistance,60,20):resistance;
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
@@ -75,7 +83,8 @@ function arcaneStructure(s,a){
  // The older advanced formation contribution remains a higher alternative.
  // This is neither a barrier activation nor a debit from stored mana.
  const base=Math.max((depth*(depth+1)+Math.floor(formed/4))*integration,embodied?Math.ceil((m.circle+1)**2/2):0);
- return Math.floor((base+resilience)*arcaneAscension(s,l,m)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ const resistance=Math.floor((base+resilience)*arcaneAscension(s,l,m)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ return l.masteryGrowth?inheritedStructure(s,a,l,m,'arcane-v1','heavens-perfect-circuit',resistance,35,15):resistance;
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement
@@ -89,7 +98,8 @@ function genesisStructure(s,a,kind){
  const depth=rank-12,formed=(m.open??[]).filter(k=>pair.includes(({skeletal:'bone',muscular:'muscle',neural:'brain',immune:'immune'})[l.positions[k]?.axis])).length;
  const gift=l.identity?genesisGift(s,a,l,m,'adaptation'):0;
  const regulation=Math.max(0,100-Math.floor(100*m.strain/l.strain));
- return Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*genesisAscension(s,l,m)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
+ const resistance=Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*genesisAscension(s,l,m)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
+ return l.studyRequirements?.vital>=57600?inheritedStructure(s,a,l,m,'transmutation-v1','origin-genesis-body',resistance,40,20):resistance;
 }
 // An attained spatial lattice can disperse a compatible magical contact
 // through its own completed boundaries. This is not a maintained SRU ward,
@@ -99,7 +109,8 @@ function spatialStructure(s,a){
  if(scale===null||!m.integrity||!l.integrity)return 0;
  const formed=m.open.filter(k=>l.positions[k]?.group==='boundary').length;
  if(!formed)return 0;
- return Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*Math.min(m.integrity,l.integrity)*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity));
+ const resistance=Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*Math.min(m.integrity,l.integrity)*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity));
+ return l.studyRequirements?.orientation>=43200&&m.proofs.length>=6?inheritedStructure(s,a,l,m,'dimensional-v1','absolute-boundary-body',resistance,75,25):resistance;
 }
 // The formed nexus resists spiritual disruption in its own right. Neither
 // a pact, its partner's reserve nor a currently granted manifestation is
@@ -107,21 +118,24 @@ function spatialStructure(s,a){
 function covenantStructure(s,a){
  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m);
  if(scale===null||!l.maxStrain)return 0;
- return Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
+ const resistance=Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
+ return l.studyRequirements?.communication>=28800?inheritedStructure(s,a,l,m,'covenant-v1','eternal-harmonic-heart',resistance,50,20):resistance;
 }
 // Consecrated personal vessels retain their own established protection;
 // no new patron permission, sacred charge or active rite is implied.
 function sacredStructure(s,a,kind){
  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],scale=mysticismBodyScale(s,l,m);
  if(scale===null||!m.vessel)return 0;
- return Math.floor((kind==='spiritual'?3:1)*(scale-1)*potential(s,a,'mysticism-vessel','mysticism')/100);
+ const resistance=Math.floor((kind==='spiritual'?3:1)*(scale-1)*potential(s,a,'mysticism-vessel','mysticism')/100);
+ return l.liturgyRequirements?.[0]>=3600?inheritedStructure(s,a,l,m,'mysticism-v1','heart-of-the-living-reliquary',resistance,kind==='spiritual'?50:25,15):resistance;
 }
 // The attained firmament itself resists hostile magical/spiritual delivery.
 // This does not extend to a follower, territory, domain or delegated grant.
 function divineStructure(s,a,kind){
  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law],scale=godhoodBodyScale(s,l,m);
  if(scale===null)return 0;
- return Math.floor((kind==='spiritual'?4:2)*(scale-1)*potential(s,a,'godhood-authority','godhood')/100);
+ const resistance=Math.floor((kind==='spiritual'?4:2)*(scale-1)*potential(s,a,'godhood-authority','godhood')/100);
+ return l.alignmentRequirements?.[0]>=4800?inheritedStructure(s,a,l,m,'godhood-v1','unbroken-divine-origin',resistance,kind==='spiritual'?60:40,20,Math.floor((m.inheritedOpen?.['unbroken-divine-origin']?.anchor??0)/216)):resistance;
 }
 function intrinsicProfiles(s,a){
  const best=(a,b)=>b.resistance>a.resistance?b:a;

@@ -48,6 +48,10 @@ const genesisSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,
 const covenantSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'covenant-v1','eyes-of-the-primordial-spirit',t=>t.gift==='perception')?6+2*stage(m.evolutions?.['eyes-of-the-primordial-spirit']):0;
 const sacredSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'mysticism-v1','eyes-of-the-sacred-word',t=>t.gift===true&&t.family==='liturgy')?4+2*stage(m.evolutions?.['eyes-of-the-sacred-word']):0;
 const jurisdictionSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'godhood-v1','eyes-of-eternal-jurisdiction',t=>t.family==='authority'&&!!t.anatomy)?6+2*stage(m.evolutions?.['eyes-of-eternal-jurisdiction']):0;
+// Match the congenital structure to an already prepared native application.
+// Its expressed family contribution remains an alternative, not a second bonus.
+const congenitalOutput=(s,a,l,m,native,id,match,enabled,base=12,increment=6)=>
+ enabled&&m.proofs?.length&&innate(s,a,l,native,id,match)?8*(base+increment*stage(m.evolutions?.[id]??m.architecture?.[id])):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
 export function soulPerceptionContribution(l,m){return l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/100:(m.perception??0);}
@@ -107,6 +111,8 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=depth+7*proofCount(m)+Math.floor(count(m,k=>k.startsWith('anchor-'))/2);
   // Resonance grade already participates in the base formula.
   heritage=2*specialty(s,a,l,m,'soul-v1','authority-potential');
+  if(['projection','incarnation','split','domain','world','primordial'].includes(form)&&!t.soulAccess.chorus&&!t.soulAccess.trait)
+   heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'soul-v1','sovereign-resonance-heart',x=>x.gift?.kind==='resonance-heart',l.perception>=7200&&!!l.refinementRequirements,8,4));
   precisionGift=Math.floor(soulSight(s,a,l,m)/2);
  }else if(system==='runic'){
   // Power belongs to the proven artifact, not a wielder's unrelated talent.
@@ -118,23 +124,36 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=3*count(m,k=>l.positions[k].group==='junction')+2*count(m,k=>l.positions[k].group==='boundary')+(t.dimensionalUse.authority?80:0);
   talent=apt(s,a,'dimensional','dimensional-'+family);
   heritage=8*familyInheritance(s,a,l,m,'dimensional-v1',family);
+  if(['fold','weave'].includes(t.dimensionalUse.application)&&!t.dimensionalUse.authority)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'dimensional-v1','infinite-lattice-body',x=>x.gift==='lattice',l.studyRequirements?.orientation>=43200));
+  if(t.dimensionalUse.authority)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'dimensional-v1','first-space-sigil',x=>x.gift==='authority',l.studyRequirements?.orientation>=43200));
   precisionGift=spatialSight(s,a,l,m);
  }else if(system==='transmutation'){
   architecture+=3*count(m,k=>['skeletal','muscular','circulatory','respiratory'].includes(l.positions[k].axis))+10*proofCount(m);
   talent=apt(s,a,'transmutation','genesis-adaptation');
   heritage=8*familyInheritance(s,a,l,m,'transmutation-v1','adaptation');
-  if(t.transmutationUse.application==='metamorphic')precisionGift=genesisSight(s,a,l,m);
+  if(t.transmutationUse.application==='metamorphic'){
+   precisionGift=genesisSight(s,a,l,m);
+   if(m.form?.remaining>0)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'transmutation-v1','primordial-adaptive-bloodline',x=>x.gift==='adaptation',l.studyRequirements?.vital>=57600));
+  }
  }else if(system==='covenant'){
   const mode=t.covenantUse.mode,family=mode==='network'?'network':mode==='cooperative'?'coordination':mode?'manifestation':'conduit';
   architecture+=8*proofCount(m)+Math.floor(m.open.length/3)+({cooperative:20,projection:45,embodiment:75,network:110}[mode]??0);
   talent=apt(s,a,'covenant','covenant-'+family);
   heritage=8*familyInheritance(s,a,l,m,'covenant-v1',family);
+  const current=l.studyRequirements?.communication>=28800;
+  if(mode==='network'&&plans.covenant?.networkUse)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'covenant-v1','throne-of-ten-thousand-spirits',x=>x.gift==='network',current));
+  if(['projection','embodiment'].includes(mode)&&plans.covenant?.pactId)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'covenant-v1','primordial-elemental-covenant-bloodline',x=>x.gift==='environment',current,10,5));
   if(['cooperative','projection','embodiment','network'].includes(mode))precisionGift=covenantSight(s,a,l,m);
  }else if(system==='mysticism'){
   const mode=t.mysticismUse.mode??'blessing',family=['manifestation','legate','incarnation','sovereign'].includes(mode)?'manifestation':['domain','sanctified','sanctum','mandate'].includes(mode)?'sanctuary':['concord','theophany'].includes(mode)?'concord':'liturgy';
   architecture+=12*proofCount(m)+({incarnation:65,sovereign:100,concord:120,theophany:200}[mode]??0);
   talent=apt(s,source,'mysticism','mysticism-'+family);
   heritage=8*familyInheritance(s,source,l,m,'mysticism-v1',family);
+  // A beneficiary cannot strengthen another practitioner's granted rite.
+  if(m.vessel&&mode!=='blessing'){
+   const id=family==='manifestation'?'seraphic-incarnation-bloodline':family==='sanctuary'?'crown-of-the-boundless-sanctuary':family==='concord'?'throne-of-sacred-concord':null;
+   if(id)heritage=Math.max(heritage,congenitalOutput(s,source,l,m,'mysticism-v1',id,x=>x.gift===true&&x.family===family,l.liturgyRequirements?.[0]>=3600));
+  }
   // The actual source interprets and conducts the rite. A recipient's eyes
   // cannot improve the precision of another practitioner's manifestation.
   if(mode!=='blessing')precisionGift=sacredSight(s,source,l,m);
@@ -144,6 +163,9 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=15*proofCount(m)+Math.floor(m.open.length/4)+sovereign*sovereign*5+({jurisdiction:80,kingdom:110,'personal-law':250}[mode]??0);
   talent=apt(s,source,'godhood','godhood-'+family);
   heritage=8*familyInheritance(s,source,l,m,'godhood-v1',family);
+  // Already authorised legacy delivery, not a new divine manifestation.
+  if(['delegated','kingdom'].includes(mode)&&m.open.includes('spark'))
+   heritage=Math.max(heritage,congenitalOutput(s,source,l,m,'godhood-v1','blood-of-celestial-dynasty',x=>x.family==='legacy'&&!!x.anatomy,l.alignmentRequirements?.[0]>=4800));
   // Jurisdictional sight follows an actual personal divine delivery, not
   // a borrowed grant. Read the source's formed authority and living sight.
   if(['anchor','authority','manifestation','jurisdiction','personal-law'].includes(mode)&&source===a&&m.open.includes('spark'))precisionGift=jurisdictionSight(s,source,l,m);

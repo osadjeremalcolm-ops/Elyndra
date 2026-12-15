@@ -12,7 +12,7 @@ import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
 import {prepareMartial,applyMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
-import {prepareTechniqueUse} from './martial-depth.mjs';
+import {prepareTechniqueUse,applyTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
 import {prepareCombat,reactionPressure} from './combat.mjs';
 import {embodiedCapability,embodiedVitality,intrinsicDurability} from './native-durability.mjs';
@@ -591,6 +591,13 @@ test('earned advanced meridian depth improves actual Martial delivery without in
   return {cost:p.cost,modifier:p.modifier,output:result.potentialDamage};
  };
  const base=output(s),deeper=structuredClone(s),m2=deeper.martial.a;
+ // An actually attained art uses less personal force through parallel
+ // meridians, retaining its demonstrated release strength.
+ const congenital=structuredClone(s),gift='thousandfold-heavenly-meridian',entry=congenital.inheritanceCatalog[gift],dev=congenital.actors.a.living.development;
+ dev.ancestry.lineages.push(entry.lineage);dev.constitutions.push({id:gift,nativeLaw:entry.nativeLaw,origin:'inherited',lineage:entry.lineage,expression:'dormant'});
+ validate(congenital);const special=output(congenital);assert.ok(special.cost<base.cost);assert.equal(special.output,base.output);
+ const q={actorId:'a'},paid=prepareTechniqueUse(congenital,q,t),vital=congenital.martial.a.vital,proofs=structuredClone(congenital.martial.a.depth.techniques);
+ applyTechniqueUse(congenital,q,paid);assert.equal(congenital.martial.a.vital,vital-paid.cost);assert.deepEqual(congenital.martial.a.depth.techniques,proofs);validate(congenital);
  for(const k of m2.open.filter(k=>meridians.includes(k)))m2.depth.refined[k]=meridianPracticeCap(l,m2,k);
  validate(deeper);const earned=output(deeper);
  assert.ok(earned.output>base.output);assert.equal(earned.cost,base.cost);assert.equal(earned.modifier,base.modifier);
@@ -1085,6 +1092,10 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  assert.equal(sp.sru,7);
  assert.ok(full.potentialDamage-metrics[0].resistance.magical>0);
  assert.ok((full.potentialDamage-metrics[0].resistance.magical)/(metrics[0].output-metrics[1].resistance.magical)>0.75);
+ const lattice=structuredClone(s),latticeId='infinite-lattice-body',latticeEntry=lattice.inheritanceCatalog[latticeId],latticeDev=lattice.actors[spatial].living.development;
+ latticeDev.ancestry.lineages.push(latticeEntry.lineage);latticeDev.constitutions.push({id:latticeId,nativeLaw:latticeEntry.nativeLaw,origin:'inherited',lineage:latticeEntry.lineage,expression:'dormant'});validate(lattice);
+ const efficientFold=prepareDimensional(lattice,{actorId:spatial},fold);
+ assert.equal(efficientFold.reason,undefined);assert.equal(efficientFold.sru,sp.sru);assert.ok(efficientFold.strain<sp.strain);assert.ok(nativeOffense(lattice,spatial,fold,{dimensional:efficientFold}).potentialDamage>full.potentialDamage);
  const worn=structuredClone(s);worn.dimensional[spatial].integrity=Math.floor(s.dimensional[spatial].integrity/2);worn.dimensional[spatial].strain=Math.floor(s.dimensionalLaws[landmark.law].strain/2);
  const wornPlan=prepareDimensional(worn,{actorId:spatial},fold);
  assert.equal(wornPlan.reason,undefined);

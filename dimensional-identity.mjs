@@ -67,9 +67,10 @@ export function dimensionalIdentityEffects(s,a,l,m,k,p){
  seed=natural('primordial-world-seed','worldmaking')&&['form-inner-world','genesis-space'].includes(k);
  const travelCost=rift?8+Math.floor(r/4):0,worldCost=seed?10+Math.floor(r/4):0;
  const normalCost=g&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g+(g===3?2:0):0;
+ const lattice=l.studyRequirements?.orientation>=43200&&['weave','fold'].includes(k)&&m.proofs.includes(k)&&!p.authority&&!p.returnMark&&natural('infinite-lattice-body','lattice')?1+(m.architecture?.['infinite-lattice-body']?.length??0):0;
  return {modifier:mods[apt]-mods[base]+Math.min(6,Math.ceil(strength/2))+(g&&!(p?.authority&&f==='authority')?2*g:0),studyProfile:k==='study'?grades[apt]:undefined,learning:k==='study'?Math.min(3,Math.floor(strength/3))+2*g:0,recovery:k==='recover'||k==='stabilize'?g:0,
  sru:Math.max(normalCost,travelCost,worldCost),
- strain:Math.max(rift?4:0,seed?4:0,g>=2&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor'].includes(k)?g-1:0),
+ strain:Math.max(lattice,rift?4:0,seed?4:0,g>=2&&['open-position','traverse','navigate','cross-rift','realmwalk','cross-world-corridor'].includes(k)?g-1:0),
  wear:Math.max(rift||seed?2:0,g>=2&&['traverse','navigate','cross-rift','realmwalk','cross-world-corridor','form-inner-world','genesis-space'].includes(k)?g-1:0),
  material:Math.max(seed?4:0,g&&['form-inner-world','genesis-space'].includes(k)?g:0)};
 }

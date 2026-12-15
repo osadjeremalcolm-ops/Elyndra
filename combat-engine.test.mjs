@@ -2242,3 +2242,78 @@ test('Martial Origin eyes retain physical tracking at mature attainment, with no
  s.actors.a.living.health.injuries=[{site:'meridian'}];assert.equal(evade(),37);
  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(evade(),30);
 });
+
+test('Supreme structural resistance reinforces only the matching attained native anatomy and degrades with its wounds',()=>{
+ for(const [system,owner,registry,h,id,channel,formation,law,site] of [
+  ['arcane','arcane','arcaneLaws',arcaneHeritage(),'heavens-perfect-circuit','magical',{circle:8,open:['core'],stability:100},{masteryGrowth:1.75,stability:100},'mana-circuit'],
+  ['soul','souls','soulLaws',soulHeritage(true),'unbroken-origin','spiritual',{proofs:Array(9).fill('proof'),coherence:100,integrity:100,consciousness:100},{perception:7200,refinementRequirements:[7200],fortification:20},'soul-anchor'],
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),'absolute-boundary-body','magical',{proofs:Array(6).fill('proof'),open:['nucleus-1','boundary'],integrity:100,strain:0},{studyRequirements:{orientation:43200},positions:{boundary:{group:'boundary'}},integrity:100,strain:100},'spatial-lattice'],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'origin-genesis-body','magical',{proofs:Array(13).fill('proof'),open:['genesis-core'],integrated:['brain','immune'],refinement:'regulation',strain:0},{studyRequirements:{vital:57600},positions:{'genesis-core':{axis:'neural'}},strain:100},'genesis-core'],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'eternal-harmonic-heart','spiritual',{proofs:Array(6).fill('proof'),open:['core'],strain:0},{studyRequirements:{communication:28800},maxStrain:100},'covenant-nexus'],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'heart-of-the-living-reliquary','spiritual',{proofs:Array(6).fill('proof'),vessel:{},patron:'patron'},{liturgyRequirements:[3600]},'sacred-vessel'],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'unbroken-divine-origin','spiritual',{proofs:Array(6).fill('proof'),open:['spark']},{alignmentRequirements:[4800]},'divine-firmament']
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(m,formation);Object.assign(l,law);s.embodiedAscension=true;
+  if(system==='soul'){l.traits=h.traits;l.aptitudes=true;s.actors.a.living.development.potential=[{disciplines:['soul','soul-spiritual-adaptation'],profile:'F'}];}
+  const resistance=()=>nativeStructuralResistance(s,'a',system,channel),base=resistance();
+  const foreign=channel==='magical'?'spiritual':'magical',other=nativeStructuralResistance(s,'a',system,foreign);
+  assert.ok(base>0,system);congenitalDelivery(s,h,id);const enhanced=resistance();assert.ok(enhanced>base,system);
+  if(!['mysticism','godhood'].includes(system))assert.equal(nativeStructuralResistance(s,'a',system,foreign),other,system);
+  const snapshot=structuredClone(s),impact={onSuccess:{damage:enhanced+20,damageKind:channel}};
+  const hit=applyIntrinsicDurability(s,'a',{combatImpact:true},impact,true);
+  assert.ok(hit.report.absorbed>=enhanced,system);assert.deepEqual(s,snapshot,system);
+  s.actors.a.living.health.injuries=[{site}];assert.ok(resistance()<enhanced,system);
+  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(resistance(),base,system);
+ }
+});
+test('formed Supreme gifts amplify compatible prepared delivery on current laws without double-counting expression',()=>{
+ for(const [system,owner,registry,h,id,law,target,other,formation,plans] of [
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),'infinite-lattice-body',{studyRequirements:{orientation:43200}},{dimensionalUse:{application:'fold'}},{dimensionalUse:{application:'fold',authority:true}},{proofs:['fold']},{}],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'primordial-adaptive-bloodline',{studyRequirements:{vital:57600}},{transmutationUse:{application:'metamorphic'}},{transmutationUse:{application:'cellular'}},{proofs:['form'],form:{remaining:1}},{}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'throne-of-ten-thousand-spirits',{studyRequirements:{communication:28800}},{covenantUse:{mode:'network'}},{covenantUse:{mode:'projection'}},{proofs:['network']},{covenant:{networkUse:true}}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'primordial-elemental-covenant-bloodline',{studyRequirements:{communication:28800}},{covenantUse:{mode:'projection'}},{covenantUse:{mode:'network'}},{proofs:['projection']},{covenant:{pactId:'p'}}],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'seraphic-incarnation-bloodline',{liturgyRequirements:[3600]},{mysticismUse:{mode:'incarnation'}},{mysticismUse:{mode:'sanctum'}},{proofs:['vessel'],vessel:{}},{mysticism:{source:'b'}}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'blood-of-celestial-dynasty',{alignmentRequirements:[4800]},{godhoodUse:{mode:'delegated'}},{godhoodUse:{mode:'authority'}},{proofs:['spark'],open:['spark']},{godhood:{source:'b'}}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),source=plans[system]?.source??'a',m=s[owner][source],l=s[registry].l;
+  Object.assign(l,law);Object.assign(m,formation);s.embodiedAscension=true;
+  const profile=(t=target)=>refinedNative(s,'a',t,system,plans),base=profile().heritage;
+  congenitalDelivery(s,h,id);
+  if(source==='b'){assert.equal(profile().heritage,base);s.actors.b.living.development.constitutions=structuredClone(s.actors.a.living.development.constitutions);s.actors.a.living.development.constitutions=[];}
+  const natural=profile().heritage;assert.ok(natural>base,system);assert.equal(profile(other).heritage,0,system);
+  s.actors[source].living.development.constitutions[0].expression='expressed';assert.equal(profile().heritage,natural,system);
+  const before=structuredClone(s);profile();assert.deepEqual(s,before,system);
+  s.actors[source].living.development.constitutions[0].expression='dormant';s.actors[source].living.development.constitutions[0].lineage='forged';assert.equal(profile().heritage,base,system);
+ }
+});
+test('Origin Material Vessel reduces actual direct inscription wear but not charge, ownership or proof',async()=>{
+ const {prepareRunicUse,applyRunicUse}=await import('./runic.mjs'),{patternPracticeRequired}=await import('./runic-refinement.mjs'),h=runicHeritage(),l=heritageFoundation({progressionDifficulty:'high'}).runicLaws['foundation-runic'];
+ const s=deliveryFixture('runic','runicLaws',h),m=s.runic.a,id='origin-material-vessel';s.runicLaws.l=l;s.embodiedAscension=true;s.time=0;s.actors.a.location='yard';s.actors.a.knowledge=[];s.targets={};
+ const p={law:'l',name:'Thermal regulation',material:'continental-inscription-plate',core:'continental-inscription-core',glyphs:['thermal-warm','thermal-cool']};
+ s.runicPatterns={p};s.runicSites={r:{pattern:'p',location:'yard'}};s.runicArtifacts={r:{owner:'a',creator:'a',proven:true,integrity:20,charge:20}};
+ Object.assign(m,{order:5,patterns:{p:patternPracticeRequired(l,p)},architecture:{}});
+ const t={location:'yard',context:{seconds:2},runicUse:{site:'r',application:'warm'}},q={actorId:'a'},plain=prepareRunicUse(s,q,t);
+ assert.equal(plain.reason,undefined);assert.equal(plain.wear,2);congenitalDelivery(s,h,id);
+ const gifted=prepareRunicUse(s,q,t);assert.deepEqual(gifted,{...plain,wear:1});
+ const v=s.runicArtifacts.r,integrity=v.integrity,charge=v.charge,receipt=applyRunicUse(s,gifted,true);
+ assert.equal(v.integrity,integrity-1);assert.equal(v.charge,charge-gifted.charge);assert.equal(receipt.integrityDelta,-1);assert.equal(v.proven,true);
+ v.creator='b';assert.equal(prepareRunicUse(s,q,t).wear,plain.wear);
+ v.owner='b';assert.equal(prepareRunicUse(s,q,t).reason,'runic-capability');
+});
+test('earned Genesis, Covenant and sacred efficiencies retain their distinct native prices and stages',async()=>{
+ const {genesisIdentityEffects}=await import('./transmutation-identity.mjs'),{covenantIdentityEffects}=await import('./covenant-identity.mjs'),{repeatedRiteCost}=await import('./mysticism-refinement.mjs');
+ const g=deliveryFixture('transmutation','transmutationLaws',genesisHeritage()),gm=g.transmutation.a,gl=g.transmutationLaws.l;gl.studyRequirements={vital:57600};gm.proofs=Array(12).fill('proof');gm.form={remaining:1};
+ const genesis=()=>genesisIdentityEffects(g,'a',gl,gm,'metamorphic',{application:'metamorphic'});
+ assert.equal(genesis().strain,0);congenitalDelivery(g,genesisHeritage(),'primordial-adaptive-bloodline');assert.equal(genesis().strain,1);assert.equal(genesis().gcu,0);
+ gm.evolutions={'primordial-adaptive-bloodline':['adaptation']};assert.equal(genesis().strain,2);gm.form.remaining=0;assert.equal(genesis().strain,0);
+ const c=deliveryFixture('covenant','covenantLaws',covenantHeritage()),cm=c.covenant.a,cl=c.covenantLaws.l;cl.studyRequirements={communication:28800};cm.proofs=Array(11).fill('proof');
+ const network=()=>covenantIdentityEffects(c,'a',cl,cm,'channel-harmony',{mode:'network'});
+ congenitalDelivery(c,covenantHeritage(),'throne-of-ten-thousand-spirits');assert.equal(network().cru,6);
+ cm.evolutions={'throne-of-ten-thousand-spirits':['coordination']};assert.equal(network().cru,8);assert.equal(covenantIdentityEffects(c,'a',cl,cm,'contribute-resonance',{}).cru,0);
+ const y=deliveryFixture('mysticism','mysticismLaws',mysticismHeritage()),ym=y.mysticism.a,yl=y.mysticismLaws.l;yl.liturgyRequirements=[3600];ym.proofs=Array(14).fill('proof');
+ assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),100);
+ congenitalDelivery(y,mysticismHeritage(),'seraphic-incarnation-bloodline');assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),60);
+ ym.evolutions={'seraphic-incarnation-bloodline':2};assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),40);
+ assert.equal(repeatedRiteCost(y,'a',yl,ym,'sanctify',100),100);assert.equal(repeatedRiteCost(y,'a',yl,ym,'restore-sacred-vessel',100),100);
+});
