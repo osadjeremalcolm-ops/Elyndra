@@ -550,6 +550,12 @@ test('independent sacred student restores actual mana, completes liturgy and con
  Object.assign(hybrid.arcane[id],historicalArcane(hybrid,id,{circle:0,learnedSpells:[]}));validate(hybrid);
  const personal=turn(hybrid,'circulate-sacred');assert.equal(personal.result.arcaneCultivation.kind,'circulate');assert.ok(personal.state.actors[id].mana>0);assert.deepEqual(personal.state.mysticism[id],hybrid.mysticism[id]);
  const restId='mana-rest-'+location;assert.deepEqual(personal.state.targets[restId],hybrid.targets[restId]);
+ // An independently chosen small exercise with two actual mana is
+ // affordable even when the conventional six-unit lesson is not.
+ const modest=structuredClone(s);modest.actors[id].mana=2;
+ const small=turn(modest,'small-funded-liturgy');
+ assert.equal(small.result.mysticism.kind,'study-liturgy');assert.equal(small.state.actors[id].mana,0);assert.equal(small.state.time-modest.time,50);
+ assert.equal(small.state.mysticism[id].liturgy[1],required);assert.deepEqual(small.state.mysticismRequests,modest.mysticismRequests);
  const rested=turn(s,'rest-sacred');assert.ok(rested.state.actors[id].mana>0);assert.deepEqual(rested.state.mysticism[id],s.mysticism[id]);
  const studied=turn(rested.state,'study-sacred');assert.equal(studied.result.mysticism.kind,'study-liturgy');assert.equal(studied.state.mysticism[id].liturgy[1],required);
  assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);assert.equal(studied.state.mysticism[id].proofs.length,1);
@@ -1517,7 +1523,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   let x=r.state;const initial=structuredClone(x),w={registered:{actors:[...history.registered.actors,satCustodian,rivalCustodian,rival],divineDomains:[domain,satellite,rivalDomain],targets:keys}};
   x.actors[god].knowledge.push(satFact);
   Object.assign(x.divineFirmaments[rival],historicalGodhood(x,rival,{rank:7,domain:rivalDomain,authorityMission:keys[1],deu:0},w));
-  Object.assign(x.divineFirmaments[god],historicalGodhood(x,god,{rank:10,domain,satellite,authorityMission:keys[0],oppositionMission:keys[2],network:100000,deu:0},w));
+  Object.assign(x.divineFirmaments[god],historicalGodhood(x,god,{rank:10,domain,satellite,authorityMission:keys[0],oppositionMission:keys[2],network:1000000,deu:0},w));
   for(const id of [god,rival]){growEmbodiedHealth(initial,x,id);growEndurance(initial,x,id);}
   x.actors[god].location=elsewhere;delete x.actors[god].combatCoordinates;
   x.actors[god].agency.goals=[];validate(x);
@@ -1528,16 +1534,24 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   };
   const first=turn(x,'withdraw-earned-network');
   assert.equal(first.result.godhood.kind,'withdraw-network',JSON.stringify(first.result));
-  assert.equal(first.state.divineFirmaments[god].deu,100000);assert.equal(first.state.divineFirmaments[god].network.balance,0);
+  assert.equal(first.state.divineFirmaments[god].deu,1000000);assert.equal(first.state.divineFirmaments[god].network.balance,0);
   assert.equal(total(first.state.divineFirmaments[god]),total(before));assert.equal(first.state.time-x.time,5);
   const second=turn(first.state,'study-earned-network'),m=second.state.divineFirmaments[god];
-  assert.equal(second.result.godhood.kind,'refine-firmament');assert.ok(m.alignment[10]>0);assert.ok(m.deu<100000);
+  assert.equal(second.result.godhood.kind,'refine-firmament');assert.ok(m.alignment[10]>0);assert.ok(m.deu<1000000);
   assert.deepEqual(m.proofs,before.proofs);assert.deepEqual(m.open,before.open);assert.deepEqual(m.jurisdiction,before.jurisdiction);
   assert.deepEqual(second.state.divinities,x.divinities);assert.deepEqual(second.state.divineDomains,x.divineDomains);
   assert.deepEqual(second.state.divineEssenceSources,x.divineEssenceSources);
   const withdraw=first.state.targets[first.result.npcAction.targetId],outside=structuredClone(x);outside.actors[god].location=location;
   assert.ok(prepareGodhood(outside,{actorId:god},withdraw).reason);
-  ctx.diagnostic(JSON.stringify({discipline:'Godhood',rank:10,withdrawal:100000,alignment:m.alignment[10],deuSpent:100000-m.deu,elapsed:second.state.time-x.time}));
+  // A separate low-reserve branch can still undertake one unit of
+  // personal alignment without an invented source or unpaid progress.
+  const modest=structuredClone(x);modest.divineFirmaments[god].network.balance=0;modest.divineFirmaments[god].deu=30000;
+  const one=turn(modest,'one-funded-alignment');
+  assert.equal(one.result.godhood.kind,'refine-firmament');assert.equal(one.state.divineFirmaments[god].deu,0);
+  assert.equal(one.state.time-modest.time,30);assert.ok(one.state.divineFirmaments[god].alignment[10]>0);
+  assert.deepEqual(one.state.divineFirmaments[god].proofs,before.proofs);
+  assert.deepEqual(one.state.divineEssenceSources,modest.divineEssenceSources);
+  ctx.diagnostic(JSON.stringify({discipline:'Godhood',rank:10,withdrawal:1000000,alignment:m.alignment[10],deuSpent:1000000-m.deu,elapsed:second.state.time-x.time,oneEffortAlignment:one.state.divineFirmaments[god].alignment[10]}));
  }
  // Actual independent native treatments spend owned reserves, restore
  // exactly one recorded wound, and neither grant proof nor request assent.

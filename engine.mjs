@@ -855,7 +855,20 @@ function contextualTraining(s,actorId){
   if(alignment?.[0]>=4800&&(divine.alignment?.[divine.proofs.length]??0)<alignment[divine.proofs.length]){
    // Firmament alignment is owned internal preparation; no claimed domain
    // or externally scripted lesson is required. Its native cost still applies.
-   if(!Object.values(s.targets).some(t=>t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='refine-firmament'))offer('godhood','refine-firmament',{amount:4},120);
+   // If an established personal exercise cannot be paid in full, a
+   // smaller native exercise is still meaningful. Do not replace a
+   // registered lesson or its restrictions. Keep the normal blocked
+   // candidate when even one unit is unfunded, for recovery planning.
+   if(!Object.entries(s.targets).some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&t.godhood?.law===divine.law&&t.godhood.kind==='refine-firmament')){
+    let chosen;
+    for(let amount=4;amount>=1;amount--){
+     const target={location:actor.location,progress:0,godhood:{law:divine.law,kind:'refine-firmament',amount,seconds:30*amount,dc:8}};
+     const p=prepareGodhood(s,{actorId},target);
+     if(amount===4||!p.reason)chosen=target;
+     if(!p.reason||p.reason!=='divine-essence')break;
+    }
+    if(chosen)add('godhood',chosen);
+   }
    // A known finite local source can be drawn through its native owner.
    // Do not copy a remote source or bypass an existing authored restriction.
    for(const [subject,z] of Object.entries(s.divineEssenceSources??{})){
@@ -906,7 +919,15 @@ function contextualTraining(s,actorId){
    const subject=sacred[field]?.site,d=s.mysticismSites?.[subject];
    if(d?.location===actor.location&&d.patron===sacred.patron&&actor.knowledge.includes(d.fact))established('mysticism',kind,{site:subject},3);
   }
-  if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&d.location===actor.location&&actor.knowledge.includes(d.fact))offer('mysticism','study-liturgy',{site,amount:6},300);
+  if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&d.location===actor.location&&actor.knowledge.includes(d.fact)){
+   const law=s.mysticismLaws[sacred.law];
+   if(law.liturgyRequirements[0]<3600){offer('mysticism','study-liturgy',{site,amount:6},300);continue;}
+   if(Object.entries(s.targets).some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&t.mysticism?.law===sacred.law&&t.mysticism.kind==='study-liturgy'&&t.mysticism.site===site))continue;
+   const amount=actor.mana>=2?Math.min(6,Math.floor(actor.mana/2)):6;
+   // Preserve the ordinary 300-second six-unit lesson; a shortened
+   // personal exercise pays the same per-unit interval and native cost.
+   add('mysticism',{location:actor.location,progress:0,mysticism:{law:sacred.law,kind:'study-liturgy',site,amount,seconds:50*amount,dc:8}});
+  }
   if(sacred?.proofs.length>=2)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))offer('mysticism','prepare-rite',{site,amount:2},10);
   if(sacred?.proofs.length===1)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&d.patron===sacred.patron&&d.location===actor.location&&actor.knowledge.includes(d.fact))established('mysticism','consecrate',{site},8);
   if(sacred&&req?.status==='approved'&&site?.law===sacred.law&&site.location===actor.location&&actor.knowledge.includes(site.fact)){
