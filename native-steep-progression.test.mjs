@@ -552,9 +552,16 @@ test('independent sacred student restores actual mana, completes liturgy and con
  const restId='mana-rest-'+location;assert.deepEqual(personal.state.targets[restId],hybrid.targets[restId]);
  // An independently chosen small exercise with two actual mana is
  // affordable even when the conventional six-unit lesson is not.
- const modest=structuredClone(s);modest.actors[id].mana=2;
+ // The original hearth site already has an authored six-unit lesson.
+ // A new known site under the same patron has no authored curriculum;
+ // its independent personal exercise must not replace that lesson.
+ const local='quiet-personal-altar',knownSite='fact-'+local;
+ const reg=resolve(s,{requestId:'register-quiet-personal-altar',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{[local]:{kind:'object',name:'Quiet personal altar',summary:'Known local sacred site',links:[]}},facts:{[knownSite]:{entityId:local,text:'An ordinary local altar of the same patron',kind:'fact',discovery:'narrative'}},mysticismSites:{[local]:{law,location,patron:d.patron,fact:knownSite}}}},'gm');
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+ const modest=reg.state;modest.actors[id].knowledge.push(knownSite);modest.actors[id].mana=2;validate(modest);
  const small=turn(modest,'small-funded-liturgy');
  assert.equal(small.result.mysticism.kind,'study-liturgy');assert.equal(small.state.actors[id].mana,0);assert.equal(small.state.time-modest.time,50);
+ assert.equal(small.state.targets[small.result.npcAction.targetId].mysticism.site,local);
  assert.equal(small.state.mysticism[id].liturgy[1],required);assert.deepEqual(small.state.mysticismRequests,modest.mysticismRequests);
  const rested=turn(s,'rest-sacred');assert.ok(rested.state.actors[id].mana>0);assert.deepEqual(rested.state.mysticism[id],s.mysticism[id]);
  const studied=turn(rested.state,'study-sacred');assert.equal(studied.result.mysticism.kind,'study-liturgy');assert.equal(studied.state.mysticism[id].liturgy[1],required);
