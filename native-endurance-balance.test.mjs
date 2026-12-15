@@ -5,6 +5,7 @@ import {validate,resolve} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {registerMartial,prepareMartial} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
+import {conventionalMartialPreparationHours,historicalGuildMartialRealm} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
 import {growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
@@ -54,4 +55,20 @@ test('mature bodily endurance does not grant a weaker actor protection or unrest
  const weaker=damage(s,'novice',output).plan.onSuccess.damage;assert.ok(weaker>=s.actors.novice.living.health.maxHp);
  h.hp=Math.floor(h.maxHp/2);const recovery=naturalRecovery(s,'peer',10,true);assert.ok(recovery>0);assert.ok(recovery<2*n);assert.ok(naturalRecovery(s,'peer',10,false)>recovery);
  t.diagnostic(JSON.stringify({output,delivered:n,hp:h.maxHp,recovery,unopposedContacts:Math.ceil(h.maxHp/n)}));
+});
+
+test('ordinary historical guild attainment follows native paid workload rather than an inflated title',ctx=>{
+ const s=world(),l=s.martialLaws['foundation-martial'],profiles=['F','E','D','C','B','A','S','SS'];
+ let previous=Infinity;
+ for(const profile of profiles){
+  const h=conventionalMartialPreparationHours(l,profile);
+  assert.equal(h.length,25);assert.ok(h[24]<previous);previous=h[24];
+  for(let rank=8;rank<=24;rank++)assert.ok(h[rank]-h[rank-1]>h[rank-1]-h[rank-2],JSON.stringify({profile,rank,h}));
+  const ordinary=historicalGuildMartialRealm(l,profile,20*480,13);
+  assert.ok(ordinary<=13&&h[ordinary]<=9600);if(ordinary<13)assert.ok(h[ordinary+1]>9600);
+  const learner=historicalGuildMartialRealm(l,profile,480,13);
+  assert.ok(learner<=ordinary);
+  ctx.diagnostic(JSON.stringify({profile,openingHours:Math.round(h[7]),coreHours:Math.round(h[13]),sovereigntyHours:Math.round(h[22]),apexHours:Math.round(h[24]),ordinaryGuildRealm:ordinary}));
+ }
+ assert.ok(historicalGuildMartialRealm(l,'B',1e9,24)===24); // no live grade ceiling
 });

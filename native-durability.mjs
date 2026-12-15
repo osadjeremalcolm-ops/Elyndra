@@ -400,6 +400,16 @@ export function embodiedVitality(s,a,inCombat=false){
  const matureCombat=inCombat&&steepEmbodiedLaw(s,a)&&depths.some(([system,depth])=>depth>0&&embodiedScale(s,a,system,depth)>=576);
  const martialMultiplier=martialAscensionMultiplier(s,s.martial?.[a]);
  let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*martialMultiplier*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
+ // In mature combat retain absolute hourly repair throughput. Integer
+ // percentages of a vast HP pool otherwise round small but genuine
+ // recovery down to zero, or inflate a secondary path by rounding up.
+ const hourly=rate=>BigInt(h.maxHp)*BigInt(Math.max(0,Math.floor(rate)))/100n;
+ let recoveryHp=hourly(recoveryPerHour);
+ const maxHourly=(rate,cap,condition)=>{
+  const own=hourly(rate),bounded=cap===null||own<cap?own:cap;
+  const actual=bounded*BigInt(condition)/100n;
+  if(actual>recoveryHp)recoveryHp=actual;
+ };
  for(const [system,depth] of depths){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
@@ -443,7 +453,7 @@ export function embodiedVitality(s,a,inCombat=false){
   // tolerance in one combat breath. Quiet recuperation retains the resting
   // rate; active recovery is limited by the attained body's repair throughput.
   // Completed restorative architecture and Phoenix marrow remain exceptional.
-  if(inCombat&&system==='martial'){
+  if(inCombat&&system==='martial'&&!matureCombat){
    const scale=embodiedScale(s,a,system,depth),m=s.martial?.[a],l=s.martialLaws?.[m?.law];
    const repair=expressed(s,a,'martial-v1').some(x=>{
     const law=l?.traits?.[x.id]?.architecture?.repair;
@@ -465,8 +475,9 @@ export function embodiedVitality(s,a,inCombat=false){
     const repair=l?.traits?.[x.id]?.architecture?.repair;
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    })||system==='transmutation'&&!!gl?.identity&&(genesisGift(s,a,gl,g,'regeneration')>=3||gl.studyRequirements?.vital>=57600&&g.proofs.length>=2&&innateGenesis(s,a,gl,'heart-of-unending-renewal','regeneration'));
-   rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/(h.maxHp*(1+Math.floor(structuralDispersionFactor(scale)/3)))));
-  }
+   const absoluteCap=360n*BigInt(regenerative?3:1)*BigInt(scale)/BigInt(1+Math.floor(structuralDispersionFactor(scale)/3));
+   maxHourly(rate,absoluteCap,architectureCondition(s,a,system));
+  }else if(matureCombat)maxHourly(rate,null,architectureCondition(s,a,system));
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
  }
@@ -476,11 +487,16 @@ export function embodiedVitality(s,a,inCombat=false){
   const rate=condition===100?Math.max(1,earned):earned;
   // Partial early anatomy has at most two units of bodily force. Do not
   // round a sub-one-percent rate up against another path's vast HP pool.
-  recoveryPerHour=Math.max(recoveryPerHour,matureCombat?Math.min(rate,Math.floor(72000*condition/(100*h.maxHp))):rate);
+  if(matureCombat)maxHourly(rate,720n*BigInt(condition)/100n,100);
+  else recoveryPerHour=Math.max(recoveryPerHour,rate);
   longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase
  // earned anatomical advancement or decrease the recorded lifespan.
- if(h.injuries.some(i=>i.blocks?.includes('recovery')))recoveryPerHour=0;
+ if(h.injuries.some(i=>i.blocks?.includes('recovery'))){recoveryPerHour=0;recoveryHp=0n;}
+ if(matureCombat){
+  const bounded=recoveryHp>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):recoveryHp;
+  return {recoveryPerHour:Number(bounded*100n/BigInt(h.maxHp)),recoveryHpPerHour:Number(bounded),longevityFactor};
+ }
  return {recoveryPerHour,longevityFactor};
 }

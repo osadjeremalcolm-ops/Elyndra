@@ -3,6 +3,8 @@
 import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
 import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
+import {meridians,meridianRefinementBenchmark,realms} from './martial-mc01.mjs';
+import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
 const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
@@ -338,6 +340,41 @@ export function localHistoricalFacts(s,location){
 // Historical specialists are new people, not upgrades to live characters.
 // One represented survivor remains possible in a diminished era; the wider
 // population is abstract. No era imposes a ceiling on individual attainment.
+// This is a lower bound on conventional paid preparation, not a live
+// advancement requirement or a promise of a successful breakthrough.
+// Use the same native gain and marginal-depth functions as actual training.
+export function conventionalMartialPreparationHours(l,profile){
+ const base=(martialRefinementProfiles[profile]??martialRefinementProfiles.F)[3],learning=martialPreparationLearning(l,base);
+ const result=[0];let hours=0;
+ for(const k of ['flesh','tendon','bone','marrow','organ']){
+  hours+=Math.ceil(l.benchmarks[k]/(12*learning))/30;
+  result.push(hours);
+ }
+ result.push(hours); // awakening itself still requires its independent proof
+ const counts=[...l.mc01.network.map(x=>x.refined),...l.mc01.foundationRefinementMinima,...l.mc01.refinementMinima];
+ let previous=0;
+ for(const [i,n] of counts.entries()){
+  const need=meridians.map(k=>meridianRefinementBenchmark(l,k,i+7)).sort((a,b)=>a-b).slice(0,n).reduce((a,b)=>a+b,0);
+  const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,learning,i+6)));
+  hours+=Math.ceil(Math.max(0,need-previous)/gain)/30;
+  result.push(hours);previous=need;
+ }
+ return result;
+}
+// Ordinary generated guild specialists have mundane local work and a
+// conventional history, not a world-transcending accomplishment. The
+// requested middle attainment is limited by plausible completed practice.
+// Explicit exceptional histories use the existing historical owner
+// directly, and live characters have no age or guild ceiling.
+export function historicalGuildMartialRealm(l,profile,practiceHours,requested){
+ const workloads=conventionalMartialPreparationHours(l,profile);
+ let attained=0;
+ for(let rank=1;rank<=Math.min(requested,workloads.length-1);rank++){
+  if(workloads[rank]>practiceHours)break;
+  attained=rank;
+ }
+ return attained;
+}
 export function eraMasterBatches(s,seed,era,h){
  if(!era)return [];
  const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n),{batch,person,career}=h;
@@ -362,13 +399,19 @@ export function eraMasterBatches(s,seed,era,h){
   if(!peer||!target?.profession)throw Error('missing historical specialist context');
   const b=batch(),id='era-master-'+(i+1),loc=peer.location,job=target.profession,org=job.employer,law='foundation-'+system,name=populationName(rng),race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,conditions);
   const focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
-  const native=system==='martial'?{realm:18+d(3),vital:100}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
-  const attainment=system==='martial'?'advanced Martial cultivation through the intent and embodiment disciplines':system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
+  const steepMartial=system==='martial'&&!!s.martialLaws[law]?.mc01?.refinementDepthPercent;
+  // Paid work, family and ordinary life compete with cultivation. Estimate
+  // the actual history of this generated specialist rather than converting
+  // their guild title into a free Realm XVIII–XX. No live time gate.
+  const studyHours=steepMartial?Math.max(0,age-racialProfile(race,s).adultYears)*((conditions.masters==='abundant'?480:300)):0;
+  const realm=system==='martial'?(steepMartial?historicalGuildMartialRealm(s.martialLaws[law],profile,studyHours,8+d(6)):18+d(3)):0;
+  const native=system==='martial'?{realm,vital:realm>=6?100:0}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
   const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
   b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
-  b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
+  if(system!=='martial'||realm>0)b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
   out.push(b);
  }
  return out;
