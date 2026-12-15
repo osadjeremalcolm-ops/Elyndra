@@ -82,9 +82,15 @@ export function nativeOffense(s,a,t,plans={}){
   // Any proven compatible release uses that attained architecture, including
   // original techniques; the native planner has already checked eligibility.
   const stage=u?.application==='projection'?'external':u?.application;
-  const divisor={external:12,intent:10,manifestation:8}[stage];
+  const earlier={external:12,intent:10,manifestation:8}[stage];
+  const mature=l.mc01?.refinementDepthPercent&&l.mc01.apex?.[stage]&&m.mc01?.apex?.completed.includes(stage);
+  const divisor=earlier??(mature?8:0);
+  // A proven mature art must conduct through its attained architecture as
+  // well. Previously only External Force, Intent and Manifestation used
+  // this term, even when an independently paid later art was available.
+  // Preserve scope-wide effects with their own geography owner.
   if(s.embodiedAscension===true&&l.refinementLaw&&['strike','area'].includes(t.combat.kind)&&!t.combat.weapon&&!u?.scope&&divisor&&
-     l.mc01?.embodiment?.[stage]&&m.mc01?.embodiment?.includes(stage)){
+     (mature||l.mc01?.embodiment?.[stage]&&m.mc01?.embodiment?.includes(stage))){
    const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
    const scale=martialBodyScale(s,m);
    // The concentrated release follows the actual attained bodily curve,

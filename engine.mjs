@@ -93,7 +93,7 @@ import {activeSustainedCircuits,projectionLimits,seedFormula} from './arcane-mid
 import {arcaneLayer,arcaneLayerOverwriter} from './arcane-world-layer.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
 import {refractDomainContact,deployedRelayPoints} from './arcane-advanced.mjs';
-import {prepareArcaneExperiment,applyExperiment} from './arcane.mjs';
+import {prepareArcaneExperiment,applyExperiment,arcaneCirclePrinciple} from './arcane.mjs';
 import {arcaneIntent,validateArcane,prepareArcane,applyArcane,prepareArcaneUse,applyArcaneUse,arcaneView,originalFormula,contextualCircleTransition} from './arcane.mjs';
 import {expressionRetainedAction} from './soul-expressions.mjs';
 import {cycleRenewalAllowed} from './soul-origin.mjs';
@@ -5316,6 +5316,8 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
   const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];if(!l?.masteryGrowth)continue;
   const kind=key==='arcane'?'study-principle':'study-glyph',subjects=new Set(manualStudySubjects(s,actorId,key));
+  const principle=key==='arcane'?arcaneCirclePrinciple(l,m.circle+1):null;
+  if(principle&&(m.study[principle]??0)<l.principles[principle].study)subjects.add(principle);
   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>['arcane','runic'].includes(x.key)).map(([id,x])=>[id,x.target])];
   const plan=(id,t,intent='cultivate-'+key)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
   let blocked=false,ready=false,unstable=false;
@@ -5751,11 +5753,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(useful(t,p)){ready=true;noteBudget(p);if(!sustained)break;}
    if(p.reason)blocked.push({target:t,reason:p.reason});
   }
-  for(const option of ready?[]:nativeOptions){
+  // A cheap registered fallback does not erase the funding condition of
+  // a different learned method available through contextual composition.
+  for(const option of ready&&!sustained?[]:nativeOptions){
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
-   if(useful(x.target,p)){ready=true;noteBudget(p);break;}
+   if(useful(x.target,p)){ready=true;noteBudget(p);if(!sustained)break;}
    if(p.reason)blocked.push({target:x.target,reason:p.reason});
   }
   for(const x of ready?[]:spiritOptions){

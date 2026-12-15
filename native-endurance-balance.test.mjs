@@ -5,6 +5,8 @@ import {validate,resolve} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {registerMartial,prepareMartial,martialCapacity} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
+import {prepareTechniqueUse} from './martial-depth.mjs';
+import {nativeOffense} from './combat-offense.mjs';
 import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
@@ -91,6 +93,15 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   const use={law:'foundation-martial',technique:'mc-external',application:'projection'};
   s.targets[id+'-release']={location,progress:0,context:context(5),martialUse:use,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'committed',repeatable:true}};
   s.targets[id+'-concentrate']={location,progress:0,context:context(8),martialUse:use,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'heavy',investment:2,repeatable:true}};
+  const soul={law:use.law,technique:s.martialLaws[use.law].mc01.apex.soul.technique,application:'soul'};
+  s.targets[id+'-advanced']={location,progress:0,context:context(5),martialUse:soul,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'committed',repeatable:true}};
+  for(const key of ['release','advanced']){
+   const target=s.targets[id+'-'+key],plan=prepareTechniqueUse(s,{actorId:id},target);
+   assert.equal(plan.reason,undefined);
+   const offense=nativeOffense(s,id,target,{technique:plan});
+   assert.equal(offense.reason,undefined);assert.ok(offense.potentialDamage>0);
+   if(key==='advanced')ctx.diagnostic(JSON.stringify({nativeArt:soul.technique,paid:plan.cost,output:offense.potentialDamage}));
+  }
   s.targets[id+'-intercept']={location,progress:0,context:context(5),martialUse:use,combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',repeatable:true}};
   s.targets[id+'-breath']={location,progress:0,context:{...context(10),dc:1},combat:{kind:'recover',repeatable:true}};
   s.targets[id+'-circulate']={location,progress:0,martial:{law:'foundation-martial',kind:'circulate',seconds:10,cost:0,vitalCost:0,dc:8,effort:5}};
@@ -105,7 +116,7 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   const r=out.result;s=out.state;
   assert.ok(s.time>before.time);assert.deepEqual(resolve(s,q,s.actors[id].controller).result,r);
   const vital=s.martial[id].vital-before.martial[id].vital;
-  if(['release','concentrate','intercept'].includes(suffix))assert.ok(vital<0);
+  if(['release','advanced','concentrate','intercept'].includes(suffix))assert.ok(vital<0);
   if(suffix==='circulate'&&r.success)assert.ok(vital>0);
   if(suffix==='breath')assert.equal(vital,0);
   receipts.push({id,suffix,success:r.success,damage:r.combat?.damage??0,absorbed:r.combat?.counter?.absorbed??0,hpGain:r.combat?.hpGain??0,vital,seconds:s.time-before.time});
@@ -117,9 +128,17 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
  for(let i=0;i<72;i++){
   if(!s.actors.a.living.health.hp||!s.actors.peer.living.health.hp)break;
   const attacker=i%2?'peer':'a',defender=attacker==='a'?'peer':'a';
-  // Some releases concentrate additional paid force instead of assuming
-  // both sides always repeat the same perfectly matched counter.
-  act(defender,'intercept');act(attacker,i%3===2?'concentrate':'release');
+  // Direct controllers alternate two genuine tactical decisions:
+  // intercept a contact, or devote the interval to their own maintenance.
+  // A paid counter may legitimately stop even a doubled release entirely.
+  // The alternative is not a forced NPC choice or a change to resistance.
+  if(i%6===5){
+   if(s.martial[defender].vital<martialCapacity(s,defender))act(defender,'circulate','cultivate-martial');
+   else act(defender,'breath');
+   act(attacker,'advanced');
+  }else{
+   act(defender,'intercept');act(attacker,i%3===2?'concentrate':'release');
+  }
   if(!s.actors[defender].living.health.hp)break;
   act(attacker,'breath');act(defender,'breath');
   if(s.martial[attacker].vital<martialCapacity(s,attacker))act(attacker,'circulate','cultivate-martial');
@@ -129,9 +148,10 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
  assert.ok(receipts.some(r=>r.suffix==='intercept'&&r.vital<0));
  assert.ok(receipts.some(r=>r.suffix==='circulate'&&r.vital>0));
  assert.ok(receipts.some(r=>r.suffix==='release'&&r.absorbed>0),JSON.stringify(receipts));
- assert.ok(receipts.some(r=>r.suffix==='concentrate'&&r.vital<0),JSON.stringify(receipts));
- assert.ok(receipts.some(r=>r.damage>0),JSON.stringify(receipts));
- assert.ok(receipts.some(r=>r.hpGain>0),JSON.stringify(receipts));
+ assert.ok(receipts.some(r=>r.suffix==='concentrate'&&r.vital<0),JSON.stringify(receipts.slice(-12)));
+ assert.ok(receipts.some(r=>r.suffix==='advanced'&&r.vital<0),JSON.stringify(receipts.slice(-12)));
+ assert.ok(receipts.some(r=>r.damage>0),JSON.stringify(receipts.slice(-12)));
+ assert.ok(receipts.some(r=>r.hpGain>0),JSON.stringify(receipts.slice(-12)));
  for(const id of ['a','peer']){
   assert.deepEqual(s.martial[id].mc01,initial.martial[id].mc01);
   assert.deepEqual(s.martial[id].depth,initial.martial[id].depth);

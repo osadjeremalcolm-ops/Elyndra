@@ -20,7 +20,7 @@ import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-healt
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
-import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,prepareArcaneUse,arcaneView,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired} from './arcane.mjs';
+import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,prepareArcaneUse,arcaneView,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired,arcaneCirclePrinciple} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired,runicOrderStudy} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
@@ -765,6 +765,23 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
   oldArcane+=sessions*30/3600;newArcane+=sessions*120/3600;
  }
  assert.ok(newArcane>oldArcane*3.99);
+ // Each existing apex principle is independent comprehension, not a
+ // requirement to adopt the academy's particular formula or art.
+ let lastTotal=Infinity;
+ for(const [index,aptitude] of [1,2,3,5,8,12,20,32].entries()){
+  const marginal=[];let last=0,total=0;
+  for(let circle=16;circle<=20;circle++){
+   const subject=arcaneCirclePrinciple(al,circle),principle=al.principles[subject],formula=a.arcaneSpells['academy-circuit-'+circle],m={circle:circle-1,open:['core']};
+   assert.equal(principle.minimum,circle-1);
+   assert.equal(a.targets['arcane-apex-study-'+circle].arcane.subject,subject);
+   const gain=Math.floor(6*arcanePreparationLearning(al,aptitude,aptitude,m.circle)*arcaneStudyThroughput(a,al,m));
+   const sessions=Math.ceil(principle.study/gain)+Math.ceil(spellPracticeRequired(al,formula)/gain);
+   assert.ok(sessions>last,JSON.stringify({aptitude,circle,sessions,last}));last=sessions;total+=sessions;marginal.push(sessions/30);
+  }
+  assert.ok(total<lastTotal);lastTotal=total;
+  ctx.diagnostic(JSON.stringify({discipline:'Arcane apex principle and formula preparation',profile:['F','E','D','C','B','A','S','SS'][index],hours:Math.round(total/30),marginalHours:marginal.map(Math.round)}));
+ }
+ assert.equal(arcaneCirclePrinciple({...al,masteryGrowth:undefined},16),null);
  const orders=[0,1,2,3,4,8,9,15],patterns=[...Array.from({length:5},(_,i)=>'continental-warm-pattern-'+(i+1)),'continental-runic-pattern-extended','continental-runic-pattern-expanded','continental-runic-unified-pattern'];
  let oldRunic=0,newRunic=0;
  for(const [i,id] of patterns.entries()){
