@@ -81,6 +81,12 @@ test('all nine native curricula reward proven advanced instruction without trans
  for(const [key,owner,registry,law,practice,attain,start,field] of defs){
   const t={location:'hall',progress:0,[key]:{law:'law',seconds:120,...practice}};
   const s={time:0,actors:{a:structuredClone(actor),b:{...structuredClone(actor),agency:{}}},[registry]:{law:{groupedAptitude:true,...law}},[owner]:{a:attain(start),b:attain(start+1)},mysticismSites:{shrine:{fact:'shrine-fact'}},history:{consent:{result:{success:true,social:{mentorship:{id:'lesson',student:'a',mentor:'b',target:'training',kind:'accepted',native:true,until:300}}}}}};
+  // The student has unfinished current practice, unlike the qualified tutor.
+  const student=s[owner].a;
+  if(key==='mysticism')student.liturgy=student.liturgy.slice(0,start);
+  else if(key==='godhood')student.alignment=student.alignment.slice(0,start);
+  else if(student.study)student.study={};
+  else if(key==='soul')student.perception=0;
   const gains=[];
   for(const gap of [1,3,6]){
    s[owner].b=attain(start+gap);
