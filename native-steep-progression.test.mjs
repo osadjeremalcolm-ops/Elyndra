@@ -1387,6 +1387,16 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.equal(availableTacticalApplication(refused,cv,harmony),false);
  const metric=(id,target,plans)=>({force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id),output:nativeOffense(s,id,target,plans).potentialDamage});
  const metrics={covenant:{...metric(cv,harmony,{covenant:prepared}),cru:prepared.cru},godhood:{...metric(god,divine,{godhood:dp}),deu:dp.deu}};
+ // Compare the same paid local contact and attained body; no rank
+ // equivalence is assumed. The finite harmony must be able to deliver
+ // meaningful contact, without gaining additional uses or peer reserves.
+ const legacyHarmony=structuredClone(s);legacyHarmony.covenantLaws[cl].studyRequirements.communication=28799;
+ const beforeHarmony=nativeOffense(legacyHarmony,cv,harmony,{covenant:prepared});
+ assert.ok(metrics.covenant.output>beforeHarmony.potentialDamage);
+ assert.ok(metrics.covenant.output>metrics.godhood.resistance.spiritual);
+ const stressed=structuredClone(s);stressed.covenant[cv].strain=Math.floor(stressed.covenantLaws[cl].maxStrain/2);
+ assert.ok(nativeOffense(stressed,cv,harmony,{covenant:prepared}).potentialDamage<metrics.covenant.output);
+ metrics.covenant.priorOutput=beforeHarmony.potentialDamage;
  // Record what the autonomous defender actually chose. Independently
  // approved harmony remains available even when it elects another action.
  s.actors[cv].agency.goals=[];s=turn(s,cv,'faith-autonomous-covenant');
@@ -1395,6 +1405,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  if(s.targets['faith-harmony'].context.uses===1){
   const c0=structuredClone(s);execute(cv,'faith-harmony','attempt');
   assert.equal(s.covenantPacts[pact].state.channeled,true);assert.ok(s.covenant[cv].cru<c0.covenant[cv].cru);
+  assert.equal(c0.covenant[cv].cru-s.covenant[cv].cru,prepared.cru);
  }
  assert.equal(s.targets['faith-harmony'].context.uses,0);
  assert.equal(availableTacticalApplication(s,cv,s.targets['faith-harmony']),false);

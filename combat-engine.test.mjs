@@ -2318,3 +2318,25 @@ test('earned Genesis, Covenant and sacred efficiencies retain their distinct nat
  ym.evolutions={'seraphic-incarnation-bloodline':2};assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),40);
  assert.equal(repeatedRiteCost(y,'a',yl,ym,'sanctify',100),100);assert.equal(repeatedRiteCost(y,'a',yl,ym,'restore-sacred-vessel',100),100);
 });
+
+test('amplified native contact reports the actual shortfall without partly debiting or mutating any prepared action',async()=>{
+ const {prepareInvestment}=await import('./combat-investment.mjs'),{isCombatFundingFailure}=await import('./combat-endurance.mjs');
+ for(const [system,owner,registry,h,form,planKey,plan,formation,law,limits,expected] of [
+  ['soul','souls','soulLaws',soulHeritage(true),{soulAccess:{form:'projection'}},'soulAccess',{su:4,coherence:3},{proofs:Array(11).fill('proof'),su:20,coherence:10,integrity:100,consciousness:100},{},[['su',7,'soul-units'],['coherence',6,'soul-coherence']],{su:8,coherence:6}],
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),{dimensionalUse:{application:'fold'}},'dimensional',{sru:7,strain:3,wear:1},{proofs:Array(5).fill('proof'),sru:20,strain:0,integrity:100},{strain:10,integrity:100,studyRequirements:{orientation:43200}},[['sru',13,'spatial-resonance'],['strain',5,'dimensional-strain'],['integrity',0,'dimensional-strain']],{sru:14,strain:6,wear:2}],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),{transmutationUse:{application:'metamorphic'}},'transmutation',{gcu:6,metabolic:2,strain:2,metamorph:true},{proofs:Array(12).fill('proof'),gcu:30,metabolic:20,strain:0,form:{remaining:3}},{strain:10,studyRequirements:{vital:57600}},[['gcu',11,'genesis-charge'],['metabolic',3,'metabolic-reserve'],['strain',7,'regulatory-strain']],{gcu:12,metabolic:4,strain:4,metamorph:true}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),{covenantUse:{mode:'projection'}},'covenant',{cru:6,strain:3,consumePermission:true,pactId:'p'},{proofs:Array(8).fill('proof'),cru:20,strain:0},{maxStrain:10,studyRequirements:{communication:28800}},[['cru',11,'covenant-resonance'],['strain',5,'covenant-strain']],{cru:12,strain:6,consumePermission:true,pactId:'p'}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(m,formation);Object.assign(l,law);s.embodiedAscension=true;s.time=0;s.actors.a.mana=100;
+  const channel=system==='transmutation'?'kinetic':system==='dimensional'?'magical':'spiritual',t={...form,context:{successFacts:[]},combat:{kind:'strike',scaling:'native',damageKind:channel,investment:2}};
+  for(const [key,value,reason] of limits){
+   const x=structuredClone(s);x[owner].a[key]=value;const p={[planKey]:structuredClone(plan)},before=structuredClone(x);
+   assert.equal(prepareInvestment(x,{actorId:'a'},t,p).reason,reason,system+':'+key);
+   assert.equal(isCombatFundingFailure(reason),true);assert.deepEqual(p[planKey],plan);assert.deepEqual(x,before);
+  }
+  const p={[planKey]:structuredClone(plan)},before=structuredClone(s);
+  assert.deepEqual(prepareInvestment(s,{actorId:'a'},t,p),{factor:2,system});
+  assert.deepEqual(p[planKey],expected);assert.deepEqual(s,before);
+ }
+});

@@ -9,7 +9,7 @@ import {soulAscension,soulBodyScale,soulCombatCondition} from './soul-refinement
 import {dimensionalAscension,dimensionalBodyScale} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
-import {covenantAscension} from './covenant-refinement.mjs';
+import {covenantAscension,covenantBodyScale} from './covenant-refinement.mjs';
 import {mysticismAscension} from './mysticism-refinement.mjs';
 import {godhoodAscension} from './godhood-refinement.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -201,6 +201,19 @@ export function nativeOffense(s,a,t,plans={}){
   const peerStrength=peers.reduce((v,k)=>v+n(Math.min(30,s.covenant[k].open.length)),0n);
   const regulation=100n-50n*n(m.strain)/n(l.maxStrain);
   bonus=energy*(harmony+peerStrength)*regulation/10000n+2n*n(Math.max(0,p.modifier));
+  // A fulfilled, finite harmony routes paid personal CRU through the
+  // attained nexus rather than merely the early reserve-flow curve.
+  // The measured Grade V one-shot (553) previously failed to penetrate
+  // even the 760 spiritual resistance of the local Rank IV firmament.
+  // Concentrate only real personal resonance, not a partner's body,
+  // reserve, hypothetical permission or new area-wide authority.
+  if(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&
+     ['strike','area'].includes(t.combat.kind)&&!p.proof&&m.proofs.includes('harmony')&&
+     (u.mode==='network'?p.networkUse:p.channel||p.consumePermission)){
+   const scale=covenantBodyScale(s,l,m),flow=covenantAscension(s,l,m);
+   const divisor={cooperative:2,projection:2,embodiment:3,network:4}[u.mode]??1;
+   if(scale!==null)release=n(p.cru)*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
+  }
  }else if(system==='mysticism'){
   const p=plans.mysticism,u=t.mysticismUse,kind='use-'+(u.mode??'blessing');
   if(!p||p.kind!==kind)return bad;
