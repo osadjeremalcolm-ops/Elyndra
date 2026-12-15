@@ -1,6 +1,8 @@
 import {spiritProofLesson} from './spirit-evolution.mjs';
 import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
 import {soulStudyRequired} from './soul-refinement.mjs';
+import {spellPracticeRequired} from './arcane.mjs';
+import {patternPracticeRequired} from './runic-refinement.mjs';
 import {validateFunding} from './economic-funding.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {prepareSponsoredTraining} from './academy-sponsorship.mjs';
@@ -287,28 +289,28 @@ export function nativeLesson(s,a,b,t){
  const specs=[['martial','martial','martialLaws'],['soul','souls','soulLaws'],['arcane','arcane','arcaneLaws'],['runic','runic','runicLaws'],['dimensional','dimensional','dimensionalLaws'],['transmutation','transmutation','transmutationLaws'],['covenant','covenant','covenantLaws'],['mysticism','mysticism','mysticismLaws'],['godhood','divineFirmaments','divineFirmamentLaws']];
  for(const [key,owner,registry] of specs){
   const p=t[key],m=s[owner]?.[a],n=s[owner]?.[b],l=s[registry]?.[p?.law];if(!p||!l?.groupedAptitude||m?.law!==p.law||n?.law!==p.law)continue;
-  let proven=false,rank=0,manual;
+  let proven=false,rank=0,manual,remaining;
   if(key==='martial'){
-   rank=n.mc01?mcRealm(n):n.proofs.length; if(p.kind==='condition')proven=n.proofs.includes(p.subject);
+   rank=n.mc01?mcRealm(n):n.proofs.length; if(p.kind==='condition'){proven=n.proofs.includes(p.subject);remaining=l.benchmarks?.[p.subject]-(m.training?.[p.subject]??0);}
    if(p.kind==='refine-pathway'&&l.depth?.refinement[p.subject]){
     const required=l.mc01?.refinementDepthPercent&&m.mc01?meridianPracticeCap(l,m,p.subject):l.depth.refinement[p.subject];
-    proven=(n.depth?.refined?.[p.subject]??0)>=required;
+    proven=(n.depth?.refined?.[p.subject]??0)>=required;remaining=required-(m.depth?.refined?.[p.subject]??0);
    }
-   if(p.kind==='study-technique'){proven=n.depth?.techniques?.[p.subject]?.proven===true;manual=s.martialTechniques?.[p.subject]?.knowledge;}
+   if(p.kind==='study-technique'){const technique=s.martialTechniques?.[p.subject];proven=n.depth?.techniques?.[p.subject]?.proven===true;manual=technique?.knowledge;remaining=technique?.benchmark-(m.depth?.techniques?.[p.subject]?.practice??0);}
   }else if(key==='soul'){
-   rank=n.proofs.length;const subject=p.kind.slice(6);proven=['perception','resonance','refinement'].includes(subject)&&p.kind.startsWith('study-')&&n[subject]>=soulStudyRequired(l,m,subject)&&rank>m.proofs.length;
+   rank=n.proofs.length;const subject=p.kind.slice(6);proven=['perception','resonance','refinement'].includes(subject)&&p.kind.startsWith('study-')&&n[subject]>=soulStudyRequired(l,m,subject)&&rank>m.proofs.length;if(proven)remaining=soulStudyRequired(l,m,subject)-(m[subject]??0);
   }else if(key==='arcane'){
-   rank=n.circle+1;if(p.kind==='study-principle')proven=n.circle>=0&&n.study[p.subject]===l.principles[p.subject]?.study;
-   if(p.kind==='practice-spell'){proven=n.spells[p.subject]?.proven===true;manual=s.arcaneSpells?.[p.subject]?.manual;}
+   rank=n.circle+1;if(p.kind==='study-principle'){const required=l.principles[p.subject]?.study;proven=n.circle>=0&&!!required&&n.study[p.subject]===required;remaining=required-(m.study[p.subject]??0);}
+   if(p.kind==='practice-spell'){const spell=s.arcaneSpells?.[p.subject];proven=!!spell&&n.spells[p.subject]?.proven===true;manual=spell?.manual;if(proven)remaining=spellPracticeRequired(l,spell)-(m.spells[p.subject]?.practice??0);}
   }else if(key==='runic'){
-   rank=n.order;if(p.kind==='study-glyph')proven=n.study[p.subject]===l.glyphs[p.subject]?.study;
-   if(p.kind==='practice-pattern'){proven=Object.entries(s.runicArtifacts??{}).some(([id,v])=>v.proven&&(v.creator??v.owner)===b&&s.runicSites[id]?.pattern===p.subject);manual=s.runicPatterns?.[p.subject]?.manual;}
+   rank=n.order;if(p.kind==='study-glyph'){const required=l.glyphs[p.subject]?.study;proven=!!required&&n.study[p.subject]===required;remaining=required-(m.study[p.subject]??0);}
+   if(p.kind==='practice-pattern'){const pattern=s.runicPatterns?.[p.subject];proven=!!pattern&&Object.entries(s.runicArtifacts??{}).some(([id,v])=>v.proven&&(v.creator??v.owner)===b&&s.runicSites[id]?.pattern===p.subject);manual=pattern?.manual;if(proven)remaining=patternPracticeRequired(l,pattern)-(m.patterns[p.subject]??0);}
   }else if(['dimensional','transmutation','covenant'].includes(key)){
-   rank=n.proofs.length;proven=p.kind==='study'&&!!l.studyRequirements?.[p.subject]&&n.study[p.subject]===l.studyRequirements[p.subject]&&rank>m.proofs.length;
+   rank=n.proofs.length;proven=p.kind==='study'&&!!l.studyRequirements?.[p.subject]&&n.study[p.subject]===l.studyRequirements[p.subject]&&rank>m.proofs.length;if(proven)remaining=l.studyRequirements[p.subject]-(m.study[p.subject]??0);
   }else if(key==='mysticism'){
-   rank=n.proofs.length;const i=m.proofs.length;proven=p.kind==='study-liturgy'&&rank>i&&n.liturgy?.[i]===l.liturgyRequirements?.[i]&&!!l.liturgyRequirements?.[i]&&teacher.knowledge.includes(s.mysticismSites?.[p.site]?.fact);
+   rank=n.proofs.length;const i=m.proofs.length;proven=p.kind==='study-liturgy'&&rank>i&&n.liturgy?.[i]===l.liturgyRequirements?.[i]&&!!l.liturgyRequirements?.[i]&&teacher.knowledge.includes(s.mysticismSites?.[p.site]?.fact);if(proven)remaining=l.liturgyRequirements[i]-(m.liturgy?.[i]??0);
   }else if(key==='godhood'){
-   rank=n.proofs.length;const i=m.proofs.length;proven=p.kind==='refine-firmament'&&rank>i&&n.alignment?.[i]===l.alignmentRequirements?.[i]&&!!l.alignmentRequirements?.[i];
+   rank=n.proofs.length;const i=m.proofs.length;proven=p.kind==='refine-firmament'&&rank>i&&n.alignment?.[i]===l.alignmentRequirements?.[i]&&!!l.alignmentRequirements?.[i];if(proven)remaining=l.alignmentRequirements[i]-(m.alignment?.[i]??0);
   }
   if(!proven||manual&&(!teacher.knowledge.includes(manual)||!student.knowledge.includes(manual))||prepareSponsoredTraining(s,a,t,p.seconds)?.reason)continue;
   const f=t.affiliation,o=s.organisations?.[f?.id],member=o?.members[a];
@@ -324,8 +326,7 @@ export function nativeLesson(s,a,b,t){
   const current=key==='martial'?!!l.mc01?.refinementDepthPercent:key==='arcane'||key==='runic'?!!l.masteryGrowth:key==='soul'?l.perception>=7200&&!!l.refinementRequirements:key==='dimensional'?l.studyRequirements?.orientation>=43200:key==='transmutation'?l.studyRequirements?.vital>=57600:key==='covenant'?l.studyRequirements?.communication>=28800:key==='mysticism'?l.liturgyRequirements?.[0]>=3600:l.alignmentRequirements?.[0]>=4800;
   const studentRank=key==='martial'&&m.mc01?mcRealm(m):key==='arcane'?m.circle+1:key==='runic'?m.order:m.proofs.length;
   if(current)instruction.factor+=Math.min(2,Math.max(0,Math.floor((rank-studentRank)/3)));
-  const remaining=key==='mysticism'?l.liturgyRequirements[m.proofs.length]-(m.liturgy?.[m.proofs.length]??0):key==='covenant'?l.studyRequirements[p.subject]-(m.study[p.subject]??0):undefined;
-  if(remaining!==undefined&&remaining<=0)continue;
+  if(!Number.isSafeInteger(remaining)||remaining<=0)continue;
   return {key,rank,seconds:p.seconds,remaining,...instruction};
  }
  return null;
@@ -414,7 +415,7 @@ export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
  if(mentorships(s,a).some(x=>x.target===p.target&&x.status==='active'))return {reason:'mentorship-unavailable'};
  const f=t.affiliation,member=f&&s.organisations?.[f.id]?.members[a];
  if(f&&(!member||!f.roles.includes(member.role)||member.standing<(f.minimumStanding??-100)))return {reason:'organisation-access'};
- if(!(p.npcDecision??(disposition>=0&&disposition+(native?(native.factor-3)*10:facultyConfidence(s,t,a,b))>=15+Math.floor(person.caution/4)&&person.compassion+person.diligence>=80)))return reply('declined','I cannot offer that lesson.');
+ if(!(p.npcDecision??(disposition>=0&&disposition+(native?(nativeTeachingQuality(s,a,b).factor-3)*10:facultyConfidence(s,t,a,b))>=15+Math.floor(person.caution/4)&&person.compassion+person.diligence>=80)))return reply('declined','I cannot offer that lesson.');
  const until=s.time+seconds+86400;if(!uint(until))return {reason:'overflow'};
  return reply('accepted','I will teach you this lesson. Come prepared.',{kind:'accepted',id:q.requestId,student:a,mentor:b,target:p.target,until,...(native?{native:true,system:native.key}:{})});
 }
@@ -424,21 +425,36 @@ export function mentorshipGoals(s,a){
   if(x.status!=='active'||x.student!==a||s.targets[x.target]?.location!==actor.location)return [];
   return [{id:'lesson-'+x.id,source:'social-obligation',intent:x.native?'cultivate-'+x.system:'apprentice',targetId:x.target,motive:'growth',priority:85,repeat:false,done:false}];
  });
- // A free spirit with an explicit learning goal can seek a disclosed local
- // teacher. An actual conversation decides consent; no private qualification
- // or relationship is disclosed and a refused request is not spammed.
- if(!s.spirits?.[a]?.lineage||s.spirits[a].artifact)return out;
- const asked=new Set(Object.values(s.history??{}).flatMap(h=>{const d=h.result?.social?.dialogue;return d?.speaker===a&&d.purpose==='request-mentorship'&&d.lessonTarget?[JSON.stringify([d.npc,d.lessonTarget])]:[];}));
- for(const g of n.goals){
+ // Every independent practitioner can pursue an explicit learning goal
+ // through a disclosed local teacher. The actor still chooses by its own
+ // diligence and the existing goal scoring; the conversation alone grants
+ // finite consent. No new lesson, teacher or resource is fabricated.
+ const spirit=s.spirits?.[a],freeSpirit=!!spirit?.lineage&&!spirit.artifact;
+ if(spirit?.artifact)return out;
+ const studyKinds={martial:['condition','refine-pathway','study-technique'],arcane:['study-principle','practice-spell'],runic:['study-glyph','practice-pattern'],soul:['study-perception','study-resonance','study-refinement'],dimensional:['study'],transmutation:['study'],covenant:['study'],mysticism:['study-liturgy'],godhood:['refine-firmament']};
+ const goals=n.goals.flatMap(g=>{
   const t=s.targets[g.targetId],m=t?.profession?.mentor;
-  if(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge)||t?.secret||t?.location!==actor.location||records.some(x=>x.student===a&&x.target===g.targetId&&x.status==='active'))continue;
-  const proof=g.intent==='cultivate-covenant'&&t.covenant?.kind==='prove-spirit-form',trade=g.intent==='apprentice'&&m&&t.profession.uses&&actor.knowledge.includes(m.fact)&&s.economy?.balances[a]-t.profession.fee>=(n.livelihood?.coinReserve??0);
-  if(!proof&&!trade)continue;
-  for(const [targetId,v] of Object.entries(s.targets)){
-   const b=v.social?.npc;
-   if(v.social?.kind!=='greet'||v.secret||v.opportunity||v.location!==actor.location||b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||asked.has(JSON.stringify([b,g.targetId])))continue;
-   if(proof?!nativeLesson(s,a,b,t):m.actor!==b||!mentorQualified(s,t))continue;
-   out.push({id:'seek-lesson-'+g.targetId,targetId,intent:'interact',inputs:{purpose:'request-mentorship',utterance:proof?'Would you guide me through this form trial?':'Would you teach me this professional lesson?',target:g.targetId},source:'social-obligation',motive:'growth',priority:Math.min(100,g.priority+10),repeat:false,done:false});
+  if(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge)||t?.secret||t?.opportunity||t?.location!==actor.location||records.some(x=>x.student===a&&x.target===g.targetId&&x.status==='active'))return [];
+  const proof=freeSpirit&&g.intent==='cultivate-covenant'&&t.covenant?.kind==='prove-spirit-form',trade=g.intent==='apprentice'&&m&&t.profession.uses&&actor.knowledge.includes(m.fact)&&s.economy?.balances[a]-t.profession.fee>=(n.livelihood?.coinReserve??0);
+  const key=g.intent.startsWith('cultivate-')?g.intent.slice(10):'',study=g.motive==='growth'&&n.personality.diligence>=60&&studyKinds[key]?.includes(t[key]?.kind);
+  return proof||trade||study?[{g,t,m,proof,trade,study}]:[];
+ });
+ if(!goals.length)return out;
+ const asked=new Set(Object.values(s.history??{}).flatMap(h=>{const d=h.result?.social?.dialogue;return d?.speaker===a&&d.purpose==='request-mentorship'&&d.lessonTarget?[JSON.stringify([d.npc,d.lessonTarget])]:[];}));
+ const known=new Set(Object.keys(n.relationships??{}));
+ for(const factId of actor.knowledge){
+  const fact=s.world?.facts[factId],e=s.world?.entities[fact?.entityId];
+  if(fact?.kind==='fact'&&['person','spirit'].includes(e?.kind)){
+   const links=e.links.filter(x=>x.kind==='actor'&&(e.kind==='person'||s.spirits?.[x.id]?.fact===factId));if(links.length===1)known.add(links[0].id);
+  }
+ }
+ const local=Object.entries(s.targets).filter(([,v])=>v.social?.kind==='greet'&&!v.secret&&!v.opportunity&&v.location===actor.location);
+ for(const {g,t,m,proof,trade,study} of goals){
+  for(const [targetId,v] of local){
+   const b=v.social.npc;
+   if(b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||asked.has(JSON.stringify([b,g.targetId]))||study&&!known.has(b))continue;
+   if(proof||study?!nativeLesson(s,a,b,t):m.actor!==b||!mentorQualified(s,t))continue;
+   out.push({id:'seek-lesson-'+g.targetId,targetId,intent:'interact',inputs:{purpose:'request-mentorship',utterance:proof?'Would you guide me through this form trial?':trade?'Would you teach me this professional lesson?':'Would you guide my study of this practice?',target:g.targetId},source:'social-obligation',motive:'growth',priority:Math.min(100,g.priority+10),repeat:false,done:false});
    break;
   }
  }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {prepareArcane,applyArcane} from './arcane.mjs';
-import {nativeLesson,prepareNativeMentorship,mentorships,nativeTeachingQuality,nativeTransmissionPriority} from './professions.mjs';
+import {nativeLesson,prepareNativeMentorship,mentorships,nativeTeachingQuality,nativeTransmissionPriority,mentorshipGoals} from './professions.mjs';
 test('native mentorship consumes one accepted lesson and multiplies actual paid comprehension, not proof',()=>{
  let s=createStartingWorld({campaignId:'native-mentorship',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
  const a='a',source=s.targets['asteria-arcane-essence'],b=Object.keys(s.arcane).find(id=>id!==a&&s.actors[id].agency&&s.actors[id].location===source.location);
@@ -100,6 +100,22 @@ test('all nine native curricula reward proven advanced instruction without trans
    assert.equal(plan.sustainedRemaining,undefined);
    assert.deepEqual(s,before);gains.push(plan[field]);
   }
+  // NPCs in each discipline may seek the same legitimate lesson rather
+  // than receiving an automatic mentor. A disclosed relation and an
+  // explicit goal are required; absent consent, the action is dialogue.
+  const npc=structuredClone(s);npc.history={};npc.targets={training:t,greeting:{location:'hall',progress:0,social:{kind:'greet',npc:'b',seconds:10}}};
+  npc.actors.a.agency={personality:{diligence:80},relationships:{b:{}},goals:[{id:'study',targetId:'training',intent:'cultivate-'+key,motive:'growth',priority:80,done:false}]};
+  const goal=mentorshipGoals(npc,'a')[0];assert.equal(goal?.intent,'interact');assert.equal(goal.inputs.target,'training');assert.equal(goal.targetId,'greeting');
+  const unknown=structuredClone(npc);unknown.actors.a.agency.relationships={};assert.deepEqual(mentorshipGoals(unknown,'a'),[]);
+  const refused=structuredClone(npc);refused.history={declined:{result:{success:true,social:{dialogue:{speaker:'a',npc:'b',purpose:'request-mentorship',lessonTarget:'training'}}}}};assert.deepEqual(mentorshipGoals(refused,'a'),[]);
+  const absent=structuredClone(npc);absent.actors.b.location='away';assert.deepEqual(mentorshipGoals(absent,'a'),[]);
+  const finished=structuredClone(npc),current=finished[owner].a;
+  if(key==='martial')current.training={flesh:28800};
+  else if(key==='soul')current.perception=7200;
+  else if(key==='mysticism')current.liturgy=[3600,6660];
+  else if(key==='godhood')current.alignment=[4800,9360];
+  else current.study=structuredClone(finished[owner].b.study);
+  assert.deepEqual(mentorshipGoals(finished,'a'),[]);
   // The lesson still requires the actual completed subject, not just the
   // teacher's attainment. Strip that evidence and check the same planner.
   const teacher=s[owner].b;
