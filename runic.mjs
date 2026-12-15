@@ -415,7 +415,7 @@ function prepareMiddleUse(s,q,t,site,v,m,p,l,d,self=false){const a=q.actorId,r=t
  // Material resonance regulates wear of the maker's own proven and fully
  // learned workpiece during direct local operation. It is not a permanent
  // upgrade passed to a buyer, nor a source of stored energy.
- const knownMaterial=l.masteryGrowth&&v?.proven&&v.creator===a&&v.owner===a&&m?.law===p.law&&m.patterns?.[site.pattern]===patternPracticeRequired(l,p)&&!remote&&!r.network&&!self&&innateRunicGift(s,a,l,'material');
+ const knownMaterial=l.masteryGrowth&&v?.proven&&v.creator===a&&v.owner===a&&m?.law===p.law&&m.order>0&&m.patterns?.[site.pattern]===patternPracticeRequired(l,p)&&!remote&&!r.network&&!self&&innateRunicGift(s,a,l,'material');
  const stages=m?.architecture?.['origin-material-vessel'],depth=Array.isArray(stages)?stages.length:stages??0;
  const unitWear=knownMaterial?Math.max(1,Math.ceil(d.wear*(100-Math.min(75,50+10*depth))/100)):d.wear;
  if(!v||v.owner!==a&&!self||(!site.portable&&(!m||m.law!==p.law))||v.integrity<unitWear||seconds>2+ext.duration)return bad;

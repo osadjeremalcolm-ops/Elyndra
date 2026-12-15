@@ -2254,7 +2254,7 @@ test('Supreme structural resistance reinforces only the matching attained native
   ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'unbroken-divine-origin','spiritual',{proofs:Array(6).fill('proof'),open:['spark']},{alignmentRequirements:[4800]},'divine-firmament']
  ]){
   const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
-  Object.assign(m,formation);Object.assign(l,law);s.embodiedAscension=true;
+  Object.assign(m,formation);Object.assign(l,law);s.embodiedAscension=true;s.actors.a.living.health.injuries=[];
   if(system==='soul'){l.traits=h.traits;l.aptitudes=true;s.actors.a.living.development.potential=[{disciplines:['soul','soul-spiritual-adaptation'],profile:'F'}];}
   const resistance=()=>nativeStructuralResistance(s,'a',system,channel),base=resistance();
   const foreign=channel==='magical'?'spiritual':'magical',other=nativeStructuralResistance(s,'a',system,foreign);
@@ -2298,6 +2298,7 @@ test('Origin Material Vessel reduces actual direct inscription wear but not char
  const gifted=prepareRunicUse(s,q,t);assert.deepEqual(gifted,{...plain,wear:1});
  const v=s.runicArtifacts.r,integrity=v.integrity,charge=v.charge,receipt=applyRunicUse(s,gifted,true);
  assert.equal(v.integrity,integrity-1);assert.equal(v.charge,charge-gifted.charge);assert.equal(receipt.integrityDelta,-1);assert.equal(v.proven,true);
+ m.order=0;assert.equal(prepareRunicUse(s,q,t).wear,plain.wear);m.order=5;
  v.creator='b';assert.equal(prepareRunicUse(s,q,t).wear,plain.wear);
  v.owner='b';assert.equal(prepareRunicUse(s,q,t).reason,'runic-capability');
 });
