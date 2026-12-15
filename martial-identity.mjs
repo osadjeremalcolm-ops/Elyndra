@@ -42,6 +42,21 @@ export function supremeMartialFlow(s,a,l,m){
  const stage=m.architecture?.['thousandfold-heavenly-meridian']??0;
  return {batch:16,factor:3+stage};
 }
+// Each congenital structure can reconstruct its own damaged anatomy with
+// less personal Vital Force. The native planner owns attained rank, actual
+// injury, duration and failure; a parallel meridian is not a second dantian.
+export function martialReconstructionCost(s,a,l,m,site,base){
+ if(!l.mc01?.refinementDepthPercent)return base;
+ if(site==='meridian'&&innateMartialGift(s,a,l,'thousandfold-heavenly-meridian')){
+  const stage=m.architecture?.['thousandfold-heavenly-meridian']??0;
+  return Math.max(1,Math.ceil(base*Math.max(25,50-5*stage)/100));
+ }
+ if(site==='dantian'&&innateMartialGift(s,a,l,'nine-heavenly-dantian')){
+  const formed=m.gifts?.['nine-heavenly-dantian']?.formed??0;
+  return Math.max(1,Math.ceil(base*Math.max(25,75-5*formed)/100));
+ }
+ return base;
+}
 export function validateIdentityLaw(l){
  if(l.aptitudes!==undefined&&(l.aptitudes!==true||!l.mc01))throw Error('invalid martial aptitude law');
  if(l.anatomyFunctions!==undefined&&(!l.mc01||!rec(l.anatomyFunctions)||Object.keys(l.anatomyFunctions).length>100))throw Error('invalid functional anatomy');

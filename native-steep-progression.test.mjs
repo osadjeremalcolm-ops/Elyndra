@@ -10,7 +10,7 @@ import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood,godhoodVi
 import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mysticismView} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
-import {prepareMartial,martialBreakthroughDifficulty} from './martial.mjs';
+import {prepareMartial,applyMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
@@ -1549,6 +1549,29 @@ test('acquired Martial circulation accelerates actual low-aptitude refinement an
   assert.equal(out.state.martial[id].depth.refined[key]-(initial.martial[id].depth.refined[key]??0),p.gain);
   assert.deepEqual(out.state.martial[id].mc01,initial.martial[id].mc01);assert.deepEqual(out.state.martial[id].proofs,initial.martial[id].proofs);
   assert.deepEqual(resolve(out.state,q,'world').result,out.result);validate(out.state);
+ }
+ // Reuse the independently developed current-law practitioner for paid
+ // reconstruction. The congenital gift matches the actual wounded structure.
+ for(const site of ['meridian','dantian']){
+  const ordinary=structuredClone(state),x=ordinary.actors[id].living.health;
+  x.injuries.push({id:'native-repair-wound',site,description:'Disrupted native anatomy'},{id:'untreated-arm',site:'arm',description:'Ordinary injury'});
+  const repair={location,progress:0,martial:{law,kind:'restore-meridian',subject:'native-repair-wound',seconds:60,dc:1,cost:4,vitalCost:12}},q={actorId:id};
+  const baseline=prepareMartial(ordinary,q,repair);assert.equal(baseline.reason,undefined);assert.equal(baseline.p.vitalCost,12);
+  for(const inherited of ['thousandfold-heavenly-meridian','nine-heavenly-dantian']){
+   const s=structuredClone(ordinary),entry=s.inheritanceCatalog[inherited],d=s.actors[id].living.development;
+   d.ancestry.lineages.push(entry.lineage);d.constitutions.push({id:inherited,nativeLaw:entry.nativeLaw,origin:'inherited',lineage:entry.lineage,expression:'dormant'});
+   const m=s.martial[id],prior=structuredClone(m),h=s.actors[id].living.health,oldHp=h.hp,plan=prepareMartial(s,q,repair);
+   assert.equal(plan.reason,undefined);assert.deepEqual(plan.action,baseline.action);
+   const compatible=site==='meridian'?inherited==='thousandfold-heavenly-meridian':inherited==='nine-heavenly-dantian';
+   assert.equal(plan.p.vitalCost,compatible?(site==='meridian'?6:9):12);
+   const failed=structuredClone(s);failed.actors[id].mana-=plan.action.cost;failed.time+=plan.action.seconds;
+   const failure=applyMartial(failed,q,plan,false);assert.equal(failure.restoredInjury,undefined);assert.equal(failed.martial[id].vital,prior.vital-plan.p.vitalCost);assert.equal(failed.actors[id].living.health.injuries.length,2);
+   s.actors[id].mana-=plan.action.cost;s.time+=plan.action.seconds;
+   const repaired=applyMartial(s,q,plan,true);assert.equal(repaired.restoredInjury,'native-repair-wound');
+   assert.equal(m.vital,prior.vital-plan.p.vitalCost);assert.deepEqual(m.mc01,prior.mc01);assert.deepEqual(m.proofs,prior.proofs);
+   assert.equal(h.hp,oldHp);assert.deepEqual(h.injuries.map(i=>i.id),['untreated-arm']);assert.ok(prepareMartial(s,q,repair).reason);
+   validate(s);validate(failed);
+  }
  }
  ctx.diagnostic(JSON.stringify({discipline:'Martial',realm:19,aptitude:'F',ordinaryGain:plan.gain,supremeGain:exceptional.gain,seconds:120,vital:plan.p.vitalCost,longevityFactor:embodiedVitality(state,id).longevityFactor}));
 });

@@ -8,7 +8,7 @@ import {meridians,gates,martialAscensionMultiplier,meridianPracticeCap} from './
 import {architectureKinds,validateArchitectureLaw,validateArchitectureActor,validateArchitectureTarget,prepareArchitecture,applyArchitecture,architecturePathAllowed,architectureReserve,architectureView} from './martial-architecture.mjs';
 import {validateHeritageTrait} from './martial-heritage.mjs';
 import {validateSupremeAccess,supremeAccess,consumeTransfer} from './martial-supreme.mjs';
-import {validateIdentityLaw,validateIdentityActor,enrollAptitudes,aptitudeGrade,martialTraitBonuses as bonuses,supremeMartialReserve,supremeMartialFlow,martialInheritedPractice,activeFunctions,circulationBonus,validateGiftTarget,prepareGift,applyGift,giftReserve,identityView} from './martial-identity.mjs';
+import {validateIdentityLaw,validateIdentityActor,enrollAptitudes,aptitudeGrade,martialTraitBonuses as bonuses,supremeMartialReserve,supremeMartialFlow,martialInheritedPractice,martialReconstructionCost,activeFunctions,circulationBonus,validateGiftTarget,prepareGift,applyGift,giftReserve,identityView} from './martial-identity.mjs';
 import {validateApexTechniques,validateApexWorld} from './martial-apex.mjs';
 import {validateEmbodimentTechniques} from './martial-embodiment.mjs';
 import {mcKinds,newMC01,mcRealm,validateMC01Law,validateMC01Actor,validateMC01Target,prepareMC01,applyMC01,mcReserve,mcView} from './martial-mc01.mjs';
@@ -186,7 +186,7 @@ export function prepareMartial(s,q,t){
  case 'awaken-trait':if(!m.awake||trait(s,a,p.subject)?.expression!=='dormant'||!l.traits[p.subject].requires.every(k=>m.proofs.includes(k)))return {reason:'martial-capability'};break;
  case 'assess':if(m.assessed)return {reason:'already-assessed'};break;
  }
- const actual=p.kind==='raise-personal-blades'?{...p,vitalCost:bladeProfile(m.depth.techniques[p.subject],s.martialTechniques[p.subject]).cost}:p;
+ const actual=p.kind==='raise-personal-blades'?{...p,vitalCost:bladeProfile(m.depth.techniques[p.subject],s.martialTechniques[p.subject]).cost}:p.kind==='restore-meridian'?{...p,vitalCost:martialReconstructionCost(s,a,l,m,s.actors[a].living.health.injuries.find(i=>i.id===p.subject)?.site,p.vitalCost)}:p;
  if(m.vital<actual.vitalCost)return {reason:'vital-force'};
  return {p:actual,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:martialBreakthroughDifficulty(l,m,p)}};
 }
