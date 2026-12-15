@@ -1145,16 +1145,16 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  // from the same attained fixture, not fabricated HP loss or replenishment.
  let sustained=structuredClone(s);sustained.actors[spatial].mana=100;
  // The controlled comparison measures action mechanics, not choice ranking.
- // Disable optional reactive composition only on this disposable branch of
- // the fixture; the following independent encounter retains full tactics.
- for(const id of [mage,spatial])sustained.actors[id].agency.combatTactics=false;
+ // Controlled specimens use the ordinary direct-action path under separate
+ // controllers, not a forced NPC turn. The autonomous specimen below keeps
+ // its original agency, knowledge, choices and reaction eligibility.
+ const controlled=()=>{const x=structuredClone(s);for(const id of [mage,spatial]){delete x.actors[id].agency;x.actors[id].controller='test-'+id;}return x;};
+ sustained=controlled();sustained.actors[spatial].mana=100;
  const paid=[];
  const execute=(id,targetId,intent='attempt')=>{
-  sustained.actors[id].agency.goals=[{id:targetId,targetId,intent,motive:'survival',priority:100,repeat:false,done:false}];
-  const q={requestId:'sustained-peer-'+paid.length,campaignId:sustained.campaignId,expectedRevision:sustained.revision,rulesVersion:sustained.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
-  const old=sustained,out=resolve(old,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));
-  assert.equal(out.result.npcAction.targetId,targetId);
-  assert.ok(out.state.time>old.time);validate(out.state);assert.deepEqual(resolve(out.state,q,'world').result,out.result);
+  const q={requestId:'sustained-peer-'+paid.length,campaignId:sustained.campaignId,expectedRevision:sustained.revision,rulesVersion:sustained.rulesVersion,actorId:id,intent,targetId};
+  const old=sustained,principal=old.actors[id].controller,out=resolve(old,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  assert.ok(out.state.time>old.time);validate(out.state);assert.deepEqual(resolve(out.state,q,principal).result,out.result);
   sustained=out.state;
   const record={targetId,success:out.result.success,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,sru:sustained.dimensional[spatial].sru-old.dimensional[spatial].sru,mana:sustained.actors[mage].mana-old.actors[mage].mana,elapsed:sustained.time-old.time};
   paid.push(record);return record;
@@ -1175,27 +1175,29 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  // A real committed release leaves an exertion interval. Compare the
  // registered, feasible native circulation to a breath that only waits
  // out that same deadline; neither preview changes any resource.
- sustained=structuredClone(s);
- for(const id of [mage,spatial])sustained.actors[id].agency.combatTactics=false;
+ sustained=controlled();
  sustained.actors[mage].mana=plans[0][3].arcaneUse.cost+30;
  execute(spatial,'peer-spatial-fold');
  execute(mage,'peer-arcane-committed');
  const opening=sustained.actors[mage].combatRecovery;
  assert.equal(opening?.cause,'exertion');assert.equal(opening.until-sustained.time,5);
- sustained.actors[mage].agency.goals=[];sustained.actors[mage].agency.combatTactics=true;
- const observed=combatAwareness(sustained,mage);
- assert.ok(observed.threats.has(spatial));
- const recoveryTarget=sustained.targets['peer-arcane-recover'],recovery=prepareArcane(sustained,{actorId:mage},recoveryTarget);
- const breathTarget=sustained.targets['peer-arcane-breath'],breath=prepareCombat(sustained,{actorId:mage,intent:'attempt'},breathTarget,5);
+ // Score the two real prepared actions against a disposable tactical
+ // specimen; do not claim the controlled player's receipts are NPC memory.
+ const tactical=structuredClone(sustained);
+ for(const id of [mage,spatial]){tactical.actors[id].controller='world';tactical.actors[id].agency=agency();}
+ const observed={threats:new Map([[spatial,{actorId:spatial,kind:'magical',time:tactical.time}]]),history:[],defences:[],trails:[]};
+
+ const recoveryTarget=tactical.targets['peer-arcane-recover'],recovery=prepareArcane(tactical,{actorId:mage},recoveryTarget);
+ const breathTarget=tactical.targets['peer-arcane-breath'],breath=prepareCombat(tactical,{actorId:mage,intent:'attempt'},breathTarget,5);
  assert.equal(recovery.reason,undefined);assert.equal(breath.reason,undefined);
  assert.ok(recovery.gain>0);
- const regainScore=tacticalAdjustment(sustained,mage,{targetId:'peer-arcane-recover',intent:'cultivate-arcane'},{arcane:recovery,action:recovery.action},observed);
- const breathScore=tacticalAdjustment(sustained,mage,{targetId:'peer-arcane-breath',intent:'attempt'},{combat:breath,action:{seconds:5,cost:0}},observed);
- if(sustained.actors[mage].living.health.hp>0.75*sustained.actors[mage].living.health.maxHp)assert.ok(regainScore>breathScore);
- const beforeRefill=sustained,q={requestId:'independent-opening-refill',campaignId:sustained.campaignId,expectedRevision:sustained.revision,rulesVersion:sustained.rulesVersion,actorId:mage,intent:'npc-turn',targetId:mage},refill=resolve(sustained,q,'world');
- assert.equal(refill.result.status,'committed',JSON.stringify(refill.result));validate(refill.state);
- assert.deepEqual(resolve(refill.state,q,'world').result,refill.result);
- ctx.diagnostic(JSON.stringify({encounter:'Actual independent exertion interval',action:refill.result.npcAction,regainScore,breathScore,elapsed:refill.state.time-beforeRefill.time,manaDelta:refill.state.actors[mage].mana-beforeRefill.actors[mage].mana}));
+ const regainScore=tacticalAdjustment(tactical,mage,{targetId:'peer-arcane-recover',intent:'cultivate-arcane'},{arcane:recovery,action:recovery.action},observed);
+ const breathScore=tacticalAdjustment(tactical,mage,{targetId:'peer-arcane-breath',intent:'attempt'},{combat:breath,action:{seconds:5,cost:0}},observed);
+ if(tactical.actors[mage].living.health.hp>0.75*tactical.actors[mage].living.health.maxHp)assert.ok(regainScore>breathScore);
+ const refill=execute(mage,'peer-arcane-recover','cultivate-arcane');
+ assert.ok(refill.success&&refill.mana>0);
+ assert.equal(sustained.time,opening.until);
+ ctx.diagnostic(JSON.stringify({encounter:'Actual paid exertion interval; separate read-only tactical comparison',regainScore,breathScore,refill}));
 
  s.actors[mage].agency.goals=[{id:'initial-challenge',targetId:'peer-arcane-cast',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  const start=s.time,contacts=[];
