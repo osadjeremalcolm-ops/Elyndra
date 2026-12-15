@@ -481,6 +481,10 @@ export function eraMasterBatches(s,seed,era,h){
   const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':'personal Order '+native.order+' Runic practice';
   const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  // An attained formula or pattern was learned during this biography. Its
+  // actual manual is known to the practitioner, not automatically public.
+  const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
+  b.actors[id].knowledge=[...new Set([...b.actors[id].knowledge,...manuals])];
   b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
   if(native&&(system!=='martial'||realm>0))b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
