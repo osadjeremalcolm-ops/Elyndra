@@ -45,6 +45,11 @@ export function supremeManaCapacity(s,a,l,m,base){
  if(m.circle<0||!congenital(s,a,l,'infinite-astral-mana-heart','heart'))return base;
  return base*(4+development(s,a,l,'infinite-astral-mana-heart',m)+Math.floor(m.circle/4));
 }
+// The congenital heart improves actual paid circulation as well as storage.
+// Use only the current steep law and the existing earned architecture.
+export function astralCirculationFactor(s,a,l,m){
+ return l.masteryGrowth&&m.circle>=0&&congenital(s,a,l,'infinite-astral-mana-heart','heart')?2+development(s,a,l,'infinite-astral-mana-heart',m):1;
+}
 export function supremeArcaneLimits(s,a,l,m){
  if(m.circle<0)return {control:0,throughput:0};
  const circuit=congenital(s,a,l,'heavens-perfect-circuit','circuit');

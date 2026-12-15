@@ -43,6 +43,11 @@ export function supremeSoulCapacity(s,a,l,m,base){
  if(!m.proofs.length||!innateSoulGift(s,a,l,'boundless-astral','boundless-astral'))return base;
  return base*(4+Math.floor(m.proofs.length/3)+(expressed(s,a,l).some(([k])=>k==='boundless-astral')?1:0)+(m.architecture?.['boundless-astral']??0));
 }
+// Resonance is an actual personal circulation advantage, not a source of
+// essence. The other Supreme Soul origins retain their distinct functions.
+export function inheritedSoulRecovery(s,a,l,m){
+ return l.perception>=7200&&l.refinementRequirements&&m.proofs.length&&innateSoulGift(s,a,l,'sovereign-resonance-heart','resonance-heart')?2+(m.architecture?.['sovereign-resonance-heart']??0):1;
+}
 export function supremeSoulCoherence(s,a,l,m,base){
  return m.proofs.length&&innateSoulGift(s,a,l,'eternal-lotus','lotus')?base*2:base;
 }

@@ -216,3 +216,38 @@ test('Eternal Harmonic Heart replenishes its own resonance and does not grant an
  assert.deepEqual(after.covenant[a].proofs,x.covenant[a].proofs);
  assert.deepEqual(after.covenantPacts,x.covenantPacts);validate(after);
 });
+
+test('Astral Heart improves actual paid circulation without free refill or advancement',()=>{
+ let s=make('arcane','asteria'),a='a',q={actorId:a};s.actors.a.attribute=100;
+ const ignite={location:s.actors.a.location,progress:0,arcane:{law:s.arcane.a.law,kind:'ignite',seconds:30,dc:1}};
+ s.targets['heart-ignite']=ignite;s=step(s,'cultivate-arcane','heart-ignite');
+ const x=structuredClone(s);gift(x,a,'infinite-astral-mana-heart');
+ s.actors.a.mana=x.actors.a.mana=0;
+ const target={location:s.actors.a.location,progress:0,arcane:{law:s.arcane.a.law,kind:'circulate',effort:1,seconds:60,dc:1}};
+ s.targets['heart-circulation']=target;x.targets['heart-circulation']=target;
+ const plain=prepareArcane(s,q,target),advanced=prepareArcane(x,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(advanced.reason,undefined);
+ assert.ok(advanced.gain>=2*plain.gain);assert.deepEqual(advanced.action,plain.action);
+ const before=structuredClone(x.arcane[a]),out=step(x,'cultivate-arcane','heart-circulation');
+ assert.equal(out.actors[a].mana,advanced.gain);assert.deepEqual(out.arcane[a],before);assert.equal(out.time-x.time,advanced.action.seconds);validate(out);
+});
+import {prepareSoul} from './soul.mjs';
+test('Sovereign Resonance Heart replenishes actual Soul Units without manufacturing essence or transformation',()=>{
+ const s=step(make('soul','elaris'),'cultivate-soul','elaris-soul-awaken'),a='a',x=structuredClone(s);
+ gift(x,a,'sovereign-resonance-heart');s.souls.a.su=x.souls.a.su=0;
+ const t=s.targets['elaris-soul-meditate'],plain=prepareSoul(s,{actorId:a},t),enhanced=prepareSoul(x,{actorId:a},t);
+ assert.equal(plain.reason,undefined);assert.equal(enhanced.reason,undefined);assert.ok(enhanced.gain>=2*plain.gain);assert.deepEqual(enhanced.action,plain.action);
+ const out=step(x,'cultivate-soul','elaris-soul-meditate');
+ assert.equal(out.souls.a.su,enhanced.gain);assert.equal(out.souls.a.essence,x.souls.a.essence);assert.deepEqual(out.souls.a.proofs,x.souls.a.proofs);validate(out);
+});
+import {nativePreparationYield} from './native-development.mjs';
+test('all nine native preparation forecasts retain paid native gains and never predict proof',()=>{
+ for(const [system,kind,field] of [['martial','condition','gain'],['soul','study-refinement','gain'],['arcane','practice-spell','gain'],['runic','practice-pattern','gain'],['dimensional','study','gain'],['transmutation','study','studyGain'],['covenant','study','studyGain'],['mysticism','study-liturgy','gain'],['godhood','refine-firmament','gain']]){
+  const p={[field]:30,sustainedRemaining:100,action:{cost:2,seconds:120,dc:8},trainingEnvironment:{kind:'instruction',factor:3}};
+  const before=structuredClone(p);
+  assert.deepEqual(nativePreparationYield(system,kind,p),{gain:30,remaining:100,environment:{kind:'instruction',factor:3}});
+  assert.deepEqual(nativePreparationYield(system,kind,{...p,sustainedRemaining:undefined}),{gain:30,environment:{kind:'instruction',factor:3}});
+  assert.equal(nativePreparationYield(system,'advance',p),null);assert.equal(nativePreparationYield(system,kind,{reason:'resource'}),null);
+  assert.deepEqual(p,before);
+ }
+});

@@ -140,6 +140,15 @@ export function prepareRunic(s,q,t){
  const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
  if(k==='advance-order')result.action.dc=runicBreakthroughDifficulty(l,{...t.runic,dc:result.action.dc});
  if(['charge-core','repair-artifact'].includes(k))result.action.seconds=unifiedMaintenanceSeconds(s,a,t,l,result.action.seconds);
+ // Resonance specialists move the same mana through their own actual core
+ // faster, within its physical throughput. No additional charge is created.
+ if(k==='charge-core'&&l.masteryGrowth&&s.runic?.[a]?.order>=1&&innateRunicGift(s,a,l,'network')){
+  const v=s.runicArtifacts?.[p.subject],z=s.runicSites?.[p.subject],design=s.runicPatterns?.[z?.pattern];
+  if(v?.owner===a&&v.creator===a&&v.proven&&design?.core){
+   const minimum=Math.max(1,Math.ceil(p.amount/l.cores[design.core].throughput));
+   result.action.seconds=Math.min(result.action.seconds,Math.max(minimum,Math.ceil(p.seconds/2)));
+  }
+ }
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
  if(environment)result.trainingEnvironment=environment;
  if(['study-glyph','practice-pattern'].includes(k))result.action.cost=runicPracticeCost(s,a,l,k,result.action.cost);
