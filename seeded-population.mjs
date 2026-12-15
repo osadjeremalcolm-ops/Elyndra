@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -86,11 +86,15 @@ export function seededPopulationBatches(s,seed,h,era){
   // spatial/biological constructs follow from this personal attainment.
   if(system==='dimensional'||system==='transmutation'){
    const key='fact-'+id+'-native-history',actor=b.actors[id],years=age-racialAdultYears(actor.living,s);
-   const native=system==='dimensional'?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
-   const experience=system==='dimensional'?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':native.stage===3?'developed cellular control through earlier personal Genesis practice':'established personal Genesis attunement through earlier biological practice';
+   const spatial=system==='dimensional',steep=spatial?s.dimensionalLaws[law].studyRequirements:s.transmutationLaws[law].studyRequirements;
+   const apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
+   const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
+   const hours=(recordAge-apprenticeship)*(conditions?.masters==='abundant'?480:300);
+   const native=steep?historicalGuildCurriculum(s,system,profile,hours,spatial?2:3):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
+   const experience=spatial?(native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
    b.facts[key]=fact('person-'+id,name+' '+experience+'. They continue to develop their own capabilities; no authority over other people follows from this history.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);
-   b.backgrounds[id].events.push({fact:key,ageSeconds:(age-2)*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+   b.backgrounds[id].events.push({fact:key,ageSeconds:(steep?recordAge:age-2)*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
    b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
   }
   if(system==='martial'){
