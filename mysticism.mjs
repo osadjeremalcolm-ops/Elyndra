@@ -211,7 +211,14 @@ function prepareNativeMysticism(s,q,t){
  if(k==='assess')return m.assessed?bad:cost(1);
  // This is reconstruction of the practitioner's own formed vessel using
  // personal charge. No petition, patron presence or outside grant is used.
- if(k==='restore-sacred-vessel')return r>=6&&nativeWound(s,a,'mysticism',p.subject)?spend(12,{action:{...plan.action,cost:4}}):bad;
+ if(k==='restore-sacred-vessel'){
+  if(r<6||!nativeWound(s,a,'mysticism',p.subject))return bad;
+  // A congenital Mercy lineage reconstructs sacred tissue efficiently.
+  // It cannot replace the vessel, obtain assent or repair a second wound.
+  const mercy=l.liturgyRequirements?.[0]>=3600&&innateMystic(s,a,l,'merciful-origin-bloodline','mercy');
+  const stage=mercy?(m.evolutions?.['merciful-origin-bloodline']??0):0;
+  return spend(mercy?Math.max(4,8-2*stage):12,{action:{...plan.action,cost:4}});
+ }
  if(!site||!known(s,a,site.fact)||r&&m.patron!==site.patron||!live(s,site.patron))return bad;
  const free=b=>!active(s.mysticismBlessings?.[b],s)||['spent','declined'].includes(s.mysticismBlessings[b].status);
  if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:nativePreparationSeconds('mysticism',l,p)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=l.liturgyRequirements?.[0]>=3600?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7}[aptitudeGrade]??efficiency):(profiles[aptitudeGrade]?.[0]??efficiency);const temple=s.mysticismTemples?.[p.site],environment=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*mysticismPreparationLearning(l,aptitude,mysticRiteGain(s,a,l,m),r)*environment*inherited*mysticismStudyThroughput(s,l,m)));return gain>0?cost(2*p.amount,{gain,...(environment>1?{trainingEnvironment:{kind:'chartered-temple',factor:environment}}:{sustainedRemaining:remaining})}):bad;}

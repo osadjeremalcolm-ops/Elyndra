@@ -1245,6 +1245,11 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    h.injuries.push({id:'native-wound',site:siteName,description:'Disrupted native structure'},{id:'other-wound',site:'arm',description:'Ordinary injury'});
    const t=native(system,m.law,kind,{subject:'native-wound',seconds:60}),p=prepare(x,q,t);
    assert.equal(p.reason,undefined,system);assert.ok(p[field]>0,system);assert.equal(p.action.seconds,60);
+   const gifted=structuredClone(x),giftId={covenant:'eternal-harmonic-heart',mysticism:'merciful-origin-bloodline',godhood:'unbroken-divine-origin'}[system],entry=gifted.inheritanceCatalog[giftId],dev=gifted.actors[id].living.development;
+   dev.ancestry.lineages.push(entry.lineage);dev.constitutions.push({id:giftId,nativeLaw:entry.nativeLaw,origin:'inherited',lineage:entry.lineage,expression:'dormant'});
+   const enhanced=prepare(gifted,q,t);assert.equal(enhanced.reason,undefined,system);assert.ok(enhanced[field]<p[field],system);assert.deepEqual(enhanced.action,p.action);
+   const original=gifted[owner][id][field];gifted.actors[id].mana-=enhanced.action.cost;gifted.time+=enhanced.action.seconds;
+   const repaired=apply(gifted,q,enhanced,true);assert.equal(repaired.restoredInjury,'native-wound');assert.equal(gifted[owner][id][field],original-enhanced[field]);assert.deepEqual(gifted[owner][id].proofs,m.proofs);validate(gifted);
    const old=m[field],proofs=[...m.proofs],before=structuredClone(x),failed=structuredClone(x);
    failed.actors[id].mana-=p.action.cost;failed.time+=p.action.seconds;apply(failed,q,p,false);
    assert.equal(failed[owner][id][field],old-p[field]);assert.equal(failed.actors[id].living.health.injuries.length,2);

@@ -2,7 +2,7 @@ import {nativePreparationSeconds} from './native-development.mjs';
 import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefinement,validFirmamentBatch,prepareFirmamentBatch,divineRefinementView,firmamentOpeningInvestment,godhoodAscension,firmamentBatchLimit} from './godhood-refinement.mjs';
 export {withGodhoodRefinement} from './godhood-refinement.mjs';
-import {validGodhoodIdentityLaw,validGodhoodIdentity,enrollGodhoodIdentity,godhoodCapacity,divineOpeningCost,divineDrawFactor,divineAlignmentFactor,divineConstructionLimit,godhoodIdentityModifier,innateJurisdictionSight,identityKinds,validIdentityTarget,prepareIdentity,applyIdentity,identityView} from './godhood-identity.mjs';
+import {validGodhoodIdentityLaw,validGodhoodIdentity,enrollGodhoodIdentity,godhoodCapacity,divineOpeningCost,divineDrawFactor,divineAlignmentFactor,divineConstructionLimit,godhoodIdentityModifier,innateJurisdictionSight,innateDivineContinuity,identityKinds,validIdentityTarget,prepareIdentity,applyIdentity,identityView} from './godhood-identity.mjs';
 export {withGodhoodIdentity,godhoodHeritage} from './godhood-identity.mjs';
 import {apexGroups,apexPositions,validApexLaw,validApexActor,apexKinds,validApexTarget,prepareApex,applyApex,apexView,incomingAccords} from './godhood-apex.mjs';
 export {withApexGodhood} from './godhood-apex.mjs';
@@ -178,7 +178,15 @@ function prepareGodhoodBase(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;i
  if(k==='assess')return m.assessed?bad:plan;
  // Use personal essence priced from attained native firmament capacity,
  // not a domain's stored reserve or a follower's essence.
- if(k==='restore-firmament')return r>=4&&nativeWound(s,a,'godhood',p.subject)?pay(Math.max(5000,Math.ceil(divineReferenceDEU[r-1]/100)),{action:{...action,cost:4}}):bad;
+ if(k==='restore-firmament'){
+  if(r<4||!nativeWound(s,a,'godhood',p.subject))return bad;
+  const normal=Math.max(5000,Math.ceil(divineReferenceDEU[r-1]/100));
+  // The Unbroken Origin conducts restoration through its own inherited
+  // anchors. Retain a positive cost and never draw from continuity stores.
+  const inherited=l.alignmentRequirements?.[0]>=4800&&innateDivineContinuity(s,a,m),anchors=m.inheritedOpen?.['unbroken-divine-origin']?.anchor??0;
+  const percent=inherited?Math.max(25,50-Math.floor(anchors/26)):100;
+  return pay(Math.ceil(normal*percent/100),{action:{...action,cost:4}});
+ }
  if(k==='refine-firmament'){if(l.alignmentRequirements?.[0]>=4800)action.seconds=nativePreparationSeconds('godhood',l,p);const required=l.alignmentRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('godhood-construction'))?.profile??potential(s,a);const aptitude=l.alignmentRequirements?.[0]>=4800?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:6,SS:8}[aptitudeGrade]??profiles[potential(s,a)][0]):profiles[aptitudeGrade][0];const primary=holds(s,a,m.domain)&&domain(s,m.domain)?.location===t.location;const satellite=l.groupedAptitude&&m.satellite&&m.jurisdiction?.domain===m.satellite&&m.jurisdiction.status==='spent'&&domain(s,m.satellite)?.location===t.location&&known(s,a,domain(s,m.satellite).fact);const environment=primary||satellite?3:1;const gain=Math.min(required-(m.alignment?.[r]??0),Math.floor(p.amount*godhoodPreparationLearning(l,aptitude,r)*environment*divineAlignmentFactor(s,a,l,m)*godhoodStudyThroughput(s,l,m)));return gain>0?pay(Math.max(1,Math.floor(divineReferenceDEU[Math.max(0,r-1)]/100000))*p.amount,{gain,sustainedRemaining:required-(m.alignment?.[r]??0),...(environment>1?{trainingEnvironment:{kind:'claimed-domain',factor:environment}}:{})}):bad;}
  if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m,s,a)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain,...(l.alignmentRequirements?{sustainedRemaining:Math.min(z.remaining,cap(s,a,m)-m.deu),sustainedStop:z.remaining<cap(s,a,m)-m.deu?'source-exhausted':'reserve-full'}:{})}:bad;}
  if(k==='ignite-spark')return r===0?pay(100):bad;

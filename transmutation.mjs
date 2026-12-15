@@ -262,10 +262,11 @@ function prepareTransmutationBase(s,q,t){
  }
  if(k==='reconstruct-tissue'){if(!gate(4)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);return !item?{reason:'substrate'}:spend(3*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,Math.floor(tissueYield(s,a,l,m,(5+effects.heal+identity.heal)*p.amount)*(100+(presence?.tissuePercent??0))/100)),proof:r===3?'tissue':null});}
  if(k==='restore-genesis-core'){
-  const heart=genesisGift(s,a,l,m,'regeneration'),minimum=heart>=2?8:13;
+  const natural=l.studyRequirements?.vital>=57600&&innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration');
+  const heart=Math.max(genesisGift(s,a,l,m,'regeneration'),natural?1+(m.evolutions?.['heart-of-unending-renewal']?.length??0):0),minimum=heart>=2||natural?8:13;
   if(!l.refinementLaw||r<minimum||!h.hp||!h.injuries.some(i=>i.id===p.subject&&i.site==='genesis-core'))return bad;
-  const item=consume(l.substrate,heart>=3?2:4);if(!item)return {reason:'substrate'};
-  return spend(18,4,8,{consume:item,injury:p.subject,action:{...plan.action,cost:4}});
+  const item=consume(l.substrate,heart>=3?2:natural?3:4);if(!item)return {reason:'substrate'};
+  return spend(natural?Math.max(9,18-3*heart):18,4,natural?Math.max(3,8-heart):8,{consume:item,injury:p.subject,action:{...plan.action,cost:4}});
  }
  if(k==='restore-organ'){const axis=axesForOrgan[p.organ],injury=h.injuries.find(i=>i.site===p.organ&&(p.subject===undefined||i.id===p.subject));if(!gate(5)||!injury||!(r===4?organMatrix(l,m,axis):required(m,axis,4)&&nodes(m,axis,4)&&loci(m,axis,4)))return bad;const item=consume(l.substrate,3);return !item?{reason:'substrate'}:spend(12,3,6,{consume:item,injury:injury.id,proof:r===4?'organ':null});}
  return bad;

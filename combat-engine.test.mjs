@@ -2138,6 +2138,7 @@ import {manifestationResistance} from './combat.mjs';
 test('advanced jurisdictional sight retains exceptional precision at the conventional control ceiling without borrowed authority',()=>{
  const h=godhoodHeritage(),s=deliveryFixture('divineFirmaments','divineFirmamentLaws',h),m=s.divineFirmaments.a;
  s.embodiedAscension=true;m.proofs=Array(16).fill('proof');m.open=['spark'];
+ s.actors.a.living.development.potential=[{disciplines:['godhood-sovereignty'],profile:'SS'}];
  const target={godhoodUse:{mode:'personal-law'}},profile=()=>refinedNative(s,'a',target,'godhood',{}),precision=()=>deliveryPrecision(s,'a',target,'godhood',{});
  const ordinary=precision(),power=scaleNativeBonus(100n,profile());assert.equal(ordinary,30);
  congenitalDelivery(s,h,'eyes-of-eternal-jurisdiction');
@@ -2168,4 +2169,12 @@ test('early hybrid bodily endurance no longer stacks minor Martial and Genesis m
  const h=s.actors.a.living.health;Object.assign(h,{stamina:20,maxStamina:160,injuries:[]});
  assert.equal(functionalStaminaCapacity(s,a),160);assert.equal(h.stamina,20);
  s.embodiedAscension=false;assert.equal(enduranceDevelopment(s,a),60);
+});
+
+test('congenital Genesis Renewal Heart improves deliberate living recuperation without adding reserves or treating injuries',async()=>{
+ const {embodiedVitality}=await import('./native-durability.mjs'),heritage=genesisHeritage(),s=deliveryFixture('transmutation','transmutationLaws',heritage),m=s.transmutation.a,l=s.transmutationLaws.l,h=s.actors.a.living.health;
+ s.embodiedAscension=true;l.studyRequirements={vital:57600};m.proofs=['perception','circulation','integration','tissue'];m.open=['genesis-core'];m.gcu=10;m.metabolic=10;h.injuries=[];h.hp=60;
+ const plain=embodiedVitality(s,'a');congenitalDelivery(s,heritage,'heart-of-unending-renewal');
+ const before=structuredClone(s),enhanced=embodiedVitality(s,'a');assert.ok(enhanced.recoveryPerHour>plain.recoveryPerHour);assert.equal(enhanced.longevityFactor,plain.longevityFactor);assert.deepEqual(s,before);
+ h.injuries=[{site:'arm',blocks:['recovery']}];assert.equal(embodiedVitality(s,'a').recoveryPerHour,0);
 });

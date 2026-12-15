@@ -6,7 +6,7 @@ import {arcaneBodyScale,arcaneAscension} from './arcane-refinement.mjs';
 import {soulBodyScale,soulAscension,soulCombatCondition} from './soul-refinement.mjs';
 import {dimensionalBodyScale,dimensionalAscension} from './dimensional-refinement.mjs';
 import {runicBodyScale} from './runic-refinement.mjs';
-import {genesisBodyScale,genesisAscension} from './transmutation-refinement.mjs';
+import {genesisBodyScale,genesisAscension,innateGenesis} from './transmutation-refinement.mjs';
 import {covenantBodyScale,covenantAscension} from './covenant-refinement.mjs';
 import {mysticismBodyScale,mysticismAscension} from './mysticism-refinement.mjs';
 import {godhoodBodyScale,godhoodAscension} from './godhood-refinement.mjs';
@@ -396,6 +396,10 @@ export function embodiedVitality(s,a,inCombat=false){
   if(system==='transmutation'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
    if(l?.identity&&genesisGift(s,a,l,m,'regeneration')===3)rate+=6;
+   // The congenital Renewal Heart aids actual resting tissue repair even
+   // before its first earned evolution. It cannot recreate substrate,
+   // native charge or a missing organ, and shares the combat recovery cap.
+   if(l?.studyRequirements?.vital>=57600&&m.proofs.length>=2&&innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration'))rate+=8+4*(m.evolutions?.['heart-of-unending-renewal']?.length??0);
    if(['heart','lung'].every(k=>m.integrated?.includes(k)&&!h.injuries.some(i=>i.site===k)))rate+=2;
    rate*=Math.floor(Math.sqrt(genesisAscension(s,l,m)));
   }
