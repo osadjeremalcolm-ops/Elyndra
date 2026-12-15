@@ -1,3 +1,4 @@
+import {architectureCondition} from './native-trauma.mjs';
 import {fundedInterception,applyIntrinsicDurability,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 import {bornSupreme} from './inheritance.mjs';
 // DA-01 refinement: spatial resonance remains separate from shared mana and lattice integrity.
@@ -25,7 +26,7 @@ export function spatialStabilization(s,a,l,m,relief,repair){if(!l.refinementLaw)
 // Rift crossing, institutional gates, world corridors and advancement keep native prices.
 export function refinedPassage(s,a,l,m,k,sru,proof){return l.refinementLaw&&!proof&&['traverse','navigate'].includes(k)?Math.max(1,Math.ceil(sru*(100-profile(s,a,'anchoring')[2])/100)):sru;}
 export function refinedBoundary(s,a,l,m,strength){if(!l.refinementLaw)return {strength};return {strength:strength*Math.max(1,Math.floor(band(rank(m))/2))*dimensionalAscension(s,l,m),refined:true,percent:Math.min(80,35+rank(m)*2+profile(s,a,'boundary')[3])};}
-export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={}){const k=success?'onSuccess':'onFailure',e=physical?.[k];if(!p?.refined||!l.refinementLaw||!m.boundary||m.boundary.until<s.time||!m.integrity||m.sru-(p.committedSru??0)<3||m.strain+(p.committedStrain??0)+2>l.strain||!(s.actors[a]?.living?.health.hp>0)||s.lifecycles?.[a]?.death||!e?.damage||!['kinetic','environment','magical'].includes(e.damageKind))return {plan:physical};// Unlike hazards, an attained and fully funded combat boundary can stop a weak contact completely. Reserve any simultaneous application and avoid spending against damage already stopped by personal anatomy.
+export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={},contactStructure){const k=success?'onSuccess':'onFailure',e=physical?.[k];if(!p?.refined||!l.refinementLaw||!m.boundary||m.boundary.until<s.time||!m.integrity||m.sru-(p.committedSru??0)<3||m.strain+(p.committedStrain??0)+2>l.strain||!(s.actors[a]?.living?.health.hp>0)||s.lifecycles?.[a]?.death||!e?.damage||!['kinetic','environment','magical'].includes(e.damageKind))return {plan:physical};// Unlike hazards, an attained and fully funded combat boundary can stop a weak contact completely. Reserve any simultaneous application and avoid spending against damage already stopped by personal anatomy.
  const combat=s.embodiedAscension===true&&scene.combatImpact===true;
  // A wounded lattice cannot channel its prepared maximum indefinitely.
  // The integrity fraction is an upper bound; strain still limits actual
@@ -40,8 +41,9 @@ export function resolveRefinedBoundary(s,a,l,m,p,physical,success,scene={}){cons
  const chambers=combat&&rank(m)>=15&&m.inner?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='chamber').length/3):1;
  const channels=(combat&&rank(m)>=7?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='boundary').length/3):1)*chambers;
  const strength=combat?Number(BigInt(p.strength)*BigInt(channels)*BigInt(Math.min(m.integrity,l.integrity))/BigInt(l.integrity)):p.strength;
- const funded=Math.min(strength,wardFundedCapacity(m.sru-(p.committedSru??0),channels));
- const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success).plan[k].damage:e.damage;
+ const available=Math.min(strength,wardFundedCapacity(m.sru-(p.committedSru??0),channels));
+ const funded=combat&&l.studyRequirements?.orientation>=43200?Number(BigInt(available)*BigInt(architectureCondition(s,a,'dimensional'))/100n):available;
+ const residual=combat?applyIntrinsicDurability(s,a,scene,physical,success,contactStructure?.()).plan[k].damage:e.damage;
  const absorbed=Math.min(residual,fundedInterception(e.damage,p.percent,funded,combat&&rank(m)>=7));if(absorbed<=0)return {plan:physical};const spent=Math.max(3,wardEnergyCost(absorbed,channels));m.sru-=spent;m.strain+=2;return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,sruDelta:-spent,strainDelta:2}};}
 export function refinementView(s,a,l,m){return l.refinementLaw?{enduranceRefinement:{reserveBand:band(rank(m)),...(s.embodiedAscension===true?{attainedResonanceFactor:dimensionalAscension(s,l,m)}:{}),...(m.assessed?{reservePotentialPercent:profile(s,a,'resonance')[0],establishedPassageDiscount:profile(s,a,'anchoring')[2],constructionLimit:latticeBatchLimit(s,a,l,m)}:{})}}:{};}
 

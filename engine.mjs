@@ -55,7 +55,7 @@ import {applyBattlefield,unmakeMilitaryResidents} from './military-native.mjs';
 import {advanceMilitary} from './military-logistics.mjs';
 import {validateWarfare,prepareWarfare,applyWarfare,settleMilitaryTruces,warfareView} from './warfare.mjs';
 import {civicOptions,civilianView,civilianPressureAt,unmakeCivilianResidents,civicJusticeImpact} from './civilian-economy.mjs';
-import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability} from './native-durability.mjs';
+import {applyIntrinsicDurability,intrinsicDurability,embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
@@ -6689,14 +6689,18 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  const supreme=physical?supremeProtection(n,actorId,t,shielding.plan,success):null;
  const integrity=physical?integrityProtection(n,actorId,t,supreme.plan,success):null;
  const formationEffect=grand?applyGrandAccess(n,grand,integrity?.plan,success):null;
- const ward=applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success,t);
- const biological=applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success,t);
+ // Use the same channel-matched manifested structure for residual-aware
+ // paid protections and the final intrinsic owner. Re-evaluate against the
+ // actual contact state; spent/expired expressions never protect again.
+ const contactStructure=t.combatImpact&&steepEmbodiedLaw(n,actorId)?()=>manifestationResistance(n,actorId,physical?.[success?'onSuccess':'onFailure']?.damageKind):undefined;
+ const ward=applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success,t,contactStructure);
+ const biological=applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success,t,contactStructure);
  const divineProtection=applyPatronageEffect(n,patronageEffect,biological.plan,success);
- const resonant=protectCovenantExposure(n,actorId,t,divineProtection.plan,success);
- const sacred=protectSacredExposure(n,actorId,t,resonant.plan,success);
- const firmament=protectDivineManifestation(n,actorId,t,sacred.plan,success);
- const spiritualWard=applySpiritualWard(n,actorId,t,firmament.plan,success);
- const manaBarrier=applyManaBarrier(n,actorId,t,spiritualWard.plan,success);
+ const resonant=protectCovenantExposure(n,actorId,t,divineProtection.plan,success,contactStructure);
+ const sacred=protectSacredExposure(n,actorId,t,resonant.plan,success,contactStructure);
+ const firmament=protectDivineManifestation(n,actorId,t,sacred.plan,success,contactStructure);
+ const spiritualWard=applySpiritualWard(n,actorId,t,firmament.plan,success,undefined,contactStructure);
+ const manaBarrier=applyManaBarrier(n,actorId,t,spiritualWard.plan,success,undefined,contactStructure);
  const intrinsic=applyIntrinsicDurability(n,actorId,t,manaBarrier.plan,success,manifestationResistance(n,actorId,manaBarrier.plan?.[success?'onSuccess':'onFailure']?.damageKind));
  const transition=turnBodyForm(n,actorId,intrinsic.report,intrinsicDurability(n,actorId).kinetic,t.committedBlade);
  if(transition)intrinsic.report.transition=transition;

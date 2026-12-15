@@ -1,3 +1,4 @@
+import {architectureCondition} from './native-trauma.mjs';
 import {applyIntrinsicDurability} from './native-durability.mjs';
 import {sacredUses,mysticismAscension,sacredCapacity} from './mysticism-refinement.mjs';
 import {mysticCapacityBonus} from './mysticism-identity.mjs';
@@ -119,15 +120,15 @@ function sacredProtection(s,a,channel,t={}){
  // A single contact spends one existing field, never both.
  const flow=mysticismAscension(s,l,m),parallel=domain&&grade(m)>=16&&m.sanctum&&!m.sanctum.revoked&&m.sanctum.domainUntil===d.until?1+Math.floor(Math.max(0,flow-60)**2/36):1;
  const capacity=(domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9))*flow*parallel;
- return {field,domain,linked,z,capacity,distributed:parallel>1};
+ return {field,domain,linked,z,capacity:l.liturgyRequirements?.[0]>=3600?Math.floor(capacity*architectureCondition(s,a,'mysticism')/100):capacity,distributed:parallel>1};
 }
 export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity??0;}
-export function protectSacredExposure(s,a,t,physical,success){
+export function protectSacredExposure(s,a,t,physical,success,contactStructure){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==actor(s,a)?.location||!e?.damage)return {plan:physical};
  const p=sacredProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
  const {field,domain,linked,z,capacity}=p;
- const residual=p.distributed?applyIntrinsicDurability(s,a,t,physical,success).plan[key].damage:e.damage;
+ const residual=p.distributed||s.mysticismLaws?.[mFor(s,a)?.law]?.liturgyRequirements?.[0]>=3600?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage:e.damage;
  const absorbed=Math.min(residual,capacity);if(!absorbed)return {plan:physical};
  field.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};

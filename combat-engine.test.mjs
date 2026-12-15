@@ -2340,3 +2340,57 @@ test('amplified native contact reports the actual shortfall without partly debit
   assert.deepEqual(p[planKey],expected);assert.deepEqual(s,before);
  }
 });
+
+test('a manifested Arcane structure prevents unnecessary barrier expenditure; only residual contact is paid',async()=>{
+ const {applyManaBarrier}=await import('./arcane-refinement.mjs');
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),m=s.arcane.a,l=s.arcaneLaws.l;
+ s.embodiedAscension=true;s.time=0;Object.assign(s.actors.a,{location:'yard',mana:10000,knowledge:[]});s.actors.a.living.health.injuries=[];
+ Object.assign(l,{masteryGrowth:1.75,stability:100,principles:{fire:{kind:'essence'}}});
+ s.arcaneSpells={flame:{components:['fire']}};
+ Object.assign(m,{circle:15,open:['core'],stability:100,architecture:{},barrier:{until:300,remaining:1000},advanced:{domain:{signature:'flame',location:'yard',until:100},personalDomains:{flame:{witnessed:['flame']}}}});
+ const scene={location:'yard',combatImpact:true},structure=()=>manifestationResistance(s,'a','magical'),base=nativeStructuralResistance(s,'a','arcane','magical');
+ const profile=structure();assert.ok(profile?.resistance>base);
+ const covered={onSuccess:{damage:profile.resistance,damageKind:'magical'}},before=structuredClone(s);
+ const noDebit=applyManaBarrier(s,'a',scene,covered,true,undefined,structure);
+ assert.equal(noDebit.report,undefined);assert.deepEqual(s,before);
+ assert.equal(applyIntrinsicDurability(s,'a',scene,noDebit.plan,true,structure()).plan.onSuccess.damage,0);
+ const excess={onSuccess:{damage:profile.resistance+20,damageKind:'magical'}};
+ const paid=applyManaBarrier(s,'a',scene,excess,true,undefined,structure);
+ assert.equal(paid.report.absorbed,20);assert.equal(s.arcane.a.barrier.remaining,before.arcane.a.barrier.remaining-20);
+ assert.equal(s.actors.a.mana,before.actors.a.mana-paid.report.manaSpent);
+ assert.equal(applyIntrinsicDurability(s,'a',scene,paid.plan,true,structure()).plan.onSuccess.damage,0);
+ s.time=100;assert.equal(structure(),null);
+ const expired=applyManaBarrier(s,'a',scene,covered,true,undefined,structure);assert.ok(expired.report.absorbed>0);
+ // A real wound reduces active conduction as well as permanent resistance;
+ // unused barrier capacity is retained, not silently destroyed.
+ const intact=structuredClone(before),wounded=structuredClone(before);wounded.actors.a.living.health.injuries=[{site:'mana-circuit'}];
+ const heavy={onSuccess:{damage:1000000,damageKind:'magical'}};
+ const full=applyManaBarrier(intact,'a',scene,heavy,true),weak=applyManaBarrier(wounded,'a',scene,heavy,true);
+ assert.equal(full.report.absorbed,1000);assert.equal(weak.report.absorbed,800);assert.equal(wounded.arcane.a.barrier.remaining,200);
+});
+test('current native boundary and sacred fortifications retain capacity on stopped contact and lose throughput through structural injury',async()=>{
+ const {resolveRefinedBoundary}=await import('./dimensional-refinement.mjs'),{protectSacredExposure,sacredProtectionCapacity}=await import('./mysticism-apex.mjs'),{protectDivineManifestation,divineProtectionCapacity}=await import('./godhood-middle.mjs');
+ const scene={location:'yard',combatImpact:true},a='a';
+ const space=deliveryFixture('dimensional','dimensionalLaws',dimensionalHeritage()),m=space.dimensional.a,l=space.dimensionalLaws.l;
+ space.embodiedAscension=true;space.time=0;space.actors.a.location='yard';space.actors.a.living.health.injuries=[];
+ Object.assign(l,{integrity:100,strain:100,studyRequirements:{orientation:43200},positions:{boundary:{group:'boundary'}}});Object.assign(m,{proofs:Array(7).fill('proof'),open:['nucleus-1','boundary'],sru:1000,strain:0,integrity:100,boundary:{until:300}});
+ const plan={strength:100,percent:65,refined:true},large={onSuccess:{damage:100000,damageKind:'magical'}},hurt=structuredClone(space);hurt.actors.a.living.health.injuries=[{site:'spatial-lattice'}];
+ const good=resolveRefinedBoundary(space,a,l,m,plan,large,true,scene),weak=resolveRefinedBoundary(hurt,a,hurt.dimensionalLaws.l,hurt.dimensional.a,plan,large,true,scene);
+ assert.equal(good.report.absorbed,100);assert.equal(weak.report.absorbed,80);assert.equal(hurt.dimensional.a.strain,2);assert.equal(hurt.dimensional.a.sru,1000+weak.report.sruDelta);
+ const faith=deliveryFixture('mysticism','mysticismLaws',mysticismHeritage()),fm=faith.mysticism.a,fl=faith.mysticismLaws.l;
+ faith.embodiedAscension=true;faith.time=0;Object.assign(faith.actors.a,{location:'yard',knowledge:['known']});faith.actors.a.living.health.injuries=[];faith.actors.b.location='yard';
+ faith.mysticismSites={site:{location:'yard',fact:'known'}};
+ Object.assign(fl,{middle:{},liturgyRequirements:[3600]});Object.assign(fm,{proofs:Array(8).fill('proof'),vessel:{},patron:'b',sanctification:{site:'site',remaining:3,until:300}});
+ const capacity=sacredProtectionCapacity(faith,a,'magical'),resistance=nativeStructuralResistance(faith,a,'mysticism','magical');assert.ok(capacity>0&&resistance>0);
+ const stopped={onSuccess:{damage:resistance,damageKind:'magical'}},snapshot=structuredClone(faith);
+ assert.equal(protectSacredExposure(faith,a,scene,stopped,true).report,undefined);assert.deepEqual(faith,snapshot);
+ faith.actors.a.living.health.injuries=[{site:'sacred-vessel'}];assert.equal(sacredProtectionCapacity(faith,a,'magical'),Math.floor(capacity*0.8));
+ const sacred=protectSacredExposure(faith,a,scene,large,true);assert.equal(sacred.report.absorbed,Math.floor(capacity*0.8));assert.equal(fm.sanctification.remaining,2);
+ const div=deliveryFixture('divineFirmaments','divineFirmamentLaws',godhoodHeritage()),dm=div.divineFirmaments.a,dl=div.divineFirmamentLaws.l;
+ div.embodiedAscension=true;div.time=0;Object.assign(div.actors.a,{location:'yard',knowledge:['known']});div.actors.a.living.health.injuries=[];
+ div.divineDomains={domain:{location:'yard',fact:'known'}};dl.alignmentRequirements=[4800];Object.assign(dm,{proofs:Array(7).fill('proof'),open:['spark'],domain:'domain',manifestation:{guard:true,remaining:2,until:300}});
+ const cap=divineProtectionCapacity(div,a,'magical'),native=nativeStructuralResistance(div,a,'godhood','magical');assert.ok(cap>0&&native>0);
+ assert.equal(protectDivineManifestation(div,a,scene,{onSuccess:{damage:native,damageKind:'magical'}},true).report,undefined);assert.equal(dm.manifestation.remaining,2);assert.equal(dm.manifestation.guard,true);
+ div.actors.a.living.health.injuries=[{site:'divine-firmament'}];assert.equal(divineProtectionCapacity(div,a,'magical'),Math.floor(cap*0.8));
+ const divine=protectDivineManifestation(div,a,scene,large,true);assert.equal(divine.report.absorbed,Math.floor(cap*0.8));assert.equal(dm.manifestation.remaining,1);assert.equal(dm.manifestation.guard,false);
+});

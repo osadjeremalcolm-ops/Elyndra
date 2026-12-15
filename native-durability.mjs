@@ -447,7 +447,7 @@ export function embodiedVitality(s,a,inCombat=false){
    const regenerative=system==='martial'&&expressed(s,a,'martial-v1').some(x=>{
     const repair=l?.traits?.[x.id]?.architecture?.repair;
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
-   })||system==='transmutation'&&!!gl?.identity&&genesisGift(s,a,gl,g,'regeneration')>=3;
+   })||system==='transmutation'&&!!gl?.identity&&(genesisGift(s,a,gl,g,'regeneration')>=3||gl.studyRequirements?.vital>=57600&&g.proofs.length>=2&&innateGenesis(s,a,gl,'heart-of-unending-renewal','regeneration'));
    rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp));
   }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));

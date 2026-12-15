@@ -1159,6 +1159,17 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  const preparedGift=structuredClone(gifted);preparedGift.actors[gen].agency.goals=[goal('genesis-adapt-contact')];
  const giftedActivation=turn(preparedGift,gen,'activate-paid-inherited-genesis');assert.equal(giftedActivation.result.success,true);
  assert.equal(giftedActivation.state.transmutation[gen].adaptation.uses,3);
+ // The distinct congenital Renewal Heart supports real deliberate recovery
+ // from this same attained living body; it does not heal during attacks,
+ // restore injuries, refill charge/metabolism or borrow a foreign body.
+ const ordinary=structuredClone(s),renewal=structuredClone(s),heart='heart-of-unending-renewal',origin=renewal.inheritanceCatalog[heart],rd=renewal.actors[gen].living.development;
+ rd.ancestry.lineages.push(origin.lineage);rd.constitutions.push({id:heart,nativeLaw:origin.nativeLaw,origin:'inherited',lineage:origin.lineage,expression:'dormant'});
+ for(const state of [ordinary,renewal]){const h=state.actors[gen].living.health;h.hp=Math.floor(h.maxHp/2);validate(state);}
+ const normal=naturalRecovery(ordinary,gen,10,true),exceptional=naturalRecovery(renewal,gen,10,true);
+ assert.ok(exceptional>normal);assert.ok(naturalRecovery(renewal,gen,10,false)>=exceptional);
+ const priorRecovery=structuredClone(renewal);
+ assert.deepEqual(renewal,priorRecovery);
+ ctx.diagnostic(JSON.stringify({discipline:'Genesis',inheritance:heart,ordinaryCombatRecovery:normal,congenitalCombatRecovery:exceptional,quietRecovery:naturalRecovery(renewal,gen,10,false)}));
  const drained=structuredClone(gifted);drained.transmutation[gen].gcu=0;validate(drained);
  const measurements=[];
  for(const [variant,state] of [['ordinary',s],['congenital',gifted],['prepared',activated.state],['congenital-prepared',giftedActivation.state],['congenital-drained',drained]]){

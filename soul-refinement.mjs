@@ -1,3 +1,4 @@
+import {architectureCondition} from './native-trauma.mjs';
 import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 // SC-01 optional endurance law. Soul units, coherence and identity remain different resources.
 import {recordResonanceAbsorption} from './soul-expressions.mjs';
@@ -65,20 +66,21 @@ export function soulWardChannel(s,a,kind){
  const m=s.souls?.[a],l=s.soulLaws?.[m?.law],loc=s.actors[a]?.location;
  return !!(l?.refinementLaw&&rank(m)>=3&&m.coherence>0&&m.integrity>0&&m.consciousness>0&&(kind==='spiritual'||kind==='kinetic'&&s.embodiedAscension===true&&rank(m)>=16&&typeof loc==='string'&&(loc===m.apex?.world||rank(m)>=18&&loc===m.apex?.astral?.origin)));
 }
-export function applySpiritualWard(s,a,t,plan,success,g){const m=s.souls?.[a],l=s.soulLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure;if(!l?.refinementLaw||t.soul||!m.coherence||!m.integrity||!m.consciousness||!wardActive(m,s.time)||s.lifecycles?.[a]?.death||!(s.actors[a]?.living?.health.hp>0)||!e?.damage)return {plan};
+export function applySpiritualWard(s,a,t,plan,success,g,contactStructure){const m=s.souls?.[a],l=s.soulLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure;if(!l?.refinementLaw||t.soul||!m.coherence||!m.integrity||!m.consciousness||!wardActive(m,s.time)||s.lifecycles?.[a]?.death||!(s.actors[a]?.living?.health.hp>0)||!e?.damage)return {plan};
  // Realm-bound identity can hold its own embodied vessel together against
  // local kinetic contact. This is a paid, less efficient extension of the
  // existing ward, not spiritual immunity or a second health pool.
  const anchored=t.combatImpact===true&&e.damageKind==='kinetic'&&soulWardChannel(s,a,'kinetic');
  if(e.damageKind!=='spiritual'&&!anchored)return {plan};
- const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
+ const residual=s.embodiedAscension===true&&t.combatImpact===true?applyIntrinsicDurability(s,a,t,plan,success,contactStructure?.()).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  // An intact reserve cannot substitute for damaged spiritual control.
  // Only the portion actually intercepted is charged; recovery of coherence
  // or native identity restores capability without refilling the reserve.
  const flow=wardFlowEfficiency(soulAscension(s,l,m));
  const efficiency=anchored?Math.max(1,Math.floor(flow/4)):t.combatImpact===true?flow:1;
  const funded=wardFundedCapacity(m.su-(t.committedContactSU??0),efficiency);
- const controllable=s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(funded)*BigInt(soulCombatCondition(s,a))/100n):funded;
+ const control=s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(funded)*BigInt(soulCombatCondition(s,a))/100n):funded;
+ const controllable=l.perception>=7200&&l.refinementRequirements&&s.embodiedAscension===true&&t.combatImpact===true?Number(BigInt(control)*BigInt(architectureCondition(s,a,'soul'))/100n):control;
  const percent=wardStrength(m,g??adaptation(s,a)),absorbed=anchored?Math.min(controllable,Math.floor(residual*(20+20*m.open.filter(k=>k.startsWith('veil-')).length)/100)):Math.min(residual,fundedInterception(e.damage,percent,controllable,t.combatImpact===true&&rank(m)>=9));if(absorbed<=0)return {plan};const spent=wardEnergyCost(absorbed,efficiency);m.su-=spent;const resonance=anchored?null:recordResonanceAbsorption(s,a,m,l,absorbed);return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,suSpent:spent,remaining:m.su,...(anchored?{channel:'kinetic'}:{}),...(resonance?{resonanceStored:resonance}:{})}};}
 export function soulRefinementView(l,m,time,g,adaptationGrade=g){return l.refinementLaw?{enduranceRefinement:{reserveRankFactor:tiers(rank(m)),coherenceRankFactor:coherenceTier(rank(m)),...(m.assessed?{reservePotentialPercent:profile(g)[0],coherencePotentialPercent:profile(adaptationGrade)[1],wardPercent:wardStrength(m,adaptationGrade)}:{}),...(m.ward?{wardUntil:m.ward.until,wardActive:wardActive(m,time)}:{})}}:{};}
 
