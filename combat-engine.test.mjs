@@ -2222,3 +2222,23 @@ test('current Arcane and Soul innate perception survives the conventional evasio
   s.actors[a].living.health.injuries=[];s.actors[a].living.development.constitutions[0].lineage='forged';assert.equal(evade(),30,system);
  }
 });
+
+test('Martial Origin eyes retain physical tracking at mature attainment, with no foreign-channel evasion',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs');
+ const f=martialProductionFoundation({progressionDifficulty:'high'}),id='eyes-of-martial-origin',l=f.martialLaws['foundation-martial'];
+ const s=deliveryFixture('martial','martialLaws',{traits:l.traits,inheritanceCatalog:f.inheritanceCatalog});
+ s.martialLaws.l=l;s.embodiedAscension=true;
+ const m=s.martial.a;
+ Object.assign(m,{awake:true,proofs:['flesh','tendon','bone','marrow','organ'],open:Object.keys(l.pathways),mc01:{chambers:['lower','middle','upper'],core:true},architecture:{}});
+ s.actors.a.living.development.potential=[{disciplines:['martial-motor-coordination'],profile:'SS'}];
+ const evade=(tracking=0)=>nativeEvasion(s,'a','kinetic','martial','martial',tracking);
+ assert.equal(evade(),30);congenitalDelivery(s,f,id);assert.equal(evade(),36);assert.equal(evade(6),30);
+ m.architecture[id]=1;assert.equal(evade(),39);
+ assert.equal(nativeEvasion(s,'a','magical','arcane','martial'),0);
+ assert.equal(nativeEvasion(s,'a','spiritual','soul','martial'),0);
+ for(const block of ['sight','movement','reflexes']){
+  s.actors.a.living.health.injuries=[{site:'arm',blocks:[block]}];assert.equal(evade(),30);
+ }
+ s.actors.a.living.health.injuries=[{site:'meridian'}];assert.equal(evade(),37);
+ s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(evade(),30);
+});

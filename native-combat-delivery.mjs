@@ -32,6 +32,10 @@ function specialty(s,a,l,m,native,family){
 // not its raw output, cost, proof or ownership.
 const innate=(s,a,l,native,id,g)=>s.embodiedAscension===true&&bornSupreme(s,a,native,id)&&!!(l.identity?.traits??l.traits)?.[id]&&g((l.identity?.traits??l.traits)[id]);
 const sightFunctional=(s,a)=>!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['sight','vision','perception'].includes(k)));
+// The Martial Origin eyes read physical delivery through an attained
+// working body. They improve matching evasion/tracking, not damage or
+// another independent reaction roll.
+const martialSight=(s,a,l,m)=>l.mc01?.refinementDepthPercent&&m.awake&&sightFunctional(s,a)&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))&&innate(s,a,l,'martial-v1','eyes-of-martial-origin',t=>t.gift?.kind==='origin-sight')?6+3*stage(m.architecture?.['eyes-of-martial-origin']):0;
 export const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'arcane-v1','eyes-first-arcana',t=>t.gift==='eyes')?6+3*stage(m.architecture?.['eyes-first-arcana']):0;
 // Spiritual sight is not physical eyesight; only a functional spiritual
 // perception injury suppresses the congenital spiritual sense.
@@ -250,7 +254,8 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
   if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
    const anatomy=proofCount(m)*2+Math.floor((m.open?.length??0)/24)+3*(m.mc01?.chambers?.length??0)+(m.mc01?.core?6:0);
    const motor=apt(s,a,'martial','martial-motor-coordination');
-   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)),Math.floor(architectureCondition(s,a,'martial')*(bladeManifestationPresence(s,a,seconds)?.kineticEvasion??0)/100));
+   const condition=architectureCondition(s,a,'martial'),sight=martialSight(s,a,l,m);
+   add('martial',Math.floor(condition*(anatomy*motor/200+sight)/100),Math.floor(condition*(bladeManifestationPresence(s,a,seconds)?.kineticEvasion??0)/100),Math.floor(condition*sight/100));
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
   if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.form.until>=s.time+seconds&&g.strain<law.strain){
