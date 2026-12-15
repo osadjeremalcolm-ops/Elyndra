@@ -366,3 +366,30 @@ test('professional tutoring improves only relevant skills the actual tutor knows
  assert.ok(teacher.gain>self.gain);assert.ok(master.gain>teacher.gain);
  for(const x of [self,unrelated,peer,teacher,master]){assert.equal(x.c.cp,0);assert.deepEqual(x.c.qualifications,[]);assert.ok(x.c.mastery.temper<=65);}
 });
+
+
+test('steep autonomous trade ambition funds actual prerequisite study, earns a license and completes paid work',()=>{
+ let s=setup();s.economy.masteryCurve=2;
+ s.targets.job.profession.requiresSkills=[];
+ Object.assign(s.targets.learn.profession,{seconds:3600,uses:6,development:{skills:['temper'],challenge:20}});
+ Object.assign(s.targets.exam.profession,{minimumMastery:{temper:11}});
+ s.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',mana:0,attribute:100,agency:{personality:{ambition:100,diligence:100,caution:10,compassion:10,sociability:10},relationships:{},goals:[{id:'licensed-work',targetId:'job',intent:'work',motive:'duty',priority:100,repeat:false,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ s.economy.balances.b=10;
+ const player=structuredClone(s.actors.a),initialGuild=s.economy.balances.guild;
+ const turn=(state,id)=>{
+  const req=q(state,'npc-turn','b','b');req.requestId=id;
+  const o=resolve(state,req,'world');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);assert.deepEqual(resolve(o.state,req,'world').result,o.result);assert.deepEqual(o.state.actors.a,player);return o;
+ };
+ validate(s);
+ const rested=turn(s,'smith-fund-lesson');assert.equal(rested.result.npcAction.targetId,'rest');assert.equal(rested.state.actors.b.career,undefined);assert.equal(rested.state.economy.balances.b,10);s=rested.state;
+ const first=turn(s,'smith-learn-1');assert.equal(first.result.npcAction.targetId,'learn');s=first.state;
+ assert.ok(s.actors.b.career.smith.skills.includes('temper'));assert.deepEqual(s.actors.b.career.smith.qualifications,[]);
+ const second=turn(s,'smith-learn-2');assert.equal(second.result.npcAction.targetId,'learn');s=second.state;
+ assert.ok(s.actors.b.career.smith.mastery.temper>=11);
+ assert.equal(s.targets.exam.profession.uses,3);assert.equal(s.targets.job.profession.uses,3);assert.equal(s.actors.b.agency.goals[0].done,false);
+ const exam=turn(s,'smith-qualify');assert.equal(exam.result.npcAction.targetId,'exam');s=exam.state;
+ assert.deepEqual(s.actors.b.career.smith.qualifications,['license']);assert.equal(s.economy.balances.b,8);assert.equal(s.actors.b.agency.goals[0].done,false);
+ const paid=turn(s,'smith-paid-work');assert.equal(paid.result.npcAction.targetId,'job');assert.equal(paid.result.occupation.coinDelta,8);
+ assert.equal(paid.state.economy.balances.b,16);assert.equal(paid.state.economy.balances.guild,initialGuild-6);assert.equal(paid.state.targets.job.profession.uses,2);assert.equal(paid.state.actors.b.agency.goals[0].done,true);
+});

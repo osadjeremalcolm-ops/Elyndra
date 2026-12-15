@@ -572,11 +572,18 @@ test('an independently chosen professional lesson may motivate paid mana recover
  const studied=turn(rested.state,'perform-professional-study');assert.equal(studied.result.npcAction.targetId,lesson);assert.ok(studied.state.actors[id].career.scholarship.skills.includes('research'));assert.ok(studied.state.actors[id].mana<rested.state.actors[id].mana);
  assert.equal(studied.state.targets[lesson].profession.uses,s.targets[lesson].profession.uses-1);assert.equal(studied.state.organisations['asteria-academy'].members[id],undefined);assert.deepEqual(studied.state.actors[id].career.scholarship.qualifications,[]);assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
  // The same actor can choose paid work after acquiring the actual skill.
- // A depleted untrained applicant cannot rest their way into a credential.
+ // A depleted untrained applicant may fund a real relevant lesson, but
+ // resting alone cannot grant a skill or credential.
  const duty={id:'chosen-shift',targetId:work,intent:'work',motive:'duty',priority:100,repeat:false,done:false};
  const untrained=structuredClone(s);untrained.actors[id].agency.goals=[duty];validate(untrained);
- const blocked={requestId:'untrained-shift',campaignId:untrained.campaignId,expectedRevision:untrained.revision,rulesVersion:untrained.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
- assert.equal(resolve(untrained,blocked,'world').result.reason,'no-feasible-goal');
+ const fundedLesson=turn(untrained,'fund-shift-prerequisite');
+ assert.equal(fundedLesson.result.npcAction.targetId,rest);
+ assert.equal(fundedLesson.state.actors[id].career,undefined);
+ assert.deepEqual(fundedLesson.state.targets[work],untrained.targets[work]);
+ assert.deepEqual(fundedLesson.state.targets[lesson],untrained.targets[lesson]);
+ const noLesson=structuredClone(untrained);noLesson.targets[lesson].profession.uses=0;
+ const blocked={requestId:'untrained-shift',campaignId:noLesson.campaignId,expectedRevision:noLesson.revision,rulesVersion:noLesson.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
+ assert.equal(resolve(noLesson,blocked,'world').result.reason,'no-feasible-goal');
  // A chosen but currently unqualified job motivates an actual local
  // prerequisite lesson when the student has the resources to undertake it.
  const aspiring=structuredClone(untrained);aspiring.actors[id].mana=100;validate(aspiring);

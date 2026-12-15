@@ -138,7 +138,7 @@ import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipment
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency,professionalQualificationNeeded} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -4868,50 +4868,69 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
  }
  choices.push(...cooperativeAuthorizationChoices(s,actorId));
- // A deliberate professional lesson, examination or paid shift may need
- // the same shared mana recovery as native preparation. This is not an
- // automatic career choice: actual funds, knowledge, consent, credentials
- // and remaining work must all be available. Skip the goal search when
- // no local professional task could require mana the actor lacks.
- if(s.economy?.masteryCurve===2&&localTargets.some(([,t])=>t.profession?.uses&&t.profession.cost>a.mana&&!t.secret&&!t.opportunity)){
-  const blocked=rankedGoals(s,actorId).find(g=>{
-   const t=s.targets[g.targetId];
-   if(!['work','apprentice','qualify'].includes(g.intent)||t?.location!==a.location||t.profession?.kind!==g.intent||t.secret||t.opportunity||g.inputs||planAction(s,{actorId,targetId:g.targetId,intent:g.intent},principal).reason!=='resource')return false;
-   // Confirm the actual task could proceed with ordinary recovered mana.
-   const funded={...s,actors:{...s.actors,[actorId]:{...a,mana:Math.max(100,a.mana)}}};
-   return !planAction(funded,{actorId,targetId:g.targetId,intent:g.intent},principal).reason;
-  });
-  if(blocked){
-   const choose=(id,t,intent)=>{
-    if(authored.has(id))return false;
-    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
-    if(planAction(planning,{actorId,targetId:id,intent},principal).reason)return false;
-    if(!s.targets[id])targets[id]=t;
-    choices.push({id,source:'native-development',targetId:id,intent,motive:blocked.motive,priority:blocked.priority,repeat:false,done:false});return true;
-   };
-   let recovered=false;
-   if(s.arcane?.[actorId]?.circle>=0){
-    const options=[...localTargets,...Object.entries(contextualTraining(s,actorId)).filter(([,x])=>x.key==='arcane').map(([id,x])=>[id,x.target])];
-    for(const [id,t] of options){const d=recoveryDefinition(s,actorId,t);if(d?.system==='arcane'&&d.resource==='mana'&&plainTraining(t,'arcane')&&choose(id,t,d.intent)){recovered=true;break;}}
+ // A chosen career may require learning, a credential and its own
+ // prerequisite lesson before the original paid work is possible. Use
+ // the ordinary planner for each individual decision. No queued chain,
+ // invented admission, automatic wage or awarded mastery.
+ if(s.economy?.masteryCurve===2){
+  const disclosed=t=>t?.location===a.location&&t.profession?.uses&&!t.secret&&!t.opportunity&&!t.profession.requiresKnowledge?.some(k=>!known.has(k));
+  const lessons=localTargets.filter(([,t])=>disclosed(t)&&['apprentice','qualify'].includes(t.profession.kind));
+  const eligibleGoal=g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&!g.inputs&&['work','apprentice','qualify'].includes(g.intent)&&disclosed(s.targets[g.targetId])&&s.targets[g.targetId].profession.kind===g.intent;
+  // In this bounded read-only pass, assess funding only when the actual
+  // planner reports a resource shortfall. Never commit the preview.
+  let capacity,funded;
+  const assess=(id,t,intent)=>{
+   const request={actorId,targetId:id,intent},plan=planAction(s,request,principal);
+   if(plan.reason!=='resource')return {reason:plan.reason};
+   capacity??=s.arcane?.[actorId]?.circle>=0?arcaneView(s,actorId).arcane.capacity:0;
+   funded??={...s,actors:{...s.actors,[actorId]:{...a,mana:Math.max(a.mana,100,capacity)}}};
+   const preview=planAction(funded,request,principal);
+   return preview.reason?{reason:preview.reason}:{reason:'resource',needed:preview.action.cost};
+  };
+  const add=(id,t,intent,goal)=>{
+   if(authored.has(id))return false;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   if(planAction(planning,{actorId,targetId:id,intent},principal).reason)return false;
+   if(!s.targets[id])targets[id]=t;
+   choices.push({id,source:'native-development',targetId:id,intent,motive:goal.motive,priority:goal.priority,repeat:false,done:false});return true;
+  };
+  const recover=(needed,goal)=>{
+   if(!needed)return false;
+   if(capacity>=needed){
+    const candidates=[...localTargets,...Object.entries(contextualTraining(s,actorId)).filter(([,x])=>x.key==='arcane').map(([id,x])=>[id,x.target])];
+    for(const [id,t] of candidates){
+     const d=recoveryDefinition(s,actorId,t);
+     if(d?.system==='arcane'&&d.resource==='mana'&&plainTraining(t,'arcane')&&add(id,t,d.intent,goal))return true;
+    }
    }
-   if(!recovered)for(const [id,t] of localTargets)if(t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&choose(id,t,'rest'))break;
+   for(const [id,t] of localTargets)if(t.healthCare?.manaRecovery?.ceiling>=needed&&!t.secret&&!t.opportunity&&add(id,t,'rest',goal))return true;
+   return false;
+  };
+  // Existing autonomous work may also need funding, but only an explicit
+  // personal goal motivates a new course of study.
+  if(localTargets.some(([,t])=>disclosed(t)&&t.profession.cost>a.mana)){
+   for(const g of rankedGoals(s,actorId)){
+    if(!eligibleGoal(g))continue;
+    const result=assess(g.targetId,s.targets[g.targetId],g.intent);
+    if(result.reason==='resource'&&recover(result.needed,g))break;
+   }
   }
- }
- // An explicit professional ambition need not be abandoned because the
- // revised skill curve leaves a prerequisite incomplete. Offer an actual
- // disclosed local lesson/examination only when the normal planner accepts
- // it; the original occupation is not completed or automatically qualified.
- if(s.economy?.masteryCurve===2&&localTargets.some(([,t])=>t.profession?.uses&&['apprentice','qualify'].includes(t.profession.kind)&&!t.secret&&!t.opportunity)){
-  for(const goal of n.goals){
-   if(goal.done||(goal.nextAt??0)>s.time||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge)||goal.inputs||!['work','apprentice','qualify'].includes(goal.intent))continue;
-   const target=s.targets[goal.targetId],p=target?.profession;
-   if(!p?.uses||p.kind!==goal.intent||target.location!==a.location||target.secret||target.opportunity)continue;
-   const blocked=planAction(s,{actorId,targetId:goal.targetId,intent:goal.intent},principal).reason;
-   if(!['professional-capability','professional-recognition'].includes(blocked))continue;
-   const lesson=localTargets.find(([id,t])=>id!==goal.targetId&&!authored.has(id)&&!t.secret&&!t.opportunity&&professionalGoalDependency(a.career?.[p.profession],t.profession,p)&&!planAction(s,{actorId,targetId:id,intent:t.profession.kind},principal).reason);
-   if(!lesson)continue;
-   choices.push({id:lesson[0],source:'native-development',targetId:lesson[0],intent:lesson[1].profession.kind,motive:goal.motive,priority:goal.priority,repeat:false,done:false});
-   break;
+  if(lessons.length){
+   const capabilityBlocked=x=>['professional-capability','professional-recognition'].includes(x.reason);
+   for(const goal of n.goals){
+    if(!eligibleGoal(goal))continue;
+    const target=s.targets[goal.targetId],p=target.profession;
+    if(!capabilityBlocked(assess(goal.targetId,target,goal.intent)))continue;
+    const career=a.career?.[p.profession];
+    // Direct prerequisites take precedence. One required examination can
+    // expose a further lesson requirement; it does not grant the exam.
+    const requirements=[p];
+    for(const [id,t] of lessons)if(id!==goal.targetId&&professionalQualificationNeeded(career,t.profession,p)&&capabilityBlocked(assess(id,t,'qualify')))requirements.push(t.profession);
+    const candidates=lessons.filter(([id,t])=>id!==goal.targetId&&!authored.has(id)&&requirements.some(required=>professionalGoalDependency(career,t.profession,required))).map(([id,t])=>({id,t,intent:t.profession.kind,result:assess(id,t,t.profession.kind)}));
+    const ready=candidates.find(x=>!x.result.reason);
+    if(ready&&add(ready.id,ready.t,ready.intent,goal))break;
+    if(candidates.some(x=>x.result.reason==='resource'&&recover(x.result.needed,goal)))break;
+   }
   }
  }
  // Avoid expensive native planning for actors with neither a native discipline nor a workshop career.
