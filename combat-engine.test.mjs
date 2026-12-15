@@ -1940,3 +1940,32 @@ test('proven portable Runic brace retains its design-based counter after transfe
  s.runicArtifacts.r.integrity=50;assert.ok(prepareCounter(s,'a',t,plans).capacity<ordinary.capacity);
  s.runicArtifacts.r.owner='b';assert.equal(prepareCounter(s,'a',t,plans).reason,'combat-counter-capability');
 });
+
+import {arcaneRecoveryYield,circulationRecovery} from './arcane-identity.mjs';
+test('Arcane recovery assessment separates spendable mana from actual circuit restoration',()=>{
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),a='a',m=s.arcane.a,l=s.arcaneLaws.l;
+ s.actors.a.location='yard';s.actors.a.mana=0;s.targets={};
+ const heart='arcane-heritage-mana-architecture-legendary';
+ l.identity.traits[heart]={architecture:{}};l.stability=100;Object.assign(m,{circle:6,stability:50,architecture:{[heart]:2}});
+ setGift(s,a,heart);
+ const target={location:'yard',arcane:{law:'l',kind:'circulate',seconds:10}},p={action:{cost:0,seconds:10},arcane:{gain:8}};
+ s.targets.recover=target;const before=structuredClone(s);
+ assert.deepEqual(arcaneRecoveryYield(s,a,l,m,'circulate',8),{mana:4,stability:1});
+ const option=recoveryCatalogue(s,a,()=>p)[0];assert.equal(option.possibleGain,4);assert.equal(option.possibleStabilityGain,1);
+ assert.deepEqual(s,before);
+ assert.equal(circulationRecovery(s,a,l,m,8),4);assert.equal(m.stability,51);
+ const core='world-devouring-mana-core';l.identity.traits[core]={architecture:{}};setGift(s,a,core);m.architecture={[core]:2};
+ s.targets={absorb:{location:'yard',arcane:{law:'l',kind:'absorb-mana',stock:50,seconds:10}}};
+ const absorb={action:{cost:0,seconds:10},arcane:{gain:20}};
+ const result=recoveryCatalogue(s,a,()=>absorb)[0];assert.equal(result.possibleGain,4);assert.equal(result.possibleStabilityGain,8);assert.equal(result.sourceDebit,20);
+ s.targets.absorb.arcane.stock=0;assert.deepEqual(recoveryCatalogue(s,a,()=>absorb),[]);
+});
+test('divine recovery considers only locally known owned reserves and charges their actual withdrawal budget',()=>{
+ const s={time:0,actors:{a:{location:'yard',mana:100,knowledge:['known'],living:{health:{hp:100,maxHp:100}}}},targets:{network:{location:'yard',godhood:{law:'l',kind:'withdraw-network',subject:'satellite',amount:20,seconds:10}}},divineFirmaments:{a:{law:'l',proofs:Array(9).fill('proof'),satellite:'satellite',network:{balance:100},deu:0}},divineDomains:{satellite:{location:'yard',fact:'known'}}};
+ const plan={action:{cost:0,seconds:10},godhood:{kind:'withdraw-network',p:{subject:'satellite'},gain:20,deu:0}};
+ const option=recoveryCatalogue(s,'a',()=>plan)[0];assert.equal(option.possibleGain,20);assert.equal(option.network,'satellite');
+ assert.deepEqual(fundingCeiling(s,'a',plan),{scope:'owned-reserves-only',uses:5,limitedBy:[{resource:'divine-network-reserve'}]});
+ const before=structuredClone(s);recoveryCatalogue(s,'a',()=>plan);assert.deepEqual(s,before);
+ s.actors.a.knowledge=[];assert.deepEqual(recoveryCatalogue(s,'a',()=>plan),[]);
+ s.actors.a.knowledge=['known'];s.divineFirmaments.a.network.balance=0;assert.deepEqual(recoveryCatalogue(s,'a',()=>plan),[]);
+});
