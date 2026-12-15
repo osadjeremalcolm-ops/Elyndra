@@ -319,9 +319,9 @@ const conventionalTraining={
  runic:new Set(['advance-order','charge-core','assess-runic','study-glyph','draft-pattern','practice-pattern','evolve-runic-trait','study-manual-glyph','interpret-codex','imprint-pattern','bridge-charge','renew-authority','raise-foundry','foundry-repair','foundry-inscribe','raise-personal-lattice','develop-personal-lattice','evolve-personal-lattice','develop-lattice-reserve']),
  dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','release-boundary','establish-sanctuary','release-sanctuary','assert-spatial-authority','release-spatial-authority','establish-dominion','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune','restore-lattice','evolve-dimensional-trait','manifest-spatial-mark','dismiss-spatial-mark','shape-pocket-aperture','dismiss-pocket-aperture','store-pocket','retrieve-pocket']),
  transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','grow-renewal-form','shape-living-nursery','discard-genesis-reserve','dismiss-personal-form','replace-organ','regrow-organ','use-personal-form','align-genesis-pair','restore-genesis-core','evolve-genesis-trait']),
- covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','propose-renewal','accept-renewal','reject-renewal','seal-renewal','align-nexus-pair','evolve-covenant-trait']),
- mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait']),
- godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
+ covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','restore-nexus','propose-renewal','accept-renewal','reject-renewal','seal-renewal','align-nexus-pair','evolve-covenant-trait']),
+ mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','restore-sacred-vessel','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait']),
+ godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','restore-firmament','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
@@ -525,7 +525,10 @@ function contextualTraining(s,actorId){
     ['soul','restore-soul-anchor',{cost:4,su:12}],
     ['arcane','restore-circuit',{}],
     ['dimensional','restore-lattice',{}],
-    ['transmutation','restore-genesis-core',{}]
+    ['transmutation','restore-genesis-core',{}],
+    ['covenant','restore-nexus',{}],
+    ['mysticism','restore-sacred-vessel',{}],
+    ['godhood','restore-firmament',{}]
    ]){
     if(nativeWound(s,actorId,key,injury.id))established(key,kind,{subject:injury.id,...fields},60);
    }
@@ -5887,6 +5890,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // avoid wasting a dose, and let normal personality/goal ranking decide.
  if((!tactical||!awareness.threats.size)&&!strategic&&!held&&!a.wildlife){
   const h=a.living.health,missingHp=h.maxHp-h.hp,missingStamina=Number.isSafeInteger(h.stamina)?h.maxStamina-h.stamina:0;
+  // A real native structural wound motivates self-rehabilitation. The
+  // prepared native action owns all eligibility, price and elapsed time.
+  if(h.hp>0&&h.injuries.length)for(const [id,{key,target:t}] of Object.entries(contextualTraining(s,q.actorId))){
+   if(!['restore-meridian','restore-soul-anchor','restore-circuit','restore-lattice','restore-genesis-core','restore-nexus','restore-sacred-vessel','restore-firmament'].includes(t[key]?.kind)||!nativeWound(s,q.actorId,key,t[key].subject)||a.agency.goals.some(g=>!g.done&&g.targetId===id))continue;
+   const intent='cultivate-'+key,planning={...s,targets:{...s.targets,[id]:t}};
+   if(planAction(planning,{actorId:q.actorId,targetId:id,intent},principal).reason)continue;
+   growth.targets[id]=t;growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:40,repeat:false,done:false});
+  }
   if(h.hp>0&&(missingHp>0||missingStamina>0||h.injuries.length))for(const [item,n] of Object.entries(s.goods?.stocks?.[q.actorId]??{})){
    if(n<=(a.agency.livelihood?.stock?.[item]??0))continue;
    const kind=s.goods.items[item]?.kind,intent=kind==='food'?'eat':kind==='medicine'?'treat':null;if(!intent)continue;

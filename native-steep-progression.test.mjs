@@ -1232,6 +1232,29 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ // Actual independent native treatments spend owned reserves, restore
+ // exactly one recorded wound, and neither grant proof nor request assent.
+ {
+  const {applyCovenant}=await import('./covenant.mjs'),{applyMysticism}=await import('./mysticism.mjs'),{applyGodhood}=await import('./godhood.mjs');
+  for(const [system,id,owner,kind,siteName,field,prepare,apply] of [
+   ['covenant',cv,'covenant','restore-nexus','covenant-nexus','cru',prepareCovenant,applyCovenant],
+   ['mysticism',sacred,'mysticism','restore-sacred-vessel','sacred-vessel','charge',prepareMysticism,applyMysticism],
+   ['godhood',god,'divineFirmaments','restore-firmament','divine-firmament','deu',prepareGodhood,applyGodhood]
+  ]){
+   const x=structuredClone(s),m=x[owner][id],h=x.actors[id].living.health,q={actorId:id};
+   h.injuries.push({id:'native-wound',site:siteName,description:'Disrupted native structure'},{id:'other-wound',site:'arm',description:'Ordinary injury'});
+   const t=native(system,m.law,kind,{subject:'native-wound',seconds:60}),p=prepare(x,q,t);
+   assert.equal(p.reason,undefined,system);assert.ok(p[field]>0,system);assert.equal(p.action.seconds,60);
+   const old=m[field],proofs=[...m.proofs],before=structuredClone(x),failed=structuredClone(x);
+   failed.actors[id].mana-=p.action.cost;failed.time+=p.action.seconds;apply(failed,q,p,false);
+   assert.equal(failed[owner][id][field],old-p[field]);assert.equal(failed.actors[id].living.health.injuries.length,2);
+   x.actors[id].mana-=p.action.cost;x.time+=p.action.seconds;const result=apply(x,q,p,true);
+   assert.equal(result.restoredInjury,'native-wound');assert.equal(m[field],old-p[field]);assert.deepEqual(m.proofs,proofs);
+   assert.equal(h.hp,before.actors[id].living.health.hp);assert.deepEqual(h.injuries.map(i=>i.id),['other-wound']);
+   assert.deepEqual(x.mysticismRequests,before.mysticismRequests);assert.deepEqual(x.mysticismBlessings,before.mysticismBlessings);assert.deepEqual(x.covenantPacts,before.covenantPacts);
+   assert.ok(prepare(x,q,t).reason);validate(x);validate(failed);
+  }
+ }
  // The congenital network conducts a real paid recharge faster, without
  // borrowing the donor's reserves or improving the core's stored capacity.
  {
