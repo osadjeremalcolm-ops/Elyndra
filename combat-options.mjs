@@ -24,7 +24,7 @@ export function combatExpenditure(p){
  if(sacred){
   add('sacred-charge',sacred.charge);
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain'],'use-blessing':['blessing']};
-  for(const field of fields[sacred.kind]??[])add('sacred-'+field+'-uses',sacred.combatUses??1,sacred.source??'actor');
+  for(const field of fields[sacred.kind]??[]){if(field==='domain'&&sacred.domainUses)continue;add('sacred-'+field+'-uses',sacred.combatUses??1,sacred.source??'actor');}
   if(sacred.domainUses)add('sacred-domain-uses',sacred.domainUses);
   if(['use-legate','use-mandate','use-sovereign','use-concord','use-theophany'].includes(sacred.kind))add('sacred-request',1);
   if(['use-concord','use-theophany'].includes(sacred.kind))add('concord-consent',1);
@@ -32,7 +32,7 @@ export function combatExpenditure(p){
  const div=p.godhood;
  if(div){
   add('DEU',div.deu);add('DEU',div.sourceDeu,div.source);
-  add('divine-network-reserve',div.reserveSpent,div.source??'actor');
+  add(div.kind==='restore-continuity'?'divine-continuity-reserve':'divine-network-reserve',div.reserveSpent,div.source??'actor');
   if(['use-manifestation','use-delegated'].includes(div.kind))add('divine-manifestation-uses',div.combatUses??1,div.source??'actor');
   if(['use-delegated','use-kingdom'].includes(div.kind))add('divine-grant',1,div.source??'actor');
  }

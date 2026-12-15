@@ -68,3 +68,13 @@ test('network and kingdom permissions remain single-use independently of foreign
  assert.equal(fundingCeiling(s,'a',network).uses,0);
  s.time=16;assert.equal(fundingCeiling(s,'a',kingdom).uses,0);
 });
+
+test('prepared finite domain and continuity costs are attributed once to their actual resource',()=>{
+ const s={time:10,actors:{a:{mana:100}},mysticism:{a:{domain:{remaining:6,until:100},incarnation:{remaining:10,until:100}}},divineFirmaments:{a:{continuity:{balance:100},network:{balance:10000}}}};
+ const action={cost:0,seconds:5},rite={action,mysticism:{kind:'use-incarnation',combatUses:1,domainUses:2}};
+ assert.equal(fundingCeiling(s,'a',rite).uses,3);
+ assert.deepEqual(combatExpenditure(rite).filter(x=>x.resource==='sacred-domain-uses'),[{resource:'sacred-domain-uses',amount:2,owner:'actor'}]);
+ const continuity={action,godhood:{kind:'restore-continuity',reserveSpent:25}};
+ assert.equal(fundingCeiling(s,'a',continuity).uses,4);
+ assert.deepEqual(combatExpenditure(continuity),[{resource:'divine-continuity-reserve',amount:25,owner:'actor'}]);
+});

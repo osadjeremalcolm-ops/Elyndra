@@ -10,7 +10,7 @@ const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],'absorb-mana':['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
  soul:{meditate:['SU','su','gain'],stabilize:['soul-coherence','coherence','gain']},
- runic:{'charge-core':['runic-charge','charge','amount'],'repair-artifact':['runic-integrity','integrity',null]},
+ runic:{'charge-core':['runic-charge','charge','amount'],'transfer-charge':['runic-charge','charge','amount'],'route-charge':['runic-charge','charge','amount'],'bridge-charge':['runic-charge','charge','amount'],'repair-artifact':['runic-integrity','integrity',null]},
  dimensional:{recover:['SRU','sru','gain'],stabilize:['spatial-strain','strain','relief']},
  transmutation:{nourish:['metabolic','metabolic','metabolicGain'],'generate-charge':['GCU','gcu','chargeGain'],'convert-vital':['GCU','gcu','chargeGain'],regulate:['regulatory-strain','strain','relief'],'reconstruct-tissue':['HP','hp','heal'],'renew-tissue':['HP','hp','heal']},
  covenant:{resonate:['CRU','cru','gain'],regulate:['covenant-strain','strain','relief']},
@@ -18,6 +18,7 @@ const definitions={
  godhood:{'draw-essence':['DEU','deu','gain'],'withdraw-domain':['DEU','deu','gain'],'withdraw-network':['DEU','deu','gain']}
 };
 const states={soul:'souls',godhood:'divineFirmaments'};
+const routedCharge=k=>['transfer-charge','route-charge','bridge-charge'].includes(k);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
 const validLocal=(s,a,t)=>!!t&&!t.secret&&!t.opportunity&&t.location===s.actors[a]?.location;
 export function recoveryDefinition(s,a,t){
@@ -30,6 +31,10 @@ export function recoveryDefinition(s,a,t){
   if(system==='runic'){
    const site=s.runicSites?.[p.subject],pattern=s.runicPatterns?.[site?.pattern];
    if(s.runicArtifacts?.[p.subject]?.owner!==a||!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return null;
+   if(routedCharge(p.kind)){
+    const source=s.runicSites?.[p.other],design=s.runicPatterns?.[source?.pattern],v=s.runicArtifacts?.[p.other];
+    if(p.other===p.subject||v?.owner!==a||!v.proven||!v.integrity||!v.charge||!design?.core||!pattern.core||design.law!==p.law||source.location!==t.location||site.location!==t.location||design.manual&&!s.actors[a].knowledge.includes(design.manual))return null;
+   }
   }
   if(system==='arcane'&&p.kind==='absorb-mana'&&!positive(p.stock))return null;
   if(system==='transmutation'&&p.kind==='convert-vital'&&!s.martial?.[a]?.awake)return null;
@@ -55,9 +60,12 @@ function arcaneRecovery(s,a,p,d){
 }
 function gain(s,a,p,d){
  const arcane=arcaneRecovery(s,a,p,d);if(arcane)return arcane.mana;
- if(d.system==='runic'&&d.kind==='charge-core')return p.runic?.p?.amount??0;
+ if(d.system==='runic'&&(d.kind==='charge-core'||routedCharge(d.kind)))return p.runic?.p?.amount??0;
  if(d.system==='runic')return p.runic?.restore??0; // Prepared material-backed restoration, not an assumed full repair.
- const n=p[d.system];return n?.[d.gainField]??0;
+ const n=p[d.system],gross=n?.[d.gainField]??0;
+ // Meditation can have an authored SU investment. Only the net reserve
+ // increase is usable after paying it; coherence restoration is separate.
+ return d.system==='soul'&&d.kind==='meditate'?Math.max(0,gross-(n?.p?.su??0)):gross;
 }
 export function recoveryCatalogue(s,a,prepare){
  if(!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||s.reincarnations?.[a])return [];
@@ -66,7 +74,7 @@ export function recoveryCatalogue(s,a,prepare){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
   const p=prepare(targetId,d.intent),ready=!p.reason,amount=ready?gain(s,a,p,d):0,arcane=ready?arcaneRecovery(s,a,p,d):null;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{}),...(d.resource==='HP'?{hpGain:amount,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain,...(p.transmutation.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.system==='transmutation'&&d.resource!=='HP'&&d.kind!=='convert-vital'?{...(positive(p.transmutation?.gcu)?{gcuCost:p.transmutation.gcu}:{}),...(positive(p.transmutation?.metabolic)?{metabolicCost:p.transmutation.metabolic}:{}),...(positive(p.transmutation?.strain)?{strain:p.transmutation.strain}:{}),...(p.transmutation?.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.kind==='repair-artifact'&&p.runic?.consume?.length?{materials:Object.entries(p.runic.consume.reduce((counts,id)=>(counts[id]=(counts[id]??0)+1,counts),{})).map(([item,amount])=>({item,amount}))}:{}),...(d.kind==='withdraw-domain'?{reservoir:p.godhood.p.subject}:d.kind==='withdraw-network'?{network:p.godhood.p.subject}:{}),...(arcane?.stability?{possibleStabilityGain:arcane.stability}:{}),...(d.kind==='absorb-mana'?{sourceDebit:p.arcane.gain}:{})}:{})});
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{}),...(d.resource==='HP'?{hpGain:amount,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain,...(p.transmutation.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.system==='transmutation'&&d.resource!=='HP'&&d.kind!=='convert-vital'?{...(positive(p.transmutation?.gcu)?{gcuCost:p.transmutation.gcu}:{}),...(positive(p.transmutation?.metabolic)?{metabolicCost:p.transmutation.metabolic}:{}),...(positive(p.transmutation?.strain)?{strain:p.transmutation.strain}:{}),...(p.transmutation?.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.kind==='repair-artifact'&&p.runic?.consume?.length?{materials:Object.entries(p.runic.consume.reduce((counts,id)=>(counts[id]=(counts[id]??0)+1,counts),{})).map(([item,amount])=>({item,amount}))}:{}),...(d.kind==='withdraw-domain'?{reservoir:p.godhood.p.subject}:d.kind==='withdraw-network'?{network:p.godhood.p.subject}:{}),...(arcane?.stability?{possibleStabilityGain:arcane.stability}:{}),...(d.kind==='absorb-mana'?{sourceDebit:p.arcane.gain}:d.kind==='draw-essence'?{sourceDebit:p.godhood.gain,source:p.godhood.p?.subject??t.godhood.subject}:{}),...(d.system==='soul'&&positive(p.soul?.p?.su)?{suCost:p.soul.p.su}:{}),...(d.system==='runic'&&routedCharge(d.kind)?{source:p.runic.p.other,sourceDebit:amount,...(p.runic.wear||p.runic.path?{integrityCosts:(p.runic.wear??p.runic.path).map(site=>({site,amount:p.runic.bridgeCycles??1}))}:{})}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
@@ -272,7 +280,7 @@ export function ownedCombatCosts(s,a,p){
  }
  if(rites&&(rites.source===undefined||rites.source===a)){
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain']};
-  for(const k of fields[rites.kind]??[])add('sacred-'+k+'-uses',rites.combatUses??1,timed(sacred?.[k],rites.combatUses??1));
+  for(const k of fields[rites.kind]??[]){if(k==='domain'&&rites.domainUses)continue;add('sacred-'+k+'-uses',rites.combatUses??1,timed(sacred?.[k],rites.combatUses??1));}
   if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,timed(sacred?.domain,rites.domainUses));
  }
  // A prepared delegated action already passed the native source-funding
@@ -300,6 +308,12 @@ export function ownedCombatCosts(s,a,p){
   const v=s.runicArtifacts?.[site];if(v?.owner!==a)return;
   add('runic-charge',charge,v.charge,site);add('runic-integrity',wear,v.integrity,site);
  };
+ const work=p.runic;
+ if(routedCharge(work?.p?.kind)){
+  const source=work.p.other;
+  artifact(source,work.p.amount,0);
+  for(const site of work.wear??work.path??[])artifact(site,0,work.bridgeCycles??1);
+ }
  const rune=p.runicUse;
  if(rune?.apex){for(const x of rune.costs)artifact(x.site,x.charge,x.wear);}
  else if(rune){artifact(rune.site,rune.charge,rune.wear);if(rune.donor)artifact(rune.donor,rune.donorCharge,1);if(rune.latticeSupply)artifact(rune.latticeSupply.site,rune.latticeSupply.charge,1);}

@@ -2020,3 +2020,26 @@ test('intact secondary native architecture supports recovery without stacking th
  assert.ok(functionalStaminaCapacity(s,a)>=impaired);
  assert.equal(h.maxStamina,initial);assert.equal(h.stamina,0);
 });
+
+test('tactical Runic recovery can select an owned charge transfer and account for donor and bridge wear',()=>{
+ const s={time:0,actors:{a:{location:'yard',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100}}}},runic:{a:{law:'l'}},targets:{},runicSites:{receiver:{location:'yard',pattern:'p'},donor:{location:'yard',pattern:'p'},relay:{location:'yard',pattern:'p'}},runicPatterns:{p:{law:'l',core:'crystal'}},runicArtifacts:{receiver:{owner:'a',proven:true,integrity:20,charge:0},donor:{owner:'a',proven:true,integrity:4,charge:60},relay:{owner:'a',proven:true,integrity:3,charge:0}}};
+ for(const kind of ['transfer-charge','route-charge','bridge-charge']){
+  const target={location:'yard',runic:{law:'l',kind,subject:'receiver',other:'donor',amount:20,seconds:16}},action={cost:0,seconds:16},work={p:target.runic,...(kind==='bridge-charge'?{wear:['receiver','donor'],bridgeCycles:2}:kind==='route-charge'?{path:['receiver','relay','donor']}:{} )},plan={action,runic:work};
+  s.targets={recharge:target};
+  const d=recoveryDefinition(s,'a',target);assert.equal(d.resource,'runic-charge');
+  const before=structuredClone(s),option=recoveryCatalogue(s,'a',()=>plan)[0];
+  assert.equal(option.possibleGain,20);assert.equal(option.source,'donor');assert.equal(option.sourceDebit,20);
+  assert.equal(fundingCeiling(s,'a',plan).uses,kind==='bridge-charge'?2:3);
+  if(kind==='bridge-charge')assert.deepEqual(option.integrityCosts,[{site:'receiver',amount:2},{site:'donor',amount:2}]);
+  assert.deepEqual(s,before);
+  s.runicArtifacts.donor.owner='b';assert.equal(recoveryDefinition(s,'a',target),null);s.runicArtifacts.donor.owner='a';
+ }
+});
+test('Soul meditation forecasts only its net SU increase after authored investment',()=>{
+ const s={actors:{a:{location:'yard',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100}}}},souls:{a:{law:'l',su:5}},targets:{meditate:{location:'yard',soul:{law:'l',kind:'meditate',seconds:10,su:3}}}};
+ const p={action:{cost:0,seconds:10},soul:{p:{su:3},gain:10}};
+ const d=recoveryDefinition(s,'a',s.targets.meditate),option=recoveryCatalogue(s,'a',()=>p)[0];
+ assert.equal(option.possibleGain,7);assert.equal(option.suCost,3);
+ assert.equal(recoveryUrgency(s,'a',d,p),Math.floor(700/12));
+ assert.equal(recoveryUrgency(s,'a',d,{...p,soul:{...p.soul,gain:3}}),0);
+});
