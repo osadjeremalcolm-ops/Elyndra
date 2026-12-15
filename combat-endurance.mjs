@@ -406,8 +406,8 @@ export function fundingCeiling(s,a,p){
 // Compare a prepared restoration with currently affordable repeat releases.
 // This is a private, read-only budgeting estimate, not a future commitment.
 // Finite permissions and temporary expressions are never treated as refillable.
-export function recoveryFundingOpportunity(s,a,d,p,applications=[]){
- if(!d||!applications.length)return 0;
+export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
+ if(!d||!applications.length&&!blocked.length)return 0;
  let restored=gain(s,a,p,d);
  // Meditation's catalogue yield is already net SU. Use gross here because
  // the same debit is included in ownedCombatCosts below.
@@ -415,7 +415,14 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[]){
  if(!positive(restored))return 0;
  const match=x=>x.resource===d.resource&&(x.site??null)===(d.site??null);
  const debits=ownedCombatCosts(s,a,p);
- let best=0;
+ // An exact native deficit can justify restoring a disabled known
+ // application, not just topping up an already affordable release.
+ // This is one prospective operational opportunity, not a promise that
+ // a subsequent roll, location, permission or other resource will work.
+ let best=blocked.some(x=>{
+  const need=x.fundingNeed;
+  return d.system==='runic'&&['runic-charge','runic-integrity'].includes(d.resource)&&x.reason===d.resource&&need?.resource===d.resource&&need.site===d.site&&x.target?.runicUse?.site===d.site&&positive(need.amount)&&restored>=need.amount;
+ })?1:0;
  for(const application of applications){
   const costs=ownedCombatCosts(s,a,application);
   if(!costs.some(match)||costs.some(x=>/(-uses|-permissions)$/.test(x.resource)||x.resource==='accepted-patronage-blessing'||x.resource==='captured-force'))continue;

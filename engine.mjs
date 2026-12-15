@@ -4241,7 +4241,7 @@ function planAction(s,q,principal,remaining){
  const runic=runicAction?prepareRunic(s,q,t):null;if(runic?.reason)return fail(runic.reason);
  const cooperativeCalibration=runic&&t.runic.kind==='calibrate-artifact'&&Object.hasOwn(t.runic,'pact');
  if(cooperativeCalibration){const work=covenantCalibrationTarget(s,t);if(!work||work.context.actorId!==q.actorId||work.context.uses!==1)return fail('covenant-capability');covenant=prepareCovenant(s,q,work);if(!covenant||covenant.reason)return fail(covenant?.reason??'covenant-capability');}
- let runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return fail(runicUse.reason);
+ let runicUse=prepareRunicUse(s,q,t);if(runicUse?.reason)return runicUse.fundingNeed?runicUse:fail(runicUse.reason);
  const arcane=arcaneAction?prepareArcane(s,q,t):null;if(arcane?.reason)return fail(arcane.reason);
  let arcaneUse=prepareArcaneUse(s,q,nativeTarget);if(arcaneUse?.reason)return fail(arcaneUse.reason);
  const arcaneExperiment=prepareArcaneExperiment(s,q,t);if(arcaneExperiment?.reason)return fail(arcaneExperiment.reason);
@@ -4321,7 +4321,7 @@ function planAction(s,q,principal,remaining){
  let action=waiting?{cost:0,seconds:period?.seconds??waitSeconds,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant&&!cooperativeCalibration?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
  if(warfare)action={...action,dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
- const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return fail(investment.reason);nativePlans.investment=investment.factor;
+ const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return investment.fundingNeed?investment:fail(investment.reason);nativePlans.investment=investment.factor;
  if(runicUse){const cost=runicUse.cost+(creationRunic||moveIntent?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  if(arcaneUse){const cost=arcaneUse.cost+(creationArcane?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  const preparationSeconds=remaining===undefined?action.seconds:t.context?.seconds??action.seconds;
@@ -5763,7 +5763,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(targetId.startsWith('composed-combat-')||!observedCombatApplication(s,q.actorId,t,awareness.threats))continue;
    const p=planAction(s,{...q,targetId,intent:'attempt'},principal);
    if(useful(t,p)){ready=true;noteBudget(p);if(!sustained)break;}
-   if(p.reason)blocked.push({target:t,reason:p.reason});
+   if(p.reason)blocked.push({target:t,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
   }
   // A cheap registered fallback does not erase the funding condition of
   // a different learned method available through contextual composition.
@@ -5772,13 +5772,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
    if(useful(x.target,p)){ready=true;noteBudget(p);if(!sustained)break;}
-   if(p.reason)blocked.push({target:x.target,reason:p.reason});
+   if(p.reason)blocked.push({target:x.target,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
   }
   for(const x of ready?[]:spiritOptions){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
    if(useful(x.target,p)){ready=true;noteBudget(p);break;}
-   if(p.reason)blocked.push({target:x.target,reason:p.reason});
+   if(p.reason)blocked.push({target:x.target,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
   }
   // A viable strike does not solve an exhausted personal ward. Preview
   // only already earned local protection against a witnessed channel.

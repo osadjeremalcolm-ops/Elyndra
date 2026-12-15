@@ -1766,7 +1766,14 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const a=recoveryDefinition(empty,artisan,recharge),b=recoveryDefinition(empty,artisan,repair);
   assert.equal(prepareRunicUse(empty,q,target).reason,'runic-charge');
   assert.equal(prepareRunicUse(broken,q,target).reason,'runic-integrity');
-  const lack={target,reason:'runic-charge'},wear={target,reason:'runic-integrity'};
+  const lack={target,...prepareRunicUse(empty,q,target)},wear={target,...prepareRunicUse(broken,q,target)};
+  assert.equal(lack.fundingNeed.amount,guardPlan.charge);assert.equal(wear.fundingNeed.amount,guardPlan.wear);
+  const funded=prepareNetworkCharge(empty,q,recharge);assert.equal(funded.reason,undefined);
+  const recovery={action:funded.action,runic:funded};
+  assert.equal(recoveryFundingOpportunity(empty,artisan,a,recovery,[],[lack]),1);
+  assert.equal(recoveryFundingOpportunity(empty,artisan,a,recovery,[],[{...lack,fundingNeed:{...lack.fundingNeed,amount:21}}]),0);
+  assert.equal(recoveryFundingOpportunity(empty,artisan,a,recovery,[],[wear]),0);
+  assert.equal(recoveryFundingOpportunity(empty,artisan,{...a,site:'another-circuit'},recovery,[],[lack]),0);
   assert.ok(recoveryAddressesFailure(empty,artisan,a,threats,lack));
   assert.equal(recoveryAddressesFailure(empty,artisan,b,threats,lack),false);
   assert.ok(recoveryAddressesFailure(broken,artisan,b,threats,wear));
@@ -1787,6 +1794,40 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.deepEqual(incoming.state.runicArtifacts[rune],guard.state.runicArtifacts[rune]);
  assert.equal(incoming.state.runic[artisan].order,9);
  ctx.diagnostic(JSON.stringify({encounter:'Paid Runic interception of Godhood',capacity:counter.capacity,hit:incoming.result.success,damage:incoming.result.combat.damage,absorbed:incoming.result.combat.counter.absorbed,roll:incoming.result.roll,total:incoming.result.total,dc:incoming.result.dc,charge:guardPlan.charge,wear:guardPlan.wear}));
+ // Controlled comparison: each principal spends only their existing
+ // resources. This is not an instruction to the autonomous actors below.
+ // Renewing the interception is a distinct committed action; no passive
+ // charge, fabricated regeneration or renewed divine permission.
+ {
+  let state=structuredClone(incoming.state);
+  for(const id of [god,artisan]){delete state.actors[id].agency;state.actors[id].controller='controlled-'+id;}
+  validate(state);
+  const start=state.time,initial=structuredClone(state),entries=[];
+  const act=(id,targetId,intent='attempt')=>{
+   const q={requestId:'faith-controlled-'+entries.length,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent,targetId},out=resolve(state,q,state.actors[id].controller);
+   if(out.result.status!=='committed'){entries.push({id,targetId,rejected:out.result.reason});return false;}
+   const before=state;state=out.state;validate(state);
+   assert.deepEqual(resolve(state,q,state.actors[id].controller).result,out.result);
+   const old=before.runicArtifacts[rune],next=state.runicArtifacts[rune];
+   const record={id,targetId,seconds:state.time-before.time,success:out.result.success,charge:next.charge-old.charge,wear:old.integrity-next.integrity,mana:state.actors[artisan].mana-before.actors[artisan].mana,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,essence:state.divineFirmaments[god].deu-before.divineFirmaments[god].deu};
+   entries.push(record);
+   assert.deepEqual(state.divinities,initial.divinities);
+   assert.deepEqual(state.runic[artisan].study,initial.runic[artisan].study);
+   if(record.charge>0){assert.equal(targetId,'faith-runic-charge');assert.equal(record.charge,-record.mana);}
+   return true;
+  };
+  for(let i=0;i<24;i++){
+   if(!state.actors[god].living.health.hp||!state.actors[artisan].living.health.hp)break;
+   const p=prepareRunicUse(state,{actorId:artisan},state.targets['faith-runic-guard']);
+   if(p.reason==='runic-charge'&&!act(artisan,'faith-runic-charge','cultivate-runic'))break;
+   if(!act(artisan,'faith-runic-guard'))break;
+   if(!act(god,'faith-divine-runic'))break;
+   if(!state.actors[artisan].living.health.hp)break;
+  }
+  assert.ok(entries.some(x=>x.charge>0));assert.ok(entries.some(x=>x.wear>0));
+  assert.ok(entries.some(x=>x.absorbed>0));
+  ctx.diagnostic(JSON.stringify({encounter:'Controlled finite Runic interception and recharge',elapsed:state.time-start,entries,hp:[state.actors[artisan].living.health.hp,state.actors[god].living.health.hp]}));
+ }
  // Continue this actual observed local encounter on its own branch.
  // Neither participant is given a new goal or a fresh core, domain or
  // source. Every chosen recharge, counter, attack and retreat is paid.

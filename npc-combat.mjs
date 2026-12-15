@@ -290,7 +290,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    // The actor need not expend the last affordable release before
    // considering maintenance. Credit only a real increase in the owned
    // release budget after the prepared recovery's own resource debits.
-   const additional=open&&steepEmbodiedLaw(s,a)?recoveryFundingOpportunity(s,a,d,p,awareness.recoveryBudgets):0;
+   const additional=open&&steepEmbodiedLaw(s,a)?recoveryFundingOpportunity(s,a,d,p,awareness.recoveryBudgets,awareness.recoveryApplications):0;
    const maintenance=additional?10+Math.floor(traits.diligence/5)+8*additional:0;
    const opening=activeRecovery(s,a),remaining=opening?opening.until-s.time:0;
    // An independently chosen native replenishment can use an existing

@@ -439,11 +439,11 @@ function prepareMiddleUse(s,q,t,site,v,m,p,l,d,self=false){const a=q.actorId,r=t
  // reconstruct a broken inscription. Keep older and network-specific
  // rejection semantics; only current direct combat exposes the distinction.
  const directFunding=s.embodiedAscension===true&&!!l.masteryGrowth&&!!t.combat&&v.owner===a&&v.proven&&!remote&&!r.network&&!self;
- if(v.integrity<wear)return directFunding?{reason:'runic-integrity'}:bad;
+ if(v.integrity<wear)return directFunding?{reason:'runic-integrity',fundingNeed:{resource:'runic-integrity',site:r.site,amount:wear-v.integrity}}:bad;
  let donor=null,donorCharge=0,charge=p.core?mu:0;
  if(r.network){donor=v.donor;const dv=s.runicArtifacts?.[donor],dp=dv&&s.runicPatterns[s.runicSites[donor].pattern];if(!p.core||!dv||!dp?.core||dv.owner!==a||!dv.integrity||!m||m.order<7)return bad;donorCharge=Math.min(mu, dv.charge,l.cores[dp.core].throughput*scale);if(!donorCharge)return bad;charge-=donorCharge;}
  let latticeSupply;if(v.charge<charge&&!r.network&&p.core&&!remote&&!site.portable&&!site.host){const deficit=charge-v.charge,presence=runicManifestationPresence(s,a,r.site,seconds,deficit,r.application);if(presence){charge-=deficit;latticeSupply={site:presence.supplySite??presence.foundation,charge:deficit};}}
- if(v.charge<charge)return directFunding?{reason:'runic-charge'}:bad;return {site:r.site,actor:a,cost:p.core?0:mu,charge,wear,modifier:d.bonus,...(latticeSupply?{latticeSupply}:{}),...(donor?{donor,donorCharge}:{}),extended:m?.order>=8&&(remote||seconds>2)};}
+ if(v.charge<charge)return directFunding?{reason:'runic-charge',fundingNeed:{resource:'runic-charge',site:r.site,amount:charge-v.charge}}:bad;return {site:r.site,actor:a,cost:p.core?0:mu,charge,wear,modifier:d.bonus,...(latticeSupply?{latticeSupply}:{}),...(donor?{donor,donorCharge}:{}),extended:m?.order>=8&&(remote||seconds>2)};}
 function portableView(s,a){const artifacts=Object.entries(s.runicArtifacts??{}).filter(([k,v])=>s.runicSites[k].portable&&hostPossessed(s,a,s.runicSites[k])&&(v.owner===a||v.offer===a)).map(([k,v])=>[k,{...v,...(v.components?{components:{...v.components}}:{}),...(s.runicSites[k].host?{host:{...s.runicSites[k].host}}:{}),pattern:s.runicSites[k].pattern,location:s.actors[v.owner].location,grade:artifactGrade(s.runicLaws[s.runicPatterns[s.runicSites[k].pattern].law],s.runicPatterns[s.runicSites[k].pattern]),capacity:coreCapacity(s.runicLaws[s.runicPatterns[s.runicSites[k].pattern].law],s.runicPatterns[s.runicSites[k].pattern])}]);return artifacts.length?{portableRunes:Object.fromEntries(artifacts)}:{};}
 
 // Advanced RA-01: bounded routing, coordinated applications, delegated constructs and scoped authority.
