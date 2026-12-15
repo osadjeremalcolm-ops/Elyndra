@@ -348,7 +348,14 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   // recovery preference for authored routines and legacy laws; independent
   // steep-law actors judge how much this actual interval can repair.
   const recoveryValue=healing?Math.floor(100*healing/Math.max(1,s.embodiedAscension===true?h.maxHp:h.maxHp-h.hp))+(open&&steepEmbodiedLaw(s,a)?Math.min(Math.floor(hurt*caution/100),Math.ceil(400*healing/h.maxHp)):Math.floor(hurt*caution/100)):0;
-  return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue-Math.min(20,p.action.seconds);
+  // A real recovery interval can offset repeated peer contact even when
+  // its gain is a small fraction of a mature body's enormous HP pool.
+  // Compare only experienced wounds, never the rival's unobserved power.
+  const wounds=(awareness.defences??[]).filter(d=>awareness.threats.has(d.opponent)&&d.damage>0).slice(0,4);
+  const observed=wounds.length?wounds.reduce((sum,d)=>sum+d.damage,0)/wounds.length:0;
+  const repairPressure=open&&steepEmbodiedLaw(s,a)&&observed>0&&healing>0
+   ?Math.floor(Math.min(1,healing/observed)*(20+caution/4)):0;
+  return (lowStamina?45:0)+Math.floor(caution/4)+urgency+recoveryValue+repairPressure-Math.min(20,p.action.seconds);
  }
  if(c.kind==='reposition'){
   const change=spatialChange(s,a,c,awareness);
@@ -378,6 +385,16 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    if(s.embodiedAscension===true){
     const trials=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.mode===c.mode).slice(0,3);
     const penetrated=trials.filter(d=>d.damage>0);
+    if(open&&steepEmbodiedLaw(s,a)&&c.mode==='counter'&&c.against===latest.kind&&p.combat?.counter){
+     // A stronger, genuinely funded counter can be worth preparing after
+     // weaker stances or wards leaked damage. The prepared capacity comes
+     // from the native planner, so no additional interception is created.
+     const wounds=(awareness.defences??[]).filter(d=>d.opponent===latest.actorId&&d.kind===latest.kind&&d.damage>0).slice(0,3);
+     if(wounds.length){
+      const need=Math.max(...wounds.map(d=>d.damage));
+      score+=Math.floor(Math.min(1,p.combat.counter.capacity/need)*(15+caution/4));
+     }
+    }
     if(c.mode==='counter'&&p.combat?.counter&&p.combat.counter.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
      // The practitioner knows its own proposed capacity and the wounds
      // suffered through earlier counters. Stronger feasible investment
