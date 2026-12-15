@@ -1,10 +1,39 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,conventionalMartialPreparationHours} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
+import {racialProfile,YEAR} from './species.mjs';
+import {mcRealm} from './martial-mc01.mjs';
+
+// Generated guild titles no longer guarantee a high supernatural rank.
+// Verify each actual generated biography against its native preparation
+// budget, and keep the previous era's population and institution checks.
+function checkGuildAttainment(s,id,annualHours){
+ const actor=s.actors[id],age=s.lifecycles[id].ageSeconds/YEAR;
+ const budget=Math.max(0,age-racialProfile(actor.living.race??'human',s).adultYears)*annualHours;
+ const system=['martial','arcane','soul','runic'].find(k=>s[k==='soul'?'souls':k]?.[id]);
+ assert.ok(system,id);
+ const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system))?.profile;
+ assert.ok(profile,id);
+ if(system==='martial'){
+  const m=s.martial[id],rank=m.mc01?mcRealm(m):m.proofs.length+(m.awake?1:0);
+  const hours=conventionalMartialPreparationHours(s.martialLaws[m.law],profile);
+  assert.ok(rank<=13&&hours[rank]<=budget,JSON.stringify({id,system,rank,profile,budget}));
+ }else{
+  const m=s[system==='soul'?'souls':system][id],rank=system==='soul'?m.proofs.length:system==='arcane'?m.circle:m.order,key=system==='soul'?'stage':system==='arcane'?'circle':'order';
+  if(rank<1&&system==='soul'||rank<0&&system==='arcane')return;
+  const entry=conventionalGuildCurriculum(s,system,profile).find(x=>x.native[key]===rank);
+  assert.ok(entry&&entry.hours<=budget,JSON.stringify({id,system,rank,profile,budget,entry}));
+  for(const name of system==='arcane'?Object.keys(m.spells):system==='runic'?Object.keys(m.patterns):[]){
+   const manual=(system==='arcane'?s.arcaneSpells[name]:s.runicPatterns[name]).manual;
+   if(manual)assert.ok(actor.knowledge.includes(manual));
+  }
+ }
+}
+
 test('historical era selection is seeded, open to coherent authored combinations and preserves legacy fixtures',()=>{
  assert.equal(chooseHistoricalEra(1),null);
  assert.deepEqual(chooseHistoricalEra(42,'random'),chooseHistoricalEra(42,'random'));
@@ -29,7 +58,8 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  assert.equal(calendarDate(d.state).era,'Golden Age of Cultivation');
  assert.equal(d.state.actors.a.living.name,'Reserved player slot');
  const masters=Object.keys(d.state.actors).filter(k=>k.startsWith('era-master-'));assert.ok(masters.length>=12);
- assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=4));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.includes('refine')));
+ assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=1));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.length>=1));
+ for(const id of masters)checkGuildAttainment(d.state,id,480);
  assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));
  assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,60);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
@@ -108,7 +138,7 @@ test('local historical conditions independently govern master populations and fr
  const masters=Object.entries(s.actors).filter(([id])=>id.startsWith('era-master-'));
  assert.ok(masters.length>=3);
  assert.ok(masters.every(([,a])=>a.location==='seeded-frontier-1-town'));
- assert.ok(masters.every(([id])=>s.martial[id]?.awake||s.arcane[id]?.circle>=4||s.souls[id]?.proofs.includes('refine')||s.runic[id]?.order>=5));
+ for(const [id] of masters)checkGuildAttainment(s,id,480);
  const stressed='seeded-frontier-2',quiet='seeded-frontier-1';
  assert.equal(s.militaryCampaigns['era-frontier-conflict'].status,'planned');
  assert.equal(s.militaryUnits[stressed+'-era-formation'].training,75);
