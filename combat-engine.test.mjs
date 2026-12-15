@@ -2421,3 +2421,29 @@ test('witnessed native contacts favour meaningfully stronger prepared output ove
  assert.ok(score('weak',400,effective)>weak);
  s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);
 });
+
+test('witnessed obstruction distinguishes an affordable stopped attack from a meaningful funded alternative',async()=>{
+ const {witnessedCombatObstruction,preparedCombatAlternative}=await import('./npc-combat.mjs');
+ const {recoveryAddressesFailure}=await import('./combat-endurance.mjs');
+ const history=[{opponent:'b',kind:'magical',strikeContact:{output:900,delivered:0}},{opponent:'b',kind:'magical',strikeContact:{output:700,delivered:100}}];
+ const awareness={threats:new Map([['b',{}]]),history};
+ const target={combat:{kind:'strike',opponent:'b',damageKind:'magical'}};
+ const prepared=damage=>({combat:{physical:{onSuccess:{damage}}}});
+ assert.equal(witnessedCombatObstruction(awareness),true);
+ assert.equal(preparedCombatAlternative(awareness,target,prepared(900)),false);
+ assert.equal(preparedCombatAlternative(awareness,target,prepared(901)),true);
+ assert.equal(preparedCombatAlternative(awareness,target,{reason:'resource'}),false);
+ assert.equal(preparedCombatAlternative(awareness,{combat:{kind:'guard'}},{}),false);
+ assert.equal(preparedCombatAlternative(awareness,{combat:{...target.combat,damageKind:'spiritual'}},prepared(300)),true);
+ const latest={...history[0],strikeContact:{output:900,delivered:800}};
+ const changed={...awareness,history:[latest,...history]};
+ assert.equal(witnessedCombatObstruction(changed),false);
+ assert.equal(preparedCombatAlternative(changed,target,prepared(500)),true);
+ assert.equal(witnessedCombatObstruction({...awareness,threats:new Map()}),false);
+ const s=setup(),application={location:s.actors.a.location,context:{actorId:'a',requiresKnowledge:[],uses:1},combat:{...target.combat,repeatable:true},arcaneUse:{spell:'known'}};
+ const d={system:'arcane',resource:'mana'};
+ assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:application,reason:'resource'}),true);
+ assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:application,reason:'arcane-capability'}),false);
+ assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:{...application,secret:true},reason:'resource'}),false);
+ assert.equal(recoveryAddressesFailure(s,'a',{system:'soul',resource:'SU'},awareness.threats,{target:application,reason:'resource'}),false);
+});

@@ -142,7 +142,7 @@ import {validateProfessions,prepareProfession,applyProfession,careerView,validat
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
-import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm} from './npc-combat.mjs';
+import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
@@ -5618,30 +5618,33 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  const spiritOptions=tactical&&s.spirits?.[q.actorId]?.lineage?[...awareness.threats.keys()].flatMap(opponent=>spiritEncounterAttacks(s,q.actorId,opponent).map(target=>composedTarget(s,q.actorId,'spirit-encounter',target)).filter(Boolean)):[];
  if(nativeOptions.length||tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
   const blocked=[];let ready=false;
+  const obstructed=openCombat&&steepEmbodiedLaw(s,q.actorId)&&witnessedCombatObstruction(awareness);
+  const useful=(t,p)=>!p.reason&&(!obstructed||preparedCombatAlternative(awareness,t,p));
   // Registered renewable attacks may also have costs supplied by their
   // native or equipment resolver. Preview them before ranking recovery,
   // without executing them or treating old composed receipts as choices.
   if(s.embodiedAscension===true)for(const [targetId,t] of Object.entries(s.targets)){
    if(targetId.startsWith('composed-combat-')||!observedCombatApplication(s,q.actorId,t,awareness.threats))continue;
    const p=planAction(s,{...q,targetId,intent:'attempt'},principal);
-   if(!p.reason){ready=true;break;}
-   blocked.push({target:t,reason:p.reason});
+   if(useful(t,p)){ready=true;break;}
+   if(p.reason)blocked.push({target:t,reason:p.reason});
   }
   for(const option of ready?[]:nativeOptions){
    const x=composeCombat(s,q.actorId,option,awareness);if(!x)continue;
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
-   if(!p.reason){ready=true;break;}
-   blocked.push({target:x.target,reason:p.reason});
+   if(useful(x.target,p)){ready=true;break;}
+   if(p.reason)blocked.push({target:x.target,reason:p.reason});
   }
   for(const x of ready?[]:spiritOptions){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
-   if(!p.reason){ready=true;break;}
-   blocked.push({target:x.target,reason:p.reason});
+   if(useful(x.target,p)){ready=true;break;}
+   if(p.reason)blocked.push({target:x.target,reason:p.reason});
   }
-  // Existing viable direct actions do not acquire additional recovery
-  // goals merely because a stronger or different option is unfunded.
+  // An actually viable alternative still prevents unnecessary recovery.
+  // Only witnessed ineffective contact changes that readiness test; a
+  // feasible guard/weak attack remains selectable in the final ranking.
   const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason));
   if(!ready&&unfunded.length)awareness={...awareness,recoveryApplications:unfunded};
   // A personally owned direct application is also evidence of a resource

@@ -5,7 +5,7 @@ import {seedFormula} from './arcane-middle.mjs';
 import {bladeConceptAllows} from './martial-depth.mjs';
 import {knownNativeAchievementPressure} from './military-strategy.mjs';
 import {pursuitTrails,pursuitContacts} from './combat-pursuit.mjs';
-import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure} from './combat-endurance.mjs';
+import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure,recoveryAddressesFailure} from './combat-endurance.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
 import {embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
 import {naturalRecovery} from './physical-health.mjs';
@@ -202,6 +202,32 @@ export function personalStyleAdjustment(s,a,g,awareness){
  }
  return clamp(preference,-40,40);
 }
+// Only the attacker's recent own contact evidence can justify looking
+// for a better-funded alternative. A new effective hit supersedes earlier
+// obstruction in that channel. This is not a prediction of enemy defense.
+function witnessedObstruction(awareness,opponent,channel){
+ const same=awareness.history.filter(e=>e.opponent===opponent&&e.strikeContact).slice(0,6).filter(e=>e.kind===channel).slice(0,3);
+ const latest=same[0]?.strikeContact;
+ if(!latest||latest.delivered*2>latest.output)return null;
+ const stopped=same.filter(e=>e.strikeContact.delivered*2<=e.strikeContact.output);
+ return {amount:Math.max(...stopped.map(e=>e.strikeContact.output-e.strikeContact.delivered)),attempts:stopped.length};
+}
+export function witnessedCombatObstruction(awareness){
+ return awareness.history.some(e=>awareness.threats.has(e.opponent)&&e.strikeContact&&witnessedObstruction(awareness,e.opponent,e.kind));
+}
+// Keep all lawful actions eligible. This only asks whether a ready action
+// already supplies a plausible offensive alternative, so a cheap blocked
+// attack or a ready guard no longer hides a real funding shortfall.
+export function preparedCombatAlternative(awareness,t,p){
+ if(p.reason)return false;
+ const c=t.combat;
+ if(c?.kind==='area')return true;
+ if(c?.kind!=='strike')return false;
+ const obstruction=witnessedObstruction(awareness,c.opponent,c.damageKind);
+ if(!obstruction)return true;
+ const output=p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??p.combat?.offense?.potentialDamage;
+ return !Number.isSafeInteger(output)||output>obstruction.amount;
+}
 export function tacticalAdjustment(s,a,g,p,awareness){
  return contextualTacticalAdjustment(s,a,g,p,awareness)+personalStyleAdjustment(s,a,g,awareness);
 }
@@ -239,7 +265,11 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    const urgency=recoveryUrgency(s,a,d,p);
    // Restore scarce native resources, but expose oneself to the time and
    // actual cost of the chosen action. High balances favour combat instead.
-   return urgency+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+   // A real blocked application can motivate a useful replenishment even
+   // when an inexpensive but ineffective attack remains affordable.
+   const restores=urgency>0&&(awareness.recoveryApplications??[]).some(x=>recoveryAddressesFailure(s,a,d,awareness.threats,x));
+   const need=restores&&open&&steepEmbodiedLaw(s,a)?12+Math.min(12,Math.floor(urgency/4)):0;
+   return urgency+need+Math.floor(caution/5)-35-Math.min(20,p.action.seconds)-costPressure(s,a,p);
   }
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].arcane?.kind==='form-mana-barrier'||s.targets[g.targetId].soul?.kind==='raise-soul-ward'||s.targets[g.targetId].dimensional?.kind==='raise-boundary'&&!p.dimensional?.proof||s.targets[g.targetId].transmutation?.kind==='activate-adaptation'&&s.transmutation[a]?.proofs.includes('adaptation'))){
    const channels=s.targets[g.targetId].arcane?['magical']:s.targets[g.targetId].soul?['spiritual','kinetic'].filter(kind=>soulWardChannel(s,a,kind)):s.targets[g.targetId].transmutation?[s.targets[g.targetId].transmutation.subject]:['kinetic','magical'],matched=[...awareness.threats.values()].some(x=>channels.includes(x.kind));
@@ -461,12 +491,12 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    const same=contacts.filter(e=>e.kind===c.damageKind).slice(0,3);
    const resolveWeight=Math.floor((traits.diligence+caution+traits.ambition)/3);
    const latest=same[0]?.strikeContact;
-   if(latest&&latest.delivered*2<=latest.output){
-    const stopped=same.filter(e=>e.strikeContact.delivered*2<=e.strikeContact.output);
-    const witnessed=Math.max(...stopped.map(e=>e.strikeContact.output-e.strikeContact.delivered));
+   const obstruction=witnessedObstruction(awareness,c.opponent,c.damageKind);
+   if(obstruction){
+    const witnessed=obstruction.amount;
     if(output<=witnessed){
      const deficit=Math.floor(100*(witnessed-output)/Math.max(1,witnessed));
-     score-=Math.floor(Math.min(95,25+15*stopped.length+deficit/2)*resolveWeight/100);
+     score-=Math.floor(Math.min(95,25+15*obstruction.attempts+deficit/2)*resolveWeight/100);
     }else{
      const improvement=Math.min(100,Math.floor(100*(output-witnessed)/Math.max(1,witnessed)));
      score+=Math.floor((12+improvement/3)*resolveWeight/100);

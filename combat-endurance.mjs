@@ -128,6 +128,12 @@ export function observedCombatApplication(s,a,t,threats){
  if(c.kind==='guard'&&c.mode==='counter'&&![...threats.values()].some(x=>x.kind===c.against))return false;
  return ['strike','area','guard'].includes(c.kind);
 }
+// Share the precise blocked-action check with tactical recovery scoring.
+// A mismatched artifact, unknown application or nonfunding failure cannot
+// motivate spending resources merely because the actor is fighting.
+export function recoveryAddressesFailure(s,a,d,threats,{target,reason}){
+ return !!d&&(recoveryFailures[reason]??[]).includes(d.resource)&&observedCombatApplication(s,a,target,threats)&&(d.system!=='runic'||target.runicUse?.site===d.site);
+}
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
@@ -142,7 +148,7 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
  };
  // Composed targets are persisted action receipts, not registered choices.
  // Re-evaluate current compositions through applications/nativeOptions only.
- return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&knownApplication(target)&&(d.system!=='runic'||target.runicUse?.site===d.site))||
+ return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(x=>recoveryAddressesFailure(s,a,d,threats,x))||
   nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='covenant'&&x.covenantCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
