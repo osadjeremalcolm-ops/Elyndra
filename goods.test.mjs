@@ -1781,3 +1781,23 @@ test('DA-02 local market pressure changes actual finite quote within remote boun
  const fixed=structuredClone(winter);delete fixed.targets.hammer.goods.market;assert.equal(marketPrice(fixed,fixed.targets.hammer.goods),4);
  const invalid=structuredClone(s);invalid.targets.hammer.goods.market.seasonPercent.winter=201;assert.throws(()=>validate(invalid),/invalid market pricing/);
  });
+
+test('Myriad Weapon Sovereign directs an actual owned weapon without adding damage, force, wear or native permission',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs'),{weaponDelivery}=await import('./crafted-equipment.mjs');
+ let {s,blade}=equipmentFixture(true);s=step(s,'equip','readyBlade');
+ const law='foundation-martial',f=martialProductionFoundation({progressionDifficulty:'high'}),gift='myriad-weapon-sovereign';
+ // Isolated equipment-planner comparison using the actual crafted item and
+ // current law definition. The historical combat/attainment trajectory is
+ // covered separately; no manufactured progression is published here.
+ s.martialLaws={[law]:f.martialLaws[law]};s.martial={a:{law,awake:true,architecture:{}}};
+ s.inheritanceCatalog={...s.inheritanceCatalog,...f.inheritanceCatalog};s.supremeInheritances={...s.supremeInheritances,...f.supremeInheritances};
+ const t=s.targets.strike,plain=weaponDelivery(s,'a',t,null,5);assert.equal(plain.reason,undefined);
+ const d=s.actors.a.living.development;d.constitutions=[{id:gift,nativeLaw:'martial-v1',origin:'inherited',lineage:gift,expression:'dormant'}];
+ const enhanced=weaponDelivery(s,'a',t,null,5);assert.deepEqual(enhanced,{...plain,precision:plain.precision+6});
+ const before=structuredClone(s);weaponDelivery(s,'a',t,null,5);assert.deepEqual(s,before);
+ const distant={...t,combat:{...t.combat,reach:10}};assert.deepEqual(weaponDelivery(s,'a',distant,null,5),plain);
+ assert.equal(weaponDelivery(s,'a',{...t,combat:{...t.combat,weapon:false}},null,5),null);
+ s.actors.a.living.health.injuries=[{site:'hand',blocks:['grip']}];assert.deepEqual(weaponDelivery(s,'a',t,null,5),plain);
+ s.actors.a.living.health.injuries=[];d.constitutions[0].lineage='forged';assert.deepEqual(weaponDelivery(s,'a',t,null,5),plain);
+ d.constitutions[0].lineage=gift;s.goods.stocks.a[blade]=0;assert.equal(weaponDelivery(s,'a',t,null,5).reason,'equipment-capability');
+});

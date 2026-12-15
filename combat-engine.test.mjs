@@ -2196,3 +2196,29 @@ test('distinct inherited reconstruction benefits reduce owned costs or improve m
  assert.equal(inheritedRepairYield(rune,a,rl,rm,5),5);congenitalDelivery(rune,runicHeritage(),'origin-material-vessel');assert.equal(inheritedRepairYield(rune,a,rl,rm,5),10);
  for(const state of [arc,soul,space,rune]){const before=structuredClone(state);state.embodiedAscension=false;state.embodiedAscension=true;assert.deepEqual(state,before);}
 });
+
+test('current Arcane and Soul innate perception survives the conventional evasion ceiling without creating another defence',()=>{
+ const a='a';
+ for(const [owner,registry,heritage,id,channel] of [
+  ['arcane','arcaneLaws',arcaneHeritage(),'eyes-first-arcana','magical'],
+  ['souls','soulLaws',soulHeritage(true),'eternal-eyes','spiritual']
+ ]){
+  const s=deliveryFixture(owner,registry,heritage),m=s[owner][a],l=s[registry].l,system=owner==='souls'?'soul':owner;
+  s.embodiedAscension=true;
+  if(system==='arcane'){
+   Object.assign(l,{masteryGrowth:1.75,stability:100});Object.assign(m,{circle:20,stability:100,open:Array.from({length:30},(_,i)=>'formation-'+i)});
+  }else{
+   Object.assign(l,{perception:7200,groupedAptitude:true,traits:heritage.traits});Object.assign(m,{proofs:Array(18).fill('proof'),perception:7200,coherence:100,integrity:100,consciousness:100});
+  }
+  const family=system==='arcane'?'arcane-magical-control':'soul-spiritual-perception';
+  s.actors[a].living.development.potential=[{disciplines:[family],profile:'SS'}];
+  const evade=(tracking=0)=>nativeEvasion(s,a,channel,system,system,tracking);
+  assert.equal(evade(),30,system);congenitalDelivery(s,heritage,id);
+  const before=structuredClone(s),exceptional=evade();assert.ok(exceptional>30&&exceptional<=48,system);assert.deepEqual(s,before);
+  assert.equal(evade(exceptional-30),30,system);
+  assert.equal(nativeEvasion(s,a,channel==='magical'?'spiritual':'magical',system,system),0);
+  s.actors[a].living.health.injuries=[system==='arcane'?{site:'eye',blocks:['sight']}:{site:'soul-anchor',blocks:['perception']}];
+  assert.ok(evade()<=30,system);
+  s.actors[a].living.health.injuries=[];s.actors[a].living.development.constitutions[0].lineage='forged';assert.equal(evade(),30,system);
+ }
+});

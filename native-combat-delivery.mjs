@@ -241,7 +241,10 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
  // Apply matched tracking only to the defence it actually follows. A
  // hybrid may still evade with another intact native apparatus; the two
  // are alternatives, not additive defences or a shared accuracy pool.
- const add=(system,value,active=0)=>candidates.push(Math.max(0,Math.min(30,Math.floor(value*condition/100))+Math.floor(active*condition/100)-(system===incomingSystem?tracking:0)));
+ // Exceptional sight remains useful when ordinary learned evasion reaches
+ // its ceiling. Raise only that apparatus's ceiling by the actual intact
+ // inherited perception; the sight is already present in value, not added twice.
+ const add=(system,value,active=0,innateSight=0)=>candidates.push(Math.max(0,Math.min(30+Math.min(18,Math.floor(innateSight*condition/100)),Math.floor(value*condition/100))+Math.floor(active*condition/100)-(system===incomingSystem?tracking:0)));
  if(kind==='kinetic'){
   const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
   if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
@@ -263,7 +266,9 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    }))):0;
    // Seeing the opposing spell's weave aids evasion, not passive absorption.
    const stability=Math.min(100,Math.floor(100*m.stability/(l.stability??100)));
-   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)),Math.floor(architectureCondition(s,a,'arcane')*stability*(arcaneManifestationPresence(s,a,m,seconds)?.magicalEvasion??0)/10000));
+   const anatomy=architectureCondition(s,a,'arcane');
+   const exceptional=l.masteryGrowth?Math.floor(arcaneSight(s,a,l,m)*anatomy*stability/10000):0;
+   add('arcane',Math.floor(anatomy/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)),Math.floor(anatomy*stability*(arcaneManifestationPresence(s,a,m,seconds)?.magicalEvasion??0)/10000),exceptional);
   }
   // A spatial distortion and an ordinary spell share a damage channel,
   // but only actual dimensional delivery exposes a lattice to Spatial Eye.
@@ -285,7 +290,9 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    // comprehension while keeping the actual attained transformations,
    // specialty, spiritual condition and independent tracking intact.
    const learned=soulPerceptionContribution(l,m)/2;
-   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*soulCombatCondition(s,a)/20000)),Math.floor(architectureCondition(s,a,'soul')*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100));
+   const anatomy=architectureCondition(s,a,'soul'),spiritualCondition=soulCombatCondition(s,a);
+   const exceptional=l.perception>=7200?Math.floor(anatomy*soulSight(s,a,l,m)*control*spiritualCondition/2000000):0;
+   add('soul',Math.floor(anatomy/100*((proofCount(m)+learned+perception)*control*spiritualCondition/20000)),Math.floor(anatomy*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100),exceptional);
   }
  }
  // Reading an incoming biological or spiritual pattern is not automatic

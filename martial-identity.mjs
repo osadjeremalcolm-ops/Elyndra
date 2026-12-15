@@ -57,6 +57,17 @@ export function martialReconstructionCost(s,a,l,m,site,base){
  }
  return base;
 }
+// A Weapon Sovereign's coordination applies to a real wielded weapon,
+// not to an unarmed strike, projected spell or an item's stored power.
+// The equipment owner supplies actual ownership, channel and integrity.
+export function martialWeaponPrecision(s,a,integrity){
+ const m=s.martial?.[a],l=s.martialLaws?.[m?.law],id='myriad-weapon-sovereign';
+ if(!m?.awake||!l?.mc01?.refinementDepthPercent||!innateMartialGift(s,a,l,id))return 0;
+ const h=s.actors[a]?.living?.health;
+ if(!h?.hp||h.injuries?.some(i=>i.blocks?.some(k=>['grip','dexterity','manipulation'].includes(k))))return 0;
+ const precision=6+3*(m.architecture?.[id]??0);
+ return integrity?Math.floor(precision*integrity.remaining/integrity.maximum):precision;
+}
 export function validateIdentityLaw(l){
  if(l.aptitudes!==undefined&&(l.aptitudes!==true||!l.mc01))throw Error('invalid martial aptitude law');
  if(l.anatomyFunctions!==undefined&&(!l.mc01||!rec(l.anatomyFunctions)||Object.keys(l.anatomyFunctions).length>100))throw Error('invalid functional anatomy');
