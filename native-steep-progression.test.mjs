@@ -1220,7 +1220,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  // fixture. The closed historical pact and recognised domain are newly
  // authored; no live permission, current charge or blessing is seeded.
  const before=structuredClone(s),history={registered:{actors:[cv,spirit,god,custodian,artisan],covenantPacts:[former,pact],divineDomains:[domain],targets:[],runicSites:[rune],entities:[rune]}};
- const {historicalRunic,prepareRunicUse}=await import('./runic.mjs');
+ const {historicalRunic,prepareRunicUse,prepareRunic:prepareNetworkCharge,applyRunic:applyNetworkCharge}=await import('./runic.mjs');
  Object.assign(s.runic[artisan],historicalRunic(s,artisan,{order:9,learnedPatterns:[design],inscriptions:{[rune]:{charge:0}}},history,rf));
  Object.assign(s.covenant[spirit],historicalCovenant(s,spirit,{grade:1,spirit,cru:0,strain:0}));
  Object.assign(s.covenant[cv],historicalCovenant(s,cv,{grade:5,spirit,communionFact:sf,completedPact:former,cru:0,strain:0},history));
@@ -1232,6 +1232,19 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ // The congenital network conducts a real paid recharge faster, without
+ // borrowing the donor's reserves or improving the core's stored capacity.
+ {
+  const x=structuredClone(s),id='infinite-resonance-network',record=x.inheritanceCatalog[id],dev=x.actors[artisan].living.development;
+  dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});
+  const q={actorId:artisan,targetId:'faith-runic-charge'},target=x.targets[q.targetId];
+  const plain=prepareNetworkCharge(s,q,target),gifted=prepareNetworkCharge(x,q,target);
+  assert.equal(plain.reason,undefined);assert.equal(gifted.reason,undefined);assert.equal(gifted.action.cost,plain.action.cost);
+  assert.ok(gifted.action.seconds<plain.action.seconds);
+  const v=x.runicArtifacts[rune],beforeCharge=v.charge,integrity=v.integrity,mana=x.actors[artisan].mana,order=x.runic[artisan].order;
+  x.actors[artisan].mana-=gifted.action.cost;x.time+=gifted.action.seconds;applyNetworkCharge(x,q,gifted,true);
+  assert.equal(v.charge-beforeCharge,target.runic.amount);assert.equal(v.integrity,integrity);assert.equal(x.actors[artisan].mana,mana-gifted.action.cost);assert.equal(x.runic[artisan].order,order);validate(x);
+ }
  // An independently attained Grade V practitioner earns the first
  // congenital heart evolution through the real native action. Compare
  // funded recovery at the same grade and field before/after the evolution,

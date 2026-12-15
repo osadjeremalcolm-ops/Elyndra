@@ -255,3 +255,23 @@ test('all nine native preparation forecasts retain paid native gains and never p
   assert.deepEqual(p,before);
  }
 });
+
+import {recoveryCatalogue} from './combat-endurance.mjs';
+test('Origin Genesis Body converts a paid finite meal more efficiently without creating food or advancement',()=>{
+ let s=step(make('transmutation','elaris'),'attempt','genesis-perceive');
+ s=step(s,'buy','buy-genesis-nutrient-fruit');
+ const a='a',q={actorId:a},id='genesis-nourish',target=s.targets[id],x=structuredClone(s);
+ gift(x,a,'origin-genesis-body');
+ s.transmutation[a].metabolic=x.transmutation[a].metabolic=0;
+ const plain=prepareTransmutation(s,q,target),enhanced=prepareTransmutation(x,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(enhanced.reason,undefined);
+ assert.equal(enhanced.metabolicGain,plain.metabolicGain*3);
+ assert.deepEqual(enhanced.consume,plain.consume);assert.deepEqual(enhanced.action,plain.action);
+ const material=enhanced.consume,stock=x.goods.stocks[a][material.item],proofs=[...x.transmutation[a].proofs],charge=x.transmutation[a].gcu;
+ const option=recoveryCatalogue(x,a,(targetId)=>targetId===id?{action:enhanced.action,transmutation:enhanced}:{reason:'not-selected'}).find(o=>o.targetId===id);
+ assert.equal(option.possibleGain,enhanced.metabolicGain);assert.deepEqual(option.material,material);
+ const out=step(x,'cultivate-transmutation',id);
+ assert.equal(out.transmutation[a].metabolic,enhanced.metabolicGain);
+ assert.equal(out.goods.stocks[a][material.item]??0,stock-material.amount);
+ assert.deepEqual(out.transmutation[a].proofs,proofs);assert.equal(out.transmutation[a].gcu,charge);validate(out);
+});
