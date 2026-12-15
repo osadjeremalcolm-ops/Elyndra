@@ -35,6 +35,13 @@ export const identityCapacity=(s,a,l)=>expressed(s,a,l).reduce((n,[k,t])=>n+t.ca
 // congenital advantage; legacy non-embodied laws retain prior behaviour.
 const congenital=(s,a,l,id,g)=>s.embodiedAscension===true&&l.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'arcane-v1',id);
 export function arcanePracticeCost(s,a,l,m,k,cost){
+ if(k==='restore-circuit'){
+  // A congenital circuit can rejoin its own pathways more efficiently.
+  // The reconstruction planner still requires the attained circle, a real
+  // wound and adequate stability. This is not a free restoration.
+  const gifted=l.groupedAptitude&&congenital(s,a,l,'heavens-perfect-circuit','circuit');
+  return gifted?Math.max(1,Math.ceil(cost*Math.max(25,50-5*(m.architecture?.['heavens-perfect-circuit']??0))/100)):cost;
+ }
  if(!l.groupedAptitude||!['study-principle','practice-spell'].includes(k))return cost;
  const g=find(s,a,'circulation')?.profile??'F',aptitude=[0,3,5,8,12,16,20,25][grades.indexOf(g)]??0;
  const innate=congenital(s,a,l,'heavens-perfect-circuit','circuit')?50+5*(m.architecture?.['heavens-perfect-circuit']??0):0;
@@ -44,6 +51,11 @@ const development=(s,a,l,id,m)=> (trait(s,a,id)?.expression==='expressed'?1:0)+(
 export function supremeManaCapacity(s,a,l,m,base){
  if(m.circle<0||!congenital(s,a,l,'infinite-astral-mana-heart','heart'))return base;
  return base*(4+development(s,a,l,'infinite-astral-mana-heart',m)+Math.floor(m.circle/4));
+}
+// The congenital heart improves actual paid circulation as well as storage.
+// Use only the current steep law and the existing earned architecture.
+export function astralCirculationFactor(s,a,l,m){
+ return l.masteryGrowth&&m.circle>=0&&congenital(s,a,l,'infinite-astral-mana-heart','heart')?2+development(s,a,l,'infinite-astral-mana-heart',m):1;
 }
 export function supremeArcaneLimits(s,a,l,m){
  if(m.circle<0)return {control:0,throughput:0};
@@ -85,7 +97,7 @@ export function prepareIdentity(s,a,l,m,p,cap){if(evolutionKinds.includes(p.kind
  if(!gift(s,a,l,'core')&&!nativeCore||!p.stock||s.actors[a].mana>=cap&&!repair)return bad;
  const limit=nativeCore?Math.max(60,Math.floor(cap/2)):60;
  return {cost:0,gain:Math.min(limit-repair*2,p.stock-repair*2,cap-s.actors[a].mana)+repair*2};}
-export function applyIdentity(s,q,p,gain){const a=q.actorId,m=s.arcane[a],l=s.arcaneLaws[m.law];if(evolutionKinds.includes(p.kind)){applyEvolution(s,a,l,m,p,gain);return;}if(p.kind==='awaken-arcane-trait')trait(s,q.actorId,p.subject).expression='expressed';else {const repair=evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(gain/2)):0;m.stability+=repair;s.actors[a].mana+=gain-repair*2;s.targets[q.targetId].arcane.stock-=gain;}}
+export function applyIdentity(s,q,p,gain,studyGain=1){const a=q.actorId,m=s.arcane[a],l=s.arcaneLaws[m.law];if(evolutionKinds.includes(p.kind)){applyEvolution(s,a,l,m,p,gain,studyGain);return;}if(p.kind==='awaken-arcane-trait')trait(s,q.actorId,p.subject).expression='expressed';else {const recovered=arcaneRecoveryYield(s,a,l,m,'absorb-mana',gain);m.stability+=recovered.stability;s.actors[a].mana+=recovered.mana;s.targets[q.targetId].arcane.stock-=gain;}}
 export function identityUse(s,a,l,p,t,use){const n=p.components.filter(k=>l.principles[k].kind==='essence').length;const circuit=congenital(s,a,l,'heavens-perfect-circuit','circuit'),m=s.arcane[a];
  const ordinary=!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&!t.arcaneUse.origin;
  const discount=circuit&&ordinary?Math.floor(use.cost*(50+5*development(s,a,l,'heavens-perfect-circuit',m))/100):0;
@@ -124,7 +136,7 @@ function prepareEvolution(s,a,l,m,p,cap){if(lesserKinds.includes(p.kind))return 
  const id=k==='study-constellation'?'myriad-element-origin':'eyes-first-arcana',sp=spellFor(s,p,p.subject);const natural=m.circle>=0&&congenital(s,a,l,id,k==='study-constellation'?'elements':'eyes');
  return (evolved(s,a,l,id)||natural)&&sp?.manual&&s.actors[a].knowledge.includes(sp.manual)&&studyParts(s,l,m,p).length>=2?{cost:5,gain:0}:bad;
 }
-function applyEvolution(s,a,l,m,p,gain){if(lesserKinds.includes(p.kind)){applyLesser(s,a,l,m,p,gain);return;}const k=p.kind;if(k==='evolve-arcane-trait'){(m.architecture??={})[p.subject]=p.step;return;}if(k==='renew-manifestation'){const [v,duration]=manifestation(m,l,p.subject,p.source);extendArcaneLayer(s,a,p.subject,v,Math.min(s.time+duration,v.until+30));return;}if(k==='transmit-circuit'){m.middle.refined.push(p.subject);return;}for(const x of studyParts(s,l,m,p))m.study[x]=l.principles[x].study;}
+function applyEvolution(s,a,l,m,p,gain,studyGain){if(lesserKinds.includes(p.kind)){applyLesser(s,a,l,m,p,gain,studyGain);return;}const k=p.kind;if(k==='evolve-arcane-trait'){(m.architecture??={})[p.subject]=p.step;return;}if(k==='renew-manifestation'){const [v,duration]=manifestation(m,l,p.subject,p.source);extendArcaneLayer(s,a,p.subject,v,Math.min(s.time+duration,v.until+30));return;}if(k==='transmit-circuit'){m.middle.refined.push(p.subject);return;}for(const x of studyParts(s,l,m,p))m.study[x]=l.principles[x].study;}
 
 // Lesser laws use existing proof, mana, field and study state; no alternative resource.
 function validateLesserTarget(s,l,p){const k=p.kind,id=k==='reclaim-field'?lesserIds.sea:k==='recenter-origin'?lesserIds.origin:k==='flow-study'?lesserIds.flow:lesserIds.circuit;const sp=spellFor(s,p,p.subject);if(!l.identity.traits[id]?.architecture||own(p,'step')||(k==='flow-study'?(!sp||!sp.components.includes(p.source)||l.principles[p.source]?.kind!=='essence'):own(p,'source')||(k==='attune-essence'?l.principles[p.subject]?.kind!=='essence':own(p,'subject'))))throw Error('invalid lesser arcane target');}
@@ -133,8 +145,15 @@ function prepareLesser(s,a,l,m,p,cap){const k=p.kind,bad={reason:'arcane-capabil
  if(k==='flow-study'){const sp=spellFor(s,p,p.subject),v=l.principles[p.source];return evolved(s,a,l,lesserIds.flow)&&sp?.manual&&s.actors[a].knowledge.includes(sp.manual)&&v.minimum<=m.circle&&(m.study[p.source]??0)<v.study&&mana<cap?{cost:0,gain:Math.min(4,cap-mana)}:bad;}
  return evolved(s,a,l,lesserIds.circuit)&&m.attunedEssence!==p.subject&&Object.entries(m.spells).some(([id,v])=>v.proven&&s.arcaneSpells[id].components.includes(p.subject))?{cost:5,gain:0}:bad;
 }
-function applyLesser(s,a,l,m,p,gain){switch(p.kind){case 'reclaim-field':m.middle.field.until=s.time;s.actors[a].mana+=gain;break;case 'recenter-origin':m.stability+=gain;break;case 'flow-study':s.actors[a].mana+=gain;m.study[p.source]=(m.study[p.source]??0)+1;break;case 'attune-essence':m.attunedEssence=p.subject;break;}}
-export function circulationRecovery(s,a,l,m,gain){if(evolved(s,a,l,lesserIds.heart)&&m.stability<l.stability&&gain>=4){m.stability++;return gain-4;}return gain;}
+function applyLesser(s,a,l,m,p,gain,studyGain){switch(p.kind){case 'reclaim-field':m.middle.field.until=s.time;s.actors[a].mana+=gain;break;case 'recenter-origin':m.stability+=gain;break;case 'flow-study':s.actors[a].mana+=gain;m.study[p.source]=Math.min(l.principles[p.source].study,(m.study[p.source]??0)+studyGain);break;case 'attune-essence':m.attunedEssence=p.subject;break;}}
+// Split actual paid recovery once, for the native resolver and tactical
+// assessment alike. Energy used to restore a circuit is not spendable mana.
+export function arcaneRecoveryYield(s,a,l,m,kind,gain){
+ const stability=kind==='absorb-mana'&&evolved(s,a,l,'world-devouring-mana-core')?Math.min(8,l.stability-m.stability,Math.floor(gain/2)):
+  kind==='circulate'&&evolved(s,a,l,lesserIds.heart)&&m.stability<l.stability&&gain>=4?1:0;
+ return {mana:gain-stability*(kind==='absorb-mana'?2:4),stability};
+}
+export function circulationRecovery(s,a,l,m,gain){const recovered=arcaneRecoveryYield(s,a,l,m,'circulate',gain);m.stability+=recovered.stability;return recovered.mana;}
 export const originLaw=l=>!!l.identity?.traits[lesserIds.origin]?.architecture;
 export function originCast(s,a,l,p,t){return t.arcaneUse.origin===true&&evolved(s,a,l,lesserIds.origin)&&s.arcane[a].stability===0&&!p.sustained&&!t.arcaneUse.field&&!t.arcaneUse.manifestation&&p.components.filter(k=>l.principles[k].kind==='essence').length===1;}
 

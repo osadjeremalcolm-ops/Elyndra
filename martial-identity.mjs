@@ -42,6 +42,32 @@ export function supremeMartialFlow(s,a,l,m){
  const stage=m.architecture?.['thousandfold-heavenly-meridian']??0;
  return {batch:16,factor:3+stage};
 }
+// Each congenital structure can reconstruct its own damaged anatomy with
+// less personal Vital Force. The native planner owns attained rank, actual
+// injury, duration and failure; a parallel meridian is not a second dantian.
+export function martialReconstructionCost(s,a,l,m,site,base){
+ if(!l.mc01?.refinementDepthPercent)return base;
+ if(site==='meridian'&&innateMartialGift(s,a,l,'thousandfold-heavenly-meridian')){
+  const stage=m.architecture?.['thousandfold-heavenly-meridian']??0;
+  return Math.max(1,Math.ceil(base*Math.max(25,50-5*stage)/100));
+ }
+ if(site==='dantian'&&innateMartialGift(s,a,l,'nine-heavenly-dantian')){
+  const formed=m.gifts?.['nine-heavenly-dantian']?.formed??0;
+  return Math.max(1,Math.ceil(base*Math.max(25,75-5*formed)/100));
+ }
+ return base;
+}
+// A Weapon Sovereign's coordination applies to a real wielded weapon,
+// not to an unarmed strike, projected spell or an item's stored power.
+// The equipment owner supplies actual ownership, channel and integrity.
+export function martialWeaponPrecision(s,a,integrity){
+ const m=s.martial?.[a],l=s.martialLaws?.[m?.law],id='myriad-weapon-sovereign';
+ if(!m?.awake||!l?.mc01?.refinementDepthPercent||!innateMartialGift(s,a,l,id))return 0;
+ const h=s.actors[a]?.living?.health;
+ if(!h?.hp||h.injuries?.some(i=>i.blocks?.some(k=>['grip','dexterity','manipulation'].includes(k))))return 0;
+ const precision=6+3*(m.architecture?.[id]??0);
+ return integrity?Math.floor(precision*integrity.remaining/integrity.maximum):precision;
+}
 export function validateIdentityLaw(l){
  if(l.aptitudes!==undefined&&(l.aptitudes!==true||!l.mc01))throw Error('invalid martial aptitude law');
  if(l.anatomyFunctions!==undefined&&(!l.mc01||!rec(l.anatomyFunctions)||Object.keys(l.anatomyFunctions).length>100))throw Error('invalid functional anatomy');
@@ -60,7 +86,7 @@ export function enrollAptitudes(s,a,l,focus){if(!l.aptitudes){if(focus!==undefin
  validateAptitudes(s,a,l);
 }
 export function aptitudeGrade(s,a,p){const l=s.martialLaws[s.martial[a].law];if(!l.aptitudes)return undefined;const k=['condition','prove'].includes(p.kind)?'physical-architecture':['open-pathway','open-gate','open-linked-pathways','prove-network','form-chamber','form-dantian','form-vital-core','awaken-vital'].includes(p.kind)?'vital-architecture':['circulate','refine-pathway','condense-vital','raise-domain'].includes(p.kind)?'vital-regulation':['study-technique','prove-technique','transfer-weapon-memory','reinforce'].includes(p.kind)?'motor-coordination':'physiological-adaptation';return find(s,a,k).profile;}
-export function activeFunctions(l,m){return Object.entries(l.anatomyFunctions??{}).filter(([,f])=>f.pathways.every(k=>m.open.includes(k))&&f.refined.every(k=>m.depth?.refined[k]===l.depth.refinement[k])).map(([k])=>k);}
+export function activeFunctions(l,m){return Object.entries(l.anatomyFunctions??{}).filter(([,f])=>f.pathways.every(k=>m.open.includes(k))&&f.refined.every(k=>(m.depth?.refined[k]??0)>=l.depth.refinement[k])).map(([k])=>k);}
 export const circulationBonus=(l,m)=>activeFunctions(l,m).reduce((n,k)=>n+l.anatomyFunctions[k].circulation,0);
 export function validateIdentityActor(s,a,l,m,rank){if(l.aptitudes)validateAptitudes(s,a,l);if(m.gifts!==undefined&&!rec(m.gifts))throw Error('invalid constitution gift state');
  for(const [k,v] of Object.entries(m.gifts??{})){const g=l.traits[k]?.gift,natural=v?.natural===true&&k==='primordial-adaptive-war-body'&&g?.kind==='adaptive-body'&&innateMartialGift(s,a,l,k);if(!g||v?.natural===true&&!natural||!natural&&(!expressed(s,a,k)||rank<g.realm)||!(supremeKind(g)?validSupremeState(s,g,v):g.kind==='chambers'?only(v,['formed'])&&int(v.formed,1,g.count):g.kind==='renewal'?only(v,['readyAt'])&&int(v.readyAt,1,Number.MAX_SAFE_INTEGER)&&v.readyAt-s.time<=g.cooldown:only(v,['until','remaining'])&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=g.duration&&int(v.remaining,0,1)))throw Error('invalid constitution gift state');}

@@ -168,3 +168,110 @@ test('earned Self-Aligning Lattice reduces actual construction expenditure and e
  s=step(s,'cultivate-dimensional',option.targetId);
  assert.equal(s.dimensional[a].sru,reserve-p.sru);assert.deepEqual(s.dimensional[a].open,[...oldOpen,...option.positions]);assert.deepEqual(s.dimensional[a].proofs,proofs);validate(s);
 });
+
+test('Origin Genesis Body generates more actual charge from the same paid metabolic conversion',ctx=>{
+ let s=make('transmutation','elaris');s=step(s,'attempt','genesis-perceive');s=step(s,'buy','buy-genesis-nutrient-fruit');s=step(s,'cultivate-transmutation','genesis-nourish');
+ const exceptional=structuredClone(s);gift(exceptional,'a','origin-genesis-body');
+ const q={actorId:'a'},target=s.targets['genesis-charge'],plain=prepareTransmutation(s,q,target),advanced=prepareTransmutation(exceptional,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(advanced.reason,undefined);
+ assert.ok(advanced.chargeGain>=plain.chargeGain*3);
+ assert.equal(advanced.metabolic,plain.metabolic);assert.equal(advanced.strain,plain.strain);assert.deepEqual(advanced.action,plain.action);
+ for(const [label,state,plan] of [['ordinary',s,plain],['inherited',exceptional,advanced]]){
+  const before=state.transmutation.a,req={requestId:'paid-origin-charge-'+label,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:'a',intent:'cultivate-transmutation',targetId:'genesis-charge'};
+  const out=resolve(state,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  const after=out.state.transmutation.a;
+  assert.equal(after.gcu-before.gcu,plan.chargeGain);assert.equal(before.metabolic-after.metabolic,plan.metabolic);assert.equal(after.strain-before.strain,plan.strain);
+  assert.equal(state.actors.a.mana-out.state.actors.a.mana,plan.action.cost);
+  assert.equal(out.state.time-state.time,plan.action.seconds);
+  assert.deepEqual(after.proofs,before.proofs);assert.deepEqual(after.open,before.open);
+  assert.deepEqual(out.state.goods.stocks,state.goods.stocks);assert.deepEqual(resolve(out.state,req,'player').result,out.result);validate(out.state);
+ }
+ ctx.diagnostic(JSON.stringify({discipline:'Genesis',gift:'origin-genesis-body',ordinaryCharge:plain.chargeGain,inheritedCharge:advanced.chargeGain,metabolic:plain.metabolic,mana:plain.action.cost,seconds:plain.action.seconds}));
+});
+
+test('Origin Resonance Vessel replenishes actual spatial resonance faster without opening a lattice',()=>{
+ const s=step(make('dimensional','asteria'),'cultivate-dimensional','spatial-awaken'),a='a',q={actorId:a},m=s.dimensional[a];
+ const x=structuredClone(s);gift(x,a,'origin-resonance-vessel');
+ s.dimensional[a].sru=x.dimensional[a].sru=0;
+ const entry=Object.entries(s.targets).find(([,t])=>t.location===s.actors[a].location&&t.dimensional?.kind==='recover'&&t.dimensional.law===m.law);
+ assert.ok(entry);const [id,t]=entry;
+ const plain=prepareDimensional(s,q,t),gifted=prepareDimensional(x,q,t);
+ assert.equal(plain.reason,undefined);assert.equal(gifted.reason,undefined);
+ assert.ok(gifted.gain>=plain.gain*2);assert.deepEqual(gifted.action,plain.action);
+ const before=structuredClone(x.dimensional[a]),after=step(x,'cultivate-dimensional',id);
+ assert.equal(after.dimensional[a].sru,gifted.gain);assert.deepEqual(after.dimensional[a].proofs,before.proofs);
+ assert.deepEqual(after.dimensional[a].open,before.open);assert.equal(after.time-x.time,gifted.action.seconds);
+ validate(after);
+});
+
+test('Eternal Harmonic Heart replenishes its own resonance and does not grant another spirit permission',()=>{
+ const s=step(make('covenant','elaris'),'cultivate-covenant','root-perceive'),a='a',q={actorId:a},x=structuredClone(s);
+ gift(x,a,'eternal-harmonic-heart');
+ for(const z of [s,x])z.covenant[a].cru=0;
+ const target=s.targets['root-resonate'],plain=prepareCovenant(s,q,target),gifted=prepareCovenant(x,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(gifted.reason,undefined);
+ assert.ok(gifted.gain>plain.gain);assert.deepEqual(gifted.action,plain.action);
+ const after=step(x,'cultivate-covenant','root-resonate');
+ assert.equal(after.covenant[a].cru,gifted.gain);
+ assert.deepEqual(after.covenant[a].proofs,x.covenant[a].proofs);
+ assert.deepEqual(after.covenantPacts,x.covenantPacts);validate(after);
+});
+
+test('Astral Heart improves actual paid circulation without free refill or advancement',()=>{
+ let s=make('arcane','asteria'),a='a',q={actorId:a};s.actors.a.attribute=100;
+ const ignite={location:s.actors.a.location,progress:0,arcane:{law:s.arcane.a.law,kind:'ignite',seconds:30,dc:1}};
+ s.targets['heart-ignite']=ignite;s=step(s,'cultivate-arcane','heart-ignite');
+ const x=structuredClone(s);gift(x,a,'infinite-astral-mana-heart');
+ s.actors.a.mana=x.actors.a.mana=0;
+ const target={location:s.actors.a.location,progress:0,arcane:{law:s.arcane.a.law,kind:'circulate',effort:1,seconds:60,dc:1}};
+ s.targets['heart-circulation']=target;x.targets['heart-circulation']=target;
+ const plain=prepareArcane(s,q,target),advanced=prepareArcane(x,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(advanced.reason,undefined);
+ assert.ok(advanced.gain>=2*plain.gain);assert.deepEqual(advanced.action,plain.action);
+ const before=structuredClone(x.arcane[a]),out=step(x,'cultivate-arcane','heart-circulation');
+ assert.equal(out.actors[a].mana,advanced.gain);assert.deepEqual(out.arcane[a],before);assert.equal(out.time-x.time,advanced.action.seconds);validate(out);
+});
+import {prepareSoul} from './soul.mjs';
+import {inheritedSoulRecovery} from './soul-identity.mjs';
+test('Sovereign Resonance Heart replenishes actual Soul Units without manufacturing essence or transformation',()=>{
+ const s=step(make('soul','elaris'),'cultivate-soul','elaris-soul-awaken'),a='a',x=structuredClone(s);
+ gift(x,a,'sovereign-resonance-heart');s.souls.a.su=x.souls.a.su=0;
+ const t={...s.targets['elaris-soul-meditate'],soul:{...s.targets['elaris-soul-meditate'].soul,effort:1}};
+ s.targets['elaris-soul-meditate']=t;x.targets['elaris-soul-meditate']=t;
+ const plain=prepareSoul(s,{actorId:a},t),enhanced=prepareSoul(x,{actorId:a},t);
+ assert.equal(plain.reason,undefined);assert.equal(enhanced.reason,undefined);assert.equal(inheritedSoulRecovery(x,a,x.soulLaws[x.souls.a.law],x.souls.a),2);
+ assert.equal(enhanced.gain,Math.min(view(x,a,'player').soul.capacity,2*plain.gain));assert.ok(enhanced.gain>plain.gain);assert.deepEqual(enhanced.action,plain.action);
+ const out=step(x,'cultivate-soul','elaris-soul-meditate');
+ assert.equal(out.souls.a.su,enhanced.gain);assert.equal(out.souls.a.essence,x.souls.a.essence);assert.deepEqual(out.souls.a.proofs,x.souls.a.proofs);validate(out);
+});
+import {nativePreparationYield} from './native-development.mjs';
+test('all nine native preparation forecasts retain paid native gains and never predict proof',()=>{
+ for(const [system,kind,field] of [['martial','condition','gain'],['soul','study-refinement','gain'],['arcane','practice-spell','gain'],['runic','practice-pattern','gain'],['dimensional','study','gain'],['transmutation','study','studyGain'],['covenant','study','studyGain'],['mysticism','study-liturgy','gain'],['godhood','refine-firmament','gain']]){
+  const p={[field]:30,sustainedRemaining:100,action:{cost:2,seconds:120,dc:8},trainingEnvironment:{kind:'instruction',factor:3}};
+  const before=structuredClone(p);
+  assert.deepEqual(nativePreparationYield(system,kind,p),{gain:30,remaining:100,environment:{kind:'instruction',factor:3}});
+  assert.deepEqual(nativePreparationYield(system,kind,{...p,sustainedRemaining:undefined}),{gain:30,environment:{kind:'instruction',factor:3}});
+  assert.equal(nativePreparationYield(system,'advance',p),null);assert.equal(nativePreparationYield(system,kind,{reason:'resource'}),null);
+  assert.deepEqual(p,before);
+ }
+});
+
+import {recoveryCatalogue} from './combat-endurance.mjs';
+test('Origin Genesis Body converts a paid finite meal more efficiently without creating food or advancement',()=>{
+ let s=step(make('transmutation','elaris'),'attempt','genesis-perceive');
+ s=step(s,'buy','buy-genesis-nutrient-fruit');
+ const a='a',q={actorId:a},id='genesis-nourish',target=s.targets[id],x=structuredClone(s);
+ gift(x,a,'origin-genesis-body');
+ s.transmutation[a].metabolic=x.transmutation[a].metabolic=0;
+ const plain=prepareTransmutation(s,q,target),enhanced=prepareTransmutation(x,q,target);
+ assert.equal(plain.reason,undefined);assert.equal(enhanced.reason,undefined);
+ assert.equal(enhanced.metabolicGain,plain.metabolicGain*3);
+ assert.deepEqual(enhanced.consume,plain.consume);assert.deepEqual(enhanced.action,plain.action);
+ const material=enhanced.consume,stock=x.goods.stocks[a][material.item],proofs=[...x.transmutation[a].proofs],charge=x.transmutation[a].gcu;
+ const option=recoveryCatalogue(x,a,(targetId)=>targetId===id?{action:enhanced.action,transmutation:enhanced}:{reason:'not-selected'}).find(o=>o.targetId===id);
+ assert.equal(option.possibleGain,enhanced.metabolicGain);assert.deepEqual(option.material,material);
+ const out=step(x,'cultivate-transmutation',id);
+ assert.equal(out.transmutation[a].metabolic,enhanced.metabolicGain);
+ assert.equal(out.goods.stocks[a][material.item]??0,stock-material.amount);
+ assert.deepEqual(out.transmutation[a].proofs,proofs);assert.equal(out.transmutation[a].gcu,charge);validate(out);
+});

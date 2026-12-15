@@ -53,8 +53,16 @@ export function covenantIdentityEffects(s,a,l,m,k,p){if(!l.identity)return {modi
  const f=family(k,p),b=grades.indexOf(profile(s,a,'covenant')),apt=grades.indexOf(profile(s,a,key(f))),mods=[0,0,1,2,3,5,8,12],n=strength(s,a,l,m,f),g=covenantGift(s,a,f),eye=covenantGift(s,a,'perception'),heart=covenantGift(s,a,'resilience'),element=covenantGift(s,a,'environment'),throne=covenantGift(s,a,'network'),world=covenantGift(s,a,'sovereignty');
  // Never discount transfers, membership or separately prepaid permissions. Gift discounts pay only the actor's own technique costs.
  const r=m.proofs.length,naturalHeart=r&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience'),naturalElement=r&&innateCovenant(s,a,l,'primordial-elemental-covenant-bloodline','environment'),naturalThrone=r&&innateCovenant(s,a,l,'throne-of-ten-thousand-spirits','network'),naturalWorld=r&&innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty');
+ // Only the congenital heart's actual earned evolutions deepen its
+ // internal recovery and regulation. External permissions and reserves
+ // remain entirely under their own native owners.
+ const heartStage=naturalHeart&&l.studyRequirements?.communication>=28800?(m.evolutions?.['eternal-harmonic-heart']?.length??0):0;
  const technique=k==='channel-harmony',scope=['assert-spirit-domain','manifest-world-covenant','manifest-realm-covenant','unmake-resonance'].includes(k);
- return {modifier:mods[apt]-mods[b]+Math.min(6,Math.ceil(n/2))+2*g,studyProfile:k==='study'?grades[apt]:undefined,learning:k==='study'?Math.min(3,Math.floor(n/3))+2*eye:0,cru:technique?(p.mode==='network'?Math.max(throne,naturalThrone?6:0):['projection','embodiment'].includes(p.mode)?Math.max(element,naturalElement?6:0):0):scope?Math.max(world,naturalWorld?8:0):0,strain:technique||scope?Math.max(0,heart-1,naturalHeart?3:0):0,gain:Math.max(heart,naturalHeart?8:0)+Math.max(0,element-1,naturalElement?4:0),relief:Math.max(heart,naturalHeart?6:0)};}
+ const stage=id=>l.studyRequirements?.communication>=28800?(m.evolutions?.[id]?.length??0):0;
+ const networkDiscount=naturalThrone?6+2*stage('throne-of-ten-thousand-spirits'):0;
+ const elementDiscount=naturalElement?6+2*stage('primordial-elemental-covenant-bloodline'):0;
+ const worldDiscount=naturalWorld?8+2*stage('worldbound-covenant-soul'):0;
+ return {modifier:mods[apt]-mods[b]+Math.min(6,Math.ceil(n/2))+2*g,studyProfile:k==='study'?grades[apt]:undefined,learning:k==='study'?Math.min(3,Math.floor(n/3))+2*eye:0,cru:k==='restore-nexus'&&naturalHeart?4+2*heartStage:technique?(p.mode==='network'?Math.max(throne,networkDiscount):['projection','embodiment'].includes(p.mode)?Math.max(element,elementDiscount):0):scope?Math.max(world,worldDiscount):0,strain:technique||scope||k==='restore-nexus'?Math.max(0,heart-1,naturalHeart?3+heartStage:0):0,gain:Math.max(heart,naturalHeart?8+4*heartStage:0)+Math.max(0,element-1,naturalElement?4:0),relief:Math.max(heart,naturalHeart?6+3*heartStage:0)};}
 export function covenantAuthorityResistance(s,a){const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];return l?.identity?Math.min(6,Math.ceil(strength(s,a,l,m,'sovereignty')/2))+Math.max(2*covenantGift(s,a,'sovereignty'),innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty')?8+Math.floor(m.proofs.length/3):0):0;}
 export const identityKinds=['awaken-covenant-trait','evolve-covenant-trait','align-nexus-pair'];
 export function validateIdentityTarget(l,p){const base=['law','kind','seconds','dc','subject'];let ok=l.identity&&p.seconds>=2;

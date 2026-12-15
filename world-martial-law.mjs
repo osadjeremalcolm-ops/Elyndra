@@ -31,8 +31,8 @@ const supremeDefs=[
 // Candidate high-workload MC-01 foundation, selected before genesis.
 // Persist actual native requirements in the ordinary law and techniques,
 // not in an actor timer, rank conversion, or parallel progression record.
-const highTissueBenchmarks=Object.freeze({flesh:14400,tendon:20160,bone:28224,marrow:39514,organ:55319});
-const highMeridianBenchmarks=Object.freeze({primary:240,extraordinary:360,organ:540,skeletal:810,muscular:1215,peripheral:1823,integration:2734});
+const highTissueBenchmarks=Object.freeze({flesh:28800,tendon:57600,bone:115200,marrow:230400,organ:460800});
+const highMeridianBenchmarks=Object.freeze({primary:2400,extraordinary:6480,organ:17496,skeletal:47239,muscular:127546,peripheral:344374,integration:929809});
 export function martialProductionFoundation({progressionDifficulty='standard'}={}){
  if(!['standard','high'].includes(progressionDifficulty))throw Error('invalid progression difficulty');
  const high=progressionDifficulty==='high';
@@ -62,13 +62,13 @@ export function martialProductionFoundation({progressionDifficulty='standard'}={
   'unified-flow':{pathways:[m('integration',1),m('integration',2),slot('gate','integration',1)],refined:[m('integration',1)],circulation:15}
  },depth:{refinement,dantian:{requires:chambers.lower.requires,cost:30,reserve:130}},mc01:{network:[{meridians:12,gates:48,refined:4,cost:12},{meridians:48,gates:120,refined:20,cost:24},{meridians:108,gates:192,refined:48,cost:40}],chambers,condensation:{cost:45,reserve:160},core:{cost:65,reserve:220},embodiment,apex}};
  if(high)law.groupedAptitude=true;
- if(high)law.mc01.refinementMinima=[72,96,120,132,144,156,168,180,192,200,208,212,216];
+ if(high){law.mc01.foundationRefinementMinima=[56,64];law.mc01.refinementMinima=[72,96,120,132,144,156,168,180,192,200,208,212,216];law.mc01.refinementDepthPercent=[100,100,100,139,175,182,182,184,199,224,257,299,351,389,432,491,606,749];}
  law=deepenMartialLaw(law,{root:first,phoenix:'eternal-phoenix-marrow',nine:'nine-heavenly-dantian',thousandfold:'thousandfold-heavenly-meridian'});
  law=deepenSupremeLaw(law,{root:first,bindings:{'endless-furnace':'primordial-heavenly-war-body','world-bearing-frame':'world-bearing-titan-body','origin-perception':'eyes-of-martial-origin','void-assimilation':'void-emperor-physique','weapon-memory':'myriad-weapon-sovereign','persistent-adaptation':'primordial-adaptive-war-body','unbroken-law':'heavens-unbroken-body'}});
  law=withMartialRefinement(law);
  const martialTechniques={};
  for(const [i,[stage,cfg]] of Object.entries({...embodiment,...apex}).filter(([,v])=>v.technique).entries()){
-  martialTechniques[cfg.technique]={law:martialWorldLaw,name:stage[0].toUpperCase()+stage.slice(1)+' Art',pathways:[first,m('muscular',1),m('organ',1)],sea:true,benchmark:high?Math.round(720*1.65**i):24+8*i,vitalCost:8+4*i,modifier:4+2*i,applications:[stage,...(stage==='external'?['projection']:[])]};
+  martialTechniques[cfg.technique]={law:martialWorldLaw,name:stage[0].toUpperCase()+stage.slice(1)+' Art',pathways:[first,m('muscular',1),m('organ',1)],sea:true,benchmark:high?Math.round(7200*2.5**i):24+8*i,vitalCost:8+4*i,modifier:4+2*i,applications:[stage,...(stage==='external'?['projection']:[])]};
  }
  return {martialLaws:{[martialWorldLaw]:law},martialTechniques,inheritanceCatalog,supremeInheritances};
 }
@@ -82,7 +82,7 @@ export function martialTrainingBatches(law,techniques,h){
  add('reinforce','reinforce',{vitalCost:4});
  for(const k of [...meridians,...gates]){
   const isGate=k.startsWith('gate-');add('open-'+k,isGate?'open-gate':'open-pathway',{subject:k,vitalCost:isGate?1:2});
-  if(!isGate)add('refine-'+k,'refine-pathway',{subject:k,effort:12,vitalCost:3});
+  if(!isGate)add('refine-'+k,'refine-pathway',{subject:k,effort:12,vitalCost:3,...(law.mc01.refinementDepthPercent?{seconds:120}:{})});
  }
  // Small linked routes allow talented actors to use their native throughput
  // advantage without excluding F-grade actors from any conventional position.
@@ -95,7 +95,7 @@ export function martialTrainingBatches(law,techniques,h){
  for(const [stage,cfg] of Object.entries(law.mc01.apex))add('advance-'+stage,'advance-apex',{subject:stage,vitalCost:cfg.cost,dc:8},stage==='worldborne'||stage==='primordial'?realm:location);
  add('raise-domain','raise-domain',{vitalCost:law.mc01.apex.domain.activationCost});
  for(const [id,t] of Object.entries(techniques)){
-  add('study-'+id,'study-technique',{subject:id,effort:12,vitalCost:t.vitalCost});
+  add('study-'+id,'study-technique',{subject:id,effort:12,vitalCost:t.vitalCost,...(law.mc01.refinementDepthPercent?{seconds:120}:{})});
   add('prove-'+id,'prove-technique',{subject:id,vitalCost:t.vitalCost,dc:8});
  }
  for(const [id,t] of Object.entries(law.traits)){

@@ -1,15 +1,15 @@
 // Native offensive output is a pre-action calculation, not a second attack or resource owner.
 import {aptitudeGrade as martialGrade} from './martial-identity.mjs';
 import {aptitudeGrade as soulGrade,soulSpecialty} from './soul-identity.mjs';
-import {refinedNative,scaleNativeBonus,comprehensionContribution} from './native-combat-delivery.mjs';
+import {refinedNative,scaleNativeBonus,scaleConcentratedRelease,currentDeliveryLaw,comprehensionContribution} from './native-combat-delivery.mjs';
 import {embodiedCapability,embodiedDevelopment} from './native-durability.mjs';
-import {martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
+import {martialAscensionMultiplier,martialBodyScale,meridians} from './martial-mc01.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
-import {soulAscension} from './soul-refinement.mjs';
-import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {soulAscension,soulBodyScale,soulCombatCondition} from './soul-refinement.mjs';
+import {dimensionalAscension,dimensionalBodyScale} from './dimensional-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
 import {runicArtifactAscension} from './runic-refinement.mjs';
-import {covenantAscension} from './covenant-refinement.mjs';
+import {covenantAscension,covenantBodyScale} from './covenant-refinement.mjs';
 import {mysticismAscension} from './mysticism-refinement.mjs';
 import {godhoodAscension} from './godhood-refinement.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -59,9 +59,18 @@ export function nativeOffense(s,a,t,plans={}){
   const m=s.martial?.[a],p=plans.technique,l=s.martialLaws?.[m?.law],u=t.martialUse;
   if(!m?.awake||!l||!positive(p?.cost)||(u?p.technique!==u.technique||!m.depth?.techniques[u.technique]?.proven:p.intent!==t.martialIntentUse.domain||!m.high?.intent))return bad;
   const nominal=u?s.martialTechniques[u.technique].vitalCost:s.martialHigh[m.law].intent.cost;
-  const refined=Object.entries(m.depth?.refined??{}).filter(([k,v])=>v===l.depth?.refinement[k]).length;
+  const refined=Object.entries(m.depth?.refined??{}).filter(([k,v])=>v>=l.depth?.refinement[k]).length;
   // Open conduits, completed tempering and actual formed reservoirs improve delivery.
-  const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0));
+  // On steep MC-01 laws deepening a meridian must not erase its original
+  // contribution. Additional earned conventional depth improves conduction
+  // modestly even once the original anatomical count bonus is saturated.
+  // Normalize each pathway against its own foundation, not the absolute
+  // preparation workload; inherited extra pathways do not duplicate it.
+  const depthBonus=l.mc01?.refinementDepthPercent?Math.min(100,Math.floor(meridians.reduce((sum,k)=>{
+   const base=l.depth.refinement[k],earned=m.depth?.refined[k]??0;
+   return sum+Math.max(0,Math.floor((earned-base)*100/base));
+  },0)/(10*meridians.length))):0;
+  const structure=100+Math.min(400,m.open.length*2+refined*5+(m.depth?.sea?25:0)+(m.mc01?.chambers.length??0)*10+(m.mc01?.core?40:0))+depthBonus;
   const grade=martialGrade(s,a,{kind:'study-technique'})??baseGrade(s,a,'martial');
   const energy=n(nominal)*investment>n(p.cost)?n(nominal)*investment:n(p.cost);
   bonus=energy*n(structure)*n(motor[grade]??100)/10000n+2n*n(Math.max(0,p.modifier));
@@ -99,8 +108,22 @@ export function nativeOffense(s,a,t,plans={}){
   const grade=soulGrade(s,a,l,{kind:'study-resonance'})??baseGrade(s,a,'soul');
   const specialty=soulSpecialty(s,a,l,{kind:'study-resonance'});
   const structure=100n+(l.groupedAptitude?comprehensionContribution(m.resonance,l.resonance,30)+comprehensionContribution(m.refinement,l.refinement,32):5n*n(m.resonance)+4n*n(m.refinement))+n(nodes)+n(anchors)/2n+5n*n(Math.max(0,p.modifier))+2n*n(specialty);
-  const condition=n(Math.min(100,m.coherence,m.integrity,m.consciousness));
+  const condition=n(soulCombatCondition(s,a));
   bonus=n(p.su)*structure*n(resonance[grade]??100)*condition/1000000n;
+  // A paid direct Soul release can concentrate the attained identity's
+  // actual integrated scale. The old capped study contribution and small
+  // circulation bonus left an early projection unable to threaten a
+  // comparably embodied opponent. Later forms already purchase much more
+  // native output, so their additional concentration is more moderate.
+  // Never borrow a hybrid's Martial force or multiply a chorus/remote
+  // application's separately owned delivery. The existing expenditure,
+  // coherence and architecture condition still govern the release.
+  if(s.embodiedAscension===true&&l.refinementRequirements&&l.perception>=7200&&
+     ['strike','area'].includes(t.combat.kind)&&!t.soulAccess.trait&&!t.soulAccess.chorus){
+   const scale=soulBodyScale(s,l,m),flow=soulAscension(s,l,m);
+   const divisor={projection:2,incarnation:3,split:4,domain:6,world:8,primordial:10}[t.soulAccess.form];
+   if(scale!==null&&divisor)release=n(p.su)*n(Math.max(0,scale-flow))*condition/(100n*n(divisor));
+  }
  }else if(system==='runic'){
   const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u.site],artifact=s.runicArtifacts?.[u.site],pattern=s.runicPatterns?.[site?.pattern],l=s.runicLaws?.[pattern?.law];
   if(!p||p.site!==u.site||!artifact?.proven||!l||!site||(!site.portable&&site.location!==t.location))return bad;
@@ -140,6 +163,17 @@ export function nativeOffense(s,a,t,plans={}){
   const geometry=100n+(l.studyRequirements?comprehensionContribution(m.study[fold?'folding':'fabric'],l.studyRequirements[fold?'folding':'fabric'],8*l.study):8n*n(m.study[fold?'folding':'fabric']??0))+2n*n(count('pathway'))+n(count('junction'))/2n+n(count('boundary'))/2n+(fold?20n:0n);
   const integrity=50n+50n*n(m.integrity)/n(l.integrity),stability=100n-50n*n(m.strain)/n(l.strain);
   bonus=energy*geometry*integrity*stability/1000000n+2n*n(Math.max(0,p.modifier));
+  // A completed local fold focuses the paid resonance through the attained
+  // lattice. The flow-only contribution fell behind the same native
+  // body's resistance even at Attainment V. Weave disperses the effect;
+  // fold concentrates it, but both keep their actual load, wear and cost.
+  // No borrowed hybrid physique, authority field, remote displacement,
+  // geography effect or unearned fold is included in this release.
+  if(s.embodiedAscension===true&&l.studyRequirements?.orientation>=43200&&
+     !u.authority&&['strike','area'].includes(t.combat.kind)&&m.proofs.includes(u.application)){
+   const scale=dimensionalBodyScale(s,l,m),flow=dimensionalAscension(s,l,m);
+   if(scale!==null)release=n(p.sru)*n(Math.max(0,scale-flow))*integrity*stability/(10000n*(fold?1n:3n));
+  }
  }else if(system==='transmutation'){
   const p=plans.transmutation,m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],h=s.actors[a].living.health;
   // This is self-directed physical amplification. It never rewrites the victim's
@@ -167,6 +201,19 @@ export function nativeOffense(s,a,t,plans={}){
   const peerStrength=peers.reduce((v,k)=>v+n(Math.min(30,s.covenant[k].open.length)),0n);
   const regulation=100n-50n*n(m.strain)/n(l.maxStrain);
   bonus=energy*(harmony+peerStrength)*regulation/10000n+2n*n(Math.max(0,p.modifier));
+  // A fulfilled, finite harmony routes paid personal CRU through the
+  // attained nexus rather than merely the early reserve-flow curve.
+  // The measured Grade V one-shot (553) previously failed to penetrate
+  // even the 760 spiritual resistance of the local Rank IV firmament.
+  // Concentrate only real personal resonance, not a partner's body,
+  // reserve, hypothetical permission or new area-wide authority.
+  if(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&
+     ['strike','area'].includes(t.combat.kind)&&!p.proof&&m.proofs.includes('harmony')&&
+     (u.mode==='network'?p.networkUse:p.channel||p.consumePermission)){
+   const scale=covenantBodyScale(s,l,m),flow=covenantAscension(s,l,m);
+   const divisor={cooperative:2,projection:2,embodiment:3,network:4}[u.mode]??1;
+   if(scale!==null)release=n(p.cru)*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
+  }
  }else if(system==='mysticism'){
   const p=plans.mysticism,u=t.mysticismUse,kind='use-'+(u.mode??'blessing');
   if(!p||p.kind!==kind)return bad;
@@ -216,7 +263,7 @@ export function nativeOffense(s,a,t,plans={}){
  if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a]));
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
- bonus+=release*BigInt(refined?.condition??100)/100n;
+ if(release)bonus+=scaleConcentratedRelease(release,refined,currentDeliveryLaw(s,a,t,system,plans));
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;

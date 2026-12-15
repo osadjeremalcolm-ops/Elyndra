@@ -1,3 +1,4 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {innateGenesis,genesisCapacity,metabolicCapacity,genesisGain,genesisAscension,tissueYield,validateGenesisRefinement,validateGenesisBatch,prepareGenesisBatch,genesisRefinementView} from './transmutation-refinement.mjs';
 import {consentKinds,infrastructureKinds,validateGenesisInfrastructure,validateGenesisInfrastructureTarget,prepareGenesisConsent,applyGenesisConsent,prepareGenesisInfrastructure,consumeGenesisConsent,applyGenesisInfrastructure,spendSanctuaryWards,genesisInfrastructureView} from './transmutation-infrastructure.mjs';
@@ -20,14 +21,28 @@ const principles=['vital','cellular','tissue','organ','modification','integratio
 // Persist native per-principle workloads in new laws only. Legacy scalar
 // requirements remain valid; neither time nor enrollment grants attainment.
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
+// The persisted steep-law floor identifies new snapshots; earlier laws
+// keep their integer-step throughput. Round only the final study gain.
+export function genesisStudyThroughput(s,l,m){
+ if(!l.studyRequirements)return 1;
+ const flow=genesisAscension(s,l,m);
+ // An already functioning living matrix permits more simultaneous
+ // biological comprehension. This is earned preparation efficiency,
+ // not more charge, healing, output or an unearned organ proof.
+ return l.studyRequirements[principles[0]]>=57600?Math.max(1,flow**0.7):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
+export function genesisPreparationLearning(l,aptitude,extra=0,stage=1){
+ const acquired=l.studyRequirements?.vital>=57600?Math.max(0,stage-1)/8:0;
+ return Math.max(1,aptitude+extra)*(l.studyRequirements?Math.max(1,Math.floor(Math.sqrt(aptitude))):1)+acquired;
+}
 export function withGenesisProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(28800*1.48**i)])),foundationMatrix:[4,8,12,8]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(57600*1.8**i)])),foundationMatrix:[4,8,12,8]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxStage-1),v=l.studyRequirements;
- return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,100000000)&&(i===0||v[k]>v[ks[i-1]]));
+ return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,1000000000)&&(i===0||v[k]>v[ks[i-1]]));
 }
 const grade=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('transmutation'))?.profile;
 const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[4,2,100],B:[6,3,60],A:[9,5,30],S:[14,8,9],SS:[20,12,1]};
@@ -195,7 +210,20 @@ export function registerTransmutation(s,inputs){
  dest[a]={law:p.law,proofs:[],open:[],study:{},gcu:0,metabolic:0,strain:0,assessed:false};}
  if(own(inputs,'genesisSites')){const d=s.genesisSites??={};for(const [k,x] of Object.entries(inputs.genesisSites)){if(!id(k)||own(d,k)||own(x,'growth')||own(x,'nursery'))throw Error('invalid Genesis site registration');d[k]=structuredClone(x);}}
 }
+// A first biological proof must regulate the existing living matrix.
+export function genesisBreakthroughDifficulty(l,m,dc){
+ if(!(l.studyRequirements?.vital>=57600)||!dc)return dc;
+ const r=rank(m),floor=r<3?9:r<6?12:r<10?15:r<13?18:21;
+ return Math.max(dc,floor)+Math.min(4,Math.floor(4*m.strain/l.strain));
+}
 export function prepareTransmutation(s,q,t){
+ const plan=prepareTransmutationBase(s,q,t),m=s.transmutation?.[q.actorId],l=s.transmutationLaws?.[m?.law];
+ if(plan&&!plan.reason&&m&&plan.proof&&plan.proof===proofs[rank(m)]&&plan.action.dc>0){
+  plan.action={...plan.action,dc:genesisBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareTransmutationBase(s,q,t){
  const a=q.actorId,actor=s.actors[a],m=s.transmutation?.[a],p=t.transmutation??t.transmutationUse,l=m&&s.transmutationLaws[m.law],bad={reason:'genesis-capability'};
  if(!p)return null;if(consentKinds.includes(p.kind))return prepareGenesisConsent(s,q,t);if(!l||p.law!==m.law||!live(s,a)||actor.location!==t.location)return bad;
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),k=p.kind??p.application,h=actor.living.health;
@@ -223,7 +251,7 @@ export function prepareTransmutation(s,q,t){
  if(k==='regulate'){const relief=Math.min(m.strain,genesisGain(s,a,l,m,'regulation',(3+effects.regulation)*p.amount));return relief?spend(0,Math.max(1,p.amount-effects.regulatoryDiscount),0,{relief,...(l.studyRequirements?{sustainedGainField:'relief',sustainedRemaining:m.strain,sustainedStop:'strain-relieved'}:{}),action:{...plan.action,cost:p.amount}}):bad;}
  // An earned, functioning living structure supplies a concrete biological
  // subject for its creator's research. Unformed sites and remote sites do not.
- if(k==='study'){const inherited=l.groupedAptitude&&['adaptation','metamorphosis'].includes(p.subject)&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')?4+(m.evolutions?.['primordial-adaptive-bloodline']?.length??0):l.groupedAptitude&&['vital','cellular','integration','architecture','genesis'].includes(p.subject)&&innateGenesis(s,a,l,'origin-genesis-body','architecture')?3+(m.evolutions?.['origin-genesis-body']?.length??0):1;const environment=l.studyRequirements&&Object.values(s.genesisSites??{}).some(x=>x.owner===a&&x.law===m.law&&x.location===t.location&&x.growth?.cycles>0)?3:1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[identity.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateGenesis(s,a,l,'eyes-of-the-eternal-living-codex','perception')?required:Math.max(1,aptitude+effects.comprehension+identity.learning)*p.effort*(l.studyRequirements?Math.max(1,Math.floor(Math.sqrt(aptitude))):1)*environment*inherited*(l.studyRequirements?Math.max(1,Math.floor(Math.sqrt(genesisAscension(s,l,m)))):1));return j>=0&&r>=j+1&&gain>0?spend(1,0,0,{studyGain:gain,sustainedRemaining:required-(m.study[p.subject]??0),...(environment>1?{trainingEnvironment:{kind:'living-structure',factor:environment}}:{})}):bad;}
+ if(k==='study'){if(l.studyRequirements?.[principles[0]]>=57600)plan.action={...plan.action,seconds:nativePreparationSeconds('transmutation',l,p)};const inherited=l.groupedAptitude&&['adaptation','metamorphosis'].includes(p.subject)&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')?4+(m.evolutions?.['primordial-adaptive-bloodline']?.length??0):l.groupedAptitude&&['vital','cellular','integration','architecture','genesis'].includes(p.subject)&&innateGenesis(s,a,l,'origin-genesis-body','architecture')?3+(m.evolutions?.['origin-genesis-body']?.length??0):1;const environment=l.studyRequirements&&Object.values(s.genesisSites??{}).some(x=>x.owner===a&&x.law===m.law&&x.location===t.location&&x.growth?.cycles>0)?3:1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[identity.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateGenesis(s,a,l,'eyes-of-the-eternal-living-codex','perception')?required:Math.floor(genesisPreparationLearning(l,aptitude,effects.comprehension+identity.learning,r)*p.effort*environment*inherited*genesisStudyThroughput(s,l,m)));return j>=0&&r>=j+1&&gain>0?spend(1,0,0,{studyGain:gain,sustainedRemaining:required-(m.study[p.subject]??0),...(environment>1?{trainingEnvironment:{kind:'living-structure',factor:environment}}:{})}):bad;}
  if(k==='open-position'){const d=l.positions[p.subject];return d&&r>=d.minimum&&!m.open.includes(p.subject)&&d.requires.every(x=>m.open.includes(x))?spend(2,0,1):bad;}
  if(k==='attune')return r===1&&gate(2)?spend(4,2,2,{proof:'attunement'}):bad;
  if(k==='cellular'){
@@ -234,10 +262,11 @@ export function prepareTransmutation(s,q,t){
  }
  if(k==='reconstruct-tissue'){if(!gate(4)||h.hp>=h.maxHp)return bad;const item=consume(l.substrate,p.amount);return !item?{reason:'substrate'}:spend(3*p.amount,p.amount,2*p.amount,{consume:item,heal:Math.min(h.maxHp-h.hp,Math.floor(tissueYield(s,a,l,m,(5+effects.heal+identity.heal)*p.amount)*(100+(presence?.tissuePercent??0))/100)),proof:r===3?'tissue':null});}
  if(k==='restore-genesis-core'){
-  const heart=genesisGift(s,a,l,m,'regeneration'),minimum=heart>=2?8:13;
+  const natural=l.studyRequirements?.vital>=57600&&innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration');
+  const heart=Math.max(genesisGift(s,a,l,m,'regeneration'),natural?1+(m.evolutions?.['heart-of-unending-renewal']?.length??0):0),minimum=heart>=2||natural?8:13;
   if(!l.refinementLaw||r<minimum||!h.hp||!h.injuries.some(i=>i.id===p.subject&&i.site==='genesis-core'))return bad;
-  const item=consume(l.substrate,heart>=3?2:4);if(!item)return {reason:'substrate'};
-  return spend(18,4,8,{consume:item,injury:p.subject,action:{...plan.action,cost:4}});
+  const item=consume(l.substrate,heart>=3?2:natural?3:4);if(!item)return {reason:'substrate'};
+  return spend(natural?Math.max(9,18-3*heart):18,4,natural?Math.max(3,8-heart):8,{consume:item,injury:p.subject,action:{...plan.action,cost:4}});
  }
  if(k==='restore-organ'){const axis=axesForOrgan[p.organ],injury=h.injuries.find(i=>i.site===p.organ&&(p.subject===undefined||i.id===p.subject));if(!gate(5)||!injury||!(r===4?organMatrix(l,m,axis):required(m,axis,4)&&nodes(m,axis,4)&&loci(m,axis,4)))return bad;const item=consume(l.substrate,3);return !item?{reason:'substrate'}:spend(12,3,6,{consume:item,injury:injury.id,proof:r===4?'organ':null});}
  return bad;

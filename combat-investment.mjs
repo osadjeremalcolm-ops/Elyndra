@@ -36,7 +36,11 @@ export function prepareInvestment(s,q,t,plans){
  const gate=(p,fields,limit,check,reason)=>{
   if(!p||f>limit)return bad;
   const values=change(p,fields);if(!values)return {reason:'overflow'};
-  if(!check(values))return {reason};Object.assign(p,values);return {factor:f,system:sys};
+  // Funding checks may return the exact exhausted native pool. Never
+  // mutate a prepared action until every amplified debit is feasible.
+  const funded=check(values);
+  if(funded!==true)return {reason:typeof funded==='string'?funded:reason};
+  Object.assign(p,values);return {factor:f,system:sys};
  };
  if(sys==='martial'){
   const m=s.martial[a],limit=m.mc01?Math.min(4,1+Math.floor(Math.max(0,mcRealm(m)-6)/3)):1;
@@ -63,7 +67,7 @@ export function prepareInvestment(s,q,t,plans){
  }
  if(sys==='soul'){
   const m=s.souls[a],p=plans.soulAccess;if(p.consume||!directSoul(t))return bad;
-  return gate(p,['su','coherence'],Math.min(4,1+Math.floor(Math.max(0,m.proofs.length-8)/3)),x=>m.su>=x.su&&m.coherence>x.coherence,'soul-units');
+  return gate(p,['su','coherence'],Math.min(4,1+Math.floor(Math.max(0,m.proofs.length-8)/3)),x=>m.su<x.su?'soul-units':m.coherence<=x.coherence?'soul-coherence':true,'soul-units');
  }
  if(sys==='runic'){
   const p=plans.runicUse,v=s.runicArtifacts[p.site],pattern=s.runicPatterns[s.runicSites[p.site].pattern],l=s.runicLaws[pattern.law];
@@ -75,31 +79,35 @@ export function prepareInvestment(s,q,t,plans){
   if(p.latticeSupply||p.charge>0&&BigInt(p.charge)*BigInt(f)>BigInt(v.charge)){
    if(f>limit)return bad;
    const values=change(p,['cost','wear']);if(!values)return {reason:'overflow'};
-   if(v.integrity<values.wear||s.actors[a].mana<values.cost)return {reason:'runic-capability'};
+   if(s.actors[a].mana<values.cost)return {reason:'resource'};
+   if(v.integrity<values.wear)return {reason:'runic-capability'};
    // Recalculate the full amplified demand through the native lattice,
    // rather than multiplying only the depleted receiving artifact's share.
    const routed=amplifyLatticeFunding(s,a,t,p,f);
    if(routed.reason)return routed;
    Object.assign(p,routed,values);return {factor:f,system:sys};
   }
-  return gate(p,['cost','charge','wear'],limit,x=>v.charge>=x.charge&&v.integrity>=x.wear&&s.actors[a].mana>=x.cost,'runic-capability');
+  return gate(p,['cost','charge','wear'],limit,x=>s.actors[a].mana<x.cost?'resource':v.charge>=x.charge&&v.integrity>=x.wear,'runic-capability');
  }
  if(sys==='dimensional'){
   const m=s.dimensional[a],l=s.dimensionalLaws[m.law],p=plans.dimensional;
   if(p.authorityUsed||p.proof||p.travel)return bad;
-  return gate(p,['sru','strain'],Math.min(4,1+Math.floor(m.proofs.length/5)),x=>m.sru>=x.sru&&m.strain+x.strain<=l.strain,'spatial-resonance');
+  // Failed high-intensity folds stress the same lattice proportionately.
+  // Wear is contingent on failure, not a guaranteed resource payment.
+  const fields=['sru','strain',...(l.studyRequirements?.orientation>=43200&&p.wear?['wear']:[])];
+  return gate(p,fields,Math.min(4,1+Math.floor(m.proofs.length/5)),x=>m.sru<x.sru?'spatial-resonance':m.integrity<=0||x.strain>l.strain-m.strain?'dimensional-strain':true,'spatial-resonance');
  }
  if(sys==='transmutation'){
   const m=s.transmutation[a],l=s.transmutationLaws[m.law],p=plans.transmutation;
   if(!p.metamorph||p.proof||p.vital||p.consume)return bad;
-  return gate(p,['gcu','metabolic','strain'],Math.min(4,1+Math.floor(m.proofs.length/5)),x=>m.gcu>=x.gcu&&m.metabolic>=x.metabolic&&m.strain+x.strain<=l.strain,'genesis-charge');
+  return gate(p,['gcu','metabolic','strain'],Math.min(4,1+Math.floor(m.proofs.length/5)),x=>m.gcu<x.gcu?'genesis-charge':m.metabolic<x.metabolic?'metabolic-reserve':x.strain>l.strain-m.strain?'regulatory-strain':true,'genesis-charge');
  }
  if(sys==='covenant'){
   const p=plans.covenant,m=s.covenant[a],l=s.covenantLaws[m.law];
   // Each independently issued permission names the exact target, hence the
   // chosen intensity. The initiator alone pays additional CRU and strain.
   if(!p.consumePermission&&!p.networkUse||p.proof)return bad;
-  return gate(p,['cru','strain'],Math.min(4,1+Math.floor(m.proofs.length/4)),x=>m.cru>=x.cru&&m.strain+x.strain<=l.maxStrain,'covenant-resonance');
+  return gate(p,['cru','strain'],Math.min(4,1+Math.floor(m.proofs.length/4)),x=>m.cru<x.cru?'covenant-resonance':x.strain>l.maxStrain-m.strain?'covenant-strain':true,'covenant-resonance');
  }
  if(sys==='mysticism'){
   const p=plans.mysticism,source=p.source??a,m=s.mysticism[source],fields=sacredFields[t.mysticismUse.mode];

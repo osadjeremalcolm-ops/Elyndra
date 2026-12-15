@@ -38,3 +38,19 @@ test('repeatable training cannot carry world success facts, scoped powers or oth
  x.context.successFacts=[];x.martialUse.scope='world';assert.throws(()=>validateAppliedMastery(s),/trial/);
  delete x.martialUse.scope;x.context.uses=0;assert.throws(()=>validateAppliedMastery(s),/trial/);
 });
+
+test('congenital Myriad Weapon Sovereign accelerates actual steep application learning but not the demonstrated challenge ceiling',()=>{
+ const s=setup('F'),l=s.martialLaws.mc,id='myriad-weapon-sovereign',d=s.actors.a.living.development;
+ l.groupedAptitude=true;l.mc01={refinementDepthPercent:[100]};l.traits[id]={learning:0,control:0,reserve:0};
+ s.embodiedAscension=true;s.inheritanceCatalog={[id]:{nativeLaw:'martial-v1',grade:'supreme',lineage:id}};s.supremeInheritances={[id]:{nativeLaw:'martial-v1'}};
+ const x=s.targets.one=t('blade','strike',4),ordinary=prepareMartialTrial(s,q('one'),x);assert.equal(ordinary.aptitude,1);
+ d.constitutions=[{id,nativeLaw:'martial-v1',origin:'inherited',lineage:id,expression:'dormant'}];
+ const gifted=prepareMartialTrial(s,q('one'),x);assert.equal(gifted.aptitude,3);
+ assert.equal(applyMasteryTrial(s,q('one'),gifted,false),null);assert.equal(m(s).appliedMastery,undefined);
+ x.context.uses=0;x.progress=1;const earned=applyMasteryTrial(s,q('one'),gifted,true);assert.equal(earned.points,3);assert.equal(earned.experience.used,12);validateAppliedMastery(s);
+ assert.equal(benefit(s,'blade','parry').modifier,0);assert.equal(benefit(s,'spear').modifier,0);
+ const drill=s.targets.drill=t('blade','strike',1);drill.martialTrial.training=true;drill.context.successFacts=[];delete drill.physical;
+ for(let i=0;i<40;i++){const p=prepareMartialTrial(s,q('drill'),drill);drill.progress++;applyMasteryTrial(s,q('drill'),p,true);}
+ assert.equal(masteryPoints(m(s).appliedMastery.blade.strike),6);validateAppliedMastery(s);
+ delete l.mc01.refinementDepthPercent;const legacy=prepareMartialTrial(s,q('legacy'),t('spear','strike',4));assert.equal(legacy.points,4);
+});

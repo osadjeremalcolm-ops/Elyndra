@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {fundingCeiling} from './combat-endurance.mjs';
 import {covenantMethodProven} from './covenant-middle.mjs';
 import assert from 'node:assert/strict';
 import {candidateCovenantLaw,covenantGrades,nexusCounts,registerCovenant,validateCovenant,validateCovenantTarget,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
@@ -126,7 +127,7 @@ import {fixture,resolve,resolveEncounter,validate,inspectCovenantMethod,inspectF
 // The existing native test helpers earn the two practitioners' anatomy and
 // pacts separately. The integration starts before coordination and uses
 // ordinary engine actions for all cooperative uses, teaching and adaptation.
-test('two independent Covenant practitioners transmit a demonstrated method and earn a separate adapted proof',()=>{
+test('two independent Covenant practitioners transmit a demonstrated method and earn a separate adapted proof',async()=>{
  const first=readyVII(ext()),second=readyVII(ext());
  const s={...fixture('cooperative-transmission'),...first,history:{},revision:0};
  s.targets={};s.world={gm:'gm',entities:{},facts:{}};
@@ -206,7 +207,60 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
   const rq=(who,id,intent='attempt',inputs)=>({requestId:'direct-covenant-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
   const draft=rq('a',p.targetId,'attempt',p.inputs),d=resolve(n,draft,'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.equal(d.result.success,true);assert.deepEqual(resolve(d.state,draft,'player'),d);n=d.state;assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(resolve(n,rq('a',p.applicationId),'player').result.reason,'covenant-capability');
   const prior=n.covenant.spirit.cru,grant=resolve(n,rq('spirit',p.authorizationId,'cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,prior-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,p.applicationId);
+  const {availableTacticalApplication}=await import('./combat-routine.mjs');
+  assert.equal(availableTacticalApplication(n,'a',n.targets[p.applicationId]),true);
+  const expired=structuredClone(n);expired.time=expired.covenantPacts.pact2.state.permission.until;assert.equal(availableTacticalApplication(expired,'a',expired.targets[p.applicationId]),false);
+  const copied=structuredClone(n.targets[p.applicationId]);assert.equal(availableTacticalApplication(n,'a',copied),false);
   const before=n.covenant.a.cru,req=rq('a',p.applicationId),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.opponent,'other-a');assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+  assert.equal(availableTacticalApplication(out.state,'a',out.state.targets[p.applicationId]),false);
+  // A second request is a new paid proposal. The partner independently
+  // authorizes it only within a previously chosen combat policy.
+  n=out.state;const next=inspectCombatComposition(n,'a','player',choice);assert.equal(next.ready,true,JSON.stringify(next));
+  const second=resolve(n,rq('a',next.targetId,'attempt',next.inputs),'player');assert.equal(second.result.success,true);n=second.state;
+  const actor=n.actors.spirit;actor.controller='world';
+  actor.agency={personality:{ambition:50,diligence:100,caution:30,compassion:60,sociability:20},relationships:{},goals:[{id:'standing-assistance',targetId:'authorize',intent:'cultivate-covenant',motive:'duty',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  validate(n);
+  const turn=rq('spirit','spirit','npc-turn');
+  const unrelated=resolve(n,turn,'world');assert.notEqual(unrelated.state.covenantPacts.pact2.state.permission?.target,next.applicationId);
+  const matching=structuredClone(n);matching.actors.spirit.agency.goals[0].targetId=p.authorizationId;validate(matching);
+  const consent=resolve(matching,turn,'world');assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));assert.equal(consent.result.npcAction?.targetId,next.authorizationId);assert.equal(consent.result.success,true);assert.equal(consent.state.covenantPacts.pact2.state.permission.target,next.applicationId);
+  assert.equal(consent.state.covenant.spirit.cru,matching.covenant.spirit.cru-6);
+  assert.deepEqual(consent.state.covenant.a,matching.covenant.a);validate(consent.state);
+  assert.deepEqual(resolve(consent.state,turn,'world'),consent);
+  // Insufficient personal resonance cannot authorize the request. A
+  // matching standing preference instead justifies real paid recovery.
+  const depleted=structuredClone(matching);depleted.covenant.spirit.cru=0;
+  validate(depleted);
+  const recover=resolve(depleted,turn,'world');
+  assert.equal(recover.result.status,'committed',JSON.stringify(recover.result));
+  assert.equal(recover.result.success,true,JSON.stringify(recover.result));
+  assert.equal(recover.state.targets[recover.result.npcAction.targetId].covenant.kind,'resonate');
+  assert.ok(recover.state.covenant.spirit.cru>0);
+  assert.ok(recover.state.actors.spirit.mana<depleted.actors.spirit.mana);
+  assert.ok(recover.state.time>depleted.time);
+  assert.deepEqual(recover.state.covenant.a,depleted.covenant.a);
+  assert.deepEqual(recover.state.covenantPacts,depleted.covenantPacts);
+  assert.deepEqual(resolve(recover.state,turn,'world'),recover);validate(recover.state);
+  // A blocked request does not extend the research-only standing policy.
+  const mismatched=structuredClone(depleted);mismatched.actors.spirit.agency.goals[0].targetId='authorize';
+  const refused=resolve(mismatched,turn,'world');
+  assert.notEqual(refused.state.covenantPacts.pact2.state.permission?.target,next.applicationId);
+  // Real contact with an assailant does not erase the spirit's existing
+  // independently chosen combat assistance preference. Its own action
+  // still decides whether and when it funds that exact authorization.
+  const contested=structuredClone(matching);contested.actors.spirit.agency.combatTactics=true;
+  contested.actors['other-a'].attribute=1000;
+  contested.targets['spirit-pressure']={location:'grove',progress:0,context:{actorId:'other-a',description:'Threaten the spirit with a physical strike',seconds:4,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'spirit',damage:1,damageKind:'kinetic'}};
+  validate(contested);
+  const hit=resolve(contested,{...turn,requestId:'contested-spirit-hit-'+contested.revision,actorId:'other-a',targetId:'spirit-pressure',intent:'attempt'},contested.actors['other-a'].controller);
+  assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.ok(hit.state.actors.spirit.agency.memory.some(e=>e.actorId==='other-a'&&e.targetId==='spirit-pressure'&&['attacked-hit','attacked-miss'].includes(e.outcome)));
+  const response={...turn,requestId:'contested-spirit-response-'+hit.state.revision,expectedRevision:hit.state.revision};
+  const aid=resolve(hit.state,response,'world');
+  assert.equal(aid.result.status,'committed',JSON.stringify(aid.result));assert.equal(aid.result.npcAction.targetId,next.authorizationId);
+  assert.equal(aid.state.covenantPacts.pact2.state.permission.target,next.applicationId);
+  assert.equal(aid.state.covenant.spirit.cru,hit.state.covenant.spirit.cru-6);
+  assert.deepEqual(aid.state.covenant.a,hit.state.covenant.a);validate(aid.state);
+  assert.deepEqual(resolve(aid.state,response,'world'),aid);
  }
  // Reuse the separately earned Grade VII trajectories. Consent is
  // issued for each new combat target, not copied from the earlier proof.
@@ -335,8 +389,9 @@ test('a focused projection uses its own native delivery and exact remote spirit 
  validateCovenantTarget(s,s.targets[first]);s.actors.a.knowledge.push(manual);
  const remote=auth(first,'project-spirit','hill');assert.equal(getPlan(s,s.targets[first],a,first).reason,'covenant-capability');
  const before=m(s,b).cru;act(s,remote,b);assert.equal(m(s,b).cru,before-9);assert.equal(getPlan(s,s.targets[first],a,first).cru,16);
+ const paid=getPlan(s,s.targets[first],a,first),budget={action:paid.action,covenant:paid};assert.equal(fundingCeiling(s,a,budget).uses,1);assert.ok(fundingCeiling(s,a,budget).limitedBy.some(x=>x.resource==='covenant-permission-uses'));
  act(s,s.targets[first]);s.targets[first].progress=1;s.targets[first].context.uses=0;s.actors.a.knowledge.push(proof);assert.equal(covenantMethodProven(s,a,id),true);
- assert.equal(s.actors.spirit.location,'hill');assert.equal(s.actors.a.location,'grove');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(v(s).grade.number,8);
+ assert.equal(s.actors.spirit.location,'hill');assert.equal(s.actors.a.location,'grove');assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(fundingCeiling(s,a,budget).uses,0);assert.equal(v(s).grade.number,8);
  const forged={...structuredClone(s.targets[first]),covenantUse:{...s.targets[first].covenantUse,mode:'cooperative'}};assert.throws(()=>validateCovenantTarget(s,forged),/Covenant use/);validateCovenant(s);
 });
 

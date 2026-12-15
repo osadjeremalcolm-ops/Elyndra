@@ -1,3 +1,4 @@
+import {architectureCondition} from './native-trauma.mjs';
 import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 // Optional Arcane refinement: actual shared mana, distinct spell grammar and paid barriers.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
@@ -44,22 +45,23 @@ export function prepareBarrier(l,m,p,time,s,a){if(!l.refinementLaw||m.circle<2||
 export function applyBarrier(m,p,time,gain=0,s,l){if(p.kind==='reweave-mana-barrier'){m.barrier.remaining+=Math.min(gain,barrierCapacity(m,s,l)-m.barrier.remaining);return {...m.barrier};}if(p.kind==='dismiss-mana-barrier'){delete m.barrier;return {dismissed:true};}m.barrier={until:time+300,remaining:barrierCapacity(m,s,l)};return {...m.barrier};}
 const grade=(s,a,f)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('arcane-'+f))?.profile??s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('arcane'))?.profile;
 export const barrierPercent=(m,g)=>Math.min(75,25+2*m.circle+profile(g)[2]);
-export function applyManaBarrier(s,a,t,plan,success,g){const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure,actor=s.actors[a];if(!l?.refinementLaw||!active(m,s.time)||!m.stability||t.arcane||s.lifecycles?.[a]?.death||!(actor?.living?.health.hp>0)||e?.damageKind!=='magical'||!e.damage)return {plan};// An embodied practitioner need not fund protection for contact already
+export function applyManaBarrier(s,a,t,plan,success,g,contactStructure){const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure,actor=s.actors[a];if(!l?.refinementLaw||!active(m,s.time)||!m.stability||t.arcane||s.lifecycles?.[a]?.death||!(actor?.living?.health.hp>0)||e?.damageKind!=='magical'||!e.damage)return {plan};// An embodied practitioner need not fund protection for contact already
  // stopped by intact native anatomy. Preview the existing intrinsic owner
  // without mutation; retain ordinary barrier strength for meaningful output
  // and let that owner settle the remaining impact once as usual.
  // A territorial barrier protects the landscape, not the practitioner's
  // body. Their personal circuit resilience cannot absorb regional output.
- const residual=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?applyIntrinsicDurability(s,a,t,plan,success).plan[success?'onSuccess':'onFailure'].damage:e.damage;
+ const residual=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?applyIntrinsicDurability(s,a,t,plan,success,contactStructure?.()).plan[success?'onSuccess':'onFailure'].damage:e.damage;
  // Stored barrier capacity is not the same as currently controllable interception.
  const efficiency=t.combatImpact===true&&!t.regionalProtection?arcaneWardEfficiency(arcaneAscension(s,l,m)):1;
  const funded=Math.min(m.barrier.remaining,wardFundedCapacity(actor.mana-(t.committedContactMana??0),efficiency));
- const controllable=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?Number(BigInt(funded)*BigInt(Math.min(m.stability,l.stability))/BigInt(l.stability)):funded;
+ const control=s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?Number(BigInt(funded)*BigInt(Math.min(m.stability,l.stability))/BigInt(l.stability)):funded;
+ const controllable=l.masteryGrowth&&s.embodiedAscension===true&&t.combatImpact===true&&!t.regionalProtection?Number(BigInt(control)*BigInt(architectureCondition(s,a,'arcane'))/100n):control;
  const absorbed=Math.min(residual,fundedInterception(e.damage,barrierPercent(m,g??grade(s,a,'resilience')),controllable,t.combatImpact===true&&m.circle>=10));if(absorbed<=0)return {plan};const spent=wardEnergyCost(absorbed,efficiency);actor.mana-=spent;m.barrier.remaining-=absorbed;return {plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,manaSpent:spent,remaining:m.barrier.remaining}};}
 // Successful applied formula experiments improve a component's study, not circle evidence.
 // The cast spell must already be proven; the new principle is a different, compatible extension.
 export function validateArcaneExperiments(s){for(const t of Object.values(s.targets)){if(!own(t,'arcaneExperiment'))continue;const e=t.arcaneExperiment,u=t.arcaneUse,p=s.arcaneSpells?.[u?.spell],l=s.arcaneLaws?.[p?.law],m=s.arcane?.[t.context?.actorId],d=l?.principles[e?.principle];if(!only(e,['principle','intensity'])||!l?.refinementLaw||!p||!m||m.law!==p.law||!d||d.kind!=='modifier'||p.components.includes(e.principle)||!int(e.intensity,1,10)||!int(t.context?.uses,0,1)||u.field||u.manifestation||u.origin||p.sustained||t.martialFeat||t.martialTrial||t.soulInsight)throw Error('invalid Arcane experiment');}}
-export function prepareExperiment(s,q,t,learning){if(!t.arcaneExperiment)return null;const e=t.arcaneExperiment,p=s.arcaneSpells[t.arcaneUse.spell],m=s.arcane?.[q.actorId],l=s.arcaneLaws?.[m?.law],d=l?.principles[e.principle];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||!l?.refinementLaw||!m.spells[t.arcaneUse.spell]?.proven||!m.stability||!d||m.circle<d.minimum||!p||p.law!==m.law||(m.study[e.principle]??0)>=d.study)return {reason:'arcane-capability'};return {principle:e.principle,gain:Math.min(d.study-(m.study[e.principle]??0),e.intensity*learning)};}
+export function prepareExperiment(s,q,t,learning){if(!t.arcaneExperiment)return null;const e=t.arcaneExperiment,p=s.arcaneSpells[t.arcaneUse.spell],m=s.arcane?.[q.actorId],l=s.arcaneLaws?.[m?.law],d=l?.principles[e.principle];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||!l?.refinementLaw||!m.spells[t.arcaneUse.spell]?.proven||!m.stability||!d||m.circle<d.minimum||!p||p.law!==m.law||(m.study[e.principle]??0)>=d.study)return {reason:'arcane-capability'};return {principle:e.principle,gain:Math.min(d.study-(m.study[e.principle]??0),Math.floor(e.intensity*learning))};}
 export function applyExperiment(s,q,p,success,resolution={}){
  if(!p||s.lifecycles?.[q.actorId]?.death||!(s.actors[q.actorId]?.living?.health.hp>0))return null;
  const near=!success&&!resolution.interrupted&&Number.isSafeInteger(resolution.total)&&Number.isSafeInteger(resolution.dc)&&resolution.dc-resolution.total>=1&&resolution.dc-resolution.total<=5;

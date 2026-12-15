@@ -1,21 +1,25 @@
 // Sustained combat uses existing native recovery actions, not a second regeneration engine.
 // The catalogue and NPC scoring share a read-only description of local recovery routes.
 import {equipmentCondition} from './crafted-equipment.mjs';
+import {availableTacticalApplication} from './combat-routine.mjs';
 import {bladeDeployment} from './martial-depth.mjs';
 import {markAt} from './dimensional.mjs';
-import {soulWardChannel} from './soul-refinement.mjs';
+import {soulWardChannel,maxCoherence} from './soul-refinement.mjs';
+import {arcaneRecoveryYield} from './arcane-identity.mjs';
+import {steepEmbodiedLaw} from './native-durability.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
- arcane:{circulate:['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
+ arcane:{circulate:['mana','mana','gain'],'absorb-mana':['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
  soul:{meditate:['SU','su','gain'],stabilize:['soul-coherence','coherence','gain']},
- runic:{'charge-core':['runic-charge','charge','amount'],'repair-artifact':['runic-integrity','integrity',null]},
+ runic:{'charge-core':['runic-charge','charge','amount'],'transfer-charge':['runic-charge','charge','amount'],'route-charge':['runic-charge','charge','amount'],'bridge-charge':['runic-charge','charge','amount'],'repair-artifact':['runic-integrity','integrity',null]},
  dimensional:{recover:['SRU','sru','gain'],stabilize:['spatial-strain','strain','relief']},
  transmutation:{nourish:['metabolic','metabolic','metabolicGain'],'generate-charge':['GCU','gcu','chargeGain'],'convert-vital':['GCU','gcu','chargeGain'],regulate:['regulatory-strain','strain','relief'],'reconstruct-tissue':['HP','hp','heal'],'renew-tissue':['HP','hp','heal']},
  covenant:{resonate:['CRU','cru','gain'],regulate:['covenant-strain','strain','relief']},
  mysticism:{'prepare-rite':['sacred-charge','charge','gain']},
- godhood:{'draw-essence':['DEU','deu','gain'],'withdraw-domain':['DEU','deu','gain']}
+ godhood:{'draw-essence':['DEU','deu','gain'],'withdraw-domain':['DEU','deu','gain'],'withdraw-network':['DEU','deu','gain']}
 };
 const states={soul:'souls',godhood:'divineFirmaments'};
+const routedCharge=k=>['transfer-charge','route-charge','bridge-charge'].includes(k);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
 const validLocal=(s,a,t)=>!!t&&!t.secret&&!t.opportunity&&t.location===s.actors[a]?.location;
 export function recoveryDefinition(s,a,t){
@@ -28,12 +32,18 @@ export function recoveryDefinition(s,a,t){
   if(system==='runic'){
    const site=s.runicSites?.[p.subject],pattern=s.runicPatterns?.[site?.pattern];
    if(s.runicArtifacts?.[p.subject]?.owner!==a||!pattern||pattern.manual&&!s.actors[a].knowledge.includes(pattern.manual))return null;
+   if(routedCharge(p.kind)){
+    const source=s.runicSites?.[p.other],design=s.runicPatterns?.[source?.pattern],v=s.runicArtifacts?.[p.other];
+    if(p.other===p.subject||v?.owner!==a||!v.proven||!v.integrity||!v.charge||!design?.core||!pattern.core||design.law!==p.law||source.location!==t.location||site.location!==t.location||design.manual&&!s.actors[a].knowledge.includes(design.manual))return null;
+   }
   }
+  if(system==='arcane'&&p.kind==='absorb-mana'&&!positive(p.stock))return null;
   if(system==='transmutation'&&p.kind==='convert-vital'&&!s.martial?.[a]?.awake)return null;
   if(system==='transmutation'&&['reconstruct-tissue','renew-tissue'].includes(p.kind)&&(!m.proofs?.includes('tissue')&&p.kind==='reconstruct-tissue'||s.actors[a].living.health.hp>=s.actors[a].living.health.maxHp))return null;
   if(system==='godhood'){
    if(p.kind==='draw-essence'&&!s.actors[a].knowledge.includes(s.divineEssenceSources?.[p.subject]?.fact))return null;
    if(p.kind==='withdraw-domain'&&(m.proofs?.length<5||!m.reservoir?.balance||m.domain!==p.subject||s.divineDomains?.[p.subject]?.location!==t.location||!s.actors[a].knowledge.includes(s.divineDomains?.[p.subject]?.fact)))return null;
+   if(p.kind==='withdraw-network'&&(m.proofs?.length<9||!m.network?.balance||m.satellite!==p.subject||s.divineDomains?.[p.subject]?.location!==t.location||!s.actors[a].knowledge.includes(s.divineDomains?.[p.subject]?.fact)))return null;
   }
   return {system,kind:p.kind,intent:'cultivate-'+system,resource:d[0],field:d[1],gainField:d[2],...(system==='runic'?{site:p.subject}:{})};
  }
@@ -45,10 +55,18 @@ function balance(s,a,d){
  if(d.system==='runic')return s.runicArtifacts[d.site][d.field];
  return s[states[d.system]??d.system][a][d.field];
 }
-function gain(p,d){
- if(d.system==='runic'&&d.kind==='charge-core')return p.runic?.p?.amount??0;
- if(d.system==='runic')return 0; // Actual restoration remains in the repair resolver.
- const n=p[d.system];return n?.[d.gainField]??0;
+function arcaneRecovery(s,a,p,d){
+ const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
+ return d.system==='arcane'&&d.resource==='mana'&&m&&l&&positive(p.arcane?.gain)?arcaneRecoveryYield(s,a,l,m,d.kind,p.arcane.gain):null;
+}
+function gain(s,a,p,d){
+ const arcane=arcaneRecovery(s,a,p,d);if(arcane)return arcane.mana;
+ if(d.system==='runic'&&(d.kind==='charge-core'||routedCharge(d.kind)))return p.runic?.p?.amount??0;
+ if(d.system==='runic')return p.runic?.restore??0; // Prepared material-backed restoration, not an assumed full repair.
+ const n=p[d.system],gross=n?.[d.gainField]??0;
+ // Meditation can have an authored SU investment. Only the net reserve
+ // increase is usable after paying it; coherence restoration is separate.
+ return d.system==='soul'&&d.kind==='meditate'?Math.max(0,gross-(n?.p?.su??0)):gross;
 }
 export function recoveryCatalogue(s,a,prepare){
  if(!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||s.reincarnations?.[a])return [];
@@ -56,18 +74,18 @@ export function recoveryCatalogue(s,a,prepare){
  for(const [targetId,t] of Object.entries(s.targets)){
   if(validLocal(s,a,t)&&t.healthCare?.manaRecovery){const p=prepare(targetId,'rest');options.push({targetId,system:'ordinary',kind:'mana-rest',intent:'rest',resource:'mana',seconds:t.healthCare.seconds,ready:!p.reason,...(!p.reason?{manaCost:0,gain:p.care.manaGain,...(p.care.hp?{hpGain:p.care.hp}:{}),...(p.care.staminaGain?{staminaGain:p.care.staminaGain}:{})}:{})});continue;}
   const d=recoveryDefinition(s,a,t);if(!d)continue;
-  const p=prepare(targetId,d.intent),ready=!p.reason,amount=ready?gain(p,d):0;
-  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{}),...(d.resource==='HP'?{hpGain:amount,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain,...(p.transmutation.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.kind==='withdraw-domain'?{reservoir:p.godhood.p.subject}:{})}:{})});
+  const p=prepare(targetId,d.intent),ready=!p.reason,amount=ready?gain(s,a,p,d):0,arcane=ready?arcaneRecovery(s,a,p,d):null;
+  options.push({targetId,system:d.system,kind:d.kind,intent:d.intent,resource:d.resource,seconds:ready?p.action.seconds:t[d.system].seconds,ready,...(d.site?{site:d.site}:{}),...(ready?{manaCost:p.action.cost,...(positive(amount)&&d.kind!=='convert-vital'&&!(d.system==='dimensional'&&d.kind==='stabilize')?(d.field==='strain'?{possibleStrainRelief:amount}:{possibleGain:amount}):{}),...(d.system==='dimensional'&&d.kind==='stabilize'?{possibleIntegrityGain:p.dimensional.repair,possibleStrainRelief:p.dimensional.relief}:{}),...(d.kind==='convert-vital'?{vitalCost:p.transmutation.vital,possibleChargeGain:p.transmutation.chargeGain,strain:p.transmutation.strain}:{}),...(d.resource==='HP'?{hpGain:amount,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain,...(p.transmutation.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.system==='transmutation'&&d.resource!=='HP'&&d.kind!=='convert-vital'?{...(positive(p.transmutation?.gcu)?{gcuCost:p.transmutation.gcu}:{}),...(positive(p.transmutation?.metabolic)?{metabolicCost:p.transmutation.metabolic}:{}),...(positive(p.transmutation?.strain)?{strain:p.transmutation.strain}:{}),...(p.transmutation?.consume?{material:{...p.transmutation.consume}}:{})}:{}),...(d.kind==='repair-artifact'&&p.runic?.consume?.length?{materials:Object.entries(p.runic.consume.reduce((counts,id)=>(counts[id]=(counts[id]??0)+1,counts),{})).map(([item,amount])=>({item,amount}))}:{}),...(d.kind==='withdraw-domain'?{reservoir:p.godhood.p.subject}:d.kind==='withdraw-network'?{network:p.godhood.p.subject}:{}),...(arcane?.stability?{possibleStabilityGain:arcane.stability}:{}),...(d.kind==='absorb-mana'?{sourceDebit:p.arcane.gain}:d.kind==='draw-essence'&&positive(p.godhood?.gain)?{sourceDebit:p.godhood.gain,source:p.godhood.p?.subject??t.godhood.subject}:{}),...(d.system==='soul'&&positive(p.soul?.p?.su)?{suCost:p.soul.p.su}:{}),...(d.system==='runic'&&routedCharge(d.kind)?{source:p.runic.p.other,sourceDebit:amount,...(p.runic.wear||p.runic.path?{integrityCosts:(p.runic.wear??p.runic.path).map(site=>({site,amount:p.runic.bridgeCycles??1}))}:{})}:{})}:{})});
  }
  return options.sort((x,y)=>x.targetId<y.targetId?-1:x.targetId>y.targetId?1:0);
 }
 const nativeKey={martial:['martialUse','martialIntentUse'],arcane:['arcaneUse'],soul:['soulAccess'],runic:['runicUse'],dimensional:['dimensionalUse'],transmutation:['transmutationUse'],covenant:['covenantUse'],mysticism:['mysticismUse'],godhood:['godhoodUse']};
 function knownCombat(s,a,t){
- return validLocal(s,a,t)&&t.combat?.repeatable===true&&t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
+ return validLocal(s,a,t)&&availableTacticalApplication(s,a,t)&&t.context?.actorId===a&&t.context.requiresKnowledge.every(k=>s.actors[a].knowledge.includes(k));
 }
 // Only explicit funding failures from the existing transaction planner
 // qualify an uncommitted direct application for reactive replenishment.
-const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-capability':['runic-charge','runic-integrity']};
+const recoveryFailures={resource:['mana'],'vital-force':['vital'],'soul-units':['SU'],'soul-coherence':['soul-coherence'],'spatial-resonance':['SRU'],'dimensional-strain':['spatial-strain'],'genesis-charge':['GCU'],'metabolic-reserve':['metabolic'],'regulatory-strain':['regulatory-strain'],'covenant-resonance':['CRU'],'covenant-strain':['covenant-strain'],'divine-essence':['DEU'],'mysticism-charge':['sacred-charge'],'runic-capability':['runic-charge','runic-integrity']};
 export const isCombatFundingFailure=reason=>Object.hasOwn(recoveryFailures,reason);
 // Defensive practitioners need not know an attack to maintain their own
 // attained protective apparatus. No opponent reserve, future consent or
@@ -81,6 +99,27 @@ function defensiveRecovery(s,a,d,threats){
  if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
  if(d.system==='transmutation'&&d.resource==='HP')return actor.living.health.hp<actor.living.health.maxHp;
  if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
+ // Sacred and divine preparation may itself be unfunded, before a live
+ // cast is available. Recognise only the actor's actual attained and
+ // locally known route to a defensive expression. An approved petition
+ // is still finite and every preparation must pass the native planner.
+ const local=t=>validLocal(s,a,t);
+ if(d.system==='mysticism'&&d.resource==='sacred-charge'&&['magical','spiritual'].some(k=>channels.has(k))){
+  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],req=s.mysticismRequests?.[a],site=s.mysticismSites?.[req?.site];
+  if(l?.liturgyRequirements&&m.vessel&&req?.status==='approved'&&req.until>s.time&&site?.location===actor.location&&site.law===m.law&&actor.knowledge.includes(site.fact)&&Object.values(s.targets).some(t=>{
+   const p=t.mysticism;
+   return local(t)&&p?.law===m.law&&p.site===req.site&&req.until>=s.time+p.seconds&&
+    (p.kind==='manifest'&&m.proofs.length>=6&&req.purpose==='manifestation'||p.kind==='sanctify'&&m.proofs.length>=8&&req.purpose==='sanctification'&&m.manifestation?.site===p.site&&m.manifestation.remaining>0&&m.manifestation.until>=s.time+p.seconds);
+  }))return true;
+ }
+ if(d.system==='godhood'&&d.resource==='DEU'&&['magical','spiritual'].some(k=>channels.has(k))){
+  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law],domain=s.divineDomains?.[m?.domain];
+  if(l?.alignmentRequirements&&m.proofs.length>=7&&m.anchor?.domain===m.domain&&domain?.location===actor.location&&actor.knowledge.includes(domain.fact)&&Object.values(s.targets).some(t=>{
+   const p=t.godhood;
+   return local(t)&&p?.law===m.law&&p.subject===m.domain&&
+    (p.kind==='manifest-authority'&&!(m.manifestation?.remaining>0&&m.manifestation.until>s.time)||p.kind==='fortify-manifestation'&&m.manifestation?.remaining>0&&m.manifestation.until>=s.time+p.seconds&&!m.manifestation.guard);
+  }))return true;
+ }
  return false;
 }
 export function observedCombatApplication(s,a,t,threats){
@@ -89,6 +128,42 @@ export function observedCombatApplication(s,a,t,threats){
  if(c.kind==='strike'&&!threats.has(c.opponent)||c.kind==='area'&&!c.opponents.every(b=>threats.has(b)))return false;
  if(c.kind==='guard'&&c.mode==='counter'&&![...threats.values()].some(x=>x.kind===c.against))return false;
  return ['strike','area','guard'].includes(c.kind);
+}
+// Share the precise blocked-action check with tactical recovery scoring.
+// A mismatched artifact, unknown application or nonfunding failure cannot
+// motivate spending resources merely because the actor is fighting.
+export function recoveryAddressesFailure(s,a,d,threats,{target,reason,recoveryTarget,applicationReason}){
+ if(!d||!(recoveryFailures[reason]??[]).includes(d.resource)||!observedCombatApplication(s,a,target,threats))return false;
+ if(recoveryTarget){
+  // A prerequisite is evidence of a blocked, locally legal recovery route,
+  // not permission to use an unrelated reserve or an unknown application.
+  const needed=recoveryDefinition(s,a,recoveryTarget);
+  return !!needed&&needed.resource!==d.resource&&reason!=='runic-capability'&&d.system!=='runic'&&
+   recoveryAddressesFailure(s,a,needed,threats,{target,reason:applicationReason});
+ }
+ return d.system!=='runic'||target.runicUse?.site===d.site;
+}
+// Consider a single prerequisite of an actually unfunded combat method.
+// The original native planner supplies the failed resource; preparation
+// is read-only and a funded direct recovery takes precedence over a chain.
+// Re-evaluate after every committed action instead of promising a sequence.
+export function blockedRecoveryPrerequisites(s,a,threats,applications,candidates,prepare){
+ const routes=candidates.flatMap(([id,t])=>{const d=recoveryDefinition(s,a,t);return d?[{id,t,d}]:[];}),plans=new Map(),result=[];
+ for(const app of applications){
+  const matching=routes.filter(x=>recoveryAddressesFailure(s,a,x.d,threats,app));
+  if(!matching.length)continue;
+  const attempted=matching.map(x=>{
+   if(!plans.has(x.id))plans.set(x.id,prepare(x.id,x.t,x.d.intent));
+   return {...x,reason:plans.get(x.id).reason};
+  });
+  if(attempted.some(x=>!x.reason))continue;
+  for(const x of attempted){
+   if(x.reason==='runic-capability'||!isCombatFundingFailure(x.reason))continue;
+   const entry={target:app.target,reason:x.reason,recoveryTarget:x.t,applicationReason:app.reason};
+   if(routes.some(y=>recoveryAddressesFailure(s,a,y.d,threats,entry)))result.push(entry);
+  }
+ }
+ return result;
 }
 export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
  // Only a capability the actor actually knows and can select against an
@@ -104,11 +179,11 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
  };
  // Composed targets are persisted action receipts, not registered choices.
  // Re-evaluate current compositions through applications/nativeOptions only.
- return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(({target,reason})=>(recoveryFailures[reason]??[]).includes(d.resource)&&knownApplication(target)&&(d.system!=='runic'||target.runicUse?.site===d.site))||
-  nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
+ return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(x=>recoveryAddressesFailure(s,a,d,threats,x))||
+  nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='covenant'&&x.covenantCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
- const current=balance(s,a,d),amount=gain(p,d);
+ const current=balance(s,a,d),amount=gain(s,a,p,d);
  if(!Number.isSafeInteger(current)||current<0)return 0;
  if(d.resource==='HP'){
   const h=s.actors[a].living.health;
@@ -118,23 +193,47 @@ export function recoveryUrgency(s,a,d,p){
  }
  if(d.field==='strain'){
   const m=s[states[d.system]??d.system][a],l=s[d.system+'Laws']?.[m.law],limit=l?.maxStrain??l?.strain;
-  const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit)):0;
+  const currentLaw=s.embodiedAscension===true&&steepEmbodiedLaw(s,a,d.system);
+  // A small paid relief must not be valued as though it removes all accumulated strain.
+  const strain=positive(limit)&&positive(amount)?Math.min(100,Math.floor(100*current/limit),currentLaw?Math.ceil(400*amount/limit):100):0;
   // Stabilization also repairs lattice integrity. It can be urgently
   // required with zero strain; never treat a real repair as zero recovery.
-  const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity))):0;
+  const integrity=d.system==='dimensional'&&d.kind==='stabilize'&&positive(l?.integrity)&&Number.isSafeInteger(m.integrity)&&positive(p.dimensional?.repair)?Math.max(0,Math.min(100,Math.floor(100*(l.integrity-m.integrity)/l.integrity),currentLaw?Math.ceil(400*p.dimensional.repair/l.integrity):100)):0;
   return Math.max(strain,integrity);
+ }
+ if(d.resource==='soul-coherence'){
+  const m=s.souls[a],l=s.soulLaws[m.law];
+  if(l.refinementRequirements){
+   const limit=maxCoherence(s,a,l,m);
+   // A mature Soul's condition is proportional to its real coherence
+   // capacity, not the absolute number remaining. As with HP recovery,
+   // credit only a meaningful prepared gain; preserve the urgency of
+   // near-empty reserves, including repeated small stabilization steps.
+   if(!positive(amount)||!positive(limit))return 0;
+   const deficit=Math.max(0,Math.floor(100*(limit-current)/limit));
+   return Math.max(Math.floor(100*amount/(Math.max(1,current)+amount)),Math.min(deficit,Math.ceil(400*amount/limit)));
+  }
  }
  if(d.resource==='arcane-stability'){
   const m=s.arcane[a],limit=s.arcaneLaws?.[m.law]?.stability;
-  if(positive(limit))return positive(amount)?Math.max(0,Math.min(100,Math.floor(100*(limit-current)/limit))):0;
+  if(positive(limit))return positive(amount)?Math.max(0,Math.min(100,Math.floor(100*(limit-current)/limit),s.embodiedAscension===true&&steepEmbodiedLaw(s,a,'arcane')?Math.ceil(400*amount/limit):100)):0;
  }
  // Gain relative to actual remaining reserve. This does not estimate enemy
  // reserves, promise recovery success, or add any resource to state.
  if(d.system==='runic'&&d.kind==='repair-artifact'){
   const site=s.runicSites[d.site],pat=s.runicPatterns[site.pattern],limit=s.runicLaws[pat.law].materials[pat.material].durability;
-  return positive(limit)?Math.floor(100*(limit-current)/limit):0;
+  if(!positive(limit))return 0;
+  const deficit=Math.floor(100*(limit-current)/limit);
+  // Existing laws retain their original preference. A steep-law artisan
+  // considers what this specific paid repair actually restores, just as
+  // an embodied practitioner values an actual recovery interval.
+  if(s.runicLaws[pat.law].masteryGrowth)return positive(amount)?Math.min(deficit,Math.ceil(400*amount/limit)):0;
+  return deficit;
  }
- return positive(amount)?Math.floor(100*amount/(Math.max(1,current)+amount)):0;
+ const restored=arcaneRecovery(s,a,p,d)?.stability??0;
+ const m=s.arcane?.[a],limit=s.arcaneLaws?.[m?.law]?.stability;
+ const repair=positive(restored)&&positive(limit)?Math.min(100,Math.floor(100*(limit-m.stability)/limit),Math.ceil(400*restored/limit)):0;
+ return Math.max(repair,positive(amount)?Math.floor(100*amount/(Math.max(1,current)+amount)):0);
 }
 
 
@@ -142,26 +241,38 @@ export function recoveryUrgency(s,a,d,p){
 // counts only current funding at the prepared price, not future availability,
 // successful hits, renewed consent, duration, damage or passive recovery.
 const headroom=(limit,used)=>Number.isSafeInteger(limit)&&Number.isSafeInteger(used)?Math.max(0,limit-used):undefined;
+// An established finite expression has both a use budget and a lifetime.
+// Bound sequential applications at the actual prepared duration. Legacy
+// untimed counters retain their existing stock-only bound.
+function timedStock(record,now,seconds,cost=1,field='remaining'){
+ const stock=record?.[field];
+ if(!Number.isSafeInteger(stock)||stock<0)return undefined;
+ if(!Number.isSafeInteger(record.until)||!Number.isSafeInteger(now)||!positive(seconds)||!positive(cost))return stock;
+ return Math.min(stock,Math.floor(Math.max(0,record.until-now)/seconds)*cost);
+}
 export function ownedCombatCosts(s,a,p){
- const pools=new Map(),actor=s.actors[a],add=(resource,cost,available,site)=>{
+ const pools=new Map(),actor=s.actors[a],seconds=p.action.seconds,finish=s.time+seconds,timed=(record,cost=1,field='remaining')=>timedStock(record,s.time,seconds,cost,field),add=(resource,cost,available,site)=>{
   if(!positive(cost)||!Number.isSafeInteger(available)||available<0)return;
   const key=JSON.stringify([resource,site??null]),old=pools.get(key);
   if(old)old.cost+=BigInt(cost);
   else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
  };
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
+ // The prepared patronage blessing is a mission-specific, single-use grant.
+ // It cannot be renewed by the recipient's mana or the patron's wealth.
+ if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id);}
  const weapon=p.combat?.weapon;
  if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item&&s.goods.stocks?.[a]?.[weapon.item]>0){
   add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
  }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);
  const technique=p.technique,warrior=s.martial?.[a];
- if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){add('personal-blade-uses',technique.bladeUses,b.remaining,b.technique);if(technique.capturedForce)add('captured-force',technique.capturedForce,b.captured,b.technique);}}
+ if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){add('personal-blade-uses',technique.bladeUses,timed(b,technique.bladeUses),b.technique);if(technique.capturedForce)add('captured-force',technique.capturedForce,timed(b,technique.capturedForce,'captured'),b.technique);}}
  add('vital',p.martial?.p?.vitalCost,s.martial?.[a]?.vital);
  add('vital',p.transmutation?.vital,s.martial?.[a]?.vital);
  const soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a],covenant=s.covenant?.[a],sacred=s.mysticism?.[a],div=s.divineFirmaments?.[a];
  add('SU',p.soulAccess?.su,soul?.su);add('SU',p.soul?.p?.su,soul?.su);
- if(p.soulAccess?.consume)add('soul-origin-uses',1,soul?.origins?.[p.soulAccess.consume]?.remaining,p.soulAccess.consume);
+ if(p.soulAccess?.consume)add('soul-origin-uses',1,timed(soul?.origins?.[p.soulAccess.consume]),p.soulAccess.consume);
  // A repeatable invested spiritual application requires strictly more
  // coherence than its expenditure; leave the final functional unit intact.
  add('soul-coherence',p.soulAccess?.coherence,Number.isSafeInteger(soul?.coherence)?Math.max(0,soul.coherence-1):undefined);
@@ -169,33 +280,82 @@ export function ownedCombatCosts(s,a,p){
  // A successful exchange spends the selected physical reference, not the
  // sum of all active inherited markers. Failed exchanges keep that contact.
  const mark=p.dimensional?.spatialExchange?.id;
- if(mark)add('spatial-marker-uses',1,markAt(space,mark)?.remaining,mark);
+ if(mark)add('spatial-marker-uses',1,timed(markAt(space,mark)),mark);
  add('spatial-strain',p.dimensional?.strain,headroom(s.dimensionalLaws?.[space?.law]?.strain,space?.strain));
  add('GCU',p.transmutation?.gcu,genesis?.gcu);
  add('metabolic',p.transmutation?.metabolic,genesis?.metabolic);
  add('regulatory-strain',p.transmutation?.strain,headroom(s.transmutationLaws?.[genesis?.law]?.strain,genesis?.strain));
- if(p.transmutation?.metamorph)add('metamorphic-uses',1,genesis?.form?.remaining);
+ if(p.transmutation?.metamorph)add('metamorphic-uses',1,timed(genesis?.form));
  add('CRU',p.covenant?.cru,covenant?.cru);
+ // Base harmony is a paid, independently fulfilled permission, not a
+ // renewable resonance technique. A high reserve never makes it repeatable.
+ if(p.covenant?.channel&&p.covenant.pactId){
+  const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state;
+  if(pact?.initiator===a)add('covenant-harmony-uses',1,state?.status==='fulfilled'&&!state.channeled&&state.until>=s.time+p.action.seconds?1:0,p.covenant.pactId);
+ }
+ if(p.covenant?.consumePermission&&p.covenant.pactId){
+  const pact=s.covenantPacts?.[p.covenant.pactId],state=pact?.state,grant=state?.permission;
+  if(pact?.initiator===a)add('covenant-permission-uses',1,state?.status==='fulfilled'&&grant&&state.until>=s.time+p.action.seconds&&grant.until>=s.time+p.action.seconds&&s.actors[pact.spirit]?.living?.health?.hp>0&&s.actors[pact.spirit].location===grant.source?1:0,p.covenant.pactId);
+ }
+ // A coordinated network consumes the whole permission set, not a
+ // permanent right to draw on its members. Native preparation still owns
+ // the exact target, location and independent participant eligibility.
+ if(p.covenant?.networkUse&&p.covenant.networkId){
+  const n=s.covenantNetworks?.[p.covenant.networkId],perm=n?.state?.permissions;
+  if(n?.owner===a)add('covenant-network-permissions',1,Array.isArray(n.pacts)&&n.pacts.length>0&&n.pacts.every(id=>perm?.[id]?.until>=finish)?1:0,p.covenant.networkId);
+ }
  add('covenant-strain',p.covenant?.strain,headroom(s.covenantLaws?.[covenant?.law]?.maxStrain,covenant?.strain));
  add('sacred-charge',p.mysticism?.charge,sacred?.charge);
  const rites=p.mysticism;
- if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,s.mysticismBlessings?.[a]?.status==='ready'?1:0);
+ const blessing=s.mysticismBlessings?.[a];
+ if(rites?.kind==='use-blessing')add('sacred-blessing-uses',1,blessing?.status==='ready'&&blessing.until>=finish?1:0);
+ // The recipient owns an accepted opportunity, not the patron or partner's
+ // reserves. A precise approved mission is spent even on a failed release.
+ const purpose={'use-legate':'legate','use-mandate':'mandate','use-sovereign':'sovereignty','use-concord':'concord','use-theophany':'theophany'}[rites?.kind];
+ if(purpose){
+  const req=s.mysticismRequests?.[a];
+  add('sacred-mission-uses',1,req?.status==='approved'&&req.purpose===purpose&&req.site===rites.p?.site&&req.until>=finish?1:0,req?.mission);
+  if(['concord','theophany'].includes(purpose)){
+   const offer=sacred?.concordOffer;
+   add('sacred-concord-uses',1,offer?.status==='accepted'&&offer.mission===req?.mission&&offer.partner===rites.partner&&offer.until>=finish&&(purpose!=='theophany'||offer.sealed)?1:0,offer?.mission);
+  }
+ }
  if(rites&&(rites.source===undefined||rites.source===a)){
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain']};
-  for(const k of fields[rites.kind]??[])add('sacred-'+k+'-uses',rites.combatUses??1,sacred?.[k]?.remaining);
-  if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,sacred?.domain?.remaining);
+  for(const k of fields[rites.kind]??[]){if(k==='domain'&&rites.domainUses)continue;add('sacred-'+k+'-uses',rites.combatUses??1,timed(sacred?.[k],rites.combatUses??1));}
+  if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,timed(sacred?.domain,rites.domainUses));
+ }
+ // A prepared delegated action already passed the native source-funding
+ // check. Report the recipient's single accepted permission, never the
+ // donor's current essence, manifestation stock or private health.
+ const delegated=p.godhood;
+ if(delegated?.kind==='use-delegated'&&delegated.source!==a){
+  const source=s.divineFirmaments?.[delegated.source],grant=source?.delegation;
+  add('divine-delegation-uses',1,grant?.status==='accepted'&&grant.recipient===a&&grant.until>=finish?1:0,grant?.mission);
+ }
+ if(delegated?.kind==='use-kingdom'&&delegated.source!==a){
+  const grant=s.divineFirmaments?.[delegated.source]?.kingdom?.grant;
+  add('divine-kingdom-grant-uses',1,grant?.recipient===a&&grant.status==='ready'&&grant.until>=finish?1:0,grant?.mission);
  }
  add('DEU',p.godhood?.deu,div?.deu);
+ if(p.godhood?.kind==='withdraw-network')add('divine-network-reserve',p.godhood.gain,div?.network?.balance);
+ if(p.godhood?.kind==='withdraw-domain')add('divine-domain-reserve',p.godhood.gain,div?.reservoir?.balance);
  if(p.godhood?.source===a)add('DEU',p.godhood.sourceDeu,div?.deu);
  if(p.godhood&&(p.godhood.source===undefined||p.godhood.source===a)){
   if(['use-kingdom','use-personal-law'].includes(p.godhood.kind))add('divine-network-reserve',p.godhood.reserveSpent,div?.network?.balance);
   if(p.godhood.kind==='restore-continuity')add('divine-continuity-reserve',p.godhood.reserveSpent,div?.continuity?.balance);
-  if(p.godhood.kind==='use-manifestation'||p.godhood.kind==='use-delegated')add('divine-manifestation-uses',p.godhood.combatUses??1,div?.manifestation?.remaining);
+  if(p.godhood.kind==='use-manifestation'||p.godhood.kind==='use-delegated')add('divine-manifestation-uses',p.godhood.combatUses??1,timed(div?.manifestation,p.godhood.combatUses??1));
  }
  const artifact=(site,charge,wear)=>{
   const v=s.runicArtifacts?.[site];if(v?.owner!==a)return;
   add('runic-charge',charge,v.charge,site);add('runic-integrity',wear,v.integrity,site);
  };
+ const work=p.runic;
+ if(routedCharge(work?.p?.kind)){
+  const source=work.p.other;
+  artifact(source,work.p.amount,0);
+  for(const site of work.wear??work.path??[])artifact(site,0,work.bridgeCycles??1);
+ }
  const rune=p.runicUse;
  if(rune?.apex){for(const x of rune.costs)artifact(x.site,x.charge,x.wear);}
  else if(rune){artifact(rune.site,rune.charge,rune.wear);if(rune.donor)artifact(rune.donor,rune.donorCharge,1);if(rune.latticeSupply)artifact(rune.latticeSupply.site,rune.latticeSupply.charge,1);}
@@ -214,10 +374,16 @@ export function fundingCeiling(s,a,p){
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }
+// An independently granted, exact one-use opportunity is not a renewable
+// energy reserve. Do not hoard valid consent as though using it exhausted
+// a cultivator's personal power. Funding ceilings still count every grant;
+// an absent, expired or already spent permission remains unfunded.
+const cooperativePermissions=new Set(['covenant-harmony-uses','covenant-permission-uses','covenant-network-permissions','sacred-blessing-uses','sacred-mission-uses','sacred-concord-uses','divine-delegation-uses','divine-kingdom-grant-uses','accepted-patronage-blessing']);
 export function ownedCostPressure(s,a,p){
- const costs=ownedCombatCosts(s,a,p);
+ const costs=ownedCombatCosts(s,a,p),current=s.embodiedAscension===true&&steepEmbodiedLaw(s,a);
  return costs.reduce((pressure,x)=>{
   const available=BigInt(x.available);
+  if(current&&cooperativePermissions.has(x.resource)&&available>=x.cost)return pressure;
   const ratio=available===0n?35n:(x.cost*70n+available)/(2n*available);
   return Math.max(pressure,Number(ratio>35n?35n:ratio));
  },0);

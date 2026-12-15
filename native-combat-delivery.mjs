@@ -3,9 +3,11 @@
 import {mcRealm} from './martial-mc01.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
+import {soulCombatCondition} from './soul-refinement.mjs';
 import {bladeManifestationPresence} from './martial-depth.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {bornSupreme} from './inheritance.mjs';
+import {runicDesignMinimum,patternPracticeRequired} from './runic-refinement.mjs';
 const grades={F:100,E:110,D:125,C:145,B:170,A:200,S:250,SS:300};
 const apt=(s,a,discipline,family)=>{const p=s.actors[a]?.living?.development?.potential??[];return grades[p.find(x=>x.disciplines.includes(family))?.profile??p.find(x=>x.disciplines.includes(discipline))?.profile]??100;};
 const expressed=(s,a,native)=> (s.actors[a]?.living?.development?.constitutions??[]).filter(x=>x.nativeLaw===native&&x.expression==='expressed');
@@ -30,11 +32,26 @@ function specialty(s,a,l,m,native,family){
 // not its raw output, cost, proof or ownership.
 const innate=(s,a,l,native,id,g)=>s.embodiedAscension===true&&bornSupreme(s,a,native,id)&&!!(l.identity?.traits??l.traits)?.[id]&&g((l.identity?.traits??l.traits)[id]);
 const sightFunctional=(s,a)=>!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['sight','vision','perception'].includes(k)));
-const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'arcane-v1','eyes-first-arcana',t=>t.gift==='eyes')?6+3*stage(m.architecture?.['eyes-first-arcana']):0;
+// The Martial Origin eyes read physical delivery through an attained
+// working body. They improve matching evasion/tracking, not damage or
+// another independent reaction roll.
+const martialSight=(s,a,l,m)=>l.mc01?.refinementDepthPercent&&m.awake&&sightFunctional(s,a)&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))&&innate(s,a,l,'martial-v1','eyes-of-martial-origin',t=>t.gift?.kind==='origin-sight')?6+3*stage(m.architecture?.['eyes-of-martial-origin']):0;
+export const arcaneSight=(s,a,l,m)=>m.circle>=0&&sightFunctional(s,a)&&innate(s,a,l,'arcane-v1','eyes-first-arcana',t=>t.gift==='eyes')?6+3*stage(m.architecture?.['eyes-first-arcana']):0;
 // Spiritual sight is not physical eyesight; only a functional spiritual
 // perception injury suppresses the congenital spiritual sense.
-const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>['soul-anchor','soul-core'].includes(i.site)&&i.blocks?.includes('perception'))&&innate(s,a,l,'soul-v1','eternal-eyes',t=>t.gift?.kind==='eyes')?10+4*stage(m.architecture?.['eternal-eyes']):0;
+export const soulSight=(s,a,l,m)=>proofCount(m)>0&&!(s.actors[a]?.living?.health?.injuries??[]).some(i=>['soul-anchor','soul-core'].includes(i.site)&&i.blocks?.includes('perception'))&&innate(s,a,l,'soul-v1','eternal-eyes',t=>t.gift?.kind==='eyes')?10+4*stage(m.architecture?.['eternal-eyes']):0;
 const spatialSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'dimensional-v1','heavens-spatial-eye',t=>t.gift==='perception')?6+2*stage(m.architecture?.['heavens-spatial-eye']):0;
+// Living Codex sight resolves biological movement; it cannot read spells.
+// Primordial Spirit sight follows actual spiritual conduits. Sacred Word
+// sight follows an invoked rite, not another patron's ungranted authority.
+const genesisSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'transmutation-v1','eyes-of-the-eternal-living-codex',t=>t.gift==='perception')?4+2*stage(m.evolutions?.['eyes-of-the-eternal-living-codex']):0;
+const covenantSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'covenant-v1','eyes-of-the-primordial-spirit',t=>t.gift==='perception')?6+2*stage(m.evolutions?.['eyes-of-the-primordial-spirit']):0;
+const sacredSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'mysticism-v1','eyes-of-the-sacred-word',t=>t.gift===true&&t.family==='liturgy')?4+2*stage(m.evolutions?.['eyes-of-the-sacred-word']):0;
+const jurisdictionSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'godhood-v1','eyes-of-eternal-jurisdiction',t=>t.family==='authority'&&!!t.anatomy)?6+2*stage(m.evolutions?.['eyes-of-eternal-jurisdiction']):0;
+// Match the congenital structure to an already prepared native application.
+// Its expressed family contribution remains an alternative, not a second bonus.
+const congenitalOutput=(s,a,l,m,native,id,match,enabled,base=12,increment=6)=>
+ enabled&&m.proofs?.length&&innate(s,a,l,native,id,match)?8*(base+increment*stage(m.evolutions?.[id]??m.architecture?.[id])):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
 export function soulPerceptionContribution(l,m){return l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/100:(m.perception??0);}
@@ -68,6 +85,9 @@ export function refinedNative(s,a,t,system,plans={}){
   const realm=m.mc01?mcRealm(m):0,integrated=Math.max(0,realm-13);
   architecture+=integrated*(integrated+3)*5;
   heritage=max(expressed(s,a,'martial-v1').map(c=>{const x=l.traits?.[c.id];return 5*(x?.specialties?.reinforce?.control??0)+4*(x?.specialties?.['study-technique']?.control??0);}));
+  // Origin sight reads the trajectory of a real Martial application as
+  // well as incoming physical contact; neither use increases Vital output.
+  precisionGift=martialSight(s,a,l,m);
  }else if(system==='arcane'){
   const circle=Math.max(0,m.circle);
   architecture+=8*circle+Math.floor(circle*circle/2)+2*count(m,k=>k.startsWith('formation-'));
@@ -94,6 +114,8 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=depth+7*proofCount(m)+Math.floor(count(m,k=>k.startsWith('anchor-'))/2);
   // Resonance grade already participates in the base formula.
   heritage=2*specialty(s,a,l,m,'soul-v1','authority-potential');
+  if(['projection','incarnation','split','domain','world','primordial'].includes(form)&&!t.soulAccess.chorus&&!t.soulAccess.trait)
+   heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'soul-v1','sovereign-resonance-heart',x=>x.gift?.kind==='resonance-heart',l.perception>=7200&&!!l.refinementRequirements,8,4));
   precisionGift=Math.floor(soulSight(s,a,l,m)/2);
  }else if(system==='runic'){
   // Power belongs to the proven artifact, not a wielder's unrelated talent.
@@ -105,27 +127,51 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=3*count(m,k=>l.positions[k].group==='junction')+2*count(m,k=>l.positions[k].group==='boundary')+(t.dimensionalUse.authority?80:0);
   talent=apt(s,a,'dimensional','dimensional-'+family);
   heritage=8*familyInheritance(s,a,l,m,'dimensional-v1',family);
+  if(['fold','weave'].includes(t.dimensionalUse.application)&&!t.dimensionalUse.authority)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'dimensional-v1','infinite-lattice-body',x=>x.gift==='lattice',l.studyRequirements?.orientation>=43200));
+  if(t.dimensionalUse.authority)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'dimensional-v1','first-space-sigil',x=>x.gift==='authority',l.studyRequirements?.orientation>=43200));
   precisionGift=spatialSight(s,a,l,m);
  }else if(system==='transmutation'){
   architecture+=3*count(m,k=>['skeletal','muscular','circulatory','respiratory'].includes(l.positions[k].axis))+10*proofCount(m);
   talent=apt(s,a,'transmutation','genesis-adaptation');
   heritage=8*familyInheritance(s,a,l,m,'transmutation-v1','adaptation');
+  if(t.transmutationUse.application==='metamorphic'){
+   precisionGift=genesisSight(s,a,l,m);
+   if(m.form?.remaining>0)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'transmutation-v1','primordial-adaptive-bloodline',x=>x.gift==='adaptation',l.studyRequirements?.vital>=57600));
+  }
  }else if(system==='covenant'){
   const mode=t.covenantUse.mode,family=mode==='network'?'network':mode==='cooperative'?'coordination':mode?'manifestation':'conduit';
   architecture+=8*proofCount(m)+Math.floor(m.open.length/3)+({cooperative:20,projection:45,embodiment:75,network:110}[mode]??0);
   talent=apt(s,a,'covenant','covenant-'+family);
   heritage=8*familyInheritance(s,a,l,m,'covenant-v1',family);
+  const current=l.studyRequirements?.communication>=28800;
+  if(mode==='network'&&plans.covenant?.networkUse)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'covenant-v1','throne-of-ten-thousand-spirits',x=>x.gift==='network',current));
+  if(['projection','embodiment'].includes(mode)&&plans.covenant?.pactId)heritage=Math.max(heritage,congenitalOutput(s,a,l,m,'covenant-v1','primordial-elemental-covenant-bloodline',x=>x.gift==='environment',current,10,5));
+  if(['cooperative','projection','embodiment','network'].includes(mode))precisionGift=covenantSight(s,a,l,m);
  }else if(system==='mysticism'){
   const mode=t.mysticismUse.mode??'blessing',family=['manifestation','legate','incarnation','sovereign'].includes(mode)?'manifestation':['domain','sanctified','sanctum','mandate'].includes(mode)?'sanctuary':['concord','theophany'].includes(mode)?'concord':'liturgy';
   architecture+=12*proofCount(m)+({incarnation:65,sovereign:100,concord:120,theophany:200}[mode]??0);
   talent=apt(s,source,'mysticism','mysticism-'+family);
   heritage=8*familyInheritance(s,source,l,m,'mysticism-v1',family);
+  // A beneficiary cannot strengthen another practitioner's granted rite.
+  if(m.vessel&&mode!=='blessing'){
+   const id=family==='manifestation'?'seraphic-incarnation-bloodline':family==='sanctuary'?'crown-of-the-boundless-sanctuary':family==='concord'?'throne-of-sacred-concord':null;
+   if(id)heritage=Math.max(heritage,congenitalOutput(s,source,l,m,'mysticism-v1',id,x=>x.gift===true&&x.family===family,l.liturgyRequirements?.[0]>=3600));
+  }
+  // The actual source interprets and conducts the rite. A recipient's eyes
+  // cannot improve the precision of another practitioner's manifestation.
+  if(mode!=='blessing')precisionGift=sacredSight(s,source,l,m);
  }else if(system==='godhood'){
   const mode=t.godhoodUse.mode,family=mode==='personal-law'?'sovereignty':mode==='manifestation'?'manifestation':mode==='delegated'||mode==='kingdom'?'legacy':mode==='anchor'?'construction':mode==='authority'?'authority':'affinity';
   const sovereign=Math.max(0,proofCount(m)-8);
   architecture+=15*proofCount(m)+Math.floor(m.open.length/4)+sovereign*sovereign*5+({jurisdiction:80,kingdom:110,'personal-law':250}[mode]??0);
   talent=apt(s,source,'godhood','godhood-'+family);
   heritage=8*familyInheritance(s,source,l,m,'godhood-v1',family);
+  // Already authorised legacy delivery, not a new divine manifestation.
+  if(['delegated','kingdom'].includes(mode)&&m.open.includes('spark'))
+   heritage=Math.max(heritage,congenitalOutput(s,source,l,m,'godhood-v1','blood-of-celestial-dynasty',x=>x.family==='legacy'&&!!x.anatomy,l.alignmentRequirements?.[0]>=4800));
+  // Jurisdictional sight follows an actual personal divine delivery, not
+  // a borrowed grant. Read the source's formed authority and living sight.
+  if(['anchor','authority','manifestation','jurisdiction','personal-law'].includes(mode)&&source===a&&m.open.includes('spark'))precisionGift=jurisdictionSight(s,source,l,m);
  }
  // Bounded calculation from validated native anatomy. No dormant trait,
  // unproven form or stored-but-unspent resource adds delivery.
@@ -141,6 +187,22 @@ export function refinedNative(s,a,t,system,plans={}){
 export function scaleNativeBonus(bonus,profile){
  return profile?bonus*BigInt(profile.architecture+profile.heritage)*BigInt(profile.talent)*BigInt(profile.condition??100)/1000000n:bonus;
 }
+// Concentrated delivery already contains its attained structure and native
+// expenditure. Preserve the relative matching heritage contribution, not
+// a second architecture/talent multiplier or an extra reserve expenditure.
+// This keeps an output gift meaningful when concentration dominates the
+// ordinary flow term. No effect is applied to unmatched or control-only gifts.
+export function scaleConcentratedRelease(release,profile,current){
+ if(!profile)return release;
+ const condition=BigInt(profile.condition??100);
+ if(!current||!profile.heritage)return release*condition/100n;
+ return release*BigInt(profile.architecture+profile.heritage)*condition/(100n*BigInt(profile.architecture));
+}
+export function currentDeliveryLaw(s,a,t,system,plans={}){
+ if(s.embodiedAscension!==true)return false;
+ const [m,laws]=pair(s,system,a,t,plans),l=laws?.[m?.law];
+ return !!(system==='martial'?l?.mc01?.refinementDepthPercent:system==='arcane'||system==='runic'?l?.masteryGrowth:system==='soul'?l?.refinementRequirements&&l.perception>=7200:system==='dimensional'?l?.studyRequirements?.orientation>=43200:system==='transmutation'?l?.studyRequirements?.vital>=57600:system==='covenant'?l?.studyRequirements?.communication>=28800:system==='mysticism'?l?.liturgyRequirements?.[0]>=3600:system==='godhood'?l?.alignmentRequirements?.[0]>=4800:false);
+}
 
 // Native output already accounts for several kinds of wear and strain.
  // Accuracy must also reflect the actual delivery apparatus, without
@@ -150,7 +212,7 @@ function deliveryControlCondition(s,a,t,system){
  const hp=s.actors[a]?.living?.health;
  if(system==='martial')return Math.max(50,fraction(hp?.hp,hp?.maxHp));
  if(system==='soul'){
-  const m=s.souls[a];return Math.min(100,m.coherence??100,m.integrity??100,m.consciousness??100);
+  return soulCombatCondition(s,a);
  }
  if(system==='runic'){
   const site=s.runicSites[t.runicUse.site],p=s.runicPatterns[site.pattern],l=s.runicLaws[p.law];
@@ -175,7 +237,60 @@ export function deliveryPrecision(s,a,t,system,plans){
  if(!p)return 0;
  // Accuracy and energy are separate: additional investment does not grant
  // automatic accuracy. Control, manifested structure and lineage do.
- return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0))*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
+ // Advanced Runic grammar contains its own proved targeting/conduction
+ // structure. Previously a supreme fixed inscription with no calibration
+ // aimed like a foundation glyph, irrespective of its actual design.
+ // This is accuracy only: never magnify its damage, borrow operator Order,
+ // or improve an unproved pattern. Artifact wear still degrades control.
+ let designControl=0,congenitalControl=0;
+ if(system==='runic'){
+  const site=s.runicSites[t.runicUse.site],pattern=s.runicPatterns[site.pattern],law=s.runicLaws[pattern.law],artifact=s.runicArtifacts[t.runicUse.site];
+  if(law.masteryGrowth&&artifact?.proven){
+   const glyphs=pattern.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length;
+   // Round the design's discrete control contribution before wear is applied.
+   // A proved Order III cored pattern retains a point at ordinary service wear,
+   // but cannot retain it when its material is nearly destroyed.
+   designControl=Math.ceil(runicDesignMinimum(glyphs,roots,glyphs.length-roots,pattern.core)/2);
+   // Calibration is actual enduring physical alignment. At level one the
+   // old architecture rounding often credited no targeting improvement.
+   // This is control of the existing discharge, not extra artifact power.
+   designControl+=2*(artifact.calibration?.level??0);
+   const operator=s.runic?.[a],id='heavens-inscription-hand';
+   // The congenital hand can direct its own understood inscription with
+   // exceptional accuracy. It cannot make an unknown or borrowed design
+   // stronger, create charge, or substitute for a damaged hand.
+   const functional=!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['grip','dexterity','manipulation'].includes(k)));
+   if(s.embodiedAscension===true&&artifact.creator===a&&operator?.law===pattern.law&&operator.patterns[site.pattern]===patternPracticeRequired(law,pattern)&&functional&&innate(s,a,law,'runic-v1',id,t=>t.gift==='precision'))
+    congenitalControl=4+2*stage(operator.architecture?.[id]);
+  }
+ }
+ // An output-only inherited affinity is not also a targeting gift.
+ // Preserve the explicit Martial control and Arcane magical-control
+ // specialties, along with each system's own perception expression and
+ // the proved Runic design. Historical laws retain their original coupling.
+ let controlHeritage=p.heritage;
+ if(currentDeliveryLaw(s,a,t,system,plans)&&system!=='martial'){
+  controlHeritage=0;
+  if(system==='arcane'){
+   const m=s.arcane[a],l=s.arcaneLaws[m.law];
+   controlHeritage=3*specialty(s,a,l,m,'arcane-v1','magical-control');
+  }
+ }
+ const learned=Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(controlHeritage/40)+designControl;
+ const inherited=(p.precisionGift??0)+congenitalControl;
+ // A fully mastered conventional application does not erase exceptional
+ // inherited control. Keep the ordinary ceiling and give actual innate
+ // precision a separate bounded contribution. Older laws retain their cap.
+ const control=s.embodiedAscension===true?Math.min(30,learned)+Math.min(18,inherited):Math.min(30,learned+inherited);
+ return Math.floor(control*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
+}
+// A personal release can contest matching perception, not a different
+// discipline's evasion. Delegated rites must not borrow recipient sight.
+export function matchedNativeTracking(t,system,channel){
+ if(system==='covenant')return channel==='spiritual'&&['cooperative','projection','embodiment','network'].includes(t.covenantUse?.mode);
+ if(system==='mysticism')return ['magical','spiritual'].includes(channel)&&['manifestation','incarnation'].includes(t.mysticismUse?.mode);
+ if(system==='godhood')return ['magical','spiritual'].includes(channel)&&['anchor','authority','manifestation','personal-law'].includes(t.godhoodUse?.mode)&&!t.godhoodUse.source;
+ return false;
 }
 export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seconds=0){
  const hp=s.actors[a]?.living?.health;if(!hp?.hp)return 0;
@@ -183,16 +298,20 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
  // Apply matched tracking only to the defence it actually follows. A
  // hybrid may still evade with another intact native apparatus; the two
  // are alternatives, not additive defences or a shared accuracy pool.
- const add=(system,value,active=0)=>candidates.push(Math.max(0,Math.min(30,Math.floor(value*condition/100))+Math.floor(active*condition/100)-(system===incomingSystem?tracking:0)));
+ // Exceptional sight remains useful when ordinary learned evasion reaches
+ // its ceiling. Raise only that apparatus's ceiling by the actual intact
+ // inherited perception; the sight is already present in value, not added twice.
+ const add=(system,value,active=0,innateSight=0)=>candidates.push(Math.max(0,Math.min(30+Math.min(18,Math.floor(innateSight*condition/100)),Math.floor(value*condition/100))+Math.floor(active*condition/100)-(system===incomingSystem?tracking:0)));
  if(kind==='kinetic'){
   const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
   if((!onlySystem||onlySystem==='martial')&&l?.refinementLaw&&m.awake){
    const anatomy=proofCount(m)*2+Math.floor((m.open?.length??0)/24)+3*(m.mc01?.chambers?.length??0)+(m.mc01?.core?6:0);
    const motor=apt(s,a,'martial','martial-motor-coordination');
-   add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)),Math.floor(architectureCondition(s,a,'martial')*(bladeManifestationPresence(s,a,seconds)?.kineticEvasion??0)/100));
+   const condition=architectureCondition(s,a,'martial'),sight=martialSight(s,a,l,m);
+   add('martial',Math.floor(condition*(anatomy*motor/200+sight)/100),Math.floor(condition*(bladeManifestationPresence(s,a,seconds)?.kineticEvasion??0)/100),Math.floor(condition*sight/100));
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
-  if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.strain<law.strain){
+  if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.form.until>=s.time+seconds&&g.strain<law.strain){
    add('transmutation',Math.floor(architectureCondition(s,a,'transmutation')/100*((proofCount(g)+count(g,k=>['skeletal','muscular'].includes(law.positions[k].axis))/10)*apt(s,a,'transmutation','genesis-adaptation')/200)));
   }
  }else if(kind==='magical'){
@@ -205,7 +324,9 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    }))):0;
    // Seeing the opposing spell's weave aids evasion, not passive absorption.
    const stability=Math.min(100,Math.floor(100*m.stability/(l.stability??100)));
-   add('arcane',Math.floor(architectureCondition(s,a,'arcane')/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)),Math.floor(architectureCondition(s,a,'arcane')*stability*(arcaneManifestationPresence(s,a,m,seconds)?.magicalEvasion??0)/10000));
+   const anatomy=architectureCondition(s,a,'arcane');
+   const exceptional=l.masteryGrowth?Math.floor(arcaneSight(s,a,l,m)*anatomy*stability/10000):0;
+   add('arcane',Math.floor(anatomy/100*((Math.floor((m.circle+formed/3)*apt(s,a,'arcane','arcane-magical-control')/200)+sight)*stability/100)),Math.floor(anatomy*stability*(arcaneManifestationPresence(s,a,m,seconds)?.magicalEvasion??0)/10000),exceptional);
   }
   // A spatial distortion and an ordinary spell share a damage channel,
   // but only actual dimensional delivery exposes a lattice to Spatial Eye.
@@ -227,8 +348,30 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    // comprehension while keeping the actual attained transformations,
    // specialty, spiritual condition and independent tracking intact.
    const learned=soulPerceptionContribution(l,m)/2;
-   add('soul',Math.floor(architectureCondition(s,a,'soul')/100*((proofCount(m)+learned+perception)*control*Math.min(100,m.integrity,m.consciousness,m.coherence)/20000)),Math.floor(architectureCondition(s,a,'soul')*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100));
+   const anatomy=architectureCondition(s,a,'soul'),spiritualCondition=soulCombatCondition(s,a);
+   const exceptional=l.perception>=7200?Math.floor(anatomy*soulSight(s,a,l,m)*control*spiritualCondition/2000000):0;
+   add('soul',Math.floor(anatomy/100*((proofCount(m)+learned+perception)*control*spiritualCondition/20000)),Math.floor(anatomy*(soulManifestationPresence(s,a,seconds)?.spiritualEvasion??0)/100),exceptional);
   }
+ }
+ // Reading an incoming biological or spiritual pattern is not automatic
+ // absorption, a new counter, or generic cross-channel evasion.
+ if(kind==='kinetic'&&incomingSystem==='transmutation'&&(!onlySystem||onlySystem==='transmutation')){
+  const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
+  if(l?.refinementLaw&&m.strain<l.strain)add('transmutation',Math.floor(genesisSight(s,a,l,m)*architectureCondition(s,a,'transmutation')*(100-fraction(m.strain,l.strain))/10000));
+ }
+ if(kind==='spiritual'&&incomingSystem==='covenant'&&(!onlySystem||onlySystem==='covenant')){
+  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
+  if(l?.refinementLaw&&m.strain<l.maxStrain)add('covenant',Math.floor(covenantSight(s,a,l,m)*architectureCondition(s,a,'covenant')*(100-fraction(m.strain,l.maxStrain))/10000));
+ }
+ // These senses recognise their own incoming expressions only. They
+ // never consume a patron's power, establish a claim, or confer a ward.
+ if(['magical','spiritual'].includes(kind)&&incomingSystem==='mysticism'&&(!onlySystem||onlySystem==='mysticism')){
+  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law];
+  if(l?.refinementLaw&&m.vessel)add('mysticism',Math.floor(sacredSight(s,a,l,m)*architectureCondition(s,a,'mysticism')/100));
+ }
+ if(['magical','spiritual'].includes(kind)&&incomingSystem==='godhood'&&(!onlySystem||onlySystem==='godhood')){
+  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law];
+  if(l?.refinementLaw&&m.open?.includes('spark'))add('godhood',Math.floor(jurisdictionSight(s,a,l,m)*architectureCondition(s,a,'godhood')/100));
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
  return Math.max(...candidates);

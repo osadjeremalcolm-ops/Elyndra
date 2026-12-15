@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {fixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {candidateArcaneLaw,circles,spellPracticeRequired,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
+import {candidateArcaneLaw,circles,spellPracticeRequired,matureHistoricalArcane,developHistoricalArcaneExpression,prepareArcane} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -2956,4 +2956,26 @@ test('a novice shapes a personal seed and later earns its sustained evolution wi
  const learned=structuredClone(s.arcane.a.advanced.personalReleases[release]),again=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='raise-release'&&x.subject===release);
  assert.ok(again);assert.equal(again.manaCost,s.arcaneLaws.ac.advanced.releaseCost+av(s).spells[release].mu);
  s=step(s,again.targetId);assert.deepEqual(s.arcane.a.advanced.personalReleases[release],learned);validate(s);
+});
+
+
+test('steep Heavenly Learning Current uses relevant earned essence learning while retaining bounded mana circulation and proof',()=>{
+ const k=lesserId('circulation','legendary');let s=evolveBoth(evolutionReady(k,5,{...evolutionSetup(k),evolution:2,steep:true},'live'));
+ const p={law:'ac',name:'Cooling current',components:['water','lance'],seconds:2,manual:'fact-manual'};
+ const r=gm(s,{arcaneSpells:{coolCurrent:p,unknownCurrent:{...p,manual:'fact-opened'}},targets:{flowCurrent:t('flow-study',{subject:'coolCurrent',source:'water'}),unknownCurrent:t('flow-study',{subject:'unknownCurrent',source:'water'}),weaveCurrent:t('weave-spell',{subject:'coolCurrent'})}});
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ const m=s.arcane.a,l=s.arcaneLaws.ac,cap=av(s).capacity,benchmark=l.principles.water.study;
+ assert.equal(l.masteryGrowth,1.75);assert.equal(m.study.water,undefined);
+ s.actors.a.mana=cap-10;validate(s);
+ const normal=t('study-principle',{subject:'water',effort:1}),expected=prepareArcane(s,{actorId:'a'},normal).gain;
+ assert.ok(expected>1);assert.ok(Number.isSafeInteger(expected));reject(s,'unknownCurrent');reject(s,'weaveCurrent');
+ const req=q(s,'flowCurrent'),out=resolve(s,req,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+ assert.equal(out.state.arcane.a.study.water,expected);assert.equal(out.result.arcaneCultivation.studyDelta,expected);
+ assert.equal(out.state.actors.a.mana,s.actors.a.mana+4);assert.equal(out.state.time,s.time+2);
+ assert.equal(out.state.arcane.a.circle,m.circle);assert.equal(out.state.arcane.a.spells.coolCurrent,undefined);
+ validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+ const full=structuredClone(s);full.actors.a.mana=cap;reject(full,'flowCurrent');
+ const near=structuredClone(s);near.arcane.a.study.water=benchmark-1;near.actors.a.mana=cap-1;
+ const done=act(near,'flowCurrent');assert.equal(done.result.success,true);assert.equal(done.state.arcane.a.study.water,benchmark);assert.equal(done.result.arcaneCultivation.studyDelta,1);assert.equal(done.state.actors.a.mana,cap);reject(done.state,'flowCurrent');validate(done.state);
 });

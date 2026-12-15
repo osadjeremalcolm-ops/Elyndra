@@ -1,8 +1,9 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {innateDimensional,validateDimensionalRefinementLaw,spatialCapacity,spatialRecovery,spatialStabilization,dimensionalAscension,refinedPassage,refinementView,validateLatticeBatch,prepareLatticeBatch} from './dimensional-refinement.mjs';
 import {infrastructureKinds,validateDimensionalGates,validateGateTarget,validateGateAccess,prepareGateAction,applyGateAction,gateAnchorFree} from './dimensional-infrastructure.mjs';
-import {validateDimensionalIdentityLaw,enrollDimensionalIdentity,validDimensionalIdentity,dimensionalIdentityEffects,dimensionalIdentityKinds,validateDimensionalIdentityTarget,prepareDimensionalIdentity,applyDimensionalIdentity,dimensionalIdentityView} from './dimensional-identity.mjs';
+import {validateDimensionalIdentityLaw,enrollDimensionalIdentity,validDimensionalIdentity,dimensionalIdentityEffects,dimensionalIdentityKinds,validateDimensionalIdentityTarget,prepareDimensionalIdentity,applyDimensionalIdentity,dimensionalIdentityView ,spatialReconstructionCost} from './dimensional-identity.mjs';
 import {apexKinds,validateApexRegistry,validApexActor,validateApexTarget,prepareApex,applyApex,apexAnchorFree,apexView} from './dimensional-apex.mjs';
 import {advancedKinds,validAdvancedActor,validateAdvancedTarget,prepareAdvanced,authorityApplication,applyAdvanced,advancedView,validateSanctuaryAccess} from './dimensional-advanced.mjs';
 import {intermediateKinds,validateIntermediateRegistry,validIntermediateActor,validateIntermediateTarget,prepareIntermediate,applyIntermediate,intermediateView} from './dimensional-middle.mjs';
@@ -20,14 +21,29 @@ const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[4,2,100],B:[6,3,60],A:[9,
 // Persist native per-principle workloads in new laws only. Legacy scalar
 // requirements remain valid; neither time nor enrollment grants attainment.
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
+// The persisted steep-law floor identifies new snapshots; earlier laws
+// keep their integer-step throughput. Round only the final study gain.
+export function dimensionalStudyThroughput(s,l,m){
+ if(!l.studyRequirements)return 1;
+ const flow=dimensionalAscension(s,l,m);
+ // The functioning higher lattice processes spatial relations in parallel.
+ // At the current steep benchmarks the square-root rate leaves ordinary
+ // spatial study disproportionately longer than other complete disciplines.
+ // Keep every study threshold, round the final gain, and retain the old law.
+ return l.studyRequirements[principles[0]]>=43200?Math.max(1,flow**0.75):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
+export function dimensionalPreparationLearning(l,aptitude,extra=0,attainment=1){
+ const acquired=l.studyRequirements?.orientation>=43200?Math.max(0,attainment-1)/10:0;
+ return Math.max(1,aptitude+extra)*(l.studyRequirements?Math.max(1,Math.ceil(aptitude/2)):1)+acquired;
+}
 export function withDimensionalProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(21600*1.45**i)])),latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(43200*1.78**i)])),latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxAttainment-1),v=l.studyRequirements;
- return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,100000000)&&(i===0||v[k]>v[ks[i-1]]));
+ return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,1000000000)&&(i===0||v[k]>v[ks[i-1]]));
 }
 const grade=(s,a)=>s.actors[a]?.living?.development?.potential.find(g=>g.disciplines.includes('dimensional'))?.profile;
 function draw(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [k,v] of Object.entries(profiles)){if(n<v[2])return k;n-=v[2];}throw Error('invalid dimensional potential');}
@@ -215,7 +231,21 @@ const loadCapacity=(l,m)=>rank(m)+Math.floor(count(l,m,'pathway')/6);
 // Native lattice redundancy is attainable conventionally at Boundary
 // Attainment, or earlier through an actual congenital Infinite Lattice.
 const personalRoutingLimit=(s,a,l,m)=>rank(m)>=7||innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3:2;
+// The first real attainment tests lattice integrity under spatial load.
+export function dimensionalBreakthroughDifficulty(l,m,dc){
+ if(!(l.studyRequirements?.orientation>=43200)||!dc)return dc;
+ const r=rank(m),floor=r<3?9:r<7?12:r<12?16:20;
+ const instability=Math.min(4,Math.floor(3*m.strain/l.strain)+Math.floor(3*(l.integrity-m.integrity)/l.integrity));
+ return Math.max(dc,floor)+instability;
+}
 export function prepareDimensional(s,q,t){
+ const plan=prepareDimensionalBase(s,q,t),m=s.dimensional?.[q.actorId],l=s.dimensionalLaws?.[m?.law];
+ if(plan&&!plan.reason&&m&&plan.proof&&plan.proof===proofNames[rank(m)]&&plan.action.dc>0){
+  plan.action={...plan.action,dc:dimensionalBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareDimensionalBase(s,q,t){
  const a=q.actorId,m=s.dimensional?.[a],p=t.dimensional??t.dimensionalUse,l=m&&s.dimensionalLaws[m.law];
  if(!p)return null;if(!l||m.law!==p.law||!live(s,a)||s.actors[a].location!==t.location)return bad;
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),use=!!t.dimensionalUse;
@@ -267,13 +297,13 @@ export function prepareDimensional(s,q,t){
  if(k==='assess')return !m.assessed?{...plan,action:{...action,cost:1}}:bad;
  if(k==='awaken')return !r?{...plan,proof:'awaken',action:{...action,cost:2}}:bad;
  if(!r)return bad;
- if(k==='recover'){const gain=Math.min(spatialCapacity(s,a,l,m)-m.sru,spatialRecovery(s,a,l,m,p.effort*(l.recovery+effects.recovery)));return gain>0&&m.integrity>0&&m.strain<l.strain?{...plan,gain,...(l.studyRequirements?{sustainedRemaining:spatialCapacity(s,a,l,m)-m.sru,sustainedStop:'reserve-full'}:{}),action:{...action,cost:p.effort}}:bad;}
+ if(k==='recover'){const gain=Math.min(spatialCapacity(s,a,l,m)-m.sru,spatialRecovery(s,a,l,m,p.effort*(l.recovery+effects.recovery)));if(l.studyRequirements?.orientation>=43200&&gain>0&&(!m.integrity||m.strain>=l.strain))return {reason:'dimensional-strain'};return gain>0&&m.integrity>0&&m.strain<l.strain?{...plan,gain,...(l.studyRequirements?{sustainedRemaining:spatialCapacity(s,a,l,m)-m.sru,sustainedStop:'reserve-full'}:{}),action:{...action,cost:p.effort}}:bad;}
  if(k==='stabilize'){const restored=spatialStabilization(s,a,l,m,p.effort*(2+effects.recovery),p.effort*(1+effects.recovery)),relief=Math.min(m.strain,restored.relief),repair=Math.min(l.integrity-m.integrity,restored.repair);return relief||repair?{...plan,relief,repair,action:{...action,cost:2*p.effort}}:bad;}
- if(k==='restore-lattice'){if(!l.refinementLaw||r<10||m.integrity<Math.ceil(l.integrity/2)||!nativeWound(s,a,'dimensional',p.subject))return bad;return spend(12,4,{action:{...action,cost:4}});}
+ if(k==='restore-lattice'){if(!l.refinementLaw||r<10||m.integrity<Math.ceil(l.integrity/2)||!nativeWound(s,a,'dimensional',p.subject))return bad;const repair=spatialReconstructionCost(s,a,l,m,12,4);return spend(repair.sru,repair.strain,{action:{...action,cost:4}});}
  if(k==='release-anchor')return localAnchor(s,a,m,p.subject,t.location)&&m.boundary?.anchor!==p.subject&&m.sanctuary?.anchor!==p.subject&&m.sanctuary?.other!==p.subject&&m.authority?.anchor!==p.subject&&apexAnchorFree(s,m,p.subject)&&gateAnchorFree(s,a,p.subject)?{...plan,action:{...action,dc:0}}:bad;
  // A real, known spatial anchor provides a stable reference frame. A
  // personally attuned anchor improves that frame further, not cumulatively.
- if(k==='study'){const inherited=l.groupedAptitude&&['orientation','fabric','containment','world-boundary'].includes(p.subject)&&innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3+(m.architecture?.['infinite-lattice-body']?.length??0):1;const anchors=l.studyRequirements?Object.keys(s.dimensionalAnchors??{}).filter(id=>knownAnchor(s,a,id,m)?.location===t.location):[],environment=anchors.some(id=>m.anchors.includes(id))?4:anchors.length?2:1;const i=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[effects.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateDimensional(s,a,l,'heavens-spatial-eye','perception')?required:p.effort*Math.max(1,aptitude+effects.learning)*(l.studyRequirements?Math.max(1,Math.ceil(aptitude/2)):1)*environment*inherited*(l.studyRequirements?Math.max(1,Math.floor(Math.sqrt(dimensionalAscension(s,l,m)))):1));return i>=0&&r>=i+1&&gain>0?spend(1,0,{gain,sustainedRemaining:required-(m.study[p.subject]??0),...(environment>1?{trainingEnvironment:{kind:'spatial-anchor',factor:environment}}:{})}):bad;}
+ if(k==='study'){if(l.studyRequirements?.[principles[0]]>=43200)action.seconds=nativePreparationSeconds('dimensional',l,p);const inherited=l.groupedAptitude&&['orientation','fabric','containment','world-boundary'].includes(p.subject)&&innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3+(m.architecture?.['infinite-lattice-body']?.length??0):1;const anchors=l.studyRequirements?Object.keys(s.dimensionalAnchors??{}).filter(id=>knownAnchor(s,a,id,m)?.location===t.location):[],environment=anchors.some(id=>m.anchors.includes(id))?4:anchors.length?2:1;const i=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[effects.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateDimensional(s,a,l,'heavens-spatial-eye','perception')?required:Math.floor(p.effort*dimensionalPreparationLearning(l,aptitude,effects.learning,r)*environment*inherited*dimensionalStudyThroughput(s,l,m)));return i>=0&&r>=i+1&&gain>0?spend(1,0,{gain,sustainedRemaining:required-(m.study[p.subject]??0),...(environment>1?{trainingEnvironment:{kind:'spatial-anchor',factor:environment}}:{})}):bad;}
  if(k==='open-lattice-batch')return prepareLatticeBatch(s,a,l,m,p,spend);
  if(k==='open-position'){const d=l.positions[p.subject];return d&&r>=d.minimum&&!m.open.includes(p.subject)&&d.requires.every(x=>m.open.includes(x))?spend(l.openCost,1):bad;}
  if(k==='attune-anchor'){if(r<2||r===2&&!ready(l,m,3)||m.anchors.length>=anchorCapacity(l,m)||m.anchors.includes(p.subject)||knownAnchor(s,a,p.subject,m)?.location!==t.location)return bad;

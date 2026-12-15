@@ -15,7 +15,15 @@ export function mysticismAscension(s,l,m){return mysticismBodyScale(s,l,m)!==nul
 export function withMysticismRefinement(l){if(l.maxConsecration!==18||!l.identity||own(l,'refinementLaw'))throw Error('Mysticism refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validMysticismRefinement(l){return !own(l,'refinementLaw')||l.maxConsecration===18&&!!l.identity&&!!l.refinementLaw&&typeof l.refinementLaw==='object'&&!Array.isArray(l.refinementLaw)&&Object.keys(l.refinementLaw).length===1&&l.refinementLaw.version===1;}
 export function sacredCapacity(s,a,l,m,base){return rank(m)<2?0:l.refinementLaw?Math.floor(base*sacredBand(rank(m))*profile(s,a,'vessel')[0]/100)*mysticismAscension(s,l,m):base;}
-export function ritePreparation(s,a,l,m,base,capacity){if(!l.refinementLaw)return base;const n=Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*Math.floor(Math.sqrt(mysticismAscension(s,l,m)))*profile(s,a,'liturgy')[0]/100);return rank(m)>=9?Math.min(n,Math.max(1,Math.floor(capacity/6))):n;}
+export function ritePreparation(s,a,l,m,base,capacity){
+ if(!l.refinementLaw)return base;
+ const n=Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*Math.floor(Math.sqrt(mysticismAscension(s,l,m)))*profile(s,a,'liturgy')[0]/100);
+ // A formed, evolved congenital reliquary conducts more personal charge
+ // per paid rite. This never amplifies liturgy study, blessings or grants.
+ const evolution=rank(m)>=2&&l.liturgyRequirements?.[0]>=3600&&innateMystic(s,a,l,'heart-of-the-living-reliquary','vessel')?(m.evolutions?.['heart-of-the-living-reliquary']??0):0;
+ const prepared=Math.floor(n*(2+evolution)/2);
+ return rank(m)>=9?Math.min(prepared,Math.max(1,Math.floor(capacity/6))):prepared;
+}
 // Each finite grant has exactly one owner and one counter. A higher rank raises
 // the ceiling for subsequent approved grants, never replenishes an active grant.
 // A newly approved mature domain supports more sustained contacts. Existing
@@ -24,8 +32,10 @@ export function sacredDomainGrantFactor(s,l,m){return 1+Math.ceil(Math.max(0,mys
 export function sacredMercyThroughput(s,l,m){return 1+Math.floor(Math.max(0,mysticismAscension(s,l,m)-60)**2/96);}
 export function sacredUses(s,a,l,m,kind,base,inherited=0){if(!l.refinementLaw)return base+inherited;const threshold={manifestation:6,sanctification:8,domain:10,incarnation:14}[kind],family=['manifestation','incarnation'].includes(kind)?'manifestation':'sanctuary';const uses=base+inherited+profile(s,a,family)[1]+Math.floor(Math.max(0,rank(m)-threshold)/3);return kind==='domain'?uses*sacredDomainGrantFactor(s,l,m):uses;}
 export function repeatedRiteCost(s,a,l,m,k,n){if(!m)return n;const d={manifest:[6,'manifestation'],sanctify:[8,'sanctuary'],incarnate:[14,'manifestation']}[k];if(!d||rank(m)<d[0])return n;
- const innate=d[1]==='manifestation'?innateMystic(s,a,l,'seraphic-incarnation-bloodline','manifestation'):innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
- const discount=Math.max(l?.refinementLaw?profile(s,a,d[1])[2]:0,innate?40:0);
+ const id=d[1]==='manifestation'?'seraphic-incarnation-bloodline':'crown-of-the-boundless-sanctuary';
+ const innate=innateMystic(s,a,l,id,d[1]);
+ const stage=l.liturgyRequirements?.[0]>=3600?(m.evolutions?.[id]??0):0;
+ const discount=Math.max(l?.refinementLaw?profile(s,a,d[1])[2]:0,innate?Math.min(65,40+10*stage):0);
  return Math.max(1,Math.ceil(n*(100-discount)/100));}
 // First miracle/ministry proof, structural injury restoration, and service fees remain native.
 export function mercyYield(s,a,l,m,base,minimum){return l.refinementLaw&&rank(m)>=minimum?Math.floor(base*Math.max(1,Math.ceil(sacredBand(rank(m))/2))*mysticismAscension(s,l,m)*profile(s,a,'mercy')[0]/100)*sacredMercyThroughput(s,l,m):base;}

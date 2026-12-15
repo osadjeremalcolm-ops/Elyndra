@@ -3,10 +3,10 @@
 // existing typed active protections, never to cultivation trials or training.
 import {mcRealm,martialAscensionMultiplier,martialBodyScale} from './martial-mc01.mjs';
 import {arcaneBodyScale,arcaneAscension} from './arcane-refinement.mjs';
-import {soulBodyScale,soulAscension} from './soul-refinement.mjs';
+import {soulBodyScale,soulAscension,soulCombatCondition} from './soul-refinement.mjs';
 import {dimensionalBodyScale,dimensionalAscension} from './dimensional-refinement.mjs';
 import {runicBodyScale} from './runic-refinement.mjs';
-import {genesisBodyScale,genesisAscension} from './transmutation-refinement.mjs';
+import {genesisBodyScale,genesisAscension,innateGenesis} from './transmutation-refinement.mjs';
 import {covenantBodyScale,covenantAscension} from './covenant-refinement.mjs';
 import {mysticismBodyScale,mysticismAscension} from './mysticism-refinement.mjs';
 import {godhoodBodyScale,godhoodAscension} from './godhood-refinement.mjs';
@@ -22,6 +22,13 @@ const expressed=(s,a,native)=>(s.actors[a]?.living?.development?.constitutions??
 // active manifestation or proof. Only these canonical inherited identities
 // receive the corresponding passive function under embodied ascension.
 const bornMartial=(s,a,id)=>bornSupreme(s,a,'martial-v1',id);
+// Reinforce the already attained native structure, never a hybrid's foreign
+// body or another ward. Existing callers determine channel and condition.
+const inheritedStructure=(s,a,l,m,native,id,value,percent,step,earned)=>{
+ if(!value||s.embodiedAscension!==true||!(l.identity?.traits??l.traits)?.[id]||!bornSupreme(s,a,native,id))return value;
+ const raw=m.evolutions?.[id]??m.architecture?.[id],stage=earned??(Array.isArray(raw)?raw.length:raw??0);
+ return Math.floor(value*(100+Math.min(150,percent+step*stage))/100);
+};
 function martialStructure(s,a){
  const m=s.martial?.[a],l=s.martialLaws?.[m?.law];
  if(!l?.refinementLaw||!m.mc01||!m.awake)return 0;
@@ -44,7 +51,7 @@ function soulStructure(s,a){
  const heritage=Math.max(0,...expressed(s,a,'soul-v1').map(c=>{
   const t=l.traits?.[c.id];return t?.specialties?.['spiritual-adaptation']??t?.specialties?.['adaptation']??t?.specialties?.['soul-adaptation']??0;
  }));
- const stability=Math.min(100,m.coherence,m.integrity,m.consciousness);
+ const stability=soulCombatCondition(s,a);
  // Realm-integrated Soul anchors reinforce the whole native spiritual
  // structure; this is permanent anatomy, not SU-funded ward capacity.
  const integration=s.embodiedAscension===true&&rank>=14?1+Math.floor(anchors/6):1;
@@ -52,7 +59,8 @@ function soulStructure(s,a){
  // manifestation milestones. Retain the stronger established anchor
  // integration curve, rather than stacking a second intrinsic defence.
  const base=Math.max((extra*(extra+1)+Math.floor(anchors/6))*integration,embodied?Math.ceil(rank*rank/2):0);
- return Math.floor((base+heritage)*soulAscension(s,l,m)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ const resistance=Math.floor((base+heritage)*soulAscension(s,l,m)*potential(s,a,'soul-spiritual-adaptation','soul')*stability/10000);
+ return l.refinementRequirements&&l.perception>=7200?inheritedStructure(s,a,l,m,'soul-v1','unbroken-origin',resistance,60,20):resistance;
 }
 // A stable, advanced mana circuit can disperse hostile magical delivery
 // through its own architecture. This is not a prepaid mana barrier and
@@ -75,7 +83,8 @@ function arcaneStructure(s,a){
  // The older advanced formation contribution remains a higher alternative.
  // This is neither a barrier activation nor a debit from stored mana.
  const base=Math.max((depth*(depth+1)+Math.floor(formed/4))*integration,embodied?Math.ceil((m.circle+1)**2/2):0);
- return Math.floor((base+resilience)*arcaneAscension(s,l,m)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ const resistance=Math.floor((base+resilience)*arcaneAscension(s,l,m)*potential(s,a,'arcane-resilience','arcane')*condition/10000);
+ return l.masteryGrowth?inheritedStructure(s,a,l,m,'arcane-v1','heavens-perfect-circuit',resistance,35,15):resistance;
 }
 // Advanced Genesis integrates actual healthy organs; an inactive temporary
 // adaptation does not confer its paid protection. Acquired refinement
@@ -89,7 +98,8 @@ function genesisStructure(s,a,kind){
  const depth=rank-12,formed=(m.open??[]).filter(k=>pair.includes(({skeletal:'bone',muscular:'muscle',neural:'brain',immune:'immune'})[l.positions[k]?.axis])).length;
  const gift=l.identity?genesisGift(s,a,l,m,'adaptation'):0;
  const regulation=Math.max(0,100-Math.floor(100*m.strain/l.strain));
- return Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*genesisAscension(s,l,m)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
+ const resistance=Math.floor((depth*(depth+1)+Math.floor(formed/12)+4*gift*depth)*genesisAscension(s,l,m)*potential(s,a,'genesis-adaptation','transmutation')*regulation/10000);
+ return l.studyRequirements?.vital>=57600?inheritedStructure(s,a,l,m,'transmutation-v1','origin-genesis-body',resistance,40,20):resistance;
 }
 // An attained spatial lattice can disperse a compatible magical contact
 // through its own completed boundaries. This is not a maintained SRU ward,
@@ -99,7 +109,8 @@ function spatialStructure(s,a){
  if(scale===null||!m.integrity||!l.integrity)return 0;
  const formed=m.open.filter(k=>l.positions[k]?.group==='boundary').length;
  if(!formed)return 0;
- return Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*Math.min(m.integrity,l.integrity)*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity));
+ const resistance=Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*Math.min(m.integrity,l.integrity)*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity));
+ return l.studyRequirements?.orientation>=43200&&m.proofs.length>=6?inheritedStructure(s,a,l,m,'dimensional-v1','absolute-boundary-body',resistance,75,25):resistance;
 }
 // The formed nexus resists spiritual disruption in its own right. Neither
 // a pact, its partner's reserve nor a currently granted manifestation is
@@ -107,21 +118,24 @@ function spatialStructure(s,a){
 function covenantStructure(s,a){
  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m);
  if(scale===null||!l.maxStrain)return 0;
- return Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
+ const resistance=Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
+ return l.studyRequirements?.communication>=28800?inheritedStructure(s,a,l,m,'covenant-v1','eternal-harmonic-heart',resistance,50,20):resistance;
 }
 // Consecrated personal vessels retain their own established protection;
 // no new patron permission, sacred charge or active rite is implied.
 function sacredStructure(s,a,kind){
  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],scale=mysticismBodyScale(s,l,m);
  if(scale===null||!m.vessel)return 0;
- return Math.floor((kind==='spiritual'?3:1)*(scale-1)*potential(s,a,'mysticism-vessel','mysticism')/100);
+ const resistance=Math.floor((kind==='spiritual'?3:1)*(scale-1)*potential(s,a,'mysticism-vessel','mysticism')/100);
+ return l.liturgyRequirements?.[0]>=3600?inheritedStructure(s,a,l,m,'mysticism-v1','heart-of-the-living-reliquary',resistance,kind==='spiritual'?50:25,15):resistance;
 }
 // The attained firmament itself resists hostile magical/spiritual delivery.
 // This does not extend to a follower, territory, domain or delegated grant.
 function divineStructure(s,a,kind){
  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law],scale=godhoodBodyScale(s,l,m);
  if(scale===null)return 0;
- return Math.floor((kind==='spiritual'?4:2)*(scale-1)*potential(s,a,'godhood-authority','godhood')/100);
+ const resistance=Math.floor((kind==='spiritual'?4:2)*(scale-1)*potential(s,a,'godhood-authority','godhood')/100);
+ return l.alignmentRequirements?.[0]>=4800?inheritedStructure(s,a,l,m,'godhood-v1','unbroken-divine-origin',resistance,kind==='spiritual'?60:40,20,Math.floor((m.inheritedOpen?.['unbroken-divine-origin']?.anchor??0)/216)):resistance;
 }
 function intrinsicProfiles(s,a){
  const best=(a,b)=>b.resistance>a.resistance?b:a;
@@ -142,9 +156,9 @@ export function nativeStructuralResistance(s,a,system,channel){
   if(!depth)return 0;
   native=Math.max(8*(embodiedScale(s,a,system,depth)-1),system==='martial'?martialStructure(s,a):genesisStructure(s,a,channel));
  }else if(channel==='magical'){
-  native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):0;
+  native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }else if(channel==='spiritual'){
-  native=system==='soul'?soulStructure(s,a):system==='godhood'?divineStructure(s,a,channel):0;
+  native=system==='soul'?soulStructure(s,a):system==='covenant'?covenantStructure(s,a):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }
  return Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(native*architectureCondition(s,a,system)/100)));
 }
@@ -312,7 +326,7 @@ export function embodiedCapability(s,a){
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
   const motor=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale)*15/16)):system==='dimensional'&&dimensionalBodyScale(s,s.dimensionalLaws?.[s.dimensional?.[a]?.law],s.dimensional?.[a])!==null?Math.max(depth,Math.floor(Math.sqrt(scale))):['arcane','soul','runic','transmutation','covenant','mysticism','godhood'].includes(system)&&scale>2**depth?Math.max(depth,Math.floor(Math.sqrt(scale)*2/3)):depth;
-  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=embodiedEndurance(s,a,system,depth);
+  const force=1+Math.floor((scale-1)*condition/100),resistance=Math.floor(8*(scale-1)*condition/100),agility=Math.floor(2*motor*condition/100),endurance=Math.floor(embodiedEndurance(s,a,system,depth)*condition/100);
   // Hybrid paths do not multiply each other's bodily force. Take the
   // strongest available contribution separately for each bodily property.
   best={...best,force:Math.max(best.force,force),resistance:Math.max(best.resistance,resistance),agility:Math.max(best.agility,agility),endurance:Math.max(best.endurance,endurance),system:resistance>best.resistance?system:best.system};
@@ -339,6 +353,22 @@ export function embodiedCapability(s,a){
 // native reserves and the optional mortal stamina reservoir. Only the new
 // campaign rule uses these candidate rates; no rewrite of historical saves.
 // Longevity is an expected biological span, not a death deadline.
+// Identify the persisted steep candidate law, not an arbitrary global
+// difficulty setting or an actor's claimed advancement.
+export function steepEmbodiedLaw(s,a,system){
+ const laws={
+  martial:()=>!!s.martialLaws?.[s.martial?.[a]?.law]?.mc01?.refinementDepthPercent,
+  arcane:()=>!!s.arcaneLaws?.[s.arcane?.[a]?.law]?.masteryGrowth,
+  soul:()=>!!s.soulLaws?.[s.souls?.[a]?.law]?.refinementRequirements,
+  runic:()=>!!s.runicLaws?.[s.runic?.[a]?.law]?.masteryGrowth,
+  dimensional:()=>s.dimensionalLaws?.[s.dimensional?.[a]?.law]?.studyRequirements?.orientation>=43200,
+  transmutation:()=>s.transmutationLaws?.[s.transmutation?.[a]?.law]?.studyRequirements?.vital>=57600,
+  covenant:()=>s.covenantLaws?.[s.covenant?.[a]?.law]?.studyRequirements?.communication>=28800,
+  mysticism:()=>s.mysticismLaws?.[s.mysticism?.[a]?.law]?.liturgyRequirements?.[0]>=3600,
+  godhood:()=>s.divineFirmamentLaws?.[s.divineFirmaments?.[a]?.law]?.alignmentRequirements?.[0]>=4800
+ };
+ return system?!!laws[system]?.():Object.values(laws).some(check=>check());
+}
 export function embodiedVitality(s,a,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(s.embodiedAscension!==true||!h||!h.hp)return {recoveryPerHour:0,longevityFactor:1};
@@ -346,10 +376,15 @@ export function embodiedVitality(s,a,inCombat=false){
  // The existing rest owner applies HP recovery; no automatic injury repair,
  // passive combat regeneration or creation of Vital Force.
  const phoenix=bornMartial(s,a,'eternal-phoenix-marrow');
- const martialDepth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
+ const depths=embodiedDevelopment(s,a);
+ const martialDepth=depths.find(([k])=>k==='martial')?.[1]??0;
+ // One shared HP pool must not lend a stronger body's repair rate to a
+ // weaker secondary architecture. Apply the mature combat limit to every
+ // contributing path of the same actor, not only the strongest path.
+ const matureCombat=inCombat&&steepEmbodiedLaw(s,a)&&depths.some(([system,depth])=>depth>0&&embodiedScale(s,a,system,depth)>=576);
  const martialMultiplier=martialAscensionMultiplier(s,s.martial?.[a]);
  let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*martialMultiplier*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
- for(const [system,depth] of embodiedDevelopment(s,a)){
+ for(const [system,depth] of depths){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
   let longevity=2**depth;
@@ -375,6 +410,10 @@ export function embodiedVitality(s,a,inCombat=false){
   if(system==='transmutation'){
    const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
    if(l?.identity&&genesisGift(s,a,l,m,'regeneration')===3)rate+=6;
+   // The congenital Renewal Heart aids actual resting tissue repair even
+   // before its first earned evolution. It cannot recreate substrate,
+   // native charge or a missing organ, and shares the combat recovery cap.
+   if(l?.studyRequirements?.vital>=57600&&m.proofs.length>=2&&innateGenesis(s,a,l,'heart-of-unending-renewal','regeneration'))rate+=8+4*(m.evolutions?.['heart-of-unending-renewal']?.length??0);
    if(['heart','lung'].every(k=>m.integrated?.includes(k)&&!h.injuries.some(i=>i.site===k)))rate+=2;
    rate*=Math.floor(Math.sqrt(genesisAscension(s,l,m)));
   }
@@ -396,13 +435,31 @@ export function embodiedVitality(s,a,inCombat=false){
    });
    if(scale>=576&&!phoenix)rate=Math.min(rate,Math.max(1,Math.floor(360000*(repair?4:2)*scale/h.maxHp)));
   }
+  // Quiet recovery is not a repeatable combat reset. On the steep laws,
+  // compare deliberate short-interval healing to the actual embodied
+  // force scale rather than the expanded HP pool. A ten-second breath
+  // can restore at most one scale unit of ordinary living tolerance;
+  // a real mature regenerative architecture can restore three. Paid
+  // native reconstruction and the exceptional Phoenix remain separate.
+  const scale=embodiedScale(s,a,system,depth);
+  if(matureCombat&&!(system==='martial'&&phoenix)){
+   const m=s.martial?.[a],l=s.martialLaws?.[m?.law],g=s.transmutation?.[a],gl=s.transmutationLaws?.[g?.law];
+   const regenerative=system==='martial'&&expressed(s,a,'martial-v1').some(x=>{
+    const repair=l?.traits?.[x.id]?.architecture?.repair;
+    return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
+   })||system==='transmutation'&&!!gl?.identity&&(genesisGift(s,a,gl,g,'regeneration')>=3||gl.studyRequirements?.vital>=57600&&g.proofs.length>=2&&innateGenesis(s,a,gl,'heart-of-unending-renewal','regeneration'));
+   rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp));
+  }
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
  }
  for(const [system,rank,first] of earlyEmbodiment(s,a)){
   const condition=architectureCondition(s,a,system);
   const earned=Math.floor((system==='martial'?4:3)*rank*condition/(first*100));
-  recoveryPerHour=Math.max(recoveryPerHour,condition===100?Math.max(1,earned):earned);
+  const rate=condition===100?Math.max(1,earned):earned;
+  // Partial early anatomy has at most two units of bodily force. Do not
+  // round a sub-one-percent rate up against another path's vast HP pool.
+  recoveryPerHour=Math.max(recoveryPerHour,matureCombat?Math.min(rate,Math.floor(72000*condition/(100*h.maxHp))):rate);
   longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase

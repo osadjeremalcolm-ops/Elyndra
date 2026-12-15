@@ -1,5 +1,6 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense,validSpiritWork,prepareSpiritWork,validSpiritWard,prepareSpiritWard,validSpiritRestoration,prepareSpiritRestoration,prepareSpiritRefinement} from './spirit-evolution.mjs';
-import {protectedCultivationLoss} from './native-trauma.mjs';
+import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,covenantAscension,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
@@ -26,14 +27,29 @@ const proofs=['perception','communion','attunement','binding','harmony',...middl
 // Persist native per-principle workloads in new laws only. Legacy scalar
 // requirements remain valid; neither time nor enrollment grants attainment.
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
+// The persisted steep-law floor identifies new snapshots; earlier laws
+// keep their integer-step throughput. Round only the final study gain.
+export function covenantStudyThroughput(s,l,m){
+ if(!l.studyRequirements)return 1;
+ const flow=covenantAscension(s,l,m);
+ // Mature nexus resonance supports more concurrent comprehension.
+ // Pact, field and hereditary advantages remain separate from attainment.
+ return l.studyRequirements[principles[0]]>=28800?Math.max(1,flow**0.7):Math.max(1,Math.floor(Math.sqrt(flow)));
+}
+export function covenantPreparationLearning(l,aptitude,extra=0,grade=1){
+ // An attained nexus carries familiar patterns of resonance; this is
+ // personal comprehension, not the consent or resources of a partner.
+ const acquired=l.studyRequirements?.communication>=28800?Math.max(0,grade-1)/10:0;
+ return Math.max(1,aptitude+extra)*(l.studyRequirements?Math.max(1,Math.ceil(aptitude/3)):1)+acquired;
+}
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(14400*1.43**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(28800*1.85**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxGrade-1),v=l.studyRequirements;
- return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,100000000)&&(i===0||v[k]>v[ks[i-1]]));
+ return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,1000000000)&&(i===0||v[k]>v[ks[i-1]]));
 }
 function topology(){const p={core:{group:'core',minimum:1,requires:[]}};
  for(let j=1;j<=12;j++)p['facet-'+j]={group:'facet',minimum:1,requires:['core']};
@@ -163,13 +179,14 @@ export function registerCovenant(s,inputs){
  for(const k of ['spirits','covenantPacts'])for(const [i,v] of Object.entries(inputs[k]??{})){const d=s[k]??={};if(!id(i)||own(d,i)||k==='covenantPacts'&&own(v,'state'))throw Error('invalid Covenant registration');d[i]=structuredClone(v);if(k==='spirits'&&v.artifact){if(!own(inputs.actors,i))throw Error('invalid artifact awakening');bindMobileArtifact(s,i,v.artifact);if(!artifactSpiritActive(s,i))throw Error('invalid artifact awakening');}}
  registerCovenantNetworks(s,inputs);registerCovenantInfrastructure(s,inputs);
 }
-const kinds=['assess','perceive-spirit','open-position','open-nexus-batch','study','resonate','regulate','offer-communion','receive-communion','attune-spirit','offer-pact','accept-pact','seal-pact','contribute-resonance','withdraw-pact','settle-pact',...middleKinds,...advancedKinds,...apexKinds,...identityKinds,...infrastructureKinds,...spiritEvolutionKinds];
+const kinds=['assess','perceive-spirit','open-position','open-nexus-batch','study','resonate','regulate','restore-nexus','offer-communion','receive-communion','attune-spirit','offer-pact','accept-pact','seal-pact','contribute-resonance','withdraw-pact','settle-pact',...middleKinds,...advancedKinds,...apexKinds,...identityKinds,...infrastructureKinds,...spiritEvolutionKinds];
 export function validateCovenantTarget(s,t){
  if(own(t,'covenant')){const p=t.covenant,l=s.covenantLaws?.[p?.law],base=['law','kind','seconds','dc'],fields=x=>only(p,[...base,...x]);if(!l||!only(t,['location','progress','covenant','secret','opportunity','cultivationAid'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid Covenant target');if(spiritEvolutionKinds.includes(p.kind)){validateSpiritEvolutionTarget(s,t);return;}if(infrastructureKinds.includes(p.kind)){validateInfrastructureTarget(s,l,t);return;}if(identityKinds.includes(p.kind)){validateIdentityTarget(l,p);return;}if(apexKinds.includes(p.kind)){validateApexTarget(s,l,t);return;}if(advancedKinds.includes(p.kind)){validateAdvancedTarget(s,l,t);return;}if(middleKinds.includes(p.kind)){validateMiddleTarget(s,l,t);return;}let ok=false;
  if(p.kind==='assess')ok=fields([]);
  else if(p.kind==='receive-communion'&&own(p,'personal')){const x=p.personal;ok=fields(['subject','personal'])&&own(s.spirits,p.subject)&&only(x,['owner','name','facets'])&&s.covenant?.[x.owner]?.law===p.law&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&unique(x.facets)&&int(x.facets.length,1,4)&&x.facets.every(k=>/^facet-(?:[1-9]|1[012])$/.test(k)&&own(l.positions,k));}
  else if(['perceive-spirit','receive-communion','attune-spirit'].includes(p.kind))ok=fields(['subject'])&&own(s.spirits,p.subject);
  else if(p.kind==='offer-communion')ok=fields(['subject','fact'])&&own(s.covenant,p.subject)&&s.world?.facts[p.fact]?.kind==='fact'&&p.seconds>=2;
+ else if(p.kind==='restore-nexus')ok=!!l.refinementLaw&&fields(['subject'])&&id(p.subject)&&p.seconds>=8;
  else if(p.kind==='open-nexus-batch')ok=validateNexusBatch(l,p);
  else if(p.kind==='open-position')ok=fields(['subject'])&&own(l.positions,p.subject)&&p.subject!=='core';
  else if(p.kind==='study')ok=fields(['subject','effort'])&&principles.indexOf(p.subject)>=0&&principles.indexOf(p.subject)<l.maxGrade-1&&int(p.effort,1,10)&&p.seconds>=p.effort;
@@ -178,7 +195,20 @@ export function validateCovenantTarget(s,t){
  if(!ok)throw Error('invalid Covenant action');}
  if(own(t,'covenantUse')){const p=t.covenantUse;if(p?.mode==='spirit-restoration'){if(!validSpiritRestoration(s,t))throw Error('invalid spirit restoration');return;}if(p?.mode==='spirit-ward'){if(!validSpiritWard(s,t))throw Error('invalid spirit ward');return;}if(p?.mode==='spirit-work'){if(!validSpiritWork(s,t))throw Error('invalid spirit work');return;}if(p?.mode==='spirit-sense'){if(!validSpiritSense(s,t))throw Error('invalid spirit sense');return;}if(p?.mode==='spirit-form'){if(!validSpiritAttack(s,t))throw Error('invalid spirit ability');return;}if(p?.mode==='network'){if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!validNetworkUse(s,t))throw Error('invalid network use');return;}if(!only(t,['location','progress','context','secret','covenantUse','combat'])||!only(p,['law','pact','mode','method','focus','source','guardian'])||own(p,'guardian')&&!validGuardianUse(s,t)||(own(p,'method')||own(p,'focus')||own(p,'source'))&&!validCooperativeMethod(s,t)||own(p,'mode')&&!validMiddleUse(s,s.covenantLaws?.[p.law]??{},p)||!own(s.covenantLaws,p.law)||!own(s.covenantPacts,p.pact)||s.covenantPacts[p.pact].law!==p.law||!t.context||t.context.seconds<4)throw Error('invalid Covenant use');}
 }
+// Resonance integration is distinct from a partner's autonomous consent.
+export function covenantBreakthroughDifficulty(l,m,dc){
+ if(!(l.studyRequirements?.communication>=28800)||!dc)return dc;
+ const r=grade(m),floor=r<3?8:r<5?11:r<9?14:r<12?17:20;
+ return Math.max(dc,floor)+Math.min(3,Math.floor(3*m.strain/l.maxStrain));
+}
 export function prepareCovenant(s,q,t){
+ const plan=prepareCovenantBase(s,q,t),m=s.covenant?.[q.actorId],l=s.covenantLaws?.[m?.law];
+ if(plan&&!plan.reason&&m&&plan.proof&&plan.proof===proofs[grade(m)]&&plan.action.dc>0){
+  plan.action={...plan.action,dc:covenantBreakthroughDifficulty(l,m,plan.action.dc)};
+ }
+ return plan;
+}
+function prepareCovenantBase(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};
  if(!p)return null;if(!m||!l||m.law!==p.law||(!live(s,a)&&!disembodiedCovenantAction(s,q,t))||s.actors[a].location!==t.location)return bad;
  const r=grade(m),[learning,modifier]=profiles[potential(s,a)],k=p.kind??'channel-harmony',identity=covenantIdentityEffects(s,a,l,m,k,p),plan={p,kind:k,cru:0,strain:0,modifier:modifier+identity.modifier,action:t.covenantUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc}};
@@ -202,6 +232,10 @@ export function prepareCovenant(s,q,t){
  if(apexKinds.includes(k))return prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready);
  if(advancedKinds.includes(k)||p.mode==='network')return prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready);
  if(middleKinds.includes(k)||k==='channel-harmony'&&p.mode)return prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready);
+ if(k==='restore-nexus'){
+  if(r<5||field?.mode==='silent'&&covenantSilenceResistance(s,a)===1||m.strain>Math.floor(l.maxStrain/2)||!nativeWound(s,a,'covenant',p.subject))return bad;
+  return spend(12,2,{action:{...plan.action,cost:4}});
+ }
  if(k==='open-nexus-batch')return prepareNexusBatch(s,a,l,m,p,spend);
  if(k==='resonate'){const gain=Math.min(resonanceCapacity(s,a,l,m)-m.cru,resonanceRecovery(s,a,l,m,(field?.mode==='silent'?covenantSilenceResistance(s,a):(m.aspect?6:4)+(field?.mode==='resonant'?2:0)+identity.gain)*p.amount,field?.mode));return gain?spend(0,1,{gain,...(l.studyRequirements&&!field?{sustainedGainField:'gain',sustainedRemaining:resonanceCapacity(s,a,l,m)-m.cru,sustainedStop:'reserve-full'}:{}),action:{...plan.action,seconds:covenantNetworkTempo(s,a,plan.action.seconds),cost:2*p.amount}}):bad;}
  if(k==='regulate'){const relief=Math.min(m.strain,resonanceRelief(s,a,l,m,(3+identity.relief)*p.amount));return relief?spend(0,0,{relief,...(l.studyRequirements?{sustainedGainField:'relief',sustainedRemaining:m.strain,sustainedStop:'strain-relieved'}:{}),action:{...plan.action,seconds:covenantNetworkTempo(s,a,plan.action.seconds),cost:p.amount}}):bad;}
@@ -209,11 +243,14 @@ export function prepareCovenant(s,q,t){
  // A sovereign field alters actual spirit perception in its region.
  // The field may change through independent agency, so do not batch its effect.
  if(k==='study'){
+  // A steep-law exercise represents paid concentration, not merely a
+  // declared effort number. Retain longer authored sessions and old laws.
+  if(l.studyRequirements?.communication>=28800)plan.action={...plan.action,seconds:nativePreparationSeconds('covenant',l,p)};
   const inherited=l.groupedAptitude&&['resonance','harmony','refinement'].includes(p.subject)&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?3+(m.evolutions?.['eternal-harmonic-heart']?.length??0):1;
   // The peer is present under an already fulfilled, mutually funded pact.
   // Study is personal; no new consent, contribution or peer action is assumed.
-  const peer=l.groupedAptitude&&!field&&Object.values(s.covenantPacts??{}).some(b=>b.law===m.law&&member(b,a)&&b.state?.status==='fulfilled'&&b.state.until>=s.time+p.seconds&&known(s,a,b.fact)&&known(s,other(b,a),b.fact)&&local(s,a,other(b,a)));
-  const environment=l.studyRequirements?(field?.mode==='resonant'?4:field?.mode==='silent'?0.25:peer?2:1):1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[identity.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?required:Math.max(1,Math.floor(Math.max(1,aptitude+identity.learning)*p.effort*(l.studyRequirements?Math.max(1,Math.ceil(aptitude/3)):1)*environment*inherited*(l.studyRequirements?Math.max(1,Math.floor(Math.sqrt(covenantAscension(s,l,m)))):1))));return j>=0&&r>=j+1&&gain>0?spend(1,0,{studyGain:gain,...(l.studyRequirements&&(field||peer)?{trainingEnvironment:{kind:field?'spirit-field':'fulfilled-pact',factor:environment}}:{sustainedRemaining:required-(m.study[p.subject]??0)})}):bad;}
+  const peer=l.groupedAptitude&&!field&&Object.values(s.covenantPacts??{}).some(b=>b.law===m.law&&member(b,a)&&b.state?.status==='fulfilled'&&b.state.until>=s.time+plan.action.seconds&&known(s,a,b.fact)&&known(s,other(b,a),b.fact)&&local(s,a,other(b,a)));
+  const environment=l.studyRequirements?(field?.mode==='resonant'?4:field?.mode==='silent'?0.25:peer?2:1):1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[identity.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?required:Math.max(1,Math.floor(covenantPreparationLearning(l,aptitude,identity.learning,r)*p.effort*environment*inherited*covenantStudyThroughput(s,l,m))));return j>=0&&r>=j+1&&gain>0?spend(1,0,{studyGain:gain,...(l.studyRequirements&&(field||peer)?{trainingEnvironment:{kind:field?'spirit-field':'fulfilled-pact',factor:environment}}:{sustainedRemaining:required-(m.study[p.subject]??0)})}):bad;}
  if(k==='offer-communion'){
  if(!spirit(s,a)||a===p.subject||!local(s,a,p.subject)||!known(s,a,p.fact)||s.actors[a].agency&&!s.actors[a].agency.shareable.includes(p.fact)||mFor(s,p.subject)?.law!==m.law||!communionChannel(s,p.subject,a)||s.spiritMessages?.[p.subject]?.until>s.time||s.time>MAX-p.seconds-120)return bad;
  return certain({message:{recipient:p.subject,spirit:a,fact:p.fact,until:s.time+p.seconds+120}});}
@@ -246,6 +283,7 @@ export function applyCovenant(s,q,p,success){
  if(p.kind==='open-position')m.open.push(p.p.subject);if(p.batch)m.open.push(...p.batch);
  if(p.studyGain)m.study[p.p.subject]=(m.study[p.p.subject]??0)+p.studyGain;
  m.cru+=p.gain??0;m.strain-=p.relief??0;
+ if(p.kind==='restore-nexus')restoreNativeWound(s,a,'covenant',p.p.subject);
  if(p.message){const {recipient,...msg}=p.message;(s.spiritMessages??={})[recipient]=msg;}
  if(p.communion){m.communion={...p.communion};if(!known(s,a,p.communion.fact))s.actors[a].knowledge.push(p.communion.fact);delete s.spiritMessages[a];}
  if(p.personalCommunion){if(!known(s,a,p.personalCommunion.fact))s.actors[a].knowledge.push(p.personalCommunion.fact);delete s.spiritMessages[a];}
@@ -262,7 +300,7 @@ export function applyCovenant(s,q,p,success){
  applyMiddleCovenant(s,a,m,p);applyAdvancedCovenant(s,a,m,p);applyApexCovenant(s,a,m,p);if(identityKinds.includes(p.kind))applyIdentity(s,a,m,p);if(infrastructureKinds.includes(p.kind))applyInfrastructure(s,a,p);
  if(p.proof)m.proofs.push(p.proof);}
  const spiritResult=applySpiritEvolution(s,q,p,success);
- return {kind:p.kind,success,...spiritResult,...(p.presence?{manifestationPresence:p.presence}:{}),...(backlash?{backlash:{strain:backlash}}:{}),grade:grade(m),...(p.kind==='study'?{subject:p.p.subject,studyDelta:success?p.studyGain:0}:{}),cruDelta:m.cru-before,strain:m.strain,...(success&&p.proof?{proof:p.proof}:{}),...(success&&p.pactId?{pact:p.pactId,status:s.covenantPacts[p.pactId].state.status}:{}),...(success&&p.contribute?{transferred:p.contribute.amount,recipient:p.contribute.peer}:{}),...(success&&p.communion?{learned:p.communion.fact}:{}),...(success&&p.personalCommunion?{learned:p.personalCommunion.fact,personalCommunion:structuredClone(p.personalCommunion)}:{}),...(success&&p.manifestation?{manifestation:p.manifestation}:{}),...(success&&p.guardian?{guardian:{pact:p.pactId,...structuredClone(s.targets[p.guardian.target].covenantUse.guardian),...p.guardian}}:{}),...(success&&p.clearGuardian?{dismissedGuardian:p.pactId}:{}),...(success&&p.extend?{extendedBy:120}:{}),...(success&&p.renewUntil?{renewedUntil:p.renewUntil}:{}),...(success&&p.travel?{destination:p.travel.to}:{}),...(success&&p.networkId?{network:p.networkId}:{}),...(success&&p.aspect?{aspect:{...p.aspect}}:{}),...(success&&p.fieldEffect?{fieldEffect:{...p.fieldEffect}}:{}),...(success&&p.serviceTransfer?{service:{...p.serviceTransfer}}:{}),...(success&&p.receiveEcho?{learned:p.receiveEcho}:{})};
+ return {kind:p.kind,success,...(success&&p.kind==='restore-nexus'?{restoredInjury:p.p.subject}:{}),...spiritResult,...(p.presence?{manifestationPresence:p.presence}:{}),...(backlash?{backlash:{strain:backlash}}:{}),grade:grade(m),...(p.kind==='study'?{subject:p.p.subject,studyDelta:success?p.studyGain:0}:{}),cruDelta:m.cru-before,strain:m.strain,...(success&&p.proof?{proof:p.proof}:{}),...(success&&p.pactId?{pact:p.pactId,status:s.covenantPacts[p.pactId].state.status}:{}),...(success&&p.contribute?{transferred:p.contribute.amount,recipient:p.contribute.peer}:{}),...(success&&p.communion?{learned:p.communion.fact}:{}),...(success&&p.personalCommunion?{learned:p.personalCommunion.fact,personalCommunion:structuredClone(p.personalCommunion)}:{}),...(success&&p.manifestation?{manifestation:p.manifestation}:{}),...(success&&p.guardian?{guardian:{pact:p.pactId,...structuredClone(s.targets[p.guardian.target].covenantUse.guardian),...p.guardian}}:{}),...(success&&p.clearGuardian?{dismissedGuardian:p.pactId}:{}),...(success&&p.extend?{extendedBy:120}:{}),...(success&&p.renewUntil?{renewedUntil:p.renewUntil}:{}),...(success&&p.travel?{destination:p.travel.to}:{}),...(success&&p.networkId?{network:p.networkId}:{}),...(success&&p.aspect?{aspect:{...p.aspect}}:{}),...(success&&p.fieldEffect?{fieldEffect:{...p.fieldEffect}}:{}),...(success&&p.serviceTransfer?{service:{...p.serviceTransfer}}:{}),...(success&&p.receiveEcho?{learned:p.receiveEcho}:{})};
 }
 function personalCommunionView(s,a){const expressions=new Map();for(const t of Object.values(s.targets??{})){const p=t.covenant,x=p?.personal;if(p?.kind!=='receive-communion'||x?.owner!==a)continue;const key=JSON.stringify([x.name,p.subject,[...x.facets].sort()]);if(!expressions.has(key))expressions.set(key,{name:x.name,spirit:p.subject,facets:[...x.facets],stage:'Foundation',teachings:0});}const facts=new Map();for(const h of Object.values(s.history??{})){const x=h.result?.covenant?.personalCommunion;if(!h.result.success||x?.owner!==a)continue;const key=JSON.stringify([x.name,x.spirit,[...x.facets].sort()]),v=expressions.get(key);if(v){const known=facts.get(key)??new Set();known.add(x.fact);facts.set(key,known);v.teachings=known.size;v.stage=x.channel?'Evolved':'Emerging';if(x.channel)v.channel=x.channel;}}return [...expressions.values()];}
 export function covenantView(s,a){const m=mFor(s,a);if(!m)return {};const l=lawFor(s,a),r=grade(m);return {covenant:{...spiritEvolutionView(s,a),personalGuardians:guardianView(s,a),personalCommunions:personalCommunionView(s,a),grade:{number:r,name:names[r-1]??null,next:names[r]??null,total:15,implementedThrough:l.maxGrade},resonance:{current:m.cru,capacity:resonanceCapacity(s,a,l,m)},strain:{current:m.strain,maximum:l.maxStrain},...(l.foundationNexus&&r>=1&&r<5?{nextNexus:Object.fromEntries(Object.entries(nexusRequirement(l,r+1)).map(([group,required])=>[group,{required,current:counts(l,m,group)}]))}:{}),nexus:{open:m.open.length,total:538,groups:Object.fromEntries(Object.keys(nexusCounts).map(k=>[k,counts(l,m,k)]))},open:[...m.open],study:{...m.study},studyRequirements:Object.fromEntries(principles.slice(0,Math.min(r,l.maxGrade-1)).map(k=>[k,studyRequired(l,k)])),proofs:[...m.proofs],...middleCovenantView(l,m),...advancedCovenantView(s,a,l,m),...apexCovenantView(s,a,l,m),...covenantIdentityView(s,a,l,m),...covenantRefinementView(s,a,l,m),...(l.infrastructure?covenantInfrastructureView(s,a):{}),...(m.assessed?{potential:potential(s,a)}:{}),...(m.perceived?{perceived:m.perceived}:{}),...(m.attuned?{attuned:m.attuned}:{}),pacts:Object.entries(s.covenantPacts??{}).filter(([,p])=>member(p,a)&&known(s,a,p.fact)).map(([id,p])=>({id,other:other(p,a),terms:{...p.terms},duration:p.duration,...(p.state?{state:structuredClone(p.state),overdue:['active','fulfilled'].includes(p.state.status)&&s.time>=p.state.until}:{})})),...(s.spiritMessages?.[a]?{message:{spirit:s.spiritMessages[a].spirit,until:s.spiritMessages[a].until}}:{})}};}

@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
-import {fundingCeiling} from './combat-endurance.mjs';
-import {scaleNativeBonus} from './native-combat-delivery.mjs';
+import {fundingCeiling,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {scaleNativeBonus,scaleConcentratedRelease} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
  assert.deepEqual(combatDelivery({combat:{kind:'strike',offense:{potentialDamage:120},dc:90,opponent:'hidden'}}),{kind:'output',amount:120,scope:'before-defence'});
@@ -11,9 +11,10 @@ test('native output accounting reports only prepared output or counter capacity 
  assert.equal(combatDelivery({combat:{kind:'recover'}}),null);
 });
 test('one ready sacred blessing limits currently funded use independently of donor reserve',()=>{
- const s={actors:{a:{mana:100}},mysticismBlessings:{a:{status:'ready',source:'other'}},mysticism:{other:{charge:100000}}},p={action:{cost:2},mysticism:{kind:'use-blessing',charge:0}};
+ const s={time:10,actors:{a:{mana:100}},mysticismBlessings:{a:{status:'ready',source:'other',until:20}},mysticism:{other:{charge:100000}}},p={action:{cost:2,seconds:5},mysticism:{kind:'use-blessing',charge:0}};
  assert.equal(fundingCeiling(s,'a',p).uses,1);
  assert.deepEqual(fundingCeiling(s,'a',p).limitedBy,[{resource:'sacred-blessing-uses'}]);
+ s.time=16;assert.equal(fundingCeiling(s,'a',p).uses,0);s.time=10;
  s.mysticismBlessings.a.status='spent';assert.equal(fundingCeiling(s,'a',p).uses,0);
 });
 test('capability output scales with earned architecture and condition, while typed counters remain capacity bounded',()=>{
@@ -36,4 +37,122 @@ test('only renewable local Arcane and Primordial Soul combat applications may re
  for(const form of ['projection','incarnation','split','domain','world','primordial'])assert.equal(validCombatRoutine(s,{...base,soulAccess:{form}}),true);
  for(const soulAccess of [{form:'astral'},{form:'disembodied'},{form:'primordial',trait:'one-use'}])assert.equal(validCombatRoutine(s,{...base,soulAccess}),false);
  assert.equal(validCombatRoutine(s,{...base,context:{uses:1,successFacts:['fact-secret']},soulAccess:{form:'primordial'}}),false);
+});
+
+test('funded sequential uses respect actual expression lifetimes and per-use costs',()=>{
+ const s={time:10,actors:{a:{mana:1000}},souls:{a:{su:100,origins:{origin:{remaining:10,until:24}}}},transmutation:{a:{gcu:100,form:{remaining:10,until:24}}},mysticism:{a:{charge:100,incarnation:{remaining:10,until:24},domain:{remaining:20,until:40}}},divineFirmaments:{a:{deu:100,manifestation:{remaining:10,until:24}}}};
+ const action={cost:0,seconds:5};
+ for(const [p,resource] of [
+  [{soulAccess:{su:1,consume:'origin'}},'soul-origin-uses'],
+  [{transmutation:{gcu:1,metamorph:true}},'metamorphic-uses'],
+  [{mysticism:{kind:'use-incarnation',charge:1,combatUses:2}},'sacred-incarnation-uses'],
+  [{godhood:{kind:'use-manifestation',deu:1,combatUses:2}},'divine-manifestation-uses']
+ ]){
+  const before=structuredClone(s),plan={action,...p};
+  assert.deepEqual(fundingCeiling(s,'a',plan),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource,...(resource==='soul-origin-uses'?{site:'origin'}:{})}]});
+  assert.deepEqual(s,before);
+  s.time=20;assert.equal(fundingCeiling(s,'a',plan).uses,0);s.time=10;
+ }
+ const edge={action:{cost:0,seconds:14},godhood:{kind:'use-manifestation',deu:1}};
+ assert.equal(fundingCeiling(s,'a',edge).uses,1);
+});
+test('network and kingdom permissions remain single-use independently of foreign reserves',()=>{
+ const s={time:10,actors:{a:{mana:100}},covenant:{a:{cru:100}},covenantNetworks:{n:{owner:'a',pacts:['x','y'],state:{permissions:{x:{until:20},y:{until:20}}}}},divineFirmaments:{b:{network:{balance:1},kingdom:{grant:{recipient:'a',mission:'mission',status:'ready',until:20}}}}};
+ const network={action:{cost:0,seconds:5},covenant:{cru:1,networkUse:true,networkId:'n'}};
+ const kingdom={action:{cost:0,seconds:5},godhood:{kind:'use-kingdom',source:'b',reserveSpent:100}};
+ assert.equal(fundingCeiling(s,'a',network).uses,1);
+ assert.deepEqual(fundingCeiling(s,'a',kingdom),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'divine-kingdom-grant-uses',site:'mission'}]});
+ s.divineFirmaments.b.network.balance=1000000;
+ assert.equal(fundingCeiling(s,'a',kingdom).uses,1);
+ delete s.covenantNetworks.n.state.permissions.y;
+ assert.equal(fundingCeiling(s,'a',network).uses,0);
+ s.time=16;assert.equal(fundingCeiling(s,'a',kingdom).uses,0);
+});
+
+test('prepared finite domain and continuity costs are attributed once to their actual resource',()=>{
+ const s={time:10,actors:{a:{mana:100}},mysticism:{a:{domain:{remaining:6,until:100},incarnation:{remaining:10,until:100}}},divineFirmaments:{a:{continuity:{balance:100},network:{balance:10000}}}};
+ const action={cost:0,seconds:5},rite={action,mysticism:{kind:'use-incarnation',combatUses:1,domainUses:2}};
+ assert.equal(fundingCeiling(s,'a',rite).uses,3);
+ assert.deepEqual(combatExpenditure(rite).filter(x=>x.resource==='sacred-domain-uses'),[{resource:'sacred-domain-uses',amount:2,owner:'actor'}]);
+ const continuity={action,godhood:{kind:'restore-continuity',reserveSpent:25}};
+ assert.equal(fundingCeiling(s,'a',continuity).uses,4);
+ assert.deepEqual(combatExpenditure(continuity),[{resource:'divine-continuity-reserve',amount:25,owner:'actor'}]);
+});
+
+
+test('current cooperative permissions constrain funding but do not masquerade as personal resource depletion',()=>{
+ const s={time:10,embodiedAscension:true,actors:{a:{mana:1000},b:{living:{health:{hp:1}},location:'grove'}},covenant:{a:{law:'current',cru:100,strain:0}},covenantLaws:{current:{studyRequirements:{communication:28800},maxStrain:100}},covenantPacts:{p:{initiator:'a',spirit:'b',state:{status:'fulfilled',until:30,permission:{until:30,source:'grove'}}}},mysticism:{a:{charge:100}},mysticismBlessings:{a:{status:'ready',until:30}},divineFirmaments:{b:{kingdom:{grant:{status:'ready',recipient:'a',mission:'aid',until:30}},network:{balance:10000}}},patronageBlessings:{blessing:{status:'accepted',until:30}}};
+ const action={cost:2,seconds:5};
+ const cases=[
+  {action,covenant:{cru:10,pactId:'p',channel:true}},
+  {action,covenant:{cru:10,pactId:'p',consumePermission:true}},
+  {action,mysticism:{kind:'use-blessing',charge:10}},
+  {action,godhood:{kind:'use-kingdom',source:'b',reserveSpent:100}},
+  {action,patronageEffect:{id:'blessing'}}
+ ];
+ for(const p of cases){const before=structuredClone(s);assert.equal(fundingCeiling(s,'a',p).uses,1);assert.ok(ownedCostPressure(s,'a',p)<35);assert.deepEqual(s,before);}
+ s.covenant.a.cru=10;assert.equal(ownedCostPressure(s,'a',cases[0]),35);s.covenant.a.cru=100;
+ s.time=26;for(const p of cases){assert.equal(fundingCeiling(s,'a',p).uses,0);assert.equal(ownedCostPressure(s,'a',p),35);}
+ s.time=10;s.embodiedAscension=false;assert.equal(ownedCostPressure(s,'a',cases[0]),35);
+});
+
+test('current native condition recovery is valued by the actual prepared improvement, not the whole deficit',()=>{
+ const s={embodiedAscension:true,actors:{a:{mana:100}},arcane:{a:{law:'a',stability:10}},arcaneLaws:{a:{masteryGrowth:true,stability:100}},dimensional:{a:{law:'d',strain:80,integrity:20}},dimensionalLaws:{d:{studyRequirements:{orientation:43200},strain:100,integrity:100}},transmutation:{a:{law:'g',strain:80}},transmutationLaws:{g:{studyRequirements:{vital:57600},strain:100}},covenant:{a:{law:'c',strain:80}},covenantLaws:{c:{studyRequirements:{communication:28800},maxStrain:100}}};
+ for(const [system,resource,kind] of [['dimensional','spatial-strain','stabilize'],['transmutation','regulatory-strain','regulate'],['covenant','covenant-strain','regulate']]){
+  const d={system,resource,kind,field:'strain',gainField:'relief'};
+  assert.equal(recoveryUrgency(s,'a',d,{[system]:{relief:1}}),4);
+  assert.equal(recoveryUrgency(s,'a',d,{[system]:{relief:20}}),80);
+  assert.equal(recoveryUrgency(s,'a',d,{[system]:{relief:0}}),0);
+ }
+ const spatial={system:'dimensional',resource:'spatial-strain',kind:'stabilize',field:'strain',gainField:'relief'};
+ assert.equal(recoveryUrgency(s,'a',spatial,{dimensional:{relief:0,repair:2}}),8);
+ const arcane={system:'arcane',resource:'arcane-stability',kind:'stabilize',field:'stability',gainField:'gain'};
+ assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:1}}),4);
+ assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:25}}),90);
+ s.embodiedAscension=false;assert.equal(recoveryUrgency(s,'a',arcane,{arcane:{gain:1}}),90);
+});
+
+
+test('native combat recovery follows a real prerequisite only when no direct recovery is funded',()=>{
+ const s={actors:{a:{location:'yard',mana:0,knowledge:[],living:{health:{hp:100,maxHp:100}}}},arcane:{a:{law:'a'}},dimensional:{a:{law:'d'}},transmutation:{a:{law:'g'}},martial:{a:{law:'m',awake:true}},covenant:{a:{law:'c'}},runic:{a:{law:'r'}},runicArtifacts:{own:{owner:'a'},foreign:{owner:'b'}},runicSites:{own:{pattern:'p'},foreign:{pattern:'p'}},runicPatterns:{p:{law:'r'}},targets:{}};
+ const recovery=(system,law,kind,extra={})=>({location:'yard',[system]:{law,kind,seconds:5,...extra}});
+ const arc=recovery('arcane','a','circulate'),space=recovery('dimensional','d','recover'),genesis=recovery('transmutation','g','generate-charge'),food=recovery('transmutation','g','nourish'),vital=recovery('martial','m','circulate'),convert=recovery('transmutation','g','convert-vital'),pact=recovery('covenant','c','resonate'),rune=recovery('runic','r','charge-core',{subject:'own'});
+ const attack=extra=>({location:'yard',context:{actorId:'a',cost:0,requiresKnowledge:[]},combat:{kind:'strike',opponent:'b',repeatable:true},...extra});
+ const threats=new Map([['b',{kind:'magical'}]]);
+ for(const [target,applicationReason,blocked,reason,prerequisite] of [
+  [attack({dimensionalUse:{anchor:'here'}}),'spatial-resonance',space,'resource',arc],
+  [attack({transmutationUse:{application:'metamorphic'}}),'genesis-charge',genesis,'metabolic-reserve',food],
+  [attack({transmutationUse:{application:'metamorphic'}}),'genesis-charge',convert,'vital-force',vital],
+  [attack({covenantUse:{pact:'p'}}),'covenant-resonance',pact,'resource',arc],
+  [attack({runicUse:{site:'own'}}),'runic-capability',rune,'resource',arc]
+ ]){
+  const app={target,reason:applicationReason},d=recoveryDefinition(s,'a',prerequisite);
+  const candidates=[['blocked',blocked],['prerequisite',prerequisite]],before=structuredClone(s),calls=[];
+  const entries=blockedRecoveryPrerequisites(s,'a',threats,[app],candidates,(id,t,intent)=>{calls.push([id,intent]);return {reason};});
+  assert.equal(entries.length,1);assert.equal(calls.length,1);assert.equal(calls[0][0],'blocked');
+  assert.equal(recoveryAddressesFailure(s,'a',d,threats,entries[0]),true);
+  assert.equal(relevantRecovery(s,'a',d,threats,entries),true);
+  assert.equal(recoveryAddressesFailure(s,'a',d,new Map(),entries[0]),false);
+  assert.equal(recoveryAddressesFailure(s,'a',d,threats,{...entries[0],target:{...target,secret:'hidden'}}),false);
+  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],candidates,()=>({action:{seconds:5,cost:0}})),[]);
+  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],candidates,()=>({reason:'capability'})),[]);
+  assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],candidates.map(([id,t])=>[id,id==='blocked'?{...t,location:'elsewhere'}:t]),()=>({reason})),[]);
+  assert.deepEqual(s,before);
+ }
+ const app={target:attack({runicUse:{site:'foreign'}}),reason:'runic-capability'};
+ assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[app],[['own',rune],['arc',arc]],()=>({reason:'resource'})),[]);
+ const spatial={target:attack({dimensionalUse:{anchor:'here'}}),reason:'spatial-resonance'};
+ assert.deepEqual(blockedRecoveryPrerequisites(s,'a',threats,[spatial],[['blocked',space],['arc',arc],['ready',{...space,dimensional:{...space.dimensional,seconds:10}}]],id=>id==='ready'?{action:{cost:1,seconds:10}}:{reason:'resource'}),[]);
+});
+
+
+test('concentrated release retains its matching heritage share without repeating native architecture or talent',()=>{
+ const ordinary={architecture:400,talent:170,heritage:0},gift={...ordinary,heritage:100};
+ assert.equal(scaleConcentratedRelease(1000n,ordinary,true),1000n);
+ assert.equal(scaleConcentratedRelease(1000n,gift,true),1250n);
+ assert.equal(scaleConcentratedRelease(1000n,{...gift,condition:50},true),625n);
+ assert.equal(scaleConcentratedRelease(1000n,gift,false),1000n);
+ assert.equal(scaleConcentratedRelease(1000n,null,true),1000n);
+ assert.equal(scaleConcentratedRelease(0n,gift,true),0n);
+ assert.equal(scaleConcentratedRelease(1000n,{...gift,talent:300},true),1250n);
 });

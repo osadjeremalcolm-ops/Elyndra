@@ -1,3 +1,4 @@
+import {nativePreparationSeconds} from './native-development.mjs';
 import {potentialImprovement as martialPotential} from './martial-identity.mjs';
 import {potentialImprovement as soulPotential} from './soul-identity.mjs';
 import {potentialImprovement as arcanePotential} from './arcane-identity.mjs';
@@ -72,7 +73,7 @@ const hazards={martial:'physical-exhaustion-or-vital-loss',soul:'coherence-loss'
 function practice(s,t){
  const key=Object.keys(specs).find(k=>t[k]),p=key&&t[key],l=p&&s[specs[key][1]]?.[p.law];
  const recovery=p&&(recoveryKinds[key][p.kind]??(structureKinds[key].includes(p.kind)?'structure':heritageKinds[key].includes(p.kind)?'heritage':undefined));
- const insight=p&&specs[key][2].includes(p.kind)?(key==='soul'?p.kind.slice(6):p.subject):undefined;
+ const insight=p&&specs[key][2].includes(p.kind)?(key==='soul'?p.kind.slice(6):key==='mysticism'?'liturgy':key==='godhood'?'alignment':p.subject):undefined;
  return l?.groupedAptitude&&(specs[key][2].includes(p.kind)||transitions[key].includes(p.kind)||recovery)?{key,p,l,breakthrough:transitions[key].includes(p.kind),recovery,insight}:null;
 }
 // Apparatus supplies actual mechanical resistance, not a free cultivation
@@ -106,7 +107,7 @@ export function validCultivationAid(s,t){
  if(a.loadKg!==undefined&&(!Number.isSafeInteger(a.loadKg)||a.loadKg<=0||Object.keys(a).length!==3||a.loadKg>apparatusRating(s,a.item,a.kind,k,true)))return false;
  const x=s.goods.items[a.item];return a.kind==='material'?x.kind==='material'&&!!x.material:a.kind==='medicine'?x.kind==='medicine'&&!!x.creationRecord:a.kind==='facility'?!!x.creationRecord?.facility:x.kind==='tool'||!!wearableSlot(x)||practiceWeapon(x)&&k.key==='martial'&&k.p.kind==='study-technique';
 }
-function access(s,a,t,k,modeOverride){
+function access(s,a,t,k,modeOverride,paidSeconds){
  const d=t.cultivationAid,x=s.goods.items[d.item],actor=s.actors[a];
  if(actor.location!==t.location||annihilatedLocation(s,t.location))return null;
  if(t.kinshipAccess&&prepareKinship(s,t,a)?.reason)return null;
@@ -134,7 +135,7 @@ function access(s,a,t,k,modeOverride){
  if(!((s.goods.stocks[owner]?.[d.item]??0)>=amount))return null;
  // Ordinary autonomous practice may not consume protected livelihood stock.
  if(['material','medicine'].includes(d.kind)&&actor.agency&&(s.goods.stocks[owner][d.item]-amount)<(actor.agency.livelihood?.stock?.[d.item]??0))return null;
- if(d.kind==='medicine'&&t[k].seconds<craftedMedicine(s,d.item).seconds)return null;
+ if(d.kind==='medicine'&&(paidSeconds??nativePreparationSeconds(k,descriptor.l,descriptor.p))<craftedMedicine(s,d.item).seconds)return null;
  return {kind:d.kind,item:d.item,owner,value:v,factor:apparatus?1:aidFactor(x,d.kind,v)*(d.intensive?2:1),...effect,...(wear?{wear}:{}),...(['medicine','material'].includes(d.kind)?{amount}:{}),...(d.intensive?{intensive:true,difficultyIncrease:8}:{})};
 }
 // A shared potential group is one existing innate grade. Recompute all
@@ -163,7 +164,7 @@ function potentialChanges(s,a,key,item){
 export function prepareCultivationAid(s,q,t,plans){
  if(!t.cultivationAid)return null;
  if(!validCultivationAid(s,t))return {reason:'cultivation-aid'};
- const {key,p,l,breakthrough,recovery}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key);
+ const {key,p,l,breakthrough,recovery,insight:subject}=practice(s,t),m=s[specs[key][0]]?.[q.actorId],plan=plans[key],support=access(s,q.actorId,t,key,undefined,plan?.action?.seconds);
  if(!m||!plan||plan.reason||!support)return {reason:'cultivation-aid'};
  // Native substrate and the supplemental material are distinct portions.
  // Applies to all eligible preparation, heritage, construction and proof
@@ -172,7 +173,7 @@ export function prepareCultivationAid(s,q,t,plans){
  if(t.cultivationAid.potential){
   // Only an assessed practitioner can attempt this rare irreversible
   // refinement. The actual specimen is spent even if absorption fails.
-  if(!m.assessed||p.seconds<60||plan.action.dc<=0)return {reason:'cultivation-aid'};
+  if(!m.assessed||plan.action.seconds<60||plan.action.dc<=0)return {reason:'cultivation-aid'};
   const changes=potentialChanges(s,q.actorId,key,support.item);
   if(!changes?.length||!Number.isSafeInteger(plan.action.dc+12))return {reason:'cultivation-aid'};
   plan.action={...plan.action,dc:plan.action.dc+12};
@@ -269,16 +270,25 @@ export function prepareCultivationAid(s,q,t,plans){
   // A specifically resonant treasure contains a finite insight, not a
   // universal learning multiplier. It adds bounded native preparation.
   if(support.value<120)return {reason:'cultivation-aid'};
-  const base=plan[field],gain=Number([BigInt(remaining),BigInt(base)+BigInt(support.value)*10n].reduce((a,b)=>a<b?a:b));
+  const base=plan[field],material=s.goods.items[support.item].material;
+  const steep=key==='martial'?!!l.mc01?.refinementDepthPercent:key==='soul'?!!l.refinementRequirements:['arcane','runic'].includes(key)?!!l.masteryGrowth:key==='dimensional'?l.studyRequirements?.orientation>=43200:key==='transmutation'?l.studyRequirements?.vital>=57600:key==='covenant'?l.studyRequirements?.communication>=28800:key==='mysticism'?l.liturgyRequirements?.[0]>=3600:l.alignmentRequirements?.[0]>=4800;
+  // A genuinely source-backed heavenly insight reveals a finite portion
+  // of the exact matched native competency. Its relevance survives very
+  // large advanced benchmarks, without a universal transferable currency.
+  // Ordinary trophies, medicines and old law snapshots keep flat insight.
+  const heavenly=steep&&support.kind==='material'&&material?.grade>=9&&material.rarity==='heavenly'&&material.source&&support.value>=600;
+  const flat=BigInt(support.value)*10n,relative=heavenly?BigInt(remaining)*BigInt(Math.min(1000,support.value))/10000n:0n;
+  const insight=relative>flat?relative:flat;
+  const gain=Number([BigInt(remaining),BigInt(base)+insight].reduce((a,b)=>a<b?a:b));
   if(gain<=base)return {reason:'cultivation-aid'};
   plan[field]=gain;delete plan.sustainedRemaining;
   const {factor,...paid}=support;
-  return {...paid,system:key,mode:'insight',subject:p.subject??p.kind.slice(6),insightGain:gain-base};
+  return {...paid,system:key,mode:'insight',subject,insightGain:gain-base};
  }
  let protection;
  if(support.intensive){
   if(t.cultivationAid.protection){
-   const medicine=access(s,q.actorId,{...t,cultivationAid:{kind:'medicine',item:t.cultivationAid.protection}},key,'protection');
+   const medicine=access(s,q.actorId,{...t,cultivationAid:{kind:'medicine',item:t.cultivationAid.protection}},key,'protection',plan.action.seconds);
    if(!medicine)return {reason:'cultivation-aid'};
    protection={item:medicine.item,owner:medicine.owner,amount:1,reduction:Math.min(75,Math.floor(medicine.value/40)*25)};
    plan.cultivationProtection=protection.reduction;
@@ -346,8 +356,8 @@ export function cultivationAidCandidates(s,a,contextual=[],lessons=[]){
      result.push({key:d.key,target:{...target,cultivationAid:{...target.cultivationAid,lesson:lesson.id}}});
     }
    }
-   if(kind==='material'&&!actor.agency&&!d.breakthrough&&!d.recovery&&d.p.seconds>=60&&s[specs[d.key][0]][a].assessed){
-    for(const item of ids.filter(item=>value(s,item,d.key,kind,'potential')>=600&&access(s,a,{...t,cultivationAid:{kind,item,potential:true}},d.key)))result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item,potential:true}}});
+   if(kind==='material'&&!actor.agency&&!d.breakthrough&&!d.recovery&&nativePreparationSeconds(d.key,d.l,d.p)>=60&&s[specs[d.key][0]][a].assessed){
+    for(const item of ids.filter(item=>value(s,item,d.key,kind,'potential')>=600&&access(s,a,{...t,cultivationAid:{kind,item,potential:true}},d.key)&&potentialChanges(s,a,d.key,item)))result.push({key:d.key,target:{...structuredClone(t),progress:0,cultivationAid:{kind,item,potential:true}}});
    }
    if(d.insight&&['material','medicine'].includes(kind)){
     const insight=ids.map(item=>({item,value:value(s,item,d.key,kind,'insight-'+d.insight)})).filter(x=>x.value>=120).sort((x,y)=>y.value-x.value||x.item.localeCompare(y.item)).find(x=>access(s,a,{...t,cultivationAid:{kind,item:x.item,insight:true}},d.key));

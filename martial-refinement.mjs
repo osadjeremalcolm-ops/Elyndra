@@ -22,8 +22,20 @@ export function validateMartialFeats(s){for(const t of Object.values(s.targets))
 // expressed inherited learning. This is not a damage or HP multiplier.
 export function martialPreparationLearning(l,base,inherited=0){
  const n=base+inherited;
+ // The steep candidate retains enormous differences in natural capability,
+ // but squaring SS aptitude made the entire conventional anatomy attainable
+ // in a few uninterrupted days. Real inherited multipliers remain separate.
+ if(l.mc01?.refinementDepthPercent)return n*Math.max(1,Math.ceil(Math.sqrt(base)));
  return l.benchmarks.flesh>=14400?n*Math.max(1,base):n;
 }
-export function prepareMartialFeat(s,q,t,g,inheritedLearning=0){const f=t.martialFeat;if(!f)return null;const m=s.martial?.[q.actorId],l=s.martialLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||m?.law!==f.law||!l?.refinementLaw||m.proofs.includes(f.tissue)||m.training[f.tissue]>=l.benchmarks[f.tissue])return {reason:'martial-capability'};return {tissue:f.tissue,gain:Math.min(l.benchmarks[f.tissue]-m.training[f.tissue],f.intensity*martialPreparationLearning(l,profile(g??baseGrade(s,q.actorId))[3],inheritedLearning))};}
+// Completed circulation provides a small acquired learning baseline on top
+// of innate aptitude. It applies only to internal preparation, not tissue
+// conditioning, attack output or a breakthrough. Round once at the session.
+export function martialInternalPractice(l,practice,realm,inheritedFactor=1){
+ if(!l.mc01?.refinementDepthPercent)return Math.floor(practice*inheritedFactor);
+ const depth=Math.max(0,realm-6);
+ return (practice+depth/8)*(100+10*depth)/100*inheritedFactor;
+}
+export function prepareMartialFeat(s,q,t,g,inheritedLearning=0,inheritanceFactor=1){const f=t.martialFeat;if(!f)return null;const m=s.martial?.[q.actorId],l=s.martialLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||m?.law!==f.law||!l?.refinementLaw||m.proofs.includes(f.tissue)||m.training[f.tissue]>=l.benchmarks[f.tissue])return {reason:'martial-capability'};return {tissue:f.tissue,gain:Math.min(l.benchmarks[f.tissue]-m.training[f.tissue],f.intensity*martialPreparationLearning(l,profile(g??baseGrade(s,q.actorId))[3],inheritedLearning)*inheritanceFactor)};}
 export function applyMartialFeat(s,q,p,success){if(!p||!success||s.actors[q.actorId].living.health.hp<=0||s.lifecycles?.[q.actorId]?.death)return null;const m=s.martial[q.actorId],l=s.martialLaws[m.law],gain=Math.min(p.gain,l.benchmarks[p.tissue]-m.training[p.tissue]);m.training[p.tissue]+=gain;return {tissue:p.tissue,trainingDelta:gain,benchmark:l.benchmarks[p.tissue],training:m.training[p.tissue]};}
 export function martialRefinementView(l,m,g,openingGrade=g,featGrade=g){if(!l.refinementLaw)return {};return {capabilityRefinement:{enabled:true,...(m.assessed?{linkedOpeningLimit:linkedOpeningLimit(l,m,openingGrade),capacityPercent:profile(g)[1],openingCostPercent:profile(openingGrade)[2],featLearning:profile(featGrade)[3]}:{})}};}

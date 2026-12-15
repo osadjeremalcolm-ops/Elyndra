@@ -183,7 +183,7 @@ function academyBatch(r,progressionDifficulty='standard'){
  b.targets[id+'-research-apprentice']={location:academy,progress:0,profession:{kind:'apprentice',profession:'scholarship',minimumCP:0,cost:1,seconds:3600,dc:8,cp:1,uses:100,requiresSkills:[],requiresQualifications:[],skill:'research',wage:0,fee:1,employer:academy,reputation:0,development:{skills:['research'],challenge:40}},affiliation:{id:academy,roles:['member'],standing:1}};
  b.targets[id+'-faculty-lesson']={location:academy,progress:0,profession:{...b.targets[id+'-research-apprentice'].profession,seconds:1800,dc:1,uses:40,development:{skills:['research'],challenge:55},mentor:{actor:professor,fact:schoolFact,mastery:{research:10,instruction:10}}},affiliation:{id:academy,roles:['member'],minimumStanding:3,standing:1}};
  b.targets[id+'-research-exam']={location:academy,progress:0,profession:{kind:'qualify',profession:'scholarship',minimumCP:0,cost:2,seconds:3600,dc:12,cp:0,uses:100,requiresSkills:['research'],requiresQualifications:[],qualification:'concord-742-research',minimumMastery:{research:25},wage:0,fee:1,employer:academy,reputation:2,assessment:{edition:EXAM_EDITION,fact:EXAM_FACT,skill:'research',maximumAge:20,opensAt:86400,closesAt:EXAM_CLOSE}},affiliation:{id:academy,roles:['member'],standing:2}};
- b.targets[id+'-public-preparation']={location:capital,progress:0,profession:{kind:'apprentice',profession:'scholarship',minimumCP:0,cost:1,seconds:3600,dc:1,cp:0,uses:100,requiresSkills:[],requiresQualifications:[],skill:'research',wage:0,fee:0,employer:academy,reputation:0,development:{skills:['research'],challenge:45}}};
+ b.targets[id+'-public-preparation']={location:capital,progress:0,profession:{kind:'apprentice',profession:'scholarship',minimumCP:0,cost:1,seconds:3600,dc:1,cp:0,uses:360,requiresSkills:[],requiresQualifications:[],skill:'research',wage:0,fee:0,employer:academy,reputation:0,development:{skills:['research'],challenge:45}}};
  b.targets['leave-'+academy]={location:academy,progress:0,organisation:{id:academy,kind:'leave',seconds:1800,cost:0,uses:100}};
  b.targets['join-'+academy]={location:academy,progress:0,organisation:{id:academy,kind:'join',seconds:1800,cost:0,uses:50}};
  b.targets['road-'+id+'-academy']=route(capital,academy,900);b.targets['road-'+id+'-academy-return']=route(academy,capital,900);
@@ -457,7 +457,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  if(era){base.calendars.common.era=era.name;base.calendars.common.year=era.year;for(const f of Object.values(base.facts))f.text=f.text.replaceAll('Concord 742',era.name+' '+era.year);}
  Object.assign(base,heritageFoundation({progressionDifficulty}),academyNativeFoundation(),faithFoundation({progressionDifficulty}));
  if(progressionDifficulty==='high')Object.assign(base.items,cultivationGoods());
- s=register(s,base,'base');
+ s=register(s,base,'base');s.economy.masteryCurve=2;
  s=register(s,spatialLifeFoundation({progressionDifficulty}),'spatial-life-laws');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'mc01-heritage');
@@ -487,9 +487,9 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const g of guilds)s=register(s,guildBatch(g),'guild-'+g[0]);
  const nobleCharters={};for(const r of regions){const terms=charterTerms[r.id];nobleCharters['charter-'+r.id+'-noble-house']=localCharter(r.id,'noble-house',terms.noble,charterRoles('Head of House','House steward','House member'),{source:'guild-'+terms.source,objective:'public-service-review',minimumStanding:10,legitimacy:['recognised']});}
  s=register(s,{targets:nobleCharters},'regional-noble-charters');
- s=register(s,runicWorkshop({batch,entity,link}),'continental-runic-workshop');
- s=register(s,runicHigherWorkshop({entity,link,route}),'continental-runic-higher-workshop');
- s=register(s,runicApexWorkshop({entity,link,route}),'continental-runic-apex-workshop');
+ s=register(s,runicWorkshop({batch,entity,link},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-workshop');
+ s=register(s,runicHigherWorkshop({entity,link,route},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-higher-workshop');
+ s=register(s,runicApexWorkshop({entity,link,route},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-apex-workshop');
  s.actors['guild-artificers-leader'].agency.goals.push({id:'operate-commissioned-array',intent:'attempt',targetId:'runic-apex-operate',motive:'duty',priority:100,repeat:false,done:false});
  s.actors['guild-artificers-leader'].agency.goals.push({id:'accept-proven-portable',intent:'cultivate-runic',targetId:'continental-runic-accept-portable',motive:'duty',priority:100,repeat:false,done:false});
  s.actors['guild-artificers-leader'].agency.goals.push({id:'demonstrate-portable',intent:'attempt',targetId:'continental-runic-recipient-portable-use',motive:'duty',priority:99,repeat:false,done:false});
@@ -712,7 +712,7 @@ function prepareAuthoredWorld({campaignId,seed,physicalEndurance,era,progression
  if(typeof campaignId!=='string'||!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof physicalEndurance!=='boolean')throw Error('invalid authored world identity');
  let s=currentFixture(campaignId);s.rng=seed;s.targets={};s.world=emptyWorld('gm');s.actors.a.location='reserved-player';s.actors.a.living=ordinaryHuman('Reserved player slot');
  const base={accounts:['a'],stocks:{a:{}},lifecycles:{a:{ageSeconds:18*YEAR}},...heritageFoundation({progressionDifficulty}),...faithFoundation({progressionDifficulty})};
- s=register(s,base,'authored-base');s.economy.currencyUnit='copper';
+ s=register(s,base,'authored-base');s.economy.currencyUnit='copper';s.economy.masteryCurve=2;
  s=register(s,spatialLifeFoundation({progressionDifficulty}),'authored-spatial-life');
  const martial=martialProductionFoundation({progressionDifficulty});
  s=register(s,{inheritanceCatalog:martial.inheritanceCatalog,supremeInheritances:martial.supremeInheritances},'authored-martial-heritage');

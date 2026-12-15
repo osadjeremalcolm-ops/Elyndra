@@ -53,10 +53,19 @@ export const identityKinds=['assess-runic','awaken-runic-trait','study-codex',..
 export function validateIdentityTarget(s,l,p){if(evolutionKinds.includes(p.kind))return validateEvolutionTarget(s,l,p);if(!l.identity||['amount','other','fact','application'].some(k=>own(p,k))|| (p.kind==='assess-runic'?own(p,'subject'):p.kind==='awaken-runic-trait'?!own(l.identity.traits,p.subject):!Object.values(l.identity.traits).some(t=>t.gift==='codex')||s.runicPatterns?.[p.subject]?.law!==p.law||!s.runicPatterns[p.subject].manual))throw Error('invalid runic identity target');}
 function codexParts(s,a,l,m,p){const sp=s.runicPatterns[p.subject];return sp?.manual&&s.actors[a].knowledge.includes(sp.manual)?sp.glyphs.filter(k=>l.glyphs[k].minimum<=m.order&&(m.study[k]??0)<l.glyphs[k].study):[];}
 export function prepareIdentity(s,q,t,l,m,metrics,capacity){if(evolutionKinds.includes(t.runic.kind))return prepareEvolution(s,q,t,l,m,metrics,capacity);const a=q.actorId,p=t.runic,k=p.kind,bad={reason:'runic-capability'};if(!l.identity||!m||m.law!==p.law)return bad;let cost;if(k==='assess-runic'){if(m.assessed)return bad;cost=1;}else if(k==='awaken-runic-trait'){const c=trait(s,a,p.subject),d=l.identity.traits[p.subject];if(c?.expression!=='dormant'||m.order<d.minimum)return bad;cost=4;}else {if(!hasGift(s,a,l,'codex')&&!innateRunicGift(s,a,l,'codex')||codexParts(s,a,l,m,p).length<2)return bad;cost=3;}return {p,consume:[],action:{cost,seconds:p.seconds,dc:p.dc},modifier:0};}
-export function applyIdentity(s,q,plan,success){if(evolutionKinds.includes(plan.p.kind))return applyEvolution(s,q,plan,success);const a=q.actorId,p=plan.p,m=s.runic[a],l=s.runicLaws[m.law];if(success){if(p.kind==='assess-runic')m.assessed=true;else if(p.kind==='awaken-runic-trait')trait(s,a,p.subject).expression='expressed';else for(const k of codexParts(s,a,l,m,p))m.study[k]=Math.min(l.glyphs[k].study,innateRunicGift(s,a,l,'codex')?l.glyphs[k].study:(m.study[k]??0)+refinedStudyGain(s,a,l,p.kind,identityGain(s,a,l,p.kind,false),inheritedStudyBonus(s,a,l,p.kind)));}return {kind:p.kind,success,order:m.order,consumed:[]};}
+export function applyIdentity(s,q,plan,success){if(evolutionKinds.includes(plan.p.kind))return applyEvolution(s,q,plan,success);const a=q.actorId,p=plan.p,m=s.runic[a],l=s.runicLaws[m.law];if(success){if(p.kind==='assess-runic')m.assessed=true;else if(p.kind==='awaken-runic-trait')trait(s,a,p.subject).expression='expressed';else for(const k of codexParts(s,a,l,m,p))m.study[k]=Math.min(l.glyphs[k].study,innateRunicGift(s,a,l,'codex')?l.glyphs[k].study:(m.study[k]??0)+Math.floor(refinedStudyGain(s,a,l,p.kind,identityGain(s,a,l,p.kind,false),inheritedStudyBonus(s,a,l,p.kind))));}return {kind:p.kind,success,order:m.order,consumed:[]};}
 export function identityView(s,a,l,m){return l.identity?{constitutions:expressed(s,a,l).map(([id,t])=>({id,...(t.gift?{gift:t.gift}:{}),...architectureView(m,id,t)})),...foundryView(s,a,m),...(m.assessed?{potential:profile(s,a,'runic'),aptitudes:Object.fromEntries(runicAptitudes.map(k=>[k,profile(s,a,familyKey(k))]))}:{})}:{};}
 
 export function potentialImprovement(s,a,l){return l.groupedAptitude?planAptitudeImprovement(s,a,'runic',runicAptitudes,(b,i,j)=>focused(b,i,j,l)):null;}
 
 // The current publication boundary reuses this native family's own correlation law even before enrollment.
 export const currentAptitudeProfile={discipline:'runic',families:runicAptitudes.map(familyKey),grade:(b,i,j)=>focused(b,i,j,{groupedAptitude:true})};
+
+// Material resonance improves restoration per consumed repair material.
+// The artifact's existing material, maximum durability and service
+// permissions remain authoritative; neither charge nor stock is created.
+export function inheritedRepairYield(s,a,l,m,base){
+ if(!l.masteryGrowth||!m?.order||!innateRunicGift(s,a,l,'material'))return base;
+ const stage=m.architecture?.['origin-material-vessel']??0;
+ return base*(2+(Array.isArray(stage)?stage.length:stage));
+}

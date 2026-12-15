@@ -557,7 +557,7 @@ import {withRunicRefinement} from './runic-refinement.mjs';
 test('native inscription consumes a genuinely refined lot and retains native law, mastery, provenance and paid activation',()=>{
  let s=processFixture(95,true);s.actors.a.mana=10000;s.goods.items.raw.material.traits.push('runic-family-thermal');
  const refined=act(s,'craft','refineOre');assert.equal(refined.result.success,true);s=refined.state;const lot=refined.result.inventory.creation.item,n=s.goods.stocks.a[lot];
- const baseLaw=withRunicIdentity(candidateRunicLaw(2));baseLaw.materials={plate:{tolerance:20,durability:20,families:['thermal']}};const law=withRunicRefinement(baseLaw),currentLaw=heritageFoundation({progressionDifficulty:'high'}).runicLaws['foundation-runic'];law.groupedAptitude=true;law.mastery=currentLaw.mastery;for(const [id,g] of Object.entries(law.glyphs))g.study=currentLaw.glyphs[id].study;
+ const baseLaw=withRunicIdentity(candidateRunicLaw(2));baseLaw.materials={plate:{tolerance:20,durability:20,families:['thermal']}};const law=withRunicRefinement(baseLaw),currentLaw=heritageFoundation({progressionDifficulty:'high'}).runicLaws['foundation-runic'];law.groupedAptitude=true;law.mastery=currentLaw.mastery;law.masteryGrowth=currentLaw.masteryGrowth;for(const [id,g] of Object.entries(law.glyphs))g.study=currentLaw.glyphs[id].study;
  const rune=(kind,subject)=>({location:'yard',progress:0,runic:{law:'ra',kind,subject,seconds:['study-glyph','practice-pattern'].includes(kind)?240:2,dc:1,...(['study-glyph','practice-pattern'].includes(kind)?{effort:8}:{})}});
  const use={location:'yard',progress:0,context:{actorId:'a',description:'Prove the inscription',cost:0,dc:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},runicUse:{site:'refinedRune',application:'warm'}};
  const o=author(s,{entities:{refinedRune:{kind:'object',name:'Refined inscription',summary:'An inscription',links:[]}},items:{plate:{name:'Standard plate',kind:'material'}},runicLaws:{ra:law},runicPatterns:{warm:{law:'ra',name:'Warmth',glyphs:['thermal-warm'],material:'plate'}},runicSites:{refinedRune:{location:'yard',pattern:'warm',components:{substrate:{item:lot,unit:'gram',quantity:20,properties:{tolerance:'hardness',durability:'spatial'}}}}},runicEnroll:{a:{law:'ra',talent:'F',focus:'glyph-comprehension'}},targets:{studyWarm:rune('study-glyph','thermal-warm'),draftWarm:rune('draft-pattern','warm'),practiceWarm:rune('practice-pattern','warm'),inscribeWarm:rune('inscribe','refinedRune'),useWarm:use,orderWarm:rune('advance-order',1)}});
@@ -1781,3 +1781,23 @@ test('DA-02 local market pressure changes actual finite quote within remote boun
  const fixed=structuredClone(winter);delete fixed.targets.hammer.goods.market;assert.equal(marketPrice(fixed,fixed.targets.hammer.goods),4);
  const invalid=structuredClone(s);invalid.targets.hammer.goods.market.seasonPercent.winter=201;assert.throws(()=>validate(invalid),/invalid market pricing/);
  });
+
+test('Myriad Weapon Sovereign directs an actual owned weapon without adding damage, force, wear or native permission',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs'),{weaponDelivery}=await import('./crafted-equipment.mjs');
+ let {s,blade}=equipmentFixture(true);s=step(s,'equip','readyBlade');
+ const law='foundation-martial',f=martialProductionFoundation({progressionDifficulty:'high'}),gift='myriad-weapon-sovereign';
+ // Isolated equipment-planner comparison using the actual crafted item and
+ // current law definition. The historical combat/attainment trajectory is
+ // covered separately; no manufactured progression is published here.
+ s.martialLaws={[law]:f.martialLaws[law]};s.martial={a:{law,awake:true,architecture:{}}};
+ s.inheritanceCatalog={...s.inheritanceCatalog,...f.inheritanceCatalog};s.supremeInheritances={...s.supremeInheritances,...f.supremeInheritances};
+ const t=s.targets.strike,plain=weaponDelivery(s,'a',t,null,5);assert.equal(plain.reason,undefined);
+ const d=s.actors.a.living.development??={potential:[],constitutions:[],ancestry:{lineages:[gift]}};d.constitutions=[{id:gift,nativeLaw:'martial-v1',origin:'inherited',lineage:gift,expression:'dormant'}];
+ const enhanced=weaponDelivery(s,'a',t,null,5);assert.deepEqual(enhanced,{...plain,precision:plain.precision+6});
+ const before=structuredClone(s);weaponDelivery(s,'a',t,null,5);assert.deepEqual(s,before);
+ const distant={...t,combat:{...t.combat,reach:10}};assert.deepEqual(weaponDelivery(s,'a',distant,null,5),plain);
+ assert.equal(weaponDelivery(s,'a',{...t,combat:{...t.combat,weapon:false}},null,5),null);
+ s.actors.a.living.health.injuries=[{site:'hand',blocks:['grip']}];assert.deepEqual(weaponDelivery(s,'a',t,null,5),plain);
+ s.actors.a.living.health.injuries=[];d.constitutions[0].lineage='forged';assert.deepEqual(weaponDelivery(s,'a',t,null,5),plain);
+ d.constitutions[0].lineage=gift;s.goods.stocks.a[blade]=0;assert.equal(weaponDelivery(s,'a',t,null,5).reason,'equipment-capability');
+});

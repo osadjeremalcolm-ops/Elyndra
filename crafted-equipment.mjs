@@ -1,5 +1,6 @@
 import {facilityOwner} from './facility-title.mjs';
 import {embodiedCapability} from './native-durability.mjs';
+import {martialWeaponPrecision} from './martial-identity.mjs';
 import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots,functionalProperties} from './item-functions.mjs';
 // Equipment is a reference to an actual individually manufactured stock item.
 // No new item, power reserve or damage/health owner is introduced.
@@ -168,7 +169,9 @@ export function weaponDelivery(s,a,t,offense,seconds=0,carrierForce=1){
  const output=BigInt(base)+BigInt(bonus)+BigInt(contactBase)*BigInt(force-1);
  if(output>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
  const wear=p.integrity?Math.min(p.integrity.remaining,p.durability.wear*force):0;
- return {item:p.item,bonus,precision:p.accuracy,damage:Number(output),...(force>1?{bodilyForce:force}:{}),...(activation?{activation}:{}),...(p.integrity?{wear}:{})};
+ const closeWeapon=p.channel==='kinetic'&&(t.combat.reach??2)<=2&&(!system||system==='martial'&&!['projection','intent','manifestation'].includes(t.martialUse?.application));
+ const inherentPrecision=closeWeapon?martialWeaponPrecision(s,a,p.integrity):0;
+ return {item:p.item,bonus,precision:p.accuracy+inherentPrecision,damage:Number(output),...(force>1?{bodilyForce:force}:{}),...(activation?{activation}:{}),...(p.integrity?{wear}:{})};
 }
 export function armorDelivery(s,a,channel,damage){
  const p=active(s,a,'armor');

@@ -1287,7 +1287,7 @@ Book VI — Soul apex world curriculum: all 268 conventional structures now have
 
 ### Development test workflow
 
-The existing Engine tests workflow uses the exact PR head and, on ordinary PR synchronizations, syntax-checks changed modules and executes tests reached through the changed modules' literal relative import dependencies. Unmapped changes, missing/untrustworthy comparison bases, non-document non-code changes, new/reopened/ready-for-review PRs, main pushes and manual workflow dispatches run the full suite. A milestone commit containing `[full regression]` explicitly requests full coverage. Focused results are not full acceptance; always obtain an exact-head full regression before merge. Development/candidate branches use their PR workflow (open a PR for automatic checks, or use manual dispatch), avoiding duplicate push/PR runs. All existing tests retained. A 45-minute job timeout catches runaway jobs. This is a CI selection policy, not a new test framework or gameplay change. First workflow-change regression is full; CI validation pending.
+The Engine tests workflow checks the exact PR head with explicitly named relevant test files and small core smoke coverage. By user direction of 15 December 2026, full regression is retired for all events, including merges and milestones; old markers and missing metadata never enable a full run. All tests remain available individually. Use `Focused-tests:` for actual affected files and the existing protected native marker only for an affected long native trajectory. Focused evidence supports functional closure; disclose coverage accurately and obtain explicit integration approval.
 
 ## G01 trusted local conversational host
 

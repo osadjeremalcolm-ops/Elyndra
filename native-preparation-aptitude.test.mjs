@@ -9,8 +9,8 @@ import {heritageFoundation} from './starting-world-heritage.mjs';
 import {soulFoundation} from './world-native-integration.mjs';
 test('native specialised preparation responds nonlinearly to aptitude without raising the ordinary floor or changing legacy laws',()=>{
  const high=martialProductionFoundation({progressionDifficulty:'high'}).martialLaws[martialWorldLaw],standard=martialProductionFoundation().martialLaws[martialWorldLaw];
- assert.equal(martialPreparationLearning(high,1),1);assert.equal(martialPreparationLearning(high,32),1024);
- assert.equal(martialPreparationLearning(high,8,10),144);assert.equal(martialPreparationLearning(standard,8,10),18);
+ assert.equal(martialPreparationLearning(high,1),1);assert.equal(martialPreparationLearning(high,32),192);
+ assert.equal(martialPreparationLearning(high,8,10),54);assert.equal(martialPreparationLearning(standard,8,10),18);
  const old=heritageFoundation(),laws=heritageFoundation({progressionDifficulty:'high'});
  const arc=laws.arcaneLaws['foundation-arcane'],run=laws.runicLaws['foundation-runic'];
  assert.equal(arcanePreparationLearning(arc,1,1),1);assert.equal(arcanePreparationLearning(arc,32,36),576);
@@ -55,13 +55,15 @@ test('high-law established spatial weaving uses bounded comprehension and retain
  const count=g=>m.open.filter(k=>l.positions[k].group===g).length;
  const geometry=100n+BigInt(full)+2n*BigInt(count('pathway'))+BigInt(count('junction'))/2n+BigInt(count('boundary'))/2n;
  const energy=BigInt(Math.max(5,p.sru)),raw=energy*geometry/100n+2n*BigInt(Math.max(0,p.modifier));
- const expected=scaleNativeBonus(raw,profile)*BigInt(dimensionalAscension(s,l,m));
+ const flow=dimensionalAscension(s,l,m),scale=dimensionalBodyScale(s,l,m);
+ const release=m.proofs.includes('weave')&&scale!==null?BigInt(p.sru)*BigInt(Math.max(0,scale-flow))/3n:0n;
+ const expected=scaleNativeBonus(raw,profile)*BigInt(flow)+release*BigInt(profile.condition??100)/100n;
  assert.equal(result.bonus,Number(expected));
  assert.equal(result.potentialDamage,Math.min(t.combat.damage,result.bonus+1)+result.bonus);
  assert.equal(m.sru,view(s,a,'player').dimensional.resonance.capacity);
 });
 import {refinedNative,scaleNativeBonus} from './native-combat-delivery.mjs';
-import {dimensionalAscension} from './dimensional-refinement.mjs';
+import {dimensionalAscension,dimensionalBodyScale} from './dimensional-refinement.mjs';
 
 
 import {historicalSoul} from './soul.mjs';

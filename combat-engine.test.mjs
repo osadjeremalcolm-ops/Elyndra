@@ -247,14 +247,19 @@ test('actual blocked native expenditure justifies mana recovery even when the au
  assert.equal(recoveryCatalogue(s,'a',()=>({reason:'resource'}))[0].possibleGain,undefined);
 });
 test('repeatable funding bounds aggregate actual owned debits and never read delegated or foreign reserves',()=>{
- const s={actors:{a:{mana:90},b:{mana:1}},martial:{a:{vital:20}},souls:{a:{su:100,coherence:50}},transmutation:{a:{law:'g',gcu:100,metabolic:50,strain:4,form:{remaining:3}}},transmutationLaws:{g:{strain:10}},divineFirmaments:{a:{deu:200,network:{balance:80}},b:{deu:1,network:{balance:1},manifestation:{remaining:1}}},runicArtifacts:{r:{owner:'a',charge:100,integrity:20},foreign:{owner:'b',charge:1,integrity:1}}};
- const p={action:{cost:3},technique:{cost:4},transmutation:{vital:6,gcu:5,metabolic:3,strain:2,metamorph:true},runicUse:{site:'r',charge:4,wear:1,donor:'foreign',donorCharge:1},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}};
+ const s={time:10,actors:{a:{mana:90},b:{mana:1}},martial:{a:{vital:20}},souls:{a:{su:100,coherence:50}},transmutation:{a:{law:'g',gcu:100,metabolic:50,strain:4,form:{remaining:3}}},transmutationLaws:{g:{strain:10}},divineFirmaments:{a:{deu:200,network:{balance:80}},b:{deu:1,network:{balance:1},manifestation:{remaining:1}}},runicArtifacts:{r:{owner:'a',charge:100,integrity:20},foreign:{owner:'b',charge:1,integrity:1}}};
+ const p={action:{cost:3,seconds:5},technique:{cost:4},transmutation:{vital:6,gcu:5,metabolic:3,strain:2,metamorph:true},runicUse:{site:'r',charge:4,wear:1,donor:'foreign',donorCharge:1}};
  assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'vital'}]});
  assert.equal(ownedCostPressure(s,'a',p),18);
  s.divineFirmaments.b.deu=100000;s.runicArtifacts.foreign.charge=10000;
  assert.equal(fundingCeiling(s,'a',p).uses,2);
  assert.equal(ownedCostPressure(s,'a',p),18);
- assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}}),null);
+ const delegated={action:{cost:0,seconds:5},godhood:{kind:'use-delegated',source:'b',sourceDeu:100}};
+ assert.equal(fundingCeiling(s,'a',delegated).uses,0);
+ s.divineFirmaments.b.delegation={recipient:'a',mission:'grant',status:'accepted',until:20};
+ assert.deepEqual(fundingCeiling(s,'a',delegated),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'divine-delegation-uses',site:'grant'}]});
+ s.divineFirmaments.b.deu=0;s.divineFirmaments.b.manifestation.remaining=0;assert.equal(fundingCeiling(s,'a',delegated).uses,1);
+ s.divineFirmaments.b.delegation.status='spent';assert.equal(fundingCeiling(s,'a',delegated).uses,0);
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-personal-law',deu:10,reserveSpent:40}}),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'divine-network-reserve'}]});
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},runicUse:{apex:true,costs:[{site:'r',charge:40,wear:2},{site:'r',charge:20,wear:2},{site:'foreign',charge:1000,wear:10}]}}),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'runic-charge',site:'r'}]});
 });
@@ -650,9 +655,13 @@ test('recurring combat distinguishes owned endurance from renewed independent su
  s.divineFirmaments={a:{deu:100000,manifestation:{remaining:2},network:{balance:100000}},b:{deu:1000000}};
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},covenant:{cru:10,strain:4,consumePermission:true}}),{scope:'owned-reserves-only',uses:5,limitedBy:[{resource:'covenant-strain'}]});
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},mysticism:{kind:'use-incarnation',charge:0,combatUses:2}}),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'sacred-incarnation-uses'}]});
- assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},mysticism:{kind:'use-theophany',charge:16,domainUses:2}}),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'sacred-domain-uses'}]});
+ s.mysticismRequests={a:{purpose:'theophany',site:'shrine',mission:'rite',status:'approved',until:s.time+20}};
+ s.mysticism.a.concordOffer={mission:'rite',partner:'b',status:'accepted',sealed:true,until:s.time+20};
+ const rite={action:{cost:0,seconds:5},mysticism:{kind:'use-theophany',p:{site:'shrine'},partner:'b',charge:16,domainUses:2}};
+ assert.deepEqual(fundingCeiling(s,'a',rite),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'sacred-mission-uses',site:'rite'},{resource:'sacred-concord-uses',site:'rite'}]});
+ s.mysticism.a.concordOffer.status='spent';assert.equal(fundingCeiling(s,'a',rite).uses,0);
  assert.deepEqual(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-manifestation',deu:10000,combatUses:2}}),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'divine-manifestation-uses'}]});
- assert.equal(fundingCeiling(s,'a',{action:{cost:0},godhood:{kind:'use-delegated',source:'b',sourceDeu:5000}}),null);
+ assert.equal(fundingCeiling(s,'a',{action:{cost:0,seconds:5},godhood:{kind:'use-delegated',source:'b',sourceDeu:5000}}).uses,0);
  target(s,'pledged','a',{kind:'strike',opponent:'b',damage:10,damageKind:'spiritual',scaling:'native',repeatable:true},{covenantUse:{mode:'projection'}});
  const [option]=combatCatalogue(s,'a',()=>({reason:'covenant-capability'}));
  assert.equal(option.ready,false);assert.deepEqual(option.renewalRequired,['pact-permission']);assert.equal(option.funding,undefined);
@@ -1821,3 +1830,651 @@ test('DA-09 delegated custody requires actual travel, local authority, and a dis
  const forged=structuredClone(s);forged.justiceCases.entry.custody.until+=120;assert.throws(()=>validate(forged),/judicial custody evidence/);
 });
 
+
+test('steep-law autonomous recovery values the actual opening and preserves legitimate prolonged rest',async()=>{
+ const {tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=currentSetup(),a=s.actors.a,h=a.living.health;
+ // The actual tactical owner uses the steep-law marker and real elapsed
+ // recovery interval; no opponent health or capability is consulted.
+ s.arcane={a:{law:'ac'}};s.arcaneLaws={ac:{masteryGrowth:1.75}};
+ Object.assign(h,{hp:50000,maxHp:100000,stamina:800,maxStamina:1000});
+ a.agency={personality:{ambition:80,diligence:80,caution:30,compassion:20,sociability:20},relationships:{},goals:[],memory:[]};
+ a.combatRecovery={until:s.time+2,cause:'exertion'};
+ target(s,'short-breath','a',{kind:'recover',repeatable:true});
+ target(s,'long-breath','a',{kind:'recover',repeatable:true});
+ const awareness={threats:new Map([['b',{actorId:'b',kind:'kinetic',time:s.time}]]),history:[],defences:[],trails:[]};
+ const score=(id,seconds,hpGain)=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},{action:{cost:0,seconds},combat:{kind:'recover',hpGain,staminaGain:10}},awareness);
+ assert.ok(score('short-breath',2,4)>score('long-breath',10,20));
+ h.stamina=100;assert.equal(score('short-breath',2,4),score('long-breath',10,20));
+ h.stamina=800;a.agency.goals=[{targetId:'long-breath',done:false}];
+ assert.equal(score('short-breath',2,4),score('long-breath',10,20));
+ a.agency.goals=[];delete s.arcaneLaws.ac.masteryGrowth;
+ assert.equal(score('short-breath',2,4),score('long-breath',10,20));
+});
+
+test('unfunded sacred and divine defence recognise only existing local preparation and independent approval',()=>{
+ const s={time:10,embodiedAscension:true,actors:{a:{location:'yard',mana:100,knowledge:['shrine-fact','domain-fact'],living:{health:{hp:100,maxHp:100}}}},targets:{},
+  mysticism:{a:{law:'m',proofs:Array(8).fill('attained'),vessel:{site:'shrine'},charge:0,manifestation:{site:'shrine',until:100,remaining:2}}},
+  mysticismLaws:{m:{liturgyRequirements:[3600]}},mysticismSites:{shrine:{law:'m',location:'yard',fact:'shrine-fact'}},
+  mysticismRequests:{a:{status:'approved',site:'shrine',purpose:'sanctification',until:100}},
+  divineFirmaments:{a:{law:'d',proofs:Array(7).fill('attained'),domain:'home',anchor:{domain:'home',location:'yard'},deu:0,manifestation:{until:100,remaining:2,guard:false}}},
+  divineFirmamentLaws:{d:{alignmentRequirements:[4800]}},divineDomains:{home:{location:'yard',fact:'domain-fact'}},
+  divineEssenceSources:{well:{location:'yard',law:'d',fact:'domain-fact'}}};
+ const sacred={location:'yard',mysticism:{law:'m',kind:'prepare-rite',site:'shrine',amount:1,seconds:5}},divine={location:'yard',godhood:{law:'d',kind:'draw-essence',subject:'well',amount:10000,seconds:5}};
+ s.targets={sacred,divine,sanctify:{location:'yard',mysticism:{law:'m',kind:'sanctify',site:'shrine',seconds:5}},fortify:{location:'yard',godhood:{law:'d',kind:'fortify-manifestation',subject:'home',seconds:5}}};
+ const sd=recoveryDefinition(s,'a',sacred),dd=recoveryDefinition(s,'a',divine),threats=new Map([['b',{kind:'spiritual'}]]);
+ assert.ok(sd&&dd);assert.equal(relevantRecovery(s,'a',sd,threats),true);assert.equal(relevantRecovery(s,'a',dd,threats),true);
+ assert.equal(relevantRecovery(s,'a',sd,new Map([['b',{kind:'kinetic'}]])),false);
+ assert.equal(relevantRecovery(s,'a',dd,new Map()),false);
+ s.mysticismRequests.a.status='pending';assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.mysticismRequests.a.status='approved';s.mysticismRequests.a.until=11;assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.mysticismRequests.a.until=100;s.mysticism.a.manifestation.remaining=0;assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.divineFirmaments.a.manifestation.guard=true;assert.equal(relevantRecovery(s,'a',dd,threats),false);
+ s.divineFirmaments.a.manifestation.guard=false;s.actors.a.knowledge=[];assert.equal(relevantRecovery(s,'a',dd,threats),false);
+ s.actors.a.knowledge=['domain-fact'];s.divineDomains.home.location='elsewhere';assert.equal(relevantRecovery(s,'a',dd,threats),false);
+});
+
+test('congenital Genesis and Covenant perception improves matching precision, never output or unrelated evasion',()=>{
+ for(const [system,owner,registry,h,id,target,channel] of [
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'eyes-of-the-eternal-living-codex',{transmutationUse:{application:'metamorphic'}},'kinetic'],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'eyes-of-the-primordial-spirit',{covenantUse:{mode:'projection'}},'spiritual']
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(m,{proofs:['proof'],strain:0});l.strain=100;l.maxStrain=100;
+  const profile=()=>refinedNative(s,'a',target,system,{}),precision=()=>deliveryPrecision(s,'a',target,system,{});
+  const before=precision(),power=scaleNativeBonus(100n,profile());
+  congenitalDelivery(s,h,id);
+  assert.ok(precision()>before,system);assert.equal(scaleNativeBonus(100n,profile()),power);
+  const evade=nativeEvasion(s,'a',channel,system,system);assert.ok(evade>0,system);
+  assert.equal(nativeEvasion(s,'a',channel,'arcane',system),0);
+  assert.equal(nativeEvasion(s,'a','magical',system,system),0);
+  assert.equal(nativeEvasion(s,'a',channel,system,system,evade),0);
+  m.strain=50;assert.ok(nativeEvasion(s,'a',channel,system,system)<evade);
+  m.strain=0;s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];
+  assert.equal(precision(),before);assert.equal(nativeEvasion(s,'a',channel,system,system),0);
+  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';
+  assert.equal(precision(),before);
+ }
+});
+test('Sacred Word sight belongs to the actual source of a prepared rite',()=>{
+ const h=mysticismHeritage(),s=deliveryFixture('mysticism','mysticismLaws',h),id='eyes-of-the-sacred-word';
+ s.mysticism.a.proofs=s.mysticism.b.proofs=['proof'];
+ const target={mysticismUse:{mode:'sanctum'}},plans={mysticism:{source:'b'}};
+ const profile=()=>refinedNative(s,'a',target,'mysticism',plans),precision=()=>deliveryPrecision(s,'a',target,'mysticism',plans);
+ const base=precision(),power=scaleNativeBonus(100n,profile());
+ congenitalDelivery(s,h,id);assert.equal(precision(),base);
+ s.actors.b.living.development.constitutions=structuredClone(s.actors.a.living.development.constitutions);
+ assert.equal(precision(),base+4);assert.equal(scaleNativeBonus(100n,profile()),power);
+ s.mysticism.b.evolutions={[id]:1};assert.equal(precision(),base+6);
+ s.actors.b.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);
+});
+
+test('Sacred and divine perception recognise matching delivery without new authority or damage absorption',()=>{
+ for(const [system,owner,registry,h,id,formation] of [
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'eyes-of-the-sacred-word',{vessel:{}}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'eyes-of-eternal-jurisdiction',{open:['spark']}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a;
+  Object.assign(m,formation,{proofs:['proof']});
+  congenitalDelivery(s,h,id);
+  for(const channel of ['magical','spiritual']){
+   const amount=nativeEvasion(s,'a',channel,system,system);
+   assert.ok(amount>0,system);
+   assert.equal(nativeEvasion(s,'a',channel,'arcane',system),0);
+   assert.equal(nativeEvasion(s,'a',channel,system,system,amount),0);
+   m.evolutions={[id]:1};assert.ok(nativeEvasion(s,'a',channel,system,system)>amount);delete m.evolutions;
+  }
+  assert.equal(nativeEvasion(s,'a','kinetic',system,system),0);
+  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];
+  assert.equal(nativeEvasion(s,'a','magical',system,system),0);
+  s.actors.a.living.health.injuries=[];m.proofs=[];
+  assert.equal(nativeEvasion(s,'a','magical',system,system),0);
+ }
+});
+import {prepareCounter} from './combat-defense.mjs';
+test('proven portable Runic brace retains its design-based counter after transfer to an ordinary operator',()=>{
+ const s={embodiedAscension:true,time:0,actors:{a:deliveryActor()},runicSites:{r:{pattern:'p',portable:true}},runicPatterns:{p:{law:'l',material:'metal',core:'core',glyphs:['brace']}},runicLaws:{l:{refinementLaw:{version:1},masteryGrowth:1.4,maxOrder:16,glyphs:{brace:{kind:'root',family:'structure',application:'brace',minimum:3,mu:6,load:3}},materials:{metal:{durability:100,tolerance:20}},cores:{core:{throughput:10}}}},runicArtifacts:{r:{owner:'a',creator:'b',proven:true,integrity:100}}};
+ const t={location:'yard',context:{seconds:2},runicUse:{site:'r',application:'brace'},combat:{kind:'guard',mode:'counter',scaling:'native',against:'kinetic',embodiedWard:true}},plans={runicUse:{site:'r',cost:0,charge:6,modifier:0}};
+ const ordinary=prepareCounter(s,'a',t,plans);assert.equal(ordinary.reason,undefined);assert.ok(ordinary.capacity>0);
+ s.runic={a:{law:'l',order:16}};assert.deepEqual(prepareCounter(s,'a',t,plans),ordinary);
+ s.runicArtifacts.r.integrity=50;assert.ok(prepareCounter(s,'a',t,plans).capacity<ordinary.capacity);
+ s.runicArtifacts.r.owner='b';assert.equal(prepareCounter(s,'a',t,plans).reason,'combat-counter-capability');
+});
+
+import {arcaneRecoveryYield,circulationRecovery} from './arcane-identity.mjs';
+test('Arcane recovery assessment separates spendable mana from actual circuit restoration',()=>{
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),a='a',m=s.arcane.a,l=s.arcaneLaws.l;
+ s.actors.a.location='yard';s.actors.a.mana=0;s.targets={};
+ const heart='arcane-heritage-mana-architecture-legendary';
+ l.identity.traits[heart]={architecture:{}};l.stability=100;Object.assign(m,{circle:6,stability:50,architecture:{[heart]:2}});
+ setGift(s,a,heart);
+ const target={location:'yard',arcane:{law:'l',kind:'circulate',seconds:10}},p={action:{cost:0,seconds:10},arcane:{gain:8}};
+ s.targets.recover=target;const before=structuredClone(s);
+ assert.deepEqual(arcaneRecoveryYield(s,a,l,m,'circulate',8),{mana:4,stability:1});
+ const option=recoveryCatalogue(s,a,()=>p)[0];assert.equal(option.possibleGain,4);assert.equal(option.possibleStabilityGain,1);
+ assert.deepEqual(s,before);
+ assert.equal(circulationRecovery(s,a,l,m,8),4);assert.equal(m.stability,51);
+ const core='world-devouring-mana-core';l.identity.traits[core]={architecture:{}};setGift(s,a,core);m.architecture={[core]:2};
+ s.targets={absorb:{location:'yard',arcane:{law:'l',kind:'absorb-mana',stock:50,seconds:10}}};
+ const absorb={action:{cost:0,seconds:10},arcane:{gain:20}};
+ const result=recoveryCatalogue(s,a,()=>absorb)[0];assert.equal(result.possibleGain,4);assert.equal(result.possibleStabilityGain,8);assert.equal(result.sourceDebit,20);
+ s.targets.absorb.arcane.stock=0;assert.deepEqual(recoveryCatalogue(s,a,()=>absorb),[]);
+});
+test('divine recovery considers only locally known owned reserves and charges their actual withdrawal budget',()=>{
+ const s={time:0,actors:{a:{location:'yard',mana:100,knowledge:['known'],living:{health:{hp:100,maxHp:100}}}},targets:{network:{location:'yard',godhood:{law:'l',kind:'withdraw-network',subject:'satellite',amount:20,seconds:10}}},divineFirmaments:{a:{law:'l',proofs:Array(9).fill('proof'),satellite:'satellite',network:{balance:100},deu:0}},divineDomains:{satellite:{location:'yard',fact:'known'}}};
+ const plan={action:{cost:0,seconds:10},godhood:{kind:'withdraw-network',p:{subject:'satellite'},gain:20,deu:0}};
+ const option=recoveryCatalogue(s,'a',()=>plan)[0];assert.equal(option.possibleGain,20);assert.equal(option.network,'satellite');
+ assert.deepEqual(fundingCeiling(s,'a',plan),{scope:'owned-reserves-only',uses:5,limitedBy:[{resource:'divine-network-reserve'}]});
+ const before=structuredClone(s);recoveryCatalogue(s,'a',()=>plan);assert.deepEqual(s,before);
+ s.actors.a.knowledge=[];assert.deepEqual(recoveryCatalogue(s,'a',()=>plan),[]);
+ s.actors.a.knowledge=['known'];s.divineFirmaments.a.network.balance=0;assert.deepEqual(recoveryCatalogue(s,'a',()=>plan),[]);
+});
+
+import {enduranceDevelopment,functionalStaminaCapacity,staminaRecovery,growEndurance} from './physical-health.mjs';
+test('all native bodies use earned endurance while functional wounds impair recovery without changing stored stamina capacity',()=>{
+ const systems=[
+  ['martial','martial','martialLaws',{awake:true,proofs:Array(9).fill('proof')},'meridian'],
+  ['arcane','arcane','arcaneLaws',{circle:9,open:['core']},'mana-circuit'],
+  ['soul','souls','soulLaws',{},'soul-anchor'],
+  ['runic','runic','runicLaws',{order:9},null],
+  ['dimensional','dimensional','dimensionalLaws',{open:['nucleus-1']},'spatial-lattice'],
+  ['transmutation','transmutation','transmutationLaws',{open:['genesis-core']},'genesis-core'],
+  ['covenant','covenant','covenantLaws',{open:['core']},null],
+  ['mysticism','mysticism','mysticismLaws',{patron:'patron'},null],
+  ['godhood','divineFirmaments','divineFirmamentLaws',{open:['spark']},null]
+ ];
+ for(const [system,owner,registry,fields,site] of systems){
+  const s={embodiedAscension:true,actors:{a:deliveryActor()},[owner]:{a:{law:'l',proofs:Array(9).fill('proof'),open:[],...fields}},[registry]:{l:{refinementLaw:{version:1}}}};
+  const h=s.actors.a.living.health;
+  const earned=enduranceDevelopment(s,'a');assert.ok(earned>0,system);
+  Object.assign(h,{stamina:0,maxStamina:100+earned,injuries:[]});
+  const capacity=functionalStaminaCapacity(s,'a'),gain=staminaRecovery(h,10,true,capacity),intact=structuredClone(s);
+  assert.equal(capacity,h.maxStamina);assert.ok(gain>0,system);
+  if(site){
+   h.injuries=[{id:'wound',site,blocks:[]}];
+   const impaired=functionalStaminaCapacity(s,'a');
+   assert.ok(impaired<capacity,system);
+   assert.ok(staminaRecovery(h,10,true,impaired)<gain,system);
+   assert.equal(enduranceDevelopment(s,'a'),earned);
+   const wounded=structuredClone(s);
+   h.injuries=[];assert.equal(growEndurance(wounded,s,'a'),0,system);
+   assert.equal(functionalStaminaCapacity(s,'a'),capacity);
+   assert.equal(h.maxStamina,intact.actors.a.living.health.maxStamina);
+  }
+  h.injuries=[{id:'ordinary',site:'arm',blocks:['recovery']}];
+  assert.equal(staminaRecovery(h,10,true,functionalStaminaCapacity(s,'a')),0);
+  assert.equal(h.stamina,0);
+ }
+});
+test('intact secondary native architecture supports recovery without stacking the shared stamina pool',()=>{
+ const s=deliveryFixture('souls','soulLaws',soulHeritage(true));s.embodiedAscension=true;
+ const a='a',m=s.souls.a,h=s.actors.a.living.health;
+ m.proofs=Array(9).fill('proof');s.arcane={a:{law:'arc',circle:8,open:['core']}};s.arcaneLaws={arc:{refinementLaw:{version:1}}};
+ const earned=enduranceDevelopment(s,a);Object.assign(h,{stamina:0,maxStamina:100+earned,injuries:[]});
+ const initial=functionalStaminaCapacity(s,a),soul=structuredClone(s),arcane=structuredClone(s);
+ delete soul.arcane;delete arcane.souls;
+ assert.equal(earned,Math.max(enduranceDevelopment(soul,a),enduranceDevelopment(arcane,a)));
+ h.injuries=[{site:'soul-anchor',blocks:[]},{site:'mana-circuit',blocks:[]}];
+ const impaired=functionalStaminaCapacity(s,a);assert.ok(impaired<initial);
+ h.injuries=[{site:'soul-anchor',blocks:[]}];
+ assert.ok(functionalStaminaCapacity(s,a)>=impaired);
+ assert.equal(h.maxStamina,initial);assert.equal(h.stamina,0);
+});
+
+test('tactical Runic recovery can select an owned charge transfer and account for donor and bridge wear',()=>{
+ const s={time:0,actors:{a:{location:'yard',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100}}}},runic:{a:{law:'l'}},targets:{},runicSites:{receiver:{location:'yard',pattern:'p'},donor:{location:'yard',pattern:'p'},relay:{location:'yard',pattern:'p'}},runicPatterns:{p:{law:'l',core:'crystal'}},runicArtifacts:{receiver:{owner:'a',proven:true,integrity:20,charge:0},donor:{owner:'a',proven:true,integrity:4,charge:60},relay:{owner:'a',proven:true,integrity:3,charge:0}}};
+ for(const kind of ['transfer-charge','route-charge','bridge-charge']){
+  const target={location:'yard',runic:{law:'l',kind,subject:'receiver',other:'donor',amount:20,seconds:16}},action={cost:0,seconds:16},work={p:target.runic,...(kind==='bridge-charge'?{wear:['receiver','donor'],bridgeCycles:2}:kind==='route-charge'?{path:['receiver','relay','donor']}:{} )},plan={action,runic:work};
+  s.targets={recharge:target};
+  const d=recoveryDefinition(s,'a',target);assert.equal(d.resource,'runic-charge');
+  const before=structuredClone(s),option=recoveryCatalogue(s,'a',()=>plan)[0];
+  assert.equal(option.possibleGain,20);assert.equal(option.source,'donor');assert.equal(option.sourceDebit,20);
+  assert.equal(fundingCeiling(s,'a',plan).uses,kind==='bridge-charge'?2:3);
+  if(kind==='bridge-charge')assert.deepEqual(option.integrityCosts,[{site:'receiver',amount:2},{site:'donor',amount:2}]);
+  assert.deepEqual(s,before);
+  s.runicArtifacts.donor.owner='b';assert.equal(recoveryDefinition(s,'a',target),null);s.runicArtifacts.donor.owner='a';
+ }
+});
+test('Soul meditation forecasts only its net SU increase after authored investment',()=>{
+ const s={actors:{a:{location:'yard',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100}}}},souls:{a:{law:'l',su:5}},targets:{meditate:{location:'yard',soul:{law:'l',kind:'meditate',seconds:10,su:3}}}};
+ const p={action:{cost:0,seconds:10},soul:{p:{su:3},gain:10}};
+ const d=recoveryDefinition(s,'a',s.targets.meditate),option=recoveryCatalogue(s,'a',()=>p)[0];
+ assert.equal(option.possibleGain,7);assert.equal(option.suCost,3);
+ assert.equal(recoveryUrgency(s,'a',d,p),Math.floor(700/12));
+ assert.equal(recoveryUrgency(s,'a',d,{...p,soul:{...p.soul,gain:3}}),0);
+});
+
+import {matchedNativeTracking} from './native-combat-delivery.mjs';
+import {prepareTracking} from './combat-pursuit.mjs';
+test('paid Arcane and Soul pursuit uses congenital senses consistently with native combat perception',()=>{
+ for(const [system,owner,registry,h,id,fields] of [
+  ['arcane','arcane','arcaneLaws',arcaneHeritage(),'eyes-first-arcana',{circle:3,stability:100,architecture:{}}],
+  ['soul','souls','soulLaws',soulHeritage(true),'eternal-eyes',{proofs:['proof','proof'],perception:4,coherence:100,integrity:100,consciousness:100}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),a='a',m=s[owner].a,l=s[registry].l;
+  Object.assign(m,fields);l.stability=100;l.perception=4;
+  s.actors.a.location='yard';s.actors.a.knowledge=[];s.targets={route:{location:'yard',travel:{to:'next'}}};
+  const t={location:'yard',context:{actorId:a,successFacts:[]},combat:{kind:'track',opponent:'b',route:'route'},...(system==='arcane'?{arcaneUse:{application:'track'}}:{soulAccess:{form:'projection'}})};
+  const plans=system==='arcane'?{arcaneUse:{cost:3}}:{soulAccess:{su:3}},track=()=>prepareTracking(s,{actorId:a},t,plans).strength;
+  const base=track();congenitalDelivery(s,h,id);
+  assert.ok(track()>base,system);
+  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];
+  if(system==='arcane')assert.equal(track(),base);else {assert.ok(track()>base);s.actors.a.living.health.injuries=[{site:'soul-anchor',blocks:['perception']}];assert.ok(track()<=base);}
+  assert.equal(prepareTracking(s,{actorId:a},t,{}).reason,'tracking-capability');
+ }
+});
+test('matching personal spiritual and divine delivery can oppose its own perception but never delegated sight',()=>{
+ for(const [system,channel,t] of [
+  ['covenant','spiritual',{covenantUse:{mode:'projection'}}],
+  ['mysticism','magical',{mysticismUse:{mode:'manifestation'}}],
+  ['godhood','spiritual',{godhoodUse:{mode:'authority'}}]
+ ]){
+  assert.equal(matchedNativeTracking(t,system,channel),true);
+  assert.equal(matchedNativeTracking(t,system,'kinetic'),false);
+  assert.equal(matchedNativeTracking(t,'arcane',channel),false);
+ }
+ for(const mode of ['blessing','legate','mandate','sovereign','sanctum','concord','theophany'])assert.equal(matchedNativeTracking({mysticismUse:{mode}},'mysticism','spiritual'),false);
+ for(const mode of ['delegated','kingdom'])assert.equal(matchedNativeTracking({godhoodUse:{mode,source:'b'}},'godhood','magical'),false);
+});
+
+import {combatNativeFunctionBlocked,nativeWound,restoreNativeWound} from './native-trauma.mjs';
+import {nativeStructuralResistance} from './native-durability.mjs';
+test('formed Covenant, Sacred and Firmament architectures sustain actual typed structural injury, not reserve or permission loss',()=>{
+ for(const [system,owner,registry,heritage,site,tag,formation,target,channel] of [
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'covenant-nexus','covenant-conduction',{open:['core'],strain:0,cru:100},{covenantUse:{mode:'projection'}},'spiritual'],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'sacred-vessel','sacred-conduction',{vessel:{},patron:'patron',charge:100},{mysticismUse:{mode:'manifestation'}},'magical'],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'divine-firmament','firmament-conduction',{open:['spark'],deu:1000},{godhoodUse:{mode:'manifestation'}},'spiritual']
+ ]){
+  const s=deliveryFixture(owner,registry,heritage),a='a',m=s[owner][a],l=s[registry].l,h=s.actors[a].living.health;
+  s.embodiedAscension=true;Object.assign(m,formation,{proofs:Array(6).fill('proof')});l.maxStrain=100;h.injuries=[];
+  const pristine=structuredClone(m),intrinsic=nativeStructuralResistance(s,a,system,channel),profile=refinedNative(s,a,target,system,{});
+  assert.ok(intrinsic>0,system);assert.equal(intrinsic,intrinsicDurability(s,a)[channel]);
+  const reserve=system==='covenant'?'cru':system==='mysticism'?'charge':'deu';
+  h.injuries.push({id:'unrelated',site:'arm',blocks:[tag]});
+  assert.equal(combatNativeFunctionBlocked(s,a,target),false);
+  assert.equal(architectureCondition(s,a,system),100);
+  h.injuries.push({id:'native',site,blocks:[tag]});
+  const impact={onSuccess:{damage:20,damageKind:channel,injury:{site}}};
+  assert.equal(applyArchitectureTrauma(s,a,{},impact,true,{injuryId:'native',hpDelta:-20}),null);
+  const trauma=applyArchitectureTrauma(s,a,{combatImpact:true},impact,true,{injuryId:'native',hpDelta:-20});
+  assert.deepEqual(trauma,{system,injuryId:'native',...(system==='covenant'?{strainDelta:5}:{})});
+  assert.equal(m[reserve],pristine[reserve]);assert.deepEqual(m.proofs,pristine.proofs);
+  assert.equal(architectureCondition(s,a,system),80);
+  assert.ok(nativeStructuralResistance(s,a,system,channel)<intrinsic);
+  assert.equal(refinedNative(s,a,target,system,{}).condition,80);
+  assert.ok(scaleNativeBonus(100n,refinedNative(s,a,target,system,{}))<scaleNativeBonus(100n,profile));
+  assert.equal(combatNativeFunctionBlocked(s,a,target),true);
+  assert.equal(nativeWound(s,a,system,'native'),true);
+  assert.equal(restoreNativeWound(s,a,system,'native'),true);
+  assert.equal(combatNativeFunctionBlocked(s,a,target),false);assert.equal(architectureCondition(s,a,system),100);
+  assert.equal(m[reserve],pristine[reserve]);assert.equal(h.injuries.length,1);
+  // Remove the living formation: a merely registered capability cannot
+  // be wounded as if it had completed its native anatomy.
+  if(system==='covenant'||system==='godhood')m.open=[];else delete m.vessel;
+  h.injuries.push({id:'unformed',site,blocks:[tag]});
+  assert.equal(nativeWound(s,a,system,'unformed'),false);
+  assert.equal(combatNativeFunctionBlocked(s,a,target),false);
+ }
+});
+test('delegated sacred and divine conductance follows the actual source, not the recipient',()=>{
+ for(const [system,owner,registry,heritage,site,tag,formation,target] of [
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'sacred-vessel','sacred-conduction',{vessel:{},patron:'patron'},{mysticismUse:{mode:'sanctum'}}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'divine-firmament','firmament-conduction',{open:['spark']},{godhoodUse:{mode:'delegated'}}]
+ ]){
+  const s=deliveryFixture(owner,registry,heritage);s.embodiedAscension=true;
+  for(const a of ['a','b']){Object.assign(s[owner][a],structuredClone(formation),{proofs:['proof']});s.actors[a].living.health.injuries=[];}
+  const plans={[system]:{source:'b'}},wound={id:'wound',site,blocks:[tag]};
+  s.actors.a.living.health.injuries=[wound];
+  assert.equal(combatNativeFunctionBlocked(s,'a',target,plans),false);
+  assert.equal(refinedNative(s,'a',target,system,plans).condition,undefined);
+  s.actors.b.living.health.injuries=[wound];
+  assert.equal(combatNativeFunctionBlocked(s,'a',target,plans),true);
+  assert.equal(refinedNative(s,'a',target,system,plans).condition,80);
+  if(system==='mysticism')assert.equal(combatNativeFunctionBlocked(s,'a',{mysticismUse:{mode:'blessing'}},plans),false);
+ }
+});
+
+import {manifestationResistance} from './combat.mjs';
+test('advanced jurisdictional sight retains exceptional precision at the conventional control ceiling without borrowed authority',()=>{
+ const h=godhoodHeritage(),s=deliveryFixture('divineFirmaments','divineFirmamentLaws',h),m=s.divineFirmaments.a;
+ s.embodiedAscension=true;m.proofs=Array(16).fill('proof');m.open=['spark'];
+ s.actors.a.living.development.potential=[{disciplines:['godhood-sovereignty'],profile:'SS'}];
+ const target={godhoodUse:{mode:'personal-law'}},profile=()=>refinedNative(s,'a',target,'godhood',{}),precision=()=>deliveryPrecision(s,'a',target,'godhood',{});
+ const ordinary=precision(),power=scaleNativeBonus(100n,profile());assert.equal(ordinary,30);
+ congenitalDelivery(s,h,'eyes-of-eternal-jurisdiction');
+ assert.equal(precision(),ordinary+6);assert.equal(scaleNativeBonus(100n,profile()),power);
+ m.evolutions={'eyes-of-eternal-jurisdiction':1};assert.equal(precision(),ordinary+8);
+ const delegated={godhoodUse:{mode:'delegated',source:'b'}};
+ assert.equal(refinedNative(s,'a',delegated,'godhood',{godhood:{source:'b'}}).precisionGift,undefined);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),ordinary);
+ s.actors.a.living.health.injuries=[{site:'divine-firmament',blocks:[]}];assert.equal(precision(),Math.floor((ordinary+8)*0.8));
+});
+test('a live paid divine edict reinforces only its matched native resistance throughout the contact interval',()=>{
+ const s=deliveryFixture('divineFirmaments','divineFirmamentLaws',godhoodHeritage()),m=s.divineFirmaments.a;
+ s.embodiedAscension=true;s.time=10;Object.assign(s.actors.a,{location:'yard',knowledge:['domain-fact']});s.actors.a.living.health.injuries=[];
+ Object.assign(m,{proofs:Array(12).fill('proof'),open:['spark'],personalLaw:{},kingdom:{},network:{},edict:{id:'edict',domain:'domain',until:30,remaining:2},personalEdicts:{edict:{enforcements:1,channels:['magical']}}});
+ s.divineDomains={domain:{location:'yard',fact:'domain-fact'}};
+ const base=nativeStructuralResistance(s,'a','godhood','magical'),before=structuredClone(s);
+ const protection=manifestationResistance(s,'a','magical',20);
+ assert.ok(base>0);assert.equal(protection.system,'godhood');assert.equal(protection.resistance,Math.floor(base*1.15));
+ assert.equal(manifestationResistance(s,'a','spiritual',20),null);assert.equal(manifestationResistance(s,'a','magical',21),null);
+ assert.deepEqual(s,before);
+ m.personalEdicts.edict.channels=['spiritual'];assert.equal(manifestationResistance(s,'a','magical',20),null);assert.ok(manifestationResistance(s,'a','spiritual',20).resistance>nativeStructuralResistance(s,'a','godhood','spiritual'));
+ m.edict.remaining=0;assert.equal(manifestationResistance(s,'a','spiritual'),null);
+});
+test('early hybrid bodily endurance no longer stacks minor Martial and Genesis milestones under embodied law',()=>{
+ const s={embodiedAscension:true,actors:{a:deliveryActor()},martial:{a:{law:'m',awake:true,proofs:['p']}},martialLaws:{m:{refinementLaw:{version:1}}},transmutation:{a:{law:'g',proofs:[],integrated:['heart','lung'],refinement:'endurance'}},transmutationLaws:{g:{refinementLaw:{version:1}}}};
+ const a='a',martial=structuredClone(s),genesis=structuredClone(s);delete martial.transmutation;delete genesis.martial;
+ assert.equal(enduranceDevelopment(s,a),Math.max(enduranceDevelopment(martial,a),enduranceDevelopment(genesis,a)));
+ const h=s.actors.a.living.health;Object.assign(h,{stamina:20,maxStamina:160,injuries:[]});
+ assert.equal(functionalStaminaCapacity(s,a),160);assert.equal(h.stamina,20);
+ s.embodiedAscension=false;assert.equal(enduranceDevelopment(s,a),60);
+});
+
+test('congenital Genesis Renewal Heart improves deliberate living recuperation without adding reserves or treating injuries',async()=>{
+ const {embodiedVitality}=await import('./native-durability.mjs'),heritage=genesisHeritage(),s=deliveryFixture('transmutation','transmutationLaws',heritage),m=s.transmutation.a,l=s.transmutationLaws.l,h=s.actors.a.living.health;
+ s.embodiedAscension=true;l.studyRequirements={vital:57600};m.proofs=['perception','circulation','integration','tissue'];m.open=['genesis-core'];m.gcu=10;m.metabolic=10;h.injuries=[];h.hp=60;
+ const plain=embodiedVitality(s,'a');congenitalDelivery(s,heritage,'heart-of-unending-renewal');
+ const before=structuredClone(s),enhanced=embodiedVitality(s,'a');assert.ok(enhanced.recoveryPerHour>plain.recoveryPerHour);assert.equal(enhanced.longevityFactor,plain.longevityFactor);assert.deepEqual(s,before);
+ h.injuries=[{site:'arm',blocks:['recovery']}];assert.equal(embodiedVitality(s,'a').recoveryPerHour,0);
+});
+
+import {arcanePracticeCost} from './arcane-identity.mjs';
+import {soulReconstructionCost} from './soul-identity.mjs';
+import {spatialReconstructionCost} from './dimensional-identity.mjs';
+import {runicHeritage,inheritedRepairYield} from './runic-identity.mjs';
+test('distinct inherited reconstruction benefits reduce owned costs or improve material yield without changing stored state',()=>{
+ const a='a';
+ const arc=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),am=arc.arcane.a,al=arc.arcaneLaws.l;al.groupedAptitude=true;am.circle=8;
+ assert.equal(arcanePracticeCost(arc,a,al,am,'restore-circuit',12),12);congenitalDelivery(arc,arcaneHeritage(),'heavens-perfect-circuit');
+ assert.equal(arcanePracticeCost(arc,a,al,am,'restore-circuit',12),6);
+ const soul=deliveryFixture('souls','soulLaws',soulHeritage(true)),sm=soul.souls.a,sl=soul.soulLaws.l;sl.traits=soulHeritage(true).traits;sl.aptitudes=true;sl.perception=7200;sm.proofs=Array(9).fill('proof');
+ assert.equal(soulReconstructionCost(soul,a,sl,sm,12),12);congenitalDelivery(soul,soulHeritage(true),'eternal-lotus');assert.equal(soulReconstructionCost(soul,a,sl,sm,12),6);
+ const space=deliveryFixture('dimensional','dimensionalLaws',dimensionalHeritage()),dm=space.dimensional.a,dl=space.dimensionalLaws.l;dl.studyRequirements={orientation:43200};dm.proofs=Array(10).fill('proof');
+ assert.deepEqual(spatialReconstructionCost(space,a,dl,dm,12,4),{sru:12,strain:4});congenitalDelivery(space,dimensionalHeritage(),'absolute-boundary-body');assert.deepEqual(spatialReconstructionCost(space,a,dl,dm,12,4),{sru:6,strain:2});
+ const rune=deliveryFixture('runic','runicLaws',runicHeritage()),rm=rune.runic.a,rl=rune.runicLaws.l;rl.masteryGrowth=1.4;rm.order=5;
+ assert.equal(inheritedRepairYield(rune,a,rl,rm,5),5);congenitalDelivery(rune,runicHeritage(),'origin-material-vessel');assert.equal(inheritedRepairYield(rune,a,rl,rm,5),10);
+ for(const state of [arc,soul,space,rune]){const before=structuredClone(state);state.embodiedAscension=false;state.embodiedAscension=true;assert.deepEqual(state,before);}
+});
+
+test('current Arcane and Soul innate perception survives the conventional evasion ceiling without creating another defence',()=>{
+ const a='a';
+ for(const [owner,registry,heritage,id,channel] of [
+  ['arcane','arcaneLaws',arcaneHeritage(),'eyes-first-arcana','magical'],
+  ['souls','soulLaws',soulHeritage(true),'eternal-eyes','spiritual']
+ ]){
+  const s=deliveryFixture(owner,registry,heritage),m=s[owner][a],l=s[registry].l,system=owner==='souls'?'soul':owner;
+  s.embodiedAscension=true;
+  if(system==='arcane'){
+   Object.assign(l,{masteryGrowth:1.75,stability:100});Object.assign(m,{circle:20,stability:100,open:Array.from({length:30},(_,i)=>'formation-'+i)});
+  }else{
+   Object.assign(l,{perception:7200,groupedAptitude:true,traits:heritage.traits});Object.assign(m,{proofs:Array(18).fill('proof'),perception:7200,coherence:100,integrity:100,consciousness:100});
+  }
+  const family=system==='arcane'?'arcane-magical-control':'soul-spiritual-perception';
+  s.actors[a].living.development.potential=[{disciplines:[family],profile:'SS'}];
+  const evade=(tracking=0)=>nativeEvasion(s,a,channel,system,system,tracking);
+  assert.equal(evade(),30,system);congenitalDelivery(s,heritage,id);
+  const before=structuredClone(s),exceptional=evade();assert.ok(exceptional>30&&exceptional<=48,system);assert.deepEqual(s,before);
+  assert.equal(evade(exceptional-30),30,system);
+  assert.equal(nativeEvasion(s,a,channel==='magical'?'spiritual':'magical',system,system),0);
+  s.actors[a].living.health.injuries=[system==='arcane'?{site:'eye',blocks:['sight']}:{site:'soul-anchor',blocks:['perception']}];
+  assert.ok(evade()<=30,system);
+  s.actors[a].living.health.injuries=[];s.actors[a].living.development.constitutions[0].lineage='forged';assert.equal(evade(),30,system);
+ }
+});
+
+test('Martial Origin eyes retain physical tracking at mature attainment, with no foreign-channel evasion',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs');
+ const f=martialProductionFoundation({progressionDifficulty:'high'}),id='eyes-of-martial-origin',l=f.martialLaws['foundation-martial'];
+ const s=deliveryFixture('martial','martialLaws',{traits:l.traits,inheritanceCatalog:f.inheritanceCatalog});
+ s.martialLaws.l=l;s.embodiedAscension=true;
+ const m=s.martial.a;
+ Object.assign(m,{awake:true,proofs:['flesh','tendon','bone','marrow','organ'],open:Object.keys(l.pathways),mc01:{chambers:['lower','middle','upper'],core:true},architecture:{}});
+ s.actors.a.living.development.potential=[{disciplines:['martial-motor-coordination'],profile:'SS'}];
+ const evade=(tracking=0)=>nativeEvasion(s,'a','kinetic','martial','martial',tracking);
+ assert.equal(evade(),30);congenitalDelivery(s,f,id);assert.equal(evade(),36);assert.equal(evade(6),30);
+ m.architecture[id]=1;assert.equal(evade(),39);
+ assert.equal(nativeEvasion(s,'a','magical','arcane','martial'),0);
+ assert.equal(nativeEvasion(s,'a','spiritual','soul','martial'),0);
+ for(const block of ['sight','movement','reflexes']){
+  s.actors.a.living.health.injuries=[{site:'arm',blocks:[block]}];assert.equal(evade(),30);
+ }
+ s.actors.a.living.health.injuries=[{site:'meridian'}];assert.equal(evade(),37);
+ s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(evade(),30);
+});
+
+test('Supreme structural resistance reinforces only the matching attained native anatomy and degrades with its wounds',()=>{
+ for(const [system,owner,registry,h,id,channel,formation,law,site] of [
+  ['arcane','arcane','arcaneLaws',arcaneHeritage(),'heavens-perfect-circuit','magical',{circle:8,open:['core'],stability:100},{masteryGrowth:1.75,stability:100},'mana-circuit'],
+  ['soul','souls','soulLaws',soulHeritage(true),'unbroken-origin','spiritual',{proofs:Array(9).fill('proof'),coherence:100,integrity:100,consciousness:100},{perception:7200,refinementRequirements:[7200],fortification:20},'soul-anchor'],
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),'absolute-boundary-body','magical',{proofs:Array(6).fill('proof'),open:['nucleus-1','boundary'],integrity:100,strain:0},{studyRequirements:{orientation:43200},positions:{boundary:{group:'boundary'}},integrity:100,strain:100},'spatial-lattice'],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'origin-genesis-body','magical',{proofs:Array(13).fill('proof'),open:['genesis-core'],integrated:['brain','immune'],refinement:'regulation',strain:0},{studyRequirements:{vital:57600},positions:{'genesis-core':{axis:'neural'}},strain:100},'genesis-core'],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'eternal-harmonic-heart','spiritual',{proofs:Array(6).fill('proof'),open:['core'],strain:0},{studyRequirements:{communication:28800},maxStrain:100},'covenant-nexus'],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'heart-of-the-living-reliquary','spiritual',{proofs:Array(6).fill('proof'),vessel:{},patron:'patron'},{liturgyRequirements:[3600]},'sacred-vessel'],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'unbroken-divine-origin','spiritual',{proofs:Array(6).fill('proof'),open:['spark']},{alignmentRequirements:[4800]},'divine-firmament']
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(m,formation);Object.assign(l,law);s.embodiedAscension=true;s.actors.a.living.health.injuries=[];
+  if(system==='soul'){l.traits=h.traits;l.aptitudes=true;s.actors.a.living.development.potential=[{disciplines:['soul','soul-spiritual-adaptation'],profile:'F'}];}
+  const resistance=()=>nativeStructuralResistance(s,'a',system,channel),base=resistance();
+  const foreign=channel==='magical'?'spiritual':'magical',other=nativeStructuralResistance(s,'a',system,foreign);
+  assert.ok(base>0,system);congenitalDelivery(s,h,id);const enhanced=resistance();assert.ok(enhanced>base,system);
+  if(!['mysticism','godhood'].includes(system))assert.equal(nativeStructuralResistance(s,'a',system,foreign),other,system);
+  const snapshot=structuredClone(s),impact={onSuccess:{damage:enhanced+20,damageKind:channel}};
+  const hit=applyIntrinsicDurability(s,'a',{combatImpact:true},impact,true);
+  assert.ok(hit.report.absorbed>=enhanced,system);assert.deepEqual(s,snapshot,system);
+  s.actors.a.living.health.injuries=[{site}];assert.ok(resistance()<enhanced,system);
+  s.actors.a.living.health.injuries=[];s.actors.a.living.development.constitutions[0].lineage='forged';assert.equal(resistance(),base,system);
+ }
+});
+test('formed Supreme gifts amplify compatible prepared delivery on current laws without double-counting expression',()=>{
+ for(const [system,owner,registry,h,id,law,target,other,formation,plans] of [
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),'infinite-lattice-body',{studyRequirements:{orientation:43200}},{dimensionalUse:{application:'fold'}},{dimensionalUse:{application:'fold',authority:true}},{proofs:['fold']},{}],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'primordial-adaptive-bloodline',{studyRequirements:{vital:57600}},{transmutationUse:{application:'metamorphic'}},{transmutationUse:{application:'cellular'}},{proofs:['form'],form:{remaining:1}},{}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'throne-of-ten-thousand-spirits',{studyRequirements:{communication:28800}},{covenantUse:{mode:'network'}},{covenantUse:{mode:'projection'}},{proofs:['network']},{covenant:{networkUse:true}}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'primordial-elemental-covenant-bloodline',{studyRequirements:{communication:28800}},{covenantUse:{mode:'projection'}},{covenantUse:{mode:'network'}},{proofs:['projection']},{covenant:{pactId:'p'}}],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'seraphic-incarnation-bloodline',{liturgyRequirements:[3600]},{mysticismUse:{mode:'incarnation'}},{mysticismUse:{mode:'sanctum'}},{proofs:['vessel'],vessel:{}},{mysticism:{source:'b'}}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'blood-of-celestial-dynasty',{alignmentRequirements:[4800]},{godhoodUse:{mode:'delegated'}},{godhoodUse:{mode:'authority'}},{proofs:['spark'],open:['spark']},{godhood:{source:'b'}}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),source=plans[system]?.source??'a',m=s[owner][source],l=s[registry].l;
+  Object.assign(l,law);Object.assign(m,formation);s.embodiedAscension=true;
+  const profile=(t=target)=>refinedNative(s,'a',t,system,plans),base=profile().heritage;
+  congenitalDelivery(s,h,id);
+  if(source==='b'){assert.equal(profile().heritage,base);s.actors.b.living.development.constitutions=structuredClone(s.actors.a.living.development.constitutions);s.actors.a.living.development.constitutions=[];}
+  const natural=profile().heritage;assert.ok(natural>base,system);assert.equal(profile(other).heritage,0,system);
+  s.actors[source].living.development.constitutions[0].expression='expressed';assert.equal(profile().heritage,natural,system);
+  const before=structuredClone(s);profile();assert.deepEqual(s,before,system);
+  s.actors[source].living.development.constitutions[0].expression='dormant';s.actors[source].living.development.constitutions[0].lineage='forged';assert.equal(profile().heritage,base,system);
+ }
+});
+test('Origin Material Vessel reduces actual direct inscription wear but not charge, ownership or proof',async()=>{
+ const {prepareRunicUse,applyRunicUse}=await import('./runic.mjs'),{patternPracticeRequired}=await import('./runic-refinement.mjs'),h=runicHeritage(),l=heritageFoundation({progressionDifficulty:'high'}).runicLaws['foundation-runic'];
+ const s=deliveryFixture('runic','runicLaws',h),m=s.runic.a,id='origin-material-vessel';s.runicLaws.l=l;s.embodiedAscension=true;s.time=0;s.actors.a.location='yard';s.actors.a.knowledge=[];s.targets={};
+ const p={law:'l',name:'Thermal regulation',material:'continental-inscription-plate',core:'continental-inscription-core',glyphs:['thermal-warm','thermal-cool']};
+ s.runicPatterns={p};s.runicSites={r:{pattern:'p',location:'yard'}};s.runicArtifacts={r:{owner:'a',creator:'a',proven:true,integrity:20,charge:20}};
+ Object.assign(m,{order:5,patterns:{p:patternPracticeRequired(l,p)},architecture:{}});
+ const t={location:'yard',context:{seconds:2},runicUse:{site:'r',application:'warm'}},q={actorId:'a'},plain=prepareRunicUse(s,q,t);
+ assert.equal(plain.reason,undefined);assert.equal(plain.wear,2);congenitalDelivery(s,h,id);
+ const gifted=prepareRunicUse(s,q,t);assert.deepEqual(gifted,{...plain,wear:1});
+ const v=s.runicArtifacts.r,integrity=v.integrity,charge=v.charge,receipt=applyRunicUse(s,gifted,true);
+ assert.equal(v.integrity,integrity-1);assert.equal(v.charge,charge-gifted.charge);assert.equal(receipt.integrityDelta,-1);assert.equal(v.proven,true);
+ m.order=0;assert.equal(prepareRunicUse(s,q,t).wear,plain.wear);m.order=5;
+ v.creator='b';assert.equal(prepareRunicUse(s,q,t).wear,plain.wear);
+ v.owner='b';assert.equal(prepareRunicUse(s,q,t).reason,'runic-capability');
+});
+test('earned Genesis, Covenant and sacred efficiencies retain their distinct native prices and stages',async()=>{
+ const {genesisIdentityEffects}=await import('./transmutation-identity.mjs'),{covenantIdentityEffects}=await import('./covenant-identity.mjs'),{repeatedRiteCost}=await import('./mysticism-refinement.mjs');
+ const g=deliveryFixture('transmutation','transmutationLaws',genesisHeritage()),gm=g.transmutation.a,gl=g.transmutationLaws.l;gl.studyRequirements={vital:57600};gm.proofs=Array(12).fill('proof');gm.form={remaining:1};
+ const genesis=()=>genesisIdentityEffects(g,'a',gl,gm,'metamorphic',{application:'metamorphic'});
+ assert.equal(genesis().strain,0);congenitalDelivery(g,genesisHeritage(),'primordial-adaptive-bloodline');assert.equal(genesis().strain,1);assert.equal(genesis().gcu,0);
+ gm.evolutions={'primordial-adaptive-bloodline':['adaptation']};assert.equal(genesis().strain,2);gm.form.remaining=0;assert.equal(genesis().strain,0);
+ const c=deliveryFixture('covenant','covenantLaws',covenantHeritage()),cm=c.covenant.a,cl=c.covenantLaws.l;cl.studyRequirements={communication:28800};cm.proofs=Array(11).fill('proof');
+ const network=()=>covenantIdentityEffects(c,'a',cl,cm,'channel-harmony',{mode:'network'});
+ congenitalDelivery(c,covenantHeritage(),'throne-of-ten-thousand-spirits');assert.equal(network().cru,6);
+ cm.evolutions={'throne-of-ten-thousand-spirits':['coordination']};assert.equal(network().cru,8);assert.equal(covenantIdentityEffects(c,'a',cl,cm,'contribute-resonance',{}).cru,0);
+ const y=deliveryFixture('mysticism','mysticismLaws',mysticismHeritage()),ym=y.mysticism.a,yl=y.mysticismLaws.l;yl.liturgyRequirements=[3600];ym.proofs=Array(14).fill('proof');
+ assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),100);
+ congenitalDelivery(y,mysticismHeritage(),'seraphic-incarnation-bloodline');assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),60);
+ ym.evolutions={'seraphic-incarnation-bloodline':2};assert.equal(repeatedRiteCost(y,'a',yl,ym,'incarnate',100),40);
+ assert.equal(repeatedRiteCost(y,'a',yl,ym,'sanctify',100),100);assert.equal(repeatedRiteCost(y,'a',yl,ym,'restore-sacred-vessel',100),100);
+});
+
+test('amplified native contact reports the actual shortfall without partly debiting or mutating any prepared action',async()=>{
+ const {prepareInvestment}=await import('./combat-investment.mjs'),{isCombatFundingFailure}=await import('./combat-endurance.mjs');
+ for(const [system,owner,registry,h,form,planKey,plan,formation,law,limits,expected] of [
+  ['soul','souls','soulLaws',soulHeritage(true),{soulAccess:{form:'projection'}},'soulAccess',{su:4,coherence:3},{proofs:Array(11).fill('proof'),su:20,coherence:10,integrity:100,consciousness:100},{},[['su',7,'soul-units'],['coherence',6,'soul-coherence']],{su:8,coherence:6}],
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),{dimensionalUse:{application:'fold'}},'dimensional',{sru:7,strain:3,wear:1},{proofs:Array(5).fill('proof'),sru:20,strain:0,integrity:100},{strain:10,integrity:100,studyRequirements:{orientation:43200}},[['sru',13,'spatial-resonance'],['strain',5,'dimensional-strain'],['integrity',0,'dimensional-strain']],{sru:14,strain:6,wear:2}],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),{transmutationUse:{application:'metamorphic'}},'transmutation',{gcu:6,metabolic:2,strain:2,metamorph:true},{proofs:Array(12).fill('proof'),gcu:30,metabolic:20,strain:0,form:{remaining:3}},{strain:10,studyRequirements:{vital:57600}},[['gcu',11,'genesis-charge'],['metabolic',3,'metabolic-reserve'],['strain',7,'regulatory-strain']],{gcu:12,metabolic:4,strain:4,metamorph:true}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),{covenantUse:{mode:'projection'}},'covenant',{cru:6,strain:3,consumePermission:true,pactId:'p'},{proofs:Array(8).fill('proof'),cru:20,strain:0},{maxStrain:10,studyRequirements:{communication:28800}},[['cru',11,'covenant-resonance'],['strain',5,'covenant-strain']],{cru:12,strain:6,consumePermission:true,pactId:'p'}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(m,formation);Object.assign(l,law);s.embodiedAscension=true;s.time=0;s.actors.a.mana=100;
+  const channel=system==='transmutation'?'kinetic':system==='dimensional'?'magical':'spiritual',t={...form,context:{successFacts:[]},combat:{kind:'strike',scaling:'native',damageKind:channel,investment:2}};
+  for(const [key,value,reason] of limits){
+   const x=structuredClone(s);x[owner].a[key]=value;const p={[planKey]:structuredClone(plan)},before=structuredClone(x);
+   assert.equal(prepareInvestment(x,{actorId:'a'},t,p).reason,reason,system+':'+key);
+   assert.equal(isCombatFundingFailure(reason),true);assert.deepEqual(p[planKey],plan);assert.deepEqual(x,before);
+  }
+  const p={[planKey]:structuredClone(plan)},before=structuredClone(s);
+  assert.deepEqual(prepareInvestment(s,{actorId:'a'},t,p),{factor:2,system});
+  assert.deepEqual(p[planKey],expected);assert.deepEqual(s,before);
+ }
+});
+
+test('a manifested Arcane structure prevents unnecessary barrier expenditure; only residual contact is paid',async()=>{
+ const {applyManaBarrier}=await import('./arcane-refinement.mjs');
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),m=s.arcane.a,l=s.arcaneLaws.l;
+ s.embodiedAscension=true;s.time=0;Object.assign(s.actors.a,{location:'yard',mana:10000,knowledge:[]});s.actors.a.living.health.injuries=[];
+ Object.assign(l,{masteryGrowth:1.75,stability:100,principles:{fire:{kind:'essence'}}});
+ s.arcaneSpells={flame:{components:['fire']}};
+ Object.assign(m,{circle:15,open:['core'],stability:100,architecture:{},barrier:{until:300,remaining:1000},advanced:{domain:{signature:'flame',location:'yard',until:100},personalDomains:{flame:{witnessed:['flame']}}}});
+ const scene={location:'yard',combatImpact:true},structure=()=>manifestationResistance(s,'a','magical'),base=nativeStructuralResistance(s,'a','arcane','magical');
+ const profile=structure();assert.ok(profile?.resistance>base);
+ const covered={onSuccess:{damage:profile.resistance,damageKind:'magical'}},before=structuredClone(s);
+ const noDebit=applyManaBarrier(s,'a',scene,covered,true,undefined,structure);
+ assert.equal(noDebit.report,undefined);assert.deepEqual(s,before);
+ assert.equal(applyIntrinsicDurability(s,'a',scene,noDebit.plan,true,structure()).plan.onSuccess.damage,0);
+ const excess={onSuccess:{damage:profile.resistance+20,damageKind:'magical'}};
+ const paid=applyManaBarrier(s,'a',scene,excess,true,undefined,structure);
+ assert.equal(paid.report.absorbed,20);assert.equal(s.arcane.a.barrier.remaining,before.arcane.a.barrier.remaining-20);
+ assert.equal(s.actors.a.mana,before.actors.a.mana-paid.report.manaSpent);
+ assert.equal(applyIntrinsicDurability(s,'a',scene,paid.plan,true,structure()).plan.onSuccess.damage,0);
+ s.time=100;assert.equal(structure(),null);
+ const expired=applyManaBarrier(s,'a',scene,covered,true,undefined,structure);assert.ok(expired.report.absorbed>0);
+ // A real wound reduces active conduction as well as permanent resistance;
+ // unused barrier capacity is retained, not silently destroyed.
+ const intact=structuredClone(before),wounded=structuredClone(before);wounded.actors.a.living.health.injuries=[{site:'mana-circuit'}];
+ const heavy={onSuccess:{damage:1000000,damageKind:'magical'}};
+ const full=applyManaBarrier(intact,'a',scene,heavy,true),weak=applyManaBarrier(wounded,'a',scene,heavy,true);
+ assert.equal(full.report.absorbed,1000);assert.equal(weak.report.absorbed,800);assert.equal(wounded.arcane.a.barrier.remaining,200);
+});
+test('current native boundary and sacred fortifications retain capacity on stopped contact and lose throughput through structural injury',async()=>{
+ const {resolveRefinedBoundary}=await import('./dimensional-refinement.mjs'),{protectSacredExposure,sacredProtectionCapacity}=await import('./mysticism-apex.mjs'),{protectDivineManifestation,divineProtectionCapacity}=await import('./godhood-middle.mjs');
+ const scene={location:'yard',combatImpact:true},a='a';
+ const space=deliveryFixture('dimensional','dimensionalLaws',dimensionalHeritage()),m=space.dimensional.a,l=space.dimensionalLaws.l;
+ space.embodiedAscension=true;space.time=0;space.actors.a.location='yard';space.actors.a.living.health.injuries=[];
+ Object.assign(l,{integrity:100,strain:100,studyRequirements:{orientation:43200},positions:{boundary:{group:'boundary'}}});Object.assign(m,{proofs:Array(7).fill('proof'),open:['nucleus-1','boundary'],sru:1000,strain:0,integrity:100,boundary:{until:300}});
+ const plan={strength:100,percent:65,refined:true},large={onSuccess:{damage:100000,damageKind:'magical'}},hurt=structuredClone(space);hurt.actors.a.living.health.injuries=[{site:'spatial-lattice'}];
+ const good=resolveRefinedBoundary(space,a,l,m,plan,large,true,scene),weak=resolveRefinedBoundary(hurt,a,hurt.dimensionalLaws.l,hurt.dimensional.a,plan,large,true,scene);
+ assert.equal(good.report.absorbed,100);assert.equal(weak.report.absorbed,80);assert.equal(hurt.dimensional.a.strain,2);assert.equal(hurt.dimensional.a.sru,1000+weak.report.sruDelta);
+ const faith=deliveryFixture('mysticism','mysticismLaws',mysticismHeritage()),fm=faith.mysticism.a,fl=faith.mysticismLaws.l;
+ faith.embodiedAscension=true;faith.time=0;Object.assign(faith.actors.a,{location:'yard',knowledge:['known']});faith.actors.a.living.health.injuries=[];faith.actors.b.location='yard';
+ faith.mysticismSites={site:{location:'yard',fact:'known'}};
+ Object.assign(fl,{middle:{},liturgyRequirements:[3600]});Object.assign(fm,{proofs:Array(8).fill('proof'),vessel:{},patron:'b',sanctification:{site:'site',remaining:3,until:300}});
+ const capacity=sacredProtectionCapacity(faith,a,'magical'),resistance=nativeStructuralResistance(faith,a,'mysticism','magical');assert.ok(capacity>0&&resistance>0);
+ const stopped={onSuccess:{damage:resistance,damageKind:'magical'}},snapshot=structuredClone(faith);
+ assert.equal(protectSacredExposure(faith,a,scene,stopped,true).report,undefined);assert.deepEqual(faith,snapshot);
+ faith.actors.a.living.health.injuries=[{site:'sacred-vessel'}];assert.equal(sacredProtectionCapacity(faith,a,'magical'),Math.floor(capacity*0.8));
+ const sacred=protectSacredExposure(faith,a,scene,large,true);assert.equal(sacred.report.absorbed,Math.floor(capacity*0.8));assert.equal(fm.sanctification.remaining,2);
+ const div=deliveryFixture('divineFirmaments','divineFirmamentLaws',godhoodHeritage()),dm=div.divineFirmaments.a,dl=div.divineFirmamentLaws.l;
+ div.embodiedAscension=true;div.time=0;Object.assign(div.actors.a,{location:'yard',knowledge:['known']});div.actors.a.living.health.injuries=[];
+ div.divineDomains={domain:{location:'yard',fact:'known'}};dl.alignmentRequirements=[4800];Object.assign(dm,{proofs:Array(7).fill('proof'),open:['spark'],domain:'domain',manifestation:{guard:true,remaining:2,until:300}});
+ const cap=divineProtectionCapacity(div,a,'magical'),native=nativeStructuralResistance(div,a,'godhood','magical');assert.ok(cap>0&&native>0);
+ assert.equal(protectDivineManifestation(div,a,scene,{onSuccess:{damage:native,damageKind:'magical'}},true).report,undefined);assert.equal(dm.manifestation.remaining,2);assert.equal(dm.manifestation.guard,true);
+ div.actors.a.living.health.injuries=[{site:'divine-firmament'}];assert.equal(divineProtectionCapacity(div,a,'magical'),Math.floor(cap*0.8));
+ const divine=protectDivineManifestation(div,a,scene,large,true);assert.equal(divine.report.absorbed,Math.floor(cap*0.8));assert.equal(dm.manifestation.remaining,1);assert.equal(dm.manifestation.guard,false);
+});
+
+test('witnessed native contacts favour meaningfully stronger prepared output over repeating fully stopped blows',async()=>{
+ const {observedStrikeContact,combatAwareness,tacticalAdjustment}=await import('./npc-combat.mjs');
+ const s=deliveryFixture('arcane','arcaneLaws',arcaneHeritage()),a=s.actors.a;
+ s.embodiedAscension=true;s.time=20;Object.assign(a,{location:'yard',mana:100,knowledge:[],agency:{personality:{ambition:90,diligence:90,caution:30,compassion:20,sociability:20},relationships:{},goals:[],memory:[],combatTactics:true}});
+ s.actors.b.location='yard';a.living.health.injuries=[];s.actors.b.living.health.injuries=[];s.arcaneLaws.l.masteryGrowth=1.75;s.arcaneLaws.l.stability=100;Object.assign(s.arcane.a,{circle:5,stability:100});
+ const strike=(damageKind,tempo='quick')=>({location:'yard',context:{actorId:'a'},combat:{kind:'strike',opponent:'b',damageKind,tempo}});
+ s.targets={probe:strike('kinetic'),weak:strike('kinetic','committed'),strong:strike('kinetic','heavy'),other:strike('magical')};
+ const result={combat:{kind:'strike',hit:true,damage:0,impact:{output:800,delivered:0,nativeAbsorbed:800},manaBarrier:{manaSpent:12}}};
+ assert.deepEqual(observedStrikeContact(result),{output:800,delivered:0});
+ assert.equal(observedStrikeContact({combat:{...result.combat,hit:false}}),null);
+ assert.equal(observedStrikeContact({combat:{...result.combat,impact:{output:800,delivered:801}}}),null);
+ const before=combatAwareness(s,'a');before.threats.set('b',{kind:'kinetic',time:20});
+ const score=(id,output,awareness)=>tacticalAdjustment(s,'a',{targetId:id,intent:'attempt'},{action:{cost:0,seconds:5},combat:{physical:{onSuccess:{damage:output}}}},awareness);
+ for(let i=0;i<3;i++)a.agency.memory.push({actorId:'a',targetId:'probe',time:18+i,outcome:'combat-countered',strikeContact:observedStrikeContact(result)});
+ const after=combatAwareness(s,'a');after.threats.set('b',{kind:'kinetic',time:20});
+ assert.deepEqual(after.history[0].strikeContact,{output:800,delivered:0});
+ const weak=score('weak',400,after),strong=score('strong',1600,after);
+ assert.ok(strong-weak>score('strong',1600,before)-score('weak',400,before));
+ assert.ok(score('other',400,after)>weak);
+ s.actors.b.mana=0;s.actors.b.living.health.hp=1;assert.equal(score('weak',400,after),weak);assert.equal(score('strong',1600,after),strong);
+ // A more recent successful penetration supersedes stale obstruction.
+ a.agency.memory.push({actorId:'a',targetId:'weak',time:20,outcome:'combat-hit',strikeContact:{output:400,delivered:350}});
+ const effective=combatAwareness(s,'a');effective.threats.set('b',{kind:'kinetic',time:20});
+ assert.ok(score('weak',400,effective)>weak);
+ s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);
+});
+
+test('witnessed obstruction distinguishes an affordable stopped attack from a meaningful funded alternative',async()=>{
+ const {witnessedCombatObstruction,preparedCombatAlternative}=await import('./npc-combat.mjs');
+ const {recoveryAddressesFailure}=await import('./combat-endurance.mjs');
+ const history=[{opponent:'b',kind:'magical',strikeContact:{output:900,delivered:0}},{opponent:'b',kind:'magical',strikeContact:{output:700,delivered:100}}];
+ const awareness={threats:new Map([['b',{}]]),history};
+ const target={combat:{kind:'strike',opponent:'b',damageKind:'magical'}};
+ const prepared=damage=>({combat:{physical:{onSuccess:{damage}}}});
+ assert.equal(witnessedCombatObstruction(awareness),true);
+ assert.equal(preparedCombatAlternative(awareness,target,prepared(900)),false);
+ assert.equal(preparedCombatAlternative(awareness,target,prepared(901)),true);
+ assert.equal(preparedCombatAlternative(awareness,target,{reason:'resource'}),false);
+ assert.equal(preparedCombatAlternative(awareness,{combat:{kind:'guard'}},{}),false);
+ assert.equal(preparedCombatAlternative(awareness,{combat:{...target.combat,damageKind:'spiritual'}},prepared(300)),true);
+ const latest={...history[0],strikeContact:{output:900,delivered:800}};
+ const changed={...awareness,history:[latest,...history]};
+ assert.equal(witnessedCombatObstruction(changed),false);
+ assert.equal(preparedCombatAlternative(changed,target,prepared(500)),true);
+ assert.equal(witnessedCombatObstruction({...awareness,threats:new Map()}),false);
+ const s=setup(),application={location:s.actors.a.location,context:{actorId:'a',requiresKnowledge:[],uses:1},combat:{...target.combat,repeatable:true},arcaneUse:{spell:'known'}};
+ const d={system:'arcane',resource:'mana'};
+ assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:application,reason:'resource'}),true);
+ assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:application,reason:'arcane-capability'}),false);
+ assert.equal(recoveryAddressesFailure(s,'a',d,awareness.threats,{target:{...application,secret:true},reason:'resource'}),false);
+ assert.equal(recoveryAddressesFailure(s,'a',{system:'soul',resource:'SU'},awareness.threats,{target:application,reason:'resource'}),false);
+});
+
+
+test('current native output inheritances do not implicitly grant unrelated delivery precision',()=>{
+ for(const [system,owner,registry,h,id,law,target,formation,plans] of [
+  ['dimensional','dimensional','dimensionalLaws',dimensionalHeritage(),'infinite-lattice-body',{studyRequirements:{orientation:43200}},{dimensionalUse:{application:'fold'}},{proofs:['fold'],integrity:100,strain:0},{}],
+  ['soul','souls','soulLaws',soulHeritage(true),'sovereign-resonance-heart',{refinementRequirements:[7200],perception:7200},{soulAccess:{form:'projection'}},{proofs:['projection'],coherence:100,integrity:100,consciousness:100},{}],
+  ['transmutation','transmutation','transmutationLaws',genesisHeritage(),'primordial-adaptive-bloodline',{studyRequirements:{vital:57600}},{transmutationUse:{application:'metamorphic'}},{proofs:['form'],form:{remaining:1},strain:0},{}],
+  ['covenant','covenant','covenantLaws',covenantHeritage(),'throne-of-ten-thousand-spirits',{studyRequirements:{communication:28800}},{covenantUse:{mode:'network'}},{proofs:['network'],strain:0},{covenant:{networkUse:true}}],
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'seraphic-incarnation-bloodline',{liturgyRequirements:[3600]},{mysticismUse:{mode:'incarnation'}},{proofs:['vessel'],vessel:{}},{}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'blood-of-celestial-dynasty',{alignmentRequirements:[4800]},{godhoodUse:{mode:'delegated'}},{proofs:['spark'],open:['spark']},{godhood:{source:'a'}}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a,l=s[registry].l;
+  Object.assign(l,law);Object.assign(m,formation);s.embodiedAscension=true;
+  if(system==='soul')l.traits=h.traits;
+  const output=()=>scaleNativeBonus(10000n,refinedNative(s,'a',target,system,plans));
+  const precision=()=>deliveryPrecision(s,'a',target,system,plans),base=output(),accuracy=precision();
+  congenitalDelivery(s,h,id);
+  assert.ok(output()>base,system);assert.equal(precision(),accuracy,system);
+  const snapshot=structuredClone(s);output();precision();assert.deepEqual(s,snapshot,system);
+ }
+});
+test('current Martial Origin sight improves paid native delivery control without altering force',async()=>{
+ const {martialProductionFoundation}=await import('./world-martial-law.mjs'),h=martialProductionFoundation({progressionDifficulty:'high'}),l=h.martialLaws['foundation-martial'],s=deliveryFixture('martial','martialLaws',{traits:l.traits,inheritanceCatalog:h.inheritanceCatalog}),m=s.martial.a;
+ s.martialLaws.l=l;m.awake=true;s.embodiedAscension=true;
+ // This isolated delivery fixture deliberately uses no MC-01 rank record:
+ // the actual native planner owns the attained technique and anatomy.
+ const target={martialUse:{application:'reinforce'}},profile=()=>refinedNative(s,'a',target,'martial',{}),precision=()=>deliveryPrecision(s,'a',target,'martial',{}),base=precision(),power=scaleNativeBonus(10000n,profile());
+ congenitalDelivery(s,h,'eyes-of-martial-origin');
+ assert.equal(precision(),base+6);assert.equal(scaleNativeBonus(10000n,profile()),power);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);
+});

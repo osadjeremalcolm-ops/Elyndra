@@ -24,7 +24,7 @@ import {academicGoals} from './academy-assessments.mjs';
 import {surveyGoals,frontierProvisionGoals} from './rift-emergence.mjs';
 import {validateRoutine,opportunityGoals,achieved,advanceRoutine} from './world-routines.mjs';
 import {validateMilitaryStrategy,militaryGoals} from './military-strategy.mjs';
-import {tacticalOutcome,reactiveCombatGoals} from './npc-combat.mjs';
+import {tacticalOutcome,observedStrikeContact,reactiveCombatGoals} from './npc-combat.mjs';
 // Private NPC state. Trusted campaign setup defines motives, goals and boundaries.
 // Scoring and thresholds are provisional; they are not setting-wide personality laws.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -68,6 +68,12 @@ function validateAgencyRecord(s,actorId,nonNpcControllers,allowedIntents){
   const x=e.projectionContact,t=s.targets[e.targetId],u=t?.arcaneUse;
   if(!rec(x)||Object.keys(x).length!==3||!rec(x.point)||Object.keys(x.point).length!==2||!bounded(x.point.x,-1000000,1000000)||!bounded(x.point.y,-1000000,1000000)||!id(x.spell)||![0,1].includes(x.index)||!['attacked-hit','attacked-miss'].includes(e.outcome)||t?.context?.actorId!==e.actorId||!(t?.combat?.kind==='area'?t.combat.opponents.includes(actorId):t?.combat?.kind==='strike'&&t.combat.opponent===actorId)||!u?.projection||x.spell!==(u.projection===true?u.spell:u.projection)||x.index!==(u.outlet??0))throw Error('invalid observed projection contact');
  }
+ // A fighter may remember its own delivered attack, not the opponent's
+ // private HP, reserves, rank or underlying defensive calculation.
+ for(const e of n.memory)if(e.strikeContact!==undefined){
+  const x=e.strikeContact,t=s.targets[e.targetId];
+  if(!rec(x)||Object.keys(x).length!==2||!uint(x.output)||x.output===0||!uint(x.delivered)||x.delivered>x.output||e.actorId!==actorId||t?.context?.actorId!==actorId||t?.combat?.kind!=='strike'||!['combat-hit','combat-countered','combat-staggered','combat-defeated'].includes(e.outcome))throw Error('invalid observed strike contact');
+ }
  const grants=new Set();
  for(const c of n.consents){if(!rec(c)||!id(c.actorId)||c.actorId===actorId||!Object.hasOwn(s.actors,c.actorId)||!id(c.targetId)||s.targets[c.targetId]?.healthCare?.patient!==actorId||!uint(c.expiresAt)||!uint(c.revision)||c.revision===0||c.revision>s.revision||grants.has(pair(c.actorId,c.targetId)))throw Error('invalid NPC consent');grants.add(pair(c.actorId,c.targetId));}
 }
@@ -83,7 +89,7 @@ export function validateSocial(s,t){
 }
 function relation(n,other){return n.relationships[other]??Object.fromEntries(dimensions.map(k=>[k,0]));}
 function adjust(n,other,delta){const r=n.relationships[other]??=relation(n,other);for(const [k,v] of Object.entries(delta))r[k]=Math.max(-100,Math.min(100,r[k]+v));}
-function remember(s,n,actorId,targetId,intent,outcome,defence,projectionContact){n.memory.push({revision:s.revision,time:s.time,actorId,targetId,intent,outcome,...(defence?{defence}:{}),...(projectionContact?{projectionContact:structuredClone(projectionContact)}:{})});}
+function remember(s,n,actorId,targetId,intent,outcome,defence,projectionContact,strikeContact){n.memory.push({revision:s.revision,time:s.time,actorId,targetId,intent,outcome,...(defence?{defence}:{}),...(projectionContact?{projectionContact:structuredClone(projectionContact)}:{}),...(strikeContact?{strikeContact}:{})});}
 // Actual successful handling uses the existing relationship and memory owner.
 export function recordBeastTraining(s,q,training){
  const n=s.actors[training.actor].agency;
@@ -253,7 +259,9 @@ export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false
  const a=s.actors[actorId],n=a.agency,g=['opportunity','military','voluntary-aid','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','institutional-succession','freight','recognition','institutional-contract','institutional-duty','academic-assessment'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
  if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
  advanceRoutine(a,g,s.time,traveling);
- remember(s,n,actorId,targetId,intent,(n.combatTactics&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null)??result.social?.outcome??(result.success?'success':'failure'));
+ const combat=n.combatTactics&&!traveling?tacticalOutcome(result,s.embodiedAscension===true):null;
+ const contact=combat&&s.embodiedAscension===true?observedStrikeContact(result):null;
+ remember(s,n,actorId,targetId,intent,combat??result.social?.outcome??(result.success?'success':'failure'),undefined,undefined,contact);
 }
 function carePossible(patient){const n=patient.agency,h=patient.living.health;return h.hp>0&&n.carePolicy!=='never'&&(h.hp<h.maxHp||h.injuries.length>0);}
 function willingCare(patient,actorId){

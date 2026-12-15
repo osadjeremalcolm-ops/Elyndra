@@ -84,7 +84,7 @@ export function prepareBiologicalProtection(s,a,t,seconds){const m=s.transmutati
  const adapt=usable(m.adaptation),parallel=usable(m.parallelAdaptation);
  const b=biologicalEffects(s,a,m),natural=m.proofs.length>=3&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation');return adapt||parallel||b.kinetic||b.resilience||natural?{adapt,...(parallel?{parallelAdapt:parallel}:{}),kinetic:b.kinetic,resilience:b.resilience,...(natural?{natural:true}:{})}:null;
 }
-export function applyBiologicalProtection(s,a,p,physical,success,scene={}){if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',e=physical[k],m=s.transmutation[a],l=s.transmutationLaws[m.law];if(!e?.damage)return {plan:physical};
+export function applyBiologicalProtection(s,a,p,physical,success,scene={},contactStructure){if(!p||!physical)return {plan:physical};const k=success?'onSuccess':'onFailure',e=physical[k],m=s.transmutation[a],l=s.transmutationLaws[m.law];if(!e?.damage)return {plan:physical};
  // Prepared protection is an upper bound, not a promise that damaged
  // organs or an expired adaptation are still functional at contact.
  const current=biologicalEffects(s,a,m),h=s.actors[a].living.health;
@@ -94,7 +94,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={}){if(!p
  if(selected?.mode===e.damageKind&&e.damage>absorb&&selected.uses>0&&selected.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&functional(s,a,selected.mode)&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
  const combat=s.embodiedAscension===true&&scene.combatImpact===true;
  const remaining=e.damage-absorb,base=8+genesisAdaptationBonus(s,a,l,m);
- const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success).plan[k].damage:remaining;
+ const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.()).plan[k].damage:remaining;
  const refined=refinedAdaptation(s,a,l,available,remaining,base,combat,residual);
  if(refined&&(!refined.absorbed||selected.until<s.time||s.lifecycles?.[a]?.death||s.actors[a].living.health.hp<=0))return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb}}:{plan:physical};
  if(refined)cost=refined;
@@ -108,8 +108,21 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={}){if(!p
  let naturalReport;
  const channel=e.damageKind,congenitalChannel=channel==='environment'||(['kinetic','magical'].includes(channel)&&modes[channel].every(k=>!h.injuries.some(i=>i.site===k)));
  if(!adapted&&p.natural&&congenitalChannel&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
-  const n=Math.min(Math.floor((e.damage-absorb)/2),8+Math.floor(m.proofs.length/3),available.gcu*4,available.metabolic*8);
-  if(n>0){const gcu=Math.max(2,Math.ceil(n/4)),metabolic=Math.ceil(n/8);m.gcu-=gcu;m.metabolic-=metabolic;m.strain++;absorb+=n;naturalReport={natural:true,gcuDelta:-gcu,metabolicDelta:-metabolic,strainDelta:1};}
+  const remaining=e.damage-absorb,base=8+Math.floor(m.proofs.length/3);
+  // A supreme congenital adaptation is not a fixed eight-point shield
+  // forever. At mature steep-law stages it can use the existing biological
+  // flow, but never more than half the injury remaining after permanent
+  // anatomy. Deliberate preparation of the same bloodline has no such half cap.
+  // No activation, conventional proof or free resource is granted.
+  const mature=s.embodiedAscension===true&&scene.combatImpact===true&&l.studyRequirements?.vital>=57600&&m.proofs.length>=8;
+  const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.()).plan[k].damage:remaining;
+  const adapted=mature?refinedAdaptation(s,a,l,available,remaining,base,true,Math.floor(residual/2)):null;
+  const n=mature?(adapted?.absorbed??0):Math.min(Math.floor(remaining/2),base,available.gcu*4,available.metabolic*8);
+  if(n>0){
+   const gcu=mature?adapted.gcu:Math.max(2,Math.ceil(n/4)),metabolic=mature?adapted.metabolic:Math.ceil(n/8),strain=mature?adapted.strain:1;
+   m.gcu-=gcu;m.metabolic-=metabolic;m.strain+=strain;absorb+=n;
+   naturalReport={natural:true,gcuDelta:-gcu,metabolicDelta:-metabolic,strainDelta:strain};
+  }
  }
  return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb,...(scene.combatImpact&&absorb===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed:absorb,...naturalReport,...(adapted?{adaptation:selected.mode,gcuDelta:-cost.gcu,metabolicDelta:-cost.metabolic,strainDelta:cost.strain,remaining:selected.uses,stage:m.proofs.length}:{})}}:{plan:physical};
 }

@@ -20,7 +20,7 @@ export function arcaneApexCurriculum(s,h){
  targets['arcane-map-mirror']={location:arcHome,progress:0,context:context('Map the separate Mirror Court from its local threshold.',30,'a',[homeFact],[remoteFact])};
  targets['road-arcane-mirror']=gate(arcHome,arcRemote,remoteFact);
  targets['road-arcane-mirror-return']=gate(arcRemote,arcHome);
- const add=(key,kind,extra={},seconds=30)=>{targets['arcane-apex-'+key]={location:arcHome,progress:0,arcane:{law:arcane,kind,seconds,dc:8,...extra}};};
+ const add=(key,kind,extra={},seconds=30)=>{const duration=s.arcaneLaws[arcane].masteryGrowth&&['study-principle','practice-spell'].includes(kind)?Math.max(seconds,20*extra.effort):seconds;targets['arcane-apex-'+key]={location:arcHome,progress:0,arcane:{law:arcane,kind,seconds:duration,dc:8,...extra}};};
  add('circulate','circulate',{effort:30},60);add('stabilize','stabilize',{effort:6},60);
  add('domain','raise-domain',{subject:arcSpell(15)},3);
  add('world','raise-world',{subject:arcSpell(16)},3);
@@ -45,13 +45,13 @@ export function arcaneApexCurriculum(s,h){
  for(let i=0;i<entries.length;i+=50)batches.push({targets:Object.fromEntries(entries.slice(i,i+50))});
  return batches;
 }
-export function runicApexWorkshop(h){
+export function runicApexWorkshop(h,steep=false){
  const {entity,link,route}=h,entities={},facts={},targets={},runicPatterns={},runicSites={};
  const remoteFact='fact-'+relayRealm,proofFact='fact-runic-relay-observation';
  entities[relayRealm]=entity('realm','Inscription relay court','A separate empty research realm for cross-realm energy-backed observations.',[link('entity',annex)]);
  facts[remoteFact]={entityId:relayRealm,text:'The separate relay court has been mapped from the workshop annex.',kind:'fact',discovery:'resolved'};
  facts[proofFact]={entityId:relayRealm,text:'The remote inscription response was resolved through a working paid realm relay.',kind:'fact',discovery:'resolved'};
- const add=(key,kind,subject,extra={},loc=capital,seconds=120)=>{targets['runic-apex-'+key]={location:loc,progress:0,runic:{law:runic,kind,subject,seconds,dc:8,...extra}};};
+ const add=(key,kind,subject,extra={},loc=capital,seconds=120)=>{targets['runic-apex-'+key]={location:loc,progress:0,runic:{law:runic,kind,subject,seconds,dc:8,...(steep&&['study-glyph','practice-pattern'].includes(kind)?{effort:Math.min(8,Math.floor(seconds/30))}:{}),...extra}};};
  const use=(key,site,application='warm',extra={},loc=capital,actor='a',knowledge=[],learned=[])=>{targets['runic-apex-'+key]={location:loc,progress:0,context:context('Demonstrate the inscription through '+application+'.',2,actor,knowledge,learned),runicUse:{site,application,...extra}};};
  const create=(key,pattern,location=capital)=>{const id='continental-runic-apex-'+key;entities[id]=entity('object','Runic '+key+' station','An empty site for actual artifact construction and subsequent charged use.',[link('entity',location)]);runicSites[id]={location,pattern};add('build-'+key,'inscribe',id,{},location);add('charge-'+key,'charge-core',id,{amount:50},location);add('repair-'+key,'repair-artifact',id,{},location);use('prove-'+key,id,'warm',{},location);return id;};
  const base='continental-warm-pattern-4',receiver='continental-runic-site-expanded',donor='continental-inscription-bench-4';

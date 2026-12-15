@@ -1,5 +1,5 @@
 import {architectureCondition} from './native-trauma.mjs';
-import {soulPerceptionContribution} from './native-combat-delivery.mjs';
+import {arcaneSight,soulSight,soulPerceptionContribution} from './native-combat-delivery.mjs';
 // Pursuit is an observation and a later ordinary movement, never a queued
 // attack or a second clock. Memories use the existing actor-owned journal.
 const live=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
@@ -78,11 +78,12 @@ export function prepareTracking(s,q,t,plans){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
   if(!l?.refinementLaw||!plans.arcaneUse||m.circle<1||!m.stability)return bad;
   const eyes=actor.living.development?.constitutions?.some(x=>x.id==='eyes-first-arcana'&&x.nativeLaw==='arcane-v1'&&x.origin==='inherited'&&x.expression==='expressed'&&s.inheritanceCatalog?.[x.id]?.grade==='supreme'&&l.identity?.traits[x.id]?.gift==='eyes');
-  strength=Math.floor((2*m.circle+(eyes?4+2*(m.architecture?.['eyes-first-arcana']??0):0))*Math.min(1,m.stability/l.stability));
+  const inherited=s.embodiedAscension===true?arcaneSight(s,a,l,m):eyes?4+2*(m.architecture?.['eyes-first-arcana']??0):0;
+  strength=Math.floor((2*m.circle+inherited)*Math.min(1,m.stability/l.stability));
  }else{
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law];
   if(!l?.refinementLaw||!plans.soulAccess||m.perception!==l.perception)return bad;
-  strength=Math.floor((m.proofs.length+soulPerceptionContribution(l,m))*Math.min(100,m.coherence,m.integrity,m.consciousness)/100);
+  strength=Math.floor((m.proofs.length+soulPerceptionContribution(l,m)+Math.floor(soulSight(s,a,l,m)/2))*Math.min(100,m.coherence,m.integrity,m.consciousness)/100);
  }
  return {kind:'track',...d,strength:Math.floor(strength*architectureCondition(s,a,d.system)/100)};
 }

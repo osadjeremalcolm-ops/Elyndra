@@ -1,5 +1,6 @@
-import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance} from './native-durability.mjs';
+import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
+import {architectureCondition} from './native-trauma.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
 import {hasCredential,advanceMastery} from './professions.mjs';
@@ -120,7 +121,7 @@ export function prepareCare(s,a,t,q,principal){
  if(c.manaRecovery){
   if(a.combatRecovery?.until>s.time)return {reason:'combat-recovery'};
   const manaGain=Math.max(0,Math.min(c.manaRecovery.amount,c.manaRecovery.ceiling-a.mana));
-  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true):0;
+  const staminaGain=Object.hasOwn(h,'stamina')?staminaRecovery(h,c.manaRecovery.amount,s.embodiedAscension===true,functionalStaminaCapacity(s,patientId)):0;
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
@@ -191,12 +192,18 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
 
 // Only earned bodily capabilities extend endurance. Aptitude affects the
 // route to attainment, not an arbitrary second stamina grade.
-export function enduranceDevelopment(s,id){
+export function enduranceDevelopment(s,id,functional=false){
  const m=s.martial?.[id],g=s.transmutation?.[id];
  const realm=m?.mc01?mcRealm(m):m?.proofs?.length??0;
  const integrated=['heart','lung'].every(k=>g?.integrated?.includes(k));
- const original=10*realm+(integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0);
- return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>embodiedEndurance(s,id,system,depth)),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(10*rank/first)));
+ const condition=system=>functional?architectureCondition(s,id,system):100;
+ const martial=Math.floor(10*realm*condition('martial')/100),genesis=Math.floor(((integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0))*condition('transmutation')/100);
+ // Legacy physiology credited both minor milestones. Under embodied
+ // ascension they are alternative contributors to one shared stamina pool.
+ // This changes only subsequent earned growth and functional recovery;
+ // stored stamina and historical maxima are not rewritten.
+ const original=s.embodiedAscension===true?Math.max(martial,genesis):martial+genesis;
+ return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>Math.floor(embodiedEndurance(s,id,system,depth)*condition(system)/100)),...earlyEmbodiment(s,id).map(([system,rank,first])=>Math.floor(10*rank*condition(system)/(first*100))));
 }
 export function growEndurance(before,after,id){
  const h=after.actors[id].living?.health;
@@ -220,14 +227,20 @@ export function growEndurance(before,after,id){
 export function growEmbodiedHealth(before,after,id){
  const h=after.actors[id].living?.health;
  if(!h?.hp||!embodiedEnabled(after,id))return 0;
- // Current native bodies gain resilience as their attained structural scale
- // increases, not merely the same linear HP-to-force ratio at every stage.
- // At scale <= 16 the established capacity remains unchanged. Beyond that
- // threshold the same body's deeper architecture extends living tolerance
- // subquadratically; this is shared HP, not a second ward or reserve.
+ // A native body's physical output and total living tolerance need not
+ // increase in lockstep. The steep curriculum retains early embodiment,
+ // but caps runaway force-to-HP amplification. Mature integrated magical,
+ // spiritual and other non-Martial architectures also sustain living
+ // tolerance independently of their lower direct physical force.
+ // These are native health coefficients, not equivalent ranks, free wards,
+ // or new pools. A hybrid receives the strongest contribution, never a sum.
  const capacity=s=>Math.max(0,...embodiedDevelopment(s,id).map(([system,depth])=>{
-  const scale=embodiedScale(s,id,system,depth),growth=s.embodiedAscension===true?Math.max(1,Math.min(32,Math.sqrt(scale/16))):1;
-  return Math.floor(25*(scale-1)*growth);
+  const scale=embodiedScale(s,id,system,depth);
+  const current=s.embodiedAscension===true&&steepEmbodiedLaw(s,id,system);
+  const growth=s.embodiedAscension===true?Math.max(1,Math.min(current?8:32,Math.sqrt(scale/16))):1;
+  const mature=Math.max(0,Math.min(1,Math.log2(Math.max(1,scale/256))/4));
+  const tolerance={martial:1,arcane:3,soul:4,runic:5,dimensional:3,transmutation:2,covenant:5,mysticism:4,godhood:1}[system]??1;
+  return Math.floor(25*(scale-1)*growth*(current?1+(tolerance-1)*mature:1));
  }),...earlyEmbodiment(s,id).map(([,rank,first])=>Math.floor(25*rank/first)));
  const delta=Math.min(Math.max(0,capacity(after)-capacity(before)),Number.MAX_SAFE_INTEGER-h.maxHp);
  // As with ordinary living health advancement, retain the existing absolute
@@ -244,10 +257,23 @@ export function naturalRecovery(s,a,seconds,inCombat=false){
  const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
-export function staminaRecovery(h,base,embodied=false){
+// A wound can impair the presently functional architecture without changing
+// the permanent stamina ceiling. Compare the strongest intact contribution
+// and the strongest currently usable contribution; a secondary path cannot
+// stack its capacity or inherit another path's recovery throughput.
+// Preserve the ordinary baseline and existing stored stamina.
+export function functionalStaminaCapacity(s,a){
+ const h=s.actors[a]?.living?.health,max=h?.maxStamina;
+ if(!uint(max)||s.embodiedAscension!==true||!h.injuries?.length)return max;
+ const earned=enduranceDevelopment(s,a),usable=enduranceDevelopment(s,a,true);
+ if(!earned||usable>=earned)return max;
+ const baseline=Math.min(100,max);
+ return baseline+Number(BigInt(max-baseline)*BigInt(usable)/BigInt(earned));
+}
+export function staminaRecovery(h,base,embodied=false,capacity=h.maxStamina){
  // The existing explicit functional recovery injury must impair physical
  // recuperation as well as HP restoration. It does not erase anatomy,
  // remove remaining stamina or block an independently valid native refill.
  if(!Object.hasOwn(h,'stamina')||embodied&&h.injuries.some(i=>i.blocks?.includes('recovery')))return 0;
- return Math.min(h.maxStamina-h.stamina,Number(BigInt(base)*BigInt(h.maxStamina)/100n));
+ return Math.min(h.maxStamina-h.stamina,Number(BigInt(base)*BigInt(Math.min(h.maxStamina,capacity))/100n));
 }

@@ -32,12 +32,12 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   arcane.groupedAptitude=true;runic.groupedAptitude=true;
   // Comprehension follows each principle's own minimum circle. Formula
   // practice remains a separately earned, mana-funded requirement.
-  for(const p of Object.values(arcane.principles))p.study=Math.round(720*1.38**p.minimum*Math.max(1,p.complexity/2));
-  arcane.mastery=720;
+  for(const p of Object.values(arcane.principles))p.study=Math.round(1440*1.75**p.minimum*Math.max(1,p.complexity/2));
+  arcane.mastery=1440;arcane.masteryGrowth=1.75;
   // Glyph load and native minimum Order govern inscription comprehension.
   // Keep pattern accuracy, actual substrate and proof of function separate.
-  for(const g of Object.values(runic.glyphs))g.study=Math.round(960*1.48**g.minimum*Math.max(1,g.load/4));
-  runic.mastery=960;
+  for(const g of Object.values(runic.glyphs))g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4));
+  runic.mastery=1920;runic.masteryGrowth=1.82;
  }
  return {items:{'continental-inscription-core':{name:'Continental inscription core',kind:'material'},'continental-inscription-plate':{name:'Continental inscription plate',kind:'material'}},inheritanceCatalog:Object.fromEntries(Object.values(houseHeritages).filter(h=>['arcane','runic'].includes(h.system)).map(h=>[h.trait,catalog[h.trait]])),arcaneLaws:{'foundation-arcane':{...arcane,name:'Continental Arcane disciplines'}},runicLaws:{'foundation-runic':{...withRunicEnterprise(withRunicIndustry(withRunicRefinement(runic))),name:'Continental Runic disciplines'}}};
 }

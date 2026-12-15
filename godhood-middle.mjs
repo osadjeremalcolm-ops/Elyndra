@@ -1,3 +1,5 @@
+import {applyIntrinsicDurability} from './native-durability.mjs';
+import {architectureCondition} from './native-trauma.mjs';
 import {refinedStore,refinedManifestUses,godhoodAscension} from './godhood-refinement.mjs';
 // Candidate ranks V–VIII. All transfers and manifestations use existing actors and DEU.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -69,14 +71,16 @@ function divineProtection(s,a,channel,t={}){
  const m=mFor(s,a),v=m?.manifestation,d=domain(s,m?.domain);
  if(s.embodiedAscension!==true||!['magical','spiritual'].includes(channel)||rank(m)<7||!v?.guard||!active(s,m)||v.remaining<=(t.committedContactDivineUses??0)||!local(s,a,m.domain)||!known(s,a,d?.fact))return null;
  const anchors=m.open.filter(k=>k.startsWith('anchor-')).length,l=s.divineFirmamentLaws[m.law];
- return {m,v,capacity:(6*rank(m)+anchors)*godhoodAscension(s,l,m)};
+ const capacity=(6*rank(m)+anchors)*godhoodAscension(s,l,m);
+ return {m,v,capacity:l.alignmentRequirements?.[0]>=4800?Math.floor(capacity*architectureCondition(s,a,'godhood')/100):capacity};
 }
 export function divineProtectionCapacity(s,a,channel){return divineProtection(s,a,channel)?.capacity??0;}
-export function protectDivineManifestation(s,a,t,physical,success){
+export function protectDivineManifestation(s,a,t,physical,success,contactStructure){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
  const p=divineProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
- const {m,v}=p,absorbed=Math.min(e.damage,p.capacity);
+ const {m,v}=p,residual=s.divineFirmamentLaws[m.law]?.alignmentRequirements?.[0]>=4800?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage:e.damage,absorbed=Math.min(residual,p.capacity);
+ if(!absorbed)return {plan:physical};
  v.guard=false;v.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{domain:m.domain,absorbed,remaining:v.remaining}};
 }

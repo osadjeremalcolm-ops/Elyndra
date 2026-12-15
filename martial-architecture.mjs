@@ -18,7 +18,7 @@ export function validateArchitectureLaw(l){for(const [k,t] of Object.entries(l.t
  }
  for(const p of Object.values(l.pathways))if(p.architecture!==undefined&&(!p.trait||!int(p.architecture,1,l.traits[p.trait]?.architecture?.stages.length??0)))throw Error('invalid architectural pathway');
 }
-function evidence(l,m,k,b,rank){return rank>=b.realm&&b.refined.every(x=>m.depth?.refined[x]===l.depth.refinement[x])&&b.chambers.every(x=>m.mc01.chambers.includes(x))&&(m.gifts?.[k]?.formed??0)>=b.extraChambers;}
+function evidence(l,m,k,b,rank){return rank>=b.realm&&b.refined.every(x=>(m.depth?.refined[x]??0)>=l.depth.refinement[x])&&b.chambers.every(x=>m.mc01.chambers.includes(x))&&(m.gifts?.[k]?.formed??0)>=b.extraChambers;}
 export function validateArchitectureActor(s,a,l,m,rank){if(m.architecture===undefined)return;if(!rec(m.architecture))throw Error('invalid constitution architecture state');for(const [k,n] of Object.entries(m.architecture)){const d=l.traits[k]?.architecture;if(!d||!expressed(s,a,k)||!int(n,1,d.stages.length)||!d.stages.slice(0,n).every(b=>evidence(l,m,k,b,rank)))throw Error('invalid constitution architecture state');}}
 export const architecturePathAllowed=(m,p)=>p.architecture===undefined||level(m,p.trait)>=p.architecture;
 export function validateArchitectureTarget(l,p){const d=l.traits[p.subject]?.architecture;if(!d||own(p,'effort'))throw Error('invalid constitution architecture target');if(p.kind==='evolve-constitution'){if(!int(p.step,1,d.stages.length)||own(p,'injury')||p.vitalCost!==d.stages[p.step-1].cost)throw Error('invalid constitution evolution');}else if(!d.repair||own(p,'step')||!id(p.injury)||p.vitalCost!==d.repair.cost)throw Error('invalid structure restoration');}

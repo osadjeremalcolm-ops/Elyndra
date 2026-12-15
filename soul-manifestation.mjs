@@ -1,4 +1,5 @@
 import {apexAuthority} from './soul-apex.mjs';
+import {soulCombatCondition} from './soul-refinement.mjs';
 // SC-01 candidate manifestations: local presences share one actor, resource pool and clock.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -21,8 +22,13 @@ export function chorusApplication(s,a,key,application){return s.souls?.[a]?.mani
 export function soulManifestationPresence(s,a,seconds=0){
  const m=s.souls?.[a],c=m?.manifestations?.chorus;
  if(!c||!activeSoulChorus(s,a,c.id,seconds))return null;
- const x=m.manifestations.personalChoruses[c.id],mature=x.contacts>0,condition=Math.min(100,m.coherence,m.integrity,m.consciousness),methods=Object.values(x.applications??{}),focus=methods.some(v=>v.mode==='focus'&&v.contacts>0),dispersion=methods.some(v=>v.mode==='dispersion'&&v.contacts>0),links=c.links.filter(b=>linked(s,a,b,c)).length;
- return {foundation:c.id,control:Math.floor((focus?8:mature?5:3)*condition/100),outputPercent:Math.floor((mature?12+links*5:8)*condition/100),spiritualEvasion:Math.floor((dispersion?8+links:mature?4:2)*condition/100),until:c.until};
+ const x=m.manifestations.personalChoruses[c.id],mature=x.contacts>0,condition=soulCombatCondition(s,a),methods=Object.values(x.applications??{}),focus=methods.some(v=>v.mode==='focus'&&v.contacts>0),dispersion=methods.some(v=>v.mode==='dispersion'&&v.contacts>0),links=c.links.filter(b=>linked(s,a,b,c)).length;
+ const evasion=dispersion?8+links:mature?4:2;
+ // A small but functional chorus may still reinforce spiritual structure
+ // even when its discrete d20 evasion bonus rounds to zero. Scale the
+ // continuous resistance percentage directly, not the rounded dodge score.
+ const steep=!!s.soulLaws[m.law].refinementRequirements;
+ return {foundation:c.id,control:Math.floor((focus?8:mature?5:3)*condition/100),outputPercent:Math.floor((mature?12+links*5:8)*condition/100),spiritualEvasion:Math.floor(evasion*condition/100),...(steep?{structuralPercent:Math.min(100,Math.floor(evasion*condition/10))}:{}),until:c.until};
 }
 export function validateChorusTarget(s,l,p){if(!l.refinementLaw||!l.manifestation||!only(p,['law','kind','seconds','cost','dc','su','expression'])||p.su!==(p.kind===chorusReleaseKind?2:p.kind===chorusDevelopmentKind?8:18)||p.cost!==0||p.seconds<3||!(p.kind===chorusReleaseKind?releaseDesign(p.expression):p.kind===chorusDevelopmentKind?developmentDesign(p.expression):design(p.expression))||s.souls?.[p.expression.owner]?.law!==p.law)throw Error('invalid personal Soul chorus');}
 function validateChoruses(s,a,l,m,d){if(!own(d,'personalChoruses'))return !own(d,'chorus');if(!s.embodiedAscension||!l.refinementLaw||m.proofs.length<12||!rec(d.personalChoruses)||!Object.keys(d.personalChoruses).length)return false;
