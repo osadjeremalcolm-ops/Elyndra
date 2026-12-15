@@ -257,7 +257,10 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   // attack makes coordination attractive, but danger, elapsed time and
   // personal caution can make an immediate defence preferable.
   const failed=failedResistance(awareness);
-  return 35+Math.floor(traits.ambition/3)+failed*Math.floor(traits.diligence/7)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+  const application=g.targetId.endsWith('-prepare')?s.targets[g.targetId.slice(0,-8)]?.combat:null;
+  const defensive=application?.kind==='guard'&&[...awareness.threats.values()].some(x=>x.kind===application.against);
+  if(application?.kind==='guard'&&!defensive)return -100;
+  return 35+Math.floor((defensive?caution:traits.ambition)/3)+failed*Math.floor(traits.diligence/7)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  }
  if(g.tactic==='projection-guidance')return 30+Math.floor((traits.ambition-caution)/2)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='lattice-restoration')return 45+Math.floor(traits.diligence/5)+Math.floor((traits.ambition-caution)/2)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);

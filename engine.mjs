@@ -4767,6 +4767,82 @@ function npcApplicationAlternative(s,actorId,targetId,principal,methods){
  }
  return null;
 }
+// Reuse the exact existing consent preference in peaceful and threatened
+// decisions. A preference is never a permission or an instruction to act.
+function cooperativeAuthorizationChoices(s,actorId){
+ const a=s.actors[actorId],n=a.agency,choices=[],known=new Set(a.knowledge),authored=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId));
+ if(!s.covenant?.[actorId]||!a.living?.health.hp)return choices;
+ // Respect existing recurring cooperative authorization policies. A new
+ // design supplies an eligible proposal, not a grant or a new motive.
+ for(const [id,t] of Object.entries(s.targets)){
+  const p=t.covenant;if(!['authorize-technique','project-spirit'].includes(p?.kind)||t.location!==a.location)continue;
+  const use=s.targets[p.target],b=s.covenantPacts?.[p.subject];
+  if(b?.spirit!==actorId||!use?.covenantUse)continue;
+  const method=use.covenantUse.method&&s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method);
+  // A successfully drafted combat request is visible to its own partner
+  // through the same explicit recurring authorization policy. Such a
+  // policy is a preference, not a grant: actual independent action,
+  // reserve payment and exact permission are still required.
+  const request=p.target.startsWith('covenant-combat-')&&s.targets[p.target+'-prepare']?.progress>0&&use.context.uses===1&&['strike','guard'].includes(use.combat?.kind);
+  if(!method&&!request)continue;
+  const policy=n.goals.find(g=>{
+   const original=s.targets[g.targetId]?.covenant,previous=s.targets[original?.target];
+   if(!g.repeat||g.done||g.intent!=='cultivate-covenant'||(g.nextAt??0)>s.time||g.requiresKnowledge&&!known.has(g.requiresKnowledge)||original?.kind!==p.kind||original.subject!==p.subject)return false;
+   // Permission to assist research or crafting is not permission to
+   // attack. A recurring combat preference stays scoped to its prior
+   // opponent or counter channel and the same cooperative mode.
+   if(!request)return !previous?.combat;
+   const c=use.combat,old=previous?.combat;
+   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind:old.against===c.against);
+  });
+  if(!policy||authored.has(id))continue;
+  choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
+ }
+ return choices;
+}
+// A selected, otherwise legal authorization can motivate actual recovery
+// by its own spirit. The same native planner determines the shortfall;
+// no preview grants permission, changes the pact or moves either party.
+function cooperativeAuthorizationRecovery(s,actorId,principal,goals){
+ const a=s.actors[actorId],targets={},choices=[],m=s.covenant?.[actorId];
+ if(!m)return {targets,choices};
+ let options;
+ for(const g of goals){
+  const t=s.targets[g.targetId],p=t?.covenant,b=s.covenantPacts?.[p?.subject],use=s.targets[p?.target];
+  if(!['authorize-technique','project-spirit'].includes(p?.kind)||b?.spirit!==actorId||!use?.context?.uses||!b.state||t.secret||t.opportunity||t.location!==a.location)continue;
+  if(!g.source&&(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!a.knowledge.includes(g.requiresKnowledge)))continue;
+  const native=prepareCovenant(s,{actorId,targetId:g.targetId},t);
+  const reason=native.reason??(native.action?.cost>a.mana?'resource':null);
+  if(!['covenant-resonance','covenant-strain','resource'].includes(reason))continue;
+  const deadline=b.state.until-p.seconds-use.context.seconds;
+  options??=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,actorId)).map(([id,x])=>[id,x.target])];
+  const candidates=[],blocked=new Set();
+  const collect=need=>{
+   for(const [id,x] of options){
+    if(x.location!==a.location||x.secret||x.opportunity||id===g.targetId)continue;
+    const d=recoveryDefinition(s,actorId,x),mana=need==='resource';
+    const exact=mana?d?.resource==='mana'||!!x.healthCare?.manaRecovery:need==='covenant-resonance'?d?.resource==='CRU':d?.resource==='covenant-strain';
+    if(!exact||d&&d.system!=='covenant'&&d.system!=='arcane')continue;
+    const intent=d?.intent??'rest',planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:x}},plan=planAction(planning,{actorId,targetId:id,intent},principal);
+    if(plan.reason){blocked.add(plan.reason);continue;}
+    if(s.time+plan.action.seconds>deadline)continue;
+    const gain=mana?plan.care?.manaGain??plan.arcane?.gain??0:need==='covenant-resonance'?plan.covenant?.gain??0:plan.covenant?.relief??0;
+    if(gain<=0)continue;
+    candidates.push({id,x,intent,score:gain/plan.action.seconds,seconds:plan.action.seconds});
+   }
+  };
+  collect(reason);
+  // A real blocked circulation may require strain relief or shared mana
+  // first. Each of these remains a separately paid, competing action.
+  if(!candidates.length&&reason==='covenant-resonance'&&blocked.has('covenant-strain'))collect('covenant-strain');
+  if(!candidates.length&&reason!=='resource'&&blocked.has('resource'))collect('resource');
+  candidates.sort((a,b)=>b.score-a.score||a.seconds-b.seconds||(a.id<b.id?-1:a.id>b.id?1:0));
+  const best=candidates[0];if(!best||choices.some(x=>x.targetId===best.id))continue;
+  if(!s.targets[best.id])targets[best.id]=best.x;
+  choices.push({id:best.id,source:'native-development',targetId:best.id,intent:best.intent,motive:g.motive,priority:g.priority,repeat:false,done:false});
+ }
+ return {targets,choices};
+}
 function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApplicationMethods(s,actorId)){
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
@@ -4791,32 +4867,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    }
   }
  }
- // Respect existing recurring cooperative authorization policies. A new
- // design supplies an eligible proposal, not a grant or a new motive.
- for(const [id,t] of localTargets){
-  const p=t.covenant;if(!['authorize-technique','project-spirit'].includes(p?.kind)||t.location!==a.location)continue;
-  const use=s.targets[p.target],b=s.covenantPacts?.[p.subject];
-  if(b?.spirit!==actorId||!use?.covenantUse)continue;
-  const method=use.covenantUse.method&&s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method);
-  // A successfully drafted combat request is visible to its own partner
-  // through the same explicit recurring authorization policy. Such a
-  // policy is a preference, not a grant: actual independent action,
-  // reserve payment and exact permission are still required.
-  const request=p.target.startsWith('covenant-combat-')&&s.targets[p.target+'-prepare']?.progress>0&&use.context.uses===1&&['strike','guard'].includes(use.combat?.kind);
-  if(!method&&!request)continue;
-  const policy=n.goals.find(g=>{
-   const original=s.targets[g.targetId]?.covenant,previous=s.targets[original?.target];
-   if(!g.repeat||g.done||g.intent!=='cultivate-covenant'||(g.nextAt??0)>s.time||g.requiresKnowledge&&!known.has(g.requiresKnowledge)||original?.kind!==p.kind||original.subject!==p.subject)return false;
-   // Permission to assist research or crafting is not permission to
-   // attack. A recurring combat preference stays scoped to its prior
-   // opponent or counter channel and the same cooperative mode.
-   if(!request)return !previous?.combat;
-   const c=use.combat,old=previous?.combat;
-   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind:old.against===c.against);
-  });
-  if(!policy||authored.has(id))continue;
-  choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
- }
+ choices.push(...cooperativeAuthorizationChoices(s,actorId));
  // A deliberate professional lesson, examination or paid shift may need
  // the same shared mana recovery as native preparation. This is not an
  // automatic career choice: actual funds, knowledge, consent, credentials
@@ -5689,6 +5740,17 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // livelihood-linked learning and teaching between encounters. Do not
  // initiate peaceful study during recovery, pursuit or a live combat goal.
  const growth=ordinaryDecision&&!strategic?npcDevelopmentChoices(s,q.actorId,principal,applicationMethods):{choices:[],targets:{}};
+ // Assistance is an existing independent commitment even during a fight.
+ // Only known matching recurring policies or already chosen authorizations
+ // may motivate the associated recovery; no new consent is synthesized.
+ if(!strategic&&!held&&!a.wildlife&&s.covenant?.[q.actorId]){
+  const authorization=cooperativeAuthorizationChoices(s,q.actorId);
+  if(!ordinaryDecision)growth.choices.push(...authorization);
+  const explicit=a.agency.goals.filter(g=>!g.done&&g.intent==='cultivate-covenant'&&(g.nextAt??0)<=s.time);
+  const funding=cooperativeAuthorizationRecovery(s,q.actorId,principal,[...authorization,...explicit]);
+  Object.assign(growth.targets,funding.targets);
+  for(const g of funding.choices)if(!growth.choices.some(x=>x.targetId===g.targetId&&x.priority>=g.priority))growth.choices.push(g);
+ }
  // A combat-trained Arcanist remains a practitioner between encounters.
  // Permit only peaceful Arcane preparation, not costly idle activation
  // or a general change to tactical/strategic scheduling for other paths.
@@ -6019,19 +6081,22 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // action and does not control, fund or predict the partner's decision.
  // Pending requests compete with other actions; never spam a new draft
  // for the same pact while a recent one is outstanding.
- if(openCombat&&steepEmbodiedLaw(s,q.actorId,'covenant')&&a.agency.personality.ambition>a.agency.personality.caution){
+ if(openCombat&&steepEmbodiedLaw(s,q.actorId,'covenant')){
   const id=q.actorId,m=s.covenant[id],traits=a.agency.personality;
   for(const [pact,b] of Object.entries(s.covenantPacts??{})){
    if(b.initiator!==id||b.state?.permission?.until>s.time||!b.state?.channeled||b.state.status!=='fulfilled'||!b.state.extended)continue;
-   const pending=a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<=90&&e.targetId.startsWith('covenant-combat-')&&e.targetId.endsWith('-prepare')&&s.targets[e.targetId.slice(0,-8)]?.covenantUse?.pact===pact&&s.targets[e.targetId.slice(0,-8)]?.context.uses===1);
+   const pending=a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<=90&&e.targetId.startsWith('covenant-combat-')&&e.targetId.endsWith('-prepare')&&s.targets[e.targetId]?.progress>0&&s.targets[e.targetId.slice(0,-8)]?.covenantUse?.pact===pact&&s.targets[e.targetId.slice(0,-8)]?.context.uses===1);
    if(pending)continue;
    const remote=s.actors[b.spirit]?.location!==a.location;
    const modes=remote?['projection']:['cooperative',...(b.state.embodied?['embodiment']:[])];
    for(const mode of modes){
     const proof={cooperative:'coordination',projection:'projection',embodiment:'embodiment'}[mode];
     if(!m.proofs.includes(proof)||m.cru<({cooperative:10,projection:14,embodiment:18})[mode])continue;
-    for(const opponent of awareness.threats.keys()){
-     const x=covenantCombatPlan(s,id,{pact,mode,opponent,tempo:'quick',investment:1});
+    const requests=[];
+    if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys())requests.push({pact,mode,opponent,tempo:'quick',investment:1});
+    if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual'))requests.push({pact,mode,investment:1});
+    for(const request of requests){
+     const x=covenantCombatPlan(s,id,request);
      if(!x)continue;
      const selected={...q,targetId:x.targetId,intent:'attempt'},planned=planAction(x.state,selected,principal);
      const goal={id:x.targetId,source:'combat',targetId:x.targetId,intent:'attempt',motive:'survival',priority:20,repeat:false,done:false,tactic:'cooperative-request'};

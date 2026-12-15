@@ -227,6 +227,40 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
   assert.equal(consent.state.covenant.spirit.cru,matching.covenant.spirit.cru-6);
   assert.deepEqual(consent.state.covenant.a,matching.covenant.a);validate(consent.state);
   assert.deepEqual(resolve(consent.state,turn,'world'),consent);
+  // Insufficient personal resonance cannot authorize the request. A
+  // matching standing preference instead justifies real paid recovery.
+  const depleted=structuredClone(matching);depleted.covenant.spirit.cru=0;
+  validate(depleted);
+  const recover=resolve(depleted,turn,'world');
+  assert.equal(recover.result.status,'committed',JSON.stringify(recover.result));
+  assert.equal(recover.result.success,true,JSON.stringify(recover.result));
+  assert.equal(recover.state.targets[recover.result.npcAction.targetId].covenant.kind,'resonate');
+  assert.ok(recover.state.covenant.spirit.cru>0);
+  assert.ok(recover.state.actors.spirit.mana<depleted.actors.spirit.mana);
+  assert.ok(recover.state.time>depleted.time);
+  assert.deepEqual(recover.state.covenant.a,depleted.covenant.a);
+  assert.deepEqual(recover.state.covenantPacts,depleted.covenantPacts);
+  assert.deepEqual(resolve(recover.state,turn,'world'),recover);validate(recover.state);
+  // A blocked request does not extend the research-only standing policy.
+  const mismatched=structuredClone(depleted);mismatched.actors.spirit.agency.goals[0].targetId='authorize';
+  const refused=resolve(mismatched,turn,'world');
+  assert.notEqual(refused.state.covenantPacts.pact2.state.permission?.target,next.applicationId);
+  // Real contact with an assailant does not erase the spirit's existing
+  // independently chosen combat assistance preference. Its own action
+  // still decides whether and when it funds that exact authorization.
+  const contested=structuredClone(matching);contested.actors.spirit.agency.combatTactics=true;
+  contested.actors['other-a'].attribute=1000;
+  contested.targets['spirit-pressure']={location:'grove',progress:0,context:{actorId:'other-a',description:'Threaten the spirit with a physical strike',seconds:4,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'spirit',damage:1,damageKind:'kinetic'}};
+  validate(contested);
+  const hit=resolve(contested,{...turn,requestId:'contested-spirit-hit-'+contested.revision,actorId:'other-a',targetId:'spirit-pressure',intent:'attempt'},contested.actors['other-a'].controller);
+  assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.ok(hit.state.actors.spirit.agency.memory.some(e=>e.actorId==='other-a'&&e.targetId==='spirit-pressure'&&['attacked-hit','attacked-miss'].includes(e.outcome)));
+  const response={...turn,requestId:'contested-spirit-response-'+hit.state.revision,expectedRevision:hit.state.revision};
+  const aid=resolve(hit.state,response,'world');
+  assert.equal(aid.result.status,'committed',JSON.stringify(aid.result));assert.equal(aid.result.npcAction.targetId,next.authorizationId);
+  assert.equal(aid.state.covenantPacts.pact2.state.permission.target,next.applicationId);
+  assert.equal(aid.state.covenant.spirit.cru,hit.state.covenant.spirit.cru-6);
+  assert.deepEqual(aid.state.covenant.a,hit.state.covenant.a);validate(aid.state);
+  assert.deepEqual(resolve(aid.state,response,'world'),aid);
  }
  // Reuse the separately earned Grade VII trajectories. Consent is
  // issued for each new combat target, not copied from the earlier proof.
