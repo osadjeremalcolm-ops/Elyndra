@@ -57,7 +57,7 @@ test('funded sequential uses respect actual expression lifetimes and per-use cos
  assert.equal(fundingCeiling(s,'a',edge).uses,1);
 });
 test('network and kingdom permissions remain single-use independently of foreign reserves',()=>{
- const s={time:10,actors:{a:{mana:100}},covenant:{a:{cru:100}},covenantNetworks:{n:{owner:'a',pacts:['x','y'],state:{permissions:{x:{until:20},y:{until:20}}}}},divineFirmaments:{b:{network:{balance:1},kingdom:{grant:{recipient:'a',mission:'mission',status:'accepted',until:20}}}}};
+ const s={time:10,actors:{a:{mana:100}},covenant:{a:{cru:100}},covenantNetworks:{n:{owner:'a',pacts:['x','y'],state:{permissions:{x:{until:20},y:{until:20}}}}},divineFirmaments:{b:{network:{balance:1},kingdom:{grant:{recipient:'a',mission:'mission',status:'ready',until:20}}}}};
  const network={action:{cost:0,seconds:5},covenant:{cru:1,networkUse:true,networkId:'n'}};
  const kingdom={action:{cost:0,seconds:5},godhood:{kind:'use-kingdom',source:'b',reserveSpent:100}};
  assert.equal(fundingCeiling(s,'a',network).uses,1);

@@ -4,6 +4,7 @@ import {blessingCapacity} from './patronage.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
 import {embodiedDevelopment,embodiedCapability} from './native-durability.mjs';
 import {architectureCondition} from './native-trauma.mjs';
+import {runicDesignMinimum} from './runic-refinement.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),positive=x=>Number.isSafeInteger(x)&&x>0;
 // Maximum interception fraction, by actual kind of incoming harm, rather than
 // a shared rank comparison. Native delivery is bounded independently by capacity.
@@ -36,13 +37,24 @@ export function martialWardForce(s,a,t,plans){
 function embodiedWardCapacity(s,a,t,plans,system,capacity){
  if(s.embodiedAscension!==true)return 0;
  const depth=embodiedDevelopment(s,a).find(([id])=>id===system)?.[1]??0;
- if(!depth||!s.actors[a]?.living?.health.hp)return 0;
+ if(!s.actors[a]?.living?.health.hp||system!=='runic'&&!depth)return 0;
  let extra=0;
  if(system==='martial')return martialWardForce(s,a,t,plans);
  if(system==='runic'){
   const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u?.site],artifact=s.runicArtifacts?.[u?.site],pattern=s.runicPatterns?.[site?.pattern],law=s.runicLaws?.[pattern?.law];
   if(!site?.portable||site.host||!artifact?.proven||artifact.owner!==a||!pattern?.core||!p?.charge||u.application!=='brace'||!pattern.glyphs.some(k=>law.glyphs[k].family==='structure'&&law.glyphs[k].application==='brace')||t.combat.against!=='kinetic'||Object.keys(u).length!==2)return 0;
-  extra=Math.min(capacity,depth*4+Math.floor(artifact.integrity/2));
+  // A brace is powered by its proven design, not the operator's Order.
+  // The physical artifact retains its construction benefit on transfer.
+  if(law.masteryGrowth){
+   const glyphs=pattern.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length;
+   const minimum=runicDesignMinimum(glyphs,roots,glyphs.length-roots,pattern.core);
+   const formed=[1,8,12,14,15,16].filter(k=>minimum>=k).length;
+   const durability=law.materials[pattern.material].durability;
+   extra=Math.min(capacity,Math.floor(formed*4*artifact.integrity/durability)+Math.floor(artifact.integrity/2));
+  }else{
+   if(!depth)return 0;
+   extra=Math.min(capacity,depth*4+Math.floor(artifact.integrity/2));
+  }
  }else if(system==='mysticism'){
   const p=plans.mysticism,m=s.mysticism?.[a];
   if(t.mysticismUse?.mode!=='manifestation'||p?.kind!=='use-manifestation'||!m?.vessel||!m.manifestation||!['magical','spiritual'].includes(t.combat.against))return 0;

@@ -43,6 +43,7 @@ const spatialSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,
 const genesisSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'transmutation-v1','eyes-of-the-eternal-living-codex',t=>t.gift==='perception')?4+2*stage(m.evolutions?.['eyes-of-the-eternal-living-codex']):0;
 const covenantSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'covenant-v1','eyes-of-the-primordial-spirit',t=>t.gift==='perception')?6+2*stage(m.evolutions?.['eyes-of-the-primordial-spirit']):0;
 const sacredSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'mysticism-v1','eyes-of-the-sacred-word',t=>t.gift===true&&t.family==='liturgy')?4+2*stage(m.evolutions?.['eyes-of-the-sacred-word']):0;
+const jurisdictionSight=(s,a,l,m)=>proofCount(m)>0&&sightFunctional(s,a)&&innate(s,a,l,'godhood-v1','eyes-of-eternal-jurisdiction',t=>t.family==='authority'&&!!t.anatomy)?6+2*stage(m.evolutions?.['eyes-of-eternal-jurisdiction']):0;
 const count=(m,p)=>(m.open??[]).filter(p).length;
 const proofCount=m=>m.proofs?.length??0;
 export function soulPerceptionContribution(l,m){return l.groupedAptitude?Number(comprehensionContribution(m.perception,l.perception,400))/100:(m.perception??0);}
@@ -232,7 +233,7 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
    add('martial',Math.floor(architectureCondition(s,a,'martial')/100*(anatomy*motor/200)),Math.floor(architectureCondition(s,a,'martial')*(bladeManifestationPresence(s,a,seconds)?.kineticEvasion??0)/100));
   }
   const g=s.transmutation?.[a],law=s.transmutationLaws?.[g?.law];
-  if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.strain<law.strain){
+  if((!onlySystem||onlySystem==='transmutation')&&law?.refinementLaw&&g.form?.remaining>0&&g.form.kind==='resilience'&&g.form.until>s.time&&g.form.until>=s.time+seconds&&g.strain<law.strain){
    add('transmutation',Math.floor(architectureCondition(s,a,'transmutation')/100*((proofCount(g)+count(g,k=>['skeletal','muscular'].includes(law.positions[k].axis))/10)*apt(s,a,'transmutation','genesis-adaptation')/200)));
   }
  }else if(kind==='magical'){
@@ -279,6 +280,16 @@ export function nativeEvasion(s,a,kind,incomingSystem,onlySystem,tracking=0,seco
  if(kind==='spiritual'&&incomingSystem==='covenant'&&(!onlySystem||onlySystem==='covenant')){
   const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
   if(l?.refinementLaw&&m.strain<l.maxStrain)add('covenant',Math.floor(covenantSight(s,a,l,m)*(100-fraction(m.strain,l.maxStrain))/100));
+ }
+ // These senses recognise their own incoming expressions only. They
+ // never consume a patron's power, establish a claim, or confer a ward.
+ if(['magical','spiritual'].includes(kind)&&incomingSystem==='mysticism'&&(!onlySystem||onlySystem==='mysticism')){
+  const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law];
+  if(l?.refinementLaw&&m.vessel)add('mysticism',sacredSight(s,a,l,m));
+ }
+ if(['magical','spiritual'].includes(kind)&&incomingSystem==='godhood'&&(!onlySystem||onlySystem==='godhood')){
+  const m=s.divineFirmaments?.[a],l=s.divineFirmamentLaws?.[m?.law];
+  if(l?.refinementLaw&&m.open?.includes('spark'))add('godhood',jurisdictionSight(s,a,l,m));
  }
  // Do not stack several disciplines into a synthetic universal defence rank.
  return Math.max(...candidates);

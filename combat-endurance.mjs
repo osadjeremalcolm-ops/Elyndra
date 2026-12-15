@@ -274,7 +274,7 @@ export function ownedCombatCosts(s,a,p){
  }
  if(delegated?.kind==='use-kingdom'&&delegated.source!==a){
   const grant=s.divineFirmaments?.[delegated.source]?.kingdom?.grant;
-  add('divine-kingdom-grant-uses',1,grant?.recipient===a&&grant.status==='accepted'&&grant.until>=finish?1:0,grant?.mission);
+  add('divine-kingdom-grant-uses',1,grant?.recipient===a&&grant.status==='ready'&&grant.until>=finish?1:0,grant?.mission);
  }
  add('DEU',p.godhood?.deu,div?.deu);
  if(p.godhood?.source===a)add('DEU',p.godhood.sourceDeu,div?.deu);

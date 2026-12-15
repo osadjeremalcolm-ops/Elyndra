@@ -1908,3 +1908,35 @@ test('Sacred Word sight belongs to the actual source of a prepared rite',()=>{
  s.mysticism.b.evolutions={[id]:1};assert.equal(precision(),base+6);
  s.actors.b.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),base);
 });
+
+test('Sacred and divine perception recognise matching delivery without new authority or damage absorption',()=>{
+ for(const [system,owner,registry,h,id,formation] of [
+  ['mysticism','mysticism','mysticismLaws',mysticismHeritage(),'eyes-of-the-sacred-word',{vessel:{}}],
+  ['godhood','divineFirmaments','divineFirmamentLaws',godhoodHeritage(),'eyes-of-eternal-jurisdiction',{open:['spark']}]
+ ]){
+  const s=deliveryFixture(owner,registry,h),m=s[owner].a;
+  Object.assign(m,formation,{proofs:['proof']});
+  congenitalDelivery(s,h,id);
+  for(const channel of ['magical','spiritual']){
+   const amount=nativeEvasion(s,'a',channel,system,system);
+   assert.ok(amount>0,system);
+   assert.equal(nativeEvasion(s,'a',channel,'arcane',system),0);
+   assert.equal(nativeEvasion(s,'a',channel,system,system,amount),0);
+   m.evolutions={[id]:1};assert.ok(nativeEvasion(s,'a',channel,system,system)>amount);delete m.evolutions;
+  }
+  assert.equal(nativeEvasion(s,'a','kinetic',system,system),0);
+  s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];
+  assert.equal(nativeEvasion(s,'a','magical',system,system),0);
+  s.actors.a.living.health.injuries=[];m.proofs=[];
+  assert.equal(nativeEvasion(s,'a','magical',system,system),0);
+ }
+});
+import {prepareCounter} from './combat-defense.mjs';
+test('proven portable Runic brace retains its design-based counter after transfer to an ordinary operator',()=>{
+ const s={embodiedAscension:true,time:0,actors:{a:deliveryActor()},runicSites:{r:{pattern:'p',portable:true}},runicPatterns:{p:{law:'l',material:'metal',core:'core',glyphs:['brace']}},runicLaws:{l:{refinementLaw:{version:1},masteryGrowth:1.4,maxOrder:16,glyphs:{brace:{kind:'root',family:'structure',application:'brace',minimum:3,mu:6,load:3}},materials:{metal:{durability:100,tolerance:20}},cores:{core:{throughput:10}}}},runicArtifacts:{r:{owner:'a',creator:'b',proven:true,integrity:100}}};
+ const t={location:'yard',context:{seconds:2},runicUse:{site:'r',application:'brace'},combat:{kind:'guard',mode:'counter',scaling:'native',against:'kinetic',embodiedWard:true}},plans={runicUse:{site:'r',cost:0,charge:6,modifier:0}};
+ const ordinary=prepareCounter(s,'a',t,plans);assert.equal(ordinary.reason,undefined);assert.ok(ordinary.capacity>0);
+ s.runic={a:{law:'l',order:16}};assert.deepEqual(prepareCounter(s,'a',t,plans),ordinary);
+ s.runicArtifacts.r.integrity=50;assert.ok(prepareCounter(s,'a',t,plans).capacity<ordinary.capacity);
+ s.runicArtifacts.r.owner='b';assert.equal(prepareCounter(s,'a',t,plans).reason,'combat-counter-capability');
+});
