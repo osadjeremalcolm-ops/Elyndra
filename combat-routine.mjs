@@ -7,6 +7,13 @@ export function recurringCombat(t){return t?.combat?.repeatable===true;}
 export function availableTacticalApplication(s,a,t){
  if(recurringCombat(t))return true;
  const u=t?.covenantUse,p=s.covenantPacts?.[u?.pact],m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],c=t?.combat,ctx=t?.context;
+ // A specific grant is a single-use opportunity, not a recurring spell.
+ // The actual native planner still checks actor, location, remaining CRU,
+ // exact source, duration, anatomy and permission at resolution.
+ if(['cooperative','projection','embodiment'].includes(u?.mode)&&p?.initiator===a&&p.law===m?.law&&u.law===m.law&&p.state?.status==='fulfilled'&&p.state.channeled&&ctx?.actorId===a&&ctx.uses===1&&!ctx.successFacts.length&&['strike','area','guard'].includes(c?.kind)){
+  const permit=p.state.permission;
+  return !!(permit?.mode===u.mode&&s.targets[permit.target]===t&&permit.until>=s.time+ctx.seconds&&s.actors[a].knowledge.includes(p.fact)&&t.location===s.actors[a].location&&s.actors[p.spirit]?.location===permit.source);
+ }
  return !!(s.embodiedAscension===true&&l?.studyRequirements?.communication>=28800&&m.proofs.length>=5&&u&&!u.mode&&u.law===m.law&&
   p?.law===m.law&&p.initiator===a&&p.state?.status==='fulfilled'&&!p.state.channeled&&p.state.until>=s.time+ctx?.seconds&&s.actors[a].knowledge.includes(p.fact)&&
   ctx?.actorId===a&&ctx.uses===1&&t.progress===0&&!ctx.successFacts.length&&['strike','area','guard'].includes(c?.kind));

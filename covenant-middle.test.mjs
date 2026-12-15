@@ -127,7 +127,7 @@ import {fixture,resolve,resolveEncounter,validate,inspectCovenantMethod,inspectF
 // The existing native test helpers earn the two practitioners' anatomy and
 // pacts separately. The integration starts before coordination and uses
 // ordinary engine actions for all cooperative uses, teaching and adaptation.
-test('two independent Covenant practitioners transmit a demonstrated method and earn a separate adapted proof',()=>{
+test('two independent Covenant practitioners transmit a demonstrated method and earn a separate adapted proof',async()=>{
  const first=readyVII(ext()),second=readyVII(ext());
  const s={...fixture('cooperative-transmission'),...first,history:{},revision:0};
  s.targets={};s.world={gm:'gm',entities:{},facts:{}};
@@ -207,7 +207,12 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
   const rq=(who,id,intent='attempt',inputs)=>({requestId:'direct-covenant-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
   const draft=rq('a',p.targetId,'attempt',p.inputs),d=resolve(n,draft,'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.equal(d.result.success,true);assert.deepEqual(resolve(d.state,draft,'player'),d);n=d.state;assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(resolve(n,rq('a',p.applicationId),'player').result.reason,'covenant-capability');
   const prior=n.covenant.spirit.cru,grant=resolve(n,rq('spirit',p.authorizationId,'cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,prior-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,p.applicationId);
+  const {availableTacticalApplication}=await import('./combat-routine.mjs');
+  assert.equal(availableTacticalApplication(n,'a',n.targets[p.applicationId]),true);
+  const expired=structuredClone(n);expired.time=expired.covenantPacts.pact2.state.permission.until;assert.equal(availableTacticalApplication(expired,'a',expired.targets[p.applicationId]),false);
+  const copied=structuredClone(n.targets[p.applicationId]);assert.equal(availableTacticalApplication(n,'a',copied),false);
   const before=n.covenant.a.cru,req=rq('a',p.applicationId),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.opponent,'other-a');assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
+  assert.equal(availableTacticalApplication(out.state,'a',out.state.targets[p.applicationId]),false);
  }
  // Reuse the separately earned Grade VII trajectories. Consent is
  // issued for each new combat target, not copied from the earlier proof.

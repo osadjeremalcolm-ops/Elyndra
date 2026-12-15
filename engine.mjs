@@ -4794,10 +4794,17 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // Respect existing recurring cooperative authorization policies. A new
  // design supplies an eligible proposal, not a grant or a new motive.
  for(const [id,t] of localTargets){
-  const p=t.covenant;if(p?.kind!=='authorize-technique'||t.location!==a.location)continue;
+  const p=t.covenant;if(!['authorize-technique','project-spirit'].includes(p?.kind)||t.location!==a.location)continue;
   const use=s.targets[p.target],b=s.covenantPacts?.[p.subject];
-  if(!use?.covenantUse?.method||b?.spirit!==actorId||!s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method))continue;
-  const policy=n.goals.find(g=>g.repeat&&!g.done&&g.intent==='cultivate-covenant'&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&s.targets[g.targetId]?.covenant?.kind==='authorize-technique'&&s.targets[g.targetId].covenant.subject===p.subject);
+  if(b?.spirit!==actorId||!use?.covenantUse)continue;
+  const method=use.covenantUse.method&&s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method);
+  // A successfully drafted combat request is visible to its own partner
+  // through the same explicit recurring authorization policy. Such a
+  // policy is a preference, not a grant: actual independent action,
+  // reserve payment and exact permission are still required.
+  const request=p.target.startsWith('covenant-combat-')&&s.targets[p.target+'-prepare']?.progress>0&&use.context.uses===1&&['strike','guard'].includes(use.combat?.kind);
+  if(!method&&!request)continue;
+  const policy=n.goals.find(g=>g.repeat&&!g.done&&g.intent==='cultivate-covenant'&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&s.targets[g.targetId]?.covenant?.kind===p.kind&&s.targets[g.targetId].covenant.subject===p.subject);
   if(!policy||authored.has(id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
  }
@@ -5996,6 +6003,33 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)&&(goal.source!=='event'||leg.action.seconds+planned.action.seconds+(a.agency.routine?.interval??0)<=goal.deadline-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}
+  }
+ }
+ // An independently trained Covenant practitioner can request a new
+ // cooperative strike against a witnessed foe. Drafting is its own paid
+ // action and does not control, fund or predict the partner's decision.
+ // Pending requests compete with other actions; never spam a new draft
+ // for the same pact while a recent one is outstanding.
+ if(openCombat&&steepEmbodiedLaw(s,q.actorId,'covenant')&&a.agency.personality.ambition>a.agency.personality.caution){
+  const id=q.actorId,m=s.covenant[id],traits=a.agency.personality;
+  for(const [pact,b] of Object.entries(s.covenantPacts??{})){
+   if(b.initiator!==id||b.state?.permission?.until>s.time||!b.state?.channeled||b.state.status!=='fulfilled'||!b.state.extended)continue;
+   const pending=a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<=90&&e.targetId.startsWith('covenant-combat-')&&e.targetId.endsWith('-prepare')&&s.targets[e.targetId.slice(0,-8)]?.covenantUse?.pact===pact&&s.targets[e.targetId.slice(0,-8)]?.context.uses===1);
+   if(pending)continue;
+   const remote=s.actors[b.spirit]?.location!==a.location;
+   const modes=remote?['projection']:['cooperative',...(b.state.embodied?['embodiment']:[])];
+   for(const mode of modes){
+    const proof={cooperative:'coordination',projection:'projection',embodiment:'embodiment'}[mode];
+    if(!m.proofs.includes(proof)||m.cru<({cooperative:10,projection:14,embodiment:18})[mode])continue;
+    for(const opponent of awareness.threats.keys()){
+     const x=covenantCombatPlan(s,id,{pact,mode,opponent,tempo:'quick',investment:1});
+     if(!x)continue;
+     const selected={...q,targetId:x.targetId,intent:'attempt'},planned=planAction(x.state,selected,principal);
+     const goal={id:x.targetId,source:'combat',targetId:x.targetId,intent:'attempt',motive:'survival',priority:20,repeat:false,done:false,tactic:'cooperative-request'};
+     if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
+     consider({goal,planned,traveling:false,q:selected,creationState:x.state});
+    }
+   }
   }
  }
  // Survival, local movement and learned counters use the same candidate

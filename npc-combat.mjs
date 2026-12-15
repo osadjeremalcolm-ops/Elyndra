@@ -252,6 +252,13 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
  if(g.tactic==='pursuit')return traits.ambition-caution-hurt+20-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  // A paid geometric preparation competes with direct action; do not
  // activate or move a projection when a cautious caster prefers safety.
+ if(g.tactic==='cooperative-request'){
+  // Requesting aid competes with an immediate release. A known stopped
+  // attack makes coordination attractive, but danger, elapsed time and
+  // personal caution can make an immediate defence preferable.
+  const failed=failedResistance(awareness);
+  return 35+Math.floor(traits.ambition/3)+failed*Math.floor(traits.diligence/7)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
+ }
  if(g.tactic==='projection-guidance')return 30+Math.floor((traits.ambition-caution)/2)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='lattice-restoration')return 45+Math.floor(traits.diligence/5)+Math.floor((traits.ambition-caution)/2)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
  if(g.tactic==='projection-restoration')return 40+Math.floor((traits.ambition-caution)/2)+Math.floor(traits.diligence/10)-hurt-Math.min(20,p.action.seconds)-costPressure(s,a,p);
