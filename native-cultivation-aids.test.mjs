@@ -114,7 +114,6 @@ import {prepareCovenant,applyCovenant} from './covenant.mjs';
 import {prepareMysticism,applyMysticism,historicalMysticism} from './mysticism.mjs';
 import {prepareGodhood,applyGodhood,historicalGodhood} from './godhood.mjs';
 import {applyMartial} from './martial.mjs';
-import {applyCultivationAid} from './cultivation-aids.mjs';
 
 function isolatedFailure(s,a,key,item,t,prepare,apply,check){
  // The owned material stock is an isolated fixture; all support, native
