@@ -81,13 +81,22 @@ export function nativePreparationSeconds(system,l,p){
    }
    break;
   case 'transmutation':
-   if(l.studyRequirements?.vital>=57600&&p.kind==='study')minimum=30*(p.effort??1);
+   if(l.studyRequirements?.vital>=57600){
+    if(p.kind==='study')minimum=30*(p.effort??1);
+    else if(['nourish','generate-charge','convert-vital','regulate'].includes(p.kind))minimum=2*(p.amount??1);
+   }
    break;
   case 'covenant':
-   if(l.studyRequirements?.communication>=28800&&p.kind==='study')minimum=30*(p.effort??1);
+   if(l.studyRequirements?.communication>=28800){
+    if(p.kind==='study')minimum=30*(p.effort??1);
+    else if(['resonate','regulate'].includes(p.kind))minimum=2*(p.amount??1);
+   }
    break;
   case 'mysticism':
-   if(l.liturgyRequirements?.[0]>=3600&&p.kind==='study-liturgy')minimum=30*(p.amount??1);
+   if(l.liturgyRequirements?.[0]>=3600){
+    if(p.kind==='study-liturgy')minimum=30*(p.amount??1);
+    else if(p.kind==='prepare-rite')minimum=2*(p.amount??1);
+   }
    break;
   case 'godhood':
    if(l.alignmentRequirements?.[0]>=4800&&p.kind==='refine-firmament')minimum=30*(p.amount??1);

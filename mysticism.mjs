@@ -187,7 +187,7 @@ export function prepareMysticism(s,q,t){
 function prepareNativeMysticism(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.mysticism??t.mysticismUse,bad={reason:'mysticism-capability'};if(!p)return null;
  if(!live(s,a)||s.actors[a].location!==t.location)return bad;
- const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc}};
+ const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('mysticism',l,p),dc:p.dc}};
  const cost=(n,extra={})=>({...plan,...extra,action:{...plan.action,cost:n}}),certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
  const spend=(n,extra={})=>{const actual=repeatedRiteCost(s,a,l,m,k,n);return m.charge<actual?{reason:'mysticism-charge'}:{...plan,charge:actual,...extra};};
  const req=s.mysticismRequests?.[a],approved=purpose=>req?.site===p.site&&req.purpose===purpose&&req.status==='approved'&&finishes(req,s,plan.action.seconds);

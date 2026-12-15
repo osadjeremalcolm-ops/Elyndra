@@ -211,7 +211,7 @@ export function prepareCovenant(s,q,t){
 function prepareCovenantBase(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};
  if(!p)return null;if(!m||!l||m.law!==p.law||(!live(s,a)&&!disembodiedCovenantAction(s,q,t))||s.actors[a].location!==t.location)return bad;
- const r=grade(m),[learning,modifier]=profiles[potential(s,a)],k=p.kind??'channel-harmony',identity=covenantIdentityEffects(s,a,l,m,k,p),plan={p,kind:k,cru:0,strain:0,modifier:modifier+identity.modifier,action:t.covenantUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc}};
+ const r=grade(m),[learning,modifier]=profiles[potential(s,a)],k=p.kind??'channel-harmony',identity=covenantIdentityEffects(s,a,l,m,k,p),plan={p,kind:k,cru:0,strain:0,modifier:modifier+identity.modifier,action:t.covenantUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('covenant',l,p),dc:p.dc}};
  const presence=t.covenantUse?covenantManifestationPresence(s,a,plan.action.seconds):null;if(presence){plan.presence=presence;plan.modifier+=presence.control;}
  const spend=(cru,strain,extra={})=>{const cost=manifestationCost(s,a,l,m,extra,Math.max(cru?1:0,cru-identity.cru)),stress=Math.max(0,strain-identity.strain-(presence?.strainRelief??0));return m.cru<cost?{reason:'covenant-resonance'}:m.strain+stress>l.maxStrain?{reason:'covenant-strain'}:{...plan,...extra,cru:cost,strain:stress};};
  const certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});

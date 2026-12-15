@@ -2424,7 +2424,14 @@ test('witnessed native contacts favour meaningfully stronger prepared output ove
  a.agency.memory.push({actorId:'a',targetId:'weak',time:20,outcome:'combat-hit',strikeContact:{output:400,delivered:350}});
  const effective=combatAwareness(s,'a');effective.threats.set('b',{kind:'kinetic',time:20});
  assert.ok(score('weak',400,effective)>weak);
- s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);
+ // A renewable paid strike can initiate a local engagement even if
+ // the foe has not retaliated yet. A nonrenewable mission cannot.
+ assert.equal(combatAwareness(s,'a').threats.has('b'),false);
+ s.targets.weak.combat.repeatable=true;
+ assert.equal(combatAwareness(s,'a').threats.get('b')?.initiated,true);
+ s.actors.b.location='elsewhere';assert.equal(combatAwareness(s,'a').threats.has('b'),false);
+ s.actors.b.location='yard';
+ s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);assert.equal(combatAwareness(s,'a').threats.has('b'),false);
 });
 
 test('witnessed obstruction distinguishes an affordable stopped attack from a meaningful funded alternative',async()=>{

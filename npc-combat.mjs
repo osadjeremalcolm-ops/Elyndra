@@ -83,15 +83,17 @@ export function combatAwareness(s,a){
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
   if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
  }
- // A hostile contextual strike initiated by this actor also establishes
- // a local engagement. No incoming channel or preparation is invented.
- // Bounded authored exchanges retain their own goals and constraints.
+ // A hostile contextual or renewable native strike initiated by this
+ // actor can establish a local engagement. A completed one-shot mission
+ // does not. No incoming channel or preparation is invented, and no
+ // actor is required to continue: retreat, surrender and expiry still work.
  if(s.embodiedAscension===true&&!s.actors[a].wildlife&&n.personality.ambition>n.personality.caution){
   const seen=new Set();
   for(const e of history){
    const id=e.opponent;if(seen.has(id))continue;seen.add(id);
    const opponent=s.actors[id],offer=opponent?.combatSurrender;
-   if(!threats.has(id)&&e.targetId.startsWith('composed-combat-')&&e.outcome!=='combat-defeated'&&present(s,a,id)&&opponent?.living?.health.hp>0&&!(offer?.recipient===a&&offer.until>s.time))threats.set(id,{actorId:id,time:e.time,hit:false,initiated:true});
+   const recurring=steepEmbodiedLaw(s,a)&&recurringCombat(s.targets[e.targetId])&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat);
+   if(!threats.has(id)&&(e.targetId.startsWith('composed-combat-')||recurring)&&e.outcome!=='combat-defeated'&&present(s,a,id)&&opponent?.living?.health.hp>0&&!(offer?.recipient===a&&offer.until>s.time))threats.set(id,{actorId:id,time:e.time,hit:false,initiated:true});
   }
  }
  // A locally observed defeat ends that remembered threat until a later assault.

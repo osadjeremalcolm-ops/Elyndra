@@ -188,7 +188,7 @@ test('ordinary historical guild attainment follows native paid workload rather t
 
 test('generated personal historical curricula respect actual preparation and potential without granting external permissions',ctx=>{
  const s=createStartingWorld({campaignId:'historical-native-workload',region:'valedorn',playerName:'Witness',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
- for(const [system,key,maximum] of [['arcane','circle',5],['soul','stage',8],['runic','order',5],['dimensional','attainment',2],['transmutation','stage',3]]){
+ for(const [system,key,maximum] of [['arcane','circle',5],['soul','stage',8],['runic','order',5],['dimensional','attainment',2],['transmutation','stage',4]]){
   const low=conventionalGuildCurriculum(s,system,'F'),high=conventionalGuildCurriculum(s,system,'SS');
   assert.equal(low.at(-1).native[key],maximum,system);
   assert.ok(low.at(-1).hours>high.at(-1).hours,system);

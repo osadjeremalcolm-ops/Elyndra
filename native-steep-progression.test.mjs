@@ -1403,6 +1403,13 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  assert.equal(observedProtectivePreparation(x,gen,adapt,awareness.threats),'cultivate-transmutation');
  const missing=prepareTransmutation(x,{actorId:gen},adapt);assert.equal(missing.reason,'genesis-charge');
  const generate=x.targets['contact-generate'],food=x.targets['contact-nourish'],d=recoveryDefinition(x,gen,food);
+ // Biological fuel and charge each require the declared effort interval.
+ // Use a funded nourishment plan, then compare exact recovery time and
+ // gain against an otherwise identical eight-second authored target.
+ const compressedFood={...food,transmutation:{...food.transmutation,seconds:1}};
+ const fed=prepareTransmutation(x,{actorId:gen},food),fastFood=prepareTransmutation(x,{actorId:gen},compressedFood);
+ assert.equal(fed.reason,undefined);assert.equal(fastFood.reason,undefined);
+ assert.equal(fastFood.action.seconds,8);assert.equal(fastFood.metabolicGain,fed.metabolicGain);assert.deepEqual(fastFood.consume,fed.consume);
  const app={target:adapt,reason:missing.reason,protective:true};
  assert.ok(recoveryAddressesFailure(x,gen,recoveryDefinition(x,gen,generate),awareness.threats,app));
  assert.equal(prepareTransmutation(x,{actorId:gen},generate).reason,'metabolic-reserve');
@@ -1577,6 +1584,10 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   for(const z of [pre,state]){z.covenant[cv].cru=0;z.covenant[cv].strain=Math.floor(z.covenantLaws[law].maxStrain/2);}
   const gain0=prepareCovenant(pre,{actorId:cv},pre.targets['heart-resonate']),gain1=prepareCovenant(state,{actorId:cv},state.targets['heart-resonate']);
   assert.equal(gain0.reason,undefined);assert.equal(gain1.reason,undefined);assert.ok(gain1.gain>gain0.gain);assert.equal(gain0.action.cost,gain1.action.cost);assert.equal(gain0.action.seconds,gain1.action.seconds);
+  for(const [key,field,normal] of [['heart-resonate','gain',gain0],['heart-regulate','relief',prepareCovenant(pre,{actorId:cv},pre.targets['heart-regulate'])]]){
+   const target=pre.targets[key],q={actorId:cv},fast=prepareCovenant(pre,q,{...target,covenant:{...target.covenant,seconds:1}});
+   assert.equal(fast.reason,undefined);assert.equal(fast.action.seconds,4);assert.equal(fast[field],normal[field]);assert.equal(fast.action.cost,normal.action.cost);
+  }
   const relief0=prepareCovenant(pre,{actorId:cv},pre.targets['heart-regulate']),relief1=prepareCovenant(state,{actorId:cv},state.targets['heart-regulate']);
   assert.equal(relief0.reason,undefined);assert.equal(relief1.reason,undefined);assert.ok(relief1.relief>=relief0.relief);assert.equal(relief0.action.cost,relief1.action.cost);
   const recovered=action(state,'heart-resonate');assert.equal(recovered.covenant[cv].cru,gain1.gain);assert.deepEqual(recovered.covenantPacts,pacts);assert.deepEqual(recovered.covenant[cv].proofs,proofs);
@@ -1610,6 +1621,8 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const q={actorId:sacred},old=prepareMysticism(pre,q,pre.targets['reliquary-prepare']),next=prepareMysticism(state,q,state.targets['reliquary-prepare']);
   assert.equal(old.reason,undefined);assert.equal(next.reason,undefined);assert.ok(next.gain>=old.gain*1.5);
   assert.equal(next.action.cost,old.action.cost);assert.equal(next.action.seconds,old.action.seconds);
+  const target=state.targets['reliquary-prepare'],fast=prepareMysticism(state,q,{...target,mysticism:{...target.mysticism,seconds:1}});
+  assert.equal(fast.reason,undefined);assert.equal(fast.action.seconds,4);assert.equal(fast.gain,next.gain);assert.equal(fast.action.cost,next.action.cost);
   const restored=action(state,'reliquary-prepare');
   assert.equal(restored.mysticism[sacred].charge,next.gain);assert.deepEqual(restored.mysticism[sacred].proofs,proofs);
   assert.deepEqual(restored.mysticismRequests,requests);assert.deepEqual(restored.mysticismBlessings,blessings);assert.deepEqual(restored.divinities,state.divinities);
@@ -1774,6 +1787,28 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.deepEqual(incoming.state.runicArtifacts[rune],guard.state.runicArtifacts[rune]);
  assert.equal(incoming.state.runic[artisan].order,9);
  ctx.diagnostic(JSON.stringify({encounter:'Paid Runic interception of Godhood',capacity:counter.capacity,hit:incoming.result.success,damage:incoming.result.combat.damage,absorbed:incoming.result.combat.counter.absorbed,roll:incoming.result.roll,total:incoming.result.total,dc:incoming.result.dc,charge:guardPlan.charge,wear:guardPlan.wear}));
+ // Continue this actual observed local encounter on its own branch.
+ // Neither participant is given a new goal or a fresh core, domain or
+ // source. Every chosen recharge, counter, attack and retreat is paid.
+ {
+  let state=incoming.state;
+  for(const id of [god,artisan])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
+  const start=state.time,entries=[];
+  for(let i=0;i<32;i++){
+   const id=i%2?god:artisan;
+   if(!state.actors[id].living.health.hp||!state.actors[id===god?artisan:god].living.health.hp)break;
+   if(!combatAwareness(state,id).threats.size)continue;
+   const q={requestId:'faith-runic-sustained-'+i,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(state,q,'world');
+   if(out.result.status!=='committed'){entries.push({actor:id,rejected:out.result.reason});continue;}
+   const before=state,old=before.runicArtifacts[rune],next=out.state.runicArtifacts[rune];
+   state=out.state;validate(state);assert.deepEqual(resolve(state,q,'world').result,out.result);
+   assert.ok(state.time>before.time);
+   assert.deepEqual(state.divinities,before.divinities);
+   assert.equal(state.runic[artisan].order,before.runic[artisan].order);
+   entries.push({actor:id,target:out.result.npcAction?.targetId,kind:out.result.combat?.kind??'native',damage:out.result.combat?.damage??0,charge:next.charge-old.charge,wear:old.integrity-next.integrity,essence:state.divineFirmaments[god].deu-before.divineFirmaments[god].deu,seconds:state.time-before.time,hp:[state.actors[artisan].living.health.hp,state.actors[god].living.health.hp]});
+  }
+  ctx.diagnostic(JSON.stringify({encounter:'Autonomous local Runic and divine continuation',elapsed:state.time-start,entries}));
+ }
  execute(artisan,'faith-runic-cast','attempt');
  assert.equal(s.runicArtifacts[rune].charge,core.charge-rp.charge);
  assert.equal(s.runicArtifacts[rune].integrity,core.integrity-rp.wear);

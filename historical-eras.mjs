@@ -484,11 +484,11 @@ export function conventionalGuildCurriculum(s,system,profile){
   // A missing local lesson only admits a conservative one-second lower
   // bound on successful opening; it does not establish its availability.
   // External anchor, organ, permission and material proofs remain live.
-  for(const [i,required] of Object.values(l.studyRequirements??{}).slice(0,spatial?1:2).entries()){
+  for(const [i,required] of Object.values(l.studyRequirements??{}).slice(0,spatial?1:3).entries()){
    const rank=i+1,open=structures(l,rank),m={open,proofs:Array(rank).fill('attained')};
    hours+=work(required,4*prep(l,aptitude,0,rank)*throughput(s,l,m),120);
    for(const k of structures(l,rank+1))if(!open.includes(k))hours+=(lessons.get(k)??1)/3600;
-   const proof=spatial?'orient':rank===1?'attune':'cellular';
+   const proof=spatial?'orient':['attune','cellular','tissue'][rank-1];
    hours+=(lessons.get(proof)??1)/3600;
    entries.push({hours,native:native(rank+1)});
   }
