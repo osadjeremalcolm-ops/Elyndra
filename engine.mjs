@@ -2116,7 +2116,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'martialDisplace')){const v=x.martialDisplace;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===4&&validId(v.technique)&&validId(v.opponent)&&validId(v.route)&&['push','pull'].includes(v.direction);}
  if(record(x)&&(Object.hasOwn(x,'martialSever')||Object.hasOwn(x,'martialDevour')||Object.hasOwn(x,'martialBind'))){const v=x.martialSever??x.martialDevour??x.martialBind;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===2&&validId(v.technique)&&validId(v.opponent);}
  if(record(x)&&Object.hasOwn(x,'martialSweep')){const v=x.martialSweep;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===3&&validId(v.technique)&&Array.isArray(v.opponents)&&v.opponents.length>=2&&v.opponents.length<=3&&v.opponents.every(validId)&&new Set(v.opponents).size===v.opponents.length&&['committed','heavy'].includes(v.tempo);}
- if(record(x)&&Object.hasOwn(x,'martialStrike')){const v=x.martialStrike;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','application','opponent','tempo','investment','weapon'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&['strike','cut','thrust'].includes(v.application))&&(!['cut','thrust'].includes(v.application)||v.weapon===true)&&validId(v.technique)&&['strike','punch','kick','cut','thrust','projection','intent','manifestation','worldborne','primordial'].includes(v.application)&&validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4;}
+ if(record(x)&&Object.hasOwn(x,'martialStrike')){const v=x.martialStrike;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','application','opponent','tempo','investment','weapon'].includes(k))&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&['strike','cut','thrust'].includes(v.application))&&(!['cut','thrust'].includes(v.application)||v.weapon===true)&&validId(v.technique)&&['strike','punch','kick','cut','thrust','projection','intent','manifestation','domain','soul','heavenly','sovereignty','worldborne','primordial'].includes(v.application)&&validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4;}
  // A mastered native bodily counter can be prepared directly, without a
  // separately authored defensive encounter. Its own law still owns power.
  if(record(x)&&Object.hasOwn(x,'martialCounter')){
@@ -2299,7 +2299,8 @@ function composeCombat(s,a,x,awareness){
  if(x.martialStrike){
   const {technique,application,opponent,tempo,investment,weapon}=x.martialStrike,m=s.martial?.[a],method=s.martialTechniques?.[technique],l=s.martialLaws?.[m?.law];
   if(!actor.living?.health.hp||!m?.depth?.techniques[technique]?.proven||method?.law!==m.law||(!method.applications.includes(application)&&!bladeApplication(s,a,technique,application))||method.knowledge&&!actor.knowledge.includes(method.knowledge)||!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  if(['worldborne','primordial'].includes(application)&&(l?.mc01?.apex?.[application]?.technique!==technique||!m.mc01?.apex?.completed.includes(application)))return null;
+  const apexArt=['domain','soul','heavenly','sovereignty','worldborne','primordial'].includes(application);
+  if(apexArt&&(l?.mc01?.apex?.[application]?.technique!==technique||!m.mc01?.apex?.completed.includes(application)))return null;
   if(method.personalBlade&&(!bladeApplication(s,a,technique,application)||weapon||investment!==1))return null;
   const projected=['projection','intent','manifestation'].includes(application);
   if(projected){
@@ -2311,7 +2312,7 @@ function composeCombat(s,a,x,awareness){
   }
   // A proven external-force release has a bounded local reach. It is
   // paid native output rather than the force of a physically landed blow.
-  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+tempo+(projected?' projection':' contact'),dc:1,cost:0,seconds:Math.max(tempoProfile(tempo).seconds,['manifestation','worldborne','primordial'].includes(application)?5:2),uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'strike',opponent,damage:s.embodiedAscension===true&&!projected&&!weapon?bodilyImpact(tempo):1,damageKind:'kinetic',scaling:'native',reach:projected?(method.personalBlade&&application==='intent'?15:10):2,tempo,repeatable:true,...(weapon?{weapon:true}:{}),requires:application==='kick'?['movement']:['grip','movement'],...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:method.name+' · '+tempo+(projected?' projection':' contact'),dc:1,cost:0,seconds:Math.max(tempoProfile(tempo).seconds,apexArt||application==='manifestation'?5:2),uses:1,requiresKnowledge:method.knowledge?[method.knowledge]:[],successFacts:[]},martialUse:{law:m.law,technique,application},combat:{kind:'strike',opponent,damage:s.embodiedAscension===true&&!projected&&!weapon?bodilyImpact(tempo):1,damageKind:'kinetic',scaling:'native',reach:projected?(method.personalBlade&&application==='intent'?15:10):2,tempo,repeatable:true,...(weapon?{weapon:true}:{}),requires:application==='kick'?['movement']:['grip','movement'],...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'direct-martial-strike',target);
  }
@@ -2506,7 +2507,18 @@ function nativeCombatChoices(s,a,awareness){
  if(retaliate)for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{})){
   const method=s.martialTechniques[technique];if(!proof.proven||!method)continue;
   if(method.bladeConcept){const opponents=[...awareness.threats.keys()].slice(0,3);if(opponents.length>=2&&bladeConceptAllows(s,method,'sweep'))choices.push({martialSweep:{technique,opponents,tempo:'committed'}});if(bladeConceptAllows(s,method,'sever'))for(const opponent of awareness.threats.keys())if(activeCombatGuard(s,opponent))choices.push({martialSever:{technique,opponent}});if(bladeConceptAllows(s,method,'hunger'))for(const [opponent,cue] of awareness.threats)if(cue.martial||cue.martialPreparation)choices.push({martialDevour:{technique,opponent}});if(bladeConceptAllows(s,method,'binding'))for(const opponent of awareness.threats.keys())choices.push({martialBind:{technique,opponent}});if(bladeConceptAllows(s,method,'displacement'))for(const opponent of awareness.threats.keys())for(const route of Object.keys(s.targets))if(displacementPath(s,a,opponent,route,'push'))choices.push({martialDisplace:{technique,opponent,route,direction:'push'}});continue;}
-  for(const application of [...method.applications,...(method.personalBlade?['projection','intent'].filter(k=>bladeApplication(s,a,technique,k)):[])])if(['strike','punch','kick','projection','intent','manifestation','worldborne','primordial'].includes(application))for(const opponent of awareness.threats.keys())for(const tempo of s.embodiedAscension===true&&['strike','punch','kick','worldborne','primordial'].includes(application)?['quick','committed','heavy']:['quick'])choices.push({martialStrike:{technique,application,opponent,tempo,investment:1}});
+  for(const application of [...method.applications,...(method.personalBlade?['projection','intent'].filter(k=>bladeApplication(s,a,technique,k)):[])]){
+   const apexArt=!!ml?.mc01?.apex?.[application]&&ml.mc01.apex[application].technique===technique&&martial.mc01?.apex?.completed.includes(application);
+   if(!apexArt&&!['strike','punch','kick','projection','intent','manifestation'].includes(application))continue;
+   for(const opponent of awareness.threats.keys()){
+    const tempos=s.embodiedAscension===true&&(apexArt||['strike','punch','kick'].includes(application))?['quick','committed','heavy']:['quick'];
+    for(const tempo of tempos)choices.push({martialStrike:{technique,application,opponent,tempo,investment:1}});
+    // When an independently witnessed contact fails against protection,
+    // an attained apex art can concentrate more of its real reserve.
+    // Eligibility, cost, range and reaction exposure remain native checks.
+    if(apexArt&&ml.mc01.refinementDepthPercent&&witnessedCombatObstruction(awareness))for(const investment of [2,4])choices.push({martialStrike:{technique,application,opponent,tempo:'heavy',investment}});
+   }
+  }
  }
  for(const [technique,proof] of Object.entries(martial?.depth?.techniques??{}))if(proof.proven&&channels.has('kinetic')){const method=s.martialTechniques[technique];if(proof.bladeDevelopment&&bladeApplication(s,a,technique,'projection')||bladeConceptAllows(s,method,'ward'))choices.push({martialCounter:{technique,against:'kinetic'}});if(bladeConceptAllows(s,method,'redirection'))choices.push({martialCounter:{technique,against:'kinetic',redirect:true}});}
  const equipped=equipmentView(s,a).equipment?.weapon;

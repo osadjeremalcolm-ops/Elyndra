@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
-import {validate,resolve} from './engine.mjs';
+import {validate,resolve,inspectCombatComposition} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {registerMartial,prepareMartial,martialCapacity} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
@@ -94,7 +94,7 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   s.targets[id+'-release']={location,progress:0,context:context(5),martialUse:use,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'committed',repeatable:true}};
   s.targets[id+'-concentrate']={location,progress:0,context:context(8),martialUse:use,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'heavy',investment:2,repeatable:true}};
   const soul={law:use.law,technique:s.martialLaws[use.law].mc01.apex.soul.technique,application:'soul'};
-  s.targets[id+'-advanced']={location,progress:0,context:context(5),martialUse:soul,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'committed',repeatable:true}};
+  s.targets[id+'-advanced']={location,progress:0,context:context(8),martialUse:soul,combat:{kind:'strike',opponent:other,damage:1,damageKind:'kinetic',scaling:'native',reach:8,tempo:'heavy',investment:2,repeatable:true}};
   for(const key of ['release','advanced']){
    const target=s.targets[id+'-'+key],plan=prepareTechniqueUse(s,{actorId:id},target);
    assert.equal(plan.reason,undefined);
@@ -107,6 +107,16 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   s.targets[id+'-circulate']={location,progress:0,martial:{law:'foundation-martial',kind:'circulate',seconds:10,cost:0,vitalCost:0,dc:8,effort:5}};
  }
  validate(s);
+ // The same earned art is available through ordinary contextual play.
+ // Check a real transaction on a disposable copy before the long exchange.
+ const composition={martialStrike:{technique:s.martialLaws['foundation-martial'].mc01.apex.soul.technique,application:'soul',opponent:'peer',tempo:'heavy',investment:2}};
+ const offered=inspectCombatComposition(s,'a','player',composition);
+ assert.equal(offered.ready,true,JSON.stringify(offered));
+ const q={requestId:'contextual-mature-art',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:offered.intent,targetId:offered.targetId,inputs:offered.inputs};
+ const composed=resolve(s,q,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));
+ assert.ok(composed.state.martial.a.vital<s.martial.a.vital);assert.equal(composed.state.time-s.time,offered.seconds);
+ assert.deepEqual(resolve(composed.state,q,'player').result,composed.result);validate(composed.state);
  const start=s.time,initial=structuredClone(s),receipts=[];
  let seq=0;
  const act=(id,suffix,intent='attempt')=>{
