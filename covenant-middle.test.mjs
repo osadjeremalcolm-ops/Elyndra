@@ -213,6 +213,20 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
   const copied=structuredClone(n.targets[p.applicationId]);assert.equal(availableTacticalApplication(n,'a',copied),false);
   const before=n.covenant.a.cru,req=rq('a',p.applicationId),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.opponent,'other-a');assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
   assert.equal(availableTacticalApplication(out.state,'a',out.state.targets[p.applicationId]),false);
+  // A second request is a new paid proposal. The partner independently
+  // authorizes it only within a previously chosen combat policy.
+  n=out.state;const next=inspectCombatComposition(n,'a','player',choice);assert.equal(next.ready,true,JSON.stringify(next));
+  const second=resolve(n,rq('a',next.targetId,'attempt',next.inputs),'player');assert.equal(second.result.success,true);n=second.state;
+  const actor=n.actors.spirit;actor.controller='world';
+  actor.agency={personality:{ambition:50,diligence:100,caution:30,compassion:60,sociability:20},relationships:{},goals:[{id:'standing-assistance',targetId:'authorize',intent:'cultivate-covenant',motive:'duty',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  validate(n);
+  const turn=rq('spirit','spirit','npc-turn');
+  const unrelated=resolve(n,turn,'world');assert.notEqual(unrelated.state.covenantPacts.pact2.state.permission?.target,next.applicationId);
+  const matching=structuredClone(n);matching.actors.spirit.agency.goals[0].targetId=p.authorizationId;validate(matching);
+  const consent=resolve(matching,turn,'world');assert.equal(consent.result.status,'committed',JSON.stringify(consent.result));assert.equal(consent.result.npcAction?.targetId,next.authorizationId);assert.equal(consent.result.success,true);assert.equal(consent.state.covenantPacts.pact2.state.permission.target,next.applicationId);
+  assert.equal(consent.state.covenant.spirit.cru,matching.covenant.spirit.cru-6);
+  assert.deepEqual(consent.state.covenant.a,matching.covenant.a);validate(consent.state);
+  assert.deepEqual(resolve(consent.state,turn,'world'),consent);
  }
  // Reuse the separately earned Grade VII trajectories. Consent is
  // issued for each new combat target, not copied from the earlier proof.

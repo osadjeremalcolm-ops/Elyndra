@@ -4804,7 +4804,16 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   // reserve payment and exact permission are still required.
   const request=p.target.startsWith('covenant-combat-')&&s.targets[p.target+'-prepare']?.progress>0&&use.context.uses===1&&['strike','guard'].includes(use.combat?.kind);
   if(!method&&!request)continue;
-  const policy=n.goals.find(g=>g.repeat&&!g.done&&g.intent==='cultivate-covenant'&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||known.has(g.requiresKnowledge))&&s.targets[g.targetId]?.covenant?.kind===p.kind&&s.targets[g.targetId].covenant.subject===p.subject);
+  const policy=n.goals.find(g=>{
+   const original=s.targets[g.targetId]?.covenant,previous=s.targets[original?.target];
+   if(!g.repeat||g.done||g.intent!=='cultivate-covenant'||(g.nextAt??0)>s.time||g.requiresKnowledge&&!known.has(g.requiresKnowledge)||original?.kind!==p.kind||original.subject!==p.subject)return false;
+   // Permission to assist research or crafting is not permission to
+   // attack. A recurring combat preference stays scoped to its prior
+   // opponent or counter channel and the same cooperative mode.
+   if(!request)return !previous?.combat;
+   const c=use.combat,old=previous?.combat;
+   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind:old.against===c.against);
+  });
   if(!policy||authored.has(id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
  }
