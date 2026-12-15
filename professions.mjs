@@ -84,6 +84,20 @@ export function professionalStudyNeeded(career,lesson,requirements){
   (lesson.development?.skills??[]).some(k=>c.skills.includes(k)&&[p.minimumMastery?.[k],p.recognition?.mastery?.[k]].some(v=>v!==undefined&&masteryValue(c,k)<Math.min(masteryMinimum(v),lesson.development.challenge)))
  ));
 }
+// An independently chosen profession goal may require an actual lesson or
+// examination first. Select only a missing prerequisite of that goal;
+// unrelated tuition, a title, or mastery beyond the target is not a need.
+// This is an eligibility description, not a grant of career competence.
+export function professionalGoalDependency(career,lesson,goal){
+ if(!lesson||!goal||lesson.profession!==goal.profession||!lesson.uses)return false;
+ const c=career??empty();
+ const requiredSkills=new Set([...goal.requiresSkills,...Object.keys(goal.minimumMastery??{}),...Object.keys(goal.recognition?.mastery??{}),...(goal.development?.skills??[]).filter(k=>k!==goal.skill)]);
+ const qualifications=[...goal.requiresQualifications,...(goal.recognition?.qualifications??[])];
+ if(lesson.kind==='qualify')return qualifications.includes(lesson.qualification)&&!c.qualifications.includes(lesson.qualification)&&professionalStudyNeeded(c,lesson,[goal]);
+ if(lesson.kind!=='apprentice')return false;
+ if(lesson.skill&&!c.skills.includes(lesson.skill))return requiredSkills.has(lesson.skill)&&professionalStudyNeeded(c,lesson,[goal]);
+ return professionalStudyNeeded(c,lesson,[goal]);
+}
 // A discipline belongs to exactly one shared actor potential group. Profession
 // definitions opt in by mapping their relevant skills to those disciplines.
 // F is the ordinary baseline, including unmapped professions. Higher grades

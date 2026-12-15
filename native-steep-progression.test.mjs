@@ -26,7 +26,7 @@ import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
 import {nativeEvasion,deliveryPrecision} from './native-combat-delivery.mjs';
 import {recoveryDefinition,recoveryUrgency} from './combat-endurance.mjs';
-import {advanceMastery,professionalMasteryCost,nativeLesson} from './professions.mjs';
+import {advanceMastery,professionalMasteryCost,nativeLesson,professionalGoalDependency} from './professions.mjs';
 import {tacticalAdjustment,combatAwareness} from './npc-combat.mjs';
 
 test('new authored worlds persist distinct steep curves in all nine native laws and shared skills',()=>{
@@ -577,6 +577,16 @@ test('an independently chosen professional lesson may motivate paid mana recover
  const untrained=structuredClone(s);untrained.actors[id].agency.goals=[duty];validate(untrained);
  const blocked={requestId:'untrained-shift',campaignId:untrained.campaignId,expectedRevision:untrained.revision,rulesVersion:untrained.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};
  assert.equal(resolve(untrained,blocked,'world').result.reason,'no-feasible-goal');
+ // A chosen but currently unqualified job motivates an actual local
+ // prerequisite lesson when the student has the resources to undertake it.
+ const aspiring=structuredClone(untrained);aspiring.actors[id].mana=100;validate(aspiring);
+ const prerequisite=turn(aspiring,'earn-shift-prerequisite');
+ assert.equal(prerequisite.result.npcAction.intent,'apprentice');
+ assert.ok(prerequisite.state.actors[id].career.scholarship.skills.includes('research'));
+ assert.equal(prerequisite.state.actors[id].agency.goals[0].done,false);
+ assert.equal(prerequisite.state.targets[work].profession.uses,aspiring.targets[work].profession.uses);
+ assert.deepEqual(prerequisite.state.actors[id].career.scholarship.qualifications,[]);
+ assert.deepEqual(resolve(prerequisite.state,prerequisite.q,'world').result,prerequisite.result);
  const tired=structuredClone(studied.state);tired.actors[id].mana=0;tired.actors[id].agency.goals=[duty];validate(tired);
  const ready=turn(tired,'fund-professional-shift');assert.equal(ready.result.npcAction.targetId,rest);
  assert.deepEqual(ready.state.economy.balances,tired.economy.balances);assert.deepEqual(ready.state.targets[work],tired.targets[work]);
@@ -1622,4 +1632,25 @@ test('acquired Martial circulation accelerates actual low-aptitude refinement an
   }
  }
  ctx.diagnostic(JSON.stringify({discipline:'Martial',realm:19,aptitude:'F',ordinaryGain:plan.gain,supremeGain:exceptional.gain,seconds:120,vital:plan.p.vitalCost,longevityFactor:embodiedVitality(state,id).longevityFactor}));
+});
+
+
+test('professional prerequisites connect actual skill, mastery and qualification goals without inventing unrelated training',()=>{
+ const base={profession:'smithing',uses:5,minimumCP:0,requiresSkills:[],requiresQualifications:[],kind:'apprentice',cp:1};
+ const job={...base,kind:'work',requiresSkills:['forging'],minimumMastery:{forging:'Competent'},requiresQualifications:['guild-smith']};
+ const skill={...base,skill:'forging'},unrelated={...base,skill:'appraisal'};
+ const career={cp:1,skills:['forging'],qualifications:[],reputation:0,mastery:{forging:20}};
+ assert.equal(professionalGoalDependency(undefined,skill,job),true);
+ assert.equal(professionalGoalDependency(undefined,unrelated,job),false);
+ const practice={...base,requiresSkills:['forging'],development:{skills:['forging'],challenge:30}};
+ assert.equal(professionalGoalDependency(career,practice,job),true);
+ assert.equal(professionalGoalDependency(career,{...practice,development:{skills:['forging'],challenge:20}},job),false);
+ const exam={...base,kind:'qualify',qualification:'guild-smith',minimumMastery:{forging:30}};
+ assert.equal(professionalGoalDependency(career,exam,job),false);
+ const trained={...career,mastery:{forging:30}};
+ assert.equal(professionalGoalDependency(trained,exam,job),true);
+ assert.equal(professionalGoalDependency(trained,{...exam,qualification:'unrelated'},job),false);
+ assert.equal(professionalGoalDependency({...trained,qualifications:['guild-smith']},exam,job),false);
+ assert.equal(professionalGoalDependency(trained,{...practice,profession:'alchemy'},job),false);
+ assert.equal(professionalGoalDependency(trained,{...exam,uses:0},job),false);
 });

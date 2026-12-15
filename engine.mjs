@@ -138,7 +138,7 @@ import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipment
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
-import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority} from './professions.mjs';
+import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
@@ -4895,6 +4895,23 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     for(const [id,t] of options){const d=recoveryDefinition(s,actorId,t);if(d?.system==='arcane'&&d.resource==='mana'&&plainTraining(t,'arcane')&&choose(id,t,d.intent)){recovered=true;break;}}
    }
    if(!recovered)for(const [id,t] of localTargets)if(t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&choose(id,t,'rest'))break;
+  }
+ }
+ // An explicit professional ambition need not be abandoned because the
+ // revised skill curve leaves a prerequisite incomplete. Offer an actual
+ // disclosed local lesson/examination only when the normal planner accepts
+ // it; the original occupation is not completed or automatically qualified.
+ if(s.economy?.masteryCurve===2&&localTargets.some(([,t])=>t.profession?.uses&&['apprentice','qualify'].includes(t.profession.kind)&&!t.secret&&!t.opportunity)){
+  for(const goal of n.goals){
+   if(goal.done||(goal.nextAt??0)>s.time||goal.requiresKnowledge&&!known.has(goal.requiresKnowledge)||goal.inputs||!['work','apprentice','qualify'].includes(goal.intent))continue;
+   const target=s.targets[goal.targetId],p=target?.profession;
+   if(!p?.uses||p.kind!==goal.intent||target.location!==a.location||target.secret||target.opportunity)continue;
+   const blocked=planAction(s,{actorId,targetId:goal.targetId,intent:goal.intent},principal).reason;
+   if(!['professional-capability','professional-recognition'].includes(blocked))continue;
+   const lesson=localTargets.find(([id,t])=>id!==goal.targetId&&!authored.has(id)&&!t.secret&&!t.opportunity&&professionalGoalDependency(a.career?.[p.profession],t.profession,p)&&!planAction(s,{actorId,targetId:id,intent:t.profession.kind},principal).reason);
+   if(!lesson)continue;
+   choices.push({id:lesson[0],source:'native-development',targetId:lesson[0],intent:lesson[1].profession.kind,motive:goal.motive,priority:goal.priority,repeat:false,done:false});
+   break;
   }
  }
  // Avoid expensive native planning for actors with neither a native discipline nor a workshop career.
