@@ -197,7 +197,12 @@ export function enduranceDevelopment(s,id,functional=false){
  const realm=m?.mc01?mcRealm(m):m?.proofs?.length??0;
  const integrated=['heart','lung'].every(k=>g?.integrated?.includes(k));
  const condition=system=>functional?architectureCondition(s,id,system):100;
- const original=Math.floor(10*realm*condition('martial')/100)+Math.floor(((integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0))*condition('transmutation')/100);
+ const martial=Math.floor(10*realm*condition('martial')/100),genesis=Math.floor(((integrated?20:0)+(integrated&&g.refinement==='endurance'?30:0))*condition('transmutation')/100);
+ // Legacy physiology credited both minor milestones. Under embodied
+ // ascension they are alternative contributors to one shared stamina pool.
+ // This changes only subsequent earned growth and functional recovery;
+ // stored stamina and historical maxima are not rewritten.
+ const original=s.embodiedAscension===true?Math.max(martial,genesis):martial+genesis;
  return Math.max(original,...embodiedDevelopment(s,id).map(([system,depth])=>Math.floor(embodiedEndurance(s,id,system,depth)*condition(system)/100)),...earlyEmbodiment(s,id).map(([system,rank,first])=>Math.floor(10*rank*condition(system)/(first*100))));
 }
 export function growEndurance(before,after,id){

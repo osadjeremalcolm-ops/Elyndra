@@ -157,6 +157,8 @@ export function manifestationResistance(s,a,channel,seconds=0){
   add('arcane',p,p?.structuralPercent??(p?.magicalEvasion?Math.min(75,p.magicalEvasion*5):p?.form==='domain'?25:0));
   add('dimensional',sp,sp?.strainRelief?sp.strainRelief*15:0);
   add('transmutation',g,g?.strainRelief?25:0);
+  const div=divineEdictPresence(s,a,seconds);
+  if(s.divineFirmaments?.[a]?.personalEdicts?.[div?.foundation]?.channels.includes('magical'))add('godhood',div,div?.outputPercent??0);
  }else if(channel==='spiritual'){
   const p=soulManifestationPresence(s,a,seconds),div=divineEdictPresence(s,a,seconds);
   add('soul',p,p?.structuralPercent??(p?.spiritualEvasion?Math.min(100,p.spiritualEvasion*10):0));

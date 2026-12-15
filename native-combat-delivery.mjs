@@ -140,6 +140,9 @@ export function refinedNative(s,a,t,system,plans={}){
   architecture+=15*proofCount(m)+Math.floor(m.open.length/4)+sovereign*sovereign*5+({jurisdiction:80,kingdom:110,'personal-law':250}[mode]??0);
   talent=apt(s,source,'godhood','godhood-'+family);
   heritage=8*familyInheritance(s,source,l,m,'godhood-v1',family);
+  // Jurisdictional sight follows an actual personal divine delivery, not
+  // a borrowed grant. Read the source's formed authority and living sight.
+  if(['anchor','authority','manifestation','jurisdiction','personal-law'].includes(mode)&&source===a&&m.open.includes('spark'))precisionGift=jurisdictionSight(s,source,l,m);
  }
  // Bounded calculation from validated native anatomy. No dormant trait,
  // unproven form or stored-but-unspent resource adds delivery.
@@ -194,7 +197,7 @@ export function deliveryPrecision(s,a,t,system,plans){
  // aimed like a foundation glyph, irrespective of its actual design.
  // This is accuracy only: never magnify its damage, borrow operator Order,
  // or improve an unproved pattern. Artifact wear still degrades control.
- let designControl=0;
+ let designControl=0,congenitalControl=0;
  if(system==='runic'){
   const site=s.runicSites[t.runicUse.site],pattern=s.runicPatterns[site.pattern],law=s.runicLaws[pattern.law],artifact=s.runicArtifacts[t.runicUse.site];
   if(law.masteryGrowth&&artifact?.proven){
@@ -213,10 +216,16 @@ export function deliveryPrecision(s,a,t,system,plans){
    // stronger, create charge, or substitute for a damaged hand.
    const functional=!(s.actors[a]?.living?.health?.injuries??[]).some(i=>i.blocks?.some(k=>['grip','dexterity','manipulation'].includes(k)));
    if(s.embodiedAscension===true&&artifact.creator===a&&operator?.law===pattern.law&&operator.patterns[site.pattern]===patternPracticeRequired(law,pattern)&&functional&&innate(s,a,law,'runic-v1',id,t=>t.gift==='precision'))
-    designControl+=4+2*stage(operator.architecture?.[id]);
+    congenitalControl=4+2*stage(operator.architecture?.[id]);
   }
  }
- return Math.floor(Math.min(30,Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+(p.precisionGift??0)+designControl)*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
+ const learned=Math.floor((p.architecture-100)/30)+Math.floor((p.talent-100)/40)+Math.floor(p.heritage/40)+designControl;
+ const inherited=(p.precisionGift??0)+congenitalControl;
+ // A fully mastered conventional application does not erase exceptional
+ // inherited control. Keep the ordinary ceiling and give actual innate
+ // precision a separate bounded contribution. Older laws retain their cap.
+ const control=s.embodiedAscension===true?Math.min(30,learned)+Math.min(18,inherited):Math.min(30,learned+inherited);
+ return Math.floor(control*(p.condition??100)*deliveryControlCondition(s,a,t,system)/10000);
 }
 // A personal release can contest matching perception, not a different
 // discipline's evasion. Delegated rites must not borrow recipient sight.

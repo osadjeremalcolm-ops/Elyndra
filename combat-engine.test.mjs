@@ -2133,3 +2133,39 @@ test('delegated sacred and divine conductance follows the actual source, not the
   if(system==='mysticism')assert.equal(combatNativeFunctionBlocked(s,'a',{mysticismUse:{mode:'blessing'}},plans),false);
  }
 });
+
+import {manifestationResistance} from './combat.mjs';
+test('advanced jurisdictional sight retains exceptional precision at the conventional control ceiling without borrowed authority',()=>{
+ const h=godhoodHeritage(),s=deliveryFixture('divineFirmaments','divineFirmamentLaws',h),m=s.divineFirmaments.a;
+ s.embodiedAscension=true;m.proofs=Array(16).fill('proof');m.open=['spark'];
+ const target={godhoodUse:{mode:'personal-law'}},profile=()=>refinedNative(s,'a',target,'godhood',{}),precision=()=>deliveryPrecision(s,'a',target,'godhood',{});
+ const ordinary=precision(),power=scaleNativeBonus(100n,profile());assert.equal(ordinary,30);
+ congenitalDelivery(s,h,'eyes-of-eternal-jurisdiction');
+ assert.equal(precision(),ordinary+6);assert.equal(scaleNativeBonus(100n,profile()),power);
+ m.evolutions={'eyes-of-eternal-jurisdiction':1};assert.equal(precision(),ordinary+8);
+ const delegated={godhoodUse:{mode:'delegated',source:'b'}};
+ assert.equal(refinedNative(s,'a',delegated,'godhood',{godhood:{source:'b'}}).precisionGift,undefined);
+ s.actors.a.living.health.injuries=[{site:'eye',blocks:['sight']}];assert.equal(precision(),ordinary);
+ s.actors.a.living.health.injuries=[{site:'divine-firmament',blocks:[]}];assert.equal(precision(),Math.floor((ordinary+8)*0.8));
+});
+test('a live paid divine edict reinforces only its matched native resistance throughout the contact interval',()=>{
+ const s=deliveryFixture('divineFirmaments','divineFirmamentLaws',godhoodHeritage()),m=s.divineFirmaments.a;
+ s.embodiedAscension=true;s.time=10;Object.assign(s.actors.a,{location:'yard',knowledge:['domain-fact']});s.actors.a.living.health.injuries=[];
+ Object.assign(m,{proofs:Array(12).fill('proof'),open:['spark'],personalLaw:{},kingdom:{},network:{},edict:{id:'edict',domain:'domain',until:30,remaining:2},personalEdicts:{edict:{enforcements:1,channels:['magical']}}});
+ s.divineDomains={domain:{location:'yard',fact:'domain-fact'}};
+ const base=nativeStructuralResistance(s,'a','godhood','magical'),before=structuredClone(s);
+ const protection=manifestationResistance(s,'a','magical',20);
+ assert.ok(base>0);assert.equal(protection.system,'godhood');assert.equal(protection.resistance,Math.floor(base*1.15));
+ assert.equal(manifestationResistance(s,'a','spiritual',20),null);assert.equal(manifestationResistance(s,'a','magical',21),null);
+ assert.deepEqual(s,before);
+ m.personalEdicts.edict.channels=['spiritual'];assert.equal(manifestationResistance(s,'a','magical',20),null);assert.ok(manifestationResistance(s,'a','spiritual',20).resistance>nativeStructuralResistance(s,'a','godhood','spiritual'));
+ m.edict.remaining=0;assert.equal(manifestationResistance(s,'a','spiritual'),null);
+});
+test('early hybrid bodily endurance no longer stacks minor Martial and Genesis milestones under embodied law',()=>{
+ const s={embodiedAscension:true,actors:{a:deliveryActor()},martial:{a:{law:'m',awake:true,proofs:['p']}},martialLaws:{m:{refinementLaw:{version:1}}},transmutation:{a:{law:'g',proofs:[],integrated:['heart','lung'],refinement:'endurance'}},transmutationLaws:{g:{refinementLaw:{version:1}}}};
+ const a='a',martial=structuredClone(s),genesis=structuredClone(s);delete martial.transmutation;delete genesis.martial;
+ assert.equal(enduranceDevelopment(s,a),Math.max(enduranceDevelopment(martial,a),enduranceDevelopment(genesis,a)));
+ const h=s.actors.a.living.health;Object.assign(h,{stamina:20,maxStamina:160,injuries:[]});
+ assert.equal(functionalStaminaCapacity(s,a),160);assert.equal(h.stamina,20);
+ s.embodiedAscension=false;assert.equal(enduranceDevelopment(s,a),60);
+});
