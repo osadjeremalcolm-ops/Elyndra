@@ -60,7 +60,7 @@ import {nativeEvasion} from './native-combat-delivery.mjs';
 import {spiritualConcealment} from './combat-team.mjs';
 import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidates} from './inheritance-training.mjs';
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
-import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,fundingCeiling,isCombatFundingFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
 import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
@@ -5721,7 +5721,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  const spiritOptions=tactical&&s.spirits?.[q.actorId]?.lineage?[...awareness.threats.keys()].flatMap(opponent=>spiritEncounterAttacks(s,q.actorId,opponent).map(target=>composedTarget(s,q.actorId,'spirit-encounter',target)).filter(Boolean)):[];
  if(nativeOptions.length||tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
   const blocked=[];let ready=false;
-  const obstructed=openCombat&&steepEmbodiedLaw(s,q.actorId)&&witnessedCombatObstruction(awareness);
+  const sustained=openCombat&&steepEmbodiedLaw(s,q.actorId);
+  const obstructed=sustained&&witnessedCombatObstruction(awareness);
   const useful=(t,p)=>!p.reason&&(!obstructed||preparedCombatAlternative(awareness,t,p));
   // Registered renewable attacks may also have costs supplied by their
   // native or equipment resolver. Preview them before ranking recovery,
@@ -5729,7 +5730,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(s.embodiedAscension===true)for(const [targetId,t] of Object.entries(s.targets)){
    if(targetId.startsWith('composed-combat-')||!observedCombatApplication(s,q.actorId,t,awareness.threats))continue;
    const p=planAction(s,{...q,targetId,intent:'attempt'},principal);
-   if(useful(t,p)){ready=true;break;}
+   if(useful(t,p)){ready=true;if(!sustained)break;}
    if(p.reason)blocked.push({target:t,reason:p.reason});
   }
   for(const option of ready?[]:nativeOptions){
@@ -5748,8 +5749,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // An actually viable alternative still prevents unnecessary recovery.
   // Only witnessed ineffective contact changes that readiness test; a
   // feasible guard/weak attack remains selectable in the final ranking.
-  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason));
-  if(!ready&&unfunded.length){
+  // A viable fallback suppresses ordinary reserve desperation, but does
+  // not erase known condition-blocked native applications.
+  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||sustained&&isCombatConditionFailure(x.reason)));
+  if(unfunded.length){
    let prerequisites=[];
    if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){
     const candidates=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,q.actorId)).map(([id,x])=>[id,x.target])];
