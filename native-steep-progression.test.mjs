@@ -1142,6 +1142,10 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  // Repeated controlled exchanges use the ordinary resolution owner. Start
  // from the same attained fixture, not fabricated HP loss or replenishment.
  let sustained=structuredClone(s);sustained.actors[spatial].mana=100;
+ // The controlled comparison measures action mechanics, not choice ranking.
+ // Disable optional reactive composition only on this disposable branch of
+ // the fixture; the following independent encounter retains full tactics.
+ for(const id of [mage,spatial])sustained.actors[id].agency.combatTactics=false;
  const paid=[];
  const execute=(id,targetId,intent='attempt')=>{
   sustained.actors[id].agency.goals=[{id:targetId,targetId,intent,motive:'survival',priority:100,repeat:false,done:false}];
