@@ -1817,6 +1817,27 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.equal(out.state.mysticism[owner].charge-focused.state.mysticism[owner].charge,focused.result.mysticism.chargeSpent);
    assert.deepEqual(focused.state.divineFirmaments,out.state.divineFirmaments);
    assert.deepEqual(focused.state.mysticismRequests,out.state.mysticismRequests);
+   // The same paid vessel concentration may defend its spiritual
+   // channel, but cannot also raise the difficulty of a magical cast.
+   // Both contacts are ordinary committed GM choices from identical
+   // time, native reserves and independently settled manifestations.
+   const incoming=(state,damageKind)=>{
+    const p=inspectCombatComposition(state,sacred,'gm',{sacredCast:{site,opponent:owner,tempo:'quick',damageKind,investment:1}});
+    assert.equal(p.ready,true,JSON.stringify(p));
+    const q={requestId:'sacred-defensive-'+damageKind,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:sacred,intent:p.intent,targetId:p.targetId,inputs:p.inputs},x=resolve(state,q,'gm');
+    assert.equal(x.result.status,'committed',JSON.stringify(x.result));validate(x.state);assert.deepEqual(resolve(x.state,q,'gm').result,x.result);
+    return x.result;
+   };
+   const checks=[];
+   for(const channel of ['magical','spiritual']){
+    const normal=incoming(plain,channel),protectedContact=incoming(out.state,channel);
+    assert.equal(protectedContact.combat.offense.potentialDamage,normal.combat.offense.potentialDamage);
+    assert.equal(protectedContact.mysticism.chargeSpent,normal.mysticism.chargeSpent);
+    if(channel==='magical')assert.equal(protectedContact.dc,normal.dc);
+    else assert.ok(protectedContact.dc>normal.dc,JSON.stringify({protected:protectedContact.dc,plain:normal.dc}));
+    checks.push({channel,plainDC:normal.dc,reinforcedDC:protectedContact.dc,output:normal.combat.offense.potentialDamage,charge:normal.mysticism.chargeSpent});
+   }
+   ctx.diagnostic(JSON.stringify({comparison:'Paid native concentration protects its own delivery channel',system:'mysticism',checks}));
 
   }
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
