@@ -2133,6 +2133,7 @@ function covenantCombatPlan(s,a,x){
  return {state:n,targetId,applicationId,authorizationId};
 }
 function validComposition(x){
+ if(record(x)&&Object.hasOwn(x,'martialTerrain')){const v=x.martialTerrain;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===3&&validId(v.scope)&&['worldborne','primordial'].includes(v.application)&&['release','intercept','annihilate'].includes(v.mode);}
  if(record(x)&&Object.hasOwn(x,'covenantCombat'))return Object.keys(x).length===1&&validCovenantCombat(x.covenantCombat);
  if(record(x)&&Object.hasOwn(x,'control'))return Object.keys(x).length===1&&record(x.control)&&Object.keys(x.control).length===2&&validId(x.control.opponent)&&['grapple','escape','release','disarm','maintain','pin','capture','surrender'].includes(x.control.mode);
  if(record(x)&&Object.hasOwn(x,'weapon'))return Object.keys(x).length===1&&record(x.weapon)&&Object.keys(x.weapon).every(k=>['opponent','tempo','powered'].includes(k))&&validId(x.weapon.opponent)&&['quick','committed','heavy'].includes(x.weapon.tempo)&&(!Object.hasOwn(x.weapon,'powered')||x.weapon.powered===true);
@@ -2212,6 +2213,16 @@ const bodilyImpact=tempo=>({quick:6,committed:12,heavy:18})[tempo];
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
  const actor=s.actors[a];
+ if(x.martialTerrain){
+  const {scope:scopeId,application,mode}=x.martialTerrain,m=s.martial?.[a],scope=s.worldScopes?.[scopeId],technique=s.martialLaws?.[m?.law]?.mc01?.apex?.[application]?.technique;
+  // A GM selects an attained geographic application, not an arbitrary
+  // damage value. Both the scope and the existing art must be known.
+  if(!actor.living?.health.hp||!scope||!['region','world'].includes(scope.kind)||!scopeContains(s,scopeId,actor.location)||!actor.knowledge.includes(scope.fact)||!technique||!m.depth?.techniques[technique]?.proven||!m.mc01?.apex?.completed.includes(application))return null;
+  if(scope.kind==='world'&&application!=='primordial'||mode==='intercept'&&scope.kind!=='region'||mode==='annihilate'&&(scope.kind!=='world'||application!=='primordial'))return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:s.martialTechniques[technique].name+' · '+mode+' · '+s.world.entities[scopeId].name,dc:1,cost:1,seconds:12,uses:1,requiresKnowledge:[scope.fact],successFacts:[]},martialUse:{law:m.law,technique,application,scope:scopeId,...(mode==='annihilate'?{annihilate:true}:{})},...(mode==='intercept'?{combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'}}:{})};
+  // Geographic contacts are finite, individually committed applications.
+  return composedTarget(s,a,'martial-terrain-'+s.revision,target);
+ }
  if(x.control){
   const {opponent,mode}=x.control,hold=activeControl(s,a);
   if(!actor.living?.health.hp||!Object.hasOwn(actor.living.health,'stamina')||!s.actors[opponent]?.living?.health.hp||opponent===a||s.actors[opponent].location!==actor.location)return null;
@@ -2731,8 +2742,8 @@ export function inspectCombatComposition(s,actorId,principal,composition){
  // Check existing combat registration and the actual execution planner.
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
- const funding=!p.reason&&x.target.combat.repeatable?fundingCeiling(planning,actorId,p):null;
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{})};
+ const funding=!p.reason&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
