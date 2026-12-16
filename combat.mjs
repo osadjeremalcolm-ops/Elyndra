@@ -29,6 +29,9 @@ import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {reconcileProjectionDisplacement,activeSustainedCircuits} from './arcane-middle.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
+import {artifactSpiritActive} from './runic-host.mjs';
+import {covenantField} from './covenant-apex.mjs';
+import {covenantSilenceResistance} from './covenant-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
@@ -58,7 +61,7 @@ function reinforcementDefinition(t){
  const runic=t.runicUse?.application==='brace'&&Object.keys(t.runicUse).length===2;
  const sacred=t.mysticismUse?.mode==='manifestation'&&t.mysticismUse.focus===1&&!t.mysticismUse.embodiment;
  const martial=t.martialUse?.application==='reinforcement',arcane=t.arcaneUse?.application==='bodily-enchantment'&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k)),genesis=t.transmutationUse?.application==='metamorphic',spatial=['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
- return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis||spatial||sacred||runic):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
+ return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis||spatial||sacred||runic||covenant):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
 }
 const SUSTAIN_WINDOW=12,SUSTAIN_COST=3;
 const validAllocation=v=>only(v,['focus','output','seconds'])&&Object.keys(v).length===3&&['balanced','offense','defense'].includes(v.focus)&&int(v.output,1,4)&&int(v.seconds,12,120)&&v.seconds%12===0;
@@ -68,8 +71,14 @@ function runicBraceSource(s,a,t){
  const u=t.runicUse,z=s.runicSites?.[u?.site],v=s.runicArtifacts?.[u?.site],p=s.runicPatterns?.[z?.pattern],l=s.runicLaws?.[p?.law];
  return z?.portable&&!z.host&&v?.owner===a&&v.proven&&v.integrity>0&&p?.core&&p.glyphs.some(k=>l.glyphs[k].family==='structure'&&l.glyphs[k].application==='brace')&&(!p.manual||s.actors[a].knowledge.includes(p.manual))?{artifact:v,pattern:p,law:l}:null;
 }
+// The consumed grant funds a finite union, not a permanent right to the spirit.
+function covenantUnion(s,a,t){
+ const u=t.covenantUse,b=s.covenantPacts?.[u?.pact],c=b?.state;
+ return b?.initiator===a&&b.law===u.law&&c?.status==='fulfilled'&&c.channeled&&c.embodied&&c.embodimentUsed&&live(s,b.spirit)&&artifactSpiritActive(s,b.spirit)&&s.actors[b.spirit].location===t.location&&s.actors[a].knowledge.includes(b.fact)&&s.actors[b.spirit].knowledge.includes(b.fact)&&!(covenantField(s,t.location)?.mode==='silent'&&covenantSilenceResistance(s,a)===1)?c:null;
+}
 // Keep each prepaid reinforcement attached to its actual native presence.
 function reinforcementSource(s,a,t,seconds=0){
+ if(t.covenantUse){const c=covenantUnion(s,a,t),p=c?.permission;if(!p||p.mode!=='embodiment'||p.source!==t.location||s.targets[p.target]!==t)return null;const until=Math.min(p.until,c.until);return until>s.time&&until-s.time>=seconds?{until}:null;}
  if(t.arcaneUse){const m=s.arcane?.[a];return m?.stability&&m.spells[t.arcaneUse.spell]?.proven?activeSustainedCircuits(s,a,m,seconds).find(v=>v.spell===t.arcaneUse.spell):null;}
  if(t.soulAccess){const m=s.souls?.[a],v=m?.manifestations?.incarnation;return m?.law===t.soulAccess.law&&m.consciousness&&m.integrity&&m.coherence&&v?.location===s.actors[a].location&&v.until>s.time&&v.until-s.time>=seconds?v:null;}
  if(t.dimensionalUse){const u=t.dimensionalUse,m=s.dimensional?.[a],v=m?.boundary,def=s.dimensionalAnchors?.[u.anchor];return m?.law===u.law&&m.integrity&&v?.anchor===u.anchor&&m.anchors.includes(u.anchor)&&def?.law===u.law&&def.location===s.actors[a].location&&s.actors[a].knowledge.includes(def.fact)&&v.until>s.time&&v.until-s.time>=seconds?v:null;}
@@ -87,6 +96,7 @@ function activeReinforcement(s,a,seconds=0){
   return {...b,vitalCost:0,prepaid:true,until:x.until};
  }
  if(b.system==='runic')return runicBraceSource(s,a,t)?{...b,chargeCost:0,integrityCost:0,prepaid:true,until:x.until}:null;
+ if(b.system==='covenant'){const c=covenantUnion(s,a,t);return c&&b.pact===t.covenantUse.pact&&c.until>=x.until?{...b,cruCost:0,strainCost:0,prepaid:true,until:x.until}:null;}
  const source=reinforcementSource(s,a,t,seconds);
  if(!source||source.until!==b.sourceUntil||b.system==='dimensional'&&source.anchor!==b.anchor||b.system==='transmutation'&&(source.kind!==b.form||(source.signature??null)!==(b.signature??null)))return null;
  const costs=b.system==='arcane'?{manaCost:0}:b.system==='soul'?{suCost:0,coherenceCost:0}:b.system==='dimensional'?{sruCost:0,strainCost:0}:b.system==='mysticism'?{chargeCost:0,manifestationUses:0}:{gcuCost:0,metabolicCost:0,strainCost:0,formUses:0};
@@ -105,6 +115,7 @@ function validateReinforcement(s,a){
   if(t.soulAccess)valid=only(b,[...shared,'form','suCost','coherenceCost'])&&b.system==='soul'&&b.form==='incarnation'&&b.channel==='spiritual'&&int(b.suCost,1)&&int(b.coherenceCost)&&r.soulUse?.suDelta===-b.suCost&&(r.soulUse?.coherenceDelta??0)===-b.coherenceCost;
   if(t.dimensionalUse)valid=only(b,[...shared,'anchor','application','sruCost','strainCost','compression'])&&b.system==='dimensional'&&b.anchor===t.dimensionalUse.anchor&&b.application===t.dimensionalUse.application&&b.channel==='magical'&&int(b.sruCost,1)&&int(b.strainCost)&&int(b.compression,1)&&r.dimensional?.sruDelta===-b.sruCost&&r.dimensional?.strainDelta===b.strainCost;
   if(t.runicUse)valid=only(b,[...shared,'site','chargeCost','integrityCost'])&&b.system==='runic'&&b.channel==='kinetic'&&b.site===t.runicUse.site&&b.sourceUntil===x.until&&int(b.chargeCost,1)&&int(b.integrityCost,1)&&r.runeUse?.site===b.site&&r.runeUse.chargeDelta===-b.chargeCost&&r.runeUse.integrityDelta===-b.integrityCost;
+  if(t.covenantUse)valid=only(b,[...shared,'pact','cruCost','strainCost'])&&b.system==='covenant'&&b.pact===t.covenantUse.pact&&b.channel==='spiritual'&&int(b.cruCost,1)&&int(b.strainCost)&&r.covenant?.manifestation==='embodiment'&&r.covenant.cruDelta===-b.cruCost&&r.covenant.reinforcementGrant?.pact===b.pact&&r.covenant.reinforcementGrant.until===b.sourceUntil&&r.covenant.reinforcementGrant.strain===b.strainCost;
   if(t.mysticismUse)valid=only(b,[...shared,'site','form','chargeCost','manifestationUses'])&&b.system==='mysticism'&&b.site===t.mysticismUse.site&&b.form==='manifestation'&&b.channel==='spiritual'&&int(b.chargeCost,1)&&b.manifestationUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.mysticism?.kind==='use-manifestation'&&r.mysticism.chargeSpent===b.chargeCost&&r.mysticism.manifestationUses===b.manifestationUses;
   if(t.transmutationUse)valid=only(b,[...shared,'form','signature','gcuCost','metabolicCost','strainCost','formUses'])&&b.system==='transmutation'&&['endurance','resilience','regulation'].includes(b.form)&&b.channel===(b.form==='regulation'?'magical':'kinetic')&&int(b.gcuCost,1)&&int(b.metabolicCost,1)&&int(b.strainCost)&&b.formUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.transmutation?.gcuDelta===-b.gcuCost&&r.transmutation?.metabolicDelta===-b.metabolicCost&&r.transmutation?.strainDelta===b.strainCost&&r.transmutation?.formUses===b.formUses;
  }
@@ -224,7 +235,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  const source=reinforcementSource(s,a,t,seconds+duration);
  if(!source||source.until-s.time<seconds+duration)return {reason:'combat-reinforcement-expiring'};
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
- const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
+ const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism','covenant'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
  const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),resistance=Math.max(1,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))*intensity*output*defense/2));
  if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel)&&!(system==='transmutation'&&base.form==='regulation'))return bad;
  const effect={system,allocation:{...allocation},sourceUntil:source.until,channel,addedResistance:resistance};
@@ -240,6 +251,11 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
   if(!int(sru,1)||!int(strain))return {reason:'overflow'};
   if(m.sru<sru)return {reason:'spatial-resonance'};if(m.strain+strain>l.strain)return {reason:'dimensional-strain'};
   Object.assign(p,{sru,strain});Object.assign(effect,{anchor:source.anchor,application:p.kind,sruCost:sru,strainCost:strain,compression:1+Math.floor((base.compression-1)*output*offense/2)});
+ }else if(system==='covenant'){
+  const p=plans.covenant,m=s.covenant[a],l=s.covenantLaws[m.law],cru=p.cru*factor,strain=p.strain*factor;
+  if(!int(cru,1)||!int(strain))return {reason:'overflow'};
+  if(m.cru<cru)return {reason:'covenant-reserve'};if(strain>l.maxStrain-m.strain)return {reason:'covenant-strain'};
+  Object.assign(p,{cru,strain,reinforcementGrant:{pact:p.pactId,until:source.until,strain}});Object.assign(effect,{pact:p.pactId,cruCost:cru,strainCost:strain});
  }else if(system==='mysticism'){
   const p=plans.mysticism,m=s.mysticism[a],charge=p.charge*factor;
   if(!int(charge,1))return {reason:'overflow'};

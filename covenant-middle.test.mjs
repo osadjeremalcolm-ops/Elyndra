@@ -76,7 +76,7 @@ test('expired renewal permission cannot extend a pact',()=>{
 });
 
 
-import {validateCombat,prepareCombat,incomingCombat} from './combat.mjs';
+import {validateCombat,prepareCombat,incomingCombat,applySustainedReinforcement,combatView} from './combat.mjs';
 import {applyPhysical} from './physical-health.mjs';
 test('earned Covenant embodiment enhances one consented physical contact and consumes its permission',()=>{
  const s=readyIX(ext());act(s,embody,b);refill(s,b);act(s,auth('embodiment'),b);act(s,embodiment);refill(s);refill(s,b);
@@ -412,3 +412,16 @@ test('attained projected and embodied workshop applications use the exact separa
   const before=m(s).cru,spirit=s.actors.spirit.location,r=applyCovenant(s,q,p,true);assert.equal(r.manifestation,mode);assert.equal(m(s).cru,before-(mode==='projection'?14:18));assert.equal(s.actors.spirit.location,spirit);assert.equal(s.covenantPacts.pact2.state.permission,undefined);assert.equal(v(s).grade.number,minimum);assert.equal(prepare().reason,'covenant-capability');validateCovenant(s);
  }
 });
+
+ test('sustained embodiment spends the exact grant once and can be revoked by its spirit',()=>{
+ const s=readyIX(ext());act(s,embody,b);refill(s,b);act(s,auth('embodiment'),b);act(s,embodiment);refill(s);refill(s,b);
+ s.embodiedAscension=true;s.revision=1;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=80;
+ const target={...structuredClone(embodiment),combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,allocation:{focus:'balanced',output:1,seconds:12}}};s.targets.sustain=target;
+ const req={actorId:a,targetId:'sustain',intent:'attempt',requestId:'sustained-union'};
+ validateCombat(s);assert.equal(getPlan(s,target,a,'sustain').reason,'covenant-capability');act(s,auth('sustain'),b);
+ const native=getPlan(s,target,a,'sustain'),prior=m(s).cru,peer=m(s,b).cru,base=native.cru;
+ const p=prepareCombat(s,req,target,4,{covenant:native});assert.equal(p.reason,undefined);assert.equal(p.reinforcement.system,'covenant');assert.equal(native.cru,base*3);
+ s.time+=4;const receipt=applyCovenant(s,req,native,true);assert.equal(receipt.cruDelta,-base*3);assert.equal(m(s).cru,prior-base*3);assert.equal(m(s,b).cru,peer);assert.equal(s.covenantPacts.pact2.state.permission,undefined);
+ applySustainedReinforcement(s,req,p,true);assert.equal(s.actors.a.combatReinforcement.until,s.time+12);assert.equal(combatView(s,a).combatReinforcement?.prepaid,true);assert.equal(getPlan(s,target,a,'sustain').reason,'covenant-capability');
+ act(s,amend('revoke-technique'),b);assert.equal(s.actors.a.combatReinforcement,undefined);
+ });
