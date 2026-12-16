@@ -127,6 +127,19 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.deepEqual(o.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:plan.targetId,practical:true});
   assert.ok(combatView(o.state,a).combatReinforcement?.prepaid);assert.ok(manifestationResistance(o.state,a,'spiritual')?.reinforcement);
   assert.deepEqual(resolve(o.state,q,'player').result,o.result);assert.deepEqual(o.state.souls[a].proofs,n.souls[a].proofs);
+  // The same paid incarnation can direct a local spiritual attack without
+  // replacing its SU expenditure or granting access to a different form.
+  const cast={soulCast:{form:'incarnation',opponent:'smith',tempo:'quick',investment:1,method:method.methodId}};
+  const deliver=(state,choice)=>{const p=inspectCombatComposition(state,a,'player',choice);assert.ok(p.ready,JSON.stringify(p));const q=request(state,a,p.intent,p.targetId,p.inputs),out=check(resolve(state,q,'player'));assert.deepEqual(resolve(out.state,q,'player').result,out.result);return out;};
+  const plain=structuredClone(o.state);delete plain.actors[a].combatReinforcement;
+  const ordinary=deliver(plain,cast),focused=deliver(o.state,cast);
+  assert.ok(focused.result.combat.reinforcedControl>0);
+  assert.equal(ordinary.result.combat.reinforcedControl,undefined);
+  assert.equal(focused.result.combat.offense.potentialDamage,ordinary.result.combat.offense.potentialDamage);
+  assert.equal(focused.result.soulUse.suDelta,ordinary.result.soulUse.suDelta);
+  assert.equal(focused.state.souls[a].su-o.state.souls[a].su,focused.result.soulUse.suDelta);
+  assert.deepEqual(focused.state.souls[a].proofs,o.state.souls[a].proofs);
+
  }
  const opening=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'adept',tempo:'quick',investment:1}});assert.ok(opening.ready,JSON.stringify(opening));
  s=check(resolveEncounter(s,request(s,'smith',opening.intent,opening.targetId,opening.inputs),'gm')).state;
