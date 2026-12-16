@@ -356,3 +356,52 @@ test('congenital comprehension is a discoverable paid personal action before exp
  }
  ctx.diagnostic(JSON.stringify(measurements));
 });
+
+import {createHash} from 'node:crypto';
+import {ordinaryHuman} from './living-actor.mjs';
+import {contextualRoutineTarget} from './engine.mjs';
+import {arcaneCirclePrinciple} from './arcane.mjs';
+import {runicOrderStudy} from './runic-refinement.mjs';
+test('advanced Arcane and Runic practitioners can fund their actual next native grammar away from an academy',ctx=>{
+ let s=make('arcane','asteria');
+ const al=s.arcaneLaws['foundation-arcane'],rl=s.runicLaws['foundation-runic'],arcSubject=arcaneCirclePrinciple(al,16),runicSubject=runicOrderStudy(rl,11);
+ const targets=Object.values(s.targets),location=targets.find(t=>t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!targets.some(x=>x.location===t.location&&(x.arcane?.subject===arcSubject||x.runic?.subject===runicSubject)))?.location;
+ assert.ok(location&&arcSubject&&runicSubject);
+ const arc='remote-senior-mage',rune='remote-senior-runist',repertoire=['academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance',...Array.from({length:10},(_,i)=>'academy-circuit-'+(i+6))];
+ const inputs={actors:{},entities:{},facts:{},lifecycles:{},arcaneEnroll:{},runicEnroll:{},historicalAttainment:{}};
+ for(const [key,id] of [['arcane',arc],['runic',rune]]){
+  const fact='fact-'+id,person='person-'+id;
+  inputs.actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[fact,...(key==='arcane'?repertoire.map(k=>s.arcaneSpells[k].manual).filter(Boolean):[])],living:ordinaryHuman(id),agency:{personality:{ambition:100,diligence:90,caution:30,compassion:30,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  inputs.entities[person]={kind:'person',name:id,summary:'An independently attained travelling practitioner.',links:[{kind:'actor',id}]};
+  inputs.facts[fact]={entityId:person,text:'Previously established native study and qualitative proof.',kind:'fact',discovery:'narrative'};
+  inputs.lifecycles[id]={ageSeconds:80*31536000};
+  const law='foundation-'+key;
+  inputs[key+'Enroll'][id]=key==='arcane'?{law,talent:{group:key,disciplines:[key],profile:'A'},focus:'comprehension'}:{law,talent:'A',focus:'glyph-comprehension'};
+  inputs.historicalAttainment[id]={fact,native:{[key]:key==='arcane'?{circle:15,learnedSpells:repertoire,milestones:Object.fromEntries([6,8,9,10,11,13,14,15].map(i=>[i,'academy-circuit-'+i]))}:{order:10,learnedPatterns:[]}}};
+ }
+ const r=resolve(s,{requestId:'register-advanced-remote-students',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);
+ const rows=[];
+ for(const [key,id,subject,kind,prepare,law,rank] of [['arcane',arc,arcSubject,'study-principle',prepareArcane,al,'circle'],['runic',rune,runicSubject,'study-glyph',prepareRunic,rl,'order']]){
+  const actor=s.actors[id],m=s[key][id],before=m.study[subject]??0;
+  assert.equal(before,0);
+  const t={location,progress:0,[key]:{law:m.law,kind,subject,effort:4,seconds:120,dc:8}};
+  const targetId='native-training-'+createHash('sha256').update(JSON.stringify([key,t])).digest('hex').slice(0,32);
+  const q={requestId:'remote-advanced-study-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'cultivate-'+key,targetId};
+  assert.deepEqual(contextualRoutineTarget(s,q),t);
+  const plan=prepare(s,{actorId:id},t);assert.equal(plan.reason,undefined);assert.ok(plan.gain>0);
+  assert.equal(resolve(s,q,'player').result.reason,'unauthorized');
+  const out=resolve(s,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  assert.equal(out.state[key][id].study[subject]-before,plan.gain);
+  assert.equal(out.state[key][id][rank],m[rank]);
+  assert.equal(actor.mana-out.state.actors[id].mana,plan.action.cost);
+  assert.equal(out.state.time-s.time,120);assert.ok(out.state.actors[id].agency);
+  assert.deepEqual(out.state[key][id][key==='arcane'?'spells':'patterns'],m[key==='arcane'?'spells':'patterns']);
+  assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);validate(out.state);
+  const required=(key==='arcane'?law.principles:law.glyphs)[subject].study;
+  rows.push({system:key,attainment:m[rank],subject,gain:plan.gain,required,seconds:120,mana:plan.action.cost,successfulStudyHours:Math.ceil(required/plan.gain)/30});
+  s=out.state;
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});

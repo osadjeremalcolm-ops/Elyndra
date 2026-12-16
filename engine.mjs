@@ -465,12 +465,15 @@ const personalNativeStudy=[
  ['transmutation','vital',57600,prepareTransmutation,'genesis-charge'],
  ['covenant','communication',28800,prepareCovenant,'covenant-resonance']
 ];
-// A known formula/diagram supplies a concrete reason to study its
-// missing grammar. Knowledge alone does not grant comprehension or proof.
-function manualStudySubjects(s,a,key){
+// A known formula/diagram or the attained architecture's next native
+// grammar supplies a reason for paid internal study. Neither grants
+// comprehension, advancement, a manual, a pattern or an external proof.
+function nativeGrammarSubjects(s,a,key){
  const m=s[trainingOwners[key]]?.[a],l=s[key+'Laws']?.[m?.law],arcane=key==='arcane';
  if(!l?.masteryGrowth||(arcane?m.circle<0:m.order<0))return [];
  const grammar=arcane?l.principles:l.glyphs,rank=arcane?m.circle:m.order,known=new Set(s.actors[a].knowledge),out=new Set();
+ const next=arcane?arcaneCirclePrinciple(l,rank+1):runicOrderStudy(l,rank+1);
+ if(next&&grammar[next]?.minimum<=rank&&(m.study[next]??0)<grammar[next].study)out.add(next);
  for(const [id,p] of Object.entries(s[manualPractice[key].definitions]??{})){
   if(p.law!==m.law||!p.manual||!known.has(p.manual)||p.personal&&p.personal!==a||p.adapted)continue;
   if(arcane?m.spells[id]?.proven:Object.hasOwn(m.patterns,id))continue;
@@ -1003,10 +1006,11 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    local.add(signature(t[key]));
   }
  }
- // Personal comprehension of genuinely known manuals is portable.
- // Respect any local authored lesson, including its restrictions.
+ // Personally comprehending a known manual or the next attained native
+ // grammar is portable. Respect any local authored lesson, including
+ // its restrictions; qualitative world and inscription proofs are separate.
  if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
-  const m=s[trainingOwners[key]]?.[actorId],kind=key==='arcane'?'study-principle':'study-glyph',subjects=manualStudySubjects(s,actorId,key);
+  const m=s[trainingOwners[key]]?.[actorId],kind=key==='arcane'?'study-principle':'study-glyph',subjects=nativeGrammarSubjects(s,actorId,key);
   for(const subject of subjects){
    if(Object.values(s.targets).some(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&t[key].subject===subject))continue;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,subject,effort:4,seconds:120,dc:8}});
@@ -5512,9 +5516,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // blocked; never create an inscription bench, material or proof.
  if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
   const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];if(!l?.masteryGrowth)continue;
-  const kind=key==='arcane'?'study-principle':'study-glyph',subjects=new Set(manualStudySubjects(s,actorId,key));
-  const principle=key==='arcane'?arcaneCirclePrinciple(l,m.circle+1):null;
-  if(principle&&(m.study[principle]??0)<l.principles[principle].study)subjects.add(principle);
+  const kind=key==='arcane'?'study-principle':'study-glyph',subjects=new Set(nativeGrammarSubjects(s,actorId,key));
   const candidates=[...localTargets,...Object.entries(portable).filter(([,x])=>['arcane','runic'].includes(x.key)).map(([id,x])=>[id,x.target])];
   const plan=(id,t,intent='cultivate-'+key)=>planAction(s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}},{actorId,targetId:id,intent},principal);
   let blocked=false,ready=false,unstable=false;
@@ -5587,9 +5589,9 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     if(!native.reason)needed=native.action.cost;
    }
   }
-  // The next native Order's real glyph comprehension can be studied at a
-  // known local workshop, independently of the later construction proof.
-  // Use the same paid study and funding routes as other Runic learning.
+  // The next native Order's real glyph comprehension can be studied
+  // locally or through the ordinary personal contextual action, independently
+  // of the later construction proof. Native study and funding remain paid.
   const glyph=runicOrderStudy(s.runicLaws[m.law],next);
   if(!ready&&glyph&&(m.study[glyph]??0)<s.runicLaws[m.law].glyphs[glyph].study){
    const lessons=[...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='runic').map(([id,x])=>[id,x.target])];
