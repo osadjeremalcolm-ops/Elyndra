@@ -2160,7 +2160,10 @@ function validComposition(x){
   const v=x.martialCounter;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['technique','against','investment','redirect'].includes(k))&&(!Object.hasOwn(v,'redirect')||v.redirect===true&&v.against==='kinetic'&&(v.investment??1)===1)&&validId(v.technique)&&['kinetic','magical'].includes(v.against)&&(!Object.hasOwn(v,'investment')||Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(v.against==='kinetic'||v.investment===1));
  }
  // Ordinary bodily defence does not need a learned supernatural template.
- if(record(x)&&Object.hasOwn(x,'reinforce'))return Object.keys(x).length===1&&validId(x.reinforce);
+ if(record(x)&&Object.hasOwn(x,'reinforce')){
+  const v=x.reinforce;
+  return Object.keys(x).length===1&&(validId(v)||record(v)&&Object.keys(v).length===4&&validId(v.technique)&&['balanced','offense','defense'].includes(v.focus)&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0);
+ }
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
  if(record(x)&&Object.hasOwn(x,'spatialExchange'))return Object.keys(x).length===1&&(validId(x.spatialExchange)||record(x.spatialExchange)&&Object.keys(x.spatialExchange).length===2&&validId(x.spatialExchange.mark)&&validId(x.spatialExchange.application));
  if(record(x)&&Object.hasOwn(x,'movement'))return Object.keys(x).length===1&&record(x.movement)&&Object.keys(x.movement).every(k=>['template','to','technique','spell','nativeApplication'].includes(k))&&['technique','spell','nativeApplication'].filter(k=>Object.hasOwn(x.movement,k)).length<=1&&['technique','spell','nativeApplication'].every(k=>!Object.hasOwn(x.movement,k)||validId(x.movement[k]))&&validId(x.movement.template)&&record(x.movement.to)&&Object.keys(x.movement.to).length===2&&['x','y'].every(k=>Number.isSafeInteger(x.movement.to[k])&&Math.abs(x.movement.to[k])<=1000000);
@@ -2371,8 +2374,9 @@ function composeCombat(s,a,x,awareness){
   return composedTarget(s,a,'personal-martial-counter',target);
  }
  if(x.reinforce){
-  const use=knownMartialReinforcement(s,a,x.reinforce);if(!use)return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:'Sustain '+s.martialTechniques[x.reinforce].name,dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:use,combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true}};
+  const v=x.reinforce,technique=typeof v==='string'?v:v.technique;
+  const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
+  const target={location:actor.location,progress:0,context:{actorId:a,description:'Sustain '+s.martialTechniques[technique].name,dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:use,combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,...(typeof v==='string'?{}:{allocation:{focus:v.focus,output:v.output,seconds:v.seconds}})}};
   return composedTarget(s,a,'personal-sustained-reinforcement',target);
  }
  if(x.stance){

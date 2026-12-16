@@ -59,6 +59,8 @@ function reinforcementDefinition(t){
  return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?martial:c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
 }
 const SUSTAIN_WINDOW=12,SUSTAIN_COST=3;
+const validAllocation=v=>only(v,['focus','output','seconds'])&&Object.keys(v).length===3&&['balanced','offense','defense'].includes(v.focus)&&int(v.output,1,4)&&int(v.seconds,12,120)&&v.seconds%12===0;
+const reinforcementWindow=t=>t?.combat?.allocation?.seconds??SUSTAIN_WINDOW;
 function activeReinforcement(s,a,seconds=0){
  const actor=s.actors[a],x=actor?.combatReinforcement,t=x&&s.targets[x.targetId],m=s.martial?.[a];
  if(!x||s.embodiedAscension!==true||!live(s,a)||t?.location!==actor.location||x.until<=s.time||x.until-s.time<seconds||m?.law!==t.martialUse?.law||!m.depth?.techniques[t.martialUse.technique]?.proven||architectureCondition(s,a,'martial')<x.condition||combatNativeFunctionBlocked(s,a,t)||actor.living.health.injuries.some(i=>i.blocks?.includes('reinforcement')))return null;
@@ -67,7 +69,7 @@ function activeReinforcement(s,a,seconds=0){
 function validateReinforcement(s,a){
  const actor=s.actors[a],x=actor.combatReinforcement;if(!own(actor,'combatReinforcement'))return;
  const t=s.targets[x?.targetId],r=s.history?.[x?.receipt]?.result,k=r?.combat,b=x?.effect;
- if(s.embodiedAscension!==true||!only(x,['targetId','receipt','revision','until','condition','effect'])||!actor.living||t?.combat?.kind!=='reinforce'||!reinforcementDefinition(t)||t.context.actorId!==a||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>SUSTAIN_WINDOW||!int(x.condition,40,100)||!only(b,['system','technique','vitalCost','addedForce','addedSpeed','addedAcceleration','addedReflexes'])||b.system!=='martial'||b.technique!==t.martialUse.technique||!int(b.vitalCost,1)||!int(b.addedForce,1)||!['addedSpeed','addedAcceleration','addedReflexes'].every(k=>int(b[k]))||r?.status!=='committed'||r.revision!==x.revision||r.success!==true||r.techniqueUse?.vitalDelta!==-b.vitalCost||k?.kind!=='reinforce'||k.established!==true||k.actorId!==a||k.targetId!==x.targetId||k.until!==x.until||k.condition!==x.condition||JSON.stringify(k.reinforcement)!==JSON.stringify(b))throw Error('invalid sustained reinforcement evidence');
+ if(s.embodiedAscension!==true||!only(x,['targetId','receipt','revision','until','condition','effect'])||!actor.living||t?.combat?.kind!=='reinforce'||!reinforcementDefinition(t)||t.context.actorId!==a||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>reinforcementWindow(t)||!int(x.condition,40,100)||!only(b,['system','technique','vitalCost','addedForce','addedSpeed','addedAcceleration','addedReflexes',...(t.combat.allocation?['allocation','addedResistance']:[])])||t.combat.allocation&&(!validAllocation(b.allocation)||JSON.stringify(b.allocation)!==JSON.stringify(t.combat.allocation)||!int(b.addedResistance,1))||b.system!=='martial'||b.technique!==t.martialUse.technique||!int(b.vitalCost,1)||!int(b.addedForce,1)||!['addedSpeed','addedAcceleration','addedReflexes'].every(k=>int(b[k]))||r?.status!=='committed'||r.revision!==x.revision||r.success!==true||r.techniqueUse?.vitalDelta!==-b.vitalCost||k?.kind!=='reinforce'||k.established!==true||k.actorId!==a||k.targetId!==x.targetId||k.until!==x.until||k.condition!==x.condition||JSON.stringify(k.reinforcement)!==JSON.stringify(b))throw Error('invalid sustained reinforcement evidence');
 }
 export function applySustainedReinforcement(s,q,p,success){
  if(!success)return {kind:'reinforce',established:false};
@@ -136,6 +138,19 @@ function prepareReinforcement(s,a,t,plans){
  // augmentation is bounded by the Martial anatomy and nominal intensity.
  const effort=Math.min(nominal,2**depth),extraForce=Math.floor(effort*condition/100),extraMotion=Math.floor(Math.min(depth,effort)*condition/100);
  if(!extraForce)return {reason:'combat-reinforcement-capability'};
+ const allocation=t.combat.allocation;
+ if(allocation){
+  // Explicit output allocation uses the same learned application and
+  // paid native reserve. Higher concentration requires attained control.
+  if(!validAllocation(allocation)||allocation.output>Math.min(4,1+Math.floor(depth/3))||condition<40)return {reason:'combat-reinforcement-capability'};
+  const {focus,output}=allocation,forceShare=focus==='offense'?3:focus==='defense'?1:2,wardShare=4-forceShare;
+  const force=Math.max(1,Math.floor(extraForce*output*forceShare/2));
+  const motion=Math.floor(extraMotion*output*forceShare/2);
+  // Local kinetic protection follows the supplying Martial body, not
+  // the hybrid's largest HP pool or a foreign discipline's strength.
+  const resistance=Math.max(1,Math.floor(Math.sqrt(embodiedScale(s,a,'martial',depth))*extraForce*output*wardShare/2));
+  return {system:'martial',technique:p.technique,vitalCost:p.cost,addedForce:force,addedSpeed:motion,addedAcceleration:motion,addedReflexes:motion,addedResistance:resistance,allocation:{...allocation}};
+ }
  return {system:'martial',technique:p.technique,vitalCost:p.cost,addedForce:extraForce,addedSpeed:extraMotion,addedAcceleration:extraMotion,addedReflexes:extraMotion};
 }
 // Active locomotion is a temporary native expression, never permanent anatomy
@@ -152,6 +167,11 @@ export function manifestationResistance(s,a,channel,seconds=0){
  if(channel==='kinetic'){
   const p=bladeManifestationPresence(s,a,seconds,'resistance'),g=genesisManifestationPresence(s,a,seconds);
   add('martial',p,p?.structuralPercent??p?.motionPercent??0);add('transmutation',g,g?.motionPercent??0);
+  const reinforcement=activeReinforcement(s,a,seconds);
+  if(reinforcement?.addedResistance){
+   const base=nativeStructuralResistance(s,a,'martial',channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
+   choices.push({system:'martial',channel,resistance,reinforcement:{technique:reinforcement.technique,allocation:reinforcement.allocation,until:reinforcement.until}});
+  }
  }else if(channel==='magical'){
   const p=arcaneManifestationPresence(s,a,s.arcane?.[a],seconds,null,true),sp=spatialManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
   add('arcane',p,p?.structuralPercent??(p?.magicalEvasion?Math.min(75,p.magicalEvasion*5):p?.form==='domain'?25:0));
@@ -402,7 +422,7 @@ export function validateCombat(s){
    if(!trackingDefinition(s,t)||native.filter(k=>own(t,k)).length!==1)throw Error('invalid native tracking action');continue;
   }
   if(c.kind==='reinforce'){
-   if(!only(c,['kind','reinforcement','requires','repeatable'])||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||t.context.seconds!==2||t.context.cost!==1||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
+   if(!only(c,['kind','reinforcement','requires','repeatable','allocation'])||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||t.context.seconds!==2||t.context.cost!==1||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
    continue;
   }
   if(c.kind==='reposition'){
@@ -511,12 +531,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  }
  let reinforcement=prepareReinforcement(s,a,t,plans);if(reinforcement?.reason)return reinforcement;
  if(c.kind==='reinforce'){
-  if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-SUSTAIN_WINDOW)return bad;
-  const cost=reinforcement.vitalCost*SUSTAIN_COST;
+  const window=reinforcementWindow(t);
+  if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-window)return bad;
+  const cost=reinforcement.vitalCost*SUSTAIN_COST*(reinforcement.allocation?.output??1)*(window/SUSTAIN_WINDOW);
   if(!int(cost,1))return {reason:'overflow'};
   if(s.martial[a].vital<cost)return {reason:'vital-force'};
   plans.technique.cost=cost;
-  return {kind:'reinforce',until:s.time+seconds+SUSTAIN_WINDOW,condition:architectureCondition(s,a,'martial'),reinforcement:{...reinforcement,vitalCost:cost}};
+  return {kind:'reinforce',until:s.time+seconds+window,condition:architectureCondition(s,a,'martial'),reinforcement:{...reinforcement,vitalCost:cost}};
  }
  if(c.kind==='reposition'){
   if(own(t.dimensionalUse,'returnMark')){const x=plans.dimensional?.spatialExchange,old=position(s,a);if(!x||!old||!samePoint(old,x.from)||!samePoint(c.from,x.from)||!samePoint(c.to,x.to)||q.inputs?.mount||activeSurrender(s,a))return {reason:'combat-position-unavailable'};return {kind:'reposition',from:{...x.from},to:{...x.to},distance:distance(x.from,x.to),seconds,staminaCost:1,spatialExchange:x.id};}

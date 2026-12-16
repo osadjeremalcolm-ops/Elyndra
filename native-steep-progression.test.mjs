@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
-import {validate,resolve,resolveWithinTime,view,currentFixture} from './engine.mjs';
+import {validate,resolve,resolveWithinTime,view,currentFixture,inspectCombatComposition} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView,dimensionalFoundationStructures} from './dimensional.mjs';
 import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput,transmutationView,genesisFoundationStructures} from './transmutation.mjs';
@@ -14,7 +14,7 @@ import {prepareMartial,applyMartial,martialBreakthroughDifficulty} from './marti
 import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {prepareTechniqueUse,applyTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
-import {prepareCombat,reactionPressure} from './combat.mjs';
+import {prepareCombat,reactionPressure,combatView,manifestationResistance} from './combat.mjs';
 import {embodiedCapability,embodiedVitality,intrinsicDurability} from './native-durability.mjs';
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
 import {dimensionalAscension} from './dimensional-refinement.mjs';
@@ -1559,6 +1559,35 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  }
  const goal=targetId=>({id:targetId,targetId,intent:targetId==='genesis-adapt-contact'?'cultivate-transmutation':'attempt',motive:'survival',priority:100,repeat:false,done:false});
  s.actors[mart].agency.goals=[goal('martial-genesis-strike')];validate(s);
+ // Compare paid, GM-directed reinforcement allocations on disposable
+ // copies of the same scene. No forced NPC turn, new rank or passive buff.
+ {
+  const x=structuredClone(s),m=x.martial[mart];
+  const method=Object.entries(x.martialTechniques).find(([id,v])=>v.law===m.law&&v.applications.includes('reinforcement')&&!v.personalBlade&&(!v.sea||m.depth.sea)&&v.pathways.every(k=>m.open.includes(k)));
+  assert.ok(method,'known conventional reinforcement technique');
+  const [technique,def]=method;
+  if(def.knowledge&&!x.actors[mart].knowledge.includes(def.knowledge))x.actors[mart].knowledge.push(def.knowledge);
+  m.depth.techniques[technique]={practice:def.benchmark,proven:true};
+  x.actors[mart].agency.goals=[];validate(x);
+  const paid=(focus,output,seconds)=>{
+   const composition={reinforce:{technique,focus,output,seconds}};
+   const plan=inspectCombatComposition(x,mart,'gm',composition);assert.equal(plan.ready,true,JSON.stringify(plan));
+   const q={requestId:'gm-reinforce-'+focus+'-'+output+'-'+seconds,campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,actorId:mart,targetId:plan.targetId,intent:'attempt',inputs:{composition}};
+   const out=resolve(x,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+   validate(out.state);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+   const effect=combatView(out.state,mart).combatReinforcement;
+   assert.equal(effect.until-out.state.time,seconds);assert.deepEqual(effect.allocation,{focus,output,seconds});
+   assert.equal(x.martial[mart].vital-out.state.martial[mart].vital,out.result.combat.reinforcement.vitalCost);
+   assert.deepEqual(out.state.martial[mart].proofs,x.martial[mart].proofs);assert.deepEqual(out.state.divinities,x.divinities);
+   assert.ok(manifestationResistance(out.state,mart,'kinetic')?.reinforcement);
+   assert.equal(manifestationResistance(out.state,mart,'kinetic',seconds+1)?.reinforcement,undefined);
+   return {effect,cost:out.result.combat.reinforcement.vitalCost};
+  };
+  const offense=paid('offense',1,12),defense=paid('defense',1,12),balanced=paid('balanced',1,24);
+  assert.equal(offense.cost,defense.cost);assert.ok(offense.effect.addedForce>defense.effect.addedForce);
+  assert.ok(defense.effect.addedResistance>offense.effect.addedResistance);assert.equal(balanced.cost,2*offense.cost);
+  ctx.diagnostic(JSON.stringify({encounter:'GM-directed paid reinforcement allocation',offense,defense,balanced}));
+ }
  const bodies=[gen,mart].map(id=>({id,force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id)}));
  assert.ok(bodies[0].force/bodies[1].force>0.5&&bodies[0].force/bodies[1].force<2);
  const turn=(state,id,requestId)=>{
