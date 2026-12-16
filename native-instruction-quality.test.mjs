@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {prepareArcane,applyArcane} from './arcane.mjs';
+import {prepareArcane,applyArcane,historicalArcane} from './arcane.mjs';
 import {prepareRunic,applyRunic} from './runic.mjs';
 import {prepareMartial} from './martial.mjs';
 import {prepareSoul,applySoul} from './soul.mjs';
@@ -88,7 +88,6 @@ test('all remaining personal paths can use actual local institutional curricula 
  for(const [key,owner] of fields){
   const id='tuition-'+key,actor=base.actors[id];
   h.members[id]={role:h.entryRole,joinedAt:base.revision,standing:5};
-  actor.controller=id;delete actor.agency;
   const m=base[owner][id];
   if(key==='soul')Object.assign(m,historicalSoul(base,id,{stage:1,su:2}));
   if(key==='dimensional')Object.assign(m,historicalDimensional(base,id,{attainment:1,sru:4}));
@@ -111,18 +110,62 @@ test('all remaining personal paths can use actual local institutional curricula 
   assert.equal(prepare(poor,q,taught).trainingEnvironment,undefined,key);
   const read=x=>(container?x[container]?.[subject]:x[subject])??0,prior=read(m);
   const request={...q,requestId:targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'cultivate-'+key,targetId};
-  validate(s);const out=resolve(s,request,id);
+  validate(s);assert.equal(resolve(s,request,id).result.reason,'unauthorized',key);
+  assert.equal(resolve(poor,request,'gm').result.reason,'unauthorized',key);
+  const out=resolve(s,request,'gm');
   assert.equal(out.result.status,'committed',JSON.stringify({key,result:out.result}));assert.equal(out.result.success,true,key);
   assert.equal(out.state.time-s.time,lesson.action.seconds,key);
   assert.equal(read(out.state[owner][id])-prior,lesson[gainField],key);
   assert.deepEqual(out.state[owner][id].proofs,m.proofs,key);
   assert.equal(out.state.actors[id].mana,s.actors[id].mana-lesson.action.cost,key);
   assert.deepEqual(out.result.trainingEnvironment,lesson.trainingEnvironment,key);
-  assert.deepEqual(resolve(out.state,request,id).result,out.result,key);
+  assert.deepEqual(resolve(out.state,request,'gm').result,out.result,key);
+  assert.equal(out.result.npcAction?.targetId,targetId,key);assert.ok(out.state.actors[id].agency,key);
   validate(out.state);
   assert.equal(nativeStudyEnvironment(s,id,taught,s[key+'Laws'][m.law],120,{kind:'native',factor:4}).factor,4);
   assert.equal(nativeStudyEnvironment(s,id,taught,s[key+'Laws'][m.law],120,{kind:'silent',factor:0.25}).factor,0.25);
   rows.push({discipline:key,ordinary:ordinary[gainField],instruction:lesson[gainField],seconds:lesson.action.seconds});
  }
  ctx.diagnostic(JSON.stringify(rows));
+});
+
+// The fresh-world curriculum regression lives with the focused instruction tests.
+test('fresh academy tuition performs full native study and gives actual instruction advantages without unpaid proof',ctx=>{
+ const base=createStartingWorld({campaignId:'academy-effective-workload',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
+ const academy='asteria-academy',results=[];
+ for(const [key,ordinaryId,honoursId,actorId,prepare,effort,fundedId] of [
+  ['arcane','asteria-arcane-essence','asteria-honours-arcane','asteria-student-3',prepareArcane,6,'asteria-patron-training'],
+  ['runic','asteria-runic-study','asteria-honours-runic','asteria-student-4',prepareRunic,4,'asteria-patron-runic-training']
+ ]){
+  const s=structuredClone(base),actor=s.actors[actorId],m=s[key][actorId],ordinary=s.targets[ordinaryId],honours=s.targets[honoursId];
+  assert.ok(m&&actor.location===academy&&s.organisations[academy].members[actorId]);
+  if(key==='arcane')Object.assign(m,historicalArcane(s,actorId,{circle:0,learnedSpells:[],stability:s.arcaneLaws[m.law].stability}));
+  else assert.equal(m.order,0);
+  actor.attribute=100;actor.mana=50;
+  // Preserve the student's independent agency and resolve the GM's actual choice.
+  const fact=s.organisations[academy].entryFact??'fact-'+academy;
+  if(!actor.knowledge.includes(fact))actor.knowledge.push(fact);
+  s.organisations[academy].members[actorId].standing=5;
+  const plain=structuredClone(ordinary);delete plain.affiliation;
+  assert.equal(ordinary[key].effort,effort);assert.equal(ordinary[key].seconds,120);
+  assert.equal(honours[key].effort,effort);assert.equal(honours[key].seconds,120);
+  assert.equal(s.targets[fundedId][key].effort,2*effort);assert.equal(s.targets[fundedId][key].seconds,240);
+  const q={actorId},a=prepare(s,q,plain),b=prepare(s,q,ordinary),c=prepare(s,q,honours);
+  for(const p of [a,b,c])assert.equal(p.reason,undefined,JSON.stringify({key,p}));
+  assert.equal(b.action.seconds,a.action.seconds);assert.equal(c.action.seconds,b.action.seconds);
+  assert.equal(b.action.cost,a.action.cost);assert.equal(c.action.cost,b.action.cost);
+  assert.equal(b.trainingEnvironment.factor,2);assert.equal(c.trainingEnvironment.factor,3);
+  assert.ok(b.gain>a.gain);assert.ok(c.gain>=b.gain);
+  const subject=ordinary[key].subject,prior=m.study[subject]??0;
+  validate(s);
+  const request={...q,requestId:'tuition-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'cultivate-'+key,targetId:ordinaryId};
+  const out=resolve(s,request,'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify({key,result:out.result}));assert.equal(out.result.success,true);
+  assert.equal(out.state.time-s.time,120);assert.equal(actor.mana-out.state.actors[actorId].mana,b.action.cost);
+  assert.equal(out.state[key][actorId].study[subject]-prior,b.gain);
+  assert.equal(out.state[key][actorId][key==='arcane'?'circle':'order'],m[key==='arcane'?'circle':'order']);
+  assert.deepEqual(resolve(out.state,request,'gm').result,out.result);
+  results.push({discipline:key,subject,seconds:b.action.seconds,selfStudy:a.gain,ordinaryInstruction:b.gain,honoursInstruction:c.gain,mana:b.action.cost,required:s[key+'Laws'][m.law][key==='arcane'?'principles':'glyphs'][subject].study});
+ }
+ ctx.diagnostic(JSON.stringify({comparison:'Native academy preparation at equal paid effort',results}));
 });

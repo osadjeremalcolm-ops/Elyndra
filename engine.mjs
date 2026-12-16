@@ -3359,6 +3359,11 @@ function contextualInstitution(s,q,principal,portable){
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
   if(registeredNpcNativeAction(s,q.actorId,q.intent,t))return 'native-development';
+  // A GM may select a disclosed, properly authorised institutional study
+  // for an independent student, just as the existing NPC planner can.
+  // Only preparation is covered here: no proof, agreement, or rite is granted.
+  const studyKey=q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
+  if(Object.hasOwn(trainingOwners,studyKey)&&['condition','refine-pathway','study-technique','study-perception','study-resonance','study-refinement','study-principle','practice-spell','study-glyph','practice-pattern','study','study-liturgy'].includes(t[studyKey]?.kind)&&s[trainingOwners[studyKey]]?.[q.actorId]?.law===t[studyKey]?.law&&institutionalTraining(s,q.actorId,t,studyKey))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
   if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
   if(q.intent==='attempt'&&q.targetId.startsWith('covenant-combat-')&&t.combat&&t.context?.actorId===q.actorId&&s.covenantPacts?.[t.covenantUse?.pact]?.initiator===q.actorId&&s.targets[q.targetId+'-prepare']?.progress>0)return 'combat';
