@@ -70,6 +70,16 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
    assert.ok(chosen[key]>=entry.native[key]);assert.ok(entries.find(x=>x.native[key]===chosen[key]).hours<=entry.hours);
   }
  }
+ // A specialist's affordable workload can now cross the former early
+ // curriculum ceilings without inventing a current manifestation.
+ const arc=conventionalGuildCurriculum(d.state,'arcane','B','comprehension'),soul=conventionalGuildCurriculum(d.state,'soul','B','spiritual-perception');
+ assert.equal(arc.at(-1).native.circle,15);assert.equal(soul.at(-1).native.stage,12);
+ for(const [entries,field,first] of [[arc,'circle',6],[soul,'stage',9]]){
+  const advanced=entries.filter(x=>x.native[field]>=first);
+  assert.ok(advanced.every(x=>x.hours>entries.find(y=>y.native[field]===x.native[field]-1).hours));
+ }
+ for(const [id,m] of Object.entries(d.state.arcane)){if(id.startsWith('era-master-')&&m.circle>=6)assert.ok(m.middle.field.until<=d.state.time);}
+ for(const [id,m] of Object.entries(d.state.souls)){if(id.startsWith('era-master-')&&m.proofs.length>=9)assert.ok(m.manifestations.projection.until<=d.state.time);}
  const workloads=conventionalMartialPreparationHours(d.state.martialLaws['foundation-martial'],'B','physical-architecture');
  assert.equal(historicalGuildMartialRealm(d.state.martialLaws['foundation-martial'],'B',workloads.at(-1),Infinity,'physical-architecture'),workloads.length-1);
  assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));

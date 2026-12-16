@@ -8,6 +8,7 @@ import {martialRefinementProfiles,martialPreparationLearning,martialInternalPrac
 import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
 import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
+import {soulRefinementRequired} from './soul-refinement.mjs';
 import {patternPracticeRequired,runicPreparationLearning} from './runic-refinement.mjs';
 import {dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
 import {genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
@@ -428,7 +429,12 @@ export function conventionalGuildCurriculum(s,system,profile,focus){
   const action=(kind,subject,minimum=1)=>Math.max(minimum,lessons.get(JSON.stringify([kind,subject??null]))??minimum)/3600;
   hours+=action('ignite');
   entries.push({hours,native:{circle:0,learnedSpells:[]}});
-  for(const [i,id] of guildArcaneSpells.entries()){
+  // The academy's middle and advanced formula repertoire is a genuine
+  // historical training route, not a free rank for an instructor. Realm
+  // binding and personal law beyond Circle XV still need distinct facts.
+  const curriculum=[...guildArcaneSpells,...(l.middle?Array.from({length:l.advanced?10:5},(_,i)=>'academy-circuit-'+(i+6)):[])];
+  const milestones={};
+  for(const [i,id] of curriculum.entries()){
    const p=s.arcaneSpells[id],m={circle:i,open:['core']};
    if(!p)break;
    const rate=action=>{
@@ -441,7 +447,16 @@ export function conventionalGuildCurriculum(s,system,profile,focus){
    // structures, weave the spell, demonstrate it or integrate the Circle.
    for(const family of ['channel','node','junction','affinity','formation'])hours+=action('open-structure',family+'-'+(i+1));
    hours+=action('weave-spell',id)+action('prove-spell',id,p.seconds)+action('advance-circle',i+1);
-   spells.push(id);entries.push({hours,native:{circle:i+1,learnedSpells:[...spells]}});
+   const circle=i+1;
+   if(circle===6)hours+=action('attune-field',null,3);
+   if(circle===8)hours+=action('sustain-spell',id,p.seconds);
+   if(circle>=9)hours+=action('refine-spell',id);
+   if(circle>=11)hours+=action('integrate-circuit',id);
+   if(circle===13||circle===14)hours+=action('raise-release',id,3);
+   if(circle===15)hours+=action('raise-domain',id,3);
+   if([6,8,9,10,11,13,14,15].includes(circle))milestones[circle]=id;
+   if(circle>=8)hours+=p.seconds/3600; // witnessed application as well as formula proof
+   spells.push(id);entries.push({hours,native:{circle,learnedSpells:[...spells],...(circle>=6?{milestones:{...milestones}}:{})}});
   }
  }else if(system==='soul'){
   const l=s.soulLaws[law],lessons=new Map();
@@ -467,6 +482,19 @@ export function conventionalGuildCurriculum(s,system,profile,focus){
     hours+=work(l[subject],rate,180);
    }
    entries.push({hours,native:{stage,su:0,essence:0}});
+  }
+  if(l.manifestation&&l.refinementRequirements){
+   const anchors=soulFoundationStructures(l,8).filter(k=>k.startsWith('anchor-'));
+   const forms=['projection','incarnation','split','domain'],trials=['project-soul','incarnate-soul','split-soul','raise-soul-domain'],manifestationAnchors={};
+   hours+=(lessons.get('veil-1')??120)/3600;
+   for(let stage=9;stage<=12;stage++){
+    const i=stage-9;if(i<3){if(!anchors[i])break;manifestationAnchors[forms[i]]=anchors[i];}
+    const m={proofs:Array(stage-1).fill('attained')},aptitude=guildLearning[historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-refinement'}))]??1;
+    const rate=6*soulPreparationLearning(l,aptitude,0,stage-1,'refinement')*soulStudyThroughput(s,l,m,'refinement');
+    hours+=work(soulRefinementRequired(l,stage)-soulRefinementRequired(l,stage-1),rate,180);
+    hours+=(lessons.get(trials[i])??3)/3600+(lessons.get(soulTransformationKinds[stage-1])??3)/3600;
+    entries.push({hours,native:{stage,manifestationAnchors:{...manifestationAnchors}}});
+   }
   }
  }else if(system==='runic'){
   const l=s.runicLaws[law],patterns=[];

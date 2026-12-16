@@ -3891,7 +3891,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
  const allowed={
   martial:['training','proofs','awake','open','vital','assessed','depth','mc01','high','architecture','appliedMastery'],
   arcane:['circle','open','study','spells','stability','assessed','middle','advanced','apex','architecture','attunedEssence'],
-  soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','authority','assessed','architecture'],
+  soul:['proofs','open','su','essence','perception','resonance','refinement','coherence','integrity','consciousness','authority','assessed','architecture','manifestations'],
   runic:['order','study','patterns','assessed','architecture','foundry','historicalOrder'],
   dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture','pocket','riftHistory','sanctuary','authority','inner'],
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof','hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'],
@@ -3909,8 +3909,22 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    let patch=input;
    if(!Object.hasOwn(owners,system)||!s[owners[system]]?.[id])throw Error('historical native enrollment required');
    if(system==='martial'&&Object.hasOwn(input,'realm'))patch=historicalMC01(s,id,input);
-   if(system==='arcane'&&Object.hasOwn(input,'learnedSpells'))patch=historicalArcane(s,id,input);
-   if(system==='soul'&&Object.hasOwn(input,'stage')){const {law,...state}=historicalSoul(s,id,input);patch=state;}
+   if(system==='arcane'&&Object.hasOwn(input,'learnedSpells')){
+    if(Object.hasOwn(input,'milestones')){
+     // Reuse retrospective native proof authoring for a new biography.
+     // Keep the enrolled state untouched until the whole batch is applied.
+     const draft={...s,arcane:{...s.arcane,[id]:structuredClone(s.arcane[id])}};
+     developHistoricalArcane(draft,id,input);const {law,...state}=draft.arcane[id];patch=state;
+    }else patch=historicalArcane(s,id,input);
+   }
+   if(system==='soul'&&Object.hasOwn(input,'stage')){
+    if(Object.hasOwn(input,'manifestationAnchors')){
+     if(input.stage<9||input.stage>12)throw Error('historical Soul manifestation requires local attained stages');
+     const base=historicalSoul(s,id,{stage:8}),draft={...s,souls:{...s.souls,[id]:base}};
+     developHistoricalSoul(draft,id,input);const {law,...state}=draft.souls[id];patch=state;
+    }else{const {law,...state}=historicalSoul(s,id,input);patch=state;}
+   }
+   if(system==='soul'&&!Object.hasOwn(input,'manifestationAnchors')&&Object.hasOwn(patch,'manifestations'))throw Error('historical Soul manifestation requires native authoring');
    if(system==='runic'&&Object.hasOwn(input,'learnedPatterns'))patch=historicalRunic(s,id,input,world,p.fact);
    if(system==='dimensional'&&Object.hasOwn(input,'attainment'))patch=historicalDimensional(s,id,input);
    if(system==='transmutation'&&Object.hasOwn(input,'stage'))patch=historicalGenesis(s,id,input,world);
