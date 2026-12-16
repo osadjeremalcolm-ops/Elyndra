@@ -85,6 +85,10 @@ test('Soul refinement continues beyond Stage VIII with the existing paid study a
  const brief=prepareSoul(s,{actorId:'a'},{...study,soul:{...study.soul,seconds:study.soul.effort}});
  assert.equal(brief.reason,undefined);assert.equal(brief.action.seconds,30*study.soul.effort);assert.equal(brief.gain,plan.gain);assert.equal(brief.p.su,plan.p.su);
  assert.equal(plan.action.seconds,Math.max(study.soul.seconds,30*study.soul.effort));
+ const extended=prepareSoul(s,{actorId:'a'},{...study,soul:{...study.soul,effort:12,seconds:360}});
+ assert.equal(extended.reason,undefined);assert.equal(extended.p.su,2*study.soul.su);assert.equal(extended.action.seconds,360);
+ const exhausted=structuredClone(s);exhausted.souls.a.su=study.soul.su;
+ assert.equal(prepareSoul(exhausted,{actorId:'a'},{...study,soul:{...study.soul,effort:12,seconds:360}}).reason,'soul-units');
  assert.ok(plan.gain>0);assert.equal(soulStudyThroughput(s,l,m,'refinement'),8/7);assert.equal(soulStudyThroughput(s,{...l,refinementRequirements:undefined},m,'refinement'),1);assert.equal(plan.sustainedRemaining,l.refinementRequirements[1]-l.refinement);
  const q={requestId:'new-refinement',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-soul',targetId:'elaris-soul-study-refinement'},o=resolve(s,q,'player');
  assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);assert.ok(o.state.souls.a.refinement>l.refinement);validate(o.state);
@@ -476,6 +480,24 @@ test('independent spatial, Genesis and Covenant students recover and study remot
   assert.equal(short.reason,undefined);assert.equal(short.action.seconds,30*d.effort);
   assert.equal(short.studyGain??short.gain,p.studyGain??p.gain);assert.equal(short[reserve],p[reserve]);
   assert.equal(studied.state.time-funded.state.time,p.action.seconds);
+  // Full ten-effort preparation retains proportional native expenditure.
+  // Preserve actual individual learning, environment and distinct reserves.
+  const longTarget={...t,[key]:{...d,effort:10,seconds:300}};
+  const fundedCopy=structuredClone(funded.state),owner=fundedCopy.actors[id],principal='extended-study-'+key;
+  delete owner.agency;owner.controller=principal;
+  const long=prepare(fundedCopy,{actorId:id},longTarget),expected=key==='covenant'?2:3;
+  assert.equal(long.reason,undefined,JSON.stringify({key,long}));assert.equal(long[reserve],expected);
+  assert.equal(long.action.seconds,300);
+  const empty=structuredClone(fundedCopy);empty[key][id][reserve]=expected-1;
+  const rejected=prepare(empty,{actorId:id},longTarget);
+  assert.equal(rejected.reason,{dimensional:'spatial-resonance',transmutation:'genesis-charge',covenant:'covenant-resonance'}[key]);
+  const longId='extended-paid-'+key;fundedCopy.targets[longId]=longTarget;
+  const req={requestId:longId,campaignId:fundedCopy.campaignId,expectedRevision:fundedCopy.revision,rulesVersion:fundedCopy.rulesVersion,actorId:id,intent:'cultivate-'+key,targetId:longId};
+  const out=resolve(fundedCopy,req,principal);
+  assert.equal(out.result.status,'committed',JSON.stringify({key,result:out.result}));assert.equal(out.result.success,true);
+  assert.equal(fundedCopy[key][id][reserve]-out.state[key][id][reserve],expected);
+  assert.equal(out.state.time-fundedCopy.time,300);assert.deepEqual(out.state[key][id].proofs,fundedCopy[key][id].proofs);
+  assert.deepEqual(resolve(out.state,req,principal).result,out.result);validate(out.state);
   assert.deepEqual(studied.state.actors[id].knowledge,known);assert.deepEqual(studied.state.covenantPacts,pacts);
   assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
   s=studied.state;
@@ -847,6 +869,11 @@ test('Martial internal preparation has consistent paid effort and coherent margi
  assert.equal(ordinary.reason,undefined);assert.equal(compressed.reason,undefined);
  assert.equal(compressed.action.seconds,120);assert.equal(compressed.gain,ordinary.gain);
  assert.equal(compressed.p.vitalCost,ordinary.p.vitalCost);
+ const extended=prepareMartial(s,{actorId:'a'},{...t,martial:{...t.martial,effort:24,seconds:240}});
+ assert.equal(extended.reason,undefined);assert.equal(extended.p.vitalCost,2*ordinary.p.vitalCost);
+ assert.equal(extended.action.seconds,240);
+ const exhausted=structuredClone(s);exhausted.martial.a.vital=ordinary.p.vitalCost;
+ assert.equal(prepareMartial(exhausted,{actorId:'a'},{...t,martial:{...t.martial,effort:24,seconds:240}}).reason,'vital-force');
  const counts=[4,20,48,...l.mc01.foundationRefinementMinima,...l.mc01.refinementMinima];
  const estimate=(base,steep,earned=true)=>{let prior=0,previous=0,total=0;
   for(const [i,count] of counts.entries()){
