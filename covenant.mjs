@@ -243,7 +243,7 @@ function prepareCovenantBase(s,q,t){
  if(!p)return null;if(!m||!l||m.law!==p.law||(!live(s,a)&&!disembodiedCovenantAction(s,q,t))||s.actors[a].location!==t.location)return bad;
  const r=grade(m),[learning,modifier]=profiles[potential(s,a)],k=p.kind??'channel-harmony',identity=covenantIdentityEffects(s,a,l,m,k,p),plan={p,kind:k,cru:0,strain:0,modifier:modifier+identity.modifier,action:t.covenantUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('covenant',l,p),dc:p.dc}};
  const presence=t.covenantUse?covenantManifestationPresence(s,a,plan.action.seconds):null;if(presence){plan.presence=presence;plan.modifier+=presence.control;}
- const spend=(cru,strain,extra={})=>{const cost=manifestationCost(s,a,l,m,extra,Math.max(cru?1:0,cru-identity.cru)),stress=Math.max(0,strain-identity.strain-(presence?.strainRelief??0));return m.cru<cost?{reason:'covenant-resonance',...(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&t.covenantUse&&t.combat?{fundingNeed:{resource:'CRU',amount:cost-m.cru}}:{})}:m.strain+stress>l.maxStrain?{reason:'covenant-strain'}:{...plan,...extra,cru:cost,strain:stress};};
+ const spend=(cru,strain,extra={})=>{const cost=manifestationCost(s,a,l,m,extra,Math.max(cru?1:0,cru-identity.cru)),stress=Math.max(0,strain-identity.strain-(presence?.strainRelief??0));return m.cru<cost?{reason:'covenant-resonance',...(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&t.covenantUse&&t.combat?{fundingNeed:{resource:'CRU',amount:cost-m.cru}}:{})}:m.strain+stress>l.maxStrain?{reason:'covenant-strain'}:{...plan,...extra,cru:cost,strain:stress,...(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&k==='channel-harmony'&&t.combat?.scaling==='native'&&!extra.proof&&(extra.channel||extra.consumePermission||extra.networkUse)&&cost<cru?{resonanceOutput:cru}:{})};};
  const certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
  const gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
  if(k==='assess')return !m.assessed?{...plan,action:{...plan.action,cost:1}}:bad;
@@ -276,7 +276,14 @@ function prepareCovenantBase(s,q,t){
   // A steep-law exercise represents paid concentration, not merely a
   // declared effort number. Retain longer authored sessions and old laws.
   if(l.studyRequirements?.communication>=28800)plan.action={...plan.action,seconds:nativePreparationSeconds('covenant',l,p)};
-  const inherited=l.groupedAptitude&&['resonance','harmony','refinement'].includes(p.subject)&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience')?3+(m.evolutions?.['eternal-harmonic-heart']?.length??0):1;
+  // Distinct innate faculties accelerate their own principles, never a proof or consent.
+  const faculties=[
+   ['eternal-harmonic-heart','resilience',['resonance','harmony','specificity']],
+   ['primordial-elemental-covenant-bloodline','environment',['projection','embodiment']],
+   ['throne-of-ten-thousand-spirits','network',['network','integration']],
+   ['worldbound-covenant-soul','sovereignty',['sovereignty','world-manifestation','realm-manifestation']]
+  ];
+  const inherited=l.groupedAptitude?Math.max(1,...faculties.filter(([id,gift,subjects])=>subjects.includes(p.subject)&&innateCovenant(s,a,l,id,gift)).map(([id])=>3+(m.evolutions?.[id]?.length??0))):1;
   // The peer is present under an already fulfilled, mutually funded pact.
   // Study is personal; no new consent, contribution or peer action is assumed.
   const peer=l.groupedAptitude&&!field&&Object.values(s.covenantPacts??{}).some(b=>b.law===m.law&&member(b,a)&&b.state?.status==='fulfilled'&&b.state.until>=s.time+plan.action.seconds&&known(s,a,b.fact)&&known(s,other(b,a),b.fact)&&local(s,a,other(b,a)));
