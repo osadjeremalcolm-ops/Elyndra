@@ -1471,9 +1471,9 @@ function originalTechniquePlan(s,a,x){
  }catch{return null;}
  return {id,targetId,state:n};
 }
-function gmPersonalBladeDesign(s,a,principal,design){return gmAuthorized(s,principal)&&s.actors[a]?.controller==='world'&&!!s.actors[a].agency&&validTechniqueDesign(design)&&['blade','body','concept','fusion','application'].includes(design.manifestation);}
+function gmMartialDesign(s,a,principal,design){return gmAuthorized(s,principal)&&s.actors[a]?.controller==='world'&&!!s.actors[a].agency&&validTechniqueDesign(design);}
 export function inspectOriginalTechnique(s,actorId,principal,design){
- validate(s);if(!gmPersonalBladeDesign(s,actorId,principal,design)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ validate(s);if(!gmMartialDesign(s,actorId,principal,design)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=originalTechniquePlan(s,actorId,design);if(!x)return {ready:false,reason:'technique-design-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'cultivate-martial'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,techniqueId:x.id,targetId:x.targetId,intent:'cultivate-martial',inputs:{techniqueDesign:structuredClone(design)},seconds:p.action.seconds,vitalCost:p.martial.p.vitalCost};
@@ -2062,7 +2062,8 @@ function planTechniqueApplication(s,q,principal){
  return planned.utility||planned.support||planned.grand||planned.patronageEffect||planned.sponsorship||planned.circlePrize||planned.arena?bad:planned;
 }
 export function inspectTechniqueApplication(s,actorId,principal,targetId,techniqueId){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);const npc=gmAuthorized(s,principal)&&s.actors[actorId]?.controller==='world'&&!!s.actors[actorId].agency;
+ if(!npc&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(techniqueId))return {ready:false,reason:'technique-application-capability'};
  const inputs={techniqueApplication:techniqueId},p=planTechniqueApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,vitalCost:p.technique.cost};
@@ -3210,7 +3211,7 @@ const contextualFirmamentResponses=new Set(['acknowledge-domain','decline-domain
 // is not an immediate combat action and retains its separate owner.
 export function contextualNpcCombat(s,q,principal){
  const a=s.actors[q?.actorId],x=q?.inputs?.composition;
- return gmAuthorized(s,principal)&&a?.controller==='world'&&!!a.agency&&q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(x)&&!x.covenantCombat;
+ return gmAuthorized(s,principal)&&a?.controller==='world'&&!!a.agency&&q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validComposition(x);
 }
 // The narrator may choose a native action for a world-controlled actor.
 // No permission, knowledge, power, cost or proof is assigned by this choice.
@@ -3232,6 +3233,7 @@ function nativeNpcDesign(q){
 }
 function nativeApplicationPlanner(q){
  const x=q.inputs;if(q.intent!=='attempt'||!record(x)||Object.keys(x).length!==1)return null;
+ if(validId(x.techniqueApplication))return planTechniqueApplication;
  if(validSpellApplication(x.spellApplication))return planSpellApplication;
  if(validId(x.runicApplication))return planRunicApplication;
  if(validId(x.soulMethodApplication))return planSoulMethodApplication;
@@ -3279,7 +3281,7 @@ function contextualInstitution(s,q,principal){
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
- if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmPersonalBladeDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
+ if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmMartialDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
  if(nativeNpcDesign(q)||nativeApplicationPlanner(q))return 'native-development';
  if(npcWorkshopDesign(q))return 'native-development';
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
@@ -3291,6 +3293,7 @@ function contextualInstitution(s,q,principal){
   if(registeredNpcNativeAction(s,q.actorId,q.intent,t))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
   if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
+  if(q.intent==='attempt'&&q.targetId.startsWith('covenant-combat-')&&t.combat&&t.context?.actorId===q.actorId&&s.covenantPacts?.[t.covenantUse?.pact]?.initiator===q.actorId&&s.targets[q.targetId+'-prepare']?.progress>0)return 'combat';
   if(q.intent==='attempt'&&localNpcNativeApplication(s,q.actorId,t))return 'native-development';
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&t.context.uses>0&&(t.runicUse&&s.runicArtifacts?.[t.runicUse.site]?.owner===q.actorId&&s.runicPatterns[s.runicSites[t.runicUse.site].pattern]?.personal===q.actorId||t.covenantUse?.method&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===q.actorId))return 'native-development';
   // A GM-portrayed practitioner may choose an existing native progression
@@ -3338,12 +3341,22 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   // chronology and target to self-contained historical training.
   planned=planAction(s,q,principal);if(planned.reason)return reject(planned.reason);
  }else if(npcComposition){
-  const x=composeCombat(s,q.actorId,q.inputs.composition);
-  if(!x||x.id!==q.targetId)return reject('composition-capability');
-  contextualTarget=s.targets[x.id]?undefined:x.target;
-  const planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
-  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return reject('composition-capability');}
-  planned=planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
+  // Preparing a Covenant request is only a paid proposal. Its partner
+  // still decides and funds the exact authorization in a separate action.
+  if(q.inputs.composition.covenantCombat){
+   const x=covenantCombatPlan(s,q.actorId,q.inputs.composition.covenantCombat);
+   if(!x||x.targetId!==q.targetId)return reject('composition-capability');
+   creationState=x.state;
+   planned=planAction(creationState,q,principal);
+  }else{
+   const x=composeCombat(s,q.actorId,q.inputs.composition);
+   if(!x||x.id!==q.targetId)return reject('composition-capability');
+   contextualTarget=s.targets[x.id]?undefined:x.target;
+   const planning=contextualTarget?{...s,targets:{...s.targets,[x.id]:x.target}}:s;
+   try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return reject('composition-capability');}
+   planned=planAction(planning,q,principal);
+  }
+  if(planned.reason)return reject(planned.reason);
   goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:'combat',motive:'survival',priority:60,repeat:false,done:false};
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else if(institutionalDecision){

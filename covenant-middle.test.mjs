@@ -199,6 +199,24 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
   const beforeSpirit=n.covenant.spirit.cru,grant=resolve(n,request('spirit','assayGrant','cultivate-covenant'),n.actors.spirit.controller);assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,beforeSpirit-6);n=grant.state;assert.equal(n.covenantPacts.pact2.state.permission.target,'assay');assert.equal(n.goods.stocks.a.mineral,2);
   const before=n.covenant.a.cru,req=request('a','assay'),out=resolve(n,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.goods.stocks.a.mineral,1);assert.ok(out.state.actors.a.knowledge.includes('fact-resonance-assay'));assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(out.state.covenant.spirit,n.covenant.spirit);assert.deepEqual(out.state.covenant.a.proofs,n.covenant.a.proofs);validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
  }
+ // GM-directed NPCs use the identical proposal, partner authorization
+ // and exact application; neither GM authority nor a draft grants consent.
+ {
+  let n=structuredClone(state);n.actors.a.attribute=1000;n.actors.a.controller='world';
+  n.actors.a.agency={personality:{ambition:80,diligence:80,caution:40,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  validate(n);
+  const choice={covenantCombat:{pact:'pact2',mode:'cooperative',opponent:'other-a',tempo:'quick',investment:1}},p=inspectCombatComposition(n,'a','gm',choice);
+  assert.ok(p.ready,JSON.stringify(p));
+  const rq=(who,id,intent='attempt',inputs)=>({requestId:'gm-covenant-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
+  const draft=rq('a',p.targetId,'attempt',p.inputs),d=resolve(n,draft,'gm');
+  assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.equal(d.result.success,true);
+  assert.deepEqual(resolve(d.state,draft,'gm'),d);n=d.state;assert.equal(n.covenantPacts.pact2.state.permission,undefined);
+  assert.equal(resolve(n,rq('a',p.applicationId),'gm').result.reason,'covenant-capability');
+  const prior=n.covenant.spirit.cru,grant=resolve(n,rq('spirit',p.authorizationId,'cultivate-covenant'),n.actors.spirit.controller);
+  assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));assert.equal(grant.result.success,true);assert.equal(grant.state.covenant.spirit.cru,prior-6);n=grant.state;
+  const before=n.covenant.a.cru,q=rq('a',p.applicationId),out=resolve(n,q,'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.combat.opponent,'other-a');assert.equal(out.state.covenant.a.cru,before-10);assert.equal(out.state.covenantPacts.pact2.state.permission,undefined);validate(out.state);assert.deepEqual(resolve(out.state,q,'gm'),out);
+ }
  // Draft an exact local combat request without pre-authored combat targets;
  // independent permission must be issued before the proposed application.
  {

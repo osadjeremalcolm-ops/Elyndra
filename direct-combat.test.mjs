@@ -242,3 +242,45 @@ test('personal method preference yields to witnessed failure without adding capa
  s.actors[a].agency.combatStyle.methods['martial:river-fist:punch']=41;
  assert.throws(()=>validate(s),/invalid NPC combat style/);
 });
+
+
+// Actual GM decisions, not an autonomous attack loop: separately design,
+// prove and deploy a named expression, then spend it in a real contact.
+test('GM-led Martial repertoire includes an original routing and an activated personal manifestation',async ctx=>{
+ const {inspectOriginalTechnique}=await import('./engine.mjs');
+ let s=scene(1,false,10,20),a='warden';s.actors[a].attribute=100;
+ const doAction=(intent,targetId,inputs)=>{
+  const q=request(s,a,intent,targetId,inputs),prior=s,o=check(resolve(s,q,'gm'));
+  s=o.state;assert.deepEqual(resolve(s,q,'gm').result,o.result);
+  assert.ok(s.time>prior.time);return o.result;
+ };
+ const learn=design=>{
+  const p=inspectOriginalTechnique(s,a,'gm',design);assert.ok(p.ready,JSON.stringify(p));
+  const before=s.martial[a].vital;
+  doAction(p.intent,p.targetId,p.inputs);
+  assert.ok(s.martial[a].vital<before);
+  const def=s.martialTechniques[p.techniqueId];
+  for(let i=0;i<12&&(s.martial[a].depth.techniques[p.techniqueId]?.practice??0)<def.benchmark;i++)doAction('cultivate-martial',p.targetId);
+  assert.ok(s.martial[a].depth.techniques[p.techniqueId]?.practice>=def.benchmark);
+  for(let i=0;i<4&&!s.martial[a].depth.techniques[p.techniqueId].proven;i++)doAction('cultivate-martial',p.techniqueId+'-prove');
+  assert.equal(s.martial[a].depth.techniques[p.techniqueId].proven,true);
+  return p.techniqueId;
+ };
+ const mantle=learn({name:'Turning River Mantle',application:'reinforcement',pathways:['meridian-primary-1']});
+ const blade=learn({name:'Ninefold River Blade',application:'strike',manifestation:'blade',pathways:[]});
+ s.actors[a].agency.combatStyle={name:'River-turning sword and body',methods:{['martial:'+blade+':strike']:40},actions:{}};
+ const activate='warden-raise-river-blade';
+ s=check(resolve(s,{requestId:'register-raise-river-blade',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{[activate]:{location:'yard',progress:0,martial:{law:martialWorldLaw,kind:'raise-personal-blades',subject:blade,seconds:3,dc:1,cost:0,vitalCost:10}}}}},'gm')).state;
+ const strike={martialStrike:{technique:blade,application:'strike',opponent:'smith',tempo:'quick',investment:1}};
+ assert.equal(inspectCombatComposition(s,a,'gm',strike).ready,false);
+ const raised=doAction('cultivate-martial',activate);
+ assert.equal(raised.success,true);assert.equal(raised.martialCultivation.personalManifestation.name,'Ninefold River Blade');
+ const reinforcement=inspectCombatComposition(s,a,'gm',{reinforce:{technique:mantle,focus:'offense',output:1,seconds:12}});
+ assert.ok(reinforcement.ready,JSON.stringify(reinforcement));const reinforced=doAction(reinforcement.intent,reinforcement.targetId,reinforcement.inputs);
+ assert.ok(reinforced.combat.reinforcement);
+ const p=inspectCombatComposition(s,a,'gm',strike);assert.ok(p.ready,JSON.stringify(p));
+ const before=s.martial[a].personalBlades.remaining,hit=doAction(p.intent,p.targetId,p.inputs);
+ assert.equal(hit.techniqueUse.personalManifestation.name,'Ninefold River Blade');assert.equal(hit.techniqueUse.personalManifestation.remaining,before-1);
+ assert.equal(hit.techniqueUse.technique,blade);assert.ok(hit.techniqueUse.vitalDelta<0);
+ ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.martialCultivation,reinforcement:reinforced.combat,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
+});
