@@ -47,9 +47,9 @@ export function arcaneHigherCurriculum(s){
  for(let i=0;i<entries.length;i+=50)batches.push({targets:Object.fromEntries(entries.slice(i,i+50))});
  return batches;
 }
-export function nativeAcademyExtension(region){
+export function nativeAcademyExtension(region,progressionDifficulty='standard'){
  const id=region.id,location=id+'-academy',affiliation={id:location,roles:['member','leader','assistant'],standing:1},targets={};
- function arc(key,kind,extra={}){targets[id+'-arcane-'+key]={location,progress:0,affiliation,arcane:{law:'foundation-arcane',kind,seconds:300,dc:8,...extra}};}
+ function arc(key,kind,extra={}){const study=progressionDifficulty==='high'&&['study-principle','practice-spell'].includes(kind);targets[id+'-arcane-'+key]={location,progress:0,affiliation,arcane:{law:'foundation-arcane',kind,seconds:study?120:300,dc:8,...extra,...(study?{effort:6}:{})}};}
  for(let i=1;i<=5;i++){
   for(const family of ['channel','node','junction','affinity','formation'])arc('open-'+family+'-'+i,'open-structure',{subject:family+'-'+i});
   arc('circle-'+i,'advance-circle',{subject:i});
