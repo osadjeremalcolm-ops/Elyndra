@@ -1538,7 +1538,7 @@ test('direct portable Runic reinforcement pays actual charge and wear and ends o
  law.materials.slate={tolerance:40,durability:100,families:['structure']};law.cores.crystal={capacity:100,throughput:40};
  b.items={slate:{name:'Slate',kind:'material'},crystal:{name:'Crystal',kind:'core'}};
  b.entities.brace={kind:'site',name:'Portable brace',summary:'A proven portable reinforcement circuit.',links:[{kind:'actor',id:'elder'}]};
- Object.assign(b,{runicLaws:{ra:law},runicPatterns:{brace:{law:'ra',name:'Stone Mantle',glyphs:['structure-brace'],material:'slate',core:'crystal'}},runicSites:{brace:{location:'yard',pattern:'brace',portable:true}},runicEnroll:{elder:{law:'ra',talent:'B',focus:'glyph-comprehension'}},historicalAttainment:{elder:{fact:'fact-elder',native:{runic:{order:5,learnedPatterns:['brace'],inscriptions:{brace:{integrity:100,charge:100}}}}}}});
+ Object.assign(b,{runicLaws:{ra:law},runicPatterns:{brace:{law:'ra',name:'Stone Mantle',glyphs:['structure-brace'],material:'slate',core:'crystal'}},runicSites:{brace:{location:'yard',pattern:'brace',portable:true}},runicEnroll:{elder:{law:'ra',talent:'B',focus:'glyph-comprehension'}},historicalAttainment:{elder:{fact:'fact-elder',native:{runic:{order:6,learnedPatterns:['brace'],inscriptions:{brace:{integrity:100,charge:100}}}}}}});
  const n=reinforcementPlayer(b),a='elder',composition={reinforce:{runic:'brace',focus:'defense',output:1,seconds:24}},plan=inspectCombatComposition(n,a,'player',composition);
  const {o,q}=reinforcementAction(n,plan,'paid-brace'),e=o.result.combat.reinforcement,v=o.state.runicArtifacts.brace;
  assert.equal(e.system,'runic');assert.equal(v.charge,n.runicArtifacts.brace.charge-e.chargeCost);assert.equal(v.integrity,n.runicArtifacts.brace.integrity-e.integrityCost);
