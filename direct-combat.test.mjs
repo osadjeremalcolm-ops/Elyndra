@@ -470,7 +470,7 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
   const p=inspectCombatComposition(state,a,'gm',composition);assert.equal(p.ready,true,JSON.stringify({composition,plan:p}));
   const q=request(state,a,p.intent,p.targetId,p.inputs),before=state.martial[a].vital,o=check(resolve(state,q,'gm'));
   if(requireSuccess)assert.equal(o.result.success,true,JSON.stringify(o.result));assert.ok(o.state.time>state.time);
-  assert.equal(before-o.state.martial[a].vital,-(o.result.techniqueUse?.vitalDelta??0));
+  assert.equal(before-o.state.martial[a].vital,0-(o.result.techniqueUse?.vitalDelta??0));
   assert.deepEqual(resolve(o.state,q,'gm').result,o.result);
   return {state:o.state,result:o.result,plan:p};
  };
