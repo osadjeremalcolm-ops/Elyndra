@@ -7,7 +7,7 @@ import {registerMartial,prepareMartial,martialCapacity} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
-import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum,conventionalCovenantCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
+import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum,conventionalCovenantCurriculum,conventionalMysticismCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
@@ -309,4 +309,21 @@ test('fresh Covenant masters may author closed intermediate histories only with 
  assert.deepEqual(m.proofs.slice(-2),['refinement','coordination']);assert.equal(m.refinement,'past');assert.equal(m.coordination,'past');
  assert.deepEqual(p.state,{status:'closed',paid:p.terms,until:out.state.time,channeled:true,extended:120,coordinated:true});
  assert.equal(m.cru,0);assert.equal(out.state.spiritMessages?.keeper,undefined);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+});
+
+
+test('Sacred liturgy preparation uses its own attained throughput without granting divine assent',ctx=>{
+ const s=world(),l=s.mysticismLaws['foundation-mysticism'],before=structuredClone(s.mysticismRequests);
+ const slow=conventionalMysticismCurriculum(s,'F'),fast=conventionalMysticismCurriculum(s,'SS'),focused=conventionalMysticismCurriculum(s,'F','liturgy');
+ assert.equal(slow.length,l.maxConsecration);
+ for(const [i,x] of slow.entries()){
+  assert.equal(x.consecration,i+1);assert.equal(x.required,l.liturgyRequirements[i]);assert.ok(x.preparationOnly);
+  assert.ok(x.hours>(slow[i-1]?.hours??0));assert.ok(x.studyHours>=fast[i].studyHours);
+  assert.ok(focused[i].studyHours<=x.studyHours);
+ }
+ assert.ok(slow.at(-1).studyHours>slow[0].studyHours*100);
+ assert.ok(fast.at(-1).studyHours>fast[0].studyHours*100);
+ assert.ok(slow.at(-1).hours>fast.at(-1).hours);
+ assert.deepEqual(s.mysticismRequests,before);
+ ctx.diagnostic(JSON.stringify({discipline:'Mysticism',ordinary:slow.map(x=>Math.round(x.studyHours)),supremePotential:fast.map(x=>Math.round(x.studyHours)),conditional:true}));
 });
