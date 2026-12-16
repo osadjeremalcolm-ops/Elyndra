@@ -299,7 +299,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  const reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.addedResistance&&(reinforcement.channel??'kinetic')===channel){
   const base=nativeStructuralResistance(s,a,reinforcement.system,channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
-  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
+  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:reinforcement.pact?{pact:reinforcement.pact}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
 }
@@ -325,10 +325,15 @@ function prepareReposition(s,a,t,seconds,reinforcement,allowPresence=true){
  // Only claim accelerated arrival if the paid window covers the full
  // route. Otherwise resolve ordinary movement without a fictitious refill.
  const candidate=reinforcement??activeReinforcement(s,a),duration=travelTime(candidate);
- const usable=candidate?.prepaid&&!activeReinforcement(s,a,duration)?null:candidate;
+ // A paid non-locomotor ward/concentration must not suppress another
+ // attained movement expression. Select one usable movement carrier;
+ // no stacking compression, extra speed or recovery across disciplines.
+ const locomotor=x=>!!x&&(x.addedSpeed>0||x.addedAcceleration>0||x.compression>1);
+ let usable=candidate?.prepaid&&(!locomotor(candidate)||!activeReinforcement(s,a,duration))?null:candidate;
  if(usable&&!usable.prepaid&&usable.until!==undefined&&usable.until-s.time<duration)return {reason:'combat-reinforcement-expiring'};
- const base=travelTime(usable),candidates=!usable&&allowPresence?manifestationLocomotion(s,a).map(x=>({...x,seconds:travelTime(null,x)})).filter(x=>x.until-s.time>=x.seconds&&(x.seconds<base||x.efficiency>0)):[];
+ const base=travelTime(usable),candidates=(!usable||usable.prepaid)&&allowPresence?manifestationLocomotion(s,a).map(x=>({...x,seconds:travelTime(null,x)})).filter(x=>x.until-s.time>=x.seconds&&(x.seconds<base||x.seconds===base&&x.efficiency>0&&!(usable?.compression>1))):[];
  const presence=candidates.sort((x,y)=>x.seconds-y.seconds||y.efficiency-x.efficiency||x.system.localeCompare(y.system))[0];
+ if(presence)usable=null;
  return {kind:'reposition',from:{...c.from},to:{...c.to},distance:d,seconds:presence?.seconds??base,staminaCost:Math.max(1,Math.ceil(d*(100-(presence?.efficiency??0))/(400*(usable?.compression??1)))),...(presence?{manifestationMotion:presence}:{}),...(usable?{reinforcement:usable}: {})};
 }
 export function applyReposition(s,q,p,success){
@@ -769,7 +774,7 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  const domain=domainContest(s,q.actorId,b,t,seconds,offense,refined);
  const support=supportedPressure(combinedAuthorityPressure(contest,domain),group),pressure=support.adjustment;
  const breach=tacticalBreach(t,refined,group,opening);
- const reactive=c.damageKind==='kinetic'&&!activeControl(s,b)&&!activeRecovery(s,b,seconds)&&!x.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))?activeReinforcement(s,b,seconds):null;
+ const reactive=!activeControl(s,b)&&!activeRecovery(s,b,seconds)&&!x.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))?activeReinforcement(s,b,seconds):null;
  // A practiced Martial release tracks movement through the same earned
  // kinetic coordination that enables its user's evasion. Compare those
  // capabilities rather than treating a peer as an ordinary aim apparatus
@@ -785,7 +790,15 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  // A native release can track its own channel, not borrow a stronger
  // foreign discipline's evasion or erase a different type of defence.
  const tracking=matched?Math.min(nativeEvasion(s,b,c.damageKind,trackingSystem,trackingSystem,0,seconds),nativeEvasion(s,q.actorId,c.damageKind,trackingSystem,trackingSystem,0,seconds)):0;
- const evasion=nativeEvasion(s,b,c.damageKind,bodilyTracking?'martial':offense?.system,undefined,tracking,seconds);
+ const incoming=bodilyTracking?'martial':offense?.system;
+ let evasion=nativeEvasion(s,b,c.damageKind,incoming,undefined,tracking,seconds);
+ // Channel-matched paid magical/spiritual concentration improves its
+ // own defensive execution, just as paid bodily control aids reactions.
+ // Competing native evasions remain alternatives, not cumulative bonuses.
+ if(c.damageKind!=='kinetic'&&reactive?.allocation&&reactive.channel===c.damageKind&&reactive.addedReflexes>0){
+  const ownEvasion=nativeEvasion(s,b,c.damageKind,incoming,reactive.system,tracking,seconds);
+  evasion=Math.max(evasion,ownEvasion+Math.min(reactive.system==='arcane'?8:12,reactive.addedReflexes));
+ }
  let reaction=0;
  if(c.damageKind==='kinetic'){
   const attacker=embodiedCapability(s,q.actorId),defender=embodiedCapability(s,b);
