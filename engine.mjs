@@ -110,7 +110,7 @@ import {inheritanceView} from './inheritance.mjs';
 import {heritageProtection} from './martial-heritage.mjs';
 import {supremeProtection,supremeAfter,prepareSupremeUse} from './martial-supreme.mjs';
 import {integrityProtection} from './martial-identity.mjs';
-import {apexProtection} from './martial-apex.mjs';
+import {apexProtection,martialRealmAt} from './martial-apex.mjs';
 import {bodyProtection} from './martial-embodiment.mjs';
 import {prepareHighUse,shieldPhysical} from './martial-high.mjs';
 import {prepareTechniqueUse,applyTechniqueUse,bladeApplication,bladeConceptAllows,bladeConceptReady,witnessBladeConcept,validBodyForm,bodyEvolutionReady,turnBodyForm,bladeConceptEffects,bladeConceptCost,validBladeForm,captureBladeForce,bladeDeployment,bladeExpressions,bladeOccupied} from './martial-depth.mjs';
@@ -676,6 +676,8 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   for(const v of [arc?.middle?.sustained,arc?.middle?.parallelSustained])if(v?.until>s.time)established('arcane','dismiss-sustained',{subject:v.spell},3);
   if(martial?.awake){
    offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+   const domain=s.martialLaws[martial.law].mc01?.apex?.domain;
+   if(domain&&martial.mc01?.apex?.completed.includes('domain')&&martial.depth?.techniques[domain.technique]?.proven)established('martial','raise-domain',{cost:0,vitalCost:domain.activationCost},3);
    for(const [subject,proof] of Object.entries(martial.depth?.techniques??{}))if(proof.proven&&s.martialTechniques[subject]?.personalBlade===actorId){
     if(s.martialTechniques[subject].bladeConcept?.shared)continue;
     established('martial','raise-personal-blades',{subject,cost:0,vitalCost:10},3);
@@ -4078,7 +4080,7 @@ function applyNpcDevelopment(before,s,plans,world){
     // Worldborne adaptation must be to the NPC's actual registered realm;
     // a previously earned adaptation is permanent and cannot be swapped.
     const old=m?mcRealm(m):0,adapted=m?.mc01?.apex?.adaptedRealm;
-    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<old||input.realm>24||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques','adaptedRealm'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven)||input.realm<23&&input.adaptedRealm!==undefined||input.realm>=23&&(adapted?input.adaptedRealm!==undefined&&input.adaptedRealm!==adapted:input.adaptedRealm!==a.location||s.world.entities[a.location]?.kind!=='realm'))throw Error('invalid retrospective Martial development');
+    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<old||input.realm>24||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques','adaptedRealm'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven)||input.realm<23&&input.adaptedRealm!==undefined||input.realm>=23&&(adapted?input.adaptedRealm!==undefined&&input.adaptedRealm!==adapted:!input.adaptedRealm||input.adaptedRealm!==martialRealmAt(s,a.location)))throw Error('invalid retrospective Martial development');
     const v=historicalMC01(s,id,{...input,...(adapted?{adaptedRealm:adapted}:{})});
     m.training=numbers(m.training,v.training);m.proofs=add(m.proofs,v.proofs);m.awake=m.awake||v.awake;m.open=add(m.open,v.open);
     m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers),...(v.mc01.apex?{apex:{...m.mc01.apex,...v.mc01.apex}}:{})};
