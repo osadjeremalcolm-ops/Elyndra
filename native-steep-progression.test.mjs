@@ -841,6 +841,46 @@ test('Martial internal preparation has consistent paid effort and coherent margi
  validate(s);
 });
 
+test('complete Martial meridian and Soul refinement requirements consume actual native reserves and preparation time',ctx=>{
+ for(const key of ['martial','soul']){
+  let s=createStartingWorld({campaignId:'complete-'+key,playerName:'Mira',region:key==='martial'?'dravaryn':'elaris',creation:{origin:'commoner',discipline:key},progressionDifficulty:'high'});
+  s.actors.a.attribute=100;
+  if(key==='martial')Object.assign(s.martial.a,historicalMC01(s,'a',{realm:9,vital:0}));
+  else s.souls.a=historicalSoul(s,'a',{stage:8,su:0});
+  const owner=key==='martial'?'martial':'souls',reserve=key==='martial'?'vital':'su',m=s[owner].a,l=s[key+'Laws'][m.law];
+  const subject=key==='martial'?m.open.find(k=>meridians.includes(k)):'refinement';
+  const read=x=>key==='martial'?x[owner].a.depth.refined[subject]??0:x[owner].a.refinement;
+  const required=key==='martial'?meridianPracticeCap(l,m,subject):soulStudyRequired(l,m,subject);
+  const prepare=key==='martial'?prepareMartial:prepareSoul,studyId='full-native-study',recoverId='full-native-recovery',location=s.actors.a.location;
+  const lesson=s.targets[key==='martial'?'mc-refine-'+subject:'elaris-soul-study-refinement'][key];
+  s.targets[studyId]={location,progress:0,[key]:{...lesson,dc:1}};
+  s.targets[recoverId]={location,progress:0,[key]:{law:m.law,kind:key==='martial'?'circulate':'meditate',seconds:30,dc:1,cost:0,effort:10,...(key==='martial'?{vitalCost:0}:{su:0})}};
+  validate(s);
+  const initial=structuredClone(s),counts={study:0,recovery:0,nativeSpent:0,nativeRestored:0,studySeconds:0,recoverySeconds:0};
+  for(let i=0;i<1000&&read(s)<required;i++){
+   let id=studyId,p=prepare(s,{actorId:'a'},s.targets[id]);
+   if(p.reason){assert.equal(p.reason,key==='martial'?'vital-force':'soul-units');id=recoverId;p=prepare(s,{actorId:'a'},s.targets[id]);}
+   assert.equal(p.reason,undefined,JSON.stringify(p));
+   const sessions=p.sustainedRemaining?Math.ceil(p.sustainedRemaining/p.gain):1;
+   const q={requestId:key+'-full-'+i,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-'+key,targetId:id,...(sessions>1?{inputs:{sustainedSessions:sessions}}:{})};
+   const out=q.inputs?resolveWithinTime(s,q,'player',s.time+30*86400,true):resolve(s,q,'player');
+   assert.equal(out.result.status,'committed',JSON.stringify({key,id,result:out.result}));assert.equal(out.result.success,true);
+   const n=out.result.sustained?.sessions??1,elapsed=out.state.time-s.time,delta=out.state[owner].a[reserve]-s[owner].a[reserve];
+   assert.equal(elapsed,n*p.action.seconds);
+   assert.equal(s.actors.a.mana-out.state.actors.a.mana,n*p.action.cost);
+   if(id===studyId){const cost=p.p[key==='martial'?'vitalCost':'su'];assert.equal(delta,-n*cost);counts.study+=n;counts.nativeSpent-=delta;counts.studySeconds+=elapsed;}
+   else{assert.ok(delta>0);counts.recovery+=n;counts.nativeRestored+=delta;counts.recoverySeconds+=elapsed;}
+   s=out.state;
+  }
+  assert.equal(read(s),required);
+  assert.equal(s[owner].a[reserve],initial[owner].a[reserve]+counts.nativeRestored-counts.nativeSpent);
+  assert.deepEqual(s[owner].a.proofs,initial[owner].a.proofs);assert.deepEqual(s[owner].a.open,initial[owner].a.open);
+  if(key==='martial')assert.deepEqual(s.martial.a.mc01,initial.martial.a.mc01);
+  assert.deepEqual(s.divinities,initial.divinities);validate(s);
+  ctx.diagnostic(JSON.stringify({discipline:key,completeComprehension:subject,initial:read(initial),required,elapsed:s.time-initial.time,...counts}));
+ }
+});
+
 test('high Arcane and Runic curricula pay their actual effort and preserve distinct formula and pattern mastery',ctx=>{
  const a=createStartingWorld({campaignId:'arcane-workload',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
  const al=a.arcaneLaws['foundation-arcane'];
@@ -1743,6 +1783,27 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.equal(result.state.runicArtifacts[ward].integrity,paid.state.runicArtifacts[ward].integrity-p.wear);
    assert.deepEqual(result.state.runicArtifacts[peerRune],paid.state.runicArtifacts[peerRune]);assert.deepEqual(result.state.divinities,state.divinities);validate(result.state);
    ctx.diagnostic(JSON.stringify({encounter:'Dedicated paid Runic interception',capacity:counter.capacity,offensiveOutput:output.bonus,unallocatedOutput:unallocated.bonus,absorbed:counterAbsorption(counter,unallocated.bonus,'magical'),charge:p.charge,wear:p.wear}));
+   // The same paid defensive discharge survives multiple actual
+   // matching contacts, within its existing thirty-second lifetime.
+   // No repeated charge, wear, or new guard receipt is manufactured.
+   {
+    let z=structuredClone(result.state);
+    delete z.actors[artisan].agency;z.actors[artisan].controller='controlled-ward-attacker';
+    const charge='faith-ward-attacker-charge';z.targets[charge]=native('runic',rl,'charge-core',{subject:rune,amount:40});
+    const action=(id,intent,requestId)=>{const req={requestId,campaignId:z.campaignId,expectedRevision:z.revision,rulesVersion:z.rulesVersion,actorId:artisan,intent,targetId:id},out=resolve(z,req,'controlled-ward-attacker');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'controlled-ward-attacker').result,out.result);validate(out.state);z=out.state;return out.result;};
+    const original=z.actors[peer].combatGuard;assert.equal(original.reserve,counter.capacity);
+    const source=structuredClone(z.runicArtifacts[ward]);
+    action(charge,'cultivate-runic','ward-attacker-charge');
+    const contacts=[];
+    for(let i=0;i<2;i++){
+     const remaining=z.actors[peer].combatGuard.reserve,hit=action(artisan+'-peer-strike','attempt','ward-contact-'+i),absorbed=hit.combat.counter?.absorbed??0;
+     assert.ok(absorbed>0);assert.equal(z.actors[peer].combatGuard.reserve,remaining-absorbed);
+     assert.equal(z.actors[peer].combatGuard.receipt,original.receipt);assert.deepEqual(z.runicArtifacts[ward],source);
+     contacts.push({absorbed,remaining:z.actors[peer].combatGuard.reserve,damage:hit.combat.damage});
+    }
+    assert.deepEqual(z.divinities,result.state.divinities);
+    ctx.diagnostic(JSON.stringify({encounter:'One paid Runic ward, multiple actual contacts',capacity:counter.capacity,contacts,elapsed:z.time-result.state.time}));
+   }
    // Prepare the second owned ward separately on a disposable history.
    // Both peers fund their own apparatus and choose subsequent actions.
    const otherWard='faith-artisan-ward';

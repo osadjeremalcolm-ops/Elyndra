@@ -62,7 +62,7 @@ import {inheritanceTrainingView,personalGiftCandidates,personalEvolutionCandidat
 import {combatCatalogue,combatExpenditure} from './combat-options.mjs';
 import {recoveryCatalogue,recoveryDefinition,recoveryUrgency,observedCombatApplication,observedProtectivePreparation,fundingCeiling,isCombatFundingFailure,isCombatConditionFailure,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {prepareInvestment} from './combat-investment.mjs';
-import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,displacementPath} from './combat.mjs';
+import {manifestationResistance,validateCombat,prepareCombat,applyCombatGuard,incomingCombat,combatView,applyReposition,applySustainedReinforcement,activeControl,activeSurrender,surrenderOffers,controlProfile,applyControl,reconcileControl,applyMartialTerrain,activeCombatGuard,spendCombatGuard,displacementPath} from './combat.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
@@ -3479,7 +3479,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    for(const [index,[id,actor]] of residents.entries()){
     const damage=share+(index<remainder?1:0);if(!damage)continue;
     const guard=activeCombatGuard(n,id),absorbed=counterAbsorption(guard?.counter,damage,contact.damageKind);
-    if(absorbed>0)delete actor.combatGuard;
+    if(absorbed>0)spendCombatGuard(n,id,absorbed);
     const scene={location:actor.location,combatImpact:true},physical={onSuccess:{damage:damage-absorbed,damageKind:contact.damageKind,fatal:(genesis||!!change&&change.after===0)&&Object.hasOwn(n.lifecycles??{},id)}};
     const dimensionalWard=prepareDimensionalWard(n,id,scene,0),biologicalProtection=prepareBiologicalProtection(n,id,scene,0);
     const health=resolveIncomingDamage(n,id,scene,physical,true,{dimensionalWard,biologicalProtection,targetId:q.targetId}).health;

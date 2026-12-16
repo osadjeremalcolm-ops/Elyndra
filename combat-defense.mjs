@@ -80,6 +80,15 @@ function runicGuardCapacity(s,a,t,plans,capacity){
  const total=BigInt(capacity)+extra;
  return Number(total>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):total);
 }
+// Only a proven, directly powered circuit with both reinforcement and
+// stability can retain unused interception energy. Ordinary counters
+// remain single-contact; this does not add passive Runic resistance.
+export function runicCounterReservoir(s,a,t,plans){
+ const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u?.site],v=s.runicArtifacts?.[u?.site],pattern=s.runicPatterns?.[site?.pattern],law=s.runicLaws?.[pattern?.law];
+ if(s.embodiedAscension!==true||!law?.masteryGrowth||!pattern?.core||!v?.proven||v.owner!==a||!positive(p?.charge)||p.apex||p.donor||p.latticeSupply||u.network||u.array||u.construct||u.authority||u.relay)return false;
+ const glyphs=pattern.glyphs.map(k=>law.glyphs[k]);
+ return ['reinforcement','stability'].every(f=>glyphs.some(g=>g.kind==='modifier'&&g.family===f&&g.guard>0));
+}
 export function prepareCounter(s,a,t,plans){
  const d=counterDefinition(t),bad={reason:'combat-counter-capability'};
  if(!d)return bad;
