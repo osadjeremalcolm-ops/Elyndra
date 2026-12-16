@@ -665,6 +665,8 @@ export function conventionalCovenantCurriculum(s,profile,focus,axis=1,completedA
   if(n===3)hours+=action('attune-spirit');
   if(n===4)hours+=action('offer-pact')+action('accept-pact')+action('seal-pact')+2*action('contribute-resonance');
   if(n===5)hours+=action('channel',4); // an actual shared application in the completed agreement
+  if(n===6)hours+=action('propose-amendment')+action('accept-amendment')+action('seal-amendment');
+  if(n===7)hours+=action('authorize-technique')+action('channel',4);
   open=next;entries.push({hours,grade:n,...(n>=6?{preparationOnly:true,requiredProof:subject,positions:open.length}:{})});
  }
  return entries;

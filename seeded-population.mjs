@@ -174,7 +174,14 @@ export function seededPopulationBatches(s,seed,h,era){
     // Mutual past cooperation is an independently authored relationship:
     // neither talent nor the practitioner's intention determines the spirit.
     const formerAgreement=actor.agency.personality.sociability>=45&&other.agency.personality.sociability>=45&&other.agency.personality.compassion>=45;
-    const attained=conventionalCovenantCurriculum(s,profile,focus,1,formerAgreement).filter(x=>x.hours<=hours).at(-1)?.grade??0;
+    // The existing local agreement can support a completed amendment
+    // and a locally demonstrated coordinated art, but only if both
+    // individuals' authored histories support continued cooperation.
+    // No remote projection, embodiment or network is invented.
+    const continued=formerAgreement&&actor.agency.personality.diligence>=55&&other.agency.personality.diligence>=55;
+    const coordinated=continued&&other.agency.personality.caution>=40&&actor.agency.personality.sociability>=55;
+    const ceiling=coordinated?7:continued?6:formerAgreement?5:3;
+    const attained=conventionalCovenantCurriculum(s,profile,focus,1,formerAgreement,continued).filter(x=>x.grade<=ceiling&&x.hours<=hours).at(-1)?.grade??0;
     b.facts[key]=fact('person-'+id,actor.living.name+(attained?' attained Covenant Grade '+attained+' through earlier nexus practice and acquaintance with '+other.living.name+'.':' began personal Covenant studies alongside archive work.')+' No present cooperation is owed.');
     actor.knowledge.push(key);actor.agency.shareable.push(key);
     b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
@@ -188,6 +195,15 @@ export function seededPopulationBatches(s,seed,h,era){
       b.facts[f]=fact(pact,'Both participants agreed to exchange and contribute resonance to interpret crossing records. They fulfilled their obligations and ended the agreement before the current story.');
       actor.knowledge.push(f);other.knowledge.push(f);native.completedPact=pact;
       b.covenantPacts={[pact]:{law,initiator:id,spirit,fact:f,duration:3600,terms:{initiator:3,spirit:3}}};
+      if(attained>=6){
+       native.completedMilestones={};
+       const past={refinement:'Both participants proposed and accepted a specific extension to finish the archive interpretation. They sealed that amended agreement and later closed it.',coordination:'For a separately authorized local demonstration, both participants coordinated their resonance to identify a damaged crossing record without destroying it. They completed that shared technique and retained no continuing permission.'};
+       for(const stage of (attained>=7?['refinement','coordination']:['refinement'])){
+        const evidence=f+'-'+stage;b.facts[evidence]=fact(pact,past[stage]);
+        actor.knowledge.push(evidence);other.knowledge.push(evidence);native.completedMilestones[stage]=evidence;
+        actor.agency.shareable.push(evidence);other.agency.shareable.push(evidence);
+       }
+      }
       // The independent spirit had its own perception and resonance
       // before accepting the former agreement; no new live reserve.
       const spiritBio='fact-'+spirit+'-prior-perception';

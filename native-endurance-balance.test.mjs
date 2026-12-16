@@ -286,3 +286,27 @@ test('higher Covenant study budgets use all fifteen grades and the actual full n
  }
  assert.ok(conventionalCovenantCurriculum(s,'F',undefined,1,true,true).at(-1).hours>conventionalCovenantCurriculum(s,'SS',undefined,1,true,true).at(-1).hours);
 });
+
+
+test('fresh Covenant masters may author closed intermediate histories only with both participants knowing the distinct past achievements',async()=>{
+ const {currentFixture}=await import('./engine.mjs'),{emptyWorld}=await import('./world-registry.mjs');
+ const base=currentFixture('closed-covenant-history');base.world=emptyWorld('gm');base.actors.a.living=ordinaryHuman('Witness');
+ const law='foundation-covenant',s=world();
+ const agency=()=>({personality:{ambition:60,diligence:80,caution:60,compassion:70,sociability:70},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'});
+ const people={keeper:'Ilyra',spirit:'Whisper in Reeds'},allFacts=['fact-keeper','fact-spirit','fact-teaching','fact-past','fact-amendment','fact-coordinated'];
+ const actors=Object.fromEntries(Object.entries(people).map(([id,name])=>[id,{controller:'world',location:'yard',attribute:15,proficiency:2,mana:100,knowledge:[...allFacts],living:ordinaryHuman(name),agency:agency()}]));
+ const entities=Object.fromEntries(Object.entries(people).map(([id,name])=>[id,{kind:'person',name,summary:'Independent practitioner '+name,links:[{kind:'actor',id}]}]));
+ entities.past={kind:'covenant',name:'Earlier river agreement',summary:'Completed shared work with no continuing obligation.',links:[{kind:'actor',id:'keeper'},{kind:'actor',id:'spirit'}]};
+ const facts=Object.fromEntries(allFacts.map((f,i)=>[f,{entityId:i===0?'keeper':i<3?'spirit':'past',kind:'fact',discovery:'narrative',text:['The keeper developed her nexus through actual study and cooperation.','An independent spirit with its own perception.','The spirit taught the keeper about its resonance.','The two fulfilled an earlier agreement and closed it.','Both freely amended the terms and extended the agreed work.','They separately authorized and demonstrated a local coordinated resonance art.'][i]}]));
+ const inputs={actors,entities,facts,lifecycles:{keeper:{ageSeconds:40*31536000},spirit:{ageSeconds:70*31536000}},covenantLaws:{[law]:s.covenantLaws[law]},covenantEnroll:{keeper:{law,talent:talent('covenant')},spirit:{law,talent:talent('covenant')}},spirits:{spirit:{fact:'fact-spirit',axis:1,nature:'water'}},covenantPacts:{past:{law,initiator:'keeper',spirit:'spirit',fact:'fact-past',duration:3600,terms:{initiator:3,spirit:3}}},historicalAttainment:{keeper:{fact:'fact-keeper',native:{covenant:{grade:7,spirit:'spirit',communionFact:'fact-teaching',completedPact:'past',completedMilestones:{refinement:'fact-amendment',coordination:'fact-coordinated'},cru:0,strain:0}}},spirit:{fact:'fact-spirit',native:{covenant:{grade:1,spirit:'spirit',cru:0,strain:0}}}}};
+ const request=inputs=>({requestId:'history',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs});
+ const missing=structuredClone(inputs);missing.actors.spirit.knowledge=missing.actors.spirit.knowledge.filter(k=>k!=='fact-coordinated');
+ const rejected=resolve(base,request(missing),'gm');assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,base);
+ const repeated=structuredClone(inputs);repeated.historicalAttainment.keeper.native.covenant.completedMilestones.coordination='fact-amendment';
+ assert.equal(resolve(base,request(repeated),'gm').result.status,'rejected');
+ const q=request(inputs),out=resolve(base,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
+ const m=out.state.covenant.keeper,p=out.state.covenantPacts.past;
+ assert.deepEqual(m.proofs.slice(-2),['refinement','coordination']);assert.equal(m.refinement,'past');assert.equal(m.coordination,'past');
+ assert.deepEqual(p.state,{status:'closed',paid:p.terms,until:out.state.time,channeled:true,extended:120,coordinated:true});
+ assert.equal(m.cru,0);assert.equal(out.state.spiritMessages?.keeper,undefined);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+});

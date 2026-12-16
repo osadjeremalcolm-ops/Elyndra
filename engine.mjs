@@ -3293,7 +3293,7 @@ function npcPortablePreparation(s,q){
 export function inspectNpcCombatPreparation(s,actorId,principal){
  validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
  const actor=s.actors[actorId],options=[],candidates=new Map();
- const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-|attune-field)/.test(t[key]?.kind??'');
+ const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-|attune-field|release-|assert-spatial-authority|establish-sanctuary|establish-dominion|renew-spatial-authority|replenish-sanctuary|shape-pocket-aperture|shape-living-nursery|grow-renewal-form|replace-organ|regrow-organ|use-personal-form|renew-tissue|fortify-manifestation)/.test(t[key]?.kind??'');
  for(const [targetId,t] of Object.entries(s.targets)){
   if(t.location!==actor.location||t.secret||t.opportunity)continue;
   for(const key of Object.keys(trainingOwners))if(t[key]&&relevant(key,t)&&registeredNpcNativeAction(s,actorId,'cultivate-'+key,t))candidates.set(targetId,{target:t,key});
@@ -3307,7 +3307,7 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
   const expenditure=combatExpenditure(p),vital=p.martial?.p?.vitalCost,su=p.soul?.p?.su;
   if(vital>0)expenditure.push({resource:'vital',amount:vital,owner:'actor'});
   if(su>0)expenditure.push({resource:'SU',amount:su,owner:'actor'});
-  options.push({targetId,intent,system:key??'physical',kind:key?target[key].kind:'recover',...(key&&target[key].subject!==undefined?{subject:target[key].subject}:{}),seconds:p.action.seconds,expenditure});
+  options.push({targetId,intent,system:key??'physical',kind:key?target[key].kind:'recover',...(key&&target[key].subject!==undefined?{subject:target[key].subject}:{}),...(key?{parameters:Object.fromEntries(Object.entries(target[key]).filter(([k])=>['expression','signature','method','form','application','anchor','other','site','amount','target','route','mark'].includes(k)).map(([k,v])=>[k,structuredClone(v)]))}:{}),seconds:p.action.seconds,expenditure});
  }
  return {revision:s.revision,time:s.time,options};
 }
@@ -3947,7 +3947,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   runic:['order','study','patterns','assessed','architecture','foundry','historicalOrder'],
   dimensional:['proofs','open','study','anchors','sru','strain','integrity','assessed','architecture','pocket','riftHistory','sanctuary','authority','inner'],
   transmutation:['proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','adaptationProof','refinement','architectureProof','hereditary','symbioticProof','metamorphicProof','speciesProof','dominionProof','genesisProof','primordialProof'],
-  covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony'],
+  covenant:['proofs','open','study','cru','strain','assessed','perceived','communion','attuned','binding','harmony','refinement','coordination'],
   mysticism:['proofs','assessed','charge','patron','site','vessel','manifestation','legate','sanctification','miracle','liturgy'],
   godhood:['proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','reciprocity','sovereigntyProof','alignment']
  };
@@ -3981,6 +3981,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(system==='dimensional'&&Object.hasOwn(input,'attainment'))patch=historicalDimensional(s,id,input);
    if(system==='transmutation'&&Object.hasOwn(input,'stage'))patch=historicalGenesis(s,id,input,world);
    if(system==='covenant'&&Object.hasOwn(input,'grade'))patch=historicalCovenant(s,id,input,world);
+   if(system==='covenant'&&!Object.hasOwn(input,'grade')&&['refinement','coordination'].some(k=>Object.hasOwn(patch,k)))throw Error('historical intermediate Covenant requires shared milestone evidence');
    if(system==='mysticism'&&Object.hasOwn(input,'consecration'))patch=historicalMysticism(s,id,input,world);
    if(system==='godhood'&&Object.hasOwn(input,'rank'))patch=historicalGodhood(s,id,input,world);
    if(!Object.hasOwn(owners,system)||!record(patch)||!Object.keys(patch).length||Object.keys(patch).some(k=>!allowed[system].includes(k)))throw Error('invalid historical native fields');

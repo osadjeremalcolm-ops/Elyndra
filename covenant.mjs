@@ -136,8 +136,8 @@ export function covenantFoundationStructures(l,n,axis=1){
 }
 export function historicalCovenant(s,a,choice,world){
  const m=mFor(s,a),l=lawFor(s,a),n=choice.grade,peer=spirit(s,choice.spirit);
- if(!only(choice,['grade','spirit','communionFact','completedPact','cru','strain'])||!int(n,1,Math.min(5,l.maxGrade))||!peer||!known(s,a,peer.fact))throw Error('invalid historical Covenant attainment');
- const {grade:level,spirit:other,communionFact,completedPact,...rest}=choice,open=covenantFoundationStructures(l,n,peer.axis);
+ if(!only(choice,['grade','spirit','communionFact','completedPact','completedMilestones','cru','strain'])||!int(n,1,Math.min(7,l.maxGrade))||!peer||!known(s,a,peer.fact)||own(choice,'completedMilestones')!==(n>=6))throw Error('invalid historical Covenant attainment');
+ const {grade:level,spirit:other,communionFact,completedPact,completedMilestones,...rest}=choice,open=covenantFoundationStructures(l,n,peer.axis);
  const patch={...rest,proofs:proofs.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,studyRequired(l,k)])),perceived:other};
  if(n>=2){if(!known(s,a,communionFact)||!known(s,other,communionFact)||s.world.facts[communionFact]?.kind!=='fact')throw Error('historical communion requires known shared teaching');patch.communion={spirit:other,fact:communionFact};}
  if(n>=3)patch.attuned=other;
@@ -148,6 +148,20 @@ export function historicalCovenant(s,a,choice,world){
   // Completed and closed before the current story; no active permission.
   p.state={status:'closed',paid:{...p.terms},until:s.time,channeled:n>=5};
   if(n>=5)patch.harmony=completedPact;
+  if(n>=6){
+   // Only newly authored, mutually known historical achievements of
+   // this exact closed agreement establish these intermediate proofs.
+   // Past assent is not an active grant, channel, guardian or obligation.
+   const stages=middleProofs.slice(0,n-5);
+   if(!only(completedMilestones,stages)||Object.keys(completedMilestones).length!==stages.length||!unique(Object.values(completedMilestones)))throw Error('historical Covenant milestone evidence required');
+   for(const stage of stages){
+    const f=completedMilestones[stage],e=s.world.facts[f];
+    if(f===p.fact||f===communionFact||!world.registered.facts.includes(f)||e?.entityId!==completedPact||e.kind!=='fact'||e.discovery!=='narrative'||!known(s,a,f)||!known(s,other,f))throw Error('historical Covenant milestone requires independent shared evidence');
+    patch[stage]=completedPact;
+   }
+   p.state.extended=120;
+   if(n>=7)p.state.coordinated=true;
+  }
  }
  return patch;
 }

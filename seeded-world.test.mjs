@@ -43,9 +43,13 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    }
    if(system==='covenant'&&historical){
     const m=s.covenant[id],actor=s.actors[id],bio='fact-'+id+'-native-history';
-    assert.ok(actor.knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));assert.ok(m.proofs.length<=5);assert.equal(m.cru,0);
+    assert.ok(actor.knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));assert.ok(m.proofs.length<=7);assert.equal(m.cru,0);
     if(m.proofs.length>=2){assert.equal(m.communion.spirit,'seeded-local-spirit');assert.ok(s.actors[m.communion.spirit].knowledge.includes(m.communion.fact));}
-    if(m.binding){const pact=s.covenantPacts[m.binding];assert.equal(pact.state.status,'closed');assert.deepEqual(pact.state.paid,pact.terms);assert.equal(pact.state.permission,undefined);assert.equal(pact.state.channeled,m.proofs.length>=5);}
+    if(m.binding){const pact=s.covenantPacts[m.binding];assert.equal(pact.state.status,'closed');assert.deepEqual(pact.state.paid,pact.terms);assert.equal(pact.state.permission,undefined);assert.equal(pact.state.channeled,m.proofs.length>=5);
+     if(m.proofs.length>=6){assert.equal(m.refinement,m.binding);assert.equal(pact.state.extended,120);assert.ok(actor.knowledge.includes(pact.fact+'-refinement'));assert.ok(s.actors[pact.spirit].knowledge.includes(pact.fact+'-refinement'));}
+     if(m.proofs.length>=7){assert.equal(m.coordination,m.binding);assert.equal(pact.state.coordinated,true);assert.ok(actor.knowledge.includes(pact.fact+'-coordination'));assert.ok(s.actors[pact.spirit].knowledge.includes(pact.fact+'-coordination'));}
+     assert.equal(pact.state.guardian,undefined);
+    }
     assert.equal(s.spiritMessages?.[id],undefined);
    }
    if(['dimensional','transmutation'].includes(system)){
