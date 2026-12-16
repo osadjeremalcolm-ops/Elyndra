@@ -415,7 +415,16 @@ export function historicalGuildMartialRealm(l,profile,practiceHours,requested=In
 const guildLearning={F:1,E:2,D:3,C:5,B:8,A:12,S:20,SS:32};
 const guildRunicLearning={F:1,E:2,D:3,C:4,B:6,A:8,S:12,SS:16};
 const guildArcaneSpells=['academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance'];
-export function conventionalGuildCurriculum(s,system,profile,focus){
+// A conventional spatial passage needs two real surveyed endpoints and
+// an existing ordinary route. Do not infer a landmark from a job title.
+export function historicalSpatialRoute(s,location){
+ const local=Object.entries(s.dimensionalAnchors??{}).filter(([,x])=>x.law==='foundation-dimensional'&&x.location===location&&!x.emergence).map(([k])=>k).sort();
+ if(!local.length)return null;
+ const routes=Object.values(s.targets??{}).filter(t=>t.location===location&&t.travel&&!t.secret&&!t.travel.knowledge).sort((a,b)=>a.travel.seconds-b.travel.seconds);
+ for(const t of routes){const remote=Object.entries(s.dimensionalAnchors??{}).filter(([,x])=>x.law==='foundation-dimensional'&&x.location===t.travel.to&&!x.emergence).map(([k])=>k).sort();if(remote.length)return {anchors:[local[0],remote[0]],journeySeconds:t.travel.seconds};}
+ return {anchors:[local[0]],journeySeconds:0};
+}
+export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=null){
  const law='foundation-'+system,entries=[];
  let hours=0;const learned=new Set(),work=(units,rate,seconds)=>Math.ceil(units/Math.max(1,Math.floor(rate)))*seconds/3600;
  if(system==='arcane'){
@@ -527,8 +536,9 @@ export function conventionalGuildCurriculum(s,system,profile,focus){
   const spatial=system==='dimensional',l=spatial?s.dimensionalLaws[law]:s.transmutationLaws[law];
   const aptitude=subject=>({F:1,E:2,D:3,C:4,B:6,A:9,S:14,SS:20})[historicalAptitude(l,profile,focus,spatial?dimensionalAptitudes:genesisAptitudes,spatial?'perception':genesisFamily('study',{subject}))]??1;
   const prep=spatial?dimensionalPreparationLearning:genesisPreparationLearning,throughput=spatial?dimensionalStudyThroughput:genesisStudyThroughput;
-  const native=rank=>spatial?{attainment:rank,sru:0}:{stage:rank,gcu:0,metabolic:0};
-  const structures=spatial?dimensionalFoundationStructures:genesisFoundationStructures;
+  const anchors=spatialRoute?.anchors??[];
+  const native=rank=>spatial?{attainment:rank,sru:0,...(rank>=3?{anchors:anchors.slice(0,rank>=6?2:1)}:{})}:{stage:rank,gcu:0,metabolic:0,...(rank>=5?{organ:'brain'}:{}),...(rank>=6?{modifications:rank>=7?['brain','immune']:['brain']}:{}),...(rank>=7?{integrated:['brain','immune']}:{}),...(rank>=8?{adaptationProof:'magical'}:{}),...(rank>=9?{refinement:'regulation'}:{})};
+  const structures=rank=>spatial?dimensionalFoundationStructures(l,rank,native(rank).anchors?.length??0):genesisFoundationStructures(l,rank,native(rank));
   const lessons=new Map();
   for(const t of Object.values(s.targets??{})){
    const p=t[system];if(p?.law!==law||t.secret||t.opportunity)continue;
@@ -539,24 +549,33 @@ export function conventionalGuildCurriculum(s,system,profile,focus){
   // A seed is formed by the first native proof, not by a zero-hour gift.
   hours+=(lessons.get(spatial?'awaken':'perceive')??1)/3600;
   entries.push({hours,native:native(1)});
-  // Count the same prerequisite-closed anatomy as the attained biography.
-  // A missing local lesson only admits a conservative one-second lower
-  // bound on successful opening; it does not establish its availability.
-  // External anchor, organ, permission and material proofs remain live.
-  for(const [i,[subject,required]] of Object.entries(l.studyRequirements??{}).slice(0,spatial?1:3).entries()){
-   const rank=i+1,open=structures(l,rank),m={open,proofs:Array(rank).fill('attained')};
+  // Local spatial surveyors can attain through Boundary only with actual
+  // previously surveyed endpoints; no pocket, rift or owned world is implied.
+  // Genesis uses a specific personally developed organ pair and the same
+  // prerequisite-closed anatomy as the historical authoring owner.
+  const limit=spatial?Math.min(l.maxAttainment,anchors.length>=2?7:anchors.length?5:2):Math.min(l.maxStage,9);
+  const proofSeconds=(kind,fallback)=>lessons.get(kind)??fallback;
+  for(const [i,[subject,required]] of Object.entries(l.studyRequirements??{}).slice(0,limit-1).entries()){
+   const rank=i+1,next=rank+1,open=structures(rank),m={open,proofs:Array(rank).fill('attained')};
    hours+=work(required,4*prep(l,aptitude(subject),0,rank)*throughput(s,l,m),120);
-   for(const k of structures(l,rank+1))if(!open.includes(k))hours+=(lessons.get(k)??1)/3600;
-   const proof=spatial?'orient':['attune','cellular','tissue'][rank-1];
-   hours+=(lessons.get(proof)??1)/3600;
-   entries.push({hours,native:native(rank+1)});
+   for(const k of structures(next))if(!open.includes(k))hours+=(lessons.get(k)??30)/3600;
+   if(spatial){
+    const proof=['orient','attune-anchor','weave','fold','traverse','raise-boundary'][rank-1];
+    hours+=proofSeconds(proof,4)/3600;
+    if(next===6)hours+=(spatialRoute.journeySeconds+proofSeconds('attune-anchor',30))/3600;
+   }else{
+    const proof=['attune','cellular','tissue','restore-organ','modify-organ','integrate-systems','activate-adaptation','refine-constitution'][rank-1];
+    hours+=proofSeconds(proof,6)/3600;
+    if(next===7)hours+=proofSeconds('modify-organ',6)/3600; // the second actual organ
+   }
+   entries.push({hours,native:native(next)});
   }
  }else throw Error('unknown guild curriculum');
  return entries;
 }
-export function historicalGuildCurriculum(s,system,profile,practiceHours,requested=Infinity,focus){
+export function historicalGuildCurriculum(s,system,profile,practiceHours,requested=Infinity,focus,spatialRoute=null){
  const rank=system==='arcane'?'circle':system==='runic'?'order':system==='dimensional'?'attainment':'stage';
- return conventionalGuildCurriculum(s,system,profile,focus).filter(x=>x.hours<=practiceHours&&x.native[rank]<=requested).at(-1)?.native;
+ return conventionalGuildCurriculum(s,system,profile,focus,spatialRoute).filter(x=>x.hours<=practiceHours&&x.native[rank]<=requested).at(-1)?.native;
 }
 export function eraMasterBatches(s,seed,era,h){
  if(!era)return [];
@@ -589,14 +608,15 @@ export function eraMasterBatches(s,seed,era,h){
   const studyHours=historicalPracticeHours(age-racialProfile(race,s).adultYears,conditions);
   const realm=system==='martial'?(steepMartial?historicalGuildMartialRealm(s.martialLaws[law],profile,studyHours,Infinity,focus):18+d(3)):0;
   const steep=system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:system==='dimensional'||system==='transmutation';
-  const native=system==='martial'?{realm,vital:realm>=6?100:0}:steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const native=system==='martial'?{realm,vital:realm>=6?100:0}:steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
   const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':system==='dimensional'?'personal Spatial Attainment '+native.attainment:system==='transmutation'?'personal Genesis Stage '+native.stage:'personal Order '+native.order+' Runic practice';
-  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
+  const survey=native?.anchors?.length?' Their earlier survey work established personal attunement to '+native.anchors.map(k=>s.world.entities[k].name).join(' and ')+'.':'';
+  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+survey+' '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
   // An attained formula or pattern was learned during this biography. Its
   // actual manual is known to the practitioner, not automatically public.
   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
-  b.actors[id].knowledge=[...new Set([...b.actors[id].knowledge,...manuals])];
+  b.actors[id].knowledge=[...new Set([...b.actors[id].knowledge,...manuals,...(native?.anchors??[]).map(k=>s.dimensionalAnchors[k].fact)])];
   b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
   if(native&&(system!=='martial'||realm>0))b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};

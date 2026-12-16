@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,historicalSpatialRoute,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
@@ -26,7 +26,7 @@ function checkGuildAttainment(s,id,annualHours){
   const m=s[system==='soul'?'souls':system][id],rank=['soul','dimensional','transmutation'].includes(system)?m.proofs.length:system==='arcane'?m.circle:m.order,key=system==='soul'||system==='transmutation'?'stage':system==='arcane'?'circle':system==='dimensional'?'attainment':'order';
   if(rank<1&&['soul','dimensional','transmutation'].includes(system)||rank<0&&system==='arcane')return;
   const focus={arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension',dimensional:'perception',transmutation:'regulation'}[system];
-  const entry=conventionalGuildCurriculum(s,system,profile,focus).find(x=>x.native[key]===rank);
+  const entry=conventionalGuildCurriculum(s,system,profile,focus,system==='dimensional'?historicalSpatialRoute(s,actor.location):null).find(x=>x.native[key]===rank);
   assert.ok(entry&&entry.hours<=budget,JSON.stringify({id,system,rank,profile,budget,entry}));
   for(const name of system==='arcane'?Object.keys(m.spells):system==='runic'?Object.keys(m.patterns):[]){
    const manual=(system==='arcane'?s.arcaneSpells[name]:s.runicPatterns[name]).manual;
@@ -74,6 +74,12 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  // curriculum ceilings without inventing a current manifestation.
  const arc=conventionalGuildCurriculum(d.state,'arcane','B','comprehension'),soul=conventionalGuildCurriculum(d.state,'soul','B','spiritual-perception');
  assert.equal(arc.at(-1).native.circle,15);assert.equal(soul.at(-1).native.stage,12);
+ const surveyor=d.state.actors['seeded-native-dimensional'],route=historicalSpatialRoute(d.state,surveyor.location);
+ assert.equal(route.anchors.length,2);assert.ok(route.journeySeconds>0);
+ const spatial=conventionalGuildCurriculum(d.state,'dimensional','B','perception',route),genesis=conventionalGuildCurriculum(d.state,'transmutation','B','regulation');
+ assert.equal(spatial.at(-1).native.attainment,7);assert.equal(genesis.at(-1).native.stage,9);
+ assert.deepEqual(spatial.at(-1).native.anchors,route.anchors);assert.equal(genesis.at(-1).native.refinement,'regulation');
+ for(const list of [spatial,genesis])for(let i=1;i<list.length;i++)assert.ok(list[i].hours>list[i-1].hours);
  for(const [entries,field,first] of [[arc,'circle',6],[soul,'stage',9]]){
   const advanced=entries.filter(x=>x.native[field]>=first);
   assert.ok(advanced.every(x=>x.hours>entries.find(y=>y.native[field]===x.native[field]-1).hours));

@@ -111,8 +111,8 @@ export function validateTransmutation(s){
 }
 // The foundational matrix is shared with historical workload calculation.
 // No organs, adaptation, materials or external proofs are granted here.
-export function genesisFoundationStructures(l,n){
- if(!int(n,1,Math.min(4,l.maxStage)))throw Error('invalid foundational Genesis stage');
+export function genesisFoundationStructures(l,n,choice={}){
+ if(!int(n,1,Math.min(9,l.maxStage)))throw Error('invalid foundational Genesis stage');
  const open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Genesis structure');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
  const axis=(k,c,nodes=0,loci=0)=>{add(k+'-axis');for(let i=1;i<=c;i++)add(k+'-channel-'+i);for(let i=1;i<=nodes;i++)add(k+'-node-'+i);for(let i=1;i<=loci;i++)add(k+'-locus-'+i);};
  const complete=(k,num)=>axis(k,4,Math.min(12,num),num);
@@ -121,6 +121,11 @@ export function genesisFoundationStructures(l,n){
  if(n>=2){axis('cellular',channels);axis('metabolic',channels);}
  if(n>=3)axis('cellular',4,cellular);
  if(n>=4)complete('regenerative',regenerative);
+ if(n>=5){if(!own(axesForOrgan,choice.organ))throw Error('historical Genesis organ required');complete('circulatory',foundationMatrix(l)[3]);complete(axesForOrgan[choice.organ],foundationMatrix(l)[3]);}
+ if(n>=6){if(!unique(choice.modifications)||!choice.modifications.length||choice.modifications.some(k=>!own(axesForOrgan,k)))throw Error('historical Genesis modifications required');for(const k of choice.modifications)complete(axesForOrgan[k],8);}
+ if(n>=7){complete('cellular',12);complete('metabolic',12);}
+ if(n>=8){complete('regenerative',12);complete('immune',12);}
+ if(n>=9){complete('endocrine',16);complete('integrative',16);}
  return open;
 }
 // Foundational and integrated Genesis attainment, with actual organ choices
@@ -131,13 +136,7 @@ export function historicalGenesis(s,a,choice,world){
  const {stage,organ,legacy,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical Genesis structure');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
  const axis=(k,c,nodes=0,loci=0)=>{add(k+'-axis');for(let i=1;i<=c;i++)add(k+'-channel-'+i);for(let i=1;i<=nodes;i++)add(k+'-node-'+i);for(let i=1;i<=loci;i++)add(k+'-locus-'+i);};
  const complete=(k,num)=>axis(k,4,Math.min(12,num),num);
- for(const k of genesisFoundationStructures(l,Math.min(n,4)))add(k);
- const organDepth=foundationMatrix(l)[3];
- if(n>=5){if(!own(axesForOrgan,organ))throw Error('historical Genesis organ required');complete('circulatory',organDepth);complete(axesForOrgan[organ],organDepth);}
- if(n>=6){if(!unique(choice.modifications)||!choice.modifications.length||choice.modifications.some(k=>!own(axesForOrgan,k)))throw Error('historical Genesis modifications required');for(const k of choice.modifications)complete(axesForOrgan[k],8);}
- if(n>=7){complete('cellular',12);complete('metabolic',12);}
- if(n>=8){complete('regenerative',12);complete('immune',12);}
- if(n>=9){complete('endocrine',16);complete('integrative',16);}
+ for(const k of genesisFoundationStructures(l,Math.min(n,9),{organ,modifications:choice.modifications}))add(k);
  if(n>=10){
   if(!world||!only(legacy,['fact',...(n>=11?['partner']:[]),...(n>=13?['site','cycles','stock']:[]),...(n>=14?['apex']:[])])||!world.registered.facts.includes(legacy.fact)||!s.actors[a].knowledge.includes(legacy.fact)||s.world.facts[legacy.fact]?.kind!=='fact'||!['endurance','resilience','regulation'].includes(choice.refinement))throw Error('invalid historical Genesis legacy');
   complete('hereditary',20);complete('endocrine',20);

@@ -45,13 +45,13 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     const bio='fact-'+id+'-native-history',native=s[registry][id];assert.ok(s.backgrounds[id].events.some(x=>x.fact===bio));assert.ok(s.actors[id].knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));
     if(system==='dimensional'){
      const steep=s.dimensionalLaws[native.law].studyRequirements?.orientation>=43200;
-     if(steep)assert.ok([0,1,2].includes(native.proofs.length));else assert.deepEqual(native.proofs,['awaken','orient']);
-     assert.deepEqual(native.anchors,[]);assert.equal(native.sru,0);
+     if(steep){assert.ok(native.proofs.length<=7);assert.equal(native.anchors.length,native.proofs.length>=6?2:native.proofs.length>=3?1:0);for(const k of native.anchors)assert.ok(s.actors[id].knowledge.includes(s.dimensionalAnchors[k].fact));}else {assert.deepEqual(native.proofs,['awaken','orient']);assert.deepEqual(native.anchors,[]);}
+     assert.equal(native.sru,0);assert.equal(native.boundary,undefined);
     }else{
      const l=s.transmutationLaws[native.law],steep=l.studyRequirements?.vital>=57600;
-     assert.ok((steep?[0,1,2,3,4]:[2,3]).includes(native.proofs.length));
+     assert.ok((steep?[0,1,2,3,4,5,6,7,8,9]:[2,3]).includes(native.proofs.length));
      if(native.proofs.length===4){assert.equal(native.proofs.at(-1),'tissue');assert.equal(native.study.tissue,l.studyRequirements.tissue);}
-     assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.modifications,undefined);
+     assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.adaptation,undefined);if(native.proofs.length<6)assert.equal(native.modifications,undefined);
     }
    }
   }

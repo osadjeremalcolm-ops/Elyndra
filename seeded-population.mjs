@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -106,11 +106,24 @@ export function seededPopulationBatches(s,seed,h,era){
    const apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
    const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
    const hours=historicalPracticeHours(recordAge-apprenticeship,conditions);
-   // Experienced specialists can have completed the personal tissue
-   // integration curriculum, if their own earlier work supports it.
-   // No organ, garden, modification or external authority is implied.
-   const native=steep?historicalGuildCurriculum(s,system,profile,hours,Infinity,focus):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
-   const experience=!native?'began ordinary personal study alongside their apprenticeship':spatial?(native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage===4?'integrated personal tissue control through earlier Genesis work':native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
+   // Two actual local landmarks support a historical survey and passage;
+   // their personal facts are learned only if the biography earns them.
+   let route=null;
+   if(spatial&&steep){
+    const village=loc.slice(0,-5)+'-satellite';b.dimensionalAnchors={};
+    for(const [i,place] of [loc,village].entries()){
+     if(!s.world.entities[place])continue;
+     const landmark=id+'-survey-anchor-'+(i+1),f='fact-'+landmark;
+     b.entities[landmark]=entity('object','Survey landmark '+(i+1),'A stable local spatial reference available for actual attunement.',[link('entity',place)]);
+     b.facts[f]=fact(landmark,'The surveyed position is a stable local lattice reference.');
+     b.dimensionalAnchors[landmark]={law,location:place,fact:f};
+    }
+    route=historicalSpatialRoute({...s,dimensionalAnchors:{...s.dimensionalAnchors,...b.dimensionalAnchors}},loc);
+   }
+   const native=steep?historicalGuildCurriculum(s,system,profile,hours,Infinity,focus,route):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
+   const landmarks=native?.anchors??[];
+   actor.knowledge.push(...landmarks.map(k=>(b.dimensionalAnchors?.[k]??s.dimensionalAnchors[k]).fact));
+   const experience=!native?'began ordinary personal study alongside their apprenticeship':spatial?(native.attainment>=3?'attained Spatial Attainment '+native.attainment+' through earlier survey, personal lattice work and attunement to '+landmarks.map(k=>(b.entities[k]??s.world.entities[k]).name).join(' and '):native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage>=5?'attained Genesis Stage '+native.stage+' through earlier personal organ and biological architecture work':native.stage===4?'integrated personal tissue control through earlier Genesis work':native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
    b.facts[key]=fact('person-'+id,name+' '+experience+'. They continue to develop their own capabilities; no authority over other people follows from this history.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);
    b.backgrounds[id].events.push({fact:key,ageSeconds:(steep?recordAge:age-2)*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
