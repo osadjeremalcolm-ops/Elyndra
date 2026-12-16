@@ -587,3 +587,32 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  assert.equal(worldWindow.rows.find(x=>x.label==='World destroyed').value,'Yes');assert.equal(worldWindow.meters.length,2);assert.ok(worldWindow.meters.every(x=>x.current===0));
  ctx.diagnostic(JSON.stringify({encounter:'Primordial geographical confrontation',elapsed:protectedRelease.state.time-start,ward:{capacity:ward.result.combat.counter.capacity,cost:-ward.result.techniqueUse.vitalDelta,expenditure:ward.plan.expenditure},protected:{terrain:terrainCondition(protectedRelease.state,region),habitat:protectedRelease.state.biospheres[region].capacity,effect:guarded,cost:-protectedRelease.result.techniqueUse.vitalDelta},unprotected:{terrain:terrainCondition(nakedRelease.state,region),habitat:nakedRelease.state.biospheres[region].capacity,effect:unguarded},world:{annihilated:effect.annihilated,changes:effect.changes,habitat:effect.habitat,cost:-annihilated.result.techniqueUse.vitalDelta,expenditure:annihilated.plan.expenditure}}));
 });
+
+test('GM limits actually prepared contact output across distinct native disciplines without a discount or hidden injury guarantee',async ctx=>{
+ const {actionWindows}=await import('./system-windows.mjs');
+ const s=scene(1,true),cases=[
+  ['smith','warden',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1}}],
+  ['warden','smith',{martialStrike:{technique:'river-fist',application:'punch',opponent:'smith',tempo:'quick',investment:1}}]
+ ];
+ const measured=[];
+ for(const [a,b,cast] of cases){
+  const normal=inspectCombatComposition(s,a,'gm',cast);assert.ok(normal.ready,JSON.stringify(normal));assert.ok(normal.preparedDelivery.output>1);
+  const key=Object.keys(cast)[0],cap=1,choice={[key]:{...cast[key],outputCap:cap}},before=structuredClone(s);
+  const preview=inspectCombatComposition(s,a,'gm',choice);
+  assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(preview.controlledOutput,{cap,prepared:normal.preparedDelivery.output,output:cap});
+  assert.equal(preview.preparedDelivery.output,cap);assert.deepEqual(preview.expenditure,normal.expenditure);
+  assert.equal(preview.seconds,normal.seconds);assert.deepEqual(s,before);
+  const execute=p=>{const q=request(s,a,p.intent,p.targetId,p.inputs),out=check(resolve(s,q,'gm'));assert.deepEqual(resolve(out.state,q,'gm').result,out.result);return out;};
+  const full=execute(normal),limited=execute(preview);
+  assert.deepEqual(limited.result.combat.controlledOutput,preview.controlledOutput);
+  assert.ok(limited.result.combat.damage<=cap);
+  assert.equal(limited.result.manaDelta,full.result.manaDelta);
+  assert.equal(limited.result.techniqueUse?.vitalDelta,full.result.techniqueUse?.vitalDelta);
+  assert.equal(limited.result.elapsed,full.result.elapsed);
+  assert.ok(actionWindows(limited.result).windows.some(w=>w.kind==='controlled-native-output'));
+  assert.equal(inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:0}}).ready,false);
+  assert.equal(inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:1.5}}).ready,false);
+  measured.push({system:normal.preparedDelivery.system,prepared:normal.preparedDelivery.output,released:cap,damage:limited.result.combat.damage,paid:preview.expenditure});
+ }
+ ctx.diagnostic(JSON.stringify({comparison:'Fully paid controlled native contacts',measured}));
+});
