@@ -15,6 +15,16 @@ const cap=x=>Math.min(6,Math.max(0,Math.floor(x)));
 export function localAuthorities(s,a,loc,seconds,kind){
  if(!local(s,a,loc))return [];
  const fields=[],add=(system,form,strength,personal=0)=>{const condition=architectureCondition(s,a,system);if(strength>0||personal>0)fields.push({system,form,strength:cap(strength*condition/100)+Math.floor(Math.min(6,Math.max(0,personal))*condition/100)});};
+ if(kind==='kinetic'){
+  const m=s.martial?.[a],l=s.martialLaws?.[m?.law],f=m?.mc01?.apex?.field,art=l?.mc01?.apex?.domain?.technique;
+  // Martial Domain is a paid, location-bound projection of attained
+  // intent. Its proven art and later sovereignty govern its control;
+  // it does not negate magical/spiritual attacks or amplify HP damage.
+  if(l?.refinementLaw&&art&&m.mc01.apex.completed.includes('domain')&&m.depth?.techniques[art]?.proven&&timed(s,f,seconds)&&f.location===loc){
+   const technique=s.martialTechniques[art],sovereign=m.mc01.apex.completed.includes('sovereignty');
+   add('martial','martial-domain',Math.max(1,Math.floor((technique.modifier+(sovereign?l.mc01.apex.sovereignty.modifier:0))/4)));
+  }
+ }
  if(kind==='magical'){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],w=m?.apex?.world,d=m?.advanced?.domain;
   if(l?.refinementLaw&&m.stability>0){
