@@ -935,6 +935,9 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    if(sacred.patron===site.patron&&req.purpose==='benediction')established('mysticism','benediction',{site:req.site},8);
    if(sacred.patron===site.patron&&req.purpose==='intercession')established('mysticism','offer-intercession',{site:req.site},8);
   }
+  if(sacred?.proofs.length>=6&&s.mysticismLaws[sacred.law]?.liturgyRequirements?.[0]>=3600&&req?.status==='spent'&&req.purpose==='manifestation'&&!req.mission&&site?.location===actor.location&&sacred.patron===site.patron&&actor.knowledge.includes(site.fact)&&!(sacred.manifestation?.remaining>0&&sacred.manifestation.until>s.time)){
+   established('mysticism','petition',{site:req.site,purpose:'manifestation'},8);
+  }
   if(req?.status==='approved'&&site?.location===actor.location&&actor.knowledge.includes(site.fact)&&sacred?.patron===site.patron){
    if(sacred.proofs.length>=6&&req.purpose==='manifestation'&&!req.mission)offer('mysticism','manifest',{site:req.site},5);
    if(sacred.proofs.length>=8&&req.purpose==='sanctification')offer('mysticism','sanctify',{site:req.site},5);

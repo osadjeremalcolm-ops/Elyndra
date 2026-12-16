@@ -15,6 +15,7 @@ import {prepareBiologicalProtection} from './transmutation-middle.mjs';
 import {sacredProtectionCapacity} from './mysticism-apex.mjs';
 import {covenantProtectionCapacity} from './covenant-apex.mjs';
 import {divineProtectionCapacity} from './godhood-middle.mjs';
+import {prepareMysticism} from './mysticism.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
@@ -341,6 +342,7 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
    return [...awareness.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))?60+Math.floor(caution/2)-costPressure(s,a,p)-Math.min(20,p.action.seconds):-100;
   }
   if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].martial?.kind==='raise-personal-blades'){const method=s.martialTechniques[s.targets[g.targetId].martial.subject],effect=method?.bladeConcept?.effect,kinetic=[...awareness.threats.values()].some(x=>x.kind==='kinetic'),crowd=awareness.threats.size>=2;const guarded=[...awareness.threats.keys()].some(id=>s.actors[id]?.combatGuard?.until>s.time);const martial=[...awareness.threats.values()].some(x=>x.martial||x.martialPreparation);if(method?.bodyForm?.focus==='guard'&&!kinetic)return -100;if(effect&&!((kinetic&&(bladeConceptAllows(s,method,'ward')||bladeConceptAllows(s,method,'redirection')))||(crowd&&bladeConceptAllows(s,method,'sweep'))||(guarded&&bladeConceptAllows(s,method,'sever'))||(martial&&bladeConceptAllows(s,method,'hunger'))||(threat&&bladeConceptAllows(s,method,'binding'))||(threat&&bladeConceptAllows(s,method,'displacement'))))return -100;return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)+(effect==='ward'||method?.bodyForm?.focus==='guard'?Math.floor(caution/4):effect==='sweep'?10:0)-costPressure(s,a,p)-Math.min(20,p.action.seconds);}
+  if(threat&&open&&sacredRenewal(s,a,s.targets[g.targetId],awareness))return 40+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(hurt/3)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   if(threat&&s.embodiedAscension===true&&(s.targets[g.targetId].mysticism?.kind==='manifest'||s.targets[g.targetId].godhood?.kind==='manifest-authority'))return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
   if(threat&&s.embodiedAscension===true&&s.targets[g.targetId].transmutation?.kind==='activate-metamorphosis'&&s.transmutation[a]?.proofs.includes('metamorphosis')){
    return 35+Math.floor(traits.ambition/2)+Math.floor(traits.diligence/5)-Math.floor(caution/4)-costPressure(s,a,p)-Math.min(20,p.action.seconds);
@@ -425,6 +427,10 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
       const capacity=p.combat.counter.capacity;
       const stopped=counterAbsorption(p.combat.counter,load,latest.kind);
       score+=Math.floor((15+caution/3)*stopped/load+15*capacity/(capacity+load));
+      // A genuinely reusable paid ward can be worth a turn when the
+      // practitioner has already suffered serious harm. No forced choice,
+      // guessed opponent output, or extra capacity enters this preference.
+      if(p.combat.reserve>0)score+=Math.floor(Math.min(50,hurt)*(stopped/load)*(1+caution/100));
      }
     }
     if(c.mode==='counter'&&p.combat?.counter&&p.combat.counter.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
@@ -634,6 +640,13 @@ export function tacticalOutcome(result,detailed=true){
 }
 
 // The same eligibility applies to a registered or newly composed preparation.
+// Re-petition only for an expression already attained and actually spent.
+// A denial or an outstanding request is not another free application.
+// No patron action is generated here, and no private enemy state is read.
+function sacredRenewal(s,a,t,observed){
+ const m=s.mysticism?.[a],p=t.mysticism,r=s.mysticismRequests?.[a],site=s.mysticismSites?.[p?.site],actor=s.actors[a];
+ return s.embodiedAscension===true&&m?.proofs.length>=6&&s.mysticismLaws[m.law]?.liturgyRequirements?.[0]>=3600&&p?.kind==='petition'&&p.purpose==='manifestation'&&!p.mission&&r?.status==='spent'&&r.purpose==='manifestation'&&!r.mission&&r.site===p.site&&m.patron===site?.patron&&site.location===actor.location&&actor.knowledge.includes(site.fact)&&!(m.manifestation?.remaining>0&&m.manifestation.until>s.time)&&[...observed.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))&&!prepareMysticism(s,{actorId:a},t)?.reason;
+}
 export function reactiveNativeGoal(s,a,targetId,t,observed){
  const actor=s.actors[a],n=actor.agency;
  if(!n?.combatTactics||!observed.threats.size)return null;
@@ -649,7 +662,8 @@ export function reactiveNativeGoal(s,a,targetId,t,observed){
   const approved=local&&!!ms&&!!sacred&&ms.law===sacred.law&&req?.status==='approved'&&req.site===ms?.site&&(ms.kind==='manifest'&&sacred.proofs.length>=6&&req.purpose==='manifestation'||ms.kind==='sanctify'&&sacred.proofs.length>=8&&req.purpose==='sanctification');
   const authority=local&&gd?.law===divine?.law&&divine?.proofs.length>=7&&gd.subject===divine.domain&&['manifest-authority','fortify-manifestation'].includes(gd.kind);
   const blades=local&&t.martial?.kind==='raise-personal-blades'&&s.martialTechniques?.[t.martial.subject]?.personalBlade===a&&s.martial?.[a]?.depth?.techniques[t.martial.subject]?.proven;
-  const barrier=blades||arcane||spiritual||spatial||adaptation||form||approved||authority,intent=blades?'cultivate-martial':arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
+  const renewal=local&&sacredRenewal(s,a,t,observed);
+  const barrier=blades||arcane||spiritual||spatial||adaptation||form||approved||authority||renewal,intent=blades?'cultivate-martial':arcane?'cultivate-arcane':spiritual?'cultivate-soul':spatial?'cultivate-dimensional':adaptation||form?'cultivate-transmutation':approved||renewal?'cultivate-mysticism':authority?'cultivate-godhood':d?.intent;
   if(!intent||!barrier&&!relevantRecovery(s,a,d,observed.threats,observed.recoveryApplications,observed.nativeOptions)||n.goals.some(g=>g.targetId===targetId&&g.intent===intent))return null;
  return {id:targetId,source:'combat',targetId,intent,motive:'survival',priority:20,repeat:true,done:false};
 }

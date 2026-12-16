@@ -1733,11 +1733,28 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   for(const id of [sacred,peer])assert.ok(state.mysticism[id].manifestation.remaining>0);
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
   for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
-  const start=state.time;
+  const start=state.time;let renewed=false;
+  const {reactiveNativeGoal}=await import('./npc-combat.mjs');
   for(let i=0;i<64;i++){
    const id=i%2?sacred:peer,opponent=id===sacred?peer:sacred;
    if(!state.actors[id].living.health.hp||!state.actors[opponent].living.health.hp)break;
-   if(!combatAwareness(state,id).threats.has(opponent))continue;
+   const observed=combatAwareness(state,id);
+   if(!observed.threats.has(opponent))continue;
+   const petition=id===sacred?'faith-petition':'sacred-peer-petition';
+   if(!renewed&&state.mysticismRequests[id]?.status==='spent'&&(!state.mysticism[id].manifestation.remaining||state.mysticism[id].manifestation.until<=state.time)&&[...observed.threats.values()].some(x=>['magical','spiritual'].includes(x.kind))){
+    const goal=reactiveNativeGoal(state,id,petition,state.targets[petition],observed);
+    assert.equal(goal?.intent,'cultivate-mysticism');
+    // A controlled comparison pays a fresh request; the actual autonomous
+    // encounter remains untouched and may choose another response.
+    const branch=structuredClone(state);delete branch.actors[id].agency;branch.actors[id].controller='controlled-sacred-renewal';
+    const plan=prepareMysticism(branch,{actorId:id},branch.targets[petition]);assert.equal(plan.reason,undefined);
+    const q={requestId:'sacred-paid-renewal',campaignId:branch.campaignId,expectedRevision:branch.revision,rulesVersion:branch.rulesVersion,actorId:id,targetId:petition,intent:'cultivate-mysticism'};
+    const out=resolve(branch,q,'controlled-sacred-renewal');
+    assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+    assert.equal(out.state.mysticismRequests[id].status,'pending');assert.equal(branch.actors[id].mana-out.state.actors[id].mana,plan.action.cost);
+    assert.deepEqual(out.state.mysticism[id].manifestation,branch.mysticism[id].manifestation);assert.deepEqual(out.state.divinities,branch.divinities);validate(out.state);
+    ctx.diagnostic(JSON.stringify({encounter:'Paid sacred re-petition without new assent',actor:id,seconds:out.state.time-branch.time,mana:plan.action.cost}));renewed=true;
+   }
    entries.push(turn(id,'sacred-peer-turn-'+i));
    // A pending prayer can motivate an actual independent answer; it
    // may also be declined or remain unanswered. No seeded second grant.
@@ -2446,7 +2463,13 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    ctx.diagnostic(JSON.stringify({discipline:'Covenant',completeComprehension:subject,required,elapsed:x.time-from,grade:oldProofs.length}));
   };
   const establish=(key)=>{
-   for(const [id,kind] of [[cv,'offer-pact'],[spirit,'accept-pact'],[cv,'seal-pact'],[spirit,'contribute-resonance'],[cv,'contribute-resonance'],[cv,'channel-harmony'],[cv,'propose-amendment'],[spirit,'accept-amendment'],[cv,'seal-amendment']])pay(id,install('advanced-'+key+'-'+kind,kind,{subject:key}));
+   for(const [id,kind] of [[cv,'offer-pact'],[spirit,'accept-pact'],[cv,'seal-pact'],[spirit,'contribute-resonance'],[cv,'contribute-resonance']])pay(id,install('advanced-'+key+'-'+kind,kind,{subject:key}));
+   // Harmony is a finite contextual application, not a training action.
+   const harmonyId='advanced-'+key+'-harmony';
+   x.targets[harmonyId]={location,progress:0,context:context(cv,4,[x.covenantPacts[key].fact]),covenantUse:{law:cl,pact:key}};
+   fund(cv,harmonyId);commit(cv,harmonyId,'attempt');counts.pactActions++;
+   assert.equal(x.covenantPacts[key].state.channeled,true);
+   for(const [id,kind] of [[cv,'propose-amendment'],[spirit,'accept-amendment'],[cv,'seal-amendment']])pay(id,install('advanced-'+key+'-'+kind,kind,{subject:key}));
    assert.equal(x.covenantPacts[key].state.extended,120);
   };
   validate(x);
