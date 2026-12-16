@@ -55,13 +55,19 @@ function contact(s,a,b,c,seconds,relay){
 function reinforcementDefinition(t){
  const c=t.combat;
  const soul=t.soulAccess?.form==='incarnation'&&!t.soulAccess.trait,covenant=t.covenantUse?.mode==='embodiment';
+ const runic=t.runicUse?.application==='brace'&&Object.keys(t.runicUse).length===2;
  const sacred=t.mysticismUse?.mode==='manifestation'&&t.mysticismUse.focus===1&&!t.mysticismUse.embodiment;
  const martial=t.martialUse?.application==='reinforcement',arcane=t.arcaneUse?.application==='bodily-enchantment'&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k)),genesis=t.transmutationUse?.application==='metamorphic',spatial=['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
- return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis||spatial||sacred):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
+ return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis||spatial||sacred||runic):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
 }
 const SUSTAIN_WINDOW=12,SUSTAIN_COST=3;
 const validAllocation=v=>only(v,['focus','output','seconds'])&&Object.keys(v).length===3&&['balanced','offense','defense'].includes(v.focus)&&int(v.output,1,4)&&int(v.seconds,12,120)&&v.seconds%12===0;
 const reinforcementWindow=t=>t?.combat?.allocation?.seconds??SUSTAIN_WINDOW;
+// A portable brace belongs to the actual artifact, not the operator's body.
+function runicBraceSource(s,a,t){
+ const u=t.runicUse,z=s.runicSites?.[u?.site],v=s.runicArtifacts?.[u?.site],p=s.runicPatterns?.[z?.pattern],l=s.runicLaws?.[p?.law];
+ return z?.portable&&!z.host&&v?.owner===a&&v.proven&&v.integrity>0&&p?.core&&p.glyphs.some(k=>l.glyphs[k].family==='structure'&&l.glyphs[k].application==='brace')&&(!p.manual||s.actors[a].knowledge.includes(p.manual))?{artifact:v,pattern:p,law:l}:null;
+}
 // Keep each prepaid reinforcement attached to its actual native presence.
 function reinforcementSource(s,a,t,seconds=0){
  if(t.arcaneUse){const m=s.arcane?.[a];return m?.stability&&m.spells[t.arcaneUse.spell]?.proven?activeSustainedCircuits(s,a,m,seconds).find(v=>v.spell===t.arcaneUse.spell):null;}
@@ -80,6 +86,7 @@ function activeReinforcement(s,a,seconds=0){
   if(!m||m.law!==t.martialUse?.law||!m.depth?.techniques[t.martialUse.technique]?.proven)return null;
   return {...b,vitalCost:0,prepaid:true,until:x.until};
  }
+ if(b.system==='runic')return runicBraceSource(s,a,t)?{...b,chargeCost:0,integrityCost:0,prepaid:true,until:x.until}:null;
  const source=reinforcementSource(s,a,t,seconds);
  if(!source||source.until!==b.sourceUntil||b.system==='dimensional'&&source.anchor!==b.anchor||b.system==='transmutation'&&(source.kind!==b.form||(source.signature??null)!==(b.signature??null)))return null;
  const costs=b.system==='arcane'?{manaCost:0}:b.system==='soul'?{suCost:0,coherenceCost:0}:b.system==='dimensional'?{sruCost:0,strainCost:0}:b.system==='mysticism'?{chargeCost:0,manifestationUses:0}:{gcuCost:0,metabolicCost:0,strainCost:0,formUses:0};
@@ -97,6 +104,7 @@ function validateReinforcement(s,a){
   if(t.arcaneUse)valid=only(b,[...shared,'spell','manaCost'])&&b.system==='arcane'&&b.spell===t.arcaneUse.spell&&b.channel==='magical'&&int(b.manaCost,1)&&r.spellUse?.spell===b.spell&&r.spellUse.manaDelta===-b.manaCost;
   if(t.soulAccess)valid=only(b,[...shared,'form','suCost','coherenceCost'])&&b.system==='soul'&&b.form==='incarnation'&&b.channel==='spiritual'&&int(b.suCost,1)&&int(b.coherenceCost)&&r.soulUse?.suDelta===-b.suCost&&(r.soulUse?.coherenceDelta??0)===-b.coherenceCost;
   if(t.dimensionalUse)valid=only(b,[...shared,'anchor','application','sruCost','strainCost','compression'])&&b.system==='dimensional'&&b.anchor===t.dimensionalUse.anchor&&b.application===t.dimensionalUse.application&&b.channel==='magical'&&int(b.sruCost,1)&&int(b.strainCost)&&int(b.compression,1)&&r.dimensional?.sruDelta===-b.sruCost&&r.dimensional?.strainDelta===b.strainCost;
+  if(t.runicUse)valid=only(b,[...shared,'site','chargeCost','integrityCost'])&&b.system==='runic'&&b.channel==='kinetic'&&b.site===t.runicUse.site&&b.sourceUntil===x.until&&int(b.chargeCost,1)&&int(b.integrityCost,1)&&r.runeUse?.site===b.site&&r.runeUse.chargeDelta===-b.chargeCost&&r.runeUse.integrityDelta===-b.integrityCost;
   if(t.mysticismUse)valid=only(b,[...shared,'site','form','chargeCost','manifestationUses'])&&b.system==='mysticism'&&b.site===t.mysticismUse.site&&b.form==='manifestation'&&b.channel==='spiritual'&&int(b.chargeCost,1)&&b.manifestationUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.mysticism?.kind==='use-manifestation'&&r.mysticism.chargeSpent===b.chargeCost&&r.mysticism.manifestationUses===b.manifestationUses;
   if(t.transmutationUse)valid=only(b,[...shared,'form','signature','gcuCost','metabolicCost','strainCost','formUses'])&&b.system==='transmutation'&&['endurance','resilience','regulation'].includes(b.form)&&b.channel===(b.form==='regulation'?'magical':'kinetic')&&int(b.gcuCost,1)&&int(b.metabolicCost,1)&&int(b.strainCost)&&b.formUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.transmutation?.gcuDelta===-b.gcuCost&&r.transmutation?.metabolicDelta===-b.metabolicCost&&r.transmutation?.strainDelta===b.strainCost&&r.transmutation?.formUses===b.formUses;
  }
@@ -115,6 +123,13 @@ export function applySustainedReinforcement(s,q,p,success){
 function prepareForeignReinforcement(s,a,t,plans){
  const bad={reason:'combat-reinforcement-capability'},depth=k=>embodiedDevelopment(s,a).find(([id])=>id===k)?.[1]??0;
  const motion=(system,extra)=>Math.floor(extra*architectureCondition(s,a,system)/100);
+ if(t.runicUse){
+  const p=plans.runicUse;
+  if(t.combat.kind!=='reinforce'||t.combat.allocation?.focus!=='defense'||!runicBraceSource(s,a,t)||!int(p?.charge,1)||!int(p.wear,1)||p.cost||p.apex||p.donor||p.latticeSupply)return bad;
+  // Reuse the actual powered brace's counter capacity; no extra activation.
+  const guard=prepareCounter(s,a,{...t,combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',embodiedWard:true}},plans);
+  return guard.reason?guard:{system:'runic',capacity:guard.capacity};
+ }
  if(t.soulAccess){
   const m=s.souls?.[a],p=plans.soulAccess,incarnation=m?.manifestations?.incarnation;
   if(!depth('soul')||!p||!int(p.su,1)||p.consume||!incarnation||!m.consciousness||!m.integrity||!m.coherence)return bad;
@@ -194,8 +209,19 @@ function prepareReinforcement(s,a,t,plans){
 // Extend the paid application, never create a second spell, soul or form.
 function prepareSustainedForeign(s,a,t,plans,base,seconds){
  const bad={reason:'combat-reinforcement-capability'},allocation=t.combat.allocation,system=base.system,depth=embodiedDevelopment(s,a).find(([k])=>k===system)?.[1]??0,condition=architectureCondition(s,a,system);
- if(!validAllocation(allocation)||condition<40||allocation.output>Math.min(4,1+Math.floor(depth/3)))return bad;
- const {focus,output,seconds:duration}=allocation,source=reinforcementSource(s,a,t,seconds+duration);
+ if(!validAllocation(allocation)||condition<40)return bad;
+ const {focus,output,seconds:duration}=allocation;
+ if(system==='runic'){
+  const p=plans.runicUse,{artifact,pattern,law}=runicBraceSource(s,a,t),factor=SUSTAIN_COST*output*(duration/SUSTAIN_WINDOW),charge=p.charge*factor,wear=p.wear*factor,until=s.time+seconds+duration;
+  // Output is limited by the constructed core, never by the user's Order.
+  if(p.charge*output>law.cores[pattern.core].throughput)return bad;
+  if(!int(charge,1)||!int(wear,1))return {reason:'overflow'};
+  if(artifact.charge<charge)return {reason:'runic-charge'};if(artifact.integrity<=wear)return {reason:'runic-integrity'};
+  Object.assign(p,{charge,wear});
+  return {kind:'reinforce',until,condition,reinforcement:{system,allocation:{...allocation},sourceUntil:until,channel:'kinetic',addedResistance:Math.max(1,Math.floor(Math.sqrt(base.capacity)*output)),site:t.runicUse.site,chargeCost:charge,integrityCost:wear}};
+ }
+ if(allocation.output>Math.min(4,1+Math.floor(depth/3)))return bad;
+ const source=reinforcementSource(s,a,t,seconds+duration);
  if(!source||source.until-s.time<seconds+duration)return {reason:'combat-reinforcement-expiring'};
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
  const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
@@ -257,7 +283,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  const reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.addedResistance&&(reinforcement.channel??'kinetic')===channel){
   const base=nativeStructuralResistance(s,a,reinforcement.system,channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
-  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
+  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
 }
@@ -497,7 +523,7 @@ export function validateCombat(s){
    if(!trackingDefinition(s,t)||native.filter(k=>own(t,k)).length!==1)throw Error('invalid native tracking action');continue;
   }
   if(c.kind==='reinforce'){
-   if(!only(c,['kind','reinforcement','requires','repeatable','allocation'])||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||t.context.cost!==1):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse||t.soulAccess?0:1)||t.arcaneUse&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
+   if(!only(c,['kind','reinforcement','requires','repeatable','allocation'])||t.runicUse&&c.allocation?.focus!=='defense'||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||t.context.cost!==1):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse||t.soulAccess||t.runicUse?0:1)||(t.arcaneUse||t.runicUse)&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
    continue;
   }
   if(c.kind==='reposition'){

@@ -2163,10 +2163,10 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'reinforce')){
   const v=x.reinforce;
   if(Object.keys(x).length!==1)return false;if(validId(v))return true;if(!record(v))return false;
-  const keys=['technique','spell','nativeApplication','soul','genesis','spatial','sacred'],kind=keys.filter(k=>Object.hasOwn(v,k));
+  const keys=['technique','spell','nativeApplication','soul','genesis','spatial','sacred','runic'],kind=keys.filter(k=>Object.hasOwn(v,k));
   if(kind.length!==1||Object.keys(v).some(k=>![...keys,'focus','output','seconds','method'].includes(k)))return false;
   const k=kind[0],native=k==='soul'?v.soul==='incarnation':k==='genesis'?v.genesis===true:k==='spatial'?record(v.spatial)&&Object.keys(v.spatial).length===2&&validId(v.spatial.anchor)&&['weave','fold'].includes(v.spatial.application):validId(v[k]);
-  return native&&(!Object.hasOwn(v,'method')||['soul','genesis','spatial'].includes(k)&&validId(v.method))&&['balanced','offense','defense'].includes(v.focus)&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0;
+  return native&&(!Object.hasOwn(v,'method')||['soul','genesis','spatial'].includes(k)&&validId(v.method))&&(k==='runic'?v.focus==='defense':['balanced','offense','defense'].includes(v.focus))&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0;
  }
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
  if(record(x)&&Object.hasOwn(x,'spatialExchange'))return Object.keys(x).length===1&&(validId(x.spatialExchange)||record(x.spatialExchange)&&Object.keys(x.spatialExchange).length===2&&validId(x.spatialExchange.mark)&&validId(x.spatialExchange.application));
@@ -2395,6 +2395,10 @@ function composeCombat(s,a,x,awareness){
    const m=s.transmutation?.[a];if(!m?.proofs.includes('metamorphosis'))return null;
    target.transmutationUse={law:m.law,application:'metamorphic'};
    target.context.description='Sustain metamorphic reinforcement';
+  }else if(v.runic){
+   const site=s.runicSites?.[v.runic],artifact=s.runicArtifacts?.[v.runic],p=s.runicPatterns?.[site?.pattern],l=s.runicLaws?.[p?.law];
+   if(!site?.portable||site.host||artifact?.owner!==a||!artifact.proven||!p?.core||!runicCombatApplication(p,l,'brace',true,'kinetic')||p.manual&&!actor.knowledge.includes(p.manual))return null;
+   target.runicUse={site:v.runic,application:'brace'};target.context.cost=0;target.context.description='Sustain '+p.name+' brace';target.context.requiresKnowledge=p.manual?[p.manual]:[];
   }else if(v.sacred){
    const m=s.mysticism?.[a],d=s.mysticismSites?.[v.sacred];
    if(!m||m.proofs.length<6||m.manifestation?.site!==v.sacred||d?.law!==m.law||d.patron!==m.patron||d.location!==actor.location||!actor.knowledge.includes(d.fact))return null;
@@ -2411,7 +2415,7 @@ function composeCombat(s,a,x,awareness){
   }
   if(!combatMethod(s,a,target,v.method))return null;
   const composed=composedTarget(s,a,'personal-sustained-reinforcement',target);
-  if(composed&&!technique)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateArcane(proposal);validateSoul(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateMysticism(proposal);}catch{return null;}
+  if(composed&&!technique)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateArcane(proposal);validateSoul(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateMysticism(proposal);validateRunic(proposal);}catch{return null;}
   return composed;
  }
  if(x.stance){
