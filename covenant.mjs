@@ -5,9 +5,9 @@ import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './run
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,covenantAscension,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {covenantSilenceResistance,validateCovenantIdentityLaw,enrollCovenantIdentity,validCovenantIdentity,covenantGift,covenantIdentityEffects,identityKinds,validateIdentityTarget,prepareIdentity,applyIdentity,covenantIdentityView} from './covenant-identity.mjs';
-import {covenantNetworkTempo,covenantManifestationPresence,apexNames,apexProofs,apexPrinciples,apexKinds,apexCovenantReady,validateApexActor,validateCovenantFields,validateApexTarget,prepareApexCovenant,consumeSovereignPermission,applyApexCovenant,apexCovenantView,covenantField} from './covenant-apex.mjs';
-import {advancedNames,advancedProofs,advancedPrinciples,advancedCovenantReady,validateAdvancedActor,validateCovenantNetworks,registerCovenantNetworks,advancedKinds,validateAdvancedTarget,validNetworkUse,prepareAdvancedCovenant,consumeAdvancedPermission,applyAdvancedCovenant,advancedCovenantView} from './covenant-advanced.mjs';
-import {middleNames,middleProofs,middlePrinciples,covenantCapacity,intermediateCovenantReady,validMiddleActor,validMiddlePact,middleKinds,validateMiddleTarget,validMiddleUse,validCooperativeMethod,validGuardianUse,guardianView,prepareMiddleCovenant,consumeMiddlePermission,applyMiddleCovenant,middleCovenantView} from './covenant-middle.mjs';
+import {covenantNetworkTempo,covenantManifestationPresence,apexNames,apexProofs,apexPrinciples,apexKinds,apexCovenantReady,apexNexusRequirements,validateApexActor,validateCovenantFields,validateApexTarget,prepareApexCovenant,consumeSovereignPermission,applyApexCovenant,apexCovenantView,covenantField} from './covenant-apex.mjs';
+import {advancedNames,advancedProofs,advancedPrinciples,advancedCovenantReady,advancedNexusRequirements,validateAdvancedActor,validateCovenantNetworks,registerCovenantNetworks,advancedKinds,validateAdvancedTarget,validNetworkUse,prepareAdvancedCovenant,consumeAdvancedPermission,applyAdvancedCovenant,advancedCovenantView} from './covenant-advanced.mjs';
+import {middleNames,middleProofs,middlePrinciples,covenantCapacity,intermediateCovenantReady,intermediateNexusRequirements,validMiddleActor,validMiddlePact,middleKinds,validateMiddleTarget,validMiddleUse,validCooperativeMethod,validGuardianUse,guardianView,prepareMiddleCovenant,consumeMiddlePermission,applyMiddleCovenant,middleCovenantView} from './covenant-middle.mjs';
 // Spirit Covenant Arts: early reconstructed native laws. Independent actors, not owned summons.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
@@ -71,6 +71,12 @@ function validLaw(l){if(!only(l,['name','maxGrade','reserve','reserveGain','maxS
 const counts=(l,m,g)=>m.open.filter(k=>l.positions[k]?.group===g).length;
 const legacyNexus=[{facet:4},{axis:2,channel:4},{node:4,chamber:1},{node:8,link:8}];
 const nexusRequirement=(l,n)=>(l.foundationNexus??legacyNexus)[n-2]??{};
+// The workload estimator and live readiness consume the same topology
+// requirements. Preparing these positions does not establish a proof.
+export function covenantNexusRequirements(l,n){
+ return n<=5?nexusRequirement(l,n):n<=9?intermediateNexusRequirements[n-6]:n<=12?advancedNexusRequirements[n-10]:apexNexusRequirements[n-13];
+}
+export const covenantStudyPrinciples=Object.freeze([...principles]);
 const ready=(l,m,n)=>n===1||m.study[principles[n-2]]===studyRequired(l,principles[n-2])&&(n<=5?Object.entries(nexusRequirement(l,n)).every(([k,v])=>counts(l,m,k)>=v):n<=9?intermediateCovenantReady(l,m,n):n<=12?advancedCovenantReady(l,m,n):apexCovenantReady(l,m,n));
 const spirit=(s,k)=>s.spirits?.[k];
 const mFor=(s,a)=>s.covenant?.[a];
@@ -125,6 +131,7 @@ export function covenantFoundationStructures(l,n,axis=1){
  if(n>=3){add('axis-'+axis);for(let i=1;i<=4;i++)add('channel-'+i);}
  if(n>=4){for(let i=1;i<=4;i++)add('node-'+i);add('chamber-1');}
  if(n>=5)for(let i=1;i<=8;i++)add('link-'+i);
+ for(let level=6;level<=n;level++)for(const [group,count] of Object.entries(covenantNexusRequirements(l,level)))for(let i=1;i<=count;i++)add(['core','sovereignty'].includes(group)?group:group+'-'+i);
  return open;
 }
 export function historicalCovenant(s,a,choice,world){

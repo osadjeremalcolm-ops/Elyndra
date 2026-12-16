@@ -383,6 +383,30 @@ test('mature personal manifestations clash through actual paid opposing blade ap
  assert.equal(s.martial.mountain.vital,defenderPaid);assert.equal(s.actors.mountain.combatGuard,undefined);
  assert.ok(hit.combat.counter.absorbed>0);assert.equal(hit.combat.manifestationClash.intercepted,hit.combat.counter.absorbed);
  assert.equal(hit.combat.manifestationClash.attacking.name,people.river.art);assert.equal(hit.combat.manifestationClash.defending.name,people.mountain.art);
- assert.ok(actionWindows(hit).some(x=>x.kind==='manifestation-clash'));
+ assert.ok(actionWindows(hit).windows.some(x=>x.kind==='manifestation-clash'));
  ctx.diagnostic(JSON.stringify({clash:hit.combat.manifestationClash,output:hit.combat.offense,damage:hit.combat.damage,guard:guard.combat.counter,remaining:[s.martial.river.personalBlades.remaining,s.martial.mountain.personalBlades.remaining],elapsed:s.time}));
+});
+
+
+test('paid Arcane bodily enchantment allocation improves local formula control without increasing spell output',async()=>{
+ const s=scene(1,true),a='smith';s.actors[a].attribute=100;
+ s.arcane[a].middle.sustained={spell:'forge-body',location:'yard',until:s.time+30};validate(s);
+ const cast={arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1}};
+ const act=(state,choice)=>{
+  const p=inspectCombatComposition(state,a,'gm',choice);assert.ok(p.ready,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),o=check(resolve(state,q,'gm'));
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);return o;
+ };
+ const plain=act(structuredClone(s),cast),results=[];
+ for(const focus of ['offense','balanced','defense']){
+  const paid=act(structuredClone(s),{reinforce:{spell:'forge-body',focus,output:1,seconds:12}});
+  assert.ok(paid.result.combat.established);
+  const o=act(paid.state,cast);
+  assert.equal(o.result.combat.offense.potentialDamage,plain.result.combat.offense.potentialDamage);
+  assert.equal(o.result.spellUse.manaDelta,plain.result.spellUse.manaDelta);
+  assert.equal(o.state.actors[a].mana-paid.state.actors[a].mana,o.result.spellUse.manaDelta);
+  assert.equal(o.result.combat.reinforcement?.prepaid,true);
+  results.push(o.result.combat.reinforcedControl);
+ }
+ assert.ok(results[0]>results[2]&&results[2]>0,JSON.stringify(results));
 });

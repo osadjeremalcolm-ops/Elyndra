@@ -265,3 +265,24 @@ test('ordinary and exceptional Martial historical curricula distinguish trained 
   assert.ok(historicalMartialSpecialist(s,profile,h[13],focus,true).realm<=13);
  }
 });
+
+
+test('higher Covenant study budgets use all fifteen grades and the actual full nexus without awarding shared proofs',async ctx=>{
+ const {covenantFoundationStructures,covenantNexusRequirements}=await import('./covenant.mjs');
+ const s=world(),l=s.covenantLaws['foundation-covenant'];
+ for(const profile of ['F','B','SS']){
+  const entries=conventionalCovenantCurriculum(s,profile,'communication',1,true,true);
+  assert.equal(entries.length,15);
+  assert.deepEqual(entries.slice(0,5),conventionalCovenantCurriculum(s,profile,'communication',1,true));
+  for(const e of entries.slice(5)){
+   assert.ok(e.preparationOnly);assert.ok(e.hours>entries[e.grade-2].hours);
+   const open=covenantFoundationStructures(l,e.grade);
+   assert.equal(e.positions,open.length);
+   for(const [group,count] of Object.entries(covenantNexusRequirements(l,e.grade)))assert.ok(open.filter(k=>l.positions[k].group===group).length>=count);
+   assert.ok(open.every((k,i)=>l.positions[k].minimum<e.grade&&l.positions[k].requires.every(dep=>open.indexOf(dep)<i)));
+  }
+  assert.equal(entries.at(-1).positions,538);
+  ctx.diagnostic(JSON.stringify({profile,covenantPreparation:entries.map(x=>({grade:x.grade,hours:Math.round(x.hours),positions:x.positions}))}));
+ }
+ assert.ok(conventionalCovenantCurriculum(s,'F',undefined,1,true,true).at(-1).hours>conventionalCovenantCurriculum(s,'SS',undefined,1,true,true).at(-1).hours);
+});

@@ -19,8 +19,8 @@ export const middleProofs=['refinement','coordination','projection','embodiment'
 export const middlePrinciples=['specificity','coordination','projection','embodiment'];
 export function withIntermediateCovenant(l){if(l.maxGrade!==5)throw Error('invalid intermediate Covenant builder');return {...structuredClone(l),maxGrade:9};}
 export const covenantCapacity=(l,m)=>l?.maxGrade>=9&&rank(m)>=6?2:1;
-export function intermediateCovenantReady(l,m,n){const count=g=>m.open.filter(k=>l.positions[k]?.group===g).length;
- return n===6?count('chamber')>=2&&count('node')>=12&&count('link')>=16:n===7?count('axis')>=4&&count('chamber')>=3&&count('link')>=24:n===8?count('facet')>=10&&count('channel')>=24&&count('node')>=24&&count('chamber')>=4:n===9&&count('axis')>=8&&count('node')>=36&&count('link')>=36&&count('chamber')>=5;}
+export const intermediateNexusRequirements=Object.freeze([{chamber:2,node:12,link:16},{axis:4,chamber:3,link:24},{facet:10,channel:24,node:24,chamber:4},{axis:8,node:36,link:36,chamber:5}].map(Object.freeze));
+export function intermediateCovenantReady(l,m,n){const requirements=intermediateNexusRequirements[n-6];return !!requirements&&Object.entries(requirements).every(([group,count])=>m.open.filter(k=>l.positions[k]?.group===group).length>=count);}
 const middleActorKeys=['refinement','coordination','projection','embodiment','additionalAttunement','attunementOffer'];
 const middlePactKeys=['amendment','extended','permission','coordinated','projected','embodied','embodimentUsed','renewal','guardian'];
 const modes=['cooperative','projection','embodiment'];

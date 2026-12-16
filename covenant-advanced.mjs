@@ -14,8 +14,8 @@ export const advancedNames=['Spiritual Transformation','Covenant Network','Harmo
 export const advancedProofs=['transformation','network','integration'];
 export const advancedPrinciples=['transformation','network','integration'];
 export function withAdvancedCovenant(l){if(l.maxGrade!==9)throw Error('invalid advanced Covenant builder');return {...structuredClone(l),maxGrade:12};}
-export function advancedCovenantReady(l,m,n){const count=g=>m.open.filter(k=>l.positions[k]?.group===g).length;
- return n===10?count('chamber')>=6&&count('node')>=48&&count('link')>=48:n===11?count('chamber')>=8&&count('channel')>=60&&count('link')>=64:n===12&&count('chamber')>=10&&count('node')>=84&&count('link')>=96;}
+export const advancedNexusRequirements=Object.freeze([{chamber:6,node:48,link:48},{chamber:8,channel:60,link:64},{chamber:10,node:84,link:96}].map(Object.freeze));
+export function advancedCovenantReady(l,m,n){const requirements=advancedNexusRequirements[n-10];return !!requirements&&Object.entries(requirements).every(([group,count])=>m.open.filter(k=>l.positions[k]?.group===group).length>=count);}
 const networkTarget=(s,k,n)=>{const t=s.targets[k];return t?.covenantUse?.mode==='network'&&t.covenantUse.network===n?t:null;};
 const members=(s,n)=>n.pacts.map(k=>pact(s,k).spirit);
 const active=(s,n,end)=>!!n.state?.formed&&n.pacts.every(k=>current(s,k,end)&&own(n.state.joined,k));

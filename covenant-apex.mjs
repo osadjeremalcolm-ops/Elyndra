@@ -21,8 +21,8 @@ export const apexNames=['Spiritual Sovereignty','World Covenant Manifestation','
 export const apexProofs=proofs;
 export const apexPrinciples=['sovereignty','world-manifestation','realm-manifestation'];
 export function withApexCovenant(l){if(l.maxGrade!==12)throw Error('invalid apex Covenant builder');return {...structuredClone(l),maxGrade:15};}
-export function apexCovenantReady(l,m,n){const count=g=>m.open.filter(k=>l.positions[k]?.group===g).length;
- return n===13?count('chamber')>=11&&count('node')>=108&&count('link')>=144:n===14?count('chamber')===12&&count('channel')===96&&count('node')>=132&&count('link')>=216:n===15&&m.open.length===538&&m.open.includes('sovereignty');}
+export const apexNexusRequirements=Object.freeze([{chamber:11,node:108,link:144},{chamber:12,channel:96,node:132,link:216},{core:1,facet:12,axis:8,channel:96,node:144,link:264,chamber:12,sovereignty:1}].map(Object.freeze));
+export function apexCovenantReady(l,m,n){const requirements=apexNexusRequirements[n-13];return !!requirements&&Object.entries(requirements).every(([group,count])=>m.open.filter(k=>l.positions[k]?.group===group).length>=count);}
 function operational(s,n,end){return !!n?.state?.formed&&n.state.uses>0&&live(s,n.owner)&&s.actors[n.owner].location===n.location&&n.pacts.every(k=>{const p=pact(s,k);return p?.state?.status==='fulfilled'&&p.state.channeled&&p.state.until>=end&&own(n.state.joined,k)&&live(s,p.spirit)&&s.actors[p.spirit].location===n.location;});}
 function effectTarget(s,k,n){const t=s.targets[k],p=t?.covenant;return p&&effects.includes(p.kind)&&p.network===n?t:null;}
 const inScope=(s,outer,inner)=>scopeLeaves(s,inner).length>0&&scopeLeaves(s,inner).every(k=>scopeLeaves(s,outer).includes(k));

@@ -33,7 +33,7 @@ export function statusWindows(v){
   ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
   ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
  ],[],{tone:hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
- if(v.manifestedResistance?.length)out.push(panel('manifested-resistance','Manifested structural reinforcement',v.manifestedResistance.flatMap(x=>[row('Foundation',label(x.foundation)),row(label(x.channel)+' resistance',x.resistance),row('Native reinforcement','+'+x.percent+'%')])));
+ if(v.manifestedResistance?.length)out.push(panel('manifested-resistance','Manifested structural reinforcement',v.manifestedResistance.flatMap(x=>[row('Foundation',label(x.foundation)),row(label(x.channel)+' resistance',x.resistance),row('Native reinforcement',x.percent!==undefined?'+'+x.percent+'%':undefined),row('Allocation',x.allocation?label(x.allocation.focus):undefined)])));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Circulating reinforcement',[row('Technique',label(x.technique)),row('Force bonus',x.addedForce),row('Movement bonus',x.addedSpeed),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
   const x=v[key];if(!rec(x))continue;
@@ -314,7 +314,7 @@ export function actionWindows(r){
   const x=r.combat;out.push(panel('native-battlefield','Supernatural battlefield contribution',[row('Application',label(x.mode)),row('Formation',label(x.unit)),row('Fortification site',x.mode==='breach'?label(x.front):undefined),row('Participation',x.independent?(['protect','empower'].includes(x.mode)?'Voluntary independent aid':'Independent intervention'):undefined),row('Outcome',x.hit?'Succeeded':'Failed'),row('Native discipline',label(x.power?.system)),row('Personnel affected',x.disrupted),row('Dead',x.dead),row('Wounded',x.wounded),row('Opposing ward absorption',x.absorbed),row('Fortification remaining',x.fortification),row('Expires at',x.until)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.combat?.kind==='strike'&&!r.combat.exchange){
-  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
+  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Paid reinforcement control',x.reinforcedControl),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.combat?.manifestationClash){const x=r.combat.manifestationClash;out.push(panel('manifestation-clash','Manifestation clash',[row('Attacking expression',x.attacking.name),row('Defending expression',x.defending.name),row('Intercepted force',x.intercepted)]));}
  if(r.combat?.kind==='area'){
