@@ -439,6 +439,8 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  const {terrainCondition,worldAnnihilated}=await import('./world-scope.mjs');
  const {actionWindows,statusWindows}=await import('./system-windows.mjs');
  const {combatView}=await import('./combat.mjs');
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {localAuthorities}=await import('./combat-domains.mjs');
  let s=currentFixture('primordial-broken-world');s.world=emptyWorld('gm');s.actors.a.location='observer-refuge';
  const m=martialProductionFoundation({progressionDifficulty:'high'}),realm='trial-realm',world='trial-world',region='shattered-basin',remote='empty-ridge',loc='basin-floor';
  const entities={
@@ -462,7 +464,7 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  const actor=(name,x,ambition,caution)=>({controller:'world',location:loc,mana:100,attribute:100,proficiency:4,knowledge:Object.keys(facts),living:ordinaryHuman(name),combatCoordinates:{location:loc,x,y:0},agency:{personality:{ambition,diligence:85,caution,compassion:55,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true}});
  const people=['aggressor','defender'];
  const corridor=(actorId,from,to)=>({location:loc,progress:0,context:{actorId,description:'Cross the charted open basin floor',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-'+region],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement'],repeatable:true}});
- const routes={'dawnward-approach':corridor('defender',6,1),'ashfall-retreat':corridor('aggressor',0,-8)};
+ const routes={'dawnward-approach':corridor('defender',6,1),'ashfall-retreat':corridor('aggressor',0,-8),'ashfall-return':corridor('aggressor',-8,0)};
  s=register(s,'historical-primordial-practitioners',{targets:routes,actors:{aggressor:actor('Varen Ashfall',0,90,20),defender:actor('Sera Dawnward',6,55,80)},entities:{aggressor:entities.aggressor,defender:entities.defender},facts:{'fact-aggressor':facts['fact-aggressor'],'fact-defender':facts['fact-defender']},lifecycles:Object.fromEntries(people.map(a=>[a,{ageSeconds:800*31536000}])),martialEnroll:Object.fromEntries(people.map(a=>[a,{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'},focus:'vital-regulation'}])),historicalAttainment:Object.fromEntries(people.map(a=>[a,{fact:'fact-'+a,native:{martial:{realm:24,adaptedRealm:realm,vital:1000,learnedTechniques:['mc-vital-mantle',a==='aggressor'?'ashfall-projection':'dawnward-palm']}}}]))});
  const start=s.time,initial=structuredClone(s);
  const choice=(scope,mode,application='primordial')=>({martialTerrain:{scope,application,mode}});
@@ -481,6 +483,8 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  assert.equal(ward.result.combat.kind,'guard');assert.equal(ward.result.combat.established,true);
  const protectedRelease=act(ward.state,'aggressor',choice(region,'release'));
  const nakedRelease=act(initial,'aggressor',choice(region,'release'));
+ const worldborne=act(initial,'aggressor',choice(region,'release','worldborne'));
+ assert.equal(worldborne.result.techniqueUse.terrainEffect.scope,region);assert.ok(worldborne.result.techniqueUse.terrainEffect.changes.length);
  const guarded=protectedRelease.result.techniqueUse.terrainEffect,unguarded=nakedRelease.result.techniqueUse.terrainEffect;
  assert.ok(guarded.defences.some(x=>x.owner==='defender'&&x.absorbed>0));
  assert.ok(terrainCondition(protectedRelease.state,region)>terrainCondition(nakedRelease.state,region));
@@ -523,6 +527,45 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  const protectedWindow=actionWindows(last.result).windows.find(x=>x.kind==='terrain-consequence');
  assert.equal(protectedWindow.rows.find(x=>x.label==='Terrain change').value,'No recorded change');
  ctx.diagnostic(JSON.stringify({encounter:'Current-law named tactical primordial confrontation',elapsed:local.time-start,tactical}));
+ // Resume the same confrontation after deliberately withdrawing to
+ // circulate. Native actions, rather than a reserve reset, fund the
+ // more expensive attained personal Sovereignty arts.
+ const continuationStart=local.time,renewal=[],clashes=[];
+ const prepareNative=(a,kind)=>{
+  const p=inspectNpcCombatPreparation(local,a,'gm').options.find(x=>x.system==='martial'&&x.kind===kind);
+  assert.ok(p,JSON.stringify({a,kind,vital:local.martial[a].vital}));
+  const q=request(local,a,p.intent,p.targetId,p.inputs),before=local.martial[a].vital,o=check(resolve(local,q,'gm'));
+  assert.equal(o.result.success,true,JSON.stringify(o.result));assert.equal(o.state.martial[a].vital-before,o.result.cultivation.vitalDelta);
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);local=o.state;
+  return o.result;
+ };
+ for(const a of people){
+  const before=local.martial[a].vital,at=local.time;let sessions=0;
+  while(local.martial[a].vital<4200&&sessions<80){prepareNative(a,'circulate');sessions++;}
+  assert.ok(local.martial[a].vital>=4200);
+  renewal.push({actor:a,sessions,seconds:local.time-at,before,after:local.martial[a].vital});
+ }
+ turn('aggressor','Return along charted basin',{movement:{template:'ashfall-return',to:{x:0,y:0}}});
+ const firstDomain=prepareNative('aggressor','raise-domain');
+ assert.equal(firstDomain.cultivation.domain.location,loc);assert.equal(firstDomain.cultivation.vitalDelta,-30);
+ assert.equal(localAuthorities(local,'aggressor',loc,2,'kinetic')[0].form,'martial-domain');
+ assert.ok(!localAuthorities(local,'aggressor',loc,2,'magical').some(x=>x.system==='martial'));
+ assert.equal(localAuthorities(local,'aggressor',loc,121,'kinetic').length,0);
+ assert.equal(actionWindows(firstDomain).windows.find(x=>x.kind==='martial-domain').rows.find(x=>x.label==='Vital Force spent').value,30);
+ const strike=(a,b)=>({martialStrike:{technique:'mc-sovereignty',application:'sovereignty',opponent:b,tempo:'quick',investment:1}});
+ const recordClash=(a,r)=>{
+  const x=r.result.combat;clashes.push({actor:a,time:local.time-start,hit:x.hit,damage:x.damage,output:x.impact?.output,absorbed:x.impact?.nativeAbsorbed,domain:x.domainContest,vital:-r.result.techniqueUse.vitalDelta,health:people.map(k=>local.actors[k].living.health.hp)});
+ };
+ const first=turn('aggressor','Sovereignty Art against unraised domain',strike('aggressor','defender'),false);
+ assert.equal(first.result.combat.domainContest.outcome,'dominant');recordClash('aggressor',first);
+ const secondDomain=prepareNative('defender','raise-domain');
+ assert.equal(secondDomain.cultivation.vitalDelta,-30);
+ const second=turn('defender','Sovereignty Art amid opposed domains',strike('defender','aggressor'),false);
+ assert.equal(second.result.combat.domainContest.outcome,'contested');recordClash('defender',second);
+ assert.equal(actionWindows(second.result).windows.find(x=>x.kind==='domain-contest').rows.find(x=>x.label==='Outcome').value,'contested');
+ assert.ok(clashes.some(x=>x.damage>0),JSON.stringify(clashes));
+ assert.equal(terrainCondition(local,region),100,'local strikes do not silently damage regional terrain');
+ ctx.diagnostic(JSON.stringify({encounter:'Paid Sovereignty continuation',elapsed:local.time-continuationStart,totalElapsed:local.time-start,renewal,domains:[firstDomain.cultivation.domain,secondDomain.cultivation.domain],clashes,worldborne:worldborne.result.techniqueUse.terrainEffect,final:people.map(a=>({actor:a,vital:local.martial[a].vital,hp:local.actors[a].living.health.hp,maxHp:local.actors[a].living.health.maxHp}))}));
  // World destruction is a separate deliberate application, not a side
  // effect of a local release. Both leaves must meet the actual threshold.
  const annihilated=act(initial,'aggressor',choice(world,'annihilate'));
