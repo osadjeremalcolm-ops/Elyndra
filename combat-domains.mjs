@@ -20,7 +20,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   // Martial Domain is a paid, location-bound projection of attained
   // intent. Its proven art and later sovereignty govern its control;
   // it does not negate magical/spiritual attacks or amplify HP damage.
-  if(l?.refinementLaw&&art&&m.mc01.apex.completed.includes('domain')&&m.depth?.techniques[art]?.proven&&timed(s,f,seconds)&&f.location===loc){
+  if(l?.refinementLaw&&art&&m.mc01?.apex?.completed.includes('domain')&&m.depth?.techniques[art]?.proven&&timed(s,f,seconds)&&f.location===loc){
    const technique=s.martialTechniques[art],sovereign=m.mc01.apex.completed.includes('sovereignty');
    add('martial','martial-domain',Math.max(1,Math.floor((technique.modifier+(sovereign?l.mc01.apex.sovereignty.modifier:0))/4)));
   }
