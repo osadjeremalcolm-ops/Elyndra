@@ -318,7 +318,7 @@ export function ownedCombatCosts(s,a,p){
  add('GCU',p.transmutation?.gcu,genesis?.gcu);
  add('metabolic',p.transmutation?.metabolic,genesis?.metabolic);
  add('regulatory-strain',p.transmutation?.strain,headroom(s.transmutationLaws?.[genesis?.law]?.strain,genesis?.strain));
- if(p.transmutation?.metamorph)add('metamorphic-uses',1,timed(genesis?.form));
+ if(p.transmutation?.metamorph)add('metamorphic-uses',p.transmutation.reinforcementUses??1,timed(genesis?.form));
  add('CRU',p.covenant?.cru,covenant?.cru);
  // Base harmony is a paid, independently fulfilled permission, not a
  // renewable resonance technique. A high reserve never makes it repeatable.

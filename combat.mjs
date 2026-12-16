@@ -197,7 +197,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
   const p=plans.arcaneUse,cost=p.cost*factor;if(!int(cost,1))return {reason:'overflow'};if(s.actors[a].mana<cost)return {reason:'resource'};p.cost=cost;Object.assign(effect,{spell:p.spell,manaCost:cost});
  }else if(system==='soul'){
   const p=plans.soulAccess,m=s.souls[a],su=p.su*factor,coherence=p.coherence*factor;
-  if(!int(su,1)||!int(coherence))return {reason:'overflow'};if(m.su<su||m.coherence<=coherence)return {reason:'soul-units'};
+  if(!int(su,1)||!int(coherence))return {reason:'overflow'};if(m.su<su)return {reason:'soul-units'};if(m.coherence<=coherence)return {reason:'soul-coherence'};
   p.su=su;p.coherence=coherence;Object.assign(effect,{form:'incarnation',suCost:su,coherenceCost:coherence});
  }else if(system==='dimensional'){
   const p=plans.dimensional,m=s.dimensional[a],l=s.dimensionalLaws[m.law],sru=p.sru*factor,strain=p.strain*factor;

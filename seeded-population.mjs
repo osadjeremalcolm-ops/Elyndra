@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalPracticeHours} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -84,6 +84,22 @@ export function seededPopulationBatches(s,seed,h,era){
   // Experienced local specialists retain their own pre-play capabilities.
   // Earlier-stage peers are still learners. No live permissions or external
   // spatial/biological constructs follow from this personal attainment.
+  const steepPersonal=system==='martial'?!!s.martialLaws[law]?.mc01?.refinementDepthPercent:system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:false;
+  if(steepPersonal){
+   const actor=b.actors[id],key='fact-'+id+'-native-history',apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year,recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
+   // Livelihood and individual diligence limit available ordinary practice.
+   // This is a biography budget, not a requirement on live advancement.
+   const commitment=(50+actor.agency.personality.diligence/2)/100,hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*commitment;
+   const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,Infinity,focus):0;
+   const native=system==='martial'?(realm?{realm,vital:0}:null):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+   const attainment=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
+   b.facts[key]=fact('person-'+id,name+(attainment?' attained '+attainment+' through independent practice during their earlier working life.':' began foundational '+system+' study during their earlier working life.')+' They continue to pursue their own development alongside their livelihood.');
+   actor.knowledge.push(key);actor.agency.shareable.push(key);
+   b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
+   actor.knowledge=[...new Set([...actor.knowledge,...manuals])];
+   if(native)b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
+  }
   if(system==='dimensional'||system==='transmutation'){
    const key='fact-'+id+'-native-history',actor=b.actors[id],years=age-racialAdultYears(actor.living,s);
    const spatial=system==='dimensional',steep=spatial?s.dimensionalLaws[law].studyRequirements:s.transmutationLaws[law].studyRequirements;

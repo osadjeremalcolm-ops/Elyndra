@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {generatedBeastDefinition} from './seeded-world.mjs';
 import {drawPopulation} from './population.mjs';
+import {historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
+import {mcRealm} from './martial-mc01.mjs';
+import {YEAR} from './species.mjs';
 import {validSpeciesEvolution} from './biological-evolution.mjs';
 import {validSpeciesHeritages} from './beast-heritage.mjs';
 import {resolve,validate,worldView} from './engine.mjs';
@@ -27,8 +30,17 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
    assert.ok(s[registry][id]);assert.equal(s.actors[id].controller,'world');
    assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='cultivate-'+system));
-   assert.equal(s.backgrounds[id].events.length,['dimensional','transmutation'].includes(system)?4:3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
+   const historical=['dimensional','transmutation'].includes(system)||system==='martial'&&!!s.martialLaws['foundation-martial'].mc01?.refinementDepthPercent||system==='arcane'&&!!s.arcaneLaws['foundation-arcane'].masteryGrowth||system==='soul'&&!!s.soulLaws['foundation-soul'].refinementRequirements||system==='runic'&&!!s.runicLaws['foundation-runic'].masteryGrowth;
+   assert.equal(s.backgrounds[id].events.length,historical?4:3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
    assert.equal((s.actors[id].living.evidence??[]).length,0);
+   if(historical&&['martial','arcane','soul','runic'].includes(system)){
+    const actor=s.actors[id],m=s[registry][id],key='fact-'+id+'-native-history',events=s.backgrounds[id].events,record=events.find(x=>x.fact===key),apprentice=events.find(x=>x.fact==='fact-'+id+'-apprenticeship');
+    assert.ok(record.ageSeconds>=apprentice.ageSeconds);assert.ok(actor.knowledge.includes(key));assert.ok(!s.actors.a.knowledge.includes(key));
+    const hours=historicalPracticeHours((record.ageSeconds-apprentice.ageSeconds)/YEAR,null)*(50+actor.agency.personality.diligence/2)/100;
+    const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
+    if(system==='martial'){assert.equal(mcRealm(m),historicalGuildMartialRealm(s.martialLaws[m.law],profile,hours,Infinity,focus));assert.equal(m.vital,0);}
+    else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);assert.equal(system==='arcane'?m.circle:system==='soul'?m.proofs.length:m.order,choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0));}
+   }
    if(['dimensional','transmutation'].includes(system)){
     const bio='fact-'+id+'-native-history',native=s[registry][id];assert.ok(s.backgrounds[id].events.some(x=>x.fact===bio));assert.ok(s.actors[id].knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));
     if(system==='dimensional'){

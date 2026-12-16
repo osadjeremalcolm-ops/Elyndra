@@ -15,7 +15,7 @@ export function combatExpenditure(p){
  add('SRU',p.dimensional?.sru);add('spatial-strain',p.dimensional?.strain);
  if(p.dimensional?.spatialExchange)add('spatial-marker-uses',1,p.dimensional.spatialExchange.id,true);
  add('GCU',p.transmutation?.gcu);add('metabolic',p.transmutation?.metabolic);add('regulatory-strain',p.transmutation?.strain);add('vital',p.transmutation?.vital);
- if(p.transmutation?.metamorph)add('metamorphic-uses',1);
+ if(p.transmutation?.metamorph)add('metamorphic-uses',p.transmutation.reinforcementUses??1);
  add('CRU',p.covenant?.cru);add('covenant-strain',p.covenant?.strain);
  if(p.covenant?.channel)add('pact-harmony',1,p.covenant.pactId);
  if(p.covenant?.consumePermission)add('pact-permission',1,p.covenant.pactId);
