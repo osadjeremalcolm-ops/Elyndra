@@ -327,3 +327,24 @@ test('Sacred liturgy preparation uses its own attained throughput without granti
  assert.deepEqual(s.mysticismRequests,before);
  ctx.diagnostic(JSON.stringify({discipline:'Mysticism',ordinary:slow.map(x=>Math.round(x.studyHours)),supremePotential:fast.map(x=>Math.round(x.studyHours)),conditional:true}));
 });
+
+
+test('generated sacred fellows have real study opportunities and no inherited live divine assent',ctx=>{
+ const s=prepareStartingWorld({campaignId:'sacred-biography-generation',seed:123456789}).state;
+ const fellows=Object.keys(s.mysticism).filter(a=>/^power-seeded-tradition(?:-\d+)?-worker$/.test(a));
+ assert.ok(fellows.length>0);
+ for(const a of fellows){
+  const m=s.mysticism[a],slug=a.slice(6,-7),site='sacred-site-'+slug,study=s.targets[slug+'-study-liturgy'];
+  assert.equal(study.mysticism.kind,'study-liturgy');assert.equal(study.mysticism.site,site);
+  assert.ok(s.actors[a].agency.goals.some(g=>g.targetId===slug+'-study-liturgy'&&g.repeat));
+  assert.ok(m.proofs.length<=3);assert.equal(m.charge,0);assert.equal(s.mysticismRequests?.[a],undefined);
+  assert.equal(s.mysticismBlessings?.[a],undefined);assert.equal(m.manifestation,undefined);
+  if(m.proofs.length){
+   const key='fact-'+a+'-native-history',f=s.world.facts[key];
+   assert.ok(f?.text.includes('no present duty'));assert.ok(s.actors[a].knowledge.includes(key));
+   assert.ok(s.actors[m.patron].knowledge.includes(key));assert.equal(m.site,site);
+   assert.deepEqual(m.liturgy.slice(0,m.proofs.length),s.mysticismLaws[m.law].liturgyRequirements.slice(0,m.proofs.length));
+  }
+ }
+ ctx.diagnostic(JSON.stringify({fellows:fellows.map(a=>({actor:a,consecration:s.mysticism[a].proofs.length}))}));
+});
