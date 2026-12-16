@@ -463,7 +463,7 @@ test('independent spatial, Genesis and Covenant students recover and study remot
  }
  for(const [key,subject,reserve] of subjects){
   const id='independent-'+key,m=s[key][id],known=[...s.actors[id].knowledge],pacts=structuredClone(s.covenantPacts);
-  assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t[key]?.kind==='study'&&t[key].subject===subject));
+  assert.ok(!Object.values(s.targets).some(t=>t.location===location&&t[key]?.kind==='study'&&t[key].subject===subject&&Object.keys(t).every(k=>['location','progress',key].includes(k))));
   if(key!=='transmutation'){
    const relieved=turn(s,id,'relieve-'+key);
    assert.ok(relieved.state[key][id].strain<m.strain,JSON.stringify(relieved.result));

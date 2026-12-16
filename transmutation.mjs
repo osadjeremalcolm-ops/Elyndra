@@ -19,6 +19,7 @@ export const genesisStages=Object.freeze(['Biological Perception','Vital Attunem
 export const genesisAxes=Object.freeze(['cellular','skeletal','muscular','circulatory','respiratory','neural','endocrine','immune','metabolic','regenerative','hereditary','integrative']);
 const proofs=['perception','attunement','cellular','tissue','organ','modification','integration','adaptation','refinement','heredity','symbiosis','metamorphosis','architecture','species','dominion','genesis','primordial'];
 const principles=['vital','cellular','tissue','organ','modification','integration','adaptation','refinement','heredity','symbiosis','metamorphosis','architecture','species','dominion','genesis','primordial'];
+export const genesisStudyPrinciples=Object.freeze([...principles]);
 // Persist native per-principle workloads in new laws only. Legacy scalar
 // requirements remain valid; neither time nor enrollment grants attainment.
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;

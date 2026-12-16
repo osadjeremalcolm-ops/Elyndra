@@ -74,14 +74,14 @@ import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrast
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 import {protectSacredExposure,protectVotiveContact} from './mysticism-apex.mjs';
 import {protectDivineManifestation} from './godhood-middle.mjs';
-import {covenantIntent,validateCovenant,prepareCovenant,applyCovenant,covenantView} from './covenant.mjs';
+import {covenantIntent,validateCovenant,prepareCovenant,applyCovenant,covenantView,covenantStudyPrinciples} from './covenant.mjs';
 import {prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
 import {replaceInjuredOrgan} from './transmutation-advanced.mjs';
-import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions} from './transmutation.mjs';
+import {transmutationIntent,validateTransmutation,prepareTransmutation,applyTransmutation,transmutationView,genesisRestorationOptions,genesisStudyPrinciples} from './transmutation.mjs';
 import {prepareGateTravel,applyGateTravel,gateView} from './dimensional-infrastructure.mjs';
 import {spatialTravelAllowed} from './dimensional-apex.mjs';
 import {prepareDimensionalWard,applyDimensionalWard,historicalPocket,historicalNavigation,developHistoricalPocketForm} from './dimensional-middle.mjs';
-import {dimensionalIntent,validateDimensional,prepareDimensional,spatialMarkDestination,applyDimensional,dimensionalView} from './dimensional.mjs';
+import {dimensionalIntent,validateDimensional,prepareDimensional,spatialMarkDestination,applyDimensional,dimensionalView,dimensionalStudyPrinciples} from './dimensional.mjs';
 import {prepareNativeSupport,supportReport} from './runic-cross-support.mjs';
 import {applyGrandAccess} from './runic-grand.mjs';
 import {prepareUtilityAccess,applyUtilityAccess} from './runic-infrastructure.mjs';
@@ -461,9 +461,9 @@ const internalTraining={
 // These native studies are internal preparation, not external proofs.
 // The persisted first-study floor identifies the current steep laws.
 const personalNativeStudy=[
- ['dimensional','orientation',43200,prepareDimensional,'spatial-resonance'],
- ['transmutation','vital',57600,prepareTransmutation,'genesis-charge'],
- ['covenant','communication',28800,prepareCovenant,'covenant-resonance']
+ ['dimensional','orientation',43200,prepareDimensional,'spatial-resonance',dimensionalStudyPrinciples],
+ ['transmutation','vital',57600,prepareTransmutation,'genesis-charge',genesisStudyPrinciples],
+ ['covenant','communication',28800,prepareCovenant,'covenant-resonance',covenantStudyPrinciples]
 ];
 // A known formula/diagram or the attained architecture's next native
 // grammar supplies a reason for paid internal study. Neither grants
@@ -703,9 +703,10 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    offer('soul','meditate',{cost:0,su:0,effort:10});offer('soul','stabilize',{cost:0,su:2,effort:10});
    // Internal perception, resonance and refinement can be practised
    // outside a school once their native foundation is attained. Existing
-   // local instruction takes precedence, including restricted targets.
+   // ordinary local self-study takes precedence. Restricted instruction
+   // remains a separate opportunity and cannot forbid personal practice.
    const soulLaw=s.soulLaws[soul.law],study=pendingSoulStudy(soulLaw,soul);
-   if(study&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.soul?.law===soul.law&&t.soul.kind==='study-'+study)){
+   if(study&&!Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,'soul')&&t.soul.law===soul.law&&t.soul.kind==='study-'+study)){
     const target={location:actor.location,progress:0,soul:{law:soul.law,kind:'study-'+study,seconds:120,dc:8,cost:0,su:1,effort:4}};
     const plan=prepareSoul(s,{actorId},target);
     // An unfunded internal exercise may motivate an independent actor to
@@ -927,7 +928,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   if(s.mysticismLaws?.[sacred?.law]?.liturgyRequirements)for(const [site,d] of Object.entries(s.mysticismSites??{}))if(d.law===sacred.law&&(!sacred.patron||d.patron===sacred.patron)&&d.location===actor.location&&actor.knowledge.includes(d.fact)){
    const law=s.mysticismLaws[sacred.law];
    if(law.liturgyRequirements[0]<3600){offer('mysticism','study-liturgy',{site,amount:6},300);continue;}
-   if(Object.entries(s.targets).some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&t.mysticism?.law===sacred.law&&t.mysticism.kind==='study-liturgy'&&t.mysticism.site===site))continue;
+   if(Object.entries(s.targets).some(([id,t])=>!id.startsWith('native-training-')&&t.location===actor.location&&plainTraining(t,'mysticism')&&t.mysticism.law===sacred.law&&t.mysticism.kind==='study-liturgy'&&t.mysticism.site===site))continue;
    const amount=actor.mana>=2?Math.min(6,Math.floor(actor.mana/2)):6;
    // Preserve the ordinary 300-second six-unit lesson; a shortened
    // personal exercise pays the same per-unit interval and native cost.
@@ -979,13 +980,17 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  // Ordinary personal theory can travel with an initiated practitioner.
  // Copy only a registered unrestricted study, not a secret lesson, named
  // spirit, proof or institution. Remote practice is deliberately modest.
- if(s.embodiedAscension===true)for(const [key,first,floor,prepare,reserveReason] of personalNativeStudy){
+ if(s.embodiedAscension===true)for(const [key,first,floor,prepare,reserveReason,principles] of personalNativeStudy){
   const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];
-  if(m?.law!=='foundation-'+key||!m.proofs.length||!(l?.studyRequirements?.[first]>=floor))continue;
-  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind==='study').map(t=>t[key].subject));
-  for(const t of Object.values(s.targets)){
-   const p=t[key];if(!plainTraining(t,key)||p.law!==m.law||p.kind!=='study'||local.has(p.subject)||!((m.study[p.subject]??0)<l.studyRequirements[p.subject]))continue;
-   const target={location:actor.location,progress:0,[key]:{...p,effort:Math.min(4,p.effort),seconds:Math.max(120,p.seconds)}};
+  if(!m?.proofs.length||!(l?.studyRequirements?.[first]>=floor))continue;
+  // The next attained native principle belongs to the practitioner. Its
+  // modest exercise is defined by the law, not by copying a remote lesson
+  // or requiring membership in a nearby academy. Earlier eligible
+  // incomplete principles remain discoverable for unusual histories.
+  const local=new Set(Object.values(s.targets).filter(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind==='study').map(t=>t[key].subject));
+  for(const subject of principles.slice(0,m.proofs.length)){
+   if(local.has(subject)||!((m.study[subject]??0)<l.studyRequirements[subject]))continue;
+   const target={location:actor.location,progress:0,[key]:{law:m.law,kind:'study',subject,effort:4,seconds:120,dc:8}};
    const plan=prepare(s,{actorId},target);
    if(!plan.reason||plan.reason===reserveReason||plan.reason==='dimensional-strain'){
     add(key,target);break;
@@ -1007,12 +1012,12 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   }
  }
  // Personally comprehending a known manual or the next attained native
- // grammar is portable. Respect any local authored lesson, including
- // its restrictions; qualitative world and inscription proofs are separate.
+ // grammar is portable. Keep ordinary local exercises and separate
+ // restricted tuition; qualitative world and inscription proofs are separate.
  if(s.embodiedAscension===true)for(const key of ['arcane','runic']){
   const m=s[trainingOwners[key]]?.[actorId],kind=key==='arcane'?'study-principle':'study-glyph',subjects=nativeGrammarSubjects(s,actorId,key);
   for(const subject of subjects){
-   if(Object.values(s.targets).some(t=>t.location===actor.location&&t[key]?.law===m.law&&t[key].kind===kind&&t[key].subject===subject))continue;
+   if(Object.values(s.targets).some(t=>t.location===actor.location&&plainTraining(t,key)&&t[key].law===m.law&&t[key].kind===kind&&t[key].subject===subject))continue;
    add(key,{location:actor.location,progress:0,[key]:{law:m.law,kind,subject,effort:4,seconds:120,dc:8}});
   }
  }

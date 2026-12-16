@@ -405,3 +405,34 @@ test('advanced Arcane and Runic practitioners can fund their actual next native 
  }
  ctx.diagnostic(JSON.stringify(rows));
 });
+
+test('restricted regional instruction does not prevent paid personal study by unaffiliated native practitioners',ctx=>{
+ const rows=[];
+ for(const [key,region,awakening,intent,subject,reserve,prepare] of [
+  ['dimensional','asteria','spatial-awaken','cultivate-dimensional','orientation','sru',prepareDimensional],
+  ['transmutation','elaris','genesis-perceive','attempt','vital','gcu',prepareTransmutation],
+  ['covenant','elaris','root-perceive','cultivate-covenant','communication','cru',prepareCovenant]
+ ]){
+  let s=step(make(key,region),intent,awakening),a='a',actor=s.actors[a],m=s[key][a];
+  const academy=region+'-academy',prefix=region+'-curriculum-'+key+'-'+subject;
+  const restricted=s.targets[prefix];assert.ok(restricted,prefix);
+  actor.location=academy;actor.attribute=100;actor.mana=100;
+  const v=view(s,a,'player');
+  m[reserve]=key==='transmutation'?v.transmutation.charge.capacity:v[key].resonance.capacity;
+  assert.ok(!s.organisations[academy].members[a]);
+  const before=structuredClone(m),options=nativeProgressionOptions(s,a,'player');
+  assert.ok(!options.some(x=>x.targetId===prefix||x.targetId.startsWith(prefix+'-')));
+  const option=options.find(o=>o.kind==='study'&&o.subject===subject&&o.source==='contextual');assert.ok(option,key);
+  const q={requestId:'personal-study-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-'+key,targetId:option.targetId};
+  const target=contextualRoutineTarget(s,q),plan=prepare(s,q,target);assert.equal(plan.reason,undefined);
+  assert.equal(target.affiliation,undefined);assert.equal(target.sponsorshipAccess,undefined);
+  assert.equal(plan.action.seconds,120);assert.equal(plan[reserve],1);
+  const out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  const after=out.state[key][a];
+  assert.equal(after.study[subject],plan.studyGain??plan.gain);assert.equal(after[reserve],before[reserve]-1);
+  assert.deepEqual(after.open,before.open);assert.deepEqual(after.proofs,before.proofs);
+  assert.equal(out.state.time-s.time,120);assert.deepEqual(out.state.organisations[academy],s.organisations[academy]);assert.deepEqual(out.state.covenantPacts,s.covenantPacts);validate(out.state);
+  rows.push({system:key,gain:after.study[subject],seconds:120,personalReserveSpent:1});
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});
