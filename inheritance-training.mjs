@@ -1,5 +1,6 @@
 import {identityView as divineIdentityView} from './godhood-identity.mjs';
 import {originKind} from './soul-origin.mjs';
+import {bornSupreme} from './inheritance.mjs';
 // Trusted continental training definitions; the existing native planners own
 // every prerequisite, resource payment, awakening and evolution.
 const sites={martial:'dravaryn-capital',soul:'valedorn-capital',arcane:'asteria-capital',runic:'asteria-capital',dimensional:'asteria-capital',transmutation:'elaris-capital',covenant:'elaris-capital',mysticism:'valedorn-capital',godhood:'divine-heavens'};
@@ -98,6 +99,35 @@ export function personalGiftCandidates(s,a){
   }
  };
  for(const c of actor.living.development?.constitutions??[]){
+  // The native planners already recognise these congenital learning
+  // abilities before expression or evolution. Discover the usable action,
+  // not a future stage or a new inheritance. Soul's named personal
+  // technique requires the practitioner's existing assessment.
+  const innate=s.embodiedAscension===true&&bornSupreme(s,a,c.nativeLaw,c.id);
+  if(innate&&c.nativeLaw==='arcane-v1'&&['myriad-element-origin','eyes-first-arcana'].includes(c.id)){
+   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
+   if(l?.masteryGrowth&&m.circle>=0)for(const [subject,p] of Object.entries(s.arcaneSpells??{})){
+    if(p.law!==m.law||!p.manual||!actor.knowledge.includes(p.manual))continue;
+    const kind=c.id==='myriad-element-origin'?'study-constellation':'read-formula';
+    const remaining=p.components.filter(k=>{const g=l.principles[k];return (kind==='study-constellation'?g.kind==='essence':g.kind!=='essence')&&g.minimum<=m.circle&&(m.study[k]??0)<g.study;});
+    if(remaining.length>=2&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.arcane?.law===m.law&&t.arcane.kind===kind&&t.arcane.subject===subject))add('arcane',m,kind,subject,{});
+   }
+   // This distinct innate action is available even before evolution.
+   // The evolved branch below remains responsible for older law snapshots.
+   if(l?.masteryGrowth)continue;
+  }
+  if(innate&&c.nativeLaw==='runic-v1'&&c.id==='living-codex-of-creation'){
+   const m=s.runic?.[a],l=s.runicLaws?.[m?.law];
+   if(l?.masteryGrowth)for(const [subject,p] of Object.entries(s.runicPatterns??{})){
+    if(p.law!==m.law||!p.manual||!actor.knowledge.includes(p.manual)||p.personal&&p.personal!==a||p.adapted)continue;
+    const remaining=p.glyphs.filter(k=>l.glyphs[k].minimum<=m.order&&(m.study[k]??0)<l.glyphs[k].study);
+    if(remaining.length>=2&&!Object.values(s.targets).some(t=>t.location===actor.location&&t.runic?.law===m.law&&t.runic.kind==='study-codex'&&t.runic.subject===subject))add('runic',m,'study-codex',subject,{});
+   }
+  }
+  if(innate&&c.expression!=='expressed'&&c.nativeLaw==='soul-v1'&&c.id==='ten-thousand-minds'){
+   const m=s.souls?.[a],l=s.soulLaws?.[m?.law],g=l?.traits[c.id]?.gift;
+   if(m?.assessed&&l.refinementRequirements&&g?.kind==='minds'&&m.proofs.length>=1)add('soul',m,'parallel-contemplation',c.id,{su:g.su,cost:0});
+  }
   if(c.expression!=='expressed')continue;
   if(c.nativeLaw==='martial-v1'){
    const m=s.martial?.[a],g=s.martialLaws?.[m?.law]?.traits[c.id]?.gift;

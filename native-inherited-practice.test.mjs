@@ -317,3 +317,42 @@ test('supreme Arcane and Runic learning remains exceptional at high aptitude wit
  }
  ctx.diagnostic(JSON.stringify(rows));
 });
+
+test('congenital comprehension is a discoverable paid personal action before expression or evolution',ctx=>{
+ const measurements=[];
+ for(const [system,trait,kind,parts] of [
+  ['arcane','eyes-first-arcana','read-formula',['flame','lance','focus']],
+  ['arcane','myriad-element-origin','study-constellation',['flame','light','lance']],
+  ['runic','living-codex-of-creation','study-codex',['thermal-warm','light-illuminate']]
+ ]){
+  let s=make(system,'asteria'),a='a',m=s[system][a],l=s[system+'Laws'][m.law];
+  if(system==='arcane'){
+   const ignite=prepareArcane(s,{actorId:a},s.targets['asteria-arcane-ignite']);assert.equal(ignite.reason,undefined);applyArcane(s,{actorId:a},ignite,true);
+  }
+  const subject='congenital-known-manual',unread='congenital-unread-manual',fact='fact-congenital-known',unknown='fact-congenital-unread';
+  const inputs={entities:{[subject]:{kind:'manual',name:'Disclosed native grammar',summary:'A personally disclosed grammar manual.',links:[]},[unread]:{kind:'manual',name:'Undisclosed native grammar',summary:'An unread manual.',links:[]}},facts:{[fact]:{entityId:subject,text:'Known native grammar',kind:'fact',discovery:'narrative'},[unknown]:{entityId:unread,text:'Undisclosed native grammar',kind:'fact',discovery:'narrative'}}};
+  const definition=system==='arcane'?{law:m.law,name:'Disclosed formula',components:parts,seconds:10}:{law:m.law,name:'Disclosed diagram',glyphs:parts,material:'continental-inscription-plate'};
+  inputs[system==='arcane'?'arcaneSpells':'runicPatterns']={[subject]:{...definition,manual:fact},[unread]:{...definition,manual:unknown}};
+  const r=resolve(s,{requestId:'register-congenital-manual',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+  s.actors[a].knowledge.push(fact);s.actors[a].attribute=100;s.actors[a].mana=20;
+  const selected=state=>nativeProgressionOptions(state,a,'player').find(o=>o.kind===kind&&o.subject===subject);
+  assert.equal(selected(s),undefined);
+  gift(s,a,trait);validate(s);
+  const option=selected(s);assert.ok(option,JSON.stringify({system,trait}));
+  assert.equal(option.source,'contextual');
+  assert.ok(!nativeProgressionOptions(s,a,'player').some(o=>o.kind===kind&&o.subject===unread));
+  const before=s[system][a],out=resolve(s,{requestId:'paid-congenital-comprehension',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-'+system,targetId:option.targetId},'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  const after=out.state[system][a],grammar=system==='arcane'?l.principles:l.glyphs,learned=parts.filter(k=>system==='runic'||(kind==='read-formula'?grammar[k].kind!=='essence':grammar[k].kind==='essence'));
+  for(const k of learned)assert.equal(after.study[k],grammar[k].study);
+  if(system==='arcane'){assert.equal(after.circle,before.circle);assert.deepEqual(after.spells,before.spells);}
+  else{assert.equal(after.order,before.order);assert.deepEqual(after.patterns,before.patterns);assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);}
+  assert.equal(out.state.actors[a].living.development.constitutions.find(c=>c.id===trait).expression,'dormant');
+  assert.equal(out.state.time-s.time,option.seconds);assert.equal(s.actors[a].mana-out.state.actors[a].mana,system==='arcane'?5:3);
+  assert.deepEqual(out.state.actors[a].knowledge,s.actors[a].knowledge);validate(out.state);
+  assert.equal(selected(out.state),undefined);
+  measurements.push({system,kind,completed:learned,elapsed:option.seconds});
+ }
+ ctx.diagnostic(JSON.stringify(measurements));
+});
