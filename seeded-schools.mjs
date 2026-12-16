@@ -26,7 +26,7 @@ function establishedTeacher(s,b,id,system,seed,age,fact,era){
   // study are priced through the same native curriculum as local workers.
   const years=Math.max(0,age-3-racialAdultYears(actor.living,s)),commitment=(50+actor.agency.personality.diligence/2)/100;
   const hours=historicalPracticeHours(years,era)*commitment;
-  const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,Infinity,focus):0;
+  const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
   native=system==='martial'?(realm?{realm,vital:0}:null):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
   const attained=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
   description=attained?'attained '+attained+' during earlier independent study and professional practice':'pursued foundational '+system+' study while developing their professional teaching skills';

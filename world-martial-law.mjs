@@ -66,7 +66,10 @@ export function martialProductionFoundation({progressionDifficulty='standard'}={
  law=deepenMartialLaw(law,{root:first,phoenix:'eternal-phoenix-marrow',nine:'nine-heavenly-dantian',thousandfold:'thousandfold-heavenly-meridian'});
  law=deepenSupremeLaw(law,{root:first,bindings:{'endless-furnace':'primordial-heavenly-war-body','world-bearing-frame':'world-bearing-titan-body','origin-perception':'eyes-of-martial-origin','void-assimilation':'void-emperor-physique','weapon-memory':'myriad-weapon-sovereign','persistent-adaptation':'primordial-adaptive-war-body','unbroken-law':'heavens-unbroken-body'}});
  law=withMartialRefinement(law);
- const martialTechniques={};
+ // A separately learned conventional allocation art; neither awakening nor
+ // the Vital Sea grants it automatically. Existing study/proof targets below
+ // train it through the same depth, mastery and resource owners.
+ const martialTechniques={'mc-vital-mantle':{law:martialWorldLaw,name:'Circulating Vital Mantle',pathways:[first,m('organ',1),m('skeletal',1)],sea:true,benchmark:high?7200:36,vitalCost:8,modifier:4,applications:['reinforcement']}};
  for(const [i,[stage,cfg]] of Object.entries({...embodiment,...apex}).filter(([,v])=>v.technique).entries()){
   martialTechniques[cfg.technique]={law:martialWorldLaw,name:stage[0].toUpperCase()+stage.slice(1)+' Art',pathways:[first,m('muscular',1),m('organ',1)],sea:true,benchmark:high?Math.round(7200*2.5**i):24+8*i,vitalCost:8+4*i,modifier:4+2*i,applications:[stage,...(stage==='external'?['projection']:[])]};
  }
