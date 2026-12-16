@@ -12,6 +12,8 @@ import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,sou
 import {nativePreparationSeconds} from './native-development.mjs';
 import {covenantPreparationLearning,covenantStudyThroughput,covenantFoundationStructures,covenantStudyPrinciples} from './covenant.mjs';
 import {currentAptitudeProfile as covenantAptitudes} from './covenant-identity.mjs';
+import {mysticismPreparationLearning,mysticismStudyThroughput,mysticismNames} from './mysticism.mjs';
+import {currentAptitudeProfile as mysticismAptitudes} from './mysticism-identity.mjs';
 import {soulRefinementRequired} from './soul-refinement.mjs';
 import {patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
 import {dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
@@ -668,6 +670,27 @@ export function conventionalCovenantCurriculum(s,profile,focus,axis=1,completedA
   if(n===6)hours+=action('propose-amendment')+action('accept-amendment')+action('seal-amendment');
   if(n===7)hours+=action('authorize-technique')+action('channel',4);
   open=next;entries.push({hours,grade:n,...(n>=6?{preparationOnly:true,requiredProof:subject,positions:open.length}:{})});
+ }
+ return entries;
+}
+// Sacred liturgy is a personal preparation estimate, not a completed
+// petition, blessing, mission or patron's permission. Higher entries are
+// conditional on actual prior consecrations and the corresponding rites.
+export function conventionalMysticismCurriculum(s,profile,focus){
+ const l=s.mysticismLaws?.['foundation-mysticism'];if(!l?.liturgyRequirements)return [];
+ const grade=historicalAptitude(l,profile,focus,mysticismAptitudes,'liturgy');
+ const aptitude=({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7})[grade],entries=[];
+ const site=Object.values(s.mysticismSites??{}).find(v=>v.law==='foundation-mysticism');
+ const seconds=nativePreparationSeconds('mysticism',l,{kind:'study-liturgy',amount:6,seconds:180});
+ let hours=0;
+ for(const [i,required] of l.liturgyRequirements.entries()){
+  // Current native flow comes from prior attained sacred anatomy. No
+  // temple multiplier, inherited gift or blessing is assumed here.
+  const m={proofs:mysticismNames.slice(0,i),...(i&&site?{patron:site.patron}:{})};
+  const gain=Math.max(1,Math.floor(6*mysticismPreparationLearning(l,aptitude,0,i)*mysticismStudyThroughput(s,l,m)));
+  const studyHours=Math.ceil(required/gain)*seconds/3600;
+  hours+=studyHours;
+  entries.push({consecration:i+1,hours,studyHours,required,preparationOnly:true});
  }
  return entries;
 }
