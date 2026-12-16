@@ -2812,3 +2812,43 @@ test('effective Covenant, Mysticism and Godhood marginal personal preparation re
   }
  }
 });
+
+test('fresh academy tuition performs full native study and gives actual instruction advantages without unpaid proof',ctx=>{
+ const base=createStartingWorld({campaignId:'academy-effective-workload',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
+ const academy='asteria-academy',results=[];
+ for(const [key,ordinaryId,honoursId,actorId,prepare,effort,fundedId] of [
+  ['arcane','asteria-arcane-essence','asteria-honours-arcane','asteria-student-3',prepareArcane,6,'asteria-patron-training'],
+  ['runic','asteria-runic-study','asteria-honours-runic','asteria-student-4',prepareRunic,4,'asteria-patron-runic-training']
+ ]){
+  const s=structuredClone(base),actor=s.actors[actorId],m=s[key][actorId],ordinary=s.targets[ordinaryId],honours=s.targets[honoursId];
+  assert.ok(m&&actor.location===academy&&s.organisations[academy].members[actorId]);
+  if(key==='arcane')Object.assign(m,historicalArcane(s,actorId,{circle:0,learnedSpells:[],stability:s.arcaneLaws[m.law].stability}));
+  else assert.equal(m.order,0);
+  actor.attribute=100;actor.mana=50;
+  actor.controller='tuition-student';delete actor.agency;
+  const fact=s.organisations[academy].entryFact??'fact-'+academy;
+  if(!actor.knowledge.includes(fact))actor.knowledge.push(fact);
+  s.organisations[academy].members[actorId].standing=5;
+  const plain=structuredClone(ordinary);delete plain.affiliation;
+  assert.equal(ordinary[key].effort,effort);assert.equal(ordinary[key].seconds,120);
+  assert.equal(honours[key].effort,effort);assert.equal(honours[key].seconds,120);
+  assert.equal(s.targets[fundedId][key].effort,2*effort);assert.equal(s.targets[fundedId][key].seconds,240);
+  const q={actorId},a=prepare(s,q,plain),b=prepare(s,q,ordinary),c=prepare(s,q,honours);
+  for(const p of [a,b,c])assert.equal(p.reason,undefined,JSON.stringify({key,p}));
+  assert.equal(b.action.seconds,a.action.seconds);assert.equal(c.action.seconds,b.action.seconds);
+  assert.equal(b.action.cost,a.action.cost);assert.equal(c.action.cost,b.action.cost);
+  assert.equal(b.trainingEnvironment.factor,2);assert.equal(c.trainingEnvironment.factor,3);
+  assert.ok(b.gain>a.gain);assert.ok(c.gain>=b.gain);
+  const subject=ordinary[key].subject,prior=m.study[subject]??0;
+  validate(s);
+  const request={...q,requestId:'tuition-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'cultivate-'+key,targetId:ordinaryId};
+  const out=resolve(s,request,actor.controller);
+  assert.equal(out.result.status,'committed',JSON.stringify({key,result:out.result}));assert.equal(out.result.success,true);
+  assert.equal(out.state.time-s.time,120);assert.equal(actor.mana-out.state.actors[actorId].mana,b.action.cost);
+  assert.equal(out.state[key][actorId].study[subject]-prior,b.gain);
+  assert.equal(out.state[key][actorId][key==='arcane'?'circle':'order'],m[key==='arcane'?'circle':'order']);
+  assert.deepEqual(resolve(out.state,request,actor.controller).result,out.result);
+  results.push({discipline:key,subject,seconds:b.action.seconds,selfStudy:a.gain,ordinaryInstruction:b.gain,honoursInstruction:c.gain,mana:b.action.cost,required:s[key+'Laws'][m.law][key==='arcane'?'principles':'glyphs'][subject].study});
+ }
+ ctx.diagnostic(JSON.stringify({comparison:'Native academy preparation at equal paid effort',results}));
+});
