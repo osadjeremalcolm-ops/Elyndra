@@ -725,11 +725,19 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const force=unarmed?Math.min(maximum,c.forceCap??maximum):weapon?.bodilyForce??nativeForce;
  const damage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
  const refined=!!offense&&!!refinedNative(s,a,t,offense.system,plans);
- // A paid bodily enchantment can focus a local Arcane formula's
- // execution, not enlarge its mana output. Its offensive allocation
- // previously affected kinetic reflexes only. No remote outlet, weapon,
- // borrowed source or foreign reinforcement can supply this control.
- const focusedControl=refined&&offense.system==='arcane'&&prepaid?.system==='arcane'&&prepaid.allocation&&!c.weapon&&!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin?Math.min(8,prepaid.addedReflexes??0):0;
+ // Prepaid personal concentration can guide its own native delivery;
+ // it cannot add energy, authorize another application or improve a
+ // different discipline's attack. The source and window were checked
+ // by activeReinforcement; each path still pays its normal attack cost.
+ let focusedControl=0;
+ if(refined&&prepaid?.system===offense.system&&prepaid.allocation&&!c.weapon){
+  const system=offense.system,u=t.soulAccess,cv=t.covenantUse,ms=t.mysticismUse;
+  const eligible=system==='arcane'?!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin:
+   system==='soul'?u?.form==='incarnation'&&!u.trait&&!u.chorus&&!plans.soulAccess?.consume:
+   system==='covenant'?cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission&&!plans.covenant.proof:
+   system==='mysticism'?ms?.mode==='manifestation'&&ms.site===prepaid.site&&!plans.mysticism?.source&&!plans.mysticism?.radiance&&plans.mysticism?.kind==='use-manifestation':false;
+  if(eligible)focusedControl=Math.min(system==='arcane'?8:12,prepaid.addedReflexes??0);
+ }
  if(focusedControl)reinforcement=prepaid;
  const p=prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed||closeWeapon);if(p.reason)return p;
  // Focus a funded direct native release on one local point. The
