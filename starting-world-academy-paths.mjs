@@ -33,3 +33,36 @@ export function addAcademyPaths(b,id,academy,students,progressionDifficulty='sta
  // Native training and the research examination remain independent optional
  // goals. No new automatic power, offensive licence or duel consent.
 }
+
+// The existing regional academy specialties have actual native practice
+// targets in addition to Arcane and Runic grammar. These are personal
+// study only: no spirit, anchor attunement, artifact, organ, technique,
+// sacred permission, or advancement proof is supplied by tuition.
+export function nativeAcademyCurricula(s,region){
+ const id=region.id,location=id+'-academy',sponsor='house-'+region.houses[0][0],targets={};
+ const affiliation={id:location,roles:['member','leader','assistant'],standing:1};
+ const add=(key,subject,fields,higher=false)=>{
+  const p={law:'foundation-'+key,seconds:120,dc:8,...fields},prefix=id+'-curriculum-'+key+'-'+subject;
+  const target={location,progress:0,[key]:p,affiliation};
+  if(!higher)targets[prefix]=target;
+  targets[prefix+'-honours']={...target,affiliation:{...affiliation,minimumStanding:5}};
+  targets[prefix+'-funded']={...target,sponsorshipAccess:{academy:location,sponsor}};
+ };
+ if(['valedorn','dravaryn'].includes(id)){
+  const l=s.martialLaws['foundation-martial'];
+  for(const subject of Object.keys(l.benchmarks))add('martial',subject,{kind:'condition',subject,effort:12,cost:0,vitalCost:0});
+  for(const subject of Object.keys(l.depth.refinement).slice(0,12))add('martial',subject,{kind:'refine-pathway',subject,effort:12,cost:0,vitalCost:3});
+ }
+ if(['valedorn','elaris'].includes(id)){
+  for(const subject of ['perception','resonance','refinement'])add('soul',subject,{kind:'study-'+subject,effort:4,su:1,cost:0});
+ }
+ for(const [key,regions] of [['dimensional',['asteria','lythria']],['transmutation',['elaris']],['covenant',['elaris']]]){
+  if(!regions.includes(id))continue;
+  const l=s[key+'Laws']['foundation-'+key];
+  // Foundational courses are available to members; deeper theory requires
+  // earned honours or an existing accepted grant. Apex law is not a school
+  // syllabus and remains in its own native preparation opportunities.
+  for(const [i,subject] of Object.keys(l.studyRequirements).slice(0,8).entries())add(key,subject,{kind:'study',subject,effort:4},i>=4);
+ }
+ return {targets};
+}

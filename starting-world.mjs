@@ -20,7 +20,7 @@ import {circleData} from './starting-world-circles.mjs';
 import {regionalSponsorships} from './starting-world-sponsorships.mjs';
 import {ARENA_FACT,addFoundationArena} from './starting-world-arenas.mjs';
 import {academyPolicies} from './starting-world-academy-prestige.mjs';
-import {academyPaths,academyNativeFoundation,addAcademyPaths} from './starting-world-academy-paths.mjs';
+import {academyPaths,academyNativeFoundation,addAcademyPaths,nativeAcademyCurricula} from './starting-world-academy-paths.mjs';
 import {academyExpansion,EXAM_EDITION,EXAM_FACT,EXAM_CLOSE} from './starting-world-academics.mjs';
 import {eventBatch,stonepineServiceBatch} from './starting-world-events.mjs';
 import {justiceBatch} from './starting-world-justice.mjs';
@@ -501,6 +501,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}),'power-'+p[0]);
  for(const c of mortalCommunities)s=register(s,communityBatch(c),'community-'+c.id);
  for(const r of regions)s=register(s,regionalCircleContest(r),r.id+'-circle-contest');
+ if(progressionDifficulty==='high')for(const r of regions){const curriculum=nativeAcademyCurricula(s,r);if(Object.keys(curriculum.targets).length)s=register(s,curriculum,r.id+'-native-curricula');}
  for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:progressionDifficulty==='high'?12:4,...(progressionDifficulty==='high'?{seconds:240}:{})},sponsorshipAccess:{academy,sponsor:house}};if(progressionDifficulty==='high'){const run=s.targets[id+'-honours-runic'];grants.targets[id+'-patron-runic-training']={...structuredClone(run),runic:{...run.runic,effort:8,seconds:Math.max(240,run.runic.seconds)},sponsorshipAccess:{academy,sponsor:house}};}s=register(s,grants,id+'-sponsorships');}
  const roads={targets:{}};
  for(const [a,b,seconds] of [['valedorn','asteria',172800],['valedorn','dravaryn',259200],['valedorn','lythria',172800],['asteria','elaris',172800],['lythria','elaris',259200]]){
