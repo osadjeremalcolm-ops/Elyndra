@@ -1,4 +1,5 @@
 import {soulWardChannel} from './soul-refinement.mjs';
+import {counterAbsorption} from './combat-defense.mjs';
 // Tactical deliberation only reads the actor's own capabilities, goals and observations.
 import {recurringCombat,availableTacticalApplication} from './combat-routine.mjs';
 import {seedFormula} from './arcane-middle.mjs';
@@ -414,6 +415,16 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
      if(wounds.length){
       const need=Math.max(...wounds.map(d=>d.damage));
       score+=Math.floor(Math.min(1,p.combat.counter.capacity/need)*(15+caution/4));
+     }
+     // A paid Runic circuit's own capacity is known to its operator.
+     // Distinguish a dedicated interception from a warming circuit
+     // without consulting the opponent's undisclosed output. The body
+     // and observed wounds give a bounded reference, not a damage roll.
+     if(p.combat.counter.system==='runic'){
+      const load=Math.max(1,h.maxHp,...wounds.map(d=>d.damage));
+      const capacity=p.combat.counter.capacity;
+      const stopped=counterAbsorption(p.combat.counter,load,latest.kind);
+      score+=Math.floor((15+caution/3)*stopped/load+15*capacity/(capacity+load));
      }
     }
     if(c.mode==='counter'&&p.combat?.counter&&p.combat.counter.system!=='godhood'&&penetrated.length&&(c.investment??1)>1&&!n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){

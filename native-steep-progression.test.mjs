@@ -873,6 +873,48 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
  assert.equal(runicPracticeCost(higher,'a',rl,'inscribe',60),60);
  assert.equal(runicPracticeCost(higher,'a',rl,'study-glyph',60),runicPracticeCost(rune,'a',rl,'study-glyph',60));
  validate(rune);
+ // Complete the entire early native comprehension benchmarks. Arcane
+ // replenishes its own finite mana through real circulation; the Runic
+ // test begins with a declared workshop study budget, not free study.
+ for(const [key,source,target,prepare,required] of [
+  ['arcane',s,{location:s.actors.a.location,progress:0,arcane:{...short.arcane,seconds:120,dc:1}},prepareArcane,al.principles.flame.study],
+  ['runic',rune,{location:rune.actors.a.location,progress:0,runic:{...drill.runic,effort:4,seconds:120,dc:1}},prepareRunic,rl.glyphs['thermal-warm'].study]
+ ]){
+  let x=structuredClone(source);x.actors.a.attribute=100;
+  if(key==='runic')x.actors.a.mana=20000;
+  const id='paid-complete-'+key,subject=target[key].subject;x.targets[id]=target;
+  const rest='paid-native-circulation';
+  if(key==='arcane')x.targets[rest]={location:target.location,progress:0,arcane:{law:al.id??'foundation-arcane',kind:'circulate',effort:10,seconds:30,dc:1}};
+  validate(x);
+  const initial=structuredClone(x),native=initial[key].a,counts={study:0,recovery:0,manaSpent:0,manaRestored:0,studySeconds:0,recoverySeconds:0};
+  for(let i=0;i<1000&&(x[key].a.study[subject]??0)<required;i++){
+   let plan=prepare(x,{actorId:'a'},target),destination=id;
+   assert.equal(plan.reason,undefined);
+   if(x.actors.a.mana<plan.action.cost){
+    assert.equal(key,'arcane','Declared Runic study budget exhausted');
+    destination=rest;plan=prepareArcane(x,{actorId:'a'},x.targets[rest]);assert.equal(plan.reason,undefined);
+   }
+   const requested=Math.ceil((plan.sustainedRemaining??plan.gain)/plan.gain);
+   const q={requestId:id+'-'+i,campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,actorId:'a',intent:'cultivate-'+key,targetId:destination,...(requested>=2&&plan.sustainedRemaining?{inputs:{sustainedSessions:requested}}:{})};
+   const done=q.inputs?resolveWithinTime(x,q,'player',x.time+30*86400,true):resolve(x,q,'player');
+   assert.equal(done.result.status,'committed',JSON.stringify(done.result));assert.equal(done.result.success,true);
+   const sessions=done.result.sustained?.sessions??1,elapsed=done.state.time-x.time;
+   assert.equal(elapsed,sessions*plan.action.seconds);
+   if(destination===id){
+    assert.equal(x.actors.a.mana-done.state.actors.a.mana,sessions*plan.action.cost);
+    counts.study+=sessions;counts.studySeconds+=elapsed;counts.manaSpent+=sessions*plan.action.cost;
+   }else{
+    const recovered=done.state.actors.a.mana-x.actors.a.mana;assert.ok(recovered>0);
+    counts.recovery+=sessions;counts.recoverySeconds+=elapsed;counts.manaRestored+=recovered;
+   }
+   x=done.state;
+  }
+  const after=x[key].a;assert.equal(after.study[subject],required);assert.equal(x.actors.a.mana,initial.actors.a.mana-counts.manaSpent+counts.manaRestored);
+  if(key==='arcane'){assert.equal(after.circle,native.circle);assert.deepEqual(after.spells,native.spells);}
+  else{assert.equal(after.order,native.order);assert.deepEqual(after.patterns,native.patterns);assert.deepEqual(x.runicArtifacts,initial.runicArtifacts);}
+  assert.deepEqual(x.divinities,initial.divinities);validate(x);
+  ctx.diagnostic(JSON.stringify({discipline:key,completeComprehension:subject,required,elapsed:x.time-initial.time,...counts}));
+ }
 });
 
 test('steep Soul coherence depletion reduces real paid spiritual output, evasion, resistance and ward control before collapse',ctx=>{
@@ -1572,7 +1614,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   Object.assign(state.runic[peer],historicalRunic(state,peer,{order:9,learnedPatterns:[design],inscriptions:{[peerRune]:{charge:0}}},{registered:{runicSites:[peerRune],entities:[peerRune]}},peerFact));
   growEmbodiedHealth(prior,state,peer);growEndurance(prior,state,peer);
   state.actors[peer].combatCoordinates={location,x:4,y:0};validate(state);
-  const initial=structuredClone(state),entries=[];
+  const initial=structuredClone(state),entries=[];let defensiveState=null;
   const {portableChargeCandidates}=await import('./runic.mjs');
   const candidate=portableChargeCandidates(state,peer).filter(x=>x.runic.subject===peerRune);
   assert.equal(candidate.length,2);assert.ok(candidate[1].runic.amount<candidate[0].runic.amount);
@@ -1581,7 +1623,8 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   // Runic release. Discover the unaffordable transfer without adding
   // it to ordinary payable choices or inventing free energy.
   {
-   const reg=resolve(state,{requestId:'register-peer-circulation',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs:{arcaneEnroll:{[peer]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}}},'gm');
+   const hybrid=structuredClone(state);hybrid.actors[peer].mana=0;
+   const reg=resolve(hybrid,{requestId:'register-peer-circulation',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs:{arcaneEnroll:{[peer]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}}},'gm');
    assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const x=reg.state;
    Object.assign(x.arcane[peer],historicalArcane(x,peer,{circle:0,learnedSpells:[]}));
    x.actors[peer].mana=0;delete x.actors[peer].agency;x.actors[peer].controller='controlled-peer-circulation';
@@ -1647,6 +1690,16 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.equal(result.state.runicArtifacts[ward].integrity,paid.state.runicArtifacts[ward].integrity-p.wear);
    assert.deepEqual(result.state.runicArtifacts[peerRune],paid.state.runicArtifacts[peerRune]);assert.deepEqual(result.state.divinities,state.divinities);validate(result.state);
    ctx.diagnostic(JSON.stringify({encounter:'Dedicated paid Runic interception',capacity:counter.capacity,offensiveOutput:output.bonus,absorbed:counterAbsorption(counter,output.bonus,'magical'),charge:p.charge,wear:p.wear}));
+   // Prepare the second owned ward separately on a disposable history.
+   // Both peers fund their own apparatus and choose subsequent actions.
+   const otherWard='faith-artisan-ward';
+   const second=resolve(paid.state,{requestId:'register-artisan-ward',campaignId:paid.state.campaignId,expectedRevision:paid.state.revision,rulesVersion:paid.state.rulesVersion,intent:'gm-register',inputs:{entities:{[otherWard]:{kind:'object',name:'Artisan interception circuit',summary:'A distinct established defensive inscription.',links:[{kind:'actor',id:artisan}]}},runicSites:{[otherWard]:{location,pattern:wardDesign}}}},'gm');
+   assert.equal(second.result.status,'committed',JSON.stringify(second.result));defensiveState=second.state;
+   Object.assign(defensiveState.runic[artisan],historicalRunic(defensiveState,artisan,{order:9,learnedPatterns:[design,wardDesign],inscriptions:{[otherWard]:{charge:0}}},{registered:{runicSites:[otherWard],entities:[otherWard]}},rf));
+   defensiveState.actors[peer].agency=agency();defensiveState.actors[peer].controller='world';
+   defensiveState.targets['faith-artisan-ward-charge']=native('runic',rl,'charge-core',{subject:otherWard,amount:40});
+   defensiveState.targets['faith-artisan-ward-guard']={...more.targets[artisan+'-peer-guard'],runicUse:{site:otherWard,application:'warm'}};
+   validate(defensiveState);
   }
   const act=(id,targetId,intent)=>{
    state.actors[id].agency.goals=[{id:targetId,targetId,intent,motive:'survival',priority:100,repeat:false,done:false}];
@@ -1670,6 +1723,25 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   }
   assert.ok(entries.some(x=>x.wear>0||x.charge>0),JSON.stringify(entries));
   ctx.diagnostic(JSON.stringify({encounter:'Independent personal Runic peer combat',elapsed:state.time-start,entries,hp:[state.actors[artisan].living.health.hp,state.actors[peer].living.health.hp],cores:[state.runicArtifacts[rune],state.runicArtifacts[peerRune]]}));
+  // Keep the original encounter as the unreinforced comparator.
+  state=defensiveState;entries.length=0;
+  act(artisan,'faith-artisan-ward-charge','cultivate-runic');
+  act(artisan,artisan+'-peer-charge','cultivate-runic');act(peer,peer+'-peer-charge','cultivate-runic');act(artisan,artisan+'-peer-strike','attempt');
+  for(const id of [artisan,peer])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
+  const wardStart=state.time,sites=[rune,peerRune,'faith-artisan-ward','faith-peer-ward'];
+  for(let i=0;i<64;i++){
+   const id=i%2?artisan:peer,other=id===artisan?peer:artisan;
+   if(!state.actors[id].living.health.hp||!state.actors[other].living.health.hp)break;
+   if(!combatAwareness(state,id).threats.has(other))continue;
+   const q={requestId:'runic-defensive-peer-'+i,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(state,q,'world');
+   if(out.result.status!=='committed'){entries.push({actor:id,rejected:out.result.reason});continue;}
+   const old=state;state=out.state;validate(state);assert.deepEqual(resolve(state,q,'world').result,out.result);
+   assert.deepEqual(state.divinities,initial.divinities);
+   for(const k of [artisan,peer])assert.equal(state.runic[k].order,initial.runic[k].order);
+   entries.push({actor:id,target:out.result.npcAction?.targetId,kind:out.result.combat?.kind??'native',seconds:state.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,mana:state.actors[id].mana-old.actors[id].mana,cores:sites.flatMap(site=>{const a=old.runicArtifacts[site],b=state.runicArtifacts[site];return a.charge!==b.charge||a.integrity!==b.integrity?[{site,charge:b.charge-a.charge,wear:a.integrity-b.integrity}]:[];})});
+  }
+  assert.ok(entries.some(e=>!e.opening&&e.cores?.length),JSON.stringify(entries));
+  ctx.diagnostic(JSON.stringify({encounter:'Independent personal Runic peer combat with dedicated wards',elapsed:state.time-wardStart,entries,hp:[state.actors[artisan].living.health.hp,state.actors[peer].living.health.hp],cores:sites.map(site=>({site,...state.runicArtifacts[site]}))}));
  }
  // On a separate disposable branch, use the ordinary historical
  // owners for a previously recognised satellite and a spent opposition
