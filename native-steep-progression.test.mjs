@@ -1687,6 +1687,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ const faithPreparation=structuredClone(s);
  // Two independent sacred practitioners with their own attained vessel
  // and charge must obtain separate, actually settled manifestations.
  // Neither their rank nor the patron's approval belongs to the opponent.
@@ -1708,7 +1709,12 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   Object.assign(state.mysticism[peer],historicalMysticism(state,peer,{consecration:6,site,charge:0}));
   state.mysticism[peer].charge=mysticismView(state,peer).mysticism.charge.capacity;
   growEmbodiedHealth(prior,state,peer);growEndurance(prior,state,peer);
-  state.actors[peer].combatCoordinates={location,x:4,y:0};validate(state);
+  state.actors[peer].combatCoordinates={location,x:4,y:0};
+  // This disposable encounter stages the patron's explicitly selected
+  // replies as scene actions, not scheduled off-screen routine work.
+  // The production routine gate and the patron's independent agency
+  // remain unchanged.
+  delete state.actors[patron].agency.routine;validate(state);
   const initial=structuredClone(state),opening=[],entries=[];
   const turn=(id,req,goal)=>{
    if(goal)state.actors[id].agency.goals=[{id:goal.targetId,...goal,motive:'survival',priority:100,repeat:false,done:false}];
@@ -2389,6 +2395,85 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  assert.equal(s.covenantPacts[pact].state.channeled,permissionBefore.channeled);
  const autonomous=receipts.slice(independentStart).filter(r=>r.kind!=='idle');
  ctx.diagnostic(JSON.stringify({comparison:'Independent Runic, Covenant, Mysticism and Godhood paid local contact',metrics,engagementWindow:s.time-combatStart,independentActions:autonomous.length,actualCombatActions:autonomous.filter(r=>['strike','area','guard','recover','reposition','control'].includes(r.kind)).length,receipts}));
+
+ // Complete the next two Covenant grades through actual study, nexus
+ // opening, individually funded pacts and exact independent permission.
+ // No prepared rank, time gate, automatic agreement or deity grant.
+ await ctx.test('current-law Covenant specificity and coordination earn Grades VI and VII through paid preparation and separate assent',()=>{
+  let x=faithPreparation;
+  for(const id of [cv,spirit]){
+   delete x.actors[id].agency;x.actors[id].controller='controlled-'+id;x.actors[id].mana=20000;
+  }
+  const initial=structuredClone(x),law=x.covenantLaws[cl],counts={studySessions:0,studySeconds:0,positions:0,recovery:0,regulation:0,pactActions:0,manaSpent:0};
+  const install=(id,kind,fields={},seconds=8)=>{x.targets[id]={location,progress:0,covenant:{law:cl,kind,seconds,dc:1,...fields}};return id;};
+  const recover=install('advanced-covenant-resonate','resonate',{amount:4},30),regulate=install('advanced-covenant-regulate','regulate',{amount:4},30);
+  const commit=(id,targetId,intent='cultivate-covenant',sessions=1)=>{
+   const q={requestId:'advanced-covenant-'+x.revision,campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,actorId:id,intent,targetId,...(sessions>1?{inputs:{sustainedSessions:sessions}}:{})};
+   const out=q.inputs?resolveWithinTime(x,q,x.actors[id].controller,x.time+30*86400,true):resolve(x,q,x.actors[id].controller);
+   assert.equal(out.result.status,'committed',JSON.stringify({id,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));
+   const n=out.result.sustained?.sessions??1,elapsed=out.state.time-x.time;counts.manaSpent+=x.actors[id].mana-out.state.actors[id].mana;
+   x=out.state;validate(x);assert.deepEqual((q.inputs?resolveWithinTime(x,q,x.actors[id].controller,x.time+30*86400,true):resolve(x,q,x.actors[id].controller)).result,out.result);
+   return {n,elapsed,result:out.result};
+  };
+  const fund=(id,targetId)=>{
+   for(let i=0;i<100;i++){
+    const p=prepareCovenant(x,{actorId:id,targetId},x.targets[targetId]);
+    if(!p.reason)return p;
+    assert.ok(['covenant-resonance','covenant-strain'].includes(p.reason),JSON.stringify({id,targetId,p}));
+    let route=p.reason==='covenant-strain'?regulate:recover;
+    if(prepareCovenant(x,{actorId:id,targetId:route},x.targets[route]).reason==='covenant-strain')route=regulate;
+    commit(id,route);counts[route===recover?'recovery':'regulation']++;
+   }
+   throw Error('native replenishment did not fund '+targetId);
+  };
+  const pay=(id,targetId)=>{fund(id,targetId);counts.pactActions++;return commit(id,targetId);};
+  const open=subject=>{
+   if(x.covenant[cv].open.includes(subject))return;
+   for(const dep of law.positions[subject].requires)open(dep);
+   const id=install('advanced-open-'+subject,'open-position',{subject});
+   fund(cv,id);commit(cv,id);counts.positions++;
+  };
+  const learn=(subject,groups)=>{
+   for(const [group,n] of Object.entries(groups))for(let i=1;i<=n;i++)open(group+'-'+i);
+   const id=install('advanced-study-'+subject,'study',{subject,effort:10},300),required=law.studyRequirements[subject],from=x.time,oldProofs=[...x.covenant[cv].proofs];
+   for(let i=0;i<1000&&(x.covenant[cv].study[subject]??0)<required;i++){
+    const p=fund(cv,id),sessions=Math.max(1,Math.ceil((p.sustainedRemaining??p.studyGain)/p.studyGain)),old=x.covenant[cv].cru;
+    const out=commit(cv,id,'cultivate-covenant',sessions);
+    assert.equal(old-x.covenant[cv].cru,p.cru*out.n);assert.equal(out.elapsed,p.action.seconds*out.n);
+    counts.studySessions+=out.n;counts.studySeconds+=out.elapsed;
+   }
+   assert.equal(x.covenant[cv].study[subject],required);assert.deepEqual(x.covenant[cv].proofs,oldProofs);
+   ctx.diagnostic(JSON.stringify({discipline:'Covenant',completeComprehension:subject,required,elapsed:x.time-from,grade:oldProofs.length}));
+  };
+  const establish=(key)=>{
+   for(const [id,kind] of [[cv,'offer-pact'],[spirit,'accept-pact'],[cv,'seal-pact'],[spirit,'contribute-resonance'],[cv,'contribute-resonance'],[cv,'channel-harmony'],[cv,'propose-amendment'],[spirit,'accept-amendment'],[cv,'seal-amendment']])pay(id,install('advanced-'+key+'-'+kind,kind,{subject:key}));
+   assert.equal(x.covenantPacts[key].state.extended,120);
+  };
+  validate(x);
+  learn('specificity',{chamber:2,node:12,link:16});
+  establish(pact);assert.equal(x.covenant[cv].proofs.length,6);
+  // Explicitly close the previous live pact before the next prolonged
+  // study, so no expiry or partner training shortcut can be hidden.
+  pay(cv,install('advanced-end-first-pact','withdraw-pact',{subject:pact}));
+  learn('coordination',{axis:4,chamber:3,link:24});
+  const next='advanced-coordination-pact',fact='fact-'+next;
+  const r=resolve(x,{requestId:'register-advanced-coordination-pact',campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,intent:'gm-register',inputs:{entities:{[next]:{kind:'object',name:'Coordination pact',summary:'A new independently negotiated agreement.',links:[]}},facts:{[fact]:{entityId:next,text:'Known coordination agreement',kind:'fact',discovery:'narrative'}},covenantPacts:{[next]:{...pactDef,fact}}}},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));x=r.state;
+  // Both are present and explicitly know the terms of the newly authored
+  // agreement before either can offer or accept it.
+  for(const id of [cv,spirit])x.actors[id].knowledge.push(fact);
+  validate(x);establish(next);
+  const use='advanced-coordination-proof',auth='advanced-coordination-authorize';
+  x.targets[use]={location,progress:0,context:context(cv,4,[fact]),covenantUse:{law:cl,pact:next,mode:'cooperative'}};
+  install(auth,'authorize-technique',{subject:next,target:use},4);validate(x);
+  assert.equal(prepareCovenant(x,{actorId:cv,targetId:use},x.targets[use]).reason,'covenant-capability');
+  const before=x.covenant[spirit].cru;pay(spirit,auth);assert.equal(x.covenantPacts[next].state.permission.target,use);
+  assert.ok(x.covenant[spirit].cru<before);
+  const spiritAfter=structuredClone(x.covenant[spirit]);fund(cv,use);commit(cv,use,'attempt');
+  assert.equal(x.covenant[cv].proofs.length,7);assert.equal(x.covenantPacts[next].state.permission,undefined);assert.deepEqual(x.covenant[spirit],spiritAfter);
+  assert.deepEqual(x.divinities,initial.divinities);assert.deepEqual(x.divineFirmaments,initial.divineFirmaments);validate(x);
+  ctx.diagnostic(JSON.stringify({discipline:'Covenant',attainedGrade:7,elapsed:x.time-initial.time,...counts,proofs:x.covenant[cv].proofs}));
+ });
 });
 
 test('steep sacred and Firmament study distinguish every attained aptitude grade and preserve paid Supreme learning',ctx=>{

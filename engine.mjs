@@ -6226,7 +6226,24 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const modes=remote?['projection']:['cooperative',...(b.state.embodied?['embodiment']:[])];
    for(const mode of modes){
     const proof={cooperative:'coordination',projection:'projection',embodiment:'embodiment'}[mode];
-    if(!m.proofs.includes(proof)||m.cru<({cooperative:10,projection:14,embodiment:18})[mode])continue;
+    if(!m.proofs.includes(proof))continue;
+    const nominal=({cooperative:10,projection:14,embodiment:18})[mode];
+    if(m.cru<nominal){
+     // Drafting an exact request does not itself discharge CRU. A depleted
+     // practitioner may seek consent if its own local replenishment is
+     // feasible within the live pact. The spirit still decides separately,
+     // and the actual funded application is checked again at delivery.
+     const deficit=nominal-m.cru,deadline=b.state.until-12;
+     const routes=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,id)).map(([key,v])=>[key,v.target])];
+     const recoverable=routes.some(([key,t])=>{
+      const d=recoveryDefinition(s,id,t);
+      if(d?.resource!=='CRU'||d.system!=='covenant')return false;
+      const planning=s.targets[key]?s:{...s,targets:{...s.targets,[key]:t}};
+      const p=planAction(planning,{...q,intent:d.intent,targetId:key},principal);
+      return !p.reason&&p.covenant?.gain>=deficit&&s.time+p.action.seconds<=deadline;
+     });
+     if(!recoverable)continue;
+    }
     const requests=[];
     if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys())requests.push({pact,mode,opponent,tempo:'quick',investment:1});
     if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual'))requests.push({pact,mode,investment:1});
