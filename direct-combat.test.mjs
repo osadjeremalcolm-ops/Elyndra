@@ -556,16 +556,20 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  const recordClash=(a,r)=>{
   const x=r.result.combat;clashes.push({actor:a,time:local.time-start,hit:x.hit,damage:x.damage,output:x.impact?.output,absorbed:x.impact?.nativeAbsorbed,domain:x.domainContest,vital:-r.result.techniqueUse.vitalDelta,health:people.map(k=>local.actors[k].living.health.hp)});
  };
+ // Compare two independent continuations from the same funded state.
+ // Do not require a struck or incapacitated practitioner to retaliate.
+ const beforeClash=structuredClone(local);
  const first=turn('aggressor','Sovereignty Art against unraised domain',strike('aggressor','defender'),false);
  assert.equal(first.result.combat.domainContest.outcome,'dominant');recordClash('aggressor',first);
+ local=beforeClash;
  const secondDomain=prepareNative('defender','raise-domain');
  assert.equal(secondDomain.cultivation.vitalDelta,-30);
- const second=turn('defender','Sovereignty Art amid opposed domains',strike('defender','aggressor'),false);
- assert.equal(second.result.combat.domainContest.outcome,'contested');recordClash('defender',second);
+ const second=turn('aggressor','Sovereignty Art amid opposed domains',strike('aggressor','defender'),false);
+ assert.equal(second.result.combat.domainContest.outcome,'contested');recordClash('aggressor',second);
  assert.equal(actionWindows(second.result).windows.find(x=>x.kind==='domain-contest').rows.find(x=>x.label==='Outcome').value,'contested');
  assert.ok(clashes.some(x=>x.damage>0),JSON.stringify(clashes));
  assert.equal(terrainCondition(local,region),100,'local strikes do not silently damage regional terrain');
- ctx.diagnostic(JSON.stringify({encounter:'Paid Sovereignty continuation',elapsed:local.time-continuationStart,totalElapsed:local.time-start,renewal,domains:[firstDomain.cultivation.domain,secondDomain.cultivation.domain],clashes,worldborne:worldborne.result.techniqueUse.terrainEffect,final:people.map(a=>({actor:a,vital:local.martial[a].vital,hp:local.actors[a].living.health.hp,maxHp:local.actors[a].living.health.maxHp}))}));
+ ctx.diagnostic(JSON.stringify({encounter:'Paid Sovereignty comparison (independent branches)',elapsed:local.time-continuationStart,totalElapsed:local.time-start,renewal,domains:[firstDomain.cultivation.domain,secondDomain.cultivation.domain],clashes,worldborne:worldborne.result.techniqueUse.terrainEffect,final:people.map(a=>({actor:a,vital:local.martial[a].vital,hp:local.actors[a].living.health.hp,maxHp:local.actors[a].living.health.maxHp}))}));
  // World destruction is a separate deliberate application, not a side
  // effect of a local release. Both leaves must meet the actual threshold.
  const annihilated=act(initial,'aggressor',choice(world,'annihilate'));
