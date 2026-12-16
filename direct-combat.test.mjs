@@ -301,3 +301,27 @@ test('GM-led Martial repertoire includes an original routing and an activated pe
  assert.equal(hit.techniqueUse.technique,blade);assert.ok(hit.techniqueUse.vitalDelta<0);
  ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.cultivation,release:opened.arcaneCultivation,reinforcement:reinforced.combat,arcaneContact:spell.combat,spell:spell.spellUse,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
 });
+
+
+test('paid Martial allocation changes the bodily delivery of a named technique without paying it again',async()=>{
+ const {combatView}=await import('./combat.mjs');
+ const s=scene(1,false,13,20),a='warden';s.actors[a].attribute=100;
+ const strike={martialStrike:{technique:'river-fist',application:'punch',opponent:'smith',tempo:'quick',investment:1}};
+ const act=(state,composition)=>{
+  const p=inspectCombatComposition(state,a,'gm',composition);assert.ok(p.ready,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),out=check(resolve(state,q,'gm'));
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);return out;
+ };
+ const baseline=act(structuredClone(s),strike);
+ for(const focus of ['offense','balanced','defense']){
+  const funded=act(structuredClone(s),{reinforce:{technique:'reed-step',focus,output:2,seconds:24}});
+  assert.ok(funded.result.success);const effect=funded.result.combat.reinforcement;
+  const hit=act(funded.state,strike);
+  assert.equal(hit.result.combat.reinforcement.prepaid,true);assert.equal(hit.result.combat.reinforcement.vitalCost,0);
+  assert.equal(hit.result.techniqueUse.vitalDelta,baseline.result.techniqueUse.vitalDelta);
+  assert.equal(hit.result.combat.offense.bonus,baseline.result.combat.offense.bonus);
+  assert.ok(hit.result.combat.offense.potentialDamage>baseline.result.combat.offense.potentialDamage);
+  assert.equal(hit.state.martial[a].vital-funded.state.martial[a].vital,hit.result.techniqueUse.vitalDelta);
+  assert.equal(combatView(hit.state,a).combatReinforcement?.until,effect.until??funded.result.combat.until);
+ }
+});

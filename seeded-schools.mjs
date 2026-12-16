@@ -1,4 +1,4 @@
-import {regionalEra,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
+import {regionalEra,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalMartialSpecialist} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 // Regional educational institutions use the established academy, profession,
 // cultivation, mentorship and sponsorship owners. No attained spell, rank,
@@ -27,7 +27,7 @@ function establishedTeacher(s,b,id,system,seed,age,fact,era){
   const years=Math.max(0,age-3-racialAdultYears(actor.living,s)),commitment=(50+actor.agency.personality.diligence/2)/100;
   const hours=historicalPracticeHours(years,era)*commitment;
   const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
-  native=system==='martial'?(realm?{realm,vital:0}:null):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+  native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
   const attained=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
   description=attained?'attained '+attained+' during earlier independent study and professional practice':'pursued foundational '+system+' study while developing their professional teaching skills';
   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);

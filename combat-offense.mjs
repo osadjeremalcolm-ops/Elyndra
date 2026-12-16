@@ -46,12 +46,19 @@ export function martialStructureForce(s,a,t){
  if(s.embodiedAscension!==true||c.kind!=='battlefield'||!(['breach','protect'].includes(c.mode)||c.mode==='disrupt'&&c.fatal===true)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
  return embodiedCapability(s,a).force;
 }
-export function nativeBodilyForce(s,a,t,system){
+export function nativeBodilyForce(s,a,t,system,reinforcement=null){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
- return s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
+ if(!(s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit))return 1;
+ const force=embodiedCapability(s,a).force;
+ // This is an actual local bodily carrier, not a second multiplication
+ // of native output. Only the already paid, matching native allocation
+ // can supply additional force. Remote, area and weapon owners retain
+ // their own delivery rules; no hybrid borrowing or scope amplification.
+ const added=c.kind==='strike'&&reinforcement?.prepaid&&reinforcement.system===system&&positive(reinforcement.addedForce)?reinforcement.addedForce:0;
+ return Math.min(Number.MAX_SAFE_INTEGER,force+added);
 }
-export function nativeOffense(s,a,t,plans={}){
+export function nativeOffense(s,a,t,plans={},reinforcement=null){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
  if(!system)return bad;
  let bonus,release=0n;const investment=BigInt(plans.investment??1);
@@ -289,7 +296,7 @@ export function nativeOffense(s,a,t,plans={}){
  // Permanent carrier force and paid native output are additive, not
  // mutually exclusive and not multiplied into one another. The prepared
  // strike charges the corresponding physical exertion separately.
- const total=base*n(nativeBodilyForce(s,a,t,system))+bonus;
+ const total=base*n(nativeBodilyForce(s,a,t,system,reinforcement))+bonus;
  if(total>max||bonus>max)return {reason:'overflow'};
  return {system,bonus:Number(bonus),potentialDamage:Number(total)};
 }

@@ -705,7 +705,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  }
  const b=c.opponent;if(!live(s,b)||s.actors[b].location!==t.location)return {reason:'combat-opponent-unavailable'};
  const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)return approach;
- const offense=c.scaling?nativeOffense(s,a,t,plans):null;if(offense?.reason)return offense;
+ const system=offensiveSystem(t),prepaid=activeReinforcement(s,a,seconds);
+ // Named bodily techniques use the same already paid force as ordinary
+ // strikes. A projected art, unrelated native channel or weapon cannot
+ // borrow this contact carrier. Exertion below uses that identical force.
+ const carrier=prepaid?.system===system&&nativeBodilyForce(s,a,t,system,prepaid)>nativeBodilyForce(s,a,t,system)?prepaid:null;
+ const offense=c.scaling?nativeOffense(s,a,t,plans,carrier):null;if(offense?.reason)return offense;
+ if(carrier)reinforcement=carrier;
  const closeWeapon=s.embodiedAscension===true&&c.weapon&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&!c.naturalForm&&!c.hunterKit&&(!offense||offense.system==='martial'&&t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||offense.system==='transmutation');
  const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a).force:1);if(weapon?.reason)return weapon;
  const kit=prepareHunterCounter(s,q,t);if(kit?.reason)return kit;
@@ -715,7 +721,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(unarmed&&!reinforcement)reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.until!==undefined&&reinforcement.until-s.time<seconds)return {reason:'combat-reinforcement-expiring'};
  const maximum=body.force+(reinforcement?.addedForce??0);
- const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system):1;
+ const nativeForce=offense?nativeBodilyForce(s,a,t,offense.system,carrier):1;
  const force=unarmed?Math.min(maximum,c.forceCap??maximum):weapon?.bodilyForce??nativeForce;
  const damage=unarmed?Number([BigInt(baseDamage)*BigInt(force),BigInt(Number.MAX_SAFE_INTEGER)].reduce((x,y)=>x<y?x:y)):baseDamage;
  const refined=!!offense&&!!refinedNative(s,a,t,offense.system,plans);

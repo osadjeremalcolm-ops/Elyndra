@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -91,7 +91,7 @@ export function seededPopulationBatches(s,seed,h,era){
    // This is a biography budget, not a requirement on live advancement.
    const commitment=(50+actor.agency.personality.diligence/2)/100,hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*commitment;
    const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
-   const native=system==='martial'?(realm?{realm,vital:0}:null):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+   const native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
    const attainment=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
    b.facts[key]=fact('person-'+id,name+(attainment?' attained '+attainment+' through independent practice during their earlier working life.':' began foundational '+system+' study during their earlier working life.')+' They continue to pursue their own development alongside their livelihood.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);

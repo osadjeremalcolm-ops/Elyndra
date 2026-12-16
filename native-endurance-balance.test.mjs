@@ -7,7 +7,7 @@ import {registerMartial,prepareMartial,martialCapacity} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
-import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum,conventionalCovenantCurriculum} from './historical-eras.mjs';
+import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum,conventionalCovenantCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
@@ -252,4 +252,16 @@ test('Covenant historical study prices personal nexus architecture separately fr
   ctx.diagnostic(JSON.stringify({profile,covenant:shared.map(x=>({grade:x.grade,hours:Math.round(x.hours)}))}));
  }
  assert.ok(conventionalCovenantCurriculum(s,'F','communication',1,true).at(-1).hours>conventionalCovenantCurriculum(s,'SS','communication',1,true).at(-1).hours);
+});
+
+
+test('ordinary and exceptional Martial historical curricula distinguish trained repertoire and world adaptation',()=>{
+ const s=world(),focus='physical-architecture',l=s.martialLaws['foundation-martial'];
+ for(const profile of ['F','B','SS']){
+  const h=conventionalMartialPreparationHours(l,profile,focus,s.martialTechniques);
+  const ordinary=historicalMartialSpecialist(s,profile,h[22]+100,focus,false),advanced=historicalMartialSpecialist(s,profile,h[22]+100,focus,true);
+  assert.equal(ordinary.realm,13);assert.equal(advanced.realm,22);
+  assert.equal(advanced.adaptedRealm,undefined);assert.ok(advanced.learnedTechniques.includes('mc-vital-mantle'));
+  assert.ok(historicalMartialSpecialist(s,profile,h[13],focus,true).realm<=13);
+ }
 });

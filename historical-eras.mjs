@@ -422,6 +422,36 @@ export function historicalGuildMartialRealm(l,profile,practiceHours,requested=In
  }
  return attained;
 }
+// A local practitioner may develop a separate conventional repertoire
+// only from the successful preparation budget remaining after anatomy.
+// Ordinary guild curricula stop at their taught route; an explicitly
+// advanced biography may use actual known local embodiment/apex arts.
+// The final Worldborne steps require an independently established world
+// adaptation, not a larger practice budget.
+export function historicalMartialSpecialist(s,profile,practiceHours,focus,advancedBiography=false){
+ const l=s.martialLaws['foundation-martial'],techniques=s.martialTechniques,workloads=conventionalMartialPreparationHours(l,profile,focus,techniques);
+ const reserved=new Set([...Object.values(l.mc01.embodiment??{}),...Object.values(l.mc01.apex??{})].map(x=>x.technique).filter(Boolean));
+ let ceiling=13;
+ if(advancedBiography){
+  for(let rank=14;rank<=Math.min(22,workloads.length-1);rank++){
+   const stage=rank<=18?l.mc01.embodiment?.[embodimentStages[rank-14]]:l.mc01.apex?.[apexStages[rank-19]],t=techniques[stage?.technique];
+   if(!stage||stage.technique&&(!t||t.knowledge||t.personalBlade||t.law!=='foundation-martial'))break;
+   ceiling=rank;
+  }
+ }
+ const realm=historicalGuildMartialRealm(l,profile,practiceHours,ceiling,focus,techniques);
+ if(!realm)return null;
+ const learnedTechniques=[],learning=martialPreparationLearning(l,(martialRefinementProfiles[historicalAptitude(l,profile,focus,martialAptitudes,'motor-coordination')]??martialRefinementProfiles.F)[3]);
+ let remaining=practiceHours-workloads[realm];
+ if(realm>=6)for(const [id,t] of Object.entries(techniques).sort(([a],[b])=>a.localeCompare(b))){
+  if(t.law!=='foundation-martial'||reserved.has(id)||t.personalBlade||t.knowledge||t.sea&&realm<11||t.pathways.some(k=>l.pathways[k]?.trait))continue;
+  const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,learning,realm)));
+  const cost=Math.ceil(t.benchmark/gain)/30+(1+t.pathways.length)*30/3600;
+  if(cost>remaining)continue;
+  learnedTechniques.push(id);remaining-=cost;
+ }
+ return {realm,vital:0,...(learnedTechniques.length?{learnedTechniques}:{})};
+}
 // Conventional local curricula use the actual native preparation owners.
 // Hours below are successful preparation only: failed proofs, materials,
 // instruction, reserve restoration and personal discovery are additional.
@@ -670,12 +700,20 @@ export function eraMasterBatches(s,seed,era,h){
   // the actual history of this generated specialist rather than converting
   // their guild title into a free Realm XVIII–XX. No live time gate.
   const studyHours=historicalPracticeHours(age-racialProfile(race,s).adultYears,conditions);
-  const realm=system==='martial'?(steepMartial?historicalGuildMartialRealm(s.martialLaws[law],profile,studyHours,13,focus,s.martialTechniques):18+d(3)):0;
+  // A small number of masters have an independent history of dedicated
+  // advanced cultivation rather than an office-derived rank. The draw is
+  // biography/access, not a talent threshold; all aptitudes use the same
+  // actual native requirements and no Worldborne adaptation is invented.
+  let salt=seed^0x7416e23;for(const c of id)salt=Math.imul(salt^c.charCodeAt(0),16777619);
+  const special=system==='martial'&&steepMartial&&conditions.masters==='abundant'&&drawPopulation({rng:salt>>>0},8)===0;
+  const martialHistory=steepMartial?historicalMartialSpecialist(s,profile,studyHours,focus,special):null;
+  const realm=system==='martial'?(steepMartial?martialHistory?.realm??0:18+d(3)):0;
   const steep=system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:system==='dimensional'||system==='transmutation';
-  const native=system==='martial'?{realm,vital:realm>=6?100:0}:steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const native=system==='martial'?(steepMartial?martialHistory:{realm,vital:realm>=6?100:0}):steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
   const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':system==='dimensional'?'personal Spatial Attainment '+native.attainment:system==='transmutation'?'personal Genesis Stage '+native.stage:'personal Order '+native.order+' Runic practice';
   const survey=native?.anchors?.length?' Their earlier survey work established personal attunement to '+native.anchors.map(k=>s.world.entities[k].name).join(' and ')+'.':'';
-  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+survey+' '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
+  const repertoire=native?.learnedTechniques?.length?' Their earlier repertoire includes '+native.learnedTechniques.map(k=>s.martialTechniques[k].name).join(', ')+'.':'';
+  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(special?'Their biography includes advanced study with established practitioners rather than only the ordinary guild syllabus. ':'')+repertoire+survey+' '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
   // An attained formula or pattern was learned during this biography. Its
   // actual manual is known to the practitioner, not automatically public.
