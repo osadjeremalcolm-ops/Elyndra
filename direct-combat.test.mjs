@@ -431,3 +431,59 @@ test('paid Arcane bodily enchantment allocation improves local formula control w
  }
  assert.ok(results[0]>results[2]&&results[2]>0,JSON.stringify(results));
 });
+
+
+// Disposable current-law geographical confrontation: no existing campaign
+// terrain, artificial HP, or pre-established paid guard is edited.
+test('GM-led primordial duel can intercept a regional release and commit actual world consequences',async ctx=>{
+ const {terrainCondition,worldAnnihilated}=await import('./world-scope.mjs');
+ let s=currentFixture('primordial-broken-world');s.world=emptyWorld('gm');s.actors.a.location='observer-refuge';
+ const m=martialProductionFoundation({progressionDifficulty:'high'}),realm='trial-realm',world='trial-world',region='shattered-basin',remote='empty-ridge',loc='basin-floor';
+ const entities={
+  [realm]:{kind:'realm',name:'The Isolated Expanse',summary:'A separately charted realm.',links:[]},
+  [world]:{kind:'world',name:'The Broken World',summary:'An uninhabited training world except for two independent visitors.',links:[]},
+  [region]:{kind:'region',name:'Shattered Basin',summary:'A barren basin with its own terrain and habitat.',links:[]},
+  [remote]:{kind:'region',name:'Empty Ridge',summary:'A separate uninhabited geographical leaf.',links:[]},
+  [loc]:{kind:'location',name:'Basin Floor',summary:'Open ground within the basin.',links:[]},
+  'ridge-floor':{kind:'location',name:'Ridge Floor',summary:'The distant ridge.',links:[]},
+  aggressor:{kind:'person',name:'Varen Ashfall',summary:'A former battlefield sovereign who mastered the primordial art after years of solitary worldborne practice; seeks to break the abandoned trial world.',links:[{kind:'actor',id:'aggressor'}]},
+  defender:{kind:'person',name:'Sera Dawnward',summary:'A primordial practitioner who developed her own regional interception through long practice and seeks to preserve the basin.',links:[{kind:'actor',id:'defender'}]}
+ };
+ const facts=Object.fromEntries(Object.entries(entities).map(([k,v])=>['fact-'+k,{entityId:k,text:v.summary,kind:'fact',discovery:'narrative'}]));
+ const register=(state,requestId,inputs)=>check(resolve(state,{requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs},'gm')).state;
+ s=register(s,'current-martial-foundation',m);
+ s=register(s,'chart-isolated-geography',{entities:Object.fromEntries(Object.entries(entities).filter(([k])=>!['aggressor','defender'].includes(k))),facts:Object.fromEntries(Object.entries(facts).filter(([k])=>!['fact-aggressor','fact-defender'].includes(k))),worldScopes:{[realm]:{kind:'realm',fact:'fact-'+realm,resistance:0},[world]:{kind:'world',parent:realm,fact:'fact-'+world,resistance:0},[region]:{kind:'region',parent:world,locations:[loc],fact:'fact-'+region,resistance:0},[remote]:{kind:'region',parent:world,locations:['ridge-floor'],fact:'fact-'+remote,resistance:0}},biospheres:{[region]:{capacity:1000,populations:{}},[remote]:{capacity:800,populations:{}}}});
+ const actor=(name,x,ambition,caution)=>({controller:'world',location:loc,mana:100,attribute:100,proficiency:4,knowledge:Object.keys(facts),living:ordinaryHuman(name),combatCoordinates:{location:loc,x,y:0},agency:{personality:{ambition,diligence:85,caution,compassion:55,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true}});
+ const people=['aggressor','defender'];
+ s=register(s,'historical-primordial-practitioners',{actors:{aggressor:actor('Varen Ashfall',0,90,20),defender:actor('Sera Dawnward',6,55,80)},entities:{aggressor:entities.aggressor,defender:entities.defender},facts:{'fact-aggressor':facts['fact-aggressor'],'fact-defender':facts['fact-defender']},lifecycles:Object.fromEntries(people.map(a=>[a,{ageSeconds:800*31536000}])),martialEnroll:Object.fromEntries(people.map(a=>[a,{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'},focus:'vital-regulation'}])),historicalAttainment:Object.fromEntries(people.map(a=>[a,{fact:'fact-'+a,native:{martial:{realm:24,adaptedRealm:realm,vital:1000,learnedTechniques:['mc-vital-mantle']}}}]))});
+ const start=s.time,initial=structuredClone(s);
+ const choice=(scope,mode,application='primordial')=>({martialTerrain:{scope,application,mode}});
+ const act=(state,a,composition)=>{
+  const p=inspectCombatComposition(state,a,'gm',composition);assert.equal(p.ready,true,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),before=state.martial[a].vital,o=check(resolve(state,q,'gm'));
+  assert.equal(o.result.success,true,JSON.stringify(o.result));assert.ok(o.state.time>state.time);
+  assert.equal(before-o.state.martial[a].vital,-o.result.techniqueUse.vitalDelta);
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);
+  return {state:o.state,result:o.result,plan:p};
+ };
+ assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(world,'intercept')).ready,false);
+ assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(world,'release','worldborne')).ready,false);
+ assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(region,'annihilate')).ready,false);
+ const ward=act(s,'defender',choice(region,'intercept'));
+ assert.equal(ward.result.combat.kind,'guard');assert.equal(ward.result.combat.established,true);
+ const protectedRelease=act(ward.state,'aggressor',choice(region,'release'));
+ const nakedRelease=act(initial,'aggressor',choice(region,'release'));
+ const guarded=protectedRelease.result.techniqueUse.terrainEffect,unguarded=nakedRelease.result.techniqueUse.terrainEffect;
+ assert.ok(guarded.defences.some(x=>x.owner==='defender'&&x.absorbed>0));
+ assert.ok(terrainCondition(protectedRelease.state,region)>terrainCondition(nakedRelease.state,region));
+ assert.ok(nakedRelease.state.biospheres[region].capacity<initial.biospheres[region].capacity);
+ assert.equal(terrainCondition(protectedRelease.state,remote),100);
+ assert.equal(protectedRelease.state.actors.defender.combatGuard,undefined);
+ // World destruction is a separate deliberate application, not a side
+ // effect of a local release. Both leaves must meet the actual threshold.
+ const annihilated=act(initial,'aggressor',choice(world,'annihilate'));
+ const effect=annihilated.result.techniqueUse.terrainEffect;
+ assert.equal(effect.annihilated,true);assert.equal(worldAnnihilated(annihilated.state,world),true);
+ for(const k of [region,remote]){assert.equal(terrainCondition(annihilated.state,k),0);assert.equal(annihilated.state.biospheres[k].capacity,0);}
+ ctx.diagnostic(JSON.stringify({encounter:'Primordial geographical confrontation',elapsed:protectedRelease.state.time-start,ward:{capacity:ward.result.combat.counter.capacity,cost:-ward.result.techniqueUse.vitalDelta,expenditure:ward.plan.expenditure},protected:{terrain:terrainCondition(protectedRelease.state,region),habitat:protectedRelease.state.biospheres[region].capacity,effect:guarded,cost:-protectedRelease.result.techniqueUse.vitalDelta},unprotected:{terrain:terrainCondition(nakedRelease.state,region),habitat:nakedRelease.state.biospheres[region].capacity,effect:unguarded},world:{annihilated:effect.annihilated,changes:effect.changes,habitat:effect.habitat,cost:-annihilated.result.techniqueUse.vitalDelta,expenditure:annihilated.plan.expenditure}}));
+});
