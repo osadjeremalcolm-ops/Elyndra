@@ -217,7 +217,10 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
   if(peers.some(k=>!s.covenant?.[k]))return bad;
   const links=m.open.filter(k=>k.startsWith('link-')).length,nodes=m.open.filter(k=>k.startsWith('node-')).length;
   const nominal=({cooperative:10,projection:14,embodiment:18,network:28})[u.mode]??8;
-  const energy=n(p.cru)>n(nominal)*investment?n(p.cru):n(nominal)*investment;
+  // A prepared efficiency discount conserves reserve, not conducted output.
+  // Investment scales both channels once; only actual CRU is debited.
+  const paid=n(p.cru),output=Number.isSafeInteger(p.resonanceOutput)&&p.resonanceOutput>0?n(p.resonanceOutput)*investment:paid,conducted=paid>output?paid:output;
+  const energy=conducted>n(nominal)*investment?conducted:n(nominal)*investment;
   const harmony=100n+(l.studyRequirements?comprehensionContribution(m.study.harmony,l.studyRequirements.harmony,8*l.study):8n*n(m.study.harmony??0))+n(links)+n(nodes)/2n+12n*n(peers.length);
   // Actual formed peer nexuses contribute, not an assumed consent or second drain.
   const peerStrength=peers.reduce((v,k)=>v+n(Math.min(30,s.covenant[k].open.length)),0n);
@@ -234,7 +237,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
      (u.mode==='network'?p.networkUse:p.channel||p.consumePermission)){
    const scale=covenantBodyScale(s,l,m),flow=covenantAscension(s,l,m);
    const divisor={cooperative:2,projection:2,embodiment:3,network:4}[u.mode]??1;
-   if(scale!==null)release=n(p.cru)*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
+   if(scale!==null)release=conducted*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
   }
  }else if(system==='mysticism'){
   const p=plans.mysticism,u=t.mysticismUse,kind='use-'+(u.mode??'blessing');
