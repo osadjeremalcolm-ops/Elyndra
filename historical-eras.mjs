@@ -680,13 +680,14 @@ export function conventionalMysticismCurriculum(s,profile,focus){
  const l=s.mysticismLaws?.['foundation-mysticism'];if(!l?.liturgyRequirements)return [];
  const grade=historicalAptitude(l,profile,focus,mysticismAptitudes,'liturgy');
  const aptitude=({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7})[grade],entries=[];
- const site=Object.values(s.mysticismSites??{}).find(v=>v.law==='foundation-mysticism');
  const seconds=nativePreparationSeconds('mysticism',l,{kind:'study-liturgy',amount:6,seconds:180});
  let hours=0;
  for(const [i,required] of l.liturgyRequirements.entries()){
   // Current native flow comes from prior attained sacred anatomy. No
   // temple multiplier, inherited gift or blessing is assumed here.
-  const m={proofs:mysticismNames.slice(0,i),...(i&&site?{patron:site.patron}:{})};
+  // Prior rites are conditional in this estimate even before geography
+  // is authored; the throughput owner only needs the presence of a tie.
+  const m={proofs:mysticismNames.slice(0,i),...(i?{patron:true}:{})};
   const gain=Math.max(1,Math.floor(6*mysticismPreparationLearning(l,aptitude,0,i)*mysticismStudyThroughput(s,l,m)));
   const studyHours=Math.ceil(required/gain)*seconds/3600;
   hours+=studyHours;
