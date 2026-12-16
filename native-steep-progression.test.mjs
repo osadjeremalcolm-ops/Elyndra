@@ -1807,6 +1807,17 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.equal(combatView(out.state,owner).combatReinforcement.chargeCost,0);assert.ok(manifestationResistance(out.state,owner,'spiritual')?.reinforcement);
    assert.deepEqual(out.state.divineFirmaments,branch.divineFirmaments);assert.deepEqual(out.state.mysticismRequests,branch.mysticismRequests);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
    const dismissed=structuredClone(out.state);dismissed.mysticism[owner].manifestation.remaining=0;assert.equal(combatView(dismissed,owner).combatReinforcement,undefined);
+   const direct=state=>{const q={requestId:'sacred-reinforced-strike',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:owner,intent:'attempt',targetId:owner+'-personal-strike'},x=resolve(state,q,'gm');assert.equal(x.result.status,'committed',JSON.stringify(x.result));validate(x.state);assert.deepEqual(resolve(x.state,q,'gm').result,x.result);return x;};
+   const plain=structuredClone(out.state);delete plain.actors[owner].combatReinforcement;
+   const normal=direct(plain),focused=direct(out.state);
+   assert.ok(focused.result.combat.reinforcedControl>0);
+   assert.equal(normal.result.combat.reinforcedControl,undefined);
+   assert.equal(focused.result.combat.offense.potentialDamage,normal.result.combat.offense.potentialDamage);
+   assert.equal(focused.result.mysticism.chargeSpent,normal.result.mysticism.chargeSpent);
+   assert.equal(out.state.mysticism[owner].charge-focused.state.mysticism[owner].charge,focused.result.mysticism.chargeSpent);
+   assert.deepEqual(focused.state.divineFirmaments,out.state.divineFirmaments);
+   assert.deepEqual(focused.state.mysticismRequests,out.state.mysticismRequests);
+
   }
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
   for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
