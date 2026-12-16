@@ -148,10 +148,19 @@ export function nativeOffense(s,a,t,plans={}){
   const primaryPaid=array?n(p.costs.find(x=>x.site===u.site)?.charge??0):paid;
   const energy=nominal*investment>primaryPaid?nominal*investment:primaryPaid;
   const material=l.materials[pattern.material],core=l.cores[pattern.core];
-  const delivery=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
+  // Reinforcement and stability spend a share of a direct circuit's
+  // discharge protecting its structure, not delivering offensive energy.
+  // A counter deliberately routes the whole circuit into interception.
+  const split=s.embodiedAscension===true&&l.masteryGrowth&&pattern.core&&!plans.runicGuard&&!p.apex&&!u.network&&!u.array&&!u.construct&&!u.authority;
+  const defensive=split?glyphs.filter(g=>g.kind==='modifier'&&g.guard>0):[];
+  const allocated=defensive.reduce((v,g)=>v+Math.max(0,g.mu-(g.discount??0)),0);
+  const attackEnergy=allocated?energy*n(Math.max(1,base-allocated))/n(Math.max(1,base)):energy;
+  const load=glyphs.reduce((v,g)=>v+g.load,0)-defensive.reduce((v,g)=>v+g.load,0);
+  const modifier=Math.max(0,p.modifier-defensive.reduce((v,g)=>v+g.bonus,0));
+  const delivery=100n+2n*n(load)+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
   // Wear reduces delivery, but remains paid and validated by the existing artifact owner.
   const condition=50n+50n*n(artifact.integrity)/n(material.durability);
-  bonus=(energy*delivery*condition/10000n+2n*n(Math.max(0,p.modifier)))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
+  bonus=(attackEnergy*delivery*condition/10000n+2n*n(modifier))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
   if(array)for(const debit of p.costs){
    if(debit.site===u.site)continue;
    const member=s.runicArtifacts[debit.site],design=s.runicPatterns[s.runicSites[debit.site].pattern],law=s.runicLaws[design.law];

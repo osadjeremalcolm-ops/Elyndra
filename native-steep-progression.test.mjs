@@ -382,7 +382,7 @@ test('a finite heavenly geode advances the exact steep Soul competency through p
 });
 
 
-test('independent spatial, Genesis and Covenant students recover and study remotely without inventing an external proof or pact',()=>{
+test('independent spatial, Genesis and Covenant students recover and study remotely without inventing an external proof or pact',ctx=>{
  const base=createStartingWorld({campaignId:'independent-native-studies',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
  const location='elaris-academy',peer='root-echo',peerFact=base.spirits[peer].fact;
  const subjects=[['dimensional','orientation','sru'],['transmutation','vital','gcu'],['covenant','communication','cru']];
@@ -479,6 +479,57 @@ test('independent spatial, Genesis and Covenant students recover and study remot
   assert.deepEqual(studied.state.actors[id].knowledge,known);assert.deepEqual(studied.state.covenantPacts,pacts);
   assert.deepEqual(resolve(studied.state,studied.q,'world').result,studied.result);
   s=studied.state;
+ }
+ // Entire first personal study benchmark, with paid replenishment and
+ // actual Genesis nutrient stock. No external proof is granted.
+ for(const [key,subject,reserve] of subjects){
+  let x=structuredClone(s);
+  const id='independent-'+key,principal='controlled-'+key,law='foundation-'+key;
+  delete x.actors[id].agency;x.actors[id].controller=principal;x.actors[id].mana=20000;
+  const m=x[key][id],l=x[key+'Laws'][law];delete m.study[subject];m[reserve]=0;m.strain=0;
+  if(key==='transmutation')x.goods.stocks[id]={[l.nutrient]:1000};
+  const prepare={dimensional:prepareDimensional,transmutation:prepareTransmutation,covenant:prepareCovenant}[key];
+  const target=(kind,fields,seconds)=>({location,progress:0,[key]:{law,kind,seconds,dc:1,...fields}});
+  const prefix='complete-'+key,ids={study:prefix+'-study',recover:prefix+'-recover',relieve:prefix+'-relieve',nourish:prefix+'-nourish'};
+  x.targets[ids.study]=target('study',{subject,effort:10},300);
+  x.targets[ids.recover]=key==='dimensional'?target('recover',{effort:10},30):target(key==='transmutation'?'generate-charge':'resonate',{amount:4},30);
+  x.targets[ids.relieve]=key==='dimensional'?target('stabilize',{effort:10},30):target('regulate',{amount:4},30);
+  if(key==='transmutation')x.targets[ids.nourish]=target('nourish',{amount:4},30);
+  validate(x);
+  const initial=structuredClone(x),required=l.studyRequirements[subject],counts={study:0,recovery:0,regulation:0,nourishment:0,studySeconds:0,recoverySeconds:0,manaSpent:0,nativeSpent:0,nutrientSpent:0};
+  for(let i=0;i<1000&&(x[key][id].study[subject]??0)<required;i++){
+   const q={actorId:id},study=prepare(x,q,x.targets[ids.study]);let route='study',p=study;
+   if(study.reason){
+    assert.ok(['spatial-resonance','genesis-charge','covenant-resonance'].includes(study.reason),JSON.stringify(study));
+    route='recover';p=prepare(x,q,x.targets[ids.recover]);
+    if(['dimensional-strain','regulatory-strain','covenant-strain'].includes(p.reason)){route='relieve';p=prepare(x,q,x.targets[ids.relieve]);}
+    if(p.reason==='metabolic-reserve'){assert.equal(key,'transmutation');route='nourish';p=prepare(x,q,x.targets[ids.nourish]);}
+   }
+   assert.equal(p.reason,undefined,JSON.stringify({key,route,p}));
+   const gain=p.studyGain??p.gain,remaining=p.sustainedRemaining;
+   const requested=route==='study'&&remaining?Math.ceil(remaining/gain):1;
+   const request={...q,requestId:prefix+'-'+i,campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,intent:'cultivate-'+key,targetId:ids[route],...(requested>1?{inputs:{sustainedSessions:requested}}:{})};
+   const out=request.inputs?resolveWithinTime(x,request,principal,x.time+30*86400,true):resolve(x,request,principal);
+   assert.equal(out.result.status,'committed',JSON.stringify({key,route,result:out.result}));assert.equal(out.result.success,true);
+   const sessions=out.result.sustained?.sessions??1,elapsed=out.state.time-x.time;
+   assert.equal(elapsed,p.action.seconds*sessions);assert.equal(x.actors[id].mana-out.state.actors[id].mana,p.action.cost*sessions);
+   counts.manaSpent+=p.action.cost*sessions;
+   if(route==='study'){
+    counts.study+=sessions;counts.studySeconds+=elapsed;counts.nativeSpent+=p[reserve]*sessions;
+    assert.equal(x[key][id][reserve]-out.state[key][id][reserve],p[reserve]*sessions);
+   }else{
+    counts.recoverySeconds+=elapsed;
+    if(route==='recover'){counts.recovery++;assert.ok(out.state[key][id][reserve]>x[key][id][reserve]);}
+    else if(route==='relieve'){counts.regulation++;assert.ok(out.state[key][id].strain<x[key][id].strain);}
+    else {counts.nourishment++;counts.nutrientSpent+=p.consume.amount;assert.equal(x.goods.stocks[id][l.nutrient]-out.state.goods.stocks[id][l.nutrient],p.consume.amount);}
+   }
+   x=out.state;
+  }
+  assert.equal(x[key][id].study[subject],required);
+  assert.equal(initial.actors[id].mana-x.actors[id].mana,counts.manaSpent);
+  assert.deepEqual(x[key][id].proofs,initial[key][id].proofs);assert.deepEqual(x[key][id].open,initial[key][id].open);
+  assert.deepEqual(x.covenantPacts,initial.covenantPacts);assert.deepEqual(x.divinities,initial.divinities);validate(x);
+  ctx.diagnostic(JSON.stringify({discipline:key,completeComprehension:subject,required,elapsed:x.time-initial.time,...counts}));
  }
 });
 
@@ -1682,14 +1733,16 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    const p=prepareRunicUse(paid.state,{actorId:peer},x.targets[guard]);assert.equal(p.reason,undefined);
    const attack={...x.targets[guard],combat:{kind:'strike',scaling:'native',damage:1,damageKind:'magical'}};
    const output=nativeOffense(paid.state,peer,attack,{runicUse:p});assert.equal(output.reason,undefined);
-   const counter=prepareCounter(paid.state,peer,x.targets[guard],{runicUse:p});assert.equal(counter.reason,undefined);assert.ok(counter.capacity>output.bonus);
-   assert.ok(counterAbsorption(counter,output.bonus,'magical')>counterAbsorption({...counter,capacity:output.bonus},output.bonus,'magical'));
+   const unallocated=nativeOffense(paid.state,peer,attack,{runicUse:p,runicGuard:true});assert.equal(unallocated.reason,undefined);
+   assert.ok(output.bonus<unallocated.bonus);
+   const counter=prepareCounter(paid.state,peer,x.targets[guard],{runicUse:p});assert.equal(counter.reason,undefined);assert.ok(counter.capacity>unallocated.bonus);
+   assert.ok(counterAbsorption(counter,unallocated.bonus,'magical')>counterAbsorption({...counter,capacity:unallocated.bonus},unallocated.bonus,'magical'));
    const result=resolve(paid.state,{...q,requestId:guard,expectedRevision:paid.state.revision,intent:'attempt',targetId:guard},'controlled-runic-ward');
    assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
    assert.equal(result.state.runicArtifacts[ward].charge,paid.state.runicArtifacts[ward].charge-p.charge);
    assert.equal(result.state.runicArtifacts[ward].integrity,paid.state.runicArtifacts[ward].integrity-p.wear);
    assert.deepEqual(result.state.runicArtifacts[peerRune],paid.state.runicArtifacts[peerRune]);assert.deepEqual(result.state.divinities,state.divinities);validate(result.state);
-   ctx.diagnostic(JSON.stringify({encounter:'Dedicated paid Runic interception',capacity:counter.capacity,offensiveOutput:output.bonus,absorbed:counterAbsorption(counter,output.bonus,'magical'),charge:p.charge,wear:p.wear}));
+   ctx.diagnostic(JSON.stringify({encounter:'Dedicated paid Runic interception',capacity:counter.capacity,offensiveOutput:output.bonus,unallocatedOutput:unallocated.bonus,absorbed:counterAbsorption(counter,unallocated.bonus,'magical'),charge:p.charge,wear:p.wear}));
    // Prepare the second owned ward separately on a disposable history.
    // Both peers fund their own apparatus and choose subsequent actions.
    const otherWard='faith-artisan-ward';

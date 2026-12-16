@@ -91,7 +91,7 @@ export function prepareCounter(s,a,t,plans){
  }else{
   // Use the same eligible, already prepared native application; never resolve
   // an extra roll, deal an attack or charge an additional cost.
-  const power=nativeOffense(s,a,asApplication(t,d.channel),plans);
+  const power=nativeOffense(s,a,asApplication(t,d.channel),d.system==='runic'?{...plans,runicGuard:true}:plans);
   if(power.reason)return power;
   capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,power.bonus);
   reinforced=!!refinedNative(s,a,asApplication(t,d.channel),d.system,plans);
