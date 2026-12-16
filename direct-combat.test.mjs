@@ -626,8 +626,8 @@ test('GM limits actually prepared contact output across distinct native discipli
   assert.equal(limited.result.techniqueUse?.vitalDelta,full.result.techniqueUse?.vitalDelta);
   assert.equal(limited.result.elapsed,full.result.elapsed);
   assert.ok(actionWindows(limited.result).windows.some(w=>w.kind==='controlled-native-output'));
-  assert.equal(inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:0}}).ready,false);
-  assert.equal(inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:1.5}}).ready,false);
+  assert.throws(()=>inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:0}}),/unauthorized/);
+  assert.throws(()=>inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:1.5}}),/unauthorized/);
   measured.push({system:normal.preparedDelivery.system,prepared:normal.preparedDelivery.output,released:cap,damage:limited.result.combat.damage,paid:preview.expenditure});
  }
  ctx.diagnostic(JSON.stringify({comparison:'Fully paid controlled native contacts',measured}));
