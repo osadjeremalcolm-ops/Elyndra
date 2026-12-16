@@ -110,6 +110,24 @@ test('an independent Soul adept restores an attained presence during a real enco
  m.su=soulView(s,'adept').soul.capacity;
  growEndurance(before,s,'adept');growEmbodiedHealth(before,s,'adept');s.actors.adept.living.health.stamina=s.actors.adept.living.health.maxStamina;
  s.actors.smith.knowledge.push('fact-adept');validate(s);
+ // Independent test scene: a paid original method and a timed reinforcement.
+ {
+  let n=structuredClone(s);const a='adept';delete n.actors[a].agency;n.actors[a].controller='player';n.actors[a].attribute=100;
+  n.souls[a].manifestations.incarnation.until=n.time+30;
+  const {combatView,manifestationResistance}=await import('./combat.mjs');const {inspectSoulMethod}=await import('./engine.mjs');
+  const obs='adept-observe',fact='fact-adept-observation';
+  n=check(resolve(n,{requestId:'adept-observation-register',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'gm-register',inputs:{facts:{[fact]:{entityId:'adept',text:'The practitioner observed their own spiritual pattern.',kind:'fact',discovery:'resolved'}},targets:{[obs]:{location:'yard',progress:0,context:{actorId:a,description:'Observe a spiritual pattern',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-adept'],successFacts:[fact]},soulAccess:{law,minimum:2,su:1}}}}},'gm')).state;
+  n=check(resolve(n,request(n,a,'attempt',obs),'player')).state;
+  const method=inspectSoulMethod(n,a,'player',{name:'Stillwater Awareness',template:obs,facets:['facet-3'],personal:true,form:'incarnation'});
+  assert.ok(method.ready,JSON.stringify(method));n=check(resolve(n,request(n,a,method.intent,method.targetId,method.inputs),'player')).state;
+  const composition={reinforce:{soul:'incarnation',method:method.methodId,focus:'defense',output:1,seconds:12}},plan=inspectCombatComposition(n,a,'player',composition);
+  assert.ok(plan.ready,JSON.stringify(plan));const q=request(n,a,plan.intent,plan.targetId,plan.inputs),o=check(resolve(n,q,'player'));
+  assert.equal(o.result.success,true);const effect=o.result.combat.reinforcement;
+  assert.equal(effect.system,'soul');assert.equal(effect.channel,'spiritual');assert.equal(n.souls[a].su-o.state.souls[a].su,effect.suCost);
+  assert.deepEqual(o.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:plan.targetId,practical:true});
+  assert.ok(combatView(o.state,a).combatReinforcement?.prepaid);assert.ok(manifestationResistance(o.state,a,'spiritual')?.reinforcement);
+  assert.deepEqual(resolve(o.state,q,'player').result,o.result);assert.deepEqual(o.state.souls[a].proofs,n.souls[a].proofs);
+ }
  const opening=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'adept',tempo:'quick',investment:1}});assert.ok(opening.ready,JSON.stringify(opening));
  s=check(resolveEncounter(s,request(s,'smith',opening.intent,opening.targetId,opening.inputs),'gm')).state;
  const actions=[];
