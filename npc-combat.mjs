@@ -417,6 +417,13 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
      if(wounds.length){
       const need=Math.max(...wounds.map(d=>d.damage));
       score+=Math.floor(Math.min(1,p.combat.counter.capacity/need)*(15+caution/4));
+      if(p.combat.counter.system!=='godhood'&&need>=h.hp){
+       // Actual suffered harm, not an opponent's undisclosed stats.
+       // A funded typed interception which could prevent another lethal
+       // contact matters more than merely choosing a larger attack.
+       const prevented=counterAbsorption(p.combat.counter,need,latest.kind);
+       if(need-prevented<h.hp)score+=Math.floor((45+caution/2)*prevented/need);
+      }
      }
      // A paid Runic circuit's own capacity is known to its operator.
      // Distinguish a dedicated interception from a warming circuit

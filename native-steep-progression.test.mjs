@@ -1691,7 +1691,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  // Two independent sacred practitioners with their own attained vessel
  // and charge must obtain separate, actually settled manifestations.
  // Neither their rank nor the patron's approval belongs to the opponent.
- {
+ await ctx.test('independent sacred peers settle finite manifestations and fresh petitions',async ctx=>{
   const peer='faith-sacred-peer',other='faith-sacred-peer';
   const targets={
    'sacred-peer-petition':native('mysticism',ml,'petition',{site,purpose:'manifestation'}),
@@ -1722,7 +1722,11 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    if(out.result.status!=='committed'){assert.ok(!goal,JSON.stringify(out.result));return {actor:id,rejected:out.result.reason};}
    if(goal){assert.equal(out.result.npcAction.targetId,goal.targetId);assert.equal(out.result.success,true,JSON.stringify(out.result));}
    const old=state;state=out.state;validate(state);assert.deepEqual(resolve(state,q,'world').result,out.result);
-   assert.deepEqual(state.divinities,initial.divinities);assert.deepEqual(state.divineFirmaments,initial.divineFirmaments);
+   assert.deepEqual(state.divinities,initial.divinities);
+   // The patron is an independent actor, not a sacred resource pool.
+   // Its own action may change its own Firmament, but neither personal
+   // practitioner may draw it down or borrow an unearned divine proof.
+   for(const [owner,firmament] of Object.entries(old.divineFirmaments))if(owner!==id||id!==patron)assert.deepEqual(state.divineFirmaments[owner],firmament);
    assert.deepEqual(state.covenantPacts,initial.covenantPacts);
    for(const k of [sacred,peer])assert.deepEqual(state.mysticism[k].proofs,initial.mysticism[k].proofs);
    return {actor:id,target:out.result.npcAction?.targetId,kind:out.result.combat?.kind??out.result.mysticism?.kind??'ordinary',seconds:state.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:state.mysticism[id]?.charge-(old.mysticism[id]?.charge??0),uses:state.mysticism[id]?.manifestation?.remaining,request:state.mysticismRequests[id]?.status};
@@ -1733,6 +1737,10 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   for(const id of [sacred,peer])assert.ok(state.mysticism[id].manifestation.remaining>0);
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
   for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
+  // The scene patron has an explicit standing preference to consider
+  // these two petitions; each reply still competes in its own NPC turn.
+  for(const targetId of ['faith-answer','sacred-peer-answer'])state.actors[patron].agency.goals.push({id:'standing-'+targetId,targetId,intent:'cultivate-mysticism',motive:'duty',priority:90,repeat:true,done:false});
+  validate(state);
   const start=state.time;let renewed=false;
   const {reactiveNativeGoal}=await import('./npc-combat.mjs');
   for(let i=0;i<64;i++){
@@ -1762,12 +1770,12 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   }
   assert.ok(entries.some(x=>x.actor===other&&!x.rejected),JSON.stringify(entries));
   ctx.diagnostic(JSON.stringify({encounter:'Independent personal Divine Mysticism peer combat',elapsed:state.time-start,opening,entries,hp:[state.actors[sacred].living.health.hp,state.actors[peer].living.health.hp],charge:[state.mysticism[sacred].charge,state.mysticism[peer].charge],requests:[state.mysticismRequests[sacred],state.mysticismRequests[peer]]}));
- }
+ });
  // A personal-path peer encounter is distinct from divine interactions.
  // The second artisan has its own documented inscription, same native
  // order and aptitude focus; no shared core, divine power or fabricated
  // external consent. Independent tactical choices follow a real opening.
- {
+ await ctx.test('independent Runic peers use finite direct and dedicated ward circuits',async ctx=>{
   const peer='faith-runic-peer',peerRune='faith-peer-circuit',peerFact='fact-'+peerRune;
   const more={actors:{[peer]:actor('Independent formation peer',[peerFact])},runicEnroll:{[peer]:{law:rl,talent:'B',focus:'inscription-control'}},entities:{[peerRune]:{kind:'object',name:'Peer formation',summary:'Its own established historical inscription.',links:[{kind:'actor',id:peer}]}},facts:{[peerFact]:{entityId:peerRune,text:'Known personal circuit',kind:'fact',discovery:'narrative'}},runicSites:{[peerRune]:{location,pattern:design}},targets:{}};
   for(const [id,other,own,known] of [[artisan,peer,rune,rf],[peer,artisan,peerRune,peerFact]]){
@@ -1932,7 +1940,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   }
   assert.ok(entries.some(e=>!e.opening&&e.cores?.length),JSON.stringify(entries));
   ctx.diagnostic(JSON.stringify({encounter:'Independent personal Runic peer combat with dedicated wards',elapsed:state.time-wardStart,entries,hp:[state.actors[artisan].living.health.hp,state.actors[peer].living.health.hp],cores:sites.map(site=>({site,...state.runicArtifacts[site]}))}));
- }
+ });
  // On a separate disposable branch, use the ordinary historical
  // owners for a previously recognised satellite and a spent opposition
  // proof. No present divine grant, source refill or recognition is
@@ -2490,12 +2498,33 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   x.targets[use]={location,progress:0,context:context(cv,4,[fact]),covenantUse:{law:cl,pact:next,mode:'cooperative'}};
   install(auth,'authorize-technique',{subject:next,target:use},4);validate(x);
   assert.equal(prepareCovenant(x,{actorId:cv,targetId:use},x.targets[use]).reason,'covenant-capability');
-  const before=x.covenant[spirit].cru;pay(spirit,auth);assert.equal(x.covenantPacts[next].state.permission.target,use);
+  fund(spirit,auth);const before=x.covenant[spirit].cru;pay(spirit,auth);assert.equal(x.covenantPacts[next].state.permission.target,use);
   assert.ok(x.covenant[spirit].cru<before);
   const spiritAfter=structuredClone(x.covenant[spirit]);fund(cv,use);commit(cv,use,'attempt');
   assert.equal(x.covenant[cv].proofs.length,7);assert.equal(x.covenantPacts[next].state.permission,undefined);assert.deepEqual(x.covenant[spirit],spiritAfter);
   assert.deepEqual(x.divinities,initial.divinities);assert.deepEqual(x.divineFirmaments,initial.divineFirmaments);validate(x);
   ctx.diagnostic(JSON.stringify({discipline:'Covenant',attainedGrade:7,elapsed:x.time-initial.time,...counts,proofs:x.covenant[cv].proofs}));
+  const attained=structuredClone(x),contacts=[];
+  // Test the Grade VII practitioner's sustained cooperative output
+  // against a durable personal-path opponent. Each authorized release
+  // is a separate settled attempt, never an extra spirit turn or grant.
+  for(let i=0;i<3;i++){
+   const targetId='advanced-cooperative-contact-'+i,grantId=targetId+'-grant';
+   x.targets[targetId]=strike(cv,sacred,4,{covenantUse:{law:cl,pact:next,mode:'cooperative'}},'spiritual',false,[fact]);
+   install(grantId,'authorize-technique',{subject:next,target:targetId},4);validate(x);
+   assert.equal(prepareCovenant(x,{actorId:cv,targetId},x.targets[targetId]).reason,'covenant-capability');
+   const permission=fund(spirit,grantId),spiritReserve=x.covenant[spirit].cru;
+   pay(spirit,grantId);assert.equal(x.covenant[spirit].cru,spiritReserve-permission.cru);
+   const plan=fund(cv,targetId),practitionerReserve=x.covenant[cv].cru,other=structuredClone(x.covenant[spirit]);
+   const out=commit(cv,targetId,'attempt');assert.equal(x.covenant[cv].cru,practitionerReserve-plan.cru);
+   assert.equal(x.covenantPacts[next].state.permission,undefined);
+   assert.deepEqual(x.covenant[spirit],other);
+   assert.deepEqual(x.covenant[cv].proofs,attained.covenant[cv].proofs);
+   contacts.push({damage:out.result.combat?.damage??0,cru:plan.cru,spiritCru:permission.cru,elapsed:out.elapsed,hp:x.actors[sacred].living.health.hp});
+   if(!x.actors[sacred].living.health.hp)break;
+  }
+  assert.deepEqual(x.divinities,attained.divinities);assert.deepEqual(x.divineFirmaments,attained.divineFirmaments);
+  ctx.diagnostic(JSON.stringify({encounter:'Attained Grade VII repeated exact cooperative contacts',elapsed:x.time-attained.time,contacts}));
  });
 });
 
