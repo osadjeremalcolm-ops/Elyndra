@@ -12,8 +12,12 @@ export function academyNativeFoundation(){
 }
 export function addAcademyPaths(b,id,academy,students,progressionDifficulty='standard'){
  const path=academyPaths[id],affiliation={id:academy,roles:['member','leader','assistant'],standing:1};
- const arc=(kind,extra={})=>({location:academy,progress:0,arcane:{law:'foundation-arcane',kind,seconds:300,dc:8,...extra},affiliation});
- const run=(kind,extra={})=>({location:academy,progress:0,runic:{law:'foundation-runic',kind,seconds:300,dc:8,...extra},affiliation});
+ const steep=progressionDifficulty==='high';
+ // Ordinary instruction performs real full study sessions. The academy's
+ // native learning multiplier is not cancelled by legacy five-minute
+ // one-effort drills. Other lessons, proofs and legacy laws stay unchanged.
+ const arc=(kind,extra={})=>{const study=steep&&['study-principle','practice-spell'].includes(kind);return {location:academy,progress:0,arcane:{law:'foundation-arcane',kind,seconds:study?120:300,dc:8,...extra,...(study?{effort:6}:{})},affiliation};};
+ const run=(kind,extra={})=>{const study=steep&&['study-glyph','practice-pattern'].includes(kind);return {location:academy,progress:0,runic:{law:'foundation-runic',kind,seconds:study?120:300,dc:8,...extra,...(study?{effort:4}:{})},affiliation};};
  const [ai,ap,af]=path.arcane,[ri,rp,rf]=path.runic,aa=students[ai],ra=students[ri];
  b.arcaneEnroll={[aa]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:ap},focus:af}};
  b.runicEnroll={[ra]:{law:'foundation-runic',talent:rp,focus:rf}};
