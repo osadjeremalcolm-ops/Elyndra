@@ -139,6 +139,13 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(focused.result.soulUse.suDelta,ordinary.result.soulUse.suDelta);
   assert.equal(focused.state.souls[a].su-o.state.souls[a].su,focused.result.soulUse.suDelta);
   assert.deepEqual(focused.state.souls[a].proofs,o.state.souls[a].proofs);
+  const limited=deliver(o.state,{soulCast:{...cast.soulCast,outputCap:1}});
+  assert.equal(limited.result.combat.controlledOutput.prepared,focused.result.combat.offense.potentialDamage);
+  assert.equal(limited.result.combat.controlledOutput.output,1);
+  assert.ok(limited.result.combat.damage<=1);
+  assert.equal(limited.result.soulUse.suDelta,focused.result.soulUse.suDelta);
+  assert.equal(limited.result.soulUse.coherenceDelta,focused.result.soulUse.coherenceDelta);
+  assert.deepEqual(limited.state.souls[a].proofs,focused.state.souls[a].proofs);
   // Cross-discipline contact: the paid spiritual concentration is not
   // an additional magical evasion or a replacement for Arcane mana.
   const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};
@@ -187,6 +194,15 @@ test('Dimensional cartographer and Arcane surveyor contest a known bridge anchor
   const act=kind=>{const p=inspectNpcCombatPreparation(n,id,'gm').options.find(x=>x.kind===kind&&x.subject==='bridge-anchor');assert.ok(p,JSON.stringify({kind,options:inspectNpcCombatPreparation(n,id,'gm').options}));const q=request(n,id,p.intent,p.targetId);const out=check(resolve(n,q,'gm'));assert.deepEqual(resolve(out.state,q,'gm').result,out.result);n=out.state;return out.result;};
   const before=n.dimensional[id].sru;assert.equal(act('raise-boundary').success,true);assert.ok(n.dimensional[id].sru<before);assert.ok(n.dimensional[id].boundary.until>n.time);
   assert.equal(act('release-boundary').success,true);assert.equal(n.dimensional[id].boundary,undefined);
+  const choice={spatialCast:{anchor:'bridge-anchor',application:'fold',opponent:'surveyor',tempo:'quick',investment:1}};
+  const full=inspectCombatComposition(n,id,'gm',choice),limited=inspectCombatComposition(n,id,'gm',{spatialCast:{...choice.spatialCast,outputCap:1}});
+  assert.ok(full.ready&&limited.ready,JSON.stringify({full,limited}));
+  assert.ok(full.preparedDelivery.output>1);assert.deepEqual(limited.expenditure,full.expenditure);
+  const q=request(n,id,limited.intent,limited.targetId,limited.inputs),out=check(resolve(n,q,'gm'));
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+  assert.equal(out.result.combat.controlledOutput.output,1);
+  assert.ok(out.result.combat.damage<=1);
+  assert.deepEqual(out.result.combat.controlledOutput,limited.controlledOutput);
  }
  const opening={hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru};
  const start=inspectCombatComposition(s,'surveyor','gm',{arcaneCast:{spell:'survey-2',application:'heat',opponent:'cartographer',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
