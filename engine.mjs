@@ -487,7 +487,7 @@ function pendingSoulStudy(l,m){
  const r=m.proofs.length,k=r===1?'perception':r===3?'resonance':r>=7&&r<18?'refinement':null;
  return k&&m[k]<soulStudyRequired(l,m,k)?k:null;
 }
-function contextualTraining(s,actorId){
+function contextualTraining(s,actorId,includeUnfundedRecovery=false){
  const actor=s.actors[actorId],result={};
  if(!actor?.living?.health.hp)return result;
  const add=(key,target)=>{
@@ -1053,7 +1053,7 @@ function contextualTraining(s,actorId){
  for(const target of martialLinkedCandidates(s,actorId))add('martial',target);
  for(const x of firmamentTrainingOptions(s,actorId))add('godhood',x.target);
  for(const x of runicEvolutionCandidates(s,actorId))add('runic',x);
- for(const x of portableChargeCandidates(s,actorId))add('runic',x);
+ for(const x of portableChargeCandidates(s,actorId,includeUnfundedRecovery))add('runic',x);
  for(const x of portableMaintenanceCandidates(s,actorId))add('runic',x);
  for(const {key,target} of personalGiftCandidates(s,actorId))add(key,target);
  for(const {key,target} of personalEvolutionCandidates(s,actorId))add(key,target);
@@ -5841,7 +5841,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(unfunded.length){
    let prerequisites=[];
    if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){
-    const candidates=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,q.actorId)).map(([id,x])=>[id,x.target])];
+    const candidates=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,q.actorId,true)).map(([id,x])=>[id,x.target])];
     prerequisites=blockedRecoveryPrerequisites(s,q.actorId,awareness.threats,unfunded,candidates,(id,t,intent)=>{
      const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
      return planAction(planning,{actorId:q.actorId,targetId:id,intent},principal);

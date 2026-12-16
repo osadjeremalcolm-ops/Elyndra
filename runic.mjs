@@ -393,16 +393,18 @@ export function portableMaintenanceCandidates(s,a){
  }
  return out;
 }
-export function portableChargeCandidates(s,a){
+export function portableChargeCandidates(s,a,includeUnfunded=false){
  const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];
  if(s.embodiedAscension!==true||!actor?.living?.health.hp||!l)return [];
  return Object.entries(s.runicArtifacts??{}).flatMap(([subject,v])=>{
   const site=s.runicSites[subject],p=s.runicPatterns[site.pattern];
   if(v.owner!==a||!v.proven||!v.integrity||!site.portable&&(!l.refinementLaw||site.location!==actor.location)||site.host||p.law!==m.law||!p.core||p.manual&&!actor.knowledge.includes(p.manual))return [];
-  const amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);
-  if(amount<1)return [];
+  const rate=Math.min(10000,l.cores[p.core].throughput),available=Math.min(rate,coreCapacity(l,p)-v.charge),amount=Math.min(available,actor.mana);
   const target=(amount,seconds)=>({location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds,dc:8}});
-  const rate=Math.min(10000,l.cores[p.core].throughput);
+  // Only dependency discovery requests an otherwise legal but unfunded
+  // transfer. Ordinary autonomous choices retain their payable amounts.
+  const pending=includeUnfunded&&l.masteryGrowth&&available>amount?[target(available,Math.max(1,Math.ceil(10*available/rate)))]:[];
+  if(amount<1)return pending;
   const full=target(amount,l.masteryGrowth?Math.max(1,Math.ceil(10*amount/rate)):10);
   // A shorter local operation can choose a proportionally smaller
   // transfer instead of exposing the operator for the whole interval.
@@ -411,7 +413,7 @@ export function portableChargeCandidates(s,a){
   // Keep standard law and restricted authored actions unchanged.
   if(!l.masteryGrowth)return [full];
   const partial=Math.min(amount,Math.floor(rate*4/10));
-  return partial>0&&partial<amount?[full,target(partial,4)]:[full];
+  return [...(partial>0&&partial<amount?[full,target(partial,4)]:[full]),...pending];
  });
 }
 const artifactGrade=(l,p)=>{const d=metrics(l,p);return d.minimum>=15?'sovereign':d.minimum>=9?'masterwork':d.minimum>=6?'advanced':d.minimum>=3?'refined':'foundation';};

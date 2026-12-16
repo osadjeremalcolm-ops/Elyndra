@@ -1577,6 +1577,36 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const candidate=portableChargeCandidates(state,peer).filter(x=>x.runic.subject===peerRune);
   assert.equal(candidate.length,2);assert.ok(candidate[1].runic.amount<candidate[0].runic.amount);
   assert.equal(candidate[1].runic.seconds,4);
+  // An independently learned mana circuit can fund a real blocked
+  // Runic release. Discover the unaffordable transfer without adding
+  // it to ordinary payable choices or inventing free energy.
+  {
+   const reg=resolve(state,{requestId:'register-peer-circulation',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs:{arcaneEnroll:{[peer]:{law:'foundation-arcane',talent:{group:'arcane',disciplines:['arcane'],profile:'B'}}}}},'gm');
+   assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));const x=reg.state;
+   Object.assign(x.arcane[peer],historicalArcane(x,peer,{circle:0,learnedSpells:[]}));
+   x.actors[peer].mana=0;delete x.actors[peer].agency;x.actors[peer].controller='controlled-peer-circulation';
+   const target=x.targets[peer+'-peer-guard'],q={actorId:peer},threats=new Map([[artisan,{kind:'magical'}]]);
+   const app={target,...prepareRunicUse(x,q,target)};
+   assert.equal(app.reason,'runic-charge');assert.ok(app.fundingNeed.amount>1);
+   assert.equal(portableChargeCandidates(x,peer).filter(t=>t.runic.subject===peerRune).length,0);
+   const pending=portableChargeCandidates(x,peer,true).filter(t=>t.runic.subject===peerRune);
+   assert.equal(pending.length,1);assert.ok(pending[0].runic.amount>=app.fundingNeed.amount);
+   const circulation={location,progress:0,arcane:{law:'foundation-arcane',kind:'circulate',effort:10,seconds:30,dc:1}};
+   x.targets['peer-dependency-circulation']=circulation;validate(x);
+   const routes=state=>[...portableChargeCandidates(state,peer,true).filter(t=>t.runic.subject===peerRune).map((t,i)=>['peer-dependency-charge-'+i,t]),['peer-dependency-circulation',circulation]];
+   const planner=state=>(id,t)=>{const p=t.runic?prepareNetworkCharge(state,q,t):prepareArcane(state,q,t);return p.reason?p:p.action.cost>state.actors[peer].mana?{reason:'resource'}:{action:p.action,[t.runic?'runic':'arcane']:p};};
+   const dependency=state=>blockedRecoveryPrerequisites(state,peer,threats,[app],routes(state),planner(state));
+   assert.ok(dependency(x).some(p=>p.reason==='resource'&&recoveryAddressesFailure(x,peer,recoveryDefinition(x,peer,circulation),threats,p)));
+   const partial=structuredClone(x);partial.actors[peer].mana=1;
+   assert.ok(dependency(partial).some(p=>p.reason==='resource'));
+   const funded=structuredClone(x);funded.actors[peer].mana=pending[0].runic.amount;
+   assert.equal(dependency(funded).length,0);
+   const request={requestId:'peer-dependency-paid-circulation',campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,actorId:peer,intent:'cultivate-arcane',targetId:'peer-dependency-circulation'};
+   const recovered=resolve(x,request,'controlled-peer-circulation');
+   assert.equal(recovered.result.status,'committed',JSON.stringify(recovered.result));assert.equal(recovered.result.success,true);
+   assert.ok(recovered.state.actors[peer].mana>0);assert.deepEqual(recovered.state.runic[peer],x.runic[peer]);assert.deepEqual(recovered.state.runicArtifacts[peerRune],x.runicArtifacts[peerRune]);
+   assert.deepEqual(recovered.state.divinities,x.divinities);assert.deepEqual(resolve(recovered.state,request,'controlled-peer-circulation').result,recovered.result);validate(recovered.state);
+  }
   // A final small transfer must not cost the entire full-core work
   // interval. Execute it on a disposable copy through the normal owner.
   {

@@ -181,9 +181,13 @@ export function blockedRecoveryPrerequisites(s,a,threats,applications,candidates
   if(!matching.length)continue;
   const attempted=matching.map(x=>{
    if(!plans.has(x.id))plans.set(x.id,prepare(x.id,x.t,x.d.intent));
-   return {...x,reason:plans.get(x.id).reason};
+   return {...x,plan:plans.get(x.id),reason:plans.get(x.id).reason};
   });
-  if(attempted.some(x=>!x.reason))continue;
+  // A payable one-unit transfer is not an adequate alternative to a
+  // known eleven-unit circuit deficit. The native planner still owns
+  // all prices and feasibility; only exact reported deficits qualify.
+  const need=app.fundingNeed;
+  if(attempted.some(x=>!x.reason&&(!need||!positive(need.amount)||x.d.resource!==need.resource||x.d.site!==need.site||gain(s,a,x.plan,x.d)>=need.amount)))continue;
   for(const x of attempted){
    if(x.reason==='runic-capability'||!isCombatFundingFailure(x.reason))continue;
    const entry={target:app.target,reason:x.reason,recoveryTarget:x.t,applicationReason:app.reason};
