@@ -23,7 +23,7 @@ function scene(distance=8,prepared=false,circle=10,realm=11){
  const arcaneSpells=Object.fromEntries(Array.from({length:Math.max(10,circle)},(_,i)=>['forge-'+(i+1),{law:'bridge-arcane',name:['Cinder Needle','Lantern Ray','Threaded Flame','Warding Cinder','Glassfire Weave','Lantern Furnace','Dawnfire Lattice','Furnace Sentinel','Sunlit Crucible','Crown of Coals','Tempered Sunfire','Threefold Forge','Crucible of the Dawn'][i],components:lineage.slice(0,i+2),seconds:2,...(i===7?{sustained:true}:{})}]));
  arcaneSpells['ember-net']={law:'bridge-arcane',name:'Ember Net',components:['flame','lance','shape','extend'],seconds:2};
  arcaneSpells['forge-body']={law:'bridge-arcane',name:'Forgeheart Mantle',components:['vigor','lance','persist'],seconds:2,sustained:true};
- const martialTechniques={...m.martialTechniques,'river-fist':{law:martialWorldLaw,name:'River-Reversing Fist',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:36,vitalCost:8,modifier:8,applications:['punch','strike']},'reed-step':{law:martialWorldLaw,name:'Wind Through Reeds',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:30,vitalCost:5,modifier:6,applications:['reinforce']},'stone-kick':{law:martialWorldLaw,name:'Stonebreak Heel',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:60,vitalCost:14,modifier:12,applications:['kick']}};
+ const martialTechniques={...m.martialTechniques,'river-fist':{law:martialWorldLaw,name:'River-Reversing Fist',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:36,vitalCost:8,modifier:8,applications:['punch','strike']},'reed-step':{law:martialWorldLaw,name:'Wind Through Reeds',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:30,vitalCost:5,modifier:6,applications:['reinforcement']},'stone-kick':{law:martialWorldLaw,name:'Stonebreak Heel',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:60,vitalCost:14,modifier:12,applications:['kick']}};
  const entities={smith:{kind:'person',name:'Maera Flint',summary:'A veteran forge-magus disputing control of the crossing, expert in sustained fire and bodily enchantment.',links:[{kind:'actor',id:'smith'}]},warden:{kind:'person',name:'Joren Vale',summary:'A mountain escort and martial instructor who specialises in rapid closing, forceful kicks and bodily reinforcement.',links:[{kind:'actor',id:'warden'}]}};
  const facts=Object.fromEntries(Object.keys(entities).map(k=>['fact-'+k,{entityId:k,text:entities[k].summary,kind:'fact',discovery:'narrative'}]));
  const actors={smith:actor('Maera Flint',15,4,{ambition:83,diligence:85,caution:45,compassion:45,sociability:40},0,Object.keys(facts)),warden:actor('Joren Vale',16,4,{ambition:78,diligence:75,caution:43,compassion:60,sociability:48},distance,Object.keys(facts))};
@@ -324,4 +324,65 @@ test('paid Martial allocation changes the bodily delivery of a named technique w
   assert.equal(hit.state.martial[a].vital-funded.state.martial[a].vital,hit.result.techniqueUse.vitalDelta);
   assert.equal(combatView(hit.state,a).combatReinforcement?.until,effect.until??funded.result.combat.until);
  }
+});
+
+
+// Two independently authored historical masters enter with dormant,
+// mature personal arts. Only the present activation, interception,
+// release, wound and expenditure are resolved live.
+test('mature personal manifestations clash through actual paid opposing blade applications',async ctx=>{
+ const {historicalMC01}=await import('./martial-mc01.mjs');
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {actionWindows}=await import('./system-windows.mjs');
+ let s=currentFixture('mature-manifestation-contact');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
+ const foundation=martialProductionFoundation(),people={river:{name:'Aren of the Returning River',blade:'original-technique-returning-river',art:'Returning River Crown',x:0,attribute:100},mountain:{name:'Sera of the Still Mountain',blade:'original-technique-still-mountain',art:'Still Mountain Array',x:1,attribute:80}};
+ const inputs={...foundation,actors:{},entities:{},facts:{},lifecycles:{},martialEnroll:{},martialTechniques:{...foundation.martialTechniques}};
+ for(const [id,p] of Object.entries(people)){
+  const bio='fact-'+id,manual='fact-'+p.blade;
+  inputs.actors[id]={controller:'world',location:'yard',mana:100,attribute:p.attribute,proficiency:4,knowledge:['fact-river','fact-mountain',manual],living:ordinaryHuman(p.name),combatCoordinates:{location:'yard',x:p.x,y:0},agency:{personality:{ambition:75,diligence:80,caution:65,compassion:40,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true,combatStyle:{name:id==='river'?'Flowing intent':'Layered interception',methods:{['martial:'+p.blade+':intent']:40},actions:{}}}};
+  inputs.entities[id]={kind:'person',name:p.name,summary:p.name+' developed an independent mature expression through earlier cultivation.',links:[{kind:'actor',id}]};
+  inputs.entities[p.blade]={kind:'manual',name:p.art,summary:'The practitioner’s personal condensed-intent foundation.',links:[{kind:'actor',id}]};
+  inputs.facts[bio]={entityId:id,text:inputs.entities[id].summary,kind:'fact',discovery:'narrative'};
+  inputs.facts[manual]={entityId:p.blade,text:p.art+' is this practitioner’s own mature condensed-intent art.',kind:'fact',discovery:'narrative'};
+  inputs.lifecycles[id]={ageSeconds:48*31536000};
+  inputs.martialEnroll[id]={law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}};
+  inputs.martialTechniques[p.blade]={law:martialWorldLaw,name:p.art,pathways:[],sea:false,benchmark:4,vitalCost:2,modifier:1,applications:['strike'],personalBlade:id,knowledge:manual};
+ }
+ const registration=(state,inputs)=>({requestId:'mature-history',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs});
+ // Use a disposable preview of the registered participants to derive
+ // their historical anatomy from the existing native historical owner.
+ const draft=check(resolve(s,registration(s,inputs),'gm')).state,historicalAttainment={};
+ for(const [id,p] of Object.entries(people)){
+  const native=historicalMC01(draft,id,{realm:20,vital:1000,learnedTechniques:[p.blade]});
+  Object.assign(native.depth.techniques[p.blade],{bladeRefined:true,bladeDevelopment:'mature'});
+  historicalAttainment[id]={fact:'fact-'+id,native:{martial:native}};
+ }
+ s=check(resolve(s,registration(s,{...inputs,historicalAttainment}),'gm')).state;
+ const act=(id,intent,targetId,inputs)=>{
+  const q=request(s,id,intent,targetId,inputs),out=check(resolve(s,q,'gm'));s=out.state;
+  assert.deepEqual(resolve(s,q,'gm').result,out.result);return out.result;
+ };
+ const compose=(id,choice)=>{const p=inspectCombatComposition(s,id,'gm',choice);assert.ok(p.ready,JSON.stringify({id,choice,p}));return act(id,p.intent,p.targetId,p.inputs);};
+ const attack={martialStrike:{technique:people.river.blade,application:'intent',opponent:'mountain',tempo:'quick',investment:1}};
+ const defence={martialCounter:{technique:people.mountain.blade,against:'kinetic'}};
+ assert.equal(inspectCombatComposition(s,'river','gm',attack).ready,false);
+ assert.equal(inspectCombatComposition(s,'mountain','gm',defence).ready,false);
+ for(const [id,p] of Object.entries(people)){
+  const activate=inspectNpcCombatPreparation(s,id,'gm').options.find(x=>x.kind==='raise-personal-blades'&&x.subject===p.blade);
+  assert.ok(activate,JSON.stringify({id,options:inspectNpcCombatPreparation(s,id,'gm').options}));
+  const before=s.martial[id].vital,r=act(id,activate.intent,activate.targetId);
+  assert.equal(r.cultivation.personalManifestation.stage,'Mature');assert.equal(r.cultivation.personalManifestation.name,p.art);
+  assert.equal(s.martial[id].vital-before,r.cultivation.vitalDelta);
+ }
+ const defenderBefore=s.martial.mountain.vital,guard=compose('mountain',defence);
+ assert.ok(guard.combat.established);assert.equal(guard.techniqueUse.personalManifestation.remaining,994);
+ assert.equal(s.martial.mountain.vital-defenderBefore,guard.techniqueUse.vitalDelta);
+ const attackerBefore=s.martial.river.vital,defenderPaid=s.martial.mountain.vital,hit=compose('river',attack);
+ assert.ok(hit.combat.hit,JSON.stringify(hit));assert.equal(hit.techniqueUse.personalManifestation.remaining,994);
+ assert.equal(s.martial.river.vital-attackerBefore,hit.techniqueUse.vitalDelta);
+ assert.equal(s.martial.mountain.vital,defenderPaid);assert.equal(s.actors.mountain.combatGuard,undefined);
+ assert.ok(hit.combat.counter.absorbed>0);assert.equal(hit.combat.manifestationClash.intercepted,hit.combat.counter.absorbed);
+ assert.equal(hit.combat.manifestationClash.attacking.name,people.river.art);assert.equal(hit.combat.manifestationClash.defending.name,people.mountain.art);
+ assert.ok(actionWindows(hit).some(x=>x.kind==='manifestation-clash'));
+ ctx.diagnostic(JSON.stringify({clash:hit.combat.manifestationClash,output:hit.combat.offense,damage:hit.combat.damage,guard:guard.combat.counter,remaining:[s.martial.river.personalBlades.remaining,s.martial.mountain.personalBlades.remaining],elapsed:s.time}));
 });

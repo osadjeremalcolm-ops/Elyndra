@@ -316,6 +316,7 @@ export function actionWindows(r){
  if(r.combat?.kind==='strike'&&!r.combat.exchange){
   const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
  }
+ if(r.combat?.manifestationClash){const x=r.combat.manifestationClash;out.push(panel('manifestation-clash','Manifestation clash',[row('Attacking expression',x.attacking.name),row('Defending expression',x.defending.name),row('Intercepted force',x.intercepted)]));}
  if(r.combat?.kind==='area'){
   const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Reflected damage received',v.reflection?.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
  }

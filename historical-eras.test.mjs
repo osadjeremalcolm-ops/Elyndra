@@ -20,8 +20,10 @@ function checkGuildAttainment(s,id,annualHours){
  assert.ok(profile,id);
  if(system==='martial'){
   const m=s.martial[id],rank=m.mc01?mcRealm(m):m.proofs.length+(m.awake?1:0);
-  const hours=conventionalMartialPreparationHours(s.martialLaws[m.law],profile,'physical-architecture');
-  assert.ok(rank<=13&&hours[rank]<=budget,JSON.stringify({id,system,rank,profile,budget}));
+  const hours=conventionalMartialPreparationHours(s.martialLaws[m.law],profile,'physical-architecture',s.martialTechniques);
+  const advanced=actor.knowledge.some(k=>s.world.facts[k]?.text.includes('Their biography includes advanced study with established practitioners'));
+  assert.ok(rank<=(advanced?22:13)&&hours[rank]<=budget,JSON.stringify({id,system,rank,profile,budget,advanced}));
+  assert.equal(m.mc01?.apex?.adaptedRealm,undefined);
  }else{
   const m=s[system==='soul'?'souls':system][id],rank=['soul','dimensional','transmutation'].includes(system)?m.proofs.length:system==='arcane'?m.circle:m.order,key=system==='soul'||system==='transmutation'?'stage':system==='arcane'?'circle':system==='dimensional'?'attainment':'order';
   if(rank<1&&['soul','dimensional','transmutation'].includes(system)||rank<0&&system==='arcane')return;
