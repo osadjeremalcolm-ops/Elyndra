@@ -1492,3 +1492,41 @@ test('WG-03 changing ambitions and a new vocation become real independent goals,
  assert.equal(turn.state.actors.elder.agency.goals[0].done,true);assert.equal(turn.state.actors.elder.mana,after.actors.elder.mana-1);
  validate(turn.state);
 });
+
+// Native reinforcement spends actual local expressions once. The same
+// historical attainment remains after the action and on a replay.
+function reinforcementAction(s,plan,id){
+ assert.ok(plan?.ready!==false&&plan?.targetId,JSON.stringify(plan));
+ const q={requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'elder',intent:plan.intent,targetId:plan.targetId,...(plan.inputs?{inputs:plan.inputs}:{})},o=resolve(s,q,'player');
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {o,q};
+}
+function reinforcementPlayer(b){
+ const made=author(setup(true),b);assert.equal(made.result.status,'committed',JSON.stringify(made.result));const n=made.state,a=n.actors.elder;
+ delete a.agency;a.controller='player';a.attribute=100;return n;
+}
+test('direct Spatial reinforcement requires the actual paid local boundary and retains its own resource law',async()=>{
+ const {inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');const {spatialCapacity}=await import('./dimensional-refinement.mjs');const {combatView}=await import('./combat.mjs');
+ const b=person(),law='foundation-dimensional';Object.assign(b,spatialLifeFoundation());
+ b.entities.anchor={kind:'site',name:'Reinforcement anchor',summary:'Known local landmark',links:[]};b.facts['fact-anchor']={entityId:'anchor',text:'Known landmark.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-anchor');
+ b.dimensionalAnchors={anchor:{law,location:'yard',fact:'fact-anchor'}};b.dimensionalEnroll={elder:{law,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}};b.historicalAttainment={elder:{fact:'fact-elder',native:{dimensional:{attainment:7,anchors:['anchor'],sru:0}}}};
+ let n=reinforcementPlayer(b),m=n.dimensional.elder;m.sru=spatialCapacity(n,'elder',n.dimensionalLaws[law],m);
+ const composition={reinforce:{spatial:{anchor:'anchor',application:'weave'},focus:'balanced',output:1,seconds:12}};
+ assert.equal(inspectCombatComposition(n,'elder','player',composition).ready,false);
+ n=reinforcementAction(n,nativeProgressionOptions(n,'elder','player').find(x=>x.kind==='raise-boundary'),'boundary-for-reinforcement').o.state;
+ const plan=inspectCombatComposition(n,'elder','player',composition),{o,q}=reinforcementAction(n,plan,'spatial-reinforcement'),e=o.result.combat.reinforcement;
+ assert.equal(e.system,'dimensional');assert.equal(e.channel,'magical');assert.equal(n.dimensional.elder.sru-o.state.dimensional.elder.sru,e.sruCost);assert.equal(o.state.dimensional.elder.strain-n.dimensional.elder.strain,e.strainCost);
+ assert.equal(combatView(o.state,'elder').combatReinforcement?.compression,e.compression);assert.deepEqual(o.state.dimensional.elder.proofs,n.dimensional.elder.proofs);assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+});
+test('direct Genesis reinforcement consumes all prepaid form uses and biological reserves',async()=>{
+ const {inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');const {genesisCapacity,metabolicCapacity}=await import('./transmutation-refinement.mjs');const {combatView}=await import('./combat.mjs');
+ const b=person(),peer=historyPeer(b,'peer'),law='foundation-transmutation';Object.assign(b,spatialLifeFoundation());peer.knowledge.push('fact-elder');
+ b.transmutationEnroll={elder:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}},peer:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{transmutation:{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,legacy:{fact:'fact-elder',partner:'peer'}}}},peer:{fact:'fact-peer',native:{transmutation:{stage:1}}}};
+ let n=reinforcementPlayer(b),m=n.transmutation.elder,l=n.transmutationLaws[law];m.gcu=genesisCapacity(n,'elder',l,m);m.metabolic=metabolicCapacity(n,'elder',l,m);
+ const composition={reinforce:{genesis:true,focus:'defense',output:1,seconds:24}};
+ assert.equal(inspectCombatComposition(n,'elder','player',composition).ready,false);
+ n=reinforcementAction(n,nativeProgressionOptions(n,'elder','player').find(x=>x.kind==='activate-metamorphosis'),'form-for-reinforcement').o.state;
+ const plan=inspectCombatComposition(n,'elder','player',composition),{o,q}=reinforcementAction(n,plan,'genesis-reinforcement'),e=o.result.combat.reinforcement;
+ assert.equal(e.system,'transmutation');assert.equal(e.channel,'kinetic');assert.equal(e.formUses,2);assert.equal(n.transmutation.elder.form.remaining-o.state.transmutation.elder.form.remaining,2);assert.equal(n.transmutation.elder.gcu-o.state.transmutation.elder.gcu,e.gcuCost);assert.equal(n.transmutation.elder.metabolic-o.state.transmutation.elder.metabolic,e.metabolicCost);assert.equal(o.state.transmutation.elder.strain-n.transmutation.elder.strain,e.strainCost);
+ assert.equal(combatView(o.state,'elder').combatReinforcement?.formUses,0);assert.deepEqual(o.state.transmutation.elder.proofs,n.transmutation.elder.proofs);assert.deepEqual(o.state.transmutation.peer,n.transmutation.peer);assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+});

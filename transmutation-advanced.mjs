@@ -24,6 +24,12 @@ const seedAllowed=(s,a,l,m,x)=>!x.evolves&&x.organs.length===1&&cultivated(m,x)&
 const reserveAllowed=(s,a,l,m,x)=>cultivated(m,x)&&(m.proofs.length>=12&&x.organs.length<=Math.min(3,m.proofs.length-10)||seedAllowed(s,a,l,m,x));
 const healthySeed=(s,a,m)=>m.integrated?.length===2&&m.integrated.every(k=>!s.actors[a].living.health.injuries.some(i=>i.site===k));
 const healthyForm=(s,a,m)=>m.form?.kind==='renewal-seed'?healthySeed(s,a,m):healthy(s,a,m);
+// A prepaid expression can use its final ordinary contact. Its integrated
+// organs and actual form lifetime still have to remain functional.
+export function metamorphicReinforcementSource(s,a,seconds=0){
+ const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],v=m?.form;
+ return l?.refinementLaw&&live(s,a)&&m.proofs.length>=12&&v?.kind===m.refinement&&own(forms,v.kind)&&v.until>s.time&&v.until-s.time>=seconds&&healthy(s,a,m)?v:null;
+}
 const graftDesign=(m,x)=>!own(x,'evolves')||m.proofs.length>=13&&!!m.personalForms?.[x.evolves]&&!m.personalForms[x.evolves].evolves&&!m.personalForms[x.evolves].response&&m.personalForms[x.evolves].witnessed.length>0&&x.organs.some(k=>m.personalForms[x.evolves].witnessed.includes(k));
 const renewalLive=(s,a,m,seconds=0)=>!!m.form?.signature&&!!m.personalForms?.[m.form.signature]&&live(s,a)&&m.form.until>s.time&&m.form.until-s.time>=seconds;
 // Actual reserve anatomy supports ordinary biological work while expressed.

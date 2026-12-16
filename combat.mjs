@@ -24,7 +24,7 @@ import {validInvestment} from './combat-investment.mjs';
 import {bladeConceptAllows,bladeDeployment,bladeManifestationPresence} from './martial-depth.mjs';
 import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
-import {genesisManifestationPresence} from './transmutation-advanced.mjs';
+import {genesisManifestationPresence,metamorphicReinforcementSource} from './transmutation-advanced.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {reconcileProjectionDisplacement,activeSustainedCircuits} from './arcane-middle.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
@@ -66,7 +66,7 @@ function reinforcementSource(s,a,t,seconds=0){
  if(t.arcaneUse){const m=s.arcane?.[a];return m?.stability&&m.spells[t.arcaneUse.spell]?.proven?activeSustainedCircuits(s,a,m,seconds).find(v=>v.spell===t.arcaneUse.spell):null;}
  if(t.soulAccess){const m=s.souls?.[a],v=m?.manifestations?.incarnation;return m?.law===t.soulAccess.law&&m.consciousness&&m.integrity&&m.coherence&&v?.location===s.actors[a].location&&v.until>s.time&&v.until-s.time>=seconds?v:null;}
  if(t.dimensionalUse){const u=t.dimensionalUse,m=s.dimensional?.[a],v=m?.boundary,def=s.dimensionalAnchors?.[u.anchor];return m?.law===u.law&&m.integrity&&v?.anchor===u.anchor&&m.anchors.includes(u.anchor)&&def?.law===u.law&&def.location===s.actors[a].location&&s.actors[a].knowledge.includes(def.fact)&&v.until>s.time&&v.until-s.time>=seconds?v:null;}
- if(t.transmutationUse){const m=s.transmutation?.[a],v=m?.form;return m?.law===t.transmutationUse.law&&v?.until>s.time&&v.until-s.time>=seconds?v:null;}
+ if(t.transmutationUse){const m=s.transmutation?.[a];return m?.law===t.transmutationUse.law?metamorphicReinforcementSource(s,a,seconds):null;}
  return null;
 }
 function activeReinforcement(s,a,seconds=0){
@@ -190,7 +190,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
  const channel=['arcane','dimensional'].includes(system)?'magical':system==='soul'?'spiritual':base.form==='regulation'?'magical':'kinetic';
  const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),resistance=Math.max(1,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))*intensity*output*defense/2));
- if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel))return bad;
+ if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel)&&!(system==='transmutation'&&base.form==='regulation'))return bad;
  const effect={system,allocation:{...allocation},sourceUntil:source.until,channel,addedResistance:resistance};
  for(const k of ['addedForce','addedSpeed','addedAcceleration','addedReflexes'])if(own(base,k)){const value=Math.floor(base[k]*output*offense/2);if(!int(value))return {reason:'overflow'};effect[k]=value;}
  if(system==='arcane'){
