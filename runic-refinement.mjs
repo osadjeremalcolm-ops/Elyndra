@@ -7,6 +7,7 @@ import {validRepairMaterial,prepareRunicRepairMaterial} from './runic-materials.
 // Optional RA-01 endurance and calibration. Existing materials, cores and shared mana remain authoritative.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const profiles={F:[1,0,0],E:[2,3,0],D:[3,5,5],C:[4,8,8],B:[6,12,12],A:[8,16,16],S:[12,20,20],SS:[16,25,25]};
+export const runicBaseLearning=grade=>(profiles[grade]??profiles.F)[0];
 const grade=(s,a,k)=>s.actors[a]?.living?.development?.potential?.find(p=>p.disciplines.includes('runic-'+k))?.profile??'F';
 const profile=(s,a,k)=>profiles[grade(s,a,k)]??profiles.F;
 export function withRunicRefinement(l){if(l.maxOrder!==16||!l.identity||own(l,'refinementLaw'))throw Error('Runic refinement requires a fresh full identity law');const n=structuredClone(l);n.refinementLaw={version:1};for(const m of Object.values(n.materials))m.durability=Math.min(1000,m.durability*Math.min(5,1+Math.floor(m.tolerance/20)));for(const c of Object.values(n.cores))c.capacity=Math.min(10000,c.capacity*Math.min(10,1+Math.floor(c.throughput/5)));return n;}

@@ -107,3 +107,46 @@ test('Soul pursuit uses the same bounded learned perception as evasion',()=>{
  const unready=structuredClone(s);unready.souls[a].perception--;assert.equal(plan(unready).reason,'tracking-capability');
  assert.equal(prepareTracking(s,{actorId:a},target,{}).reason,'tracking-capability');
 });
+
+import {conventionalMartialPreparationHours,conventionalGuildCurriculum,conventionalCovenantCurriculum,conventionalMysticismCurriculum} from './historical-eras.mjs';
+import {martialRefinementProfiles} from './martial-refinement.mjs';
+import {nativePreparationSeconds} from './native-development.mjs';
+import {arcaneBaseLearning} from './arcane.mjs';
+import {soulBaseLearning} from './soul.mjs';
+import {runicBaseLearning} from './runic-refinement.mjs';
+import {dimensionalBaseLearning} from './dimensional.mjs';
+import {genesisBaseLearning} from './transmutation.mjs';
+import {covenantBaseLearning} from './covenant.mjs';
+import {mysticismBaseLearning} from './mysticism.mjs';
+import {covenantFamily} from './covenant-identity.mjs';
+test('historical workload uses native preparation grades, full proof duration and no live attainment grant',ctx=>{
+ const s=createStartingWorld({campaignId:'historical-native-cadence',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'arcane'},progressionDifficulty:'high'});
+ const l=s.martialLaws['foundation-martial'],rows=[];
+ const grades=['F','E','D','C','B','A','S','SS'];
+ for(const grade of grades){
+  const hours=conventionalMartialPreparationHours(l,grade,undefined,s.martialTechniques);
+  const gain=12*martialPreparationLearning(l,martialRefinementProfiles[grade][3]);
+  let seconds=0;
+  for(const [i,tissue] of ['flesh','tendon','bone','marrow','organ'].entries()){
+   const t=s.targets['mc-condition-'+tissue].martial;
+   seconds+=Math.ceil(l.benchmarks[tissue]/gain)*nativePreparationSeconds('martial',l,t)+s.targets['mc-prove-'+tissue].martial.seconds;
+   assert.ok(Math.abs(hours[i+1]*3600-seconds)<1e-6);
+  }
+  assert.ok(Math.abs(hours[6]*3600-seconds-s.targets['mc-awaken'].martial.seconds)<1e-6);
+  rows.push({grade,bodyFoundationHours:hours[6]});
+ }
+ const ml=s.mysticismLaws['foundation-mysticism'];
+ for(const base of [arcaneBaseLearning,soulBaseLearning,runicBaseLearning,dimensionalBaseLearning,genesisBaseLearning,covenantBaseLearning,g=>mysticismBaseLearning(ml,g)]){
+  assert.equal(base('F'),1);assert.ok(base('SS')>base('B')&&base('B')>base('F'));
+ }
+ assert.equal(covenantFamily('study',{subject:'world-manifestation'}),'environment');
+ for(const [key,focus] of [['arcane','comprehension'],['soul','spiritual-perception'],['runic','glyph-comprehension'],['dimensional','perception'],['transmutation','regulation']]){
+  const ordinary=conventionalGuildCurriculum(s,key,'F',focus),exceptional=conventionalGuildCurriculum(s,key,'SS',focus);
+  assert.equal(ordinary.length,exceptional.length);assert.ok(ordinary.at(-1).hours>exceptional.at(-1).hours,key);
+ }
+ for(const curriculum of [g=>conventionalCovenantCurriculum(s,g,'communication',1,false,true),g=>conventionalMysticismCurriculum(s,g,'liturgy')]){
+  const ordinary=curriculum('F'),exceptional=curriculum('SS');assert.ok(ordinary.at(-1).hours>exceptional.at(-1).hours);
+  assert.ok(ordinary.every((x,i)=>i===0||x.hours>ordinary[i-1].hours));
+ }
+ validate(s);ctx.diagnostic(JSON.stringify(rows));
+});

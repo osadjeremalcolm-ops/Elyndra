@@ -7,17 +7,17 @@ import {meridians,gates,meridianRefinementBenchmark,realms} from './martial-mc01
 import {anatomyBands,embodimentStages} from './martial-embodiment.mjs';
 import {apexAnatomyMinima,apexStages} from './martial-apex.mjs';
 import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
-import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
-import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
+import {arcaneBaseLearning,arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
+import {soulBaseLearning,soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
-import {covenantPreparationLearning,covenantStudyThroughput,covenantFoundationStructures,covenantStudyPrinciples} from './covenant.mjs';
-import {currentAptitudeProfile as covenantAptitudes} from './covenant-identity.mjs';
-import {mysticismPreparationLearning,mysticismStudyThroughput,mysticismNames} from './mysticism.mjs';
+import {covenantBaseLearning,covenantPreparationLearning,covenantStudyThroughput,covenantFoundationStructures,covenantStudyPrinciples} from './covenant.mjs';
+import {currentAptitudeProfile as covenantAptitudes,covenantFamily} from './covenant-identity.mjs';
+import {mysticismBaseLearning,mysticismPreparationLearning,mysticismStudyThroughput,mysticismNames} from './mysticism.mjs';
 import {currentAptitudeProfile as mysticismAptitudes} from './mysticism-identity.mjs';
 import {soulRefinementRequired} from './soul-refinement.mjs';
-import {patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
-import {dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
-import {genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
+import {runicBaseLearning,patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
+import {dimensionalBaseLearning,dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
+import {genesisBaseLearning,genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
 import {currentAptitudeProfile as martialAptitudes} from './martial-identity.mjs';
 import {currentAptitudeProfile as arcaneAptitudes,arcaneFamily} from './arcane-identity.mjs';
 import {currentAptitudeProfile as soulAptitudes,soulFamily} from './soul-identity.mjs';
@@ -386,10 +386,10 @@ export function conventionalMartialPreparationHours(l,profile,focus,techniques={
  const result=[0],formed=new Set(),depth=new Map();let hours=0;
  const open=k=>{if(formed.has(k))return;for(const dep of l.pathways[k].requires)open(dep);formed.add(k);hours+=30/3600;};
  for(const k of ['flesh','tendon','bone','marrow','organ']){
-  hours+=Math.ceil(l.benchmarks[k]/Math.max(1,Math.floor(12*conditioning)))/30+30/3600;
+  hours+=(Math.ceil(l.benchmarks[k]/Math.max(1,Math.floor(12*conditioning)))*studySeconds('martial',l,'condition',12)+60)/3600;
   result.push(hours);
  }
- hours+=30/3600;result.push(hours);
+ hours+=120/3600;result.push(hours);
  // Successful preparation through the actual native anatomy, including every
  // higher refinement threshold and required chamber. An estimate cannot
  // grant a personal technique proof or adaptation to an unvisited world.
@@ -404,12 +404,12 @@ export function conventionalMartialPreparationHours(l,profile,focus,techniques={
   const chambers=['lower','middle','upper'].filter((_,i)=>rank>=[10,14,17][i]);
   for(const k of [...chambers.flatMap(k=>l.mc01.chambers[k].requires),...(rank>=11?l.depth.dantian.requires:[])])required.set(k,Math.max(required.get(k)??0,meridianRefinementBenchmark(l,k,7)));
   const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,internal,rank-1)));
-  for(const [k,need] of required){open(k);const old=depth.get(k)??0;if(need>old){hours+=Math.ceil((need-old)/gain)/30;depth.set(k,need);}}
+  for(const [k,need] of required){open(k);const old=depth.get(k)??0;if(need>old){hours+=Math.ceil((need-old)/gain)*studySeconds('martial',l,'refine-pathway',12)/3600;depth.set(k,need);}}
   const stage=apex?l.mc01.apex[apexStages[apex-1]]:emb?l.mc01.embodiment[embodimentStages[emb-1]]:null,id=stage?.technique,technique=techniques[id];
   if(technique&&!proven.has(id)){
    for(const k of technique.pathways)open(k);
    const practice=Math.max(1,Math.floor(12*martialInternalPractice(l,learning('motor-coordination'),rank-1)));
-   hours+=Math.ceil(technique.benchmark/practice)/30+30/3600;proven.add(id);
+   hours+=(Math.ceil(technique.benchmark/practice)*studySeconds('martial',l,'study-technique',12)+30)/3600;proven.add(id);
   }
   hours+=30/3600;result.push(hours);
  }
@@ -448,7 +448,7 @@ export function historicalMartialSpecialist(s,profile,practiceHours,focus,advanc
  if(realm>=6)for(const [id,t] of Object.entries(techniques).sort(([a],[b])=>a.localeCompare(b))){
   if(t.law!=='foundation-martial'||reserved.has(id)||t.personalBlade||t.knowledge||t.sea&&realm<11||t.pathways.some(k=>l.pathways[k]?.trait))continue;
   const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,learning,realm)));
-  const cost=Math.ceil(t.benchmark/gain)/30+(1+t.pathways.length)*30/3600;
+  const cost=(Math.ceil(t.benchmark/gain)*studySeconds('martial',l,'study-technique',12)+(1+t.pathways.length)*30)/3600;
   if(cost>remaining)continue;
   learnedTechniques.push(id);remaining-=cost;
  }
@@ -458,8 +458,8 @@ export function historicalMartialSpecialist(s,profile,practiceHours,focus,advanc
 // Hours below are successful preparation only: failed proofs, materials,
 // instruction, reserve restoration and personal discovery are additional.
 // This estimates generated prehistory, never eligibility for a live action.
-const guildLearning={F:1,E:2,D:3,C:5,B:8,A:12,S:20,SS:32};
-const guildRunicLearning={F:1,E:2,D:3,C:4,B:6,A:8,S:12,SS:16};
+// Study cadence is the existing native action's minimum, not a separate historical rate.
+const studySeconds=(system,l,kind,effort)=>nativePreparationSeconds(system,l,{kind,effort,seconds:system==='martial'?120:system==='arcane'?120:30*effort});
 const guildArcaneSpells=['academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance'];
 // A conventional spatial passage needs two real surveyed endpoints and
 // an existing ordinary route. Do not infer a landmark from a job title.
@@ -493,11 +493,11 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
    const p=s.arcaneSpells[id],m={circle:i,open:['core']};
    if(!p)break;
    const rate=action=>{
-    const aptitude=guildLearning[historicalAptitude(l,profile,focus,arcaneAptitudes,arcaneFamily(l,action))]??1;
+    const aptitude=arcaneBaseLearning(historicalAptitude(l,profile,focus,arcaneAptitudes,arcaneFamily(l,action)));
     return 6*arcanePreparationLearning(l,aptitude,aptitude,i)*arcaneStudyThroughput(s,l,m);
    };
-   for(const k of p.components)if(!learned.has(k)){hours+=work(l.principles[k].study,rate({kind:'study-principle',subject:k}),120);learned.add(k);}
-   hours+=work(spellPracticeRequired(l,p),rate({kind:'practice-spell',subject:id}),120);
+   for(const k of p.components)if(!learned.has(k)){hours+=work(l.principles[k].study,rate({kind:'study-principle',subject:k}),studySeconds('arcane',l,'study-principle',6));learned.add(k);}
+   hours+=work(spellPracticeRequired(l,p),rate({kind:'practice-spell',subject:id}),Math.max(p.seconds,studySeconds('arcane',l,'practice-spell',6)));
    // Successful formula work alone does not open the five next-circuit
    // structures, weave the spell, demonstrate it or integrate the Circle.
    for(const family of ['channel','node','junction','affinity','formation'])hours+=action('open-structure',family+'-'+(i+1));
@@ -532,9 +532,9 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
    const subject={2:'perception',4:'resonance',8:'refinement'}[stage];
    if(subject){
     const m={proofs:Array(stage-1).fill('attained')};
-    const aptitude=guildLearning[historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-'+subject}))]??1;
+    const aptitude=soulBaseLearning(historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-'+subject})));
     const rate=6*soulPreparationLearning(l,aptitude,0,stage-1,subject)*soulStudyThroughput(s,l,m,subject);
-    hours+=work(l[subject],rate,180);
+    hours+=work(subject==='refinement'?soulRefinementRequired(l,stage):l[subject],rate,studySeconds('soul',l,'study-'+subject,6));
    }
    entries.push({hours,native:{stage,su:0,essence:0}});
   }
@@ -544,16 +544,16 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
    hours+=(lessons.get('veil-1')??120)/3600;
    for(let stage=9;stage<=12;stage++){
     const i=stage-9;if(i<3){if(!anchors[i])break;manifestationAnchors[forms[i]]=anchors[i];}
-    const m={proofs:Array(stage-1).fill('attained')},aptitude=guildLearning[historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-refinement'}))]??1;
+    const m={proofs:Array(stage-1).fill('attained')},aptitude=soulBaseLearning(historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-refinement'})));
     const rate=6*soulPreparationLearning(l,aptitude,0,stage-1,'refinement')*soulStudyThroughput(s,l,m,'refinement');
-    hours+=work(soulRefinementRequired(l,stage)-soulRefinementRequired(l,stage-1),rate,180);
+    hours+=work(soulRefinementRequired(l,stage)-soulRefinementRequired(l,stage-1),rate,studySeconds('soul',l,'study-refinement',6));
     hours+=(lessons.get(trials[i])??3)/3600+(lessons.get(soulTransformationKinds[stage-1])??3)/3600;
     entries.push({hours,native:{stage,manifestationAnchors:{...manifestationAnchors}}});
    }
   }
  }else if(system==='runic'){
   const l=s.runicLaws[law],patterns=[];
-  const aptitude=family=>guildRunicLearning[historicalAptitude(l,profile,focus,runicAptitudes,family)]??1;
+  const aptitude=family=>runicBaseLearning(historicalAptitude(l,profile,focus,runicAptitudes,family));
   const lessons=new Map();
   for(const t of Object.values(s.targets??{})){
    const p=t.runic;if(p?.law!==law||t.secret||t.opportunity)continue;
@@ -567,8 +567,8 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
    const id='continental-warm-pattern-'+order,p=s.runicPatterns[id];
    if(!p)break;
    const prior=order-1,rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
-   for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),120);learned.add(k);}
-   hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),120);
+   for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(k);}
+   hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),studySeconds('runic',l,'practice-pattern',4));
    // The conventional proof requires a real historical inscription and
    // activation, not merely memorising a diagram. These are successful
    // work estimates; no present artifact, stock or permission is granted.
@@ -584,12 +584,12 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
   for(let order=6;order<=Math.min(10,l.maxOrder);order++){
    const glyph=runicOrderStudy(l,order),prior=order-1;
    const rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
-   if(glyph&&!learned.has(glyph)){hours+=work(l.glyphs[glyph].study,rate('glyph-comprehension'),120);learned.add(glyph);}
+   if(glyph&&!learned.has(glyph)){hours+=work(l.glyphs[glyph].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(glyph);}
    const pattern=order===9?'continental-runic-pattern-extended':order===10?'continental-runic-pattern-expanded':null;
    if(pattern){
     const p=s.runicPatterns[pattern];if(!p)break;
-    for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),120);learned.add(k);}
-    hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),120)+action('draft-pattern',pattern)+action('inscribe',pattern);patterns.push(pattern);
+    for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(k);}
+    hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),studySeconds('runic',l,'practice-pattern',4))+action('draft-pattern',pattern)+action('inscribe',pattern);patterns.push(pattern);
    }
    const proof=[['repair-artifact','continental-inscription-bench-1'],['offer-artifact','continental-runic-site-portable'],['link-core','continental-inscription-bench-5'],['advance-order',9],['link-core','continental-runic-site-expanded']][order-6];
    hours+=action(proof[0],proof[1],120)+action('advance-order',order)+2/3600;
@@ -601,7 +601,7 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
   }
  }else if(system==='dimensional'||system==='transmutation'){
   const spatial=system==='dimensional',l=spatial?s.dimensionalLaws[law]:s.transmutationLaws[law];
-  const aptitude=subject=>({F:1,E:2,D:3,C:4,B:6,A:9,S:14,SS:20})[historicalAptitude(l,profile,focus,spatial?dimensionalAptitudes:genesisAptitudes,spatial?'perception':genesisFamily('study',{subject}))]??1;
+  const aptitude=subject=>(spatial?dimensionalBaseLearning:genesisBaseLearning)(historicalAptitude(l,profile,focus,spatial?dimensionalAptitudes:genesisAptitudes,spatial?'perception':genesisFamily('study',{subject})));
   const prep=spatial?dimensionalPreparationLearning:genesisPreparationLearning,throughput=spatial?dimensionalStudyThroughput:genesisStudyThroughput;
   const anchors=spatialRoute?.anchors??[];
   const native=rank=>spatial?{attainment:rank,sru:0,...(rank>=3?{anchors:anchors.slice(0,rank>=6?2:1)}:{})}:{stage:rank,gcu:0,metabolic:0,...(rank>=5?{organ:'brain'}:{}),...(rank>=6?{modifications:rank>=7?['brain','immune']:['brain']}:{}),...(rank>=7?{integrated:['brain','immune']}:{}),...(rank>=8?{adaptationProof:'magical'}:{}),...(rank>=9?{refinement:'regulation'}:{})};
@@ -624,7 +624,7 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
   const proofSeconds=(kind,fallback)=>lessons.get(kind)??fallback;
   for(const [i,[subject,required]] of Object.entries(l.studyRequirements??{}).slice(0,limit-1).entries()){
    const rank=i+1,next=rank+1,open=structures(rank),m={open,proofs:Array(rank).fill('attained')};
-   hours+=work(required,4*prep(l,aptitude(subject),0,rank)*throughput(s,l,m),120);
+   hours+=work(required,4*prep(l,aptitude(subject),0,rank)*throughput(s,l,m),studySeconds(system,l,'study',4));
    for(const k of structures(next))if(!open.includes(k))hours+=(lessons.get(k)??30)/3600;
    if(spatial){
     const proof=['orient','attune-anchor','weave','fold','traverse','raise-boundary'][rank-1];
@@ -652,12 +652,12 @@ export function conventionalCovenantCurriculum(s,profile,focus,axis=1,completedA
  const action=(k,fallback=30)=>(lessons.get(k)??fallback)/3600;
  let hours=action('perceive-spirit'),open=covenantFoundationStructures(l,1,axis);
  entries.push({hours,grade:1});
- const subjects=covenantStudyPrinciples,families=['communication','flexibility','architecture','conduit','creativity','coordination','manifestation','manifestation','integration','network','integration','sovereignty','environment','sovereignty'];
+ const subjects=covenantStudyPrinciples;
  // Advanced entries price personal preparation only, conditional on all
  // earlier proofs. No invented spirit, network, manifestation or world.
  for(let n=2;n<=Math.min(l.maxGrade,preparationOnly?15:completedAgreement?5:3);n++){
   const j=n-2,subject=subjects[j],prior=n-1,m={proofs:Array(prior).fill('attained'),open};
-  const aptitude=({F:1,E:2,D:3,C:4,B:6,A:9,S:14,SS:20})[historicalAptitude(l,profile,focus,covenantAptitudes,families[j])]??1;
+  const aptitude=covenantBaseLearning(historicalAptitude(l,profile,focus,covenantAptitudes,covenantFamily('study',{subject})));
   const seconds=nativePreparationSeconds('covenant',l,{kind:'study',effort:6,seconds:180});
   const gain=Math.max(1,Math.floor(6*covenantPreparationLearning(l,aptitude,0,prior)*covenantStudyThroughput(s,l,m)));
   hours+=Math.ceil((l.studyRequirements?.[subject]??l.study)/gain)*seconds/3600;
@@ -679,7 +679,7 @@ export function conventionalCovenantCurriculum(s,profile,focus,axis=1,completedA
 export function conventionalMysticismCurriculum(s,profile,focus){
  const l=s.mysticismLaws?.['foundation-mysticism'];if(!l?.liturgyRequirements)return [];
  const grade=historicalAptitude(l,profile,focus,mysticismAptitudes,'liturgy');
- const aptitude=({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7})[grade],entries=[];
+ const aptitude=mysticismBaseLearning(l,grade),entries=[];
  const seconds=nativePreparationSeconds('mysticism',l,{kind:'study-liturgy',amount:6,seconds:180});
  let hours=0;
  for(const [i,required] of l.liturgyRequirements.entries()){

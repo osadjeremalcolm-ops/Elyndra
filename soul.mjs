@@ -26,6 +26,7 @@ const anatomy=Object.fromEntries(groupNames.flatMap((g,j)=>slots(g).map((k,i)=>[
 const stages=['awaken','perceive','fortify','resonate','condense','core','palace','refine',...manifestationStages,...apexStages];
 export const soulTransformationKinds=Object.freeze([...stages]);
 const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[5,2,100],B:[8,3,60],A:[12,5,30],S:[20,8,9],SS:[32,12,1]};
+export const soulBaseLearning=grade=>(profiles[grade]??profiles.F)[0];
 export function soulMethodProven(s,a,id){
  const actor=s.actors[a],proof='fact-'+id+'-proven';
  return !!actor?.knowledge.includes('fact-'+id)&&actor.knowledge.includes(proof)&&Object.entries(s.targets).some(([k,t])=>k.startsWith(id+'-')&&t.context?.actorId===a&&t.soulAccess?.focus&&t.progress>0&&t.context.successFacts.includes(proof));
@@ -236,7 +237,7 @@ export function soulPreparationLearning(l,base,inherited,stage=7,subject='refine
 }
 // One native learning rate for ordinary study, applied insight and gifted contemplation.
 function soulStudyLearning(s,a,l,m,subject){
- const p={kind:'study-'+subject},base=profiles[aptitudeGrade(s,a,l,p)??grade(s,a)][0];
+ const p={kind:'study-'+subject},base=soulBaseLearning(aptitudeGrade(s,a,l,p)??grade(s,a));
  return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p),rank(m),subject)*soulInheritedStudy(s,a,l,p)*soulStudyThroughput(s,l,m,subject);
 }
 // Soul transformation requires a coherent identity, not merely adequate

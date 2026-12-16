@@ -21,6 +21,7 @@ const projectionTask=t=>!t.combat&&only(t,['location','progress','context','arca
 export const circles=Object.freeze(['Spark','Initiate','Apprentice','Adept','Magister','High Magister','Grand Magister','Archmage','Grand Archmage','Sage','High Sage','Grand Sage','Mythic Magus','Ascendant Magus','Transcendent Magus','Dominion Magus','Sovereign Magus','Astral Magus','World Magus','Realm Magus','Absolute Magus']);
 export const arcaneIntent='cultivate-arcane';
 const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[5,2,100],B:[8,3,60],A:[12,5,30],S:[20,8,9],SS:[32,12,1]};
+export const arcaneBaseLearning=grade=>(profiles[grade]??profiles.F)[0];
 const kinds=[...barrierKinds,'ignite','open-structure','study-principle','weave-spell','practice-spell','prove-spell','advance-circle','circulate','stabilize','restore-circuit','assess',...middleKinds,...advancedKinds,...apexKinds,...identityKinds];
 const families=['channel','node','junction','affinity','formation'];
 const anatomy=Object.fromEntries(families.flatMap((g,j)=>Array.from({length:20},(_,i)=>[g+'-'+(i+1),{minimum:i,requires:j?[families[j-1]+'-'+(i+1)]:i?['channel-'+i]:['core']}])));
@@ -190,7 +191,7 @@ export function arcanePreparationLearning(l,base,learning,circle=0){
 }
 // Native essence study rate, without external academy or mentor bonuses.
 function principleLearning(s,a,l,m,subject){
- const p={kind:'study-principle',subject},base=profiles[identityGrade(s,a,l,p)??grade(s,a)][0];
+ const p={kind:'study-principle',subject},base=arcaneBaseLearning(identityGrade(s,a,l,p)??grade(s,a));
  return arcanePreparationLearning(l,base,identityLearning(s,a,l,p,base),m.circle)*arcaneStudyThroughput(s,l,m);
 }
 // Circle transitions test control of the newly integrated circuit after
