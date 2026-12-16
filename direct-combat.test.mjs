@@ -502,7 +502,12 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  assert.equal(paidWindow.rows.find(x=>x.label==='Vital Force spent').value,mantle.result.combat.reinforcement.vitalCost);
  const liveWindow=statusWindows({time:local.time,...combatView(local,'aggressor')}).windows.find(x=>x.kind==='sustained-reinforcement');
  assert.equal(liveWindow.rows.find(x=>x.label==='Remaining').value,24);assert.ok(!liveWindow.rows.some(x=>x.label.endsWith('spent')));
- turn('defender','Primordial personal interception',{martialCounter:{technique:'mc-primordial',against:'kinetic'}});
+ // A fully attained rank does not guarantee funding for an apex local
+ // guard. Choose the established external-force interception instead of
+ // refilling the actor or waiving the expensive application.
+ const costly=inspectCombatComposition(local,'defender','gm',{martialCounter:{technique:'mc-primordial',against:'kinetic'}});
+ assert.equal(costly.ready,false);assert.equal(costly.reason,'vital-force');
+ turn('defender','External Art interception',{martialCounter:{technique:'mc-external',against:'kinetic'}});
  turn('aggressor','Ashfall Crescent',{martialStrike:{technique:'ashfall-projection',application:'projection',opponent:'defender',tempo:'quick',investment:1}},false);
  turn('defender','Close along the basin floor',{movement:{template:'dawnward-approach',to:{x:1,y:0}}});
  assert.equal(local.actors.defender.combatCoordinates.x,1);
