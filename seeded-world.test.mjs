@@ -5,7 +5,7 @@ import {generatedBeastDefinition} from './seeded-world.mjs';
 import {drawPopulation} from './population.mjs';
 import {historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
 import {mcRealm} from './martial-mc01.mjs';
-import {YEAR} from './species.mjs';
+import {YEAR,racialAdultYears} from './species.mjs';
 import {validSpeciesEvolution} from './biological-evolution.mjs';
 import {validSpeciesHeritages} from './beast-heritage.mjs';
 import {resolve,validate,worldView} from './engine.mjs';
@@ -90,11 +90,20 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    for(const [mentor,learner] of [[faculty,student],[sect+'-keeper',disciple]]){
     const system=['arcane','runic','martial','soul'].find(k=>s[k==='soul'?'souls':k]?.[learner]),owner=system==='soul'?'souls':system,attained=s[owner][mentor],beginner=s[owner][learner],bio='fact-'+mentor+'-native-history';
     assert.ok(attained);assert.equal(attained.law,beginner.law);assert.ok(s.actors[mentor].knowledge.includes(bio));assert.ok(s.backgrounds[mentor].events.some(x=>x.fact===bio));assert.ok(!s.actors.a.knowledge.includes(bio));
-    if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);assert.equal(beginner.circle,-1);}
-    else if(system==='runic'){assert.ok(attained.order>=2);assert.ok(attained.patterns['continental-warm-pattern-1']);assert.equal(beginner.order,0);}
-    else if(system==='martial'){assert.equal(attained.awake,true);assert.equal(beginner.awake,false);}
-    else {assert.ok(attained.proofs.length>=2);assert.equal(beginner.proofs.length,0);}
-    assert.ok(s.actors[mentor].living.health.maxHp>s.actors[learner].living.health.maxHp);
+    const law=s[system+'Laws'][attained.law],steep=system==='martial'?!!law.mc01?.refinementDepthPercent:system==='arcane'||system==='runic'?!!law.masteryGrowth:!!law.refinementRequirements;
+    if(steep){
+     const teacher=s.actors[mentor],record=s.backgrounds[mentor].events.find(x=>x.fact===bio),hours=historicalPracticeHours(Math.max(0,record.ageSeconds/YEAR-racialAdultYears(teacher.living,s)),null)*(50+teacher.agency.personality.diligence/2)/100;
+     const profile=teacher.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
+     if(system==='martial'){assert.equal(mcRealm(attained),historicalGuildMartialRealm(law,profile,hours,Infinity,focus));assert.equal(attained.vital,0);}
+     else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus),rank=system==='arcane'?attained.circle:system==='soul'?attained.proofs.length:attained.order;assert.ok(rank<=(choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0)));}
+    }else{
+     if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);}
+     else if(system==='runic'){assert.ok(attained.order>=2);assert.ok(attained.patterns['continental-warm-pattern-1']);}
+     else if(system==='martial')assert.equal(attained.awake,true);
+     else assert.ok(attained.proofs.length>=2);
+     assert.ok(s.actors[mentor].living.health.maxHp>s.actors[learner].living.health.maxHp);
+    }
+    if(system==='arcane')assert.equal(beginner.circle,-1);else if(system==='runic')assert.equal(beginner.order,0);else if(system==='martial')assert.equal(beginner.awake,false);else assert.equal(beginner.proofs.length,0);
    }
    assert.ok(scope.locations.includes(village));assert.equal(s.targets[id+'-satellite-road'].travel.to,village);assert.equal(s.targets[id+'-satellite-return'].travel.to,town);
    assert.ok(s.world.facts['fact-'+village+'-history'].text.includes(s.world.entities[village].name));assert.equal(s.civilianSettlements[village+'-civilian'].founder,authority);assert.ok(s.actors[leader].agency.civilianStewardship.includes(village+'-civilian'));

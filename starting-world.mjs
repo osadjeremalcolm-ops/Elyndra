@@ -406,7 +406,7 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    }
    if(physicalEndurance===true)for(const id of Object.keys(school.batch.actors)){const a=s.actors[id];const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}
   }
-  for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers).entries()){
+  for(const [i,order] of seededIndependentOrders(s,worldSeed,helpers,era).entries()){
    s=register(s,applyLocalEraDefinitions(s,order.batch,worldSeed,era,{inheritedCurriculum:true}),'seeded-sect-'+(i+1));
    for(const id of order.batch.accounts)s.economy.balances[id]=s.organisations[id]?60:10;
    for(const actorId of order.contacts){
