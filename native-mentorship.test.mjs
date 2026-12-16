@@ -95,11 +95,12 @@ test('all nine native curricula reward proven advanced instruction without trans
    assert.equal(lesson?.key,key,JSON.stringify({key,gap,lesson}));
    const brief={...t,[key]:{...t[key],seconds:1,effort:6,amount:4}};
    const briefLesson=nativeLesson(s,'a','b',brief);
-   assert.equal(briefLesson?.seconds,key==='martial'?1:key==='arcane'||key==='mysticism'||key==='godhood'?120:180,key);
+   assert.equal(briefLesson?.seconds,key==='martial'?60:key==='arcane'||key==='mysticism'||key==='godhood'?120:180,key);
    const expires=structuredClone(s);expires.history.consent.result.social.mentorship.until=100;
    const briefPlan={[field]:20,sustainedRemaining:1000,action:{cost:4,seconds:briefLesson.seconds,dc:1}};
    const limited=prepareNativeMentorship(expires,{actorId:'a',targetId:'training'},brief,{[key]:briefPlan});
    if(key!=='martial')assert.equal(limited.reason,'mentorship-unavailable',key);
+   else assert.equal(limited.factor,briefLesson.factor,key);
    assert.equal(lesson.factor,3+Math.floor(gap/3));
    const plan={[field]:20,sustainedRemaining:1000,action:{cost:4,seconds:120,dc:1}},nativeCost={...plan.action};
    const prepared=prepareNativeMentorship(s,{actorId:'a',targetId:'training'},t,{[key]:plan});

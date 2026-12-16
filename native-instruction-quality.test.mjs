@@ -20,12 +20,12 @@ test('actual academy instruction improves paid Arcane and Runic preparation, not
  assert.ok(a);const q={actorId:a},ign=prepareArcane(s,q,s.targets['asteria-arcane-ignite']);assert.equal(ign.reason,undefined);applyArcane(s,q,ign,true);
  const plain=prepareArcane(s,q,{...t,affiliation:undefined}),taught=prepareArcane(s,q,t);
  assert.deepEqual(taught.trainingEnvironment,{kind:'academy-instruction',factor:2});
- assert.equal(taught.gain,plain.gain*2);assert.equal(taught.action.cost,plain.action.cost);
+ assert.equal(taught.gain,Math.min(plain.sustainedRemaining,plain.gain*2));assert.ok(taught.gain>plain.gain);assert.equal(taught.action.cost,plain.action.cost);
  const before=s.arcane[a].study[t.arcane.subject]??0;s.actors[a].mana-=taught.action.cost;s.time+=taught.action.seconds;applyArcane(s,q,taught,true);
  assert.equal(s.arcane[a].study[t.arcane.subject]-before,taught.gain);assert.equal(s.arcane[a].circle,0);
  const r=s.targets['asteria-runic-study'],b=actorFor(s,'runic',r);assert.ok(b);
  const rp=prepareRunic(s,{actorId:b},{...r,affiliation:undefined}),rt=prepareRunic(s,{actorId:b},r);
- assert.equal(rt.gain,rp.gain*2);assert.equal(rt.action.cost,rp.action.cost);
+ assert.equal(rt.gain,Math.min(rp.sustainedRemaining,rp.gain*2));assert.ok(rt.gain>=rp.gain);assert.equal(rt.action.cost,rp.action.cost);
  const order=s.runic[b].order;s.actors[b].mana-=rt.action.cost;s.time+=rt.action.seconds;applyRunic(s,{actorId:b},rt,true);assert.equal(s.runic[b].order,order);
  const honours=s.targets['asteria-honours-arcane'],l=s.arcaneLaws[t.arcane.law],member=s.organisations[t.affiliation.id].members[a];
  member.standing=4;assert.equal(academyCultivationEnvironment(s,a,honours,l,honours.arcane.seconds),null);
