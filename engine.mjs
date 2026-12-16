@@ -2162,7 +2162,7 @@ function validComposition(x){
  // Ordinary bodily defence does not need a learned supernatural template.
  if(record(x)&&Object.hasOwn(x,'reinforce')){
   const v=x.reinforce;
-  return Object.keys(x).length===1&&(validId(v)||record(v)&&Object.keys(v).length===4&&validId(v.technique)&&['balanced','offense','defense'].includes(v.focus)&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0);
+  return Object.keys(x).length===1&&(validId(v)||record(v)&&Object.keys(v).length===4&&['technique','spell','nativeApplication'].filter(k=>Object.hasOwn(v,k)).length===1&&['technique','spell','nativeApplication'].some(k=>validId(v[k]))&&['balanced','offense','defense'].includes(v.focus)&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0);
  }
  if(record(x)&&Object.hasOwn(x,'stance'))return Object.keys(x).length===1&&['brace','evade'].includes(x.stance);
  if(record(x)&&Object.hasOwn(x,'spatialExchange'))return Object.keys(x).length===1&&(validId(x.spatialExchange)||record(x.spatialExchange)&&Object.keys(x.spatialExchange).length===2&&validId(x.spatialExchange.mark)&&validId(x.spatialExchange.application));
@@ -2375,9 +2375,21 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.reinforce){
   const v=x.reinforce,technique=typeof v==='string'?v:v.technique;
-  const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:'Sustain '+s.martialTechniques[technique].name,dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:use,combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,...(typeof v==='string'?{}:{allocation:{focus:v.focus,output:v.output,seconds:v.seconds}})}};
-  return composedTarget(s,a,'personal-sustained-reinforcement',target);
+  const target={location:actor.location,progress:0,context:{actorId:a,description:'Sustain native reinforcement',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,...(typeof v==='string'?{}:{allocation:{focus:v.focus,output:v.output,seconds:v.seconds}})}};
+  if(technique){
+   const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
+   target.martialUse=use;target.context.description='Sustain '+s.martialTechniques[technique].name;
+  }else if(v.spell){
+   const p=knownArcaneReinforcement(s,a,v.spell);if(!p?.sustained)return null;
+   target.arcaneUse={spell:v.spell,application:'bodily-enchantment'};target.context.description='Sustain '+p.name;target.context.cost=0;target.context.seconds=Math.max(2,p.seconds);
+  }else{
+   const known=knownBodilyNative(s,a,v.nativeApplication);if(!known)return null;
+   const {source,key}=known;target[key]=structuredClone(source[key]);target.context.cost=Math.max(1,source.context.cost);target.context.seconds=Math.max(2,source.context.seconds);target.context.requiresKnowledge=[...source.context.requiresKnowledge];
+   target.context.description=key==='soulAccess'?'Concentrate incarnated consciousness':'Sustain metamorphic reinforcement';
+  }
+  const composed=composedTarget(s,a,'personal-sustained-reinforcement',target);
+  if(composed&&!technique)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateArcane(proposal);validateSoul(proposal);validateTransmutation(proposal);}catch{return null;}
+  return composed;
  }
  if(x.stance){
   // The stamina-enabled bodily pilot owns the cost; no free legacy mana
@@ -4369,6 +4381,7 @@ function planAction(s,q,principal,remaining){
  if(remaining!==undefined)action={...action,seconds:remaining};
  const patronageEffect=preparePatronageEffect(s,q,t,action.seconds);
  const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,patronageEffect,...(remaining!==undefined?{preparationSeconds}:{})});if(combat?.reason)return fail(combat.reason);
+ if(combat?.kind==='reinforce'&&arcaneUse)action={...action,cost:arcaneUse.cost};
  if(combat?.kind==='reposition')action={...action,seconds:combat.seconds,dc:0};
  const arena=prepareArena(s,q,t,combat,action.seconds);if(arena?.reason)return fail(arena.reason);
  const sponsoredTraining=prepareSponsoredTraining(s,q.actorId,t,action.seconds);if(sponsoredTraining?.reason)return fail(sponsoredTraining.reason);

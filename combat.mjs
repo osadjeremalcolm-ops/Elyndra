@@ -26,7 +26,7 @@ import {trackingDefinition,prepareTracking} from './combat-pursuit.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 import {genesisManifestationPresence} from './transmutation-advanced.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
-import {reconcileProjectionDisplacement} from './arcane-middle.mjs';
+import {reconcileProjectionDisplacement,activeSustainedCircuits} from './arcane-middle.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
@@ -56,20 +56,46 @@ function reinforcementDefinition(t){
  const c=t.combat;
  const soul=t.soulAccess?.form==='incarnation'&&!t.soulAccess.trait,covenant=t.covenantUse?.mode==='embodiment';
  const martial=t.martialUse?.application==='reinforcement',arcane=t.arcaneUse?.application==='bodily-enchantment'&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k)),genesis=t.transmutationUse?.application==='metamorphic',spatial=['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
- return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?martial:c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
+ return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
 }
 const SUSTAIN_WINDOW=12,SUSTAIN_COST=3;
 const validAllocation=v=>only(v,['focus','output','seconds'])&&Object.keys(v).length===3&&['balanced','offense','defense'].includes(v.focus)&&int(v.output,1,4)&&int(v.seconds,12,120)&&v.seconds%12===0;
 const reinforcementWindow=t=>t?.combat?.allocation?.seconds??SUSTAIN_WINDOW;
+// Keep each prepaid reinforcement attached to its actual native presence.
+function reinforcementSource(s,a,t,seconds=0){
+ if(t.arcaneUse){const m=s.arcane?.[a];return m?.stability&&m.spells[t.arcaneUse.spell]?.proven?activeSustainedCircuits(s,a,m,seconds).find(v=>v.spell===t.arcaneUse.spell):null;}
+ if(t.soulAccess){const m=s.souls?.[a],v=m?.manifestations?.incarnation;return m?.law===t.soulAccess.law&&m.consciousness&&m.integrity&&m.coherence&&v?.location===s.actors[a].location&&v.until>s.time&&v.until-s.time>=seconds?v:null;}
+ if(t.transmutationUse){const m=s.transmutation?.[a],v=m?.form;return m?.law===t.transmutationUse.law&&v?.until>s.time&&v.until-s.time>=seconds?v:null;}
+ return null;
+}
 function activeReinforcement(s,a,seconds=0){
- const actor=s.actors[a],x=actor?.combatReinforcement,t=x&&s.targets[x.targetId],m=s.martial?.[a];
- if(!x||s.embodiedAscension!==true||!live(s,a)||t?.location!==actor.location||x.until<=s.time||x.until-s.time<seconds||m?.law!==t.martialUse?.law||!m.depth?.techniques[t.martialUse.technique]?.proven||architectureCondition(s,a,'martial')<x.condition||combatNativeFunctionBlocked(s,a,t)||actor.living.health.injuries.some(i=>i.blocks?.includes('reinforcement')))return null;
- return {...x.effect,vitalCost:0,prepaid:true,until:x.until};
+ const actor=s.actors[a],x=actor?.combatReinforcement,t=x&&s.targets[x.targetId];
+ if(!x||!t||!x.effect||s.embodiedAscension!==true||!live(s,a)||t.location!==actor.location||x.until<=s.time||x.until-s.time<seconds||architectureCondition(s,a,x.effect.system)<x.condition||combatNativeFunctionBlocked(s,a,t)||actor.living.health.injuries.some(i=>i.blocks?.includes('reinforcement')))return null;
+ const b=x.effect;
+ if(b.system==='martial'){
+  const m=s.martial?.[a];
+  if(!m||m.law!==t.martialUse?.law||!m.depth?.techniques[t.martialUse.technique]?.proven)return null;
+  return {...b,vitalCost:0,prepaid:true,until:x.until};
+ }
+ const source=reinforcementSource(s,a,t,seconds);
+ if(!source||source.until!==b.sourceUntil||b.system==='transmutation'&&(source.kind!==b.form||(source.signature??null)!==(b.signature??null)))return null;
+ const costs=b.system==='arcane'?{manaCost:0}:b.system==='soul'?{suCost:0,coherenceCost:0}:{gcuCost:0,metabolicCost:0,strainCost:0,formUses:0};
+ return {...b,...costs,prepaid:true,until:x.until};
 }
 function validateReinforcement(s,a){
  const actor=s.actors[a],x=actor.combatReinforcement;if(!own(actor,'combatReinforcement'))return;
  const t=s.targets[x?.targetId],r=s.history?.[x?.receipt]?.result,k=r?.combat,b=x?.effect;
- if(s.embodiedAscension!==true||!only(x,['targetId','receipt','revision','until','condition','effect'])||!actor.living||t?.combat?.kind!=='reinforce'||!reinforcementDefinition(t)||t.context.actorId!==a||!completedCombat(t,true)||!int(x.revision,1,s.revision)||!int(x.until,1)||x.until-s.time>reinforcementWindow(t)||!int(x.condition,40,100)||!only(b,['system','technique','vitalCost','addedForce','addedSpeed','addedAcceleration','addedReflexes',...(t.combat.allocation?['allocation','addedResistance']:[])])||t.combat.allocation&&(!validAllocation(b.allocation)||JSON.stringify(b.allocation)!==JSON.stringify(t.combat.allocation)||!int(b.addedResistance,1))||b.system!=='martial'||b.technique!==t.martialUse.technique||!int(b.vitalCost,1)||!int(b.addedForce,1)||!['addedSpeed','addedAcceleration','addedReflexes'].every(k=>int(b[k]))||r?.status!=='committed'||r.revision!==x.revision||r.success!==true||r.techniqueUse?.vitalDelta!==-b.vitalCost||k?.kind!=='reinforce'||k.established!==true||k.actorId!==a||k.targetId!==x.targetId||k.until!==x.until||k.condition!==x.condition||JSON.stringify(k.reinforcement)!==JSON.stringify(b))throw Error('invalid sustained reinforcement evidence');
+ const common=s.embodiedAscension===true&&only(x,['targetId','receipt','revision','until','condition','effect'])&&actor.living&&t?.combat?.kind==='reinforce'&&reinforcementDefinition(t)&&t.context.actorId===a&&completedCombat(t,true)&&int(x.revision,1,s.revision)&&int(x.until,1)&&x.until-s.time<=reinforcementWindow(t)&&int(x.condition,40,100)&&r?.status==='committed'&&r.revision===x.revision&&r.success===true&&k?.kind==='reinforce'&&k.established===true&&k.actorId===a&&k.targetId===x.targetId&&k.until===x.until&&k.condition===x.condition&&JSON.stringify(k.reinforcement)===JSON.stringify(b);
+ const allocation=()=>validAllocation(b?.allocation)&&JSON.stringify(b.allocation)===JSON.stringify(t.combat.allocation)&&int(b.addedResistance,1);
+ let valid=false;
+ if(common&&t.martialUse)valid=only(b,['system','technique','vitalCost','addedForce','addedSpeed','addedAcceleration','addedReflexes',...(t.combat.allocation?['allocation','addedResistance']:[])])&&(!t.combat.allocation||allocation())&&b.system==='martial'&&b.technique===t.martialUse.technique&&int(b.vitalCost,1)&&int(b.addedForce,1)&&['addedSpeed','addedAcceleration','addedReflexes'].every(k=>int(b[k]))&&r.techniqueUse?.vitalDelta===-b.vitalCost;
+ else if(common&&allocation()&&int(b.sourceUntil,x.until)&&['addedForce','addedSpeed','addedAcceleration','addedReflexes'].every(k=>int(b[k]??0))){
+  const shared=['system','allocation','sourceUntil','channel','addedResistance','addedForce','addedSpeed','addedAcceleration','addedReflexes'];
+  if(t.arcaneUse)valid=only(b,[...shared,'spell','manaCost'])&&b.system==='arcane'&&b.spell===t.arcaneUse.spell&&b.channel==='magical'&&int(b.manaCost,1)&&r.spellUse?.spell===b.spell&&r.spellUse.manaDelta===-b.manaCost;
+  if(t.soulAccess)valid=only(b,[...shared,'form','suCost','coherenceCost'])&&b.system==='soul'&&b.form==='incarnation'&&b.channel==='spiritual'&&int(b.suCost,1)&&int(b.coherenceCost)&&r.soulUse?.suDelta===-b.suCost&&(r.soulUse?.coherenceDelta??0)===-b.coherenceCost;
+  if(t.transmutationUse)valid=only(b,[...shared,'form','signature','gcuCost','metabolicCost','strainCost','formUses'])&&b.system==='transmutation'&&['endurance','resilience','regulation'].includes(b.form)&&b.channel===(b.form==='regulation'?'magical':'kinetic')&&int(b.gcuCost,1)&&int(b.metabolicCost,1)&&int(b.strainCost)&&b.formUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.transmutation?.gcuDelta===-b.gcuCost&&r.transmutation?.metabolicDelta===-b.metabolicCost&&r.transmutation?.strainDelta===b.strainCost&&r.transmutation?.formUses===b.formUses;
+ }
+ if(!valid)throw Error('invalid sustained reinforcement evidence');
 }
 export function applySustainedReinforcement(s,q,p,success){
  if(!success)return {kind:'reinforce',established:false};
@@ -104,7 +130,7 @@ function prepareForeignReinforcement(s,a,t,plans){
   return {system:'covenant',pact:p.pactId,cruCost:p.cru,strainCost:p.strain,until:Math.min(permission.until,pact.state.until),addedForce:bonus,addedReflexes:bonus};
  }
  if(t.arcaneUse){
-  const m=s.arcane?.[a],p=plans.arcaneUse,spell=s.arcaneSpells?.[t.arcaneUse.spell],window=m?.middle?.sustained;
+  const m=s.arcane?.[a],p=plans.arcaneUse,spell=s.arcaneSpells?.[t.arcaneUse.spell],window=reinforcementSource(s,a,t,t.context.seconds);
   if(!depth('arcane')||!p?.sustained||!spell?.sustained||window?.spell!==p.spell||!int(p.cost,1))return bad;
   const bonus=motion('arcane',Math.min(depth('arcane')+1,Math.floor(s.arcaneLaws[m.law].control[m.circle]/3)));
   if(!bonus)return bad;
@@ -153,6 +179,32 @@ function prepareReinforcement(s,a,t,plans){
  }
  return {system:'martial',technique:p.technique,vitalCost:p.cost,addedForce:extraForce,addedSpeed:extraMotion,addedAcceleration:extraMotion,addedReflexes:extraMotion};
 }
+// Extend the paid application, never create a second spell, soul or form.
+function prepareSustainedForeign(s,a,t,plans,base,seconds){
+ const bad={reason:'combat-reinforcement-capability'},allocation=t.combat.allocation,system=base.system,depth=embodiedDevelopment(s,a).find(([k])=>k===system)?.[1]??0,condition=architectureCondition(s,a,system);
+ if(!validAllocation(allocation)||condition<40||allocation.output>Math.min(4,1+Math.floor(depth/3)))return bad;
+ const {focus,output,seconds:duration}=allocation,source=reinforcementSource(s,a,t,seconds+duration);
+ if(!source||source.until-s.time<seconds+duration)return {reason:'combat-reinforcement-expiring'};
+ const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
+ const channel=system==='arcane'?'magical':system==='soul'?'spiritual':base.form==='regulation'?'magical':'kinetic';
+ const intensity=Math.max(...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),resistance=Math.max(1,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))*intensity*output*defense/2));
+ if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel))return bad;
+ const effect={system,allocation:{...allocation},sourceUntil:source.until,channel,addedResistance:resistance};
+ for(const k of ['addedForce','addedSpeed','addedAcceleration','addedReflexes'])if(own(base,k)){const value=Math.floor(base[k]*output*offense/2);if(!int(value))return {reason:'overflow'};effect[k]=value;}
+ if(system==='arcane'){
+  const p=plans.arcaneUse,cost=p.cost*factor;if(!int(cost,1))return {reason:'overflow'};if(s.actors[a].mana<cost)return {reason:'resource'};p.cost=cost;Object.assign(effect,{spell:p.spell,manaCost:cost});
+ }else if(system==='soul'){
+  const p=plans.soulAccess,m=s.souls[a],su=p.su*factor,coherence=p.coherence*factor;
+  if(!int(su,1)||!int(coherence))return {reason:'overflow'};if(m.su<su||m.coherence<=coherence)return {reason:'soul-units'};
+  p.su=su;p.coherence=coherence;Object.assign(effect,{form:'incarnation',suCost:su,coherenceCost:coherence});
+ }else if(system==='transmutation'){
+  const p=plans.transmutation,m=s.transmutation[a],l=s.transmutationLaws[m.law],gcu=p.gcu*factor,metabolic=p.metabolic*factor,strain=p.strain*factor;
+  if(!int(gcu,1)||!int(metabolic,1)||!int(strain))return {reason:'overflow'};
+  if(m.form.remaining<blocks)return bad;if(m.gcu<gcu)return {reason:'genesis-charge'};if(m.metabolic<metabolic)return {reason:'metabolic-reserve'};if(strain>l.strain-m.strain)return {reason:'regulatory-strain'};
+  Object.assign(p,{gcu,metabolic,strain,reinforcementUses:blocks});Object.assign(effect,{form:base.form,...(source.signature?{signature:source.signature}:{}),gcuCost:gcu,metabolicCost:metabolic,strainCost:strain,formUses:blocks});
+ }else return bad;
+ return {kind:'reinforce',until:s.time+seconds+duration,condition,reinforcement:effect};
+}
 // Active locomotion is a temporary native expression, never permanent anatomy
 // or a second movement action. Scale only the contributing native body, not
 // a stronger foreign path; keep actual route, terrain, injuries and stamina.
@@ -167,12 +219,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  if(channel==='kinetic'){
   const p=bladeManifestationPresence(s,a,seconds,'resistance'),g=genesisManifestationPresence(s,a,seconds);
   add('martial',p,p?.structuralPercent??p?.motionPercent??0);add('transmutation',g,g?.motionPercent??0);
-  const reinforcement=activeReinforcement(s,a,seconds);
-  if(reinforcement?.addedResistance){
-   const base=nativeStructuralResistance(s,a,'martial',channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
-   choices.push({system:'martial',channel,resistance,reinforcement:{technique:reinforcement.technique,allocation:reinforcement.allocation,until:reinforcement.until}});
-  }
- }else if(channel==='magical'){
+  }else if(channel==='magical'){
   const p=arcaneManifestationPresence(s,a,s.arcane?.[a],seconds,null,true),sp=spatialManifestationPresence(s,a,seconds),g=genesisManifestationPresence(s,a,seconds);
   add('arcane',p,p?.structuralPercent??(p?.magicalEvasion?Math.min(75,p.magicalEvasion*5):p?.form==='domain'?25:0));
   add('dimensional',sp,sp?.strainRelief?sp.strainRelief*15:0);
@@ -183,6 +230,11 @@ export function manifestationResistance(s,a,channel,seconds=0){
   const p=soulManifestationPresence(s,a,seconds),div=divineEdictPresence(s,a,seconds);
   add('soul',p,p?.structuralPercent??(p?.spiritualEvasion?Math.min(100,p.spiritualEvasion*10):0));
   if(s.divineFirmaments?.[a]?.personalEdicts?.[div?.foundation]?.channels.includes('spiritual'))add('godhood',div,div?.outputPercent??0);
+ }
+ const reinforcement=activeReinforcement(s,a,seconds);
+ if(reinforcement?.addedResistance&&(reinforcement.channel??'kinetic')===channel){
+  const base=nativeStructuralResistance(s,a,reinforcement.system,channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
+  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
 }
@@ -422,7 +474,7 @@ export function validateCombat(s){
    if(!trackingDefinition(s,t)||native.filter(k=>own(t,k)).length!==1)throw Error('invalid native tracking action');continue;
   }
   if(c.kind==='reinforce'){
-   if(!only(c,['kind','reinforcement','requires','repeatable','allocation'])||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||t.context.seconds!==2||t.context.cost!==1||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
+   if(!only(c,['kind','reinforcement','requires','repeatable','allocation'])||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||t.context.cost!==1):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse?0:1)||t.arcaneUse&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
    continue;
   }
   if(c.kind==='reposition'){
@@ -533,6 +585,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(c.kind==='reinforce'){
   const window=reinforcementWindow(t);
   if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-window)return bad;
+  if(!t.martialUse)return prepareSustainedForeign(s,a,t,plans,reinforcement,seconds);
   const cost=reinforcement.vitalCost*SUSTAIN_COST*(reinforcement.allocation?.output??1)*(window/SUSTAIN_WINDOW);
   if(!int(cost,1))return {reason:'overflow'};
   if(s.martial[a].vital<cost)return {reason:'vital-force'};
