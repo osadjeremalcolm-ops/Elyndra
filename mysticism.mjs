@@ -177,7 +177,7 @@ export function prepareMysticism(s,q,t){
  if(!proof&&flow>60&&(!plan.source||plan.source===a)&&['domain','incarnation','concord','theophany'].includes(mode)&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)){
   const factor=1+Math.floor((flow-60)**2/96),charge=Math.max(plan.charge,mode==='domain'?10:mode==='incarnation'?16:0)*factor;
   if(!Number.isSafeInteger(charge))return {reason:'overflow'};
-  if(m.charge<charge)return {reason:'mysticism-charge'};
+  if(m.charge<charge)return {reason:'mysticism-charge',...(s.embodiedAscension===true&&l.liturgyRequirements?.[0]>=3600?{fundingNeed:{resource:'sacred-charge',amount:charge-m.charge}}:{})};
   plan.charge=charge;plan.sacredDischarge=true;
  }
  if(plan.action.dc!==0)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);
@@ -189,7 +189,7 @@ function prepareNativeMysticism(s,q,t){
  if(!live(s,a)||s.actors[a].location!==t.location)return bad;
  const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:l?nativePreparationSeconds('mysticism',l,p):p.seconds,dc:p.dc}};
  const cost=(n,extra={})=>({...plan,...extra,action:{...plan.action,cost:n}}),certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
- const spend=(n,extra={})=>{const actual=repeatedRiteCost(s,a,l,m,k,n);return m.charge<actual?{reason:'mysticism-charge'}:{...plan,charge:actual,...extra};};
+ const spend=(n,extra={})=>{const actual=repeatedRiteCost(s,a,l,m,k,n);return m.charge<actual?{reason:'mysticism-charge',...(s.embodiedAscension===true&&l?.liturgyRequirements?.[0]>=3600&&t.mysticismUse&&t.combat&&(!extra.source||extra.source===a)?{fundingNeed:{resource:'sacred-charge',amount:actual-m.charge}}:{})}:{...plan,charge:actual,...extra};};
  const req=s.mysticismRequests?.[a],approved=purpose=>req?.site===p.site&&req.purpose===purpose&&req.status==='approved'&&finishes(req,s,plan.action.seconds);
  if(infrastructureKinds.includes(k)){if(m&&own(profiles,potential(s,a)))plan.modifier=profiles[potential(s,a)][1];return prepareInfrastructure(s,q,t,m,l,plan,spend,certain,approved);}
  if(mysticIdentityKinds.includes(k))return prepareMysticIdentity(s,a,l,m,plan);

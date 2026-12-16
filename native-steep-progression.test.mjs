@@ -1945,6 +1945,21 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  const harmony=s.targets['faith-harmony'],prepared=prepareCovenant(s,{actorId:cv},harmony);assert.equal(prepared.reason,undefined);
  const {fundingCeiling}=await import('./combat-endurance.mjs');
  const harmonyBudget={action:prepared.action,covenant:prepared};
+ // A genuinely fulfilled local pact can be temporarily unfunded. A
+ // prepared personal resonance action may restore funding, but cannot
+ // restore consent or add another use.
+ {
+  const x=structuredClone(s);x.covenant[cv].cru=0;
+  const q={actorId:cv},blocked=prepareCovenant(x,q,harmony);
+  assert.equal(blocked.reason,'covenant-resonance');assert.deepEqual(blocked.fundingNeed,{resource:'CRU',amount:prepared.cru});
+  const rite=native('covenant',cl,'resonate',{amount:4}),p=prepareCovenant(x,q,rite);
+  assert.equal(p.reason,undefined);const d=recoveryDefinition(x,cv,rite),need={target:harmony,...blocked};
+  const budget={action:p.action,covenant:p};assert.ok(p.gain>=blocked.fundingNeed.amount);
+  assert.equal(recoveryFundingOpportunity(x,cv,d,budget,[],[need]),1);
+  assert.equal(recoveryFundingOpportunity(x,cv,d,budget,[],[{...need,fundingNeed:{resource:'CRU',amount:p.gain+1}}]),0);
+  x.covenantPacts[pact].state.channeled=true;
+  assert.equal(prepareCovenant(x,q,harmony).fundingNeed,undefined);
+ }
  const limit=fundingCeiling(s,cv,harmonyBudget);
  assert.equal(limit.uses,1);assert.ok(limit.limitedBy.some(x=>x.resource==='covenant-harmony-uses'&&x.site===pact));
  const expired=structuredClone(s);expired.time=expired.covenantPacts[pact].state.until+1;
@@ -2022,6 +2037,18 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  execute(sacred,'faith-manifest','cultivate-mysticism');
  const cast=s.targets['faith-sacred-cast'],mp=prepareMysticism(s,{actorId:sacred},cast);
  assert.equal(mp.reason,undefined);metrics.mysticism={...metric(sacred,cast,{mysticism:mp}),charge:mp.charge};
+ // A living, already approved sacred expression has a finite charge
+ // budget distinct from its remaining uses. Do not manufacture assent.
+ {
+  const x=structuredClone(s);x.mysticism[sacred].charge=0;
+  const q={actorId:sacred},blocked=prepareMysticism(x,q,cast);
+  assert.equal(blocked.reason,'mysticism-charge');assert.deepEqual(blocked.fundingNeed,{resource:'sacred-charge',amount:mp.charge});
+  const rite=native('mysticism',ml,'prepare-rite',{site,amount:4}),p=prepareMysticism(x,q,rite);
+  assert.equal(p.reason,undefined);const d=recoveryDefinition(x,sacred,rite),need={target:cast,...blocked};
+  assert.ok(p.gain>=mp.charge);assert.equal(recoveryFundingOpportunity(x,sacred,d,{action:p.action,mysticism:p},[],[need]),1);
+  x.mysticism[sacred].manifestation.remaining=0;
+  assert.equal(prepareMysticism(x,q,cast).fundingNeed,undefined);
+ }
  const old=structuredClone(s);execute(sacred,'faith-sacred-cast','attempt');
  assert.equal(s.mysticism[sacred].charge,old.mysticism[sacred].charge-mp.charge);
  assert.equal(s.mysticism[sacred].manifestation.remaining,old.mysticism[sacred].manifestation.remaining-1);

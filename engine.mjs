@@ -4264,11 +4264,11 @@ function planAction(s,q,principal,remaining){
  if(!!t.godhood!==godhoodAction)return fail('unsupported');
  let godhood=prepareGodhood(s,q,nativeTarget);if(godhood?.reason)return fail(godhood.reason);
  if(!!t.mysticism!==mysticismAction)return fail('unsupported');
- let mysticism=prepareMysticism(s,q,nativeTarget);if(mysticism?.reason)return fail(mysticism.reason);
+ let mysticism=prepareMysticism(s,q,nativeTarget);if(mysticism?.reason)return mysticism.fundingNeed?mysticism:fail(mysticism.reason);
  if(!!t.covenant!==covenantAction)return fail('unsupported');
  if(['spirit-ward','spirit-restoration'].includes(t.covenantUse?.mode)&&!spiritSupportPermission(s,q,t))return fail(t.covenantUse.mode+'-consent');
  if(t.covenantUse?.mode?.startsWith('spirit-')&&!spiritServiceFunding(s,q))return fail('service-funds');
- let covenant=prepareCovenant(s,q,nativeTarget);if(covenant?.reason)return fail(covenant.reason);
+ let covenant=prepareCovenant(s,q,nativeTarget);if(covenant?.reason)return covenant.fundingNeed?covenant:fail(covenant.reason);
  if(!!t.transmutation!==transmutationAction)return fail('unsupported');
  let transmutation=prepareTransmutation(s,q,nativeTarget);if(transmutation?.reason)return fail(transmutation.reason);
  let dimensional=prepareDimensional(s,q,nativeTarget);if(dimensional?.reason)return fail(dimensional.reason);
@@ -5808,10 +5808,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    if(useful(x.target,p)){ready=true;noteBudget(p);if(!sustained)break;}
    if(p.reason)blocked.push({target:x.target,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
   }
-  for(const x of ready?[]:spiritOptions){
+  for(const x of ready&&!sustained?[]:spiritOptions){
    const planning=s.targets[x.id]?s:{...s,targets:{...s.targets,[x.id]:x.target}};
    const p=planAction(planning,{...q,targetId:x.id,intent:'attempt'},principal);
-   if(useful(x.target,p)){ready=true;noteBudget(p);break;}
+   if(useful(x.target,p)){ready=true;noteBudget(p);if(!sustained)break;}
    if(p.reason)blocked.push({target:x.target,reason:p.reason,...(p.fundingNeed?{fundingNeed:p.fundingNeed}:{})});
   }
   // A viable strike does not solve an exhausted personal ward. Preview
@@ -5837,7 +5837,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // an affordable unarmed attack. Generic Runic incapability still does
   // not qualify through this exception; native preparation and scoring
   // decide whether a real recharge is worthwhile.
-  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&(isCombatConditionFailure(x.reason)||x.reason==='runic-charge')));
+  const unfunded=blocked.filter(x=>isCombatFundingFailure(x.reason)&&(!ready||x.protective||sustained&&(isCombatConditionFailure(x.reason)||x.reason==='runic-charge'||x.fundingNeed&&['covenant-resonance','mysticism-charge'].includes(x.reason))));
   if(unfunded.length){
    let prerequisites=[];
    if(s.embodiedAscension===true&&steepEmbodiedLaw(s,q.actorId)){

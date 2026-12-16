@@ -425,7 +425,10 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
  // a subsequent roll, location, permission or other resource will work.
  let best=blocked.some(x=>{
   const need=x.fundingNeed;
-  return d.system==='runic'&&['runic-charge','runic-integrity'].includes(d.resource)&&x.reason===d.resource&&need?.resource===d.resource&&need.site===d.site&&x.target?.runicUse?.site===d.site&&positive(need.amount)&&restored>=need.amount;
+  if(!need||!match(need)||!positive(need.amount)||restored<need.amount||x.target?.context?.actorId!==a)return false;
+  if(d.system==='runic')return ['runic-charge','runic-integrity'].includes(d.resource)&&x.reason===d.resource&&x.target.runicUse?.site===d.site;
+  if(d.system==='covenant')return d.resource==='CRU'&&x.reason==='covenant-resonance'&&!!x.target.covenantUse;
+  return d.system==='mysticism'&&d.resource==='sacred-charge'&&x.reason==='mysticism-charge'&&!!x.target.mysticismUse;
  })?1:0;
  for(const application of applications){
   const costs=ownedCombatCosts(s,a,application);
