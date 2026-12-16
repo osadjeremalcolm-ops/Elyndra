@@ -9,7 +9,7 @@ import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} f
 import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {soulRefinementRequired} from './soul-refinement.mjs';
-import {patternPracticeRequired,runicPreparationLearning} from './runic-refinement.mjs';
+import {patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
 import {dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
 import {genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
 import {currentAptitudeProfile as martialAptitudes} from './martial-identity.mjs';
@@ -530,6 +530,27 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
    patterns.push(id);
    // A historical order records completed work in the biography, not
    // ownership of an artifact or permission to spend its charge today.
+   entries.push({hours,native:{order,learnedPatterns:[...patterns],learnedGlyphs:[...learned]}});
+  }
+  // Middle Orders are historical craft achievements, not current
+  // ownership of a transferred artifact, live network or stored charge.
+  // The distinct apex infrastructure proofs remain outside this local route.
+  for(let order=6;order<=Math.min(10,l.maxOrder);order++){
+   const glyph=runicOrderStudy(l,order),prior=order-1;
+   const rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
+   if(glyph&&!learned.has(glyph)){hours+=work(l.glyphs[glyph].study,rate('glyph-comprehension'),120);learned.add(glyph);}
+   const pattern=order===9?'continental-runic-pattern-extended':order===10?'continental-runic-pattern-expanded':null;
+   if(pattern){
+    const p=s.runicPatterns[pattern];if(!p)break;
+    for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),120);learned.add(k);}
+    hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),120)+action('draft-pattern',pattern)+action('inscribe',pattern);patterns.push(pattern);
+   }
+   const proof=[['repair-artifact','continental-inscription-bench-1'],['offer-artifact','continental-runic-site-portable'],['link-core','continental-inscription-bench-5'],['advance-order',9],['link-core','continental-runic-site-expanded']][order-6];
+   hours+=action(proof[0],proof[1],120)+action('advance-order',order)+2/3600;
+   if(order===7)hours+=action('inscribe','continental-warm-pattern-4')+action('charge-core','continental-runic-site-portable')+action('accept-artifact','continental-runic-site-portable');
+   if(order===8||order===10)hours+=action('transfer-charge',proof[1],120);
+   if(order===9){const road=s.targets['road-runic-annex']?.travel?.seconds??0;hours+=2*road/3600;}
+   if(order===10)hours+=action('charge-core','continental-runic-site-expanded');
    entries.push({hours,native:{order,learnedPatterns:[...patterns],learnedGlyphs:[...learned]}});
   }
  }else if(system==='dimensional'||system==='transmutation'){

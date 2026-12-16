@@ -50,7 +50,7 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  const advance=n=>{
   const glyph=runicOrderStudy(l,n);
   if(glyph){
-   assert.equal(h.act('cultivate-runic',ap+'order-'+n).status,'rejected','sovereign glyph not mastered');
+   assert.equal(h.act('cultivate-runic',(n<=10?p:ap)+'order-'+n).status,'rejected','Order glyph not mastered');
    while((m().study[glyph]??0)<l.glyphs[glyph].study)apex('study-order-'+n,true);
   }
   if(n<=10)step('order-'+n);else apex('order-'+n);assert.equal(m().order,n);

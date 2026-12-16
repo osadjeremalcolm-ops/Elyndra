@@ -21,6 +21,11 @@ export function runicBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.ref
 // the separate routed, array, construct, relay and authority proofs still
 // require actual working artifacts. They are not a second advancement pool.
 const apexGrammar=[
+ ['substrate-restoration','stability',5,4,0,0,3],
+ ['portable-containment','capacity',6,4,0,0,0],
+ ['linked-circuit-balance','balance',7,4,3,0,0],
+ ['extended-conduction','duration',8,4,0,0,0],
+ ['expanded-reservoir','capacity',9,4,0,0,0],
  ['routing-synchrony','efficiency',10,4,0,4,0],
  ['array-concord','balance',11,4,4,0,0],
  ['construct-continuity','duration',12,5,0,0,0],
@@ -32,7 +37,7 @@ export function runicApexGlyphs(){
  return Object.fromEntries(apexGrammar.map(([id,family,minimum,load,bonus,discount,guard])=>[id,{kind:'modifier',family,minimum,load,mu:load,study:1,bonus,discount,guard}]));
 }
 export function runicOrderStudy(l,order){
- const id=apexGrammar[order-11]?.[0];
+ const id=apexGrammar.find(g=>g[2]===order-1)?.[0];
  return id&&l.masteryGrowth&&l.glyphs[id]?id:null;
 }
 // The constructed grammar and material determine output, even if a

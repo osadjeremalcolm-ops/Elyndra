@@ -976,7 +976,7 @@ test('high Arcane and Runic curricula pay their actual effort and preserve disti
  const grades=[1,2,3,4,6,8,12,16];let previousTotal=Infinity;
  for(const [index,aptitude] of grades.entries()){
   let previous=0,total=0;const marginal=[];
-  for(let n=11;n<=16;n++){
+  for(let n=6;n<=16;n++){
    const glyph=runicOrderStudy(rl,n),g=rl.glyphs[glyph],order=n-1,t=rune.targets['runic-apex-study-order-'+n];
    assert.equal(g.minimum,order);assert.equal(t.runic.subject,glyph);assert.equal(t.runic.effort,4);
    const gain=Math.floor(4*runicPreparationLearning(rl,aptitude,1,0,order)*(1+order/3));

@@ -74,6 +74,9 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  // curriculum ceilings without inventing a current manifestation.
  const arc=conventionalGuildCurriculum(d.state,'arcane','B','comprehension'),soul=conventionalGuildCurriculum(d.state,'soul','B','spiritual-perception');
  assert.equal(arc.at(-1).native.circle,15);assert.equal(soul.at(-1).native.stage,12);
+ const runic=conventionalGuildCurriculum(d.state,'runic','B','glyph-comprehension');assert.equal(runic.at(-1).native.order,10);
+ assert.ok(runic.at(-1).native.learnedPatterns.includes('continental-runic-pattern-expanded'));
+ for(let i=1;i<runic.length;i++)assert.ok(runic[i].hours>runic[i-1].hours);
  const surveyor=d.state.actors['seeded-native-dimensional'],route=historicalSpatialRoute(d.state,surveyor.location);
  assert.equal(route.anchors.length,2);assert.ok(route.journeySeconds>0);
  const spatial=conventionalGuildCurriculum(d.state,'dimensional','B','perception',route),genesis=conventionalGuildCurriculum(d.state,'transmutation','B','regulation');

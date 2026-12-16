@@ -88,7 +88,7 @@ export function historicalRunic(s,a,choice,world,fact){
  // An explicitly authored attained Order implies its mandatory native
  // grammar, just as a historical Martial realm implies its earned anatomy.
  // It does not create a pattern, working artifact, charge or consent.
- for(let n=11;n<=choice.order;n++){const k=runicOrderStudy(l,n);if(k)learn(k);}
+ for(let n=6;n<=choice.order;n++){const k=runicOrderStudy(l,n);if(k)learn(k);}
  for(const k of learnedGlyphs??[])learn(k);
  for(const k of learnedPatterns){const p=pattern(s,m,k);if(!p||p.manual&&!known(s,a,p.manual))throw Error('unknown historical pattern');for(const g of p.glyphs)learn(g);patterns[k]=patternPracticeRequired(l,p);}
  for(const [k,condition] of Object.entries(inscriptions??{})){
