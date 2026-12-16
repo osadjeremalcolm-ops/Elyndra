@@ -1,6 +1,5 @@
 // MC-01 realms 19–24: recovered realm order; provisional capability reconstruction.
 import {advanceHealth} from './living-actor.mjs';
-import {realmAt} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
@@ -29,7 +28,13 @@ const realmLocation=(s,k)=>own(s.world?.entities,k)&&s.world.entities[k].kind===
 // Older authored locations can be realm entities themselves. In a charted
 // geography the enclosing realm, not the particular street or region, is
 // the environment to which a Worldborne body has adapted.
-export const martialRealmAt=(s,loc)=>realmAt(s,loc)??(realmLocation(s,loc)?loc:undefined);
+export function martialRealmAt(s,loc){
+ // Read the same authoritative region/world/realm ancestry directly.
+ // Importing the full ecological registry here would create a native-law
+ // initialization cycle through biological evolution and organisations.
+ const region=Object.values(s.worldScopes??{}).find(x=>x.kind==='region'&&x.locations.includes(loc));
+ return s.worldScopes?.[region?.parent]?.parent??(realmLocation(s,loc)?loc:undefined);
+}
 export function validateApexTarget(l,p){const d=config(l);if(!d)throw Error('invalid MC-01 apex target');if(p.kind==='raise-domain'){if(own(p,'subject')||p.vitalCost!==d.domain.activationCost)throw Error('invalid domain activation');}else if(!apexStages.includes(p.subject)||p.vitalCost!==d[p.subject].cost)throw Error('invalid MC-01 apex target');}
 const active=(s,a,m,seconds=0)=>{const f=m.mc01?.apex?.field;return !!f&&f.location===s.actors[a].location&&f.until>s.time&&seconds<=f.until-s.time;};
 export function prepareApex(s,a,l,m,p,c,rank){const d=config(l),fail={reason:'martial-capability'};
