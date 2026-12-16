@@ -340,6 +340,13 @@ test('authority contests use actual matching refined counter capacity and paid o
  assert.equal(authorityContest(attack,power,true,Number.MAX_SAFE_INTEGER,{...guard,capacity:1},{}).adjustment,-12);
  assert.equal(authorityContest(attack,power,true,20,{...guard,capacity:100},{}).adjustment,0);
  assert.equal(authorityForm({covenantUse:{mode:'network'}},'covenant'),null);
+ const harmony={combat:{damageKind:'spiritual'},covenantUse:{mode:'network',network:'chorus'}},soul={soulAccess:{form:'domain'}},soulGuard={system:'soul',against:'spiritual',capacity:100,reinforced:true};
+ assert.deepEqual(authorityContest(harmony,{system:'covenant'},true,200,soulGuard,soul),{adjustment:-4,report:{outcome:'penetrated',attacking:'covenant-network',defending:'soul-domain'}});
+ assert.deepEqual(authorityContest(harmony,{system:'covenant'},true,25,soulGuard,soul),{adjustment:12,report:{outcome:'suppressed',attacking:'covenant-network',defending:'soul-domain'}});
+ assert.equal(authorityContest(harmony,{system:'covenant'},false,200,soulGuard,soul).adjustment,0);
+ assert.equal(authorityContest(harmony,{system:'covenant'},true,200,{...soulGuard,against:'magical'},soul),null);
+ assert.equal(authorityForm({covenantUse:{mode:'projection',pact:'wind'}},'covenant'),'covenant-projection');
+ assert.equal(authorityForm({covenantUse:{mode:'embodiment'}},'covenant'),null);
  assert.equal(authorityForm({godhoodUse:{mode:'delegated'}},'godhood'),null);
  assert.equal(authorityForm({arcaneUse:{manifestation:'release'}},'arcane'),null);
  assert.equal(authorityForm({martialIntentUse:{domain:'Sword Intent'}},'martial'),'martial-intent');

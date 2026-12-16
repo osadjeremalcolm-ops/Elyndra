@@ -351,3 +351,41 @@ test('advanced inherited comprehension and mature network conducting preserve ea
  const reserve=m(s).cru,other=[m(s,b).cru,m(s,'fire').cru];
  act(s,attack);assert.equal(m(s).cru,reserve-paid.cru);assert.deepEqual([m(s,b).cru,m(s,'fire').cru],other);assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').reason,'covenant-capability');
 });
+
+
+test('congenital sovereign architecture changes actual local grants and interception without borrowing spirit reserves',async()=>{
+ const {covenantHeritage}=await import('./covenant-identity.mjs');
+ const {covenantNetworkTempo,protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const born=universe(true),heritage=covenantHeritage();
+ born.inheritanceCatalog=heritage.inheritanceCatalog;born.supremeInheritances=heritage.supremeInheritances;
+ for(const id of ['throne-of-ten-thousand-spirits','worldbound-covenant-soul'])born.actors[a].living.development.constitutions.push({id,nativeLaw:'covenant-v1',origin:'inherited',lineage:id,expression:'dormant'});
+ validateCovenant(born);
+ const gifted=readyXIV(born),ordinary=readyXIV(universe(true));
+ for(const s of [gifted,ordinary]){
+  refill(s);refill(s,b);refill(s,'fire');
+  s.targets.nativeHit={...structuredClone(s.targets.chorusUse),context:{...s.targets.chorusUse.context,uses:1},combat:{kind:'strike',opponent:b,damageKind:'spiritual',scaling:'native',damage:1}};
+ }
+ const grant=t('authorize-network',{subject:'chorus',target:'nativeHit'});
+ assert.equal(covenantNetworkTempo(ordinary,b,8,'chorus'),8);
+ assert.equal(covenantNetworkTempo(gifted,b,8,'chorus'),4);
+ assert.equal(covenantNetworkTempo(gifted,b,8,'other'),8);
+ assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
+ const spiritCRU=m(gifted,b).cru,time=gifted.time;
+ act(gifted,grant,b);assert.equal(gifted.time-time,4);assert.equal(spiritCRU-m(gifted,b).cru,6);
+ assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
+ act(gifted,grant,'fire');assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,undefined);
+ const contacts={location:'grove',combatImpact:true},hit={onSuccess:{damage:500,damageKind:'spiritual'}};
+ // At the same attained grade and opened architecture, the congenital
+ // owner spends less personal resonance on the same actual interception.
+ const before=structuredClone([m(gifted,b),m(gifted,'fire')]);
+ const normal=protectCovenantExposure(ordinary,a,contacts,hit,true),special=protectCovenantExposure(gifted,a,contacts,hit,true);
+ assert.equal(normal.report.absorbed,500);assert.equal(special.report.absorbed,500);
+ assert.ok(special.report.cruSpent<normal.report.cruSpent);
+ assert.ok(special.report.strain<=normal.report.strain);
+ assert.deepEqual([m(gifted,b),m(gifted,'fire')],before);
+ act(gifted,network('leave-network'),b);
+ assert.equal(covenantNetworkTempo(gifted,a,8,'chorus'),8);
+ assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
+ assert.equal(protectCovenantExposure(gifted,a,contacts,hit,true).report,undefined);
+ validateCovenant(gifted);
+});

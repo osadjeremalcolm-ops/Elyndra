@@ -4,7 +4,7 @@ import {artifactSpiritActive} from './runic-host.mjs';
 import {personalGuardian} from './covenant-middle.mjs';
 import {independentSpiritWard} from './spirit-evolution.mjs';
 import {covenantAuthorityResistance} from './covenant-identity.mjs';
-import {covenantAscension} from './covenant-refinement.mjs';
+import {covenantAscension,innateCovenant} from './covenant-refinement.mjs';
 // Native apex Covenant. Persistent regional resonance, shared world scopes, independent spirit consent.
 import {scopeLeaves,scopeContains,regionAt} from './world-scope.mjs';
 import {prepareTravel,validRouteCompletion} from './travel-law.mjs';
@@ -69,9 +69,17 @@ export function covenantField(s,loc){return s.covenantFields?.[regionAt(s,loc)];
 // elapsed time is still paid by the independently acting participant.
 export function covenantNetworkTempo(s,a,seconds,key){
  const f=covenantField(s,s.actors[a]?.location),n=network(s,f?.network),m=s.covenant?.[n?.owner],l=s.covenantLaws?.[m?.law];
- if(s.embodiedAscension!==true||!l?.refinementLaw||f?.mode!=='resonant'||f.owner!==n?.owner||!m?.realmManifestation||f.scope!==m.realmManifestation||rank(s,n.owner)!==15||m.integration!==f.network||key&&key!==f.network||!operational(s,n,s.time+seconds)||a!==n.owner&&!n.pacts.some(k=>pact(s,k).spirit===a))return seconds;
- const chambers=m.open.filter(k=>l.positions[k]?.group==='chamber').length;
- return Math.max(1,Math.ceil(seconds/Math.max(1,Math.floor(chambers/3))));
+ if(s.embodiedAscension!==true||!l?.refinementLaw||f?.mode!=='resonant'||f.owner!==n?.owner||m.integration!==f.network||key&&key!==f.network||!operational(s,n,s.time+seconds)||a!==n.owner&&!n.pacts.some(k=>pact(s,k).spirit===a))return seconds;
+ const r=rank(s,n.owner),chambers=m.open.filter(k=>l.positions[k]?.group==='chamber').length;
+ const realm=r===15&&m.realmManifestation&&f.scope===m.realmManifestation;
+ // The congenital Throne conducts a fresh grant through an already
+ // attained sovereign field earlier than ordinary realm distribution.
+ // It never creates a grant, moves a spirit, or accelerates study.
+ const throne= r>=13&&innateCovenant(s,n.owner,l,'throne-of-ten-thousand-spirits','network');
+ const evolved=throne?(m.evolutions?.['throne-of-ten-thousand-spirits']?.length??0):0;
+ if(!realm&&(!throne||![m.sovereignScope,m.worldManifestation,m.realmManifestation].includes(f.scope)))return seconds;
+ const parallel=realm?Math.max(1,Math.floor(chambers/3)):2;
+ return Math.max(1,Math.ceil(seconds/(parallel+evolved)));
 }
 export function validateApexActor(s,a,l,m){const r=rank(s,a);if(l.maxGrade<15)return ![...keys,'personalProcessions'].some(k=>own(m,k));
  if(!validProcessions(s,a,l,m))return false;
@@ -154,7 +162,12 @@ function covenantProtection(s,a,channel,t={},seconds=0){
  // A completed realm nexus distributes an interception across its
  // actually opened links and chambers, but still spends CRU and strain.
  const parallel=l.refinementLaw&&rank(s,a)===15&&m.realmManifestation&&f.scope===m.realmManifestation? (1+Math.floor(links/6))*(1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='chamber').length/3)):1;
- const flow=covenantAscension(s,l,m),efficiency=Math.floor(Math.sqrt(flow))*parallel*(presence?.ward===channel&&f.passage.crossings>0?2:1);
+ const flow=covenantAscension(s,l,m),baseEfficiency=Math.floor(Math.sqrt(flow))*parallel*(presence?.ward===channel&&f.passage.crossings>0?2:1);
+ // Worldbound architecture conducts the owner's own interception more
+ // efficiently, not a larger field or a second partner-funded shield.
+ const worldbound=innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty');
+ const evolved=worldbound?(m.evolutions?.['worldbound-covenant-soul']?.length??0):0;
+ const efficiency=worldbound?baseEfficiency+Math.floor(baseEfficiency*(1+evolved)/2):baseEfficiency;
  const capacity=Math.min(Math.floor(links/4)*flow*parallel,available*2*efficiency,strain*12*efficiency);
  return {m,f,efficiency,distributed:parallel>1,capacity:l.studyRequirements?.communication>=28800?Math.floor(capacity*architectureCondition(s,a,'covenant')/100):capacity};
 }

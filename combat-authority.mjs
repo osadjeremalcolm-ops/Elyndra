@@ -9,6 +9,13 @@ export function authorityForm(t,system){
  if(system==='soul'&&['domain','world','primordial'].includes(t.soulAccess?.form))return 'soul-'+t.soulAccess.form;
  if(system==='runic'&&t.runicUse?.authority)return 'runic-authority';
  if(system==='dimensional'&&t.dimensionalUse?.authority)return 'spatial-authority';
+ // Named, prepared Covenant expressions can contest a matching paid counter.
+ // The shared combat planner has already checked the actual pact/network grant.
+ if(system==='covenant'){
+  const u=t.covenantUse;
+  if(u?.mode==='network'&&u.network)return 'covenant-network';
+  if(['projection','embodiment'].includes(u?.mode)&&u.pact)return 'covenant-'+u.mode;
+ }
  if(system==='mysticism'&&['domain','incarnation','sovereign','sanctum','concord','theophany'].includes(t.mysticismUse?.mode))return 'sacred-'+t.mysticismUse.mode;
  if(system==='godhood'&&['authority','jurisdiction','personal-law'].includes(t.godhoodUse?.mode))return 'divine-'+t.godhoodUse.mode;
  return null;
