@@ -57,6 +57,37 @@ test('directly authored wardwright and escort encounter',ctx=>{
  assert.ok(!a.some(x=>x.native==='circulate'),'minor post-cast depletion is not a funding emergency');
  assert.ok(a.some(x=>x.a==='smith'&&x.native==='sustain-spell'&&x.mana<0),'learned ordinary sustained preparation was not independently selected');
 });
+test('GM-directed Arcane reinforcement pays its actual sustained formula once',async()=>{
+ const {combatView,manifestationResistance}=await import('./combat.mjs');
+ const s=scene(1,true),a='smith',m=s.arcane[a];
+ m.middle.sustained={spell:'forge-body',location:'yard',until:s.time+30};
+ validate(s);
+ const paid=(focus,seconds=12)=>{
+  const composition={reinforce:{spell:'forge-body',focus,output:1,seconds}};
+  const p=inspectCombatComposition(s,a,'gm',composition);assert.equal(p.ready,true,JSON.stringify(p));
+  const q=request(s,a,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  assert.equal(o.result.success,true);
+  const b=o.result.combat.reinforcement,e=combatView(o.state,a).combatReinforcement;
+  assert.equal(b.system,'arcane');assert.equal(b.channel,'magical');
+  assert.equal(s.actors[a].mana-o.state.actors[a].mana,b.manaCost);
+  assert.equal(o.result.spellUse.manaDelta,-b.manaCost);
+  assert.equal(e.until-o.state.time,seconds);assert.equal(e.manaCost,0);
+  assert.equal(e.addedForce,undefined);
+  assert.deepEqual(o.state.arcane[a].proofs,m.proofs);
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);
+  assert.equal(manifestationResistance(o.state,a,'kinetic')?.reinforcement,undefined);
+  assert.ok(manifestationResistance(o.state,a,'magical')?.reinforcement);
+  assert.equal(manifestationResistance(o.state,a,'magical',seconds+1)?.reinforcement,undefined);
+  assert.equal(inspectCombatComposition(o.state,a,'gm',composition).ready,false);
+  return b;
+ };
+ const offense=paid('offense'),defense=paid('defense'),long=paid('balanced',24);
+ assert.equal(offense.manaCost,defense.manaCost);assert.equal(long.manaCost,2*offense.manaCost);
+ assert.ok(offense.addedReflexes>defense.addedReflexes);
+ assert.ok(defense.addedResistance>offense.addedResistance);
+ assert.equal(inspectCombatComposition(s,a,'gm',{reinforce:{spell:'ember-net',focus:'balanced',output:1,seconds:12}}).ready,false);
+ assert.equal(inspectCombatComposition(s,a,'gm',{reinforce:{spell:'forge-body',focus:'balanced',output:1,seconds:36}}).ready,false);
+});
 test('prepared forge-magus and martial escort at contact distance',ctx=>{
  const a=run(scene(1,true),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'));
 });
