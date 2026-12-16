@@ -1687,6 +1687,59 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ // Two independent sacred practitioners with their own attained vessel
+ // and charge must obtain separate, actually settled manifestations.
+ // Neither their rank nor the patron's approval belongs to the opponent.
+ {
+  const peer='faith-sacred-peer',other='faith-sacred-peer';
+  const targets={
+   'sacred-peer-petition':native('mysticism',ml,'petition',{site,purpose:'manifestation'}),
+   'sacred-peer-answer':native('mysticism',ml,'answer',{site,subject:peer},base.actors[patron].location),
+   'sacred-peer-manifest':native('mysticism',ml,'manifest',{site})
+  };
+  for(const [id,opponent] of [[sacred,peer],[peer,sacred]]){
+   const delivery={mysticismUse:{law:ml,site,mode:'manifestation',focus:3}};
+   targets[id+'-personal-strike']=strike(id,opponent,5,delivery,'magical',true,[shrine.fact]);
+   targets[id+'-personal-guard']={location,progress:0,context:context(id,5,[shrine.fact]),...delivery,combat:{kind:'guard',mode:'counter',against:'magical',scaling:'native',repeatable:true}};
+  }
+  const reg=resolve(s,{requestId:'register-sacred-personal-peer',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors:{[peer]:actor('Independent sacred peer',[shrine.fact])},mysticismEnroll:{[peer]:enroll(ml,'mysticism')},targets}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let state=reg.state;
+  const prior=structuredClone(state);
+  Object.assign(state.mysticism[peer],historicalMysticism(state,peer,{consecration:6,site,charge:0}));
+  state.mysticism[peer].charge=mysticismView(state,peer).mysticism.charge.capacity;
+  growEmbodiedHealth(prior,state,peer);growEndurance(prior,state,peer);
+  state.actors[peer].combatCoordinates={location,x:4,y:0};validate(state);
+  const initial=structuredClone(state),opening=[],entries=[];
+  const turn=(id,req,goal)=>{
+   if(goal)state.actors[id].agency.goals=[{id:goal.targetId,...goal,motive:'survival',priority:100,repeat:false,done:false}];
+   const q={requestId:req,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:'npc-turn',targetId:id},out=resolve(state,q,'world');
+   if(out.result.status!=='committed'){assert.ok(!goal,JSON.stringify(out.result));return {actor:id,rejected:out.result.reason};}
+   if(goal){assert.equal(out.result.npcAction.targetId,goal.targetId);assert.equal(out.result.success,true,JSON.stringify(out.result));}
+   const old=state;state=out.state;validate(state);assert.deepEqual(resolve(state,q,'world').result,out.result);
+   assert.deepEqual(state.divinities,initial.divinities);assert.deepEqual(state.divineFirmaments,initial.divineFirmaments);
+   assert.deepEqual(state.covenantPacts,initial.covenantPacts);
+   for(const k of [sacred,peer])assert.deepEqual(state.mysticism[k].proofs,initial.mysticism[k].proofs);
+   return {actor:id,target:out.result.npcAction?.targetId,kind:out.result.combat?.kind??out.result.mysticism?.kind??'ordinary',seconds:state.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:state.mysticism[id]?.charge-(old.mysticism[id]?.charge??0),uses:state.mysticism[id]?.manifestation?.remaining,request:state.mysticismRequests[id]?.status};
+  };
+  for(const [id,targetId] of [[sacred,'faith-petition'],[patron,'faith-answer'],[sacred,'faith-manifest'],[peer,'sacred-peer-petition'],[patron,'sacred-peer-answer'],[peer,'sacred-peer-manifest']]){
+   opening.push(turn(id,'sacred-peer-opening-'+opening.length,{targetId,intent:'cultivate-mysticism'}));
+  }
+  for(const id of [sacred,peer])assert.ok(state.mysticism[id].manifestation.remaining>0);
+  opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
+  for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
+  const start=state.time;
+  for(let i=0;i<64;i++){
+   const id=i%2?sacred:peer,opponent=id===sacred?peer:sacred;
+   if(!state.actors[id].living.health.hp||!state.actors[opponent].living.health.hp)break;
+   if(!combatAwareness(state,id).threats.has(opponent))continue;
+   entries.push(turn(id,'sacred-peer-turn-'+i));
+   // A pending prayer can motivate an actual independent answer; it
+   // may also be declined or remain unanswered. No seeded second grant.
+   if([sacred,peer].some(k=>state.mysticismRequests[k]?.status==='pending'&&state.mysticismRequests[k].until>state.time))entries.push(turn(patron,'sacred-peer-patron-'+i));
+  }
+  assert.ok(entries.some(x=>x.actor===other&&!x.rejected),JSON.stringify(entries));
+  ctx.diagnostic(JSON.stringify({encounter:'Independent personal Divine Mysticism peer combat',elapsed:state.time-start,opening,entries,hp:[state.actors[sacred].living.health.hp,state.actors[peer].living.health.hp],charge:[state.mysticism[sacred].charge,state.mysticism[peer].charge],requests:[state.mysticismRequests[sacred],state.mysticismRequests[peer]]}));
+ }
  // A personal-path peer encounter is distinct from divine interactions.
  // The second artisan has its own documented inscription, same native
  // order and aptitude focus; no shared core, divine power or fabricated
