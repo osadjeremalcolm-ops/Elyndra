@@ -3276,9 +3276,45 @@ function npcWorkshopDesign(q){
  if(choices.length!==1||!choices[0][1](x[choices[0][0]])||Object.hasOwn(x,'materials')&&!validDesignMaterials(x.materials))return null;
  return [choices[0][2],x[choices[0][0]]];
 }
-function contextualInstitution(s,q,principal){
+// The exact same portable native preparations and breathing actions
+// available to the player and autonomous planner can be chosen by the GM.
+// A preview carries no new target or success into the persistent state.
+function npcPortablePreparation(s,q){
+ if(q.inputs!=null)return null;
+ if(q.targetId.startsWith('combat-breath-')&&q.intent==='attempt'){
+  const x=contextualBreathing(s,q.actorId);return x?.id===q.targetId?x.target:null;
+ }
+ if(q.targetId.startsWith('native-training-')&&!s.targets[q.targetId]){
+  const x=contextualTraining(s,q.actorId)[q.targetId];
+  return x&&q.intent==='cultivate-'+x.key?x.target:null;
+ }
+ return null;
+}
+export function inspectNpcCombatPreparation(s,actorId,principal){
+ validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
+ const actor=s.actors[actorId],options=[],candidates=new Map();
+ const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-)/.test(t[key]?.kind??'');
+ for(const [targetId,t] of Object.entries(s.targets)){
+  if(t.location!==actor.location||t.secret||t.opportunity)continue;
+  for(const key of Object.keys(trainingOwners))if(t[key]&&relevant(key,t)&&registeredNpcNativeAction(s,actorId,'cultivate-'+key,t))candidates.set(targetId,{target:t,key});
+ }
+ for(const [targetId,{key,target}] of Object.entries(contextualTraining(s,actorId)))if(relevant(key,target))candidates.set(targetId,{target,key});
+ const breath=contextualBreathing(s,actorId);if(breath)candidates.set(breath.id,{target:breath.target,key:null});
+ for(const [targetId,{key,target}] of candidates){
+  const intent=key?'cultivate-'+key:'attempt',planning=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:target}};
+  const p=planAction(planning,{actorId,targetId,intent},principal);
+  if(p.reason)continue;
+  const expenditure=combatExpenditure(p),vital=p.martial?.p?.vitalCost,su=p.soul?.p?.su;
+  if(vital>0)expenditure.push({resource:'vital',amount:vital,owner:'actor'});
+  if(su>0)expenditure.push({resource:'SU',amount:su,owner:'actor'});
+  options.push({targetId,intent,system:key??'physical',kind:key?target[key].kind:'recover',...(key&&target[key].subject!==undefined?{subject:target[key].subject}:{}),seconds:p.action.seconds,expenditure});
+ }
+ return {revision:s.revision,time:s.time,options};
+}
+function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
+ if(portable)return q.intent==='attempt'?'combat':'native-development';
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmMartialDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
@@ -3323,7 +3359,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Later changes of location do not invalidate its receipt; new or altered
  // requests still pass every current contextual authorisation check.
  if(old?.result.npcAction&&gmAuthorized(s,principal)&&old.fingerprint===fingerprint)return {state:s,result:old.result};
- const contextual=contextualDialogue(s,q,principal),institutionalDecision=contextualInstitution(s,q,principal),npcComposition=contextualNpcCombat(s,q,principal);
+ const portable=gmNativePractitioner(s,q.actorId,principal)?npcPortablePreparation(s,q):null;
+ const contextual=contextualDialogue(s,q,principal),institutionalDecision=contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
  if(q.inputs?.npcDecision!==undefined&&!contextual&&!institutionalDecision||!authorized(s,principal,q.actorId)&&!contextual&&!institutionalDecision&&!npcComposition&&!historical) return reject('unauthorized');
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
@@ -3368,7 +3405,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   const workshop=npcWorkshopDesign(q);
   if(workshop){const x=workshop[0](s,q.actorId,workshop[1]);if(!x||x.targetId!==q.targetId)return reject('workshop-design-capability');creationState=x.state;}
   const application=nativeApplicationPlanner(q);
-  planned=application?application(s,q,principal):planAction(creationState??s,q,principal);if(planned.reason)return reject(planned.reason);
+  if(portable&&!s.targets[q.targetId])contextualTarget=portable;
+  const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
+  planned=application?application(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else{
   if(npc)return reject('npc-autonomous');

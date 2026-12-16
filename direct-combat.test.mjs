@@ -247,7 +247,7 @@ test('personal method preference yields to witnessed failure without adding capa
 // Actual GM decisions, not an autonomous attack loop: separately design,
 // prove and deploy a named expression, then spend it in a real contact.
 test('GM-led Martial repertoire includes an original routing and an activated personal manifestation',async ctx=>{
- const {inspectOriginalTechnique}=await import('./engine.mjs');
+ const {inspectOriginalTechnique,inspectNpcCombatPreparation}=await import('./engine.mjs');
  let s=scene(1,false,10,20),a='warden';s.actors[a].attribute=100;
  const doAction=(intent,targetId,inputs)=>{
   const q=request(s,a,intent,targetId,inputs),prior=s,o=check(resolve(s,q,'gm'));
@@ -269,8 +269,11 @@ test('GM-led Martial repertoire includes an original routing and an activated pe
  const mantle=learn({name:'Turning River Mantle',application:'reinforcement',pathways:['meridian-primary-1']});
  const blade=learn({name:'Ninefold River Blade',application:'strike',manifestation:'blade',pathways:[]});
  s.actors[a].agency.combatStyle={name:'River-turning sword and body',methods:{['martial:'+blade+':strike']:40},actions:{}};
- const activate='warden-raise-river-blade';
- s=check(resolve(s,{requestId:'register-raise-river-blade',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets:{[activate]:{location:'yard',progress:0,martial:{law:martialWorldLaw,kind:'raise-personal-blades',subject:blade,seconds:3,dc:1,cost:0,vitalCost:10}}}}},'gm')).state;
+ const activation=inspectNpcCombatPreparation(s,a,'gm').options.find(x=>x.kind==='raise-personal-blades'&&x.subject===blade);
+ assert.ok(activation,'portable manifestation activation must be visible to the GM');
+ const activate=activation.targetId;
+ assert.equal(s.targets[activate],undefined,'inspection cannot register an action');
+ assert.throws(()=>inspectNpcCombatPreparation(s,a,'player'),/unauthorized/);
  const strike={martialStrike:{technique:blade,application:'strike',opponent:'smith',tempo:'quick',investment:1}};
  assert.equal(inspectCombatComposition(s,a,'gm',strike).ready,false);
  const raised=doAction('cultivate-martial',activate);

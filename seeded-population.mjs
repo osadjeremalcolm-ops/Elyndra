@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -166,6 +166,38 @@ export function seededPopulationBatches(s,seed,h,era){
    b.actors[spirit].knowledge.push(info,song);b.actors[spirit].agency.shareable.push(song);
    b.spirits={[spirit]:{fact:info,axis:1,nature:'rootwater'}};
    b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude(loc)},focus:'communication'};
+   // The earlier acquaintance is a fact of these two new biographies.
+   // A completed historical agreement is closed, never current consent.
+   if(s.covenantLaws[law].studyRequirements){
+    const actor=b.actors[id],other=b.actors[spirit],key='fact-'+id+'-native-history',apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
+    const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc),hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*(50+actor.agency.personality.diligence/2)/100;
+    // Mutual past cooperation is an independently authored relationship:
+    // neither talent nor the practitioner's intention determines the spirit.
+    const formerAgreement=actor.agency.personality.sociability>=45&&other.agency.personality.sociability>=45&&other.agency.personality.compassion>=45;
+    const attained=conventionalCovenantCurriculum(s,profile,focus,1,formerAgreement).filter(x=>x.hours<=hours).at(-1)?.grade??0;
+    b.facts[key]=fact('person-'+id,actor.living.name+(attained?' attained Covenant Grade '+attained+' through earlier nexus practice and acquaintance with '+other.living.name+'.':' began personal Covenant studies alongside archive work.')+' No present cooperation is owed.');
+    actor.knowledge.push(key);actor.agency.shareable.push(key);
+    b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+    if(attained){
+     actor.knowledge.push(info);const native={grade:attained,spirit,cru:0,strain:0};
+     if(attained>=2){actor.knowledge.push(song);native.communionFact=song;}
+     b.historicalAttainment={[id]:{fact:key,native:{covenant:native}}};
+     if(attained>=4){
+      const pact=id+'-past-pact',f='fact-'+pact;
+      b.entities[pact]=entity('covenant','Closed crossing agreement','An earlier mutually fulfilled agreement to interpret crossing records; neither party owes further service.',[link('actor',id),link('actor',spirit)]);
+      b.facts[f]=fact(pact,'Both participants agreed to exchange and contribute resonance to interpret crossing records. They fulfilled their obligations and ended the agreement before the current story.');
+      actor.knowledge.push(f);other.knowledge.push(f);native.completedPact=pact;
+      b.covenantPacts={[pact]:{law,initiator:id,spirit,fact:f,duration:3600,terms:{initiator:3,spirit:3}}};
+      // The independent spirit had its own perception and resonance
+      // before accepting the former agreement; no new live reserve.
+      const spiritBio='fact-'+spirit+'-prior-perception';
+      b.facts[spiritBio]=fact('person-'+spirit,other.living.name+' established independent spiritual perception before agreeing to the former archive cooperation.');
+      other.knowledge.push(spiritBio);other.agency.shareable.push(spiritBio);
+      b.backgrounds[spirit].events.push({fact:spiritBio,ageSeconds:46*year});b.backgrounds[spirit].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+      b.historicalAttainment[spirit]={fact:spiritBio,native:{covenant:{grade:1,spirit,cru:0,strain:0}}};
+     }
+    }
+   }
    native(b,id,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    installSpiritLineage(b,{actor:spirit,law,place:loc,nature:b.spirits[spirit].nature,seed:(seed^0x581b22c3)>>>0});

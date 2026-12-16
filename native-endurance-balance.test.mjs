@@ -7,7 +7,7 @@ import {registerMartial,prepareMartial,martialCapacity} from './martial.mjs';
 import {historicalMC01} from './martial-mc01.mjs';
 import {prepareTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense} from './combat-offense.mjs';
-import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum} from './historical-eras.mjs';
+import {conventionalMartialPreparationHours,historicalGuildMartialRealm,conventionalGuildCurriculum,historicalGuildCurriculum,conventionalCovenantCurriculum} from './historical-eras.mjs';
 import {registerArcane,historicalArcane} from './arcane.mjs';
 import {registerDimensional,historicalDimensional} from './dimensional.mjs';
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
@@ -241,4 +241,15 @@ test('generated personal historical curricula respect actual preparation and pot
   assert.ok((historicalGuildCurriculum(s,system,'F',budget,maximum)?.[key]??-1)<maximum);
   ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours),focusedFHours:Math.round(budget),focus}));
  }
+});
+
+test('Covenant historical study prices personal nexus architecture separately from a closed agreement',ctx=>{
+ const s=world();
+ for(const profile of ['F','E','D','C','B','A','S','SS']){
+  const alone=conventionalCovenantCurriculum(s,profile,'communication'),shared=conventionalCovenantCurriculum(s,profile,'communication',1,true);
+  assert.deepEqual(alone,shared.slice(0,3));assert.equal(shared.at(-1).grade,5);
+  assert.ok(shared.every((x,i)=>x.hours>(shared[i-1]?.hours??0)));
+  ctx.diagnostic(JSON.stringify({profile,covenant:shared.map(x=>({grade:x.grade,hours:Math.round(x.hours)}))}));
+ }
+ assert.ok(conventionalCovenantCurriculum(s,'F','communication',1,true).at(-1).hours>conventionalCovenantCurriculum(s,'SS','communication',1,true).at(-1).hours);
 });

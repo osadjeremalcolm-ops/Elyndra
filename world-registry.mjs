@@ -186,7 +186,7 @@ export function registryView(s,principal,actorId){
 // this is neither a player scene nor a second world or generation system.
 // Compact, private GM reference to the native owners. No universal rank or
 // power score: enrolment, proof and potential remain distinct.
-function gmNativeAttainments(s,a){
+function gmNativeAttainments(s,a,combat=false){
  const result={};
  for(const [system,registry,project,field] of [
   ['martial','martial',martialView,'realm'],['arcane','arcane',arcaneView,'circle'],
@@ -197,13 +197,13 @@ function gmNativeAttainments(s,a){
  ]){
   const state=s[registry]?.[a];if(!state)continue;
   const v=project(s,a)[system],attainment=v?.[field];
-  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{})};
+  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{}),...(combat?{details:v}: {})};
  }
  return result;
 }
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
- if(!only(selection,['location','actorIds','entityIds','contextual'])||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
+ if(!only(selection,['location','actorIds','entityIds','contextual','combat'])||selection.combat!==undefined&&typeof selection.combat!=='boolean'||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
  const player=s.actors[actorId],location=selection.location??player.location,region=regionAt(s,location),known=new Set(player.knowledge);
  const localIds=Object.keys(s.actors).filter(k=>s.actors[k].location===location&&!deceased(s,k));
  const actors=[...new Set([actorId,...localIds,...(selection.actorIds??[])])],actorSet=new Set(actors),entities=new Set([location,...(selection.entityIds??[])]);
@@ -228,7 +228,7 @@ export function gmContext(s,principal,actorId,selection={}){
  const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
-  return {id,name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  return {id,name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selection.combat===true&&(selection.actorIds??[]).includes(id)),...(selection.combat===true&&(selection.actorIds??[]).includes(id)?{combat:{style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));

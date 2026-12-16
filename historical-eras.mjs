@@ -10,6 +10,8 @@ import {martialRefinementProfiles,martialPreparationLearning,martialInternalPrac
 import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
 import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
+import {covenantPreparationLearning,covenantStudyThroughput,covenantFoundationStructures} from './covenant.mjs';
+import {currentAptitudeProfile as covenantAptitudes} from './covenant-identity.mjs';
 import {soulRefinementRequired} from './soul-refinement.mjs';
 import {patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
 import {dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
@@ -604,6 +606,35 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
    entries.push({hours,native:native(next)});
   }
  }else throw Error('unknown guild curriculum');
+ return entries;
+}
+// Historical communion and a closed pact require independently authored
+// participants. Workload by itself never confers a partner or permission.
+export function conventionalCovenantCurriculum(s,profile,focus,axis=1,completedAgreement=false){
+ const law='foundation-covenant',l=s.covenantLaws[law],entries=[],lessons=new Map();
+ for(const t of Object.values(s.targets??{})){
+  const p=t.covenant;if(p?.law!==law||t.secret||t.opportunity)continue;
+  const k=p.kind==='open-position'?p.subject:p.kind,seconds=nativePreparationSeconds('covenant',l,p);
+  if(!lessons.has(k)||seconds<lessons.get(k))lessons.set(k,seconds);
+ }
+ const action=(k,fallback=30)=>(lessons.get(k)??fallback)/3600;
+ let hours=action('perceive-spirit'),open=covenantFoundationStructures(l,1,axis);
+ entries.push({hours,grade:1});
+ const subjects=['communication','resonance','reciprocity','harmony'],families=['communication','flexibility','architecture','conduit'];
+ for(let n=2;n<=Math.min(l.maxGrade,completedAgreement?5:3);n++){
+  const j=n-2,subject=subjects[j],prior=n-1,m={proofs:Array(prior).fill('attained'),open};
+  const aptitude=({F:1,E:2,D:3,C:4,B:6,A:9,S:14,SS:20})[historicalAptitude(l,profile,focus,covenantAptitudes,families[j])]??1;
+  const seconds=nativePreparationSeconds('covenant',l,{kind:'study',effort:6,seconds:180});
+  const gain=Math.max(1,Math.floor(6*covenantPreparationLearning(l,aptitude,0,prior)*covenantStudyThroughput(s,l,m)));
+  hours+=Math.ceil((l.studyRequirements?.[subject]??l.study)/gain)*seconds/3600;
+  const next=covenantFoundationStructures(l,n,axis);
+  for(const k of next)if(!open.includes(k))hours+=action(k);
+  if(n===2)hours+=action('offer-communion')+action('receive-communion');
+  if(n===3)hours+=action('attune-spirit');
+  if(n===4)hours+=action('offer-pact')+action('accept-pact')+action('seal-pact')+2*action('contribute-resonance');
+  if(n===5)hours+=action('channel',4); // an actual shared application in the completed agreement
+  open=next;entries.push({hours,grade:n});
+ }
  return entries;
 }
 export function historicalGuildCurriculum(s,system,profile,practiceHours,requested=Infinity,focus,spatialRoute=null){
