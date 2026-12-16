@@ -1,6 +1,6 @@
 import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
 import {architectureCondition} from './native-trauma.mjs';
-import {covenantFieldPressure} from './covenant-apex.mjs';
+import {covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 // Persistent native fields are owned by their existing manifestations and
@@ -27,7 +27,13 @@ export function localAuthorities(s,a,loc,seconds,kind){
   if(l?.refinementLaw&&m.proofs.length>=12&&timed(s,d,seconds)&&d.location===loc)
    add('soul','soul-domain',scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2,Math.floor((soulManifestationPresence(s,a,seconds)?.control??0)/2));
   }
- if(['kinetic','magical','spiritual'].includes(kind))add('covenant','covenant-resonance',covenantFieldPressure(s,a,seconds,kind));
+ if(['kinetic','magical','spiritual'].includes(kind)){
+  const pressure=covenantFieldPressure(s,a,seconds,kind);
+  const presence=pressure?covenantManifestationPresence(s,a,seconds):null;
+  // Only the funded, channel-compatible field may conduct Procession control.
+  // The existing authority comparison owns the clash; it grants no extra attack.
+  add('covenant',presence?'covenant-procession':'covenant-resonance',pressure,Math.floor((presence?.control??0)/2));
+ }
  if(kind==='magical'||kind==='kinetic'){
   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],d=m?.authority,anchor=s.dimensionalAnchors?.[d?.anchor];
   if(l?.refinementLaw&&m.proofs.length>=13&&timed(s,d,seconds)&&m.anchors.includes(d.anchor)&&anchor?.law===m.law&&anchor.location===loc&&m.integrity>0&&m.strain<l.strain)
