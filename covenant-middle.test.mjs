@@ -443,5 +443,24 @@ test('attained projected and embodied workshop applications use the exact separa
  const p=prepareCombat(s,req,target,4,{covenant:native});assert.equal(p.reason,undefined);assert.equal(p.reinforcement.system,'covenant');assert.equal(native.cru,base*3);
  s.time+=4;const receipt=applyCovenant(s,req,native,true);assert.equal(receipt.cruDelta,-base*3);assert.equal(m(s).cru,prior-base*3);assert.equal(m(s,b).cru,peer);assert.equal(s.covenantPacts.pact2.state.permission,undefined);
  applySustainedReinforcement(s,req,p,true);assert.equal(s.actors.a.combatReinforcement.until,s.time+12);assert.equal(combatView(s,a).combatReinforcement?.prepaid,true);assert.equal(getPlan(s,target,a,'sustain').reason,'covenant-capability');
- act(s,amend('revoke-technique'),b);assert.equal(s.actors.a.combatReinforcement,undefined);
+ // The prepaid union can guide a second, separately authorised release.
+ // It cannot authorize the release or donate a second reserve.
+ s.actors.foe={location:'grove',attribute:10,proficiency:0,living:{health:{hp:100,maxHp:100,injuries:[]}}};
+ const hit={...structuredClone(embodiment),combat:{kind:'strike',opponent:'foe',damage:1,damageKind:'spiritual',scaling:'native'}};
+ s.targets.focused=hit;
+ assert.equal(getPlan(s,hit,a,'focused').reason,'covenant-capability');
+ act(s,auth('focused'),b);
+ const request={actorId:a,targetId:'focused',intent:'attempt'},paid=getPlan(s,hit,a,'focused');
+ assert.equal(paid.reason,undefined);
+ const without=structuredClone(s);delete without.actors.a.combatReinforcement;
+ const other=prepareCombat(without,request,without.targets.focused,4,{covenant:structuredClone(paid)});
+ const focused=prepareCombat(s,request,hit,4,{covenant:paid});
+ assert.equal(other.reason,undefined);assert.equal(focused.reason,undefined);
+ assert.ok(focused.reinforcedControl>0);assert.equal(other.reinforcedControl,undefined);
+ assert.equal(focused.precision,other.precision+focused.reinforcedControl);
+ assert.deepEqual(focused.offense,other.offense);
+ const snapshot=structuredClone(s),beforeStrike=m(s).cru,peerReserve=m(s,b).cru;
+ act(s,hit);assert.equal(m(s).cru,beforeStrike-paid.cru);assert.equal(m(s,b).cru,peerReserve);
+ assert.equal(getPlan(s,hit,a,'focused').reason,'covenant-capability');
+ act(snapshot,amend('revoke-technique'),b);assert.equal(snapshot.actors.a.combatReinforcement,undefined);
  });
