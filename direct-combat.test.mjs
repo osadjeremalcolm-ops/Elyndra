@@ -139,6 +139,13 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(focused.result.soulUse.suDelta,ordinary.result.soulUse.suDelta);
   assert.equal(focused.state.souls[a].su-o.state.souls[a].su,focused.result.soulUse.suDelta);
   assert.deepEqual(focused.state.souls[a].proofs,o.state.souls[a].proofs);
+  // Cross-discipline contact: the paid spiritual concentration is not
+  // an additional magical evasion or a replacement for Arcane mana.
+  const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};
+  const without=incoming(plain),withSoul=incoming(o.state);
+  assert.equal(withSoul.dc,without.dc);
+  assert.equal(withSoul.spellUse.manaDelta,without.spellUse.manaDelta);
+  assert.equal(withSoul.combat.offense.potentialDamage,without.combat.offense.potentialDamage);
 
  }
  const opening=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'adept',tempo:'quick',investment:1}});assert.ok(opening.ready,JSON.stringify(opening));
