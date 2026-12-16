@@ -51,3 +51,78 @@ test('Ten Thousand Minds enhances paid Soul comprehension without completing a t
  const p=prepareSoul(enhanced,q,t);assert.equal(p.reason,undefined);assert.ok(p.gain>=3*before.gain);assert.equal(p.p.su,before.p.su);assert.deepEqual(p.action,before.action);
  const reserve=enhanced.souls.a.su;enhanced.time+=p.action.seconds;applySoul(enhanced,q,p,true);assert.equal(enhanced.souls.a.su,reserve-p.p.su);assert.equal(enhanced.souls.a.perception,p.gain);assert.equal(enhanced.souls.a.proofs.length,1);validate(enhanced);
 });
+
+import {ordinaryHuman} from './living-actor.mjs';
+import {historicalSoul} from './soul.mjs';
+import {historicalDimensional,prepareDimensional} from './dimensional.mjs';
+import {historicalGenesis,prepareTransmutation} from './transmutation.mjs';
+import {historicalCovenant,prepareCovenant} from './covenant.mjs';
+import {historicalMysticism,prepareMysticism} from './mysticism.mjs';
+import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
+test('all remaining personal paths can use actual local institutional curricula without free proof or resource',ctx=>{
+ let base=make('arcane','elaris');
+ const location='elaris-academy',org=base.organisations[location],fact=org.entryFact??'fact-'+location;
+ const peer='root-echo',peerFact=base.spirits[peer].fact,site='academy-study-shrine',original=base.mysticismSites['sacred-site-hearth'];
+ const shrineFact='fact-'+site;
+ base.world.entities[site]={...structuredClone(base.world.entities['sacred-site-hearth']),name:'Academy study shrine'};
+ base.world.facts[shrineFact]={...structuredClone(base.world.facts[original.fact]),entityId:site};
+ base.actors[original.patron].knowledge.push(shrineFact);
+ base.mysticismSites[site]={...original,location,fact:shrineFact};
+ const fields=[
+ ['martial','martial',prepareMartial,{kind:'condition',subject:'flesh',effort:12,cost:0,vitalCost:0},'gain','training','flesh'],
+ ['soul','souls',prepareSoul,{kind:'study-perception',effort:4,su:1,cost:0},'gain',null,'perception'],
+ ['dimensional','dimensional',prepareDimensional,{kind:'study',subject:'orientation',effort:4},'gain','study','orientation'],
+ ['transmutation','transmutation',prepareTransmutation,{kind:'study',subject:'vital',effort:4},'studyGain','study','vital'],
+ ['covenant','covenant',prepareCovenant,{kind:'study',subject:'communication',effort:4},'studyGain','study','communication'],
+ ['mysticism','mysticism',prepareMysticism,{kind:'study-liturgy',site,amount:4},'gain','liturgy',1]
+ ];
+ const inputs={actors:{}};
+ for(const [key] of fields){
+  const id='tuition-'+key;
+  inputs.actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[fact,peerFact,shrineFact],living:ordinaryHuman(id),agency:{personality:{ambition:80,diligence:80,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  inputs[key+'Enroll']={[id]:{law:'foundation-'+key,talent:{group:key,disciplines:[key],profile:'B'}}};
+ }
+ const registered=resolve(base,{requestId:'register-horizontal-tuition',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));base=registered.state;
+ const h=base.organisations[location];
+ for(const [key,owner] of fields){
+  const id='tuition-'+key,actor=base.actors[id];
+  h.members[id]={role:h.entryRole,joinedAt:base.revision,standing:5};
+  actor.controller=id;delete actor.agency;
+  const m=base[owner][id];
+  if(key==='soul')Object.assign(m,historicalSoul(base,id,{stage:1,su:2}));
+  if(key==='dimensional')Object.assign(m,historicalDimensional(base,id,{attainment:1,sru:4}));
+  if(key==='transmutation')Object.assign(m,historicalGenesis(base,id,{stage:1,gcu:4,metabolic:8}));
+  if(key==='covenant')Object.assign(m,historicalCovenant(base,id,{grade:1,spirit:peer,cru:4,strain:0}));
+  if(key==='mysticism')Object.assign(m,historicalMysticism(base,id,{consecration:1,site,charge:0}));
+ }
+ validate(base);
+ const rows=[];
+ for(const [key,owner,prepare,practice,gainField,container,subject] of fields){
+  const s=structuredClone(base),id='tuition-'+key,m=s[owner][id],q={actorId:id};
+  const plain={location,progress:0,[key]:{law:m.law,seconds:120,dc:1,...practice}};
+  const taught={...plain,affiliation:{id:location,roles:[h.entryRole],minimumStanding:5,standing:1}};
+  const targetId='test-tuition-'+key;s.targets[targetId]=taught;
+  const ordinary=prepare(s,q,plain),lesson=prepare(s,q,taught);
+  assert.equal(ordinary.reason,undefined,JSON.stringify({key,ordinary}));assert.equal(lesson.reason,undefined,JSON.stringify({key,lesson}));
+  assert.deepEqual(lesson.trainingEnvironment,{kind:'honours-instruction',factor:3},key);
+  assert.ok(lesson[gainField]>=ordinary[gainField]*2,key);assert.deepEqual(lesson.action,ordinary.action,key);
+  const poor=structuredClone(s);poor.organisations[location].members[id].standing=4;
+  assert.equal(prepare(poor,q,taught).trainingEnvironment,undefined,key);
+  const read=x=>(container?x[container]?.[subject]:x[subject])??0,prior=read(m);
+  const request={...q,requestId:targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'cultivate-'+key,targetId};
+  validate(s);const out=resolve(s,request,id);
+  assert.equal(out.result.status,'committed',JSON.stringify({key,result:out.result}));assert.equal(out.result.success,true,key);
+  assert.equal(out.state.time-s.time,lesson.action.seconds,key);
+  assert.equal(read(out.state[owner][id])-prior,lesson[gainField],key);
+  assert.deepEqual(out.state[owner][id].proofs,m.proofs,key);
+  assert.equal(out.state.actors[id].mana,s.actors[id].mana-lesson.action.cost,key);
+  assert.deepEqual(out.result.trainingEnvironment,lesson.trainingEnvironment,key);
+  assert.deepEqual(resolve(out.state,request,id).result,out.result,key);
+  validate(out.state);
+  assert.equal(nativeStudyEnvironment(s,id,taught,s[key+'Laws'][m.law],120,{kind:'native',factor:4}).factor,4);
+  assert.equal(nativeStudyEnvironment(s,id,taught,s[key+'Laws'][m.law],120,{kind:'silent',factor:0.25}).factor,0.25);
+  rows.push({discipline:key,ordinary:ordinary[gainField],instruction:lesson[gainField],seconds:lesson.action.seconds});
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});

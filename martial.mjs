@@ -1,4 +1,5 @@
 import {nativePreparationSeconds} from './native-development.mjs';
+import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
@@ -147,8 +148,9 @@ export function prepareMartial(s,q,t){
  // Keep the gain curve much shallower than the marginal depth workload,
  // and retain the exact learning law in earlier saved snapshots.
  const aptitudePractice=martialPreparationLearning(l,learning,b.learning),inheritedFactor=martialInheritedPractice(s,a,l,m,p);
- const practice=aptitudePractice*inheritedFactor;
- const advancedPractice=Math.max(1,internal&&m.awake?martialInternalPractice(l,aptitudePractice,mcRealm(m),inheritedFactor):Math.floor(practice));
+ const instruction=['condition','refine-pathway','study-technique'].includes(p.kind)?academyCultivationEnvironment(s,a,t,l,p.seconds):null,quality=instruction?.factor??1;
+ const practice=aptitudePractice*inheritedFactor*quality;
+ const advancedPractice=Math.max(1,internal&&m.awake?martialInternalPractice(l,aptitudePractice,mcRealm(m),inheritedFactor)*quality:Math.floor(practice));
  if(p.kind==='transfer-weapon-memory'){const memory=prepareMemoryTransfer(s,a,m,p);if(memory.reason)return memory;if(m.vital<p.vitalCost)return {reason:'vital-force'};return {p,gain,transfer,memory,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(p.kind==='open-linked-pathways'){const linked=prepareLinkedOpening(l,m,p,aptitudeGrade(s,a,{kind:'open-pathway'})??grade(s,a),supremeMartialFlow(s,a,l,m).batch);if(linked.reason)return linked;return {p:{...p,vitalCost:linked.vitalCost},gain,transfer,opened:linked.opened,modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:p.dc}};}
  if(architectureKinds.includes(p.kind)){const r=prepareArchitecture(s,a,l,m,p,mcRealm(m));if(r?.reason)return r;}
@@ -189,7 +191,7 @@ export function prepareMartial(s,q,t){
  }
  const actual=p.kind==='raise-personal-blades'?{...p,vitalCost:bladeProfile(m.depth.techniques[p.subject],s.martialTechniques[p.subject]).cost}:p.kind==='restore-meridian'?{...p,vitalCost:martialReconstructionCost(s,a,l,m,s.actors[a].living.health.injuries.find(i=>i.id===p.subject)?.site,p.vitalCost)}:p;
  if(m.vital<actual.vitalCost)return {reason:'vital-force'};
- return {p:actual,gain,transfer,...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:martialBreakthroughDifficulty(l,m,p)}};
+ return {p:actual,gain,transfer,...(instruction?{trainingEnvironment:instruction}:{}),...(p.kind==='condition'?{sustainedRemaining:l.benchmarks[p.subject]-m.training[p.subject]}:sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:martialBreakthroughDifficulty(l,m,p)}};
 }
 export function applyMartial(s,q,{p,gain,transfer,opened,memory,intensiveCultivation,cultivationProtection},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;
