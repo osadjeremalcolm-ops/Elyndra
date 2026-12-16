@@ -402,14 +402,15 @@ export function portableChargeCandidates(s,a){
   const amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);
   if(amount<1)return [];
   const target=(amount,seconds)=>({location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds,dc:8}});
-  const full=target(amount,10);
+  const rate=Math.min(10000,l.cores[p.core].throughput);
+  const full=target(amount,l.masteryGrowth?Math.max(1,Math.ceil(10*amount/rate)):10);
   // A shorter local operation can choose a proportionally smaller
   // transfer instead of exposing the operator for the whole interval.
   // The ten-second contextual transfer sets the ordinary work rate;
   // native throughput, gifts and actual mana debit still own settlement.
   // Keep standard law and restricted authored actions unchanged.
   if(!l.masteryGrowth)return [full];
-  const partial=Math.min(amount,Math.floor(Math.min(10000,l.cores[p.core].throughput)*4/10));
+  const partial=Math.min(amount,Math.floor(rate*4/10));
   return partial>0&&partial<amount?[full,target(partial,4)]:[full];
  });
 }

@@ -66,6 +66,20 @@ function embodiedWardCapacity(s,a,t,plans,system,capacity){
  }
  return Math.floor(extra*architectureCondition(s,a,system)/100);
 }
+// A dedicated Runic interception channels a proven inscription's actual
+// defensive modifiers. Unlike passive durability or an operator rank bonus,
+// this is available only on a funded direct core discharge, and weakens with
+// wear. Roots compete for the same structure; reinforcement and stability
+// contribute their authored guard values without changing offensive output.
+function runicGuardCapacity(s,a,t,plans,capacity){
+ const u=t.runicUse,p=plans.runicUse,site=s.runicSites?.[u?.site],v=s.runicArtifacts?.[u?.site],pattern=s.runicPatterns?.[site?.pattern],law=s.runicLaws?.[pattern?.law];
+ if(s.embodiedAscension!==true||!law?.masteryGrowth||!pattern?.core||!v?.proven||v.owner!==a||!positive(p?.charge)||p.apex||u.network||u.array||u.construct||u.authority)return capacity;
+ const glyphs=pattern.glyphs.map(k=>law.glyphs[k]),roots=glyphs.filter(g=>g.kind==='root').length,guard=glyphs.reduce((n,g)=>n+(g.guard??0),0);
+ if(!guard||!roots)return capacity;
+ const extra=BigInt(capacity)*BigInt(guard)*BigInt(v.integrity)/(BigInt(roots)*BigInt(law.materials[pattern.material].durability));
+ const total=BigInt(capacity)+extra;
+ return Number(total>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):total);
+}
 export function prepareCounter(s,a,t,plans){
  const d=counterDefinition(t),bad={reason:'combat-counter-capability'};
  if(!d)return bad;
@@ -81,6 +95,7 @@ export function prepareCounter(s,a,t,plans){
   if(power.reason)return power;
   capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,power.bonus);
   reinforced=!!refinedNative(s,a,asApplication(t,d.channel),d.system,plans);
+  if(d.system==='runic'&&reinforced)capacity=runicGuardCapacity(s,a,t,plans,capacity);
  }
  if(t.combat.embodiedWard){
   const extra=embodiedWardCapacity(s,a,t,plans,d.system,capacity);
