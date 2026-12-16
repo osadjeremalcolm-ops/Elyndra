@@ -413,9 +413,11 @@ test('attained projected and embodied workshop applications use the exact separa
  }
 });
 
- test('sustained embodiment spends the exact grant once and can be revoked by its spirit',()=>{
+ test('sustained embodiment spends the exact grant once and can be revoked by its spirit',async()=>{
  const s=readyIX(ext());act(s,embody,b);refill(s,b);act(s,auth('embodiment'),b);act(s,embodiment);refill(s);refill(s,b);
- s.embodiedAscension=true;s.revision=1;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=80;
+ const {withAdvancedCovenant}=await import('./covenant-advanced.mjs'),{withApexCovenant}=await import('./covenant-apex.mjs'),{withCovenantIdentity,enrollCovenantIdentity}=await import('./covenant-identity.mjs'),{withCovenantRefinement}=await import('./covenant-refinement.mjs');
+ s.embodiedAscension=true;s.covenantLaws.cv=withCovenantRefinement(withCovenantIdentity(withApexCovenant(withAdvancedCovenant(s.covenantLaws.cv))));for(const who of [a,b]){enrollCovenantIdentity(s,who,s.covenantLaws.cv,{});m(s,who).cru=v(s,who).resonance.capacity;}
+ s.revision=1;Object.assign(s.actors.a.living.health,{stamina:100,maxStamina:100});s.actors.a.attribute=80;
  const target={...structuredClone(embodiment),combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,allocation:{focus:'balanced',output:1,seconds:12}}};s.targets.sustain=target;
  const req={actorId:a,targetId:'sustain',intent:'attempt',requestId:'sustained-union'};
  validateCombat(s);assert.equal(getPlan(s,target,a,'sustain').reason,'covenant-capability');act(s,auth('sustain'),b);

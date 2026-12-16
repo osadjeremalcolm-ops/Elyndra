@@ -254,7 +254,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  }else if(system==='covenant'){
   const p=plans.covenant,m=s.covenant[a],l=s.covenantLaws[m.law],cru=p.cru*factor,strain=p.strain*factor;
   if(!int(cru,1)||!int(strain))return {reason:'overflow'};
-  if(m.cru<cru)return {reason:'covenant-reserve'};if(strain>l.maxStrain-m.strain)return {reason:'covenant-strain'};
+  if(m.cru<cru)return {reason:'covenant-resonance',fundingNeed:{resource:'CRU',amount:cru-m.cru}};if(strain>l.maxStrain-m.strain)return {reason:'covenant-strain'};
   Object.assign(p,{cru,strain,reinforcementGrant:{pact:p.pactId,until:source.until,strain}});Object.assign(effect,{pact:p.pactId,cruCost:cru,strainCost:strain});
  }else if(system==='mysticism'){
   const p=plans.mysticism,m=s.mysticism[a],charge=p.charge*factor;

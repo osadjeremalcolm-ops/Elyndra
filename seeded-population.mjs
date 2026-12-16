@@ -90,7 +90,7 @@ export function seededPopulationBatches(s,seed,h,era){
    // Livelihood and individual diligence limit available ordinary practice.
    // This is a biography budget, not a requirement on live advancement.
    const commitment=(50+actor.agency.personality.diligence/2)/100,hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*commitment;
-   const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,Infinity,focus):0;
+   const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
    const native=system==='martial'?(realm?{realm,vital:0}:null):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
    const attainment=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
    b.facts[key]=fact('person-'+id,name+(attainment?' attained '+attainment+' through independent practice during their earlier working life.':' began foundational '+system+' study during their earlier working life.')+' They continue to pursue their own development alongside their livelihood.');

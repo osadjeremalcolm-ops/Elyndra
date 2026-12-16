@@ -4,6 +4,8 @@ import {drawPopulation,drawPopulationPotential,populationName} from './populatio
 import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
 import {meridians,gates,meridianRefinementBenchmark,realms} from './martial-mc01.mjs';
+import {anatomyBands,embodimentStages} from './martial-embodiment.mjs';
+import {apexAnatomyMinima,apexStages} from './martial-apex.mjs';
 import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
 import {soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
@@ -374,7 +376,7 @@ export function historicalPracticeHours(years,conditions){
  const access=(conditions?.education==='scarce'?0.75:1)*(conditions?.provisions==='scarce'?0.75:1)*(conditions?.conflict==='abundant'?0.75:1);
  return Math.max(0,years)*annual*access;
 }
-export function conventionalMartialPreparationHours(l,profile,focus){
+export function conventionalMartialPreparationHours(l,profile,focus,techniques={}){
  const learning=family=>martialPreparationLearning(l,(martialRefinementProfiles[historicalAptitude(l,profile,focus,martialAptitudes,family)]??martialRefinementProfiles.F)[3]);
  const conditioning=learning('physical-architecture'),internal=learning('vital-regulation');
  const result=[0],formed=new Set(),depth=new Map();let hours=0;
@@ -384,23 +386,33 @@ export function conventionalMartialPreparationHours(l,profile,focus){
   result.push(hours);
  }
  hours+=30/3600;result.push(hours);
- // Price the actual conventional historicalMC01 anatomy, not a different
- // cheapest hypothetical network. Personal arts beyond the core need
- // their own exceptional proof history, outside this ordinary curriculum.
- for(let rank=7;rank<=13;rank++){
-  const net=l.mc01.network[Math.min(3,rank-6)-1],minimum=rank<=9?net.refined:Math.max(net.refined,rank<=11?l.mc01.foundationRefinementMinima?.[rank-10]??0:l.mc01.refinementMinima?.[rank-12]??0);
-  for(const k of meridians.slice(0,net.meridians))open(k);
-  for(const k of gates.slice(0,net.gates))open(k);
+ // Successful preparation through the actual native anatomy, including every
+ // higher refinement threshold and required chamber. An estimate cannot
+ // grant a personal technique proof or adaptation to an unvisited world.
+ const max=l.mc01.apex?24:l.mc01.embodiment?18:13,proven=new Set();
+ for(let rank=7;rank<=max;rank++){
+  const net=l.mc01.network[Math.min(3,rank-6)-1],emb=Math.max(0,Math.min(5,rank-13)),apex=Math.max(0,rank-18);
+  const band=emb?anatomyBands[emb-1]:[0,0,0],upper=apex?apexAnatomyMinima[apex-1]:[0,0];
+  const minimum=Math.max(rank===24?216:net.refined,rank<=9?net.refined:rank<=11?l.mc01.foundationRefinementMinima?.[rank-10]??0:l.mc01.refinementMinima?.[rank-12]??0);
+  for(const k of meridians.slice(0,Math.max(net.meridians,band[0],upper[0])))open(k);
+  for(const k of gates.slice(0,Math.max(net.gates,band[2],upper[1])))open(k);
   const required=new Map(meridians.slice(0,minimum).map(k=>[k,meridianRefinementBenchmark(l,k,rank)]));
-  for(const k of [...(rank>=10?l.mc01.chambers.lower.requires:[]),...(rank>=11?l.depth.dantian.requires:[])])required.set(k,Math.max(required.get(k)??0,meridianRefinementBenchmark(l,k,7)));
+  const chambers=['lower','middle','upper'].filter((_,i)=>rank>=[10,14,17][i]);
+  for(const k of [...chambers.flatMap(k=>l.mc01.chambers[k].requires),...(rank>=11?l.depth.dantian.requires:[])])required.set(k,Math.max(required.get(k)??0,meridianRefinementBenchmark(l,k,7)));
   const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,internal,rank-1)));
   for(const [k,need] of required){open(k);const old=depth.get(k)??0;if(need>old){hours+=Math.ceil((need-old)/gain)/30;depth.set(k,need);}}
+  const stage=apex?l.mc01.apex[apexStages[apex-1]]:emb?l.mc01.embodiment[embodimentStages[emb-1]]:null,id=stage?.technique,technique=techniques[id];
+  if(technique&&!proven.has(id)){
+   for(const k of technique.pathways)open(k);
+   const practice=Math.max(1,Math.floor(12*martialInternalPractice(l,learning('motor-coordination'),rank-1)));
+   hours+=Math.ceil(technique.benchmark/practice)/30+30/3600;proven.add(id);
+  }
   hours+=30/3600;result.push(hours);
  }
  return result;
 }
-export function historicalGuildMartialRealm(l,profile,practiceHours,requested=Infinity,focus){
- const workloads=conventionalMartialPreparationHours(l,profile,focus);
+export function historicalGuildMartialRealm(l,profile,practiceHours,requested=Infinity,focus,techniques){
+ const workloads=conventionalMartialPreparationHours(l,profile,focus,techniques);
  let attained=0;
  for(let rank=1;rank<=Math.min(requested,workloads.length-1);rank++){
   if(workloads[rank]>practiceHours)break;
@@ -627,7 +639,7 @@ export function eraMasterBatches(s,seed,era,h){
   // the actual history of this generated specialist rather than converting
   // their guild title into a free Realm XVIII–XX. No live time gate.
   const studyHours=historicalPracticeHours(age-racialProfile(race,s).adultYears,conditions);
-  const realm=system==='martial'?(steepMartial?historicalGuildMartialRealm(s.martialLaws[law],profile,studyHours,Infinity,focus):18+d(3)):0;
+  const realm=system==='martial'?(steepMartial?historicalGuildMartialRealm(s.martialLaws[law],profile,studyHours,13,focus,s.martialTechniques):18+d(3)):0;
   const steep=system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:system==='dimensional'||system==='transmutation';
   const native=system==='martial'?{realm,vital:realm>=6?100:0}:steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
   const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':system==='dimensional'?'personal Spatial Attainment '+native.attainment:system==='transmutation'?'personal Genesis Stage '+native.stage:'personal Order '+native.order+' Runic practice';

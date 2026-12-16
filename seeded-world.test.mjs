@@ -38,7 +38,7 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     assert.ok(record.ageSeconds>=apprentice.ageSeconds);assert.ok(actor.knowledge.includes(key));assert.ok(!s.actors.a.knowledge.includes(key));
     const hours=historicalPracticeHours((record.ageSeconds-apprentice.ageSeconds)/YEAR,null)*(50+actor.agency.personality.diligence/2)/100;
     const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
-    if(system==='martial'){assert.equal(mcRealm(m),historicalGuildMartialRealm(s.martialLaws[m.law],profile,hours,Infinity,focus));assert.equal(m.vital,0);}
+    if(system==='martial'){assert.equal(mcRealm(m),historicalGuildMartialRealm(s.martialLaws[m.law],profile,hours,13,focus,s.martialTechniques));assert.equal(m.vital,0);}
     else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);assert.equal(system==='arcane'?m.circle:system==='soul'?m.proofs.length:m.order,choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0));}
    }
    if(['dimensional','transmutation'].includes(system)){
@@ -94,7 +94,7 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     if(steep){
      const teacher=s.actors[mentor],record=s.backgrounds[mentor].events.find(x=>x.fact===bio),hours=historicalPracticeHours(Math.max(0,record.ageSeconds/YEAR-racialAdultYears(teacher.living,s)),null)*(50+teacher.agency.personality.diligence/2)/100;
      const profile=teacher.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
-     if(system==='martial'){assert.equal(mcRealm(attained),historicalGuildMartialRealm(law,profile,hours,Infinity,focus));assert.equal(attained.vital,0);}
+     if(system==='martial'){assert.equal(mcRealm(attained),historicalGuildMartialRealm(law,profile,hours,13,focus,s.martialTechniques));assert.equal(attained.vital,0);}
      else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus),rank=system==='arcane'?attained.circle:system==='soul'?attained.proofs.length:attained.order;assert.ok(rank<=(choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0)));}
     }else{
      if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);}
