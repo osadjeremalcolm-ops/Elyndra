@@ -144,7 +144,7 @@ export function nativeStudyEnvironment(s,a,t,l,seconds,native){
  // Sacred tuition belongs to the existing patron's actual local religious
  // institution, not an invented academy, blessing or current assent.
  const p=t.mysticism,f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a],member=o?.members[a],site=s.mysticismSites?.[p?.site],patronage=s.patronages?.[site?.patron];
- if(!tuition&&l.liturgyRequirements?.[0]>=3600&&p?.kind==='study-liturgy'&&site?.law===p.law&&site.location===t.location&&actor?.location===t.location&&patronage?.organisation===f?.id&&patronage.location===t.location&&alive(s,site.patron)&&member&&f.roles.includes(member.role)&&member.standing>=(f.minimumStanding??-100)&&!f.objective&&!t.sponsorshipAccess&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&actor.knowledge.includes(site.fact))tuition={kind:'sacred-instruction',factor:2};
+ if(!tuition&&l.liturgyRequirements?.[0]>=3600&&p?.kind==='study-liturgy'&&site?.law===p.law&&site.location===t.location&&actor?.location===t.location&&!!f&&!!o&&patronage?.organisation===f.id&&patronage.location===t.location&&alive(s,site.patron)&&member&&f.roles.includes(member.role)&&member.standing>=(f.minimumStanding??-100)&&!f.objective&&!t.sponsorshipAccess&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&actor.knowledge.includes(site.fact))tuition={kind:'sacred-instruction',factor:2};
  if(native?.factor<1)return native;
  return tuition&&tuition.factor>(native?.factor??1)?tuition:native??null;
 }
