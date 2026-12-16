@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
 import {validate,resolve,resolveWithinTime,view,currentFixture} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView} from './dimensional.mjs';
-import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput,transmutationView} from './transmutation.mjs';
+import {historicalDimensional,dimensionalBreakthroughDifficulty,prepareDimensional,dimensionalStudyThroughput,dimensionalView,dimensionalFoundationStructures} from './dimensional.mjs';
+import {historicalGenesis,genesisBreakthroughDifficulty,prepareTransmutation,genesisStudyThroughput,transmutationView,genesisFoundationStructures} from './transmutation.mjs';
 import {historicalCovenant,covenantBreakthroughDifficulty,prepareCovenant,covenantView,covenantPreparationLearning,covenantStudyThroughput} from './covenant.mjs';
 import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood,godhoodView,godhoodPreparationLearning,godhoodStudyThroughput} from './godhood.mjs';
 import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mysticismView,mysticismPreparationLearning,mysticismStudyThroughput} from './mysticism.mjs';
@@ -530,6 +530,38 @@ test('independent spatial, Genesis and Covenant students recover and study remot
   assert.deepEqual(x[key][id].proofs,initial[key][id].proofs);assert.deepEqual(x[key][id].open,initial[key][id].open);
   assert.deepEqual(x.covenantPacts,initial.covenantPacts);assert.deepEqual(x.divinities,initial.divinities);validate(x);
   ctx.diagnostic(JSON.stringify({discipline:key,completeComprehension:subject,required,elapsed:x.time-initial.time,...counts}));
+  if(key!=='covenant'){
+   const at=x.time,priorProofs=[...x[key][id].proofs],next=key==='dimensional'?dimensionalFoundationStructures(l,2):genesisFoundationStructures(l,2);
+   let formations=0,spent=0;
+   const settle=(targetId,intent='cultivate-'+key)=>{
+    const q={requestId:prefix+'-advance-'+x.revision,campaignId:x.campaignId,expectedRevision:x.revision,rulesVersion:x.rulesVersion,actorId:id,intent,targetId};
+    const out=resolve(x,q,principal);assert.equal(out.result.status,'committed',JSON.stringify({key,targetId,result:out.result}));assert.equal(out.result.success,true,JSON.stringify(out.result));
+    assert.deepEqual(resolve(out.state,q,principal).result,out.result);x=out.state;validate(x);
+   };
+   const fund=targetId=>{
+    for(let i=0;i<100;i++){
+     const plan=prepare(x,{actorId:id,targetId},x.targets[targetId]);if(!plan.reason)return plan;
+     assert.ok(['spatial-resonance','genesis-charge','dimensional-strain','regulatory-strain','metabolic-reserve'].includes(plan.reason),JSON.stringify({key,targetId,plan}));
+     let route=plan.reason==='metabolic-reserve'?ids.nourish:['dimensional-strain','regulatory-strain'].includes(plan.reason)?ids.relieve:ids.recover;
+     const r=prepare(x,{actorId:id,targetId:route},x.targets[route]);
+     if(['dimensional-strain','regulatory-strain'].includes(r.reason))route=ids.relieve;
+     if(r.reason==='metabolic-reserve')route=ids.nourish;
+     settle(route);
+    }
+    throw Error('unable to fund '+targetId);
+   };
+   for(const subject of next){
+    if(x[key][id].open.includes(subject))continue;
+    const targetId=prefix+'-open-'+subject;x.targets[targetId]=target('open-position',{subject},30);
+    const plan=fund(targetId);settle(targetId);formations++;spent+=plan[reserve];
+   }
+   const proof=prefix+'-proof';
+   x.targets[proof]=key==='dimensional'?{location,progress:0,context:{actorId:id,description:'Demonstrate independent spatial orientation.',seconds:30,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},dimensionalUse:{law,application:'orient'}}:target('attune',{},30);
+   const plan=fund(proof);assert.ok(plan.proof);settle(proof,key==='dimensional'?'attempt':'cultivate-'+key);
+   assert.deepEqual(x[key][id].proofs,[...priorProofs,plan.proof]);assert.equal(x[key][id].study[subject],required);
+   assert.deepEqual(x.covenantPacts,initial.covenantPacts);assert.deepEqual(x.divinities,initial.divinities);assert.deepEqual(x.divineFirmaments,initial.divineFirmaments);
+   ctx.diagnostic(JSON.stringify({discipline:key,attained:2,proof:plan.proof,formations,formationSeconds:x.time-at,nativeSpent:spent+plan[reserve],totalElapsed:x.time-initial.time}));
+  }
  }
 });
 

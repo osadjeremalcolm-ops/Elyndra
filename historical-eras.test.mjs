@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,conventionalMartialPreparationHours} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
@@ -14,18 +14,19 @@ import {mcRealm} from './martial-mc01.mjs';
 function checkGuildAttainment(s,id,annualHours){
  const actor=s.actors[id],age=s.lifecycles[id].ageSeconds/YEAR;
  const budget=Math.max(0,age-racialProfile(actor.living.race??'human',s).adultYears)*annualHours;
- const system=['martial','arcane','soul','runic'].find(k=>s[k==='soul'?'souls':k]?.[id]);
+ const system=['martial','arcane','soul','runic','dimensional','transmutation'].find(k=>s[k==='soul'?'souls':k]?.[id]);
  assert.ok(system,id);
  const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system))?.profile;
  assert.ok(profile,id);
  if(system==='martial'){
   const m=s.martial[id],rank=m.mc01?mcRealm(m):m.proofs.length+(m.awake?1:0);
-  const hours=conventionalMartialPreparationHours(s.martialLaws[m.law],profile);
+  const hours=conventionalMartialPreparationHours(s.martialLaws[m.law],profile,'physical-architecture');
   assert.ok(rank<=13&&hours[rank]<=budget,JSON.stringify({id,system,rank,profile,budget}));
  }else{
-  const m=s[system==='soul'?'souls':system][id],rank=system==='soul'?m.proofs.length:system==='arcane'?m.circle:m.order,key=system==='soul'?'stage':system==='arcane'?'circle':'order';
-  if(rank<1&&system==='soul'||rank<0&&system==='arcane')return;
-  const entry=conventionalGuildCurriculum(s,system,profile).find(x=>x.native[key]===rank);
+  const m=s[system==='soul'?'souls':system][id],rank=['soul','dimensional','transmutation'].includes(system)?m.proofs.length:system==='arcane'?m.circle:m.order,key=system==='soul'||system==='transmutation'?'stage':system==='arcane'?'circle':system==='dimensional'?'attainment':'order';
+  if(rank<1&&['soul','dimensional','transmutation'].includes(system)||rank<0&&system==='arcane')return;
+  const focus={arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension',dimensional:'perception',transmutation:'regulation'}[system];
+  const entry=conventionalGuildCurriculum(s,system,profile,focus).find(x=>x.native[key]===rank);
   assert.ok(entry&&entry.hours<=budget,JSON.stringify({id,system,rank,profile,budget,entry}));
   for(const name of system==='arcane'?Object.keys(m.spells):system==='runic'?Object.keys(m.patterns):[]){
    const manual=(system==='arcane'?s.arcaneSpells[name]:s.runicPatterns[name]).manual;
@@ -60,6 +61,17 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  const masters=Object.keys(d.state.actors).filter(k=>k.startsWith('era-master-'));assert.ok(masters.length>=12);
  assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=1));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.length>=1));
  for(const id of masters)checkGuildAttainment(d.state,id,480);
+ assert.ok(masters.some(id=>d.state.dimensional[id]));assert.ok(masters.some(id=>d.state.transmutation[id]));
+ assert.ok(historicalPracticeHours(20,{masters:'abundant',education:'abundant'})>historicalPracticeHours(20,{masters:'scarce',education:'scarce',conflict:'abundant'}));
+ for(const [system,focus,key] of [['arcane','comprehension','circle'],['soul','spiritual-perception','stage'],['runic','glyph-comprehension','order'],['dimensional','perception','attainment'],['transmutation','regulation','stage']]){
+  const entries=conventionalGuildCurriculum(d.state,system,'B',focus);
+  for(const entry of entries){
+   const chosen=historicalGuildCurriculum(d.state,system,'B',entry.hours,Infinity,focus);
+   assert.ok(chosen[key]>=entry.native[key]);assert.ok(entries.find(x=>x.native[key]===chosen[key]).hours<=entry.hours);
+  }
+ }
+ const workloads=conventionalMartialPreparationHours(d.state.martialLaws['foundation-martial'],'B','physical-architecture');
+ assert.equal(historicalGuildMartialRealm(d.state.martialLaws['foundation-martial'],'B',workloads.at(-1),Infinity,'physical-architecture'),workloads.length-1);
  assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));
  assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,60);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
