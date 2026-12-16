@@ -482,7 +482,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s=register(s,continentalBirthRegions(regions),'continental-birth-regions');
  // Trial realm links require the registered Dravaryn capital; train only after regional entities exist.
  for(const [i,b] of martialTrainingBatches(martial.martialLaws['foundation-martial'],martial.martialTechniques,{entity,link,fact,route}).entries())s=register(s,b,'mc01-training-'+i);
- for(const r of regions){s=register(s,nativeAcademyExtension(r),r.id+'-arcane-refinement');s=register(s,soulTraining(r,s.soulLaws['foundation-soul']),r.id+'-soul-training');}
+ for(const r of regions){s=register(s,nativeAcademyExtension(r,progressionDifficulty),r.id+'-arcane-refinement');s=register(s,soulTraining(r,s.soulLaws['foundation-soul']),r.id+'-soul-training');}
  for(const [i,b] of arcaneHigherCurriculum(s).entries())s=register(s,b,'arcane-higher-curriculum-'+i);
  for(const g of guilds)s=register(s,guildBatch(g),'guild-'+g[0]);
  const nobleCharters={};for(const r of regions){const terms=charterTerms[r.id];nobleCharters['charter-'+r.id+'-noble-house']=localCharter(r.id,'noble-house',terms.noble,charterRoles('Head of House','House steward','House member'),{source:'guild-'+terms.source,objective:'public-service-review',minimumStanding:10,legitimacy:['recognised']});}
