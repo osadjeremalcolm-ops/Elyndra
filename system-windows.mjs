@@ -330,6 +330,7 @@ export function actionWindows(r){
  }
  if(r.cultivation?.domain)out.push(panel('martial-domain','Martial Domain established',[row('Until',r.cultivation.domain.until),row('Vital Force spent',-r.cultivation.vitalDelta)]));
  if(r.combat?.domainContest){const x=r.combat.domainContest;out.push(panel('domain-contest','Domain clash',[row('Attacking field',label(x.attacking)),row('Defending field',label(x.defending)),row('Outcome',label(x.outcome))]));}
+ if(r.combat?.controlledOutput){const x=r.combat.controlledOutput;out.push(panel('controlled-native-output','Controlled native release',[row('Prepared output',x.prepared),row('Selected limit',x.cap),row('Released output',x.output),row('Preparation','Full native expenditure retained')]));}
  if(r.combat?.manifestationClash){const x=r.combat.manifestationClash;out.push(panel('manifestation-clash','Manifestation clash',[row('Attacking expression',x.attacking.name),row('Defending expression',x.defending.name),row('Intercepted force',x.intercepted)]));}
  if(r.combat?.kind==='area'){
   const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Reflected damage received',v.reflection?.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
