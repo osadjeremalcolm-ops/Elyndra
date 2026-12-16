@@ -3293,7 +3293,7 @@ function npcPortablePreparation(s,q){
 export function inspectNpcCombatPreparation(s,actorId,principal){
  validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
  const actor=s.actors[actorId],options=[],candidates=new Map();
- const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-)/.test(t[key]?.kind??'');
+ const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-|attune-field)/.test(t[key]?.kind??'');
  for(const [targetId,t] of Object.entries(s.targets)){
   if(t.location!==actor.location||t.secret||t.opportunity)continue;
   for(const key of Object.keys(trainingOwners))if(t[key]&&relevant(key,t)&&registeredNpcNativeAction(s,actorId,'cultivate-'+key,t))candidates.set(targetId,{target:t,key});

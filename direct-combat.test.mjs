@@ -248,9 +248,9 @@ test('personal method preference yields to witnessed failure without adding capa
 // prove and deploy a named expression, then spend it in a real contact.
 test('GM-led Martial repertoire includes an original routing and an activated personal manifestation',async ctx=>{
  const {inspectOriginalTechnique,inspectNpcCombatPreparation}=await import('./engine.mjs');
- let s=scene(1,false,10,20),a='warden';s.actors[a].attribute=100;
- const doAction=(intent,targetId,inputs)=>{
-  const q=request(s,a,intent,targetId,inputs),prior=s,o=check(resolve(s,q,'gm'));
+ let s=scene(1,false,13,20),a='warden';s.actors[a].attribute=100;s.actors.smith.attribute=100;
+ const doAction=(intent,targetId,inputs,who=a)=>{
+  const q=request(s,who,intent,targetId,inputs),prior=s,o=check(resolve(s,q,'gm'));
   s=o.state;assert.deepEqual(resolve(s,q,'gm').result,o.result);
   assert.ok(s.time>prior.time);return o.result;
  };
@@ -277,13 +277,27 @@ test('GM-led Martial repertoire includes an original routing and an activated pe
  const strike={martialStrike:{technique:blade,application:'strike',opponent:'smith',tempo:'quick',investment:1}};
  assert.equal(inspectCombatComposition(s,a,'gm',strike).ready,false);
  const raised=doAction('cultivate-martial',activate);
- assert.equal(raised.success,true);assert.equal(raised.martialCultivation.personalManifestation.name,'Ninefold River Blade');
+ assert.equal(raised.success,true);assert.equal(raised.cultivation.personalManifestation.name,'Ninefold River Blade');
+ // A different native discipline raises its actual attained Release.
+ // Both presences must remain active during the subsequent contacts.
+ const release=inspectNpcCombatPreparation(s,'smith','gm').options.find(x=>x.kind==='raise-release'&&x.subject==='forge-13');
+ assert.ok(release,JSON.stringify(inspectNpcCombatPreparation(s,'smith','gm')));
+ const mana=s.actors.smith.mana,opened=doAction(release.intent,release.targetId,undefined,'smith');
+ assert.equal(opened.success,true);assert.ok(s.actors.smith.mana<mana);
+ assert.ok(s.arcane.smith.advanced.release.until>s.time);
+ assert.ok(s.martial[a].personalBlades.until>s.time);
  const reinforcement=inspectCombatComposition(s,a,'gm',{reinforce:{technique:mantle,focus:'offense',output:1,seconds:12}});
  assert.ok(reinforcement.ready,JSON.stringify(reinforcement));const reinforced=doAction(reinforcement.intent,reinforcement.targetId,reinforcement.inputs);
  assert.ok(reinforced.combat.reinforcement);
+ const cast=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'forge-13',application:'heat',manifestation:'release',opponent:a,tempo:'quick',investment:1}});
+ assert.ok(cast.ready,JSON.stringify(cast));
+ const spell=doAction(cast.intent,cast.targetId,cast.inputs,'smith');
+ assert.equal(spell.spellUse.spell,'forge-13');assert.equal(spell.spellUse.manifestation,'release');assert.ok(spell.spellUse.manaDelta<0);
+ assert.ok(s.arcane.smith.advanced.release.until>s.time);
+ assert.ok(s.martial[a].personalBlades.until>s.time);
  const p=inspectCombatComposition(s,a,'gm',strike);assert.ok(p.ready,JSON.stringify(p));
  const before=s.martial[a].personalBlades.remaining,hit=doAction(p.intent,p.targetId,p.inputs);
  assert.equal(hit.techniqueUse.personalManifestation.name,'Ninefold River Blade');assert.equal(hit.techniqueUse.personalManifestation.remaining,before-1);
  assert.equal(hit.techniqueUse.technique,blade);assert.ok(hit.techniqueUse.vitalDelta<0);
- ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.martialCultivation,reinforcement:reinforced.combat,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
+ ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.cultivation,release:opened.arcaneCultivation,reinforcement:reinforced.combat,arcaneContact:spell.combat,spell:spell.spellUse,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
 });

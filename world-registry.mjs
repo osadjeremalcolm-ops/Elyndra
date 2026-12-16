@@ -197,7 +197,14 @@ function gmNativeAttainments(s,a,combat=false){
  ]){
   const state=s[registry]?.[a];if(!state)continue;
   const v=project(s,a)[system],attainment=v?.[field];
-  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{}),...(combat?{details:v}: {})};
+  const repertoire=[];
+  if(combat){
+   const source=system==='martial'?state.depth?.techniques:system==='arcane'?state.spells:system==='runic'?state.patterns:null,registry=system==='martial'?s.martialTechniques:system==='arcane'?s.arcaneSpells:s.runicPatterns;
+   for(const [id,proof] of Object.entries(source??{}))if(proof?.proven===true&&registry?.[id]&&(!registry[id].knowledge||s.actors[a].knowledge.includes(registry[id].knowledge))&&(!registry[id].manual||s.actors[a].knowledge.includes(registry[id].manual))){
+    const definition=registry[id];repertoire.push({id,name:definition.name,...(definition.applications?{applications:definition.applications}:{}),...(definition.components?{components:definition.components}:{}),...(definition.personalBlade?{personalManifestation:true}:{}),...(definition.bodyForm?{bodyForm:definition.bodyForm}:{}),...(definition.bladeConcept?{concept:definition.bladeConcept}:{}),...(definition.sustained?{sustained:true}:{}),...(proof.bladeDevelopment?{maturity:proof.bladeDevelopment}:{})});
+   }
+  }
+  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{}),...(combat?{details:v,...(repertoire.length?{repertoire}:{})}: {})};
  }
  return result;
 }
