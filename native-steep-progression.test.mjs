@@ -1796,6 +1796,18 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    opening.push(turn(id,'sacred-peer-opening-'+opening.length,{targetId,intent:'cultivate-mysticism'}));
   }
   for(const id of [sacred,peer])assert.ok(state.mysticism[id].manifestation.remaining>0);
+  {
+   const {inspectCombatComposition}=await import('./engine.mjs'),{combatView,manifestationResistance}=await import('./combat.mjs');
+   const branch=structuredClone(state),owner=peer,priorManifest=branch.mysticism[owner].manifestation,composition={reinforce:{sacred:site,focus:'defense',output:1,seconds:12}};
+   const p=inspectCombatComposition(branch,owner,'gm',composition);assert.equal(p.ready,true,JSON.stringify(p));
+   const q={requestId:'gm-sacred-reinforcement',campaignId:branch.campaignId,expectedRevision:branch.revision,rulesVersion:branch.rulesVersion,actorId:owner,intent:p.intent,targetId:p.targetId,inputs:p.inputs};
+   const out=resolve(branch,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);
+   const b=out.result.combat.reinforcement;assert.equal(b.system,'mysticism');assert.equal(b.channel,'spiritual');assert.equal(branch.mysticism[owner].charge-out.state.mysticism[owner].charge,b.chargeCost);
+   assert.equal(priorManifest.remaining-out.state.mysticism[owner].manifestation.remaining,b.manifestationUses);
+   assert.equal(combatView(out.state,owner).combatReinforcement.chargeCost,0);assert.ok(manifestationResistance(out.state,owner,'spiritual')?.reinforcement);
+   assert.deepEqual(out.state.divineFirmaments,branch.divineFirmaments);assert.deepEqual(out.state.mysticismRequests,branch.mysticismRequests);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+   const dismissed=structuredClone(out.state);dismissed.mysticism[owner].manifestation.remaining=0;assert.equal(combatView(dismissed,owner).combatReinforcement,undefined);
+  }
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
   for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
   // The scene patron has an explicit standing preference to consider

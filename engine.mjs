@@ -2163,7 +2163,7 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'reinforce')){
   const v=x.reinforce;
   if(Object.keys(x).length!==1)return false;if(validId(v))return true;if(!record(v))return false;
-  const keys=['technique','spell','nativeApplication','soul','genesis','spatial'],kind=keys.filter(k=>Object.hasOwn(v,k));
+  const keys=['technique','spell','nativeApplication','soul','genesis','spatial','sacred'],kind=keys.filter(k=>Object.hasOwn(v,k));
   if(kind.length!==1||Object.keys(v).some(k=>![...keys,'focus','output','seconds','method'].includes(k)))return false;
   const k=kind[0],native=k==='soul'?v.soul==='incarnation':k==='genesis'?v.genesis===true:k==='spatial'?record(v.spatial)&&Object.keys(v.spatial).length===2&&validId(v.spatial.anchor)&&['weave','fold'].includes(v.spatial.application):validId(v[k]);
   return native&&(!Object.hasOwn(v,'method')||['soul','genesis','spatial'].includes(k)&&validId(v.method))&&['balanced','offense','defense'].includes(v.focus)&&Number.isSafeInteger(v.output)&&v.output>=1&&v.output<=4&&Number.isSafeInteger(v.seconds)&&v.seconds>=12&&v.seconds<=120&&v.seconds%12===0;
@@ -2395,6 +2395,10 @@ function composeCombat(s,a,x,awareness){
    const m=s.transmutation?.[a];if(!m?.proofs.includes('metamorphosis'))return null;
    target.transmutationUse={law:m.law,application:'metamorphic'};
    target.context.description='Sustain metamorphic reinforcement';
+  }else if(v.sacred){
+   const m=s.mysticism?.[a],d=s.mysticismSites?.[v.sacred];
+   if(!m||m.proofs.length<6||m.manifestation?.site!==v.sacred||d?.law!==m.law||d.patron!==m.patron||d.location!==actor.location||!actor.knowledge.includes(d.fact))return null;
+   target.mysticismUse={law:m.law,site:v.sacred,mode:'manifestation',focus:1};target.context.seconds=5;target.context.requiresKnowledge=[d.fact];target.context.description='Concentrate sacred vessel reinforcement';
   }else if(v.spatial){
    const {anchor,application}=v.spatial,m=s.dimensional?.[a],d=s.dimensionalAnchors?.[anchor];
    if(!m?.proofs.includes(application)||!m.anchors.includes(anchor)||d?.law!==m.law||d.location!==actor.location||!actor.knowledge.includes(d.fact))return null;
@@ -2407,7 +2411,7 @@ function composeCombat(s,a,x,awareness){
   }
   if(!combatMethod(s,a,target,v.method))return null;
   const composed=composedTarget(s,a,'personal-sustained-reinforcement',target);
-  if(composed&&!technique)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateArcane(proposal);validateSoul(proposal);validateDimensional(proposal);validateTransmutation(proposal);}catch{return null;}
+  if(composed&&!technique)try{const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};validateCombat(proposal);validateArcane(proposal);validateSoul(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateMysticism(proposal);}catch{return null;}
   return composed;
  }
  if(x.stance){
