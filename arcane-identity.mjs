@@ -89,7 +89,12 @@ export function identityLearning(s,a,l,p,learning){
  if(essence&&innate('myriad-element-origin','elements'))natural=4;
  if(k==='study-principle'&&!essence&&innate('eyes-first-arcana','eyes'))natural=4;
  if(k==='practice-spell'&&innate('heavens-perfect-circuit','circuit'))natural=3;
- return learning+identitySpecialty(s,a,l,p)+Math.max(expressedGain,natural);
+ // A supreme inherited architecture retains its relative advantage even
+ // for a high-aptitude mage. Each gift accelerates its own subject only.
+ // Earlier snapshots retain their original flat gift contribution.
+ const studyGift=essence?'myriad-element-origin':k==='study-principle'?'eyes-first-arcana':k==='practice-spell'?'heavens-perfect-circuit':null;
+ const factor=l.masteryGrowth&&studyGift&&natural?3+(s.arcane[a]?.architecture?.[studyGift]??0):1;
+ return learning*factor+identitySpecialty(s,a,l,p)+Math.max(expressedGain,natural);
 }
 export const identityKinds=['awaken-arcane-trait','absorb-mana','evolve-arcane-trait','renew-manifestation','transmit-circuit','study-constellation','read-formula',...lesserKinds];
 export function validateIdentityTarget(s,l,p){if(evolutionKinds.includes(p.kind)){validateEvolutionTarget(s,l,p);return;}if(own(p,'step')||own(p,'source'))throw Error('invalid arcane identity target');if(!l.identity||own(p,'effort')||own(p,'application')||(p.kind==='awaken-arcane-trait'?!own(l.identity.traits,p.subject)||own(p,'stock'):own(p,'subject')||!int(p.stock,0,1000000)))throw Error('invalid arcane identity target');}

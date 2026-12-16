@@ -275,3 +275,45 @@ test('Origin Genesis Body converts a paid finite meal more efficiently without c
  assert.equal(out.goods.stocks[a][material.item]??0,stock-material.amount);
  assert.deepEqual(out.transmutation[a].proofs,proofs);assert.equal(out.transmutation[a].gcu,charge);validate(out);
 });
+
+import {currentAptitudeProfile as arcaneAptitudes} from './arcane-identity.mjs';
+import {currentAptitudeProfile as runicAptitudes} from './runic-identity.mjs';
+test('supreme Arcane and Runic learning remains exceptional at high aptitude without awarding native proof',ctx=>{
+ const rows=[];
+ for(const [system,subject,trait,focus] of [
+  ['arcane','flame','myriad-element-origin','affinity'],
+  ['arcane','lance','eyes-first-arcana','comprehension'],
+  ['runic','thermal-warm','living-codex-of-creation','glyph-comprehension']
+ ]){
+  const s=make(system,'asteria'),a='a',actor=s.actors[a],m=s[system][a],l=s[system+'Laws'][m.law];
+  const spec=system==='arcane'?arcaneAptitudes:runicAptitudes,groups=actor.living.development.potential;
+  // SS is a coherent whole family vector, not a fabricated isolated peak.
+  for(const g of groups)if(g.disciplines.includes(spec.discipline)||spec.families.includes(g.group))g.profile='SS';
+  if(system==='arcane'){
+   const p=prepareArcane(s,{actorId:a},s.targets['asteria-arcane-ignite']);
+   assert.equal(p.reason,undefined);applyArcane(s,{actorId:a},p,true);
+  }
+  actor.attribute=100;actor.mana=20;
+  const key='inherited-native-study',kind=system==='arcane'?'study-principle':'study-glyph',t={location:actor.location,progress:0,[system]:{law:m.law,kind,subject,effort:1,seconds:120,dc:1}};
+  s.targets[key]=t;
+  const enhanced=structuredClone(s);gift(enhanced,a,trait);
+  const prepare=system==='arcane'?prepareArcane:prepareRunic;
+  const plain=prepare(s,{actorId:a},t),gifted=prepare(enhanced,{actorId:a},t);
+  assert.equal(plain.reason,undefined,JSON.stringify(plain));assert.equal(gifted.reason,undefined,JSON.stringify(gifted));
+  assert.ok(plain.gain>0);assert.equal(gifted.gain,Math.min(plain.sustainedRemaining,gifted.gain));assert.ok(gifted.gain>=Math.min(plain.sustainedRemaining,plain.gain*2));
+  assert.deepEqual(gifted.action,plain.action);
+  validate(s);validate(enhanced);
+  const request={requestId:key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-'+system,targetId:key};
+  const out=resolve(enhanced,request,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.state[system][a].study[subject],gifted.gain);
+  assert.equal(out.state.time-enhanced.time,gifted.action.seconds);
+  assert.equal(enhanced.actors[a].mana-out.state.actors[a].mana,gifted.action.cost);
+  const after=out.state[system][a];
+  if(system==='arcane'){assert.equal(after.circle,m.circle);assert.deepEqual(after.spells,m.spells);}
+  else{assert.equal(after.order,m.order);assert.deepEqual(after.patterns,m.patterns);assert.deepEqual(out.state.runicArtifacts,enhanced.runicArtifacts);}
+  assert.deepEqual(resolve(out.state,request,'player').result,out.result);validate(out.state);
+  rows.push({system,subject,trait,ordinary:plain.gain,inherited:gifted.gain,seconds:gifted.action.seconds,mana:gifted.action.cost});
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});

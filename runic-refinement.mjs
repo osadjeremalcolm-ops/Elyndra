@@ -2,7 +2,7 @@ import {constructServicePermission} from './dialogue.mjs';
 import {covenantCalibrationTarget} from './creation-convergence.mjs';
 import {bornSupreme} from './inheritance.mjs';
 import {hostSound} from './runic-host.mjs';
-import {inheritedStudyBonus} from './runic-identity.mjs';
+import {inheritedStudyBonus,innateRunicGift} from './runic-identity.mjs';
 import {validRepairMaterial,prepareRunicRepairMaterial} from './runic-materials.mjs';
 // Optional RA-01 endurance and calibration. Existing materials, cores and shared mana remain authoritative.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),only=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
@@ -89,7 +89,14 @@ export function runicPreparationLearning(l,aptitude,base,inherited=0,order=0){
  return l.mastery>=960?n*Math.max(1,Math.ceil(aptitude/2))+(l.masteryGrowth?Math.max(0,order)/8:0):n;
 }
 export function runicStudyThroughput(s,a,l){const m=s.runic?.[a];return l.masteryGrowth&&m?1+m.order/3:1;}
-export function refinedStudyGain(s,a,l,kind,base,inherited=0){return runicPreparationLearning(l,l.refinementLaw?profile(s,a,['study-glyph','study-codex','study-manual-glyph'].includes(kind)?'glyph-comprehension':'inscription-control')[0]:base,base,inherited,s.runic?.[a]?.order??0)*runicStudyThroughput(s,a,l);}
+export function refinedStudyGain(s,a,l,kind,base,inherited=0){
+ const glyphStudy=['study-glyph','study-codex','study-manual-glyph'].includes(kind);
+ // The Living Codex understands eligible glyphs even without a complete
+ // manual. Known-manual comprehension retains its distinct existing action.
+ // No pattern, material proof or inscription is created by this advantage.
+ const factor=l.masteryGrowth&&glyphStudy&&innateRunicGift(s,a,l,'codex')?3+(s.runic[a].architecture?.['living-codex-of-creation']?.length??0):1;
+ return runicPreparationLearning(l,l.refinementLaw?profile(s,a,glyphStudy?'glyph-comprehension':'inscription-control')[0]:base,base,inherited,s.runic?.[a]?.order??0)*runicStudyThroughput(s,a,l)*factor;
+}
 // Trials extend learned glyph knowledge from a demonstrated ordinary artifact, not from generic XP.
 export function validateRunicTrials(s){for(const t of Object.values(s.targets)){if(!own(t,'runicTrial'))continue;const f=t.runicTrial,u=t.runicUse,z=s.runicSites?.[u?.site],sp=z&&s.runicPatterns[z.pattern],l=s.runicLaws?.[sp?.law],m=s.runic?.[t.context?.actorId],g=l?.glyphs[f?.glyph];if(!only(f,['glyph','intensity'])||!l?.refinementLaw||!g||g.kind!=='modifier'||sp.glyphs.includes(f.glyph)||!m||m.law!==sp.law||!int(f.intensity,1,4)||!int(t.context?.uses,0,1)||u.network||u.array||u.construct||u.relay||u.authority||t.martialFeat||t.martialTrial||t.soulInsight||t.arcaneExperiment)throw Error('invalid Runic applied trial');}}
 export function prepareRunicTrial(s,q,t){if(!t.runicTrial)return null;const a=q.actorId,f=t.runicTrial,z=s.runicSites[t.runicUse.site],v=s.runicArtifacts?.[t.runicUse.site],m=s.runic?.[a],l=s.runicLaws?.[m?.law],g=l?.glyphs[f.glyph];if(q.intent!=='attempt'||t.context?.actorId!==a||t.context.uses!==1||!l?.refinementLaw||!v?.proven||v.creator!==a||v.owner!==a||!g||g.minimum>m.order||(m.study[f.glyph]??0)>=g.study||!z)return {reason:'runic-capability'};return {glyph:f.glyph,gain:Math.min(g.study-(m.study[f.glyph]??0),Math.floor(f.intensity*(l.masteryGrowth?refinedStudyGain(s,a,l,'study-glyph',1,inheritedStudyBonus(s,a,l,'study-glyph')):runicPreparationLearning(l,profile(s,a,'glyph-comprehension')[0],1))))};}
