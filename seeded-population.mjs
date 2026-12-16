@@ -3,7 +3,7 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,conventionalMysticismCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -244,7 +244,29 @@ export function seededPopulationBatches(s,seed,h,era){
  const assignment=worker+'-livelihood';work(b,assignment,loc,org,'ritual-service','ritual',['member']);
  b.actors[worker].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
  b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Fellowship steward','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact='fact-'+org;
- attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude(loc)],focus:'legacy',mysticProfile:aptitude(loc)});
+ const divineProfile=aptitude(loc),mysticProfile=aptitude(loc),steep=s.mysticismLaws?.['foundation-mysticism']?.liturgyRequirements?.[0]>=3600;
+ attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,divineProfile],focus:'legacy',mysticProfile,...(steep?{progressionDifficulty:'high'}:{})});
+ if(steep){
+  const actor=b.actors[worker],deity=b.actors[god],site='sacred-site-'+slug,siteFact='fact-'+site;
+  const apprenticeship=b.backgrounds[worker].events.find(x=>x.fact==='fact-'+worker+'-apprenticeship').ageSeconds/year;
+  const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
+  const hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*(50+actor.agency.personality.diligence/2)/100;
+  // Author closed historical rites only for a plausible independently
+  // willing practitioner and patron. Study by itself confers no assent.
+  const formerCommunion=actor.agency.personality.sociability>=45&&actor.agency.personality.diligence>=45&&deity.agency.personality.compassion>=55;
+  const formerBenediction=formerCommunion&&actor.agency.personality.diligence>=60&&deity.agency.personality.caution<=70;
+  const ceiling=formerBenediction?3:formerCommunion?2:0;
+  // Include the actual 30-second petition, response and completed rite
+  // in addition to personal liturgy. No current blessing is authored.
+  const attained=conventionalMysticismCurriculum(s,mysticProfile,'liturgy').filter(x=>x.consecration<=ceiling&&x.hours+({1:90,2:120,3:210}[x.consecration])/3600<=hours).at(-1)?.consecration??0;
+  if(attained){
+   const key='fact-'+worker+'-native-history';
+   b.facts[key]=fact('person-'+worker,workerName+' and '+name+' previously agreed to and completed communion.'+(attained>=2?' The practitioner subsequently consecrated their own vessel.':'')+(attained>=3?' The deity later answered a separate petition for a benediction, which was used and exhausted.':'')+' These past rites impose no present duty, permission or blessing.');
+   actor.knowledge.push(key);actor.agency.shareable.push(key);deity.knowledge.push(key);deity.agency.shareable.push(key);
+   b.backgrounds[worker].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[worker].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+   b.historicalAttainment={[worker]:{fact:key,native:{mysticism:{consecration:attained,site,charge:0}}}};
+  }
+ }
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};
  // Separate public actions fit the existing atomic registration limit;
  // no NPC goals reference these optional player-facing targets yet.
