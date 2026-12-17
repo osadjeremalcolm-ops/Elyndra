@@ -120,6 +120,24 @@ test('an independent Soul adept restores an attained presence during a real enco
   n=check(resolve(n,request(n,a,'attempt',obs),'player')).state;
   const method=inspectSoulMethod(n,a,'player',{name:'Stillwater Awareness',template:obs,facets:['facet-3'],personal:true,form:'incarnation'});
   assert.ok(method.ready,JSON.stringify(method));n=check(resolve(n,request(n,a,method.intent,method.targetId,method.inputs),'player')).state;
+  // A known practical task may use the earned presence without inventing
+  // a discovery or progression proof. An explicitly different form cannot.
+  {
+   const {inspectNativeApplications,inspectSoulMethodApplication}=await import('./engine.mjs');
+   const task=(description,form)=>({location:'yard',progress:0,context:{actorId:a,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-adept'],successFacts:[]},soulAccess:{law,minimum:2,su:1,...(form?{form}:{})}});
+   const state=check(resolve(n,{requestId:'adept-practical-register',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'gm-register',inputs:{targets:{'adept-practical':task('Examine a known lantern'), 'adept-embodied':task('Examine a known lantern in incarnation','incarnation'),'adept-projected':task('Examine a known lantern in projection','projection')}}},'gm')).state;
+   const ready=inspectNativeApplications(state,a,'player');
+   for(const id of ['adept-practical','adept-embodied']){
+    const p=inspectSoulMethodApplication(state,a,'player',id,method.methodId);
+    assert.ok(p.ready,JSON.stringify(p));assert.ok(ready.options.some(x=>x.targetId===id&&x.inputs.soulMethodApplication===method.methodId));
+    const q=request(state,a,p.intent,p.targetId,p.inputs),out=check(resolve(state,q,'player'));
+    assert.equal(out.result.success,true);assert.equal(state.souls[a].su-out.state.souls[a].su,p.suCost);
+    assert.deepEqual(out.state.souls[a].proofs,state.souls[a].proofs);
+    assert.deepEqual(resolve(out.state,q,'player'),out);
+    assert.equal(out.state.targets[id].context.uses,0);
+   }
+   assert.equal(inspectSoulMethodApplication(state,a,'player','adept-projected',method.methodId).ready,false);
+  }
   const composition={reinforce:{soul:'incarnation',method:method.methodId,focus:'defense',output:1,seconds:12}},plan=inspectCombatComposition(n,a,'player',composition);
   assert.ok(plan.ready,JSON.stringify(plan));const q=request(n,a,plan.intent,plan.targetId,plan.inputs),o=check(resolve(n,q,'player'));
   assert.equal(o.result.success,true);const effect=o.result.combat.reinforcement;
