@@ -191,10 +191,10 @@ test('GM can portray a local independent NPC using the existing freeform combat 
  assert.equal(chosen.state.actors.a.living.health.hp,s.actors.a.living.health.hp-actual.combat.damage);
  assert.deepEqual(reconcileGmBatch(chosen.state,registeredBatch,'gm').steps,chosen.result.steps);
  assert.equal(runGmBatch(chosen.state,registeredBatch).state,chosen.state);
- const unknown=structuredClone(s);unknown.targets.known.context.requiresKnowledge=['unlearned-attack'];
+ const unknown=structuredClone(s);unknown.targets.known.context.requiresKnowledge=['fact-unlearned-attack'];
  // This fact belongs to the world, not the NPC's disclosed repertoire.
  unknown.world.entities.manual={kind:'object',name:'Manual',summary:'A withheld method',links:[],revision:0};
- unknown.world.facts['unlearned-attack']={entityId:'manual',text:'An undisclosed method.',kind:'fact',discovery:'narrative',revision:0};
+ unknown.world.facts['fact-unlearned-attack']={entityId:'manual',text:'An undisclosed method.',kind:'fact',discovery:'narrative',revision:0};
  validate(unknown);
  assert.equal(inspectNpcCombatPreparation(unknown,'b','gm').combatOptions.some(x=>x.targetId==='known'),false);
  assert.equal(resolve(unknown,registered,'gm').result.reason,'unauthorized');
