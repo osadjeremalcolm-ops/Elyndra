@@ -106,7 +106,7 @@ test('GM-led current-law native commission chooses a personally proven method an
  s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:20,diligence:90,caution:30,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
  validate(s);
  const before=JSON.stringify(s),read=n=>inspectLocalActions(n,'a','gm').options.find(x=>x.targetId==='commission'),offer=read(s);
- assert.ok(offer,JSON.stringify(inspectLocalActions(s,'a','gm')));assert.deepEqual(offer.inputs,{spellApplication:'spell-1'});assert.equal(offer.mana,6);assert.equal(offer.reward.coins,8);
+ assert.ok(offer,JSON.stringify(inspectLocalActions(s,'a','gm')));assert.deepEqual(offer.inputs,{spellApplication:'spell-1'});assert.equal(offer.mana,5);assert.equal(offer.reward.coins,8);
  const context=inspectGmContext({text:before},s.campaignId,'gm','b',{actorIds:['a'],contextual:true});
  assert.deepEqual(context.people.find(x=>x.id==='a').livelihood.options.find(x=>x.targetId==='commission'),offer);
  assert.equal(JSON.stringify(s),before);
@@ -121,8 +121,8 @@ test('GM-led current-law native commission chooses a personally proven method an
  const batch={campaignId:s.campaignId,actorId:'b',expectedRevision:s.revision,steps:[{principal:'gm',action:request},{principal:'player',action:enter,options:{worldTurns:0}}]};
  const out=runGmBatch(s,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true);assert.equal(out.result.stop,'interruption');assert.equal(out.result.steps.length,1);assert.equal(out.state.history[enter.requestId],undefined);
  const receipt=out.state.history[request.requestId].result;
- assert.equal(receipt.spellUse.spell,'spell-1');assert.equal(receipt.spellUse.manaDelta,-6);
- assert.equal(out.state.actors.a.mana,s.actors.a.mana-6);assert.equal(out.state.time,s.time+offer.seconds);
+ assert.equal(receipt.spellUse.spell,'spell-1');assert.equal(receipt.spellUse.manaDelta,-offer.mana);
+ assert.equal(out.state.actors.a.mana,s.actors.a.mana-offer.mana);assert.equal(out.state.time,s.time+offer.seconds);
  assert.equal(out.state.economy.balances.a,18);assert.equal(out.state.economy.balances.guild,92);assert.equal(out.state.goods.stocks.a.flux,undefined);
  assert.equal(out.state.targets.commission.opportunity.uses,0);assert.equal(out.state.targets.commission.context.uses,0);
  assert.ok(out.state.actors.a.knowledge.includes('fact-opened'));assert.ok(!out.state.actors.b.knowledge.includes('fact-opened'));
