@@ -1464,6 +1464,26 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const active=soulManifestationPresence(s,'a');assert.equal(active.foundation,expression.id);const {manifestationResistance}=await import('./combat.mjs'),{intrinsicDurability}=await import('./native-durability.mjs');const soulWard=manifestationResistance(s,'a','spiritual');assert.ok(soulWard?.resistance>intrinsicDurability(s,'a').spiritual);assert.equal(manifestationResistance(s,'a','kinetic'),null);const noChorus=structuredClone(s);noChorus.time=noChorus.souls.a.manifestations.chorus.until;assert.equal(manifestationResistance(noChorus,'a','spiritual'),null);
  const focusedChoice={soulCast:{...choice.soulCast,chorusApplication:'single-bell'}};assert.ok(inspectCombatComposition(s,'a','player',focusedChoice).ready);
  const beforeFocus=s,focusedRequest=q(s,'bell-focus','attempt'),focused=resolve(s,focusedRequest,'player');assert.ok(focused.result.success,JSON.stringify(focused.result));assert.equal(focused.result.soulUse.suDelta,-26);assert.equal(focused.result.combat.soulChorus.application,'single-bell');assert.deepEqual(focused.result.combat.soulChorus.echoes,[]);assert.deepEqual(focused.state.souls.c,beforeFocus.souls.c);assert.equal(focused.state.souls.a.manifestations.personalChoruses[expression.id].applications['single-bell'].contacts,1);assert.deepEqual(resolve(focused.state,focusedRequest,'player'),focused);validate(focused.state);
+ // The real witnessed focus may improve its selected paid conductor,
+ // but neither ordinary perception nor a dispersion cast inherits it.
+ {
+  const n=focused.state,seconds=2,plain=soulManifestationPresence(n,'a',seconds);
+  const focus=soulManifestationPresence(n,'a',seconds,'single-bell'),scatter=soulManifestationPresence(n,'a',seconds,'scattered-bells');
+  assert.ok(plain&&focus&&scatter);
+  assert.ok(focus.control>plain.control);assert.equal(scatter.control,plain.control);
+  assert.equal(focus.outputPercent,plain.outputPercent);assert.equal(focus.spiritualEvasion,plain.spiritualEvasion);
+  assert.equal(prepareSoulAccess(n,{actorId:'a'},ordinary).presence.control,plain.control);
+  const selected=prepareSoulAccess(n,{actorId:'a'},n.targets['bell-focus']);
+  assert.equal(selected.reason,undefined);assert.equal(selected.presence.control,focus.control);
+  const {domainContest}=await import('./combat-domains.mjs');
+  const action=n.targets['bell-focus'],ordinaryChorus={...action,soulAccess:{...action.soulAccess}};
+  delete ordinaryChorus.soulAccess.chorusApplication;
+  const focusedClash=domainContest(n,'a','b',action,seconds,{system:'soul'},true),normalClash=domainContest(n,'a','b',ordinaryChorus,seconds,{system:'soul'},true);
+  assert.ok(focusedClash.adjustment<normalClash.adjustment,JSON.stringify({focusedClash,normalClash}));
+  assert.equal(focusedClash.report.attacking,'personal-soul-chorus');
+  const old=structuredClone(n);old.time=old.souls.a.manifestations.chorus.until;assert.equal(soulManifestationPresence(old,'a',seconds,'single-bell'),null);
+ }
+
 });
 
 
