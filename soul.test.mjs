@@ -1727,7 +1727,7 @@ test('current earned Primordial Soul conducts funded apex pressure without colla
  {
   let branch=structuredClone(s);
   const expression={id:'primordial-bells',owner:'a',name:'Bells of the Unbroken Origin',appearance:'A ring of pale bells'};
-  const targets=Object.fromEntries(['project-soul','incarnate-soul','split-soul','raise-soul-domain'].map(k=>['local-'+k,{...structuredClone(branch.targets[k]),location:'astral'}]));
+  const targets=Object.fromEntries(['project-soul','incarnate-soul','split-soul','raise-soul-domain'].map(k=>['local-'+k,{...structuredClone(branch.targets[k]),location:'astral',progress:0}]));
   targets['local-chorus']={...t('manifest-soul-chorus',{expression,su:18,seconds:3}),location:'astral'};
   targets['local-bell']={...strike(),soulAccess:{law:'sc',minimum:12,su:6,form:'domain',chorus:expression.id}};
   targets['local-domain']={...strike(),soulAccess:{law:'sc',minimum:12,su:6,form:'domain'}};
