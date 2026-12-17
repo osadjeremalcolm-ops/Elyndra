@@ -707,7 +707,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   for(let i=0;i<c.opponents.length;i++){
    const b=c.opponents[i];if(!live(s,b)||s.actors[b].location!==t.location)continue;
    const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)continue;
-   const p=prepareImpact(s,q,{...t,combat:{...c,opponent:b}},seconds,Number(share+(BigInt(i)<remainder?1n:0n)),offense,refined);
+   const p=prepareImpact(s,q,{...t,combat:{...c,opponent:b}},seconds,Number(share+(BigInt(i)<remainder?1n:0n)),offense,refined,undefined,false,plans);
    if(approach)p.contact=approach;
    if(p.reason)return p;impacts.push(p);
   }
@@ -756,7 +756,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   if(eligible)focusedControl=Math.min(system==='arcane'?8:12,prepaid.addedReflexes??0);
  }
  if(focusedControl)reinforcement=prepaid;
- const p=prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed||closeWeapon);if(p.reason)return p;
+ const p=prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed||closeWeapon,plans);if(p.reason)return p;
  // Focus a funded direct native release on one local point. The
  // investment planner has already charged the actual native reserve
  // and verified control; no authored extra damage or unspent energy
@@ -778,12 +778,12 @@ export function reactionPressure(attacker,defender){
  const ratio=(Math.max(attacker,defender)+8)/(Math.min(attacker,defender)+8);
  return Math.sign(difference)*Math.min(Math.abs(difference),Math.round(8*Math.log2(ratio)));
 }
-function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed=false){
+function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed=false,plans={}){
  const c=t.combat,b=c.opponent,x=s.actors[b];
  const opening=exposedDefence(s,b,seconds),group=prepareGroupStrike(s,q,t,seconds);
  const current=activeCombatGuard(s,b,seconds),guard=current?.mode==='counter'&&current.counter.against!==c.damageKind?null:current;
  const contest=authorityContest(t,offense,refined,damage,guard?.counter,s.targets[guard?.targetId]);
- const domain=domainContest(s,q.actorId,b,t,seconds,offense,refined);
+ const domain=domainContest(s,q.actorId,b,t,seconds,offense,refined,plans);
  const support=supportedPressure(combinedAuthorityPressure(contest,domain),group),pressure=support.adjustment;
  const breach=tacticalBreach(t,refined,group,opening);
  const reactive=!activeControl(s,b)&&!activeRecovery(s,b,seconds)&&!x.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)))?activeReinforcement(s,b,seconds):null;
