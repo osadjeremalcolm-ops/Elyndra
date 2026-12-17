@@ -71,7 +71,16 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  assert.equal(d.state.actors.a.living.name,'Reserved player slot');
  const masters=Object.keys(d.state.actors).filter(k=>k.startsWith('era-master-'));assert.ok(masters.length>=12);
  assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=1));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.length>=1));
- for(const id of masters)checkGuildAttainment(d.state,id,480);
+ for(const id of masters){
+  checkGuildAttainment(d.state,id,480);
+  const s=d.state,actor=s.actors[id],duty=actor.agency.goals.find(g=>g.intent==='work'),peer=duty.targetId.slice(0,-'-livelihood'.length),contact='fact-'+id+'-guild-contact',peerContact='fact-'+peer+'-guild-contact';
+  assert.ok(s.actors[peer].knowledge.includes(contact));assert.ok(actor.knowledge.includes(peerContact));
+  assert.ok(actor.agency.shareable.includes(contact));assert.ok(s.actors[peer].agency.shareable.includes(contact));
+  assert.equal(s.world.facts[contact].entityId,'person-'+id);
+  assert.ok(!s.actors[peer].knowledge.includes('fact-'+id+'-biography'));assert.ok(!s.actors.a.knowledge.includes(contact));
+  assert.equal(actor.location,s.actors[peer].location);
+  assert.equal(actor.agency.relationships[peer],undefined);
+ }
  assert.ok(masters.some(id=>d.state.dimensional[id]));assert.ok(masters.some(id=>d.state.transmutation[id]));
  assert.ok(historicalPracticeHours(20,{masters:'abundant',education:'abundant'})>historicalPracticeHours(20,{masters:'scarce',education:'scarce',conflict:'abundant'}));
  for(const [system,focus,key] of [['arcane','comprehension','circle'],['soul','spiritual-perception','stage'],['runic','glyph-comprehension','order'],['dimensional','perception','attainment'],['transmutation','regulation','stage']]){

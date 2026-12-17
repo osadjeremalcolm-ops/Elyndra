@@ -78,6 +78,10 @@ export function seededPopulationBatches(s,seed,h,era){
   b.actors[id].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
   // Existing historical membership owner grants only a permissionless role.
   b.backgrounds[id].memberships={[guild]:{fact:bio,role:'member',standing:1}};
+  // Ordinary professional introductions are separate from personal history.
+  const contact='fact-'+id+'-guild-contact';
+  b.facts[contact]=fact('person-'+id,name+' works with '+s.world.entities[guild].name+' as a '+job.replaceAll('-',' ')+' practitioner.');
+  b.actors[id].knowledge.push(contact);b.actors[id].agency.shareable.push(contact);
   const law='foundation-'+system;
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
   b.inheritanceGenerate={[id]:[nativePool(system)]};

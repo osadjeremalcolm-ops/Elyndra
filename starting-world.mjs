@@ -305,9 +305,24 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    for(const id of b.accounts??[])s.economy.balances[id]=s.organisations[id]?institutionalOpeningCapital(s,id):id.startsWith('market-')?100:10;
    if(physicalEndurance===true)for(const id of Object.keys(b.actors??{})){const a=s.actors[id];if(a.living?.origin==='mortal'&&!s.spirits?.[id]){const capacity=100+enduranceDevelopment(s,id);Object.assign(a.living.health,{stamina:capacity,maxStamina:capacity});}}
   }
+  const guildIntroductions={};
   for(const [i,b] of eraMasterBatches(s,worldSeed,era,helpers).entries()){
    s=register(s,b,'era-master-'+(i+1));
    for(const id of b.accounts)s.economy.balances[id]=20;
+   for(const id of Object.keys(b.actors??{})){
+    const actor=s.actors[id];
+    if(physicalEndurance===true){const capacity=100+enduranceDevelopment(s,id);Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
+    const duty=s.targets[actor.agency.goals.find(g=>g.intent==='work')?.targetId],org=duty?.profession?.employer;
+    const peer=Object.keys(s.organisations[org]?.members??{}).find(a=>a.startsWith('seeded-native-')&&s.actors[a].location===actor.location&&actor.knowledge.includes('fact-'+a+'-guild-contact'));
+    if(peer)(guildIntroductions[peer]??=[]).push('fact-'+id+'-guild-contact');
+   }
+  }
+  // Existing local guild colleagues have met in their earlier working
+  // lives. Register only their disclosed professional introductions.
+  for(const [actorId,facts] of Object.entries(guildIntroductions)){
+   const q={requestId:'foundation-guild-introductions-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts}};
+   const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+   s.actors[actorId].agency.shareable.push(...facts);
   }
   const civic=seededCivilisation(s,worldSeed,helpers);
   for(const [i,b] of civic.batches.entries()){

@@ -749,6 +749,12 @@ export function eraMasterBatches(s,seed,era,h){
   const repertoire=native?.learnedTechniques?.length?' Their earlier repertoire includes '+native.learnedTechniques.map(k=>s.martialTechniques[k].name).join(', ')+'.':'';
   const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(special?'Their biography includes advanced study with established practitioners rather than only the ordinary guild syllabus. ':'')+repertoire+survey+' '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
   const bio=person(b,{id,name,location:loc,age,race,story,traits,job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  // The local guild acquaintance identifies the worker, not their private
+  // historical attainment. The reciprocal introduction is revealed at genesis.
+  const contact='fact-'+id+'-guild-contact',peerContact='fact-'+source+'-guild-contact';
+  b.facts[contact]={entityId:'person-'+id,text:name+' works alongside other practitioners in '+s.world.entities[org].name+'.',kind:'fact',discovery:'narrative'};
+  b.actors[id].knowledge.push(contact);b.actors[id].agency.shareable.push(contact);
+  if(peer.knowledge.includes(peerContact)){b.actors[id].knowledge.push(peerContact);b.actors[id].agency.shareable.push(peerContact);}
   // An attained formula or pattern was learned during this biography. Its
   // actual manual is known to the practitioner, not automatically public.
   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
