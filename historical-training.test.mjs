@@ -1564,6 +1564,6 @@ test('historical Martial NPC deepens next-breakthrough preparation during an aut
  const q=request(n,update(56),'finish-prep'),out=resolve(n,q,'gm');assert.equal(out.result.status,'committed',out.result.detail);
  assert.equal(mcRealm(out.state.martial.elder),9);assert.equal(progress(out.state).current,56);
  assert.equal(out.state.martial.elder.vital,n.martial.elder.vital);assert.deepEqual(out.state.actors.elder.living.health,n.actors.elder.living.health);
- assert.deepEqual(out.result.world.npcDevelopment.elder.native.martial,{before:9,after:9,preparedRefined:56});
+ assert.deepEqual(out.result.world.npcDevelopment.elder.systems.martial,{before:9,after:9,preparedRefined:56});
  assert.equal(out.state.time,n.time);assert.equal(out.state.rng,n.rng);assert.ok(!out.state.actors.a.knowledge.includes('fact-prepared'));assert.deepEqual(resolve(out.state,q,'gm'),out);validate(out.state);
 });
