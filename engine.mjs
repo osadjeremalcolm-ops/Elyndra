@@ -2154,19 +2154,20 @@ export function inspectNativeApplications(s,actorId,principal){
  }
  return {revision:s.revision,time:s.time,options};
 }
-function validCovenantCombat(x){if(record(x)&&x.mode==='network'&&!Object.hasOwn(x,'outputCap'))return Object.keys(x).every(k=>['network','mode','opponent','tempo','investment'].includes(k))&&validId(x.network)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);if(record(x)&&Object.hasOwn(x,'outputCap')){const {outputCap,...base}=x;return Number.isSafeInteger(outputCap)&&outputCap>=1&&validId(base.opponent)&&!base.bodily&&!base.allocation&&validCovenantCombat(base);}return record(x)&&Object.keys(x).every(k=>['pact','mode','opponent','tempo','investment','bodily','allocation'].includes(k)&&(!Object.hasOwn(x,'allocation')||record(x.allocation)&&Object.keys(x.allocation).length===3&&['balanced','offense','defense'].includes(x.allocation.focus)&&Number.isSafeInteger(x.allocation.output)&&x.allocation.output>=1&&x.allocation.output<=4&&Number.isSafeInteger(x.allocation.seconds)&&x.allocation.seconds>=12&&x.allocation.seconds<=108&&x.allocation.seconds%12===0&&x.mode==='embodiment'&&x.investment===1&&!Object.hasOwn(x,'opponent')&&!Object.hasOwn(x,'tempo')&&!Object.hasOwn(x,'bodily')))&&(!Object.hasOwn(x,'bodily')||x.bodily===true&&x.mode==='embodiment'&&validId(x.opponent)&&x.investment===1)&&validId(x.pact)&&['cooperative','projection','embodiment'].includes(x.mode)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);}
+const areaOpponents=x=>Array.isArray(x)&&x.length>=2&&x.length<=12&&x.every(validId)&&new Set(x).size===x.length;
+function validCovenantCombat(x){if(record(x)&&Object.hasOwn(x,'opponents')){const {opponents,...single}=x;return x.mode==='network'&&!Object.hasOwn(x,'opponent')&&!Object.hasOwn(x,'outputCap')&&areaOpponents(opponents)&&['committed','heavy'].includes(x.tempo)&&validCovenantCombat({...single,opponent:opponents[0]});}if(record(x)&&x.mode==='network'&&!Object.hasOwn(x,'outputCap'))return Object.keys(x).every(k=>['network','mode','opponent','tempo','investment'].includes(k))&&validId(x.network)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);if(record(x)&&Object.hasOwn(x,'outputCap')){const {outputCap,...base}=x;return Number.isSafeInteger(outputCap)&&outputCap>=1&&validId(base.opponent)&&!base.bodily&&!base.allocation&&validCovenantCombat(base);}return record(x)&&Object.keys(x).every(k=>['pact','mode','opponent','tempo','investment','bodily','allocation'].includes(k)&&(!Object.hasOwn(x,'allocation')||record(x.allocation)&&Object.keys(x.allocation).length===3&&['balanced','offense','defense'].includes(x.allocation.focus)&&Number.isSafeInteger(x.allocation.output)&&x.allocation.output>=1&&x.allocation.output<=4&&Number.isSafeInteger(x.allocation.seconds)&&x.allocation.seconds>=12&&x.allocation.seconds<=108&&x.allocation.seconds%12===0&&x.mode==='embodiment'&&x.investment===1&&!Object.hasOwn(x,'opponent')&&!Object.hasOwn(x,'tempo')&&!Object.hasOwn(x,'bodily')))&&(!Object.hasOwn(x,'bodily')||x.bodily===true&&x.mode==='embodiment'&&validId(x.opponent)&&x.investment===1)&&validId(x.pact)&&['cooperative','projection','embodiment'].includes(x.mode)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);}
 // Compose an integrated network mission using the existing consent owner.
  // Both members receive separate requests at their actual locations. The
  // draft does not spend, grant, or reserve their independent consent.
 function covenantNetworkCombatPlan(s,a,x){
- const actor=s.actors[a],m=s.covenant?.[a],n=s.covenantNetworks?.[x.network],v=n?.state,guard=x.opponent===undefined;
- if(!actor?.living?.health.hp||!m?.proofs.includes('integration')||m.integration!==x.network||n?.owner!==a||n.law!==m.law||!v?.formed||!v.uses||actor.location!==n.location||!actor.knowledge.includes(n.fact)||!guard&&!disclosedCombatOpponent(s,a,x.opponent))return null;
+ const actor=s.actors[a],m=s.covenant?.[a],n=s.covenantNetworks?.[x.network],v=n?.state,area=x.opponents,guard=x.opponent===undefined&&!area;
+ if(!actor?.living?.health.hp||!m?.proofs.includes('integration')||m.integration!==x.network||n?.owner!==a||n.law!==m.law||!v?.formed||!v.uses||actor.location!==n.location||!actor.knowledge.includes(n.fact)||!guard&&!(area??[x.opponent]).every(b=>disclosedCombatOpponent(s,a,b)))return null;
  const members=n.pacts.map(k=>({pact:k,actorId:s.covenantPacts[k]?.spirit,state:s.covenantPacts[k]?.state}));
  const remote=remoteCovenantNetwork(s,a);
  if(members.some(z=>!v.joined[z.pact]||z.state?.status!=='fulfilled'||!z.state.channeled||z.state.until<=s.time||!s.actors[z.actorId]?.living?.health.hp||!remote&&s.actors[z.actorId].location!==actor.location))return null;
  const applicationId='covenant-combat-'+hash([a,x,s.revision]).slice(0,32),targetId=applicationId+'-prepare';
- const context={actorId:a,description:'Integrated Covenant · '+(guard?'spiritual interception':x.tempo+' spiritual strike'),dc:1,cost:1,seconds:Math.max(4,guard?4:tempoProfile(x.tempo).seconds),uses:1,requiresKnowledge:[n.fact],successFacts:[]};
- const target={location:actor.location,progress:0,context,covenantUse:{law:m.law,mode:'network',network:x.network},combat:{...(guard?{kind:'guard',mode:'counter',against:'spiritual'}:{kind:'strike',opponent:x.opponent,damage:1,damageKind:'spiritual',tempo:x.tempo}),scaling:'native',...(x.investment>1?{investment:x.investment}:{}),...(Object.hasOwn(x,'outputCap')?{outputCap:x.outputCap}:{})}};
+ const context={actorId:a,description:'Integrated Covenant · '+(guard?'spiritual interception':x.tempo+(area?' spiritual area release':' spiritual strike')),dc:1,cost:1,seconds:Math.max(4,guard?4:tempoProfile(x.tempo).seconds),uses:1,requiresKnowledge:[n.fact],successFacts:[]};
+ const target={location:actor.location,progress:0,context,covenantUse:{law:m.law,mode:'network',network:x.network},combat:{...(guard?{kind:'guard',mode:'counter',against:'spiritual'}:area?{kind:'area',opponents:[...area].sort(),damage:area.length,damageKind:'spiritual',tempo:x.tempo}:{kind:'strike',opponent:x.opponent,damage:1,damageKind:'spiritual',tempo:x.tempo}),scaling:'native',...(x.investment>1?{investment:x.investment}:{}),...(Object.hasOwn(x,'outputCap')?{outputCap:x.outputCap}:{})}};
  if(!validInvestment(s,target))return null;
  const draft={location:actor.location,progress:0,context:{...context,description:'Prepare a specific network combat request',cost:2,seconds:4}};
  const targets={[applicationId]:target,[targetId]:draft},authorizations=members.map((z,i)=>{
@@ -2196,9 +2197,15 @@ function covenantCombatPlan(s,a,x){
 // output. Covenant's separately registered application includes its cap
 // in the exact request to which the spirit must independently assent.
 const controlledNativeCompositions=new Set(['martialStrike','arcaneCast','soulCast','runicCast','spatialCast','genesisCombat','sacredCast']);
+// The existing area owner divides one native release across its footprint.
+// Specialized single-contact laws (weapons, links, outlets and focused arts)
+// keep their own application restrictions; this is not a new damage law.
+const areaNativeCompositions=new Set(['arcaneCast','soulCast','runicCast','spatialCast','genesisCombat','sacredCast']);
+function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)||!Object.hasOwn(v,'opponents'))return null;const {opponents,...single}=v;if(!areaOpponents(opponents)||!['committed','heavy'].includes(v.tempo)||['opponent','outputCap','weapon','powered','projection','outlet','relay','chorus','chorusApplication','embodiment','embodiedWard','method'].some(k=>Object.hasOwn(v,k)))return null;return {opponents:[...opponents].sort(),single:{[key]:{...single,opponent:opponents[0]}}};}
 function validComposition(x){
  if(record(x)&&Object.keys(x).length===1){
   const key=Object.keys(x)[0],v=x[key];
+  if(areaNativeCompositions.has(key)&&record(v)&&Object.hasOwn(v,'opponents')){const area=nativeAreaChoice(key,v);return !!area&&validComposition(area.single);}
   if(controlledNativeCompositions.has(key)&&record(v)&&Object.hasOwn(v,'outputCap')){
    const {outputCap,...base}=v;
    return Number.isSafeInteger(outputCap)&&outputCap>=1&&validId(base.opponent)&&!base.weapon&&validComposition({[key]:base});
@@ -2214,7 +2221,7 @@ function validComposition(x){
  // Direct sacred or anchored divine delivery shares composition, not native law.
  if(record(x)&&(Object.hasOwn(x,'sacredCast')||Object.hasOwn(x,'divineCast'))){
   const sacred=Object.hasOwn(x,'sacredCast'),v=x[sacred?'sacredCast':'divineCast'],anchor=sacred?'site':'domain';
-  return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment','mode','method',...(sacred?['embodiment','embodiedWard']:[])].includes(k))&&(!Object.hasOwn(v,'embodiedWard')||sacred&&v.embodiedWard===true&&v.opponent===undefined&&v.investment===1&&(!v.mode||v.mode==='manifestation'))&&(!Object.hasOwn(v,'embodiment')||sacred&&validId(v.embodiment)&&validId(v.opponent)&&!v.method&&(!v.mode||v.mode==='manifestation'))&&(!Object.hasOwn(v,'method')||validId(v.method))&&(!Object.hasOwn(v,'mode')||(sacred?['manifestation','domain','incarnation']:['domain','anchor','authority','manifestation']).includes(v.mode))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
+  return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>[anchor,'opponent','tempo','against','damageKind','investment','mode','method',...(sacred?['embodiment','embodiedWard']:[])].includes(k))&&(!Object.hasOwn(v,'embodiedWard')||sacred&&v.embodiedWard===true&&v.opponent===undefined&&v.investment===1&&(!v.mode||v.mode==='manifestation'))&&(!Object.hasOwn(v,'embodiment')||sacred&&validId(v.embodiment)&&validId(v.opponent)&&!v.method&&(!v.mode||v.mode==='manifestation'))&&(!Object.hasOwn(v,'method')||validId(v.method))&&(!Object.hasOwn(v,'mode')||(sacred?['manifestation','domain','incarnation','sanctum']:['domain','anchor','authority','manifestation']).includes(v.mode)&&(!sacred||v.mode!=='sanctum'||v.investment===1))&&validId(v[anchor])&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&['magical','spiritual'].includes(v.damageKind)&&!Object.hasOwn(v,'against'):!Object.hasOwn(v,'damageKind')&&(sacred?['magical','spiritual']:['kinetic','magical','spiritual']).includes(v.against));
  }
  if(record(x)&&Object.hasOwn(x,'genesisCombat')){const v=x.genesisCombat;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['opponent','tempo','investment','method'].includes(k))&&(!Object.hasOwn(v,'method')||validId(v.method))&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment','authority','method'].includes(k))&&(!Object.hasOwn(v,'method')||validId(v.method)&&!v.authority)&&(!Object.hasOwn(v,'authority')||v.authority===true)&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
@@ -2284,6 +2291,17 @@ const bodilyImpact=tempo=>({quick:6,committed:12,heavy:18})[tempo];
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
  const key=Object.keys(x)[0],v=x[key];
+ if(areaNativeCompositions.has(key)&&Object.hasOwn(v,'opponents')){
+  const area=nativeAreaChoice(key,v);if(!area||!area.opponents.every(b=>disclosedCombatOpponent(s,a,b,awareness)))return null;
+  const source=composeCombat(s,a,area.single,awareness),c=source?.target.combat;
+  if(c?.kind!=='strike'||c.scaling!=='native'||c.weapon||c.reinforcement||source.target.runicUse&&s.runicSites[source.target.runicUse.site]?.host)return null;
+  const target=structuredClone(source.target);target.progress=0;target.context.description+=' · divided area release';
+  const {opponent,...rest}=c;target.combat={...rest,kind:'area',opponents:area.opponents,damage:area.opponents.length};
+  const composed=composedTarget(s,a,'native-area',target);if(!composed)return null;
+  const proposal={...s,targets:{...s.targets,[composed.id]:composed.target}};
+  try{validateCombat(proposal);validateArcane(proposal);validateSoul(proposal);validateRunic(proposal);validateDimensional(proposal);validateTransmutation(proposal);validateMysticism(proposal);}catch{return null;}
+  return composed;
+ }
  if(controlledNativeCompositions.has(key)&&Object.hasOwn(v,'outputCap')){
   const {outputCap,...base}=v,ordinary=composeCombat(s,a,{[key]:base},awareness);
   if(!ordinary||ordinary.target.combat?.kind!=='strike'||ordinary.target.combat.scaling!=='native'||ordinary.target.combat.weapon)return null;
@@ -2349,11 +2367,14 @@ function composeCombat(s,a,x,awareness){
   if(!m||!def||def.law!==m.law||!actor.knowledge.includes(def.fact))return null;
   const mode=v.mode??(sacred?'manifestation':'anchor');
   const radiance=sacred&&v.embodiment?sacredRadiance(s,a,v.embodiment):null;
-  if(v.embodiment&&(!radiance||radiance.site!==v.site||radiance.channel!==damageKind||guard)||def.location!==actor.location&&!radiance)return null;
+  if(v.embodiment&&(!radiance||radiance.site!==v.site||radiance.channel!==damageKind||guard)||def.location!==actor.location&&!radiance&&!(sacred&&mode==='incarnation'))return null;
   if(sacred){
-   // Only the practitioner's own established sacred capacity is composed.
-   // The native planner rechecks duration, patron, and finite uses.
-   if(def.patron!==m.patron||m.proofs.length<({manifestation:6,domain:10,incarnation:14}[mode])||m[mode]?.site!==v.site||m[mode].remaining<=0||m[mode].until<=s.time)return null;
+   // Linked sanctums and public domains already have a finite native
+   // grant owner. A guest may request that application without owning
+   // the source, but cannot multiply it or appropriate personal charge.
+   if(def.patron!==m.patron)return null;
+   if(['domain','sanctum'].includes(mode)){if(m.proofs.length<2||v.method)return null;}
+   else if(m.proofs.length<({manifestation:6,incarnation:14}[mode])||m[mode]?.site!==v.site||m[mode].remaining<=0||m[mode].until<=s.time)return null;
   }else if(m.domain!==v.domain||m.proofs.length<({domain:3,anchor:4,authority:6,manifestation:7}[mode])||mode!=='domain'&&(m.anchor?.domain!==v.domain||m.anchor.location!==actor.location))return null;
   // Reuse the paid manifestation/anchor transaction. No petition, DP,
   // borrowed authority, free replenishment or advancement is supplied here.
@@ -2821,7 +2842,7 @@ export function inspectCombatComposition(s,actorId,principal,composition){
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
  const funding=!p.reason&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
