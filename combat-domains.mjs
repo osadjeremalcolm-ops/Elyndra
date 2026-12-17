@@ -2,7 +2,8 @@ import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {covenantField,covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
-import {soulManifestationPresence} from './soul-manifestation.mjs';
+import {soulManifestationPresence,chorusApplication} from './soul-manifestation.mjs';
+import {soulCombatCondition} from './soul-refinement.mjs';
 import {divineEdictPresence,divineEdictConduction} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredContactAuthority,carriedSacredAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities,runicLatticeConduction} from './runic.mjs';
@@ -57,7 +58,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
  if(kind==='spiritual'){
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law],d=m?.manifestations?.domain;
   if(l?.refinementLaw&&m.proofs.length>=12&&timed(s,d,seconds)&&d.location===loc){
-   const base=scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2;
+   const base=scale(m.authority,l.refinementRequirements?soulCombatCondition(s,a):Math.min(m.integrity,m.coherence,m.consciousness),100)/2;
    add('soul','soul-domain',base);
    const chorus=soulManifestationPresence(s,a,seconds);
    if(chorus?.control>0)add('soul','personal-soul-chorus',base,Math.floor(chorus.control/2));
@@ -126,11 +127,11 @@ export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
  if(refined&&offense?.system==='soul'&&t.soulAccess?.chorus&&local(s,a,loc)&&kind==='spiritual'){
   const u=t.soulAccess,base=own.find(x=>x.form==='personal-soul-chorus');
   const normal=soulManifestationPresence(s,a,seconds),selected=soulManifestationPresence(s,a,seconds,u.chorusApplication);
-  if(base&&normal?.foundation===u.chorus&&selected?.foundation===u.chorus){
+  if(base&&normal?.foundation===u.chorus&&selected?.foundation===u.chorus&&(!u.chorusApplication||chorusApplication(s,a,u.chorus,u.chorusApplication))&&(!plans.soulAccess||plans.soulAccess.su>0&&plans.soulAccess.presence?.foundation===u.chorus)){
    const condition=architectureCondition(s,a,'soul');
    const gain=Math.floor(Math.floor(selected.control/2)*condition/100)-Math.floor(Math.floor(normal.control/2)*condition/100);
    offensive={...base,strength:base.strength+Math.max(0,gain)};
-  }
+  }else offensive=null;
  }
  // A selected blade conducts its own deployed foundation, not another
  // simultaneous blade or the practitioner's separately established Domain.
