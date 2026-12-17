@@ -10,7 +10,7 @@ import {runicCitadelAuthorities,runicLatticeConduction} from './runic.mjs';
 import {spatialManifestationPresence,spatialMarkConduction} from './dimensional.mjs';
 import {bladeManifestationPresence,bladeApplicationParent} from './martial-depth.mjs';
 import {adaptiveAuthority} from './transmutation-middle.mjs';
-import {genesisManifestationPresence} from './transmutation-advanced.mjs';
+import {genesisFormAuthority} from './transmutation-advanced.mjs';
 // Persistent native fields are owned by their existing manifestations and
 // clock. This module reads them; it neither creates fields nor spends uses.
 // Only participants in a hostile combat application are compared, never
@@ -39,10 +39,9 @@ export function localAuthorities(s,a,loc,seconds,kind){
  }
  if(kind==='kinetic'||kind==='magical')add('transmutation','genesis-adaptation',adaptiveAuthority(s,a,kind,seconds));
  if(kind==='kinetic'){
-  const p=genesisManifestationPresence(s,a,seconds),m=s.transmutation?.[a];
   // A living structural expression, unlike a spare heart or a nursery,
   // can conduct pressure through actual cultivated movement and force.
-  if(p?.outputPercent>0&&m.form.remaining>0&&m.gcu>0&&m.metabolic>0)add('transmutation','personal-genesis-form',p.control);
+  add('transmutation','personal-genesis-form',genesisFormAuthority(s,a,seconds));
  }
  if(kind==='magical'){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],w=m?.apex?.world,d=m?.advanced?.domain;
@@ -118,7 +117,7 @@ export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
  // A sovereign Covenant is a collective conductor, not a generic bonus for
  // unrelated bilateral pacts. Its own paid network application is the only
  // offensive conductor; the field can still passively oppose hostile pressure.
- const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site&&(!plans.runicUse||plans.runicUse.apex&&plans.runicUse.site===x.site&&plans.runicUse.costs?.some(c=>c.site===x.site&&c.charge>0)))&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation','genesis-adaptation','personal-martial-intent'].includes(x.form)&&(x.form!=='personal-genesis-form'||t.transmutationUse?.application==='metamorphic'))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network&&(!plans.covenant||plans.covenant.networkUse&&plans.covenant.networkId===t.covenantUse.network&&plans.covenant.cru>0));
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site&&(!plans.runicUse||plans.runicUse.apex&&plans.runicUse.site===x.site&&plans.runicUse.costs?.some(c=>c.site===x.site&&c.charge>0)))&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation','genesis-adaptation','personal-martial-intent'].includes(x.form)&&(x.form!=='personal-genesis-form'||genesisFormAuthority(s,a,seconds,t,plans.transmutation)>0))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network&&(!plans.covenant||plans.covenant.networkUse&&plans.covenant.networkId===t.covenantUse.network&&plans.covenant.cru>0));
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(x=>matches(x)&&(x.form!=='personal-divine-edict'||!!divineEdictConduction(s,a,t.godhoodUse,seconds,kind)&&(!plans.godhood||plans.godhood.presence?.foundation===s.divineFirmaments?.[a]?.edict?.id)))):null;
  // A witnessed focused chorus concentrates its own spiritual contact.
