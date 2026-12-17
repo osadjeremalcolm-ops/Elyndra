@@ -235,7 +235,8 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
   if(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&
      ['strike','area'].includes(t.combat.kind)&&!p.proof&&m.proofs.includes('harmony')&&
      (u.mode==='network'?p.networkUse:p.channel||p.consumePermission)){
-   const scale=covenantBodyScale(s,l,m),flow=covenantAscension(s,l,m);
+   const grade=u.mode==='network'?p.conductingGrade:undefined;
+   const scale=covenantBodyScale(s,l,m,grade),flow=covenantAscension(s,l,m,grade);
    const divisor={cooperative:2,projection:2,embodiment:3,network:4}[u.mode]??1;
    if(scale!==null)release=conducted*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
   }
@@ -285,7 +286,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
  if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
  if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
  if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));
- if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a]));
+ if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],t.covenantUse.mode==='network'?plans.covenant?.conductingGrade:undefined));
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
  if(release)bonus+=scaleConcentratedRelease(release,refined,currentDeliveryLaw(s,a,t,system,plans));
