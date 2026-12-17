@@ -1521,7 +1521,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    let current=structuredClone(duel);
    const choice={runicCast:{site:root,application:'warm',opponent:'rival',tempo:'quick',investment:1,network:true}};
    for(let i=0;i<2;i++){
-    const before=structuredClone(current),preview=inspectCombatComposition(current,'a','gm',choice);
+    const before=structuredClone(current),preview=inspectCombatComposition(current,'a','player',choice);
     assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(current,before);
     const req={...q(current,preview.targetId,preview.intent),inputs:preview.inputs},out=resolve(current,req,'player');
     assert.equal(out.result.status,'committed',JSON.stringify(out.result));
