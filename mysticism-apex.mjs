@@ -25,7 +25,7 @@ const votiveMastery=(m,v,mode)=>m.personalVotives?.[v.mission]?.[mode]??0;
 function witnessVotive(m,v,mode){const records=m.personalVotives??={},record=records[v.mission]??={};record[mode]=Math.min(MAX,(record[mode]??0)+1);}
 function validPersonalVotives(s,a,m,l){return !own(m,'personalVotives')||s.embodiedAscension===true&&!!l.refinementLaw&&grade(m)>=13&&rec(m.personalVotives)&&Object.keys(m.personalVotives).length>0&&Object.entries(m.personalVotives).every(([mission,methods])=>{const p=target(s,mission)?.mysticism;return p&&votiveMission(s,a,p.site,mission)&&matches(s,m,p.site)&&votiveDesign(p.expression)&&rec(methods)&&Object.entries(methods).every(([mode,n])=>int(n,1,MAX)&&(mode==='sacrifice'||p.expression.applications?.some(x=>x.mode===mode)));});}
 const votiveLive=(s,a,m)=>m?.votive?.status==='active'&&m.votive.until>s.time&&live(s,m.patron)&&live(s,m.votive.recipient);
-export function votivePresence(s,a,seconds=0){const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];if(!l?.refinementLaw||!live(s,a)||!m.charge)return null;const entry=Object.entries(s.mysticism??{}).find(([source,x])=>x.votive?.recipient===a&&x.patron===m.patron&&votiveLive(s,source,x)&&x.votive.until-s.time>=seconds&&x.votive.applications?.length);if(!entry)return null;const [source,x]=entry;const v=x.votive,remaining=v.capacity-v.absorbed,ward=v.applications.some(z=>z.mode==='ward');const mastery=v.applications.filter(z=>votiveMastery(x,v,z.mode)>0).length;return {foundation:v.name,source,control:(ward?4:2)+Math.min(3,mastery),outputPercent:(ward?16:8)+5*mastery,wardCapacity:ward?remaining:0,until:v.until};}
+export function votivePresence(s,a,seconds=0){const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];if(!l?.refinementLaw||!live(s,a)||!m.charge)return null;const entry=Object.entries(s.mysticism??{}).find(([source,x])=>x.votive?.recipient===a&&x.patron===m.patron&&x.law===m.law&&votiveLive(s,source,x)&&x.votive.until-s.time>=seconds&&x.votive.applications?.length);if(!entry)return null;const [source,x]=entry;const v=x.votive,remaining=v.capacity-v.absorbed,ward=v.applications.some(z=>z.mode==='ward');const mastery=v.applications.filter(z=>votiveMastery(x,v,z.mode)>0).length;return {foundation:v.name,source,control:(ward?4:2)+Math.min(3,mastery),outputPercent:(ward?16:8)+5*mastery,wardCapacity:ward?remaining:0,until:v.until};}
 const thresholds={restoration:12,incarnation:13,sovereignty:14,sanctum:15,votive:13};
 export const apexNames=['Greater Restoration','Sacred Incarnation','Sacred Sovereignty','World Sanctum'];
 export const apexPurposes=Object.keys(thresholds);
@@ -140,6 +140,36 @@ export function sacredSanctumConduction(s,a,site,seconds=0){
 export function sacredIncarnationAuthority(s,a,site,seconds=0){
  const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];
  return s.embodiedAscension===true&&l?.apex&&grade(m)>=14&&live(s,a)&&live(s,m.patron)&&matches(s,m,site)&&known(s,a,site)&&m.incarnation?.site===site&&incarnation(s,m,seconds)?3+evolvedMystic(s,a,'seraphic-incarnation-bloodline','manifestation'):0;
+}
+// An offensive sacred field is the exact source selected by the native
+// planner. Public access is one funded contact, not personal possession.
+// This query never spends charge or permissions; applyMysticism owns those.
+export function sacredContactAuthority(s,a,use,seconds=0,prepared){
+ const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],site=use?.site,mode=use?.mode;
+ if(!l||!l.refinementLaw&&!['incarnation','sovereign'].includes(mode)||use?.law!==m.law||!live(s,a)||!live(s,m.patron)||!matches(s,m,site)||!known(s,a,site))return null;
+ if(prepared&&(prepared.reason||prepared.kind!=='use-'+mode||prepared.p&&prepared.p.site!==site))return null;
+ const count=prepared?.combatUses??1;
+ if(!Number.isSafeInteger(count)||count<1)return null;
+ let source,field,form,strength;
+ if(mode==='domain'||mode==='mandate'){
+  if(grade(m)<2||siteFor(s,site).location!==actor(s,a).location)return null;
+  const entry=Object.entries(s.mysticism??{}).find(([owner,x])=>live(s,owner)&&x.law===m.law&&x.patron===m.patron&&ownDomain(s,x,site,seconds));
+  if(!entry)return null;
+  [source]=entry;field=entry[1].domain;form='sacred-domain';strength=3;
+  if(mode==='mandate'&&(!prepared||source!==a))return null;
+ }else if(mode==='sanctum'){
+  const entry=eligibleSanctum(s,a,site,seconds);
+  if(!entry)return null;
+  [source]=entry;field=entry[1].domain;form='linked-sacred-sanctum';strength=sacredSanctumConduction(s,a,site,seconds);
+ }else if(mode==='incarnation'||mode==='sovereign'){
+  if(mode==='sovereign'&&(!prepared||siteFor(s,site).location!==actor(s,a).location))return null;
+  source=a;field=m.domain;form='sacred-incarnation';strength=sacredIncarnationAuthority(s,a,site,seconds);
+  if(!m.incarnation||m.incarnation.remaining<count)return null;
+ }else return null;
+ if(!strength||!field||field.remaining<count||prepared&&(prepared.source??a)!==source)return null;
+ if(source!==a&&count!==1)return null;
+ strength=Math.floor(strength*architectureCondition(s,source,'mysticism')/100);
+ return strength?{source,form,strength}:null;
 }
 export function linkedSacredAuthority(s,a,channel,seconds=0){
  const p=sacredProtection(s,a,channel,{},seconds);
