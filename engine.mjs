@@ -2181,11 +2181,11 @@ export function inspectSpellApplication(s,actorId,principal,targetId,spell){
 // knowledge and the chosen spell is personally proven. Reuse the exact same
 // planner as explicit application inspection and resolution.
 export function inspectSpellApplications(s,actorId,principal){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const actor=s.actors[actorId],options=[];
  const spells=Object.entries(s.arcane?.[actorId]?.spells??{}).filter(([,v])=>v.proven).map(([id])=>id);
  for(const [targetId,t] of Object.entries(s.targets)){
-  if(t.secret||!t.arcaneUse||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.requiresKnowledge.length||!t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
+  if(Object.hasOwn(t,'secret')||!t.arcaneUse||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.uses||!t.context.requiresKnowledge.length||!t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
   for(const spell of spells)for(const selection of spellApplicationMethods(s,actorId,spell)){
    if(typeof selection!=='string'&&selection.manifestation&&t.arcaneUse.manifestation===selection.manifestation&&selection.relay===undefined)continue;
    const inputs={spellApplication:selection},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
@@ -2234,7 +2234,7 @@ export function inspectRunicApplication(s,actorId,principal,targetId,siteId){
 // knowing a hidden target or guessing an internal method identifier. Every
 // candidate still goes through the specific native planner and native costs.
 export function inspectNativeApplications(s,actorId,principal){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const actor=s.actors[actorId],known=new Set(actor.knowledge),options=[];
  const manuals=prefix=>actor.knowledge.filter(k=>k.startsWith('fact-original-'+prefix+'-')&&k.endsWith('-proven')).map(k=>k.slice(5,-7));
  const definitions=[
@@ -2248,12 +2248,15 @@ export function inspectNativeApplications(s,actorId,principal){
   ['godhood','godhoodUse','divineMethodApplication',manuals('divine'),planDivineMethodApplication,id=>s.world?.entities?.[id]?.name??id,p=>({deuCost:p.godhood.deu})]
  ];
  for(const [targetId,t] of Object.entries(s.targets)){
-  if(Object.hasOwn(t,'secret')||t.location!==actor.location||t.context?.actorId!==actorId||!t.context.uses||t.context.requiresKnowledge.some(k=>!known.has(k)))continue;
+  if(Object.hasOwn(t,'secret')||t.context?.actorId!==actorId||!t.context.uses||t.context.requiresKnowledge.some(k=>!known.has(k)))continue;
+   // An active astral form can perceive an already known remote task; the
+   // Soul planner still validates the specific form, reach and expenditure.
+   if(t.location!==actor.location&&!remoteSoulAction(s,{actorId,intent:'attempt'},t))continue;
   // Exclude undisclosed, unmarked opportunities. A plain context with no
   // prerequisite is discoverable only if it actually has a local observation.
   if(!t.context.requiresKnowledge.length&&!t.context.successFacts.length)continue;
   for(const [discipline,key,input,ids,plan,name,cost] of definitions){
-   if(!t[key])continue;
+   if(!t[key]||t.location!==actor.location&&discipline!=='soul')continue;
    for(const id of ids)for(const selection of discipline==='arcane'?spellApplicationMethods(s,actorId,id):[id]){
     if(discipline==='arcane'&&typeof selection!=='string'&&selection.manifestation&&t.arcaneUse.manifestation===selection.manifestation&&selection.relay===undefined)continue;
     const inputs={[input]:selection},p=plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
