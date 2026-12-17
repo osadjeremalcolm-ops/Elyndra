@@ -206,6 +206,17 @@ test('one earned Genesis kinetic area application pays body effort and native re
  assert.equal(out.result.staminaDelta,-effort);assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
  assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina-effort);assert.equal(out.state.time,s.time+5);
  for(const hit of out.result.combat.impacts)assert.equal(out.state.actors[hit.opponent].living.health.hp,s.actors[hit.opponent].living.health.hp-hit.damage);
+ const choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1}},preview=inspectCombatComposition(s,'a','player',choice);
+ assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.preparedArea.contacts.length,2);
+ assert.equal(s.targets[preview.targetId],undefined);
+ assert.equal(inspectCombatComposition(s,'a','player',{genesisCombat:{...choice.genesisCombat,opponents:['c','unknown']}}).ready,false);
+ assert.equal(inspectCombatComposition(s,'a','player',{genesisCombat:{...choice.genesisCombat,opponents:['c','c']}}).ready,false);
+ const request={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},composed=resolve(s,request,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));assert.ok(composed.result.success);
+ assert.equal(composed.result.transmutation.gcuDelta,-6);assert.equal(composed.result.transmutation.metabolicDelta,-2);
+ assert.equal(composed.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(composed.result.combat.impacts.length,2);assert.equal(composed.result.staminaDelta,-effort);
+ assert.deepEqual(resolve(composed.state,request,'player'),composed);validate(composed.state);
 });
 
 for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' resolves matched and unequal combat, spends form capacity and retains exhausted anatomy',ctx=>{
