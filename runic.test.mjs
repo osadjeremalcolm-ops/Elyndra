@@ -172,6 +172,17 @@ test('established territorial formation can be maintained and reactivated withou
  const run=(kind)=>{const p=choose(s,kind);assert.ok(p,kind);assert.equal(p.source,'contextual');const req=q(s,p.targetId,p.intent),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);};
  assert.equal(choose(s,'activate-formation'),undefined);
  const outsider=structuredClone(s);delete outsider.organisations.guild.members.a;assert.equal(choose(outsider,'suspend-formation'),undefined);
+ // An independent NPC artisan can choose the same upkeep in a GM scene.
+ const npc=structuredClone(s);npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:50,diligence:100,caution:40,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ validate(npc);assert.throws(()=>nativeProgressionOptions(npc,'a','player'),/unauthorized/);
+ const idle=structuredClone(npc),choice=nativeProgressionOptions(npc,'a','gm').find(x=>x.kind==='suspend-formation'&&x.subject==='grandA');
+ assert.ok(choice);assert.deepEqual(npc,idle);
+ const command=q(npc,choice.targetId,choice.intent);assert.equal(resolve(npc,command,'player').result.status,'rejected');
+ const suspended=resolve(npc,command,'gm');assert.equal(suspended.result.status,'committed',JSON.stringify(suspended.result));assert.equal(suspended.result.success,true);assert.equal(suspended.state.runicArtifacts.grandA.formation.until,0);
+ const upkeep=nativeProgressionOptions(suspended.state,'a','gm').find(x=>x.kind==='maintain-formation'&&x.subject==='grandA');assert.ok(upkeep);
+ const maintenance=resolve(suspended.state,q(suspended.state,upkeep.targetId,upkeep.intent),'gm');
+ assert.equal(maintenance.result.status,'committed',JSON.stringify(maintenance.result));assert.equal(maintenance.result.success,true);validate(maintenance.state);
+ assert.deepEqual(resolve(suspended.state,command,'gm'),suspended);
  run('suspend-formation');assert.equal(s.runicArtifacts.grandA.formation.until,0);
  const keys=['grandA','grandB','grandC'],before=keys.map(k=>s.runicArtifacts[k].integrity),stock=keys.map(k=>s.goods.stocks[k].plate??0);
  run('maintain-formation');for(let i=0;i<keys.length;i++)if(before[i]<s.runicLaws.ra.materials.plate.durability){assert.ok(s.runicArtifacts[keys[i]].integrity>before[i]);assert.equal(s.goods.stocks[keys[i]].plate??0,stock[i]-1);}
