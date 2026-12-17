@@ -1509,6 +1509,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    ['inscribe-'+advancedId]:t('inscribe',advancedId),
    'advanced-charge':t('charge-core',advancedId,{amount:20}),
    'advanced-use':context(advancedId,'radiate'),
+   'advanced-lattice-witness':context(advancedId,'radiate'),
    'advanced-calibrate':t('calibrate-artifact',advancedId),
    'advanced-attach':t('develop-personal-lattice',root,{other:advancedId,seconds:4}),
    'advanced-attack':attack,
@@ -1525,6 +1526,17 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   advanced=step(advanced,'advanced-calibrate');
   advanced=step(advanced,'advanced-charge');advanced=step(advanced,'advanced-charge');
   advanced=step(advanced,'advanced-attach');
+  // Earn the conduit on this independent branch, not just the lattice
+  // design. A connected contact must precede evolution.
+  advanced=step(advanced,'lattice-charge');
+  advanced=step(advanced,'lattice-raise');
+  advanced=step(advanced,'advanced-lattice-witness','attempt');
+  assert.deepEqual(advanced.runicArtifacts[root].personalLattice.witnessedApplications[advancedId],['radiate']);
+  advanced=step(advanced,'lattice-evolve');
+  assert.equal(advanced.runicArtifacts[root].personalLattice.conduit,true);
+  advanced=step(advanced,'wait-120','wait');
+  advanced=step(advanced,'lattice-charge');
+  advanced=step(advanced,'advanced-charge');
   assert.ok(advanced.runicArtifacts[advancedId].proven);
   assert.ok(advanced.runicArtifacts[advancedId].calibration.level>=1);
   const {runicConcentrationFits}=await import('./runic.mjs');
