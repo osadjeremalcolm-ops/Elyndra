@@ -12,7 +12,7 @@ export const resonanceBand=r=>r<4?1:r<7?2:r<10?3:r<13?5:r<15?8:12;
 const nexusBody=[2,4,9,20,44,96,192,352,608,960,1472,2176,3072,4352,6144];
 const nexusFlow=[1,2,3,4,6,8,12,16,20,28,36,44,56,72,90];
 export function covenantBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.open?.includes('core')&&rank(m)>0?nexusBody[rank(m)-1]??null:null;}
-export function covenantAscension(s,l,m){return covenantBodyScale(s,l,m)!==null?nexusFlow[rank(m)-1]??1:1;}
+export function covenantAscension(s,l,m,scopeGrade=rank(m)){return covenantBodyScale(s,l,m)!==null?nexusFlow[Math.min(rank(m),scopeGrade)-1]??1:1;}
 export function withCovenantRefinement(l){if(l.maxGrade!==15||!l.identity||own(l,'refinementLaw'))throw Error('Covenant refinement requires a fresh complete identity law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateCovenantRefinement(l){if(own(l,'refinementLaw')&&(l.maxGrade!==15||!l.identity||!l.refinementLaw||typeof l.refinementLaw!=='object'||Array.isArray(l.refinementLaw)||Object.keys(l.refinementLaw).length!==1||l.refinementLaw.version!==1))throw Error('invalid Covenant refinement law');}
 export function innateCovenant(s,a,l,id,g){return s.embodiedAscension===true&&l?.identity?.traits[id]?.gift===g&&bornSupreme(s,a,'covenant-v1',id);}
