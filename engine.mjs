@@ -3355,6 +3355,15 @@ function npcPortablePreparation(s,q){
  }
  return null;
 }
+// Registered native and ordinary combat actions belong to the same local
+// independent actor. The GM chooses an existing intention, not its result.
+// Composed contacts still require their original composition inputs.
+function registeredNpcCombatAction(s,a,targetId){
+ const t=s.targets[targetId],actor=s.actors[a],c=t?.combat,x=t?.context;
+ if(!c||!x||x.actorId!==a||t.location!==actor.location||Object.hasOwn(t,'secret')||t.opportunity||targetId.startsWith('composed-combat-')||!x.uses&&!c.repeatable||x.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return false;
+ if(targetId.startsWith('covenant-combat-'))return s.covenantPacts?.[t.covenantUse?.pact]?.initiator===a&&s.targets[targetId+'-prepare']?.progress>0;
+ return true;
+}
 export function inspectNpcCombatPreparation(s,actorId,principal){
  validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
  const actor=s.actors[actorId],options=[],candidates=new Map();
@@ -3374,7 +3383,11 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
   if(su>0)expenditure.push({resource:'SU',amount:su,owner:'actor'});
   options.push({targetId,intent,system:key??'physical',kind:key?target[key].kind:'recover',...(key&&target[key].subject!==undefined?{subject:target[key].subject}:{}),...(key?{parameters:Object.fromEntries(Object.entries(target[key]).filter(([k])=>['expression','signature','method','form','application','anchor','other','site','amount','target','route','mark'].includes(k)).map(([k,v])=>[k,structuredClone(v)]))}:{}),seconds:p.action.seconds,expenditure});
  }
- return {revision:s.revision,time:s.time,options};
+ // The same catalogue now exposes deliberate registered combat choices,
+ // including advanced network/manifestation actions without a freeform
+ // composition. Native planners still decide whether each is feasible.
+ const combatOptions=combatCatalogue(s,actorId,targetId=>registeredNpcCombatAction(s,actorId,targetId)?planAction(s,{actorId,targetId,intent:'attempt'},principal):{reason:'unauthorized'}).filter(x=>registeredNpcCombatAction(s,actorId,x.targetId));
+ return {revision:s.revision,time:s.time,options,combatOptions};
 }
 function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
@@ -3399,7 +3412,7 @@ function contextualInstitution(s,q,principal,portable){
   if(Object.hasOwn(trainingOwners,studyKey)&&['condition','refine-pathway','study-technique','study-perception','study-resonance','study-refinement','study-principle','practice-spell','study-glyph','practice-pattern','study','study-liturgy'].includes(t[studyKey]?.kind)&&s[trainingOwners[studyKey]]?.[q.actorId]?.law===t[studyKey]?.law&&institutionalTraining(s,q.actorId,t,studyKey))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
   if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
-  if(q.intent==='attempt'&&q.targetId.startsWith('covenant-combat-')&&t.combat&&t.context?.actorId===q.actorId&&s.covenantPacts?.[t.covenantUse?.pact]?.initiator===q.actorId&&s.targets[q.targetId+'-prepare']?.progress>0)return 'combat';
+  if(q.intent==='attempt'&&registeredNpcCombatAction(s,q.actorId,q.targetId))return 'combat';
   if(q.intent==='attempt'&&localNpcNativeApplication(s,q.actorId,t))return 'native-development';
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&t.context.uses>0&&(t.runicUse&&s.runicArtifacts?.[t.runicUse.site]?.owner===q.actorId&&s.runicPatterns[s.runicSites[t.runicUse.site].pattern]?.personal===q.actorId||t.covenantUse?.method&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===q.actorId))return 'native-development';
   // A GM-portrayed practitioner may choose an existing native progression
@@ -3468,7 +3481,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
  }else if(institutionalDecision){
   if(!populationAdult(s,q.actorId))return reject('population-minor');
-  goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:institutionalDecision,motive:['research','native-development'].includes(institutionalDecision)?'growth':'duty',priority:60,repeat:false,done:false};
+  goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:institutionalDecision,motive:institutionalDecision==='combat'?'survival':['research','native-development'].includes(institutionalDecision)?'growth':'duty',priority:60,repeat:false,done:false};
   if(q.inputs?.techniqueDesign){const x=originalTechniquePlan(s,q.actorId,q.inputs.techniqueDesign);if(!x||x.targetId!==q.targetId)return reject('technique-design-capability');creationState=x.state;}
   const design=nativeNpcDesign(q);
   if(design){const x=design[0](s,q.actorId,design[1]);if(!x||x.targetId!==q.targetId)return reject('personal-method-capability');creationState=x.state;}
