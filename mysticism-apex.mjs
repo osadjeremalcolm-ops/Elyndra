@@ -1,7 +1,7 @@
 import {architectureCondition} from './native-trauma.mjs';
 import {applyIntrinsicDurability} from './native-durability.mjs';
 import {sacredUses,mysticismAscension,sacredCapacity} from './mysticism-refinement.mjs';
-import {mysticCapacityBonus} from './mysticism-identity.mjs';
+import {mysticCapacityBonus,innateMystic} from './mysticism-identity.mjs';
 // Candidate apex Consecrations: targeted restoration, incarnation and shared sanctum links.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -80,7 +80,7 @@ export function prepareApex(s,q,t,m,l,plan,spend,certain,approved){const a=q.act
  if(k==='restore-injury'){const o=m.restorationOffer;return n>=12&&a===p.subject&&domain&&approved('restoration')&&req.mission===q.targetId&&o?.mission===q.targetId&&o.status==='accepted'&&o.until-s.time>=seconds&&local(s,a,p.patient)&&actor(s,p.patient).living.health.injuries.some(i=>i.id===p.injury)?spend(16,{mission:q.targetId}):bad;}
  if(k==='incarnate')return n>=13&&domain&&m.domain.remaining>=2&&m.domain.until-s.time>seconds&&approved('incarnation')&&!incarnation(s,m)&&s.time<=MAX-seconds-l.apex.incarnationSeconds?spend(14):bad;
  if(k==='link-sanctum')return n>=15&&domain&&m.domain.remaining>=2&&approved('sanctum')&&req.mission===q.targetId&&known(s,a,p.destination)&&!occupied(s,p.destination)&&!linkedSanctumAt(s,m.sanctum?.destination)?spend(16,{mission:q.targetId}):bad;
- if(t.mysticismUse?.mode&&t.context.actorId===a){if(p.mode==='sanctum'){const f=linkedSanctumAt(s,p.site);return n>=2&&f&&live(s,f[0])&&ownDomain(s,f[1],f[1].sanctum.site,seconds)?{...plan,kind:'use-sanctum',source:f[0],modifier:8}:bad;}
+ if(t.mysticismUse?.mode&&t.context.actorId===a){if(p.mode==='sanctum'){const f=eligibleSanctum(s,a,p.site,seconds);return f?{...plan,kind:'use-sanctum',source:f[0],modifier:8}:bad;}
   if(n<14||!incarnation(s,m,seconds)||m.incarnation.site!==p.site)return bad;
   if(p.mode==='sovereign')return domain&&approved('sovereignty')&&req.mission===q.targetId?spend(10,{kind:'use-sovereign',modifier:10}):bad;
   if(p.mode==='incarnation')return own(p,'focus')?spend(p.focus,{kind:'use-incarnation',modifier:9+p.focus}):{...plan,kind:'use-incarnation',modifier:9};}
@@ -126,13 +126,29 @@ function sacredProtection(s,a,channel,t={},seconds=0){
  // not a second field. Match its actual protection eligibility and horizon.
 // An incarnation can conduct its own authorised contact away from the
 // shrine. It is not a passive sanctuary and never duplicates domain uses.
+// A linked shrine conducts its original source's paid uses only for a living,
+// disclosed practitioner of that patron and law. It is not a guest-owned ward.
+function eligibleSanctum(s,a,site,seconds){
+ const m=mFor(s,a),f=linkedSanctumAt(s,site),loc=actor(s,a)?.location;
+ return grade(m)>=2&&live(s,a)&&matches(s,m,site)&&known(s,a,site)&&siteFor(s,site).location===loc&&live(s,m.patron)&&f&&live(s,f[0])&&f[1].patron===m.patron&&f[1].law===m.law&&ownDomain(s,f[1],f[1].sanctum.site,seconds)?f:null;
+}
+const evolvedMystic=(s,a,id,f)=>{const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];return innateMystic(s,a,l,id,f)?m.evolutions?.[id]??0:0;};
+export function sacredSanctumConduction(s,a,site,seconds=0){
+ const f=eligibleSanctum(s,a,site,seconds);if(!f||s.embodiedAscension!==true||!s.mysticismLaws?.[f[1].law]?.refinementLaw)return 0;
+ return 3+evolvedMystic(s,f[0],'crown-of-the-boundless-sanctuary','sanctuary');
+}
 export function sacredIncarnationAuthority(s,a,site,seconds=0){
  const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];
- return s.embodiedAscension===true&&l?.apex&&grade(m)>=14&&live(s,a)&&live(s,m.patron)&&matches(s,m,site)&&known(s,a,site)&&m.incarnation?.site===site&&incarnation(s,m,seconds)?3:0;
+ return s.embodiedAscension===true&&l?.apex&&grade(m)>=14&&live(s,a)&&live(s,m.patron)&&matches(s,m,site)&&known(s,a,site)&&m.incarnation?.site===site&&incarnation(s,m,seconds)?3+evolvedMystic(s,a,'seraphic-incarnation-bloodline','manifestation'):0;
 }
 export function linkedSacredAuthority(s,a,channel,seconds=0){
  const p=sacredProtection(s,a,channel,{},seconds);
- return p?.domain&&p.linked&&p.capacity>0?3:0;
+ return p?.domain&&p.linked&&p.capacity>0?3+evolvedMystic(s,a,'crown-of-the-boundless-sanctuary','sanctuary'):0;
+}
+// A fully evolved Seraphic vessel can carry its established incarnation's
+// opposition away from the shrine. It neither creates a sanctuary nor absorbs HP.
+export function carriedSacredAuthority(s,a,seconds=0){
+ const m=mFor(s,a);return evolvedMystic(s,a,'seraphic-incarnation-bloodline','manifestation')===2?sacredIncarnationAuthority(s,a,m?.incarnation?.site,seconds):0;
 }
 export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity??0;}
 export function protectSacredExposure(s,a,t,physical,success,contactStructure){
