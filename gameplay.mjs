@@ -180,7 +180,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
    services.push({revision:out.result.revision,name:out.state.actors[service.promisor].living.name,target:service.target,intent:service.intent,late:service.late});
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
-  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
