@@ -30,3 +30,27 @@ test('resonance discounts each core without reducing wear or creating energy',()
 test('domain effect expires before a long action and falls back to ordinary formation',()=>{const s=state();s.runicArtifacts.x0.apex.authority.until=30;act(s,'a',specialise());assert.equal(s.runicArtifacts.x0.formation.domain.until,30);assert.equal(effect(s,9).absorb,6);assert.equal(effect(s,8).absorb,9);s.time=30;assert.equal(effect(s).absorb,6);assert.equal(runicView(s,'d').grandFormations.find(x=>x.site==='x0').domain.active,false);});
 test('suppression blocks domain and formation and counter restores existing unexpired domain',()=>{const s=state();act(s,'a',specialise());act(s,'b',t('suppress-formation','y0',{other:'x0'}));assert.equal(effect(s),null);assert.equal(runicView(s,'d').grandFormations.find(x=>x.site==='x0').domain.active,false);act(s,'a',t('counter-inscription'));assert.equal(effect(s).absorb,9);});
 test('release requires manager, no refund; suspension clears domain and malformed domains fail validation',()=>{const s=state();act(s,'a',specialise());assert.equal(plan(s,'c',release).reason,'domain-access');s.runicArtifacts.x0.formation.domain.until=141;assert.equal(validFormationArtifact(s,s.runicLaws.ra,'x0',s.runicArtifacts.x0),false);s.runicArtifacts.x0.formation.domain.until=82;const charge=s.runicArtifacts.x0.charge;act(s,'a',release);assert.equal(effect(s).absorb,6);assert.equal(s.runicArtifacts.x0.charge,charge);act(s,'a',specialise());act(s,'a',t('suspend-formation'));assert.equal(s.runicArtifacts.x0.formation.domain,undefined);});
+
+test('operational Citadel contests hostile native delivery only through its qualified local operator and exact authority anchor',async()=>{
+ const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
+ for(const enhanced of [false,true]){
+  const s=enhanced?gift(state(),'first-architect-sigil'):state();s.embodiedAscension=true;
+  act(s,'a',specialise());
+  const incoming={location:'yard',combat:{damageKind:'magical'}},fields=(who='a',seconds=2,kind='magical')=>localAuthorities(s,who,'yard',seconds,kind).filter(x=>x.system==='runic');
+  const strength=enhanced?6:4;
+  const before=JSON.stringify(s);
+  assert.deepEqual(fields(),[{system:'runic',form:'runic-citadel',strength,site:'x0'}]);
+  assert.equal(fields('d').length,0);assert.equal(fields('a',2,'spiritual').length,0);
+  assert.equal(domainContest(s,'d','a',incoming,2,null,false).adjustment,strength);
+  assert.equal(domainContest(s,'a','d',incoming,2,{system:'runic'},true),null);
+  assert.equal(domainContest(s,'a','d',{...incoming,runicUse:{site:'x1',authority:true}},2,{system:'runic'},true),null);
+  assert.equal(domainContest(s,'a','d',{...incoming,runicUse:{site:'x0',authority:true}},2,{system:'runic'},true).adjustment,-strength);
+  assert.equal(JSON.stringify(s),before);
+  assert.equal(fields('a',s.runicArtifacts.x0.formation.domain.until-s.time+1).length,0);
+  const spent=structuredClone(s);spent.runicArtifacts.x2.charge=0;assert.equal(localAuthorities(spent,'a','yard',2,'magical').length,0);
+  const broken=structuredClone(s);broken.runicArtifacts.x1.integrity=0;assert.equal(localAuthorities(broken,'a','yard',2,'magical').length,0);
+  const revoked=structuredClone(s);delete revoked.organisations.one.members.a;assert.equal(localAuthorities(revoked,'a','yard',2,'magical').length,0);
+  act(s,'b',t('suppress-formation','y0',{other:'x0'}));assert.equal(fields().length,0);
+  act(s,'a',t('counter-inscription'));assert.equal(fields()[0].strength,strength);
+ }
+});

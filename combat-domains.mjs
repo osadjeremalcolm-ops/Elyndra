@@ -3,6 +3,8 @@ import {architectureCondition} from './native-trauma.mjs';
 import {covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
+import {linkedSacredAuthority} from './mysticism-apex.mjs';
+import {runicCitadelAuthorities} from './runic.mjs';
 // Persistent native fields are owned by their existing manifestations and
 // clock. This module reads them; it neither creates fields nor spends uses.
 // Only participants in a hostile combat application are compared, never
@@ -14,7 +16,7 @@ const scale=(v,condition,max)=>Number.isSafeInteger(v)&&v>0&&condition>0&&max>0?
 const cap=x=>Math.min(6,Math.max(0,Math.floor(x)));
 export function localAuthorities(s,a,loc,seconds,kind){
  if(!local(s,a,loc))return [];
- const fields=[],add=(system,form,strength,personal=0)=>{const condition=architectureCondition(s,a,system);if(strength>0||personal>0)fields.push({system,form,strength:cap(strength*condition/100)+Math.floor(Math.min(6,Math.max(0,personal))*condition/100)});};
+ const fields=[],add=(system,form,strength,personal=0,site)=>{const condition=architectureCondition(s,a,system);if(strength>0||personal>0)fields.push({system,form,strength:cap(strength*condition/100)+Math.floor(Math.min(6,Math.max(0,personal))*condition/100),...(site?{site}:{})});};
  if(kind==='kinetic'){
   const m=s.martial?.[a],l=s.martialLaws?.[m?.law],f=m?.mc01?.apex?.field,art=l?.mc01?.apex?.domain?.technique;
   // Martial Domain is a paid, location-bound projection of attained
@@ -45,6 +47,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   add('covenant',presence?'covenant-procession':'covenant-resonance',pressure,Math.floor((presence?.control??0)/2));
  }
  if(kind==='magical'||kind==='kinetic'){
+  for(const field of runicCitadelAuthorities(s,a,seconds))add('runic','runic-citadel',field.strength,0,field.site);
   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],d=m?.authority,anchor=s.dimensionalAnchors?.[d?.anchor];
   if(l?.refinementLaw&&m.proofs.length>=13&&timed(s,d,seconds)&&m.anchors.includes(d.anchor)&&anchor?.law===m.law&&anchor.location===loc&&m.integrity>0&&m.strain<l.strain)
    add('dimensional','spatial-authority',scale(m.inner?.primordial?8:4,m.integrity,l.integrity)*(1-m.strain/l.strain));
@@ -53,6 +56,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],d=m?.domain,site=s.mysticismSites?.[d?.site];
   if(l?.refinementLaw&&m.proofs.length>=10&&live(s,m.patron)&&timed(s,d,seconds)&&d.remaining>0&&site?.law===m.law&&site.patron===m.patron&&site.location===loc)
    add('mysticism','sacred-domain',3);
+  else add('mysticism','linked-sacred-sanctum',linkedSacredAuthority(s,a,kind,seconds));
   const g=s.divineFirmaments?.[a],law=s.divineFirmamentLaws?.[g?.law],v=g?.manifestation,domain=s.divineDomains?.[g?.domain];
   if(law?.refinementLaw&&g.proofs.length>=7&&timed(s,v,seconds)&&v.remaining>0&&domain?.law===g.law&&domain.location===loc)
    add('godhood','divine-manifestation',5);
@@ -68,7 +72,7 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  const kind=t.combat.damageKind,loc=t.location;
  const defend=strongest(localAuthorities(s,b,loc,seconds,kind));
  const own=localAuthorities(s,a,loc,seconds,kind);
- const passive=strongest(own),offensive=refined&&offense?strongest(own.filter(x=>x.system===offense.system)):null;
+ const passive=strongest(own),offensive=refined&&offense?strongest(own.filter(x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site))):null;
  // An established field can oppose a hostile field passively. Once a
  // specific native field is conducting a paid strike, however, compare
  // that conductor: a stronger unrelated manifestation cannot substitute.

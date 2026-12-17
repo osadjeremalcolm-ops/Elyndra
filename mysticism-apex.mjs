@@ -108,12 +108,12 @@ export function apexView(s,a,m){const votives=Object.entries(s.mysticism??{}).fi
 // sacred field into a defensive contact, including at its authorised
 // linked sanctum. A guest's presence alone never spends the owner's uses.
 // No new permission, charge source, healing or progression is inferred.
-function sacredProtection(s,a,channel,t={}){
+function sacredProtection(s,a,channel,t={},seconds=0){
  const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
  if(s.embodiedAscension!==true||!['magical','spiritual','environment'].includes(channel)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return null;
  const z=m.sanctum,linked=!!d&&grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination),atSite=x=>siteFor(s,x.site)?.location===loc&&known(s,a,x.site);
- const domain=grade(m)>=10&&l.advanced&&active(d,s)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
- const sanctification=m.sanctification,field=domain?d:active(sanctification,s)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
+ const domain=grade(m)>=10&&l.advanced&&active(d,s,seconds)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
+ const sanctification=m.sanctification,field=domain?d:active(sanctification,s,seconds)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
  if(!field)return null;
  // The earlier approved sanctuary also protects its owner. A valid
  // congenital Crown field is already admitted by the native actor law.
@@ -121,6 +121,12 @@ function sacredProtection(s,a,channel,t={}){
  const flow=mysticismAscension(s,l,m),parallel=domain&&grade(m)>=16&&m.sanctum&&!m.sanctum.revoked&&m.sanctum.domainUntil===d.until?1+Math.floor(Math.max(0,flow-60)**2/36):1;
  const capacity=(domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9))*flow*parallel;
  return {field,domain,linked,z,capacity:l.liturgyRequirements?.[0]>=3600?Math.floor(capacity*architectureCondition(s,a,'mysticism')/100):capacity,distributed:parallel>1};
+}
+// The linked shrine carries the same patron-approved, finite domain,
+ // not a second field. Match its actual protection eligibility and horizon.
+export function linkedSacredAuthority(s,a,channel,seconds=0){
+ const p=sacredProtection(s,a,channel,{},seconds);
+ return p?.domain&&p.linked&&p.capacity>0?3:0;
 }
 export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity??0;}
 export function protectSacredExposure(s,a,t,physical,success,contactStructure){
