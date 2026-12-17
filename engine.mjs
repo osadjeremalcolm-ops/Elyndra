@@ -72,6 +72,9 @@ import {prepareMountedTravel,prepareBondedRelocation,partyAgreements} from './ad
 import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
+import {templeActionDisclosed} from './mysticism-infrastructure.mjs';
+import {refinedStore as divineStoreCapacity} from './godhood-refinement.mjs';
+import {divineNetworkCapacity} from './godhood-identity.mjs';
 import {protectSacredExposure,protectVotiveContact} from './mysticism-apex.mjs';
 import {protectDivineManifestation} from './godhood-middle.mjs';
 import {covenantIntent,validateCovenant,prepareCovenant,applyCovenant,covenantView,covenantStudyPrinciples} from './covenant.mjs';
@@ -320,8 +323,8 @@ const conventionalTraining={
  dimensional:new Set(['awaken','assess','open-position','open-lattice-batch','study','recover','stabilize','attune-anchor','harmonize-resonance','raise-boundary','release-boundary','establish-sanctuary','release-sanctuary','assert-spatial-authority','release-spatial-authority','establish-dominion','align-lattice-pair','renew-spatial-authority','replenish-sanctuary','echo-attune','restore-lattice','evolve-dimensional-trait','manifest-spatial-mark','dismiss-spatial-mark','shape-pocket-aperture','dismiss-pocket-aperture','store-pocket','retrieve-pocket','enter-inner-world','leave-inner-world','enter-genesis','leave-genesis','raise-world-boundary','cross-world-corridor','rejoin-rift']),
  transmutation:new Set(['assess','open-position','open-genesis-batch','study','attune','integrate-systems','nourish','generate-charge','convert-vital','regulate','reconstruct-tissue','renew-tissue','activate-adaptation','activate-metamorphosis','grow-renewal-form','shape-living-nursery','discard-genesis-reserve','dismiss-personal-form','replace-organ','regrow-organ','use-personal-form','align-genesis-pair','restore-genesis-core','evolve-genesis-trait','restore-habitat','form-genesis-sanctuary','renew-sanctuary-ward','restore-sanctuary-life','dispatch-genesis-stock']),
  covenant:new Set(['perceive-spirit','receive-communion','attune-spirit','assess','open-position','open-nexus-batch','study','resonate','regulate','restore-nexus','propose-renewal','accept-renewal','reject-renewal','seal-renewal','align-nexus-pair','evolve-covenant-trait','commission-covenant-site','offer-spirit-service','accept-spirit-service','cancel-spirit-service','perform-spirit-service']),
- mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','restore-sacred-vessel','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait']),
- godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','restore-firmament','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','withdraw-network','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
+ mysticism:new Set(['petition','commune','consecrate','benediction','offer-intercession','assess','prepare-rite','restore-sacred-vessel','study-liturgy','discern-sanctum','manifest','sanctify','establish-domain','incarnate','dismiss-manifestation','dismiss-incarnation','evolve-mysticism-trait','contribute-temple']),
+ godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','restore-firmament','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','withdraw-network','deposit-domain','deposit-network','route-essence','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
@@ -362,7 +365,7 @@ function registeredSoulTraining(s,a,t){
  return !!(m&&p?.law===m.law&&t.location===actor.location&&registeredSoulKinds.has(p.kind)&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))&&(p.kind!=='trace-astral'||actor.knowledge.includes(p.subject)));
 }
 // Later rites are existing local opportunities, not portable self-study.
-const sacredProgressKinds=new Set(['form-vessel','offer-miracle','perform-miracle','establish-domain','offer-restoration','restore-injury','incarnate','link-sanctum','offer-concord']);
+const sacredProgressKinds=new Set(['form-vessel','offer-miracle','perform-miracle','establish-domain','offer-restoration','restore-injury','incarnate','link-sanctum','offer-concord','commission-temple','offer-temple-service','deliver-temple-service']);
 const firmamentProgressKinds=new Set(['form-reservoir','deposit-domain','withdraw-domain','oppose-manifestation','petition-jurisdiction','form-network','deposit-network','withdraw-network','route-essence','found-kingdom','bind-continuity','deposit-continuity','restore-continuity','restore-essence-source','offer-accord','deliver-accord','integrate-sovereignty']);
 const sacredProgressModes=new Set(['legate','sanctified','domain','mandate','incarnation','sovereign','sanctum','concord','theophany']);
 const firmamentProgressModes=new Set(['domain','authority','manifestation','jurisdiction','personal-law']);
@@ -533,6 +536,33 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    const site=s.covenantSites?.[service.site];
    if(!site?.commissioned||site.law!==practitioner.law||site.location!==actor.location||![service.recipient,service.spirit].includes(actorId)||!actor.knowledge.includes(site.fact)||!actor.knowledge.includes(service.fact))continue;
    for(const kind of ['offer-spirit-service','accept-spirit-service','cancel-spirit-service','perform-spirit-service'])serviceAction('covenant',practitioner,kind,{subject},4,prepareCovenant);
+  }
+ }
+ // Priests can contribute their own actual sacred charge to a known
+ // charter. Patient offers and patron-approved missions keep their
+ // original registered identity and are never recreated here.
+ const priest=s.mysticism?.[actorId];
+ if(s.mysticismLaws?.[priest?.law]?.infrastructure)for(const [site,temple] of Object.entries(s.mysticismTemples??{})){
+  const d=s.mysticismSites[site];
+  if(d?.location!==actor.location||d.law!==priest.law||d.patron!==priest.patron||!actor.knowledge.includes(d.fact)||!temple.charter?.active)continue;
+  const amount=Math.min(18,priest.charge,temple.capacity-temple.charter.reserve);
+  if(amount>0)for(const n of new Set([1,amount]))serviceAction('mysticism',priest,'contribute-temple',{site,amount:n},4,prepareMysticism);
+ }
+ // Personal divine stores remain separate from DP and institutional
+ // treasuries. Reuse their actual native capacities and transfer owners.
+ const deity=s.divineFirmaments?.[actorId],firm=s.divineFirmamentLaws?.[deity?.law];
+ if(deity?.reservoir&&firm?.middle){
+  const root=s.divineDomains[deity.domain],cap=divineStoreCapacity(s,actorId,firm,deity,'reservoir',firm.middle.reserveCapacity),room=cap-deity.reservoir.balance;
+  if(root?.location===actor.location&&actor.knowledge.includes(root.fact)){
+   const amount=Math.min(1000000,deity.deu,room);
+   if(amount>0)serviceAction('godhood',deity,'deposit-domain',{subject:deity.domain,amount},5,prepareGodhood);
+  }
+  const remote=s.divineDomains[deity.satellite];
+  if(deity.network&&firm.advanced&&remote?.location===actor.location&&actor.knowledge.includes(remote.fact)){
+   const capacity=divineStoreCapacity(s,actorId,firm,deity,'network',divineNetworkCapacity(deity,firm.advanced.networkCapacity,s,actorId)),amount=Math.min(100000000,deity.deu,capacity-deity.network.balance);
+   if(amount>0)serviceAction('godhood',deity,'deposit-network',{subject:deity.satellite,amount},5,prepareGodhood);
+   const route=Math.min(100000000,deity.network.balance,room);
+   if(route>0)serviceAction('godhood',deity,'route-essence',{subject:deity.satellite,amount:route},5,prepareGodhood);
   }
  }
  // Basic personal recovery and ordinary Arcane barrier formation are
@@ -3391,7 +3421,7 @@ function earlyReaction(s,q,p){
 const contextualInstitutionSources={'accept-recruitment':'recruitment','decline-recruitment':'recruitment','accept-freight':'freight','decline-freight':'freight','grant-recognition':'recognition','refuse-recognition':'recognition','propose-treaty':'recognition','ratify-treaty':'recognition','reject-treaty':'recognition','end-treaty':'recognition','accept-succession':'house-succession','reject-succession':'house-succession','enter-institutional-contract':'institutional-contract'};
 // Generic native intents are limited to explicit registered voluntary response kinds.
 const contextualPatronageKinds=new Set(['offer-patronage','recognise-patronage','end-patronage','profess-faith','renounce-faith','receive-warning','decline-warning','receive-dream','decline-dream','accept-blessing','decline-blessing','recognise-territory','reject-territory','ratify-pantheon','accept-pantheon','decline-pantheon','accept-pantheon-aid','decline-pantheon-aid','accept-world-anchor','decline-world-anchor','recognise-kingdom-domain','reject-kingdom-domain','accept-world-residence','decline-world-residence','receive-world-supply','decline-world-supply','accept-kingdom-care','cancel-kingdom-care']);
-const contextualSacredKinds=new Set(['answer','decline','accept-intercession','decline-intercession','accept-miracle','refuse-miracle','approve-ministry','accept-restoration','refuse-restoration','accept-temple-service','cancel-temple-service','fund-temple-service','accept-concord','withdraw-concord','seal-theophany','revoke-sanctum','revoke-domain','revoke-authority']);
+const contextualSacredKinds=new Set(['answer','decline','accept-intercession','decline-intercession','accept-miracle','refuse-miracle','approve-ministry','accept-restoration','refuse-restoration','accept-temple-service','cancel-temple-service','fund-temple-service','suspend-temple','accept-concord','withdraw-concord','seal-theophany','revoke-sanctum','revoke-domain','revoke-authority']);
 const contextualFirmamentResponses=new Set(['acknowledge-domain','decline-domain','acknowledge-jurisdiction','decline-jurisdiction','accept-delegation','decline-delegation','revoke-delegation','accept-accord','decline-accord','revoke-accord','revoke-kingdom']);
 // An authenticated GM may select a feasible composed action for an
 // independently portrayed NPC in a scene. No player may choose it, and
@@ -7083,14 +7113,16 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   const cooperative=!!t.covenantUse?.method&&t.context?.actorId===actorId;
   const training=t.martialTrial?.training===true&&t.context?.actorId===actorId;
   if(t.context&&!t.context.publicNotice&&!observation&&!survey&&!contextualTask&&!cooperative&&!training)continue;
+  const templeAction=templeActionDisclosed(s,actorId,t);
   let intent,name;
-  if(t.context?.publicNotice||observation||survey||contextualTask||cooperative||training){intent='attempt';name=t.context.description;}
+  if(templeAction){intent='cultivate-mysticism';name=t.mysticism.kind.replaceAll('-',' ');}
+  else if(t.context?.publicNotice||observation||survey||contextualTask||cooperative||training){intent='attempt';name=t.context.description;}
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
   else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
   else if(t.goods&&(['buy','sell','appraise'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
   else continue;
-  if(npc&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
+  if(npc&&!templeAction&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
   let plan=planAction(s,{actorId,targetId,intent},principal),inputs;
   if(npc&&plan.reason&&intent==='attempt'&&t.context?.actorId===actorId){const alternative=npcApplicationAlternative(s,actorId,targetId,principal);if(alternative){plan=alternative.planned;inputs=alternative.inputs;}}
   if(plan.reason)continue;
@@ -7099,7 +7131,8 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   const offeredItem=t.goods?.creationSupply||t.goods?.medicineSupply?Object.keys(plan.goods.success)[0]:undefined;
   const offered=offeredItem?s.goods.items[offeredItem]:undefined,dose=t.goods?.medicineSupply&&offeredItem?craftedMedicine(s,offeredItem):null;
   const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{}),...(dose?{medicine:dose}:{})}:undefined;
-  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,...(inputs?{inputs:structuredClone(inputs)}:{}),...(npc&&intent==='attempt'?{expenditure:combatExpenditure(plan)}:{}),
+  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,...(inputs?{inputs:structuredClone(inputs)}:{}),...(npc&&intent==='attempt'||templeAction?{expenditure:combatExpenditure(plan)}:{}),
+   ...(templeAction?{kind:'temple-service',site:t.mysticism.site,...(t.mysticism.subject?{service:t.mysticism.subject}:{}),...(plan.mysticism?.reserve?{templeReserveCost:plan.mysticism.reserve}:{}),...(t.mysticism.kind==='deliver-temple-service'?{fee:s.mysticismServices[t.mysticism.subject].fee}: {})}:{}),
    ...(observation||survey||contextualTask?{kind:observation?'observation':survey?'survey':'contextual-task',...(t.physical?.onFailure?{hazardous:true}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt}:{}),...(t.context.requirements?{requirements:structuredClone(t.context.requirements)}:{}),...(t.context.reward?{reward:structuredClone(t.context.reward)}:{}),...(t.affiliation?{institution:t.affiliation.id}:{})}:{}),
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to,...(plan.travel?.journey?{journey:structuredClone(plan.travel.journey)}:{})}:{}),
