@@ -1496,23 +1496,29 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   {
    const {inspectNpcCombatPreparation}=await import('./engine.mjs');
    const {runGmBatch,compactScene,reconcileGmBatch}=await import('./gm-turn.mjs');
-   const before=JSON.stringify(comparisonOpening);
-   const options=inspectNpcCombatPreparation(comparisonOpening,'rival','gm').combatOptions;
+   // This particular encounter is a controlled challenge. The independent
+   // full-output comparison below remains unrestricted. Both contacts
+   // spend their full native cost; restraint does not manufacture survival.
+   const challenge=structuredClone(comparisonOpening);
+   challenge.targets.reciprocal.combat.outputCap=Math.max(1,Math.floor(challenge.actors.a.living.health.hp/4));
+   validate(challenge);
+   const before=JSON.stringify(challenge);
+   const options=inspectNpcCombatPreparation(challenge,'rival','gm').combatOptions;
    const cast=options.find(x=>x.targetId==='reciprocal');
-   assert.ok(cast?.ready,JSON.stringify(options));assert.equal(cast.system,'arcane');
-   assert.equal(JSON.stringify(comparisonOpening),before);
-   assert.throws(()=>inspectNpcCombatPreparation(comparisonOpening,'rival','player'),/unauthorized/);
-   const action={...q(comparisonOpening,'reciprocal','attempt'),requestId:'gm-magical-challenge',actorId:'rival'};
-   const follow={...q(comparisonOpening,'networkAttack','attempt'),requestId:'artificer-response'};
-   const batch={campaignId:comparisonOpening.campaignId,actorId:'a',expectedRevision:comparisonOpening.revision,steps:[{principal:'gm',action},{principal:'player',action:follow,options:{worldTurns:0}}]};
-   const opening=runGmBatch(comparisonOpening,batch);
+   assert.ok(cast?.ready,JSON.stringify(options));assert.equal(cast.system,'arcane');assert.ok(cast.delivery.amount<=challenge.targets.reciprocal.combat.outputCap);
+   assert.equal(JSON.stringify(challenge),before);
+   assert.throws(()=>inspectNpcCombatPreparation(challenge,'rival','player'),/unauthorized/);
+   const action={...q(challenge,'reciprocal','attempt'),requestId:'gm-magical-challenge',actorId:'rival'};
+   const follow={...q(challenge,'networkAttack','attempt'),requestId:'artificer-response'};
+   const batch={campaignId:challenge.campaignId,actorId:'a',expectedRevision:challenge.revision,steps:[{principal:'gm',action},{principal:'player',action:follow,options:{worldTurns:0}}]};
+   const opening=runGmBatch(challenge,batch);
    assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));assert.equal(opening.result.stop,'interruption');assert.equal(opening.result.steps.length,1);
    assert.equal(opening.state.history[follow.requestId],undefined);
    const receipt=opening.state.history[action.requestId].result;
-   assert.equal(receipt.combat.opponent,'a');assert.equal(receipt.npcAction.targetId,'reciprocal');
-   assert.equal(opening.state.actors.rival.mana,comparisonOpening.actors.rival.mana+receipt.manaDelta);
-   assert.ok(receipt.manaDelta<0);assert.deepEqual(opening.state.runicArtifacts,comparisonOpening.runicArtifacts);
-   assert.equal(opening.state.time,comparisonOpening.time+cast.seconds);
+   assert.equal(receipt.combat.opponent,'a');assert.ok(opening.state.actors.a.living.health.hp>0);assert.equal(receipt.npcAction.targetId,'reciprocal');
+   assert.equal(opening.state.actors.rival.mana,challenge.actors.rival.mana+receipt.manaDelta);
+   assert.ok(receipt.manaDelta<0);assert.deepEqual(opening.state.runicArtifacts,challenge.runicArtifacts);
+   assert.equal(opening.state.time,challenge.time+cast.seconds);
    assert.equal(opening.state.actors.rival.controller,'world');
    const scene=compactScene(opening.state,'a',{scene:'combat'});
    assert.equal(scene.time,opening.state.time);assert.equal(scene.location,'yard');
