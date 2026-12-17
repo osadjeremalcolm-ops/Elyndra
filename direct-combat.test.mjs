@@ -146,6 +146,22 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(limited.result.soulUse.suDelta,focused.result.soulUse.suDelta);
   assert.equal(limited.result.soulUse.coherenceDelta,focused.result.soulUse.coherenceDelta);
   assert.deepEqual(limited.state.souls[a].proofs,focused.state.souls[a].proofs);
+  // The same earned personal expression can be used in one funded
+  // divided group release, without inventing a new learned method.
+  const group=structuredClone(o.state);
+  group.actors[a].knowledge.push('fact-warden');
+  const groupChoice={soulCast:{form:'incarnation',opponents:['smith','warden'],tempo:'committed',investment:1,method:method.methodId,outputCap:5}};
+  const groupPlan=inspectCombatComposition(group,a,'player',groupChoice);
+  assert.ok(groupPlan.ready,JSON.stringify(groupPlan));assert.equal(groupPlan.preparedArea.output,5);
+  const g=deliver(group,groupChoice);
+  assert.equal(g.result.combat.kind,'area');assert.equal(g.result.combat.impacts.length,2);
+  assert.deepEqual(g.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:groupPlan.targetId,practical:true});
+  assert.equal(g.result.combat.controlledOutput.output,5);
+  assert.ok(g.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=5);
+  assert.equal(group.souls[a].su-g.state.souls[a].su,-g.result.soulUse.suDelta);
+  assert.deepEqual(g.state.souls[a].proofs,group.souls[a].proofs);
+  assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...groupChoice.soulCast,method:'unproven-method'}}).ready,false);
+  ctx.diagnostic('Personal Soul group release '+JSON.stringify({method:g.result.personalExpression.method,output:g.result.combat.controlledOutput,su:g.result.soulUse.suDelta,contacts:g.result.combat.impacts.map(x=>x.damage)}));
   // Cross-discipline contact: the paid spiritual concentration is not
   // an additional magical evasion or a replacement for Arcane mana.
   const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};

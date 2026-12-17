@@ -2311,7 +2311,7 @@ const controlledNativeCompositions=new Set(['martialStrike','arcaneCast','soulCa
 // Specialized single-contact laws (weapons, links, outlets and focused arts)
 // keep their own application restrictions; this is not a new damage law.
 const areaNativeCompositions=new Set(['arcaneCast','soulCast','runicCast','spatialCast','genesisCombat','sacredCast']);
-function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)||!Object.hasOwn(v,'opponents'))return null;const {opponents,...single}=v;if(!areaOpponents(opponents)||!['committed','heavy'].includes(v.tempo)||['opponent','weapon','powered','projection','outlet','relay','chorus','chorusApplication','embodiment','embodiedWard','method'].some(k=>Object.hasOwn(v,k))||Object.hasOwn(v,'outputCap')&&(!Number.isSafeInteger(v.outputCap)||v.outputCap<opponents.length))return null;return {opponents:[...opponents].sort(),single:{[key]:{...single,opponent:opponents[0]}}};}
+function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)||!Object.hasOwn(v,'opponents'))return null;const {opponents,...single}=v;if(!areaOpponents(opponents)||!['committed','heavy'].includes(v.tempo)||['opponent','weapon','powered','projection','outlet','relay','chorus','chorusApplication','embodiment','embodiedWard'].some(k=>Object.hasOwn(v,k))||Object.hasOwn(v,'outputCap')&&(!Number.isSafeInteger(v.outputCap)||v.outputCap<opponents.length))return null;return {opponents:[...opponents].sort(),single:{[key]:{...single,opponent:opponents[0]}}};}
 function validComposition(x){
  if(record(x)&&Object.keys(x).length===1){
   const key=Object.keys(x)[0],v=x[key];
