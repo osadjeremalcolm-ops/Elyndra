@@ -4137,7 +4137,7 @@ function applyNpcDevelopment(before,s,plans,world){
     // Worldborne adaptation must be to the NPC's actual registered realm;
     // a previously earned adaptation is permanent and cannot be swapped.
     const old=m?mcRealm(m):0,adapted=m?.mc01?.apex?.adaptedRealm;
-    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<old||input.realm>24||Object.keys(input).some(k=>!['realm','meridians','gates','refined','learnedTechniques','adaptedRealm'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven)||input.realm<23&&input.adaptedRealm!==undefined||input.realm>=23&&(adapted?input.adaptedRealm!==undefined&&input.adaptedRealm!==adapted:!input.adaptedRealm||input.adaptedRealm!==martialRealmAt(s,a.location)))throw Error('invalid retrospective Martial development');
+    if(!m?.mc01||!l?.refinementLaw||!uint(input.realm)||input.realm<old||input.realm>24||Object.keys(input).some(k=>!['realm','meridians','gates','refined','preparedRefined','learnedTechniques','adaptedRealm'].includes(k))||(input.learnedTechniques??[]).some(k=>s.martialTechniques?.[k]?.personalBlade&&!m.depth?.techniques[k]?.proven)||input.realm<23&&input.adaptedRealm!==undefined||input.realm>=23&&(adapted?input.adaptedRealm!==undefined&&input.adaptedRealm!==adapted:!input.adaptedRealm||input.adaptedRealm!==martialRealmAt(s,a.location)))throw Error('invalid retrospective Martial development');
     const v=historicalMC01(s,id,{...input,...(adapted?{adaptedRealm:adapted}:{})});
     m.training=numbers(m.training,v.training);m.proofs=add(m.proofs,v.proofs);m.awake=m.awake||v.awake;m.open=add(m.open,v.open);
     m.mc01={...m.mc01,...v.mc01,chambers:add(m.mc01.chambers,v.mc01.chambers),...(v.mc01.apex?{apex:{...m.mc01.apex,...v.mc01.apex}}:{})};
@@ -4146,7 +4146,7 @@ function applyNpcDevelopment(before,s,plans,world){
     const gain=martialAttainedHealth(s,id)-martialAttainedHealth(before,id),h=s.actors[id].living.health;
     if(gain<0||!uint(h.maxHp+gain))throw Error('invalid retrospective Martial health');
     h.maxHp+=gain;h.hp+=gain;
-    changes.martial={before:old,after:mcRealm(m)};
+    changes.martial={before:old,after:mcRealm(m),...(Object.hasOwn(input,'preparedRefined')?{preparedRefined:input.preparedRefined}:{})};
    }else if(system==='arcane'){
     const m=s.arcane?.[id];
     if(!m)throw Error('invalid retrospective Arcane development');
