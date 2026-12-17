@@ -518,8 +518,21 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  {
   let peer=structuredClone(s);peer.actors.a.attribute=1000;peer.actors.a.living.health.stamina=peer.actors.a.living.health.maxStamina;
   peer.actors.b={...structuredClone(peer.actors.a),controller:'defender'};peer.actors.b.living.name='Peer Primordial Physique';peer.martial.b=structuredClone(peer.martial.a);
+  const {intrinsicDurability}=await import('./native-durability.mjs');
+  const resistance=intrinsicDurability(peer,'b').kinetic;
   const strike={location:'yard',progress:0,context:{actorId:'a',description:'Paid primordial contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'kinetic',scaling:'native',repeatable:true},martialUse:{law:'mc',technique:'primordial',application:'primordial'}};
+  // Full-force apex contact can incapacitate even a peer. Compare
+  // prepared output independently of the receiver's finite HP, then
+  // use the actual native restraint mechanism for controlled sparring.
   peer.targets.peerStrike=strike;peer.targets.peerHeavy={...structuredClone(strike),combat:{...strike.combat,investment:3}};
+  const raw=act(peer,'peerStrike','attempt'),rawHeavy=act(peer,'peerHeavy','attempt');
+  assert.ok(raw.result.success&&rawHeavy.result.success);
+  assert.ok(rawHeavy.result.combat.impact.output>raw.result.combat.impact.output,JSON.stringify({normal:raw.result.combat,heavy:rawHeavy.result.combat}));
+  ctx.diagnostic('Unrestrained primordial contact '+JSON.stringify({hp:peer.actors.b.living.health.hp,resistance,ordinary:raw.result.combat.impact,concentrated:rawHeavy.result.combat.impact}));
+  const cap=Math.min(2*resistance,Math.floor(peer.actors.b.living.health.hp/4),raw.result.combat.impact.output);
+  assert.ok(cap>resistance,'a funded strike must overcome intact peer resistance');
+  peer.targets.peerStrike={...strike,combat:{...strike.combat,outputCap:cap}};
+  peer.targets.peerHeavy={...structuredClone(strike),combat:{...strike.combat,investment:3,outputCap:cap}};
   peer.targets.peerBreath={location:'yard',progress:0,context:{actorId:'b',description:'Combat recuperation',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
   validate(peer);
   const quote=view(peer,'a','player').combatOptions.find(x=>x.targetId==='peerStrike');
@@ -528,7 +541,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   assert.equal(normal.result.status,'committed');assert.equal(heavy.result.status,'committed');assert.ok(normal.result.success&&heavy.result.success);
   assert.equal(normal.result.techniqueUse.vitalDelta,-baseVital);assert.equal(heavy.result.techniqueUse.vitalDelta,-3*baseVital);
   assert.equal(normal.result.combat.impact.output,quote.delivery.amount);
-  assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage);
+  assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage,JSON.stringify({normal:normal.result.combat,heavy:heavy.result.combat}));
   const second=act(normal.state,'peerStrike','attempt');assert.ok(second.result.success);const wounded=second.state;
   const req={...q(wounded,'peerBreath','attempt'),actorId:'b'},recovered=resolve(wounded,req,'defender');
   assert.equal(recovered.result.status,'committed');assert.equal(recovered.state.time,wounded.time+10);
