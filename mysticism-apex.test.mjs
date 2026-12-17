@@ -165,8 +165,13 @@ test('a paid remote incarnation conducts spiritual opposition without creating a
  const s=fourteen();fill(s);s.embodiedAscension=true;s.actors.a.location='hill';s.actors.b.location='hill';
  const x={...mission(s,'incarnation-clash','incarnation',a,'hill'),mysticismUse:{law:'my',site,mode:'incarnation',focus:2},combat:{damageKind:'spiritual'}};
  const before=JSON.stringify(s);
- assert.equal(plan(s,x).reason,undefined);
+ const paid=plan(s,x);assert.equal(paid.reason,undefined);
  assert.deepEqual(localAuthorities(s,a,'hill',3,'spiritual'),[]);
+ const {sacredContactAuthority}=await import('./mysticism-apex.mjs');
+ // Legacy fixtures lack refinement; current refined contact selection is
+ // exercised by the inherited architecture tests. An actual failed
+ // preparation cannot borrow offensive authority in a live contact.
+ assert.equal(sacredContactAuthority(s,a,x.mysticismUse,3,{reason:'mysticism-uses'}),null);
  assert.deepEqual(domainContest(s,a,b,x,3,{system:'mysticism'},true),{adjustment:-3,report:{outcome:'dominant',attacking:'sacred-incarnation'}});
  assert.equal(domainContest(s,a,b,x,3,{system:'mysticism'},false),null);
  assert.equal(domainContest(s,b,a,x,3,null,false),null);
