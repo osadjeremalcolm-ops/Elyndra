@@ -1,3 +1,4 @@
+import {commissionedNative} from './world-registry.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {applyRecipeBatch,marketPrice} from './goods.mjs';
 import {applyPhysical} from './physical-health.mjs';
@@ -26,7 +27,7 @@ export function validNaturalPassage(s,t){
 // as clearing an obstruction. This is not a key, permission or native gate.
 export function validRouteCompletion(s,t){
  const r=t.travel,source=s?.targets?.[r?.requiresCompletion],c=source?.context;
- return typeof r?.requiresCompletion==='string'&&!!c&&[t.location,r.to].includes(source.location)&&!r.rift&&!r.natural&&!t.dimensionalGateAccess&&!t.secret&&!source.secret&&!c.sharedSurvey&&!c.sharedJustice&&!c.research&&!c.publicNotice&&(source.covenantUse?.mode==='spirit-work'?source.location===t.location&&s.targets[source.covenantUse.route]===t&&Object.keys(source).every(k=>['location','progress','context','covenantUse','affiliation'].includes(k)):Object.keys(source).every(k=>['location','progress','context','physical','opportunity','affiliation'].includes(k)));
+ return typeof r?.requiresCompletion==='string'&&!!c&&[t.location,r.to].includes(source.location)&&!r.rift&&!r.natural&&!t.dimensionalGateAccess&&!t.secret&&!source.secret&&!c.sharedSurvey&&!c.sharedJustice&&!c.research&&!c.publicNotice&&(source.covenantUse?.mode==='spirit-work'?source.location===t.location&&s.targets[source.covenantUse.route]===t&&Object.keys(source).every(k=>['location','progress','context','covenantUse','affiliation'].includes(k)):Object.keys(source).every(k=>['location','progress','context','physical','opportunity','affiliation',...commissionedNative(s,source)].includes(k)));
 }
 // Weather is an explicitly authored local condition, resolved by the
 // common clock. Finite intervals override normal seasonal conditions.
