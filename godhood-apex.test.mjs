@@ -145,6 +145,23 @@ test('a personal divine edict manifests an actual local rule and disarms paid we
   for(const k of ['time','rng','actors','goods','divineDomains','divinities','divineEssenceSources'])assert.deepEqual(dormant[k],prior[k]);
   assert.throws(()=>developHistoricalEdict(dormant,a,'application',{id:'tithe',name:'Tithe',channel:'kinetic',mode:'levy'},expression.id),/edict application/);
  }
+ // A kinetic-only law cannot strengthen magical or spiritual personal
+ // law delivery. A separately authored magical law can conduct its own
+ // paid application, not another jurisdiction or a borrowed grant.
+ {
+  const typed=structuredClone(s),unraised=structuredClone(s),spell={...structuredClone(s.targets['personal-law-'+a]),combat:{kind:'strike',opponent:'custodian',damageKind:'magical',damage:1,scaling:'native'}};
+  typed.targets.typedContact=structuredClone(spell);unraised.targets.typedContact=structuredClone(spell);
+  act(typed,raised);
+  const ordinary=plan(unraised,unraised.targets.typedContact),wrong=plan(typed,typed.targets.typedContact);
+  assert.equal(ordinary.reason,undefined);assert.equal(wrong.reason,undefined);assert.equal(wrong.presence,undefined);assert.equal(wrong.modifier,ordinary.modifier);
+  const matching=structuredClone(s);matching.targets.typedContact=structuredClone(spell);
+  act(matching,at('manifest-personal-edict',{expression:{...expression,id:'luminous-law',channels:['magical']},seconds:4}));
+  const paid=plan(matching,matching.targets.typedContact);assert.equal(paid.reason,undefined);assert.equal(paid.presence.foundation,'luminous-law');assert.equal(paid.modifier,ordinary.modifier+paid.presence.control);assert.equal(paid.deu,ordinary.deu);
+  const {domainContest}=await import('./combat-domains.mjs');
+  const clash=domainContest(matching,a,b,spell,5,{system:'godhood'},true,{godhood:paid});assert.ok(clash.adjustment<0);assert.equal(clash.report.attacking,'personal-divine-edict');
+  assert.equal(domainContest(matching,a,b,{...spell,godhoodUse:{...spell.godhoodUse,mode:'kingdom'}},5,{system:'godhood'},true,{godhood:paid}),null);
+  const before=m(matching).deu,left=m(matching).edict.remaining,receipt=act(matching,matching.targets.typedContact);assert.equal(receipt.manifestationPresence.foundation,'luminous-law');assert.equal(m(matching).deu,before-paid.deu);assert.equal(m(matching).edict.remaining,left);validateGodhood(matching);
+ }
  const funds=m(s).deu,reserve=m(s).network.balance,p=plan(s,raised);assert.ok(!p.reason,JSON.stringify(p));const out=act(s,raised);assert.equal(out.edict.remaining,4);assert.equal(m(s).deu,funds-p.deu);assert.equal(m(s).network.balance,reserve-100000);assert.equal(plan(s,raised).reason,'divine-capability');
  const weapon={item:'sword'},victim='custodian',attacker='other';
  const develop=at('develop-personal-edict',{expression:{id:'tithe',name:'Tithe of the Drawn Sword',channel:'kinetic',mode:'levy'},seconds:4}),invoke=at('invoke-personal-edict',{expression:'tithe',seconds:4});assert.equal(plan(s,develop).reason,'divine-capability');assert.equal(divineEdictPresence(s,a).control,3);
