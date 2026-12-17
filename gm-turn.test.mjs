@@ -151,7 +151,7 @@ test('GM contextual authoring, independent route clearance, and follow-on discov
 });
 
 
-test('GM can portray a local independent NPC using the existing freeform combat owner and reconcile its actual batch receipt',()=>{
+test('GM can portray a local independent NPC using the existing freeform combat owner and reconcile its actual batch receipt',async()=>{
  const s=world();s.world=emptyWorld('gm');
  s.actors.b={...structuredClone(s.actors.a),controller:'world',attribute:80,living:ordinaryHuman('Independent challenger'),agency:{personality:{ambition:10,diligence:50,caution:90,compassion:60,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:5,nextAt:100}}};
  for(const id of ['a','b'])Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});
