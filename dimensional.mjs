@@ -100,13 +100,13 @@ function liveSpatialMark(s,a,seconds=0,key){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=markAt(m,key);
  return l&&markReady(s,a,l,m)&&live(s,a)&&reservedMark(s,v)&&v.until-s.time>=seconds&&localAnchor(s,a,m,v.anchor,v.location)&&operational(m,l,0)?v:null;
 }
-export function spatialManifestationPresence(s,a,seconds=0){
+export function spatialManifestationPresence(s,a,seconds=0,anchor){
  const m=s.dimensional?.[a];
  // Parallel anchors are separate positions and reserves. Shared native
  // reinforcement uses a single intact profile, never summed bonuses.
  const profiles=markSlots.flatMap(slot=>{
   const v=m?.[slot]&&liveSpatialMark(s,a,seconds,m[slot].id);
-  if(!v||v.location!==s.actors[a].location)return [];
+  if(!v||v.location!==s.actors[a].location||anchor!==undefined&&v.anchor!==anchor)return [];
   const record=m.personalMarks[v.id],mature=record.exchanges>0,methods=Object.values(record.applications??{}),distance=methods.some(x=>x.mode==='distance'&&x.uses>0),stability=methods.some(x=>x.mode==='stability'&&x.uses>0);
   return [{foundation:v.id,control:stability?5:mature?3:1,strainRelief:stability?3:mature?2:1,outputPercent:mature?12:6,motionPercent:distance?100:mature?40:20,until:v.until}];
  });
@@ -260,7 +260,7 @@ function prepareDimensionalBase(s,q,t){
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),use=!!t.dimensionalUse;
  const action=use?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('dimensional',l,p),dc:p.dc};
  const k0=use?p.application:p.kind,effects=dimensionalIdentityEffects(s,a,l,m,k0,p);
- const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds):null;
+ const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds,p.anchor):null;
  const plan={p,kind:k0,sru:0,strain:0,gain:0,modifier:modifier+effects.modifier+(presence?.control??0),action,...(presence?{presence}:{})};
  const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
  // Mature inner-world lattices can conduct a substantially larger paid

@@ -5,6 +5,7 @@ import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredIncarnationAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities} from './runic.mjs';
+import {spatialManifestationPresence} from './dimensional.mjs';
 // Persistent native fields are owned by their existing manifestations and
 // clock. This module reads them; it neither creates fields nor spends uses.
 // Only participants in a hostile combat application are compared, never
@@ -81,6 +82,18 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
   (x.system!=='arcane'||!['domain','world','astral','personal'].includes(requested)||x.form===(requested==='domain'?'arcane-domain':'arcane-world'));
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
+ // A marked spatial weave/fold conducts through its own reference, not
+ // another simultaneously active authority or another anchor's mark.
+ if(refined&&offense?.system==='dimensional'&&t.dimensionalUse&&local(s,a,loc)&&kind==='magical'){
+  const u=t.dimensionalUse,m=s.dimensional?.[a];
+  if(u.authority){if(m?.authority?.anchor!==u.anchor)offensive=null;}
+  else if(['weave','fold'].includes(u.application)){
+   const p=spatialManifestationPresence(s,a,seconds,u.anchor);
+   const strength=cap((p?.control??0)*architectureCondition(s,a,'dimensional')/100);
+   if(strength)offensive={system:'dimensional',form:'personal-spatial-mark',strength};
+   else if(m?.authority?.anchor!==u.anchor)offensive=null;
+  }
+ }
  if(refined&&offense?.system==='mysticism'&&t.mysticismUse?.mode==='incarnation'&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
   const strength=cap(sacredIncarnationAuthority(s,a,t.mysticismUse.site,seconds)*architectureCondition(s,a,'mysticism')/100);
   // The expressly selected incarnation conducts this contact even if a

@@ -403,6 +403,7 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const {dimensionalHeritage}=await import('./dimensional-identity.mjs');
  const {spatialManifestationPresence}=await import('./dimensional.mjs');
+ const {domainContest}=await import('./combat-domains.mjs');
  for(const inherited of [false,true]){
   const initial=extended(true),gift='eternal-anchor-heart';
   if(inherited){
@@ -420,6 +421,16 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
   const req=(n,id,intent,inputs)=>({requestId:'twin-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
   const step=(id,intent='cultivate-dimensional',inputs)=>{const request=req(s,id,intent,inputs),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'player'),out);s=out.state;validate(s);return out;};
   step('first');step('walk1','attempt');const first=structuredClone(m(s).spatialMark),single=spatialManifestationPresence(s,'a');
+  // A separate attuned anchor in the same region is a different reference.
+  // Its use cannot borrow the first mark's control or strain relief.
+  const other=structuredClone(s);other.dimensionalAnchors['east-other']={...other.dimensionalAnchors.east};
+  act(other,t('attune-anchor',{subject:'east-other'},'east'));validate(other);
+  const marked=use('weave','east','east'),unmarked=use('weave','east-other','east');
+  assert.equal(plan(other,marked).presence.foundation,'first-horizon');assert.equal(plan(other,unmarked).presence,undefined);
+  assert.equal(spatialManifestationPresence(other,'a',4,'east-other'),null);
+  const clash={...marked,combat:{damageKind:'magical'}};
+  assert.equal(domainContest(other,'a','missing',clash,4,{system:'dimensional'},true).report.attacking,'personal-spatial-mark');
+  assert.equal(domainContest(other,'a','missing',{...clash,dimensionalUse:unmarked.dimensionalUse},4,{system:'dimensional'},true),null);
   if(!inherited){assert.equal(resolve(s,req(s,'second','cultivate-dimensional'),'player').result.status,'rejected');continue;}
   const debit=plan(s,s.targets.second);assert.equal(debit.reason,undefined,JSON.stringify(debit));const before=m(s).sru;
   step('second');assert.equal(m(s).sru,before-debit.sru);assert.deepEqual(m(s).spatialMark,first);assert.equal(m(s).parallelSpatialMark.remaining,6);assert.deepEqual(m(s).parallelSpatialMark.point,{x:30,y:0});assert.equal(v(s).personalMarks.filter(x=>x.manifested.active).length,2);
