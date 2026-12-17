@@ -84,18 +84,22 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  }
  // Generated colleagues can use the same local native lesson owner.
  // Do not grant knowledge, change aptitude, or author a teacher proof.
- const candidates=masters.flatMap(id=>{
-  const s=d.state,actor=s.actors[id],peer=actor.agency.goals.find(g=>g.intent==='work').targetId.slice(0,-'-livelihood'.length);
-  return s.actors[peer].agency.goals.flatMap(g=>{
-   const lesson=nativeLesson(s,peer,id,s.targets[g.targetId]);return lesson?[{id,peer,g,lesson}]:[];
-  });
- });
- assert.ok(candidates.length,'at least one generated master knows an unfinished local practice');
- const eligible=candidates.find(x=>d.state.actors[x.peer].agency.personality.diligence>=60&&x.g.motive==='growth');
- if(eligible){
-  const choices=mentorshipGoals(d.state,eligible.peer);
-  assert.ok(choices.some(x=>x.inputs?.purpose==='request-mentorship'&&x.inputs.target===eligible.g.targetId));
+ // Historical workers can already have completed their authored
+ // introductory exercises. Test the actual current native studies, not
+ // an assumption that at least one randomly generated pair is a novice.
+ const s0=d.state;
+ for(const id of masters){
+  const actor=s0.actors[id],peer=actor.agency.goals.find(g=>g.intent==='work').targetId.slice(0,-'-livelihood'.length);
+  const student=s0.actors[peer],goals=student.agency.goals.filter(g=>g.motive==='growth'&&g.intent.startsWith('cultivate-'));
+  const qualified=goals.filter(g=>nativeLesson(s0,peer,id,s0.targets[g.targetId]));
+  const choices=mentorshipGoals(s0,peer);
+  if(student.agency.personality.diligence>=60)for(const g of qualified)assert.ok(choices.some(x=>x.inputs?.target===g.targetId));
+  for(const g of choices.filter(g=>g.inputs?.purpose==='request-mentorship'&&g.targetId==='greet-'+id))assert.ok(nativeLesson(s0,peer,id,s0.targets[g.inputs.target]));
  }
+ // The generated introductions themselves are unconditional above;
+ // actual availability depends on the two attained repertoires. The
+ // dedicated all-discipline mentorship tests exercise unfinished
+ // registered development choices and consent independently.
  assert.ok(masters.some(id=>d.state.dimensional[id]));assert.ok(masters.some(id=>d.state.transmutation[id]));
  assert.ok(historicalPracticeHours(20,{masters:'abundant',education:'abundant'})>historicalPracticeHours(20,{masters:'scarce',education:'scarce',conflict:'abundant'}));
  for(const [system,focus,key] of [['arcane','comprehension','circle'],['soul','spiritual-perception','stage'],['runic','glyph-comprehension','order'],['dimensional','perception','attainment'],['transmutation','regulation','stage']]){

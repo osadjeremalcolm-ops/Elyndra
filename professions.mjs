@@ -439,7 +439,7 @@ export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
  const until=s.time+seconds+86400;if(!uint(until))return {reason:'overflow'};
  return reply('accepted','I will teach you this lesson. Come prepared.',{kind:'accepted',id:q.requestId,student:a,mentor:b,target:p.target,until,...(native?{native:true,system:native.key}:{})});
 }
-export function mentorshipGoals(s,a){
+export function mentorshipGoals(s,a,development=[]){
  const actor=s.actors[a],n=actor.agency;if(!n)return [];
  const records=mentorships(s,a),out=records.flatMap(x=>{
   if(x.status!=='active'||x.student!==a||s.targets[x.target]?.location!==actor.location)return [];
@@ -452,7 +452,11 @@ export function mentorshipGoals(s,a){
  const spirit=s.spirits?.[a],freeSpirit=!!spirit?.lineage&&!spirit.artifact;
  if(spirit?.artifact)return out;
  const studyKinds={martial:['condition','refine-pathway','study-technique'],arcane:['study-principle','practice-spell'],runic:['study-glyph','practice-pattern'],soul:['study-perception','study-resonance','study-refinement'],dimensional:['study'],transmutation:['study'],covenant:['study'],mysticism:['study-liturgy'],godhood:['refine-firmament']};
- const goals=n.goals.flatMap(g=>{
+ const explicit=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId));
+ // Native progression already identifies useful, funded local exercises.
+ // Only registered targets can be requested through ordinary dialogue;
+ // ephemeral candidates become eligible after ordinary registration/use.
+ const goals=[...n.goals,...development.filter(g=>g.source==='native-development'&&s.targets[g.targetId]&&!explicit.has(g.targetId))].flatMap(g=>{
   const t=s.targets[g.targetId],m=t?.profession?.mentor;
   if(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge)||t?.secret||t?.opportunity||t?.location!==actor.location||records.some(x=>x.student===a&&x.target===g.targetId&&x.status==='active'))return [];
   const proof=freeSpirit&&g.intent==='cultivate-covenant'&&t.covenant?.kind==='prove-spirit-form',trade=g.intent==='apprentice'&&m&&t.profession.uses&&actor.knowledge.includes(m.fact)&&s.economy?.balances[a]-t.profession.fee>=(n.livelihood?.coinReserve??0);
