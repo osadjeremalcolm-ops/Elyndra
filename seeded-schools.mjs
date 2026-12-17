@@ -1,4 +1,4 @@
-import {regionalEra,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalMartialSpecialist} from './historical-eras.mjs';
+import {eraTalent,regionalEra,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalMartialSpecialist} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 // Regional educational institutions use the established academy, profession,
 // cultivation, mentorship and sponsorship owners. No attained spell, rank,
@@ -17,7 +17,7 @@ const profiles={
 // draws unchanged by using a separate contextual seed for this biography.
 function establishedTeacher(s,b,id,system,seed,age,fact,era){
  let hash=seed^0x3812bc49;for(const x of id)hash=Math.imul(hash^x.charCodeAt(0),16777619);
- const rng={rng:hash>>>0},d=n=>drawPopulation(rng,n),law='foundation-'+system,profile=drawPopulationPotential(rng),focus={arcane:'comprehension',runic:'glyph-comprehension',martial:'physical-architecture',soul:'spiritual-perception'}[system];
+ const rng={rng:hash>>>0},d=n=>drawPopulation(rng,n),law='foundation-'+system,profile=eraTalent(rng,era),focus={arcane:'comprehension',runic:'glyph-comprehension',martial:'physical-architecture',soul:'spiritual-perception'}[system];
  const actor=b.actors[id],key='fact-'+id+'-native-history';
  const steep=system==='martial'?!!s.martialLaws[law]?.mc01?.refinementDepthPercent:system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:!!s.runicLaws[law]?.masteryGrowth;
  let native,description;

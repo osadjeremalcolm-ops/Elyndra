@@ -1415,6 +1415,24 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   const witnessed=resolve(tactical,{...q(tactical,'conduit-threat','attempt'),actorId:'b'},'buyer');
   assert.equal(witnessed.result.status,'committed',JSON.stringify(witnessed.result));tactical=witnessed.state;
   assert.equal(prepareRunicUse(tactical,{actorId:'a'},attack).reason,'runic-charge');
+  // An independent artificer with an explicit survival objective can
+  // consider the paid conduit even when the blocked contact now reports
+  // insufficient charge, rather than a generic capability rejection.
+  {
+   const npc=structuredClone(tactical);npc.actors.a.controller='world';
+   npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[{id:'restore-known-attack',targetId:'conduit-combat',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+   // Witness hostility while independently controlled, so the existing
+   // tactical memory records a real attack rather than an invented cue.
+   const observed=structuredClone(npc);observed.targets['conduit-threat'].context.uses=1;
+   const hit=resolve(observed,{...q(observed,'conduit-threat','attempt'),actorId:'b'},'buyer');
+   assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));
+   const choice=q(hit.state,'a','npc-turn'),result=resolve(hit.state,choice,'world');
+   assert.equal(result.result.status,'committed',JSON.stringify(result.result));
+   assert.equal(result.result.runicCultivation?.kind,'raise-personal-lattice',JSON.stringify(result.result));
+   assert.equal(result.state.runicArtifacts[root].charge,hit.state.runicArtifacts[root].charge-4);
+   assert.equal(result.state.runicArtifacts[member].charge,0);
+   assert.deepEqual(resolve(result.state,choice,'world'),result);validate(result.state);
+  }
   const request=q(tactical,'lattice-raise'),formed=resolve(tactical,request,'player');
   assert.equal(formed.result.status,'committed',JSON.stringify(formed.result));
   assert.equal(formed.result.runicCultivation?.kind,'raise-personal-lattice',JSON.stringify(formed.result));

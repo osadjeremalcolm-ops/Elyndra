@@ -103,7 +103,10 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  const workloads=conventionalMartialPreparationHours(d.state.martialLaws['foundation-martial'],'B','physical-architecture');
  assert.equal(historicalGuildMartialRealm(d.state.martialLaws['foundation-martial'],'B',workloads.at(-1),Infinity,'physical-architecture'),workloads.length-1);
  assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));
- assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,60);
+ // Current-law lessons start with a 120-second authored session;
+ // the existing abundant-aether modifier applies one fifth, not the
+ // former legacy 300-second drill's 60 seconds.
+ assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,24);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
  const key=Object.keys(d.state.calendars).find(k=>k.startsWith('era-history-'));assert.ok(key);
  const world=key.slice('era-history-'.length),region=Object.values(d.state.worldScopes).find(x=>x.kind==='region'&&x.parent===world);assert.ok(region);

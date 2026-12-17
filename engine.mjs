@@ -5246,7 +5246,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     const task=s.targets[goal.targetId];
     if(goal.done||goal.intent!=='attempt'||goal.inputs||task?.secret||task?.combat||task?.location!==a.location||task.context?.actorId!==actorId||!field.members.includes(task.runicUse?.site))continue;
     const request={actorId,targetId:goal.targetId,intent:'attempt'};
-    if(planAction(s,request,principal).reason!=='runic-capability'||npcApplicationAlternative(s,actorId,goal.targetId,principal,applicationMethods())||planAction(preview,request,principal).reason)continue;
+    if(!['runic-capability','runic-charge'].includes(planAction(s,request,principal).reason)||npcApplicationAlternative(s,actorId,goal.targetId,principal,applicationMethods())||planAction(preview,request,principal).reason)continue;
     add('runic',target,id,goal.motive,goal.priority);break;
    }
  };
@@ -6279,7 +6279,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    const restored=attacks.filter(([targetId,task])=>{
     if(!member(task.runicUse.site,task.runicUse.application))return false;
     const request={actorId,targetId,intent:'attempt'};
-    return planAction(s,request,principal).reason==='runic-capability'&&!planAction(preview,request,principal).reason;
+    return ['runic-capability','runic-charge'].includes(planAction(s,request,principal).reason)&&!planAction(preview,request,principal).reason;
    });
    const restores=restored.length>0||nativeOptions.some(option=>{
     const c=option.runicCast;
@@ -6287,7 +6287,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
     const cast=composeCombat(s,actorId,option,awareness);
     if(!cast)return false;
     const check=state=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},{actorId,targetId:cast.id,intent:'attempt'},principal);
-    return check(s).reason==='runic-capability'&&!check(preview).reason;
+    return ['runic-capability','runic-charge'].includes(check(s).reason)&&!check(preview).reason;
    });
    if(!restores)continue;
    if(!s.targets[id])growth.targets[id]=t;
