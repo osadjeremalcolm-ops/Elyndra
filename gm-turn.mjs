@@ -3,12 +3,12 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,inspectNpcCombatPreparation} from './engine.mjs';
+import {lockedTransaction, resolveCurrent as resolve, currentRulesReason} from './engine.mjs';
 import {inspectScene, lockedGameplayOperation,reconcileGameplay,localContextualChange,personalMilestoneChanged} from './gameplay.mjs';
-import {reconcileState} from './bridge.mjs';
+import {reconcileState,inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {actionWindows} from './system-windows.mjs';
-import {gmContext,gmAuthorized} from './world-registry.mjs';
+import {gmAuthorized} from './world-registry.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
@@ -128,7 +128,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  }else if(mode==='reconcile'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));
  }else if(mode==='context'){
-  const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=decode(readFileSync(path,'utf8'),campaignId);const context=gmContext(s,'gm',actorId,selection);if(selection?.combat===true)for(const person of context.people)if(selection.actorIds?.includes(person.id)&&s.actors[person.id].controller==='world'&&s.actors[person.id].agency)person.combatPreparation=inspectNpcCombatPreparation(s,person.id,'gm');console.log(JSON.stringify(context));
+  const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=decode(readFileSync(path,'utf8'),campaignId);console.log(JSON.stringify(inspectGmContext({text:JSON.stringify(s)},campaignId,'gm',actorId,selection)));
  }else if(mode==='scene'){
   const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=JSON.parse(readFileSync(path,'utf8'));if(!id(actorId)||s.campaignId!==campaignId)throw Error('invalid scene');console.log(JSON.stringify(compactScene(s,actorId,selection)));
  }else throw Error('invalid mode');
