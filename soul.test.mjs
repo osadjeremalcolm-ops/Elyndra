@@ -1252,6 +1252,23 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  }
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
  const chorusOpening=structuredClone(s);
+ {
+  const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
+  const fields=localAuthorities(s,'a','yard',2,'spiritual'),base=fields.find(x=>x.form==='soul-domain'),chorus=fields.find(x=>x.form==='personal-soul-chorus');
+  assert.ok(chorus.strength>base.strength);
+  const chosen=s.targets['bell-b'],ordinary=structuredClone(chosen);delete ordinary.soulAccess.chorus;
+  const snap=JSON.stringify(s);
+  const opposed=domainContest(s,'a','b',chosen,2,{system:'soul'},true);
+  assert.equal(opposed.report.attacking,'personal-soul-chorus');
+  const common=domainContest(s,'a','b',ordinary,2,{system:'soul'},true);
+  assert.equal(common.report.attacking,'soul-domain');
+  assert.ok(opposed.adjustment<common.adjustment);
+  assert.equal(domainContest(s,'a','missing',{...chosen,soulAccess:{...chosen.soulAccess,chorus:'wrong'}},2,{system:'soul'},true),null);
+  assert.equal(domainContest(s,'b','a',chosen,2,{system:'covenant'},true).report.defending,'personal-soul-chorus');
+  assert.equal(localAuthorities(s,'a','yard',2,'magical').some(x=>x.form==='personal-soul-chorus'),false);
+  assert.equal(JSON.stringify(s),snap);
+ }
+
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.ok(echo.echoes.length,JSON.stringify({echo,damage:out.result.combat.damage,peer:out.state.souls.c.coherence,integrity:out.state.souls.c.integrity}));assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
