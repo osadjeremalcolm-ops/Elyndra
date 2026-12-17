@@ -470,6 +470,33 @@ test('an earned Worldbound Procession extends its witnessed regional design thro
  assert.equal(covenantFieldPressure(s,a,1,'magical'),5);
  const strike={location:'grove',combat:{damageKind:'magical'}};
  assert.ok(domainContest(s,b,a,strike,1,{system:'arcane'},true).adjustment>0);
+ // Actual separately consented network and bilateral applications share
+ // neither a permission nor the Procession's enhanced native control.
+ {
+  const branch=structuredClone(s);
+  branch.targets.processionUse={...structuredClone(use2),covenantUse:{law:'cv',network:'chorus',mode:'network'}};
+  branch.targets.bilateralUse=structuredClone(cooperative);
+  const permitUse=t('authorize-network',{subject:'chorus',target:'processionUse'});
+  refill(branch,b);refill(branch,'fire');act(branch,permitUse,b);act(branch,permitUse,'fire');
+  act(branch,auth('bilateralUse'),b);
+  const q=(state,key)=>getPlan(state,state.targets[key],a,key);
+  const bare=structuredClone(branch);delete bare.covenantFields.r1.passage;
+  const enhanced=q(branch,'processionUse'),ordinary=q(bare,'processionUse');
+  assert.equal(enhanced.reason,undefined,JSON.stringify(enhanced));assert.equal(ordinary.reason,undefined,JSON.stringify(ordinary));
+  assert.equal(enhanced.presence.control,4);assert.equal(enhanced.modifier,ordinary.modifier+4);
+  assert.equal(enhanced.strain,Math.max(0,ordinary.strain-2));assert.equal(enhanced.cru,ordinary.cru);
+  const bilateral=q(branch,'bilateralUse'),unmanifested=q(bare,'bilateralUse');
+  assert.equal(bilateral.reason,undefined,JSON.stringify(bilateral));assert.equal(bilateral.presence,undefined);
+  assert.equal(bilateral.modifier,unmanifested.modifier);assert.equal(bilateral.strain,unmanifested.strain);
+  const wrongChannel=structuredClone(branch);wrongChannel.targets.processionUse.combat={kind:'strike',damageKind:'kinetic'};
+  assert.equal(q(wrongChannel,'processionUse').presence,undefined);
+  const before=m(branch).cru;act(branch,branch.targets.processionUse);
+  assert.equal(m(branch).cru,before-enhanced.cru);assert.deepEqual(state(branch).permissions,{});
+  assert.equal(branch.covenantFields.r1.passage.remaining,s.covenantFields.r1.passage.remaining);
+  assert.ok(!q(branch,'bilateralUse').reason);act(branch,branch.targets.bilateralUse);
+  validateCovenant(branch);
+ }
+
  s.actors.visitor={location:'hill',mana:100,knowledge:['fact-r1'],living:{health:{hp:100,injuries:[]}}};
  const other=prepareCovenantPassage(s,'visitor','hill-pass',s.targets['hill-pass']);
  assert.ok(other);assert.equal(other.covenantPassage.region,'r1');
