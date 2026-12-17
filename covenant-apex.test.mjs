@@ -274,8 +274,22 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  assert.equal(resolve(first.state,req(first.state,a,'hit'),'player').result.reason,'covenant-capability');
  const second=go(first.state,'fire','grant','cultivate-covenant');assert.equal(second.result.covenant.cruDelta,-6);
  const cast=go(second.state,a,'hit');assert.equal(cast.result.covenant.cruDelta,-756);assert.equal(m(cast.state).strain,18);assert.ok(cast.result.combat.damage>1700000);
+ assert.equal(cast.result.covenant.conductingGrade,15);
  assert.deepEqual(state(cast.state).permissions,{});assert.deepEqual(m(cast.state,b),m(second.state,b));assert.deepEqual(m(cast.state,'fire'),m(second.state,'fire'));assert.equal(cast.state.time-s.time,9);assert.equal(first.result.elapsed,2);assert.equal(second.result.elapsed,2);
  assert.equal(covenantProtectionCapacity(cast.state,a,'spiritual'),145800);
+ // Compare actual engine contacts with identical independent permissions,
+ // actor attainment and investment against the same earned Arcane peer.
+ // A severed field removes only sovereign conduction; no proof, permanent
+ // body, partner resource or ordinary agreement is silently rewritten.
+ const comparison=structuredClone(s);comparison.targets.hit.combat.investment=2;
+ const cut=structuredClone(comparison);cut.covenantFields.r1.mode='silent';validate(cut);
+ const conduct=n=>{let x=go(n,b,'grant','cultivate-covenant').state;x=go(x,'fire','grant','cultivate-covenant').state;const out=go(x,a,'hit');assert.deepEqual(state(out.state).permissions,{});assert.deepEqual([m(out.state,b),m(out.state,'fire')],[m(x,b),m(x,'fire')]);return out;};
+ const intact=conduct(comparison),severed=conduct(cut);
+ assert.equal(intact.result.covenant.conductingGrade,15);assert.equal(severed.result.covenant.conductingGrade,12);
+ assert.equal(intact.result.covenant.cruDelta,-504);assert.equal(severed.result.covenant.cruDelta,-56);
+ assert.ok(intact.result.combat.damage>severed.result.combat.damage);
+ assert.deepEqual(m(intact.state).proofs,m(severed.state).proofs);assert.equal(intact.state.actors.a.living.health.maxHp,severed.state.actors.a.living.health.maxHp);
+ ctx.diagnostic('Actual sovereign versus severed network '+JSON.stringify({intact:intact.result.combat.damage,severed:severed.result.combat.damage}));
  const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.equal(reply.state.actors.a.living.health.hp,Math.max(0,s.actors.a.living.health.hp-reply.result.combat.damage));
  const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
  const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);
@@ -577,7 +591,10 @@ test('evolved Throne conducts a sovereign network across its established world w
   const cut=structuredClone(branch);cut.covenantFields.r2.mode='silent';
   const ordinary=getPlan(cut,cut.targets.nativeHit,a,'nativeHit');
   assert.equal(ordinary.reason,undefined,JSON.stringify(ordinary));assert.equal(covenantSovereignConduction(cut,a,'chorus',4),0);
-  assert.ok(paid.cru>ordinary.cru);assert.ok(paid.strain<ordinary.strain);
+  assert.ok(paid.cru>ordinary.cru);assert.ok(paid.strain<ordinary.strain);assert.equal(paid.conductingGrade,14);assert.equal(ordinary.conductingGrade,12);
+  const {nativeOffense}=await import('./combat-offense.mjs');
+  const output=nativeOffense(branch,a,hit,{covenant:paid}),disrupted=nativeOffense(cut,a,cut.targets.nativeHit,{covenant:ordinary});
+  assert.equal(output.reason,undefined);assert.equal(disrupted.reason,undefined);assert.ok(output.potentialDamage>disrupted.potentialDamage);
   assert.equal(domainContest(cut,a,'fire',cut.targets.nativeHit,4,{system:'covenant'},true,{covenant:ordinary}),null);
   const kin={...hit,combat:{...hit.combat,damageKind:'kinetic'}};
   assert.equal(domainContest(branch,a,'fire',kin,4,{system:'covenant'},true,{covenant:paid}),null);
