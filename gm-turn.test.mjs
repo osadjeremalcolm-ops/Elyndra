@@ -225,6 +225,37 @@ test('GM can portray an independent local researcher, then share route knowledge
  assert.ok(!compactScene(out.state,'a').options.some(x=>x.targetId==='enter'));
  const ask={principal:'player',action:{...step('ask-route','greet').action,intent:'interact',inputs:{purpose:'ask',topic:'fact-route',utterance:'Did you discover a safe entrance?'}},options:{worldTurns:0}};
  const asked=runGmBatch(out.state,{...batch([ask]),expectedRevision:out.state.revision});assert.equal(asked.result.steps[0].social.outcome,'shared');assert.ok(asked.state.actors.a.knowledge.includes('fact-route'));assert.ok(!asked.state.actors.a.knowledge.includes('fact-finding'));assert.ok(compactScene(asked.state,'a').options.some(x=>x.targetId==='enter'));
+ // The independent researcher may depart deliberately rather than wait
+ // for the autonomous scheduler. The player decides whether to follow.
+ {
+  const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+  const start=asked.state,original=JSON.stringify(start),route=inspectNpcCombatPreparation(start,'b','gm').travelOptions.find(x=>x.targetId==='enter');
+  assert.ok(route,JSON.stringify(inspectNpcCombatPreparation(start,'b','gm')));assert.equal(route.to,'archive');assert.equal(route.seconds,10);
+  assert.equal(JSON.stringify(start),original);
+  const depart={...enter.action,actorId:'b',requestId:'researcher-departs',expectedRevision:start.revision};
+  assert.equal(resolve(start,depart,'player').result.reason,'unauthorized');
+  assert.equal(resolve(start,depart,'world').result.reason,'npc-autonomous');
+  const unknown=structuredClone(start);unknown.actors.b.knowledge=unknown.actors.b.knowledge.filter(k=>k!=='fact-route');
+  assert.equal(inspectNpcCombatPreparation(unknown,'b','gm').travelOptions.some(x=>x.targetId==='enter'),false);
+  assert.equal(resolve(unknown,depart,'gm').result.reason,'unauthorized');
+  const depleted=structuredClone(start);depleted.actors.b.mana=0;
+  assert.equal(inspectNpcCombatPreparation(depleted,'b','gm').travelOptions.some(x=>x.targetId==='enter'),false);
+  assert.equal(resolve(depleted,depart,'gm').state,depleted);
+  const retreat={...batch([{principal:'gm',action:depart},enter]),expectedRevision:start.revision};
+  const left=runGmBatch(start,retreat);
+  assert.equal(left.result.status,'committed',JSON.stringify(left.result));assert.equal(left.result.stop,'interruption');assert.equal(left.result.steps.length,1);
+  assert.equal(left.state.history[enter.action.requestId],undefined);
+  assert.equal(left.state.actors.b.location,'archive');assert.equal(left.state.actors.a.location,'yard');
+  assert.equal(left.state.actors.b.mana,start.actors.b.mana-1);assert.equal(left.state.time,start.time+route.seconds);
+  assert.equal(left.state.actors.b.controller,'world');assert.deepEqual(left.state.actors.a,start.actors.a);
+  assert.equal(left.state.history[depart.requestId].result.movement.to,'archive');
+  assert.deepEqual(reconcileGmBatch(left.state,retreat,'gm').steps,left.result.steps);
+  const later={...batch([enter]),expectedRevision:left.state.revision};
+  const followed=runGmBatch(left.state,later);assert.equal(followed.result.status,'committed',JSON.stringify(followed.result));
+  assert.equal(followed.state.actors.a.location,'archive');assert.equal(followed.state.actors.b.location,'archive');
+  assert.ok(!followed.state.actors.a.knowledge.includes('fact-finding'));validate(followed.state);
+ }
+
  const action=(id,intent,targetId)=>({principal:'player',action:{...step(id,targetId).action,intent},options:{worldTurns:0}});
  const next={...batch([enter,action('record-inscription','attempt','record'),action('take-fragment','gather','salvage')]),expectedRevision:asked.state.revision};
  const done=runGmBatch(asked.state,next);assert.equal(done.result.stop,'complete',JSON.stringify(done.result));assert.equal(done.state.actors.a.location,'archive');assert.equal(done.state.goods.stocks.a.fragment,1);assert.equal(done.state.goods.stocks.archive.fragment,undefined);assert.ok(done.state.actors.a.knowledge.includes('fact-inscription'));assert.ok(!compactScene(done.state,'a',{allFacts:true}).facts.some(x=>x.id==='fact-finding'));assert.deepEqual(reconcileGmBatch(done.state,next,'gm').steps,done.result.steps);validate(done.state);
