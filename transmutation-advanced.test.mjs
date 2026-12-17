@@ -469,7 +469,7 @@ test('personal Genesis metamorphosis restores habitat capacity without creating 
 test('earned adaptive bloodline and cultivated structural manifestations oppose distinct native pressure without borrowing resources',async()=>{
  const {genesisHeritage}=await import('./transmutation-identity.mjs');
  const {adaptiveAuthority}=await import('./transmutation-middle.mjs');
- const {genesisManifestationPresence,replaceInjuredOrgan}=await import('./transmutation-advanced.mjs');
+ const {genesisManifestationPresence,replaceInjuredOrgan,genesisFormAuthority}=await import('./transmutation-advanced.mjs');
  const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
  const seed=extended(true),heritage=genesisHeritage(),gift='primordial-adaptive-bloodline';
  seed.inheritanceCatalog=heritage.inheritanceCatalog;seed.supremeInheritances=heritage.supremeInheritances;
@@ -504,6 +504,12 @@ test('earned adaptive bloodline and cultivated structural manifestations oppose 
  assert.ok(formAuthority(s)?.strength>0);const fresh=formAuthority(s).strength;
  const paid={...use('metamorphic'),combat:{damageKind:'kinetic'}};
  assert.equal(domainContest(s,'a','b',paid,2,{system:'transmutation'},true).adjustment,-fresh);
+ const debit=plan(s,paid);assert.equal(debit.reason,undefined);
+ assert.equal(domainContest(s,'a','b',paid,2,{system:'transmutation'},true,{transmutation:debit}).adjustment,-fresh);
+ for(const changed of [{...debit,gcu:0},{...debit,metabolic:0},{...debit,presence:{...debit.presence,foundation:'wrong'}},{...debit,strain:l(s).strain+1}]){
+  assert.equal(genesisFormAuthority(s,'a',2,paid,changed),0);
+  assert.equal(domainContest(s,'a','b',paid,2,{system:'transmutation'},true,{transmutation:changed}),null);
+ }
  assert.equal(domainContest(s,'a','b',{...paid,transmutationUse:{law:'lt',application:'cellular'}},2,{system:'transmutation'},true),null);
  assert.equal(localAuthorities(s,'a','garden',2,'magical').some(x=>x.form==='personal-genesis-form'),false);
  const health=s.actors.a.living.health;health.hp=health.maxHp;
@@ -511,8 +517,21 @@ test('earned adaptive bloodline and cultivated structural manifestations oppose 
  assert.equal(replaceInjuredOrgan(s,'a',wound,true).report.organ,'bone');
  assert.equal(genesisManifestationPresence(s,'a').control,3);
  assert.ok(formAuthority(s).strength>fresh);
+ const witnessed=formAuthority(s).strength;
+ const renewal=t('develop-personal-form',{subject:expression.id,expression:{id:'bone-renewal',name:'Ivory renewal',mode:'renewal',organ:'bone'}});
+ const circulation=t('develop-personal-form',{subject:expression.id,expression:{id:'bone-circulation',name:'Ivory circulation',mode:'circulation',organ:'bone'}});
+ act(s,renewal);act(s,circulation);
+ health.hp=health.maxHp-1;
+ act(s,t('use-personal-form',{subject:expression.id,method:'bone-renewal'}));
+ assert.equal(genesisManifestationPresence(s,'a').control,4);
+ assert.equal(formAuthority(s).strength,witnessed);
+ assert.equal(genesisManifestationPresence(s,'a').tissuePercent,20);
+ act(s,t('use-personal-form',{subject:expression.id,method:'bone-circulation'}));
+ assert.ok(formAuthority(s).strength>witnessed);
+ assert.equal(genesisManifestationPresence(s,'a').outputPercent,35);
  const uses=m(s).form.remaining,native=plan(s,use('metamorphic'));assert.equal(native.reason,undefined);
- act(s,use('metamorphic'));assert.equal(m(s).form.remaining,uses-1);
+ act(s,use('metamorphic'),false);assert.equal(m(s).form.remaining,uses-1);
+ assert.equal(m(s).personalForms[expression.id].applications['bone-circulation'].uses,1);
  const discarded=structuredClone(s);m(discarded).form.remaining=0;assert.equal(formAuthority(discarded),undefined);
  const spent=structuredClone(s);m(spent).form.spares=[];assert.equal(formAuthority(spent),undefined);
  validateTransmutation(s);
