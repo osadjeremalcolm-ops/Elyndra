@@ -291,6 +291,7 @@ export function ownedCombatCosts(s,a,p){
   else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
  };
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
+ if(p.arcaneUse?.fieldUntil!==undefined&&positive(seconds))add('arcane-field-uses',1,Math.floor(Math.max(0,p.arcaneUse.fieldUntil-s.time)/seconds));
  // The prepared patronage blessing is a mission-specific, single-use grant.
  // It cannot be renewed by the recipient's mana or the patron's wealth.
  if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id);}

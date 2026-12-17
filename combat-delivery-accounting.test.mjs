@@ -176,3 +176,9 @@ test('concentrated release retains its matching heritage share without repeating
  s.runicArtifacts.node.charge=5;
  assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'runic-charge',site:'node'}]});
  });
+
+test('an active Arcane field bounds paid sequential applications without consuming a fictitious field token',()=>{
+ const s={time:10,actors:{a:{mana:100}}},p={action:{cost:3,seconds:4},arcaneUse:{field:true,fieldUntil:19}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'arcane-field-uses'}]});
+ assert.deepEqual(combatExpenditure(p),[{resource:'mana',amount:3,owner:'actor'}]);
+});

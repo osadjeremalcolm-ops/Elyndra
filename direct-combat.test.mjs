@@ -709,3 +709,21 @@ test('GM can deliberately replace paid reinforcement allocation without refund, 
  }
  ctx.diagnostic('Paid reinforcement changes '+JSON.stringify(results));
 });
+
+test('attuned Arcane field supports ordinary GM-led attacks and typed counters while actually active',()=>{
+ let s=scene(1,true),a='smith',opponent='warden';
+ const attack={arcaneCast:{spell:'ember-net',application:'heat',opponent,tempo:'quick',investment:1,field:true}};
+ const guard={arcaneCast:{spell:'ember-net',application:'heat',investment:1,field:true}};
+ const end=s.arcane[a].middle.field.until;
+ for(const choice of [attack,guard]){
+  const before=structuredClone(s),p=inspectCombatComposition(s,a,'gm',choice);
+  assert.ok(p.ready,JSON.stringify(p));assert.deepEqual(s,before);
+  const q=request(s,a,p.intent,p.targetId,p.inputs),out=check(resolve(s,q,'gm'));
+  assert.equal(out.result.spellUse.field,true);assert.ok(out.result.spellUse.manaDelta<0);
+  assert.equal(out.state.actors[a].mana,before.actors[a].mana+out.result.manaDelta);
+  assert.equal(out.state.arcane[a].middle.field.until,end);
+  assert.deepEqual(resolve(out.state,q,'gm'),out);s=out.state;
+ }
+ const expired=structuredClone(s);expired.time=end;assert.equal(inspectCombatComposition(expired,a,'gm',attack).ready,false);
+ assert.throws(()=>inspectCombatComposition(s,a,'gm',{arcaneCast:{...attack.arcaneCast,investment:2}}),/unauthorized/);
+});
