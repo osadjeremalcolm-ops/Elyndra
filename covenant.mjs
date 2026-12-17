@@ -248,8 +248,8 @@ function prepareCovenantBase(s,q,t){
  // Neither an independent bilateral agreement nor another network can
  // borrow its control or strain relief. A hostile application must also
  // match the Procession's spiritual or declared protective channel.
- const field=t.covenantUse?.mode==='network'?covenantField(s,t.location):null;
- const activePresence=field?.network===p.network&&field?.owner===a?covenantManifestationPresence(s,a,plan.action.seconds):null;
+ const processionField=t.covenantUse?.mode==='network'?covenantField(s,t.location):null;
+ const activePresence=processionField?.network===p.network&&processionField?.owner===a?covenantManifestationPresence(s,a,plan.action.seconds):null;
  const kind=t.combat?.damageKind??t.combat?.against;
  const presence=activePresence&&(!kind||kind==='spiritual'||kind===activePresence.ward)?activePresence:null;
  if(presence){plan.presence=presence;plan.modifier+=presence.control;}
