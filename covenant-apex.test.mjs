@@ -282,7 +282,12 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  // A severed field removes only sovereign conduction; no proof, permanent
  // body, partner resource or ordinary agreement is silently rewritten.
  const comparison=structuredClone(s);comparison.targets.hit.combat.investment=2;
- const cut=structuredClone(comparison);cut.covenantFields.r1.mode='silent';validate(cut);
+ const cut=structuredClone(comparison);delete cut.covenantFields.r1;validate(cut);
+ // Unmaking is stronger than losing a field: an ordinary practitioner
+ // cannot use even their integrated network in the silent region.
+ const silenced=structuredClone(comparison);silenced.covenantFields.r1.mode='silent';validate(silenced);
+ let silencedReady=go(silenced,b,'grant','cultivate-covenant').state;silencedReady=go(silencedReady,'fire','grant','cultivate-covenant').state;
+ const blocked=resolve(silencedReady,req(silencedReady,a,'hit'),'player');assert.equal(blocked.result.reason,'covenant-silence');assert.equal(blocked.state,silencedReady);
  const conduct=n=>{let x=go(n,b,'grant','cultivate-covenant').state;x=go(x,'fire','grant','cultivate-covenant').state;const out=go(x,a,'hit');assert.deepEqual(state(out.state).permissions,{});assert.deepEqual([m(out.state,b),m(out.state,'fire')],[m(x,b),m(x,'fire')]);return out;};
  const intact=conduct(comparison),severed=conduct(cut);
  assert.equal(intact.result.covenant.conductingGrade,15);assert.equal(severed.result.covenant.conductingGrade,12);
