@@ -1583,9 +1583,27 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.equal(probe.result.status,'committed',JSON.stringify(probe.result));opening=probe.state;
    const payment=prepareRunicUse(opening,{actorId:'a'},attack);
    assert.equal(payment.reason,undefined,JSON.stringify(payment));assert.equal(!!payment.presence,manifested);
+   const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+   const {runicLatticeConduction}=await import('./runic.mjs');
+   const beforeAuthority=JSON.stringify(opening);
+   const strength=runicLatticeConduction(opening,'a',attack,2,payment);
+   const clash=domainContest(opening,'a','rival',attack,2,{system:'runic'},true,{runicUse:payment});
+   if(manifested){
+    assert.ok(strength>0,JSON.stringify(payment));assert.equal(clash.report.attacking,'personal-runic-lattice');
+    const expired=structuredClone(opening);expired.time=expired.runicArtifacts[root].personalLattice.until;
+    assert.equal(runicLatticeConduction(expired,'a',attack,2,payment),0);
+    const dry=structuredClone(opening);dry.runicArtifacts[root].charge=0;
+    assert.equal(runicLatticeConduction(dry,'a',attack,2,payment),0);
+    assert.equal(runicLatticeConduction(opening,'a',attack,2,{...payment,presence:{...payment.presence,member:false}}),0);
+    assert.equal(runicLatticeConduction(opening,'a',{...attack,combat:{...attack.combat,damageKind:'kinetic'}},2,payment),0);
+   }else assert.equal(strength,0);
+   assert.equal(localAuthorities(opening,'a','yard',2,'magical').some(x=>x.form==='personal-runic-lattice'),false);
+   assert.equal(JSON.stringify(opening),beforeAuthority);
+
    const request=q(opening,'advanced-attack','attempt'),exchange=resolveEncounter(opening,request,'player');
    assert.equal(exchange.result.status,'committed',JSON.stringify(exchange.result));
    assert.equal(exchange.state.time,opening.time+2);
+   if(manifested)assert.equal(exchange.result.combat.domainContest?.attacking,'personal-runic-lattice');
    assert.equal(exchange.state.runicArtifacts[advancedId].charge,opening.runicArtifacts[advancedId].charge-payment.charge);
    assert.equal(exchange.state.runicArtifacts[advancedId].integrity,opening.runicArtifacts[advancedId].integrity-payment.wear);
    assert.equal(exchange.state.runicArtifacts[root].charge,opening.runicArtifacts[root].charge);
