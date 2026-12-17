@@ -1521,11 +1521,13 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    let current=structuredClone(duel);
    const choice={runicCast:{site:root,application:'warm',opponent:'rival',tempo:'quick',investment:1,network:true}};
    for(let i=0;i<2;i++){
-    // A prior strike may impose actual recovery. Wait through the existing
-    // shared clock instead of resetting combat state or ignoring exertion.
-    const opening=inspectCombatComposition(current,'a','player',choice);
-    if(opening.reason==='combat-recovering'){
-     const clock=current.time;current=step(current,'wait-60','wait');assert.ok(current.time>=clock+60);
+    // Combat recovery requires the actual breathing action, not an idle
+    // world wait. Resolve it on the same clock before the next contact.
+    for(let breaths=0;inspectCombatComposition(current,'a','player',choice).reason==='combat-recovering';breaths++){
+     assert.ok(breaths<12,'recovery must actually finish');
+     const breath=view(current,'a','player').combatOptions?.find(x=>x.targetId.startsWith('combat-breath-'));
+     assert.ok(breath,JSON.stringify(view(current,'a','player').combatOptions));
+     const clock=current.time;current=step(current,breath.targetId,'attempt');assert.ok(current.time>clock);
     }
     const before=structuredClone(current),preview=inspectCombatComposition(current,'a','player',choice);
     assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(current,before);
