@@ -84,6 +84,25 @@ test('original anchored spatial routing is earned through native lattice actions
   assert.equal(used.dimensional.sruDelta,-app.sruCost);assert.ok(s.actors.a.knowledge.includes('fact-second'));assert.equal(s.dimensional.a.proofs.length,4);validate(s);
   refill();const {inspectCombatComposition}=await import('./engine.mjs');const composition={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1,method:p.methodId}};
   const guard=inspectCombatComposition(s,'a','player',composition);assert.ok(guard.ready,JSON.stringify(guard));assert.equal(inspectCombatComposition(s,'a','player',{spatialCast:{...composition.spatialCast,method:parent}}).ready,false);
+  {
+   const group=structuredClone(s);group.actors.a.attribute=1000;
+   for(const id of ['b','c']){
+    group.actors[id]={controller:'defender',location:'yard',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Known local opponent '+id)};
+    const entity='opponent-'+id,fact='fact-'+entity;
+    group.world.entities[entity]={kind:'person',name:'Local opponent '+id,summary:'Known local opponent',links:[{kind:'actor',id}],revision:group.revision};
+    group.world.facts[fact]={entityId:entity,kind:'fact',text:'Recognized opponent '+id,discovery:'narrative',revision:group.revision};group.actors.a.knowledge.push(fact);
+   }
+   validate(group);
+   const choice={spatialCast:{anchor:'west',application:'weave',opponents:['b','c'],tempo:'committed',investment:1,method:p.methodId}};
+   const preview=inspectCombatComposition(group,'a','player',choice);assert.ok(preview.ready,JSON.stringify(preview));
+   const q=request('attempt',preview.targetId,preview.inputs),out=resolve(group,q,'player');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+   assert.equal(out.result.combat.impacts.length,2);assert.equal(out.result.dimensional.sruDelta,-app.sruCost);
+   assert.equal(out.result.dimensional.strainDelta,app.strain);
+   assert.deepEqual(out.state.dimensional.a.proofs,group.dimensional.a.proofs);
+   assert.equal(out.result.personalExpression.method,p.methodId);
+   assert.deepEqual(resolve(out.state,q,'player'),out);validate(out.state);
+  }
   const result=action(guard.targetId,'attempt',guard.inputs);assert.equal(result.combat.kind,'guard');assert.equal(result.dimensional.sruDelta,-app.sruCost);assert.equal(result.dimensional.strainDelta,app.strain);
 
   s=base;
