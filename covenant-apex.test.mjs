@@ -280,6 +280,45 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  s.targets=Object.fromEntries(Object.entries(s.targets).map(([id,x])=>[id,x.context?{...x,context:{description:'Earned Covenant application',...x.context}}:x]));validate(s);
  const req=(n,who,k,intent='attempt')=>({requestId:'cv15-'+n.revision+'-'+k,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,targetId:k,intent});
  const go=(n,who,k,intent='attempt')=>{n=structuredClone(n);n.actors[who].attribute=3000;const q=req(n,who,k,intent),out=resolve(n,q,n.actors[who].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[who].controller),out);return out;};
+ // Actual shared shelter encounter: both spirits independently approve
+ // a named, channel-specific realm Procession. A controlled Arcane release
+ // then tests the shelter through the ordinary combat and incoming owners.
+ {
+  let sheltered=structuredClone(s);
+  sheltered.targets.roadObstruction={location:'grove',progress:0,context:{actorId:a,description:'Clear the broken road',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]}};
+  sheltered.targets.shelteredRoad={location:'grove',progress:0,travel:{to:'hill',seconds:8,cost:2,knowledge:'fact-r1',requires:['walk'],requiresCompletion:'roadObstruction'}};
+  sheltered.targets.realmShelter={...structuredClone(realm),covenant:{...realm.covenant,shelter:true,expression:{name:'Veil of the Twin Spirits',appearance:'Wind-borne rings of flame enclose a luminous passage.',route:'shelteredRoad',ward:'magical'}}};
+  sheltered.targets.shelterGrant=permitA('realmShelter');
+  sheltered.targets.shelterRecovery=t('resonate',{amount:4});
+  sheltered.targets.shelteredArcane={...structuredClone(s.targets.reply),combat:{...s.targets.reply.combat,opponent:'fire',outputCap:1000}};
+  validate(sheltered);
+  assert.equal(covenantProtectionCapacity(sheltered,'fire','magical'),0);
+  for(const who of [b,'fire']){
+   if(m(sheltered,who).strain)sheltered=go(sheltered,who,'regulate','cultivate-covenant').state;
+   while(m(sheltered,who).cru<10)sheltered=go(sheltered,who,'shelterRecovery','cultivate-covenant').state;
+   sheltered=go(sheltered,who,'shelterGrant','cultivate-covenant').state;
+  }
+  const deployment=go(sheltered,a,'realmShelter','cultivate-covenant');sheltered=deployment.state;
+  assert.equal(deployment.result.covenant.fieldEffect.shelter,true);
+  assert.equal(sheltered.covenantSovereignPermissions.chorus,undefined);
+  sheltered=go(sheltered,a,'regulate','cultivate-covenant').state;
+  assert.ok(covenantProtectionCapacity(sheltered,'fire','magical')>=1000);
+  assert.equal(covenantProtectionCapacity(sheltered,'fire','kinetic'),0);
+  // Keep the controlled sparring contact reliably aimed at the beneficiary.
+  sheltered.actors.fire.attribute=10;
+  const reserve=m(sheltered).cru,partners=structuredClone([m(sheltered,b),m(sheltered,'fire')]),hp=sheltered.actors.fire.living.health.hp;
+  const contact=go(sheltered,'c','shelteredArcane');
+  assert.equal(contact.result.combat.domainContest.defending,'covenant-procession-shelter');
+  assert.equal(contact.result.combat.covenantProtection.protector,a);
+  assert.ok(contact.result.combat.covenantProtection.absorbed>0);
+  assert.equal(contact.result.combat.damage,0);
+  assert.equal(contact.state.actors.fire.living.health.hp,hp);
+  assert.equal(m(contact.state).cru,reserve-contact.result.combat.covenantProtection.cruSpent);
+  assert.deepEqual([m(contact.state,b),m(contact.state,'fire')],partners);
+  assert.equal(contact.state.covenantFields.r1.passage.remaining,sheltered.covenantFields.r1.passage.remaining);
+  assert.equal(contact.state.targets.roadObstruction.progress,0);
+  ctx.diagnostic('Actual Arcane contact on a Covenant shelter '+JSON.stringify({clash:contact.result.combat.domainContest,protection:contact.result.combat.covenantProtection,damage:contact.result.combat.damage}));
+ }
  const first=go(s,b,'grant','cultivate-covenant');assert.equal(first.result.covenant.cruDelta,-6);
  assert.equal(resolve(first.state,req(first.state,a,'hit'),'player').result.reason,'covenant-capability');
  const second=go(first.state,'fire','grant','cultivate-covenant');assert.equal(second.result.covenant.cruDelta,-6);

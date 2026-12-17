@@ -206,7 +206,13 @@ function covenantProtection(s,a,channel,t={},seconds=0){
  const capacity=Math.min(Math.floor(links/4)*flow*parallel,available*2*efficiency,strain*12*efficiency);
  return {m,f,efficiency,distributed:parallel>1,capacity:l.studyRequirements?.communication>=28800?Math.floor(capacity*architectureCondition(s,a,'covenant')/100):capacity};
 }
-export function covenantProtectionCapacity(s,a,channel){return covenantProtection(s,a,channel)?.capacity||(covenantField(s,s.actors[a]?.location)?.mode!=='silent'?personalGuardian(s,a,channel)?.capacity??0:0);}
+export function covenantProtectionCapacity(s,a,channel){
+ const own=covenantProtection(s,a,channel)?.capacity;if(own)return own;
+ const loc=s.actors[a]?.location;if(covenantField(s,loc)?.mode==='silent')return 0;
+ const guardian=personalGuardian(s,a,channel)?.capacity;if(guardian)return guardian;
+ const owner=shelterOwner(s,a,loc);
+ return owner?covenantProtection(s,owner,channel)?.capacity??0:0;
+}
 // The established jointly held field may contest spiritual delivery while
 // its actual pact network remains operational for the whole application.
 // Pressure is bounded like other native fields, not an additional ward or
