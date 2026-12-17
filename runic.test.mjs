@@ -165,6 +165,19 @@ function grandSetup(mode){
  s=step(s,'establishGrand');s=step(s,'activateGrand');return s;
 }
 test('territorial ward applies bounded protection to the actual shared health transaction and replays exactly once',()=>{const s=grandSetup('ward'),req=q(s,'grandHazard','practice'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.formation.absorbed,6);assert.equal(r.result.health.hpDelta,-4);for(const k of ['grandA','grandB','grandC']){assert.equal(r.state.runicArtifacts[k].charge,s.runicArtifacts[k].charge-4);assert.equal(r.state.runicArtifacts[k].integrity,s.runicArtifacts[k].integrity-1);}assert.deepEqual(resolve(r.state,req,'player').state,r.state);validate(r.state);});
+test('established territorial formation can be maintained and reactivated without pre-authored upkeep targets',async()=>{
+ const {nativeProgressionOptions}=await import('./engine.mjs');let s=grandSetup('ward');
+ for(const k of ['suspendGrand','maintainGrand','activateGrand'])delete s.targets[k];validate(s);
+ const choose=(n,kind)=>nativeProgressionOptions(n,'a','player').find(x=>x.kind===kind&&x.subject==='grandA');
+ const run=(kind)=>{const p=choose(s,kind);assert.ok(p,kind);assert.equal(p.source,'contextual');const req=q(s,p.targetId,p.intent),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.deepEqual(resolve(out.state,req,'player'),out);s=out.state;validate(s);};
+ assert.equal(choose(s,'activate-formation'),undefined);
+ const outsider=structuredClone(s);delete outsider.organisations.guild.members.a;assert.equal(choose(outsider,'suspend-formation'),undefined);
+ run('suspend-formation');assert.equal(s.runicArtifacts.grandA.formation.until,0);
+ const keys=['grandA','grandB','grandC'],before=keys.map(k=>s.runicArtifacts[k].integrity),stock=keys.map(k=>s.goods.stocks[k].plate??0);
+ run('maintain-formation');for(let i=0;i<keys.length;i++)if(before[i]<s.runicLaws.ra.materials.plate.durability){assert.ok(s.runicArtifacts[keys[i]].integrity>before[i]);assert.equal(s.goods.stocks[keys[i]].plate??0,stock[i]-1);}
+ const charges=keys.map(k=>s.runicArtifacts[k].charge),activation=choose(s,'activate-formation');assert.ok(activation);assert.equal(activation.expenditure.filter(x=>x.resource==='charge').length,3);
+ run('activate-formation');assert.ok(s.runicArtifacts.grandA.formation.until>s.time);for(let i=0;i<keys.length;i++)assert.ok(s.runicArtifacts[keys[i]].charge<charges[i]);
+});
 test('engineering formation supplies ordinary contextual action modifier and finite node charge once',()=>{const s=grandSetup('engineering'),req=q(s,'grandTask','attempt'),r=resolve(s,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.formation.modifier,3);for(const k of ['grandA','grandB','grandC']){assert.equal(r.state.runicArtifacts[k].charge,s.runicArtifacts[k].charge-12);assert.equal(r.state.runicArtifacts[k].integrity,s.runicArtifacts[k].integrity-1);}assert.deepEqual(resolve(r.state,req,'player').state,r.state);validate(r.state);});
 
 test('native Runic strike delivers a proven inscription through the shared combat transaction and pays core energy and wear once',()=>{
