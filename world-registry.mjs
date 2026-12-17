@@ -1,3 +1,4 @@
+import {commissionedNative} from './native-commission.mjs';
 import {attitudes,audienceReputationView} from './audience-reputation.mjs';
 export {audienceReputationView};
 import {registerPresentations,validatePresentations,presentationView} from './character-presentation.mjs';
@@ -262,21 +263,6 @@ const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.cont
  // work owns payroll, credentials, supplies and the disclosed outcome.
  // No combat, geographical release, personal manifestation, or implicit
  // shared access to another actor's instrument or cooperative permission.
- export function commissionedNative(s,t){
-  const keys=['arcaneUse','martialUse','runicUse','soulAccess','dimensionalUse','transmutationUse','mysticismUse','covenantUse','godhoodUse'],native=keys.filter(k=>own(t,k));
-  if(native.length!==1||!t.context?.reward||!own(t.context,'actorId')||!t.opportunity||t.physical)return [];
-  const key=native[0],p=t[key];
-  const valid=key==='arcaneUse'?only(p,['spell','application'])&&!s.arcaneSpells?.[p.spell]?.sustained:
-   key==='martialUse'?only(p,['law','technique','application']):
-   key==='runicUse'?only(p,['site','application'])&&!s.runicSites?.[p.site]?.host:
-   key==='soulAccess'?only(p,['law','minimum','su']):
-   key==='dimensionalUse'?only(p,['law','application','anchor'])&&['weave','fold'].includes(p.application):
-   key==='transmutationUse'?only(p,['law','application'])&&p.application==='cellular':
-   key==='mysticismUse'?only(p,['law','site','mode'])&&(p.mode===undefined||p.mode==='manifestation'):
-   key==='covenantUse'?only(p,['law','pact','mode'])&&p.mode==='cooperative':
-   only(p,['law','domain','mode'])&&p.mode==='anchor';
-  return valid?native:[];
- }
  export function validateContext(s,t){
  const c=t.context;
  if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!uint(c.dc)||!c.dc||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
