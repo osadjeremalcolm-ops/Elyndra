@@ -3,7 +3,7 @@ import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {covenantField,covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
-import {divineEdictPresence} from './godhood-advanced.mjs';
+import {divineEdictPresence,divineEdictConduction} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredIncarnationAuthority,sacredSanctumConduction,carriedSacredAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities,runicLatticeConduction} from './runic.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
@@ -119,7 +119,7 @@ export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
  // offensive conductor; the field can still passively oppose hostile pressure.
  const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation','genesis-adaptation','personal-martial-intent'].includes(x.form)&&(x.form!=='personal-genesis-form'||t.transmutationUse?.application==='metamorphic'))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network&&(!plans.covenant||plans.covenant.networkUse&&plans.covenant.networkId===t.covenantUse.network&&plans.covenant.cru>0));
  const passive=strongest(own);
- let offensive=refined&&offense?strongest(own.filter(matches)):null;
+ let offensive=refined&&offense?strongest(own.filter(x=>matches(x)&&(x.form!=='personal-divine-edict'||!!divineEdictConduction(s,a,t.godhoodUse,seconds,kind)&&(!plans.godhood||plans.godhood.presence?.foundation===s.divineFirmaments?.[a]?.edict?.id)))):null;
  // A witnessed focused chorus concentrates its own spiritual contact.
  // Preserve the passive field as the defensive comparator, and replace
  // only the selected, already-funded conductor by its directional control.
