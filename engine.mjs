@@ -1210,14 +1210,15 @@ export function nativeProgressionOptions(s,actorId,principal){
  validate(s);return nativeProgressionOptionsPrepared(s,actorId,principal);
 }
 function nativeProgressionOptionsPrepared(s,actorId,principal){
-if(!authorized(s,principal,actorId))throw Error('unauthorized');
- if(s.actors[actorId].agency)return [];
+const npc=gmNativePractitioner(s,actorId,principal);
+ if(!npc&&!authorized(s,principal,actorId))throw Error('unauthorized');
+ if(s.actors[actorId].agency&&!npc)return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
   const guardianAction=key==='covenant'&&(t.covenant?.kind==='dismiss-guardian'||['authorize-technique','project-spirit'].includes(t.covenant?.kind)&&s.targets[t.covenant.target]?.covenantUse?.guardian)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k));
-  if(t.location!==actor.location||!guardianAction&&!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&(key==='soul'&&registeredSoulTraining(s,actorId,t)||['mysticism','godhood'].includes(key)&&registeredDivineTraining(s,actorId,key,t)||scheduledNativeTraining(s,actorId,key,t))))return;
+  if(Object.hasOwn(t,'secret')||t.location!==actor.location||!guardianAction&&!t.cultivationAid&&!plainTraining(t,key)&&!institutionalTraining(s,actorId,t,key)&&!(key==='runic'&&registeredRunicTraining(s,actorId,t,id)||source==='registered'&&(key==='soul'&&registeredSoulTraining(s,actorId,t)||['mysticism','godhood'].includes(key)&&registeredDivineTraining(s,actorId,key,t)||scheduledNativeTraining(s,actorId,key,t))))return;
   if(source==='registered'&&key==='runic'&&t.runic.kind==='charge-core'&&!registeredRunicTraining(s,actorId,t,id))return;
-  const m=s[trainingOwners[key]]?.[actorId],discard=key==='transmutation'&&t.transmutation.kind==='discard-genesis-reserve',enrollment=!m&&!discard&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!discard&&(!m&&!enrollment||m&&t[key].law!==m.law))return;
+  const m=s[trainingOwners[key]]?.[actorId],discard=key==='transmutation'&&t.transmutation.kind==='discard-genesis-reserve',enrollment=!npc&&!m&&!discard&&source==='registered'?nativeStudyEnrollment(s,actorId,t,key):null;if(!discard&&(!m&&!enrollment||m&&t[key].law!==m.law))return;
   const p=t[key];
   if(key==='runic'&&p.kind==='evolve-runic-trait'&&!runicProofs.some(x=>x.runic.subject===p.subject&&x.runic.other===p.other&&x.runic.amount===p.amount))return;
   if(key==='martial'&&p.subject&&s.martialLaws[p.law].pathways[p.subject]?.trait)return;
@@ -1245,13 +1246,13 @@ if(!authorized(s,principal,actorId))throw Error('unauthorized');
  };
  for(const [id,t] of Object.entries(s.targets)){
   for(const key of Object.keys(conventionalTraining))if(t[key])inspect(id,key,t,'registered');
-  for(const key of ['mysticism','godhood'])if(registeredDivineProof(s,actorId,t,key)){
+  for(const key of ['mysticism','godhood'])if(!Object.hasOwn(t,'secret')&&registeredDivineProof(s,actorId,t,key)){
    const plan=planAction(s,{actorId,targetId:id,intent:'attempt'},principal);
    if(plan.reason)continue;
    const p=t[key+'Use'],expenditure=combatExpenditure(plan);
    options.push({targetId:id,intent:'attempt',discipline:key,kind:plan[key].kind,source:'registered',...(key==='mysticism'?{site:p.site}:{subject:p.source??p.domain,deuCost:plan.godhood.deu}),...(p.personal?{label:p.personal.name}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
   }
-  if(!s.transmutation?.[actorId]&&t.location===actor.location&&genesisIntroduction(t,actorId)){
+  if(!npc&&!t.secret&&!s.transmutation?.[actorId]&&t.location===actor.location&&genesisIntroduction(t,actorId)){
    const enrollment=nativeStudyEnrollment(s,actorId,t,'transmutation');
    if(!enrollment)continue;
    const plan=planAction(enrollment.state,{actorId,targetId:id,intent:'attempt'},principal);
@@ -3514,7 +3515,7 @@ function npcPortablePreparation(s,q){
 function registeredNpcCombatAction(s,a,targetId){
  const t=s.targets[targetId],actor=s.actors[a],c=t?.combat,x=t?.context;
  if(!c||!x||x.actorId!==a||t.location!==actor.location||Object.hasOwn(t,'secret')||t.opportunity||targetId.startsWith('composed-combat-')||!x.uses&&!c.repeatable||x.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return false;
- if(targetId.startsWith('covenant-combat-'))return s.covenantPacts?.[t.covenantUse?.pact]?.initiator===a&&s.targets[targetId+'-prepare']?.progress>0;
+ if(targetId.startsWith('covenant-combat-'))return (t.covenantUse?.mode==='network'?s.covenantNetworks?.[t.covenantUse.network]?.owner===a:s.covenantPacts?.[t.covenantUse?.pact]?.initiator===a)&&s.targets[targetId+'-prepare']?.progress>0;
  return true;
 }
 // Deliberate local departure uses the same route law as autonomous travel.
@@ -3598,7 +3599,7 @@ function contextualInstitution(s,q,principal,portable){
   const studyKey=q.intent.startsWith('cultivate-')?q.intent.slice(10):null;
   if(Object.hasOwn(trainingOwners,studyKey)&&['condition','refine-pathway','study-technique','study-perception','study-resonance','study-refinement','study-principle','practice-spell','study-glyph','practice-pattern','study','study-liturgy'].includes(t[studyKey]?.kind)&&s[trainingOwners[studyKey]]?.[q.actorId]?.law===t[studyKey]?.law&&institutionalTraining(s,q.actorId,t,studyKey))return 'native-development';
   if(q.intent==='cultivate-runic'&&registeredRunicTraining(s,q.actorId,t,q.targetId))return 'native-development';
-  if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
+  if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian','authorize-network'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
   if(q.intent==='attempt'&&registeredNpcCombatAction(s,q.actorId,q.targetId))return 'combat';
   if(q.intent==='move'&&registeredNpcTravel(s,q.actorId,q.targetId))return 'combat';
   if(q.intent==='rest'&&registeredNpcRest(s,q.actorId,q.targetId))return 'rehabilitation';
