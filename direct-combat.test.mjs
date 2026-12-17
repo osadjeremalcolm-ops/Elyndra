@@ -155,6 +155,9 @@ test('an independent Soul adept restores an attained presence during a real enco
   const fullArea=deliver(group,area),limitedArea=deliver(group,{soulCast:{...area.soulCast,outputCap:2}});
   assert.equal(fullArea.result.combat.impacts.length,2);
   assert.equal(limitedArea.result.combat.impacts.length,2);
+  assert.equal(fullArea.state.souls[a].su-group.souls[a].su,fullArea.result.soulUse.suDelta);
+  assert.equal(limitedArea.state.souls[a].su-group.souls[a].su,limitedArea.result.soulUse.suDelta);
+  assert.deepEqual(fullArea.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:fullArea.result.targetId??inspectCombatComposition(group,a,'player',area).targetId,practical:true});
   assert.equal(limitedArea.result.soulUse.suDelta,fullArea.result.soulUse.suDelta);
   assert.equal(limitedArea.result.combat.controlledOutput.output,2);
   assert.ok(limitedArea.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=2);
