@@ -1,4 +1,5 @@
 import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
@@ -78,8 +79,20 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  const defend=strongest(localAuthorities(s,b,loc,seconds,kind));
  const own=localAuthorities(s,a,loc,seconds,kind);
  const requested=t.arcaneUse?.manifestation;
- const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&
-  (x.system!=='arcane'||!['domain','world','astral','personal'].includes(requested)||x.form===(requested==='domain'?'arcane-domain':'arcane-world'));
+ const arcaneMatches=x=>{
+  if(x.system!=='arcane')return true;
+  // A selected Release is not the simultaneously manifested Domain or
+  // World. Explicit domain/world applications retain their native checks.
+  if(requested)return requested==='domain'?x.form==='arcane-domain':['world','astral','personal'].includes(requested)&&x.form==='arcane-world';
+  const m=s.arcane?.[a],w=m?.apex?.world,personal=m?.apex?.personalWorlds?.[w?.signature];
+  if(x.form!=='arcane-world'||!personal||!t.arcaneUse?.spell)return true;
+  // Ordinary compatible formulae may conduct an established personal
+  // World. Reuse the native witnessed-essence query rather than treating
+  // an unrelated cast as paid World authority.
+  const spell=s.arcaneSpells?.[t.arcaneUse.spell];
+  return !!spell&&!!arcaneManifestationPresence(s,a,m,seconds,spell,false,'world')?.matched;
+ };
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x);
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
  // A marked spatial weave/fold conducts through its own reference, not

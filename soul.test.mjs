@@ -914,12 +914,14 @@ test('earned World Soul releases conserved spiritual pressure across known inhab
  s.actors.c=mortal('Local resident','yard');s.actors.d=mortal('Remote resident','east');s.actors.e=mortal('Hidden resident','elsewhere');validate(s);
  // The previously paid ward retains its realm-local kinetic channel
  // when the owner visits another registered region of the same realm.
+ {
  const {soulWardChannel,applySpiritualWard}=await import('./soul-refinement.mjs');
  const visitor=structuredClone(s);visitor.actors.a.location='east';validate(visitor);
  assert.equal(soulWardChannel(visitor,'a','kinetic'),true);
  const beforeWard=visitor.souls.a.su,warded=applySpiritualWard(visitor,'a',{location:'east',combatImpact:true},{onSuccess:{damage:1000000,damageKind:'kinetic'}},true);
  assert.ok(warded.report?.absorbed>0,JSON.stringify(warded));assert.equal(visitor.souls.a.su,beforeWard-warded.report.suSpent);assert.equal(warded.report.channel,'kinetic');
  const outside=structuredClone(s);outside.actors.a.location='astral';assert.equal(soulWardChannel(outside,'a','kinetic'),false);assert.equal(applySpiritualWard(outside,'a',{location:'astral',combatImpact:true},{onSuccess:{damage:1000000,damageKind:'kinetic'}},true).report,undefined);
+ }
  const legacy=structuredClone(s);delete legacy.embodiedAscension;
  const {soulView}=await import('./soul.mjs');
  for(const id of ['a','b'])legacy.souls[id].su=Math.min(legacy.souls[id].su,soulView(legacy,id).soul.capacity);

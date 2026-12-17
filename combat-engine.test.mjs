@@ -405,6 +405,14 @@ test('domain clashes compare strongest eligible field without universal ranks, e
  s.arcane.a.apex.personalWorlds={personal:{witnessed:['personal','application']}};
  assert.equal(domainContest(s,'a','b',{...t,arcaneUse:{manifestation:'world'}},5,offense,true).adjustment,-6);
  assert.equal(domainContest(s,'a','b',domainStrike,5,offense,true).adjustment,0);
+ s.arcaneLaws.ac.principles={flame:{kind:'essence'},light:{kind:'essence'},frost:{kind:'essence'}};
+ s.arcaneSpells={personal:{components:['flame']},application:{components:['light']},compatible:{components:['flame']},unrelated:{components:['frost']}};
+ const ordinary=spell=>({...t,arcaneUse:{spell}});
+ assert.equal(domainContest(s,'a','b',ordinary('compatible'),5,offense,true).adjustment,-6);
+ const unrelated=domainContest(s,'a','b',ordinary('unrelated'),5,offense,true);
+ assert.equal(unrelated.adjustment,0);assert.equal(unrelated.report.attacking,'arcane-domain');
+ const release=domainContest(s,'a','b',{...ordinary('compatible'),arcaneUse:{spell:'compatible',manifestation:'release'}},5,offense,true);
+ assert.equal(release.adjustment,0);
  delete s.arcane.a.apex.personalWorlds;delete s.arcane.a.apex.world.signature;
  assert.equal(domainContest(s,'a','b',{...t,combat:{damageKind:'kinetic'}},5,offense,true),null);
  s.arcane.b.advanced.domain.until=s.time;assert.equal(contest(offense,true).adjustment,-6);
