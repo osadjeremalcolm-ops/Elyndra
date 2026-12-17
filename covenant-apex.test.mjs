@@ -315,6 +315,23 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  assert.ok(released.result.combat.damage>0);assert.deepEqual(state(released.state).permissions,{});
  assert.deepEqual([m(released.state,b),m(released.state,'fire')],[m(prepared,b),m(prepared,'fire')]);
  assert.equal(availableTacticalApplication(released.state,a,released.state.targets[preview.applicationId]),false);
+ // The exact same proposal protocol supports one divided multi-target
+ // contact. The independently consenting spirits do not fund it twice.
+ // A genuinely disclosed second target is registered through normal knowledge.
+ const groupState=structuredClone(s);
+ groupState.world.entities['group-opponent']={kind:'person',name:'Second rival',summary:'Known local rival',links:[{kind:'actor',id:'second-rival'}],revision:0};
+ groupState.world.facts['fact-group-opponent']={entityId:'group-opponent',kind:'fact',text:'Known second opponent',discovery:'narrative',revision:0};
+ groupState.actors['second-rival']={controller:'second-controller',location:'grove',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Second rival')};
+ groupState.actors[a].knowledge.push('fact-group-opponent');validate(groupState);
+ const areaChoice={covenantCombat:{network:'chorus',mode:'network',opponents:['c','second-rival'],tempo:'committed',investment:1}};
+ const areaPreview=inspectCombatComposition(groupState,a,'player',areaChoice);
+ assert.ok(areaPreview.ready,JSON.stringify(areaPreview));assert.equal(areaPreview.authorizations.length,2);
+ const areaRequest={...req(groupState,a,areaPreview.targetId),inputs:areaPreview.inputs};
+ const areaDraft=resolve(groupState,areaRequest,'player');assert.equal(areaDraft.result.status,'committed',JSON.stringify(areaDraft.result));assert.ok(areaDraft.result.success);
+ let areaState=areaDraft.state;for(const authorization of areaPreview.authorizations)areaState=go(areaState,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+ const areaHit=go(areaState,a,areaPreview.applicationId);
+ assert.equal(areaHit.result.covenant.cruDelta,-252);assert.equal(areaHit.result.combat.impacts.length,2);
+ assert.deepEqual(state(areaHit.state).permissions,{});assert.deepEqual([m(areaHit.state,b),m(areaHit.state,'fire')],[m(areaState,b),m(areaState,'fire')]);
  const intact=conduct(comparison),severed=conduct(cut);
  assert.equal(intact.result.covenant.conductingGrade,15);assert.equal(severed.result.covenant.conductingGrade,12);
  assert.equal(intact.result.covenant.cruDelta,-504);assert.equal(severed.result.covenant.cruDelta,-56);
