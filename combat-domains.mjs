@@ -42,8 +42,12 @@ export function localAuthorities(s,a,loc,seconds,kind){
  }
  if(kind==='spiritual'){
   const m=s.souls?.[a],l=s.soulLaws?.[m?.law],d=m?.manifestations?.domain;
-  if(l?.refinementLaw&&m.proofs.length>=12&&timed(s,d,seconds)&&d.location===loc)
-   add('soul','soul-domain',scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2,Math.floor((soulManifestationPresence(s,a,seconds)?.control??0)/2));
+  if(l?.refinementLaw&&m.proofs.length>=12&&timed(s,d,seconds)&&d.location===loc){
+   const base=scale(m.authority,Math.min(m.integrity,m.coherence,m.consciousness),100)/2;
+   add('soul','soul-domain',base);
+   const chorus=soulManifestationPresence(s,a,seconds);
+   if(chorus?.control>0)add('soul','personal-soul-chorus',base,Math.floor(chorus.control/2));
+  }
   }
  if(['kinetic','magical','spiritual'].includes(kind)){
   const pressure=covenantFieldPressure(s,a,seconds,kind);
@@ -57,6 +61,9 @@ export function localAuthorities(s,a,loc,seconds,kind){
   const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],d=m?.authority,anchor=s.dimensionalAnchors?.[d?.anchor];
   if(l?.refinementLaw&&m.proofs.length>=13&&timed(s,d,seconds)&&m.anchors.includes(d.anchor)&&anchor?.law===m.law&&anchor.location===loc&&m.integrity>0&&m.strain<l.strain)
    add('dimensional','spatial-authority',scale(m.inner?.primordial?8:4,m.integrity,l.integrity)*(1-m.strain/l.strain));
+  // A personal mark is also a local stabilising reference against magical
+  // displacement. Parallel marks retain separate deployments, not stacked control.
+  if(kind==='magical'){const p=spatialManifestationPresence(s,a,seconds);if(p)add('dimensional','personal-spatial-mark',p.control);}
  }
  if(kind==='magical'||kind==='spiritual'){
   const m=s.mysticism?.[a],l=s.mysticismLaws?.[m?.law],d=m?.domain,site=s.mysticismSites?.[d?.site];
@@ -95,7 +102,7 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  // A sovereign Covenant is a collective conductor, not a generic bonus for
  // unrelated bilateral pacts. Its own paid network application is the only
  // offensive conductor; the field can still passively oppose hostile pressure.
- const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(x.form!=='personal-spatial-mark')&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
  // A marked spatial weave/fold conducts through its own reference, not
