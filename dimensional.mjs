@@ -107,10 +107,25 @@ export function spatialManifestationPresence(s,a,seconds=0,anchor){
  const profiles=markSlots.flatMap(slot=>{
   const v=m?.[slot]&&liveSpatialMark(s,a,seconds,m[slot].id);
   if(!v||v.location!==s.actors[a].location||anchor!==undefined&&v.anchor!==anchor)return [];
+  const l=s.dimensionalLaws[m.law],pos=s.actors[a].combatCoordinates;
+  // An anchored mark is a physical reference, not a region-wide aura.
+  // Distance mastery extends deliberate exchange, not passive authority.
+  if(!pos||pos.location!==v.location||Math.hypot(pos.x-v.point.x,pos.y-v.point.y)>markRange(s,a,l,m))return [];
   const record=m.personalMarks[v.id],mature=record.exchanges>0,methods=Object.values(record.applications??{}),distance=methods.some(x=>x.mode==='distance'&&x.uses>0),stability=methods.some(x=>x.mode==='stability'&&x.uses>0);
   return [{foundation:v.id,control:stability?5:mature?3:1,strainRelief:stability?3:mature?2:1,outputPercent:mature?12:6,motionPercent:distance?100:mature?40:20,until:v.until}];
  });
  return profiles.sort((a,b)=>b.control-a.control||b.motionPercent-a.motionPercent||b.until-a.until)[0]??null;
+}
+// A combat conductor must be the selected local mark, and the prepared
+// contact must retain its actual SRU and strain budget. An ordinary fold
+// cannot borrow the separate paid spatial-authority application.
+export function spatialMarkConduction(s,a,t,seconds,prepared){
+ const u=t.dimensionalUse,m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
+ if(!u||!l||u.authority||u.returnMark||!['weave','fold'].includes(u.application)||u.law!==m.law||t.location!==s.actors[a]?.location)return null;
+ const presence=spatialManifestationPresence(s,a,seconds,u.anchor);
+ if(!presence)return null;
+ if(prepared&&(prepared.reason||prepared.p?.anchor!==u.anchor||prepared.p?.application!==u.application||prepared.presence?.foundation!==presence.foundation||!Number.isSafeInteger(prepared.sru)||prepared.sru<=0||prepared.sru>m.sru||!Number.isSafeInteger(prepared.strain)||prepared.strain<0||!operational(m,l,prepared.strain)))return null;
+ return presence;
 }
 function recordMarkDesign(m,x){const records=m.personalMarks??={};records[x.id]??={name:x.name,appearance:x.appearance,exchanges:0};}
 function recordMarkApplication(m,foundation,x){(m.personalMarks[foundation].applications??={})[x.id]={name:x.name,mode:x.mode,uses:0};}
