@@ -89,7 +89,7 @@ export function seededPopulationBatches(s,seed,h,era){
    const actor=b.actors[id],key='fact-'+id+'-native-history',apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year,recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
    // Livelihood and individual diligence limit available ordinary practice.
    // This is a biography budget, not a requirement on live advancement.
-   const commitment=(50+actor.agency.personality.diligence/2)/100,hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*commitment;
+   const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
    const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
    const native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
    const attainment=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
@@ -105,7 +105,7 @@ export function seededPopulationBatches(s,seed,h,era){
    const spatial=system==='dimensional',steep=spatial?s.dimensionalLaws[law].studyRequirements:s.transmutationLaws[law].studyRequirements;
    const apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
    const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
-   const hours=historicalPracticeHours(recordAge-apprenticeship,conditions);
+   const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
    // Two actual local landmarks support a historical survey and passage;
    // their personal facts are learned only if the biography earns them.
    let route=null;
@@ -170,7 +170,7 @@ export function seededPopulationBatches(s,seed,h,era){
    // A completed historical agreement is closed, never current consent.
    if(s.covenantLaws[law].studyRequirements){
     const actor=b.actors[id],other=b.actors[spirit],key='fact-'+id+'-native-history',apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
-    const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc),hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*(50+actor.agency.personality.diligence/2)/100;
+    const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc),hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
     // Mutual past cooperation is an independently authored relationship:
     // neither talent nor the practitioner's intention determines the spirit.
     const formerAgreement=actor.agency.personality.sociability>=45&&other.agency.personality.sociability>=45&&other.agency.personality.compassion>=45;
@@ -250,7 +250,7 @@ export function seededPopulationBatches(s,seed,h,era){
   const actor=b.actors[worker],deity=b.actors[god],site='sacred-site-'+slug,siteFact='fact-'+site;
   const apprenticeship=b.backgrounds[worker].events.find(x=>x.fact==='fact-'+worker+'-apprenticeship').ageSeconds/year;
   const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
-  const hours=historicalPracticeHours(recordAge-apprenticeship,conditions)*(50+actor.agency.personality.diligence/2)/100;
+  const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
   // Author closed historical rites only for a plausible independently
   // willing practitioner and patron. Study by itself confers no assent.
   const formerCommunion=actor.agency.personality.sociability>=45&&actor.agency.personality.diligence>=45&&deity.agency.personality.compassion>=55;

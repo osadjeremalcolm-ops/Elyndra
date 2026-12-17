@@ -375,10 +375,10 @@ function historicalAptitude(l,profile,focus,spec,family){
 }
 // Dedicated historical practice is limited by livelihood, access and
 // the local era. This is biography estimation, not live eligibility.
-export function historicalPracticeHours(years,conditions){
+export function historicalPracticeHours(years,conditions,diligence=100){
  const annual=conditions?.masters==='abundant'?480:conditions?.masters==='scarce'?180:300;
  const access=(conditions?.education==='scarce'?0.75:1)*(conditions?.provisions==='scarce'?0.75:1)*(conditions?.conflict==='abundant'?0.75:1);
- return Math.max(0,years)*annual*access;
+ return Math.max(0,years)*annual*access*(50+diligence/2)/100;
 }
 export function conventionalMartialPreparationHours(l,profile,focus,techniques={}){
  const learning=family=>martialPreparationLearning(l,(martialRefinementProfiles[historicalAptitude(l,profile,focus,martialAptitudes,family)]??martialRefinementProfiles.F)[3]);
@@ -727,22 +727,28 @@ export function eraMasterBatches(s,seed,era,h){
   // Paid work, family and ordinary life compete with cultivation. Estimate
   // the actual history of this generated specialist rather than converting
   // their guild title into a free Realm XVIII–XX. No live time gate.
-  const studyHours=historicalPracticeHours(age-racialProfile(race,s).adultYears,conditions);
   // A small number of masters have an independent history of dedicated
   // advanced cultivation rather than an office-derived rank. The draw is
   // biography/access, not a talent threshold; all aptitudes use the same
   // actual native requirements and no Worldborne adaptation is invented.
   let salt=seed^0x7416e23;for(const c of id)salt=Math.imul(salt^c.charCodeAt(0),16777619);
   const special=system==='martial'&&steepMartial&&conditions.masters==='abundant'&&drawPopulation({rng:salt>>>0},8)===0;
-  const martialHistory=steepMartial?historicalMartialSpecialist(s,profile,studyHours,focus,special):null;
-  const realm=system==='martial'?(steepMartial?martialHistory?.realm??0:18+d(3)):0;
   const steep=system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:system==='dimensional'||system==='transmutation';
-  const native=system==='martial'?(steepMartial?martialHistory:{realm,vital:realm>=6?100:0}):steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  // Preserve the existing seeded draw sequence for historical legacy laws.
+  const legacyRealm=system==='martial'&&!steepMartial?18+d(3):0;
+  const legacyNative=system==='martial'?{realm:legacyRealm,vital:legacyRealm>=6?100:0}:steep?null:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const traits=Array.from({length:5},()=>30+d(61));
+  // The biography is recorded two years before the opening. Do not spend
+  // later years or assume every specialist devotes identical effort.
+  const studyHours=historicalPracticeHours(age-2-racialProfile(race,s).adultYears,conditions,traits[1]);
+  const martialHistory=steepMartial?historicalMartialSpecialist(s,profile,studyHours,focus,special):null;
+  const realm=system==='martial'?(steepMartial?martialHistory?.realm??0:legacyRealm):0;
+  const native=system==='martial'?(steepMartial?martialHistory:legacyNative):steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):legacyNative;
   const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':system==='dimensional'?'personal Spatial Attainment '+native.attainment:system==='transmutation'?'personal Genesis Stage '+native.stage:'personal Order '+native.order+' Runic practice';
   const survey=native?.anchors?.length?' Their earlier survey work established personal attunement to '+native.anchors.map(k=>s.world.entities[k].name).join(' and ')+'.':'';
   const repertoire=native?.learnedTechniques?.length?' Their earlier repertoire includes '+native.learnedTechniques.map(k=>s.martialTechniques[k].name).join(', ')+'.':'';
   const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(special?'Their biography includes advanced study with established practitioners rather than only the ordinary guild syllabus. ':'')+repertoire+survey+' '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
-  const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  const bio=person(b,{id,name,location:loc,age,race,story,traits,job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
   // An attained formula or pattern was learned during this biography. Its
   // actual manual is known to the practitioner, not automatically public.
   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);

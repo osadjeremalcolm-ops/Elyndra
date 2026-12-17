@@ -13,7 +13,9 @@ import {mcRealm} from './martial-mc01.mjs';
 // budget, and keep the previous era's population and institution checks.
 function checkGuildAttainment(s,id,annualHours){
  const actor=s.actors[id],age=s.lifecycles[id].ageSeconds/YEAR;
- const budget=Math.max(0,age-racialProfile(actor.living.race??'human',s).adultYears)*annualHours;
+ const biography=s.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-biography');
+ const budget=Math.max(0,biography.ageSeconds/YEAR-racialProfile(actor.living.race??'human',s).adultYears)*annualHours*(50+actor.agency.personality.diligence/2)/100;
+ assert.ok(biography.ageSeconds<=age*YEAR);
  const system=['martial','arcane','soul','runic','dimensional','transmutation'].find(k=>s[k==='soul'?'souls':k]?.[id]);
  assert.ok(system,id);
  const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system))?.profile;
@@ -36,6 +38,13 @@ function checkGuildAttainment(s,id,annualHours){
   }
  }
 }
+
+test('historical working-life preparation uses actual regional access and individual diligence',()=>{
+ const conditions={masters:'abundant',education:'scarce',provisions:'scarce',conflict:'abundant'};
+ const full=historicalPracticeHours(20,conditions),half=historicalPracticeHours(20,conditions,0),ordinary=historicalPracticeHours(20,conditions,50);
+ assert.equal(half,full/2);assert.equal(ordinary,full*0.75);assert.equal(historicalPracticeHours(-1,conditions,90),0);
+ assert.ok(full<historicalPracticeHours(20,{masters:'abundant'}));
+});
 
 test('historical era selection is seeded, open to coherent authored combinations and preserves legacy fixtures',()=>{
  assert.equal(chooseHistoricalEra(1),null);
