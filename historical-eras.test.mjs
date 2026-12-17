@@ -7,6 +7,7 @@ import {frontierEra} from './historical-societies.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
 import {racialProfile,YEAR} from './species.mjs';
 import {mcRealm} from './martial-mc01.mjs';
+import {nativeLesson,mentorshipGoals} from './professions.mjs';
 
 // Generated guild titles no longer guarantee a high supernatural rank.
 // Verify each actual generated biography against its native preparation
@@ -80,6 +81,20 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
   assert.ok(!s.actors[peer].knowledge.includes('fact-'+id+'-biography'));assert.ok(!s.actors.a.knowledge.includes(contact));
   assert.equal(actor.location,s.actors[peer].location);
   assert.equal(actor.agency.relationships[peer],undefined);
+ }
+ // Generated colleagues can use the same local native lesson owner.
+ // Do not grant knowledge, change aptitude, or author a teacher proof.
+ const candidates=masters.flatMap(id=>{
+  const s=d.state,actor=s.actors[id],peer=actor.agency.goals.find(g=>g.intent==='work').targetId.slice(0,-'-livelihood'.length);
+  return s.actors[peer].agency.goals.flatMap(g=>{
+   const lesson=nativeLesson(s,peer,id,s.targets[g.targetId]);return lesson?[{id,peer,g,lesson}]:[];
+  });
+ });
+ assert.ok(candidates.length,'at least one generated master knows an unfinished local practice');
+ const eligible=candidates.find(x=>d.state.actors[x.peer].agency.personality.diligence>=60&&x.g.motive==='growth');
+ if(eligible){
+  const choices=mentorshipGoals(d.state,eligible.peer);
+  assert.ok(choices.some(x=>x.inputs?.purpose==='request-mentorship'&&x.inputs.target===eligible.g.targetId));
  }
  assert.ok(masters.some(id=>d.state.dimensional[id]));assert.ok(masters.some(id=>d.state.transmutation[id]));
  assert.ok(historicalPracticeHours(20,{masters:'abundant',education:'abundant'})>historicalPracticeHours(20,{masters:'scarce',education:'scarce',conflict:'abundant'}));

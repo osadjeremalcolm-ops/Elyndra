@@ -460,7 +460,19 @@ export function mentorshipGoals(s,a){
   return proof||trade||study?[{g,t,m,proof,trade,study}]:[];
  });
  if(!goals.length)return out;
- const asked=new Set(Object.values(s.history??{}).flatMap(h=>{const d=h.result?.social?.dialogue;return d?.speaker===a&&d.purpose==='request-mentorship'&&d.lessonTarget?[JSON.stringify([d.npc,d.lessonTarget])]:[];}));
+ // A completed native session is not a permanent ban on a further
+ // request. Each new lesson still needs a fresh independent agreement.
+ // A refusal, withdrawal or expired unused offer is not a completed
+ // lesson and continues to block repeated autonomous solicitation.
+ const lastRequest=new Map(),recordById=new Map(records.map(x=>[x.id,x]));
+ for(const h of Object.values(s.history??{})){
+  const d=h.result?.social?.dialogue;
+  if(d?.speaker!==a||d.purpose!=='request-mentorship'||!d.lessonTarget)continue;
+  const key=JSON.stringify([d.npc,d.lessonTarget]),previous=lastRequest.get(key),revision=h.result.revision??0;
+  if(previous&&previous.revision>revision)continue;
+  const agreement=recordById.get(h.result.social.mentorship?.id);
+  lastRequest.set(key,{revision,completed:agreement?.native===true&&agreement.status==='completed'});
+ }
  const known=new Set(Object.keys(n.relationships??{}));
  for(const factId of actor.knowledge){
   const fact=s.world?.facts[factId],e=s.world?.entities[fact?.entityId];
@@ -472,7 +484,8 @@ export function mentorshipGoals(s,a){
  for(const {g,t,m,proof,trade,study} of goals){
   for(const [targetId,v] of local){
    const b=v.social.npc;
-   if(b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||asked.has(JSON.stringify([b,g.targetId]))||study&&!known.has(b))continue;
+   const previous=lastRequest.get(JSON.stringify([b,g.targetId]));
+   if(b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||previous&&!(study&&previous.completed)||study&&!known.has(b))continue;
    if(proof||study?!nativeLesson(s,a,b,t):m.actor!==b||!mentorQualified(s,t))continue;
    out.push({id:'seek-lesson-'+g.targetId,targetId,intent:'interact',inputs:{purpose:'request-mentorship',utterance:proof?'Would you guide me through this form trial?':trade?'Would you teach me this professional lesson?':'Would you guide my study of this practice?',target:g.targetId},source:'social-obligation',motive:'growth',priority:Math.min(100,g.priority+10),repeat:false,done:false});
    break;
