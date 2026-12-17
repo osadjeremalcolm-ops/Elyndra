@@ -244,7 +244,15 @@ function prepareCovenantBase(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.covenant??t.covenantUse,bad={reason:'covenant-capability'};
  if(!p)return null;if(!m||!l||m.law!==p.law||(!live(s,a)&&!disembodiedCovenantAction(s,q,t))||s.actors[a].location!==t.location)return bad;
  const r=grade(m),[learning,modifier]=profiles[potential(s,a)],k=p.kind??'channel-harmony',identity=covenantIdentityEffects(s,a,l,m,k,p),plan={p,kind:k,cru:0,strain:0,modifier:modifier+identity.modifier,action:t.covenantUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('covenant',l,p),dc:p.dc}};
- const presence=t.covenantUse?covenantManifestationPresence(s,a,plan.action.seconds):null;if(presence){plan.presence=presence;plan.modifier+=presence.control;}
+ // A Procession is a collective manifestation of this particular network.
+ // Neither an independent bilateral agreement nor another network can
+ // borrow its control or strain relief. A hostile application must also
+ // match the Procession's spiritual or declared protective channel.
+ const field=t.covenantUse?.mode==='network'?covenantField(s,t.location):null;
+ const activePresence=field?.network===p.network&&field?.owner===a?covenantManifestationPresence(s,a,plan.action.seconds):null;
+ const kind=t.combat?.damageKind??t.combat?.against;
+ const presence=activePresence&&(!kind||kind==='spiritual'||kind===activePresence.ward)?activePresence:null;
+ if(presence){plan.presence=presence;plan.modifier+=presence.control;}
  const spend=(cru,strain,extra={})=>{const cost=manifestationCost(s,a,l,m,extra,Math.max(cru?1:0,cru-identity.cru)),stress=Math.max(0,strain-identity.strain-(presence?.strainRelief??0));return m.cru<cost?{reason:'covenant-resonance',...(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&t.covenantUse&&t.combat?{fundingNeed:{resource:'CRU',amount:cost-m.cru}}:{})}:m.strain+stress>l.maxStrain?{reason:'covenant-strain'}:{...plan,...extra,cru:cost,strain:stress,...(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&k==='channel-harmony'&&t.combat?.scaling==='native'&&!extra.proof&&(extra.channel||extra.consumePermission||extra.networkUse)&&cost<cru?{resonanceOutput:cru}:{})};};
  const certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
  const gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
