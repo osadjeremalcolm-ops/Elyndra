@@ -2099,16 +2099,20 @@ function formulaSharePlan(s,a,x){
  return {id,readId,target:{location:teacher.location,progress:0,context:context(a,'Prepare a manuscript of '+spell.name,20,[manual],[])},readTarget:{location:teacher.location,progress:0,context:context(x.recipient,divine?'Study the offered anchored divine expression':cooperative?'Study the offered cooperative concentration':mystic?'Study the offered sacred concentration':genesis?'Study the offered cellular coupling':spatial?'Study the offered spatial routing':soul?'Study the offered Soul method':martial?'Study the offered Martial manual':runic?'Study the offered inscription design':'Study the offered formula manuscript',12,[],[manual])}};
 }
 export function inspectFormulaShare(s,actorId,principal,share){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=formulaSharePlan(s,actorId,share);if(!x)return {ready:false,reason:'formula-share-capability'};
  const planning={...s,targets:{...s.targets,[x.id]:x.target}},p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{formulaShare:structuredClone(share)},seconds:p.action.seconds};
 }
+function availableFormulaOffer(s,actorId,targetId,t){
+ const actor=s.actors[actorId];
+ return targetId.startsWith('formula-read-')&&t?.context?.actorId===actorId&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&t.context.uses>0&&t.context.successFacts.some(k=>!actor.knowledge.includes(k));
+}
 export function inspectFormulaOffers(s,actorId,principal){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
- const actor=s.actors[actorId],options=[];
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ const options=[];
  for(const [targetId,t] of Object.entries(s.targets)){
-  if(!targetId.startsWith('formula-read-')||t.context?.actorId!==actorId||t.location!==actor.location||!t.context.uses||t.context.successFacts.every(k=>actor.knowledge.includes(k)))continue;
+  if(!availableFormulaOffer(s,actorId,targetId,t))continue;
   const p=planAction(s,{actorId,targetId,intent:'attempt'},principal);
   if(!p.reason)options.push({targetId,intent:'attempt',description:t.context.description,seconds:p.action.seconds});
  }
@@ -3607,6 +3611,9 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmMartialDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
  if(nativeApplicationPlanner(q)&&registeredNpcLivelihood(s,q.actorId,q.intent,t))return 'livelihood';
  if(nativeNpcDesign(q)||nativeApplicationPlanner(q))return 'native-development';
+ // Teaching and study are separate voluntary GM-selected actions.
+ if(q.intent==='attempt'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validFormulaShare(q.inputs.formulaShare))return 'native-development';
+ if(q.intent==='attempt'&&q.inputs==null&&availableFormulaOffer(s,q.actorId,q.targetId,t))return 'native-development';
  if(npcWorkshopDesign(q))return 'native-development';
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
@@ -3698,6 +3705,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(q.inputs?.techniqueDesign){const x=originalTechniquePlan(s,q.actorId,q.inputs.techniqueDesign);if(!x||x.targetId!==q.targetId)return reject('technique-design-capability');creationState=x.state;}
   const design=nativeNpcDesign(q);
   if(design){const x=design[0](s,q.actorId,design[1]);if(!x||x.targetId!==q.targetId)return reject('personal-method-capability');creationState=x.state;}
+  if(q.inputs?.formulaShare){const x=formulaSharePlan(s,q.actorId,q.inputs.formulaShare);if(!x||x.id!==q.targetId)return reject('formula-share-capability');formulaShare=x;contextualTarget=x.target;}
   const workshop=npcWorkshopDesign(q);
   if(workshop){const x=workshop[0](s,q.actorId,workshop[1]);if(!x||x.targetId!==q.targetId)return reject('workshop-design-capability');creationState=x.state;}
   const application=nativeApplicationPlanner(q);
