@@ -431,6 +431,18 @@ test('a GM-portrayed independent artisan earns credentials and wages, then compe
  assert.ok(read(s).some(x=>x.targetId==='job'&&x.wage===8));assert.ok(!read(s).some(x=>x.targetId==='buyOre'));
  const hidden=structuredClone(s);hidden.actors.b.knowledge=[];assert.ok(!read(hidden).some(x=>x.targetId==='job'));
  const beforeWork=structuredClone(s);
+ // Independent scheduled competition also changes the available work
+ // during a bounded quiet activity; the player is not forced to continue.
+ const scheduled=structuredClone(s);
+ scheduled.actors.b.agency.goals=[{id:'job-duty',targetId:'job',intent:'work',motive:'duty',priority:100,repeat:false,done:false}];
+ scheduled.actors.b.agency.routine.nextAt=scheduled.time;
+ const waiting=q(scheduled,'wait','wait-1','a'),budget={repeat:3,maxSeconds:60,worldTurns:1};
+ const pause=lockedGameplayOperation(scheduled,waiting,'player',budget);
+ assert.equal(pause.result.status,'committed',JSON.stringify(pause.result));
+ assert.equal(pause.result.activity.completed,1);assert.equal(pause.result.activity.stop,'changed-circumstances');
+ assert.equal(pause.state.economy.balances.b,8);assert.equal(pause.state.targets.job.opportunity.uses,0);
+ assert.ok(!player(pause.state).some(x=>x.targetId==='job'));
+ assert.equal(lockedGameplayOperation(pause.state,waiting,'player',budget).state,pause.state);validate(pause.state);
  s=perform(s,'work','job',q(s,'work','job','a'));
  assert.equal(s.economy.balances.b,8);assert.equal(s.economy.balances.guild,beforeWork.economy.balances.guild-8);assert.equal(s.targets.job.opportunity.uses,0);
  assert.equal(s.actors.b.career.smith.cp,8);assert.deepEqual(s.actors.a,beforeWork.actors.a);
