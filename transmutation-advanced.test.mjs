@@ -471,7 +471,7 @@ test('an actually applied cellular signature evolves into a regulated personal m
 });
 
 test('personal Genesis metamorphosis restores habitat capacity without creating populations or rebuilding terrain',async()=>{
- const {inspectGenesisMethod,inspectGenesisMethodApplication}=await import('./engine.mjs');
+ const {inspectGenesisMethod,inspectGenesisMethodApplication,nativeProgressionOptions}=await import('./engine.mjs');
  let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
  const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
  for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic']])s.targets[id]=local(app);
@@ -484,9 +484,16 @@ test('personal Genesis metamorphosis restores habitat capacity without creating 
  for(const [id,kind] of [['realm','realm'],['world1','world'],['region1','region']]){s.world.entities[id]=entity(kind,id);s.world.facts['fact-'+id]=fact(id);s.actors.a.knowledge.push('fact-'+id);}
  s.worldScopes={realm:{kind:'realm',fact:'fact-realm',resistance:0},world1:{kind:'world',parent:'realm',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['garden'],terrainIntegrity:60}};
  s.biospheres={region1:{capacity:20,habitatMaximum:100,populations:{}}};
- s.targets['restore-habitat']=t('restore-habitat',{subject:'region1',method:child.methodId,amount:4,seconds:12});validate(s);
- const req=combatReq(s,'a','restore-habitat','cultivate-transmutation'),before=structuredClone(s);
- const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(resolve(expired,combatReq(expired,'a','restore-habitat','cultivate-transmutation'),'player').result.status,'rejected');
+ validate(s);
+ const before=structuredClone(s),choices=nativeProgressionOptions(s,'a','player').filter(x=>x.kind==='restore-habitat');
+ const repair=choices.find(x=>x.subject==='region1'&&x.method===child.methodId&&x.amount===4);
+ assert.ok(repair,JSON.stringify(choices));assert.equal(repair.source,'contextual');assert.deepEqual(s,before);
+ const req=combatReq(s,'a',repair.targetId,'cultivate-transmutation');
+ const expired=structuredClone(s);expired.time=m(expired).form.until;
+ assert.equal(nativeProgressionOptions(expired,'a','player').some(x=>x.kind==='restore-habitat'),false);
+ assert.equal(resolve(expired,combatReq(expired,'a',repair.targetId,'cultivate-transmutation'),'player').result.status,'rejected');
+ const ignorant=structuredClone(s);ignorant.actors.a.knowledge=ignorant.actors.a.knowledge.filter(x=>x!=='fact-region1');
+ assert.equal(nativeProgressionOptions(ignorant,'a','player').some(x=>x.kind==='restore-habitat'),false);
  const out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.biospheres.region1.capacity,40);assert.deepEqual(out.state.biospheres.region1.populations,{});assert.equal(out.state.worldScopes.region1.terrainIntegrity,60);assert.equal(out.state.transmutation.a.form.remaining,before.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);assert.equal(out.result.transmutation.scopeEffect.restored,20);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
 });
 
