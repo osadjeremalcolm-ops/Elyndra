@@ -30,6 +30,7 @@ import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
+import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
 import {localNaturalRoutes,prepareManifestedTravel,applyJourney,journeyOptions,journeyProvisionGoals} from './travel-law.mjs';
@@ -5214,9 +5215,9 @@ function networkAuthorizationPolicy(previous,use){
  if(c.kind==='guard')return old.mode===c.mode&&old.against===c.against;
  return c.kind==='reinforce'&&old.allocation?.focus===c.allocation?.focus&&old.allocation?.output===c.allocation?.output&&old.allocation?.seconds===c.allocation?.seconds;
 }
-function authorizationPartner(s,actorId,p){
+function authorizationPartner(s,actorId,p,targetId){
  if(p?.kind==='authorize-network'){
-  const n=s.covenantNetworks?.[p.subject],key=n?.pacts.find(k=>s.covenantPacts[k]?.spirit===actorId);
+  const n=s.covenantNetworks?.[p.subject],key=networkAuthorizationMember(s,actorId,p,targetId);
   if(!key||!n.state?.formed||!n.state.joined[key]||!s.actors[actorId].knowledge.includes(n.fact))return null;
   return {pact:s.covenantPacts[key],deadline:Math.min(...n.pacts.map(k=>s.covenantPacts[k].state?.until??0)),network:n};
  }
@@ -5229,7 +5230,7 @@ function cooperativeAuthorizationChoices(s,actorId){
  // Respect existing recurring cooperative authorization policies. A new
  // design supplies an eligible proposal, not a grant or a new motive.
  for(const [id,t] of Object.entries(s.targets)){
-  const p=t.covenant,partner=authorizationPartner(s,actorId,p);if(!partner||t.location!==a.location||t.secret||t.opportunity)continue;
+  const p=t.covenant,partner=authorizationPartner(s,actorId,p,id);if(!partner||t.location!==a.location||t.secret||t.opportunity)continue;
   const use=s.targets[p.target],b=partner.pact;
   if(!use?.covenantUse||partner.network&&use.covenantUse.network!==p.subject)continue;
   const method=!partner.network&&use.covenantUse.method&&s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method);
@@ -5263,7 +5264,7 @@ function cooperativeAuthorizationRecovery(s,actorId,principal,goals){
  if(!m)return {targets,choices};
  let options;
  for(const g of goals){
-  const t=s.targets[g.targetId],p=t?.covenant,partner=authorizationPartner(s,actorId,p),use=s.targets[p?.target];
+  const t=s.targets[g.targetId],p=t?.covenant,partner=authorizationPartner(s,actorId,p,g.targetId),use=s.targets[p?.target];
   if(!partner||!use?.context?.uses||!partner.pact.state||t.secret||t.opportunity||t.location!==a.location)continue;
   if(!g.source&&(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!a.knowledge.includes(g.requiresKnowledge)))continue;
   const native=prepareCovenant(s,{actorId,targetId:g.targetId},t);
@@ -6647,6 +6648,23 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
  // for the same pact while a recent one is outstanding.
  if(openCombat&&steepEmbodiedLaw(s,q.actorId,'covenant')){
   const id=q.actorId,m=s.covenant[id],traits=a.agency.personality;
+  // A mature practitioner may propose a jointly funded network contact.
+  // Use only their own established integration and witnessed threats;
+  // neither a draft nor this candidate selection grants a spirit's assent.
+  const integrated=m.integration,n=s.covenantNetworks?.[integrated];
+  const pendingNetwork=n&&a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<=90&&e.targetId.startsWith('covenant-combat-')&&e.targetId.endsWith('-prepare')&&s.targets[e.targetId]?.progress>0&&s.targets[e.targetId.slice(0,-8)]?.covenantUse?.network===integrated&&s.targets[e.targetId.slice(0,-8)]?.context.uses===1);
+  if(n?.owner===id&&!pendingNetwork&&m.cru>=28&&!Object.values(n.state?.permissions??{}).some(p=>p.until>s.time)){
+   const requests=[];
+   if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys())requests.push({network:integrated,mode:'network',opponent,tempo:'quick',investment:1});
+   if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual'))requests.push({network:integrated,mode:'network',investment:1});
+   for(const request of requests){
+    const x=covenantCombatPlan(s,id,request);if(!x)continue;
+    const selected={...q,targetId:x.targetId,intent:'attempt'},planned=planAction(x.state,selected,principal);
+    const goal={id:x.targetId,source:'combat',targetId:x.targetId,intent:'attempt',motive:'survival',priority:20,repeat:false,done:false,tactic:'cooperative-request'};
+    if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
+    consider({goal,planned,traveling:false,q:selected,creationState:x.state});
+   }
+  }
   for(const [pact,b] of Object.entries(s.covenantPacts??{})){
    if(b.initiator!==id||b.state?.permission?.until>s.time||!b.state?.channeled||b.state.status!=='fulfilled'||!b.state.extended)continue;
    const pending=a.agency.memory.some(e=>e.actorId===id&&s.time-e.time<=90&&e.targetId.startsWith('covenant-combat-')&&e.targetId.endsWith('-prepare')&&s.targets[e.targetId]?.progress>0&&s.targets[e.targetId.slice(0,-8)]?.covenantUse?.pact===pact&&s.targets[e.targetId.slice(0,-8)]?.context.uses===1);

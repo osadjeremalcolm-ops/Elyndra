@@ -66,7 +66,15 @@ function activeNetworkReinforcement(s,n,key){
 function clearNetworkReinforcement(s,n,key){
  if(activeNetworkReinforcement(s,n,key))delete s.actors[n.owner].combatReinforcement;
 }
-export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
+// Composed requests expose one authorization action per actual member.
+ // Authored ordinary network actions remain reusable by their eligible spirits.
+ export function networkAuthorizationMember(s,a,p,targetId){
+  const n=s.covenantNetworks?.[p?.subject],j=n?.pacts.find(k=>s.covenantPacts[k]?.spirit===a);
+  if(!j||p.kind!=='authorize-network')return null;
+  if(p.target.startsWith('covenant-combat-')&&targetId!==p.target+'-authorize-'+(n.pacts.indexOf(j)+1))return null;
+  return j;
+ }
+ export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const a=q.actorId,p=plan.p,k=plan.kind,r=rank(s,a),end=s.time+plan.action.seconds,bad={reason:'covenant-capability'},gate=n=>r>=n-1&&(r>=n||ready(l,m,n));
  if(l.maxGrade<12)return bad;
  if(k==='transform-spirit'||k==='integrate-spirit'){const b=pact(s,p.subject);if(!b||!current(s,p.subject,end)||!b.state.embodimentUsed||!local(s,b.initiator,b.spirit)||!known(s,a,b.fact))return bad;
@@ -77,7 +85,7 @@ export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='revoke-network')return j&&(own(x?.permissions,j)||activeNetworkReinforcement(s,n,key))?certain({networkId:key,revoke:j}):bad;
  if(k==='join-network'){if(!j||own(x?.joined,j)||rank(s,n.owner)<10||!current(s,j,end)||busy(s,a,key)||!local(s,a,n.owner)||t.location!==n.location)return bad;return spend(8,2,{networkId:key,join:j,action:{...plan.action,cost:4}});}
  if(k==='form-network'){if(a!==n.owner||r!==10||!gate(11)||x?.formed||t.location!==n.location||!n.pacts.every(j=>current(s,j,end)&&own(x?.joined,j)&&local(s,a,pact(s,j).spirit)))return bad;return spend(24,8,{networkId:key,form:true,proof:'network',action:{...plan.action,cost:12}});}
- if(k==='authorize-network'){const target=networkTarget(s,p.target,key),seconds=target?.combat?.scaling==='native'?covenantNetworkTempo(s,a,plan.action.seconds,key):plan.action.seconds,finish=s.time+seconds;if(!j||!active(s,n,finish)||!target||target.context.uses!==1||target.context.actorId!==n.owner||(!remoteCovenantNetwork(s,n.owner)&&(!local(s,a,n.owner)||t.location!==n.location))||s.actors[n.owner].location!==n.location||x.permissions[j]?.until>s.time||s.time>MAX-seconds-120)return bad;
+ if(k==='authorize-network'){if(!networkAuthorizationMember(s,a,p,q.targetId))return bad;const target=networkTarget(s,p.target,key),seconds=target?.combat?.scaling==='native'?covenantNetworkTempo(s,a,plan.action.seconds,key):plan.action.seconds,finish=s.time+seconds;if(!j||!active(s,n,finish)||!target||target.context.uses!==1||target.context.actorId!==n.owner||(!remoteCovenantNetwork(s,n.owner)&&(!local(s,a,n.owner)||t.location!==n.location))||s.actors[n.owner].location!==n.location||x.permissions[j]?.until>s.time||s.time>MAX-seconds-120)return bad;
  const until=Math.min(...n.pacts.map(j=>pact(s,j).state.until),finish+120),duration=target.combat?.kind==='reinforce'?target.combat.allocation?.seconds??0:0;if(until<finish+target.context.seconds+duration)return bad;
  if(p.target.startsWith('covenant-combat-')&&!s.targets[p.target+'-prepare']?.progress)return bad;return spend(6,2,{networkId:key,permit:{j,target:p.target,until,source:t.location},action:{...plan.action,seconds,cost:3}});}
  if(k==='channel-harmony'&&p.mode==='network'){if(a!==n.owner||!gate(12)||typeof q.targetId!=='string'||s.targets[q.targetId]!==t||t.context.uses!==1||t.location!==n.location||!active(s,n,end)||x.uses===MAX||!n.pacts.every(j=>{const z=x.permissions[j];return z?.target===q.targetId&&z.until>=end&&z.source===s.actors[pact(s,j).spirit].location&&(remoteCovenantNetwork(s,a)||local(s,a,pact(s,j).spirit));}))return bad;

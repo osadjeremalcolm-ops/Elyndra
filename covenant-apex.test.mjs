@@ -473,10 +473,20 @@ test('current earned Primordial Covenant Authority pays exact network grants and
   const turn=(state,who,tag)=>resolve(state,{...req(state,who,who,'npc-turn'),requestId:'network-npc-'+tag+'-'+state.revision},'world');
   const same=propose(base,choice),grantId=same.proposal.authorizations.find(x=>x.actorId===b).targetId;
   const before=structuredClone(same.state);
+  const wrongId=same.proposal.authorizations.find(x=>x.actorId==='fire').targetId;
+  const wrong=resolve(same.state,req(same.state,b,wrongId,'cultivate-covenant'),'world');
+  assert.equal(wrong.result.reason,'covenant-capability');assert.equal(wrong.state,same.state);
   const yes=turn(same.state,b,'match');assert.equal(yes.result.status,'committed',JSON.stringify(yes.result));assert.equal(yes.result.npcAction.targetId,grantId);assert.ok(yes.result.success);
   assert.equal(m(yes.state,b).cru,m(before,b).cru-6);assert.equal(state(yes.state).permissions.pact2.target,same.proposal.applicationId);assert.equal(state(yes.state).permissions.pact3,undefined);
   assert.equal(resolve(yes.state,req(yes.state,a,same.proposal.applicationId),'player').result.reason,'covenant-capability');
   const other=turn(yes.state,'fire','no-policy');assert.equal(state(other.state).permissions.pact3,undefined);
+  const willing=structuredClone(yes.state);
+  willing.actors.fire.agency.goals.push({id:'repeat-network-fire-aid',targetId:preview.authorizations.find(x=>x.actorId==='fire').targetId,intent:'cultivate-covenant',motive:'aid',priority:100,repeat:true,done:false});
+  const second=turn(willing,'fire','second-match');
+  assert.equal(second.result.status,'committed',JSON.stringify(second.result));assert.equal(second.result.npcAction.targetId,wrongId);assert.ok(second.result.success);
+  assert.equal(state(second.state).permissions.pact3.target,same.proposal.applicationId);
+  const combined=go(second.state,a,same.proposal.applicationId);
+  assert.deepEqual(state(combined.state).permissions,{});assert.equal(combined.result.covenant.conductingGrade,15);
   const stronger=propose(base,{covenantCombat:{...choice.covenantCombat,investment:3}});
   const refusal=turn(stronger.state,b,'different-intensity');assert.equal(state(refusal.state).permissions.pact2,undefined);
   const depleted=structuredClone(same.state);m(depleted,b).cru=0;
@@ -508,6 +518,25 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  assert.deepEqual(m(intact.state).proofs,m(severed.state).proofs);assert.equal(intact.state.actors.a.living.health.maxHp,severed.state.actors.a.living.health.maxHp);
  ctx.diagnostic('Actual sovereign versus severed network '+JSON.stringify({intact:intact.result.combat.damage,severed:severed.result.combat.damage}));
  const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.equal(reply.state.actors.a.living.health.hp,Math.max(0,s.actors.a.living.health.hp-reply.result.combat.damage));
+ // Witnessed attacks allow an independent integrated practitioner to
+ // request network aid through the same actual proposal transaction.
+ {
+  const autonomous=structuredClone(s);
+  autonomous.actors.a.controller='world';autonomous.actors.a.attribute=3000;
+  autonomous.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true};
+  validate(autonomous);
+  const contact=go(autonomous,'c','weak');
+  const response=resolve(contact.state,{...req(contact.state,a,a,'npc-turn'),requestId:'independent-network-draft'},'world');
+  assert.equal(response.result.status,'committed',JSON.stringify(response.result));
+  const draftId=response.result.npcAction.targetId,application=response.state.targets[draftId.slice(0,-8)];
+  assert.ok(draftId.startsWith('covenant-combat-')&&draftId.endsWith('-prepare'),JSON.stringify(response.result.npcAction));
+  assert.equal(application.covenantUse.network,'chorus');
+  assert.equal(application.combat.opponent,'c');
+  assert.deepEqual(state(response.state).permissions,{});
+  assert.equal(m(response.state,a).cru,m(contact.state,a).cru);
+  validate(response.state);
+  ctx.diagnostic('Autonomous integrated practitioner drafted '+draftId);
+ }
  const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
  const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);
  // The shared incoming owner settles active strain before intrinsic anatomy.
