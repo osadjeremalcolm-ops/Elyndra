@@ -69,6 +69,7 @@ export function attachDivineTradition(b,spec,h,options={}){
   const lesson=slug+'-instructed-liturgy';rite('instructed-liturgy','study-liturgy',location,{amount:6,seconds:180});
   b.targets[lesson].affiliation={id:org,roles:['member','leader'],standing:0};
   goal(worker,'instructed-liturgy','cultivate-mysticism',98,true);
+  goal(worker,'study-liturgy','cultivate-mysticism',97,true);
  }
  rite('petition-communion','petition',location,{purpose:'communion'});rite('answer-communion','answer',realm,{subject:worker});rite('commune','commune',location);rite('consecrate','consecrate',location);
  b.targets[slug+'-assess-sacred']={location,progress:0,mysticism:{law:mystic,kind:'assess',seconds:30,dc:1}};
