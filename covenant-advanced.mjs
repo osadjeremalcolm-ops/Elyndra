@@ -60,10 +60,14 @@ export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
  // An earned sovereign nexus channels higher paid output through its
  // completed links. The permissions still bind the exact target; no
  // spirit reserve is silently debited or reused.
- const scope=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)?covenantSovereignConduction(s,a,key,plan.action.seconds):0;
+ const contact=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind),scope=contact?covenantSovereignConduction(s,a,key,plan.action.seconds):0;
  const flow=scope?covenantAscension(s,l,m,scope):0,mature=flow>44;
  const factor=mature?1+Math.floor((flow-44)**2/256):1;
- return spend(28*factor,mature?6:9,{networkId:key,networkUse:true,proof:r===11?'integration':null,modifier:plan.modifier+12,action:{...plan.action,dc:plan.action.dc+2*Math.min(6,interference)}});}
+ // Harmonic Integration remains usable without a sovereign field. Its
+ // network output is limited to that earned topology, not the owner's
+ // higher personal anatomy. The prepared grade belongs to this contact.
+ const conductingGrade=contact&&s.embodiedAscension===true&&l.refinementLaw?scope||Math.min(r,12):undefined;
+ return spend(28*factor,mature?6:9,{networkId:key,networkUse:true,...(conductingGrade?{conductingGrade}:{}),proof:r===11?'integration':null,modifier:plan.modifier+12,action:{...plan.action,dc:plan.action.dc+2*Math.min(6,interference)}});}
  return bad;
 }
 export function consumeAdvancedPermission(s,p){if(p.networkUse)s.covenantNetworks[p.networkId].state.permissions={};}
