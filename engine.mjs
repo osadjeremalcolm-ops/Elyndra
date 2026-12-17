@@ -22,7 +22,7 @@ import {historicalMysticism,developHistoricalMysticism} from './mysticism.mjs';
 import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
 import {developHistoricalEdict} from './godhood-advanced.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
-import {historicalMC01,mcCompletionCandidates,mcRealm} from './martial-mc01.mjs';
+import {historicalMC01,mcCompletionCandidates,mcRealm,meridians,meridianPracticeCap} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
 import {historicalSoul,soulMethodProven,developHistoricalSoul,developHistoricalSoulVessel} from './soul.mjs';
 import {developHistoricalChorus} from './soul-manifestation.mjs';
@@ -677,8 +677,25 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   if(arc?.apex?.world?.signature&&arc.apex.world.until>s.time)established('arcane','dismiss-world',{subject:arc.apex.world.signature},3);
   for(const form of ['release','domain']){const v=arc?.advanced?.[form];if(v?.signature&&v.until>s.time)established('arcane','dismiss-'+form,{subject:v.signature},3);}
   for(const v of [arc?.middle?.sustained,arc?.middle?.parallelSustained])if(v?.until>s.time)established('arcane','dismiss-sustained',{subject:v.spell},3);
+  const martialLaw=s.martialLaws?.[martial?.law];
+  // Conventional body conditioning and the next paid tissue proof require
+  // neither a cultivation hall nor a teacher. Existing public exercises
+  // take precedence; institutional tuition is a separate opportunity.
+  if(martial&&!martial.awake&&martialLaw?.mc01?.refinementDepthPercent){
+   const subject=['flesh','tendon','bone','marrow','organ'][martial.proofs.length];
+   if(subject&&martial.training[subject]<martialLaw.benchmarks[subject])offer('martial','condition',{subject,cost:0,vitalCost:0,effort:12},120);
+   else if(subject)offer('martial','prove',{subject,cost:0,vitalCost:0},60);
+   else offer('martial','awaken-vital',{cost:0,vitalCost:0},120);
+  }
   if(martial?.awake){
    offer('martial','circulate',{cost:0,vitalCost:0,effort:10});
+   // Already opened conventional meridians are personal anatomy. Reuse
+   // the authored twelve-effort/three-Vital exercise and expose a missing
+   // local option without constructing or opening any new pathway.
+   if(martialLaw?.mc01?.refinementDepthPercent&&mcRealm(martial)<24){
+    const subject=meridians.find(k=>martial.open.includes(k)&&(martial.depth?.refined[k]??0)<meridianPracticeCap(martialLaw,martial,k));
+    if(subject)offer('martial','refine-pathway',{subject,cost:0,vitalCost:3,effort:12},120);
+   }
    const domain=s.martialLaws[martial.law].mc01?.apex?.domain;
    if(domain&&martial.mc01?.apex?.completed.includes('domain')&&martial.depth?.techniques[domain.technique]?.proven)established('martial','raise-domain',{cost:0,vitalCost:domain.activationCost},3);
    for(const [subject,proof] of Object.entries(martial.depth?.techniques??{}))if(proof.proven&&s.martialTechniques[subject]?.personalBlade===actorId){
@@ -978,8 +995,8 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   }
  }
  // Ordinary personal theory can travel with an initiated practitioner.
- // Copy only a registered unrestricted study, not a secret lesson, named
- // spirit, proof or institution. Remote practice is deliberately modest.
+ // The native law owns eligibility; no secret lesson, named spirit,
+ // external proof or institutional advantage is conveyed.
  if(s.embodiedAscension===true)for(const [key,first,floor,prepare,reserveReason,principles] of personalNativeStudy){
   const m=s[trainingOwners[key]]?.[actorId],l=s[key+'Laws']?.[m?.law];
   if(!m?.proofs.length||!(l?.studyRequirements?.[first]>=floor))continue;
@@ -5433,6 +5450,19 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-'+x.key},principal).reason)add(x.key,x.target,id,'growth',25);
   }
  }
+ // Before Vital Awakening, paid tissue preparation and its own native
+ // proof may compete with other independent duties. Neither a rank nor
+ // a completed exercise is awarded by this choice.
+ const body=s.martial?.[actorId],bodyLaw=s.martialLaws?.[body?.law];
+ if(body&&!body.awake&&bodyLaw?.mc01?.refinementDepthPercent){
+  const subject=['flesh','tendon','bone','marrow','organ'][body.proofs.length];
+  const kind=subject?body.training[subject]<bodyLaw.benchmarks[subject]?'condition':'prove':'awaken-vital';
+  for(const [id,t] of [...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='martial').map(([id,x])=>[id,x.target])]){
+   if(authored.has(id)||!plainTraining(t,'martial')||t.martial.law!==body.law||t.martial.kind!==kind||t.martial.subject!==subject)continue;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-martial'},principal).reason){add('martial',t,id,'growth',15);break;}
+  }
+ }
  // Self-practice is an optional low-priority growth activity, not a
  // mandatory routine or a substitute for advancement proofs. Reuse a
  // previously registered contextual exercise when another actor opened it.
@@ -5454,11 +5484,12 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
   }
   // A real funding failure justifies a local replenishment action, not
   // free regeneration. The existing native owner checks all other costs.
-  if(!ready&&blocked.length)for(const [id,t] of Object.entries(s.targets)){
+  if(!ready&&blocked.length)for(const [id,t] of [...localTargets,...Object.entries(portable).map(([id,x])=>[id,x.target])]){
    if(authored.has(id))continue;
    const d=recoveryDefinition(s,actorId,t);
    if(!d||!plainTraining(t,d.system)||!blocked.some(b=>b.resource===d.resource&&(b.key===d.system||d.resource==='mana')))continue;
-   if(planAction(s,{actorId,targetId:id,intent:d.intent},principal).reason)continue;
+   const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
+   if(planAction(planning,{actorId,targetId:id,intent:d.intent},principal).reason)continue;
    add(d.system,t,id,'growth',10);break;
   }
  }

@@ -436,3 +436,36 @@ test('restricted regional instruction does not prevent paid personal study by un
  }
  ctx.diagnostic(JSON.stringify(rows));
 });
+
+import {prepareMartial} from './martial.mjs';
+import {historicalMC01,meridians,meridianPracticeCap} from './martial-mc01.mjs';
+test('Martial foundation and opened-meridian refinement remain paid personal preparations outside a training hall',ctx=>{
+ let s=make('martial','dravaryn'),a='a',location='dravaryn-academy',m=s.martial[a],l=s.martialLaws[m.law];
+ s.actors[a].location=location;s.actors[a].attribute=100;s.actors[a].mana=100;
+ assert.ok(s.targets['dravaryn-curriculum-martial-flesh']);assert.ok(!s.organisations[location].members[a]);
+ const run=(kind,subject)=>{
+  const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind===kind&&o.subject===subject&&o.source==='contextual');
+  assert.ok(option,JSON.stringify({kind,subject}));
+  const q={requestId:'remote-martial-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-martial',targetId:option.targetId};
+  const t=contextualRoutineTarget(s,q),plan=prepareMartial(s,q,t);
+  assert.equal(plan.reason,undefined);assert.equal(t.affiliation,undefined);
+  const out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.state.time-s.time,plan.action.seconds);
+  assert.equal(s.actors[a].mana-out.state.actors[a].mana,plan.action.cost);
+  assert.deepEqual(resolve(out.state,q,'player').result,out.result);
+  s=out.state;validate(s);return plan;
+ };
+ const initial=m.training.flesh,condition=run('condition','flesh');
+ assert.equal(s.martial[a].training.flesh,initial+condition.gain);assert.equal(s.martial[a].proofs.length,0);assert.equal(condition.action.seconds,120);
+ // Start an independently established Martial history, retaining the
+ // actual next refinement depth rather than granting it as a proof.
+ Object.assign(s.martial[a],historicalMC01(s,a,{realm:9,vital:100}));
+ validate(s);m=s.martial[a];
+ const subject=meridians.find(k=>m.open.includes(k)&&(m.depth.refined[k]??0)<meridianPracticeCap(l,m,k));
+ assert.ok(subject);
+ const before=structuredClone(m),plan=run('refine-pathway',subject);
+ assert.equal(s.martial[a].depth.refined[subject],(before.depth.refined[subject]??0)+plan.gain);
+ assert.equal(s.martial[a].vital,before.vital-plan.p.vitalCost);assert.deepEqual(s.martial[a].open,before.open);assert.deepEqual(s.martial[a].mc01,before.mc01);
+ assert.equal(plan.action.seconds,120);assert.equal(plan.p.vitalCost,3);
+ ctx.diagnostic(JSON.stringify({conditioning:condition.gain,refinement:plan.gain,subject,required:meridianPracticeCap(l,m,subject)}));
+});

@@ -300,7 +300,7 @@ test('independent Soul cultivators fund and practise all three required competen
  for(const [stage,study] of [[1,'perception'],[3,'resonance'],[7,'refinement'],[8,'refinement']]){
   const start=structuredClone(s);start.souls[id]=historicalSoul(start,id,{stage,su:0,essence:20});
   if(stage>=7)start.actors[id].agency.combatTactics=true;
-  const m=start.souls[id];assert.ok(!Object.values(start.targets).some(t=>t.location===location&&t.soul?.kind==='study-'+study));validate(start);
+  const m=start.souls[id];assert.ok(!Object.values(start.targets).some(t=>t.location===location&&t.soul?.kind==='study-'+study&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))));validate(start);
   const first=turn(start,'soul-npc-funding-'+stage);
   assert.ok(first.state.souls[id].su>0,JSON.stringify(first.result));assert.equal(first.state.souls[id][study],m[study]);assert.ok(first.state.time>start.time);
   const second=turn(first.state,'soul-npc-study-'+stage);
