@@ -58,7 +58,11 @@ export function combatRenewal(t){
 // Area delivery is the single aggregate output, never the full output per foe.
 export function combatDelivery(plan){
  const c=plan.combat;
- if(c?.offense&&positive(c.offense.potentialDamage)&&['strike','area'].includes(c.kind))return {kind:c.kind==='area'?'aggregate-output':'output',amount:c.offense.potentialDamage,scope:'before-defence'};
+ // The resolved delivery may differ from raw native potential: a controlled
+ // release, weapon or returning captured force changes the actual contact.
+ // Quote the prepared physical impact, not the unconstrained energy estimate.
+ if(c?.kind==='strike'&&c.offense&&positive(c.physical?.onSuccess?.damage))return {kind:'output',amount:c.physical.onSuccess.damage,scope:'before-defence'};
+ if(c?.kind==='area'&&c.offense&&positive(c.offense.potentialDamage))return {kind:'aggregate-output',amount:c.offense.potentialDamage,scope:'before-defence'};
  if(c?.kind==='strike'&&positive(c.bodilyOutput))return {kind:'output',amount:c.bodilyOutput,scope:'before-defence'};
  if(c?.kind==='guard'&&positive(c.counter?.capacity))return {kind:'counter-capacity',amount:c.counter.capacity,scope:'before-channel-limit'};
  return null;
