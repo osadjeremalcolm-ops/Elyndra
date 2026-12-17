@@ -3370,6 +3370,13 @@ function registeredNpcTravel(s,a,targetId){
  const t=s.targets[targetId],actor=s.actors[a],p=t?.travel;
  return !!(p&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!t.opportunity&&(!p.knowledge||actor.knowledge.includes(p.knowledge))&&(!p.concealed||p.knowledge&&actor.knowledge.includes(p.knowledge)));
 }
+// The same local self-rest available in ordinary life may be deliberately
+// chosen after an encounter. Treatment of another patient remains governed
+// by the separate care and consent owner.
+function registeredNpcRest(s,a,targetId){
+ const t=s.targets[targetId],actor=s.actors[a],c=t?.healthCare;
+ return !!(c?.kind==='rest'&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!t.opportunity&&(!c.knowledge||actor.knowledge.includes(c.knowledge))&&actor.living?.health.hp);
+}
 export function inspectNpcCombatPreparation(s,actorId,principal){
  validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
  const actor=s.actors[actorId],options=[],candidates=new Map();
@@ -3398,7 +3405,12 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
   const p=planAction(s,{actorId,targetId,intent:'move'},principal);
   return p.reason?[]:[{targetId,intent:'move',to:p.travel.to,seconds:p.action.seconds,expenditure:combatExpenditure(p)}];
  });
- return {revision:s.revision,time:s.time,options,combatOptions,travelOptions};
+ const restOptions=Object.keys(s.targets).flatMap(targetId=>{
+  if(!registeredNpcRest(s,actorId,targetId))return [];
+  const p=planAction(s,{actorId,targetId,intent:'rest'},principal);
+  return p.reason?[]:[{targetId,intent:'rest',seconds:p.action.seconds,expenditure:combatExpenditure(p),recovery:{hp:p.care.hp,mana:p.care.manaGain??0,stamina:p.care.staminaGain??0}}];
+ });
+ return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions};
 }
 function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
@@ -3425,6 +3437,7 @@ function contextualInstitution(s,q,principal,portable){
   if(q.intent==='cultivate-covenant'&&['authorize-technique','project-spirit','revoke-technique','dismiss-guardian'].includes(t.covenant?.kind)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k)))return 'native-development';
   if(q.intent==='attempt'&&registeredNpcCombatAction(s,q.actorId,q.targetId))return 'combat';
   if(q.intent==='move'&&registeredNpcTravel(s,q.actorId,q.targetId))return 'combat';
+  if(q.intent==='rest'&&registeredNpcRest(s,q.actorId,q.targetId))return 'rehabilitation';
   if(q.intent==='attempt'&&localNpcNativeApplication(s,q.actorId,t))return 'native-development';
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&t.context.uses>0&&(t.runicUse&&s.runicArtifacts?.[t.runicUse.site]?.owner===q.actorId&&s.runicPatterns[s.runicSites[t.runicUse.site].pattern]?.personal===q.actorId||t.covenantUse?.method&&s.covenantPacts?.[t.covenantUse.pact]?.initiator===q.actorId))return 'native-development';
   // A GM-portrayed practitioner may choose an existing native progression
