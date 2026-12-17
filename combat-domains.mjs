@@ -30,8 +30,12 @@ export function localAuthorities(s,a,loc,seconds,kind){
  if(kind==='magical'){
   const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law],w=m?.apex?.world,d=m?.advanced?.domain;
   if(l?.refinementLaw&&m.stability>0){
-   if(m.circle>=15&&timed(s,w,seconds)&&w.location===loc)add('arcane','arcane-world',scale(l.apex?.worldBonus,m.stability,l.stability)/2);
-   else if(m.circle>=14&&timed(s,d,seconds)&&d.location===loc&&!arcaneLayerSuppressed(s,a,'domain',d)){const signature=m.advanced?.personalDomains?.[d.signature],witnessed=signature?.witnessed??[];const personal=s.embodiedAscension===true&&witnessed.includes(d.signature)?Math.min(6,2+witnessed.length)*m.stability/l.stability:0;add('arcane','arcane-domain',scale(l.advanced?.domainBonus,m.stability,l.stability)/2,personal);}
+   if(m.circle>=15&&timed(s,w,seconds)&&w.location===loc){
+    const personal=m.apex?.personalWorlds?.[w.signature],witnessed=personal?.witnessed??[];
+    const developed=s.embodiedAscension===true&&witnessed.includes(w.signature)?Math.min(6,2+witnessed.length)*m.stability/l.stability:0;
+    add('arcane','arcane-world',scale(l.apex?.worldBonus,m.stability,l.stability)/2,developed);
+   }
+   if(m.circle>=14&&timed(s,d,seconds)&&d.location===loc&&!arcaneLayerSuppressed(s,a,'domain',d)){const signature=m.advanced?.personalDomains?.[d.signature],witnessed=signature?.witnessed??[];const personal=s.embodiedAscension===true&&witnessed.includes(d.signature)?Math.min(6,2+witnessed.length)*m.stability/l.stability:0;add('arcane','arcane-domain',scale(l.advanced?.domainBonus,m.stability,l.stability)/2,personal);}
   }
  }
  if(kind==='spiritual'){
@@ -72,7 +76,10 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  const kind=t.combat.damageKind,loc=t.location;
  const defend=strongest(localAuthorities(s,b,loc,seconds,kind));
  const own=localAuthorities(s,a,loc,seconds,kind);
- const passive=strongest(own),offensive=refined&&offense?strongest(own.filter(x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site))):null;
+ const requested=t.arcaneUse?.manifestation;
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&
+  (x.system!=='arcane'||!['domain','world','astral','personal'].includes(requested)||x.form===(requested==='domain'?'arcane-domain':'arcane-world'));
+ const passive=strongest(own),offensive=refined&&offense?strongest(own.filter(matches)):null;
  // An established field can oppose a hostile field passively. Once a
  // specific native field is conducting a paid strike, however, compare
  // that conductor: a stronger unrelated manifestation cannot substitute.

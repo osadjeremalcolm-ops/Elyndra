@@ -366,7 +366,7 @@ test('local native fields require living owners, actual location, duration, cond
  s.divineFirmamentLaws={go:law};s.divineDomains={domain:{law:'go',location:'yard'}};
  s.divineFirmaments={b:{law:'go',domain:'domain',proofs:Array(7).fill('proof'),manifestation:{until:field.until,remaining:1}}};
  const fields=kind=>localAuthorities(s,'b','yard',5,kind);
- assert.deepEqual(fields('magical').map(x=>[x.form,x.strength]),[['arcane-world',6],['spatial-authority',4],['sacred-domain',3],['divine-manifestation',5]]);
+ assert.deepEqual(fields('magical').map(x=>[x.form,x.strength]),[['arcane-world',6],['arcane-domain',4],['spatial-authority',4],['sacred-domain',3],['divine-manifestation',5]]);
  assert.deepEqual(fields('kinetic').map(x=>x.form),['spatial-authority']);
  assert.deepEqual(fields('spiritual').map(x=>x.form),['soul-domain','sacred-domain','divine-manifestation']);
  s.arcane.b.apex.world.until=s.time+4;assert.equal(fields('magical')[0].form,'arcane-domain');
@@ -398,6 +398,14 @@ test('domain clashes compare strongest eligible field without universal ranks, e
  assert.deepEqual(contest({system:'dimensional'},true),{adjustment:2,report:{outcome:'suppressed',defending:'arcane-domain',attacking:'spatial-authority'}});
  assert.equal(JSON.stringify(s),before);
  assert.deepEqual(contest(offense,true),{adjustment:-2,report:{outcome:'dominant',defending:'arcane-domain',attacking:'arcane-world'}});
+ // Concurrently raised Domain and World remain distinct expressions.
+ const domainStrike={...t,arcaneUse:{manifestation:'domain'}};
+ assert.deepEqual(domainContest(s,'a','b',domainStrike,5,offense,true),{adjustment:0,report:{outcome:'contested',defending:'arcane-domain',attacking:'arcane-domain'}});
+ s.embodiedAscension=true;s.arcane.a.apex.world.signature='personal';
+ s.arcane.a.apex.personalWorlds={personal:{witnessed:['personal','application']}};
+ assert.equal(domainContest(s,'a','b',{...t,arcaneUse:{manifestation:'world'}},5,offense,true).adjustment,-6);
+ assert.equal(domainContest(s,'a','b',domainStrike,5,offense,true).adjustment,0);
+ delete s.arcane.a.apex.personalWorlds;delete s.arcane.a.apex.world.signature;
  assert.equal(domainContest(s,'a','b',{...t,combat:{damageKind:'kinetic'}},5,offense,true),null);
  s.arcane.b.advanced.domain.until=s.time;assert.equal(contest(offense,true).adjustment,-6);
  assert.equal(contest(),null);

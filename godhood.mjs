@@ -22,13 +22,14 @@ export const firmamentCounts=Object.freeze({origin:1,spark:1,facet:24,axis:12,ch
 export const divineAxes=Object.freeze(['perception','identity','essence','manifestation','domain','jurisdiction','connection','delegation','anchoring','continuity','opposition','integration']);
 export function firmamentPositions(){const p={};for(const [group,n] of Object.entries(firmamentCounts))for(let i=1;i<=n;i++){const k=group==='axis'?'axis-'+divineAxes[i-1]:n===1?group:group+'-'+i;p[k]={group,ordinal:i};}return p;}
 const catalogue=firmamentPositions();
-const early={
+let earlyCache;
+const earlyPositions=()=>earlyCache??=({
  ...middlePositions,...advancedPositions,...apexPositions,
  'axis-identity':[1,100,['spark']], 'axis-essence':[1,100,['spark']], 'channel-1':[1,150,['axis-identity']], 'channel-2':[1,150,['axis-essence']], 'node-1':[1,200,['channel-1']], 'node-2':[1,200,['channel-2']], 'essence-1':[1,300,['node-2']],
  'axis-domain':[2,500,['axis-identity']], 'facet-1':[2,1000,['axis-domain']], 'channel-3':[2,600,['facet-1']], 'node-3':[2,800,['channel-3']],
  'axis-anchoring':[3,2000,['axis-domain']], 'channel-4':[3,2500,['axis-anchoring']], 'node-4':[3,3000,['channel-4']], 'interface-1':[3,5000,['node-3','node-4']], 'anchor-1':[3,10000,['interface-1']]
-};
-const required=(n)=>Object.keys(early).filter(k=>early[k][0]<=n);
+});
+const required=(n)=>Object.keys(earlyPositions()).filter(k=>earlyPositions()[k][0]<=n);
 // Divine essence is still finite, and the reference DEU capacity remains
 // canonical. Alignment refines the current Firmament's ability to support
 // the next structure/authority, rather than making capacity itself a proof.
@@ -68,7 +69,7 @@ export function validateGodhood(s){
  for(const [k,v] of Object.entries(s.divineEssenceSources??{}))if(!id(k)||!only(v,['law','location','fact','capacity','remaining'])||!own(s.divineFirmamentLaws,v.law)||!id(v.location)||!fact(s,v.fact,k)||!int(v.capacity,1,MAX)||!int(v.remaining,0,v.capacity))throw Error('invalid divine essence source');
  for(const [k,v] of Object.entries(s.divineDomains??{}))if(!id(k)||!only(v,['law','location','fact','custodian','concept'])||!own(s.divineFirmamentLaws,v.law)||!id(v.location)||!fact(s,v.fact,k)||!s.actors[v.custodian]?.living||!known(s,v.custodian,v.fact)||!id(v.concept))throw Error('invalid divine domain');
  const held=new Set();for(const [a,m] of Object.entries(s.divineFirmaments??{})){const l=lawFor(s,a),r=rank(m),opened=m.open,open=new Set(Array.isArray(opened)?opened:[]);
-  if(!own(s.divinities,a)||!s.actors[a]?.living||!l||!own(profiles,potential(s,a))||!only(m,['law','proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','delegation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','accord','reciprocity','sovereigntyProof','evolutions','inheritedOpen','alignment','personalEdicts','edict'])||!validMiddleActor(s,a,m,l)||!validAdvancedActor(s,a,m,l)||!validApexActor(s,a,m,l)||!validGodhoodIdentity(s,a,l,m)||!Array.isArray(m.proofs)||!validAlignment(l,m)||r>l.maxRank||!m.proofs.every((x,i)=>x===divineRanks[i])||!Array.isArray(opened)||open.size!==opened.length||!open.has('origin')||open.has('spark')!==(r>=1)||!opened.every(k=>['origin','spark'].includes(k)||own(early,k)&&early[k][0]<l.maxRank&&early[k][0]<=r&&early[k][2].every(p=>open.has(p)))||r>=2&&!required(r-1).every(k=>open.has(k))||!int(m.deu,0,cap(s,a,m))||typeof m.assessed!=='boolean'||own(m,'claim')&&!validClaim(s,a,m))throw Error('invalid Divine Firmament actor');
+  if(!own(s.divinities,a)||!s.actors[a]?.living||!l||!own(profiles,potential(s,a))||!only(m,['law','proofs','open','deu','assessed','claim','domain','anchor','reservoir','authority','manifestation','delegation','opposition','jurisdiction','satellite','network','kingdom','personalLaw','continuity','primordial','accord','reciprocity','sovereigntyProof','evolutions','inheritedOpen','alignment','personalEdicts','edict'])||!validMiddleActor(s,a,m,l)||!validAdvancedActor(s,a,m,l)||!validApexActor(s,a,m,l)||!validGodhoodIdentity(s,a,l,m)||!Array.isArray(m.proofs)||!validAlignment(l,m)||r>l.maxRank||!m.proofs.every((x,i)=>x===divineRanks[i])||!Array.isArray(opened)||open.size!==opened.length||!open.has('origin')||open.has('spark')!==(r>=1)||!opened.every(k=>['origin','spark'].includes(k)||own(earlyPositions(),k)&&earlyPositions()[k][0]<l.maxRank&&earlyPositions()[k][0]<=r&&earlyPositions()[k][2].every(p=>open.has(p)))||r>=2&&!required(r-1).every(k=>open.has(k))||!int(m.deu,0,cap(s,a,m))||typeof m.assessed!=='boolean'||own(m,'claim')&&!validClaim(s,a,m))throw Error('invalid Divine Firmament actor');
   if(r>=3){if(!domain(s,m.domain)||m.claim?.domain!==m.domain||m.claim.status!=='spent'||held.has(m.domain))throw Error('invalid divine domain proof');held.add(m.domain);}else if(own(m,'domain'))throw Error('invalid divine domain proof');
   if(m.satellite){if(held.has(m.satellite))throw Error('invalid divine domain proof');held.add(m.satellite);}
   if(r>=4?(!only(m.anchor,['domain','location'])||m.anchor.domain!==m.domain||m.anchor.location!==domain(s,m.domain)?.location):own(m,'anchor'))throw Error('invalid divine existence anchor');
@@ -82,7 +83,7 @@ export function historicalGodhood(s,a,choice,world){
  const m=mFor(s,a),l=lawFor(s,a),n=choice.rank;
  const fields={domain:3,reservoir:5,authorityMission:6,oppositionMission:8,satellite:9,network:10,personalLawMission:12,continuity:13,restorationMission:14,reciprocityMission:15,sovereigntyMission:16};
  if(!only(choice,['rank','deu',...Object.keys(fields)])||!int(n,1,l.maxRank)||Object.entries(fields).some(([k,min])=>own(choice,k)&&n<min))throw Error('invalid historical Divine Firmament rank');
- const open=['origin','spark'],seen=new Set(open),add=k=>{if(seen.has(k))return;const p=early[k];if(!p||p[0]>=l.maxRank)throw Error('invalid historical firmament position');for(const x of p[2])add(x);seen.add(k);open.push(k);};
+ const open=['origin','spark'],seen=new Set(open),add=k=>{if(seen.has(k))return;const p=earlyPositions()[k];if(!p||p[0]>=l.maxRank)throw Error('invalid historical firmament position');for(const x of p[2])add(x);seen.add(k);open.push(k);};
  for(const k of required(n-1))add(k);
  const patch={proofs:divineRanks.slice(0,n),open,deu:choice.deu??0,...(l.alignmentRequirements?{alignment:l.alignmentRequirements.slice(0,n)}:{})};
  const fresh=(key,id)=>world.registered[key]?.includes(id);
@@ -115,7 +116,7 @@ export function developEstablishedGodhood(s,a,choice){
  const m=mFor(s,a),l=lawFor(s,a),r=rank(m),n=choice.rank;
  if(!l?.refinementLaw||!own(s.divinities,a)||r<3||!only(choice,['rank','prepareAlignment','preparePositions'])||!int(n,r,l.maxRank)||n!==r&&!(r===3&&n===4||r===6&&n===7)||own(choice,'prepareAlignment')&&choice.prepareAlignment!==true||own(choice,'preparePositions')&&choice.preparePositions!==true)throw Error('invalid established Godhood development');
  const loc=s.actors[a].location,localDomain=k=>{const d=domain(s,k);return !!d&&d.location===loc&&known(s,a,d.fact);};
- const prepare=(limit)=>{const add=k=>{if(m.open.includes(k))return;const p=early[k];if(!p||p[0]>limit||p[0]>=l.maxRank||own(apexPositions,k)&&![m.domain,m.satellite].some(localDomain))throw Error('invalid retrospective firmament position');for(const dep of p[2])add(dep);m.open.push(k);};for(const k of required(limit))add(k);};
+ const prepare=(limit)=>{const add=k=>{if(m.open.includes(k))return;const p=earlyPositions()[k];if(!p||p[0]>limit||p[0]>=l.maxRank||own(apexPositions,k)&&![m.domain,m.satellite].some(localDomain))throw Error('invalid retrospective firmament position');for(const dep of p[2])add(dep);m.open.push(k);};for(const k of required(limit))add(k);};
  const align=i=>{if(l.alignmentRequirements)(m.alignment??=[])[i]=l.alignmentRequirements[i];};
  if(n>r){
   if(!holds(s,a,m.domain)||!localDomain(m.domain)||r===6&&!m.authority)throw Error('retrospective divine attainment requires established local authority');
@@ -142,8 +143,8 @@ export function validateGodhoodTarget(s,t){if(own(t,'godhood')){const p=t.godhoo
  if(p.kind==='draw-essence'){const z=source(s,p.subject);ok=fields(['subject','amount'])&&z?.law===p.law&&z.location===t.location&&int(p.amount,1,l.sourceDrawMax);}
  else if(p.kind==='restore-firmament')ok=!!l.refinementLaw&&fields(['subject'])&&id(p.subject)&&p.seconds>=8;
  else if(p.kind==='refine-firmament')ok=fields(['amount'])&&int(p.amount,1,6)&&p.seconds>=p.amount;
- else if(p.kind==='open-firmament-batch')ok=validFirmamentBatch(l,p,early,catalogue,apexPositions);
- else if(p.kind==='open-position')ok=fields(['subject'])&&own(early,p.subject)&&early[p.subject][0]<l.maxRank;
+ else if(p.kind==='open-firmament-batch')ok=validFirmamentBatch(l,p,earlyPositions(),catalogue,apexPositions);
+ else if(p.kind==='open-position')ok=fields(['subject'])&&own(earlyPositions(),p.subject)&&earlyPositions()[p.subject][0]<l.maxRank;
  else if(['petition-domain','anchor-existence'].includes(p.kind)){const d=domain(s,p.subject);ok=fields(['subject'])&&d?.law===p.law&&d.location===t.location;}
  else if(['acknowledge-domain','decline-domain'].includes(p.kind)){const d=domain(s,p.subject);ok=fields(['subject','claimant'])&&d?.law===p.law&&d.location===t.location&&mFor(s,p.claimant)?.law===p.law&&p.claimant!==d.custodian;}
  else ok=fields([]);if(!ok)throw Error('invalid Godhood action');}
@@ -190,8 +191,8 @@ function prepareGodhoodBase(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;i
  if(k==='refine-firmament'){if(l.alignmentRequirements?.[0]>=4800)action.seconds=nativePreparationSeconds('godhood',l,p);const required=l.alignmentRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('godhood-construction'))?.profile??potential(s,a);const aptitude=l.alignmentRequirements?.[0]>=4800?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:6,SS:8}[aptitudeGrade]??profiles[potential(s,a)][0]):profiles[aptitudeGrade][0];const primary=holds(s,a,m.domain)&&domain(s,m.domain)?.location===t.location;const satellite=l.groupedAptitude&&m.satellite&&m.jurisdiction?.domain===m.satellite&&m.jurisdiction.status==='spent'&&domain(s,m.satellite)?.location===t.location&&known(s,a,domain(s,m.satellite).fact);const environment=primary||satellite?3:1;const gain=Math.min(required-(m.alignment?.[r]??0),Math.floor(p.amount*godhoodPreparationLearning(l,aptitude,r)*environment*divineAlignmentFactor(s,a,l,m)*godhoodStudyThroughput(s,l,m)));return gain>0?pay(Math.max(1,Math.floor(divineReferenceDEU[Math.max(0,r-1)]/100000))*p.amount,{gain,sustainedRemaining:required-(m.alignment?.[r]??0),...(environment>1?{trainingEnvironment:{kind:'claimed-domain',factor:environment}}:{})}):bad;}
  if(k==='draw-essence'){const z=source(s,p.subject),gain=Math.min(z?.remaining??0,cap(s,a,m)-m.deu,p.amount,refinedDraw(s,a,l,m,10000*(profiles[s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('godhood-affinity'))?.profile]?.[0]??profiles[potential(s,a)][0])*divineDrawFactor(m,s,a)*(l.middle?10**Math.min(6,Math.max(0,r-3)):1)));return z?.law===m.law&&known(s,a,z.fact)&&gain>0?{...plan,gain,...(l.alignmentRequirements?{sustainedRemaining:Math.min(z.remaining,cap(s,a,m)-m.deu),sustainedStop:z.remaining<cap(s,a,m)-m.deu?'source-exhausted':'reserve-full'}:{})}:bad;}
  if(k==='ignite-spark')return r===0?pay(100):bad;
- if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,early,catalogue,apexPositions,pay,(n,stage)=>divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,stage,n)),divineConstructionLimit(s,a,l,m));
- if(k==='open-position'){const z=early[p.subject];return z&&z[0]<l.maxRank&&r>=z[0]&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))&&!m.open.includes(p.subject)&&z[2].every(x=>m.open.includes(x))?pay(divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,z[0],z[1]))):bad;}
+ if(k==='open-firmament-batch')return prepareFirmamentBatch(s,a,l,m,p,earlyPositions(),catalogue,apexPositions,pay,(n,stage)=>divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,stage,n)),divineConstructionLimit(s,a,l,m));
+ if(k==='open-position'){const z=earlyPositions()[p.subject];return z&&z[0]<l.maxRank&&r>=z[0]&&(!own(apexPositions,p.subject)||[m.domain,m.satellite].some(k=>domain(s,k)?.location===t.location&&known(s,a,domain(s,k).fact)))&&!m.open.includes(p.subject)&&z[2].every(x=>m.open.includes(x))?pay(divineOpeningCost(s,a,m,firmamentOpeningInvestment(l,z[0],z[1]))):bad;}
  if(k==='stabilize-circulation')return r===1&&required(1).every(x=>m.open.includes(x))?pay(500):bad;
  if(k==='petition-domain'){const d=domain(s,p.subject),c=m.claim;return r===2&&required(2).every(x=>m.open.includes(x))&&d?.law===m.law&&d.custodian!==a&&live(s,d.custodian)&&known(s,a,d.fact)&&!occupied(s,p.subject,a)&&(!c||c.until<=s.time||c.status==='declined')&&s.time<=MAX-action.seconds-l.claimSeconds?pay(100):bad;}
  if(k==='use-spark'){const x=p.personal,z=source(s,p.source);if(r<2||x?.owner!==a||t.context.actorId!==a||!z||z.law!==m.law||z.location!==t.location||!known(s,a,z.fact)||!['axis-identity','axis-essence','node-1','node-2','essence-1'].every(k=>m.open.includes(k)))return bad;
@@ -253,10 +254,10 @@ export function firmamentTrainingOptions(s,actorId){
   if(d.location===a.location&&d.law===m.law&&known(s,actorId,d.fact))offer({kind:'petition-domain',subject});
  }
  if(r===3&&m.domain&&domain(s,m.domain)?.location===a.location&&known(s,actorId,domain(s,m.domain).fact))offer({kind:'anchor-existence',subject:m.domain});
- for(const [key,v] of Object.entries(early))if(v[0]===r&&r<l.maxRank&&!open.has(key)&&v[2].every(k=>open.has(k))&&!own(apexPositions,key))consider({kind:'open-position',subject:key});
+ for(const [key,v] of Object.entries(earlyPositions()))if(v[0]===r&&r<l.maxRank&&!open.has(key)&&v[2].every(k=>open.has(k))&&!own(apexPositions,key))consider({kind:'open-position',subject:key});
  if(l.groupedAptitude&&r>0&&r<l.maxRank){
   const groups={};
-  for(const [key,v] of Object.entries(early))if(v[0]<=r&&!open.has(key)&&!own(apexPositions,key)&&v[2].every(k=>open.has(k)))(groups[catalogue[key].group]??=[]).push(key);
+  for(const [key,v] of Object.entries(earlyPositions()))if(v[0]<=r&&!open.has(key)&&!own(apexPositions,key)&&v[2].every(k=>open.has(k)))(groups[catalogue[key].group]??=[]).push(key);
   for(const positions of Object.values(groups))for(let n=Math.min(firmamentBatchLimit(s,actorId,l,m,divineConstructionLimit(s,actorId,l,m)),positions.length);n>=2;n--){
    const before=result.length;consider({kind:'open-firmament-batch',positions:positions.slice(0,n),seconds:Math.max(30,2*n)});
    if(result.length>before)break;
