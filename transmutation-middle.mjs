@@ -78,6 +78,17 @@ export function biologicalEffects(s,a,m){const h=s.actors[a].living.health,has=k
  comprehension:has('brain')?2:0,heal:(has('muscle')?2:0),kinetic:has('bone')?2:0,
  metabolicDiscount:pair(refinements.endurance)?1:0,regulatoryDiscount:pair(refinements.regulation)?1:0,
  resilience:(m.refinement==='resilience'&&pair(refinements.resilience)?4:0)+(m.hereditary==='resilience'&&pair(refinements.resilience)?4:0)};}
+// A deliberately sustained adaptation can oppose hostile pressure before
+// contact. Congenital reflex protection alone is not an active manifestation.
+// The actual contact owner still charges its reserves and consumes its uses.
+export function adaptiveAuthority(s,a,kind,seconds=0){
+ const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
+ if(s.embodiedAscension!==true||!l?.refinementLaw||m.proofs.length<8||!['kinetic','magical'].includes(kind)||!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||!functional(s,a,kind)||m.gcu<2||m.metabolic<1||m.strain>=l.strain)return 0;
+ const active=[m.adaptation,m.parallelAdaptation].some(x=>x?.mode===kind&&adaptationLive(s,x,seconds));
+ if(!active)return 0;
+ const inherited=innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')?(m.evolutions?.['primordial-adaptive-bloodline']?.length??0):0;
+ return 2+Number(m.proofs.length>=12)+inherited;
+}
 export function prepareBiologicalProtection(s,a,t,seconds){const m=s.transmutation?.[a],l=m&&s.transmutationLaws[m.law];
  if(!l||l.maxStage<9||!s.actors[a]?.living||s.actors[a].living.health.hp===0||s.actors[a].location!==t.location)return null;
  const usable=x=>adaptationLive(s,x,seconds)&&functional(s,a,x.mode)&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain?x.mode:null;
