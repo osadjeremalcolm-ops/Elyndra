@@ -1622,6 +1622,13 @@ export function inspectOriginalTechnique(s,actorId,principal,design){
 const soulPresenceMinimum={projection:9,incarnation:10,split:11,domain:12,astral:17};
 function validSoulMethod(x){return record(x)&&Object.keys(x).every(k=>['name','template','facets','personal','evolves','form'].includes(k))&&(!Object.hasOwn(x,'form')||x.personal===true&&Object.hasOwn(soulPresenceMinimum,x.form))&&(!Object.hasOwn(x,'evolves')||x.personal===true&&validId(x.evolves)&&x.evolves.startsWith('original-soul-'))&&(!Object.hasOwn(x,'personal')||x.personal===true)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&validId(x.template)&&Array.isArray(x.facets)&&(x.personal?x.facets.length>=1&&x.facets.length<=4:x.facets.length===2)&&new Set(x.facets).size===x.facets.length&&x.facets.every(k=>typeof k==='string'&&(x.personal?/^facet-(?:[1-9]|1[012])$/:/^facet-(?:[3-9]|1[012])$/).test(k));}
 function ordinarySoulObservation(t,astral=false){return !!t?.context&&!!t.soulAccess&&Object.keys(t).every(k=>['location','progress','context','soulAccess'].includes(k))&&Object.keys(t.soulAccess).every(k=>['law','minimum','su',...(astral?['form']:[])].includes(k))&&(astral?t.soulAccess.form==='astral'&&!t.context.cost:!t.soulAccess.form)&&t.context.requiresKnowledge.length>0&&t.context.successFacts.length>0;}
+// Practical use needs a disclosed task, not a new advancement proof or fact.
+// A specified presence must still match the practitioner's proven method.
+function ordinarySoulApplication(t,form){
+ return !!t?.context&&!!t.soulAccess&&Object.keys(t).every(k=>['location','progress','context','soulAccess'].includes(k))&&Object.keys(t.soulAccess).every(k=>['law','minimum','su','form'].includes(k))&&
+ (t.soulAccess.form?form===t.soulAccess.form:form!=='astral')&&
+ (form!=='astral'||!t.context.cost)&&t.context.requiresKnowledge.length>0;
+}
 function soulSignatureEvolution(s,a,parent,focus,form){
  const t=s.targets[parent+'-prove'],old=t?.soulAccess?.focus;
  return t?.soulAccess?.personal===a&&!!old&&old.every(k=>focus.includes(k))&&(focus.length>old.length&&form===t.soulAccess.form||!!form&&!t.soulAccess.form||form==='astral'&&t.soulAccess.form!=='astral'||({incarnation:'projection',split:'incarnation',domain:'split'})[form]===t.soulAccess.form&&!!t.soulAccess.form)&&soulMethodProven(s,a,parent)&&Object.values(s.history).some(({result:r})=>r.success&&r.personalExpression?.actorId===a&&r.personalExpression.method===parent&&r.personalExpression.practical);
@@ -1677,7 +1684,7 @@ export function inspectSoulStudy(s,actorId,principal,study){
 }
 function planSoulMethodApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.soulMethodApplication,actor=s.actors[a],t=s.targets[q.targetId],method=s.targets[id+'-prove'],bad={reason:'soul-method-capability'};
- if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!practicalNativeTask(t,x=>ordinarySoulObservation(x,method?.soulAccess?.form==='astral'))||t.context.actorId!==a||(method?.soulAccess?.form==='astral'?!remoteSoulAction(s,{actorId:a,intent:'attempt'},t):t.location!==actor.location)||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
+ if(!validId(id)||!id.startsWith('original-soul-')||!actor?.living?.health.hp||!practicalNativeTask(t,x=>ordinarySoulApplication(x,method?.soulAccess?.form))||t.context.actorId!==a||(method?.soulAccess?.form==='astral'?!remoteSoulAction(s,{actorId:a,intent:'attempt'},t):t.location!==actor.location)||!method?.soulAccess?.focus||method.soulAccess.law!==t.soulAccess.law||!soulMethodProven(s,a,id))return bad;
  const target={...t,soulAccess:{...t.soulAccess,minimum:Math.max(t.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus],...(method.soulAccess.personal?{personal:method.soulAccess.personal}:{}),...(method.soulAccess.form?{form:method.soulAccess.form}:{})}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateSoul(planning);}catch{return bad;}
  const p=planAction(planning,q,principal);if(p.reason)return p;
