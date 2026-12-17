@@ -310,6 +310,17 @@ test('current earned Primordial Covenant Authority pays exact network grants and
   assert.equal(availableTacticalApplication(prepared,a,prepared.targets[preview.applicationId]),index===1);
   if(index===0)assert.equal(resolve(prepared,req(prepared,a,preview.applicationId),'player').result.reason,'covenant-capability');
  }
+ // The same fully authorized application must be executable by a GM-
+ // portrayed independent practitioner, not only a player character.
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const npc=structuredClone(prepared);npc.actors[a].controller='world';npc.actors[a].agency={personality:{ambition:80,diligence:80,caution:30,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ validate(npc);
+ const repertoire=inspectNpcCombatPreparation(npc,a,'gm').combatOptions.find(x=>x.targetId===preview.applicationId);
+ assert.ok(repertoire?.ready,JSON.stringify(repertoire));
+ const npcRequest=req(npc,a,preview.applicationId),npcRelease=resolve(npc,npcRequest,'gm');
+ assert.equal(npcRelease.result.status,'committed',JSON.stringify(npcRelease.result));assert.equal(npcRelease.result.success,true);
+ assert.equal(npcRelease.result.covenant.cruDelta,-504);assert.equal(npcRelease.result.covenant.conductingGrade,15);
+ assert.deepEqual(state(npcRelease.state).permissions,{});assert.deepEqual(resolve(npcRelease.state,npcRequest,'gm'),npcRelease);validate(npcRelease.state);
  const released=go(prepared,a,preview.applicationId);
  assert.equal(released.result.covenant.conductingGrade,15);assert.equal(released.result.covenant.cruDelta,-504);
  assert.ok(released.result.combat.damage>0);assert.deepEqual(state(released.state).permissions,{});
