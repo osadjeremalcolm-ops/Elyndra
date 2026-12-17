@@ -958,6 +958,23 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  const expiredPresence=structuredClone(s);expiredPresence.time=expiredPresence.martial.a.personalBlades.until;
  const basePresence=prepareTechniqueUse(expiredPresence,{actorId:'a'},ordinaryAttack),boostPresence=prepareTechniqueUse(s,{actorId:'a'},ordinaryAttack);assert.equal(basePresence.reason,undefined);assert.equal(boostPresence.reason,undefined);assert.equal(basePresence.cost,boostPresence.cost);assert.equal(boostPresence.presence.foundation,k);assert.equal(basePresence.presence,undefined);assert.ok(nativeOffense(s,'a',ordinaryAttack,{technique:boostPresence}).bonus>nativeOffense(expiredPresence,'a',ordinaryAttack,{technique:basePresence}).bonus);
  assert.equal(view(s,'a','player').martial.activeManifestationPresence.foundation,k);
+ {
+  const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
+  const field=localAuthorities(s,'a','yard',2,'kinetic').find(x=>x.form==='personal-martial-intent');
+  assert.ok(field?.strength>0);
+  const personal={...ordinaryAttack,martialUse:{law:'mc',technique:k,application:'intent'}};
+  assert.equal(prepareTechniqueUse(s,{actorId:'a'},personal).reason,undefined);
+  const snap=JSON.stringify(s);
+  assert.equal(domainContest(s,'a','b',personal,2,{system:'martial'},true).report.attacking,'personal-martial-intent');
+  assert.equal(domainContest(s,'a','b',ordinaryAttack,2,{system:'martial'},true).report.attacking,'personal-martial-intent');
+  assert.equal(domainContest(s,'b','a',ordinaryAttack,2,{system:'transmutation'},true).report.defending,'personal-martial-intent');
+  assert.equal(domainContest(s,'a','b',personal,2,{system:'martial'},false),null);
+  assert.equal(localAuthorities(s,'a','yard',2,'magical').some(x=>x.form==='personal-martial-intent'),false);
+  assert.equal(localAuthorities(expiredPresence,'a','yard',2,'kinetic').some(x=>x.form==='personal-martial-intent'),false);
+  assert.equal(bladeManifestationPresence(s,'a',2,'authority','another-foundation'),null);
+  assert.equal(JSON.stringify(s),snap);
+ }
+
  const {manifestationLocomotion,prepareCombat,manifestationResistance}=await import('./combat.mjs'),{embodiedCapability,intrinsicDurability,applyIntrinsicDurability}=await import('./native-durability.mjs'),{nativeEvasion}=await import('./native-combat-delivery.mjs');
  const kineticWard=manifestationResistance(s,'a','kinetic');assert.ok(kineticWard?.resistance>intrinsicDurability(s,'a').kinetic);assert.equal(manifestationResistance(expiredPresence,'a','kinetic'),null);assert.equal(manifestationResistance(s,'a','magical'),null);const hit={onSuccess:{damage:kineticWard.resistance+1,damageKind:'kinetic'}};assert.equal(applyIntrinsicDurability(s,'a',{combatImpact:true},hit,true,kineticWard).report.manifestation.foundation,k);
  // Resolve an actual incoming contact against the earned active manifestation,
@@ -972,7 +989,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  assert.ok(nativeEvasion(s,'a','kinetic','martial','martial')>nativeEvasion(expiredPresence,'a','kinetic','martial','martial'));assert.equal(nativeEvasion(s,'a','kinetic','martial','martial',0,301),nativeEvasion(expiredPresence,'a','kinetic','martial','martial'));
  const wounded=structuredClone(s);wounded.actors.a.living.health.injuries.push({id:'motion-test',site:'leg',description:'Restricted motion',blocks:['movement']});assert.deepEqual(manifestationLocomotion(wounded,'a'),[]);
  const spentPresence=structuredClone(s);spentPresence.martial.a.personalBlades.remaining=0;assert.equal(bladeManifestationPresence(spentPresence,'a'),null);assert.equal(bladeManifestationPresence(s,'a',301),null);
- s.actors.b.combatCoordinates.x=12;assert.equal(cast(s,{application:'projection'}).ready,false);const mature=hitWith(s,'intent');assert.equal(record(mature.state).remaining,994);assert.equal(mature.result.techniqueUse.personalManifestation.application,'intent');
+ s.actors.b.combatCoordinates.x=12;assert.equal(cast(s,{application:'projection'}).ready,false);const mature=hitWith(s,'intent');assert.equal(mature.result.combat.domainContest?.attacking,'personal-martial-intent');assert.equal(record(mature.state).remaining,994);assert.equal(mature.result.techniqueUse.personalManifestation.application,'intent');
  // An independent practitioner can choose activation in response to an actual
  // threat, rather than having a manifestation raised every routine turn.
  // Branch before the final mature intent strike: the struck rival may be incapacitated.
