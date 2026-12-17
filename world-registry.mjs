@@ -251,7 +251,7 @@ function validContextCompletion(s,t){
  const seen=new Set([t]);let next=t;
  while(own(next.context,'requiresCompletion')){
   const k=next.context.requiresCompletion,source=s.targets[k],c=source?.context;
-  if(!id(k)||!c||seen.has(source)||source.location!==t.location||source.secret||c.sharedSurvey||c.sharedJustice||c.research||c.publicNotice||!only(source,['location','progress','context','physical','opportunity','affiliation']))return false;
+  if(!id(k)||!c||seen.has(source)||source.location!==t.location||source.secret||c.sharedSurvey||c.sharedJustice||c.research||c.publicNotice||!only(source,['location','progress','context','physical','opportunity','affiliation',...commissionedNative(s,source)]))return false;
   seen.add(source);next=source;
  }
  return true;
@@ -262,7 +262,7 @@ const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.cont
  // work owns payroll, credentials, supplies and the disclosed outcome.
  // No combat, geographical release, personal manifestation, or implicit
  // shared access to another actor's instrument or cooperative permission.
- function commissionedNative(s,t){
+ export function commissionedNative(s,t){
   const keys=['arcaneUse','martialUse','runicUse','soulAccess','dimensionalUse','transmutationUse','mysticismUse','covenantUse','godhoodUse'],native=keys.filter(k=>own(t,k));
   if(native.length!==1||!t.context?.reward||!own(t.context,'actorId')||!t.opportunity||t.physical)return [];
   const key=native[0],p=t[key];
