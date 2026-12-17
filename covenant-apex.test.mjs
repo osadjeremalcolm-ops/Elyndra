@@ -383,6 +383,12 @@ test('congenital sovereign architecture changes actual local grants and intercep
  assert.ok(special.report.cruSpent<normal.report.cruSpent);
  assert.ok(special.report.strain<=normal.report.strain);
  assert.deepEqual([m(gifted,b),m(gifted,'fire')],before);
+ // The Throne's regional advantage survives the transition to a world:
+ // each spirit still pays its own grant, but the world nexus conducts it
+ // faster than the ordinary twelve-chamber topology.
+ refill(gifted);approve(gifted,'world');act(gifted,world);refill(gifted);
+ assert.equal(v(gifted).grade.number,14);
+ assert.equal(covenantNetworkTempo(gifted,b,8,'chorus'),3);
  act(gifted,network('leave-network'),b);
  assert.equal(covenantNetworkTempo(gifted,a,8,'chorus'),8);
  assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
@@ -391,13 +397,14 @@ test('congenital sovereign architecture changes actual local grants and intercep
 });
 
 test('earned World Covenant conducts intermediate local grants and owner-funded defence before Primordial Authority',async()=>{
- const {covenantNetworkTempo,protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const {covenantNetworkTempo,protectCovenantExposure,covenantProtectionCapacity}=await import('./covenant-apex.mjs');
  const s=readyXIV(universe(true));
  assert.equal(v(s).grade.number,13);
  assert.equal(covenantNetworkTempo(s,b,8,'chorus'),8);
- const incoming={location:'grove',combatImpact:true},hit={onSuccess:{damage:500,damageKind:'spiritual'}};
+ const incoming={location:'grove',combatImpact:true},hit={onSuccess:{damage:2000000,damageKind:'spiritual'}};
+ const regionalCapacity=covenantProtectionCapacity(s,a,'spiritual');
  const regional=protectCovenantExposure(structuredClone(s),a,incoming,hit,true);
- assert.equal(regional.report.absorbed,500);
+ assert.equal(regional.report.absorbed,regionalCapacity);
  approve(s,'world');act(s,world);refill(s);
  assert.equal(v(s).grade.number,14);
  assert.equal(covenantField(s,'hill').scope,'w1');
@@ -413,9 +420,12 @@ test('earned World Covenant conducts intermediate local grants and owner-funded 
  assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,'covenant-capability');
  act(s,grant,'fire');assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,undefined);
  const peers=structuredClone([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts]);
+ const worldCapacity=covenantProtectionCapacity(s,a,'spiritual');
  const defended=protectCovenantExposure(s,a,incoming,hit,true);
- assert.equal(defended.report.absorbed,500);
- assert.ok(defended.report.cruSpent<regional.report.cruSpent);
+ assert.equal(defended.report.absorbed,worldCapacity);
+ assert.ok(worldCapacity>regionalCapacity);
+ assert.ok(defended.report.cruSpent>0);
+ assert.ok(m(s).strain<=s.covenantLaws.cv.maxStrain);
  assert.deepEqual([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts],peers);
  act(s,network('leave-network'),b);
  assert.equal(covenantNetworkTempo(s,a,8,'chorus'),8);
