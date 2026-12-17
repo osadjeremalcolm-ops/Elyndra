@@ -526,7 +526,20 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  const expired=structuredClone(s);expired.time=m(expired).pocketAperture.until;assert.equal(plan(expired,retrieveAway).reason,'dimensional-capability');
  const options=nativeProgressionOptions(s,'a','player');assert.ok(options.some(x=>x.kind==='retrieve-pocket'&&x.aperture&&x.item==='ore'));
  const dismiss=options.find(x=>x.kind==='dismiss-pocket-aperture');assert.ok(dismiss);step(dismiss.targetId);assert.equal(m(s).pocketAperture.remaining,0);
- step('back','move');step('enter');assert.equal(s.actors.a.location,'inner-entry');
+ step('back','move');
+ // Personal world entry does not require an authored local opportunity.
+ const registeredEntry=s.targets.enter;delete s.targets.enter;
+ const entry=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='enter-inner-world');
+ assert.ok(entry);assert.equal(entry.destination,'inner-entry');assert.equal(entry.source,'contextual');step(entry.targetId);
+ assert.equal(s.actors.a.location,'inner-entry');
+ const localExit=structuredClone(s);delete localExit.targets.exit;
+ const leave=nativeProgressionOptions(localExit,'a','player').find(x=>x.kind==='leave-inner-world');
+ assert.ok(leave);assert.equal(leave.destination,'yard');
+ const exitRequest=req(localExit,leave.targetId,'cultivate-dimensional'),left=resolve(localExit,exitRequest,'player');
+ assert.equal(left.result.status,'committed',JSON.stringify(left.result));assert.equal(left.result.success,true);assert.equal(left.state.actors.a.location,'yard');
+ assert.deepEqual(resolve(left.state,exitRequest,'player'),left);validate(left.state);
+ // Preserve the fixture's original authored entry for its later actions.
+ s.targets.enter=registeredEntry;
  s.targets.innerStabilize=t('stabilize',{effort:10,seconds:10},'inner-entry');
  s.targets.innerRecover=t('recover',{effort:10,seconds:10},'inner-entry');
  while(m(s).strain||m(s).integrity<l(s).integrity)step('innerStabilize');
