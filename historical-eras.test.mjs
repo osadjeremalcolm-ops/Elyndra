@@ -108,6 +108,14 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
   const s=d.state,a=s.actors[target.context.actorId],org=target.context.reward.payer;
   assert.equal(target.location,a.location);assert.ok(s.organisations[org].members[target.context.actorId]);
   assert.ok(a.knowledge.includes(target.opportunity.knowledge));assert.equal(target.opportunity.uses,1);
+  assert.ok(!s.actors.a.knowledge.includes(target.opportunity.knowledge));
+  if(target.runicUse){
+   const site=target.runicUse.site,pattern=s.runicPatterns[s.runicSites[site].pattern],purchase=s.targets['guild-runic-prep-purchase'],inscription=s.targets['guild-runic-prep-inscribe'];
+   assert.equal(s.runicArtifacts?.[site],undefined);assert.equal(s.goods.stocks[purchase.goods.vendor][pattern.material],2);
+   assert.equal(purchase.goods.item,pattern.material);assert.equal(inscription.runic.subject,site);
+   assert.equal(purchase.opportunity.knowledge,target.opportunity.knowledge);assert.equal(inscription.opportunity.knowledge,target.opportunity.knowledge);
+  }
+  if(target.martialUse)assert.equal(s.martial[target.context.actorId].depth.techniques[target.martialUse.technique].proven,true);
   assert.equal(target.context.uses,1);assert.equal(target.progress,0);
   assert.ok(s.economy.balances[org]>=target.context.reward.coins);
   assert.ok(target.context.successFacts.every(k=>s.world.facts[k].discovery==='resolved'&&!a.knowledge.includes(k)&&!s.actors.a.knowledge.includes(k)));

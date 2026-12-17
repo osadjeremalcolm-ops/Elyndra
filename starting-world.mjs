@@ -325,7 +325,14 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    s.actors[actorId].agency.shareable.push(...facts);
   }
   const commissions=seededNativeCommissions(s);
-  if(Object.keys(commissions.targets).length)s=register(s,commissions,'seeded-native-commissions');
+  if(Object.keys(commissions.targets).length){
+   s=register(s,commissions,'seeded-native-commissions');
+   for(const [id,t] of Object.entries(commissions.targets)){
+    if(!id.startsWith('guild-native-commission-'))continue;
+    const q={requestId:'foundation-native-offer-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:t.context.actorId,facts:[t.opportunity.knowledge]}};
+    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+   }
+  }
   const civic=seededCivilisation(s,worldSeed,helpers);
   for(const [i,b] of civic.batches.entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-civic-'+(i+1));

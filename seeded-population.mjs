@@ -8,6 +8,7 @@ import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
 import {arcaneView} from './arcane.mjs';
+import {runicView} from './runic.mjs';
 const races=[['human'],['elf'],['dwarf','highland-dwarf'],['beastfolk','river-beastfolk'],['halfling','marsh-halfling'],['orc'],['goblin'],['dragonkin','ridge-dragonkin']];
 const paths=[
  ['martial','field-service','patrol','physical-architecture'],
@@ -292,15 +293,15 @@ export function seededPopulationBatches(s,seed,h,era){
 // established practitioner for each available service. Work which needs a
 // live artifact or another participant's permission is not pre-authorized.
 export function seededNativeCommissions(s){
- const facts={},targets={};
+ const facts={},targets={},entities={},runicSites={},accounts=[],stocks={};
  const candidates=Object.keys(s.actors).filter(id=>id.startsWith('seeded-native-')||id.startsWith('era-master-'));
- for(const system of ['arcane','soul','dimensional','transmutation']){
+ for(const system of ['arcane','soul','dimensional','transmutation','martial','runic']){
   for(const id of candidates){
    const actor=s.actors[id],location=actor.location;
    const duty=actor.agency.goals.find(g=>g.intent==='work'&&s.targets[g.targetId]?.profession);
    const guild=s.targets[duty?.targetId]?.profession?.employer,org=s.organisations[guild],notice=org?.entryFact??'fact-'+guild;
    if(!org?.members[id]||!actor.knowledge.includes(notice)||!s.world.facts[notice]||s.economy.balances[guild]<3)continue;
-   let application,description,outcome,seconds=30,knowledge=[notice];
+   let application,description,outcome,seconds=30,knowledge=[notice],preparation;
    if(system==='arcane'&&s.arcane[id]){
     const spell=Object.entries(arcaneView(s,id).arcane.spells).find(([k,v])=>v.proven&&!s.arcaneSpells[k].sustained&&v.applications.some(x=>['heat','illuminate'].includes(x)));
     if(spell){
@@ -321,17 +322,51 @@ export function seededNativeCommissions(s){
      description='Weave a controlled spatial reference at the guild’s known survey landmark.';
      outcome='The guild landmark has undergone its local spatial weaving survey.';
     }
+   }else if(system==='martial'&&s.martial[id]?.awake){
+    const m=s.martial[id],art=Object.entries(m.depth?.techniques??{}).find(([k,v])=>{
+     const tech=s.martialTechniques[k];return v.proven&&tech?.law===m.law&&!tech.personalBlade&&(!tech.knowledge||actor.knowledge.includes(tech.knowledge))&&tech.applications.includes('reinforcement');
+    });
+    if(art){
+     application={martialUse:{law:m.law,technique:art[0],application:'reinforcement'}};
+     description='Demonstrate the learned reinforcement technique for the guild’s load-handling competency inspection.';
+     outcome='The guild has recorded completion of the practical reinforcement inspection.';
+    }
+   }else if(system==='runic'&&s.runic[id]){
+    const m=s.runic[id],patterns=runicView(s,id).runic.patterns;
+    // Prior Order and learned diagrams do not imply a present artifact.
+    // Start from an actual mastered ordinary non-core heating pattern.
+    const selected=Object.entries(patterns).find(([k,v])=>v.practice===v.requiredPractice&&v.applications.includes('warm')&&!s.runicPatterns[k].core&&!s.runicPatterns[k].personal&&s.goods?.items[s.runicPatterns[k].material]&&(!s.runicPatterns[k].manual||actor.knowledge.includes(s.runicPatterns[k].manual)));
+    if(selected){
+     const pattern=selected[0],material=s.runicPatterns[pattern].material,site='guild-runic-workpiece',vendor='guild-runic-material-supply';
+     application={runicUse:{site,application:'warm'}};
+     description='Activate the newly inscribed warming workpiece for the guild’s inspection.';
+     outcome='The guild has witnessed a functioning warming inscription.';
+     preparation={site,vendor,pattern,material,law:m.law};
+    }
    }else if(system==='transmutation'&&s.transmutation[id]?.proofs.length>=3){
     application={transmutationUse:{law:s.transmutation[id].law,application:'cellular'}};
     description='Demonstrate controlled cellular regulation for the guild’s biological inspection.';
     outcome='The guild has recorded completion of the requested cellular regulation demonstration.';
    }
    if(!application)continue;
-   const target='guild-native-commission-'+system,result='fact-'+target;
+   const target='guild-native-commission-'+system,result='fact-'+target,offer='fact-'+target+'-offer';
+   // A specific offered assignment is disclosed to its named recipient
+   // during world registration, independently of the public guild charter.
+   facts[offer]={entityId:guild,text:description+' The guild offers three copper for successful completion.',kind:'fact',discovery:'narrative'};
+   knowledge.push(offer);
+   if(preparation){
+    const {site,vendor,pattern,material,law}=preparation;
+    entities[site]={kind:'object',name:'Guild warming workpiece',summary:'An empty local substrate station for a contracted inscription.',links:[{kind:'entity',id:location},{kind:'entity',id:guild}]};
+    entities[vendor]={kind:'shop',name:'Guild inscription supplier',summary:'A local supplier with two ordinary inscription materials available.',links:[{kind:'entity',id:location},{kind:'entity',id:guild}]};
+    runicSites[site]={location,pattern};accounts.push(vendor);stocks[vendor]={[material]:2};
+    const opportunity=(intent,priority)=>({intent,motive:'duty',priority,knowledge:offer,opensAt:s.time,closesAt:s.time+30*86400,uses:1});
+    targets['guild-runic-prep-purchase']={location,progress:0,goods:{kind:'buy',item:material,vendor,quantity:2,price:1,cost:0,seconds:60,dc:1,uses:1},opportunity:opportunity('buy',78)};
+    targets['guild-runic-prep-inscribe']={location,progress:0,runic:{law,kind:'inscribe',subject:site,seconds:120,dc:8},opportunity:opportunity('cultivate-runic',82)};
+   }
    facts[result]={entityId:guild,text:outcome,kind:'fact',discovery:'resolved'};
-   targets[target]={location,progress:0,context:{actorId:id,description,dc:8,cost:0,seconds,uses:1,requiresKnowledge:[...new Set(knowledge)],successFacts:[result],reward:{payer:guild,coins:3}},opportunity:{intent:'attempt',motive:'duty',priority:80,knowledge:notice,opensAt:s.time,closesAt:s.time+30*86400,uses:1},affiliation:{id:guild,roles:[org.members[id].role],standing:1},...application};
+   targets[target]={location,progress:0,context:{actorId:id,description,dc:8,cost:0,seconds,uses:1,requiresKnowledge:[...new Set(knowledge)],successFacts:[result],reward:{payer:guild,coins:3}},opportunity:{intent:'attempt',motive:'duty',priority:85,knowledge:offer,opensAt:s.time,closesAt:s.time+30*86400,uses:1},affiliation:{id:guild,roles:[org.members[id].role],standing:1},...application};
    break;
   }
  }
- return {facts,targets};
+ return {facts,targets,entities,runicSites,accounts,stocks};
 }
