@@ -194,7 +194,10 @@ function covenantProtection(s,a,channel,t={},seconds=0){
  // A World Covenant already distributes personal interception through
  // its opened chambers; Primordial Authority retains its deeper lattice.
  const parallel=realm?(1+Math.floor(links/6))*(1+Math.floor(chambers/3)):world?Math.max(1,Math.floor(chambers/6)):1;
- const flow=covenantAscension(s,l,m),baseEfficiency=Math.floor(Math.sqrt(flow))*parallel*(presence?.ward===channel&&f.passage.crossings>0?2:1);
+ // The owner retains their greater personal reserve, but interception
+ // follows the actual deployed field's native topology and scope.
+ const scopeGrade=level[s.worldScopes[f.scope]?.kind]??13;
+ const flow=covenantAscension(s,l,m,scopeGrade),baseEfficiency=Math.floor(Math.sqrt(flow))*parallel*(presence?.ward===channel&&f.passage.crossings>0?2:1);
  // Worldbound architecture conducts the owner's own interception more
  // efficiently, not a larger field or a second partner-funded shield.
  const worldbound=innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty');
@@ -212,8 +215,14 @@ export function covenantFieldPressure(s,a,seconds,channel='spiritual'){
  const p=covenantProtection(s,a,channel,{},seconds);if(!p?.capacity)return 0;
  const l=s.covenantLaws[p.m.law];
  const scopeGrade=level[s.worldScopes[p.f.scope]?.kind]??13;
- const inherited=scopeGrade>=14&&innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty')?1:0;
- return Math.floor((scopeGrade-10+inherited)*(l.maxStrain-p.m.strain)/l.maxStrain);
+ const worldbound=scopeGrade>=14&&innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty');
+ const inherited=worldbound?1:0,evolved=worldbound?(p.m.evolutions?.['worldbound-covenant-soul']?.length??0):0;
+ // Earned Worldbound evolutions stabilise a stressed conducting field,
+ // not its maximum authority. A completely strained or unfunded nexus
+ // still cannot defend or conduct a contact (capacity above is zero).
+ const remaining=(l.maxStrain-p.m.strain)/l.maxStrain;
+ const control=remaining+remaining*(1-remaining)*evolved/2;
+ return Math.floor((scopeGrade-10+inherited)*control);
 }
 export function protectCovenantExposure(s,a,t,physical,success,contactStructure){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
@@ -233,7 +242,7 @@ export function protectCovenantExposure(s,a,t,physical,success,contactStructure)
    s.covenantPacts[g.pact].state.guardian.remaining--;
    return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:g.remaining-1}};}
  }
- if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network&&covenantField(s,s.actors[owner].location)?.scope===f.scope){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
+ if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.mode==='resonant'&&f.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network&&covenantField(s,s.actors[owner].location)?.scope===f.scope){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
   const g=independentSpiritWard(s,a,e.damageKind,t.location);
   if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
