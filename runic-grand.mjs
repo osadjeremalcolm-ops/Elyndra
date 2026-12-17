@@ -114,7 +114,11 @@ export function citadelAuthorities(s,a,seconds,metrics){
   if(!f||f.mode!=='ward'||z.site.location!==s.actors[a].location||!operator(s,z,a)||!qualified(s,a,z,13))continue;
   const d=domainEffect(s,z,seconds),zs=network(s,k,f.nodes,f.mode);
   if(d?.kind!=='citadel'||!online(s,zs,f,seconds)||!canPay(s,zs,domainCosts(costs(zs,metrics),d)))continue;
-  fields.push({site:k,strength:zs.length+d.resistance});
+  // Each connected physical inscription conducts the same field. A
+  // damaged supporting node weakens its pressure even while still online.
+  const condition=Math.min(1,...zs.map(n=>n.v.integrity/n.l.materials[n.p.material].durability));
+  const strength=Math.ceil((zs.length+d.resistance)*condition);
+  if(strength)fields.push({site:k,strength});
  }
  return fields;
 }
