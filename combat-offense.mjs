@@ -128,11 +128,12 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
   // circulation bonus left an early projection unable to threaten a
   // comparably embodied opponent. Later forms already purchase much more
   // native output, so their additional concentration is more moderate.
-  // Never borrow a hybrid's Martial force or multiply a chorus/remote
-  // application's separately owned delivery. The existing expenditure,
+  // Never borrow a hybrid's Martial force or a remote application's
+  // separately owned delivery. A mature, expressly funded Chorus conducts
+  // through its own domain, not a second spiritual attack. The expenditure,
   // coherence and architecture condition still govern the release.
   if(s.embodiedAscension===true&&l.refinementRequirements&&l.perception>=7200&&
-     ['strike','area'].includes(t.combat.kind)&&!t.soulAccess.trait&&!t.soulAccess.chorus){
+     ['strike','area'].includes(t.combat.kind)&&!t.soulAccess.trait&&(!t.soulAccess.chorus||m.proofs.length>12&&p.presence?.foundation===t.soulAccess.chorus)){
    const scale=soulBodyScale(s,l,m),flow=soulAscension(s,l,m);
    const divisor={projection:2,incarnation:3,split:4,domain:6,world:8,primordial:10}[t.soulAccess.form];
    if(scale!==null&&divisor)release=n(p.su)*n(Math.max(0,scale-flow))*condition/(100n*n(divisor));
