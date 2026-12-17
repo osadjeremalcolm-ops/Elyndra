@@ -722,7 +722,8 @@ test('attuned Arcane field supports ordinary GM-led attacks and typed counters w
   assert.equal(out.result.spellUse.field,true);assert.ok(out.result.spellUse.manaDelta<0);
   assert.equal(out.state.actors[a].mana,before.actors[a].mana+out.result.manaDelta);
   assert.equal(out.state.arcane[a].middle.field.until,end);
-  assert.deepEqual(resolve(out.state,q,'gm'),out);s=out.state;
+  assert.deepEqual(resolve(out.state,q,'gm'),out);
+  if(choice===attack)assert.equal(inspectCombatComposition(out.state,a,'gm',guard).reason,'combat-recovering');
  }
  const expired=structuredClone(s);expired.time=end;assert.equal(inspectCombatComposition(expired,a,'gm',attack).ready,false);
  assert.throws(()=>inspectCombatComposition(s,a,'gm',{arcaneCast:{...attack.arcaneCast,investment:2}}),/unauthorized/);
