@@ -389,3 +389,36 @@ test('congenital sovereign architecture changes actual local grants and intercep
  assert.equal(protectCovenantExposure(gifted,a,contacts,hit,true).report,undefined);
  validateCovenant(gifted);
 });
+
+test('earned World Covenant conducts intermediate local grants and owner-funded defence before Primordial Authority',async()=>{
+ const {covenantNetworkTempo,protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const s=readyXIV(universe(true));
+ assert.equal(v(s).grade.number,13);
+ assert.equal(covenantNetworkTempo(s,b,8,'chorus'),8);
+ const incoming={location:'grove',combatImpact:true},hit={onSuccess:{damage:500,damageKind:'spiritual'}};
+ const regional=protectCovenantExposure(structuredClone(s),a,incoming,hit,true);
+ assert.equal(regional.report.absorbed,500);
+ approve(s,'world');act(s,world);refill(s);
+ assert.equal(v(s).grade.number,14);
+ assert.equal(covenantField(s,'hill').scope,'w1');
+ assert.equal(covenantField(s,'far'),undefined);
+ assert.equal(covenantNetworkTempo(s,b,8,'chorus'),4);
+ assert.equal(covenantNetworkTempo(s,b,8,'other'),8);
+ s.targets.worldHit={...structuredClone(s.targets.chorusUse),context:{...s.targets.chorusUse.context,uses:1},combat:{kind:'strike',opponent:b,damageKind:'spiritual',scaling:'native',damage:1}};
+ assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,'covenant-capability');
+ refill(s,b);refill(s,'fire');
+ const grant=t('authorize-network',{subject:'chorus',target:'worldHit'});
+ const time=s.time,cru=m(s,b).cru;
+ act(s,grant,b);assert.equal(s.time-time,4);assert.equal(cru-m(s,b).cru,6);
+ assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,'covenant-capability');
+ act(s,grant,'fire');assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,undefined);
+ const peers=structuredClone([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts]);
+ const defended=protectCovenantExposure(s,a,incoming,hit,true);
+ assert.equal(defended.report.absorbed,500);
+ assert.ok(defended.report.cruSpent<regional.report.cruSpent);
+ assert.deepEqual([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts],peers);
+ act(s,network('leave-network'),b);
+ assert.equal(covenantNetworkTempo(s,a,8,'chorus'),8);
+ assert.equal(protectCovenantExposure(s,a,incoming,hit,true).report,undefined);
+ validateCovenant(s);
+});

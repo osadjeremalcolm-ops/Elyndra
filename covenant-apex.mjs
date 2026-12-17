@@ -72,13 +72,17 @@ export function covenantNetworkTempo(s,a,seconds,key){
  if(s.embodiedAscension!==true||!l?.refinementLaw||f?.mode!=='resonant'||f.owner!==n?.owner||m.integration!==f.network||key&&key!==f.network||!operational(s,n,s.time+seconds)||a!==n.owner&&!n.pacts.some(k=>pact(s,k).spirit===a))return seconds;
  const r=rank(s,n.owner),chambers=m.open.filter(k=>l.positions[k]?.group==='chamber').length;
  const realm=r===15&&m.realmManifestation&&f.scope===m.realmManifestation;
+ const world=r>=14&&m.worldManifestation&&f.scope===m.worldManifestation;
  // The congenital Throne conducts a fresh grant through an already
  // attained sovereign field earlier than ordinary realm distribution.
  // It never creates a grant, moves a spirit, or accelerates study.
  const throne= r>=13&&innateCovenant(s,n.owner,l,'throne-of-ten-thousand-spirits','network');
  const evolved=throne?(m.evolutions?.['throne-of-ten-thousand-spirits']?.length??0):0;
- if(!realm&&(!throne||![m.sovereignScope,m.worldManifestation,m.realmManifestation].includes(f.scope)))return seconds;
- const parallel=realm?Math.max(1,Math.floor(chambers/3)):2;
+ if(!realm&&!world&&(!throne||![m.sovereignScope,m.worldManifestation,m.realmManifestation].includes(f.scope)))return seconds;
+ // World attainment opens a distinct intermediate conducting topology.
+ // The inherited Throne retains an earlier regional route and an extra
+ // world conductor, without reducing the spirit's grant expenditure.
+ const parallel=realm?Math.max(1,Math.floor(chambers/3)):world?Math.max(1,Math.floor(chambers/6))+(throne?1:0):2;
  return Math.max(1,Math.ceil(seconds/(parallel+evolved)));
 }
 export function validateApexActor(s,a,l,m){const r=rank(s,a);if(l.maxGrade<15)return ![...keys,'personalProcessions'].some(k=>own(m,k));
@@ -161,7 +165,12 @@ function covenantProtection(s,a,channel,t={},seconds=0){
  const available=Math.max(0,m.cru-(t.committedContactCRU??0)),strain=Math.max(0,l.maxStrain-m.strain-(t.committedContactCovenantStrain??0));
  // A completed realm nexus distributes an interception across its
  // actually opened links and chambers, but still spends CRU and strain.
- const parallel=l.refinementLaw&&rank(s,a)===15&&m.realmManifestation&&f.scope===m.realmManifestation? (1+Math.floor(links/6))*(1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='chamber').length/3)):1;
+ const chambers=m.open.filter(k=>l.positions[k]?.group==='chamber').length,r=rank(s,a);
+ const realm=l.refinementLaw&&r===15&&m.realmManifestation&&f.scope===m.realmManifestation;
+ const world=l.refinementLaw&&r>=14&&m.worldManifestation&&f.scope===m.worldManifestation;
+ // A World Covenant already distributes personal interception through
+ // its opened chambers; Primordial Authority retains its deeper lattice.
+ const parallel=realm?(1+Math.floor(links/6))*(1+Math.floor(chambers/3)):world?Math.max(1,Math.floor(chambers/6)):1;
  const flow=covenantAscension(s,l,m),baseEfficiency=Math.floor(Math.sqrt(flow))*parallel*(presence?.ward===channel&&f.passage.crossings>0?2:1);
  // Worldbound architecture conducts the owner's own interception more
  // efficiently, not a larger field or a second partner-funded shield.

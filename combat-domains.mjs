@@ -68,7 +68,11 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  const kind=t.combat.damageKind,loc=t.location;
  const defend=strongest(localAuthorities(s,b,loc,seconds,kind));
  const own=localAuthorities(s,a,loc,seconds,kind);
- const attack=strongest(own),offensive=refined&&offense?strongest(own.filter(x=>x.system===offense.system)):null;
+ const passive=strongest(own),offensive=refined&&offense?strongest(own.filter(x=>x.system===offense.system)):null;
+ // An established field can oppose a hostile field passively. Once a
+ // specific native field is conducting a paid strike, however, compare
+ // that conductor: a stronger unrelated manifestation cannot substitute.
+ const attack=offensive??passive;
  const suppression=Math.max(0,(defend?.strength??0)-(attack?.strength??0));
  const penetration=Math.max(0,(offensive?.strength??0)-(defend?.strength??0));
  if(!defend&&!offensive)return null;

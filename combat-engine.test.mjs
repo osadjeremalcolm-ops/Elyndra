@@ -389,6 +389,14 @@ test('domain clashes compare strongest eligible field without universal ranks, e
  s.arcane.a.apex={world:{...field}};assert.equal(contest().adjustment,0);
  assert.equal(contest(offense,false).adjustment,0);
  assert.equal(contest({system:'runic'},true).adjustment,0);
+ // The stronger Arcane World remains active, but cannot conduct a
+ // spatial attack in place of the weaker local spatial authority.
+ s.dimensionalLaws={di:{refinementLaw:{version:1},integrity:100,strain:100}};
+ s.dimensionalAnchors={anchor:{law:'di',location:'yard'}};
+ s.dimensional={a:{law:'di',proofs:Array(13).fill('proof'),authority:{anchor:'anchor',until:field.until},anchors:['anchor'],integrity:50,strain:0}};
+ const before=JSON.stringify(s);
+ assert.deepEqual(contest({system:'dimensional'},true),{adjustment:2,report:{outcome:'suppressed',defending:'arcane-domain',attacking:'spatial-authority'}});
+ assert.equal(JSON.stringify(s),before);
  assert.deepEqual(contest(offense,true),{adjustment:-2,report:{outcome:'dominant',defending:'arcane-domain',attacking:'arcane-world'}});
  assert.equal(domainContest(s,'a','b',{...t,combat:{damageKind:'kinetic'}},5,offense,true),null);
  s.arcane.b.advanced.domain.until=s.time;assert.equal(contest(offense,true).adjustment,-6);
