@@ -6,7 +6,7 @@ import {validGodhoodIdentityLaw,validGodhoodIdentity,enrollGodhoodIdentity,godho
 export {withGodhoodIdentity,godhoodHeritage} from './godhood-identity.mjs';
 import {apexGroups,apexPositions,validApexLaw,validApexActor,apexKinds,validApexTarget,prepareApex,applyApex,apexView,incomingAccords} from './godhood-apex.mjs';
 export {withApexGodhood} from './godhood-apex.mjs';
-import {divineEdictPresence,advancedPositions,validAdvancedLaw,validAdvancedActor,advancedKinds,advancedModes,validAdvancedTarget,validAdvancedUse,prepareAdvanced,applyAdvanced,advancedView,incomingAdvanced,domainOccupied} from './godhood-advanced.mjs';
+import {divineEdictConduction,advancedPositions,validAdvancedLaw,validAdvancedActor,advancedKinds,advancedModes,validAdvancedTarget,validAdvancedUse,prepareAdvanced,applyAdvanced,advancedView,incomingAdvanced,domainOccupied} from './godhood-advanced.mjs';
 export {withAdvancedGodhood} from './godhood-advanced.mjs';
 import {middlePositions,validMiddleLaw,validMiddleActor,middleKinds,middleModes,validMiddleTarget,validMiddleUse,prepareMiddle,applyMiddle,middleView,incomingDelegations} from './godhood-middle.mjs';
 export {withMiddleGodhood} from './godhood-middle.mjs';
@@ -167,7 +167,7 @@ export function prepareGodhood(s,q,t){
  return plan;
 }
 function prepareGodhoodBase(s,q,t){const a=q.actorId,p=t.godhood??t.godhoodUse;if(!p)return null;const m=mFor(s,a),l=lawFor(s,a),bad={reason:'divine-capability'};if(!live(s,a)||s.actors[a].location!==t.location)return bad;const k=p.kind??'use-'+p.mode,action=t.godhoodUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc},plan={kind:k,p,action,deu:0,modifier:m?profiles[potential(s,a)][1]+godhoodIdentityModifier(s,a,m,l,k,p):0};
- const presence=t.godhoodUse&&['domain','anchor','authority','manifestation','personal-law'].includes(p.mode)&&p.domain===m?.edict?.domain?divineEdictPresence(s,a,action.seconds):null;if(presence){plan.presence=presence;plan.modifier+=presence.control;}
+ const presence=divineEdictConduction(s,a,t.godhoodUse,action.seconds,t.combat?.damageKind??t.combat?.against);if(presence){plan.presence=presence;plan.modifier+=presence.control;}
  const pay=(n,extra={})=>{const cost=refinedAuthorityCost(s,a,l,m,k,n);return m.deu<cost?{reason:'divine-essence'}:{...plan,deu:cost,...extra};},certain=extra=>({...plan,...extra,action:{...action,dc:0}}),r=m?rank(m):0;
  if(['acknowledge-domain','decline-domain'].includes(k)){const d=domain(s,p.subject),x=mFor(s,p.claimant),c=x?.claim;if(a!==d?.custodian||!live(s,p.claimant)||!known(s,a,d.fact)||c?.domain!==p.subject||c.until-s.time<action.seconds||!['pending','acknowledged'].includes(c.status)||k==='acknowledge-domain'&&(c.status!=='pending'||occupied(s,p.subject,p.claimant)))return bad;return certain({claimant:p.claimant});}
  if(m&&l&&!alignmentReady(l,m)&&(divineProofs[r]===k||r===2&&k==='petition-domain'))return {reason:'firmament-alignment'};
