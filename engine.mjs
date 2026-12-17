@@ -2255,6 +2255,17 @@ export function inspectNativeApplications(s,actorId,principal){
   // Exclude undisclosed, unmarked opportunities. A plain context with no
   // prerequisite is discoverable only if it actually has a local observation.
   if(!t.context.requiresKnowledge.length&&!t.context.successFacts.length)continue;
+  // Covenant alternatives are proposals, not immediately executable uses.
+  // Reuse the paid preparation planner; the spirit still owns the grant.
+  if(t.location===actor.location&&ordinaryCovenantApplication(t)){
+   for(const method of manuals('covenant')){
+    const design={method,template:targetId},x=covenantReusePlan(s,actorId,design);
+    if(!x)continue;
+    const inputs={covenantReuse:design},p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt',inputs},principal);
+    if(p.reason)continue;
+    options.push({discipline:'covenant',targetId:x.targetId,sourceTargetId:targetId,applicationId:x.applicationId,authorizationId:x.authorizationId,intent:'attempt',inputs,name:s.world.entities[method].name,description:t.context.description,seconds:p.action.seconds,manaCost:p.action.cost,requiresIndependentPermission:true});
+   }
+  }
   for(const [discipline,key,input,ids,plan,name,cost] of definitions){
    if(!t[key]||t.location!==actor.location&&discipline!=='soul')continue;
    for(const id of ids)for(const selection of discipline==='arcane'?spellApplicationMethods(s,actorId,id):[id]){
