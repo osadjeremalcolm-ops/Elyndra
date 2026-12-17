@@ -1263,6 +1263,11 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
   const common=domainContest(s,'a','b',ordinary,2,{system:'soul'},true);
   assert.equal(common.report.attacking,'soul-domain');
   assert.ok(opposed.adjustment<common.adjustment);
+  const {prepareSoulAccess}=await import('./soul.mjs');
+  const paid=prepareSoulAccess(s,{actorId:'a'},chosen),plain=prepareSoulAccess(s,{actorId:'a'},ordinary);
+  assert.equal(paid.presence.foundation,expression.id);assert.equal(plain.presence,undefined);
+  assert.equal(domainContest(s,'a','missing',chosen,2,{system:'soul'},true,{soulAccess:{...paid,su:0}}),null);
+  assert.equal(domainContest(s,'a','missing',{...chosen,soulAccess:{...chosen.soulAccess,chorusApplication:'unknown'}},2,{system:'soul'},true),null);
   assert.equal(domainContest(s,'a','missing',{...chosen,soulAccess:{...chosen.soulAccess,chorus:'wrong'}},2,{system:'soul'},true),null);
   assert.equal(domainContest(s,'b','a',chosen,2,{system:'covenant'},true).report.defending,'personal-soul-chorus');
   assert.equal(localAuthorities(s,'a','yard',2,'magical').some(x=>x.form==='personal-soul-chorus'),false);
@@ -1717,6 +1722,28 @@ test('current earned Primordial Soul conducts funded apex pressure without colla
  assert.ok(heavy.state.souls.b.coherence<ordinary.state.souls.b.coherence);
  const scarce=structuredClone(s);scarce.souls.a.su=1043;validate(scarce);assert.equal(act(scarce,'apexConcentrated','attempt').result.reason,'soul-units');
  assert.deepEqual(resolve(ordinary.state,q(s,'apexContact','attempt'),'player'),ordinary);
+ // A separately deployed Chorus on the fully earned identity can
+ // conduct a mature paid contact, without duplicating pressure or body.
+ {
+  let branch=structuredClone(s);
+  const expression={id:'primordial-bells',owner:'a',name:'Bells of the Unbroken Origin',appearance:'A ring of pale bells'};
+  const targets=Object.fromEntries(['project-soul','incarnate-soul','split-soul','raise-soul-domain'].map(k=>['local-'+k,{...structuredClone(branch.targets[k]),location:'astral'}]));
+  targets['local-chorus']={...t('manifest-soul-chorus',{expression,su:18,seconds:3}),location:'astral'};
+  targets['local-bell']={...strike(),soulAccess:{law:'sc',minimum:12,su:6,form:'domain',chorus:expression.id}};
+  targets['local-domain']={...strike(),soulAccess:{law:'sc',minimum:12,su:6,form:'domain'}};
+  const registered=gm(branch,{targets});assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));branch=registered.state;
+  for(const k of ['project-soul','incarnate-soul','split-soul','raise-soul-domain','chorus'])branch=step(branch,'local-'+k);
+  const {prepareSoulAccess}=await import('./soul.mjs');
+  const p=prepareSoulAccess(branch,{actorId:'a'},branch.targets['local-bell']),d=prepareSoulAccess(branch,{actorId:'a'},branch.targets['local-domain']);
+  assert.equal(p.reason,undefined);assert.equal(d.reason,undefined);assert.ok(p.su>10);assert.ok(p.su>d.su);assert.equal(p.presence.foundation,expression.id);assert.equal(d.presence,undefined);
+  const dry=structuredClone(branch);dry.souls.a.su=p.su-1;assert.equal(prepareSoulAccess(dry,{actorId:'a'},dry.targets['local-bell']).reason,'soul-units');
+  const req=q(branch,'local-bell','attempt'),out=resolve(branch,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.result.soulUse.suDelta,-p.su);assert.ok(out.result.combat.damage>0);
+  const echo=out.result.combat.soulChorus;assert.ok(echo);assert.equal(echo.primary,echo.pressure);assert.deepEqual(echo.echoes,[]);
+  assert.equal(out.state.actors.b.living.health.hp,branch.actors.b.living.health.hp-out.result.combat.damage);
+  assert.deepEqual(out.state.souls.a.proofs,branch.souls.a.proofs);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ }
  // A local body can draw on the earned realm-bound identity while the
  // existing ward is live. Exercise the shared incoming owner, not a second
  // health pool. The controlled challenger isolates landed kinetic contact.
