@@ -51,6 +51,14 @@ function validEdicts(s,a,m,l){if(!own(m,'personalEdicts'))return !own(m,'edict')
  const x=m.edict;return !own(m,'edict')||only(x,['id','domain','until','remaining','application'])&&own(m.personalEdicts,x.id)&&[m.domain,m.satellite].includes(x.domain)&&int(x.until,1,MAX)&&x.until-s.time<=300&&int(x.remaining,0,4)&&(!own(x,'application')||own(m.personalEdicts[x.id].applications,x.application));}
 function liveEdict(s,a,m,loc){const x=m?.edict,d=domain(s,x?.domain);return !!x&&x.until>s.time&&x.remaining>0&&live(s,a)&&d?.location===loc&&edictReady(s,m,s.divineFirmamentLaws[m.law])&&known(s,a,d.fact);}
 export function divineEdictPresence(s,a,seconds=0){const m=mFor(s,a),x=m?.edict;if(!liveEdict(s,a,m,s.actors[a]?.location)||x.until-s.time<seconds)return null;const record=m.personalEdicts[x.id],mature=record.enforcements>0,mastery=Object.values(record.applications??{}).filter(v=>v.uses>0).length;return {foundation:x.id,control:(mature?5:3)+Math.min(4,mastery*2),outputPercent:(mature?15:8)+Math.min(30,mastery*15),until:x.until};}
+// A native application can conduct only its own active edict at the
+// declared jurisdiction and through a declared channel. The selected
+// derivative rule does not expand the founding law's channels.
+export function divineEdictConduction(s,a,use,seconds,channel){
+ const m=mFor(s,a),x=m?.edict;
+ if(!use||!['domain','anchor','authority','manifestation','personal-law'].includes(use.mode)||use.domain!==x?.domain||channel!==undefined&&!m?.personalEdicts?.[x?.id]?.channels.includes(channel))return null;
+ return divineEdictPresence(s,a,seconds);
+}
 export function enforceDivineEdict(s,a,b,weapon,channel,success){
  if(!success||a===b||!weapon?.item||!channels.includes(channel)||!live(s,a)||s.actors[a].location!==s.actors[b]?.location||s.goods?.equipment?.[a]?.weapon!==weapon.item||!s.goods.stocks?.[a]?.[weapon.item])return null;
  const loc=s.actors[a].location,choices=Object.entries(s.divineFirmaments??{}).filter(([owner,m])=>owner!==a&&liveEdict(s,owner,m,loc)&&m.personalEdicts[m.edict.id].channels.includes(channel)&&m.personalEdicts[m.edict.id].enforcements<MAX).filter(([,m])=>{

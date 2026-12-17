@@ -25,17 +25,27 @@ export function validateApexState(l,m,c){const a=m.mc01.apex;if(a===undefined)re
 }
 export function validateApexWorld(s){for(const m of Object.values(s.martial??{})){const a=m.mc01?.apex;if(!a)continue;if(a.adaptedRealm&&!realmLocation(s,a.adaptedRealm)||a.field&&a.field.until-s.time>config(s.martialLaws[m.law]).domain.duration)throw Error('invalid martial apex world state');}}
 const realmLocation=(s,k)=>own(s.world?.entities,k)&&s.world.entities[k].kind==='realm';
+// Older authored locations can be realm entities themselves. In a charted
+// geography the enclosing realm, not the particular street or region, is
+// the environment to which a Worldborne body has adapted.
+export function martialRealmAt(s,loc){
+ // Read the same authoritative region/world/realm ancestry directly.
+ // Importing the full ecological registry here would create a native-law
+ // initialization cycle through biological evolution and organisations.
+ const region=Object.values(s.worldScopes??{}).find(x=>x.kind==='region'&&x.locations.includes(loc));
+ return s.worldScopes?.[region?.parent]?.parent??(realmLocation(s,loc)?loc:undefined);
+}
 export function validateApexTarget(l,p){const d=config(l);if(!d)throw Error('invalid MC-01 apex target');if(p.kind==='raise-domain'){if(own(p,'subject')||p.vitalCost!==d.domain.activationCost)throw Error('invalid domain activation');}else if(!apexStages.includes(p.subject)||p.vitalCost!==d[p.subject].cost)throw Error('invalid MC-01 apex target');}
 const active=(s,a,m,seconds=0)=>{const f=m.mc01?.apex?.field;return !!f&&f.location===s.actors[a].location&&f.until>s.time&&seconds<=f.until-s.time;};
 export function prepareApex(s,a,l,m,p,c,rank){const d=config(l),fail={reason:'martial-capability'};
  if(p.kind==='raise-domain'){if(!earned(m,'domain'))return fail;if(active(s,a,m))return {reason:'domain-active'};if(s.time>Number.MAX_SAFE_INTEGER-p.seconds-d.domain.duration)return {reason:'overflow'};return null;}
- const i=apexStages.indexOf(p.subject),b=d[p.subject];if(rank!==18+i||!evidence(l,m,c,i)||p.subject==='worldborne'&&!realmLocation(s,s.actors[a].location))return fail;
+ const i=apexStages.indexOf(p.subject),b=d[p.subject];if(rank!==18+i||!evidence(l,m,c,i)||p.subject==='worldborne'&&!martialRealmAt(s,s.actors[a].location))return fail;
  if(b.hp&&s.actors[a].living.health.maxHp>Number.MAX_SAFE_INTEGER-b.hp)return {reason:'overflow'};return null;
 }
 export function applyApex(s,a,l,m,p){const d=config(l);if(p.kind==='raise-domain'){m.mc01.apex.field={location:s.actors[a].location,until:s.time+d.domain.duration};return;}
- const b=d[p.subject],v=m.mc01.apex??={completed:[]};v.completed.push(p.subject);if(b.hp)s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+b.hp,s);if(p.subject==='worldborne')v.adaptedRealm=s.actors[a].location;
+ const b=d[p.subject],v=m.mc01.apex??={completed:[]};v.completed.push(p.subject);if(b.hp)s.actors[a].living=advanceHealth(s.actors[a].living,s.actors[a].living.health.maxHp+b.hp,s);if(p.subject==='worldborne')v.adaptedRealm=martialRealmAt(s,s.actors[a].location);
 }
 export const apexReserve=(l,m)=>['heavenly','primordial'].reduce((n,k)=>n+(earned(m,k)?config(l)[k].reserve:0),0);
 export function apexStudyAllowed(l,m,k){const d=config(l);if(!d)return true;const i=apexStages.findIndex(x=>d[x].technique===k);return i<0|| (i===0?m.mc01?.embodiment?.length===5:earned(m,apexStages[i-1]));}
-export function apexUse(s,a,l,m,u,seconds){const d=config(l);if(!d)return {modifier:0};const k=apexStages.find(k=>d[k].technique===u.technique),required=apexStages.includes(u.application)?u.application:null;if(k&&!earned(m,k)||required&&!earned(m,required))return {reason:'technique-capability'};if([k,required].some(x=>x==='domain'||x==='sovereignty')&&!active(s,a,m,seconds))return {reason:'domain-inactive'};if([k,required].includes('worldborne')&&m.mc01.apex.adaptedRealm!==s.actors[a].location)return {reason:'realm-incompatible'};return {modifier:required==='sovereignty'?d.sovereignty.modifier:0};}
-export function apexProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.damage)return {plan,absorbed:0};const d=config(s.martialLaws?.[m?.law]??{});if(!d)return {plan,absorbed:0};const resistance=e.damageKind==='spiritual'&&earned(m,'soul')?d.soul.resistance:e.damageKind==='environment'&&earned(m,'worldborne')&&m.mc01.apex.adaptedRealm===s.actors[a].location?d.worldborne.resistance:0;const absorbed=Math.min(e.damage,resistance);if(!absorbed)return {plan,absorbed};const damage=e.damage-absorbed;return {absorbed,plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:{})}}};}
+export function apexUse(s,a,l,m,u,seconds){const d=config(l);if(!d)return {modifier:0};const k=apexStages.find(k=>d[k].technique===u.technique),required=apexStages.includes(u.application)?u.application:null;if(k&&!earned(m,k)||required&&!earned(m,required))return {reason:'technique-capability'};if([k,required].some(x=>x==='domain'||x==='sovereignty')&&!active(s,a,m,seconds))return {reason:'domain-inactive'};if([k,required].includes('worldborne')&&m.mc01.apex.adaptedRealm!==martialRealmAt(s,s.actors[a].location))return {reason:'realm-incompatible'};return {modifier:required==='sovereignty'?d.sovereignty.modifier:0};}
+export function apexProtection(s,a,t,plan,success){const m=s.martial?.[a],e=success?plan.onSuccess:plan.onFailure;if(t.martial||!e?.damage)return {plan,absorbed:0};const d=config(s.martialLaws?.[m?.law]??{});if(!d)return {plan,absorbed:0};const resistance=e.damageKind==='spiritual'&&earned(m,'soul')?d.soul.resistance:e.damageKind==='environment'&&earned(m,'worldborne')&&m.mc01.apex.adaptedRealm===martialRealmAt(s,s.actors[a].location)?d.worldborne.resistance:0;const absorbed=Math.min(e.damage,resistance);if(!absorbed)return {plan,absorbed};const damage=e.damage-absorbed;return {absorbed,plan:{...plan,[success?'onSuccess':'onFailure']:{...e,damage,...(!damage?{injury:undefined,fatal:false}:{})}}};}

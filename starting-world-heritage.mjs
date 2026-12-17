@@ -1,6 +1,6 @@
 import {deepenRunicLaw} from './runic-evolution.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
-import {withRunicRefinement} from './runic-refinement.mjs';
+import {withRunicRefinement,runicApexGlyphs} from './runic-refinement.mjs';
 import {withRunicIndustry} from './runic-industry.mjs';
 import {withRunicEnterprise} from './runic-enterprise.mjs';
 import {candidateArcaneLaw} from './arcane.mjs';
@@ -36,7 +36,11 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   arcane.mastery=1440;arcane.masteryGrowth=1.75;
   // Glyph load and native minimum Order govern inscription comprehension.
   // Keep pattern accuracy, actual substrate and proof of function separate.
-  for(const g of Object.values(runic.glyphs))g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4));
+  const orderGrammar=runicApexGlyphs();Object.assign(runic.glyphs,orderGrammar);
+  // A new Order principle coordinates complete patterns and working
+  // circuits, rather than one ordinary glyph. Its four-part workload
+  // uses the same study owner, rate, aptitude and actual proof gates.
+  for(const [id,g] of Object.entries(runic.glyphs))g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4)*(Object.hasOwn(orderGrammar,id)?4:1));
   runic.mastery=1920;runic.masteryGrowth=1.82;
  }
  return {items:{'continental-inscription-core':{name:'Continental inscription core',kind:'material'},'continental-inscription-plate':{name:'Continental inscription plate',kind:'material'}},inheritanceCatalog:Object.fromEntries(Object.values(houseHeritages).filter(h=>['arcane','runic'].includes(h.system)).map(h=>[h.trait,catalog[h.trait]])),arcaneLaws:{'foundation-arcane':{...arcane,name:'Continental Arcane disciplines'}},runicLaws:{'foundation-runic':{...withRunicEnterprise(withRunicIndustry(withRunicRefinement(runic))),name:'Continental Runic disciplines'}}};

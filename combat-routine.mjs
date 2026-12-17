@@ -7,6 +7,13 @@ export function recurringCombat(t){return t?.combat?.repeatable===true;}
 export function availableTacticalApplication(s,a,t){
  if(recurringCombat(t))return true;
  const u=t?.covenantUse,p=s.covenantPacts?.[u?.pact],m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],c=t?.combat,ctx=t?.context;
+ if(u?.mode==='network'){
+  const n=s.covenantNetworks?.[u.network],v=n?.state;
+  return !!(n?.owner===a&&m?.integration===u.network&&u.law===m.law&&v?.formed&&v.uses&&ctx?.actorId===a&&ctx.uses===1&&!ctx.successFacts.length&&['strike','area','guard'].includes(c?.kind)&&t.location===n.location&&s.actors[a]?.location===n.location&&s.actors[a].knowledge.includes(n.fact)&&n.pacts.every(k=>{
+   const pact=s.covenantPacts[k],permit=v.permissions[k],partner=s.actors[pact?.spirit];
+   return v.joined[k]&&pact?.state?.status==='fulfilled'&&pact.state.channeled&&pact.state.until>=s.time+ctx.seconds&&partner?.living?.health.hp&&permit&&s.targets[permit.target]===t&&permit.until>=s.time+ctx.seconds&&permit.source===partner.location;
+  }));
+ }
  // A specific grant is a single-use opportunity, not a recurring spell.
  // The actual native planner still checks actor, location, remaining CRU,
  // exact source, duration, anatomy and permission at resolution.

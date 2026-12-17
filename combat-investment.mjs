@@ -76,17 +76,27 @@ export function prepareInvestment(s,q,t,plans){
   // Calibration establishes tolerance for extra delivery. Consume actual
   // charge or operator mana and actual wear from this one proven artifact.
   const limit=Math.min(4,1+(v.calibration?.level??0));
+  const local=s.embodiedAscension===true&&l.masteryGrowth&&v.owner===a&&v.proven&&t.location===s.actors[a].location&&(s.runicSites[p.site].portable||s.runicSites[p.site].location===t.location);
+  const shortfall=(resource,amount)=>({reason:resource,fundingNeed:{resource,site:p.site,amount}});
   if(p.latticeSupply||p.charge>0&&BigInt(p.charge)*BigInt(f)>BigInt(v.charge)){
    if(f>limit)return bad;
    const values=change(p,['cost','wear']);if(!values)return {reason:'overflow'};
    if(s.actors[a].mana<values.cost)return {reason:'resource'};
-   if(v.integrity<values.wear)return {reason:'runic-capability'};
+   if(v.integrity<values.wear)return local?shortfall('runic-integrity',values.wear-v.integrity):{reason:'runic-capability'};
    // Recalculate the full amplified demand through the native lattice,
    // rather than multiplying only the depleted receiving artifact's share.
    const routed=amplifyLatticeFunding(s,a,t,p,f);
-   if(routed.reason)return routed;
+   if(routed.reason){
+    // An insufficient receiving core is a recoverable deficit only if
+    // this much charge can actually fit in it. A lattice that requires
+    // external supply remains a distinct, unproven recovery route.
+    const total=(p.charge+(p.latticeSupply?.charge??0))*f;
+    if(local&&routed.reason==='runic-capability'&&!p.latticeSupply&&Number.isSafeInteger(total)&&total<=l.cores[pattern.core]?.capacity)return shortfall('runic-charge',total-v.charge);
+    return routed;
+   }
    Object.assign(p,routed,values);return {factor:f,system:sys};
   }
+  if(local&&f<=limit&&Number.isSafeInteger(p.wear*f)&&v.integrity<p.wear*f)return shortfall('runic-integrity',p.wear*f-v.integrity);
   return gate(p,['cost','charge','wear'],limit,x=>s.actors[a].mana<x.cost?'resource':v.charge>=x.charge&&v.integrity>=x.wear,'runic-capability');
  }
  if(sys==='dimensional'){

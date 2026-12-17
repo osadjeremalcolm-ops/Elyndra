@@ -87,7 +87,7 @@ export function applySponsorship(s,q,p,success){
  return {...p,amount,status:status(s,x),sponsor:x.sponsor,student:x.student};
 }
 export function validateSponsoredTraining(s){
- for(const t of Object.values(s.targets)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic&&!t.martial&&!t.soul&&t.profession?.kind!=='apprentice')throw Error('invalid sponsored training');}
+ for(const t of Object.values(s.targets)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic&&!t.martial&&!t.soul&&t.dimensional?.kind!=='study'&&t.transmutation?.kind!=='study'&&t.covenant?.kind!=='study'&&t.mysticism?.kind!=='study-liturgy'&&t.profession?.kind!=='apprentice')throw Error('invalid sponsored training');}
 }
 // Use the same bilateral grant owner for single lessons, discovery and
 // sustained lessons. A fulfilled grant still expires at its actual end.
@@ -134,4 +134,17 @@ export function academyCultivationEnvironment(s,a,t,l,seconds){
   return {kind:'funded-academy-instruction',factor:4};
  }
  return (f.minimumStanding??0)>=5?{kind:'honours-instruction',factor:3}:{kind:'academy-instruction',factor:2};
+}
+
+// Native geography and institutional tuition are alternative study
+// environments. Stronger local conditions prevail; an actual hostile
+// field still suppresses preparation even inside a prestigious academy.
+export function nativeStudyEnvironment(s,a,t,l,seconds,native){
+ let tuition=academyCultivationEnvironment(s,a,t,l,seconds);
+ // Sacred tuition belongs to the existing patron's actual local religious
+ // institution, not an invented academy, blessing or current assent.
+ const p=t.mysticism,f=t.affiliation,o=s.organisations?.[f?.id],actor=s.actors[a],member=o?.members[a],site=s.mysticismSites?.[p?.site],patronage=s.patronages?.[site?.patron];
+ if(!tuition&&l.liturgyRequirements?.[0]>=3600&&p?.kind==='study-liturgy'&&site?.law===p.law&&site.location===t.location&&actor?.location===t.location&&!!f&&!!o&&patronage?.organisation===f.id&&patronage.location===t.location&&alive(s,site.patron)&&member&&f.roles.includes(member.role)&&member.standing>=(f.minimumStanding??-100)&&!f.objective&&!t.sponsorshipAccess&&actor.knowledge.includes(o.entryFact??'fact-'+f.id)&&actor.knowledge.includes(site.fact))tuition={kind:'sacred-instruction',factor:2};
+ if(native?.factor<1)return native;
+ return tuition&&tuition.factor>(native?.factor??1)?tuition:native??null;
 }

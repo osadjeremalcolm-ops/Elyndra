@@ -3,6 +3,27 @@
 import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
 import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
+import {meridians,gates,meridianRefinementBenchmark,realms} from './martial-mc01.mjs';
+import {anatomyBands,embodimentStages} from './martial-embodiment.mjs';
+import {apexAnatomyMinima,apexStages} from './martial-apex.mjs';
+import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
+import {arcaneBaseLearning,arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
+import {soulBaseLearning,soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
+import {nativePreparationSeconds} from './native-development.mjs';
+import {covenantBaseLearning,covenantPreparationLearning,covenantStudyThroughput,covenantFoundationStructures,covenantStudyPrinciples} from './covenant.mjs';
+import {currentAptitudeProfile as covenantAptitudes,covenantFamily} from './covenant-identity.mjs';
+import {mysticismBaseLearning,mysticismPreparationLearning,mysticismStudyThroughput,mysticismNames} from './mysticism.mjs';
+import {currentAptitudeProfile as mysticismAptitudes} from './mysticism-identity.mjs';
+import {soulRefinementRequired} from './soul-refinement.mjs';
+import {runicBaseLearning,patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
+import {dimensionalBaseLearning,dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
+import {genesisBaseLearning,genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
+import {currentAptitudeProfile as martialAptitudes} from './martial-identity.mjs';
+import {currentAptitudeProfile as arcaneAptitudes,arcaneFamily} from './arcane-identity.mjs';
+import {currentAptitudeProfile as soulAptitudes,soulFamily} from './soul-identity.mjs';
+import {currentAptitudeProfile as runicAptitudes} from './runic-identity.mjs';
+import {currentAptitudeProfile as dimensionalAptitudes} from './dimensional-identity.mjs';
+import {currentAptitudeProfile as genesisAptitudes,genesisFamily} from './transmutation-identity.mjs';
 const own=(o,k)=>Object.hasOwn(o,k);
 const levels=['scarce','ordinary','abundant'];
 const defaults={aether:'ordinary',spiritual:'ordinary',technical:'ordinary',provisions:'ordinary',talent:'ordinary',masters:'ordinary',education:'ordinary',conflict:'ordinary',vitality:'ordinary',spatial:'ordinary',ecology:'ordinary',devotion:'ordinary',culture:'concord'};
@@ -338,10 +359,350 @@ export function localHistoricalFacts(s,location){
 // Historical specialists are new people, not upgrades to live characters.
 // One represented survivor remains possible in a diminished era; the wider
 // population is abstract. No era imposes a ceiling on individual attainment.
+// This is a lower bound on conventional paid preparation, not a live
+// advancement requirement or a promise of a successful breakthrough.
+// Use the same native gain and marginal-depth functions as actual training.
+// Estimate ordinary practice with the same correlated aptitude vector
+// that will actually be enrolled. An omitted focus preserves the
+// broad-grade reference comparison; no new talent is drawn or authored.
+function historicalAptitude(l,profile,focus,spec,family){
+ if(!l.groupedAptitude||focus===undefined)return profile;
+ const grades=['F','E','D','C','B','A','S','SS'],b=grades.indexOf(profile);
+ const prefix=spec.discipline==='transmutation'?'genesis':spec.discipline;
+ const i=spec.families.indexOf(prefix+'-'+family),j=spec.families.indexOf(prefix+'-'+focus);
+ if(b<0||i<0||j<0)throw Error('unknown historical native aptitude');
+ return spec.grade(b,i,j);
+}
+// Dedicated historical practice is limited by livelihood, access and
+// the local era. This is biography estimation, not live eligibility.
+export function historicalPracticeHours(years,conditions,diligence=100){
+ const annual=conditions?.masters==='abundant'?480:conditions?.masters==='scarce'?180:300;
+ const access=(conditions?.education==='scarce'?0.75:1)*(conditions?.provisions==='scarce'?0.75:1)*(conditions?.conflict==='abundant'?0.75:1);
+ return Math.max(0,years)*annual*access*(50+diligence/2)/100;
+}
+export function conventionalMartialPreparationHours(l,profile,focus,techniques={}){
+ const learning=family=>martialPreparationLearning(l,(martialRefinementProfiles[historicalAptitude(l,profile,focus,martialAptitudes,family)]??martialRefinementProfiles.F)[3]);
+ const conditioning=learning('physical-architecture'),internal=learning('vital-regulation');
+ const result=[0],formed=new Set(),depth=new Map();let hours=0;
+ const open=k=>{if(formed.has(k))return;for(const dep of l.pathways[k].requires)open(dep);formed.add(k);hours+=30/3600;};
+ for(const k of ['flesh','tendon','bone','marrow','organ']){
+  hours+=(Math.ceil(l.benchmarks[k]/Math.max(1,Math.floor(12*conditioning)))*studySeconds('martial',l,'condition',12)+60)/3600;
+  result.push(hours);
+ }
+ hours+=120/3600;result.push(hours);
+ // Successful preparation through the actual native anatomy, including every
+ // higher refinement threshold and required chamber. An estimate cannot
+ // grant a personal technique proof or adaptation to an unvisited world.
+ const max=l.mc01.apex?24:l.mc01.embodiment?18:13,proven=new Set();
+ for(let rank=7;rank<=max;rank++){
+  const net=l.mc01.network[Math.min(3,rank-6)-1],emb=Math.max(0,Math.min(5,rank-13)),apex=Math.max(0,rank-18);
+  const band=emb?anatomyBands[emb-1]:[0,0,0],upper=apex?apexAnatomyMinima[apex-1]:[0,0];
+  const minimum=Math.max(rank===24?216:net.refined,rank<=9?net.refined:rank<=11?l.mc01.foundationRefinementMinima?.[rank-10]??0:l.mc01.refinementMinima?.[rank-12]??0);
+  for(const k of meridians.slice(0,Math.max(net.meridians,band[0],upper[0])))open(k);
+  for(const k of gates.slice(0,Math.max(net.gates,band[2],upper[1])))open(k);
+  const required=new Map(meridians.slice(0,minimum).map(k=>[k,meridianRefinementBenchmark(l,k,rank)]));
+  const chambers=['lower','middle','upper'].filter((_,i)=>rank>=[10,14,17][i]);
+  for(const k of [...chambers.flatMap(k=>l.mc01.chambers[k].requires),...(rank>=11?l.depth.dantian.requires:[])])required.set(k,Math.max(required.get(k)??0,meridianRefinementBenchmark(l,k,7)));
+  const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,internal,rank-1)));
+  for(const [k,need] of required){open(k);const old=depth.get(k)??0;if(need>old){hours+=Math.ceil((need-old)/gain)*studySeconds('martial',l,'refine-pathway',12)/3600;depth.set(k,need);}}
+  const stage=apex?l.mc01.apex[apexStages[apex-1]]:emb?l.mc01.embodiment[embodimentStages[emb-1]]:null,id=stage?.technique,technique=techniques[id];
+  if(technique&&!proven.has(id)){
+   for(const k of technique.pathways)open(k);
+   const practice=Math.max(1,Math.floor(12*martialInternalPractice(l,learning('motor-coordination'),rank-1)));
+   hours+=(Math.ceil(technique.benchmark/practice)*studySeconds('martial',l,'study-technique',12)+30)/3600;proven.add(id);
+  }
+  hours+=30/3600;result.push(hours);
+ }
+ return result;
+}
+export function historicalGuildMartialRealm(l,profile,practiceHours,requested=Infinity,focus,techniques){
+ const workloads=conventionalMartialPreparationHours(l,profile,focus,techniques);
+ let attained=0;
+ for(let rank=1;rank<=Math.min(requested,workloads.length-1);rank++){
+  if(workloads[rank]>practiceHours)break;
+  attained=rank;
+ }
+ return attained;
+}
+// A local practitioner may develop a separate conventional repertoire
+// only from the successful preparation budget remaining after anatomy.
+// Ordinary guild curricula stop at their taught route; an explicitly
+// advanced biography may use actual known local embodiment/apex arts.
+// The final Worldborne steps require an independently established world
+// adaptation, not a larger practice budget.
+export function historicalMartialSpecialist(s,profile,practiceHours,focus,advancedBiography=false){
+ const l=s.martialLaws['foundation-martial'],techniques=s.martialTechniques,workloads=conventionalMartialPreparationHours(l,profile,focus,techniques);
+ const reserved=new Set([...Object.values(l.mc01.embodiment??{}),...Object.values(l.mc01.apex??{})].map(x=>x.technique).filter(Boolean));
+ let ceiling=13;
+ if(advancedBiography){
+  for(let rank=14;rank<=Math.min(22,workloads.length-1);rank++){
+   const stage=rank<=18?l.mc01.embodiment?.[embodimentStages[rank-14]]:l.mc01.apex?.[apexStages[rank-19]],t=techniques[stage?.technique];
+   if(!stage||stage.technique&&(!t||t.knowledge||t.personalBlade||t.law!=='foundation-martial'))break;
+   ceiling=rank;
+  }
+ }
+ const realm=historicalGuildMartialRealm(l,profile,practiceHours,ceiling,focus,techniques);
+ if(!realm)return null;
+ const learnedTechniques=[],learning=martialPreparationLearning(l,(martialRefinementProfiles[historicalAptitude(l,profile,focus,martialAptitudes,'motor-coordination')]??martialRefinementProfiles.F)[3]);
+ let remaining=practiceHours-workloads[realm];
+ if(realm>=6)for(const [id,t] of Object.entries(techniques).sort(([a],[b])=>a.localeCompare(b))){
+  if(t.law!=='foundation-martial'||reserved.has(id)||t.personalBlade||t.knowledge||t.sea&&realm<11||t.pathways.some(k=>l.pathways[k]?.trait))continue;
+  const gain=Math.max(1,Math.floor(12*martialInternalPractice(l,learning,realm)));
+  const cost=(Math.ceil(t.benchmark/gain)*studySeconds('martial',l,'study-technique',12)+(1+t.pathways.length)*30)/3600;
+  if(cost>remaining)continue;
+  learnedTechniques.push(id);remaining-=cost;
+ }
+ return {realm,vital:0,...(learnedTechniques.length?{learnedTechniques}:{})};
+}
+// Conventional local curricula use the actual native preparation owners.
+// Hours below are successful preparation only: failed proofs, materials,
+// instruction, reserve restoration and personal discovery are additional.
+// This estimates generated prehistory, never eligibility for a live action.
+// Study cadence is the existing native action's minimum, not a separate historical rate.
+const studySeconds=(system,l,kind,effort)=>nativePreparationSeconds(system,l,{kind,effort,seconds:system==='martial'?120:system==='arcane'?120:30*effort});
+const guildArcaneSpells=['academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance'];
+// A conventional spatial passage needs two real surveyed endpoints and
+// an existing ordinary route. Do not infer a landmark from a job title.
+export function historicalSpatialRoute(s,location){
+ const local=Object.entries(s.dimensionalAnchors??{}).filter(([,x])=>x.law==='foundation-dimensional'&&x.location===location&&!x.emergence).map(([k])=>k).sort();
+ if(!local.length)return null;
+ const routes=Object.values(s.targets??{}).filter(t=>t.location===location&&t.travel&&!t.secret&&!t.travel.knowledge).sort((a,b)=>a.travel.seconds-b.travel.seconds);
+ for(const t of routes){const remote=Object.entries(s.dimensionalAnchors??{}).filter(([,x])=>x.law==='foundation-dimensional'&&x.location===t.travel.to&&!x.emergence).map(([k])=>k).sort();if(remote.length)return {anchors:[local[0],remote[0]],journeySeconds:t.travel.seconds};}
+ return {anchors:[local[0]],journeySeconds:0};
+}
+export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=null){
+ const law='foundation-'+system,entries=[];
+ let hours=0;const learned=new Set(),work=(units,rate,seconds)=>Math.ceil(units/Math.max(1,Math.floor(rate)))*seconds/3600;
+ if(system==='arcane'){
+  const l=s.arcaneLaws[law],spells=[];
+  const lessons=new Map();
+  for(const t of Object.values(s.targets??{})){
+   const p=t.arcane;if(p?.law!==law||t.secret||t.opportunity)continue;
+   const key=JSON.stringify([p.kind,p.subject??null]),seconds=nativePreparationSeconds('arcane',l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  const action=(kind,subject,minimum=1)=>Math.max(minimum,lessons.get(JSON.stringify([kind,subject??null]))??minimum)/3600;
+  hours+=action('ignite');
+  entries.push({hours,native:{circle:0,learnedSpells:[]}});
+  // The academy's middle and advanced formula repertoire is a genuine
+  // historical training route, not a free rank for an instructor. Realm
+  // binding and personal law beyond Circle XV still need distinct facts.
+  const curriculum=[...guildArcaneSpells,...(l.middle?Array.from({length:l.advanced?10:5},(_,i)=>'academy-circuit-'+(i+6)):[])];
+  const milestones={};
+  for(const [i,id] of curriculum.entries()){
+   const p=s.arcaneSpells[id],m={circle:i,open:['core']};
+   if(!p)break;
+   const rate=action=>{
+    const aptitude=arcaneBaseLearning(historicalAptitude(l,profile,focus,arcaneAptitudes,arcaneFamily(l,action)));
+    return 6*arcanePreparationLearning(l,aptitude,aptitude,i)*arcaneStudyThroughput(s,l,m);
+   };
+   for(const k of p.components)if(!learned.has(k)){hours+=work(l.principles[k].study,rate({kind:'study-principle',subject:k}),studySeconds('arcane',l,'study-principle',6));learned.add(k);}
+   hours+=work(spellPracticeRequired(l,p),rate({kind:'practice-spell',subject:id}),Math.max(p.seconds,studySeconds('arcane',l,'practice-spell',6)));
+   // Successful formula work alone does not open the five next-circuit
+   // structures, weave the spell, demonstrate it or integrate the Circle.
+   for(const family of ['channel','node','junction','affinity','formation'])hours+=action('open-structure',family+'-'+(i+1));
+   hours+=action('weave-spell',id)+action('prove-spell',id,p.seconds)+action('advance-circle',i+1);
+   const circle=i+1;
+   if(circle===6)hours+=action('attune-field',null,3);
+   if(circle===8)hours+=action('sustain-spell',id,p.seconds);
+   if(circle>=9)hours+=action('refine-spell',id);
+   if(circle>=11)hours+=action('integrate-circuit',id);
+   if(circle===13||circle===14)hours+=action('raise-release',id,3);
+   if(circle===15)hours+=action('raise-domain',id,3);
+   if([6,8,9,10,11,13,14,15].includes(circle))milestones[circle]=id;
+   if(circle>=8)hours+=p.seconds/3600; // witnessed application as well as formula proof
+   spells.push(id);entries.push({hours,native:{circle,learnedSpells:[...spells],...(circle>=6?{milestones:{...milestones}}:{})}});
+  }
+ }else if(system==='soul'){
+  const l=s.soulLaws[law],lessons=new Map();
+  // Count real formation work and transformations in addition to study.
+  // Use the quickest existing ordinary native target for each operation
+  // as a conservative successful-work estimate, not a live age gate.
+  for(const t of Object.values(s.targets??{})){
+   const p=t.soul;if(p?.law!==law||t.secret||t.opportunity)continue;
+   const key=p.kind==='open-structure'?p.subject:p.kind,seconds=nativePreparationSeconds('soul',l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  for(let stage=1;stage<=8;stage++){
+   for(const structure of soulFoundationStructures(l,stage)){
+    if(structure==='seed-1'||learned.has(structure))continue;
+    hours+=(lessons.get(structure)??120)/3600;learned.add(structure);
+   }
+   hours+=(lessons.get(soulTransformationKinds[stage-1])??3)/3600;
+   const subject={2:'perception',4:'resonance',8:'refinement'}[stage];
+   if(subject){
+    const m={proofs:Array(stage-1).fill('attained')};
+    const aptitude=soulBaseLearning(historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-'+subject})));
+    const rate=6*soulPreparationLearning(l,aptitude,0,stage-1,subject)*soulStudyThroughput(s,l,m,subject);
+    hours+=work(subject==='refinement'?soulRefinementRequired(l,stage):l[subject],rate,studySeconds('soul',l,'study-'+subject,6));
+   }
+   entries.push({hours,native:{stage,su:0,essence:0}});
+  }
+  if(l.manifestation&&l.refinementRequirements){
+   const anchors=soulFoundationStructures(l,8).filter(k=>k.startsWith('anchor-'));
+   const forms=['projection','incarnation','split','domain'],trials=['project-soul','incarnate-soul','split-soul','raise-soul-domain'],manifestationAnchors={};
+   hours+=(lessons.get('veil-1')??120)/3600;
+   for(let stage=9;stage<=12;stage++){
+    const i=stage-9;if(i<3){if(!anchors[i])break;manifestationAnchors[forms[i]]=anchors[i];}
+    const m={proofs:Array(stage-1).fill('attained')},aptitude=soulBaseLearning(historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-refinement'})));
+    const rate=6*soulPreparationLearning(l,aptitude,0,stage-1,'refinement')*soulStudyThroughput(s,l,m,'refinement');
+    hours+=work(soulRefinementRequired(l,stage)-soulRefinementRequired(l,stage-1),rate,studySeconds('soul',l,'study-refinement',6));
+    hours+=(lessons.get(trials[i])??3)/3600+(lessons.get(soulTransformationKinds[stage-1])??3)/3600;
+    entries.push({hours,native:{stage,manifestationAnchors:{...manifestationAnchors}}});
+   }
+  }
+ }else if(system==='runic'){
+  const l=s.runicLaws[law],patterns=[];
+  const aptitude=family=>runicBaseLearning(historicalAptitude(l,profile,focus,runicAptitudes,family));
+  const lessons=new Map();
+  for(const t of Object.values(s.targets??{})){
+   const p=t.runic;if(p?.law!==law||t.secret||t.opportunity)continue;
+   const subject=p.kind==='inscribe'?s.runicSites?.[p.subject]?.pattern:p.subject;
+   const key=JSON.stringify([p.kind,subject]),seconds=nativePreparationSeconds('runic',l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  const action=(kind,subject,minimum=1)=>(lessons.get(JSON.stringify([kind,subject]))??minimum)/3600;
+  entries.push({hours,native:{order:0,learnedPatterns:[],learnedGlyphs:[]}});
+  for(let order=1;order<=5;order++){
+   const id='continental-warm-pattern-'+order,p=s.runicPatterns[id];
+   if(!p)break;
+   const prior=order-1,rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
+   for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(k);}
+   hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),studySeconds('runic',l,'practice-pattern',4));
+   // The conventional proof requires a real historical inscription and
+   // activation, not merely memorising a diagram. These are successful
+   // work estimates; no present artifact, stock or permission is granted.
+   hours+=action('draft-pattern',id)+action('inscribe',id)+2/3600+action('advance-order',order);
+   patterns.push(id);
+   // A historical order records completed work in the biography, not
+   // ownership of an artifact or permission to spend its charge today.
+   entries.push({hours,native:{order,learnedPatterns:[...patterns],learnedGlyphs:[...learned]}});
+  }
+  // Middle Orders are historical craft achievements, not current
+  // ownership of a transferred artifact, live network or stored charge.
+  // The distinct apex infrastructure proofs remain outside this local route.
+  for(let order=6;order<=Math.min(10,l.maxOrder);order++){
+   const glyph=runicOrderStudy(l,order),prior=order-1;
+   const rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
+   if(glyph&&!learned.has(glyph)){hours+=work(l.glyphs[glyph].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(glyph);}
+   const pattern=order===9?'continental-runic-pattern-extended':order===10?'continental-runic-pattern-expanded':null;
+   if(pattern){
+    const p=s.runicPatterns[pattern];if(!p)break;
+    for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(k);}
+    hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),studySeconds('runic',l,'practice-pattern',4))+action('draft-pattern',pattern)+action('inscribe',pattern);patterns.push(pattern);
+   }
+   const proof=[['repair-artifact','continental-inscription-bench-1'],['offer-artifact','continental-runic-site-portable'],['link-core','continental-inscription-bench-5'],['advance-order',9],['link-core','continental-runic-site-expanded']][order-6];
+   hours+=action(proof[0],proof[1],120)+action('advance-order',order)+2/3600;
+   if(order===7)hours+=action('inscribe','continental-warm-pattern-4')+action('charge-core','continental-runic-site-portable')+action('accept-artifact','continental-runic-site-portable');
+   if(order===8||order===10)hours+=action('transfer-charge',proof[1],120);
+   if(order===9){const road=s.targets['road-runic-annex']?.travel?.seconds??0;hours+=2*road/3600;}
+   if(order===10)hours+=action('charge-core','continental-runic-site-expanded');
+   entries.push({hours,native:{order,learnedPatterns:[...patterns],learnedGlyphs:[...learned]}});
+  }
+ }else if(system==='dimensional'||system==='transmutation'){
+  const spatial=system==='dimensional',l=spatial?s.dimensionalLaws[law]:s.transmutationLaws[law];
+  const aptitude=subject=>(spatial?dimensionalBaseLearning:genesisBaseLearning)(historicalAptitude(l,profile,focus,spatial?dimensionalAptitudes:genesisAptitudes,spatial?'perception':genesisFamily('study',{subject})));
+  const prep=spatial?dimensionalPreparationLearning:genesisPreparationLearning,throughput=spatial?dimensionalStudyThroughput:genesisStudyThroughput;
+  const anchors=spatialRoute?.anchors??[];
+  const native=rank=>spatial?{attainment:rank,sru:0,...(rank>=3?{anchors:anchors.slice(0,rank>=6?2:1)}:{})}:{stage:rank,gcu:0,metabolic:0,...(rank>=5?{organ:'brain'}:{}),...(rank>=6?{modifications:rank>=7?['brain','immune']:['brain']}:{}),...(rank>=7?{integrated:['brain','immune']}:{}),...(rank>=8?{adaptationProof:'magical'}:{}),...(rank>=9?{refinement:'regulation'}:{})};
+  const structures=rank=>spatial?dimensionalFoundationStructures(l,rank,native(rank).anchors?.length??0):genesisFoundationStructures(l,rank,native(rank));
+  const lessons=new Map();
+  for(const t of Object.values(s.targets??{})){
+   const p=t[system];if(p?.law!==law||t.secret||t.opportunity)continue;
+   const key=p.kind==='open-position'?p.subject:p.kind;
+   const seconds=nativePreparationSeconds(system,l,p);
+   if(!lessons.has(key)||seconds<lessons.get(key))lessons.set(key,seconds);
+  }
+  // A seed is formed by the first native proof, not by a zero-hour gift.
+  hours+=(lessons.get(spatial?'awaken':'perceive')??1)/3600;
+  entries.push({hours,native:native(1)});
+  // Local spatial surveyors can attain through Boundary only with actual
+  // previously surveyed endpoints; no pocket, rift or owned world is implied.
+  // Genesis uses a specific personally developed organ pair and the same
+  // prerequisite-closed anatomy as the historical authoring owner.
+  const limit=spatial?Math.min(l.maxAttainment,anchors.length>=2?7:anchors.length?5:2):Math.min(l.maxStage,9);
+  const proofSeconds=(kind,fallback)=>lessons.get(kind)??fallback;
+  for(const [i,[subject,required]] of Object.entries(l.studyRequirements??{}).slice(0,limit-1).entries()){
+   const rank=i+1,next=rank+1,open=structures(rank),m={open,proofs:Array(rank).fill('attained')};
+   hours+=work(required,4*prep(l,aptitude(subject),0,rank)*throughput(s,l,m),studySeconds(system,l,'study',4));
+   for(const k of structures(next))if(!open.includes(k))hours+=(lessons.get(k)??30)/3600;
+   if(spatial){
+    const proof=['orient','attune-anchor','weave','fold','traverse','raise-boundary'][rank-1];
+    hours+=proofSeconds(proof,4)/3600;
+    if(next===6)hours+=(spatialRoute.journeySeconds+proofSeconds('attune-anchor',30))/3600;
+   }else{
+    const proof=['attune','cellular','tissue','restore-organ','modify-organ','integrate-systems','activate-adaptation','refine-constitution'][rank-1];
+    hours+=proofSeconds(proof,6)/3600;
+    if(next===7)hours+=proofSeconds('modify-organ',6)/3600; // the second actual organ
+   }
+   entries.push({hours,native:native(next)});
+  }
+ }else throw Error('unknown guild curriculum');
+ return entries;
+}
+// Historical communion and a closed pact require independently authored
+// participants. Workload by itself never confers a partner or permission.
+export function conventionalCovenantCurriculum(s,profile,focus,axis=1,completedAgreement=false,preparationOnly=false){
+ const law='foundation-covenant',l=s.covenantLaws[law],entries=[],lessons=new Map();
+ for(const t of Object.values(s.targets??{})){
+  const p=t.covenant;if(p?.law!==law||t.secret||t.opportunity)continue;
+  const k=p.kind==='open-position'?p.subject:p.kind,seconds=nativePreparationSeconds('covenant',l,p);
+  if(!lessons.has(k)||seconds<lessons.get(k))lessons.set(k,seconds);
+ }
+ const action=(k,fallback=30)=>(lessons.get(k)??fallback)/3600;
+ let hours=action('perceive-spirit'),open=covenantFoundationStructures(l,1,axis);
+ entries.push({hours,grade:1});
+ const subjects=covenantStudyPrinciples;
+ // Advanced entries price personal preparation only, conditional on all
+ // earlier proofs. No invented spirit, network, manifestation or world.
+ for(let n=2;n<=Math.min(l.maxGrade,preparationOnly?15:completedAgreement?5:3);n++){
+  const j=n-2,subject=subjects[j],prior=n-1,m={proofs:Array(prior).fill('attained'),open};
+  const aptitude=covenantBaseLearning(historicalAptitude(l,profile,focus,covenantAptitudes,covenantFamily('study',{subject})));
+  const seconds=nativePreparationSeconds('covenant',l,{kind:'study',effort:6,seconds:180});
+  const gain=Math.max(1,Math.floor(6*covenantPreparationLearning(l,aptitude,0,prior)*covenantStudyThroughput(s,l,m)));
+  hours+=Math.ceil((l.studyRequirements?.[subject]??l.study)/gain)*seconds/3600;
+  const next=covenantFoundationStructures(l,n,axis);
+  for(const k of next)if(!open.includes(k))hours+=action(k);
+  if(n===2)hours+=action('offer-communion')+action('receive-communion');
+  if(n===3)hours+=action('attune-spirit');
+  if(n===4)hours+=action('offer-pact')+action('accept-pact')+action('seal-pact')+2*action('contribute-resonance');
+  if(n===5)hours+=action('channel',4); // an actual shared application in the completed agreement
+  if(n===6)hours+=action('propose-amendment')+action('accept-amendment')+action('seal-amendment');
+  if(n===7)hours+=action('authorize-technique')+action('channel',4);
+  open=next;entries.push({hours,grade:n,...(n>=6?{preparationOnly:true,requiredProof:subject,positions:open.length}:{})});
+ }
+ return entries;
+}
+// Sacred liturgy is a personal preparation estimate, not a completed
+// petition, blessing, mission or patron's permission. Higher entries are
+// conditional on actual prior consecrations and the corresponding rites.
+export function conventionalMysticismCurriculum(s,profile,focus){
+ const l=s.mysticismLaws?.['foundation-mysticism'];if(!l?.liturgyRequirements)return [];
+ const grade=historicalAptitude(l,profile,focus,mysticismAptitudes,'liturgy');
+ const aptitude=mysticismBaseLearning(l,grade),entries=[];
+ const seconds=nativePreparationSeconds('mysticism',l,{kind:'study-liturgy',amount:6,seconds:180});
+ let hours=0;
+ for(const [i,required] of l.liturgyRequirements.entries()){
+  // Current native flow comes from prior attained sacred anatomy. No
+  // temple multiplier, inherited gift or blessing is assumed here.
+  // Prior rites are conditional in this estimate even before geography
+  // is authored; the throughput owner only needs the presence of a tie.
+  const m={proofs:mysticismNames.slice(0,i),...(i?{patron:true}:{})};
+  const gain=Math.max(1,Math.floor(6*mysticismPreparationLearning(l,aptitude,0,i)*mysticismStudyThroughput(s,l,m)));
+  const studyHours=Math.ceil(required/gain)*seconds/3600;
+  hours+=studyHours;
+  entries.push({consecration:i+1,hours,studyHours,required,preparationOnly:true});
+ }
+ return entries;
+}
+export function historicalGuildCurriculum(s,system,profile,practiceHours,requested=Infinity,focus,spatialRoute=null){
+ const rank=system==='arcane'?'circle':system==='runic'?'order':system==='dimensional'?'attainment':'stage';
+ return conventionalGuildCurriculum(s,system,profile,focus,spatialRoute).filter(x=>x.hours<=practiceHours&&x.native[rank]<=requested).at(-1)?.native;
+}
 export function eraMasterBatches(s,seed,era,h){
  if(!era)return [];
  const rng={rng:Math.imul(seed^0x17cf58a9,0x9e3779b1)>>>0},d=n=>drawPopulation(rng,n),{batch,person,career}=h;
- const paths=['martial','arcane','soul','runic'],cohorts=[];
+ const paths=['martial','arcane','soul','runic',...(s.dimensionalLaws?.['foundation-dimensional']?.studyRequirements&&s.transmutationLaws?.['foundation-transmutation']?.studyRequirements?['dimensional','transmutation']:[])],cohorts=[];
  // The existing specialist occupations are anchor points, not a cap on
  // GM-authored masters. Each local region supplies its own conditions.
  if(!Object.keys(era.localEras??{}).length){
@@ -361,14 +722,46 @@ export function eraMasterBatches(s,seed,era,h){
   const {system,conditions,rng}=cohort,d=n=>drawPopulation(rng,n),source='seeded-native-'+system,peer=s.actors[source],target=s.targets[source+'-livelihood'];
   if(!peer||!target?.profession)throw Error('missing historical specialist context');
   const b=batch(),id='era-master-'+(i+1),loc=peer.location,job=target.profession,org=job.employer,law='foundation-'+system,name=populationName(rng),race=d(2)?'elf':'human',age=race==='elf'?65+d(116):28+d(49),profile=eraTalent(rng,conditions);
-  const focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
-  const native=system==='martial'?{realm:18+d(3),vital:100}:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
-  const attainment=system==='martial'?'advanced Martial cultivation through the intent and embodiment disciplines':system==='arcane'?'an established Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Refinement':'an established Fifth Order Runic practice';
-  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
-  const bio=person(b,{id,name,location:loc,age,race,story,traits:Array.from({length:5},()=>30+d(61)),job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  const focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension',dimensional:'perception',transmutation:'regulation'}[system];
+  const steepMartial=system==='martial'&&!!s.martialLaws[law]?.mc01?.refinementDepthPercent;
+  // Paid work, family and ordinary life compete with cultivation. Estimate
+  // the actual history of this generated specialist rather than converting
+  // their guild title into a free Realm XVIII–XX. No live time gate.
+  // A small number of masters have an independent history of dedicated
+  // advanced cultivation rather than an office-derived rank. The draw is
+  // biography/access, not a talent threshold; all aptitudes use the same
+  // actual native requirements and no Worldborne adaptation is invented.
+  let salt=seed^0x7416e23;for(const c of id)salt=Math.imul(salt^c.charCodeAt(0),16777619);
+  const special=system==='martial'&&steepMartial&&conditions.masters==='abundant'&&drawPopulation({rng:salt>>>0},8)===0;
+  const steep=system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:system==='dimensional'||system==='transmutation';
+  // Preserve the existing seeded draw sequence for historical legacy laws.
+  const legacyRealm=system==='martial'&&!steepMartial?18+d(3):0;
+  const legacyNative=system==='martial'?{realm:legacyRealm,vital:legacyRealm>=6?100:0}:steep?null:system==='arcane'?{circle:4+d(2),learnedSpells:['academy-luminous-lance','academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance']}:system==='soul'?{stage:8,su:20,essence:12}:{order:5,learnedPatterns:['continental-warm-pattern-1'],learnedGlyphs:['structure-bind','light-illuminate']};
+  const traits=Array.from({length:5},()=>30+d(61));
+  // The biography is recorded two years before the opening. Do not spend
+  // later years or assume every specialist devotes identical effort.
+  const studyHours=historicalPracticeHours(age-2-racialProfile(race,s).adultYears,conditions,traits[1]);
+  const martialHistory=steepMartial?historicalMartialSpecialist(s,profile,studyHours,focus,special):null;
+  const realm=system==='martial'?(steepMartial?martialHistory?.realm??0:legacyRealm):0;
+  const native=system==='martial'?(steepMartial?martialHistory:legacyNative):steep?historicalGuildCurriculum(s,system,profile,studyHours,Infinity,focus,system==='dimensional'?historicalSpatialRoute(s,loc):null):legacyNative;
+  const attainment=system==='martial'?(realm>0?'personal '+realms[realm-1]+' practice':'ordinary Martial exercises'):!native?'ordinary '+system+' exercises':system==='arcane'?'a Circle '+native.circle+' Arcane repertoire':system==='soul'?'personal Soul Stage '+native.stage+' practice':system==='dimensional'?'personal Spatial Attainment '+native.attainment:system==='transmutation'?'personal Genesis Stage '+native.stage:'personal Order '+native.order+' Runic practice';
+  const survey=native?.anchors?.length?' Their earlier survey work established personal attunement to '+native.anchors.map(k=>s.world.entities[k].name).join(' and ')+'.':'';
+  const repertoire=native?.learnedTechniques?.length?' Their earlier repertoire includes '+native.learnedTechniques.map(k=>s.martialTechniques[k].name).join(', ')+'.':'';
+  const story=name+' developed '+attainment+' through earlier independent practice and now works with the local guild. '+(special?'Their biography includes advanced study with established practitioners rather than only the ordinary guild syllabus. ':'')+repertoire+survey+' '+(conditions.masters==='scarce'?'Their practice preserves teachings from more favourable conditions before the present scarcity.':'The current concentration of practitioners offers peers, instruction and serious competition.');
+  const bio=person(b,{id,name,location:loc,age,race,story,traits,job:career(job.profession,[job.requiresSkills[0]],12+d(14),14+d(16)),org,goal:source+'-livelihood',share:[...peer.knowledge.filter(k=>s.world.facts[k]?.entityId===org)]});
+  // The local guild acquaintance identifies the worker, not their private
+  // historical attainment. The reciprocal introduction is revealed at genesis.
+  const contact='fact-'+id+'-guild-contact',peerContact='fact-'+source+'-guild-contact';
+  b.facts[contact]={entityId:'person-'+id,text:name+' works alongside other practitioners in '+s.world.entities[org].name+'.',kind:'fact',discovery:'narrative'};
+  b.actors[id].knowledge.push(contact);b.actors[id].agency.shareable.push(contact);
+  if(peer.knowledge.includes(peerContact)){b.actors[id].knowledge.push(peerContact);b.actors[id].agency.shareable.push(peerContact);}
+  // An attained formula or pattern was learned during this biography. Its
+  // actual manual is known to the practitioner, not automatically public.
+  const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
+  b.actors[id].knowledge=[...new Set([...b.actors[id].knowledge,...manuals,...(native?.anchors??[]).map(k=>s.dimensionalAnchors[k].fact)])];
   b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:2}};
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
-  b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
+  if(native&&(system!=='martial'||realm>0))b.historicalAttainment={[id]:{fact:bio,native:{[system]:native}}};
   out.push(b);
  }
  return out;

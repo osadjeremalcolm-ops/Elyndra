@@ -1,3 +1,4 @@
+import {commissionedNative} from './native-commission.mjs';
 import {attitudes,audienceReputationView} from './audience-reputation.mjs';
 export {audienceReputationView};
 import {registerPresentations,validatePresentations,presentationView} from './character-presentation.mjs';
@@ -186,7 +187,7 @@ export function registryView(s,principal,actorId){
 // this is neither a player scene nor a second world or generation system.
 // Compact, private GM reference to the native owners. No universal rank or
 // power score: enrolment, proof and potential remain distinct.
-function gmNativeAttainments(s,a){
+function gmNativeAttainments(s,a,combat=false){
  const result={};
  for(const [system,registry,project,field] of [
   ['martial','martial',martialView,'realm'],['arcane','arcane',arcaneView,'circle'],
@@ -197,13 +198,20 @@ function gmNativeAttainments(s,a){
  ]){
   const state=s[registry]?.[a];if(!state)continue;
   const v=project(s,a)[system],attainment=v?.[field];
-  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{})};
+  const repertoire=[];
+  if(combat){
+   const source=system==='martial'?state.depth?.techniques:system==='arcane'?state.spells:system==='runic'?state.patterns:null,registry=system==='martial'?s.martialTechniques:system==='arcane'?s.arcaneSpells:s.runicPatterns;
+   for(const [id,proof] of Object.entries(source??{}))if(proof?.proven===true&&registry?.[id]&&(!registry[id].knowledge||s.actors[a].knowledge.includes(registry[id].knowledge))&&(!registry[id].manual||s.actors[a].knowledge.includes(registry[id].manual))){
+    const definition=registry[id];repertoire.push({id,name:definition.name,...(definition.applications?{applications:definition.applications}:{}),...(definition.components?{components:definition.components}:{}),...(definition.personalBlade?{personalManifestation:true}:{}),...(definition.bodyForm?{bodyForm:definition.bodyForm}:{}),...(definition.bladeConcept?{concept:definition.bladeConcept}:{}),...(definition.sustained?{sustained:true}:{}),...(proof.bladeDevelopment?{maturity:proof.bladeDevelopment}:{})});
+   }
+  }
+  result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{}),...(combat?{details:v,...(repertoire.length?{repertoire}:{})}: {})};
  }
  return result;
 }
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
- if(!only(selection,['location','actorIds','entityIds','contextual'])||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
+ if(!only(selection,['location','actorIds','entityIds','contextual','combat'])||selection.combat!==undefined&&typeof selection.combat!=='boolean'||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
  const player=s.actors[actorId],location=selection.location??player.location,region=regionAt(s,location),known=new Set(player.knowledge);
  const localIds=Object.keys(s.actors).filter(k=>s.actors[k].location===location&&!deceased(s,k));
  const actors=[...new Set([actorId,...localIds,...(selection.actorIds??[])])],actorSet=new Set(actors),entities=new Set([location,...(selection.entityIds??[])]);
@@ -228,7 +236,7 @@ export function gmContext(s,principal,actorId,selection={}){
  const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
-  return {id,name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  return {id,name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selection.combat===true&&(selection.actorIds??[]).includes(id)),...(selection.combat===true&&(selection.actorIds??[]).includes(id)?{combat:{style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
@@ -244,16 +252,22 @@ function validContextCompletion(s,t){
  const seen=new Set([t]);let next=t;
  while(own(next.context,'requiresCompletion')){
   const k=next.context.requiresCompletion,source=s.targets[k],c=source?.context;
-  if(!id(k)||!c||seen.has(source)||source.location!==t.location||source.secret||c.sharedSurvey||c.sharedJustice||c.research||c.publicNotice||!only(source,['location','progress','context','physical','opportunity','affiliation']))return false;
+  if(!id(k)||!c||seen.has(source)||source.location!==t.location||source.secret||c.sharedSurvey||c.sharedJustice||c.research||c.publicNotice||!only(source,['location','progress','context','physical','opportunity','affiliation',...commissionedNative(s,source)]))return false;
   seen.add(source);next=source;
  }
  return true;
 }
 const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.context.requirements||t.context.reward||t.context.requiresCompletion||t.affiliation);
-export function validateContext(s,t){
+// A named, finite commission can require one ordinary native delivery.
+ // The native owner still validates and pays its own application; contextual
+ // work owns payroll, credentials, supplies and the disclosed outcome.
+ // No combat, geographical release, personal manifestation, or implicit
+ // shared access to another actor's instrument or cooperative permission.
+ export function validateContext(s,t){
  const c=t.context;
  if(!only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!uint(c.dc)||!c.dc||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
- if(own(t,'opportunity')&&(!only(t,['location','progress','context','physical','opportunity','affiliation'])||t.opportunity.intent!=='attempt'||!own(s.world.facts,t.opportunity.knowledge)||!c.requiresKnowledge.includes(t.opportunity.knowledge)||c.publicNotice||c.sharedJustice||c.research||c.riftSurvey||c.siteSurvey))throw Error('invalid contextual opportunity');
+ const commission=commissionedNative(s,t);
+ if(own(t,'opportunity')&&(!only(t,['location','progress','context','physical','opportunity','affiliation',...commission])||t.opportunity.intent!=='attempt'||!own(s.world.facts,t.opportunity.knowledge)||!c.requiresKnowledge.includes(t.opportunity.knowledge)||c.publicNotice||c.sharedJustice||c.research||c.riftSurvey||c.siteSurvey))throw Error('invalid contextual opportunity');
  if(own(c,'requiresCompletion')&&(!only(t,['location','progress','context','physical','opportunity','affiliation'])||c.publicNotice||c.sharedJustice||c.sharedSurvey||c.research||c.riftSurvey||c.siteSurvey||!validContextCompletion(s,t)))throw Error('invalid contextual dependency');
  if(own(c,'reward')){
   const x=c.reward;
@@ -264,7 +278,7 @@ export function validateContext(s,t){
  // existing professional credentials. Shared work requires a finite offer.
  if(own(c,'requirements')){
   const x=c.requirements,stockMap=m=>rec(m)&&Object.keys(m).length<=16&&Object.entries(m).every(([k,n])=>own(s.goods?.items,k)&&Number.isSafeInteger(n)&&n>0&&!s.goods.items[k].creationRecord);
-  if(!only(x,['tools','supplies','credential'])||!stockMap(x.tools)||!stockMap(x.supplies)||!Object.keys(x.tools).length&&!Object.keys(x.supplies).length&&!own(x,'credential')||!only(t,['location','progress','context','physical','opportunity','affiliation'])||c.publicNotice||c.sharedJustice||c.research||c.siteSurvey||c.riftSurvey||!own(c,'actorId')&&!t.opportunity||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k)))throw Error('invalid contextual requirements');
+  if(!only(x,['tools','supplies','credential'])||!stockMap(x.tools)||!stockMap(x.supplies)||!Object.keys(x.tools).length&&!Object.keys(x.supplies).length&&!own(x,'credential')||!only(t,['location','progress','context','physical','opportunity','affiliation',...commission])||c.publicNotice||c.sharedJustice||c.research||c.siteSurvey||c.riftSurvey||!own(c,'actorId')&&!t.opportunity||c.successFacts.some(k=>s.world.facts[k].discovery!=='resolved'||c.requiresKnowledge.includes(k)))throw Error('invalid contextual requirements');
   if(own(x,'credential'))validateCredential(s,x.credential);
  }
  if(own(c,'publicNotice')&&(c.publicNotice!==true||!only(t,['location','progress','context'])||!only(c,['publicNotice','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])||c.dc!==1||c.cost!==0||c.uses!==1||c.requiresKnowledge.length||!c.successFacts.length||c.successFacts.some(k=>s.world.facts[k].discovery!=='narrative'||s.world.facts[k].kind!=='fact')))throw Error('invalid public notice');

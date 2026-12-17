@@ -125,7 +125,7 @@ export function mcReserve(l,m){if(!l.mc01)return 0;const d=m.mc01;return d.chamb
 // ladder. Explicit additional openings and mastery remain character choices.
 export function historicalMC01(s,a,choice){
  const current=s.martial[a],l=s.martialLaws[current.law],d=l.mc01;
- if(!d||!only(choice,['realm','meridians','gates','refined','learnedTechniques','vital','adaptedRealm'])||!int(choice.realm,1,realms.length))throw Error('invalid historical Martial realm');
+ if(!d||!only(choice,['realm','meridians','gates','refined','preparedRefined','learnedTechniques','vital','adaptedRealm'])||!int(choice.realm,1,realms.length))throw Error('invalid historical Martial realm');
  const rank=choice.realm,proofs=tissues.slice(0,Math.min(5,rank)),body=newMC01(),open=[],refined={},techniques={};
  const needed=new Set(),add=k=>{
   if(needed.has(k))return;
@@ -143,7 +143,12 @@ export function historicalMC01(s,a,choice){
  for(const k of meridians.slice(0,countM))add(k);
  for(const k of gates.slice(0,countG))add(k);
  const refine=(k,depthRealm=7)=>{add(k);if(!own(l.depth.refinement,k))throw Error('historical refinement unavailable');refined[k]=Math.max(refined[k]??0,meridianRefinementBenchmark(l,k,depthRealm));};
- for(const k of meridians.slice(0,countR))refine(k,rank);
+ // A disclosed historical practitioner may already have deepened some
+ // conventional channels towards their next breakthrough. This is past
+ // preparation, not an attained realm, a successful proof or live training.
+ const prepared=choice.preparedRefined??0;
+ if(own(choice,'preparedRefined')&&(!d.refinementDepthPercent||rank<6||rank>=24||!int(prepared,0,countR)))throw Error('invalid historical Martial preparation');
+ for(const [i,k] of meridians.slice(0,countR).entries())refine(k,rank+Number(i<prepared));
  if(rank>=10)body.chambers.push('lower');
  if(rank>=14)body.chambers.push('middle');
  if(rank>=17)body.chambers.push('upper');

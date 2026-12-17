@@ -3,10 +3,12 @@ import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,conventionalMysticismCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
+import {arcaneView} from './arcane.mjs';
+import {runicView} from './runic.mjs';
 const races=[['human'],['elf'],['dwarf','highland-dwarf'],['beastfolk','river-beastfolk'],['halfling','marsh-halfling'],['orc'],['goblin'],['dragonkin','ridge-dragonkin']];
 const paths=[
  ['martial','field-service','patrol','physical-architecture'],
@@ -78,20 +80,60 @@ export function seededPopulationBatches(s,seed,h,era){
   b.actors[id].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
   // Existing historical membership owner grants only a permissionless role.
   b.backgrounds[id].memberships={[guild]:{fact:bio,role:'member',standing:1}};
+  // Ordinary professional introductions are separate from personal history.
+  const contact='fact-'+id+'-guild-contact';
+  b.facts[contact]=fact('person-'+id,name+' works with '+s.world.entities[guild].name+' as a '+job.replaceAll('-',' ')+' practitioner.');
+  b.actors[id].knowledge.push(contact);b.actors[id].agency.shareable.push(contact);
   const law='foundation-'+system;
   b[system+'Enroll']={[id]:system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus}};
   b.inheritanceGenerate={[id]:[nativePool(system)]};
   // Experienced local specialists retain their own pre-play capabilities.
   // Earlier-stage peers are still learners. No live permissions or external
   // spatial/biological constructs follow from this personal attainment.
+  const steepPersonal=system==='martial'?!!s.martialLaws[law]?.mc01?.refinementDepthPercent:system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:system==='runic'?!!s.runicLaws[law]?.masteryGrowth:false;
+  if(steepPersonal){
+   const actor=b.actors[id],key='fact-'+id+'-native-history',apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year,recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
+   // Livelihood and individual diligence limit available ordinary practice.
+   // This is a biography budget, not a requirement on live advancement.
+   const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
+   const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
+   const native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+   const attainment=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
+   b.facts[key]=fact('person-'+id,name+(attainment?' attained '+attainment+' through independent practice during their earlier working life.':' began foundational '+system+' study during their earlier working life.')+' They continue to pursue their own development alongside their livelihood.');
+   actor.knowledge.push(key);actor.agency.shareable.push(key);
+   b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
+   actor.knowledge=[...new Set([...actor.knowledge,...manuals])];
+   if(native)b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
+  }
   if(system==='dimensional'||system==='transmutation'){
    const key='fact-'+id+'-native-history',actor=b.actors[id],years=age-racialAdultYears(actor.living,s);
-   const native=system==='dimensional'?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
-   const experience=system==='dimensional'?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':native.stage===3?'developed cellular control through earlier personal Genesis practice':'established personal Genesis attunement through earlier biological practice';
+   const spatial=system==='dimensional',steep=spatial?s.dimensionalLaws[law].studyRequirements:s.transmutationLaws[law].studyRequirements;
+   const apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
+   const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
+   const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
+   // Two actual local landmarks support a historical survey and passage;
+   // their personal facts are learned only if the biography earns them.
+   let route=null;
+   if(spatial&&steep){
+    const village=loc.slice(0,-5)+'-satellite';b.dimensionalAnchors={};
+    for(const [i,place] of [loc,village].entries()){
+     if(!s.world.entities[place])continue;
+     const landmark=id+'-survey-anchor-'+(i+1),f='fact-'+landmark;
+     b.entities[landmark]=entity('object','Survey landmark '+(i+1),'A stable local spatial reference available for actual attunement.',[link('entity',place)]);
+     b.facts[f]=fact(landmark,'The surveyed position is a stable local lattice reference.');
+     b.dimensionalAnchors[landmark]={law,location:place,fact:f};
+    }
+    route=historicalSpatialRoute({...s,dimensionalAnchors:{...s.dimensionalAnchors,...b.dimensionalAnchors}},loc);
+   }
+   const native=steep?historicalGuildCurriculum(s,system,profile,hours,Infinity,focus,route):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
+   const landmarks=native?.anchors??[];
+   actor.knowledge.push(...landmarks.map(k=>(b.dimensionalAnchors?.[k]??s.dimensionalAnchors[k]).fact));
+   const experience=!native?'began ordinary personal study alongside their apprenticeship':spatial?(native.attainment>=3?'attained Spatial Attainment '+native.attainment+' through earlier survey, personal lattice work and attunement to '+landmarks.map(k=>(b.entities[k]??s.world.entities[k]).name).join(' and '):native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage>=5?'attained Genesis Stage '+native.stage+' through earlier personal organ and biological architecture work':native.stage===4?'integrated personal tissue control through earlier Genesis work':native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
    b.facts[key]=fact('person-'+id,name+' '+experience+'. They continue to develop their own capabilities; no authority over other people follows from this history.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);
-   b.backgrounds[id].events.push({fact:key,ageSeconds:(age-2)*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
-   b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
+   b.backgrounds[id].events.push({fact:key,ageSeconds:(steep?recordAge:age-2)*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+   if(native)b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
   }
   if(system==='martial'){
    fromExisting(b,id,system,loc,'assess','assess',()=>true,99);
@@ -130,6 +172,54 @@ export function seededPopulationBatches(s,seed,h,era){
    b.actors[spirit].knowledge.push(info,song);b.actors[spirit].agency.shareable.push(song);
    b.spirits={[spirit]:{fact:info,axis:1,nature:'rootwater'}};
    b.covenantEnroll[spirit]={law,talent:{group:'spiritual',disciplines:['covenant'],profile:aptitude(loc)},focus:'communication'};
+   // The earlier acquaintance is a fact of these two new biographies.
+   // A completed historical agreement is closed, never current consent.
+   if(s.covenantLaws[law].studyRequirements){
+    const actor=b.actors[id],other=b.actors[spirit],key='fact-'+id+'-native-history',apprenticeship=b.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-apprenticeship').ageSeconds/year;
+    const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc),hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
+    // Mutual past cooperation is an independently authored relationship:
+    // neither talent nor the practitioner's intention determines the spirit.
+    const formerAgreement=actor.agency.personality.sociability>=45&&other.agency.personality.sociability>=45&&other.agency.personality.compassion>=45;
+    // The existing local agreement can support a completed amendment
+    // and a locally demonstrated coordinated art, but only if both
+    // individuals' authored histories support continued cooperation.
+    // No remote projection, embodiment or network is invented.
+    const continued=formerAgreement&&actor.agency.personality.diligence>=55&&other.agency.personality.diligence>=55;
+    const coordinated=continued&&other.agency.personality.caution>=40&&actor.agency.personality.sociability>=55;
+    const ceiling=coordinated?7:continued?6:formerAgreement?5:3;
+    const attained=conventionalCovenantCurriculum(s,profile,focus,1,formerAgreement,continued).filter(x=>x.grade<=ceiling&&x.hours<=hours).at(-1)?.grade??0;
+    b.facts[key]=fact('person-'+id,actor.living.name+(attained?' attained Covenant Grade '+attained+' through earlier nexus practice and acquaintance with '+other.living.name+'.':' began personal Covenant studies alongside archive work.')+' No present cooperation is owed.');
+    actor.knowledge.push(key);actor.agency.shareable.push(key);
+    b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+    if(attained){
+     actor.knowledge.push(info);const native={grade:attained,spirit,cru:0,strain:0};
+     if(attained>=2){actor.knowledge.push(song);native.communionFact=song;}
+     b.historicalAttainment={[id]:{fact:key,native:{covenant:native}}};
+     if(attained>=4){
+      const pact=id+'-past-pact',f='fact-'+pact;
+      b.entities[pact]=entity('covenant','Closed crossing agreement','An earlier mutually fulfilled agreement to interpret crossing records; neither party owes further service.',[link('actor',id),link('actor',spirit)]);
+      b.facts[f]=fact(pact,'Both participants agreed to exchange and contribute resonance to interpret crossing records. They fulfilled their obligations and ended the agreement before the current story.');
+      actor.knowledge.push(f);other.knowledge.push(f);native.completedPact=pact;
+      b.covenantPacts={[pact]:{law,initiator:id,spirit,fact:f,duration:3600,terms:{initiator:3,spirit:3}}};
+      if(attained>=6){
+       native.completedMilestones={};
+       const past={refinement:'Both participants proposed and accepted a specific extension to finish the archive interpretation. They sealed that amended agreement and later closed it.',coordination:'For a separately authorized local demonstration, both participants coordinated their resonance to identify a damaged crossing record without destroying it. They completed that shared technique and retained no continuing permission.'};
+       for(const stage of (attained>=7?['refinement','coordination']:['refinement'])){
+        const evidence=f+'-'+stage;b.facts[evidence]=fact(pact,past[stage]);
+        actor.knowledge.push(evidence);other.knowledge.push(evidence);native.completedMilestones[stage]=evidence;
+        actor.agency.shareable.push(evidence);other.agency.shareable.push(evidence);
+       }
+      }
+      // The independent spirit had its own perception and resonance
+      // before accepting the former agreement; no new live reserve.
+      const spiritBio='fact-'+spirit+'-prior-perception';
+      b.facts[spiritBio]=fact('person-'+spirit,other.living.name+' established independent spiritual perception before agreeing to the former archive cooperation.');
+      other.knowledge.push(spiritBio);other.agency.shareable.push(spiritBio);
+      b.backgrounds[spirit].events.push({fact:spiritBio,ageSeconds:46*year});b.backgrounds[spirit].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+      b.historicalAttainment[spirit]={fact:spiritBio,native:{covenant:{grade:1,spirit,cru:0,strain:0}}};
+     }
+    }
+   }
    native(b,id,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    native(b,spirit,system,loc,'perceive','perceive-spirit',{subject:spirit},99);
    installSpiritLineage(b,{actor:spirit,law,place:loc,nature:b.spirits[spirit].nature,seed:(seed^0x581b22c3)>>>0});
@@ -160,7 +250,29 @@ export function seededPopulationBatches(s,seed,h,era){
  const assignment=worker+'-livelihood';work(b,assignment,loc,org,'ritual-service','ritual',['member']);
  b.actors[worker].agency.goals.push({id:'earn-livelihood',intent:'work',targetId:assignment,motive:motivation.motive,priority:motivation.priority,repeat:true,done:false,cooldown:86400});
  b.accounts.push(org);b.stocks[org]={};b.organisations[org]=institution(leaderRoles('Fellowship steward','Attendant'),[[leader,'leader'],[worker,'member']]);b.organisations[org].open=true;b.organisations[org].entryFact='fact-'+org;
- attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,aptitude(loc)],focus:'legacy',mysticProfile:aptitude(loc)});
+ const divineProfile=aptitude(loc),mysticProfile=aptitude(loc),steep=s.mysticismLaws?.['foundation-mysticism']?.liturgyRequirements?.[0]>=3600;
+ attachDivineTradition(b,[slug,'unused'],h,{location:loc,tradition:[name,aspect,concept,custodian,divineProfile],focus:'legacy',mysticProfile,...(steep?{progressionDifficulty:'high'}:{})});
+ if(steep){
+  const actor=b.actors[worker],deity=b.actors[god],site='sacred-site-'+slug,siteFact='fact-'+site;
+  const apprenticeship=b.backgrounds[worker].events.find(x=>x.fact==='fact-'+worker+'-apprenticeship').ageSeconds/year;
+  const recordAge=Math.max(apprenticeship,age-2),conditions=eraAt(s,seed,era,loc);
+  const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
+  // Author closed historical rites only for a plausible independently
+  // willing practitioner and patron. Study by itself confers no assent.
+  const formerCommunion=actor.agency.personality.sociability>=45&&actor.agency.personality.diligence>=45&&deity.agency.personality.compassion>=55;
+  const formerBenediction=formerCommunion&&actor.agency.personality.diligence>=60&&deity.agency.personality.caution<=70;
+  const ceiling=formerBenediction?3:formerCommunion?2:0;
+  // Include the actual 30-second petition, response and completed rite
+  // in addition to personal liturgy. No current blessing is authored.
+  const attained=conventionalMysticismCurriculum(s,mysticProfile,'liturgy').filter(x=>x.consecration<=ceiling&&x.hours+({1:90,2:120,3:210}[x.consecration])/3600<=hours).at(-1)?.consecration??0;
+  if(attained){
+   const key='fact-'+worker+'-native-history';
+   b.facts[key]=fact('person-'+worker,workerName+' and '+name+' previously agreed to and completed communion.'+(attained>=2?' The practitioner subsequently consecrated their own vessel.':'')+(attained>=3?' The deity later answered a separate petition for a benediction, which was used and exhausted.':'')+' These past rites impose no present duty, permission or blessing.');
+   actor.knowledge.push(key);actor.agency.shareable.push(key);deity.knowledge.push(key);deity.agency.shareable.push(key);
+   b.backgrounds[worker].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[worker].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
+   b.historicalAttainment={[worker]:{fact:key,native:{mysticism:{consecration:attained,site,charge:0}}}};
+  }
+ }
  b.inheritanceGenerate={[worker]:[nativePool('mysticism')],[god]:[nativePool('godhood')]};
  // Separate public actions fit the existing atomic registration limit;
  // no NPC goals reference these optional player-facing targets yet.
@@ -174,4 +286,110 @@ export function seededPopulationBatches(s,seed,h,era){
  out.push(b,{targets:publicTargets});
  }
  return out;
+}
+
+// Ordinary local commissions are disclosed by the existing guild charter,
+// not a new career or an automatic grant of reserves. Select an actual
+// established practitioner for each available service. Work which needs a
+// live artifact or another participant's permission is not pre-authorized.
+export function seededNativeCommissions(s){
+ const facts={},targets={},entities={},runicSites={},accounts=[],stocks={};
+ const candidates=Object.keys(s.actors).filter(id=>id.startsWith('seeded-native-')||id.startsWith('era-master-')||id.startsWith('power-seeded-tradition')&&id.endsWith('-worker'));
+ for(const system of ['arcane','soul','dimensional','transmutation','martial','runic','mysticism']){
+  for(const id of candidates){
+   const actor=s.actors[id],location=actor.location;
+   const duty=actor.agency.goals.find(g=>g.intent==='work'&&s.targets[g.targetId]?.profession);
+   const guild=s.targets[duty?.targetId]?.profession?.employer,org=s.organisations[guild],notice=org?.entryFact??'fact-'+guild;
+   if(!org?.members[id]||!actor.knowledge.includes(notice)||!s.world.facts[notice]||s.economy.balances[guild]<3)continue;
+   let application,description,outcome,seconds=30,knowledge=[notice],preparation;
+   if(system==='arcane'&&s.arcane[id]){
+    const spell=Object.entries(arcaneView(s,id).arcane.spells).find(([k,v])=>v.proven&&!s.arcaneSpells[k].sustained&&v.applications.some(x=>['heat','illuminate'].includes(x)));
+    if(spell){
+     const mode=spell[1].applications.includes('heat')?'heat':'illuminate';
+     application={arcaneUse:{spell:spell[0],application:mode}};
+     seconds=Math.max(seconds,s.arcaneSpells[spell[0]].seconds);
+     description=mode==='heat'?'Apply controlled heat to a guild workshop test piece.':'Illuminate the guild archive for a supervised inspection.';
+     outcome=mode==='heat'?'The guild workshop test piece has undergone its controlled heating inspection.':'The guild archive illumination inspection has been completed.';
+    }
+   }else if(system==='soul'&&s.souls[id]?.proofs.length>=2){
+    application={soulAccess:{law:s.souls[id].law,minimum:2,su:2}};
+    description='Conduct the guild’s spiritual examination of its local records.';
+    outcome='The requested spiritual examination of the guild records has been completed.';
+   }else if(system==='dimensional'&&s.dimensional[id]?.proofs.length>=4){
+    const m=s.dimensional[id],anchor=m.anchors.find(k=>s.dimensionalAnchors[k]?.location===location&&actor.knowledge.includes(s.dimensionalAnchors[k].fact));
+    if(anchor){
+     application={dimensionalUse:{law:m.law,application:'weave',anchor}};knowledge.push(s.dimensionalAnchors[anchor].fact);
+     description='Weave a controlled spatial reference at the guild’s known survey landmark.';
+     outcome='The guild landmark has undergone its local spatial weaving survey.';
+    }
+   }else if(system==='martial'&&s.martial[id]?.awake){
+    const m=s.martial[id],art=Object.entries(m.depth?.techniques??{}).find(([k,v])=>{
+     const tech=s.martialTechniques[k];return v.proven&&tech?.law===m.law&&!tech.personalBlade&&(!tech.knowledge||actor.knowledge.includes(tech.knowledge))&&tech.applications.includes('reinforcement');
+    });
+    if(art){
+     application={martialUse:{law:m.law,technique:art[0],application:'reinforcement'}};
+     description='Demonstrate the learned reinforcement technique for the guild’s load-handling competency inspection.';
+     outcome='The guild has recorded completion of the practical reinforcement inspection.';
+    }
+   }else if(system==='runic'&&s.runic[id]){
+    const m=s.runic[id],patterns=runicView(s,id).runic.patterns;
+    // Prior Order and learned diagrams do not imply a present artifact.
+    // Start from an actual mastered ordinary non-core heating pattern.
+    const selected=Object.entries(patterns).find(([k,v])=>v.practice===v.requiredPractice&&v.applications.includes('warm')&&!s.runicPatterns[k].core&&!s.runicPatterns[k].personal&&s.goods?.items[s.runicPatterns[k].material]&&(!s.runicPatterns[k].manual||actor.knowledge.includes(s.runicPatterns[k].manual)));
+    if(selected){
+     const pattern=selected[0],material=s.runicPatterns[pattern].material,site='guild-runic-workpiece',vendor='guild-runic-material-supply';
+     application={runicUse:{site,application:'warm'}};
+     description='Activate the newly inscribed warming workpiece for the guild’s inspection.';
+     outcome='The guild has witnessed a functioning warming inscription.';
+     preparation={site,vendor,pattern,material,law:m.law};
+    }
+   }else if(system==='mysticism'&&s.mysticism[id]?.proofs.length>=2){
+    const m=s.mysticism[id],entry=Object.entries(s.mysticismSites).find(([k,v])=>v.law===m.law&&v.patron===m.patron&&v.location===location&&actor.knowledge.includes(v.fact));
+    if(entry){
+     const [site,shrine]=entry;
+     application={mysticismUse:{law:m.law,site}};
+     knowledge.push(shrine.fact);
+     description='Perform the fellowship’s sacred observation using an independently granted benediction.';
+     outcome='The fellowship has recorded completion of the sacred observation.';
+     seconds=5;
+     preparation={sacred:true,site,law:m.law,patron:shrine.patron};
+    }
+   }else if(system==='transmutation'&&s.transmutation[id]?.proofs.length>=3){
+    application={transmutationUse:{law:s.transmutation[id].law,application:'cellular'}};
+    description='Demonstrate controlled cellular regulation for the guild’s biological inspection.';
+    outcome='The guild has recorded completion of the requested cellular regulation demonstration.';
+   }
+   if(!application)continue;
+   const target='guild-native-commission-'+system,result='fact-'+target,offer='fact-'+target+'-offer';
+   // A specific offered assignment is disclosed to its named recipient
+   // during world registration, independently of the public guild charter.
+   facts[offer]={entityId:guild,text:description+' The guild offers three copper for successful completion.',kind:'fact',discovery:'narrative'};
+   knowledge.push(offer);
+   if(preparation?.sacred){
+    const {site,law,patron}=preparation;
+    // Separate response knowledge. The addressed patron can choose whether
+    // to respond; a commission never creates an approved petition.
+    const response=offer+'-response';
+    facts[response]={entityId:site,text:'The fellowship invites the patron to consider a new benediction petition from '+actor.living.name+'. No response is owed.',kind:'fact',discovery:'narrative'};
+    const opportunity=(priority,notice=offer,motive='duty',uses=1)=>({intent:'cultivate-mysticism',motive,priority,knowledge:notice,opensAt:s.time,closesAt:s.time+30*86400,uses});
+    const rite=(key,kind,extra,priority,loc=location,notice=offer,motive='duty',uses=1)=>targets['guild-sacred-prep-'+key]={location:loc,progress:0,mysticism:{law,site,kind,seconds:5,dc:1,...extra},opportunity:opportunity(priority,notice,motive,uses)};
+    rite('charge','prepare-rite',{amount:6},82,location,offer,'duty',3);
+    rite('petition','petition',{purpose:'benediction'},90);
+    rite('answer','answer',{subject:id},85,s.actors[patron].location,response,'aid');
+    rite('blessing','benediction',{},95);
+   }else if(preparation){
+    const {site,vendor,pattern,material,law}=preparation;
+    entities[site]={kind:'object',name:'Guild warming workpiece',summary:'An empty local substrate station for a contracted inscription.',links:[{kind:'entity',id:location},{kind:'entity',id:guild}]};
+    entities[vendor]={kind:'shop',name:'Guild inscription supplier',summary:'A local supplier with two ordinary inscription materials available.',links:[{kind:'entity',id:location},{kind:'entity',id:guild}]};
+    runicSites[site]={location,pattern};accounts.push(vendor);stocks[vendor]={[material]:2};
+    const opportunity=(intent,priority)=>({intent,motive:'duty',priority,knowledge:offer,opensAt:s.time,closesAt:s.time+30*86400,uses:1});
+    targets['guild-runic-prep-purchase']={location,progress:0,goods:{kind:'buy',item:material,vendor,quantity:2,price:1,cost:0,seconds:60,dc:0,uses:1},opportunity:opportunity('buy',78)};
+    targets['guild-runic-prep-inscribe']={location,progress:0,runic:{law,kind:'inscribe',subject:site,seconds:120,dc:8},opportunity:opportunity('cultivate-runic',82)};
+   }
+   facts[result]={entityId:guild,text:outcome,kind:'fact',discovery:'resolved'};
+   targets[target]={location,progress:0,context:{actorId:id,description,dc:8,cost:0,seconds,uses:1,requiresKnowledge:[...new Set(knowledge)],successFacts:[result],reward:{payer:guild,coins:3}},opportunity:{intent:'attempt',motive:'duty',priority:85,knowledge:offer,opensAt:s.time,closesAt:s.time+30*86400,uses:1},affiliation:{id:guild,roles:[org.members[id].role],standing:1},...application};
+   break;
+  }
+ }
+ return {facts,targets,entities,runicSites,accounts,stocks};
 }

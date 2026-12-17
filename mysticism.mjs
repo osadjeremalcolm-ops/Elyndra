@@ -1,4 +1,5 @@
 import {nativePreparationSeconds} from './native-development.mjs';
+import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {sacredCapacity,ritePreparation,repeatedRiteCost,validMysticismRefinement,sacredRefinementView,sacredBand,mysticismAscension} from './mysticism-refinement.mjs';
 export {withMysticismRefinement} from './mysticism-refinement.mjs';
@@ -35,6 +36,9 @@ export function withMysticismProgressionDifficulty(l,mode='standard'){
  return mode==='high'?{...l,groupedAptitude:true,liturgyRequirements:Array.from({length:l.maxConsecration},(_,i)=>Math.round(3600*1.85**i)),breakthroughChargePercent:[0,0,30,35,40,42,44,46,48,50,52,54,56,58,60,62,64,66].slice(0,l.maxConsecration)}:l;
 }
 // Preserve earlier persisted laws; new steep study rounds only the final gain.
+export function mysticismBaseLearning(l,grade,fallback=1){
+ return l.liturgyRequirements?.[0]>=3600?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7}[grade]??fallback):(profiles[grade]?.[0]??fallback);
+}
 export function mysticismPreparationLearning(l,aptitude,riteBonus=0,consecration=0){
  const base=Math.max(1,aptitude+riteBonus)*Math.max(1,aptitude);
  // Communion is not a formed vessel. Only a consecrated personal vessel
@@ -130,7 +134,7 @@ export function registerMysticism(s,inputs){
  registerMysticismInfrastructure(s,inputs);
 }
 export function validateMysticismTarget(s,t){
- if(own(t,'mysticism')){const p=t.mysticism,l=s.mysticismLaws?.[p?.law],base=['law','kind','seconds','dc'],fields=x=>only(p,[...base,...x]);if(!l||!only(t,['location','progress','mysticism','secret','opportunity','cultivationAid'])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid Mysticism target');
+ if(own(t,'mysticism')){const p=t.mysticism,l=s.mysticismLaws?.[p?.law],base=['law','kind','seconds','dc'],fields=x=>only(p,[...base,...x]);if(!l||!only(t,['location','progress','mysticism','secret','opportunity','cultivationAid',...(p.kind==='study-liturgy'?['affiliation','sponsorshipAccess']:[])])||!kinds.includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid Mysticism target');
  if(mysticIdentityKinds.includes(p.kind)){if(!validMysticIdentityTarget(s,l,t,p,fields))throw Error('invalid Mysticism identity target');return;}
  if(p.kind==='assess'){if(!fields([]))throw Error('invalid Mysticism assessment');return;}
  if(p.kind==='restore-sacred-vessel'){if(!l.refinementLaw||!fields(['subject'])||!id(p.subject)||p.seconds<8)throw Error('invalid sacred vessel restoration');return;}
@@ -147,7 +151,7 @@ export function validateMysticismTarget(s,t){
  if(!ok||!['answer','decline','accept-intercession','decline-intercession'].includes(p.kind)&&site.location!==t.location)throw Error('invalid Mysticism action');}
  if(own(t,'mysticismUse')){const p=t.mysticismUse;
   if(own(p,'personal')){const x=p.personal,site=s.mysticismSites?.[p.site];if(!only(p,['law','site','personal'])||!only(t,['location','progress','context','mysticismUse'])||!t.context||!site||site.law!==p.law||!only(x,['owner','name','focus'])||x.owner!==t.context.actorId||mFor(s,x.owner)?.law!==p.law||typeof x.name!=='string'||!x.name.trim()||x.name.length>80||!int(x.focus,1,3))throw Error('invalid personal benediction');return;}
-  if(!only(t,['location','progress','context','secret','mysticismUse','combat','physical'])||own(t,'physical')&&(p.mode!=='manifestation'||!only(t,['location','progress','context','mysticismUse','physical']))||!only(p,['law','site','mode','focus','embodiment'])||own(p,'embodiment')&&!validSacredRadianceUse(s,p,t)||own(p,'focus')&&(!['manifestation','incarnation'].includes(p.mode)||p.mode==='incarnation'&&(own(t,'physical')||own(t,'combat'))||!int(p.focus,1,3)||t.combat&&!['guard','strike'].includes(t.combat.kind)||!only(t,['location','progress','context','mysticismUse','physical','combat']))||s.mysticismSites?.[p.site]?.law!==p.law||!t.context||own(p,'mode')&&!validMiddleUse(s,p,t)&&!validAdvancedUse(s,p,t)&&!validApexUse(s,p,t)&&!validTranscendentUse(s,p,t))throw Error('invalid Mysticism use');}
+  if(!only(t,['location','progress','context','secret','mysticismUse','combat','physical',...(t.opportunity&&t.context?.reward?['opportunity','affiliation']:[])])||own(t,'physical')&&(p.mode!=='manifestation'||!only(t,['location','progress','context','mysticismUse','physical']))||!only(p,['law','site','mode','focus','embodiment'])||own(p,'embodiment')&&!validSacredRadianceUse(s,p,t)||own(p,'focus')&&(!['manifestation','incarnation'].includes(p.mode)||p.mode==='incarnation'&&(own(t,'physical')||own(t,'combat'))||!int(p.focus,1,3)||t.combat&&!['guard','strike','reinforce'].includes(t.combat.kind)||!only(t,['location','progress','context','mysticismUse','physical','combat']))||s.mysticismSites?.[p.site]?.law!==p.law||!t.context||own(p,'mode')&&!validMiddleUse(s,p,t)&&!validAdvancedUse(s,p,t)&&!validApexUse(s,p,t)&&!validTranscendentUse(s,p,t))throw Error('invalid Mysticism use');}
 }
 // The conventional vessel sets the reference investment, not the actor's
 // larger inherited reserve. Gifted vessels keep their extra headroom.
@@ -177,7 +181,7 @@ export function prepareMysticism(s,q,t){
  if(!proof&&flow>60&&(!plan.source||plan.source===a)&&['domain','incarnation','concord','theophany'].includes(mode)&&t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)){
   const factor=1+Math.floor((flow-60)**2/96),charge=Math.max(plan.charge,mode==='domain'?10:mode==='incarnation'?16:0)*factor;
   if(!Number.isSafeInteger(charge))return {reason:'overflow'};
-  if(m.charge<charge)return {reason:'mysticism-charge'};
+  if(m.charge<charge)return {reason:'mysticism-charge',...(s.embodiedAscension===true&&l.liturgyRequirements?.[0]>=3600?{fundingNeed:{resource:'sacred-charge',amount:charge-m.charge}}:{})};
   plan.charge=charge;plan.sacredDischarge=true;
  }
  if(plan.action.dc!==0)plan.modifier+=mysticIdentityModifier(s,a,l,m,plan.kind,plan.p);
@@ -187,9 +191,9 @@ export function prepareMysticism(s,q,t){
 function prepareNativeMysticism(s,q,t){
  const a=q.actorId,m=mFor(s,a),l=lawFor(s,a),p=t.mysticism??t.mysticismUse,bad={reason:'mysticism-capability'};if(!p)return null;
  if(!live(s,a)||s.actors[a].location!==t.location)return bad;
- const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc}};
+ const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:l?nativePreparationSeconds('mysticism',l,p):p.seconds,dc:p.dc}};
  const cost=(n,extra={})=>({...plan,...extra,action:{...plan.action,cost:n}}),certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
- const spend=(n,extra={})=>{const actual=repeatedRiteCost(s,a,l,m,k,n);return m.charge<actual?{reason:'mysticism-charge'}:{...plan,charge:actual,...extra};};
+ const spend=(n,extra={})=>{const actual=repeatedRiteCost(s,a,l,m,k,n);return m.charge<actual?{reason:'mysticism-charge',...(s.embodiedAscension===true&&l?.liturgyRequirements?.[0]>=3600&&t.mysticismUse&&t.combat&&(!extra.source||extra.source===a)?{fundingNeed:{resource:'sacred-charge',amount:actual-m.charge}}:{})}:{...plan,charge:actual,...extra};};
  const req=s.mysticismRequests?.[a],approved=purpose=>req?.site===p.site&&req.purpose===purpose&&req.status==='approved'&&finishes(req,s,plan.action.seconds);
  if(infrastructureKinds.includes(k)){if(m&&own(profiles,potential(s,a)))plan.modifier=profiles[potential(s,a)][1];return prepareInfrastructure(s,q,t,m,l,plan,spend,certain,approved);}
  if(mysticIdentityKinds.includes(k))return prepareMysticIdentity(s,a,l,m,plan);
@@ -221,7 +225,7 @@ function prepareNativeMysticism(s,q,t){
  }
  if(!site||!known(s,a,site.fact)||r&&m.patron!==site.patron||!live(s,site.patron))return bad;
  const free=b=>!active(s.mysticismBlessings?.[b],s)||['spent','declined'].includes(s.mysticismBlessings[b].status);
- if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:nativePreparationSeconds('mysticism',l,p)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=l.liturgyRequirements?.[0]>=3600?({F:1,E:1.5,D:2,C:2.5,B:3,A:4,S:5.5,SS:7}[aptitudeGrade]??efficiency):(profiles[aptitudeGrade]?.[0]??efficiency);const temple=s.mysticismTemples?.[p.site],environment=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*mysticismPreparationLearning(l,aptitude,mysticRiteGain(s,a,l,m),r)*environment*inherited*mysticismStudyThroughput(s,l,m)));return gain>0?cost(2*p.amount,{gain,...(environment>1?{trainingEnvironment:{kind:'chartered-temple',factor:environment}}:{sustainedRemaining:remaining})}):bad;}
+ if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:nativePreparationSeconds('mysticism',l,p)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=mysticismBaseLearning(l,aptitudeGrade,efficiency);const temple=s.mysticismTemples?.[p.site],localFactor=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1,trainingEnvironment=nativeStudyEnvironment(s,a,t,l,plan.action.seconds,localFactor>1?{kind:'chartered-temple',factor:localFactor}:null),environment=trainingEnvironment?.factor??1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*mysticismPreparationLearning(l,aptitude,mysticRiteGain(s,a,l,m),r)*environment*inherited*mysticismStudyThroughput(s,l,m)));return gain>0?cost(2*p.amount,{gain,...(trainingEnvironment?{trainingEnvironment}:{}),...(localFactor>1?{}:{sustainedRemaining:remaining})}):bad;}
  if(k==='petition'){const b=p.beneficiary??a;return (!active(req,s)||['declined','spent'].includes(req.status))&&(infrastructurePurposes.includes(p.purpose)?infrastructurePetition(s,a,m,l,p):transcendentPurposes.includes(p.purpose)?transcendentPetition(s,a,m,l,p):apexPurposes.includes(p.purpose)?apexPetition(s,a,m,l,p):advancedPurposes.includes(p.purpose)?advancedPetition(s,a,m,l,p):middlePurposes.includes(p.purpose)?middlePetition(s,a,m,l,p):p.purpose==='communion'?!r:p.purpose==='benediction'?r>=2:r>=3&&a!==b&&local(s,a,b))&&s.time<=MAX-p.seconds-l.permissionSeconds?cost(2,{beneficiary:b}):bad;}
  if(k==='commune')return !r&&approved('communion')?cost(3):bad;
  if(k==='consecrate')return r===1?cost(6):bad;
@@ -239,7 +243,7 @@ export function applyMysticism(s,q,plan,success){
  if(transcendentKinds.includes(kind)||['use-concord','use-theophany'].includes(kind)){const result=applyTranscendent(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(plan.presence?{manifestationPresence:plan.presence}:{}),...result};}
  if(apexKinds.includes(kind)||['use-incarnation','use-sovereign','use-sanctum'].includes(kind)){const result=applyApex(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(plan.presence?{manifestationPresence:plan.presence}:{}),...result};}
  if(advancedKinds.includes(kind)||['use-domain','use-mandate'].includes(kind)){const result=applyAdvanced(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{}),...(plan.presence?{manifestationPresence:plan.presence}:{}),...result};}
- if(middleKinds.includes(kind)||['use-manifestation','use-legate','use-sanctified'].includes(kind)){applyMiddle(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(m?{consecration:grade(m),charge:m.charge}:{}),...(plan.radiance?{radiance:{...plan.radiance,remaining:m.manifestation.remaining}}:{}),...(success&&plan.personalManifestation?{personalManifestation:{mission:plan.personalManifestation,...structuredClone(s.targets[plan.personalManifestation].mysticism.expression),remaining:m.manifestation.remaining,until:m.manifestation.until}}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{})};}
+ if(middleKinds.includes(kind)||['use-manifestation','use-legate','use-sanctified'].includes(kind)){applyMiddle(s,q,plan,success,earn);return {kind,success,chargeSpent:plan.charge,...(plan.reinforcementUses?{manifestationUses:plan.reinforcementUses}:{}),...(m?{consecration:grade(m),charge:m.charge}:{}),...(plan.radiance?{radiance:{...plan.radiance,remaining:m.manifestation.remaining}}:{}),...(success&&plan.personalManifestation?{personalManifestation:{mission:plan.personalManifestation,...structuredClone(s.targets[plan.personalManifestation].mysticism.expression),remaining:m.manifestation.remaining,until:m.manifestation.until}}:{}),...(kind.startsWith('use-')?{modifier:plan.modifier}:{})};}
  if(kind==='use-blessing'){s.mysticismBlessings[a].status='spent';return {kind,success,modifier:plan.modifier,...(plan.personalBenediction?{chargeSpent:plan.charge,charge:m.charge,...(success?{personalBenediction:structuredClone(plan.personalBenediction)}:{})}:{})};}
  if(!success){const backlash=plan.intensiveCultivation?protectedCultivationLoss(Math.min(m.charge,Math.ceil(cap(s,a,l,m)/20)),plan.cultivationProtection):0;if(backlash)m.charge-=backlash;return {kind,success,chargeSpent:plan.charge+backlash,...(backlash?{backlash:{charge:backlash},charge:m.charge}:{})};}
  if(kind==='assess')m.assessed=true;

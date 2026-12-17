@@ -1,6 +1,6 @@
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {statusWindows,actionWindows} from './system-windows.mjs';
-import {resolveCurrent as resolve,nextNpcTurn,worldView,view,currentRulesReason} from './engine.mjs';
+import {resolveCurrent as resolve,nextNpcTurn,worldView,view,currentRulesReason,inspectLocalActions,inspectNpcCombatPreparation} from './engine.mjs';
 import {gmContext} from './world-registry.mjs';
 // Stateless transport boundary. Only the trusted orchestrator supplies snapshots.
 export function prepare(snapshot,q,principal){
@@ -26,7 +26,17 @@ export function reconcileState(s,q,principal){
 export function schedule(snapshot,campaignId,principal){return nextNpcTurn(decode(snapshot.text,campaignId),principal);}
 
 export function inspectWorld(snapshot,campaignId,principal,actorId){return worldView(decode(snapshot.text,campaignId),principal,actorId);}
-export function inspectGmContext(snapshot,campaignId,principal,actorId,selection){return gmContext(decode(snapshot.text,campaignId),principal,actorId,selection);}
+export function inspectGmContext(snapshot,campaignId,principal,actorId,selection){
+ const s=decode(snapshot.text,campaignId),context=gmContext(s,principal,actorId,selection);
+ // Attach only the expressly selected independent actors' real local
+ // opportunities. Ordinary scene reads and player views remain unchanged.
+ for(const person of context.people){
+  if(!selection?.actorIds?.includes(person.id)||s.actors[person.id].controller!=='world'||!s.actors[person.id].agency)continue;
+  if(selection.contextual===true)person.livelihood=inspectLocalActions(s,person.id,principal);
+  if(selection.combat===true)person.combatPreparation=inspectNpcCombatPreparation(s,person.id,principal);
+ }
+ return context;
+}
 
 // Read-only player-facing projections. Action presentation requires exact
 // committed request replay; current status is separately revision-labelled.

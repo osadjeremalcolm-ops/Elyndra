@@ -24,6 +24,12 @@ const seedAllowed=(s,a,l,m,x)=>!x.evolves&&x.organs.length===1&&cultivated(m,x)&
 const reserveAllowed=(s,a,l,m,x)=>cultivated(m,x)&&(m.proofs.length>=12&&x.organs.length<=Math.min(3,m.proofs.length-10)||seedAllowed(s,a,l,m,x));
 const healthySeed=(s,a,m)=>m.integrated?.length===2&&m.integrated.every(k=>!s.actors[a].living.health.injuries.some(i=>i.site===k));
 const healthyForm=(s,a,m)=>m.form?.kind==='renewal-seed'?healthySeed(s,a,m):healthy(s,a,m);
+// A prepaid expression can use its final ordinary contact. Its integrated
+// organs and actual form lifetime still have to remain functional.
+export function metamorphicReinforcementSource(s,a,seconds=0){
+ const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],v=m?.form;
+ return l?.refinementLaw&&live(s,a)&&m.proofs.length>=12&&v?.kind===m.refinement&&own(forms,v.kind)&&v.until>s.time&&v.until-s.time>=seconds&&healthy(s,a,m)?v:null;
+}
 const graftDesign=(m,x)=>!own(x,'evolves')||m.proofs.length>=13&&!!m.personalForms?.[x.evolves]&&!m.personalForms[x.evolves].evolves&&!m.personalForms[x.evolves].response&&m.personalForms[x.evolves].witnessed.length>0&&x.organs.some(k=>m.personalForms[x.evolves].witnessed.includes(k));
 const renewalLive=(s,a,m,seconds=0)=>!!m.form?.signature&&!!m.personalForms?.[m.form.signature]&&live(s,a)&&m.form.until>s.time&&m.form.until-s.time>=seconds;
 // Actual reserve anatomy supports ordinary biological work while expressed.
@@ -36,7 +42,19 @@ export function genesisManifestationPresence(s,a,seconds=0){
  // An unexpressed or sacrificed organ cannot supply its passive benefits.
  const spares=f.spares,has=ks=>spares.some(k=>ks.includes(k)),witnessed=ks=>spares.some(k=>ks.includes(k)&&x.witnessed.includes(k)),methods=Object.values(x.applications??{}).filter(v=>v.uses>0&&spares.includes(v.organ)),mastered=(mode,ks)=>methods.some(v=>v.mode===mode&&ks.includes(v.organ));
  const circulation=['heart','lung'],regulation=['brain','immune'],structure=['bone','muscle'],mature=witnessed(organNames),flow=mastered('circulation',circulation),regulated=mastered('circulation',regulation),motion=mastered('circulation',structure),renewal=methods.some(v=>v.mode==='renewal');
- return {foundation:f.signature,control:methods.length?4:mature?3:1,metabolicRelief:has(circulation)?flow?3:witnessed(circulation)?2:1:0,strainRelief:has(regulation)?regulated?2:1:0,outputPercent:has(structure)?motion?35:witnessed(structure)?25:12:0,motionPercent:has(structure)?motion?80:witnessed(structure)?60:30:0,locomotionEfficiency:has(circulation)?flow?65:witnessed(circulation)?50:25:0,tissuePercent:renewal?20:0,until:f.until};
+ return {foundation:f.signature,control:methods.length?4:mature?3:1,structuralControl:has(structure)?motion?4:witnessed(structure)?3:1:0,metabolicRelief:has(circulation)?flow?3:witnessed(circulation)?2:1:0,strainRelief:has(regulation)?regulated?2:1:0,outputPercent:has(structure)?motion?35:witnessed(structure)?25:12:0,motionPercent:has(structure)?motion?80:witnessed(structure)?60:30:0,locomotionEfficiency:has(circulation)?flow?65:witnessed(circulation)?50:25:0,tissuePercent:renewal?20:0,until:f.until};
+}
+// Structural pressure belongs to the actual living expression and its
+// paid metamorphic contact, not a general healing or organ-replacement art.
+export function genesisFormAuthority(s,a,seconds=0,t,prepared){
+ const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law],p=genesisManifestationPresence(s,a,seconds);
+ if(!p?.structuralControl||!metamorphicReinforcementSource(s,a,seconds)||m.form.kind!=='resilience'||m.form.remaining<1||m.gcu<1||m.metabolic<1)return 0;
+ if(t){
+  const u=t.transmutationUse;
+  if(u?.law!==m.law||u.application!=='metamorphic'||t.location!==s.actors[a].location||t.combat?.damageKind!=='kinetic')return 0;
+  if(prepared&&(prepared.reason||!prepared.metamorph||prepared.p?.law!==m.law||prepared.p?.application!==u.application||prepared.presence?.foundation!==p.foundation||!int(prepared.gcu,1,m.gcu)||!int(prepared.metabolic,1,m.metabolic)||!int(prepared.strain,0,l.strain-m.strain)||m.form.remaining<(prepared.reinforcementUses??1)))return 0;
+ }
+ return p.structuralControl;
 }
 function spendOrgan(m,organ){const f=m.form,record=m.personalForms[f.signature];f.spares.splice(f.spares.indexOf(organ),1);if(!record.witnessed.includes(organ))record.witnessed.push(organ);return {id:f.signature,name:record.name,organ,remaining:count(f.spares,organ),spares:[...f.spares]};}
 export function replaceInjuredOrgan(s,a,physical,success){

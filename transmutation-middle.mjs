@@ -78,6 +78,17 @@ export function biologicalEffects(s,a,m){const h=s.actors[a].living.health,has=k
  comprehension:has('brain')?2:0,heal:(has('muscle')?2:0),kinetic:has('bone')?2:0,
  metabolicDiscount:pair(refinements.endurance)?1:0,regulatoryDiscount:pair(refinements.regulation)?1:0,
  resilience:(m.refinement==='resilience'&&pair(refinements.resilience)?4:0)+(m.hereditary==='resilience'&&pair(refinements.resilience)?4:0)};}
+// A deliberately sustained adaptation can oppose hostile pressure before
+// contact. Congenital reflex protection alone is not an active manifestation.
+// The actual contact owner still charges its reserves and consumes its uses.
+export function adaptiveAuthority(s,a,kind,seconds=0){
+ const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
+ if(s.embodiedAscension!==true||!l?.refinementLaw||m.proofs.length<8||!['kinetic','magical'].includes(kind)||!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||!functional(s,a,kind)||m.gcu<2||m.metabolic<1||m.strain>=l.strain)return 0;
+ const active=[m.adaptation,m.parallelAdaptation].some(x=>x?.mode===kind&&adaptationLive(s,x,seconds));
+ if(!active)return 0;
+ const inherited=innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')?(m.evolutions?.['primordial-adaptive-bloodline']?.length??0):0;
+ return 2+Number(m.proofs.length>=12)+inherited;
+}
 export function prepareBiologicalProtection(s,a,t,seconds){const m=s.transmutation?.[a],l=m&&s.transmutationLaws[m.law];
  if(!l||l.maxStage<9||!s.actors[a]?.living||s.actors[a].living.health.hp===0||s.actors[a].location!==t.location)return null;
  const usable=x=>adaptationLive(s,x,seconds)&&functional(s,a,x.mode)&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain?x.mode:null;
@@ -94,7 +105,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={},contac
  if(selected?.mode===e.damageKind&&e.damage>absorb&&selected.uses>0&&selected.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&functional(s,a,selected.mode)&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
  const combat=s.embodiedAscension===true&&scene.combatImpact===true;
  const remaining=e.damage-absorb,base=8+genesisAdaptationBonus(s,a,l,m);
- const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.()).plan[k].damage:remaining;
+ const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.(),false).plan[k].damage:remaining;
  const refined=refinedAdaptation(s,a,l,available,remaining,base,combat,residual);
  if(refined&&(!refined.absorbed||selected.until<s.time||s.lifecycles?.[a]?.death||s.actors[a].living.health.hp<=0))return absorb?{plan:{...physical,[k]:{...e,damage:e.damage-absorb}},report:{absorbed:absorb}}:{plan:physical};
  if(refined)cost=refined;
@@ -115,7 +126,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={},contac
   // anatomy. Deliberate preparation of the same bloodline has no such half cap.
   // No activation, conventional proof or free resource is granted.
   const mature=s.embodiedAscension===true&&scene.combatImpact===true&&l.studyRequirements?.vital>=57600&&m.proofs.length>=8;
-  const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.()).plan[k].damage:remaining;
+  const residual=mature?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.(),false).plan[k].damage:remaining;
   const adapted=mature?refinedAdaptation(s,a,l,available,remaining,base,true,Math.floor(residual/2)):null;
   const n=mature?(adapted?.absorbed??0):Math.min(Math.floor(remaining/2),base,available.gcu*4,available.metabolic*8);
   if(n>0){

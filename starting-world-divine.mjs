@@ -64,7 +64,13 @@ export function attachDivineTradition(b,spec,h,options={}){
  b.targets[slug+'-prove-domain']={location:realm,progress:0,context:{actorId:god,description:'Demonstrate a bounded native domain capability.',dc:1,cost:2,seconds:30,uses:1,requiresKnowledge:[domainFact],successFacts:[]},godhoodUse:{law,domain,mode:'domain'}};
  goal(god,'prove-domain','attempt',98);
  const rite=(id,kind,loc,extra={})=>b.targets[slug+'-'+id]={location:loc,progress:0,mysticism:{law:mystic,kind,seconds:30,dc:1,site,...extra}};
- if(options.progressionDifficulty==='high'){rite('study-liturgy','study-liturgy',location,{amount:6,seconds:300});goal(worker,'study-liturgy','cultivate-mysticism',98,true);}
+ if(options.progressionDifficulty==='high'){
+  rite('study-liturgy','study-liturgy',location,{amount:6,seconds:180});
+  const lesson=slug+'-instructed-liturgy';rite('instructed-liturgy','study-liturgy',location,{amount:6,seconds:180});
+  b.targets[lesson].affiliation={id:org,roles:['member','leader'],standing:0};
+  goal(worker,'instructed-liturgy','cultivate-mysticism',98,true);
+  goal(worker,'study-liturgy','cultivate-mysticism',97,true);
+ }
  rite('petition-communion','petition',location,{purpose:'communion'});rite('answer-communion','answer',realm,{subject:worker});rite('commune','commune',location);rite('consecrate','consecrate',location);
  b.targets[slug+'-assess-sacred']={location,progress:0,mysticism:{law:mystic,kind:'assess',seconds:30,dc:1}};
  rite('prepare-rite','prepare-rite',location,{amount:1});rite('petition-benediction','petition',location,{purpose:'benediction'});rite('benediction','benediction',location);

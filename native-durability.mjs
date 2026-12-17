@@ -166,17 +166,40 @@ export function intrinsicDurability(s,a){
  const p=intrinsicProfiles(s,a);
  return {kinetic:p.kinetic.resistance,spiritual:p.spiritual.resistance,...(p.magical.resistance?{magical:p.magical.resistance}:{})};
 }
-export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null){
+// Compatible attained architecture spreads the residual contact through its
+// integrated structure. Concentrated output can overload it; absent or
+// damaged channel resistance cannot be replaced by unrelated bodily power.
+function structuralDispersionFactor(scale){return scale<16?0:Math.floor(8*Math.log2(scale/8));}
+function dispersedContact(s,a,permanent,impact,remaining,breach,concentration){
+ if(!remaining||!permanent?.system||!steepEmbodiedLaw(s,a,permanent.system))return remaining;
+ const depth=embodiedDevelopment(s,a).find(([k])=>k===permanent.system)?.[1]??0;
+ const spread=depth?structuralDispersionFactor(embodiedScale(s,a,permanent.system,depth)):0;
+ const resistance=permanent.resistance-breachResistance(permanent.resistance,impact,breach);
+ if(!spread||!resistance)return remaining;
+ // A genuinely focused release occupies a smaller contact footprint.
+ // Existing concentration investment is the linear focus measure;
+ // the integrated body's spreading advantage falls with its square.
+ // This changes only residual dispersion, never flat resistance,
+ // funded wards, counter absorption or the overwhelm threshold.
+ const focus=int(concentration)&&concentration>=2&&concentration<=4?concentration:1;
+ const factor=Math.ceil(spread/(focus*focus));
+ const r=BigInt(resistance),d=BigInt(impact);
+ if(d>=12n*r)return remaining;
+ const taper=d<=2n*r?10n*r:12n*r-d,base=10n*r*d,denom=base+BigInt(factor)*r*taper;
+ return Number((BigInt(remaining)*base+denom-1n)/denom);
+}
+export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null,disperse=true){
  const k=success?'onSuccess':'onFailure',e=plan?.[k];
  if(!t.combatImpact||!e?.damage||!s.actors[a]?.living?.health.hp)return {plan};
  const permanent=intrinsicProfiles(s,a)[e.damageKind],profile=manifestation?.channel===e.damageKind&&manifestation.resistance>(permanent?.resistance??0)?manifestation:permanent,resistance=profile?.resistance??0;
  if(!int(resistance)||!resistance)return {plan};
  const bypass=breachResistance(resistance,e.damage,t.tacticalBreach),effective=resistance-bypass;
- const absorbed=Math.min(e.damage,effective),damage=e.damage-absorbed,penetrated=Math.min(e.damage,resistance)-absorbed;
+ const flatAbsorbed=Math.min(e.damage,effective),residual=e.damage-flatAbsorbed;
+ const damage=disperse?dispersedContact(s,a,permanent,e.damage,residual,t.tacticalBreach,t.nativeConcentration):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
  // An attack that barely exceeds intrinsic resistance cannot force the
  // scenario's injury tag through fully integrated anatomy.
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);
- return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,absorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
+ return {plan:{...plan,[k]:{...e,damage,...(!damage?{fatal:false}:{}),...(!damage||injuryPrevented?{injury:undefined}:{})}},report:{system:profile.system,absorbed,...(profile.reinforcement?{reinforcement:profile.reinforcement}:{}),...(residual>damage?{dispersed:residual-damage}:{}),...(profile.foundation?{manifestation:{foundation:profile.foundation,resistance:profile.resistance,...(profile.bodyStage?{bodyStage:profile.bodyStage,until:profile.until,extraAbsorbed:Math.max(0,flatAbsorbed-Math.min(e.damage,(permanent?.resistance??0)-breachResistance(permanent?.resistance??0,e.damage,t.tacticalBreach)))}:{})}}:{}),...(penetrated?{breach:{opportunity:t.tacticalBreach.opportunity,bypassed:penetrated}}:{}),...(injuryPrevented?{injuryPrevented:true}:{})}};
 }
 // Native flow converts owned energy into ward interception. Intact advanced
 // architectures can conduct much more contact energy per native unit; the
@@ -384,6 +407,16 @@ export function embodiedVitality(s,a,inCombat=false){
  const matureCombat=inCombat&&steepEmbodiedLaw(s,a)&&depths.some(([system,depth])=>depth>0&&embodiedScale(s,a,system,depth)>=576);
  const martialMultiplier=martialAscensionMultiplier(s,s.martial?.[a]);
  let recoveryPerHour=phoenix?Math.floor((25+5*martialDepth)*martialMultiplier*architectureCondition(s,a,'martial')/100):0,longevityFactor=1;
+ // In mature combat retain absolute hourly repair throughput. Integer
+ // percentages of a vast HP pool otherwise round small but genuine
+ // recovery down to zero, or inflate a secondary path by rounding up.
+ const hourly=rate=>BigInt(h.maxHp)*BigInt(Math.max(0,Math.floor(rate)))/100n;
+ let recoveryHp=hourly(recoveryPerHour),integratedFloor=0n;
+ const maxHourly=(rate,cap,condition)=>{
+  const own=hourly(rate),bounded=cap===null||own<cap?own:cap;
+  const actual=bounded*BigInt(condition)/100n;
+  if(actual>recoveryHp)recoveryHp=actual;
+ };
  for(const [system,depth] of depths){
   if(!depth)continue;
   let rate=2+depth+(system==='martial'?Math.ceil(depth/2):system==='transmutation'?depth:0);
@@ -427,7 +460,7 @@ export function embodiedVitality(s,a,inCombat=false){
   // tolerance in one combat breath. Quiet recuperation retains the resting
   // rate; active recovery is limited by the attained body's repair throughput.
   // Completed restorative architecture and Phoenix marrow remain exceptional.
-  if(inCombat&&system==='martial'){
+  if(inCombat&&system==='martial'&&!matureCombat){
    const scale=embodiedScale(s,a,system,depth),m=s.martial?.[a],l=s.martialLaws?.[m?.law];
    const repair=expressed(s,a,'martial-v1').some(x=>{
     const law=l?.traits?.[x.id]?.architecture?.repair;
@@ -439,17 +472,30 @@ export function embodiedVitality(s,a,inCombat=false){
   // compare deliberate short-interval healing to the actual embodied
   // force scale rather than the expanded HP pool. A ten-second breath
   // can restore at most one scale unit of ordinary living tolerance;
-  // a real mature regenerative architecture can restore three. Paid
+  // a real mature regenerative architecture can restore three, before
+  // accounting for the reduced residual load of integrated structure. Paid
   // native reconstruction and the exceptional Phoenix remain separate.
   const scale=embodiedScale(s,a,system,depth);
+  // Before mature embodiment, percentage-only regeneration rounded an
+  // entire deliberate combat recovery to zero even on integrated bodies.
+  // Retain the native rate as the underlying repair faculty, but give it
+  // an absolute throughput proportional to its own compatible anatomy.
+  // Quiet rest is stronger, and the mature absolute cap is unchanged.
+  if(!matureCombat&&steepEmbodiedLaw(s,a,system)&&structuralDispersionFactor(scale)>0){
+   const strength=Math.max(0,Math.min(12,Math.floor(rate)));
+   const work=30n*BigInt(scale)*BigInt(strength)*BigInt(inCombat?1:2)/BigInt(1+Math.floor(structuralDispersionFactor(scale)/3));
+   const usable=work*BigInt(architectureCondition(s,a,system))/100n;
+   if(usable>integratedFloor)integratedFloor=usable;
+  }
   if(matureCombat&&!(system==='martial'&&phoenix)){
    const m=s.martial?.[a],l=s.martialLaws?.[m?.law],g=s.transmutation?.[a],gl=s.transmutationLaws?.[g?.law];
    const regenerative=system==='martial'&&expressed(s,a,'martial-v1').some(x=>{
     const repair=l?.traits?.[x.id]?.architecture?.repair;
     return !!repair&&(m.architecture?.[x.id]??0)>=repair.stage;
    })||system==='transmutation'&&!!gl?.identity&&(genesisGift(s,a,gl,g,'regeneration')>=3||gl.studyRequirements?.vital>=57600&&g.proofs.length>=2&&innateGenesis(s,a,gl,'heart-of-unending-renewal','regeneration'));
-   rate=Math.min(rate,Math.floor(36000*(regenerative?3:1)*scale/h.maxHp));
-  }
+   const absoluteCap=360n*BigInt(regenerative?3:1)*BigInt(scale)/BigInt(1+Math.floor(structuralDispersionFactor(scale)/3));
+   maxHourly(rate,absoluteCap,architectureCondition(s,a,system));
+  }else if(matureCombat)maxHourly(rate,null,architectureCondition(s,a,system));
   recoveryPerHour=Math.max(recoveryPerHour,Math.floor(rate*architectureCondition(s,a,system)/100));
   longevityFactor=Math.max(longevityFactor,longevity);
  }
@@ -459,11 +505,21 @@ export function embodiedVitality(s,a,inCombat=false){
   const rate=condition===100?Math.max(1,earned):earned;
   // Partial early anatomy has at most two units of bodily force. Do not
   // round a sub-one-percent rate up against another path's vast HP pool.
-  recoveryPerHour=Math.max(recoveryPerHour,matureCombat?Math.min(rate,Math.floor(72000*condition/(100*h.maxHp))):rate);
+  if(matureCombat)maxHourly(rate,720n*BigInt(condition)/100n,100);
+  else recoveryPerHour=Math.max(recoveryPerHour,rate);
   longevityFactor=Math.max(longevityFactor,1+rank/first);
  }
  // A functional wound can impair rest, but does not retroactively erase
  // earned anatomical advancement or decrease the recorded lifespan.
- if(h.injuries.some(i=>i.blocks?.includes('recovery')))recoveryPerHour=0;
+ if(h.injuries.some(i=>i.blocks?.includes('recovery'))){recoveryPerHour=0;recoveryHp=0n;integratedFloor=0n;}
+ if(!matureCombat&&integratedFloor>hourly(recoveryPerHour)){
+  recoveryHp=integratedFloor;
+  const bounded=recoveryHp>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):recoveryHp;
+  return {recoveryPerHour:Number(bounded*100n/BigInt(h.maxHp)),recoveryHpPerHour:Number(bounded),longevityFactor};
+ }
+ if(matureCombat){
+  const bounded=recoveryHp>BigInt(Number.MAX_SAFE_INTEGER)?BigInt(Number.MAX_SAFE_INTEGER):recoveryHp;
+  return {recoveryPerHour:Number(bounded*100n/BigInt(h.maxHp)),recoveryHpPerHour:Number(bounded),longevityFactor};
+ }
  return {recoveryPerHour,longevityFactor};
 }

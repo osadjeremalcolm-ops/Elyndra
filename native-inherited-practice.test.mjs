@@ -77,6 +77,22 @@ test('inherited parallel formation is a paid discoverable native action from the
   assert.equal(s[x.owner].a.open.length-opened,option.positions.length);assert.equal(before-s[x.owner].a[x.reserve],offered[x.cost]);assert.equal(s[x.owner].a.strain-stress,offered.strain);assert.equal(s[x.owner].a.proofs.length,1);validate(s);
  }
 });
+test('innate primordial eyes expose funded paired alignment before awakening',async()=>{
+ const {personalGiftCandidates}=await import('./inheritance-training.mjs');
+ let s=step(make('covenant','elaris'),'cultivate-covenant','root-perceive');
+ const a='a',m=s.covenant[a];m.cru=view(s,a,'player').covenant.resonance.capacity;
+ const offered=x=>personalGiftCandidates(x,a).filter(o=>o.target.covenant?.kind==='align-nexus-pair');
+ assert.equal(offered(s).length,0);gift(s,a,'eyes-of-the-primordial-spirit');
+ const candidates=offered(s);assert.ok(candidates.length>0);
+ const p=prepareCovenant(s,{actorId:a},candidates[0].target);
+ assert.equal(p.reason,undefined);assert.equal(p.cru,3);assert.equal(p.strain,2);
+ assert.equal(s.actors[a].living.development.constitutions.find(c=>c.id==='eyes-of-the-primordial-spirit').expression,'dormant');
+ const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind==='align-nexus-pair'&&o.source==='contextual');
+ assert.ok(option);const before=m.cru,opened=m.open.length;
+ s=step(s,'cultivate-covenant',option.targetId);
+ assert.equal(s.covenant[a].open.length,opened+2);assert.equal(s.covenant[a].cru,before-3);
+ assert.equal(s.covenant[a].proofs.length,1);validate(s);
+});
 test('Perfect Circuit reduces actual study mana without replacing knowledge or proof',()=>{
  const s=make('arcane','asteria'),t=s.targets['asteria-arcane-essence'],a='a',q={actorId:a},m=s.arcane[a],l=s.arcaneLaws[m.law];
  const ign=prepareArcane(s,q,s.targets['asteria-arcane-ignite']);assert.equal(ign.reason,undefined);applyArcane(s,q,ign,true);
@@ -274,4 +290,198 @@ test('Origin Genesis Body converts a paid finite meal more efficiently without c
  assert.equal(out.transmutation[a].metabolic,enhanced.metabolicGain);
  assert.equal(out.goods.stocks[a][material.item]??0,stock-material.amount);
  assert.deepEqual(out.transmutation[a].proofs,proofs);assert.equal(out.transmutation[a].gcu,charge);validate(out);
+});
+
+import {currentAptitudeProfile as arcaneAptitudes} from './arcane-identity.mjs';
+import {currentAptitudeProfile as runicAptitudes} from './runic-identity.mjs';
+test('supreme Arcane and Runic learning remains exceptional at high aptitude without awarding native proof',ctx=>{
+ const rows=[];
+ for(const [system,subject,trait,focus] of [
+  ['arcane','flame','myriad-element-origin','affinity'],
+  ['arcane','lance','eyes-first-arcana','comprehension'],
+  ['runic','thermal-warm','living-codex-of-creation','glyph-comprehension']
+ ]){
+  const s=make(system,'asteria'),a='a',actor=s.actors[a],m=s[system][a],l=s[system+'Laws'][m.law];
+  const spec=system==='arcane'?arcaneAptitudes:runicAptitudes,groups=actor.living.development.potential;
+  // SS is a coherent whole family vector, not a fabricated isolated peak.
+  for(const g of groups)if(g.disciplines.includes(spec.discipline)||spec.families.includes(g.group))g.profile='SS';
+  if(system==='arcane'){
+   const p=prepareArcane(s,{actorId:a},s.targets['asteria-arcane-ignite']);
+   assert.equal(p.reason,undefined);applyArcane(s,{actorId:a},p,true);
+  }
+  actor.attribute=100;actor.mana=20;
+  const key='inherited-native-study',kind=system==='arcane'?'study-principle':'study-glyph',t={location:actor.location,progress:0,[system]:{law:m.law,kind,subject,effort:1,seconds:120,dc:1}};
+  s.targets[key]=t;
+  const enhanced=structuredClone(s);gift(enhanced,a,trait);
+  const prepare=system==='arcane'?prepareArcane:prepareRunic;
+  const plain=prepare(s,{actorId:a},t),gifted=prepare(enhanced,{actorId:a},t);
+  assert.equal(plain.reason,undefined,JSON.stringify(plain));assert.equal(gifted.reason,undefined,JSON.stringify(gifted));
+  assert.ok(plain.gain>0);assert.equal(gifted.gain,Math.min(plain.sustainedRemaining,gifted.gain));assert.ok(gifted.gain>=Math.min(plain.sustainedRemaining,plain.gain*2));
+  assert.deepEqual(gifted.action,plain.action);
+  validate(s);validate(enhanced);
+  const request={requestId:key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-'+system,targetId:key};
+  const out=resolve(enhanced,request,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.state[system][a].study[subject],gifted.gain);
+  assert.equal(out.state.time-enhanced.time,gifted.action.seconds);
+  assert.equal(enhanced.actors[a].mana-out.state.actors[a].mana,gifted.action.cost);
+  const after=out.state[system][a];
+  if(system==='arcane'){assert.equal(after.circle,m.circle);assert.deepEqual(after.spells,m.spells);}
+  else{assert.equal(after.order,m.order);assert.deepEqual(after.patterns,m.patterns);assert.deepEqual(out.state.runicArtifacts,enhanced.runicArtifacts);}
+  assert.deepEqual(resolve(out.state,request,'player').result,out.result);validate(out.state);
+  rows.push({system,subject,trait,ordinary:plain.gain,inherited:gifted.gain,seconds:gifted.action.seconds,mana:gifted.action.cost});
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});
+
+test('congenital comprehension is a discoverable paid personal action before expression or evolution',ctx=>{
+ const measurements=[];
+ for(const [system,trait,kind,parts] of [
+  ['arcane','eyes-first-arcana','read-formula',['flame','lance','focus']],
+  ['arcane','myriad-element-origin','study-constellation',['flame','light','lance']],
+  ['runic','living-codex-of-creation','study-codex',['thermal-warm','light-illuminate']]
+ ]){
+  let s=make(system,'asteria'),a='a',m=s[system][a],l=s[system+'Laws'][m.law];
+  if(system==='arcane'){
+   const ignite=prepareArcane(s,{actorId:a},s.targets['asteria-arcane-ignite']);assert.equal(ignite.reason,undefined);applyArcane(s,{actorId:a},ignite,true);
+  }
+  const subject='congenital-known-manual',unread='congenital-unread-manual',fact='fact-congenital-known',unknown='fact-congenital-unread';
+  const inputs={entities:{[subject]:{kind:'manual',name:'Disclosed native grammar',summary:'A personally disclosed grammar manual.',links:[]},[unread]:{kind:'manual',name:'Undisclosed native grammar',summary:'An unread manual.',links:[]}},facts:{[fact]:{entityId:subject,text:'Known native grammar',kind:'fact',discovery:'narrative'},[unknown]:{entityId:unread,text:'Undisclosed native grammar',kind:'fact',discovery:'narrative'}}};
+  const definition=system==='arcane'?{law:m.law,name:'Disclosed formula',components:parts,seconds:10}:{law:m.law,name:'Disclosed diagram',glyphs:parts,material:'continental-inscription-plate'};
+  inputs[system==='arcane'?'arcaneSpells':'runicPatterns']={[subject]:{...definition,manual:fact},[unread]:{...definition,manual:unknown}};
+  const r=resolve(s,{requestId:'register-congenital-manual',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+  s.actors[a].knowledge.push(fact);s.actors[a].attribute=100;s.actors[a].mana=20;
+  const selected=state=>nativeProgressionOptions(state,a,'player').find(o=>o.kind===kind&&o.subject===subject);
+  assert.equal(selected(s),undefined);
+  gift(s,a,trait);validate(s);
+  const option=selected(s);assert.ok(option,JSON.stringify({system,trait}));
+  assert.equal(option.source,'contextual');
+  assert.ok(!nativeProgressionOptions(s,a,'player').some(o=>o.kind===kind&&o.subject===unread));
+  const before=s[system][a],out=resolve(s,{requestId:'paid-congenital-comprehension',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-'+system,targetId:option.targetId},'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  const after=out.state[system][a],grammar=system==='arcane'?l.principles:l.glyphs,learned=parts.filter(k=>system==='runic'||(kind==='read-formula'?grammar[k].kind!=='essence':grammar[k].kind==='essence'));
+  for(const k of learned)assert.equal(after.study[k],grammar[k].study);
+  if(system==='arcane'){assert.equal(after.circle,before.circle);assert.deepEqual(after.spells,before.spells);}
+  else{assert.equal(after.order,before.order);assert.deepEqual(after.patterns,before.patterns);assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);}
+  assert.equal(out.state.actors[a].living.development.constitutions.find(c=>c.id===trait).expression,'dormant');
+  assert.equal(out.state.time-s.time,option.seconds);assert.equal(s.actors[a].mana-out.state.actors[a].mana,system==='arcane'?5:3);
+  assert.deepEqual(out.state.actors[a].knowledge,s.actors[a].knowledge);validate(out.state);
+  assert.equal(selected(out.state),undefined);
+  measurements.push({system,kind,completed:learned,elapsed:option.seconds});
+ }
+ ctx.diagnostic(JSON.stringify(measurements));
+});
+
+import {createHash} from 'node:crypto';
+import {ordinaryHuman} from './living-actor.mjs';
+import {contextualRoutineTarget} from './engine.mjs';
+import {arcaneCirclePrinciple} from './arcane.mjs';
+import {runicOrderStudy} from './runic-refinement.mjs';
+test('advanced Arcane and Runic practitioners can fund their actual next native grammar away from an academy',ctx=>{
+ let s=make('arcane','asteria');
+ const al=s.arcaneLaws['foundation-arcane'],rl=s.runicLaws['foundation-runic'],arcSubject=arcaneCirclePrinciple(al,16),runicSubject=runicOrderStudy(rl,11);
+ const targets=Object.values(s.targets),location=targets.find(t=>t.healthCare?.manaRecovery&&!t.secret&&!t.opportunity&&!targets.some(x=>x.location===t.location&&(x.arcane?.subject===arcSubject||x.runic?.subject===runicSubject)))?.location;
+ assert.ok(location&&arcSubject&&runicSubject);
+ const arc='remote-senior-mage',rune='remote-senior-runist',repertoire=['academy-flame-lance','academy-focused-lance','academy-extended-lance','academy-shaped-lance','academy-stable-lance',...Array.from({length:10},(_,i)=>'academy-circuit-'+(i+6))];
+ const inputs={actors:{},entities:{},facts:{},lifecycles:{},arcaneEnroll:{},runicEnroll:{},historicalAttainment:{}};
+ for(const [key,id] of [['arcane',arc],['runic',rune]]){
+  const fact='fact-'+id,person='person-'+id;
+  inputs.actors[id]={controller:'world',location,mana:100,attribute:100,proficiency:0,knowledge:[fact,...(key==='arcane'?repertoire.map(k=>s.arcaneSpells[k].manual).filter(Boolean):[])],living:ordinaryHuman(id),agency:{personality:{ambition:100,diligence:90,caution:30,compassion:30,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+  inputs.entities[person]={kind:'person',name:id,summary:'An independently attained travelling practitioner.',links:[{kind:'actor',id}]};
+  inputs.facts[fact]={entityId:person,text:'Previously established native study and qualitative proof.',kind:'fact',discovery:'narrative'};
+  inputs.lifecycles[id]={ageSeconds:80*31536000};
+  const law='foundation-'+key;
+  inputs[key+'Enroll'][id]=key==='arcane'?{law,talent:{group:key,disciplines:[key],profile:'A'},focus:'comprehension'}:{law,talent:'A',focus:'glyph-comprehension'};
+  inputs.historicalAttainment[id]={fact,native:{[key]:key==='arcane'?{circle:15,learnedSpells:repertoire,milestones:Object.fromEntries([6,8,9,10,11,13,14,15].map(i=>[i,'academy-circuit-'+i]))}:{order:10,learnedPatterns:[]}}};
+ }
+ const r=resolve(s,{requestId:'register-advanced-remote-students',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);
+ const rows=[];
+ for(const [key,id,subject,kind,prepare,law,rank] of [['arcane',arc,arcSubject,'study-principle',prepareArcane,al,'circle'],['runic',rune,runicSubject,'study-glyph',prepareRunic,rl,'order']]){
+  const actor=s.actors[id],m=s[key][id],before=m.study[subject]??0;
+  assert.equal(before,0);
+  const t={location,progress:0,[key]:{law:m.law,kind,subject,effort:4,seconds:120,dc:8}};
+  const targetId='native-training-'+createHash('sha256').update(JSON.stringify([key,t])).digest('hex').slice(0,32);
+  const q={requestId:'remote-advanced-study-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:id,intent:'cultivate-'+key,targetId};
+  assert.deepEqual(contextualRoutineTarget(s,q),t);
+  const plan=prepare(s,{actorId:id},t);assert.equal(plan.reason,undefined);assert.ok(plan.gain>0);
+  assert.equal(resolve(s,q,'player').result.reason,'unauthorized');
+  const out=resolve(s,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  assert.equal(out.state[key][id].study[subject]-before,plan.gain);
+  assert.equal(out.state[key][id][rank],m[rank]);
+  assert.equal(actor.mana-out.state.actors[id].mana,plan.action.cost);
+  assert.equal(out.state.time-s.time,120);assert.ok(out.state.actors[id].agency);
+  assert.deepEqual(out.state[key][id][key==='arcane'?'spells':'patterns'],m[key==='arcane'?'spells':'patterns']);
+  assert.deepEqual(out.state.runicArtifacts,s.runicArtifacts);
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);validate(out.state);
+  const required=(key==='arcane'?law.principles:law.glyphs)[subject].study;
+  rows.push({system:key,attainment:m[rank],subject,gain:plan.gain,required,seconds:120,mana:plan.action.cost,successfulStudyHours:Math.ceil(required/plan.gain)/30});
+  s=out.state;
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});
+
+test('restricted regional instruction does not prevent paid personal study by unaffiliated native practitioners',ctx=>{
+ const rows=[];
+ for(const [key,region,awakening,intent,subject,reserve,prepare] of [
+  ['dimensional','asteria','spatial-awaken','cultivate-dimensional','orientation','sru',prepareDimensional],
+  ['transmutation','elaris','genesis-perceive','attempt','vital','gcu',prepareTransmutation],
+  ['covenant','elaris','root-perceive','cultivate-covenant','communication','cru',prepareCovenant]
+ ]){
+  let s=step(make(key,region),intent,awakening),a='a',actor=s.actors[a],m=s[key][a];
+  const academy=region+'-academy',prefix=region+'-curriculum-'+key+'-'+subject;
+  const restricted=s.targets[prefix];assert.ok(restricted,prefix);
+  actor.location=academy;actor.attribute=100;actor.mana=100;
+  const v=view(s,a,'player');
+  m[reserve]=key==='transmutation'?v.transmutation.charge.capacity:v[key].resonance.capacity;
+  assert.ok(!s.organisations[academy].members[a]);
+  const before=structuredClone(m),options=nativeProgressionOptions(s,a,'player');
+  assert.ok(!options.some(x=>x.targetId===prefix||x.targetId.startsWith(prefix+'-')));
+  const option=options.find(o=>o.kind==='study'&&o.subject===subject&&o.source==='contextual');assert.ok(option,key);
+  const q={requestId:'personal-study-'+key,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-'+key,targetId:option.targetId};
+  const target=contextualRoutineTarget(s,q),plan=prepare(s,q,target);assert.equal(plan.reason,undefined);
+  assert.equal(target.affiliation,undefined);assert.equal(target.sponsorshipAccess,undefined);
+  assert.equal(plan.action.seconds,120);assert.equal(plan[reserve],1);
+  const out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  const after=out.state[key][a];
+  assert.equal(after.study[subject],plan.studyGain??plan.gain);assert.equal(after[reserve],before[reserve]-1);
+  assert.deepEqual(after.open,before.open);assert.deepEqual(after.proofs,before.proofs);
+  assert.equal(out.state.time-s.time,120);assert.deepEqual(out.state.organisations[academy],s.organisations[academy]);assert.deepEqual(out.state.covenantPacts,s.covenantPacts);validate(out.state);
+  rows.push({system:key,gain:after.study[subject],seconds:120,personalReserveSpent:1});
+ }
+ ctx.diagnostic(JSON.stringify(rows));
+});
+
+import {prepareMartial} from './martial.mjs';
+import {historicalMC01,meridians,meridianPracticeCap} from './martial-mc01.mjs';
+test('Martial foundation and opened-meridian refinement remain paid personal preparations outside a training hall',ctx=>{
+ let s=make('martial','dravaryn'),a='a',location='dravaryn-academy',m=s.martial[a],l=s.martialLaws[m.law];
+ s.actors[a].location=location;s.actors[a].attribute=100;s.actors[a].mana=100;
+ assert.ok(s.targets['dravaryn-curriculum-martial-flesh']);assert.ok(!s.organisations[location].members[a]);
+ const run=(kind,subject)=>{
+  const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind===kind&&o.subject===subject&&o.source==='contextual');
+  assert.ok(option,JSON.stringify({kind,subject}));
+  const q={requestId:'remote-martial-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent:'cultivate-martial',targetId:option.targetId};
+  const t=contextualRoutineTarget(s,q),plan=prepareMartial(s,q,t);
+  assert.equal(plan.reason,undefined);assert.equal(t.affiliation,undefined);
+  const out=resolve(s,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  assert.equal(out.state.time-s.time,plan.action.seconds);
+  assert.equal(s.actors[a].mana-out.state.actors[a].mana,plan.action.cost);
+  assert.deepEqual(resolve(out.state,q,'player').result,out.result);
+  s=out.state;validate(s);return plan;
+ };
+ const initial=m.training.flesh,condition=run('condition','flesh');
+ assert.equal(s.martial[a].training.flesh,initial+condition.gain);assert.equal(s.martial[a].proofs.length,0);assert.equal(condition.action.seconds,120);
+ // Start an independently established Martial history, retaining the
+ // actual next refinement depth rather than granting it as a proof.
+ Object.assign(s.martial[a],historicalMC01(s,a,{realm:9,vital:100}));
+ validate(s);m=s.martial[a];
+ const subject=meridians.find(k=>m.open.includes(k)&&(m.depth.refined[k]??0)<meridianPracticeCap(l,m,k));
+ assert.ok(subject);
+ const before=structuredClone(m),plan=run('refine-pathway',subject);
+ assert.equal(s.martial[a].depth.refined[subject],(before.depth.refined[subject]??0)+plan.gain);
+ assert.equal(s.martial[a].vital,before.vital-plan.p.vitalCost);assert.deepEqual(s.martial[a].open,before.open);assert.deepEqual(s.martial[a].mc01,before.mc01);
+ assert.equal(plan.action.seconds,120);assert.equal(plan.p.vitalCost,3);
+ ctx.diagnostic(JSON.stringify({conditioning:condition.gain,refinement:plan.gain,subject,required:meridianPracticeCap(l,m,subject)}));
 });

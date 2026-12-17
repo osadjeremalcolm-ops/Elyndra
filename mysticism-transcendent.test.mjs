@@ -80,6 +80,30 @@ test('current earned Divine Theophany conducts paid sacred contact and preserves
  act(s,petition('communion'),b);act(s,t('answer',{subject:b},'heaven'),g);act(s,t('commune'),b);act(s,t('consecrate'),b);for(let j=0;j<4;j++)act(s,t('prepare-rite',{amount:3}),b);s.actors.b.location='hill';
  for(const mode of ['concord','theophany']){const x=concord(s,mode);act(s,respond(mode),b);if(mode==='theophany')act(s,respond(mode,'seal-theophany','heaven'),g);act(s,x);}
  assert.equal(grade(s),18);assert.equal(s.actors.a.living.health.maxHp,5760467);assert.equal(mysticismView(s,a).mysticism.charge.capacity,51840);
+ // The linked shrine conducts a guest's actual paid source use, not a
+ // guest-owned sanctuary or an unrelated patron's reserve.
+ {
+  const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+  const branch=structuredClone(s),x=sanctumUse(branch,b);x.combat={kind:'strike',opponent:'other',damage:1,damageKind:'spiritual',scaling:'native'};
+  assert.equal(plan(branch,x,b).source,a);
+  assert.deepEqual(localAuthorities(branch,b,'hill',5,'spiritual'),[]);
+  assert.equal(domainContest(branch,b,'other',x,5,{system:'mysticism'},true).adjustment,-3);
+  const hidden=structuredClone(branch);hidden.actors.b.knowledge=hidden.actors.b.knowledge.filter(k=>k!=='other-shrine-fact');
+  assert.equal(plan(hidden,hidden.targets.guest,b).reason,'mysticism-capability');
+  assert.equal(domainContest(hidden,b,'other',x,5,{system:'mysticism'},true),null);
+  const wrongPatron=structuredClone(branch);wrongPatron.mysticism.b.patron='other';
+  assert.equal(plan(wrongPatron,wrongPatron.targets.guest,b).reason,'mysticism-capability');
+  const revoked=structuredClone(branch);m(revoked).sanctum.revoked=true;
+  assert.equal(plan(revoked,revoked.targets.guest,b).reason,'mysticism-capability');
+  const dead=structuredClone(branch);dead.actors.god.living.health.hp=0;
+  assert.equal(plan(dead,dead.targets.guest,b).reason,'mysticism-capability');
+  const reserve=m(branch).domain.remaining,ownerCharge=m(branch).charge,guestCharge=branch.mysticism.b.charge;
+  const native={...x};delete native.combat;branch.targets.guest=native;act(branch,native,b,false);
+  assert.equal(m(branch).domain.remaining,reserve-1);
+  assert.equal(m(branch).charge,ownerCharge);assert.equal(branch.mysticism.b.charge,guestCharge);
+  assert.equal(branch.mysticism.b.domain,undefined);
+ }
+
  const contact=(mode,investment=1)=>({...use,context:{...use.context,dc:1},mysticismUse:{...use.mysticismUse,mode},combat:{kind:'strike',opponent:b,damage:1,damageKind:'spiritual',scaling:'native',...(investment>1?{investment}:{})}});
  const full=state=>{while(m(state).charge<mysticismView(state,a).mysticism.charge.capacity)act(state,t('prepare-rite',{amount:3}));};
  const applyContact=(state,x,key,investment=1)=>{const q={actorId:a,targetId:key},p=prepareMysticism(state,q,x);assert.ok(!p.reason,JSON.stringify(p));const plans={mysticism:p};if(investment>1){assert.equal(prepareInvestment(state,q,x,plans).factor,investment);plans.investment=investment;}const damage=nativeOffense(state,a,x,plans).potentialDamage;const start=m(state).charge,uses=m(state).domain.remaining;state.time+=p.action.seconds;state.actors.a.mana-=p.action.cost;const receipt=applyMysticism(state,q,p,true);validateMysticism(state);assert.equal(start-m(state).charge,p.charge);return {damage,charge:p.charge,uses:uses-m(state).domain.remaining,receipt};};
@@ -164,4 +188,76 @@ test('current earned Divine Theophany conducts paid sacred contact and preserves
  assert.deepEqual(patient.injuries,injuryBefore);assert.ok(plan(sustained,service2).reason);
  validateMysticism(sustained);
  ctx.diagnostic('Mature sacred grant capacity '+JSON.stringify({initialUses:36,pairedContacts:8,elapsed:80,chargeSpent:9120,healed:healed.hpRestored}));
+});
+
+test('earned Seraphic and Sanctuary Crown evolutions conduct distinct sacred manifestations without duplicating patron permissions',async()=>{
+ const {mysticismHeritage}=await import('./mysticism-identity.mjs');
+ const {sacredIncarnationAuthority,sacredSanctumConduction,sacredProtectionCapacity,sacredContactAuthority}=await import('./mysticism-apex.mjs');
+ const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+ const s=setup('SS',true),heritage=mysticismHeritage(),wings='seraphic-incarnation-bloodline',crown='crown-of-the-boundless-sanctuary';
+ s.inheritanceCatalog=heritage.inheritanceCatalog;s.supremeInheritances=heritage.supremeInheritances;
+ for(const id of [wings,crown])s.actors.a.living.development.constitutions.push({id,nativeLaw:'mysticism-v1',origin:'inherited',lineage:id,expression:'dormant'});
+ validateMysticism(s);
+ const rite18=(purpose,kind)=>{fill(s);approve(s,purpose);act(s,t(kind));};
+ const evolution=(kind,subject,stage)=>({location:'temple',progress:0,mysticism:{law:'my',kind,seconds:3,dc:1,subject,...(stage?{stage}:{})}});
+ consecrate(s);rite18('benediction','benediction');fill(s);approve(s,'intercession',b);act(s,t('offer-intercession'));act(s,t('accept-intercession'),b);
+ rite18('vessel','form-vessel');rite18('manifestation','manifest');const leg=mission(s);authorise(s);act(s,leg);rite18('sanctification','sanctify');
+ const heal=healMission(s);fill(s);approveMission(s,'miracle','heal');offer(s);accept(s);act(s,heal);rite18('domain','establish-domain');
+ const mandate=mission(s,'mandate','mandate');fill(s);approveMission(s,'mandate','mandate');act(s,mandate);
+ s.actors.manager=structuredClone(s.actors.b);s.organisations={church:{roles:{steward:{permissions:['treasury']},guest:{permissions:[]}},members:{manager:{role:'steward'}}}};s.economy={balances:{church:100,a:0}};
+ const service=healMission(s,'ministry','service');fill(s);approveMission(s,'ministry','service');offer(s,'service');accept(s,'service');act(s,t('approve-ministry',{mission:'service'}),'manager');act(s,service);
+ const restoration=restoreMission(s);fill(s);approveMission(s,'restoration','restore');offerRestoration(s);acceptRestoration(s);act(s,restoration);rite18('incarnation','incarnate');
+ assert.equal(grade(s),14);
+ const remote=state=>{const n=structuredClone(state);n.actors.a.location='hill';return n;};
+ assert.equal(sacredIncarnationAuthority(remote(s),a,site,2),3);
+ assert.deepEqual(localAuthorities(remote(s),a,'hill',2,'spiritual'),[]);
+ fill(s);act(s,evolution('awaken-mysticism-trait',wings));act(s,evolution('evolve-mysticism-trait',wings,1));
+ assert.equal(sacredIncarnationAuthority(remote(s),a,site,2),4);
+ assert.deepEqual(localAuthorities(remote(s),a,'hill',2,'spiritual'),[]);
+ fill(s);act(s,evolution('evolve-mysticism-trait',wings,2));
+ const carried=remote(s),x={...use,location:'hill',mysticismUse:{law:'my',site,mode:'incarnation',focus:2},combat:{damageKind:'spiritual'}};
+ assert.equal(plan(carried,x).reason,undefined);
+ assert.equal(sacredIncarnationAuthority(carried,a,site,2),5);
+ assert.equal(domainContest(carried,a,b,x,2,{system:'mysticism'},true).adjustment,-5);
+ assert.deepEqual(localAuthorities(carried,a,'hill',2,'spiritual'),[{system:'mysticism',form:'carried-sacred-incarnation',strength:5}]);
+ assert.equal(sacredProtectionCapacity(carried,a,'spiritual'),0);
+ assert.deepEqual(localAuthorities(carried,a,'hill',2,'kinetic'),[]);
+ const spent=structuredClone(carried);m(spent).incarnation.remaining=0;assert.deepEqual(localAuthorities(spent,a,'hill',2,'spiritual'),[]);
+ const dead=structuredClone(carried);dead.actors.god.living.health.hp=0;assert.deepEqual(localAuthorities(dead,a,'hill',2,'spiritual'),[]);
+ const sovereign=mission(s,'sovereign','sovereign');fill(s);approveMission(s,'sovereignty','sovereign');act(s,sovereign);renewDomain(s);
+ const link=destination(s);fill(s);approveMission(s,'sanctum','link');act(s,link);assert.equal(grade(s),16);
+ const linked=remote(s);assert.equal(sacredSanctumConduction(linked,a,'other-shrine',2),3);
+ fill(s);act(s,evolution('awaken-mysticism-trait',crown));act(s,evolution('evolve-mysticism-trait',crown,1));
+ assert.equal(sacredSanctumConduction(remote(s),a,'other-shrine',2),4);
+ fill(s);act(s,evolution('evolve-mysticism-trait',crown,2));
+ const final=remote(s),before=JSON.stringify(final);
+ const contact={...use,location:'hill',mysticismUse:{law:'my',site:'other-shrine',mode:'sanctum'},combat:{damageKind:'spiritual'}};
+ assert.equal(sacredSanctumConduction(final,a,'other-shrine',2),5);
+ assert.equal(domainContest(final,a,b,contact,2,{system:'mysticism'},true).adjustment,-5);
+ assert.equal(JSON.stringify(final),before);
+ assert.equal(sacredSanctumConduction(final,a,site,2),0);
+ assert.equal(grade(s),16);validateMysticism(s);
+ // A genuine junior guest can conduct the evolved Crown's linked site,
+ // but cannot appropriate its reserve, multiply uses or carry the field.
+ const guests=structuredClone(final);guests.actors.b.location='temple';guests.actors.b.knowledge.push('shrine-fact','other-shrine-fact');
+ registerMysticism(guests,{mysticismEnroll:{b:{law:'my',talent:{group:'faith',disciplines:['mysticism'],profile:'F'},focus:'vessel'}}});
+ act(guests,petition('communion'),b);act(guests,t('answer',{subject:b},'heaven'),g);act(guests,t('commune'),b);act(guests,t('consecrate'),b);
+ guests.actors.b.location='hill';
+ const borrowed=guests.targets.guestContact={...structuredClone(contact),context:{...contact.context,actorId:b}};
+ const p=plan(guests,borrowed,b);assert.equal(p.reason,undefined);assert.equal(p.source,a);
+ assert.deepEqual(sacredContactAuthority(guests,b,borrowed.mysticismUse,2,p),{source:a,form:'linked-sacred-sanctum',strength:5});
+ assert.equal(domainContest(guests,b,'other',borrowed,2,{system:'mysticism'},true,{mysticism:p}).adjustment,-5);
+ assert.deepEqual(localAuthorities(guests,b,'hill',2,'spiritual'),[]);
+ assert.equal(sacredContactAuthority(guests,b,borrowed.mysticismUse,2,{...p,source:b}),null);
+ assert.equal(sacredContactAuthority(guests,b,borrowed.mysticismUse,2,{...p,combatUses:2}),null);
+ const injured=structuredClone(guests);injured.actors.a.living.health.injuries.push({id:'vessel-wound',site:'sacred-vessel'});
+ assert.equal(sacredContactAuthority(injured,b,borrowed.mysticismUse,2,p).strength,4);
+ const donor=structuredClone(m(guests)),recipient=structuredClone(guests.mysticism.b);
+ act(guests,borrowed,b,false);assert.equal(m(guests).domain.remaining,donor.domain.remaining-1);assert.equal(m(guests).charge,donor.charge);assert.deepEqual(guests.mysticism.b,recipient);
+ const wrong={...contact,mysticismUse:{...contact.mysticismUse,mode:'manifestation'}};
+ assert.equal(domainContest(final,a,b,wrong,2,{system:'mysticism'},true),null);
+ const primary=structuredClone(final);primary.actors.b.location='temple';primary.actors.a.location='temple';
+ const direct={...contact,location:'temple',mysticismUse:{law:'my',site,mode:'domain'}};
+ assert.equal(sacredContactAuthority(primary,a,direct.mysticismUse,2,plan(primary,direct)).form,'sacred-domain');
+ validateMysticism(guests);
 });

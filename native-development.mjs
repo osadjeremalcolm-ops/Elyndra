@@ -45,36 +45,58 @@ export function applyNative(a,plan){
 
 // The native owners retain their own effort cadence. Use the exact same
 // duration in eligibility, lesson offers and the action that spends time.
+// Ordinary replenishment also performs its declared effort; a large
+// reserve refill cannot be compressed into a one-second target. Native
+// aptitude, anatomy, gifts and recovery gains remain distinct.
 // Earlier law snapshots keep their original authored duration.
 export function nativePreparationSeconds(system,l,p){
  let minimum=0;
  switch(system){
   case 'martial':
-   if(l.mc01?.refinementDepthPercent&&['refine-pathway','study-technique'].includes(p.kind))minimum=10*(p.effort??1);
+   if(l.mc01?.refinementDepthPercent){
+    if(['condition','refine-pathway','study-technique'].includes(p.kind))minimum=10*(p.effort??1);
+    else if(p.kind==='circulate')minimum=2*(p.effort??1);
+   }
    break;
   case 'soul':
    if(l.perception>=7200&&l.refinementRequirements){
     if(p.kind.startsWith('study-'))minimum=30*(p.effort??1);
     else if(p.kind==='parallel-contemplation')minimum=30*l.traits[p.subject].gift.amount;
+    else if(['meditate','stabilize','gather-essence'].includes(p.kind))minimum=2*(p.effort??1);
    }
    break;
   case 'arcane':
-   if(l.masteryGrowth&&['study-principle','practice-spell'].includes(p.kind))minimum=20*(p.effort??1);
+   if(l.masteryGrowth){
+    if(['study-principle','practice-spell'].includes(p.kind))minimum=20*(p.effort??1);
+    else if(['circulate','stabilize'].includes(p.kind))minimum=2*(p.effort??1);
+   }
    break;
   case 'runic':
    if(l.masteryGrowth&&['study-glyph','practice-pattern'].includes(p.kind))minimum=30*(p.effort??1);
    break;
   case 'dimensional':
-   if(l.studyRequirements?.orientation>=43200&&p.kind==='study')minimum=30*(p.effort??1);
+   if(l.studyRequirements?.orientation>=43200){
+    if(p.kind==='study')minimum=30*(p.effort??1);
+    else if(['recover','stabilize'].includes(p.kind))minimum=2*(p.effort??1);
+   }
    break;
   case 'transmutation':
-   if(l.studyRequirements?.vital>=57600&&p.kind==='study')minimum=30*(p.effort??1);
+   if(l.studyRequirements?.vital>=57600){
+    if(p.kind==='study')minimum=30*(p.effort??1);
+    else if(['nourish','generate-charge','convert-vital','regulate'].includes(p.kind))minimum=2*(p.amount??1);
+   }
    break;
   case 'covenant':
-   if(l.studyRequirements?.communication>=28800&&p.kind==='study')minimum=30*(p.effort??1);
+   if(l.studyRequirements?.communication>=28800){
+    if(p.kind==='study')minimum=30*(p.effort??1);
+    else if(['resonate','regulate'].includes(p.kind))minimum=2*(p.amount??1);
+   }
    break;
   case 'mysticism':
-   if(l.liturgyRequirements?.[0]>=3600&&p.kind==='study-liturgy')minimum=30*(p.amount??1);
+   if(l.liturgyRequirements?.[0]>=3600){
+    if(p.kind==='study-liturgy')minimum=30*(p.amount??1);
+    else if(p.kind==='prepare-rite')minimum=2*(p.amount??1);
+   }
    break;
   case 'godhood':
    if(l.alignmentRequirements?.[0]>=4800&&p.kind==='refine-firmament')minimum=30*(p.amount??1);

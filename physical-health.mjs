@@ -253,8 +253,10 @@ export function growEmbodiedHealth(before,after,id){
 export function naturalRecovery(s,a,seconds,inCombat=false){
  const actor=s.actors[a],h=actor?.living?.health;
  if(!h?.hp||!uint(seconds)||!seconds||deceased(s,a)||actor.combatHold?.until>s.time||Object.values(s.actors).some(x=>x.combatHold?.holder===a&&x.combatHold.until>s.time))return 0;
- const rate=embodiedVitality(s,a,inCombat).recoveryPerHour;
- const natural=BigInt(h.maxHp)*BigInt(rate)*BigInt(seconds)/360000n;
+ const vitality=embodiedVitality(s,a,inCombat);
+ const natural=vitality.recoveryHpPerHour!==undefined
+  ?BigInt(vitality.recoveryHpPerHour)*BigInt(seconds)/3600n
+  :BigInt(h.maxHp)*BigInt(vitality.recoveryPerHour)*BigInt(seconds)/360000n;
  return Number(natural>BigInt(h.maxHp-h.hp)?BigInt(h.maxHp-h.hp):natural);
 }
 // A wound can impair the presently functional architecture without changing

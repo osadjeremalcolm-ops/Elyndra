@@ -1,7 +1,7 @@
 import {architectureCondition} from './native-trauma.mjs';
 import {applyIntrinsicDurability} from './native-durability.mjs';
 import {sacredUses,mysticismAscension,sacredCapacity} from './mysticism-refinement.mjs';
-import {mysticCapacityBonus} from './mysticism-identity.mjs';
+import {mysticCapacityBonus,innateMystic} from './mysticism-identity.mjs';
 // Candidate apex Consecrations: targeted restoration, incarnation and shared sanctum links.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -25,7 +25,7 @@ const votiveMastery=(m,v,mode)=>m.personalVotives?.[v.mission]?.[mode]??0;
 function witnessVotive(m,v,mode){const records=m.personalVotives??={},record=records[v.mission]??={};record[mode]=Math.min(MAX,(record[mode]??0)+1);}
 function validPersonalVotives(s,a,m,l){return !own(m,'personalVotives')||s.embodiedAscension===true&&!!l.refinementLaw&&grade(m)>=13&&rec(m.personalVotives)&&Object.keys(m.personalVotives).length>0&&Object.entries(m.personalVotives).every(([mission,methods])=>{const p=target(s,mission)?.mysticism;return p&&votiveMission(s,a,p.site,mission)&&matches(s,m,p.site)&&votiveDesign(p.expression)&&rec(methods)&&Object.entries(methods).every(([mode,n])=>int(n,1,MAX)&&(mode==='sacrifice'||p.expression.applications?.some(x=>x.mode===mode)));});}
 const votiveLive=(s,a,m)=>m?.votive?.status==='active'&&m.votive.until>s.time&&live(s,m.patron)&&live(s,m.votive.recipient);
-export function votivePresence(s,a,seconds=0){const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];if(!l?.refinementLaw||!live(s,a)||!m.charge)return null;const entry=Object.entries(s.mysticism??{}).find(([source,x])=>x.votive?.recipient===a&&x.patron===m.patron&&votiveLive(s,source,x)&&x.votive.until-s.time>=seconds&&x.votive.applications?.length);if(!entry)return null;const [source,x]=entry;const v=x.votive,remaining=v.capacity-v.absorbed,ward=v.applications.some(z=>z.mode==='ward');const mastery=v.applications.filter(z=>votiveMastery(x,v,z.mode)>0).length;return {foundation:v.name,source,control:(ward?4:2)+Math.min(3,mastery),outputPercent:(ward?16:8)+5*mastery,wardCapacity:ward?remaining:0,until:v.until};}
+export function votivePresence(s,a,seconds=0){const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];if(!l?.refinementLaw||!live(s,a)||!m.charge)return null;const entry=Object.entries(s.mysticism??{}).find(([source,x])=>x.votive?.recipient===a&&x.patron===m.patron&&x.law===m.law&&votiveLive(s,source,x)&&x.votive.until-s.time>=seconds&&x.votive.applications?.length);if(!entry)return null;const [source,x]=entry;const v=x.votive,remaining=v.capacity-v.absorbed,ward=v.applications.some(z=>z.mode==='ward');const mastery=v.applications.filter(z=>votiveMastery(x,v,z.mode)>0).length;return {foundation:v.name,source,control:(ward?4:2)+Math.min(3,mastery),outputPercent:(ward?16:8)+5*mastery,wardCapacity:ward?remaining:0,until:v.until};}
 const thresholds={restoration:12,incarnation:13,sovereignty:14,sanctum:15,votive:13};
 export const apexNames=['Greater Restoration','Sacred Incarnation','Sacred Sovereignty','World Sanctum'];
 export const apexPurposes=Object.keys(thresholds);
@@ -80,7 +80,7 @@ export function prepareApex(s,q,t,m,l,plan,spend,certain,approved){const a=q.act
  if(k==='restore-injury'){const o=m.restorationOffer;return n>=12&&a===p.subject&&domain&&approved('restoration')&&req.mission===q.targetId&&o?.mission===q.targetId&&o.status==='accepted'&&o.until-s.time>=seconds&&local(s,a,p.patient)&&actor(s,p.patient).living.health.injuries.some(i=>i.id===p.injury)?spend(16,{mission:q.targetId}):bad;}
  if(k==='incarnate')return n>=13&&domain&&m.domain.remaining>=2&&m.domain.until-s.time>seconds&&approved('incarnation')&&!incarnation(s,m)&&s.time<=MAX-seconds-l.apex.incarnationSeconds?spend(14):bad;
  if(k==='link-sanctum')return n>=15&&domain&&m.domain.remaining>=2&&approved('sanctum')&&req.mission===q.targetId&&known(s,a,p.destination)&&!occupied(s,p.destination)&&!linkedSanctumAt(s,m.sanctum?.destination)?spend(16,{mission:q.targetId}):bad;
- if(t.mysticismUse?.mode&&t.context.actorId===a){if(p.mode==='sanctum'){const f=linkedSanctumAt(s,p.site);return n>=2&&f&&live(s,f[0])&&ownDomain(s,f[1],f[1].sanctum.site,seconds)?{...plan,kind:'use-sanctum',source:f[0],modifier:8}:bad;}
+ if(t.mysticismUse?.mode&&t.context.actorId===a){if(p.mode==='sanctum'){const f=eligibleSanctum(s,a,p.site,seconds);return f?{...plan,kind:'use-sanctum',source:f[0],modifier:8}:bad;}
   if(n<14||!incarnation(s,m,seconds)||m.incarnation.site!==p.site)return bad;
   if(p.mode==='sovereign')return domain&&approved('sovereignty')&&req.mission===q.targetId?spend(10,{kind:'use-sovereign',modifier:10}):bad;
   if(p.mode==='incarnation')return own(p,'focus')?spend(p.focus,{kind:'use-incarnation',modifier:9+p.focus}):{...plan,kind:'use-incarnation',modifier:9};}
@@ -108,12 +108,12 @@ export function apexView(s,a,m){const votives=Object.entries(s.mysticism??{}).fi
 // sacred field into a defensive contact, including at its authorised
 // linked sanctum. A guest's presence alone never spends the owner's uses.
 // No new permission, charge source, healing or progression is inferred.
-function sacredProtection(s,a,channel,t={}){
+function sacredProtection(s,a,channel,t={},seconds=0){
  const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
  if(s.embodiedAscension!==true||!['magical','spiritual','environment'].includes(channel)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return null;
  const z=m.sanctum,linked=!!d&&grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination),atSite=x=>siteFor(s,x.site)?.location===loc&&known(s,a,x.site);
- const domain=grade(m)>=10&&l.advanced&&active(d,s)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
- const sanctification=m.sanctification,field=domain?d:active(sanctification,s)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
+ const domain=grade(m)>=10&&l.advanced&&active(d,s,seconds)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
+ const sanctification=m.sanctification,field=domain?d:active(sanctification,s,seconds)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
  if(!field)return null;
  // The earlier approved sanctuary also protects its owner. A valid
  // congenital Crown field is already admitted by the native actor law.
@@ -122,13 +122,71 @@ function sacredProtection(s,a,channel,t={}){
  const capacity=(domain?l.advanced.heal*(1+Math.floor((grade(m)-10)/2)):5*Math.min(grade(m),9))*flow*parallel;
  return {field,domain,linked,z,capacity:l.liturgyRequirements?.[0]>=3600?Math.floor(capacity*architectureCondition(s,a,'mysticism')/100):capacity,distributed:parallel>1};
 }
+// The linked shrine carries the same patron-approved, finite domain,
+ // not a second field. Match its actual protection eligibility and horizon.
+// An incarnation can conduct its own authorised contact away from the
+// shrine. It is not a passive sanctuary and never duplicates domain uses.
+// A linked shrine conducts its original source's paid uses only for a living,
+// disclosed practitioner of that patron and law. It is not a guest-owned ward.
+function eligibleSanctum(s,a,site,seconds){
+ const m=mFor(s,a),f=linkedSanctumAt(s,site),loc=actor(s,a)?.location;
+ return grade(m)>=2&&live(s,a)&&matches(s,m,site)&&known(s,a,site)&&siteFor(s,site).location===loc&&live(s,m.patron)&&f&&live(s,f[0])&&f[1].patron===m.patron&&f[1].law===m.law&&ownDomain(s,f[1],f[1].sanctum.site,seconds)?f:null;
+}
+const evolvedMystic=(s,a,id,f)=>{const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];return innateMystic(s,a,l,id,f)?m.evolutions?.[id]??0:0;};
+export function sacredSanctumConduction(s,a,site,seconds=0){
+ const f=eligibleSanctum(s,a,site,seconds);if(!f||s.embodiedAscension!==true||!s.mysticismLaws?.[f[1].law]?.refinementLaw)return 0;
+ return 3+evolvedMystic(s,f[0],'crown-of-the-boundless-sanctuary','sanctuary');
+}
+export function sacredIncarnationAuthority(s,a,site,seconds=0){
+ const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];
+ return s.embodiedAscension===true&&l?.apex&&grade(m)>=14&&live(s,a)&&live(s,m.patron)&&matches(s,m,site)&&known(s,a,site)&&m.incarnation?.site===site&&incarnation(s,m,seconds)?3+evolvedMystic(s,a,'seraphic-incarnation-bloodline','manifestation'):0;
+}
+// An offensive sacred field is the exact source selected by the native
+// planner. Public access is one funded contact, not personal possession.
+// This query never spends charge or permissions; applyMysticism owns those.
+export function sacredContactAuthority(s,a,use,seconds=0,prepared){
+ const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],site=use?.site,mode=use?.mode;
+ if(!l||!l.refinementLaw&&!['incarnation','sovereign'].includes(mode)||use?.law!==m.law||!live(s,a)||!live(s,m.patron)||!matches(s,m,site)||!known(s,a,site))return null;
+ if(prepared&&(prepared.reason||prepared.kind!=='use-'+mode||prepared.p&&prepared.p.site!==site))return null;
+ const count=prepared?.combatUses??1;
+ if(!Number.isSafeInteger(count)||count<1)return null;
+ let source,field,form,strength;
+ if(mode==='domain'||mode==='mandate'){
+  if(grade(m)<2||siteFor(s,site).location!==actor(s,a).location)return null;
+  const entry=Object.entries(s.mysticism??{}).find(([owner,x])=>live(s,owner)&&x.law===m.law&&x.patron===m.patron&&ownDomain(s,x,site,seconds));
+  if(!entry)return null;
+  [source]=entry;field=entry[1].domain;form='sacred-domain';strength=3;
+  if(mode==='mandate'&&(!prepared||source!==a))return null;
+ }else if(mode==='sanctum'){
+  const entry=eligibleSanctum(s,a,site,seconds);
+  if(!entry)return null;
+  [source]=entry;field=entry[1].domain;form='linked-sacred-sanctum';strength=sacredSanctumConduction(s,a,site,seconds);
+ }else if(mode==='incarnation'||mode==='sovereign'){
+  if(mode==='sovereign'&&(!prepared||siteFor(s,site).location!==actor(s,a).location))return null;
+  source=a;field=m.domain;form='sacred-incarnation';strength=sacredIncarnationAuthority(s,a,site,seconds);
+  if(!m.incarnation||m.incarnation.remaining<count)return null;
+ }else return null;
+ if(!strength||!field||field.remaining<count||prepared&&(prepared.source??a)!==source)return null;
+ if(source!==a&&count!==1)return null;
+ strength=Math.floor(strength*architectureCondition(s,source,'mysticism')/100);
+ return strength?{source,form,strength}:null;
+}
+export function linkedSacredAuthority(s,a,channel,seconds=0){
+ const p=sacredProtection(s,a,channel,{},seconds);
+ return p?.domain&&p.linked&&p.capacity>0?3+evolvedMystic(s,a,'crown-of-the-boundless-sanctuary','sanctuary'):0;
+}
+// A fully evolved Seraphic vessel can carry its established incarnation's
+// opposition away from the shrine. It neither creates a sanctuary nor absorbs HP.
+export function carriedSacredAuthority(s,a,seconds=0){
+ const m=mFor(s,a);return evolvedMystic(s,a,'seraphic-incarnation-bloodline','manifestation')===2?sacredIncarnationAuthority(s,a,m?.incarnation?.site,seconds):0;
+}
 export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity??0;}
 export function protectSacredExposure(s,a,t,physical,success,contactStructure){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==actor(s,a)?.location||!e?.damage)return {plan:physical};
  const p=sacredProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
  const {field,domain,linked,z,capacity}=p;
- const residual=p.distributed||s.mysticismLaws?.[mFor(s,a)?.law]?.liturgyRequirements?.[0]>=3600?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage:e.damage;
+ const residual=p.distributed||s.mysticismLaws?.[mFor(s,a)?.law]?.liturgyRequirements?.[0]>=3600?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage;
  const absorbed=Math.min(residual,capacity);if(!absorbed)return {plan:physical};
  field.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};

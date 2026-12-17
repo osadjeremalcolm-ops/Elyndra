@@ -1,4 +1,5 @@
-import {regionalEra} from './historical-eras.mjs';
+import {eraTalent,regionalEra,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalMartialSpecialist} from './historical-eras.mjs';
+import {racialAdultYears} from './species.mjs';
 // Regional educational institutions use the established academy, profession,
 // cultivation, mentorship and sponsorship owners. No attained spell, rank,
 // qualification or consent is supplied by enrollment.
@@ -14,11 +15,24 @@ const profiles={
 // An established teacher has an actual personal history, distinct from
 // enrollment or professional office. Keep the existing student and world
 // draws unchanged by using a separate contextual seed for this biography.
-function establishedTeacher(s,b,id,system,seed,age,fact){
+function establishedTeacher(s,b,id,system,seed,age,fact,era){
  let hash=seed^0x3812bc49;for(const x of id)hash=Math.imul(hash^x.charCodeAt(0),16777619);
- const rng={rng:hash>>>0},d=n=>drawPopulation(rng,n),law='foundation-'+system,profile=drawPopulationPotential(rng),focus={arcane:'comprehension',runic:'glyph-comprehension',martial:'physical-architecture',soul:'spiritual-perception'}[system];
+ const rng={rng:hash>>>0},d=n=>drawPopulation(rng,n),law='foundation-'+system,profile=eraTalent(rng,era),focus={arcane:'comprehension',runic:'glyph-comprehension',martial:'physical-architecture',soul:'spiritual-perception'}[system];
+ const actor=b.actors[id],key='fact-'+id+'-native-history';
+ const steep=system==='martial'?!!s.martialLaws[law]?.mc01?.refinementDepthPercent:system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:!!s.runicLaws[law]?.masteryGrowth;
  let native,description;
- if(system==='arcane'){
+ if(steep){
+  // A school or sect office does not confer cultivation. Prior work and
+  // study are priced through the same native curriculum as local workers.
+  const years=Math.max(0,age-3-racialAdultYears(actor.living,s));
+  const hours=historicalPracticeHours(years,era,actor.agency.personality.diligence);
+  const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
+  native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+  const attained=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
+  description=attained?'attained '+attained+' during earlier independent study and professional practice':'pursued foundational '+system+' study while developing their professional teaching skills';
+  const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
+  actor.knowledge=[...new Set([...actor.knowledge,...manuals])];
+ }else if(system==='arcane'){
   const spells=['academy-luminous-lance',...(d(2)?['academy-flame-lance']:[])];
   native={circle:1,learnedSpells:spells};description='established a First Circle practice and learned '+spells.map(k=>s.arcaneSpells[k].name).join(' and ');
  }else if(system==='runic'){
@@ -30,12 +44,11 @@ function establishedTeacher(s,b,id,system,seed,age,fact){
  }else{
   native={stage:2+d(2),su:0,essence:0};description='developed personal soul perception through earlier spiritual practice';
  }
- const actor=b.actors[id],key='fact-'+id+'-native-history';
  b[system+'Enroll'][id]=system==='runic'?{law,talent:profile,focus}:{law,talent:{group:system,disciplines:[system],profile},focus};
  b.facts[key]=fact('person-'+id,actor.living.name+' '+description+'. This was established before the current story.');
  actor.knowledge.push(key);actor.agency.shareable.push(key);
  b.backgrounds[id].events.push({fact:key,ageSeconds:(age-3)*YEAR});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
- (b.historicalAttainment??={})[id]={fact:key,native:{[system]:native}};
+ if(native)(b.historicalAttainment??={})[id]={fact:key,native:{[system]:native}};
 }
 export function seededSchools(s,seed,h,mainEra){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation,route}=h;
@@ -100,7 +113,7 @@ export function seededSchools(s,seed,h,mainEra){
    }
    b.academySponsorships[id]={sponsor:source,issuer:donor,student,academy,initial,award,minimumStanding:1,milestoneGain:3,opensAt:3600,offerUntil:30*86400,endsAt:90*86400,purpose,actions};
   }
-  establishedTeacher(s,b,faculty,system,seed,facultyAge,fact);
+  establishedTeacher(s,b,faculty,system,seed,facultyAge,fact,era);
   // Local students have actual optional work, study and mentorship rather
   // than automatic advancement. Historical access is discoverable, not global.
   return {batch:b,academy,faculty,student,issuer,sponsor,info,history,contacts:[issuer,id+'-steward',id+'-guildmaster']};
@@ -110,7 +123,7 @@ export function seededSchools(s,seed,h,mainEra){
 // Independent cultivation communities offer a different route to learning,
 // outside academy enrollment. Membership, professional instruction and
 // native advancement remain distinct.
-export function seededIndependentOrders(s,seed,h){
+export function seededIndependentOrders(s,seed,h,mainEra){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h;
  return Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort().map((id,index)=>{
   const r={rng:(seed^Math.imul(index+1,0x62a9d9ed)^0x5728c0af)>>>0},d=n=>drawPopulation(r,n),b=batch(),location=id+'-satellite',academy=id+'-school',org=id+'-sect',leader=org+'-keeper',student=org+'-disciple',info='fact-'+org,local=s.world.entities[id].summary,profile=Object.entries(profiles).find(([k])=>local.includes(k))[1];
@@ -143,7 +156,7 @@ export function seededIndependentOrders(s,seed,h){
    b.targets[targetId]={location,progress:0,[system]:structuredClone(s.targets[g.targetId][system]),affiliation};
    b.actors[student].agency.goals.push({id:'native-'+i,intent:g.intent,targetId,motive:'growth',priority:g.priority,repeat:g.repeat,done:false,...(g.repeat?{cooldown:3600}:{})});
   }
-  establishedTeacher(s,b,leader,system,seed,leaderAge,fact);
+  establishedTeacher(s,b,leader,system,seed,leaderAge,fact,regionalEra(s,seed,mainEra,id));
   return {batch:b,org,info,contacts:[id+'-satellite-leader',academy+'-faculty']};
  });
 }

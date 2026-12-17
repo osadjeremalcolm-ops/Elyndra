@@ -19,10 +19,13 @@ const applicationDesign=x=>only(x,['id','name','mode'])&&id(x.id)&&label(x.name,
 const releaseDesign=x=>only(x,['id','owner','link'])&&id(x.id)&&id(x.owner)&&(!own(x,'link')||id(x.link)&&x.link!==x.owner);
 const developmentDesign=x=>only(x,['id','owner','application'])&&id(x.id)&&id(x.owner)&&applicationDesign(x.application);
 export function chorusApplication(s,a,key,application){return s.souls?.[a]?.manifestations?.personalChoruses?.[key]?.applications?.[application]??null;}
-export function soulManifestationPresence(s,a,seconds=0){
+export function soulManifestationPresence(s,a,seconds=0,application){
  const m=s.souls?.[a],c=m?.manifestations?.chorus;
  if(!c||!activeSoulChorus(s,a,c.id,seconds))return null;
- const x=m.manifestations.personalChoruses[c.id],mature=x.contacts>0,condition=soulCombatCondition(s,a),methods=Object.values(x.applications??{}),focus=methods.some(v=>v.mode==='focus'&&v.contacts>0),dispersion=methods.some(v=>v.mode==='dispersion'&&v.contacts>0),links=c.links.filter(b=>linked(s,a,b,c)).length;
+ const x=m.manifestations.personalChoruses[c.id],mature=x.contacts>0,condition=soulCombatCondition(s,a),methods=Object.values(x.applications??{}),focus=!!application&&x.applications?.[application]?.mode==='focus'&&x.applications[application].contacts>0,dispersion=methods.some(v=>v.mode==='dispersion'&&v.contacts>0),links=c.links.filter(b=>linked(s,a,b,c)).length;
+ // Witnessed dispersion reinforces the owner's continuing spiritual structure.
+ // Witnessed focus, by contrast, concentrates a deliberately selected
+ // application; its directional control cannot be borrowed by another art.
  const evasion=dispersion?8+links:mature?4:2;
  // A small but functional chorus may still reinforce spiritual structure
  // even when its discrete d20 evasion bonus rounds to zero. Scale the
@@ -91,7 +94,7 @@ const active=(s,a,p,seconds=0)=>!!p&&p.location===s.actors[a].location&&p.until>
 const anchor=(m,k)=>typeof k==='string'&&k.startsWith('anchor-')&&m.open.includes(k);
 export function manifestationEvidence(m,i){return m.manifestations?.trials.includes(manifestationStages[i])===true;}
 export function validateManifestationState(s,a,l,m){const d=m.manifestations,r=m.proofs.length;if(d===undefined){if(r>8||m.authority!==0)throw Error('missing soul manifestation');return;}if(!l.manifestation||!m.open.includes('veil-1')||!only(d,['trials','projection','incarnation','split','domain','personalChoruses','chorus','personalVessels','vessel','parallelVessel'])||!validateChoruses(s,a,l,m,d)||!Array.isArray(d.trials)||!d.trials.length||d.trials.length>4||!d.trials.every((k,i)=>k===manifestationStages[i]&&r>=8+i)||m.authority!==apexAuthority(l,m))throw Error('invalid soul manifestation state');
- for(const [i,k] of ['projection','incarnation','split','domain'].entries()){const p=d[k];if(p===undefined){if(d.trials.length>i)throw Error('missing soul presence');continue;}if(d.trials.length<=i||!only(p,i===3?['location','until']:['location','until','anchor'])||!id(p.location)||!Number.isSafeInteger(p.until)||p.until<1||p.until-s.time>l.manifestation.duration||i<3&&!anchor(m,p.anchor))throw Error('invalid soul presence');}}
+ for(const [i,k] of ['projection','incarnation','split','domain'].entries()){const p=d[k];if(p===undefined){if(d.trials.length>i)throw Error('missing soul presence');continue;}if(d.trials.length<=i||!only(p,i===3?['location','until']:['location','until','anchor'])||!id(p.location)||!Number.isSafeInteger(p.until)||p.until<(r>=9+i?0:1)||p.until-s.time>l.manifestation.duration||i<3&&!anchor(m,p.anchor))throw Error('invalid soul presence');}}
 export function validateManifestationTarget(l,p){const i=manifestationKinds.indexOf(p.kind);if(!l.manifestation||p.su!==l.manifestation.costs[i]||(i===3?own(p,'subject'):typeof p.subject!=='string'||!/^anchor-(?:[1-9]|[1-9][0-9]|1[0-3][0-9]|14[0-4])$/.test(p.subject)))throw Error('invalid soul manifestation target');}
 export function prepareManifestation(s,a,l,m,p){const i=manifestationKinds.indexOf(p.kind),d=m.manifestations??{},k=['projection','incarnation','split','domain'][i],bad={reason:'soul-capability'},r=m.proofs.length;
  if(r<8+i||i<3&&!anchor(m,p.subject)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-l.manifestation.duration)return bad;

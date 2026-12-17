@@ -151,7 +151,7 @@ test('GM contextual authoring, independent route clearance, and follow-on discov
 });
 
 
-test('GM can portray a local independent NPC using the existing freeform combat owner and reconcile its actual batch receipt',()=>{
+test('GM can portray a local independent NPC using the existing freeform combat owner and reconcile its actual batch receipt',async()=>{
  const s=world();s.world=emptyWorld('gm');
  s.actors.b={...structuredClone(s.actors.a),controller:'world',attribute:80,living:ordinaryHuman('Independent challenger'),agency:{personality:{ambition:10,diligence:50,caution:90,compassion:60,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:5,nextAt:100}}};
  for(const id of ['a','b'])Object.assign(s.actors[id].living.health,{stamina:40,maxStamina:100});
@@ -172,6 +172,36 @@ test('GM can portray a local independent NPC using the existing freeform combat 
  assert.deepEqual(resolve(out.state,action,'gm').result,receipt);assert.equal(runGmBatch(out.state,b).state,out.state);
  const recon=reconcileGmBatch(out.state,b,'gm');assert.equal(recon.committed,1);assert.deepEqual(recon.steps[0].npcAction,receipt.npcAction);assert.equal(recon.endRevision,1);
  const remote=structuredClone(s);remote.actors.b.location='away';const blocked=runGmBatch(remote,b);assert.equal(blocked.result.steps[0].reason,'npc-scene-access');assert.equal(blocked.state,remote);
+ // The same GM can choose the registered action without reauthoring
+ // its magnitude or wrapping it in an unrelated composition.
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const read=inspectNpcCombatPreparation(s,'b','gm'),known=read.combatOptions.find(x=>x.targetId==='known');
+ assert.ok(known?.ready,JSON.stringify(read));assert.equal(known.opponent,'a');assert.equal(known.seconds,2);
+ assert.equal(JSON.stringify(s),before);
+ const registered={...action,requestId:'npc-registered',targetId:'known'};delete registered.inputs;
+ assert.equal(resolve(s,registered,'player').result.reason,'unauthorized');
+ assert.equal(resolve(s,registered,'world').result.reason,'npc-autonomous');
+ const registeredBatch=batch([{principal:'gm',action:registered},step('later-registered','wait-60')]),chosen=runGmBatch(s,registeredBatch);
+ assert.equal(chosen.result.status,'committed',JSON.stringify(chosen.result));assert.equal(chosen.result.stop,'interruption');
+ assert.equal(chosen.state.history['later-registered'],undefined);
+ const actual=chosen.state.history[registered.requestId].result;
+ assert.equal(actual.npcAction.targetId,'known');assert.equal(actual.combat.opponent,'a');
+ assert.equal(chosen.state.time,s.time+known.seconds);
+ assert.equal(chosen.state.actors.b.mana,s.actors.b.mana+actual.manaDelta);
+ assert.equal(chosen.state.actors.a.living.health.hp,s.actors.a.living.health.hp-actual.combat.damage);
+ assert.deepEqual(reconcileGmBatch(chosen.state,registeredBatch,'gm').steps,chosen.result.steps);
+ assert.equal(runGmBatch(chosen.state,registeredBatch).state,chosen.state);
+ const unknown=structuredClone(s);unknown.targets.known.context.requiresKnowledge=['fact-unlearned-attack'];
+ // This fact belongs to the world, not the NPC's disclosed repertoire.
+ unknown.world.entities.manual={kind:'object',name:'Manual',summary:'A withheld method',links:[],revision:0};
+ unknown.world.facts['fact-unlearned-attack']={entityId:'manual',text:'An undisclosed method.',kind:'fact',discovery:'narrative',revision:0};
+ validate(unknown);
+ assert.equal(inspectNpcCombatPreparation(unknown,'b','gm').combatOptions.some(x=>x.targetId==='known'),false);
+ assert.equal(resolve(unknown,registered,'gm').result.reason,'unauthorized');
+ const noInputs={...action,requestId:'missing-composition'};delete noInputs.inputs;
+ assert.equal(resolve(out.state,{...noInputs,expectedRevision:out.state.revision},'gm').result.reason,'unauthorized');
+ validate(chosen.state);
+
 });
 
 test('GM can portray an independent local researcher, then share route knowledge and explore without learning private findings',async()=>{
@@ -183,6 +213,7 @@ test('GM can portray an independent local researcher, then share route knowledge
  s.targets.research={location:'yard',progress:0,context:{description:'Analyse the locking mechanism',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-method'],successFacts:['fact-finding','fact-route'],research:{tools:{},samples:{sample:1}}}};
  s.targets.enter={location:'yard',progress:0,travel:{to:'archive',seconds:10,cost:1,knowledge:'fact-route',concealed:true}};
  s.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}};
+ s.targets['archive-rest']={location:'archive',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:360,uses:1,manaRecovery:{amount:5,ceiling:100}}};
  s.targets.record={location:'archive',progress:0,context:{actorId:'a',description:'Read the inscription',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:['fact-route'],successFacts:['fact-inscription']}};
  s.targets.salvage={location:'archive',progress:0,goods:{kind:'gather',item:'fragment',vendor:'archive',quantity:1,price:0,cost:1,seconds:5,dc:0,uses:1,requiresKnowledge:['fact-inscription']}};
  validate(s);
@@ -195,6 +226,53 @@ test('GM can portray an independent local researcher, then share route knowledge
  assert.ok(!compactScene(out.state,'a').options.some(x=>x.targetId==='enter'));
  const ask={principal:'player',action:{...step('ask-route','greet').action,intent:'interact',inputs:{purpose:'ask',topic:'fact-route',utterance:'Did you discover a safe entrance?'}},options:{worldTurns:0}};
  const asked=runGmBatch(out.state,{...batch([ask]),expectedRevision:out.state.revision});assert.equal(asked.result.steps[0].social.outcome,'shared');assert.ok(asked.state.actors.a.knowledge.includes('fact-route'));assert.ok(!asked.state.actors.a.knowledge.includes('fact-finding'));assert.ok(compactScene(asked.state,'a').options.some(x=>x.targetId==='enter'));
+ // The independent researcher may depart deliberately rather than wait
+ // for the autonomous scheduler. The player decides whether to follow.
+ {
+  const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+  const start=asked.state,original=JSON.stringify(start),route=inspectNpcCombatPreparation(start,'b','gm').travelOptions.find(x=>x.targetId==='enter');
+  assert.ok(route,JSON.stringify(inspectNpcCombatPreparation(start,'b','gm')));assert.equal(route.to,'archive');assert.equal(route.seconds,10);
+  assert.equal(JSON.stringify(start),original);
+  const depart={...enter.action,actorId:'b',requestId:'researcher-departs',expectedRevision:start.revision};
+  assert.equal(resolve(start,depart,'player').result.reason,'unauthorized');
+  assert.equal(resolve(start,depart,'world').result.reason,'npc-autonomous');
+  const unknown=structuredClone(start);unknown.actors.b.knowledge=unknown.actors.b.knowledge.filter(k=>k!=='fact-route');
+  assert.equal(inspectNpcCombatPreparation(unknown,'b','gm').travelOptions.some(x=>x.targetId==='enter'),false);
+  assert.equal(resolve(unknown,depart,'gm').result.reason,'unauthorized');
+  const depleted=structuredClone(start);depleted.actors.b.mana=0;
+  assert.equal(inspectNpcCombatPreparation(depleted,'b','gm').travelOptions.some(x=>x.targetId==='enter'),false);
+  assert.equal(resolve(depleted,depart,'gm').state,depleted);
+  const retreat={...batch([{principal:'gm',action:depart},enter]),expectedRevision:start.revision};
+  const left=runGmBatch(start,retreat);
+  assert.equal(left.result.status,'committed',JSON.stringify(left.result));assert.equal(left.result.stop,'interruption');assert.equal(left.result.steps.length,1);
+  assert.equal(left.state.history[enter.action.requestId],undefined);
+  assert.equal(left.state.actors.b.location,'archive');assert.equal(left.state.actors.a.location,'yard');
+  assert.equal(left.state.actors.b.mana,start.actors.b.mana-1);assert.equal(left.state.time,start.time+route.seconds);
+  assert.equal(left.state.actors.b.controller,'world');assert.deepEqual(left.state.actors.a,start.actors.a);
+  assert.equal(left.state.history[depart.requestId].result.movement.to,'archive');
+  assert.deepEqual(reconcileGmBatch(left.state,retreat,'gm').steps,left.result.steps);
+  const later={...batch([enter]),expectedRevision:left.state.revision};
+  const followed=runGmBatch(left.state,later);assert.equal(followed.result.status,'committed',JSON.stringify(followed.result));
+  assert.equal(followed.state.actors.a.location,'archive');assert.equal(followed.state.actors.b.location,'archive');
+  assert.ok(!followed.state.actors.a.knowledge.includes('fact-finding'));validate(followed.state);
+  const reunited=followed.state,pre=JSON.stringify(reunited);
+  const rest=inspectNpcCombatPreparation(reunited,'b','gm').restOptions.find(x=>x.targetId==='archive-rest');
+  assert.ok(rest,JSON.stringify(inspectNpcCombatPreparation(reunited,'b','gm')));assert.equal(rest.recovery.mana,3);assert.equal(rest.seconds,360);
+  assert.equal(JSON.stringify(reunited),pre);
+  const restAction={...depart,requestId:'researcher-rests',intent:'rest',targetId:rest.targetId,expectedRevision:reunited.revision};
+  assert.equal(resolve(reunited,restAction,'player').result.reason,'unauthorized');
+  const recoveryBatch={...batch([{principal:'gm',action:restAction}]),expectedRevision:reunited.revision};
+  const rested=runGmBatch(reunited,recoveryBatch);
+  assert.equal(rested.result.status,'committed',JSON.stringify(rested.result));assert.equal(rested.state.time,reunited.time+rest.seconds);
+  assert.equal(rested.state.actors.b.mana,100);assert.deepEqual(rested.state.actors.a,reunited.actors.a);
+  assert.equal(rested.state.history[restAction.requestId].result.health.manaDelta,3);
+  assert.equal(inspectNpcCombatPreparation(rested.state,'b','gm').restOptions.some(x=>x.targetId===rest.targetId),false);
+  assert.deepEqual(reconcileGmBatch(rested.state,recoveryBatch,'gm').steps,rested.result.steps);
+  assert.equal(runGmBatch(rested.state,recoveryBatch).state,rested.state);
+  assert.ok(!rested.state.actors.a.knowledge.includes('fact-finding'));validate(rested.state);
+
+ }
+
  const action=(id,intent,targetId)=>({principal:'player',action:{...step(id,targetId).action,intent},options:{worldTurns:0}});
  const next={...batch([enter,action('record-inscription','attempt','record'),action('take-fragment','gather','salvage')]),expectedRevision:asked.state.revision};
  const done=runGmBatch(asked.state,next);assert.equal(done.result.stop,'complete',JSON.stringify(done.result));assert.equal(done.state.actors.a.location,'archive');assert.equal(done.state.goods.stocks.a.fragment,1);assert.equal(done.state.goods.stocks.archive.fragment,undefined);assert.ok(done.state.actors.a.knowledge.includes('fact-inscription'));assert.ok(!compactScene(done.state,'a',{allFacts:true}).facts.some(x=>x.id==='fact-finding'));assert.deepEqual(reconcileGmBatch(done.state,next,'gm').steps,done.result.steps);validate(done.state);

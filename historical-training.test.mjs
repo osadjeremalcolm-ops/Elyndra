@@ -1492,3 +1492,78 @@ test('WG-03 changing ambitions and a new vocation become real independent goals,
  assert.equal(turn.state.actors.elder.agency.goals[0].done,true);assert.equal(turn.state.actors.elder.mana,after.actors.elder.mana-1);
  validate(turn.state);
 });
+
+// Native reinforcement spends actual local expressions once. The same
+// historical attainment remains after the action and on a replay.
+function reinforcementAction(s,plan,id){
+ assert.ok(plan?.ready!==false&&plan?.targetId,JSON.stringify(plan));
+ const q={requestId:id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'elder',intent:plan.intent,targetId:plan.targetId,...(plan.inputs?{inputs:plan.inputs}:{})},o=resolve(s,q,'player');
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);validate(o.state);return {o,q};
+}
+function reinforcementPlayer(b){
+ const made=author(setup(true),b);assert.equal(made.result.status,'committed',JSON.stringify(made.result));const n=made.state,a=n.actors.elder;
+ delete a.agency;a.controller='player';a.attribute=100;return n;
+}
+test('direct Spatial reinforcement requires the actual paid local boundary and retains its own resource law',async()=>{
+ const {inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');const {spatialCapacity}=await import('./dimensional-refinement.mjs');const {combatView}=await import('./combat.mjs');
+ const b=person(),law='foundation-dimensional';Object.assign(b,spatialLifeFoundation());
+ b.entities.anchor={kind:'site',name:'Reinforcement anchor',summary:'Known local landmark',links:[]};b.facts['fact-anchor']={entityId:'anchor',text:'Known landmark.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-anchor');
+ b.dimensionalAnchors={anchor:{law,location:'yard',fact:'fact-anchor'}};b.dimensionalEnroll={elder:{law,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}};b.historicalAttainment={elder:{fact:'fact-elder',native:{dimensional:{attainment:7,anchors:['anchor'],sru:0}}}};
+ let n=reinforcementPlayer(b),m=n.dimensional.elder;m.sru=spatialCapacity(n,'elder',n.dimensionalLaws[law],m);
+ const composition={reinforce:{spatial:{anchor:'anchor',application:'weave'},focus:'balanced',output:1,seconds:12}};
+ assert.equal(inspectCombatComposition(n,'elder','player',composition).ready,false);
+ n=reinforcementAction(n,nativeProgressionOptions(n,'elder','player').find(x=>x.kind==='raise-boundary'),'boundary-for-reinforcement').o.state;
+ const plan=inspectCombatComposition(n,'elder','player',composition),{o,q}=reinforcementAction(n,plan,'spatial-reinforcement'),e=o.result.combat.reinforcement;
+ assert.equal(e.system,'dimensional');assert.equal(e.channel,'magical');assert.equal(n.dimensional.elder.sru-o.state.dimensional.elder.sru,e.sruCost);assert.equal(o.state.dimensional.elder.strain-n.dimensional.elder.strain,e.strainCost);
+ assert.equal(combatView(o.state,'elder').combatReinforcement?.compression,e.compression);assert.deepEqual(o.state.dimensional.elder.proofs,n.dimensional.elder.proofs);assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+});
+test('direct Genesis reinforcement consumes all prepaid form uses and biological reserves',async()=>{
+ const {inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');const {genesisCapacity,metabolicCapacity}=await import('./transmutation-refinement.mjs');const {combatView}=await import('./combat.mjs');
+ const b=person(),peer=historyPeer(b,'peer'),law='foundation-transmutation';Object.assign(b,spatialLifeFoundation());peer.knowledge.push('fact-elder');
+ b.transmutationEnroll={elder:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}},peer:{law,talent:{group:'genesis',disciplines:['transmutation'],profile:'B'}}};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{transmutation:{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,legacy:{fact:'fact-elder',partner:'peer'}}}},peer:{fact:'fact-peer',native:{transmutation:{stage:1}}}};
+ let n=reinforcementPlayer(b),m=n.transmutation.elder,l=n.transmutationLaws[law];m.gcu=genesisCapacity(n,'elder',l,m);m.metabolic=metabolicCapacity(n,'elder',l,m);
+ const composition={reinforce:{genesis:true,focus:'defense',output:1,seconds:24}};
+ assert.equal(inspectCombatComposition(n,'elder','player',composition).ready,false);
+ n=reinforcementAction(n,nativeProgressionOptions(n,'elder','player').find(x=>x.kind==='activate-metamorphosis'),'form-for-reinforcement').o.state;
+ const plan=inspectCombatComposition(n,'elder','player',composition),{o,q}=reinforcementAction(n,plan,'genesis-reinforcement'),e=o.result.combat.reinforcement;
+ assert.equal(e.system,'transmutation');assert.equal(e.channel,'kinetic');assert.equal(e.formUses,2);assert.equal(n.transmutation.elder.form.remaining-o.state.transmutation.elder.form.remaining,2);assert.equal(n.transmutation.elder.gcu-o.state.transmutation.elder.gcu,e.gcuCost);assert.equal(n.transmutation.elder.metabolic-o.state.transmutation.elder.metabolic,e.metabolicCost);assert.equal(o.state.transmutation.elder.strain-n.transmutation.elder.strain,e.strainCost);
+ assert.equal(combatView(o.state,'elder').combatReinforcement?.formUses,0);assert.deepEqual(o.state.transmutation.elder.proofs,n.transmutation.elder.proofs);assert.deepEqual(o.state.transmutation.peer,n.transmutation.peer);assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+});
+
+test('direct portable Runic reinforcement pays actual charge and wear and ends on artifact loss',async()=>{
+ const {candidateRunicLaw}=await import('./runic.mjs'),{withRunicIdentity}=await import('./runic-identity.mjs'),{withRunicRefinement}=await import('./runic-refinement.mjs'),{inspectCombatComposition}=await import('./engine.mjs'),{manifestationResistance,combatView}=await import('./combat.mjs');
+ const b=person(),law=withRunicRefinement(withRunicIdentity(candidateRunicLaw(2)));
+ law.groupedAptitude=true;law.masteryGrowth=1.4;
+ law.materials.slate={tolerance:40,durability:100,families:['structure']};law.cores.crystal={capacity:100,throughput:40};
+ b.items={slate:{name:'Slate',kind:'material'},crystal:{name:'Crystal',kind:'core'}};
+ b.entities.brace={kind:'site',name:'Portable brace',summary:'A proven portable reinforcement circuit.',links:[{kind:'actor',id:'elder'}]};
+ Object.assign(b,{runicLaws:{ra:law},runicPatterns:{brace:{law:'ra',name:'Stone Mantle',glyphs:['structure-brace'],material:'slate',core:'crystal'}},runicSites:{brace:{location:'yard',pattern:'brace',portable:true}},runicEnroll:{elder:{law:'ra',talent:'B',focus:'glyph-comprehension'}},historicalAttainment:{elder:{fact:'fact-elder',native:{runic:{order:6,learnedPatterns:['brace'],inscriptions:{brace:{integrity:100,charge:100}}}}}}});
+ const n=reinforcementPlayer(b),a='elder',composition={reinforce:{runic:'brace',focus:'defense',output:1,seconds:24}},plan=inspectCombatComposition(n,a,'player',composition);
+ const {o,q}=reinforcementAction(n,plan,'paid-brace'),e=o.result.combat.reinforcement,v=o.state.runicArtifacts.brace;
+ assert.equal(e.system,'runic');assert.equal(v.charge,n.runicArtifacts.brace.charge-e.chargeCost);assert.equal(v.integrity,n.runicArtifacts.brace.integrity-e.integrityCost);
+ assert.ok(combatView(o.state,a).combatReinforcement.prepaid);assert.ok(manifestationResistance(o.state,a,'kinetic')?.reinforcement);assert.equal(manifestationResistance(o.state,a,'magical')?.reinforcement,undefined);assert.deepEqual(resolve(o.state,q,'player').result,o.result);
+ assert.equal(inspectCombatComposition(o.state,a,'player',composition).ready,false);const broken=structuredClone(o.state);broken.runicArtifacts.brace.integrity=0;assert.equal(combatView(broken,a).combatReinforcement,undefined);
+});
+
+test('historical Martial NPC deepens next-breakthrough preparation during an authorised absence without acquiring a realm',async()=>{
+ const {martialView}=await import('./martial.mjs');
+ const s=setup(true),b=person(),law='foundation-martial';b.actors.elder.location='distant-hall';
+ Object.assign(b,martialProductionFoundation({progressionDifficulty:'high'}));b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'},focus:'physical-architecture'}};
+ const history={realm:9,meridians:108,gates:192,refined:56,preparedRefined:55};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{...history,vital:7}}}};
+ const born=author(s,b);assert.equal(born.result.status,'committed',born.result.detail);let n=born.state;
+ const progress=state=>martialView(state,'elder').martial.nextRefinement;
+ assert.deepEqual([mcRealm(n.martial.elder),progress(n).current,progress(n).required],[9,55,56]);
+ const definition=(fact,from,native)=>({facts:{[fact]:{entityId:'person-elder',text:'Private conventional meridian refinement in the distant hall.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,...(from?{from,native}:{})}}});
+ const mark=resolve(n,request(n,definition('fact-preparation-anchor'),'preparation-anchor'),'gm');assert.equal(mark.result.status,'committed',mark.result.detail);n=mark.state;
+ const update=preparedRefined=>definition('fact-prepared','preparation-anchor',{martial:{...history,preparedRefined}});
+ assert.equal(resolve(n,request(n,update(56),'early-prep'),'gm').result.status,'rejected');
+ const wait=resolve(n,{requestId:'preparation-time',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(wait.result.status,'committed',wait.result.detail);n=wait.state;
+ const bad=resolve(n,request(n,update(57),'invalid-prep'),'gm');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ const q=request(n,update(56),'finish-prep'),out=resolve(n,q,'gm');assert.equal(out.result.status,'committed',out.result.detail);
+ assert.equal(mcRealm(out.state.martial.elder),9);assert.equal(progress(out.state).current,56);
+ assert.equal(out.state.martial.elder.vital,n.martial.elder.vital);assert.deepEqual(out.state.actors.elder.living.health,n.actors.elder.living.health);
+ assert.deepEqual(out.result.world.npcDevelopment.elder.systems.martial,{before:9,after:9,preparedRefined:56});
+ assert.equal(out.state.time,n.time);assert.equal(out.state.rng,n.rng);assert.ok(!out.state.actors.a.knowledge.includes('fact-prepared'));assert.deepEqual(resolve(out.state,q,'gm'),out);validate(out.state);
+});

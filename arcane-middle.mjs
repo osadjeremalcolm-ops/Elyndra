@@ -90,7 +90,7 @@ function fitsControl(s,a,l,m,sp,others,metrics,copies=1){
  return copies*load(sp)+others.reduce((n,v)=>n+load(s.arcaneSpells[v.spell])*(own(v,'echo')?2:1),0)<=supremeArcaneLimits(s,a,l,m).control;
 }
 export function validateMiddleState(s,a,l,m,metrics){const d=m.middle;if(d===undefined){if(m.circle>=6)throw Error('missing intermediate arcane evidence');return;}if(!l.middle||!only(d,['field','sustained','parallelSustained','sustainProofs','refined','fieldProofs','personalProjections']))throw Error('invalid intermediate arcane state');const validPresence=(v,duration,keys)=>only(v,keys)&&typeof v.location==='string'&&v.location.length>0&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=duration;
- if(d.field!==undefined&&(!validPresence(d.field,l.middle.fieldDuration,['location','until'])||m.circle<5||!m.open.includes('formation-6')))throw Error('invalid arcane field');
+ if(d.field!==undefined&&(!(validPresence(d.field,l.middle.fieldDuration,['location','until'])||m.circle>=6&&only(d.field,['location','until'])&&typeof d.field.location==='string'&&d.field.location.length>0&&d.field.until===0)||m.circle<5||!m.open.includes('formation-6')))throw Error('invalid arcane field');
  for(const k of slots)if(d[k]!==undefined){
   const v=d[k],x=d.personalProjections?.[v.spell],seed=x?.mode==='seed';
   if(!validPresence(v,seed?seedDuration:l.middle.sustainDuration,['location','until','spell','projection','echo'])||

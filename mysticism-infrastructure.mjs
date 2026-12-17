@@ -52,4 +52,17 @@ export function applyInfrastructure(s,q,plan,success){const a=q.actorId,{p,kind}
  else if(kind==='cancel-temple-service')z.state.status='cancelled';
  return {site:p.site,...(z?{service:p.subject,status:z.state.status}:{reserve:d.charter.reserve,active:d.charter.active})};
 }
+// Discovery of a real registered temple action. The native planner still
+// owns qualification, consent, treasury funding and exact mission approval.
+export function templeActionDisclosed(s,a,t){
+ const p=t?.mysticism,d=temple(s,p?.site),v=site(s,p?.site);
+ if(!d||!v||!infrastructureKinds.includes(p.kind)||p.law!==v.law||!local(s,a,p.site)&&p.kind!=='suspend-temple'||!known(s,a,v.fact)||own(t,'secret')||t.location!==actor(s,a)?.location)return false;
+ if(p.kind==='suspend-temple')return a===v.patron;
+ if(p.kind==='commission-temple'||p.kind==='contribute-temple')return !!role(s,a,d.organisation)&&mFor(s,a)?.law===p.law;
+ const z=service(s,p.subject);if(z?.site!==p.site||!known(s,a,z.fact))return false;
+ if(['offer-temple-service','deliver-temple-service'].includes(p.kind))return a===z.provider;
+ if(p.kind==='accept-temple-service')return a===z.patient;
+ if(p.kind==='fund-temple-service')return a!==z.provider&&manager(s,a,d.organisation);
+ return [z.provider,z.patient,z.state?.funder].includes(a);
+}
 export function infrastructureView(s,a){const temples=Object.entries(s.mysticismTemples??{}).filter(([k])=>known(s,a,site(s,k).fact)).map(([id,d])=>({id,organisation:d.organisation,active:working(s,id),...(actor(s,a)&& (a===site(s,id).patron||role(s,a,d.organisation))?{capacity:d.capacity,reserve:d.charter?.reserve??0}:{})}));const services=Object.entries(s.mysticismServices??{}).filter(([,z])=>known(s,a,z.fact)&&([z.provider,z.patient,z.state?.funder].includes(a)||manager(s,a,temple(s,z.site).organisation))).map(([id,z])=>({id,...structuredClone(z),active:pending(s,z,0)}));return {...(temples.length?{mysticTemples:temples}:{}),...(services.length?{mysticServices:services}:{})};}

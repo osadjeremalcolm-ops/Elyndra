@@ -5,10 +5,10 @@ import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {constructServicePermission} from './dialogue.mjs';
 import {validRunicHost,validHostRecord,hostPossessed,hostSound,hostUse,validateHostArchitecture,portableSpiritUse,mobileArtifact} from './runic-host.mjs';
 import {validInscriptionMaterials,inscriptionMaterials,prepareInscriptionMaterials,validInscriptionRecord,validRepairMaterial,prepareRunicRepairMaterial} from './runic-materials.mjs';
-import {validateRefinementLaw,validateCalibration,validateCalibrationTarget,prepareCalibration,applyCalibration,calibratedMetrics,refinedStudyGain,runicPracticeCost,validateRunicTrials,runicDesignMinimum,patternPracticeRequired} from './runic-refinement.mjs';
+import {validateRefinementLaw,validateCalibration,validateCalibrationTarget,prepareCalibration,applyCalibration,calibratedMetrics,refinedStudyGain,runicPracticeCost,validateRunicTrials,runicDesignMinimum,patternPracticeRequired,runicOrderStudy} from './runic-refinement.mjs';
 import {machineryKinds,validateMachineryTarget,validMachineryArtifact,prepareMachinery,applyMachinery,advanceMachinery,machineryView} from './runic-machinery.mjs';
 import {masterworkKinds,validateMasterworkTarget,validMasterworkArtifact,prepareMasterwork,applyMasterwork,masterworkView} from './runic-masterworks.mjs';
-import {grandKinds,validFormationArtifact,validateGrandTarget,prepareGrand,applyGrand,validateGrandAccess,prepareGrandAccess,grandView,protectFormationTerrain} from './runic-grand.mjs';
+import {grandKinds,validFormationArtifact,validateGrandTarget,prepareGrand,applyGrand,validateGrandAccess,prepareGrandAccess,grandView,protectFormationTerrain,citadelAuthorities} from './runic-grand.mjs';
 import {infrastructureKinds,validUtilityArtifact,validateInfrastructureTarget,prepareInfrastructure,applyInfrastructure,validateUtilityAccess,infrastructureView} from './runic-infrastructure.mjs';
 import {enterpriseKinds,validEnterpriseArtifact,validateEnterpriseTarget,prepareEnterprise,applyEnterprise,enterpriseView,enterpriseRoutineRelevant} from './runic-enterprise.mjs';
 import {industryKinds,validIndustryArtifact,validateIndustryTarget,prepareIndustry,applyIndustry,industryView} from './runic-industry.mjs';
@@ -85,6 +85,10 @@ export function historicalRunic(s,a,choice,world,fact){
  if(!only(choice,['order','learnedPatterns','learnedGlyphs','inscriptions','architecture','foundry'])||!int(choice.order,0,l.maxOrder)||!unique(choice.learnedPatterns)||!unique(choice.learnedGlyphs??[])||!rec(choice.inscriptions??{}))throw Error('invalid historical Runic repertoire');
  const {learnedPatterns,learnedGlyphs,inscriptions,...rest}=choice,study={},patterns={};
  const learn=k=>{const g=l.glyphs[k];if(!g||g.minimum>choice.order)throw Error('invalid historical glyph');study[k]=g.study;};
+ // An explicitly authored attained Order implies its mandatory native
+ // grammar, just as a historical Martial realm implies its earned anatomy.
+ // It does not create a pattern, working artifact, charge or consent.
+ for(let n=6;n<=choice.order;n++){const k=runicOrderStudy(l,n);if(k)learn(k);}
  for(const k of learnedGlyphs??[])learn(k);
  for(const k of learnedPatterns){const p=pattern(s,m,k);if(!p||p.manual&&!known(s,a,p.manual))throw Error('unknown historical pattern');for(const g of p.glyphs)learn(g);patterns[k]=patternPracticeRequired(l,p);}
  for(const [k,condition] of Object.entries(inscriptions??{})){
@@ -148,6 +152,14 @@ export function prepareRunic(s,q,t){
    const minimum=Math.max(1,Math.ceil(p.amount/l.cores[design.core].throughput));
    result.action.seconds=Math.min(result.action.seconds,Math.max(minimum,Math.ceil(p.seconds/2)));
   }
+ }
+ // The physical core's throughput bounds every actual recharge, including
+ // gifted conductors, unified workshops and independently operated bodies.
+ // A large authored amount cannot be transferred instantaneously. Neither
+ // the mana debit nor the core's stored capacity is increased by this rule.
+ if(k==='charge-core'&&l.masteryGrowth){
+  const site=s.runicSites?.[p.subject],design=s.runicPatterns?.[site?.pattern],core=l.cores[design?.core];
+  if(core)result.action.seconds=Math.max(result.action.seconds,Math.ceil(p.amount/core.throughput));
  }
  const environment=['study-glyph','practice-pattern'].includes(k)?academyCultivationEnvironment(s,a,t,l,t.runic.seconds):null,quality=environment?.factor??1;
  if(environment)result.trainingEnvironment=environment;
@@ -230,7 +242,7 @@ function activePersonalLattice(s,a,k,v,seconds=0){
  const z=s.runicSites[k],f=v.personalLattice;
  return !!(f&&v.owner===a&&v.proven&&v.integrity>0&&v.charge>0&&z.location===s.actors[a]?.location&&thresholdLive(s,a)&&f.until>s.time&&f.until-s.time>=seconds);
 }
-export function runicManifestationPresence(s,a,site,seconds=0,funding=0,application){
+export function runicManifestationPresence(s,a,site,seconds=0,funding=0,application,memberOnly=false){
  if(s.embodiedAscension!==true)return null;
  const m=s.runic?.[a],l=s.runicLaws?.[m?.law],target=s.runicSites?.[site],artifact=s.runicArtifacts?.[site];
  if(!l?.refinementLaw||!thresholdLive(s,a)||site&&(!target||target.location!==s.actors[a].location||target.portable||target.host||artifact?.owner!==a||!artifact.proven||s.runicPatterns[target.pattern]?.law!==m.law||!s.runicPatterns[target.pattern]?.core))return null;
@@ -238,6 +250,7 @@ export function runicManifestationPresence(s,a,site,seconds=0,funding=0,applicat
  for(const [k,v] of Object.entries(s.runicArtifacts??{})){
   if(!activePersonalLattice(s,a,k,v,seconds))continue;
   const f=v.personalLattice,member=site===k||f.members.includes(site),maturity=v.calibration?.level??0,witnessed=member&&f.demonstrated?.includes(site),specific=!!(witnessed&&application&&f.witnessedApplications?.[site]?.includes(application)),control=(member?3:1)+maturity+(witnessed?2:0)+(specific?1:0);
+  if(memberOnly&&!member)continue;
   // The supplying lattice must itself possess the learned connection,
   // remaining charge and actual throughput for this contact. A stronger
   // unrelated field cannot mask a viable conduit or borrow its funding.
@@ -329,7 +342,7 @@ function prepareRunicBase(s,q,t){const a=q.actorId,m=s.runic?.[a],p=t.runic,bad=
  const use=prepareRunicUse(s,q,{location:t.location,context:{actorId:a,seconds:2,cost:0,requiresKnowledge:[]},runicUse:{site:p.subject,application:'bind'}});if(use.reason)return use;const charge=use.charge*p.amount,wear=use.wear*p.amount;if(p.direction&&!prior?.contacts)return bad;if(p.relay&&(!prior?.contacts||!thresholdRelayPlan(s,p.subject,p.relay)||v.charge<charge+p.relay.amount))return bad;if(use.cost||use.donor||use.latticeSupply||!charge||v.charge<charge||v.integrity<=wear)return {reason:'runic-capability'};return {p,consume:[],thresholdUse:{...use,charge,wear},personalThreshold:{appearance:p.appearance,point:{...p.point},until:s.time+p.seconds+180,remaining:p.amount,contacts:prior?.contacts??0,...(p.relay?{relay:structuredClone(p.relay)}:{}),...(p.direction?{direction:{...p.direction}}:{}),...(p.mode?{mode:p.mode}:{})},action:{cost:p.relay||p.direction?6:4,seconds:p.seconds,dc:p.dc},modifier:use.modifier};}
  if(k==='arm-personal-formation'){const v=s.runicArtifacts?.[p.subject],sp=hostSite&&s.runicPatterns[hostSite.pattern],region=s.world.facts[p.fact]?.entityId;if(s.embodiedAscension!==true||!l.refinementLaw||!m||m.law!==p.law||m.order<7||sp?.personal!==a||!v?.networked||!v.proven||!v.personalApplications?.includes(p.application)||v.personalFormation?.until>s.time||s.actors[a].location!==hostSite.location||!known(s,a,p.fact)||worldAnnihilated(s,region)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-180)return bad;
  const use=prepareRunicUse(s,q,{location:hostSite.location,context:{actorId:a,seconds:2,cost:0,requiresKnowledge:[p.fact]},runicUse:{site:p.subject,application:p.application,network:true}});if(use.reason)return use;return {p,consume:[],formationUse:use,personalFormation:{region,minimumPressure:p.amount,application:p.application,until:s.time+p.seconds+180},action:{cost:4,seconds:p.seconds,dc:p.dc},modifier:use.modifier};}
- if(k==='charge-core'){const service=body?.id===p.subject?null:constructServicePermission(s,q,t),recipient=service?mobileArtifact(s,service.beneficiary):body;if(recipient?.id===p.subject){const sp=s.runicPatterns[recipient.site.pattern];return recipient.v.integrity&&sp.law===p.law&&s.actors[a].location===t.location&&p.amount<=coreCapacity(l,sp)-recipient.v.charge?{p,consume:[],mobileCharge:true,...(service?{patient:service.beneficiary}:{}),action:{cost:p.amount,seconds:p.seconds,dc:p.dc},modifier:0}:bad;}}if(hostSite?.host&&(!['inscribe','charge-core','repair-artifact','calibrate-artifact'].includes(k)||!(k==='repair-artifact'?hostPossessed(s,a,hostSite):hostSound(s,a,hostSite))))return bad;if(k==='calibrate-artifact')return prepareCalibration(s,q,t,l,m);if(machineryKinds.includes(k))return prepareMachinery(s,q,t,l);if(masterworkKinds.includes(k))return prepareMasterwork(s,q,t,l,metrics,eligible);if(grandKinds.includes(k))return prepareGrand(s,q,t,l,metrics);if(infrastructureKinds.includes(k))return prepareInfrastructure(s,q,t,l,metrics,coreCapacity);if(enterpriseKinds.includes(k))return prepareEnterprise(s,q,t,l,metrics,coreCapacity);if(industryKinds.includes(k))return prepareIndustry(s,q,t,l,metrics);if(identityKinds.includes(k))return prepareIdentity(s,q,t,l,m,metrics,coreCapacity);if(apexKinds.includes(k))return prepareApex(s,q,t,l,m);if(middleKinds.includes(k))return prepareMiddle(s,q,t,l,m);if(!m||m.law!==p.law)return bad;let cost=0,consume=[];if(k==='study-glyph'){const g=l.glyphs[p.subject];if(g.minimum>m.order||m.study[p.subject]===g.study)return bad;cost=l.studyCost*Math.ceil((p.effort??1)/4);}else if(k==='advance-order'){if(p.subject!==m.order+1||!evidence(s,a,l,m,p.subject))return bad;cost=l.orderCost;}else if(k==='draft-pattern'||k==='practice-pattern'){const sp=pattern(s,m,p.subject);if(!eligible(s,a,l,m,sp)||(k==='draft-pattern'?own(m.patterns,p.subject):!own(m.patterns,p.subject)||m.patterns[p.subject]>=patternPracticeRequired(l,sp)))return bad;cost=k==='draft-pattern'?l.designCost:metrics(l,sp).mu*Math.ceil((p.effort??1)/4);}else{const site=s.runicSites[p.subject],sp=pattern(s,m,site.pattern),v=s.runicArtifacts?.[p.subject];if(k==='inscribe'){if(v||site.portable&&m.order<6&&!personalPortableRunic(s,a,l,m,sp)||m.patterns[site.pattern]!==patternPracticeRequired(l,sp))return bad;consume=prepareInscriptionMaterials(s,a,site);if(!consume)return {reason:'materials-or-tools'};cost=innateRunicGift(s,a,l,'precision')?Math.max(1,Math.ceil(metrics(l,sp).mu/2)):metrics(l,sp).mu;}else{if(!v||v.owner!==a||!v.integrity||p.amount>coreCapacity(l,sp)-v.charge||!atSite(s,a,site,v,t.location))return bad;cost=p.amount;}}return {p,consume,action:{cost,seconds:p.seconds,dc:p.dc},modifier:0};}
+ if(k==='charge-core'){const service=body?.id===p.subject?null:constructServicePermission(s,q,t),recipient=service?mobileArtifact(s,service.beneficiary):body;if(recipient?.id===p.subject){const sp=s.runicPatterns[recipient.site.pattern];return recipient.v.integrity&&sp.law===p.law&&s.actors[a].location===t.location&&p.amount<=coreCapacity(l,sp)-recipient.v.charge?{p,consume:[],mobileCharge:true,...(service?{patient:service.beneficiary}:{}),action:{cost:p.amount,seconds:p.seconds,dc:p.dc},modifier:0}:bad;}}if(hostSite?.host&&(!['inscribe','charge-core','repair-artifact','calibrate-artifact'].includes(k)||!(k==='repair-artifact'?hostPossessed(s,a,hostSite):hostSound(s,a,hostSite))))return bad;if(k==='calibrate-artifact')return prepareCalibration(s,q,t,l,m);if(machineryKinds.includes(k))return prepareMachinery(s,q,t,l);if(masterworkKinds.includes(k))return prepareMasterwork(s,q,t,l,metrics,eligible);if(grandKinds.includes(k))return prepareGrand(s,q,t,l,metrics);if(infrastructureKinds.includes(k))return prepareInfrastructure(s,q,t,l,metrics,coreCapacity);if(enterpriseKinds.includes(k))return prepareEnterprise(s,q,t,l,metrics,coreCapacity);if(industryKinds.includes(k))return prepareIndustry(s,q,t,l,metrics);if(identityKinds.includes(k))return prepareIdentity(s,q,t,l,m,metrics,coreCapacity);if(apexKinds.includes(k))return prepareApex(s,q,t,l,m);if(middleKinds.includes(k))return prepareMiddle(s,q,t,l,m);if(!m||m.law!==p.law)return bad;let cost=0,consume=[];if(k==='study-glyph'){const g=l.glyphs[p.subject];if(g.minimum>m.order||m.study[p.subject]===g.study)return bad;cost=l.studyCost*Math.ceil((p.effort??1)/4);}else if(k==='advance-order'){const glyph=runicOrderStudy(l,p.subject);if(p.subject!==m.order+1||glyph&&m.study[glyph]!==l.glyphs[glyph].study||!evidence(s,a,l,m,p.subject))return bad;cost=l.orderCost;}else if(k==='draft-pattern'||k==='practice-pattern'){const sp=pattern(s,m,p.subject);if(!eligible(s,a,l,m,sp)||(k==='draft-pattern'?own(m.patterns,p.subject):!own(m.patterns,p.subject)||m.patterns[p.subject]>=patternPracticeRequired(l,sp)))return bad;cost=k==='draft-pattern'?l.designCost:metrics(l,sp).mu*Math.ceil((p.effort??1)/4);}else{const site=s.runicSites[p.subject],sp=pattern(s,m,site.pattern),v=s.runicArtifacts?.[p.subject];if(k==='inscribe'){if(v||site.portable&&m.order<6&&!personalPortableRunic(s,a,l,m,sp)||m.patterns[site.pattern]!==patternPracticeRequired(l,sp))return bad;consume=prepareInscriptionMaterials(s,a,site);if(!consume)return {reason:'materials-or-tools'};cost=innateRunicGift(s,a,l,'precision')?Math.max(1,Math.ceil(metrics(l,sp).mu/2)):metrics(l,sp).mu;}else{if(!v||v.owner!==a||!v.integrity||p.amount>coreCapacity(l,sp)-v.charge||!atSite(s,a,site,v,t.location))return bad;cost=p.amount;}}return {p,consume,action:{cost,seconds:p.seconds,dc:p.dc},modifier:0};}
 // An Order recognises actual demonstrated inscriptions, not attendance at
 // a particular venue. The native evidence check still owns qualification.
 export function contextualRunicOrder(s,a){
@@ -348,12 +361,40 @@ export function prepareRunicUse(s,q,t){
  if(!t.runicUse)return null;
  const u=t.runicUse,site=s.runicSites[u.site],p=s.runicPatterns[site.pattern];
  if(p.personal&&(p.personal!==q.actorId||Object.keys(u).some(k=>!['site','application','network'].includes(k))||u.network&&(!s.runicArtifacts[u.site]?.proven||site.portable||site.host||site.location!==t.location)))return {reason:'runic-capability'};
- const result=prepareRunicUseBase(s,q,t);if(!result.reason){if(p.personal)result.personalApplication=u.application;const presence=runicManifestationPresence(s,q.actorId,u.site,t.context.seconds,result.latticeSupply?.charge??0,u.application);if(presence&&!result.apex){result.presence=presence;result.modifier+=presence.control;if(presence.member&&presence.foundation!==u.site)result.latticeApplication=u.application;}}return result;
+ const result=prepareRunicUseBase(s,q,t);if(!result.reason){if(p.personal)result.personalApplication=u.application;const presence=runicManifestationPresence(s,q.actorId,u.site,t.context.seconds,result.latticeSupply?.charge??0,u.application,t.combat?.scaling==='native');if(presence&&!result.apex){result.presence=presence;result.modifier+=presence.control;if(presence.member&&presence.foundation!==u.site)result.latticeApplication=u.application;}}return result;
 }
 function prepareRunicUseBase(s,q,t){if(!t.runicUse)return null;const r=t.runicUse,site=s.runicSites[r.site],v=s.runicArtifacts?.[r.site],m=s.runic?.[q.actorId],p=s.runicPatterns[site.pattern],l=s.runicLaws[p.law],d=metrics(l,p);const self=portableSpiritUse(s,q.actorId,t);if(mobileArtifact(s,q.actorId)?.id===r.site&&!self)return {reason:'runic-capability'};if(!self&&!hostUse(s,q.actorId,t,site))return {reason:'runic-capability'};if(l.maxOrder===16&&[r.array,r.construct,r.relay,r.authority].some(Boolean))return prepareApexUse(s,q,t,site,v,m,p,l,r.construct?calibratedMetrics(l,v,d):d);if(!r.network)Object.assign(d,calibratedMetrics(l,v,d));if(l.maxOrder>=10){if(r.network){if(innateRunicGift(s,q.actorId,l,'network'))d.mu=Math.max(1,Math.ceil(d.mu/2));else if(hasGift(s,q.actorId,l,'network'))d.mu=Math.max(1,d.mu-2);}const result=prepareMiddleUse(s,q,t,site,v,m,p,l,d,self);if(!result.reason){result.modifier+=identityModifier(s,q.actorId,l,'activate');result.cost=lesserDirectCost(s,q.actorId,l,p,result.cost);}return result;}if(!v||v.owner!==q.actorId||!m||m.law!==p.law||v.integrity<d.wear||p.core&&v.charge<d.mu)return {reason:'runic-capability'};return {site:r.site,cost:p.core?0:d.mu,charge:p.core?d.mu:0,wear:d.wear,modifier:d.bonus};}
 export function applyRunicUse(s,p,success){if(p.apex)return applyApexUse(s,p,success);const v=s.runicArtifacts[p.site];v.charge-=p.charge;v.integrity-=p.wear;if(p.latticeSupply){const root=s.runicArtifacts[p.latticeSupply.site];root.charge-=p.latticeSupply.charge;root.integrity--;}if(p.donor){s.runicArtifacts[p.donor].charge-=p.donorCharge;s.runicArtifacts[p.donor].integrity--;}if(success&&(!p.actor||p.actor===v.creator)){v.proven=true;if(p.personalApplication){const applications=v.personalApplications??=[];if(!applications.includes(p.personalApplication))applications.push(p.personalApplication);}if(p.donor)v.networked=true;if(p.extended)v.extended=true;if(p.presence?.member&&p.presence.foundation!==p.site){const f=s.runicArtifacts[p.presence.foundation].personalLattice;if(!(f.demonstrated??=[]).includes(p.site))f.demonstrated.push(p.site);if(p.latticeApplication){const applications=(f.witnessedApplications??={})[p.site]??=[];if(!applications.includes(p.latticeApplication))applications.push(p.latticeApplication);}}}return {site:p.site,chargeDelta:p.charge?-p.charge:0,integrityDelta:-p.wear,proven:v.proven,...(p.personalApplication?{personalManifestation:personalRunicRecord(s,s.runicSites[p.site].pattern)}:{}),...(p.presence?{manifestationPresence:p.presence}:{}),...(p.latticeSupply?{latticeSupply:{site:p.latticeSupply.site,chargeDelta:-p.latticeSupply.charge,integrityDelta:-1}}:{}),...(p.donor?{donor:p.donor,donorChargeDelta:-p.donorCharge,donorIntegrityDelta:-1}:{})};}
 function personalRunicRecord(s,id){const p=s.runicPatterns[id],l=s.runicLaws[p.law],m=s.runic[p.personal],required=metrics(l,p).applications,artifact=Object.entries(s.runicArtifacts??{}).find(([k,v])=>s.runicSites[k].pattern===id&&v.owner===p.personal)?.[1],demonstrated=artifact?.personalApplications??[],complete=required.every(x=>demonstrated.includes(x));return {id,name:p.name,stage:!demonstrated.length?'Foundation':!complete?'Emerging':artifact?.calibration?'Mature':p.evolves?'Evolved':'Developed',...(p.evolves?{evolvesFrom:p.evolves}:{}),applications:required,demonstrated:[...demonstrated],practice:m.patterns[id]??0,requiredPractice:patternPracticeRequired(l,p),...(artifact?{integrity:artifact.integrity,charge:artifact.charge,...(artifact.donor?{linkedCore:artifact.donor,networkDemonstrated:!!artifact.networked}:{})}:{}),...(artifact?.calibration?{calibration:artifact.calibration.level}:{}),...(artifact?.personalLattice?{lattice:{...structuredClone(artifact.personalLattice),active:!!activePersonalLattice(s,p.personal,Object.entries(s.runicArtifacts).find(([k,v])=>v===artifact)?.[0],artifact),applications:artifact.personalLattice.members.map(site=>({site,name:s.runicPatterns[s.runicSites[site].pattern].name,applications:metrics(l,s.runicPatterns[s.runicSites[site].pattern]).applications,demonstrated:[...(artifact.personalLattice.witnessedApplications?.[site]??[])]}))}}:{}),...(artifact?.personalThreshold?{threshold:{...structuredClone(artifact.personalThreshold),active:artifact.integrity>0&&artifact.personalThreshold.remaining>0&&artifact.personalThreshold.until>s.time}}:{}),...(artifact?.personalFormation?{formation:{...artifact.personalFormation,active:artifact.personalFormation.until>s.time}}:{})};}
-export function runicView(s,a){const m=s.runic?.[a];if(!m)return {...portableView(s,a),...industryView(s,a),...enterpriseView(s,a),...infrastructureView(s,a),...machineryView(s,a),...grandView(s,a,metrics)};const l=lawFor(s,m);return {...portableView(s,a),...industryView(s,a),...enterpriseView(s,a),...infrastructureView(s,a),...machineryView(s,a),...grandView(s,a,metrics),runic:{...identityView(s,a,l,m),...masterworkView(s,a,l),...(runicManifestationPresence(s,a)?{activeManifestationPresence:runicManifestationPresence(s,a)}:{}),personalManifestations:Object.entries(s.runicPatterns??{}).filter(([,p])=>p.personal===a).map(([id])=>personalRunicRecord(s,id)),order:{number:m.order,name:orderNames[m.order-1]??null,next:m.order<l.maxOrder?orderNames[m.order]??null:null},study:{...m.study},studyRequirements:Object.fromEntries(Object.keys(m.study).map(k=>[k,l.glyphs[k].study])),patterns:Object.fromEntries(Object.entries(m.patterns).map(([k,v])=>[k,{practice:v,requiredPractice:patternPracticeRequired(l,s.runicPatterns[k]),...metrics(l,s.runicPatterns[k]),...(l.maxOrder>=10?extension(l,s.runicPatterns[k]):{})}])),artifacts:Object.fromEntries(Object.entries(s.runicArtifacts??{}).filter(([k,v])=>v.owner===a&&hostPossessed(s,a,s.runicSites[k])&&s.runicPatterns[s.runicSites[k].pattern].law===m.law).map(([k,v])=>[k,{...v,...(v.components?{components:{...v.components}}:{}),...(s.runicSites[k].host?{host:{...s.runicSites[k].host}}:{}),pattern:s.runicSites[k].pattern,location:s.runicSites[k].portable?s.actors[v.owner].location:s.runicSites[k].location,...(l.maxOrder>=10?{grade:artifactGrade(l,s.runicPatterns[s.runicSites[k].pattern]),capacity:coreCapacity(l,s.runicPatterns[s.runicSites[k].pattern])}:{})}]))}};}
+export function runicCitadelAuthorities(s,a,seconds=0){return citadelAuthorities(s,a,seconds,metrics);}
+ // A developed lattice guides a paid magical application through its
+ // actual member. Ordinary local work may enjoy ambient coordination,
+ // but only an evolved conduit can exert directed authority in a clash.
+ // No independent defensive field or automatic charge debit is created.
+ export function runicLatticeConduction(s,a,t,seconds,prepared){
+  const u=t.runicUse,p=prepared?.presence,site=u?.site,root=p?.foundation;
+  if(!p?.member||!p.conduit||prepared.apex||prepared.site!==site||u.authority||t.combat?.damageKind!=='magical')return 0;
+  const v=s.runicArtifacts?.[root],f=v?.personalLattice,receiver=s.runicArtifacts?.[site];
+  if(!v||!activePersonalLattice(s,a,root,v,seconds)||!f.conduit||!(root===site||f.members.includes(site))||receiver?.owner!==a||!receiver.proven||!receiver.integrity)return 0;
+  // Re-read the exact prepared route and its actual available payment.
+  // A stale/altered preview cannot substitute another live foundation.
+  const fresh=runicManifestationPresence(s,a,site,seconds,prepared.latticeSupply?.charge??0,u.application,true);
+  if(!fresh||fresh.foundation!==root||!fresh.conduit||fresh.control!==p.control||fresh.masteredApplication!==p.masteredApplication||fresh.supplySite!==p.supplySite)return 0;
+  if(!int(prepared.charge,0,receiver.charge)||!int(prepared.wear,0,receiver.integrity))return 0;
+  if(prepared.latticeSupply){
+   const supply=prepared.latticeSupply,source=s.runicArtifacts[supply.site];
+   if(supply.site!==(fresh.supplySite??root)||!source||!int(supply.charge,1,source.charge)||source.integrity<1)return 0;
+  }
+  if(prepared.donor){const donor=s.runicArtifacts[prepared.donor];if(!donor||donor.owner!==a||!donor.integrity||!int(prepared.donorCharge,1,donor.charge))return 0;}
+  if(prepared.charge+(prepared.latticeSupply?.charge??0)+(prepared.donorCharge??0)<=0)return 0;
+  // A worn foundation or receiving inscription limits coherent pressure,
+  // without changing the already prepared charge or application grammar.
+  const integrity=k=>{const z=s.runicSites[k],pattern=s.runicPatterns[z.pattern];return s.runicArtifacts[k].integrity/s.runicLaws[pattern.law].materials[pattern.material].durability;};
+  const condition=Math.min(1,integrity(root),integrity(site),...(prepared.latticeSupply?[integrity(prepared.latticeSupply.site)]:[]),...(prepared.donor?[integrity(prepared.donor)]:[]));
+  return Math.max(0,Math.ceil(fresh.control*condition));
+ }
+
+export function runicView(s,a){const m=s.runic?.[a];if(!m)return {...portableView(s,a),...industryView(s,a),...enterpriseView(s,a),...infrastructureView(s,a),...machineryView(s,a),...grandView(s,a,metrics)};const l=lawFor(s,m);return {...portableView(s,a),...industryView(s,a),...enterpriseView(s,a),...infrastructureView(s,a),...machineryView(s,a),...grandView(s,a,metrics),runic:{...identityView(s,a,l,m),...masterworkView(s,a,l),...(runicManifestationPresence(s,a)?{activeManifestationPresence:runicManifestationPresence(s,a)}:{}),personalManifestations:Object.entries(s.runicPatterns??{}).filter(([,p])=>p.personal===a).map(([id])=>personalRunicRecord(s,id)),order:{number:m.order,name:orderNames[m.order-1]??null,next:m.order<l.maxOrder?orderNames[m.order]??null:null,...(runicOrderStudy(l,m.order+1)?{nextStudy:{glyph:runicOrderStudy(l,m.order+1),learned:m.study[runicOrderStudy(l,m.order+1)]??0,required:l.glyphs[runicOrderStudy(l,m.order+1)].study}}:{})},study:{...m.study},studyRequirements:Object.fromEntries(Object.keys(m.study).map(k=>[k,l.glyphs[k].study])),patterns:Object.fromEntries(Object.entries(m.patterns).map(([k,v])=>[k,{practice:v,requiredPractice:patternPracticeRequired(l,s.runicPatterns[k]),...metrics(l,s.runicPatterns[k]),...(l.maxOrder>=10?extension(l,s.runicPatterns[k]):{})}])),artifacts:Object.fromEntries(Object.entries(s.runicArtifacts??{}).filter(([k,v])=>v.owner===a&&hostPossessed(s,a,s.runicSites[k])&&s.runicPatterns[s.runicSites[k].pattern].law===m.law).map(([k,v])=>[k,{...v,...(v.components?{components:{...v.components}}:{}),...(s.runicSites[k].host?{host:{...s.runicSites[k].host}}:{}),pattern:s.runicSites[k].pattern,location:s.runicSites[k].portable?s.actors[v.owner].location:s.runicSites[k].location,...(l.maxOrder>=10?{grade:artifactGrade(l,s.runicPatterns[s.runicSites[k].pattern]),capacity:coreCapacity(l,s.runicPatterns[s.runicSites[k].pattern])}:{})}]))}};}
 
 // Intermediate laws are opt-in. The creator's proofs survive ownership changes.
 const middleKinds=['repair-artifact','offer-artifact','accept-artifact','link-core','transfer-charge'];
@@ -381,15 +422,27 @@ export function portableMaintenanceCandidates(s,a){
  }
  return out;
 }
-export function portableChargeCandidates(s,a){
+export function portableChargeCandidates(s,a,includeUnfunded=false){
  const actor=s.actors[a],m=s.runic?.[a],l=s.runicLaws?.[m?.law];
  if(s.embodiedAscension!==true||!actor?.living?.health.hp||!l)return [];
  return Object.entries(s.runicArtifacts??{}).flatMap(([subject,v])=>{
   const site=s.runicSites[subject],p=s.runicPatterns[site.pattern];
   if(v.owner!==a||!v.proven||!v.integrity||!site.portable&&(!l.refinementLaw||site.location!==actor.location)||site.host||p.law!==m.law||!p.core||p.manual&&!actor.knowledge.includes(p.manual))return [];
-  const amount=Math.min(10000,coreCapacity(l,p)-v.charge,l.cores[p.core].throughput,actor.mana);
-  if(amount<1)return [];
-  return [{location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds:10,dc:8}}];
+  const rate=Math.min(10000,l.cores[p.core].throughput),available=Math.min(rate,coreCapacity(l,p)-v.charge),amount=Math.min(available,actor.mana);
+  const target=(amount,seconds)=>({location:actor.location,progress:0,runic:{law:m.law,kind:'charge-core',subject,amount,seconds,dc:8}});
+  // Only dependency discovery requests an otherwise legal but unfunded
+  // transfer. Ordinary autonomous choices retain their payable amounts.
+  const pending=includeUnfunded&&l.masteryGrowth&&available>amount?[target(available,Math.max(1,Math.ceil(10*available/rate)))]:[];
+  if(amount<1)return pending;
+  const full=target(amount,l.masteryGrowth?Math.max(1,Math.ceil(10*amount/rate)):10);
+  // A shorter local operation can choose a proportionally smaller
+  // transfer instead of exposing the operator for the whole interval.
+  // The ten-second contextual transfer sets the ordinary work rate;
+  // native throughput, gifts and actual mana debit still own settlement.
+  // Keep standard law and restricted authored actions unchanged.
+  if(!l.masteryGrowth)return [full];
+  const partial=Math.min(amount,Math.floor(rate*4/10));
+  return [...(partial>0&&partial<amount?[full,target(partial,4)]:[full]),...pending];
  });
 }
 const artifactGrade=(l,p)=>{const d=metrics(l,p);return d.minimum>=15?'sovereign':d.minimum>=9?'masterwork':d.minimum>=6?'advanced':d.minimum>=3?'refined':'foundation';};
@@ -418,12 +471,20 @@ function prepareMiddleUse(s,q,t,site,v,m,p,l,d,self=false){const a=q.actorId,r=t
  const knownMaterial=l.masteryGrowth&&v?.proven&&v.creator===a&&v.owner===a&&m?.law===p.law&&m.order>0&&m.patterns?.[site.pattern]===patternPracticeRequired(l,p)&&!remote&&!r.network&&!self&&innateRunicGift(s,a,l,'material');
  const stages=m?.architecture?.['origin-material-vessel'],depth=Array.isArray(stages)?stages.length:stages??0;
  const unitWear=knownMaterial?Math.max(1,Math.ceil(d.wear*(100-Math.min(75,50+10*depth))/100)):d.wear;
- if(!v||v.owner!==a&&!self||(!site.portable&&(!m||m.law!==p.law))||v.integrity<unitWear||seconds>2+ext.duration)return bad;
+ if(!v||v.owner!==a&&!self||(!site.portable&&(!m||m.law!==p.law))||seconds>2+ext.duration)return bad;
  if(remote&&(!ext.range||!Object.values(s.targets).some(x=>x.location===t.location&&x.travel?.to===site.location&&x.travel.seconds<=ext.range&&(!x.travel.knowledge||s.actors[a].knowledge.includes(x.travel.knowledge)))))return bad;
- const scale=Math.ceil(seconds/2),mu=d.mu*scale,wear=unitWear*scale;if(v.integrity<wear||p.core&&d.mu>l.cores[p.core].throughput)return bad;let donor=null,donorCharge=0,charge=p.core?mu:0;
+ const scale=Math.ceil(seconds/2),mu=d.mu*scale,wear=unitWear*scale;
+ if(p.core&&d.mu>l.cores[p.core].throughput)return bad;
+ // An independently owned, proven local circuit has two different
+ // exhausted budgets. Repair cannot supply charge, and charging cannot
+ // reconstruct a broken inscription. Keep older and network-specific
+ // rejection semantics; only current direct combat exposes the distinction.
+ const directFunding=s.embodiedAscension===true&&!!l.masteryGrowth&&!!t.combat&&v.owner===a&&v.proven&&!remote&&!r.network&&!self;
+ if(v.integrity<wear)return directFunding?{reason:'runic-integrity',fundingNeed:{resource:'runic-integrity',site:r.site,amount:wear-v.integrity}}:bad;
+ let donor=null,donorCharge=0,charge=p.core?mu:0;
  if(r.network){donor=v.donor;const dv=s.runicArtifacts?.[donor],dp=dv&&s.runicPatterns[s.runicSites[donor].pattern];if(!p.core||!dv||!dp?.core||dv.owner!==a||!dv.integrity||!m||m.order<7)return bad;donorCharge=Math.min(mu, dv.charge,l.cores[dp.core].throughput*scale);if(!donorCharge)return bad;charge-=donorCharge;}
  let latticeSupply;if(v.charge<charge&&!r.network&&p.core&&!remote&&!site.portable&&!site.host){const deficit=charge-v.charge,presence=runicManifestationPresence(s,a,r.site,seconds,deficit,r.application);if(presence){charge-=deficit;latticeSupply={site:presence.supplySite??presence.foundation,charge:deficit};}}
- if(v.charge<charge)return bad;return {site:r.site,actor:a,cost:p.core?0:mu,charge,wear,modifier:d.bonus,...(latticeSupply?{latticeSupply}:{}),...(donor?{donor,donorCharge}:{}),extended:m?.order>=8&&(remote||seconds>2)};}
+ if(v.charge<charge)return directFunding?{reason:'runic-charge',fundingNeed:{resource:'runic-charge',site:r.site,amount:charge-v.charge}}:bad;return {site:r.site,actor:a,cost:p.core?0:mu,charge,wear,modifier:d.bonus,...(latticeSupply?{latticeSupply}:{}),...(donor?{donor,donorCharge}:{}),extended:m?.order>=8&&(remote||seconds>2)};}
 function portableView(s,a){const artifacts=Object.entries(s.runicArtifacts??{}).filter(([k,v])=>s.runicSites[k].portable&&hostPossessed(s,a,s.runicSites[k])&&(v.owner===a||v.offer===a)).map(([k,v])=>[k,{...v,...(v.components?{components:{...v.components}}:{}),...(s.runicSites[k].host?{host:{...s.runicSites[k].host}}:{}),pattern:s.runicSites[k].pattern,location:s.actors[v.owner].location,grade:artifactGrade(s.runicLaws[s.runicPatterns[s.runicSites[k].pattern].law],s.runicPatterns[s.runicSites[k].pattern]),capacity:coreCapacity(s.runicLaws[s.runicPatterns[s.runicSites[k].pattern].law],s.runicPatterns[s.runicSites[k].pattern])}]);return artifacts.length?{portableRunes:Object.fromEntries(artifacts)}:{};}
 
 // Advanced RA-01: bounded routing, coordinated applications, delegated constructs and scoped authority.

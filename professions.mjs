@@ -439,7 +439,7 @@ export function prepareMentorshipDialogue(s,q,b,disposition,seconds){
  const until=s.time+seconds+86400;if(!uint(until))return {reason:'overflow'};
  return reply('accepted','I will teach you this lesson. Come prepared.',{kind:'accepted',id:q.requestId,student:a,mentor:b,target:p.target,until,...(native?{native:true,system:native.key}:{})});
 }
-export function mentorshipGoals(s,a){
+export function mentorshipGoals(s,a,development=[],developmentTargets={}){
  const actor=s.actors[a],n=actor.agency;if(!n)return [];
  const records=mentorships(s,a),out=records.flatMap(x=>{
   if(x.status!=='active'||x.student!==a||s.targets[x.target]?.location!==actor.location)return [];
@@ -452,15 +452,32 @@ export function mentorshipGoals(s,a){
  const spirit=s.spirits?.[a],freeSpirit=!!spirit?.lineage&&!spirit.artifact;
  if(spirit?.artifact)return out;
  const studyKinds={martial:['condition','refine-pathway','study-technique'],arcane:['study-principle','practice-spell'],runic:['study-glyph','practice-pattern'],soul:['study-perception','study-resonance','study-refinement'],dimensional:['study'],transmutation:['study'],covenant:['study'],mysticism:['study-liturgy'],godhood:['refine-firmament']};
- const goals=n.goals.flatMap(g=>{
-  const t=s.targets[g.targetId],m=t?.profession?.mentor;
+ const explicit=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId));
+ // Native progression already identifies useful, funded local exercises.
+ // Its ordinary contextual targets can support a request before the first
+ // session; the scheduler registers only the selected lesson with dialogue.
+ const available=g=>s.targets[g.targetId]??(g.targetId.startsWith('native-training-')?developmentTargets[g.targetId]:undefined);
+ const goals=[...n.goals,...development.filter(g=>g.source==='native-development'&&available(g)&&!explicit.has(g.targetId))].flatMap(g=>{
+  const t=available(g),m=t?.profession?.mentor;
   if(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!actor.knowledge.includes(g.requiresKnowledge)||t?.secret||t?.opportunity||t?.location!==actor.location||records.some(x=>x.student===a&&x.target===g.targetId&&x.status==='active'))return [];
   const proof=freeSpirit&&g.intent==='cultivate-covenant'&&t.covenant?.kind==='prove-spirit-form',trade=g.intent==='apprentice'&&m&&t.profession.uses&&actor.knowledge.includes(m.fact)&&s.economy?.balances[a]-t.profession.fee>=(n.livelihood?.coinReserve??0);
   const key=g.intent.startsWith('cultivate-')?g.intent.slice(10):'',study=g.motive==='growth'&&n.personality.diligence>=60&&studyKinds[key]?.includes(t[key]?.kind);
   return proof||trade||study?[{g,t,m,proof,trade,study}]:[];
  });
  if(!goals.length)return out;
- const asked=new Set(Object.values(s.history??{}).flatMap(h=>{const d=h.result?.social?.dialogue;return d?.speaker===a&&d.purpose==='request-mentorship'&&d.lessonTarget?[JSON.stringify([d.npc,d.lessonTarget])]:[];}));
+ // A completed native session is not a permanent ban on a further
+ // request. Each new lesson still needs a fresh independent agreement.
+ // A refusal, withdrawal or expired unused offer is not a completed
+ // lesson and continues to block repeated autonomous solicitation.
+ const lastRequest=new Map(),recordById=new Map(records.map(x=>[x.id,x]));
+ for(const h of Object.values(s.history??{})){
+  const d=h.result?.social?.dialogue;
+  if(d?.speaker!==a||d.purpose!=='request-mentorship'||!d.lessonTarget)continue;
+  const key=JSON.stringify([d.npc,d.lessonTarget]),previous=lastRequest.get(key),revision=h.result.revision??0;
+  if(previous&&previous.revision>revision)continue;
+  const agreement=recordById.get(h.result.social.mentorship?.id);
+  lastRequest.set(key,{revision,completed:agreement?.native===true&&agreement.status==='completed'});
+ }
  const known=new Set(Object.keys(n.relationships??{}));
  for(const factId of actor.knowledge){
   const fact=s.world?.facts[factId],e=s.world?.entities[fact?.entityId];
@@ -472,7 +489,8 @@ export function mentorshipGoals(s,a){
  for(const {g,t,m,proof,trade,study} of goals){
   for(const [targetId,v] of local){
    const b=v.social.npc;
-   if(b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||asked.has(JSON.stringify([b,g.targetId]))||study&&!known.has(b))continue;
+   const previous=lastRequest.get(JSON.stringify([b,g.targetId]));
+   if(b===a||!s.actors[b]?.agency||s.actors[b].location!==actor.location||previous&&!(study&&previous.completed)||study&&!known.has(b))continue;
    if(proof||study?!nativeLesson(s,a,b,t):m.actor!==b||!mentorQualified(s,t))continue;
    out.push({id:'seek-lesson-'+g.targetId,targetId,intent:'interact',inputs:{purpose:'request-mentorship',utterance:proof?'Would you guide me through this form trial?':trade?'Would you teach me this professional lesson?':'Would you guide my study of this practice?',target:g.targetId},source:'social-obligation',motive:'growth',priority:Math.min(100,g.priority+10),repeat:false,done:false});
    break;

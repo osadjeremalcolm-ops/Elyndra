@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import {sacredServiceActions} from './starting-world-divine.mjs';
+import {templeActionDisclosed} from './mysticism-infrastructure.mjs';
 import assert from 'node:assert/strict';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,withMysticismInfrastructure,mysticismHeritage,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
 const a='a',g='god',b='b',site='shrine';
@@ -82,4 +83,22 @@ test('contextual temple service binds a real local treatment need and cannot see
  act(s,s.targets[service+'-accept'],b);assert.ok(plan(s,s.targets[mission]).reason);
  act(s,s.targets[service+'-fund'],'manager');const before=s.economy.balances.church,paid=act(s,s.targets[mission]);
  assert.equal(paid.hpRestored,8);assert.equal(paid.fee,3);assert.equal(s.economy.balances.church,before-3);assert.equal(charter(s).reserve,6);assert.equal(s.mysticismServices[service].state.status,'completed');validateMysticism(s);
+});
+
+test('local temple options disclose the exact service only to its participants and authorised treasury',()=>{
+ const s=chartered();fill(s);act(s,deposit(18));fill(s);approveMission(s,'temple-service','delivery');
+ const offer=serviceAction('offer-temple-service'),accept=serviceAction('accept-temple-service'),fund=serviceAction('fund-temple-service'),delivery=s.targets.delivery;
+ assert.equal(templeActionDisclosed(s,a,offer),true);
+ assert.equal(templeActionDisclosed(s,b,offer),false);
+ assert.equal(templeActionDisclosed(s,b,accept),true);assert.ok(plan(s,accept,b).reason);
+ assert.equal(templeActionDisclosed(s,'manager',fund),true);assert.ok(plan(s,fund,'manager').reason);
+ assert.equal(templeActionDisclosed(s,a,fund),false);
+ assert.equal(templeActionDisclosed(s,'other',delivery),false);
+ act(s,offer);act(s,accept,b);act(s,fund,'manager');
+ assert.equal(s.mysticism.b,undefined);assert.equal(s.mysticism.manager,undefined);
+ assert.equal(templeActionDisclosed(s,a,delivery),true);assert.equal(plan(s,delivery).reason,undefined);
+ const hidden=structuredClone(s);hidden.actors.b.knowledge=hidden.actors.b.knowledge.filter(f=>f!=='service-fact');
+ assert.equal(templeActionDisclosed(hidden,b,accept),false);
+ const remote=structuredClone(s);remote.actors.manager.location='heaven';assert.equal(templeActionDisclosed(remote,'manager',fund),false);
+ const prior=s.economy.balances.church,out=act(s,delivery);assert.equal(out.hpRestored,8);assert.equal(s.economy.balances.church,prior-15);assert.ok(plan(s,delivery).reason);
 });

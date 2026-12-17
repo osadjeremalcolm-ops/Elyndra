@@ -72,16 +72,26 @@ test('contextual restoration binds the existing injury and never grants consent'
 
 test('patron-approved World Sanctum defends its owner at the linked shrine using finite original domain uses',async()=>{
  const {protectSacredExposure}=await import('./mysticism-apex.mjs');
+ const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
  const s=sixteen();s.embodiedAscension=true;s.actors.a.location='hill';s.actors.b.location='hill';
+ const clash={location:'hill',combat:{damageKind:'spiritual'}};
+ const before=JSON.stringify(s);
+ assert.deepEqual(localAuthorities(s,a,'hill',2,'spiritual'),[{system:'mysticism',form:'linked-sacred-sanctum',strength:3}]);
+ assert.equal(domainContest(s,b,a,clash,2,null,false).adjustment,3);
+ assert.equal(domainContest(s,a,b,clash,2,{system:'mysticism'},true).adjustment,-3);
+ assert.equal(localAuthorities(s,a,'hill',2,'kinetic').length,0);
+ assert.equal(localAuthorities(s,a,'hill',m(s).domain.until-s.time+1,'spiritual').length,0);
+ assert.equal(localAuthorities(s,b,'hill',2,'spiritual').length,0);
+ assert.equal(JSON.stringify(s),before);
  const scene={location:'hill',combatImpact:true},hit={onSuccess:{damage:100,damageKind:'environment'}},remaining=m(s).domain.remaining,charge=m(s).charge;
  assert.equal(protectSacredExposure(s,b,scene,hit,true).report,undefined);assert.equal(protectSacredExposure(s,a,{...scene,committedContactSacredUses:remaining},hit,true).report,undefined);assert.equal(m(s).domain.remaining,remaining);
  const out=protectSacredExposure(s,a,scene,hit,true);assert.equal(out.report.absorbed,80);assert.equal(out.report.site,'other-shrine');assert.equal(out.plan.onSuccess.damage,20);assert.equal(m(s).domain.remaining,remaining-1);assert.equal(m(s).charge,charge);assert.equal(grade(s),16);
  const remote=structuredClone(s);remote.actors.a.location='elsewhere';assert.equal(protectSacredExposure(remote,a,scene,hit,true).report,undefined);
- const revoked=structuredClone(s);revoked.mysticism.a.sanctum.revoked=true;assert.equal(protectSacredExposure(revoked,a,scene,hit,true).report,undefined);
+ const revoked=structuredClone(s);revoked.mysticism.a.sanctum.revoked=true;assert.equal(protectSacredExposure(revoked,a,scene,hit,true).report,undefined);assert.equal(localAuthorities(revoked,a,'hill',2,'spiritual').length,0);
  const expired=structuredClone(s);expired.time=m(s).domain.until;assert.equal(protectSacredExposure(expired,a,scene,hit,true).report,undefined);
  const kinetic={onSuccess:{damage:100,damageKind:'kinetic'}};assert.equal(protectSacredExposure(s,a,scene,kinetic,true).report,undefined);
  while(m(s).domain.remaining)protectSacredExposure(s,a,scene,hit,true);
- assert.equal(protectSacredExposure(s,a,scene,hit,true).report,undefined);validateMysticism(s);
+ assert.equal(protectSacredExposure(s,a,scene,hit,true).report,undefined);assert.equal(localAuthorities(s,a,'hill',2,'spiritual').length,0);validateMysticism(s);
 });
 
 test('focused sacred incarnation spends actual charge and both finite capacities at a remote local task',()=>{
@@ -148,4 +158,30 @@ test('a personal votive manifestation requires exact patron approval and willing
  const minor={...hit,onSuccess:{damage:2,damageKind:'kinetic'}};assert.equal(protectVotiveContact(s,b,scene,minor,true).report,undefined);
  const saved=protectVotiveContact(s,b,scene,hit,true);assert.equal(saved.report.absorbed,3);assert.equal(saved.report.shattered,true);assert.equal(saved.plan.onSuccess.damage,9);
  const harm=applyPhysical(s.actors.b,saved.plan,true);assert.equal(harm.hp,1);assert.equal(harm.fatal,undefined);assert.equal(harm.injuryId,'votive-hit');assert.equal(m(s).votive.status,'spent');assert.equal(m(s).votive.absorbed,3);assert.equal(protectVotiveContact(s,b,scene,hit,true).report,undefined);validateMysticism(s);
+});
+
+test('a paid remote incarnation conducts spiritual opposition without creating a remote passive sanctuary',async()=>{
+ const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+ const s=fourteen();fill(s);s.embodiedAscension=true;s.actors.a.location='hill';s.actors.b.location='hill';
+ const x={...mission(s,'incarnation-clash','incarnation',a,'hill'),mysticismUse:{law:'my',site,mode:'incarnation',focus:2},combat:{damageKind:'spiritual'}};
+ const before=JSON.stringify(s);
+ const paid=plan(s,x);assert.equal(paid.reason,undefined);
+ assert.deepEqual(localAuthorities(s,a,'hill',3,'spiritual'),[]);
+ const {sacredContactAuthority}=await import('./mysticism-apex.mjs');
+ // Legacy fixtures lack refinement; current refined contact selection is
+ // exercised by the inherited architecture tests. An actual failed
+ // preparation cannot borrow offensive authority in a live contact.
+ assert.equal(sacredContactAuthority(s,a,x.mysticismUse,3,{reason:'mysticism-uses'}),null);
+ assert.deepEqual(domainContest(s,a,b,x,3,{system:'mysticism'},true),{adjustment:-3,report:{outcome:'dominant',attacking:'sacred-incarnation'}});
+ assert.equal(domainContest(s,a,b,x,3,{system:'mysticism'},false),null);
+ assert.equal(domainContest(s,b,a,x,3,null,false),null);
+ assert.equal(domainContest(s,a,b,{...x,mysticismUse:{...x.mysticismUse,site:'wrong'}},3,{system:'mysticism'},true),null);
+ assert.equal(JSON.stringify(s),before);
+ const dead=structuredClone(s);dead.actors.god.living.health.hp=0;assert.equal(domainContest(dead,a,b,x,3,{system:'mysticism'},true),null);
+ const expired=structuredClone(s);expired.time=m(expired).incarnation.until;assert.equal(domainContest(expired,a,b,x,3,{system:'mysticism'},true),null);
+ const uses=m(s).incarnation.remaining,domainUses=m(s).domain.remaining,charge=m(s).charge;
+ // Actual native application consumes both original uses even on failure.
+ const native={...x};delete native.combat;act(s,native,a,false);
+ assert.equal(m(s).incarnation.remaining,uses-1);assert.equal(m(s).domain.remaining,domainUses-1);assert.equal(m(s).charge,charge-2);
+ const spent=structuredClone(s);m(spent).incarnation.remaining=0;assert.equal(domainContest(spent,a,b,x,3,{system:'mysticism'},true),null);
 });

@@ -46,12 +46,19 @@ export function martialStructureForce(s,a,t){
  if(s.embodiedAscension!==true||c.kind!=='battlefield'||!(['breach','protect'].includes(c.mode)||c.mode==='disrupt'&&c.fatal===true)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
  return embodiedCapability(s,a).force;
 }
-export function nativeBodilyForce(s,a,t,system){
+export function nativeBodilyForce(s,a,t,system,reinforcement=null){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
- return s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit?embodiedCapability(s,a).force:1;
+ if(!(s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit))return 1;
+ const force=embodiedCapability(s,a).force;
+ // This is an actual local bodily carrier, not a second multiplication
+ // of native output. Only the already paid, matching native allocation
+ // can supply additional force. Remote, area and weapon owners retain
+ // their own delivery rules; no hybrid borrowing or scope amplification.
+ const added=c.kind==='strike'&&reinforcement?.prepaid&&reinforcement.system===system&&positive(reinforcement.addedForce)?reinforcement.addedForce:0;
+ return Math.min(Number.MAX_SAFE_INTEGER,force+added);
 }
-export function nativeOffense(s,a,t,plans={}){
+export function nativeOffense(s,a,t,plans={},reinforcement=null){
  const system=offensiveSystem(t),bad={reason:'combat-native-capability'};
  if(!system)return bad;
  let bonus,release=0n;const investment=BigInt(plans.investment??1);
@@ -82,9 +89,15 @@ export function nativeOffense(s,a,t,plans={}){
   // Any proven compatible release uses that attained architecture, including
   // original techniques; the native planner has already checked eligibility.
   const stage=u?.application==='projection'?'external':u?.application;
-  const divisor={external:12,intent:10,manifestation:8}[stage];
+  const earlier={external:12,intent:10,manifestation:8}[stage];
+  const mature=l.mc01?.refinementDepthPercent&&l.mc01.apex?.[stage]&&m.mc01?.apex?.completed.includes(stage);
+  const divisor=earlier??(mature?8:0);
+  // A proven mature art must conduct through its attained architecture as
+  // well. Previously only External Force, Intent and Manifestation used
+  // this term, even when an independently paid later art was available.
+  // Preserve scope-wide effects with their own geography owner.
   if(s.embodiedAscension===true&&l.refinementLaw&&['strike','area'].includes(t.combat.kind)&&!t.combat.weapon&&!u?.scope&&divisor&&
-     l.mc01?.embodiment?.[stage]&&m.mc01?.embodiment?.includes(stage)){
+     (mature||l.mc01?.embodiment?.[stage]&&m.mc01?.embodiment?.includes(stage))){
    const depth=embodiedDevelopment(s,a).find(([key])=>key==='martial')?.[1]??0;
    const scale=martialBodyScale(s,m);
    // The concentrated release follows the actual attained bodily curve,
@@ -115,11 +128,12 @@ export function nativeOffense(s,a,t,plans={}){
   // circulation bonus left an early projection unable to threaten a
   // comparably embodied opponent. Later forms already purchase much more
   // native output, so their additional concentration is more moderate.
-  // Never borrow a hybrid's Martial force or multiply a chorus/remote
-  // application's separately owned delivery. The existing expenditure,
+  // Never borrow a hybrid's Martial force or a remote application's
+  // separately owned delivery. A mature, expressly funded Chorus conducts
+  // through its own domain, not a second spiritual attack. The expenditure,
   // coherence and architecture condition still govern the release.
   if(s.embodiedAscension===true&&l.refinementRequirements&&l.perception>=7200&&
-     ['strike','area'].includes(t.combat.kind)&&!t.soulAccess.trait&&!t.soulAccess.chorus){
+     ['strike','area'].includes(t.combat.kind)&&!t.soulAccess.trait&&(!t.soulAccess.chorus||m.proofs.length>12&&p.presence?.foundation===t.soulAccess.chorus)){
    const scale=soulBodyScale(s,l,m),flow=soulAscension(s,l,m);
    const divisor={projection:2,incarnation:3,split:4,domain:6,world:8,primordial:10}[t.soulAccess.form];
    if(scale!==null&&divisor)release=n(p.su)*n(Math.max(0,scale-flow))*condition/(100n*n(divisor));
@@ -142,10 +156,19 @@ export function nativeOffense(s,a,t,plans={}){
   const primaryPaid=array?n(p.costs.find(x=>x.site===u.site)?.charge??0):paid;
   const energy=nominal*investment>primaryPaid?nominal*investment:primaryPaid;
   const material=l.materials[pattern.material],core=l.cores[pattern.core];
-  const delivery=100n+2n*n(glyphs.reduce((v,g)=>v+g.load,0))+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
+  // Reinforcement and stability spend a share of a direct circuit's
+  // discharge protecting its structure, not delivering offensive energy.
+  // A counter deliberately routes the whole circuit into interception.
+  const split=s.embodiedAscension===true&&l.masteryGrowth&&pattern.core&&!plans.runicGuard&&!p.apex&&!u.network&&!u.array&&!u.construct&&!u.authority;
+  const defensive=split?glyphs.filter(g=>g.kind==='modifier'&&g.guard>0):[];
+  const allocated=defensive.reduce((v,g)=>v+Math.max(0,g.mu-(g.discount??0)),0);
+  const attackEnergy=allocated?energy*n(Math.max(1,base-allocated))/n(Math.max(1,base)):energy;
+  const load=glyphs.reduce((v,g)=>v+g.load,0)-defensive.reduce((v,g)=>v+g.load,0);
+  const modifier=Math.max(0,p.modifier-defensive.reduce((v,g)=>v+g.bonus,0));
+  const delivery=100n+2n*n(load)+12n*n(roots-1)+n(material.tolerance)+n(core?.throughput??0)/2n;
   // Wear reduces delivery, but remains paid and validated by the existing artifact owner.
   const condition=50n+50n*n(artifact.integrity)/n(material.durability);
-  bonus=(energy*delivery*condition/10000n+2n*n(Math.max(0,p.modifier)))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
+  bonus=(attackEnergy*delivery*condition/10000n+2n*n(modifier))*BigInt(runicArtifactAscension(s,l,pattern,artifact));
   if(array)for(const debit of p.costs){
    if(debit.site===u.site)continue;
    const member=s.runicArtifacts[debit.site],design=s.runicPatterns[s.runicSites[debit.site].pattern],law=s.runicLaws[design.law];
@@ -170,7 +193,7 @@ export function nativeOffense(s,a,t,plans={}){
   // No borrowed hybrid physique, authority field, remote displacement,
   // geography effect or unearned fold is included in this release.
   if(s.embodiedAscension===true&&l.studyRequirements?.orientation>=43200&&
-     !u.authority&&['strike','area'].includes(t.combat.kind)&&m.proofs.includes(u.application)){
+     ['strike','area'].includes(t.combat.kind)&&m.proofs.includes(u.application)){
    const scale=dimensionalBodyScale(s,l,m),flow=dimensionalAscension(s,l,m);
    if(scale!==null)release=n(p.sru)*n(Math.max(0,scale-flow))*integrity*stability/(10000n*(fold?1n:3n));
   }
@@ -195,7 +218,10 @@ export function nativeOffense(s,a,t,plans={}){
   if(peers.some(k=>!s.covenant?.[k]))return bad;
   const links=m.open.filter(k=>k.startsWith('link-')).length,nodes=m.open.filter(k=>k.startsWith('node-')).length;
   const nominal=({cooperative:10,projection:14,embodiment:18,network:28})[u.mode]??8;
-  const energy=n(p.cru)>n(nominal)*investment?n(p.cru):n(nominal)*investment;
+  // A prepared efficiency discount conserves reserve, not conducted output.
+  // Investment scales both channels once; only actual CRU is debited.
+  const paid=n(p.cru),output=Number.isSafeInteger(p.resonanceOutput)&&p.resonanceOutput>0?n(p.resonanceOutput)*investment:paid,conducted=paid>output?paid:output;
+  const energy=conducted>n(nominal)*investment?conducted:n(nominal)*investment;
   const harmony=100n+(l.studyRequirements?comprehensionContribution(m.study.harmony,l.studyRequirements.harmony,8*l.study):8n*n(m.study.harmony??0))+n(links)+n(nodes)/2n+12n*n(peers.length);
   // Actual formed peer nexuses contribute, not an assumed consent or second drain.
   const peerStrength=peers.reduce((v,k)=>v+n(Math.min(30,s.covenant[k].open.length)),0n);
@@ -210,9 +236,10 @@ export function nativeOffense(s,a,t,plans={}){
   if(s.embodiedAscension===true&&l.studyRequirements?.communication>=28800&&
      ['strike','area'].includes(t.combat.kind)&&!p.proof&&m.proofs.includes('harmony')&&
      (u.mode==='network'?p.networkUse:p.channel||p.consumePermission)){
-   const scale=covenantBodyScale(s,l,m),flow=covenantAscension(s,l,m);
+   const grade=u.mode==='network'?p.conductingGrade:undefined;
+   const scale=covenantBodyScale(s,l,m,grade),flow=covenantAscension(s,l,m,grade);
    const divisor={cooperative:2,projection:2,embodiment:3,network:4}[u.mode]??1;
-   if(scale!==null)release=n(p.cru)*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
+   if(scale!==null)release=conducted*n(Math.max(0,scale-flow))*regulation/(100n*n(divisor));
   }
  }else if(system==='mysticism'){
   const p=plans.mysticism,u=t.mysticismUse,kind='use-'+(u.mode??'blessing');
@@ -260,7 +287,7 @@ export function nativeOffense(s,a,t,plans={}){
  if(system==='soul'&&refined)bonus*=BigInt(soulAscension(s,s.soulLaws[s.souls[a].law],s.souls[a]));
  if(system==='dimensional'&&refined)bonus*=BigInt(dimensionalAscension(s,s.dimensionalLaws[s.dimensional[a].law],s.dimensional[a]));
  if(system==='transmutation'&&refined)bonus*=BigInt(genesisAscension(s,s.transmutationLaws[s.transmutation[a].law],s.transmutation[a]));
- if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a]));
+ if(system==='covenant'&&refined)bonus*=BigInt(covenantAscension(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],t.covenantUse.mode==='network'?plans.covenant?.conductingGrade:undefined));
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
  if(release)bonus+=scaleConcentratedRelease(release,refined,currentDeliveryLaw(s,a,t,system,plans));
@@ -274,7 +301,7 @@ export function nativeOffense(s,a,t,plans={}){
  // Permanent carrier force and paid native output are additive, not
  // mutually exclusive and not multiplied into one another. The prepared
  // strike charges the corresponding physical exertion separately.
- const total=base*n(nativeBodilyForce(s,a,t,system))+bonus;
+ const total=base*n(nativeBodilyForce(s,a,t,system,reinforcement))+bonus;
  if(total>max||bonus>max)return {reason:'overflow'};
  return {system,bonus:Number(bonus),potentialDamage:Number(total)};
 }

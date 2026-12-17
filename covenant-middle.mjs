@@ -19,8 +19,8 @@ export const middleProofs=['refinement','coordination','projection','embodiment'
 export const middlePrinciples=['specificity','coordination','projection','embodiment'];
 export function withIntermediateCovenant(l){if(l.maxGrade!==5)throw Error('invalid intermediate Covenant builder');return {...structuredClone(l),maxGrade:9};}
 export const covenantCapacity=(l,m)=>l?.maxGrade>=9&&rank(m)>=6?2:1;
-export function intermediateCovenantReady(l,m,n){const count=g=>m.open.filter(k=>l.positions[k]?.group===g).length;
- return n===6?count('chamber')>=2&&count('node')>=12&&count('link')>=16:n===7?count('axis')>=4&&count('chamber')>=3&&count('link')>=24:n===8?count('facet')>=10&&count('channel')>=24&&count('node')>=24&&count('chamber')>=4:n===9&&count('axis')>=8&&count('node')>=36&&count('link')>=36&&count('chamber')>=5;}
+export const intermediateNexusRequirements=Object.freeze([{chamber:2,node:12,link:16},{axis:4,chamber:3,link:24},{facet:10,channel:24,node:24,chamber:4},{axis:8,node:36,link:36,chamber:5}].map(Object.freeze));
+export function intermediateCovenantReady(l,m,n){const requirements=intermediateNexusRequirements[n-6];return !!requirements&&Object.entries(requirements).every(([group,count])=>m.open.filter(k=>l.positions[k]?.group===group).length>=count);}
 const middleActorKeys=['refinement','coordination','projection','embodiment','additionalAttunement','attunementOffer'];
 const middlePactKeys=['amendment','extended','permission','coordinated','projected','embodied','embodimentUsed','renewal','guardian'];
 const modes=['cooperative','projection','embodiment'];
@@ -140,7 +140,7 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='reject-renewal')return renewal?certain({pactId,cancelRenewal:true}):bad;
  if(k==='seal-renewal')return a===initiator&&r>=6&&renewalLive&&renewal.accepted&&local(s,a,spirit)&&s.time<=MAX-p.seconds-b.duration&&s.time+p.seconds+b.duration>c.until?spend(10,3,{pactId,renewUntil:s.time+p.seconds+b.duration,action:{...plan.action,cost:4}}):bad;
  if(k==='reject-amendment')return am?certain({pactId,cancelAmendment:true}):bad;
- if(k==='revoke-technique')return a===spirit&&c.permission?certain({pactId,revokePermission:true}):bad;
+ if(k==='revoke-technique'){const active=s.actors[b.initiator]?.combatReinforcement;return a===spirit&&(c.permission||active?.effect?.system==='covenant'&&active.effect.pact===pactId&&active.until>s.time)?certain({pactId,revokePermission:true}):bad;}
  if(k==='propose-amendment')return ir>=5&&!c.extended&&!am&&!renewalLive&&local(s,a,peer)&&c.until<=MAX-120?certain({pactId,amendment:{proposer:a,accepted:false}}):bad;
  if(k==='accept-amendment')return am&&!am.accepted&&am.proposer!==a&&local(s,a,peer)?certain({pactId,acceptAmendment:true}):bad;
  if(k==='seal-amendment')return a===initiator&&gate(6)&&am?.accepted&&local(s,a,spirit)&&c.until<=MAX-120?spend(10,3,{pactId,extend:true,proof:r===5?'refinement':null,action:{...plan.action,cost:4}}):bad;
@@ -150,7 +150,7 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(p.target.startsWith('covenant-combat-')&&(!s.targets[p.target+'-prepare']?.progress||target.combat?.kind==='strike'&&!local(s,initiator,target.combat.opponent)))return bad;
  const focus=methodFocus(s,target,im);if(focus===null)return bad;
  const guardian=target.covenantUse.guardian;if(guardian&&(!validGuardianUse(s,target)||!guardianEligible(s,initiator,l,im,c,target)||guardianLive(s,pactId,b)))return bad;
- const until=Math.min(c.until,s.time+p.seconds+120);if(until<s.time+p.seconds+target.context.seconds)return bad;
+ const until=Math.min(c.until,s.time+p.seconds+120),duration=target.combat?.kind==='reinforce'?target.combat.allocation?.seconds??0:0;if(until<s.time+p.seconds+target.context.seconds+duration)return bad;
  return spend((remote?8:6)+focus+(guardian?4+(guardian.enduring?4:0):0),(remote?3:2)+focus+(guardian?1+(guardian.enduring?1:0):0),{pactId,permission:{mode,target:p.target,until,source:s.actors[a].location},action:{...plan.action,cost:remote?4:2}});}
  if(k==='embody-spirit'){
  const route=s.targets[p.route],leg=prepareTravel(s.actors[a],route??{});
@@ -180,7 +180,7 @@ export function applyMiddleCovenant(s,a,m,p){
  if(p.acceptAmendment)c.amendment.accepted=true;
  if(p.extend){delete c.amendment;c.until+=120;c.extended=120;if(p.proof)m.refinement=p.pactId;}
  if(p.permission)c.permission={...p.permission};
- if(p.revokePermission)delete c.permission;
+ if(p.revokePermission){delete c.permission;const actor=s.actors[s.covenantPacts[p.pactId].initiator],active=actor?.combatReinforcement;if(active?.effect?.system==='covenant'&&active.effect.pact===p.pactId)delete actor.combatReinforcement;}
  if(p.guardian)c.guardian={...p.guardian};
  if(p.clearGuardian)delete c.guardian;
  if(p.embody)c.embodied=true;

@@ -180,7 +180,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
    services.push({revision:out.result.revision,name:out.state.actors[service.promisor].living.name,target:service.target,intent:service.intent,late:service.late});
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
-  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,q,{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -258,7 +258,15 @@ export function localContextualChange(before,after,actorId,chosenTarget){
  const actor=before.actors[actorId],current=after.actors[actorId];
  if(actor.location!==current.location)return false;
  const known=new Set(actor.knowledge);
- let available;
+ let available,oldMarket,newMarket;
+ // A real local opportunity can disappear or become affordable when
+ // another actor works or trades. Compare only disclosed feasible offers,
+ // never reveal remote inventory or private employer balances.
+ const marketChanged=(id)=>{
+  const offers=state=>new Map(inspectLocalActions(state,actorId,actor.controller).options.filter(x=>['work','apprentice','qualify','buy','sell'].includes(x.intent)).map(x=>[x.targetId,[x.intent,x.price,x.quantity,x.wage,x.fee,x.lot?.item]]));
+  oldMarket??=offers(before);newMarket??=offers(after);
+  return JSON.stringify(oldMarket.get(id))!==JSON.stringify(newMarket.get(id));
+ };
  for(const [id,t] of Object.entries(before.targets)){
   if(t.location!==actor.location||t.secret||id===chosenTarget)continue;
   const next=after.targets[id];
@@ -267,6 +275,10 @@ export function localContextualChange(before,after,actorId,chosenTarget){
    const k=t.travel.requiresCompletion;
    if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
   }
+  const p=t.profession,g=t.goods;
+  if((p||['buy','sell'].includes(g?.kind))&&(!t.opportunity||known.has(t.opportunity.knowledge))&&
+   (p&&(p.uses!==next.profession?.uses||t.opportunity?.uses!==next.opportunity?.uses||before.economy?.balances?.[p.employer]!==after.economy?.balances?.[p.employer])||
+    g&&(g.uses!==next.goods?.uses||JSON.stringify(before.goods?.stocks?.[g.vendor])!==JSON.stringify(after.goods?.stocks?.[g.vendor])||before.economy?.balances?.[g.vendor]!==after.economy?.balances?.[g.vendor]))&&marketChanged(id))return true;
   const c=t.context,o=t.opportunity,dependency=c?.requiresCompletion;
   // Independent work can unlock a disclosed personal task without opening a
   // road. Reuse the ordinary local-action planner to avoid interrupting for
@@ -299,8 +311,8 @@ function activityInterruption(before,after,q,r){
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
- if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
  if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
+ if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
  if(b.location!==a.location||b.knowledge.length!==a.knowledge.length||r.discovery||r.worldEvents?.length||localEvents(before,q.actorId)!==localEvents(after,q.actorId)||r.commitment||r.institutionalContract||r.occupation?.skillDegrees||recognition(before,q.actorId)!==recognition(after,q.actorId))return 'changed-circumstances';
  return null;
 }

@@ -1,10 +1,52 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,historicalSpatialRoute,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {frontierEra} from './historical-societies.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
+import {racialProfile,YEAR} from './species.mjs';
+import {mcRealm} from './martial-mc01.mjs';
+import {nativeLesson,mentorshipGoals} from './professions.mjs';
+
+// Generated guild titles no longer guarantee a high supernatural rank.
+// Verify each actual generated biography against its native preparation
+// budget, and keep the previous era's population and institution checks.
+function checkGuildAttainment(s,id,annualHours){
+ const actor=s.actors[id],age=s.lifecycles[id].ageSeconds/YEAR;
+ const biography=s.backgrounds[id].events.find(x=>x.fact==='fact-'+id+'-biography');
+ const budget=Math.max(0,biography.ageSeconds/YEAR-racialProfile(actor.living.race??'human',s).adultYears)*annualHours*(50+actor.agency.personality.diligence/2)/100;
+ assert.ok(biography.ageSeconds<=age*YEAR);
+ const system=['martial','arcane','soul','runic','dimensional','transmutation'].find(k=>s[k==='soul'?'souls':k]?.[id]);
+ assert.ok(system,id);
+ const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system))?.profile;
+ assert.ok(profile,id);
+ if(system==='martial'){
+  const m=s.martial[id],rank=m.mc01?mcRealm(m):m.proofs.length+(m.awake?1:0);
+  const hours=conventionalMartialPreparationHours(s.martialLaws[m.law],profile,'physical-architecture',s.martialTechniques);
+  const advanced=actor.knowledge.some(k=>s.world.facts[k]?.text.includes('Their biography includes advanced study with established practitioners'));
+  assert.ok(rank<=(advanced?22:13)&&hours[rank]<=budget,JSON.stringify({id,system,rank,profile,budget,advanced}));
+  assert.equal(m.mc01?.apex?.adaptedRealm,undefined);
+ }else{
+  const m=s[system==='soul'?'souls':system][id],rank=['soul','dimensional','transmutation'].includes(system)?m.proofs.length:system==='arcane'?m.circle:m.order,key=system==='soul'||system==='transmutation'?'stage':system==='arcane'?'circle':system==='dimensional'?'attainment':'order';
+  if(rank<1&&['soul','dimensional','transmutation'].includes(system)||rank<0&&system==='arcane')return;
+  const focus={arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension',dimensional:'perception',transmutation:'regulation'}[system];
+  const entry=conventionalGuildCurriculum(s,system,profile,focus,system==='dimensional'?historicalSpatialRoute(s,actor.location):null).find(x=>x.native[key]===rank);
+  assert.ok(entry&&entry.hours<=budget,JSON.stringify({id,system,rank,profile,budget,entry}));
+  for(const name of system==='arcane'?Object.keys(m.spells):system==='runic'?Object.keys(m.patterns):[]){
+   const manual=(system==='arcane'?s.arcaneSpells[name]:s.runicPatterns[name]).manual;
+   if(manual)assert.ok(actor.knowledge.includes(manual));
+  }
+ }
+}
+
+test('historical working-life preparation uses actual regional access and individual diligence',()=>{
+ const conditions={masters:'abundant',education:'scarce',provisions:'scarce',conflict:'abundant'};
+ const full=historicalPracticeHours(20,conditions),half=historicalPracticeHours(20,conditions,0),ordinary=historicalPracticeHours(20,conditions,50);
+ assert.equal(half,full/2);assert.equal(ordinary,full*0.75);assert.equal(historicalPracticeHours(-1,conditions,90),0);
+ assert.ok(full<historicalPracticeHours(20,{masters:'abundant'}));
+});
+
 test('historical era selection is seeded, open to coherent authored combinations and preserves legacy fixtures',()=>{
  assert.equal(chooseHistoricalEra(1),null);
  assert.deepEqual(chooseHistoricalEra(42,'random'),chooseHistoricalEra(42,'random'));
@@ -29,9 +71,99 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  assert.equal(calendarDate(d.state).era,'Golden Age of Cultivation');
  assert.equal(d.state.actors.a.living.name,'Reserved player slot');
  const masters=Object.keys(d.state.actors).filter(k=>k.startsWith('era-master-'));assert.ok(masters.length>=12);
- assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=4));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.includes('refine')));
+ assert.ok(masters.some(k=>d.state.arcane[k]?.circle>=1));assert.ok(masters.some(k=>d.state.souls[k]?.proofs.length>=1));
+ for(const id of masters){
+  checkGuildAttainment(d.state,id,480);
+  const s=d.state,actor=s.actors[id],duty=actor.agency.goals.find(g=>g.intent==='work'),peer=duty.targetId.slice(0,-'-livelihood'.length),contact='fact-'+id+'-guild-contact',peerContact='fact-'+peer+'-guild-contact';
+  assert.ok(s.actors[peer].knowledge.includes(contact));assert.ok(actor.knowledge.includes(peerContact));
+  assert.ok(actor.agency.shareable.includes(contact));assert.ok(s.actors[peer].agency.shareable.includes(contact));
+  assert.equal(s.world.facts[contact].entityId,'person-'+id);
+  assert.ok(!s.actors[peer].knowledge.includes('fact-'+id+'-biography'));assert.ok(!s.actors.a.knowledge.includes(contact));
+  assert.equal(actor.location,s.actors[peer].location);
+  assert.equal(actor.agency.relationships[peer],undefined);
+ }
+ // Generated colleagues can use the same local native lesson owner.
+ // Do not grant knowledge, change aptitude, or author a teacher proof.
+ // Historical workers can already have completed their authored
+ // introductory exercises. Test the actual current native studies, not
+ // an assumption that at least one randomly generated pair is a novice.
+ const s0=d.state;
+ for(const id of masters){
+  const actor=s0.actors[id],peer=actor.agency.goals.find(g=>g.intent==='work').targetId.slice(0,-'-livelihood'.length);
+  const student=s0.actors[peer],goals=student.agency.goals.filter(g=>g.motive==='growth'&&g.intent.startsWith('cultivate-'));
+  const qualified=goals.filter(g=>nativeLesson(s0,peer,id,s0.targets[g.targetId]));
+  const choices=mentorshipGoals(s0,peer);
+  if(student.agency.personality.diligence>=60)for(const g of qualified)assert.ok(choices.some(x=>x.inputs?.target===g.targetId));
+  for(const g of choices.filter(g=>g.inputs?.purpose==='request-mentorship'&&g.targetId==='greet-'+id))assert.ok(nativeLesson(s0,peer,id,s0.targets[g.inputs.target]));
+ }
+ // The generated introductions themselves are unconditional above;
+ // actual availability depends on the two attained repertoires. The
+ // dedicated all-discipline mentorship tests exercise unfinished
+ // registered development choices and consent independently.
+ // A generated commission names a real qualified practitioner and a
+ // finite local payroll. The result is not discovered at world creation.
+ const commissions=Object.entries(d.state.targets).filter(([id])=>id.startsWith('guild-native-commission-'));
+ assert.ok(commissions.length>=1);
+ for(const [id,target] of commissions){
+  const s=d.state,a=s.actors[target.context.actorId],org=target.context.reward.payer;
+  assert.equal(target.location,a.location);assert.ok(s.organisations[org].members[target.context.actorId]);
+  assert.ok(a.knowledge.includes(target.opportunity.knowledge));assert.equal(target.opportunity.uses,1);
+  assert.ok(!s.actors.a.knowledge.includes(target.opportunity.knowledge));
+  if(target.runicUse){
+   const site=target.runicUse.site,pattern=s.runicPatterns[s.runicSites[site].pattern],purchase=s.targets['guild-runic-prep-purchase'],inscription=s.targets['guild-runic-prep-inscribe'];
+   assert.equal(s.runicArtifacts?.[site],undefined);assert.equal(s.goods.stocks[purchase.goods.vendor][pattern.material],2);
+   assert.equal(purchase.goods.item,pattern.material);assert.equal(purchase.goods.dc,0);assert.equal(inscription.runic.subject,site);
+   assert.equal(purchase.opportunity.knowledge,target.opportunity.knowledge);assert.equal(inscription.opportunity.knowledge,target.opportunity.knowledge);
+  }
+  if(target.martialUse)assert.equal(s.martial[target.context.actorId].depth.techniques[target.martialUse.technique].proven,true);
+  if(target.mysticismUse){
+   const site=s.mysticismSites[target.mysticismUse.site],answer=s.targets['guild-sacred-prep-answer'];
+   assert.equal(answer.mysticism.subject,target.context.actorId);assert.equal(answer.location,s.actors[site.patron].location);
+   assert.ok(s.actors[site.patron].knowledge.includes(answer.opportunity.knowledge));
+   assert.ok(!a.knowledge.includes(answer.opportunity.knowledge));
+   assert.notEqual(s.mysticismRequests?.[target.context.actorId]?.status,'approved');
+   assert.notEqual(s.mysticismBlessings?.[target.context.actorId]?.status,'ready');
+   assert.equal(s.targets['guild-sacred-prep-petition'].mysticism.purpose,'benediction');
+  }
+  assert.equal(target.context.uses,1);assert.equal(target.progress,0);
+  assert.ok(s.economy.balances[org]>=target.context.reward.coins);
+  assert.ok(target.context.successFacts.every(k=>s.world.facts[k].discovery==='resolved'&&!a.knowledge.includes(k)&&!s.actors.a.knowledge.includes(k)));
+ }
+ assert.ok(masters.some(id=>d.state.dimensional[id]));assert.ok(masters.some(id=>d.state.transmutation[id]));
+ assert.ok(historicalPracticeHours(20,{masters:'abundant',education:'abundant'})>historicalPracticeHours(20,{masters:'scarce',education:'scarce',conflict:'abundant'}));
+ for(const [system,focus,key] of [['arcane','comprehension','circle'],['soul','spiritual-perception','stage'],['runic','glyph-comprehension','order'],['dimensional','perception','attainment'],['transmutation','regulation','stage']]){
+  const entries=conventionalGuildCurriculum(d.state,system,'B',focus);
+  for(const entry of entries){
+   const chosen=historicalGuildCurriculum(d.state,system,'B',entry.hours,Infinity,focus);
+   assert.ok(chosen[key]>=entry.native[key]);assert.ok(entries.find(x=>x.native[key]===chosen[key]).hours<=entry.hours);
+  }
+ }
+ // A specialist's affordable workload can now cross the former early
+ // curriculum ceilings without inventing a current manifestation.
+ const arc=conventionalGuildCurriculum(d.state,'arcane','B','comprehension'),soul=conventionalGuildCurriculum(d.state,'soul','B','spiritual-perception');
+ assert.equal(arc.at(-1).native.circle,15);assert.equal(soul.at(-1).native.stage,12);
+ const runic=conventionalGuildCurriculum(d.state,'runic','B','glyph-comprehension');assert.equal(runic.at(-1).native.order,10);
+ assert.ok(runic.at(-1).native.learnedPatterns.includes('continental-runic-pattern-expanded'));
+ for(let i=1;i<runic.length;i++)assert.ok(runic[i].hours>runic[i-1].hours);
+ const surveyor=d.state.actors['seeded-native-dimensional'],route=historicalSpatialRoute(d.state,surveyor.location);
+ assert.equal(route.anchors.length,2);assert.ok(route.journeySeconds>0);
+ const spatial=conventionalGuildCurriculum(d.state,'dimensional','B','perception',route),genesis=conventionalGuildCurriculum(d.state,'transmutation','B','regulation');
+ assert.equal(spatial.at(-1).native.attainment,7);assert.equal(genesis.at(-1).native.stage,9);
+ assert.deepEqual(spatial.at(-1).native.anchors,route.anchors);assert.equal(genesis.at(-1).native.refinement,'regulation');
+ for(const list of [spatial,genesis])for(let i=1;i<list.length;i++)assert.ok(list[i].hours>list[i-1].hours);
+ for(const [entries,field,first] of [[arc,'circle',6],[soul,'stage',9]]){
+  const advanced=entries.filter(x=>x.native[field]>=first);
+  assert.ok(advanced.every(x=>x.hours>entries.find(y=>y.native[field]===x.native[field]-1).hours));
+ }
+ for(const [id,m] of Object.entries(d.state.arcane)){if(id.startsWith('era-master-')&&m.circle>=6)assert.ok(m.middle.field.until<=d.state.time);}
+ for(const [id,m] of Object.entries(d.state.souls)){if(id.startsWith('era-master-')&&m.proofs.length>=9)assert.ok(m.manifestations.projection.until<=d.state.time);}
+ const workloads=conventionalMartialPreparationHours(d.state.martialLaws['foundation-martial'],'B','physical-architecture');
+ assert.equal(historicalGuildMartialRealm(d.state.martialLaws['foundation-martial'],'B',workloads.at(-1),Infinity,'physical-architecture'),workloads.length-1);
  assert.ok(masters.every(k=>d.state.actors[k].agency&&d.state.backgrounds[k]));
- assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,60);
+ // Current-law lessons start with a 120-second authored session;
+ // the existing abundant-aether modifier applies one fifth, not the
+ // former legacy 300-second drill's 60 seconds.
+ assert.equal(d.state.targets['asteria-arcane-essence'].arcane.seconds,24);
  assert.ok(d.state.world.facts['fact-era-history-elyndra-world']);
  const key=Object.keys(d.state.calendars).find(k=>k.startsWith('era-history-'));assert.ok(key);
  const world=key.slice('era-history-'.length),region=Object.values(d.state.worldScopes).find(x=>x.kind==='region'&&x.parent===world);assert.ok(region);
@@ -108,7 +240,7 @@ test('local historical conditions independently govern master populations and fr
  const masters=Object.entries(s.actors).filter(([id])=>id.startsWith('era-master-'));
  assert.ok(masters.length>=3);
  assert.ok(masters.every(([,a])=>a.location==='seeded-frontier-1-town'));
- assert.ok(masters.every(([id])=>s.martial[id]?.awake||s.arcane[id]?.circle>=4||s.souls[id]?.proofs.includes('refine')||s.runic[id]?.order>=5));
+ for(const [id] of masters)checkGuildAttainment(s,id,480);
  const stressed='seeded-frontier-2',quiet='seeded-frontier-1';
  assert.equal(s.militaryCampaigns['era-frontier-conflict'].status,'planned');
  assert.equal(s.militaryUnits[stressed+'-era-formation'].training,75);

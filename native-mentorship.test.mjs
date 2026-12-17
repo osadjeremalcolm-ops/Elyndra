@@ -95,11 +95,12 @@ test('all nine native curricula reward proven advanced instruction without trans
    assert.equal(lesson?.key,key,JSON.stringify({key,gap,lesson}));
    const brief={...t,[key]:{...t[key],seconds:1,effort:6,amount:4}};
    const briefLesson=nativeLesson(s,'a','b',brief);
-   assert.equal(briefLesson?.seconds,key==='martial'?1:key==='arcane'||key==='mysticism'||key==='godhood'?120:180,key);
+   assert.equal(briefLesson?.seconds,key==='martial'?60:key==='arcane'||key==='mysticism'||key==='godhood'?120:180,key);
    const expires=structuredClone(s);expires.history.consent.result.social.mentorship.until=100;
    const briefPlan={[field]:20,sustainedRemaining:1000,action:{cost:4,seconds:briefLesson.seconds,dc:1}};
    const limited=prepareNativeMentorship(expires,{actorId:'a',targetId:'training'},brief,{[key]:briefPlan});
    if(key!=='martial')assert.equal(limited.reason,'mentorship-unavailable',key);
+   else assert.equal(limited.factor,briefLesson.factor,key);
    assert.equal(lesson.factor,3+Math.floor(gap/3));
    const plan={[field]:20,sustainedRemaining:1000,action:{cost:4,seconds:120,dc:1}},nativeCost={...plan.action};
    const prepared=prepareNativeMentorship(s,{actorId:'a',targetId:'training'},t,{[key]:plan});
@@ -114,8 +115,29 @@ test('all nine native curricula reward proven advanced instruction without trans
   const npc=structuredClone(s);npc.history={};npc.targets={training:t,greeting:{location:'hall',progress:0,social:{kind:'greet',npc:'b',seconds:10}}};
   npc.actors.a.agency={personality:{diligence:80},relationships:{b:{}},goals:[{id:'study',targetId:'training',intent:'cultivate-'+key,motive:'growth',priority:80,done:false}]};
   const goal=mentorshipGoals(npc,'a')[0];assert.equal(goal?.intent,'interact');assert.equal(goal.inputs.target,'training');assert.equal(goal.targetId,'greeting');
+  const developing=structuredClone(npc),growth={...developing.actors.a.agency.goals[0],source:'native-development',priority:40};
+  developing.actors.a.agency.goals=[];const beforeDevelopment=structuredClone(developing);
+  assert.deepEqual(mentorshipGoals(developing,'a'),[]);
+  const offered=mentorshipGoals(developing,'a',[growth]);assert.equal(offered.length,1,key);assert.equal(offered[0].intent,'interact');assert.equal(offered[0].inputs.target,'training');assert.equal(offered[0].priority,50);
+  assert.deepEqual(developing,beforeDevelopment);
+  assert.deepEqual(mentorshipGoals(developing,'a',[{...growth,targetId:'unregistered'}]),[]);
+  const contextualId='native-training-example',contextual={...growth,targetId:contextualId};
+  const proposed=mentorshipGoals(developing,'a',[contextual],{[contextualId]:t});
+  assert.equal(proposed.length,1,key);assert.equal(proposed[0].inputs.target,contextualId);
+  assert.equal(developing.targets[contextualId],undefined);assert.deepEqual(developing,beforeDevelopment);
+  assert.deepEqual(mentorshipGoals(developing,'a',[contextual],{[contextualId]:{...t,secret:true}}),[]);
+  developing.actors.a.agency.goals=[npc.actors.a.agency.goals[0]];assert.equal(mentorshipGoals(developing,'a',[growth]).length,1);
   const unknown=structuredClone(npc);unknown.actors.a.agency.relationships={};assert.deepEqual(mentorshipGoals(unknown,'a'),[]);
   const refused=structuredClone(npc);refused.history={declined:{result:{success:true,social:{dialogue:{speaker:'a',npc:'b',purpose:'request-mentorship',lessonTarget:'training'}}}}};assert.deepEqual(mentorshipGoals(refused,'a'),[]);
+  // A completed paid lesson authorizes no more study. An unfinished
+  // student may request a fresh session, not reuse the prior agreement.
+  const continuing=structuredClone(npc);
+  continuing.history={accepted:{result:{revision:1,success:true,social:{dialogue:{speaker:'a',npc:'b',purpose:'request-mentorship',lessonTarget:'training'},mentorship:{id:'lesson',student:'a',mentor:'b',target:'training',kind:'accepted',native:true,system:key,until:300}}}},learned:{result:{revision:2,success:true,trainingMentorship:{id:'lesson'}}}};
+  assert.equal(mentorships(continuing,'a')[0].status,'completed');
+  const next=mentorshipGoals(continuing,'a');assert.equal(next.length,1,key);assert.equal(next[0].intent,'interact');assert.equal(next[0].inputs.target,'training');
+  const withdrawn=structuredClone(continuing);delete withdrawn.history.learned;withdrawn.history.closed={result:{revision:2,success:true,social:{mentorship:{id:'lesson',kind:'withdrawn'}}}};assert.deepEqual(mentorshipGoals(withdrawn,'a'),[]);
+  const laterRefusal=structuredClone(continuing);laterRefusal.history.refused={result:{revision:3,success:true,social:{dialogue:{speaker:'a',npc:'b',purpose:'request-mentorship',lessonTarget:'training'}}}};assert.deepEqual(mentorshipGoals(laterRefusal,'a'),[]);
+  const active=structuredClone(continuing);delete active.history.learned;assert.equal(mentorshipGoals(active,'a')[0].intent,'cultivate-'+key);
   const absent=structuredClone(npc);absent.actors.b.location='away';assert.deepEqual(mentorshipGoals(absent,'a'),[]);
   const finished=structuredClone(npc),current=finished[owner].a;
   if(key==='martial')current.training={flesh:28800};
@@ -124,6 +146,7 @@ test('all nine native curricula reward proven advanced instruction without trans
   else if(key==='godhood')current.alignment=[4800,9360];
   else current.study=structuredClone(finished[owner].b.study);
   assert.deepEqual(mentorshipGoals(finished,'a'),[]);
+  finished.history=structuredClone(continuing.history);assert.deepEqual(mentorshipGoals(finished,'a'),[]);
   // The lesson still requires the actual completed subject, not just the
   // teacher's attainment. Strip that evidence and check the same planner.
   const teacher=s[owner].b;

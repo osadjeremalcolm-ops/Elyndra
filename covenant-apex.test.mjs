@@ -19,7 +19,7 @@ const p=(kind,subject='pact')=>t(kind,{subject});
 const use={location:'grove',progress:0,context:{actorId:a,seconds:4,cost:2,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},covenantUse:{law:'cv',pact:'pact'}};
 const m=(s,x=a)=>s.covenant[x],v=(s,x=a)=>covenantView(s,x).covenant,plan=(s,x,who=a)=>prepareCovenant(s,{actorId:who},x);
 function act(s,x,who=a,success=true){validateCovenantTarget(s,x);const q={actorId:who,targetId:Object.keys(s.targets).find(k=>s.targets[k]===x)},p=prepareCovenant(s,q,x);assert.equal(p.reason,undefined,JSON.stringify({target:x,who,p}));assert.ok(s.actors[who].mana>=p.action.cost);const before=s.embodiedAscension?structuredClone(s):null;s.actors[who].mana-=p.action.cost;s.time+=p.action.seconds;const r=applyCovenant(s,q,p,success);if(before){growEmbodiedHealth(before,s,who);growEndurance(before,s,who);}if(success&&p.travel)s.actors[who].location=p.travel.to;if(x.context&&q.targetId)s.targets[q.targetId]={...x,context:{...x.context,uses:x.context.uses-1}};validateCovenant(s);return r;}
-function refill(s,who=a){while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);while(m(s,who).cru<v(s,who).resonance.capacity)act(s,t('resonate',{amount:4}),who);while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);}
+function refill(s,who=a){while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);while(m(s,who).cru<v(s,who).resonance.capacity){if(m(s,who).strain>=v(s,who).strain.maximum)act(s,t('regulate',{amount:4}),who);act(s,t('resonate',{amount:4}),who);}while(m(s,who).strain)act(s,t('regulate',{amount:Math.min(4,Math.ceil(m(s,who).strain/3))}),who);}
 function open(s,k){refill(s);act(s,t('open-position',{subject:k}));}
 function learn(s,k){refill(s);act(s,t('study',{subject:k,effort:6}));}
 function perception(s){act(s,p('perceive-spirit',b));act(s,p('perceive-spirit',b),b);return s;}
@@ -125,7 +125,11 @@ test('earned Covenant sovereignty defends the owner through paid personal resona
  assert.equal(localAuthorities(s,b,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);
  const attack={location:'grove',combat:{damageKind:'spiritual'}};
  assert.equal(domainContest(s,b,a,attack,1,null,false).adjustment,field.strength);
- assert.equal(domainContest(s,a,b,attack,1,{system:'covenant'},true).adjustment,-field.strength);
+ const paid={...attack,covenantUse:{law:'cv',network:'chorus',mode:'network'}};
+ assert.equal(domainContest(s,a,b,paid,1,{system:'covenant'},true).adjustment,-field.strength);
+ assert.equal(domainContest(s,a,b,{...paid,covenantUse:{law:'cv',pact:'pact2'}},1,{system:'covenant'},true),null);
+ assert.equal(domainContest(s,a,b,{...paid,covenantUse:{law:'cv',network:'other',mode:'network'}},1,{system:'covenant'},true),null);
+ assert.equal(domainContest(s,a,b,paid,1,{system:'covenant'},false),null);
  assert.equal(domainContest(s,a,b,attack,1,{system:'soul'},true),null);
  const expiry=Math.min(...Object.values(s.covenantPacts).filter(p=>p.state?.channeled).map(p=>p.state.until));
  assert.equal(localAuthorities(s,a,'grove',expiry-s.time+1,'spiritual').some(x=>x.system==='covenant'),false);
@@ -146,6 +150,16 @@ test('a jointly authorized sanctuary field shelters others through actual owner-
  act(s,permitA('shelter'),b);assert.equal(getPlan(s,x,a,'shelter').reason,'covenant-capability');refill(s,'fire');act(s,permitA('shelter'),'fire');act(s,x);refill(s);
  assert.equal(s.covenantFields.r1.shelter,true);assert.equal(v(s).grade.number,13);const before=m(s).cru,spirit=m(s,b).cru;
  const physical={onSuccess:{damage:12,damageKind:'spiritual'}},t={location:'grove',combatImpact:true};
+ const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+ const attack={location:'grove',combat:{damageKind:'spiritual'}};
+ const own=localAuthorities(s,a,'grove',1,'spiritual').find(x=>x.system==='covenant');
+ assert.ok(own);
+ const snapshot=structuredClone(s);
+ const clash=domainContest(s,'fire',b,attack,1,{system:'soul'},true);
+ assert.equal(clash.adjustment,own.strength);assert.equal(clash.report.defending,'covenant-resonance-shelter');
+ assert.equal(domainContest(s,b,'fire',{...attack,combat:{damageKind:'magical'}},1,{system:'arcane'},true),null);
+ assert.equal(localAuthorities(s,b,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);
+ assert.deepEqual(s,snapshot);
  const r=protectCovenantExposure(s,b,t,physical,true);assert.equal(r.report.protector,a);assert.ok(r.report.absorbed>0);assert.equal(m(s).cru,before-r.report.cruSpent);assert.equal(m(s,b).cru,spirit);
  const ordinary=structuredClone(s);delete ordinary.covenantFields.r1.shelter;assert.equal(protectCovenantExposure(ordinary,b,t,physical,true).report,undefined);
  const departed=structuredClone(s);departed.actors.fire.location='hill';assert.equal(protectCovenantExposure(departed,b,t,physical,true).report,undefined);validateCovenant(s);
@@ -166,6 +180,21 @@ test('a jointly authorised personal spirit procession opens a finite temporary c
  assert.equal(prepareTravel(s.actors.a,s.targets.ford,s).reason,'route-obstructed');assert.equal(prepareCovenantPassage(s,a,'ford',s.targets.ford),null);
  refill(s);refill(s,b);refill(s,'fire');act(s,permitA('procession'),b);assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');act(s,permitA('procession'),'fire');act(s,t('revoke-sovereignty',{network:'chorus'}),'fire');assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');refill(s,'fire');act(s,permitA('procession'),'fire');
  const before=m(s).cru,result=act(s,s.targets.procession);assert.ok(result.fieldEffect.passage);assert.ok(m(s).cru<before);assert.equal(covenantField(s,'grove').passage.remaining,2);assert.equal(covenantManifestationPresence(s,a).control,2);assert.equal(covenantManifestationPresence(s,a).ward,'magical');const {covenantProtectionCapacity,protectCovenantExposure}=await import('./covenant-apex.mjs');assert.ok(covenantProtectionCapacity(s,a,'magical')>0);assert.equal(covenantProtectionCapacity(s,a,'kinetic'),0);const defended=structuredClone(s),incoming={location:'grove',combatImpact:true},harm={onSuccess:{damage:1,damageKind:'magical'}};const reserve=m(defended).cru,shield=protectCovenantExposure(defended,a,incoming,harm,true);assert.equal(shield.report.absorbed,1);assert.ok(m(defended).cru<reserve);assert.equal(defended.covenantFields.r1.passage.remaining,2);assert.equal(s.covenantSovereignPermissions.chorus,undefined);
+ const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
+ const pressure=x=>localAuthorities(x,a,'grove',1,'magical').find(y=>y.system==='covenant');
+ const young=structuredClone(s);m(young).strain=0;
+ const fresh=pressure(young);assert.equal(fresh.form,'covenant-procession');
+ const attack={location:'grove',combat:{damageKind:'magical'}};
+ assert.equal(domainContest(young,b,a,attack,1,null,false).adjustment,fresh.strength);
+ assert.equal(localAuthorities(young,a,'grove',1,'kinetic').some(x=>x.system==='covenant'),false);
+ const mature=structuredClone(young),cross=prepareCovenantPassage(mature,a,'ford',mature.targets.ford);
+ consumeCovenantPassage(mature,cross.covenantPassage);
+ const snapshot=JSON.stringify(mature);assert.equal(pressure(mature).strength,fresh.strength+1);
+ assert.equal(domainContest(mature,b,a,attack,1,null,false).adjustment,fresh.strength+1);
+ assert.equal(JSON.stringify(mature),snapshot);
+ const depleted=structuredClone(mature);m(depleted).cru=0;assert.equal(pressure(depleted),undefined);
+ const broken=structuredClone(mature);act(broken,network('leave-network'),b);assert.equal(pressure(broken),undefined);
+ const elapsed=structuredClone(mature);elapsed.time=elapsed.covenantFields.r1.passage.until;assert.equal(pressure(elapsed),undefined);
  const ready=prepareCovenantPassage(s,a,'ford',s.targets.ford);assert.equal(ready.to,'ford');assert.equal(ready.action.seconds,8);assert.equal(ready.action.cost,2);
  const withdrawn=structuredClone(s);act(withdrawn,network('leave-network'),b);assert.equal(prepareCovenantPassage(withdrawn,a,'ford',withdrawn.targets.ford),null);assert.equal(covenantManifestationPresence(withdrawn,a),null);assert.equal(covenantProtectionCapacity(withdrawn,a,'magical'),0);
  const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(x=>x!=='fact-r1');assert.equal(prepareCovenantPassage(unknown,a,'ford',unknown.targets.ford),null);
@@ -251,13 +280,284 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  s.targets=Object.fromEntries(Object.entries(s.targets).map(([id,x])=>[id,x.context?{...x,context:{description:'Earned Covenant application',...x.context}}:x]));validate(s);
  const req=(n,who,k,intent='attempt')=>({requestId:'cv15-'+n.revision+'-'+k,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:who,targetId:k,intent});
  const go=(n,who,k,intent='attempt')=>{n=structuredClone(n);n.actors[who].attribute=3000;const q=req(n,who,k,intent),out=resolve(n,q,n.actors[who].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[who].controller),out);return out;};
+ // Actual shared shelter encounter: both spirits independently approve
+ // a named, channel-specific realm Procession. A controlled Arcane release
+ // then tests the shelter through the ordinary combat and incoming owners.
+ {
+  let sheltered=structuredClone(s);
+  sheltered.targets.roadObstruction={location:'grove',progress:0,context:{actorId:a,description:'Clear the broken road',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]}};
+  sheltered.targets.shelteredRoad={location:'grove',progress:0,travel:{to:'hill',seconds:8,cost:2,knowledge:'fact-r1',requires:['walk'],requiresCompletion:'roadObstruction'}};
+  sheltered.targets.realmShelter={...structuredClone(realm),covenant:{...realm.covenant,shelter:true,expression:{name:'Veil of the Twin Spirits',appearance:'Wind-borne rings of flame enclose a luminous passage.',route:'shelteredRoad',ward:'magical'}}};
+  sheltered.targets.shelterGrant=permitA('realmShelter');
+  sheltered.targets.shelterRecovery=t('resonate',{amount:4});
+  sheltered.targets.shelteredArcane={...structuredClone(s.targets.reply),combat:{...s.targets.reply.combat,opponent:'fire',outputCap:1000}};
+  validate(sheltered);
+  assert.equal(covenantProtectionCapacity(sheltered,'fire','magical'),0);
+  for(const who of [b,'fire']){
+   if(m(sheltered,who).strain)sheltered=go(sheltered,who,'regulate','cultivate-covenant').state;
+   while(m(sheltered,who).cru<10)sheltered=go(sheltered,who,'shelterRecovery','cultivate-covenant').state;
+   sheltered=go(sheltered,who,'shelterGrant','cultivate-covenant').state;
+  }
+  const deployment=go(sheltered,a,'realmShelter','cultivate-covenant');sheltered=deployment.state;
+  assert.equal(deployment.result.covenant.fieldEffect.shelter,true);
+  assert.equal(sheltered.covenantSovereignPermissions.chorus,undefined);
+  sheltered=go(sheltered,a,'regulate','cultivate-covenant').state;
+  assert.ok(covenantProtectionCapacity(sheltered,'fire','magical')>=1000);
+  assert.equal(covenantProtectionCapacity(sheltered,'fire','kinetic'),0);
+  // Keep the controlled sparring contact reliably aimed at the beneficiary.
+  sheltered.actors.fire.attribute=10;
+  const reserve=m(sheltered).cru,partners=structuredClone([m(sheltered,b),m(sheltered,'fire')]),hp=sheltered.actors.fire.living.health.hp;
+  const contact=go(sheltered,'c','shelteredArcane');
+  assert.equal(contact.result.combat.domainContest.defending,'covenant-procession-shelter');
+  assert.equal(contact.result.combat.covenantProtection.protector,a);
+  assert.ok(contact.result.combat.covenantProtection.absorbed>0);
+  assert.equal(contact.result.combat.damage,0);
+  assert.equal(contact.state.actors.fire.living.health.hp,hp);
+  assert.equal(m(contact.state).cru,reserve-contact.result.combat.covenantProtection.cruSpent);
+  assert.deepEqual([m(contact.state,b),m(contact.state,'fire')],partners);
+  assert.equal(contact.state.covenantFields.r1.passage.remaining,sheltered.covenantFields.r1.passage.remaining);
+  assert.equal(contact.state.targets.roadObstruction.progress,0);
+  ctx.diagnostic('Actual Arcane contact on a Covenant shelter '+JSON.stringify({clash:contact.result.combat.domainContest,protection:contact.result.combat.covenantProtection,damage:contact.result.combat.damage}));
+ }
  const first=go(s,b,'grant','cultivate-covenant');assert.equal(first.result.covenant.cruDelta,-6);
  assert.equal(resolve(first.state,req(first.state,a,'hit'),'player').result.reason,'covenant-capability');
  const second=go(first.state,'fire','grant','cultivate-covenant');assert.equal(second.result.covenant.cruDelta,-6);
  const cast=go(second.state,a,'hit');assert.equal(cast.result.covenant.cruDelta,-756);assert.equal(m(cast.state).strain,18);assert.ok(cast.result.combat.damage>1700000);
+ assert.equal(cast.result.covenant.conductingGrade,15);
  assert.deepEqual(state(cast.state).permissions,{});assert.deepEqual(m(cast.state,b),m(second.state,b));assert.deepEqual(m(cast.state,'fire'),m(second.state,'fire'));assert.equal(cast.state.time-s.time,9);assert.equal(first.result.elapsed,2);assert.equal(second.result.elapsed,2);
  assert.equal(covenantProtectionCapacity(cast.state,a,'spiritual'),145800);
+ // Compare actual engine contacts with identical independent permissions,
+ // actor attainment and investment against the same earned Arcane peer.
+ // A severed field removes only sovereign conduction; no proof, permanent
+ // body, partner resource or ordinary agreement is silently rewritten.
+ const comparison=structuredClone(s);comparison.targets.hit.combat.investment=2;
+ const cut=structuredClone(comparison);delete cut.covenantFields.r1;validate(cut);
+ // Unmaking is stronger than losing a field: an ordinary practitioner
+ // cannot use even their integrated network in the silent region.
+ const silenced=structuredClone(comparison);silenced.covenantFields.r1.mode='silent';validate(silenced);
+ let silencedReady=go(silenced,b,'grant','cultivate-covenant').state;silencedReady=go(silencedReady,'fire','grant','cultivate-covenant').state;
+ const blocked=resolve(silencedReady,req(silencedReady,a,'hit'),'player');assert.equal(blocked.result.reason,'covenant-silence');assert.equal(blocked.state,silencedReady);
+ const conduct=n=>{let x=go(n,b,'grant','cultivate-covenant').state;x=go(x,'fire','grant','cultivate-covenant').state;const out=go(x,a,'hit');assert.deepEqual(state(out.state).permissions,{});assert.deepEqual([m(out.state,b),m(out.state,'fire')],[m(x,b),m(x,'fire')]);return out;};
+ // Compose a fresh proposal during play rather than requiring an authored
+ // combat target for every network attack. Both approvals are separate.
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const {availableTacticalApplication}=await import('./combat-routine.mjs');
+ // The mature integrated network may sustain a finite spiritual circuit,
+ // separately approved by every partner, and revoked after activation.
+ {
+  const {manifestationResistance}=await import('./combat.mjs');
+  const choice={covenantCombat:{network:'chorus',mode:'network',investment:1,allocation:{focus:'defense',output:1,seconds:12}}};
+  const preview=inspectCombatComposition(s,a,'player',choice);assert.ok(preview.ready,JSON.stringify(preview));
+  assert.equal(preview.authorizations.length,2);
+  const draft=resolve(s,{...req(s,a,preview.targetId),inputs:preview.inputs},'player');
+  assert.equal(draft.result.status,'committed',JSON.stringify(draft.result));assert.ok(draft.result.success);
+  let n=draft.state;
+  assert.equal(resolve(n,req(n,a,preview.applicationId),'player').result.reason,'covenant-capability');
+  for(const authorization of preview.authorizations){
+   n=go(n,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+  }
+  const reserve=m(n).cru,partners=structuredClone([m(n,b),m(n,'fire')]);
+  const reinforced=go(n,a,preview.applicationId);
+  const effect=reinforced.result.combat.reinforcement;
+  assert.equal(effect.network,'chorus');assert.equal(effect.conductingGrade,15);
+  assert.equal(effect.channel,'spiritual');assert.ok(effect.addedResistance>0);assert.equal(effect.addedForce,undefined);
+  assert.equal(m(reinforced.state).cru,reserve-effect.cruCost);
+  assert.deepEqual([m(reinforced.state,b),m(reinforced.state,'fire')],partners);assert.deepEqual(state(reinforced.state).permissions,{});
+  assert.equal(manifestationResistance(reinforced.state,a,'spiritual').reinforcement.network,'chorus');
+  assert.equal(manifestationResistance(reinforced.state,a,'magical'),null);
+  assert.equal(manifestationResistance(reinforced.state,a,'spiritual',13),null);
+  const cut=structuredClone(reinforced.state);delete cut.covenantFields.r1;
+  assert.equal(manifestationResistance(cut,a,'spiritual'),null);
+  const moved=structuredClone(reinforced.state);moved.actors.fire.location='hill';assert.equal(manifestationResistance(moved,a,'spiritual'),null);
+  n=structuredClone(reinforced.state);n.targets.revokeNetwork=network('revoke-network');validate(n);
+  const revoked=go(n,b,'revokeNetwork','cultivate-covenant');
+  assert.equal(revoked.state.actors.a.combatReinforcement,undefined);
+  assert.equal(manifestationResistance(revoked.state,a,'spiritual'),null);
+  assert.equal(m(revoked.state).cru,m(n).cru);
+  ctx.diagnostic('Integrated Covenant reinforcement '+JSON.stringify(effect));
+  // Repeat through a real drafting and consent sequence on comparable
+  // branches. A severed field conducts only integration-grade control;
+  // the congenital Throne alters the actor's own efficiency and reflexes.
+  const deploy=base=>{
+   const p=inspectCombatComposition(base,a,'player',choice);assert.ok(p.ready,JSON.stringify(p));
+   const d=resolve(base,{...req(base,a,p.targetId),inputs:p.inputs},'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.ok(d.result.success);
+   let x=d.state;for(const authorization of p.authorizations)x=go(x,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+   return go(x,a,p.applicationId);
+  };
+  const ordinary=structuredClone(s);delete ordinary.covenantFields.r1;validate(ordinary);
+  const integrated=deploy(ordinary).result.combat.reinforcement;
+  assert.equal(integrated.conductingGrade,12);assert.ok(integrated.addedResistance<effect.addedResistance);
+  const {covenantHeritage}=await import('./covenant-identity.mjs');
+  const born=structuredClone(s),heritage=covenantHeritage(),trait='throne-of-ten-thousand-spirits',dev=born.actors.a.living.development;
+  born.inheritanceCatalog={...born.inheritanceCatalog,...heritage.inheritanceCatalog};born.supremeInheritances={...born.supremeInheritances,...heritage.supremeInheritances};
+  dev.ancestry.lineages.push(trait);dev.constitutions.push({id:trait,nativeLaw:'covenant-v1',origin:'inherited',lineage:trait,expression:'dormant'});validate(born);
+  const gifted=deploy(born).result.combat.reinforcement;
+  assert.equal(gifted.conductingGrade,15);assert.ok(gifted.cruCost<effect.cruCost);assert.ok(gifted.addedResistance>effect.addedResistance);
+  // An additional attack still needs its own exact grants. Control from
+  // the paid circuit improves precision, never pays for that attack.
+  const follow=structuredClone(s);
+  follow.targets.followRecovery=t('resonate',{amount:4});
+  delete follow.targets.hit.combat.investment;
+  let funded=follow;
+  for(const who of [b,'fire']){
+   if(m(funded,who).strain)funded=go(funded,who,'regulate','cultivate-covenant').state;
+   while(m(funded,who).cru<12)funded=go(funded,who,'followRecovery','cultivate-covenant').state;
+  }
+  const sustained=deploy(funded).state;
+  assert.equal(resolve(sustained,req(sustained,a,'hit'),'player').result.reason,'covenant-capability');
+  let armed=sustained;for(const who of [b,'fire'])armed=go(armed,who,'grant','cultivate-covenant').state;
+  const unfocused=structuredClone(armed);delete unfocused.actors.a.combatReinforcement;
+  const normalStrike=go(unfocused,a,'hit'),guided=go(armed,a,'hit');
+  assert.ok(guided.result.combat.reinforcedControl>0,JSON.stringify(guided.result.combat));
+  assert.equal(normalStrike.result.combat.reinforcedControl,undefined);
+  assert.equal(guided.result.covenant.cruDelta,normalStrike.result.covenant.cruDelta);
+  assert.deepEqual(state(guided.state).permissions,{});
+  assert.deepEqual([m(guided.state,b),m(guided.state,'fire')],[m(armed,b),m(armed,'fire')]);
+  ctx.diagnostic('Integration-grade, inherited and guided network reinforcement '+JSON.stringify({integration:integrated,throne:gifted,guidedControl:guided.result.combat.reinforcedControl,attackCRU:-guided.result.covenant.cruDelta}));
+ }
+ const choice={covenantCombat:{network:'chorus',mode:'network',opponent:'c',tempo:'quick',investment:2}};
+ const preview=inspectCombatComposition(s,a,'player',choice);
+ assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.requiresIndependentPermission,true);
+ assert.equal(preview.authorizations.length,2);assert.deepEqual(preview.authorizations.map(x=>x.actorId).sort(),['fire',b].sort());
+ assert.equal(s.targets[preview.applicationId],undefined);
+ const proposal={...req(s,a,preview.targetId),inputs:preview.inputs},draft=resolve(s,proposal,'player');
+ assert.equal(draft.result.status,'committed',JSON.stringify(draft.result));assert.ok(draft.result.success);validate(draft.state);
+ assert.deepEqual(resolve(draft.state,proposal,'player'),draft);
+ let prepared=draft.state;assert.deepEqual(state(prepared).permissions,{});
+ assert.equal(resolve(prepared,req(prepared,a,preview.applicationId),'player').result.reason,'covenant-capability');
+ for(const [index,authorization] of preview.authorizations.entries()){
+  const old=m(prepared,authorization.actorId).cru;
+  const grant=go(prepared,authorization.actorId,authorization.targetId,'cultivate-covenant');
+  prepared=grant.state;assert.equal(m(prepared,authorization.actorId).cru,old-6);
+  assert.equal(availableTacticalApplication(prepared,a,prepared.targets[preview.applicationId]),index===1);
+  if(index===0)assert.equal(resolve(prepared,req(prepared,a,preview.applicationId),'player').result.reason,'covenant-capability');
+ }
+ // The same fully authorized application must be executable by a GM-
+ // portrayed independent practitioner, not only a player character.
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const npc=structuredClone(prepared);npc.actors[a].controller='world';npc.actors[a].agency={personality:{ambition:80,diligence:80,caution:30,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ validate(npc);
+ const repertoire=inspectNpcCombatPreparation(npc,a,'gm').combatOptions.find(x=>x.targetId===preview.applicationId);
+ assert.ok(repertoire?.ready,JSON.stringify(repertoire));
+ const npcRequest=req(npc,a,preview.applicationId),npcRelease=resolve(npc,npcRequest,'gm');
+ assert.equal(npcRelease.result.status,'committed',JSON.stringify(npcRelease.result));assert.equal(npcRelease.result.success,true);
+ assert.equal(npcRelease.result.covenant.cruDelta,-504);assert.equal(npcRelease.result.covenant.conductingGrade,15);
+ assert.deepEqual(state(npcRelease.state).permissions,{});assert.deepEqual(resolve(npcRelease.state,npcRequest,'gm'),npcRelease);validate(npcRelease.state);
+ const released=go(prepared,a,preview.applicationId);
+ assert.equal(released.result.covenant.conductingGrade,15);assert.equal(released.result.covenant.cruDelta,-504);
+ assert.ok(released.result.combat.damage>0);assert.deepEqual(state(released.state).permissions,{});
+ assert.deepEqual([m(released.state,b),m(released.state,'fire')],[m(prepared,b),m(prepared,'fire')]);
+ assert.equal(availableTacticalApplication(released.state,a,released.state.targets[preview.applicationId]),false);
+ // The completed request is now a recurring preference of one independent
+ // spirit. A fresh matching draft may be chosen, but a stronger or otherwise
+ // changed request cannot inherit this preference, nor can a different spirit.
+ {
+  const base=structuredClone(released.state);
+  for(const who of [b,'fire']){
+   base.actors[who].controller='world';base.actors[who].attribute=3000;
+   base.actors[who].agency={personality:{ambition:0,diligence:90,caution:20,compassion:90,sociability:0},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  }
+  base.actors[b].agency.goals.push({id:'repeat-network-aid',targetId:preview.authorizations.find(x=>x.actorId===b).targetId,intent:'cultivate-covenant',motive:'aid',priority:100,repeat:true,done:false});
+  base.targets.networkPartnerRecovery=t('resonate',{amount:4});
+  for(const who of [b,'fire']){
+   // Restore readiness using the actual native owner before independent
+   // selection, then test a depleted copy separately.
+   refill(base,who);
+  }
+  validate(base);
+  const propose=(state,selection)=>{
+   const p=inspectCombatComposition(state,a,'player',selection);assert.ok(p.ready,JSON.stringify(p));
+   const out=resolve(state,{...req(state,a,p.targetId),inputs:p.inputs},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);
+   return {state:out.state,proposal:p};
+  };
+  const turn=(state,who,tag)=>resolve(state,{...req(state,who,who,'npc-turn'),requestId:'network-npc-'+tag+'-'+state.revision},'world');
+  const same=propose(base,choice),grantId=same.proposal.authorizations.find(x=>x.actorId===b).targetId;
+  const before=structuredClone(same.state);
+  const wrongId=same.proposal.authorizations.find(x=>x.actorId==='fire').targetId;
+  const wrong=resolve(same.state,req(same.state,b,wrongId,'cultivate-covenant'),'gm');
+  assert.equal(wrong.result.reason,'covenant-capability');assert.equal(wrong.state,same.state);
+  const yes=turn(same.state,b,'match');assert.equal(yes.result.status,'committed',JSON.stringify(yes.result));assert.equal(yes.result.npcAction.targetId,grantId);assert.ok(yes.result.success);
+  assert.equal(m(yes.state,b).cru,m(before,b).cru-6);assert.equal(state(yes.state).permissions.pact2.target,same.proposal.applicationId);assert.equal(state(yes.state).permissions.pact3,undefined);
+  assert.equal(resolve(yes.state,req(yes.state,a,same.proposal.applicationId),'player').result.reason,'covenant-capability');
+  const other=turn(yes.state,'fire','no-policy');assert.equal(state(other.state).permissions.pact3,undefined);
+  const willing=structuredClone(yes.state);
+  willing.actors.fire.agency.goals.push({id:'repeat-network-fire-aid',targetId:preview.authorizations.find(x=>x.actorId==='fire').targetId,intent:'cultivate-covenant',motive:'aid',priority:100,repeat:true,done:false});
+  const second=turn(willing,'fire','second-match');
+  assert.equal(second.result.status,'committed',JSON.stringify(second.result));assert.equal(second.result.npcAction.targetId,wrongId);assert.ok(second.result.success);
+  assert.equal(state(second.state).permissions.pact3.target,same.proposal.applicationId);
+  const combined=go(second.state,a,same.proposal.applicationId);
+  assert.deepEqual(state(combined.state).permissions,{});assert.equal(combined.result.covenant.conductingGrade,15);
+  const stronger=propose(base,{covenantCombat:{...choice.covenantCombat,investment:3}});
+  const refusal=turn(stronger.state,b,'different-intensity');assert.equal(state(refusal.state).permissions.pact2,undefined);
+  const depleted=structuredClone(same.state);m(depleted,b).cru=0;
+  const recovery=turn(depleted,b,'recovery');assert.equal(recovery.result.status,'committed',JSON.stringify(recovery.result));assert.ok(m(recovery.state,b).cru>0);assert.equal(state(recovery.state).permissions.pact2,undefined);
+  validate(yes.state);validate(recovery.state);
+  ctx.diagnostic('Independent network policy selected '+yes.result.npcAction.targetId+'; funded recovery '+recovery.result.npcAction.targetId);
+ }
+ // The exact same proposal protocol supports one divided multi-target
+ // contact. The independently consenting spirits do not fund it twice.
+ // A genuinely disclosed second target is registered through normal knowledge.
+ const groupState=structuredClone(s);
+ groupState.world.entities['group-opponent']={kind:'person',name:'Second rival',summary:'Known local rival',links:[{kind:'actor',id:'second-rival'}],revision:0};
+ groupState.world.facts['fact-group-opponent']={entityId:'group-opponent',kind:'fact',text:'Known second opponent',discovery:'narrative',revision:0};
+ groupState.actors['second-rival']={controller:'second-controller',location:'grove',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Second rival')};
+ groupState.actors[a].knowledge.push('fact-group-opponent');validate(groupState);
+ const areaChoice={covenantCombat:{network:'chorus',mode:'network',opponents:['c','second-rival'],tempo:'committed',investment:1}};
+ const areaPreview=inspectCombatComposition(groupState,a,'player',areaChoice);
+ assert.ok(areaPreview.ready,JSON.stringify(areaPreview));assert.equal(areaPreview.authorizations.length,2);
+ const areaRequest={...req(groupState,a,areaPreview.targetId),inputs:areaPreview.inputs};
+ const areaDraft=resolve(groupState,areaRequest,'player');assert.equal(areaDraft.result.status,'committed',JSON.stringify(areaDraft.result));assert.ok(areaDraft.result.success);
+ let areaState=areaDraft.state;for(const authorization of areaPreview.authorizations)areaState=go(areaState,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+ const areaHit=go(areaState,a,areaPreview.applicationId);
+ // A controlled group request has its own exact grants and the same
+ // native reserve cost; it cannot appropriate the previous permission.
+ const controlledChoice={covenantCombat:{...areaChoice.covenantCombat,outputCap:5}};
+ const cp=inspectCombatComposition(groupState,a,'player',controlledChoice);assert.ok(cp.ready,JSON.stringify(cp));
+ const cd=resolve(groupState,{...req(groupState,a,cp.targetId),inputs:cp.inputs},'player');
+ assert.equal(cd.result.status,'committed',JSON.stringify(cd.result));assert.ok(cd.result.success);
+ let cs=cd.state;for(const authorization of cp.authorizations)cs=go(cs,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+ const limited=go(cs,a,cp.applicationId);
+ assert.equal(limited.result.combat.controlledOutput.output,5);
+ assert.equal(limited.result.combat.controlledOutput.prepared,areaHit.result.combat.offense.potentialDamage);
+ assert.equal(limited.result.covenant.cruDelta,areaHit.result.covenant.cruDelta);
+ assert.ok(limited.result.combat.impacts.reduce((n,x)=>n+x.damage,0)<=5);
+ assert.deepEqual(state(limited.state).permissions,{});
+ ctx.diagnostic('Controlled Covenant group contact '+JSON.stringify({output:limited.result.combat.controlledOutput,cru:limited.result.covenant.cruDelta,damage:limited.result.combat.impacts.map(x=>x.damage)}));
+ assert.equal(areaHit.result.covenant.cruDelta,-252);assert.equal(areaHit.result.combat.impacts.length,2);
+ assert.deepEqual(state(areaHit.state).permissions,{});assert.deepEqual([m(areaHit.state,b),m(areaHit.state,'fire')],[m(areaState,b),m(areaState,'fire')]);
+ const intact=conduct(comparison),severed=conduct(cut);
+ assert.equal(intact.result.covenant.conductingGrade,15);assert.equal(severed.result.covenant.conductingGrade,12);
+ assert.equal(intact.result.covenant.cruDelta,-504);assert.equal(severed.result.covenant.cruDelta,-56);
+ assert.ok(intact.result.combat.damage>severed.result.combat.damage);
+ assert.deepEqual(m(intact.state).proofs,m(severed.state).proofs);assert.equal(intact.state.actors.a.living.health.maxHp,severed.state.actors.a.living.health.maxHp);
+ ctx.diagnostic('Actual sovereign versus severed network '+JSON.stringify({intact:intact.result.combat.damage,severed:severed.result.combat.damage}));
  const reply=go(s,'c','reply');assert.ok(reply.result.combat.damage>1800000);assert.equal(reply.state.actors.a.living.health.hp,Math.max(0,s.actors.a.living.health.hp-reply.result.combat.damage));
+ // Witnessed attacks allow an independent integrated practitioner to
+ // request network aid through the same actual proposal transaction.
+ {
+  const autonomous=structuredClone(s);
+  autonomous.actors.a.controller='world';autonomous.actors.a.attribute=3000;
+  autonomous.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:50,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true};
+  validate(autonomous);
+  const contact=go(autonomous,'c','weak');
+  const response=resolve(contact.state,{...req(contact.state,a,a,'npc-turn'),requestId:'independent-network-draft'},'world');
+  assert.equal(response.result.status,'committed',JSON.stringify(response.result));
+  // An autonomous decision may prefer immediate contact to requesting aid.
+  // Do not prescribe its choice through the test. Exercise the same
+  // proposal directly through the authenticated GM role on a fresh branch.
+  assert.deepEqual(state(response.state).permissions,{});
+  validate(response.state);
+  const p=inspectCombatComposition(contact.state,a,'gm',{covenantCombat:{network:'chorus',mode:'network',opponent:'c',tempo:'quick',investment:1}});
+  assert.ok(p.ready,JSON.stringify(p));
+  const q={...req(contact.state,a,p.targetId),inputs:p.inputs};
+  const draft=resolve(contact.state,q,'gm');
+  assert.equal(draft.result.status,'committed',JSON.stringify(draft.result));assert.ok(draft.result.success);
+  const application=draft.state.targets[p.applicationId];
+  assert.equal(application.covenantUse.network,'chorus');assert.equal(application.combat.opponent,'c');
+  assert.deepEqual(state(draft.state).permissions,{});assert.equal(m(draft.state,a).cru,m(contact.state,a).cru);
+  assert.deepEqual(resolve(draft.state,q,'gm'),draft);validate(draft.state);
+  ctx.diagnostic('Independent decision '+response.result.npcAction.targetId+'; GM-directed network proposal '+p.targetId);
+ }
  const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
  const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);
  // The shared incoming owner settles active strain before intrinsic anatomy.
@@ -287,4 +587,323 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  assert.ok(chain.actors.c.living.health.hp<s.actors.c.living.health.hp);
  ctx.diagnostic('Sustained jointly authorised contacts '+JSON.stringify(records));
  ctx.diagnostic('Earned Covenant XV cross contact '+JSON.stringify({damage:cast.result.combat.damage,reverse:reply.result.combat.damage,field:strong.result.combat.covenantProtection,elapsed:cast.state.time-s.time}));
+});
+
+test('advanced inherited comprehension and mature network conducting preserve earned prerequisites and independent consent',async()=>{
+ const {withCovenantProgressionDifficulty}=await import('./covenant.mjs');
+ const {withCovenantRefinement}=await import('./covenant-refinement.mjs');
+ const {withCovenantIdentity,enrollCovenantIdentity,covenantHeritage}=await import('./covenant-identity.mjs');
+ const {nativeOffense}=await import('./combat-offense.mjs');
+ // Earn the intermediate and advanced proofs through the ordinary native actions.
+ // Project the attained fixture onto the steep law to isolate the next study.
+ const s=readyXIV(universe());
+ s.embodiedAscension=true;
+ const law=s.covenantLaws.cv=withCovenantProgressionDifficulty(withCovenantRefinement(withCovenantIdentity(s.covenantLaws.cv)),'high');
+ for(const who of Object.keys(s.covenant)){
+  enrollCovenantIdentity(s,who,law,{});
+  for(const key of Object.keys(m(s,who).study))m(s,who).study[key]=law.studyRequirements[key];
+ }
+ delete m(s).study['world-manifestation'];
+ const heritage=covenantHeritage();s.inheritanceCatalog=heritage.inheritanceCatalog;s.supremeInheritances=heritage.supremeInheritances;
+ refill(s);
+ const exercise=t('study',{subject:'world-manifestation',effort:6});
+ const ordinary=plan(s,exercise);assert.equal(ordinary.reason,undefined);
+ const gifted=structuredClone(s),worldId='worldbound-covenant-soul';
+ gifted.actors[a].living.development.constitutions.push({id:worldId,nativeLaw:'covenant-v1',origin:'inherited',lineage:worldId,expression:'dormant'});
+ const learned=plan(gifted,exercise);assert.equal(learned.reason,undefined);
+ assert.ok(learned.studyGain>=3*ordinary.studyGain-2);assert.equal(learned.cru,ordinary.cru);
+ assert.equal(learned.action.seconds,ordinary.action.seconds);
+ assert.equal(plan(gifted,t('study',{subject:'realm-manifestation',effort:6})).reason,'covenant-capability');
+ const eyes=structuredClone(s),eyeId='eyes-of-the-primordial-spirit';
+ eyes.actors[a].living.development.constitutions.push({id:eyeId,nativeLaw:'covenant-v1',origin:'inherited',lineage:eyeId,expression:'dormant'});
+ assert.equal(plan(eyes,exercise).studyGain,law.studyRequirements['world-manifestation']);
+ const before=structuredClone(m(gifted).proofs),contracts=structuredClone(gifted.covenantPacts);
+ act(gifted,exercise);assert.deepEqual(m(gifted).proofs,before);assert.deepEqual(gifted.covenantPacts,contracts);
+ assert.equal(m(gifted).study['world-manifestation'],learned.studyGain);
+ // A repeat network attack is an actual authorized action, not a new breakthrough.
+ const throne='throne-of-ten-thousand-spirits',attack={...s.targets.chorusUse,context:{...s.targets.chorusUse.context,uses:1},combat:{kind:'strike',damageKind:'spiritual',scaling:'native',damage:1,targetId:b}};
+ s.targets.chorusUse=attack;
+ s.actors[a].living.development.constitutions.push({id:throne,nativeLaw:'covenant-v1',origin:'inherited',lineage:throne,expression:'dormant'});
+ refill(s);refill(s,b);refill(s,'fire');
+ assert.equal(getPlan(s,attack,a,'chorusUse').reason,'covenant-capability');
+ act(s,permit,b);assert.equal(getPlan(s,attack,a,'chorusUse').reason,'covenant-capability');act(s,permit,'fire');
+ const paid=getPlan(s,attack,a,'chorusUse');assert.equal(paid.reason,undefined);assert.ok(paid.resonanceOutput>paid.cru);
+ const normal=structuredClone(s);normal.actors[a].living.development.constitutions=[];
+ const fullCost=getPlan(normal,normal.targets.chorusUse,a,'chorusUse');assert.equal(fullCost.reason,undefined);
+ assert.equal(paid.resonanceOutput,fullCost.cru);assert.equal(paid.modifier,fullCost.modifier);
+ const cheap=nativeOffense(s,a,attack,{covenant:paid}),expensive=nativeOffense(normal,a,normal.targets.chorusUse,{covenant:fullCost});
+ assert.equal(cheap.reason,undefined);assert.equal(expensive.reason,undefined);assert.ok(cheap.potentialDamage>=expensive.potentialDamage);
+ const reserve=m(s).cru,other=[m(s,b).cru,m(s,'fire').cru];
+ act(s,attack);assert.equal(m(s).cru,reserve-paid.cru);assert.deepEqual([m(s,b).cru,m(s,'fire').cru],other);assert.equal(getPlan(s,s.targets.chorusUse,a,'chorusUse').reason,'covenant-capability');
+});
+
+
+test('congenital sovereign architecture changes actual local grants and interception without borrowing spirit reserves',async()=>{
+ const {covenantHeritage}=await import('./covenant-identity.mjs');
+ const {covenantNetworkTempo,protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const born=universe(true),heritage=covenantHeritage();
+ born.inheritanceCatalog=heritage.inheritanceCatalog;born.supremeInheritances=heritage.supremeInheritances;
+ for(const id of ['throne-of-ten-thousand-spirits','worldbound-covenant-soul'])born.actors[a].living.development.constitutions.push({id,nativeLaw:'covenant-v1',origin:'inherited',lineage:id,expression:'dormant'});
+ validateCovenant(born);
+ const gifted=readyXIV(born),ordinary=readyXIV(universe(true));
+ for(const s of [gifted,ordinary]){
+  refill(s);refill(s,b);refill(s,'fire');
+  s.targets.nativeHit={...structuredClone(s.targets.chorusUse),context:{...s.targets.chorusUse.context,uses:1},combat:{kind:'strike',opponent:b,damageKind:'spiritual',scaling:'native',damage:1}};
+ }
+ const grant=t('authorize-network',{subject:'chorus',target:'nativeHit'});
+ assert.equal(covenantNetworkTempo(ordinary,b,8,'chorus'),8);
+ assert.equal(covenantNetworkTempo(gifted,b,8,'chorus'),4);
+ assert.equal(covenantNetworkTempo(gifted,b,8,'other'),8);
+ assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
+ const spiritCRU=m(gifted,b).cru,time=gifted.time;
+ act(gifted,grant,b);assert.equal(gifted.time-time,4);assert.equal(spiritCRU-m(gifted,b).cru,6);
+ assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
+ act(gifted,grant,'fire');assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,undefined);
+ const contacts={location:'grove',combatImpact:true},hit={onSuccess:{damage:500,damageKind:'spiritual'}};
+ // At the same attained grade and opened architecture, the congenital
+ // owner spends less personal resonance on the same actual interception.
+ const before=structuredClone([m(gifted,b),m(gifted,'fire')]);
+ const normal=protectCovenantExposure(ordinary,a,contacts,hit,true),special=protectCovenantExposure(gifted,a,contacts,hit,true);
+ assert.equal(normal.report.absorbed,500);assert.equal(special.report.absorbed,500);
+ assert.ok(special.report.cruSpent<normal.report.cruSpent);
+ assert.ok(special.report.strain<=normal.report.strain);
+ assert.deepEqual([m(gifted,b),m(gifted,'fire')],before);
+ // The Throne's regional advantage survives the transition to a world:
+ // each spirit still pays its own grant, but the world nexus conducts it
+ // faster than the ordinary twelve-chamber topology.
+ refill(gifted);approve(gifted,'world');act(gifted,world);refill(gifted);
+ assert.equal(v(gifted).grade.number,14);
+ assert.equal(covenantNetworkTempo(gifted,b,8,'chorus'),3);
+ act(gifted,network('leave-network'),b);
+ assert.equal(covenantNetworkTempo(gifted,a,8,'chorus'),8);
+ assert.equal(getPlan(gifted,gifted.targets.nativeHit,a,'nativeHit').reason,'covenant-capability');
+ assert.equal(protectCovenantExposure(gifted,a,contacts,hit,true).report,undefined);
+ validateCovenant(gifted);
+});
+
+test('earned World Covenant conducts intermediate local grants and owner-funded defence before Primordial Authority',async()=>{
+ const {covenantNetworkTempo,protectCovenantExposure,covenantProtectionCapacity}=await import('./covenant-apex.mjs');
+ const s=readyXIV(universe(true));
+ assert.equal(v(s).grade.number,13);
+ assert.equal(covenantNetworkTempo(s,b,8,'chorus'),8);
+ const incoming={location:'grove',combatImpact:true},hit={onSuccess:{damage:2000000,damageKind:'spiritual'}};
+ const regionalCapacity=covenantProtectionCapacity(s,a,'spiritual');
+ const regional=protectCovenantExposure(structuredClone(s),a,incoming,hit,true);
+ assert.equal(regional.report.absorbed,regionalCapacity);
+ approve(s,'world');act(s,world);refill(s);
+ assert.equal(v(s).grade.number,14);
+ assert.equal(covenantField(s,'hill').scope,'w1');
+ assert.equal(covenantField(s,'far'),undefined);
+ assert.equal(covenantNetworkTempo(s,b,8,'chorus'),4);
+ assert.equal(covenantNetworkTempo(s,b,8,'other'),8);
+ s.targets.worldHit={...structuredClone(s.targets.chorusUse),context:{...s.targets.chorusUse.context,uses:1},combat:{kind:'strike',opponent:b,damageKind:'spiritual',scaling:'native',damage:1}};
+ assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,'covenant-capability');
+ refill(s,b);refill(s,'fire');
+ const grant=t('authorize-network',{subject:'chorus',target:'worldHit'});
+ const time=s.time,cru=m(s,b).cru;
+ act(s,grant,b);assert.equal(s.time-time,4);assert.equal(cru-m(s,b).cru,6);
+ assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,'covenant-capability');
+ act(s,grant,'fire');assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,undefined);
+ const peers=structuredClone([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts]);
+ const worldCapacity=covenantProtectionCapacity(s,a,'spiritual');
+ // Re-establish an actual regional field at XIV: personal attainment
+ // and reserve survive but regional interception cannot borrow World flow.
+ const regionalAgain=structuredClone(s);refill(regionalAgain);approve(regionalAgain,'region');act(regionalAgain,regionalAgain.targets.region);refill(regionalAgain);
+ assert.equal(v(regionalAgain).grade.number,14);assert.equal(covenantField(regionalAgain,'grove').scope,'r1');
+ const smaller=covenantProtectionCapacity(regionalAgain,a,'spiritual');assert.ok(smaller<worldCapacity);
+ const regionalHit=protectCovenantExposure(regionalAgain,a,incoming,hit,true);assert.equal(regionalHit.report.absorbed,smaller);assert.equal(regionalHit.report.scope,'r1');validateCovenant(regionalAgain);
+ const defended=protectCovenantExposure(s,a,incoming,hit,true);
+ assert.equal(defended.report.absorbed,worldCapacity);
+ assert.ok(worldCapacity>regionalCapacity);
+ assert.ok(defended.report.cruSpent>0);
+ assert.ok(m(s).strain<=s.covenantLaws.cv.maxStrain);
+ assert.deepEqual([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts],peers);
+ act(s,network('leave-network'),b);
+ assert.equal(covenantNetworkTempo(s,a,8,'chorus'),8);
+ assert.equal(protectCovenantExposure(s,a,incoming,hit,true).report,undefined);
+ validateCovenant(s);
+});
+
+test('an earned Worldbound Procession extends its witnessed regional design through world and realm routes with one finite ledger',async()=>{
+ const {covenantHeritage}=await import('./covenant-identity.mjs');
+ const {prepareCovenantPassage,consumeCovenantPassage,covenantManifestationPresence,covenantFieldPressure}=await import('./covenant-apex.mjs');
+ const {domainContest}=await import('./combat-domains.mjs');
+ const born=universe(true),heritage=covenantHeritage(),gift='worldbound-covenant-soul';
+ born.inheritanceCatalog=heritage.inheritanceCatalog;born.supremeInheritances=heritage.supremeInheritances;
+ born.actors[a].living.development.constitutions.push({id:gift,nativeLaw:'covenant-v1',origin:'inherited',lineage:gift,expression:'dormant'});
+ validateCovenant(born);const s=readyXIV(born);
+ s.worldScopes.r1.locations.push('ford');
+ const route=(from,to,knowledge)=>({location:from,progress:0,travel:{to,seconds:8,cost:2,knowledge,requires:['walk'],requiresCompletion:'blocked-'+from}});
+ for(const [from,to,fact,key] of [['grove','ford','fact-r1','ford'],['hill','grove','fact-r1','hill-pass'],['far','grove','fact-r1','realm-pass']]){
+  s.targets['blocked-'+from]={location:from,progress:0,context:{actorId:a,description:'Clear the obstruction',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:[],successFacts:[]}};
+  s.targets[key]=route(from,to,fact);
+ }
+ const expression={name:'Procession of the Horizon',appearance:'A ribbon of starlit spirits',route:'ford',ward:'magical'};
+ s.targets.localProcession={...region,covenant:{...region.covenant,expression}};
+ s.targets.worldProcession={...world,covenant:{...world.covenant,foundation:'localProcession',expression:{...expression,applications:[{name:'World Road',route:'hill-pass'}]}}};
+ s.targets.realmProcession={...realm,covenant:{...realm.covenant,foundation:'localProcession',expression:{...expression,applications:[{name:'World Road',route:'hill-pass'},{name:'Realm Road',route:'realm-pass'}]}}};
+ for(const k of ['localProcession','worldProcession','realmProcession'])validateCovenantTarget(s,s.targets[k]);
+ assert.equal(sovereignConsentRelevant(s,permitA('worldProcession')),false);
+ refill(s);approve(s,'localProcession');act(s,s.targets.localProcession);
+ const crossing=prepareCovenantPassage(s,a,'ford',s.targets.ford);assert.ok(crossing);
+ assert.equal(consumeCovenantPassage(s,crossing.covenantPassage).remaining,1);
+ refill(s);approve(s,'world');act(s,world);refill(s);
+ assert.equal(v(s).grade.number,14);assert.equal(sovereignConsentRelevant(s,permitA('worldProcession')),true);
+ refill(s,b);refill(s,'fire');act(s,permitA('worldProcession'),b);
+ assert.equal(getPlan(s,s.targets.worldProcession,a,'worldProcession').reason,'covenant-capability');
+ act(s,permitA('worldProcession'),'fire');act(s,s.targets.worldProcession);refill(s);
+ assert.equal(s.covenantFields.r1.passage.remaining,4);assert.equal(s.covenantFields.r2.passage,undefined);
+ assert.equal(s.covenantFields.r2.scope,'w1');assert.equal(covenantManifestationPresence(s,a).control,4);
+ assert.equal(covenantFieldPressure(s,a,1,'magical'),5);
+ const strike={location:'grove',combat:{damageKind:'magical'}};
+ assert.ok(domainContest(s,b,a,strike,1,{system:'arcane'},true).adjustment>0);
+ // Actual separately consented network and bilateral applications share
+ // neither a permission nor the Procession's enhanced native control.
+ {
+  const branch=structuredClone(s);
+  branch.targets.processionUse={...structuredClone(use2),covenantUse:{law:'cv',network:'chorus',mode:'network'}};
+  branch.targets.bilateralUse=structuredClone(cooperative);
+  const permitUse=t('authorize-network',{subject:'chorus',target:'processionUse'});
+  refill(branch,b);refill(branch,'fire');act(branch,permitUse,b);act(branch,permitUse,'fire');
+  act(branch,auth('bilateralUse'),b);
+  const q=(state,key)=>getPlan(state,state.targets[key],a,key);
+  const bare=structuredClone(branch);delete bare.covenantFields.r1.passage;
+  const enhanced=q(branch,'processionUse'),ordinary=q(bare,'processionUse');
+  assert.equal(enhanced.reason,undefined,JSON.stringify(enhanced));assert.equal(ordinary.reason,undefined,JSON.stringify(ordinary));
+  assert.equal(enhanced.presence.control,4);assert.equal(enhanced.modifier,ordinary.modifier+4);
+  assert.equal(enhanced.strain,Math.max(0,ordinary.strain-2));assert.equal(enhanced.cru,ordinary.cru);
+  const bilateral=q(branch,'bilateralUse'),unmanifested=q(bare,'bilateralUse');
+  assert.equal(bilateral.reason,undefined,JSON.stringify(bilateral));assert.equal(bilateral.presence,undefined);
+  assert.equal(bilateral.modifier,unmanifested.modifier);assert.equal(bilateral.strain,unmanifested.strain);
+  const wrongChannel=structuredClone(branch);wrongChannel.targets.processionUse.combat={kind:'strike',damageKind:'kinetic'};
+  assert.equal(q(wrongChannel,'processionUse').presence,undefined);
+  const before=m(branch).cru;act(branch,branch.targets.processionUse);
+  assert.equal(m(branch).cru,before-enhanced.cru);assert.deepEqual(state(branch).permissions,{});
+  assert.equal(branch.covenantFields.r1.passage.remaining,s.covenantFields.r1.passage.remaining);
+  assert.ok(!q(branch,'bilateralUse').reason);act(branch,branch.targets.bilateralUse);
+  validateCovenant(branch);
+ }
+
+ s.actors.visitor={location:'hill',mana:100,knowledge:['fact-r1'],living:{health:{hp:100,injuries:[]}}};
+ const other=prepareCovenantPassage(s,'visitor','hill-pass',s.targets['hill-pass']);
+ assert.ok(other);assert.equal(other.covenantPassage.region,'r1');
+ assert.equal(consumeCovenantPassage(s,other.covenantPassage).remaining,3);
+ assert.equal(s.targets['blocked-hill'].progress,0);
+ const replaced=structuredClone(s);replaced.covenantFields.r2.mode='silent';
+ assert.equal(prepareCovenantPassage(replaced,'visitor','hill-pass',replaced.targets['hill-pass']),null);
+ const forged=structuredClone(s);forged.covenantFields.r2.passage=structuredClone(forged.covenantFields.r1.passage);
+ assert.throws(()=>validateCovenant(forged),/invalid Covenant field/);
+ validateCovenant(s);
+ open(s,'sovereignty');learn(s,'realm-manifestation');refill(s);approve(s,'realm');act(s,realm);refill(s);
+ assert.equal(v(s).grade.number,15);assert.equal(s.covenantFields.r1.passage,undefined);
+ approve(s,'realmProcession');act(s,s.targets.realmProcession);refill(s);
+ assert.equal(s.covenantFields.r1.passage.remaining,5);assert.equal(s.covenantFields.r3.passage,undefined);
+ s.actors.visitor.location='far';
+ const distant=prepareCovenantPassage(s,'visitor','realm-pass',s.targets['realm-pass']);assert.ok(distant);
+ assert.equal(consumeCovenantPassage(s,distant.covenantPassage).remaining,4);
+ assert.deepEqual(m(s).personalProcessions.localProcession,{crossings:3,routes:{ford:1,'hill-pass':1,'realm-pass':1},designs:['worldProcession','realmProcession']});
+ assert.equal(covenantFieldPressure(s,a,1,'magical'),6);
+ // The inherited soul's earned evolutions retain more control under
+ // strain while preserving the same maximum and finite personal reserve.
+ const stabilized=structuredClone(s);act(stabilized,t('awaken-covenant-trait',{subject:gift}));act(stabilized,t('evolve-covenant-trait',{subject:gift,stage:1}));refill(stabilized);act(stabilized,t('evolve-covenant-trait',{subject:gift,stage:2}));refill(stabilized);
+ const stableField=stabilized.covenantFields.r1;assert.ok(stableField.passage.until>stabilized.time);
+ assert.equal(covenantFieldPressure(stabilized,a,1,'magical'),6);
+ const ordinary=structuredClone(stabilized);delete m(ordinary).evolutions;
+ const limit=stabilized.covenantLaws.cv.maxStrain;for(const x of [ordinary,stabilized])m(x).strain=Math.floor(limit/2);
+ assert.ok(covenantFieldPressure(stabilized,a,1,'magical')>covenantFieldPressure(ordinary,a,1,'magical'));
+ const attack={location:'grove',combat:{damageKind:'magical'}};
+ assert.ok(domainContest(stabilized,b,a,attack,1,{system:'arcane'},true).adjustment>domainContest(ordinary,b,a,attack,1,{system:'arcane'},true).adjustment);
+ m(stabilized).strain=limit;assert.equal(covenantFieldPressure(stabilized,a,1,'magical'),0);validateCovenant(stabilized);
+ act(s,network('leave-network'),b);
+ assert.equal(covenantManifestationPresence(s,a),null);
+ assert.equal(prepareCovenantPassage(s,'visitor','realm-pass',s.targets['realm-pass']),null);
+ validateCovenant(s);
+});
+
+test('evolved Throne conducts a sovereign network across its established world while each spirit retains independent location-bound consent',async()=>{
+ const {covenantHeritage}=await import('./covenant-identity.mjs');
+ const {covenantFieldPressure,covenantNetworkTempo,covenantProtectionCapacity,protectCovenantExposure,covenantSovereignConduction}=await import('./covenant-apex.mjs');
+ const {domainContest}=await import('./combat-domains.mjs');
+ const initial=universe(true),heritage=covenantHeritage(),gift='throne-of-ten-thousand-spirits';
+ initial.inheritanceCatalog=heritage.inheritanceCatalog;initial.supremeInheritances=heritage.supremeInheritances;
+ initial.actors[a].living.development.constitutions.push({id:gift,nativeLaw:'covenant-v1',origin:'inherited',lineage:gift,expression:'dormant'});
+ validateCovenant(initial);const s=readyXIV(initial);
+ refill(s);approve(s,'world');act(s,world);refill(s);
+ s.targets.worldShelter={...world,covenant:{...world.covenant,shelter:true}};
+ const remote={...permitA('worldShelter'),location:'hill'},home=permitA('worldShelter');
+ const separated=structuredClone(s);separated.actors[b].location='hill';
+ assert.equal(covenantProtectionCapacity(separated,a,'spiritual'),0);
+ assert.equal(plan(separated,remote,b).reason,'covenant-capability');
+ act(s,t('awaken-covenant-trait',{subject:gift}));
+ act(s,t('evolve-covenant-trait',{subject:gift,stage:1}));refill(s);
+ const partial=structuredClone(s);partial.actors[b].location='hill';
+ assert.equal(covenantProtectionCapacity(partial,a,'spiritual'),0);
+ act(s,t('evolve-covenant-trait',{subject:gift,stage:2}));refill(s);refill(s,b);refill(s,'fire');
+ s.actors[b].location='hill';validateCovenant(s);
+ assert.ok(covenantProtectionCapacity(s,a,'spiritual')>0);
+ assert.ok(covenantFieldPressure(s,a,1,'spiritual')>0);
+ assert.ok(covenantNetworkTempo(s,b,8,'chorus')<8);
+ // The evolved Throne can authorize a remote ordinary network contact,
+ // but sovereign amplification requires an unbroken, attained field.
+ {
+  const branch=structuredClone(s);
+  branch.targets.nativeHit={...structuredClone(branch.targets.chorusUse),context:{...branch.targets.chorusUse.context,uses:1},combat:{kind:'strike',opponent:'fire',damageKind:'spiritual',scaling:'native',damage:1}};
+  const grant=t('authorize-network',{subject:'chorus',target:'nativeHit'});
+  act(branch,{...grant,location:'hill'},b);act(branch,grant,'fire');
+  const hit=branch.targets.nativeHit,paid=getPlan(branch,hit,a,'nativeHit');
+  assert.equal(paid.reason,undefined,JSON.stringify(paid));assert.equal(covenantSovereignConduction(branch,a,'chorus',4),14);
+  const clash=domainContest(branch,a,'fire',hit,4,{system:'covenant'},true,{covenant:paid});
+  assert.ok(clash.adjustment<0);assert.equal(clash.report.attacking,'covenant-resonance');
+  assert.equal(domainContest(branch,a,'fire',hit,4,{system:'covenant'},true,{covenant:{...paid,networkUse:false}}),null);
+  const cut=structuredClone(branch);cut.covenantFields.r2.mode='silent';
+  const ordinary=getPlan(cut,cut.targets.nativeHit,a,'nativeHit');
+  assert.equal(ordinary.reason,undefined,JSON.stringify(ordinary));assert.equal(covenantSovereignConduction(cut,a,'chorus',4),0);
+  assert.ok(paid.cru>ordinary.cru);assert.ok(paid.strain<ordinary.strain);assert.equal(paid.conductingGrade,14);assert.equal(ordinary.conductingGrade,12);
+  const {nativeOffense}=await import('./combat-offense.mjs');
+  const output=nativeOffense(branch,a,hit,{covenant:paid}),disrupted=nativeOffense(cut,a,cut.targets.nativeHit,{covenant:ordinary});
+  assert.equal(output.reason,undefined);assert.equal(disrupted.reason,undefined);assert.ok(output.potentialDamage>disrupted.potentialDamage);
+  assert.equal(domainContest(cut,a,'fire',cut.targets.nativeHit,4,{system:'covenant'},true,{covenant:ordinary}),null);
+  const kin={...hit,combat:{...hit.combat,damageKind:'kinetic'}};
+  assert.equal(domainContest(branch,a,'fire',kin,4,{system:'covenant'},true,{covenant:paid}),null);
+  const local=structuredClone(branch);local.actors[b].location='grove';
+  local.covenantFields.r1.scope='r1';assert.equal(covenantSovereignConduction(local,a,'chorus',4),13);
+  const partners=structuredClone([m(branch,b),m(branch,'fire')]);const reserve=m(branch).cru;
+  act(branch,hit);assert.equal(m(branch).cru,reserve-paid.cru);assert.deepEqual([m(branch,b),m(branch,'fire')],partners);assert.deepEqual(state(branch).permissions,{});
+ }
+ const before=m(s,b).cru;
+ act(s,remote,b);assert.equal(m(s,b).cru,before-10);
+ assert.equal(s.covenantSovereignPermissions.chorus.pact2.source,'hill');
+ assert.equal(getPlan(s,s.targets.worldShelter,a,'worldShelter').reason,'covenant-capability');
+ act(s,home,'fire');
+ const stale=structuredClone(s);stale.actors[b].location='grove';
+ assert.equal(getPlan(stale,stale.targets.worldShelter,a,'worldShelter').reason,'covenant-capability');
+ const silent=structuredClone(s);silent.covenantFields.r2.mode='silent';
+ assert.equal(covenantProtectionCapacity(silent,a,'spiritual'),0);
+ assert.equal(getPlan(silent,silent.targets.worldShelter,a,'worldShelter').reason,'covenant-capability');
+ const outside=structuredClone(s);outside.actors[b].location='far';
+ assert.equal(covenantProtectionCapacity(outside,a,'spiritual'),0);
+ const unknown=structuredClone(s);unknown.actors[b].knowledge=unknown.actors[b].knowledge.filter(k=>k!=='fact-w1');
+ assert.equal(covenantProtectionCapacity(unknown,a,'spiritual'),0);
+ const partners=structuredClone([m(s,b),m(s,'fire')]);
+ act(s,s.targets.worldShelter);refill(s);
+ assert.equal(s.covenantFields.r2.shelter,true);
+ assert.equal(s.covenantSovereignPermissions.chorus,undefined);
+ assert.deepEqual([m(s,b),m(s,'fire')],partners);
+ const incoming={location:'hill',combatImpact:true},hit={onSuccess:{damage:10000,damageKind:'spiritual'}};
+ // The evolved Throne sustains the actual shelter across its attained
+ // world, not a local manifestation granted to a remote beneficiary.
+ const {covenantShelterAuthority}=await import('./covenant-apex.mjs');
+ const remoteField=covenantShelterAuthority(s,b,'hill',4,'spiritual');
+ assert.equal(remoteField.owner,a);assert.ok(remoteField.pressure>0);
+ assert.equal(covenantShelterAuthority(s,b,'hill',4,'magical'),null);
+ const remoteCut=structuredClone(s);remoteCut.covenantFields.r2.mode='silent';
+ assert.equal(covenantShelterAuthority(remoteCut,b,'hill',4,'spiritual'),null);
+ const remoteEmpty=structuredClone(s);m(remoteEmpty).cru=0;
+ assert.equal(covenantShelterAuthority(remoteEmpty,b,'hill',4,'spiritual'),null);
+ const defended=protectCovenantExposure(s,b,incoming,hit,true);
+ assert.equal(defended.report.protector,a);assert.ok(defended.report.absorbed>0);
+ assert.deepEqual([m(s,b),m(s,'fire')],partners);
+ act(s,{...network('leave-network'),location:'hill'},b);
+ assert.equal(covenantProtectionCapacity(s,a,'spiritual'),0);
+ validateCovenant(s);
 });

@@ -47,10 +47,10 @@ export function bladeDeployment(s,m,k){return bladeExpression(m,bladeApplication
 export function bladeExpressions(m){return [m?.personalBlades,...(m?.parallelBlades??[])].filter(Boolean);}
 // Surrounding condensed intent supports ordinary paid kinetic methods.
 // Existing specialised blade applications retain their own costs and effects.
-export function bladeManifestationPresence(s,a,seconds=0,purpose='offense'){
+export function bladeManifestationPresence(s,a,seconds=0,purpose='offense',foundation){
  const m=s.martial?.[a];
- if(s.embodiedAscension!==true||!m?.awake||!s.actors[a]?.living?.health?.hp)return null;
- const candidates=bladeExpressions(m).filter(b=>b.remaining>0&&b.location===s.actors[a].location&&b.until>s.time&&b.until-s.time>=seconds&&!s.martialTechniques[b.technique]?.bladeConcept&&(s.martialTechniques[b.technique]?.bodyForm||['developed','mature'].includes(m.depth?.techniques[b.technique]?.bladeDevelopment)));
+ if(s.embodiedAscension!==true||!m?.awake||!s.actors[a]?.living?.health?.hp||s.lifecycles?.[a]?.death)return null;
+ const candidates=bladeExpressions(m).filter(b=>(foundation===undefined||b.technique===foundation)&&b.remaining>0&&b.location===s.actors[a].location&&b.until>s.time&&b.until-s.time>=seconds&&!s.martialTechniques[b.technique]?.bladeConcept&&(s.martialTechniques[b.technique]?.bodyForm||['developed','mature'].includes(m.depth?.techniques[b.technique]?.bladeDevelopment)));
  const presences=candidates.map(b=>{
   const mature=m.depth.techniques[b.technique].bladeDevelopment==='mature';
   const fullness=Math.min(1,b.remaining/Math.max(1,bladeProfile(m.depth.techniques[b.technique],s.martialTechniques[b.technique]).count));
@@ -63,14 +63,14 @@ export function bladeManifestationPresence(s,a,seconds=0,purpose='offense'){
   const count=effects=>effects.filter(k=>witnessed.has(k)).length;
   return {foundation:b.technique,stage:mature?'Mature':'Developed',control:Math.ceil(((mature?5:3)+count(['binding','sever']))*fullness),outputPercent:Math.ceil(((mature?18:10)+4*count(['sweep','hunger']))*fullness),kineticEvasion:Math.ceil(((mature?8:4)+2*count(['ward','redirection']))*fullness),motionPercent:Math.floor(((mature?100:50)+20*count(['displacement']))*fullness),until:b.until};
  });
- const priority=x=>purpose==='resistance'?(x.structuralPercent??x.motionPercent):purpose==='motion'?x.motionPercent:x.outputPercent;
+ const priority=x=>purpose==='authority'?x.control:purpose==='resistance'?(x.structuralPercent??x.motionPercent):purpose==='motion'?x.motionPercent:x.outputPercent;
  return presences.sort((x,y)=>priority(y)-priority(x)||y.outputPercent-x.outputPercent||y.control-x.control||y.kineticEvasion-x.kineticEvasion||y.motionPercent-x.motionPercent||x.foundation.localeCompare(y.foundation))[0]??null;
 }
 // The actual extra absorption, not an attempted attack or ordinary anatomy,
 // drives this learned one-way change of bodily expression. No new energy.
 export function turnBodyForm(s,a,report,baseline,committed){
  const k=report?.manifestation?.foundation,t=s.martialTechniques?.[k],b=bladeExpression(s.martial?.[a],k);
- if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||report.absorbed<=baseline||b.remaining<=(committed?.root===k?committed.uses:0))return null;
+ if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||report.absorbed-(report.dispersed??0)<=baseline||b.remaining<=(committed?.root===k?committed.uses:0))return null;
  b.turned=true;b.remaining--;return {foundation:k,from:'guard',to:'stride',remaining:b.remaining,until:b.until};
 }
 // Role evidence is the actual resolved protection or accelerated arrival,

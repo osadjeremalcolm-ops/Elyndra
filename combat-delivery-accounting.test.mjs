@@ -5,7 +5,8 @@ import {fundingCeiling,ownedCostPressure,recoveryUrgency,recoveryDefinition,reco
 import {scaleNativeBonus,scaleConcentratedRelease} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
- assert.deepEqual(combatDelivery({combat:{kind:'strike',offense:{potentialDamage:120},dc:90,opponent:'hidden'}}),{kind:'output',amount:120,scope:'before-defence'});
+ assert.deepEqual(combatDelivery({combat:{kind:'strike',offense:{potentialDamage:120},physical:{onSuccess:{damage:85}},dc:90,opponent:'hidden'}}),{kind:'output',amount:85,scope:'before-defence'});
+ assert.equal(combatDelivery({combat:{kind:'strike',offense:{potentialDamage:120},dc:90,opponent:'hidden'}}),null);
  assert.deepEqual(combatDelivery({combat:{kind:'area',offense:{potentialDamage:120},impacts:[{},{}]}}),{kind:'aggregate-output',amount:120,scope:'before-defence'});
  assert.deepEqual(combatDelivery({combat:{kind:'guard',counter:{capacity:70,against:'spiritual'}}}),{kind:'counter-capacity',amount:70,scope:'before-channel-limit'});
  assert.equal(combatDelivery({combat:{kind:'recover'}}),null);
@@ -156,3 +157,11 @@ test('concentrated release retains its matching heritage share without repeating
  assert.equal(scaleConcentratedRelease(0n,gift,true),0n);
  assert.equal(scaleConcentratedRelease(1000n,{...gift,talent:300},true),1250n);
 });
+
+ test('sustained metamorphic reinforcement reports all prepaid form uses',()=>{
+ const s={time:10,actors:{a:{mana:100}},transmutation:{a:{gcu:100,metabolic:100,form:{remaining:3,until:60}}}};
+ const p={action:{cost:0,seconds:2},transmutation:{gcu:12,metabolic:6,metamorph:true,reinforcementUses:2}};
+ assert.deepEqual(combatExpenditure(p).filter(x=>x.resource==='metamorphic-uses'),[{resource:'metamorphic-uses',amount:2,owner:'actor'}]);
+ assert.equal(fundingCeiling(s,'a',p).uses,1);
+ s.transmutation.a.form.remaining=1;assert.equal(fundingCeiling(s,'a',p).uses,0);
+ });

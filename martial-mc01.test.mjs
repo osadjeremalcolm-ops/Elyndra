@@ -7,7 +7,7 @@ import {fixture,currentRulesReason,resolve,resolveEncounter,validate,view,native
 import {ordinaryHuman} from './living-actor.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {emptyWorld} from './world-registry.mjs';
-import {realms,meridians,gates,meridianGroups,gateGroups,historicalMC01} from './martial-mc01.mjs';
+import {realms,meridians,gates,meridianGroups,gateGroups,historicalMC01,meridianRefinementBenchmark} from './martial-mc01.mjs';
 import {initializeHistoricalMartialHealth} from './martial.mjs';
 import {growEndurance,growEmbodiedHealth} from './physical-health.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -37,10 +37,30 @@ function liveFund(s,n){while(s.martial.a.vital<n){const before=s.martial.a.vital
 function liveOpen(s,k){if(s.martial.a.open.includes(k))return s;const l=s.martialLaws.mc;for(const p of l.pathways[k].requires)s=liveOpen(s,p);s=liveFund(s,2);s.targets['earned-opening']=t(gates.includes(k)?'open-gate':'open-pathway',{subject:k,vitalCost:gates.includes(k)?1:2});return step(s,'earned-opening');}
 function liveRefine(s,k){s=liveOpen(s,k);const l=s.martialLaws.mc;while((s.martial.a.depth?.refined[k]??0)<l.depth.refinement[k]){s=liveFund(s,3);s.targets['earned-refinement']=t('refine-pathway',{subject:k,effort:100,vitalCost:3});s=step(s,'earned-refinement');}return s;}
 function liveNetwork(s){const l=s.martialLaws.mc;for(const [i,k] of ['opening','expansion','unification'].entries()){const b=l.mc01.network[i];for(const p of meridians.slice(0,b.meridians))s=liveOpen(s,p);for(const p of gates.slice(0,b.gates))s=liveOpen(s,p);for(const p of meridians.slice(0,b.refined))s=liveRefine(s,p);s=liveFund(s,b.cost);s=step(s,k);}return s;}
-function liveCore(s){const l=s.martialLaws.mc;for(const p of l.mc01.chambers.lower.requires)s=liveRefine(s,p);for(const p of l.depth.dantian.requires)s=liveRefine(s,p);s=liveFund(s,l.mc01.chambers.lower.cost);s=step(s,'lower');s=liveFund(s,l.depth.dantian.cost);s=step(s,'sea');for(const p of meridians.slice(0,l.mc01.refinementMinima[1]))s=liveRefine(s,p);s=liveFund(s,l.mc01.condensation.cost);s=step(s,'condense');s=liveFund(s,l.mc01.core.cost);s=step(s,'core');for(const k of ['middle','upper']){const c=l.mc01.chambers[k];for(const p of c.requires)s=liveRefine(s,p);s=liveFund(s,c.cost);s=step(s,k);}return s;}
+function liveCore(s){const l=s.martialLaws.mc;for(const p of l.mc01.chambers.lower.requires)s=liveRefine(s,p);for(const p of l.depth.dantian.requires)s=liveRefine(s,p);s=liveFund(s,l.mc01.chambers.lower.cost);s=step(s,'lower');s=liveFund(s,l.depth.dantian.cost);s=step(s,'sea');for(const p of meridians.slice(0,l.mc01.refinementMinima[1]))s=liveOpen(s,p);s=liveFund(s,l.mc01.condensation.cost);s=step(s,'condense');s=liveFund(s,l.mc01.core.cost);s=step(s,'core');for(const k of ['middle','upper']){const c=l.mc01.chambers[k];for(const p of c.requires)s=liveRefine(s,p);s=liveFund(s,c.cost);s=step(s,k);}return s;}
 const q=(s,targetId,intent='cultivate-martial')=>({requestId:`act-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
 const act=(s,k,intent)=>resolve(s,q(s,k,intent),'player');
-const step=(s,k,intent)=>{if(isLiveMartial(s)&&k==='fill'&&s.martial.a.vital===view(s,'a','player').martial.capacity)return s;let r=act(s,k,intent);if(isLiveMartial(s))for(let i=0;r.result.reason==='stamina'||r.result.reason==='vital-force';i++){assert.ok(i<100,JSON.stringify(r.result));if(r.result.reason==='stamina'){const breath=view(s,'a','player').combatOptions?.find(o=>o.targetId.startsWith('combat-breath-')&&o.ready);assert.ok(breath);s=step(s,breath.targetId,'attempt');}else{const before=s.martial.a.vital;s=step(s,'fill');assert.ok(s.martial.a.vital>before);}r=act(s,k,intent);}assert.equal(r.result.status,'committed',JSON.stringify({target:k,result:r.result}));assert.equal(r.result.success,true);validate(r.state);return r.state;};
+// These capability/bridge scenarios exercise actual breakthroughs and personal
+// techniques, not a replay of every offscreen conventional refinement session.
+// Use the native historical constructor to represent that prior preparation
+// at the existing realm, retaining the actual actor's paid proof and repertoire.
+function historicalPreparation(s,k){
+ const p=s.targets[k]?.martial,m=s.martial.a,l=s.martialLaws.mc;
+ if(!isLiveMartial(s)||!p||!['prove-network','form-dantian','condense-vital','form-vital-core','advance-embodiment','advance-apex'].includes(p.kind)&&!(p.kind==='form-chamber'&&p.subject==='lower'))return s;
+ const realm=rank(s),need=view(s,'a','player').martial.nextRefinement;
+ if(!need||need.current>=need.required)return s;
+ // Do not invent missing open channels. The native anatomy path must
+ // already have opened each channel which this history describes.
+ const prepared=meridians.slice(0,need.required);
+ assert.ok(prepared.every(id=>m.open.includes(id)),JSON.stringify({k,realm,need}));
+ const choice={realm,meridians:meridians.filter(id=>m.open.includes(id)).length,gates:gates.filter(id=>m.open.includes(id)).length,refined:need.required,preparedRefined:need.required,...(m.mc01.apex?.adaptedRealm?{adaptedRealm:m.mc01.apex.adaptedRealm}:{})};
+ const h=historicalMC01(s,'a',choice);
+ const next=structuredClone(s);
+ for(const id of prepared)next.martial.a.depth.refined[id]=Math.max(m.depth?.refined[id]??0,h.depth.refined[id]);
+ assert.equal(rank(next),realm);assert.equal(view(next,'a','player').martial.nextRefinement.current>=need.required,true);validate(next);
+ return next;
+}
+const step=(s,k,intent)=>{s=historicalPreparation(s,k);if(isLiveMartial(s)&&k==='fill'&&s.martial.a.vital===view(s,'a','player').martial.capacity)return s;let r=act(s,k,intent);if(isLiveMartial(s))for(let i=0;r.result.reason==='stamina'||r.result.reason==='vital-force';i++){assert.ok(i<100,JSON.stringify(r.result));if(r.result.reason==='stamina'){const breath=view(s,'a','player').combatOptions?.find(o=>o.targetId.startsWith('combat-breath-')&&o.ready);assert.ok(breath);s=step(s,breath.targetId,'attempt');}else{const before=s.martial.a.vital;s=step(s,'fill');assert.ok(s.martial.a.vital>before);}r=act(s,k,intent);}assert.equal(r.result.status,'committed',JSON.stringify({target:k,result:r.result}));assert.equal(r.result.success,true);validate(r.state);return r.state;};
 const reject=(s,k,why='martial-capability',intent)=>{const r=act(s,k,intent);assert.equal(r.result.reason,why);assert.equal(r.state,s);};
 const rank=s=>view(s,'a','player').martial.realm.number;
 // Ordinary capability/host tests start with a disposable established person.
@@ -66,7 +86,7 @@ test('separate dantian formation, Vital Sea, condensation and core consume force
 test('realm gates use actual capability and do not grant unfinished higher realms',()=>{let s=unified();reject(s,'restricted','martial-capability','practice');for(const k of ['lower','sea','condense','core'])s=step(s,k);s=step(s,'restricted','practice');reject(s,'future','martial-capability','practice');});
 test('invalid anatomy and missing conventional paths reject atomically',()=>{for(const change of [l=>delete l.pathways[root],l=>l.pathways[gate].requires=[],l=>l.mc01.network[1].gates=0,l=>l.mc01.chambers.lower.minimumRealm=13]){const s=base(),l=law();change(l);const r=gm(s,{martialLaws:{mc:l}});assert.equal(r.result.reason,'world-definition');assert.equal(r.state,s);}const s=setup();assert.equal(gm(s,{targets:{bad:t('open-pathway',{subject:gate,vitalCost:1})}}).result.reason,'world-definition');});
 test('failed MC-01 network proof pays force without granting rank and exact replay preserves it',()=>{const s=step(step(awake(),'m0'),'g0');s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.opening.martial.dc=20;const request=q(s,'opening'),r=resolve(s,request,'player');assert.equal(r.result.status,'committed');assert.equal(r.result.success,false);assert.equal(rank(r.state),6);assert.equal(r.state.martial.a.vital,s.martial.a.vital-1);assert.deepEqual(resolve(r.state,request,'player'),{state:r.state,result:r.result});});
-test('MC-01 progression persists through bridge and rejects fabricated network evidence',()=>{let s=unified(false,null,true,'live');for(const p of s.martialLaws.mc.mc01.chambers.lower.requires)s=liveRefine(s,p);s=liveFund(s,s.martialLaws.mc.mc01.chambers.lower.cost);const request=q(s,'lower'),p=prepare({revision:'one',text:JSON.stringify(s)},request,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},request,'player'),resolve(s,request,'player').result);assert.equal(rank(n),10);n.martial.a.mc01.core=true;assert.throws(()=>validate(n),/invalid MC-01 development/);});
+test('MC-01 progression persists through bridge and rejects fabricated network evidence',()=>{let s=unified(false,null,true,'live');for(const p of s.martialLaws.mc.mc01.chambers.lower.requires)s=liveRefine(s,p);s=liveFund(s,s.martialLaws.mc.mc01.chambers.lower.cost);s=historicalPreparation(s,'lower');const request=q(s,'lower'),p=prepare({revision:'one',text:JSON.stringify(s)},request,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.deepEqual(reconcile({text:p.after},request,'player'),resolve(s,request,'player').result);assert.equal(rank(n),10);n.martial.a.mc01.core=true;assert.throws(()=>validate(n),/invalid MC-01 development/);});
 
 const embodiment={physique:{cost:5,hp:20,reserve:30},golden:{cost:6,resistance:10},external:{cost:7,technique:'external'},intent:{cost:8,technique:'intent'},manifestation:{cost:9,technique:'manifestation'}};
 const stages=Object.keys(embodiment);
@@ -110,7 +130,7 @@ test('external force needs separate technique mastery and earned advancement bef
 test('martial intent and manifestation require upper chamber and distinct mastery, preserve higher realm names',()=>{let s=advance(goldenReady(),'external');s=learn(s,'intent');s.martial.a.mc01.chambers.pop();reject(s,'intent');s=step(s,'upper');s=step(s,'intent');assert.equal(rank(s),17);reject(s,'manifestation');s=step(s,'fill');s=advance(s,'manifestation');assert.equal(rank(s),18);assert.equal(view(s,'a','player').martial.realm.next,'Martial Domain');const r=act(s,'use-manifestation','attempt');assert.equal(r.result.success,true);assert.equal(r.result.techniqueUse.vitalDelta,-5);});
 test('failed embodiment spends force without granting physique; replay is exact',()=>{const s=physiqueReady();s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.physique.martial.dc=20;const req=q(s,'physique'),r=resolve(s,req,'player');assert.equal(r.result.success,false);assert.equal(rank(r.state),13);assert.equal(r.state.martial.a.vital,s.martial.a.vital-5);assert.deepEqual(r.state.actors.a.living,s.actors.a.living);assert.deepEqual(resolve(r.state,req,'player'),{state:r.state,result:r.result});});
 test('embodiment state and definitions reject skipped stages and incompatible techniques',()=>{let s=physiqueReady();s.martial.a.mc01.embodiment=['golden'];assert.throws(()=>validate(s),/embodiment state/);s=coreReady();const l=structuredClone(s.martialLaws.mc);l.mc01.embodiment.external.technique='intent';assert.equal(gm(s,{martialLaws:{bad:l}}).result.reason,'world-definition');});
-test('advanced embodiment persists in bridge and higher realm access remains unavailable',()=>{let s=advance(goldenReady('live'),'external');s=advance(s,'intent');s=step(s,'fill');s=learn(s,'manifestation');s=liveFund(s,s.martialLaws.mc.mc01.embodiment.manifestation.cost);const request=q(s,'manifestation'),p=prepare({revision:'one',text:JSON.stringify(s)},request,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.equal(rank(n),18);assert.deepEqual(reconcile({text:p.after},request,'player'),resolve(s,request,'player').result);const r=gm(n,{targets:{domain:{location:'yard',progress:0,martialAccess:{law:'mc',proofs:[],pathways:[],awake:true,realm:19}}}});assert.equal(r.result.status,'committed');reject(r.state,'domain','martial-capability','practice');});
+test('advanced embodiment persists in bridge and higher realm access remains unavailable',()=>{let s=advance(goldenReady('live'),'external');s=advance(s,'intent');s=step(s,'fill');s=learn(s,'manifestation');s=liveFund(s,s.martialLaws.mc.mc01.embodiment.manifestation.cost);s=historicalPreparation(s,'manifestation');const request=q(s,'manifestation'),p=prepare({revision:'one',text:JSON.stringify(s)},request,'player');assert.equal(p.kind,'write');const n=decode(p.after,'disposable');assert.equal(rank(n),18);assert.deepEqual(reconcile({text:p.after},request,'player'),resolve(s,request,'player').result);const r=gm(n,{targets:{domain:{location:'yard',progress:0,martialAccess:{law:'mc',proofs:[],pathways:[],awake:true,realm:19}}}});assert.equal(r.result.status,'committed');reject(r.state,'domain','martial-capability','practice');});
 test('each higher realm checks its own recovered lower bounds rather than only the previous rank',()=>{let s=step(physiqueReady(),'physique');for(const [k,m,g] of [['golden',156,264],['external',168,276],['intent',180,288],['manifestation',192,300]]){s=anatomy(s,216,360);s=step(s,'fill');if(k!=='golden')s=learn(s,k);const shortM=anatomy(structuredClone(s),m-1,g);reject(shortM,k);const shortG=anatomy(structuredClone(s),216,g-1);reject(shortG,k);s=step(s,k);}assert.equal(rank(s),18);});
 
 const apex={domain:{cost:10,technique:'domain',activationCost:4,duration:10},soul:{cost:11,technique:'soul',resistance:8},heavenly:{cost:12,technique:'heavenly',hp:30,reserve:40},sovereignty:{cost:13,technique:'sovereignty',modifier:6},worldborne:{cost:14,technique:'worldborne',resistance:12},primordial:{cost:15,technique:'primordial',hp:60,reserve:80}};
@@ -486,7 +506,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  let s=worldReady('live',true);s=step(s,'fill');
  const available=state=>nativeProgressionOptions(state,'a','player').find(x=>x.kind==='advance-apex'&&x.subject==='primordial');
  const incomplete=structuredClone(s);delete incomplete.targets.primordial;assert.equal(available(incomplete),undefined);
- s=learn(s,'primordial');assert.equal(available(s).targetId,'primordial');delete s.targets.primordial;validate(s);
+ s=learn(s,'primordial');assert.equal(available(s),undefined);s=historicalPreparation(s,'primordial');s=step(s,'fill');assert.equal(available(s).targetId,'primordial');delete s.targets.primordial;validate(s);
  const before=JSON.stringify(s),option=available(s);assert.ok(option);assert.equal(option.source,'contextual');assert.equal(JSON.stringify(s),before);
  const drainedBreakthrough=structuredClone(s);drainedBreakthrough.martial.a.vital=0;assert.equal(available(drainedBreakthrough),undefined);
  const request=q(s,option.targetId),earned=resolve(s,request,'player');assert.equal(earned.result.status,'committed',JSON.stringify(earned.result));assert.equal(earned.result.success,true);assert.equal(rank(earned.state),24);assert.equal(earned.state.martial.a.vital,s.martial.a.vital-s.martialLaws.mc.mc01.apex.primordial.cost);assert.deepEqual(resolve(earned.state,request,'player'),earned);validate(earned.state);s=step(earned.state,'fill');
@@ -498,8 +518,21 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
  {
   let peer=structuredClone(s);peer.actors.a.attribute=1000;peer.actors.a.living.health.stamina=peer.actors.a.living.health.maxStamina;
   peer.actors.b={...structuredClone(peer.actors.a),controller:'defender'};peer.actors.b.living.name='Peer Primordial Physique';peer.martial.b=structuredClone(peer.martial.a);
+  const {intrinsicDurability}=await import('./native-durability.mjs');
+  const resistance=intrinsicDurability(peer,'b').kinetic;
   const strike={location:'yard',progress:0,context:{actorId:'a',description:'Paid primordial contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'kinetic',scaling:'native',repeatable:true},martialUse:{law:'mc',technique:'primordial',application:'primordial'}};
+  // Full-force apex contact can incapacitate even a peer. Compare
+  // prepared output independently of the receiver's finite HP, then
+  // use the actual native restraint mechanism for controlled sparring.
   peer.targets.peerStrike=strike;peer.targets.peerHeavy={...structuredClone(strike),combat:{...strike.combat,investment:3}};
+  const raw=act(peer,'peerStrike','attempt'),rawHeavy=act(peer,'peerHeavy','attempt');
+  assert.ok(raw.result.success&&rawHeavy.result.success);
+  assert.ok(rawHeavy.result.combat.impact.output>raw.result.combat.impact.output,JSON.stringify({normal:raw.result.combat,heavy:rawHeavy.result.combat}));
+  ctx.diagnostic('Unrestrained primordial contact '+JSON.stringify({hp:peer.actors.b.living.health.hp,resistance,ordinary:raw.result.combat.impact,concentrated:rawHeavy.result.combat.impact}));
+  const cap=Math.min(2*resistance,Math.floor(peer.actors.b.living.health.hp/4),raw.result.combat.impact.output);
+  assert.ok(cap>resistance,'a funded strike must overcome intact peer resistance');
+  peer.targets.peerStrike={...strike,combat:{...strike.combat,outputCap:cap}};
+  peer.targets.peerHeavy={...structuredClone(strike),combat:{...strike.combat,investment:3,outputCap:cap}};
   peer.targets.peerBreath={location:'yard',progress:0,context:{actorId:'b',description:'Combat recuperation',dc:1,cost:0,seconds:10,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
   validate(peer);
   const quote=view(peer,'a','player').combatOptions.find(x=>x.targetId==='peerStrike');
@@ -508,7 +541,7 @@ test('earned Primordial Physique and Absolute Magus exchange funded native attac
   assert.equal(normal.result.status,'committed');assert.equal(heavy.result.status,'committed');assert.ok(normal.result.success&&heavy.result.success);
   assert.equal(normal.result.techniqueUse.vitalDelta,-baseVital);assert.equal(heavy.result.techniqueUse.vitalDelta,-3*baseVital);
   assert.equal(normal.result.combat.impact.output,quote.delivery.amount);
-  assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage);
+  assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage,JSON.stringify({normal:normal.result.combat,heavy:heavy.result.combat}));
   const second=act(normal.state,'peerStrike','attempt');assert.ok(second.result.success);const wounded=second.state;
   const req={...q(wounded,'peerBreath','attempt'),actorId:'b'},recovered=resolve(wounded,req,'defender');
   assert.equal(recovered.result.status,'committed');assert.equal(recovered.state.time,wounded.time+10);
@@ -939,7 +972,16 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  // Conventional large anatomy is isolated as in goldenReady; the advances and
  // personal capabilities themselves must be earned by actual transactions.
  s=liveNetwork(again.state);
- s=earnAnatomy(coreReady(true,true,'live',s));s=step(s,'fill');s=step(s,'physique');s=step(s,'golden');s=step(s,'fill');s=advance(s,'external');assert.equal(rank(s),16);
+ s=coreReady(true,true,'live',s);
+ // The conventional anatomy of the intervening history is authored
+ // through the same native constructor as an established practitioner.
+ // All actual personal development, contact, payment and breakthroughs
+ // in this scenario still go through the ordinary action engine.
+ {const m=s.martial.a,h=historicalMC01(s,'a',{realm:13,meridians:216,gates:360,refined:216});
+  m.open=[...new Set([...m.open,...h.open])];
+  for(const [id,value] of Object.entries(h.depth.refined))m.depth.refined[id]=Math.max(m.depth.refined[id]??0,value);
+  validate(s);}
+ s=step(s,'fill');s=step(s,'physique');s=step(s,'golden');s=step(s,'fill');s=advance(s,'external');assert.equal(rank(s),16);
  const option=(n,kind)=>options(n).find(x=>x.kind===kind&&x.subject===k);
  const apply=(n,kind)=>{const p=option(n,kind);assert.ok(p,kind);return step(n,p.targetId);};
  const hitWith=(n,application)=>{const breath=view(n,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);if(breath)n=step(n,breath.targetId,'attempt');const p=cast(n,{application});assert.ok(p.ready,JSON.stringify(p));const req={...q(n,p.targetId,'attempt'),inputs:p.inputs},r=resolve(n,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.hit,true);assert.equal(resolve(r.state,req,'player').state,r.state);validate(r.state);return r;};
@@ -958,6 +1000,23 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  const expiredPresence=structuredClone(s);expiredPresence.time=expiredPresence.martial.a.personalBlades.until;
  const basePresence=prepareTechniqueUse(expiredPresence,{actorId:'a'},ordinaryAttack),boostPresence=prepareTechniqueUse(s,{actorId:'a'},ordinaryAttack);assert.equal(basePresence.reason,undefined);assert.equal(boostPresence.reason,undefined);assert.equal(basePresence.cost,boostPresence.cost);assert.equal(boostPresence.presence.foundation,k);assert.equal(basePresence.presence,undefined);assert.ok(nativeOffense(s,'a',ordinaryAttack,{technique:boostPresence}).bonus>nativeOffense(expiredPresence,'a',ordinaryAttack,{technique:basePresence}).bonus);
  assert.equal(view(s,'a','player').martial.activeManifestationPresence.foundation,k);
+ {
+  const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
+  const field=localAuthorities(s,'a','yard',2,'kinetic').find(x=>x.form==='personal-martial-intent');
+  assert.ok(field?.strength>0);
+  const personal={...ordinaryAttack,martialUse:{law:'mc',technique:k,application:'intent'}};
+  assert.equal(prepareTechniqueUse(s,{actorId:'a'},personal).reason,undefined);
+  const snap=JSON.stringify(s);
+  assert.equal(domainContest(s,'a','b',personal,2,{system:'martial'},true).report.attacking,'personal-martial-intent');
+  assert.equal(domainContest(s,'a','b',ordinaryAttack,2,{system:'martial'},true).report.attacking,'personal-martial-intent');
+  assert.equal(domainContest(s,'b','a',ordinaryAttack,2,{system:'transmutation'},true).report.defending,'personal-martial-intent');
+  assert.equal(domainContest(s,'a','b',personal,2,{system:'martial'},false),null);
+  assert.equal(localAuthorities(s,'a','yard',2,'magical').some(x=>x.form==='personal-martial-intent'),false);
+  assert.equal(localAuthorities(expiredPresence,'a','yard',2,'kinetic').some(x=>x.form==='personal-martial-intent'),false);
+  assert.equal(bladeManifestationPresence(s,'a',2,'authority','another-foundation'),null);
+  assert.equal(JSON.stringify(s),snap);
+ }
+
  const {manifestationLocomotion,prepareCombat,manifestationResistance}=await import('./combat.mjs'),{embodiedCapability,intrinsicDurability,applyIntrinsicDurability}=await import('./native-durability.mjs'),{nativeEvasion}=await import('./native-combat-delivery.mjs');
  const kineticWard=manifestationResistance(s,'a','kinetic');assert.ok(kineticWard?.resistance>intrinsicDurability(s,'a').kinetic);assert.equal(manifestationResistance(expiredPresence,'a','kinetic'),null);assert.equal(manifestationResistance(s,'a','magical'),null);const hit={onSuccess:{damage:kineticWard.resistance+1,damageKind:'kinetic'}};assert.equal(applyIntrinsicDurability(s,'a',{combatImpact:true},hit,true,kineticWard).report.manifestation.foundation,k);
  // Resolve an actual incoming contact against the earned active manifestation,
@@ -972,7 +1031,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  assert.ok(nativeEvasion(s,'a','kinetic','martial','martial')>nativeEvasion(expiredPresence,'a','kinetic','martial','martial'));assert.equal(nativeEvasion(s,'a','kinetic','martial','martial',0,301),nativeEvasion(expiredPresence,'a','kinetic','martial','martial'));
  const wounded=structuredClone(s);wounded.actors.a.living.health.injuries.push({id:'motion-test',site:'leg',description:'Restricted motion',blocks:['movement']});assert.deepEqual(manifestationLocomotion(wounded,'a'),[]);
  const spentPresence=structuredClone(s);spentPresence.martial.a.personalBlades.remaining=0;assert.equal(bladeManifestationPresence(spentPresence,'a'),null);assert.equal(bladeManifestationPresence(s,'a',301),null);
- s.actors.b.combatCoordinates.x=12;assert.equal(cast(s,{application:'projection'}).ready,false);const mature=hitWith(s,'intent');assert.equal(record(mature.state).remaining,994);assert.equal(mature.result.techniqueUse.personalManifestation.application,'intent');
+ s.actors.b.combatCoordinates.x=12;assert.equal(cast(s,{application:'projection'}).ready,false);const mature=hitWith(s,'intent');assert.equal(mature.result.combat.domainContest?.attacking,'personal-martial-intent');assert.equal(record(mature.state).remaining,994);assert.equal(mature.result.techniqueUse.personalManifestation.application,'intent');
  // An independent practitioner can choose activation in response to an actual
  // threat, rather than having a manifestation raised every routine turn.
  // Branch before the final mature intent strike: the struck rival may be incapacitated.
@@ -999,7 +1058,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s.actors.c={controller:'third',location:'yard',mana:10,attribute:10,proficiency:0,living:ordinaryHuman('Second rival'),knowledge:[],combatCoordinates:{location:'yard',x:8,y:1}};s.actors.c.living.health.hp=s.actors.c.living.health.maxHp=100000000;s.actors.b.living.health.hp=s.actors.b.living.health.maxHp=100000000;
  s=gm(s,{entities:{'second-rival':{kind:'person',name:'Second rival',summary:'Local opponent',links:[{kind:'actor',id:'c'}]}},facts:{'fact-second-rival':{entityId:'second-rival',kind:'fact',discovery:'narrative',text:'Second rival'}}}).state;s.actors.a.knowledge.push('fact-second-rival');validate(s);
  const conceptRecord=(n,id)=>view(n,'a','player').martial.personalManifestations.find(x=>x.id===id);
- const raiseConcept=(n,id)=>{n=step(n,'fill');const o=options(n).find(x=>x.kind==='raise-personal-blades'&&x.subject===id);assert.ok(o,JSON.stringify(options(n)));return step(n,o.targetId);};
+ const raiseConcept=(n,id,refill=true)=>{if(refill)n=step(n,'fill');const o=options(n).find(x=>x.kind==='raise-personal-blades'&&x.subject===id);assert.ok(o,JSON.stringify(options(n)));return step(n,o.targetId);};
  const sweepPlan=(n,id,opponents=['b','c'])=>inspectCombatComposition(n,'a','player',{martialSweep:{technique:id,opponents,tempo:'committed'}});
  const wardPlan=(n,id)=>inspectCombatComposition(n,'a','player',{martialCounter:{technique:id,against:'kinetic'}});
  const use=(n,p)=>{assert.ok(p.ready,JSON.stringify(p));const request={...q(n,p.targetId,'attempt'),inputs:p.inputs},out=resolve(n,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(resolve(out.state,request,'player').state,out.state);validate(out.state);return out;};
@@ -1150,7 +1209,7 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  s=endConcept(s,mirror);made=create(s,seven);s=made.state;const shattered=made.id;s=raiseConcept(s,shattered);assert.equal(conceptRecord(s,shattered).remaining,14);s=use(s,mirrorPlan(s,shattered)).state;s=mirrorBlow(s);assert.equal(conceptRecord(s,shattered).remaining,13);validate(s);
  // A mature practitioner may control two distinct demonstrated concepts,
  // rather than combine them. No shared deployment pool or extra action.
- s=endConcept(s,shattered);s=raiseConcept(s,sweep);const firstUntil=conceptRecord(s,sweep).until;s=raiseConcept(s,ward);assert.equal(view(s,'a','player').martial.manifestationControl.active,2);assert.equal(conceptRecord(s,sweep).until,firstUntil);assert.equal(conceptRecord(s,ward).remaining,2);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===mirror),undefined);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===sweep),undefined);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===shattered),undefined);
+ s=endConcept(s,shattered);s=raiseConcept(s,sweep);const firstUntil=conceptRecord(s,sweep).until;s=raiseConcept(s,ward,false);assert.equal(view(s,'a','player').martial.manifestationControl.active,2);assert.equal(conceptRecord(s,sweep).until,firstUntil);assert.equal(conceptRecord(s,ward).remaining,2);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===mirror),undefined);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===sweep),undefined);assert.equal(options(s).find(x=>x.kind==='raise-personal-blades'&&x.subject===shattered),undefined);
  s.actors.b.combatCoordinates.x=12;const swept=use(s,sweepPlan(s,sweep));s=swept.state;assert.equal(conceptRecord(s,sweep).remaining,1);assert.equal(conceptRecord(s,ward).remaining,2);const parallelRecovery=view(s,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);if(parallelRecovery)s=step(s,parallelRecovery.targetId,'attempt');const guardedTogether=use(s,wardPlan(s,ward));s=guardedTogether.state;assert.equal(conceptRecord(s,sweep).remaining,1);assert.equal(conceptRecord(s,ward).remaining,1);s=oppose(s);validate(s);
  const expiredTogether=structuredClone(s);expiredTogether.time=firstUntil;assert.equal(conceptRecord(expiredTogether,sweep).active,false);assert.equal(conceptRecord(expiredTogether,ward).active,true);assert.equal(sweepPlan(expiredTogether,sweep).ready,false);validate(expiredTogether);
 });
@@ -1275,4 +1334,25 @@ test('independent Martial courier originates a personal movement expression and 
  add(s,'courier-road','attempt');const arrived=turn(s,'courier-road');s=arrived.state;
  assert.equal(arrived.result.combat.moved,true);assert.equal(arrived.result.combat.targetId,'courier-road');assert.equal(arrived.result.combat.manifestationMotion?.foundation,k);assert.equal(s.actors.a.combatCoordinates.x,route.combat.to.x);
  assert.ok(bodyRoleWitness(s,'a',k,'Emerging',expiry));assert.equal(s.martial.a.personalBlades.remaining,3);assert.equal(s.martial.a.personalBlades.until,expiry);assert.equal(s.martial.a.depth.techniques[k].bladeRefined,undefined);validate(s);
+});
+
+test('historical next-depth preparation remains bounded by current anatomy and does not grant a breakthrough',()=>{
+ let s=unified(false,null,true,'live');
+ const realm=rank(s),l=s.martialLaws.mc,need=view(s,'a','player').martial.nextRefinement.required;
+ const choice={realm,meridians:108,gates:192,refined:need,preparedRefined:need};
+ const h=historicalMC01(s,'a',choice);
+ assert.equal(h.mc01.network,3);assert.ok(!h.mc01.chambers.includes('lower'));
+ assert.equal(h.depth.refined[root],meridianRefinementBenchmark(l,root,realm+1));
+ assert.throws(()=>historicalMC01(s,'a',{...choice,preparedRefined:need+1}),/historical Martial preparation/);
+ assert.throws(()=>historicalMC01(s,'a',{realm:5,preparedRefined:0}),/historical Martial preparation/);
+ // Exactly one channel remains below the next-depth requirement; actual
+ // paid preparation—not the historical label—makes that channel ready.
+ const key=meridians[need-1];Object.assign(s.martial.a,h);
+ s.martial.a.depth.refined[key]--;
+ validate(s);assert.equal(rank(s),9);assert.equal(view(s,'a','player').martial.nextRefinement.current,need-1);
+ s=liveFund(s,100);const before=s.martial.a.vital,at=s.time;
+ s.targets['last-refinement']=t('refine-pathway',{subject:key,effort:12,vitalCost:3});
+ s=step(s,'last-refinement');assert.equal(s.martial.a.depth.refined[key],meridianRefinementBenchmark(l,key,10));assert.ok(s.martial.a.vital<before&&s.time>at);
+ assert.equal(rank(s),9);assert.equal(view(s,'a','player').martial.nextRefinement.current,need);
+ s=step(s,'lower');assert.equal(rank(s),10);
 });

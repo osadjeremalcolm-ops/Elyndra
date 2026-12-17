@@ -340,6 +340,13 @@ test('authority contests use actual matching refined counter capacity and paid o
  assert.equal(authorityContest(attack,power,true,Number.MAX_SAFE_INTEGER,{...guard,capacity:1},{}).adjustment,-12);
  assert.equal(authorityContest(attack,power,true,20,{...guard,capacity:100},{}).adjustment,0);
  assert.equal(authorityForm({covenantUse:{mode:'network'}},'covenant'),null);
+ const harmony={combat:{damageKind:'spiritual'},covenantUse:{mode:'network',network:'chorus'}},soul={soulAccess:{form:'domain'}},soulGuard={system:'soul',against:'spiritual',capacity:100,reinforced:true};
+ assert.deepEqual(authorityContest(harmony,{system:'covenant'},true,200,soulGuard,soul),{adjustment:-4,report:{outcome:'penetrated',attacking:'covenant-network',defending:'soul-domain'}});
+ assert.deepEqual(authorityContest(harmony,{system:'covenant'},true,25,soulGuard,soul),{adjustment:12,report:{outcome:'suppressed',attacking:'covenant-network',defending:'soul-domain'}});
+ assert.equal(authorityContest(harmony,{system:'covenant'},false,200,soulGuard,soul).adjustment,0);
+ assert.equal(authorityContest(harmony,{system:'covenant'},true,200,{...soulGuard,against:'magical'},soul),null);
+ assert.equal(authorityForm({covenantUse:{mode:'projection',pact:'wind'}},'covenant'),'covenant-projection');
+ assert.equal(authorityForm({covenantUse:{mode:'embodiment'}},'covenant'),null);
  assert.equal(authorityForm({godhoodUse:{mode:'delegated'}},'godhood'),null);
  assert.equal(authorityForm({arcaneUse:{manifestation:'release'}},'arcane'),null);
  assert.equal(authorityForm({martialIntentUse:{domain:'Sword Intent'}},'martial'),'martial-intent');
@@ -359,7 +366,7 @@ test('local native fields require living owners, actual location, duration, cond
  s.divineFirmamentLaws={go:law};s.divineDomains={domain:{law:'go',location:'yard'}};
  s.divineFirmaments={b:{law:'go',domain:'domain',proofs:Array(7).fill('proof'),manifestation:{until:field.until,remaining:1}}};
  const fields=kind=>localAuthorities(s,'b','yard',5,kind);
- assert.deepEqual(fields('magical').map(x=>[x.form,x.strength]),[['arcane-world',6],['spatial-authority',4],['sacred-domain',3],['divine-manifestation',5]]);
+ assert.deepEqual(fields('magical').map(x=>[x.form,x.strength]),[['arcane-world',6],['arcane-domain',4],['spatial-authority',4],['sacred-domain',3],['divine-manifestation',5]]);
  assert.deepEqual(fields('kinetic').map(x=>x.form),['spatial-authority']);
  assert.deepEqual(fields('spiritual').map(x=>x.form),['soul-domain','sacred-domain','divine-manifestation']);
  s.arcane.b.apex.world.until=s.time+4;assert.equal(fields('magical')[0].form,'arcane-domain');
@@ -382,7 +389,31 @@ test('domain clashes compare strongest eligible field without universal ranks, e
  s.arcane.a.apex={world:{...field}};assert.equal(contest().adjustment,0);
  assert.equal(contest(offense,false).adjustment,0);
  assert.equal(contest({system:'runic'},true).adjustment,0);
+ // The stronger Arcane World remains active, but cannot conduct a
+ // spatial attack in place of the weaker local spatial authority.
+ s.dimensionalLaws={di:{refinementLaw:{version:1},integrity:100,strain:100}};
+ s.dimensionalAnchors={anchor:{law:'di',location:'yard'}};
+ s.dimensional={a:{law:'di',proofs:Array(13).fill('proof'),authority:{anchor:'anchor',until:field.until},anchors:['anchor'],integrity:50,strain:0}};
+ const before=JSON.stringify(s);
+ assert.deepEqual(contest({system:'dimensional'},true),{adjustment:2,report:{outcome:'suppressed',defending:'arcane-domain',attacking:'spatial-authority'}});
+ assert.equal(JSON.stringify(s),before);
  assert.deepEqual(contest(offense,true),{adjustment:-2,report:{outcome:'dominant',defending:'arcane-domain',attacking:'arcane-world'}});
+ // Concurrently raised Domain and World remain distinct expressions.
+ const domainStrike={...t,arcaneUse:{manifestation:'domain'}};
+ assert.deepEqual(domainContest(s,'a','b',domainStrike,5,offense,true),{adjustment:0,report:{outcome:'contested',defending:'arcane-domain',attacking:'arcane-domain'}});
+ s.embodiedAscension=true;s.arcane.a.apex.world.signature='personal';
+ s.arcane.a.apex.personalWorlds={personal:{witnessed:['personal','application']}};
+ assert.equal(domainContest(s,'a','b',{...t,arcaneUse:{manifestation:'world'}},5,offense,true).adjustment,-6);
+ assert.equal(domainContest(s,'a','b',domainStrike,5,offense,true).adjustment,0);
+ s.arcaneLaws.ac.principles={flame:{kind:'essence'},light:{kind:'essence'},frost:{kind:'essence'}};
+ s.arcaneSpells={personal:{components:['flame']},application:{components:['light']},compatible:{components:['flame']},unrelated:{components:['frost']}};
+ const ordinary=spell=>({...t,arcaneUse:{spell}});
+ assert.equal(domainContest(s,'a','b',ordinary('compatible'),5,offense,true).adjustment,-6);
+ const unrelated=domainContest(s,'a','b',ordinary('unrelated'),5,offense,true);
+ assert.equal(unrelated.adjustment,0);assert.equal(unrelated.report.attacking,'arcane-domain');
+ const release=domainContest(s,'a','b',{...ordinary('compatible'),arcaneUse:{spell:'compatible',manifestation:'release'}},5,offense,true);
+ assert.equal(release.adjustment,0);
+ delete s.arcane.a.apex.personalWorlds;delete s.arcane.a.apex.world.signature;
  assert.equal(domainContest(s,'a','b',{...t,combat:{damageKind:'kinetic'}},5,offense,true),null);
  s.arcane.b.advanced.domain.until=s.time;assert.equal(contest(offense,true).adjustment,-6);
  assert.equal(contest(),null);
@@ -1853,19 +1884,24 @@ test('steep-law autonomous recovery values the actual opening and preserves legi
 });
 
 test('unfunded sacred and divine defence recognise only existing local preparation and independent approval',()=>{
- const s={time:10,embodiedAscension:true,actors:{a:{location:'yard',mana:100,knowledge:['shrine-fact','domain-fact'],living:{health:{hp:100,maxHp:100}}}},targets:{},
-  mysticism:{a:{law:'m',proofs:Array(8).fill('attained'),vessel:{site:'shrine'},charge:0,manifestation:{site:'shrine',until:100,remaining:2}}},
-  mysticismLaws:{m:{liturgyRequirements:[3600]}},mysticismSites:{shrine:{law:'m',location:'yard',fact:'shrine-fact'}},
-  mysticismRequests:{a:{status:'approved',site:'shrine',purpose:'sanctification',until:100}},
+ // Isolated predicate specimen: include the native planner's relevant
+ // attained law, aptitude, living patron and ownership inputs. This is
+ // deliberately not an enrolled or advancing campaign actor.
+ const s={time:10,embodiedAscension:true,actors:{a:{location:'yard',mana:100,knowledge:['shrine-fact','domain-fact'],living:{health:{hp:100,maxHp:100},development:{potential:[{disciplines:['mysticism','godhood'],profile:'F'}],constitutions:[]}}},patron:{location:'yard',living:{health:{hp:100}}}},targets:{},
+  mysticism:{a:{law:'m',patron:'patron',site:'shrine',proofs:Array(8).fill('attained'),vessel:{site:'shrine'},charge:0,manifestation:{site:'shrine',until:100,remaining:2}}},
+  mysticismLaws:{m:{liturgyRequirements:[3600],middle:{manifestSeconds:180,manifestUses:3,sanctifySeconds:240,sanctifyUses:4}}},mysticismSites:{shrine:{law:'m',location:'yard',fact:'shrine-fact',patron:'patron'}},
+  mysticismRequests:{a:{status:'approved',site:'shrine',purpose:'sanctification',beneficiary:'a',until:100}},
   divineFirmaments:{a:{law:'d',proofs:Array(7).fill('attained'),domain:'home',anchor:{domain:'home',location:'yard'},deu:0,manifestation:{until:100,remaining:2,guard:false}}},
-  divineFirmamentLaws:{d:{alignmentRequirements:[4800]}},divineDomains:{home:{location:'yard',fact:'domain-fact'}},
-  divineEssenceSources:{well:{location:'yard',law:'d',fact:'domain-fact'}}};
+  divineFirmamentLaws:{d:{alignmentRequirements:[4800],middle:{reserveCapacity:200000,manifestSeconds:300,manifestUses:4,grantSeconds:120}}},divineDomains:{home:{law:'d',location:'yard',fact:'domain-fact'}},
+  divineEssenceSources:{well:{location:'yard',law:'d',fact:'domain-fact',remaining:10000}}};
  const sacred={location:'yard',mysticism:{law:'m',kind:'prepare-rite',site:'shrine',amount:1,seconds:5}},divine={location:'yard',godhood:{law:'d',kind:'draw-essence',subject:'well',amount:10000,seconds:5}};
  s.targets={sacred,divine,sanctify:{location:'yard',mysticism:{law:'m',kind:'sanctify',site:'shrine',seconds:5}},fortify:{location:'yard',godhood:{law:'d',kind:'fortify-manifestation',subject:'home',seconds:5}}};
  const sd=recoveryDefinition(s,'a',sacred),dd=recoveryDefinition(s,'a',divine),threats=new Map([['b',{kind:'spiritual'}]]);
  assert.ok(sd&&dd);assert.equal(relevantRecovery(s,'a',sd,threats),true);assert.equal(relevantRecovery(s,'a',dd,threats),true);
  assert.equal(relevantRecovery(s,'a',sd,new Map([['b',{kind:'kinetic'}]])),false);
  assert.equal(relevantRecovery(s,'a',dd,new Map()),false);
+ s.actors.patron.living.health.hp=0;assert.equal(relevantRecovery(s,'a',sd,threats),false);
+ s.actors.patron.living.health.hp=100;
  s.mysticismRequests.a.status='pending';assert.equal(relevantRecovery(s,'a',sd,threats),false);
  s.mysticismRequests.a.status='approved';s.mysticismRequests.a.until=11;assert.equal(relevantRecovery(s,'a',sd,threats),false);
  s.mysticismRequests.a.until=100;s.mysticism.a.manifestation.remaining=0;assert.equal(relevantRecovery(s,'a',sd,threats),false);
@@ -2419,7 +2455,14 @@ test('witnessed native contacts favour meaningfully stronger prepared output ove
  a.agency.memory.push({actorId:'a',targetId:'weak',time:20,outcome:'combat-hit',strikeContact:{output:400,delivered:350}});
  const effective=combatAwareness(s,'a');effective.threats.set('b',{kind:'kinetic',time:20});
  assert.ok(score('weak',400,effective)>weak);
- s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);
+ // A renewable paid strike can initiate a local engagement even if
+ // the foe has not retaliated yet. A nonrenewable mission cannot.
+ assert.equal(combatAwareness(s,'a').threats.has('b'),false);
+ s.targets.weak.combat.repeatable=true;
+ assert.equal(combatAwareness(s,'a').threats.get('b')?.initiated,true);
+ s.actors.b.location='elsewhere';assert.equal(combatAwareness(s,'a').threats.has('b'),false);
+ s.actors.b.location='yard';
+ s.time=111;assert.equal(combatAwareness(s,'a').history.length,0);assert.equal(combatAwareness(s,'a').threats.has('b'),false);
 });
 
 test('witnessed obstruction distinguishes an affordable stopped attack from a meaningful funded alternative',async()=>{

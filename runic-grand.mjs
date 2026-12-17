@@ -102,6 +102,26 @@ export function applyGrandAccess(s,p,physical,success){if(p.mode==='ward'){const
  const absorbed=Math.min(e.damage,p.absorb),report={site:p.site,mode:p.mode,absorbed,...(p.domain?{domain:p.domain}:{}),nodes:debit(s,p.costs)};
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed}},report};}
  return {report:{site:p.site,mode:p.mode,modifier:p.modifier,...(p.domain?{domain:p.domain}:{}),nodes:debit(s,p.costs)}};}
+// An active Citadel is a physical, institutionally operated domain. Only
+// its qualified local operator may conduct its authority in personal combat.
+// The field does not debit a node here: actual ward and authority use retain
+// their existing native payment owners.
+export function citadelAuthorities(s,a,seconds,metrics){
+ if(s.embodiedAscension!==true||!live(s,a))return [];
+ const fields=[];
+ for(const k of Object.keys(s.runicArtifacts??{}).sort()){
+  const z=node(s,k),f=z?.v.formation;
+  if(!f||f.mode!=='ward'||z.site.location!==s.actors[a].location||!operator(s,z,a)||!qualified(s,a,z,13))continue;
+  const d=domainEffect(s,z,seconds),zs=network(s,k,f.nodes,f.mode);
+  if(d?.kind!=='citadel'||!online(s,zs,f,seconds)||!canPay(s,zs,domainCosts(costs(zs,metrics),d)))continue;
+  // Each connected physical inscription conducts the same field. A
+  // damaged supporting node weakens its pressure even while still online.
+  const condition=Math.min(1,...zs.map(n=>n.v.integrity/n.l.materials[n.p.material].durability));
+  const strength=Math.ceil((zs.length+d.resistance)*condition);
+  if(strength)fields.push({site:k,strength});
+ }
+ return fields;
+}
 export function grandView(s,a,metrics){const entries=Object.keys(s.runicArtifacts??{}).map(k=>node(s,k)).filter(z=>z?.v.formation&&z.site.location===s.actors[a]?.location).map(z=>{const f=z.v.formation,zs=network(s,z.key,f.nodes,f.mode),d=domainEffect(s,z);return {site:z.key,organisation:z.org,mode:f.mode,nodes:ids(z.key,f.nodes),until:f.until,active:!suppressed(s,f)&&online(s,zs,f)&&canPay(s,zs,d?domainCosts(costs(zs,metrics),d):costs(zs,metrics)),...(f.domain?{domain:{...f.domain,active:!!d}}:{}),...(z.l.formationWarfare?{suppressedUntil:f.suppressedUntil??0,fortified:f.guard===true&&f.until>s.time}:{}),...(manager(s,z,a)||operator(s,z,a)?{installations:zs?.map(n=>({site:n.key,charge:n.v.charge,integrity:n.v.integrity}))??[]}:{})};});return entries.length?{grandFormations:entries}:{};}
 
 function prepareWarfare(s,q,p,z,zs,f,plan,metrics){

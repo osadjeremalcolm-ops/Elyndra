@@ -1,4 +1,5 @@
 import {nativePreparationSeconds} from './native-development.mjs';
+import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {innateDimensional,validateDimensionalRefinementLaw,spatialCapacity,spatialRecovery,spatialStabilization,dimensionalAscension,refinedPassage,refinementView,validateLatticeBatch,prepareLatticeBatch} from './dimensional-refinement.mjs';
@@ -18,6 +19,7 @@ export const dimensionalIntent='cultivate-dimensional';
 export const attainments=Object.freeze(['Spatial Awakening','Axis Initiation','Anchor Formation','Spatial Weaving','Fold Attainment','Passage Attainment','Boundary Attainment','Pocket Dimension Attainment','Dimensional Navigation','Rift Attainment','Dimensional Sanctuary','Realmwalker Attainment','Spatial Sovereign','Dimensional Dominion','Inner World Attainment','World Boundary Attainment','Astral Worldweaver','Genesis of Space','Primordial Spatial Existence']);
 export const latticeCounts=Object.freeze({nucleus:1,axis:6,facet:12,pathway:48,anchor:72,boundary:108,junction:216,chamber:9,authority:1});
 const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[4,2,100],B:[6,3,60],A:[9,5,30],S:[14,8,9],SS:[20,12,1]};
+export const dimensionalBaseLearning=grade=>(profiles[grade]??profiles.F)[0];
 // Persist native per-principle workloads in new laws only. Legacy scalar
 // requirements remain valid; neither time nor enrollment grants attainment.
 const studyRequired=(l,k)=>l.studyRequirements?.[k]??l.study;
@@ -49,6 +51,7 @@ const grade=(s,a)=>s.actors[a]?.living?.development?.potential.find(g=>g.discipl
 function draw(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [k,v] of Object.entries(profiles)){if(n<v[2])return k;n-=v[2];}throw Error('invalid dimensional potential');}
 const proofNames=['awaken','orient','anchor','weave','fold','passage','boundary','pocket','navigation','rift','sanctuary','realmwalk','sovereign','dominion','inner-world','world-boundary','worldweaver','genesis','primordial'];
 const principles=['orientation','anchoring','fabric','folding','passage','boundary','containment','navigation','rift','sanctuary','realmwalking','authority','dominion','inner-world','world-boundary','worldweaving','genesis','primordial'];
+export const dimensionalStudyPrinciples=Object.freeze([...principles]);
 const gates=[{}, {axis:6,facet:6},{pathway:6,anchor:4},{pathway:12,junction:6},{boundary:6,junction:12},{boundary:12,chamber:1},{boundary:24,junction:24},{boundary:30,chamber:2},{pathway:36,anchor:8,junction:36},{boundary:48,junction:48,chamber:3},{boundary:60,junction:60,chamber:4},{anchor:16,junction:72,chamber:4},{boundary:72,junction:96,chamber:5},{anchor:24,boundary:84,junction:108,chamber:6},{junction:120,boundary:90,chamber:7},{junction:144,boundary:96,chamber:7},{anchor:48,junction:168,chamber:8},{junction:192,boundary:108,chamber:9},{nucleus:1,axis:6,facet:12,pathway:48,anchor:72,boundary:108,junction:216,chamber:9,authority:1}];
 const levels={nucleus:0,axis:1,facet:1,pathway:2,anchor:2,junction:3,boundary:4,chamber:5,authority:18};
 const sid=(g,i)=>g+'-'+i;
@@ -97,17 +100,32 @@ function liveSpatialMark(s,a,seconds=0,key){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=markAt(m,key);
  return l&&markReady(s,a,l,m)&&live(s,a)&&reservedMark(s,v)&&v.until-s.time>=seconds&&localAnchor(s,a,m,v.anchor,v.location)&&operational(m,l,0)?v:null;
 }
-export function spatialManifestationPresence(s,a,seconds=0){
+export function spatialManifestationPresence(s,a,seconds=0,anchor){
  const m=s.dimensional?.[a];
  // Parallel anchors are separate positions and reserves. Shared native
  // reinforcement uses a single intact profile, never summed bonuses.
  const profiles=markSlots.flatMap(slot=>{
   const v=m?.[slot]&&liveSpatialMark(s,a,seconds,m[slot].id);
-  if(!v||v.location!==s.actors[a].location)return [];
+  if(!v||v.location!==s.actors[a].location||anchor!==undefined&&v.anchor!==anchor)return [];
+  const l=s.dimensionalLaws[m.law],pos=s.actors[a].combatCoordinates;
+  // An anchored mark is a physical reference, not a region-wide aura.
+  // Distance mastery extends deliberate exchange, not passive authority.
+  if(!pos||pos.location!==v.location||Math.hypot(pos.x-v.point.x,pos.y-v.point.y)>markRange(s,a,l,m))return [];
   const record=m.personalMarks[v.id],mature=record.exchanges>0,methods=Object.values(record.applications??{}),distance=methods.some(x=>x.mode==='distance'&&x.uses>0),stability=methods.some(x=>x.mode==='stability'&&x.uses>0);
   return [{foundation:v.id,control:stability?5:mature?3:1,strainRelief:stability?3:mature?2:1,outputPercent:mature?12:6,motionPercent:distance?100:mature?40:20,until:v.until}];
  });
  return profiles.sort((a,b)=>b.control-a.control||b.motionPercent-a.motionPercent||b.until-a.until)[0]??null;
+}
+// A combat conductor must be the selected local mark, and the prepared
+// contact must retain its actual SRU and strain budget. An ordinary fold
+// cannot borrow the separate paid spatial-authority application.
+export function spatialMarkConduction(s,a,t,seconds,prepared){
+ const u=t.dimensionalUse,m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law];
+ if(!u||!l||u.authority||u.returnMark||!['weave','fold'].includes(u.application)||u.law!==m.law||t.location!==s.actors[a]?.location)return null;
+ const presence=spatialManifestationPresence(s,a,seconds,u.anchor);
+ if(!presence)return null;
+ if(prepared&&(prepared.reason||prepared.p?.anchor!==u.anchor||prepared.p?.application!==u.application||prepared.presence?.foundation!==presence.foundation||!Number.isSafeInteger(prepared.sru)||prepared.sru<=0||prepared.sru>m.sru||!Number.isSafeInteger(prepared.strain)||prepared.strain<0||!operational(m,l,prepared.strain)))return null;
+ return presence;
 }
 function recordMarkDesign(m,x){const records=m.personalMarks??={};records[x.id]??={name:x.name,appearance:x.appearance,exchanges:0};}
 function recordMarkApplication(m,foundation,x){(m.personalMarks[foundation].applications??={})[x.id]={name:x.name,mode:x.mode,uses:0};}
@@ -143,7 +161,7 @@ const actions=()=>['awaken','assess','open-position','open-lattice-batch','study
 const base=['law','kind','seconds','dc'];
 export function validateDimensionalTarget(s,t){
  validateSanctuaryAccess(s,t);validateGateAccess(s,t);
- if(own(t,'dimensional')){const p=t.dimensional,l=s.dimensionalLaws?.[p?.law];if(!l||!only(t,['location','progress','dimensional','secret','opportunity','cultivationAid'])||!actions().includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid dimensional target');
+ if(own(t,'dimensional')){const p=t.dimensional,l=s.dimensionalLaws?.[p?.law];if(!l||!only(t,['location','progress','dimensional','secret','opportunity','cultivationAid',...(p.kind==='study'?['affiliation','sponsorshipAccess']:[])])||!actions().includes(p.kind)||!int(p.seconds,1,3600)||!int(p.dc,1,1000))throw Error('invalid dimensional target');
   if(infrastructureKinds.includes(p.kind)){validateGateTarget(s,l,t);return;}
   if(dimensionalIdentityKinds.includes(p.kind)){validateDimensionalIdentityTarget(s,l,t);return;}
   if(apexKinds.includes(p.kind)){validateApexTarget(s,l,t);return;}
@@ -165,8 +183,8 @@ export function validateDimensionalTarget(s,t){
   if(!ok)throw Error('invalid dimensional action');
  }
  if(own(t,'dimensionalUse')){const u=t.dimensionalUse,l=s.dimensionalLaws?.[u?.law],d=own(applications,u?.application)?applications[u.application]:null;
-  if(!l||!d||!only(t,['location','progress','context','dimensionalUse','secret','combat','physical'])||own(t,'physical')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!['weave','fold'].includes(u.application))||!t.context||t.context.seconds<d.seconds||!only(u,['law','application','anchor','authority','routing','personal','returnMark','markApplication'])||own(u,'markApplication')&&(!own(u,'returnMark')||!id(u.markApplication))||own(u,'returnMark')&&(!l.refinementLaw||!id(u.returnMark)||u.application!=='fold'||!only(u,['law','application','anchor','returnMark','markApplication'])||t.combat?.kind!=='reposition'||own(t.combat,'reinforcement')||!spatialPoint(t.combat.from)||!spatialPoint(t.combat.to)||t.context.cost!==1)||own(u,'personal')&&(!u.routing||u.personal!==t.context?.actorId||!s.dimensional?.[u.personal])||own(u,'authority')&&(u.authority!==true||l.maxAttainment<14)||(u.application==='orient'?own(u,'anchor'):anchorDef(s,u.anchor,u.law)?.location!==t.location))throw Error('invalid dimensional use');
-  if(own(u,'routing')&&(!only(t,['location','progress','context','dimensionalUse','physical',...(u.personal&&u.application!=='orient'?['combat']:[])])||t.combat&&!['guard','strike'].includes(t.combat.kind)||own(u,'authority')||!(u.personal?['orient','weave','fold']:['weave','fold']).includes(u.application)||!unique(u.routing)||(u.personal?u.routing.length<2||u.routing.length>personalRoutingLimit(s,u.personal,l,s.dimensional[u.personal]):u.routing.length!==2)||u.routing.some(k=>!(u.application==='orient'?/^axis-[1-6]$/:/^junction-[0-9]+$/).test(k)||!own(l.positions,k))))throw Error('invalid personal spatial routing');
+  if(!l||!d||!only(t,['location','progress','context','dimensionalUse','secret','combat','physical',...(t.opportunity&&t.context?.reward?['opportunity','affiliation']:[])])||own(t,'physical')&&(!only(t,['location','progress','context','dimensionalUse','physical'])||own(u,'authority')||!['weave','fold'].includes(u.application))||!t.context||t.context.seconds<d.seconds||!only(u,['law','application','anchor','authority','routing','personal','returnMark','markApplication'])||own(u,'markApplication')&&(!own(u,'returnMark')||!id(u.markApplication))||own(u,'returnMark')&&(!l.refinementLaw||!id(u.returnMark)||u.application!=='fold'||!only(u,['law','application','anchor','returnMark','markApplication'])||t.combat?.kind!=='reposition'||own(t.combat,'reinforcement')||!spatialPoint(t.combat.from)||!spatialPoint(t.combat.to)||t.context.cost!==1)||own(u,'personal')&&(!u.routing||u.personal!==t.context?.actorId||!s.dimensional?.[u.personal])||own(u,'authority')&&(u.authority!==true||l.maxAttainment<14)||(u.application==='orient'?own(u,'anchor'):anchorDef(s,u.anchor,u.law)?.location!==t.location))throw Error('invalid dimensional use');
+  if(own(u,'routing')&&(!only(t,['location','progress','context','dimensionalUse','physical',...(u.personal&&u.application!=='orient'?['combat']:[])])||t.combat&&!(['guard','strike'].includes(t.combat.kind)||t.combat.kind==='reinforce'&&t.combat.reinforcement===true&&!!u.personal)||own(u,'authority')||!(u.personal?['orient','weave','fold']:['weave','fold']).includes(u.application)||!unique(u.routing)||(u.personal?u.routing.length<2||u.routing.length>personalRoutingLimit(s,u.personal,l,s.dimensional[u.personal]):u.routing.length!==2)||u.routing.some(k=>!(u.application==='orient'?/^axis-[1-6]$/:/^junction-[0-9]+$/).test(k)||!own(l.positions,k))))throw Error('invalid personal spatial routing');
  }
 }
 export function validateDimensional(s){
@@ -179,17 +197,23 @@ export function validateDimensional(s){
  }
  for(const t of Object.values(s.targets))validateDimensionalTarget(s,t);
 }
+// Both historical attainment and its workload use the same native lattice.
+export function dimensionalFoundationStructures(l,n,anchorCount=0){
+ if(!int(n,1,l.maxAttainment))throw Error('invalid historical Dimensional attainment');
+ const open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical spatial position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
+ add('nucleus-1');
+ for(const gate of (l.latticeRequirements??gates).slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
+ for(let i=1;i<=2*anchorCount;i++)add(sid('anchor',i));
+ return open;
+}
 // Derive the conventional lattice from native gates and retain personally
 // known anchors. Advanced owned constructs can be specified explicitly.
 export function historicalDimensional(s,a,choice){
  const m=s.dimensional[a],l=s.dimensionalLaws[m.law],n=choice.attainment;
  if(!only(choice,['attainment','anchors','sru','strain','integrity','architecture','pocket','riftHistory','sanctuary','authority','inner'])||!int(n,1,l.maxAttainment)||!unique(choice.anchors??[]))throw Error('invalid historical Dimensional attainment');
- const {attainment,...rest}=choice,open=[],seen=new Set(),add=k=>{if(seen.has(k))return;const p=l.positions[k];if(!p||p.minimum>n)throw Error('invalid historical spatial position');for(const x of p.requires)add(x);seen.add(k);open.push(k);};
- add('nucleus-1');
- for(const gate of (l.latticeRequirements??gates).slice(0,n))for(const [g,count] of Object.entries(gate))for(let i=1;i<=count;i++)add(sid(g,i));
- const anchors=choice.anchors??[];
+ const {attainment,...rest}=choice,anchors=choice.anchors??[];
  for(const k of anchors){const anchor=anchorDef(s,k,m.law);if(!anchor||!s.actors[a].knowledge.includes(anchor.fact))throw Error('unknown historical spatial anchor');}
- for(let i=1;i<=2*anchors.length;i++)add(sid('anchor',i));
+ const open=dimensionalFoundationStructures(l,n,anchors.length);
  return {...rest,anchors,proofs:proofNames.slice(0,n),open,study:Object.fromEntries(principles.slice(0,n-1).map(k=>[k,studyRequired(l,k)]))};
 }
 // A personally earned, material-backed inner world permits private
@@ -249,9 +273,9 @@ function prepareDimensionalBase(s,q,t){
  const a=q.actorId,m=s.dimensional?.[a],p=t.dimensional??t.dimensionalUse,l=m&&s.dimensionalLaws[m.law];
  if(!p)return null;if(!l||m.law!==p.law||!live(s,a)||s.actors[a].location!==t.location)return bad;
  const [learning,modifier]=profiles[grade(s,a)],r=rank(m),use=!!t.dimensionalUse;
- const action=use?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:p.seconds,dc:p.dc};
+ const action=use?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:nativePreparationSeconds('dimensional',l,p),dc:p.dc};
  const k0=use?p.application:p.kind,effects=dimensionalIdentityEffects(s,a,l,m,k0,p);
- const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds):null;
+ const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds,p.anchor):null;
  const plan={p,kind:k0,sru:0,strain:0,gain:0,modifier:modifier+effects.modifier+(presence?.control??0),action,...(presence?{presence}:{})};
  const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
  // Mature inner-world lattices can conduct a substantially larger paid
@@ -303,7 +327,7 @@ function prepareDimensionalBase(s,q,t){
  if(k==='release-anchor')return localAnchor(s,a,m,p.subject,t.location)&&m.boundary?.anchor!==p.subject&&m.sanctuary?.anchor!==p.subject&&m.sanctuary?.other!==p.subject&&m.authority?.anchor!==p.subject&&apexAnchorFree(s,m,p.subject)&&gateAnchorFree(s,a,p.subject)?{...plan,action:{...action,dc:0}}:bad;
  // A real, known spatial anchor provides a stable reference frame. A
  // personally attuned anchor improves that frame further, not cumulatively.
- if(k==='study'){if(l.studyRequirements?.[principles[0]]>=43200)action.seconds=nativePreparationSeconds('dimensional',l,p);const inherited=l.groupedAptitude&&['orientation','fabric','containment','world-boundary'].includes(p.subject)&&innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3+(m.architecture?.['infinite-lattice-body']?.length??0):1;const anchors=l.studyRequirements?Object.keys(s.dimensionalAnchors??{}).filter(id=>knownAnchor(s,a,id,m)?.location===t.location):[],environment=anchors.some(id=>m.anchors.includes(id))?4:anchors.length?2:1;const i=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=profiles[effects.studyProfile]?.[0]??learning,gain=Math.min(required-(m.study[p.subject]??0),innateDimensional(s,a,l,'heavens-spatial-eye','perception')?required:Math.floor(p.effort*dimensionalPreparationLearning(l,aptitude,effects.learning,r)*environment*inherited*dimensionalStudyThroughput(s,l,m)));return i>=0&&r>=i+1&&gain>0?spend(1,0,{gain,sustainedRemaining:required-(m.study[p.subject]??0),...(environment>1?{trainingEnvironment:{kind:'spatial-anchor',factor:environment}}:{})}):bad;}
+ if(k==='study'){if(l.studyRequirements?.[principles[0]]>=43200)action.seconds=nativePreparationSeconds('dimensional',l,p);const inherited=l.groupedAptitude&&['orientation','fabric','containment','world-boundary'].includes(p.subject)&&innateDimensional(s,a,l,'infinite-lattice-body','lattice')?3+(m.architecture?.['infinite-lattice-body']?.length??0):1;const anchors=l.studyRequirements?Object.keys(s.dimensionalAnchors??{}).filter(id=>knownAnchor(s,a,id,m)?.location===t.location):[],localFactor=anchors.some(id=>m.anchors.includes(id))?4:anchors.length?2:1,trainingEnvironment=nativeStudyEnvironment(s,a,t,l,action.seconds,localFactor>1?{kind:'spatial-anchor',factor:localFactor}:null),environment=trainingEnvironment?.factor??1;const i=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=effects.studyProfile===undefined?learning:dimensionalBaseLearning(effects.studyProfile),gain=Math.min(required-(m.study[p.subject]??0),innateDimensional(s,a,l,'heavens-spatial-eye','perception')?required:Math.floor(p.effort*dimensionalPreparationLearning(l,aptitude,effects.learning,r)*environment*inherited*dimensionalStudyThroughput(s,l,m)));return i>=0&&r>=i+1&&gain>0?spend(l.studyRequirements?.orientation>=43200?Math.ceil(p.effort/4):1,0,{gain,sustainedRemaining:required-(m.study[p.subject]??0),...(trainingEnvironment?{trainingEnvironment}:{})}):bad;}
  if(k==='open-lattice-batch')return prepareLatticeBatch(s,a,l,m,p,spend);
  if(k==='open-position'){const d=l.positions[p.subject];return d&&r>=d.minimum&&!m.open.includes(p.subject)&&d.requires.every(x=>m.open.includes(x))?spend(l.openCost,1):bad;}
  if(k==='attune-anchor'){if(r<2||r===2&&!ready(l,m,3)||m.anchors.length>=anchorCapacity(l,m)||m.anchors.includes(p.subject)||knownAnchor(s,a,p.subject,m)?.location!==t.location)return bad;

@@ -23,7 +23,7 @@ function scene(distance=8,prepared=false,circle=10,realm=11){
  const arcaneSpells=Object.fromEntries(Array.from({length:Math.max(10,circle)},(_,i)=>['forge-'+(i+1),{law:'bridge-arcane',name:['Cinder Needle','Lantern Ray','Threaded Flame','Warding Cinder','Glassfire Weave','Lantern Furnace','Dawnfire Lattice','Furnace Sentinel','Sunlit Crucible','Crown of Coals','Tempered Sunfire','Threefold Forge','Crucible of the Dawn'][i],components:lineage.slice(0,i+2),seconds:2,...(i===7?{sustained:true}:{})}]));
  arcaneSpells['ember-net']={law:'bridge-arcane',name:'Ember Net',components:['flame','lance','shape','extend'],seconds:2};
  arcaneSpells['forge-body']={law:'bridge-arcane',name:'Forgeheart Mantle',components:['vigor','lance','persist'],seconds:2,sustained:true};
- const martialTechniques={...m.martialTechniques,'river-fist':{law:martialWorldLaw,name:'River-Reversing Fist',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:36,vitalCost:8,modifier:8,applications:['punch','strike']},'reed-step':{law:martialWorldLaw,name:'Wind Through Reeds',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:30,vitalCost:5,modifier:6,applications:['reinforce']},'stone-kick':{law:martialWorldLaw,name:'Stonebreak Heel',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:60,vitalCost:14,modifier:12,applications:['kick']}};
+ const martialTechniques={...m.martialTechniques,'river-fist':{law:martialWorldLaw,name:'River-Reversing Fist',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:36,vitalCost:8,modifier:8,applications:['punch','strike']},'reed-step':{law:martialWorldLaw,name:'Wind Through Reeds',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:30,vitalCost:5,modifier:6,applications:['reinforcement']},'stone-kick':{law:martialWorldLaw,name:'Stonebreak Heel',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:60,vitalCost:14,modifier:12,applications:['kick']}};
  const entities={smith:{kind:'person',name:'Maera Flint',summary:'A veteran forge-magus disputing control of the crossing, expert in sustained fire and bodily enchantment.',links:[{kind:'actor',id:'smith'}]},warden:{kind:'person',name:'Joren Vale',summary:'A mountain escort and martial instructor who specialises in rapid closing, forceful kicks and bodily reinforcement.',links:[{kind:'actor',id:'warden'}]}};
  const facts=Object.fromEntries(Object.keys(entities).map(k=>['fact-'+k,{entityId:k,text:entities[k].summary,kind:'fact',discovery:'narrative'}]));
  const actors={smith:actor('Maera Flint',15,4,{ambition:83,diligence:85,caution:45,compassion:45,sociability:40},0,Object.keys(facts)),warden:actor('Joren Vale',16,4,{ambition:78,diligence:75,caution:43,compassion:60,sociability:48},distance,Object.keys(facts))};
@@ -57,6 +57,37 @@ test('directly authored wardwright and escort encounter',ctx=>{
  assert.ok(!a.some(x=>x.native==='circulate'),'minor post-cast depletion is not a funding emergency');
  assert.ok(a.some(x=>x.a==='smith'&&x.native==='sustain-spell'&&x.mana<0),'learned ordinary sustained preparation was not independently selected');
 });
+test('GM-directed Arcane reinforcement pays its actual sustained formula once',async()=>{
+ const {combatView,manifestationResistance}=await import('./combat.mjs');
+ const s=scene(1,true),a='smith',m=s.arcane[a];
+ m.middle.sustained={spell:'forge-body',location:'yard',until:s.time+30};
+ validate(s);
+ const paid=(focus,seconds=12)=>{
+  const composition={reinforce:{spell:'forge-body',focus,output:1,seconds}};
+  const p=inspectCombatComposition(s,a,'gm',composition);assert.equal(p.ready,true,JSON.stringify(p));
+  const q=request(s,a,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  assert.equal(o.result.success,true);
+  const b=o.result.combat.reinforcement,e=combatView(o.state,a).combatReinforcement;
+  assert.equal(b.system,'arcane');assert.equal(b.channel,'magical');
+  assert.equal(s.actors[a].mana-o.state.actors[a].mana,b.manaCost);
+  assert.equal(o.result.spellUse.manaDelta,-b.manaCost);
+  assert.equal(e.until-o.state.time,seconds);assert.equal(e.manaCost,0);
+  assert.equal(e.addedForce,undefined);
+  assert.deepEqual(o.state.arcane[a].proofs,m.proofs);
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);
+  assert.equal(manifestationResistance(o.state,a,'kinetic')?.reinforcement,undefined);
+  assert.ok(manifestationResistance(o.state,a,'magical')?.reinforcement);
+  assert.equal(manifestationResistance(o.state,a,'magical',seconds+1)?.reinforcement,undefined);
+  assert.equal(inspectCombatComposition(o.state,a,'gm',composition).ready,false);
+  return b;
+ };
+ const offense=paid('offense'),defense=paid('defense'),long=paid('balanced',24);
+ assert.equal(offense.manaCost,defense.manaCost);assert.equal(long.manaCost,2*offense.manaCost);
+ assert.ok(offense.addedReflexes>defense.addedReflexes);
+ assert.ok(defense.addedResistance>offense.addedResistance);
+ assert.equal(inspectCombatComposition(s,a,'gm',{reinforce:{spell:'ember-net',focus:'balanced',output:1,seconds:12}}).ready,false);
+ assert.equal(inspectCombatComposition(s,a,'gm',{reinforce:{spell:'forge-body',focus:'balanced',output:1,seconds:36}}).ready,false);
+});
 test('prepared forge-magus and martial escort at contact distance',ctx=>{
  const a=run(scene(1,true),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='strike'&&x.damage>0&&x.technique));assert.ok(a.slice(1).some(x=>x.a==='smith'&&x.kind==='strike'));
 });
@@ -79,6 +110,51 @@ test('an independent Soul adept restores an attained presence during a real enco
  m.su=soulView(s,'adept').soul.capacity;
  growEndurance(before,s,'adept');growEmbodiedHealth(before,s,'adept');s.actors.adept.living.health.stamina=s.actors.adept.living.health.maxStamina;
  s.actors.smith.knowledge.push('fact-adept');validate(s);
+ // Independent test scene: a paid original method and a timed reinforcement.
+ {
+  let n=structuredClone(s);const a='adept';delete n.actors[a].agency;n.actors[a].controller='player';n.actors[a].attribute=100;
+  n.souls[a].manifestations.incarnation.until=n.time+30;
+  const {combatView,manifestationResistance}=await import('./combat.mjs');const {inspectSoulMethod}=await import('./engine.mjs');
+  const obs='adept-observe',fact='fact-adept-observation';
+  n=check(resolve(n,{requestId:'adept-observation-register',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'gm-register',inputs:{facts:{[fact]:{entityId:'adept',text:'The practitioner observed their own spiritual pattern.',kind:'fact',discovery:'resolved'}},targets:{[obs]:{location:'yard',progress:0,context:{actorId:a,description:'Observe a spiritual pattern',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-adept'],successFacts:[fact]},soulAccess:{law,minimum:2,su:1}}}}},'gm')).state;
+  n=check(resolve(n,request(n,a,'attempt',obs),'player')).state;
+  const method=inspectSoulMethod(n,a,'player',{name:'Stillwater Awareness',template:obs,facets:['facet-3'],personal:true,form:'incarnation'});
+  assert.ok(method.ready,JSON.stringify(method));n=check(resolve(n,request(n,a,method.intent,method.targetId,method.inputs),'player')).state;
+  const composition={reinforce:{soul:'incarnation',method:method.methodId,focus:'defense',output:1,seconds:12}},plan=inspectCombatComposition(n,a,'player',composition);
+  assert.ok(plan.ready,JSON.stringify(plan));const q=request(n,a,plan.intent,plan.targetId,plan.inputs),o=check(resolve(n,q,'player'));
+  assert.equal(o.result.success,true);const effect=o.result.combat.reinforcement;
+  assert.equal(effect.system,'soul');assert.equal(effect.channel,'spiritual');assert.equal(n.souls[a].su-o.state.souls[a].su,effect.suCost);
+  assert.deepEqual(o.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:plan.targetId,practical:true});
+  assert.ok(combatView(o.state,a).combatReinforcement?.prepaid);assert.ok(manifestationResistance(o.state,a,'spiritual')?.reinforcement);
+  assert.deepEqual(resolve(o.state,q,'player').result,o.result);assert.deepEqual(o.state.souls[a].proofs,n.souls[a].proofs);
+  // The same paid incarnation can direct a local spiritual attack without
+  // replacing its SU expenditure or granting access to a different form.
+  const cast={soulCast:{form:'incarnation',opponent:'smith',tempo:'quick',investment:1,method:method.methodId}};
+  const deliver=(state,choice)=>{const p=inspectCombatComposition(state,a,'player',choice);assert.ok(p.ready,JSON.stringify(p));const q=request(state,a,p.intent,p.targetId,p.inputs),out=check(resolve(state,q,'player'));assert.deepEqual(resolve(out.state,q,'player').result,out.result);return out;};
+  const plain=structuredClone(o.state);delete plain.actors[a].combatReinforcement;
+  const ordinary=deliver(plain,cast),focused=deliver(o.state,cast);
+  assert.ok(focused.result.combat.reinforcedControl>0);
+  assert.equal(ordinary.result.combat.reinforcedControl,undefined);
+  assert.equal(focused.result.combat.offense.potentialDamage,ordinary.result.combat.offense.potentialDamage);
+  assert.equal(focused.result.soulUse.suDelta,ordinary.result.soulUse.suDelta);
+  assert.equal(focused.state.souls[a].su-o.state.souls[a].su,focused.result.soulUse.suDelta);
+  assert.deepEqual(focused.state.souls[a].proofs,o.state.souls[a].proofs);
+  const limited=deliver(o.state,{soulCast:{...cast.soulCast,outputCap:1}});
+  assert.equal(limited.result.combat.controlledOutput.prepared,focused.result.combat.offense.potentialDamage);
+  assert.equal(limited.result.combat.controlledOutput.output,1);
+  assert.ok(limited.result.combat.damage<=1);
+  assert.equal(limited.result.soulUse.suDelta,focused.result.soulUse.suDelta);
+  assert.equal(limited.result.soulUse.coherenceDelta,focused.result.soulUse.coherenceDelta);
+  assert.deepEqual(limited.state.souls[a].proofs,focused.state.souls[a].proofs);
+  // Cross-discipline contact: the paid spiritual concentration is not
+  // an additional magical evasion or a replacement for Arcane mana.
+  const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};
+  const without=incoming(plain),withSoul=incoming(o.state);
+  assert.equal(withSoul.dc,without.dc);
+  assert.equal(withSoul.spellUse.manaDelta,without.spellUse.manaDelta);
+  assert.equal(withSoul.combat.offense.potentialDamage,without.combat.offense.potentialDamage);
+
+ }
  const opening=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'adept',tempo:'quick',investment:1}});assert.ok(opening.ready,JSON.stringify(opening));
  s=check(resolveEncounter(s,request(s,'smith',opening.intent,opening.targetId,opening.inputs),'gm')).state;
  const actions=[];
@@ -109,8 +185,25 @@ test('Dimensional cartographer and Arcane surveyor contest a known bridge anchor
  const person=(name,x,ambition,caution)=>({controller:'world',location:'yard',attribute:15,proficiency:3,mana:100,knowledge:Object.keys(facts),living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality:{ambition,diligence:78,caution,compassion:50,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
  const register=inputs=>{s=check(resolve(s,{requestId:'create-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;};
  register({dimensionalLaws:spatialLifeFoundation().dimensionalLaws,arcaneLaws:{'survey-arcane':al},arcaneSpells});
- register({actors:{surveyor:person('Neris Ash',0,76,45),cartographer:person('Venn Holt',3,82,48)},entities,facts,dimensionalAnchors:{'bridge-anchor':{law,location:'yard',fact:'fact-bridge-anchor'}},lifecycles:{surveyor:{ageSeconds:31*31536000},cartographer:{ageSeconds:35*31536000}},arcaneEnroll:{surveyor:{law:'survey-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},dimensionalEnroll:{cartographer:{law,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}},historicalAttainment:{surveyor:{fact:'fact-surveyor',native:{arcane:{circle:6,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30}}}}},cartographer:{fact:'fact-cartographer',native:{dimensional:{attainment:6,anchors:['bridge-anchor'],sru:100}}}}});
+ register({actors:{surveyor:person('Neris Ash',0,76,45),cartographer:person('Venn Holt',3,82,48)},entities,facts,dimensionalAnchors:{'bridge-anchor':{law,location:'yard',fact:'fact-bridge-anchor'}},lifecycles:{surveyor:{ageSeconds:31*31536000},cartographer:{ageSeconds:35*31536000}},arcaneEnroll:{surveyor:{law:'survey-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},dimensionalEnroll:{cartographer:{law,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}},historicalAttainment:{surveyor:{fact:'fact-surveyor',native:{arcane:{circle:6,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30}}}}},cartographer:{fact:'fact-cartographer',native:{dimensional:{attainment:7,anchors:['bridge-anchor'],sru:100}}}}});
  s.actors.surveyor.mana=arcaneView(s,'surveyor').arcane.capacity;s.dimensional.cartographer.sru=spatialCapacity(s,'cartographer',s.dimensionalLaws[law],s.dimensional.cartographer);validate(s);
+ // An independent GM choice can now release a previously paid boundary
+ // through the exact same contextual training and native planner.
+ {
+  const {inspectNpcCombatPreparation}=await import('./engine.mjs');let n=structuredClone(s);const id='cartographer';n.actors[id].attribute=100;
+  const act=kind=>{const p=inspectNpcCombatPreparation(n,id,'gm').options.find(x=>x.kind===kind&&x.subject==='bridge-anchor');assert.ok(p,JSON.stringify({kind,options:inspectNpcCombatPreparation(n,id,'gm').options}));const q=request(n,id,p.intent,p.targetId);const out=check(resolve(n,q,'gm'));assert.deepEqual(resolve(out.state,q,'gm').result,out.result);n=out.state;return out.result;};
+  const before=n.dimensional[id].sru;assert.equal(act('raise-boundary').success,true);assert.ok(n.dimensional[id].sru<before);assert.ok(n.dimensional[id].boundary.until>n.time);
+  assert.equal(act('release-boundary').success,true);assert.equal(n.dimensional[id].boundary,undefined);
+  const choice={spatialCast:{anchor:'bridge-anchor',application:'fold',opponent:'surveyor',tempo:'quick',investment:1}};
+  const full=inspectCombatComposition(n,id,'gm',choice),limited=inspectCombatComposition(n,id,'gm',{spatialCast:{...choice.spatialCast,outputCap:1}});
+  assert.ok(full.ready&&limited.ready,JSON.stringify({full,limited}));
+  assert.ok(full.preparedDelivery.output>1);assert.deepEqual(limited.expenditure,full.expenditure);
+  const q=request(n,id,limited.intent,limited.targetId,limited.inputs),out=check(resolve(n,q,'gm'));
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+  assert.equal(out.result.combat.controlledOutput.output,1);
+  assert.ok(out.result.combat.damage<=1);
+  assert.deepEqual(out.result.combat.controlledOutput,limited.controlledOutput);
+ }
  const opening={hp:[s.actors.surveyor.living.health.hp,s.actors.cartographer.living.health.hp],mana:s.actors.surveyor.mana,sru:s.dimensional.cartographer.sru};
  const start=inspectCombatComposition(s,'surveyor','gm',{arcaneCast:{spell:'survey-2',application:'heat',opponent:'cartographer',tempo:'quick',investment:1}});assert.ok(start.ready,JSON.stringify(start));
  s=check(resolveEncounter(s,request(s,'surveyor',start.intent,start.targetId,start.inputs),'gm')).state;
@@ -192,4 +285,427 @@ test('personal method preference yields to witnessed failure without adding capa
  assert.equal(personalStyleAdjustment(state,a,g,{...awareness,threats:new Map()}),0);
  s.actors[a].agency.combatStyle.methods['martial:river-fist:punch']=41;
  assert.throws(()=>validate(s),/invalid NPC combat style/);
+});
+
+
+// Actual GM decisions, not an autonomous attack loop: separately design,
+// prove and deploy a named expression, then spend it in a real contact.
+test('GM-led Martial repertoire includes an original routing and an activated personal manifestation',async ctx=>{
+ const {inspectOriginalTechnique,inspectNpcCombatPreparation}=await import('./engine.mjs');
+ let s=scene(1,false,13,20),a='warden';s.actors[a].attribute=100;s.actors.smith.attribute=100;
+ const doAction=(intent,targetId,inputs,who=a)=>{
+  const q=request(s,who,intent,targetId,inputs),prior=s,o=check(resolve(s,q,'gm'));
+  s=o.state;assert.deepEqual(resolve(s,q,'gm').result,o.result);
+  assert.ok(s.time>prior.time);return o.result;
+ };
+ const learn=design=>{
+  const p=inspectOriginalTechnique(s,a,'gm',design);assert.ok(p.ready,JSON.stringify(p));
+  const before=s.martial[a].vital;
+  doAction(p.intent,p.targetId,p.inputs);
+  assert.ok(s.martial[a].vital<before);
+  const def=s.martialTechniques[p.techniqueId];
+  for(let i=0;i<12&&(s.martial[a].depth.techniques[p.techniqueId]?.practice??0)<def.benchmark;i++)doAction('cultivate-martial',p.targetId);
+  assert.ok(s.martial[a].depth.techniques[p.techniqueId]?.practice>=def.benchmark);
+  for(let i=0;i<4&&!s.martial[a].depth.techniques[p.techniqueId].proven;i++)doAction('cultivate-martial',p.techniqueId+'-prove');
+  assert.equal(s.martial[a].depth.techniques[p.techniqueId].proven,true);
+  return p.techniqueId;
+ };
+ const mantle=learn({name:'Turning River Mantle',application:'reinforcement',pathways:['meridian-primary-1']});
+ const blade=learn({name:'Ninefold River Blade',application:'strike',manifestation:'blade',pathways:[]});
+ s.actors[a].agency.combatStyle={name:'River-turning sword and body',methods:{['martial:'+blade+':strike']:40},actions:{}};
+ const activation=inspectNpcCombatPreparation(s,a,'gm').options.find(x=>x.kind==='raise-personal-blades'&&x.subject===blade);
+ assert.ok(activation,'portable manifestation activation must be visible to the GM');
+ const activate=activation.targetId;
+ assert.equal(s.targets[activate],undefined,'inspection cannot register an action');
+ assert.throws(()=>inspectNpcCombatPreparation(s,a,'player'),/unauthorized/);
+ const strike={martialStrike:{technique:blade,application:'strike',opponent:'smith',tempo:'quick',investment:1}};
+ assert.equal(inspectCombatComposition(s,a,'gm',strike).ready,false);
+ const raised=doAction('cultivate-martial',activate);
+ assert.equal(raised.success,true);assert.equal(raised.cultivation.personalManifestation.name,'Ninefold River Blade');
+ // A different native discipline raises its actual attained Release.
+ // Both presences must remain active during the subsequent contacts.
+ const release=inspectNpcCombatPreparation(s,'smith','gm').options.find(x=>x.kind==='raise-release'&&x.subject==='forge-13');
+ assert.ok(release,JSON.stringify(inspectNpcCombatPreparation(s,'smith','gm')));
+ const mana=s.actors.smith.mana,opened=doAction(release.intent,release.targetId,undefined,'smith');
+ assert.equal(opened.success,true);assert.ok(s.actors.smith.mana<mana);
+ assert.ok(s.arcane.smith.advanced.release.until>s.time);
+ assert.ok(s.martial[a].personalBlades.until>s.time);
+ const reinforcement=inspectCombatComposition(s,a,'gm',{reinforce:{technique:mantle,focus:'offense',output:1,seconds:12}});
+ assert.ok(reinforcement.ready,JSON.stringify(reinforcement));const reinforced=doAction(reinforcement.intent,reinforcement.targetId,reinforcement.inputs);
+ assert.ok(reinforced.combat.reinforcement);
+ const cast=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'forge-13',application:'heat',manifestation:'release',opponent:a,tempo:'quick',investment:1}});
+ assert.ok(cast.ready,JSON.stringify(cast));
+ const spell=doAction(cast.intent,cast.targetId,cast.inputs,'smith');
+ assert.equal(spell.spellUse.spell,'forge-13');assert.equal(spell.spellUse.manifestation,'release');assert.ok(spell.spellUse.manaDelta<0);
+ assert.ok(s.arcane.smith.advanced.release.until>s.time);
+ assert.ok(s.martial[a].personalBlades.until>s.time);
+ const p=inspectCombatComposition(s,a,'gm',strike);assert.ok(p.ready,JSON.stringify(p));
+ const before=s.martial[a].personalBlades.remaining,hit=doAction(p.intent,p.targetId,p.inputs);
+ assert.equal(hit.techniqueUse.personalManifestation.name,'Ninefold River Blade');assert.equal(hit.techniqueUse.personalManifestation.remaining,before-1);
+ assert.equal(hit.techniqueUse.technique,blade);assert.ok(hit.techniqueUse.vitalDelta<0);
+ ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.cultivation,release:opened.arcaneCultivation,reinforcement:reinforced.combat,arcaneContact:spell.combat,spell:spell.spellUse,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
+});
+
+
+test('paid Martial allocation changes the bodily delivery of a named technique without paying it again',async()=>{
+ const {combatView}=await import('./combat.mjs');
+ const s=scene(1,false,13,20),a='warden';s.actors[a].attribute=100;
+ const strike={martialStrike:{technique:'river-fist',application:'punch',opponent:'smith',tempo:'quick',investment:1}};
+ const act=(state,composition)=>{
+  const p=inspectCombatComposition(state,a,'gm',composition);assert.ok(p.ready,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),out=check(resolve(state,q,'gm'));
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);return out;
+ };
+ const baseline=act(structuredClone(s),strike);
+ for(const focus of ['offense','balanced','defense']){
+  const funded=act(structuredClone(s),{reinforce:{technique:'reed-step',focus,output:2,seconds:24}});
+  assert.ok(funded.result.success);const effect=funded.result.combat.reinforcement;
+  const hit=act(funded.state,strike);
+  assert.equal(hit.result.combat.reinforcement.prepaid,true);assert.equal(hit.result.combat.reinforcement.vitalCost,0);
+  assert.equal(hit.result.techniqueUse.vitalDelta,baseline.result.techniqueUse.vitalDelta);
+  assert.equal(hit.result.combat.offense.bonus,baseline.result.combat.offense.bonus);
+  assert.ok(hit.result.combat.offense.potentialDamage>baseline.result.combat.offense.potentialDamage);
+  assert.equal(hit.state.martial[a].vital-funded.state.martial[a].vital,hit.result.techniqueUse.vitalDelta);
+  assert.equal(combatView(hit.state,a).combatReinforcement?.until,effect.until??funded.result.combat.until);
+ }
+});
+
+
+// Two independently authored historical masters enter with dormant,
+// mature personal arts. Only the present activation, interception,
+// release, wound and expenditure are resolved live.
+test('mature personal manifestations clash through actual paid opposing blade applications',async ctx=>{
+ const {historicalMC01}=await import('./martial-mc01.mjs');
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {actionWindows}=await import('./system-windows.mjs');
+ let s=currentFixture('mature-manifestation-contact');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
+ const foundation=martialProductionFoundation(),people={river:{name:'Aren of the Returning River',blade:'original-technique-returning-river',art:'Returning River Crown',x:0,attribute:100},mountain:{name:'Sera of the Still Mountain',blade:'original-technique-still-mountain',art:'Still Mountain Array',x:1,attribute:80}};
+ const inputs={...foundation,actors:{},entities:{},facts:{},lifecycles:{},martialEnroll:{},martialTechniques:{...foundation.martialTechniques}};
+ for(const [id,p] of Object.entries(people)){
+  const bio='fact-'+id,manual='fact-'+p.blade;
+  inputs.actors[id]={controller:'world',location:'yard',mana:100,attribute:p.attribute,proficiency:4,knowledge:['fact-river','fact-mountain',manual],living:ordinaryHuman(p.name),combatCoordinates:{location:'yard',x:p.x,y:0},agency:{personality:{ambition:75,diligence:80,caution:65,compassion:40,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true,combatStyle:{name:id==='river'?'Flowing intent':'Layered interception',methods:{['martial:'+p.blade+':intent']:40},actions:{}}}};
+  inputs.entities[id]={kind:'person',name:p.name,summary:p.name+' developed an independent mature expression through earlier cultivation.',links:[{kind:'actor',id}]};
+  inputs.entities[p.blade]={kind:'manual',name:p.art,summary:'The practitioner’s personal condensed-intent foundation.',links:[{kind:'actor',id}]};
+  inputs.facts[bio]={entityId:id,text:inputs.entities[id].summary,kind:'fact',discovery:'narrative'};
+  inputs.facts[manual]={entityId:p.blade,text:p.art+' is this practitioner’s own mature condensed-intent art.',kind:'fact',discovery:'narrative'};
+  inputs.lifecycles[id]={ageSeconds:48*31536000};
+  inputs.martialEnroll[id]={law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}};
+  inputs.martialTechniques[p.blade]={law:martialWorldLaw,name:p.art,pathways:[],sea:false,benchmark:4,vitalCost:2,modifier:1,applications:['strike'],personalBlade:id,knowledge:manual};
+ }
+ const registration=(state,inputs)=>({requestId:'mature-history',campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs});
+ // Use a disposable preview of the registered participants to derive
+ // their historical anatomy from the existing native historical owner.
+ const draft=check(resolve(s,registration(s,inputs),'gm')).state,historicalAttainment={};
+ for(const [id,p] of Object.entries(people)){
+  const native=historicalMC01(draft,id,{realm:20,vital:1000,learnedTechniques:[p.blade]});
+  Object.assign(native.depth.techniques[p.blade],{bladeRefined:true,bladeDevelopment:'mature'});
+  historicalAttainment[id]={fact:'fact-'+id,native:{martial:native}};
+ }
+ s=check(resolve(s,registration(s,{...inputs,historicalAttainment}),'gm')).state;
+ const act=(id,intent,targetId,inputs)=>{
+  const q=request(s,id,intent,targetId,inputs),out=check(resolve(s,q,'gm'));s=out.state;
+  assert.deepEqual(resolve(s,q,'gm').result,out.result);return out.result;
+ };
+ const compose=(id,choice)=>{const p=inspectCombatComposition(s,id,'gm',choice);assert.ok(p.ready,JSON.stringify({id,choice,p}));return act(id,p.intent,p.targetId,p.inputs);};
+ const attack={martialStrike:{technique:people.river.blade,application:'intent',opponent:'mountain',tempo:'quick',investment:1}};
+ const defence={martialCounter:{technique:people.mountain.blade,against:'kinetic'}};
+ assert.equal(inspectCombatComposition(s,'river','gm',attack).ready,false);
+ assert.equal(inspectCombatComposition(s,'mountain','gm',defence).ready,false);
+ for(const [id,p] of Object.entries(people)){
+  const activate=inspectNpcCombatPreparation(s,id,'gm').options.find(x=>x.kind==='raise-personal-blades'&&x.subject===p.blade);
+  assert.ok(activate,JSON.stringify({id,options:inspectNpcCombatPreparation(s,id,'gm').options}));
+  const before=s.martial[id].vital,r=act(id,activate.intent,activate.targetId);
+  assert.equal(r.cultivation.personalManifestation.stage,'Mature');assert.equal(r.cultivation.personalManifestation.name,p.art);
+  assert.equal(s.martial[id].vital-before,r.cultivation.vitalDelta);
+ }
+ const defenderBefore=s.martial.mountain.vital,guard=compose('mountain',defence);
+ assert.ok(guard.combat.established);assert.equal(guard.techniqueUse.personalManifestation.remaining,994);
+ assert.equal(s.martial.mountain.vital-defenderBefore,guard.techniqueUse.vitalDelta);
+ const attackerBefore=s.martial.river.vital,defenderPaid=s.martial.mountain.vital,hit=compose('river',attack);
+ assert.ok(hit.combat.hit,JSON.stringify(hit));assert.equal(hit.techniqueUse.personalManifestation.remaining,994);
+ assert.equal(s.martial.river.vital-attackerBefore,hit.techniqueUse.vitalDelta);
+ assert.equal(s.martial.mountain.vital,defenderPaid);assert.equal(s.actors.mountain.combatGuard,undefined);
+ assert.ok(hit.combat.counter.absorbed>0);assert.equal(hit.combat.manifestationClash.intercepted,hit.combat.counter.absorbed);
+ assert.equal(hit.combat.manifestationClash.attacking.name,people.river.art);assert.equal(hit.combat.manifestationClash.defending.name,people.mountain.art);
+ assert.ok(actionWindows(hit).windows.some(x=>x.kind==='manifestation-clash'));
+ ctx.diagnostic(JSON.stringify({clash:hit.combat.manifestationClash,output:hit.combat.offense,damage:hit.combat.damage,guard:guard.combat.counter,remaining:[s.martial.river.personalBlades.remaining,s.martial.mountain.personalBlades.remaining],elapsed:s.time}));
+});
+
+
+test('paid Arcane bodily enchantment allocation improves local formula control without increasing spell output',async()=>{
+ const s=scene(1,true),a='smith';s.actors[a].attribute=100;
+ s.arcane[a].middle.sustained={spell:'forge-body',location:'yard',until:s.time+30};validate(s);
+ const cast={arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1}};
+ const act=(state,choice)=>{
+  const p=inspectCombatComposition(state,a,'gm',choice);assert.ok(p.ready,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),o=check(resolve(state,q,'gm'));
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);return o;
+ };
+ const plain=act(structuredClone(s),cast),results=[];
+ for(const focus of ['offense','balanced','defense']){
+  const paid=act(structuredClone(s),{reinforce:{spell:'forge-body',focus,output:1,seconds:12}});
+  assert.ok(paid.result.combat.established);
+  const o=act(paid.state,cast);
+  assert.equal(o.result.combat.offense.potentialDamage,plain.result.combat.offense.potentialDamage);
+  assert.equal(o.result.spellUse.manaDelta,plain.result.spellUse.manaDelta);
+  assert.equal(o.state.actors[a].mana-paid.state.actors[a].mana,o.result.spellUse.manaDelta);
+  assert.equal(o.result.combat.reinforcement?.prepaid,true);
+  results.push(o.result.combat.reinforcedControl);
+ }
+ assert.ok(results[0]>results[2]&&results[2]>0,JSON.stringify(results));
+});
+
+
+// Disposable current-law geographical confrontation: no existing campaign
+// terrain, artificial HP, or pre-established paid guard is edited.
+test('GM-led primordial duel can intercept a regional release and commit actual world consequences',async ctx=>{
+ const {terrainCondition,worldAnnihilated}=await import('./world-scope.mjs');
+ const {actionWindows,statusWindows}=await import('./system-windows.mjs');
+ const {combatView}=await import('./combat.mjs');
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {localAuthorities}=await import('./combat-domains.mjs');
+ let s=currentFixture('primordial-broken-world');s.world=emptyWorld('gm');s.actors.a.location='observer-refuge';
+ const m=martialProductionFoundation({progressionDifficulty:'high'}),realm='trial-realm',world='trial-world',region='shattered-basin',remote='empty-ridge',loc='basin-floor';
+ const entities={
+  [realm]:{kind:'realm',name:'The Isolated Expanse',summary:'A separately charted realm.',links:[]},
+  [world]:{kind:'world',name:'The Broken World',summary:'An uninhabited training world except for two independent visitors.',links:[]},
+  [region]:{kind:'region',name:'Shattered Basin',summary:'A barren basin with its own terrain and habitat.',links:[]},
+  [remote]:{kind:'region',name:'Empty Ridge',summary:'A separate uninhabited geographical leaf.',links:[]},
+  [loc]:{kind:'location',name:'Basin Floor',summary:'Open ground within the basin.',links:[]},
+  'ridge-floor':{kind:'location',name:'Ridge Floor',summary:'The distant ridge.',links:[]},
+  aggressor:{kind:'person',name:'Varen Ashfall',summary:'A former battlefield sovereign who mastered the primordial art after years of solitary worldborne practice; seeks to break the abandoned trial world.',links:[{kind:'actor',id:'aggressor'}]},
+  defender:{kind:'person',name:'Sera Dawnward',summary:'A primordial practitioner who developed her own regional interception through long practice and seeks to preserve the basin.',links:[{kind:'actor',id:'defender'}]}
+ };
+ const facts=Object.fromEntries(Object.entries(entities).map(([k,v])=>['fact-'+k,{entityId:k,text:v.summary,kind:'fact',discovery:'narrative'}]));
+ const register=(state,requestId,inputs)=>check(resolve(state,{requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'gm-register',inputs},'gm')).state;
+ // Distinct personally learned conventional techniques share the same
+ // current native law and are registered before the historical biographies.
+ m.martialTechniques['ashfall-projection']={law:martialWorldLaw,name:'Ashfall Crescent',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:7200,vitalCost:16,modifier:6,applications:['projection']};
+ m.martialTechniques['dawnward-palm']={law:martialWorldLaw,name:'Dawnward Returning Palm',pathways:['meridian-primary-1','meridian-organ-1'],sea:true,benchmark:7200,vitalCost:8,modifier:6,applications:['punch']};
+ s=register(s,'current-martial-foundation',m);
+ s=register(s,'chart-isolated-geography',{entities:Object.fromEntries(Object.entries(entities).filter(([k])=>!['aggressor','defender'].includes(k))),facts:Object.fromEntries(Object.entries(facts).filter(([k])=>!['fact-aggressor','fact-defender'].includes(k))),worldScopes:{[realm]:{kind:'realm',fact:'fact-'+realm,resistance:0},[world]:{kind:'world',parent:realm,fact:'fact-'+world,resistance:0},[region]:{kind:'region',parent:world,locations:[loc],fact:'fact-'+region,resistance:0},[remote]:{kind:'region',parent:world,locations:['ridge-floor'],fact:'fact-'+remote,resistance:0}},biospheres:{[region]:{capacity:1000,populations:{}},[remote]:{capacity:800,populations:{}}}});
+ const actor=(name,x,ambition,caution)=>({controller:'world',location:loc,mana:100,attribute:100,proficiency:4,knowledge:Object.keys(facts),living:ordinaryHuman(name),combatCoordinates:{location:loc,x,y:0},agency:{personality:{ambition,diligence:85,caution,compassion:55,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true}});
+ const people=['aggressor','defender'];
+ const corridor=(actorId,from,to)=>({location:loc,progress:0,context:{actorId,description:'Cross the charted open basin floor',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-'+region],successFacts:[]},combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement'],repeatable:true}});
+ const routes={'dawnward-approach':corridor('defender',6,1),'ashfall-retreat':corridor('aggressor',0,-8),'ashfall-return':corridor('aggressor',-8,0)};
+ s=register(s,'historical-primordial-practitioners',{targets:routes,actors:{aggressor:actor('Varen Ashfall',0,90,20),defender:actor('Sera Dawnward',6,55,80)},entities:{aggressor:entities.aggressor,defender:entities.defender},facts:{'fact-aggressor':facts['fact-aggressor'],'fact-defender':facts['fact-defender']},lifecycles:Object.fromEntries(people.map(a=>[a,{ageSeconds:800*31536000}])),martialEnroll:Object.fromEntries(people.map(a=>[a,{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'},focus:'vital-regulation'}])),historicalAttainment:Object.fromEntries(people.map(a=>[a,{fact:'fact-'+a,native:{martial:{realm:24,adaptedRealm:realm,vital:1000,learnedTechniques:['mc-vital-mantle',a==='aggressor'?'ashfall-projection':'dawnward-palm']}}}]))});
+ const start=s.time,initial=structuredClone(s);
+ const choice=(scope,mode,application='primordial')=>({martialTerrain:{scope,application,mode}});
+ const act=(state,a,composition,requireSuccess=true)=>{
+  const p=inspectCombatComposition(state,a,'gm',composition);assert.equal(p.ready,true,JSON.stringify({composition,plan:p}));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),before=state.martial[a].vital,o=check(resolve(state,q,'gm'));
+  if(requireSuccess)assert.equal(o.result.success,true,JSON.stringify(o.result));assert.ok(o.state.time>state.time);
+  assert.equal(before-o.state.martial[a].vital,0-(o.result.techniqueUse?.vitalDelta??0));
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);
+  return {state:o.state,result:o.result,plan:p};
+ };
+ assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(world,'intercept')).ready,false);
+ assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(world,'release','worldborne')).ready,false);
+ assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(region,'annihilate')).ready,false);
+ const ward=act(s,'defender',choice(region,'intercept'));
+ assert.equal(ward.result.combat.kind,'guard');assert.equal(ward.result.combat.established,true);
+ const protectedRelease=act(ward.state,'aggressor',choice(region,'release'));
+ const nakedRelease=act(initial,'aggressor',choice(region,'release'));
+ const worldborne=act(initial,'aggressor',choice(region,'release','worldborne'));
+ assert.equal(worldborne.result.techniqueUse.terrainEffect.scope,region);assert.ok(worldborne.result.techniqueUse.terrainEffect.changes.length);
+ const guarded=protectedRelease.result.techniqueUse.terrainEffect,unguarded=nakedRelease.result.techniqueUse.terrainEffect;
+ assert.ok(guarded.defences.some(x=>x.owner==='defender'&&x.absorbed>0));
+ assert.ok(terrainCondition(protectedRelease.state,region)>terrainCondition(nakedRelease.state,region));
+ assert.ok(nakedRelease.state.biospheres[region].capacity<initial.biospheres[region].capacity);
+ assert.equal(terrainCondition(protectedRelease.state,remote),100);
+ assert.equal(protectedRelease.state.actors.defender.combatGuard,undefined);
+ // GM-led tactical continuation on the same historically authored
+ // current-law characters: pressure at range, interception, closure,
+ // evasive preparation, a named bodily contact and deliberate withdrawal.
+ let local=structuredClone(initial);const tactical=[];
+ const turn=(a,name,composition,requireSuccess=true)=>{
+  const out=act(local,a,composition,requireSuccess);local=out.state;
+  const r=out.result,k=r.combat,terrain=r.techniqueUse?.terrainEffect;
+  tactical.push({actor:a,name,time:local.time-start,seconds:r.elapsed,kind:k?.kind??terrain?.kind,success:r.success,hit:k?.hit,damage:k?.damage,absorbed:k?.counter?.absorbed,reinforcement:k?.reinforcement,scopeInterceptions:terrain?.defences,expenditure:out.plan.expenditure,positions:people.map(a=>local.actors[a].combatCoordinates.x),hp:people.map(a=>local.actors[a].living.health.hp),stamina:people.map(a=>local.actors[a].living.health.stamina),vital:people.map(a=>local.martial[a].vital)});
+  return out;
+ };
+ const mantle=turn('aggressor','Circulating Vital Mantle',{reinforce:{technique:'mc-vital-mantle',focus:'offense',output:1,seconds:24}});
+ const paidWindow=actionWindows(mantle.result).windows.find(x=>x.kind==='sustained-reinforcement');
+ assert.equal(paidWindow.rows.find(x=>x.label==='Vital Force spent').value,mantle.result.combat.reinforcement.vitalCost);
+ const liveWindow=statusWindows({time:local.time,...combatView(local,'aggressor')}).windows.find(x=>x.kind==='sustained-reinforcement');
+ assert.equal(liveWindow.rows.find(x=>x.label==='Remaining').value,24);assert.ok(!liveWindow.rows.some(x=>x.label.endsWith('spent')));
+ // A fully attained rank does not guarantee funding for an apex local
+ // guard. Choose the established external-force interception instead of
+ // refilling the actor or waiving the expensive application.
+ const costly=inspectCombatComposition(local,'defender','gm',{martialCounter:{technique:'mc-primordial',against:'kinetic'}});
+ assert.equal(costly.ready,false);assert.equal(costly.reason,'vital-force');
+ turn('defender','External Art interception',{martialCounter:{technique:'mc-external',against:'kinetic'}});
+ turn('aggressor','Ashfall Crescent',{martialStrike:{technique:'ashfall-projection',application:'projection',opponent:'defender',tempo:'quick',investment:1}},false);
+ turn('defender','Close along the basin floor',{movement:{template:'dawnward-approach',to:{x:1,y:0}}});
+ assert.equal(local.actors.defender.combatCoordinates.x,1);
+ turn('aggressor','Evasive stance',{stance:'evade'});
+ turn('defender','Dawnward Returning Palm',{martialStrike:{technique:'dawnward-palm',application:'punch',opponent:'aggressor',tempo:'quick',investment:1}},false);
+ turn('aggressor','Withdraw along the open basin',{movement:{template:'ashfall-retreat',to:{x:-8,y:0}}});
+ assert.equal(local.actors.aggressor.combatCoordinates.x,-8);
+ turn('defender','Regional Primordial interception',choice(region,'intercept'));
+ const last=turn('aggressor','Primordial basin release',choice(region,'release'));
+ assert.ok(last.result.techniqueUse.terrainEffect.defences.some(x=>x.owner==='defender'));
+ assert.equal(terrainCondition(local,region),100);
+ assert.equal(terrainCondition(local,remote),100);
+ const protectedWindow=actionWindows(last.result).windows.find(x=>x.kind==='terrain-consequence');
+ assert.equal(protectedWindow.rows.find(x=>x.label==='Terrain change').value,'No recorded change');
+ ctx.diagnostic(JSON.stringify({encounter:'Current-law named tactical primordial confrontation',elapsed:local.time-start,tactical}));
+ // Resume the same confrontation after deliberately withdrawing to
+ // circulate. Native actions, rather than a reserve reset, fund the
+ // more expensive attained personal Sovereignty arts.
+ const continuationStart=local.time,renewal=[],clashes=[];
+ const prepareNative=(a,kind)=>{
+  const p=inspectNpcCombatPreparation(local,a,'gm').options.find(x=>x.system==='martial'&&x.kind===kind);
+  assert.ok(p,JSON.stringify({a,kind,vital:local.martial[a].vital}));
+  const q=request(local,a,p.intent,p.targetId,p.inputs),before=local.martial[a].vital,o=check(resolve(local,q,'gm'));
+  assert.equal(o.result.success,true,JSON.stringify(o.result));assert.equal(o.state.martial[a].vital-before,o.result.cultivation.vitalDelta);
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);local=o.state;
+  return o.result;
+ };
+ for(const a of people){
+  const before=local.martial[a].vital,at=local.time;let sessions=0;
+  while(local.martial[a].vital<4200&&sessions<80){prepareNative(a,'circulate');sessions++;}
+  assert.ok(local.martial[a].vital>=4200);
+  renewal.push({actor:a,sessions,seconds:local.time-at,before,after:local.martial[a].vital});
+ }
+ turn('aggressor','Return along charted basin',{movement:{template:'ashfall-return',to:{x:0,y:0}}});
+ const firstDomain=prepareNative('aggressor','raise-domain');
+ assert.equal(firstDomain.cultivation.domain.location,loc);assert.equal(firstDomain.cultivation.vitalDelta,-30);
+ assert.equal(localAuthorities(local,'aggressor',loc,2,'kinetic')[0].form,'martial-domain');
+ assert.ok(!localAuthorities(local,'aggressor',loc,2,'magical').some(x=>x.system==='martial'));
+ assert.equal(localAuthorities(local,'aggressor',loc,121,'kinetic').length,0);
+ assert.equal(actionWindows(firstDomain).windows.find(x=>x.kind==='martial-domain').rows.find(x=>x.label==='Vital Force spent').value,30);
+ const strike=(a,b)=>({martialStrike:{technique:'mc-sovereignty',application:'sovereignty',opponent:b,tempo:'quick',investment:1}});
+ const recordClash=(a,r)=>{
+  const x=r.result.combat;clashes.push({actor:a,time:local.time-start,hit:x.hit,damage:x.damage,output:x.impact?.output,absorbed:x.impact?.nativeAbsorbed,domain:x.domainContest,vital:-r.result.techniqueUse.vitalDelta,health:people.map(k=>local.actors[k].living.health.hp)});
+ };
+ // Compare two independent continuations from the same funded state.
+ // Do not require a struck or incapacitated practitioner to retaliate.
+ const beforeClash=structuredClone(local);
+ const first=turn('aggressor','Sovereignty Art against unraised domain',strike('aggressor','defender'),false);
+ assert.equal(first.result.combat.domainContest.outcome,'dominant');recordClash('aggressor',first);
+ local=beforeClash;
+ const secondDomain=prepareNative('defender','raise-domain');
+ assert.equal(secondDomain.cultivation.vitalDelta,-30);
+ const second=turn('aggressor','Sovereignty Art amid opposed domains',strike('aggressor','defender'),false);
+ assert.equal(second.result.combat.domainContest.outcome,'contested');recordClash('aggressor',second);
+ assert.equal(actionWindows(second.result).windows.find(x=>x.kind==='domain-contest').rows.find(x=>x.label==='Outcome').value,'contested');
+ assert.ok(clashes.some(x=>x.damage>0),JSON.stringify(clashes));
+ assert.equal(terrainCondition(local,region),100,'local strikes do not silently damage regional terrain');
+ ctx.diagnostic(JSON.stringify({encounter:'Paid Sovereignty comparison (independent branches)',elapsed:local.time-continuationStart,totalElapsed:local.time-start,renewal,domains:[firstDomain.cultivation.domain,secondDomain.cultivation.domain],clashes,worldborne:worldborne.result.techniqueUse.terrainEffect,final:people.map(a=>({actor:a,vital:local.martial[a].vital,hp:local.actors[a].living.health.hp,maxHp:local.actors[a].living.health.maxHp}))}));
+ // World destruction is a separate deliberate application, not a side
+ // effect of a local release. Both leaves must meet the actual threshold.
+ const annihilated=act(initial,'aggressor',choice(world,'annihilate'));
+ const effect=annihilated.result.techniqueUse.terrainEffect;
+ assert.equal(effect.annihilated,true);assert.equal(worldAnnihilated(annihilated.state,world),true);
+ for(const k of [region,remote]){assert.equal(terrainCondition(annihilated.state,k),0);assert.equal(annihilated.state.biospheres[k].capacity,0);}
+ const worldWindow=actionWindows(annihilated.result).windows.find(x=>x.kind==='terrain-consequence');
+ assert.equal(worldWindow.rows.find(x=>x.label==='World destroyed').value,'Yes');assert.equal(worldWindow.meters.length,2);assert.ok(worldWindow.meters.every(x=>x.current===0));
+ ctx.diagnostic(JSON.stringify({encounter:'Primordial geographical confrontation',elapsed:protectedRelease.state.time-start,ward:{capacity:ward.result.combat.counter.capacity,cost:-ward.result.techniqueUse.vitalDelta,expenditure:ward.plan.expenditure},protected:{terrain:terrainCondition(protectedRelease.state,region),habitat:protectedRelease.state.biospheres[region].capacity,effect:guarded,cost:-protectedRelease.result.techniqueUse.vitalDelta},unprotected:{terrain:terrainCondition(nakedRelease.state,region),habitat:nakedRelease.state.biospheres[region].capacity,effect:unguarded},world:{annihilated:effect.annihilated,changes:effect.changes,habitat:effect.habitat,cost:-annihilated.result.techniqueUse.vitalDelta,expenditure:annihilated.plan.expenditure}}));
+});
+
+test('GM limits actually prepared contact output across distinct native disciplines without a discount or hidden injury guarantee',async ctx=>{
+ const {actionWindows}=await import('./system-windows.mjs');
+ const s=scene(1,true),cases=[
+  ['smith','warden',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1}}],
+  ['warden','smith',{martialStrike:{technique:'river-fist',application:'punch',opponent:'smith',tempo:'quick',investment:1}}]
+ ];
+ const measured=[];
+ for(const [a,b,cast] of cases){
+  const normal=inspectCombatComposition(s,a,'gm',cast);assert.ok(normal.ready,JSON.stringify(normal));assert.ok(normal.preparedDelivery.output>1);
+  const key=Object.keys(cast)[0],cap=1,choice={[key]:{...cast[key],outputCap:cap}},before=structuredClone(s);
+  const preview=inspectCombatComposition(s,a,'gm',choice);
+  assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(preview.controlledOutput,{cap,prepared:normal.preparedDelivery.output,output:cap});
+  assert.equal(preview.preparedDelivery.output,cap);assert.deepEqual(preview.expenditure,normal.expenditure);
+  assert.equal(preview.seconds,normal.seconds);assert.deepEqual(s,before);
+  const execute=p=>{const q=request(s,a,p.intent,p.targetId,p.inputs),out=check(resolve(s,q,'gm'));assert.deepEqual(resolve(out.state,q,'gm').result,out.result);return out;};
+  const full=execute(normal),limited=execute(preview);
+  assert.deepEqual(limited.result.combat.controlledOutput,preview.controlledOutput);
+  assert.ok(limited.result.combat.damage<=cap);
+  assert.equal(limited.result.manaDelta,full.result.manaDelta);
+  assert.equal(limited.result.techniqueUse?.vitalDelta,full.result.techniqueUse?.vitalDelta);
+  assert.equal(limited.result.elapsed,full.result.elapsed);
+  assert.ok(actionWindows(limited.result).windows.some(w=>w.kind==='controlled-native-output'));
+  assert.throws(()=>inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:0}}),/unauthorized/);
+  assert.throws(()=>inspectCombatComposition(s,a,'gm',{[key]:{...cast[key],outputCap:1.5}}),/unauthorized/);
+  measured.push({system:normal.preparedDelivery.system,prepared:normal.preparedDelivery.output,released:cap,damage:limited.result.combat.damage,paid:preview.expenditure});
+ }
+ ctx.diagnostic(JSON.stringify({comparison:'Fully paid controlled native contacts',measured}));
+});
+
+test('GM-controlled native area releases conserve total output, native funding and target-specific harm',async ctx=>{
+ const {actionWindows}=await import('./system-windows.mjs');
+ const s=scene(1,true),attacker='smith',first='warden',second='observer';
+ const witness=structuredClone(s.actors.warden);witness.living=ordinaryHuman('Ari, consenting sparring partner');witness.combatCoordinates={location:'yard',x:2,y:0};witness.agency.memory=[];witness.knowledge=[];
+ s.actors[second]=witness;
+ s.world.entities[second]={kind:'person',name:'Ari',summary:'Known sparring partner',links:[{kind:'actor',id:second}],revision:0};
+ s.world.facts['fact-'+second]={entityId:second,kind:'fact',text:'Known sparring partner',discovery:'narrative',revision:0};
+ s.actors[attacker].knowledge.push('fact-'+second);validate(s);
+ const choice={arcaneCast:{spell:'ember-net',application:'heat',opponents:[first,second],tempo:'committed',investment:1}};
+ const full=inspectCombatComposition(s,attacker,'gm',choice);
+ const limited=inspectCombatComposition(s,attacker,'gm',{arcaneCast:{...choice.arcaneCast,outputCap:5}});
+ assert.ok(full.ready,JSON.stringify(full));assert.ok(limited.ready,JSON.stringify(limited));
+ assert.deepEqual(limited.controlledOutput,{cap:5,prepared:full.preparedArea.output,output:5});
+ assert.equal(limited.preparedArea.output,5);
+ assert.equal(limited.preparedArea.contacts.reduce((sum,x)=>sum+x.output,0),5);
+ assert.deepEqual(limited.expenditure,full.expenditure);assert.equal(limited.seconds,full.seconds);
+ const act=p=>{const q=request(s,attacker,p.intent,p.targetId,p.inputs),x=check(resolve(s,q,'gm'));assert.deepEqual(resolve(x.state,q,'gm'),x);return x;};
+ const ordinary=act(full),controlled=act(limited);
+ assert.equal(controlled.result.manaDelta,ordinary.result.manaDelta);assert.equal(controlled.result.elapsed,ordinary.result.elapsed);
+ assert.deepEqual(controlled.result.combat.controlledOutput,limited.controlledOutput);
+ assert.ok(controlled.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=5);
+ assert.ok(actionWindows(controlled.result).windows.some(x=>x.kind==='controlled-native-output'));
+ const bad={arcaneCast:{...choice.arcaneCast,outputCap:1}};
+ assert.throws(()=>inspectCombatComposition(s,attacker,'gm',bad),/unauthorized/);
+ // A registered target keeps its original footprint when a participant
+ // leaves. The survivor cannot receive their absent partner's allocation.
+ const registered=controlled.state.targets[limited.targetId];assert.equal(registered.combat.outputCap,5);
+ // A separately registered ordinary drill preserves the same footprint.
+ // Composed action identifiers must instead be executed with their inputs.
+ const open=structuredClone(s);open.targets['registered-area-drill']={...structuredClone(registered),progress:0};open.actors[second].location='hill';delete open.actors[second].combatCoordinates;
+ const preview=inspectCombatComposition(open,attacker,'gm',{arcaneCast:{...choice.arcaneCast,outputCap:5}});
+ assert.equal(preview.ready,false,'a new draft cannot target an undisclosed absent participant');
+ // Existing registered application still uses the ordinary shared planner.
+ validate(open);
+ const registeredRequest=request(open,attacker,'attempt','registered-area-drill');
+ const later=check(resolve(open,registeredRequest,'gm'));
+ assert.equal(later.result.combat.impacts.length,1);assert.ok(later.result.combat.impacts[0].damage<=3);
+ assert.equal(later.result.manaDelta,controlled.result.manaDelta);
+ ctx.diagnostic('Controlled Arcane footprint '+JSON.stringify({output:controlled.result.combat.controlledOutput,damage:controlled.result.combat.impacts.map(x=>x.damage),absent:later.result.combat.impacts[0].damage,mana:controlled.result.manaDelta}));
+});
+
+test('GM can deliberately replace paid reinforcement allocation without refund, stacking or waived native requirements',async ctx=>{
+ const {combatView,manifestationResistance}=await import('./combat.mjs');
+ const {actionWindows}=await import('./system-windows.mjs');
+ const base=scene(1,true);
+ base.arcane.smith.middle.sustained={spell:'forge-body',location:'yard',until:base.time+30};validate(base);
+ const cases=[['smith',{spell:'forge-body'},'magical'],['warden',{technique:'reed-step'},'kinetic']];
+ const results=[];
+ for(const [actor,source,channel] of cases){
+  const act=(s,choice)=>{
+   const p=inspectCombatComposition(s,actor,'gm',choice);assert.ok(p.ready,JSON.stringify(p));
+   const q=request(s,actor,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));assert.equal(o.result.success,true);assert.deepEqual(resolve(o.state,q,'gm'),o);return o;
+  };
+  const first=act(base,{reinforce:{...source,focus:'defense',output:1,seconds:12}});
+  const original=first.result.combat.reinforcement;
+  assert.equal(inspectCombatComposition(first.state,actor,'gm',{reinforce:{...source,focus:'offense',output:1,seconds:12}}).ready,false);
+  const revised=act(first.state,{reinforce:{...source,focus:'offense',output:1,seconds:12,replace:true}});
+  const second=revised.result.combat.reinforcement,prior=revised.result.combat.replaced;
+  assert.equal(prior.system,original.system);assert.equal(prior.until,first.result.combat.until);
+  assert.equal(second.allocation.focus,'offense');assert.ok(second.addedReflexes>original.addedReflexes);
+  assert.equal(combatView(revised.state,actor).combatReinforcement.allocation.focus,'offense');
+  assert.equal(manifestationResistance(revised.state,actor,channel).reinforcement.allocation.focus,'offense');
+  assert.equal(revised.state.actors[actor].combatReinforcement.receipt,'scene-'+first.state.revision);
+  assert.ok(actionWindows(revised.result).windows.some(w=>w.kind==='sustained-reinforcement'));
+  if(actor==='smith'){
+   assert.equal(base.actors[actor].mana-revised.state.actors[actor].mana,original.manaCost+second.manaCost);
+   const empty=structuredClone(first.state);empty.actors[actor].mana=0;
+   const blocked=inspectCombatComposition(empty,actor,'gm',{reinforce:{...source,focus:'offense',output:1,seconds:12,replace:true}});assert.equal(blocked.ready,false);
+   assert.deepEqual(empty.actors[actor].combatReinforcement,first.state.actors[actor].combatReinforcement);
+  }else{
+   assert.equal(base.martial[actor].vital-revised.state.martial[actor].vital,original.vitalCost+second.vitalCost);
+  }
+  results.push({system:second.system,old:original.allocation.focus,current:second.allocation.focus,cost:second.manaCost??second.vitalCost,expires:revised.result.combat.until});
+ }
+ ctx.diagnostic('Paid reinforcement changes '+JSON.stringify(results));
 });

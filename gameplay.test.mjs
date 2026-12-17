@@ -338,6 +338,11 @@ test('portable native anatomy preserves personal resources and capability gates 
 
 import {actionWindows} from './system-windows.mjs';
 import {renderGameplay} from './gameplay-renderer.mjs';
+test('Covenant action windows distinguish attained grade from the actual conducting network',()=>{
+ const receipt={status:'committed',revision:1,elapsed:5,success:true,covenant:{kind:'channel-harmony',grade:15,conductingGrade:12,cruDelta:-28,strain:9}};
+ const action=actionWindows(receipt),panel=action.windows.find(x=>x.kind==='covenant');assert.ok(panel);assert.ok(panel.rows.some(x=>x.label==='Network conducting grade'&&x.value===12));
+ const ordinary=actionWindows({...receipt,covenant:{kind:'regulate',grade:15,strain:0}});assert.ok(!ordinary.windows.some(x=>x.rows.some(y=>y.label==='Network conducting grade')));
+});
 test('contextual skill records retain real native distinctions, allow hiding, and keep noble cultivation private',()=>{
  const v={revision:7,time:10,living:{name:'Artisan',health:{hp:75,maxHp:100}},martial:{realm:{name:'Body Tempering'},awake:true,open:[],techniqueMastery:[{technique:'blade',application:'parry',stage:'Practised',points:12,next:30,training:{points:12,experience:8}}]},arcane:{circle:{name:'Circle 1'},principles:{flame:3}},runic:{order:{name:'First Order'},patterns:{warm:{practice:4}}}};
  const record=contextualWindows(v,{records:['martial-techniques','arcane-principles','runic-patterns'],hidden:['runic-patterns']});

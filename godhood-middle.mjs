@@ -79,7 +79,7 @@ export function protectDivineManifestation(s,a,t,physical,success,contactStructu
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
  const p=divineProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
- const {m,v}=p,residual=s.divineFirmamentLaws[m.law]?.alignmentRequirements?.[0]>=4800?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.()).plan[key].damage:e.damage,absorbed=Math.min(residual,p.capacity);
+ const {m,v}=p,residual=s.divineFirmamentLaws[m.law]?.alignmentRequirements?.[0]>=4800?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage,absorbed=Math.min(residual,p.capacity);
  if(!absorbed)return {plan:physical};
  v.guard=false;v.remaining--;
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{domain:m.domain,absorbed,remaining:v.remaining}};

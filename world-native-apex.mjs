@@ -1,5 +1,6 @@
 // Advanced world curricula connect existing native laws. No new power, resource
 // or progression owner; all action preparation and proof remain in native modules.
+import {runicApexGlyphs} from './runic-refinement.mjs';
 const arcane='foundation-arcane',runic='foundation-runic',plate='continental-inscription-plate',core='continental-inscription-core';
 const arcHome='arcane-prism-realm',arcRemote='arcane-mirror-realm',annex='continental-runic-annex',relayRealm='continental-runic-relay-realm';
 const operator='guild-artificers-leader',capital='asteria-capital',academy='asteria-academy';
@@ -76,6 +77,7 @@ export function runicApexWorkshop(h,steep=false){
  add('link-unified','link-core',final,{other:receiver});
  add('authority-unified','raise-authority',final,{application:'warm'},capital,3);
  use('unified',final,'warm',{authority:true,array:true});
+ if(steep)for(const [glyph,d] of Object.entries(runicApexGlyphs()))add('study-order-'+(d.minimum+1),'study-glyph',glyph);
  for(let i=11;i<=16;i++)add('order-'+i,'advance-order',i);
  return {entities,facts,targets,runicPatterns,runicSites};
 }

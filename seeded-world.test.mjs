@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {generatedBeastDefinition} from './seeded-world.mjs';
 import {drawPopulation} from './population.mjs';
+import {historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
+import {mcRealm} from './martial-mc01.mjs';
+import {YEAR,racialAdultYears} from './species.mjs';
 import {validSpeciesEvolution} from './biological-evolution.mjs';
 import {validSpeciesHeritages} from './beast-heritage.mjs';
 import {resolve,validate,worldView} from './engine.mjs';
@@ -27,12 +30,40 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    const id='seeded-native-'+system,registry=system==='soul'?'souls':system;
    assert.ok(s[registry][id]);assert.equal(s.actors[id].controller,'world');
    assert.ok(s.actors[id].agency.goals.some(g=>g.intent==='cultivate-'+system));
-   assert.equal(s.backgrounds[id].events.length,['dimensional','transmutation'].includes(system)?4:3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
+   const historical=['dimensional','transmutation'].includes(system)||system==='martial'&&!!s.martialLaws['foundation-martial'].mc01?.refinementDepthPercent||system==='arcane'&&!!s.arcaneLaws['foundation-arcane'].masteryGrowth||system==='soul'&&!!s.soulLaws['foundation-soul'].refinementRequirements||system==='runic'&&!!s.runicLaws['foundation-runic'].masteryGrowth||system==='covenant'&&!!s.covenantLaws['foundation-covenant'].studyRequirements;
+   assert.equal(s.backgrounds[id].events.length,historical?4:3);assert.ok(s.actors[id].living.gender);const work=s.targets[id+'-livelihood'];assert.equal(work.profession.kind,'work');assert.ok(s.actors[id].career[work.profession.profession]);assert.ok(s.actors[id].agency.goals.some(g=>g.targetId===id+'-livelihood'&&g.intent==='work'));assert.equal(s.organisations[work.profession.employer].members[id].role,'member');assert.ok(s.inheritanceDraws[id].some(d=>d.pool==='continental-'+system));
    assert.equal((s.actors[id].living.evidence??[]).length,0);
+   if(historical&&['martial','arcane','soul','runic'].includes(system)){
+    const actor=s.actors[id],m=s[registry][id],key='fact-'+id+'-native-history',events=s.backgrounds[id].events,record=events.find(x=>x.fact===key),apprentice=events.find(x=>x.fact==='fact-'+id+'-apprenticeship');
+    assert.ok(record.ageSeconds>=apprentice.ageSeconds);assert.ok(actor.knowledge.includes(key));assert.ok(!s.actors.a.knowledge.includes(key));
+    const hours=historicalPracticeHours((record.ageSeconds-apprentice.ageSeconds)/YEAR,null)*(50+actor.agency.personality.diligence/2)/100;
+    const profile=actor.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
+    if(system==='martial'){assert.equal(mcRealm(m),historicalGuildMartialRealm(s.martialLaws[m.law],profile,hours,13,focus,s.martialTechniques));assert.equal(m.vital,0);}
+    else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);assert.equal(system==='arcane'?m.circle:system==='soul'?m.proofs.length:m.order,choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0));}
+   }
+   if(system==='covenant'&&historical){
+    const m=s.covenant[id],actor=s.actors[id],bio='fact-'+id+'-native-history';
+    assert.ok(actor.knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));assert.ok(m.proofs.length<=7);assert.equal(m.cru,0);
+    if(m.proofs.length>=2){assert.equal(m.communion.spirit,'seeded-local-spirit');assert.ok(s.actors[m.communion.spirit].knowledge.includes(m.communion.fact));}
+    if(m.binding){const pact=s.covenantPacts[m.binding];assert.equal(pact.state.status,'closed');assert.deepEqual(pact.state.paid,pact.terms);assert.equal(pact.state.permission,undefined);assert.equal(pact.state.channeled,m.proofs.length>=5);
+     if(m.proofs.length>=6){assert.equal(m.refinement,m.binding);assert.equal(pact.state.extended,120);assert.ok(actor.knowledge.includes(pact.fact+'-refinement'));assert.ok(s.actors[pact.spirit].knowledge.includes(pact.fact+'-refinement'));}
+     if(m.proofs.length>=7){assert.equal(m.coordination,m.binding);assert.equal(pact.state.coordinated,true);assert.ok(actor.knowledge.includes(pact.fact+'-coordination'));assert.ok(s.actors[pact.spirit].knowledge.includes(pact.fact+'-coordination'));}
+     assert.equal(pact.state.guardian,undefined);
+    }
+    assert.equal(s.spiritMessages?.[id],undefined);
+   }
    if(['dimensional','transmutation'].includes(system)){
     const bio='fact-'+id+'-native-history',native=s[registry][id];assert.ok(s.backgrounds[id].events.some(x=>x.fact===bio));assert.ok(s.actors[id].knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));
-    if(system==='dimensional'){assert.deepEqual(native.proofs,['awaken','orient']);assert.deepEqual(native.anchors,[]);assert.equal(native.sru,0);}
-    else{assert.ok([2,3].includes(native.proofs.length));assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.modifications,undefined);}
+    if(system==='dimensional'){
+     const steep=s.dimensionalLaws[native.law].studyRequirements?.orientation>=43200;
+     if(steep){assert.ok(native.proofs.length<=7);assert.equal(native.anchors.length,native.proofs.length>=6?2:native.proofs.length>=3?1:0);for(const k of native.anchors)assert.ok(s.actors[id].knowledge.includes(s.dimensionalAnchors[k].fact));}else {assert.deepEqual(native.proofs,['awaken','orient']);assert.deepEqual(native.anchors,[]);}
+     assert.equal(native.sru,0);assert.equal(native.boundary,undefined);
+    }else{
+     const l=s.transmutationLaws[native.law],steep=l.studyRequirements?.vital>=57600;
+     assert.ok((steep?[0,1,2,3,4,5,6,7,8,9]:[2,3]).includes(native.proofs.length));
+     if(native.proofs.length===4){assert.equal(native.proofs.at(-1),'tissue');assert.equal(native.study.tissue,l.studyRequirements.tissue);}
+     assert.equal(native.gcu,0);assert.equal(native.metabolic,0);assert.equal(native.adaptation,undefined);if(native.proofs.length<6)assert.equal(native.modifications,undefined);
+    }
    }
   }
   const god='deity-seeded-tradition',worker='power-seeded-tradition-worker';
@@ -70,11 +101,20 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
    for(const [mentor,learner] of [[faculty,student],[sect+'-keeper',disciple]]){
     const system=['arcane','runic','martial','soul'].find(k=>s[k==='soul'?'souls':k]?.[learner]),owner=system==='soul'?'souls':system,attained=s[owner][mentor],beginner=s[owner][learner],bio='fact-'+mentor+'-native-history';
     assert.ok(attained);assert.equal(attained.law,beginner.law);assert.ok(s.actors[mentor].knowledge.includes(bio));assert.ok(s.backgrounds[mentor].events.some(x=>x.fact===bio));assert.ok(!s.actors.a.knowledge.includes(bio));
-    if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);assert.equal(beginner.circle,-1);}
-    else if(system==='runic'){assert.ok(attained.order>=2);assert.ok(attained.patterns['continental-warm-pattern-1']);assert.equal(beginner.order,0);}
-    else if(system==='martial'){assert.equal(attained.awake,true);assert.equal(beginner.awake,false);}
-    else {assert.ok(attained.proofs.length>=2);assert.equal(beginner.proofs.length,0);}
-    assert.ok(s.actors[mentor].living.health.maxHp>s.actors[learner].living.health.maxHp);
+    const law=s[system+'Laws'][attained.law],steep=system==='martial'?!!law.mc01?.refinementDepthPercent:system==='arcane'||system==='runic'?!!law.masteryGrowth:!!law.refinementRequirements;
+    if(steep){
+     const teacher=s.actors[mentor],record=s.backgrounds[mentor].events.find(x=>x.fact===bio),hours=historicalPracticeHours(Math.max(0,record.ageSeconds/YEAR-racialAdultYears(teacher.living,s)),null)*(50+teacher.agency.personality.diligence/2)/100;
+     const profile=teacher.living.development.potential.find(p=>p.disciplines.includes(system)).profile,focus={martial:'physical-architecture',arcane:'comprehension',soul:'spiritual-perception',runic:'glyph-comprehension'}[system];
+     if(system==='martial'){assert.equal(mcRealm(attained),historicalGuildMartialRealm(law,profile,hours,13,focus,s.martialTechniques));assert.equal(attained.vital,0);}
+     else {const choice=historicalGuildCurriculum(s,system,profile,hours,Infinity,focus),rank=system==='arcane'?attained.circle:system==='soul'?attained.proofs.length:attained.order;assert.ok(rank<=(choice?.[system==='arcane'?'circle':system==='soul'?'stage':'order']??(system==='arcane'?-1:0)));}
+    }else{
+     if(system==='arcane'){assert.equal(attained.circle,1);assert.equal(attained.spells['academy-luminous-lance'].proven,true);}
+     else if(system==='runic'){assert.ok(attained.order>=2);assert.ok(attained.patterns['continental-warm-pattern-1']);}
+     else if(system==='martial')assert.equal(attained.awake,true);
+     else assert.ok(attained.proofs.length>=2);
+     assert.ok(s.actors[mentor].living.health.maxHp>s.actors[learner].living.health.maxHp);
+    }
+    if(system==='arcane')assert.equal(beginner.circle,-1);else if(system==='runic')assert.equal(beginner.order,0);else if(system==='martial')assert.equal(beginner.awake,false);else assert.equal(beginner.proofs.length,0);
    }
    assert.ok(scope.locations.includes(village));assert.equal(s.targets[id+'-satellite-road'].travel.to,village);assert.equal(s.targets[id+'-satellite-return'].travel.to,town);
    assert.ok(s.world.facts['fact-'+village+'-history'].text.includes(s.world.entities[village].name));assert.equal(s.civilianSettlements[village+'-civilian'].founder,authority);assert.ok(s.actors[leader].agency.civilianStewardship.includes(village+'-civilian'));

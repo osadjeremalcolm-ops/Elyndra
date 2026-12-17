@@ -15,7 +15,7 @@ export function combatExpenditure(p){
  add('SRU',p.dimensional?.sru);add('spatial-strain',p.dimensional?.strain);
  if(p.dimensional?.spatialExchange)add('spatial-marker-uses',1,p.dimensional.spatialExchange.id,true);
  add('GCU',p.transmutation?.gcu);add('metabolic',p.transmutation?.metabolic);add('regulatory-strain',p.transmutation?.strain);add('vital',p.transmutation?.vital);
- if(p.transmutation?.metamorph)add('metamorphic-uses',1);
+ if(p.transmutation?.metamorph)add('metamorphic-uses',p.transmutation.reinforcementUses??1);
  add('CRU',p.covenant?.cru);add('covenant-strain',p.covenant?.strain);
  if(p.covenant?.channel)add('pact-harmony',1,p.covenant.pactId);
  if(p.covenant?.consumePermission)add('pact-permission',1,p.covenant.pactId);
@@ -58,7 +58,11 @@ export function combatRenewal(t){
 // Area delivery is the single aggregate output, never the full output per foe.
 export function combatDelivery(plan){
  const c=plan.combat;
- if(c?.offense&&positive(c.offense.potentialDamage)&&['strike','area'].includes(c.kind))return {kind:c.kind==='area'?'aggregate-output':'output',amount:c.offense.potentialDamage,scope:'before-defence'};
+ // The resolved delivery may differ from raw native potential: a controlled
+ // release, weapon or returning captured force changes the actual contact.
+ // Quote the prepared physical impact, not the unconstrained energy estimate.
+ if(c?.kind==='strike'&&c.offense&&positive(c.physical?.onSuccess?.damage))return {kind:'output',amount:c.physical.onSuccess.damage,scope:'before-defence'};
+ if(c?.kind==='area'&&c.offense&&positive(c.offense.potentialDamage))return {kind:'aggregate-output',amount:c.controlledOutput?.output??c.offense.potentialDamage,scope:'before-defence'};
  if(c?.kind==='strike'&&positive(c.bodilyOutput))return {kind:'output',amount:c.bodilyOutput,scope:'before-defence'};
  if(c?.kind==='guard'&&positive(c.counter?.capacity))return {kind:'counter-capacity',amount:c.counter.capacity,scope:'before-channel-limit'};
  return null;

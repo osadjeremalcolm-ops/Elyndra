@@ -206,6 +206,17 @@ test('one earned Genesis kinetic area application pays body effort and native re
  assert.equal(out.result.staminaDelta,-effort);assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
  assert.equal(out.state.actors.a.living.health.stamina,s.actors.a.living.health.stamina-effort);assert.equal(out.state.time,s.time+5);
  for(const hit of out.result.combat.impacts)assert.equal(out.state.actors[hit.opponent].living.health.hp,s.actors[hit.opponent].living.health.hp-hit.damage);
+ const choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1}},preview=inspectCombatComposition(s,'a','player',choice);
+ assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.preparedArea.contacts.length,2);
+ assert.equal(s.targets[preview.targetId],undefined);
+ assert.equal(inspectCombatComposition(s,'a','player',{genesisCombat:{...choice.genesisCombat,opponents:['c','unknown']}}).ready,false);
+ assert.equal(inspectCombatComposition(s,'a','player',{genesisCombat:{...choice.genesisCombat,opponents:['c','c']}}).ready,false);
+ const request={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},composed=resolve(s,request,'player');
+ assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));assert.ok(composed.result.success);
+ assert.equal(composed.result.transmutation.gcuDelta,-6);assert.equal(composed.result.transmutation.metabolicDelta,-2);
+ assert.equal(composed.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
+ assert.equal(composed.result.combat.impacts.length,2);assert.equal(composed.result.staminaDelta,-effort);
+ assert.deepEqual(resolve(composed.state,request,'player'),composed);validate(composed.state);
 });
 
 for(const mode of ['kinetic','magical'])test('earned Genesis '+forms[mode]+' resolves matched and unequal combat, spends form capacity and retains exhausted anatomy',ctx=>{
@@ -406,11 +417,24 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  // Capacity is earned, not refilled on advancement. Recover bodily stamina
  // with the established breathing action before attempting large exertion.
  while(s.actors.a.living.health.stamina<10000){const old=s.actors.a.living.health.stamina;s=host(s,combatReq(s,'a','breathe-a')).state;assert.ok(s.actors.a.living.health.stamina>old);}
+ const personalOpening=structuredClone(s);
  s=host(s,combatReq(s,'a','activate-a','cultivate-transmutation')).state;
  const spec={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},cast=(n,f)=>{const p=inspectCombatComposition(n,'a','player',{genesisCombat:{...spec.genesisCombat,investment:f}});assert.ok(p.ready,JSON.stringify(p));const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6*f);assert.equal(out.result.transmutation.metabolicDelta,-2*f);assert.equal(out.state.transmutation.a.form.remaining,n.transmutation.a.form.remaining-1);assert.equal(out.state.actors.c.living.health.hp,n.actors.c.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.stamina,n.actors.a.living.health.stamina+out.result.staminaDelta);return out;};
  const ordinaryPlan=inspectCombatComposition(s,'a','player',{unarmed:{opponent:'c',tempo:'quick'}});assert.ok(ordinaryPlan.ready);const ordinary=host(s,{...combatReq(s,'a',ordinaryPlan.targetId),inputs:ordinaryPlan.inputs});
  const plain=cast(s,1),doubled=cast(s,2),invested=cast(s,3);assert.ok(plain.result.combat.offense.potentialDamage>ordinary.result.combat.impact.output,JSON.stringify({ordinary:ordinary.result.combat.impact.output,metamorphic:plain.result.combat.offense.potentialDamage}));assert.ok(invested.result.combat.offense.potentialDamage>doubled.result.combat.offense.potentialDamage&&doubled.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);assert.ok(doubled.result.combat.damage>0&&invested.result.combat.damage>doubled.result.combat.damage);
  assert.ok(invested.result.combat.intrinsicProtection.absorbed>0);assert.ok(invested.result.combat.biologicalProtection.absorbed>0);
+ // An authored structural form is established and used through the same
+ // authenticated gameplay action owner. No pre-existing form is replaced.
+ const design={id:'ivory-titan',owner:'a',name:'Ivory Titan',appearance:'Reinforced living bone',organs:['bone']};
+ personalOpening.targets['activate-personal']={...structuredClone(personalOpening.targets['activate-a']),progress:0,transmutation:{...personalOpening.targets['activate-a'].transmutation,expression:design}};
+ validate(personalOpening);
+ const personal=host(personalOpening,combatReq(personalOpening,'a','activate-personal','cultivate-transmutation')).state;
+ const conducted=cast(personal,1);
+ assert.equal(conducted.result.transmutation.manifestationPresence.foundation,design.id);
+ assert.equal(conducted.result.combat.domainContest?.attacking,'personal-genesis-form');
+ assert.ok(conducted.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);
+ assert.deepEqual(conducted.state.transmutation.a.form.spares,['bone']);
+ assert.deepEqual(conducted.state.transmutation.a.proofs,personal.transmutation.a.proofs);
  // Recovery is for the actually wounded peer, not a free reset of a duel.
  const hurt=invested.state,old=structuredClone(hurt.actors.c.living.health),before=structuredClone(hurt.transmutation.c),stock=hurt.goods.stocks.c.biomass;
  assert.ok(old.hp<s.actors.c.living.health.hp);const repair=nativeProgressionOptions(hurt,'c','defender').find(x=>x.kind==='reconstruct-tissue'&&x.amount===1);assert.ok(repair,JSON.stringify({old,before}));
@@ -447,7 +471,7 @@ test('an actually applied cellular signature evolves into a regulated personal m
 });
 
 test('personal Genesis metamorphosis restores habitat capacity without creating populations or rebuilding terrain',async()=>{
- const {inspectGenesisMethod,inspectGenesisMethodApplication}=await import('./engine.mjs');
+ const {inspectGenesisMethod,inspectGenesisMethodApplication,nativeProgressionOptions}=await import('./engine.mjs');
  let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
  const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
  for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic']])s.targets[id]=local(app);
@@ -460,8 +484,86 @@ test('personal Genesis metamorphosis restores habitat capacity without creating 
  for(const [id,kind] of [['realm','realm'],['world1','world'],['region1','region']]){s.world.entities[id]=entity(kind,id);s.world.facts['fact-'+id]=fact(id);s.actors.a.knowledge.push('fact-'+id);}
  s.worldScopes={realm:{kind:'realm',fact:'fact-realm',resistance:0},world1:{kind:'world',parent:'realm',fact:'fact-world1',resistance:0},region1:{kind:'region',parent:'world1',fact:'fact-region1',resistance:0,locations:['garden'],terrainIntegrity:60}};
  s.biospheres={region1:{capacity:20,habitatMaximum:100,populations:{}}};
- s.targets['restore-habitat']=t('restore-habitat',{subject:'region1',method:child.methodId,amount:4,seconds:12});validate(s);
- const req=combatReq(s,'a','restore-habitat','cultivate-transmutation'),before=structuredClone(s);
- const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(resolve(expired,combatReq(expired,'a','restore-habitat','cultivate-transmutation'),'player').result.status,'rejected');
+ validate(s);
+ const before=structuredClone(s),choices=nativeProgressionOptions(s,'a','player').filter(x=>x.kind==='restore-habitat');
+ const repair=choices.find(x=>x.subject==='region1'&&x.method===child.methodId&&x.amount===4);
+ assert.ok(repair,JSON.stringify(choices));assert.equal(repair.source,'contextual');assert.deepEqual(s,before);
+ const req=combatReq(s,'a',repair.targetId,'cultivate-transmutation');
+ const expired=structuredClone(s);expired.time=m(expired).form.until;
+ assert.equal(nativeProgressionOptions(expired,'a','player').some(x=>x.kind==='restore-habitat'),false);
+ assert.equal(resolve(expired,combatReq(expired,'a',repair.targetId,'cultivate-transmutation'),'player').result.status,'rejected');
+ const ignorant=structuredClone(s);ignorant.actors.a.knowledge=ignorant.actors.a.knowledge.filter(x=>x!=='fact-region1');
+ assert.equal(nativeProgressionOptions(ignorant,'a','player').some(x=>x.kind==='restore-habitat'),false);
  const out=resolve(s,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.state.biospheres.region1.capacity,40);assert.deepEqual(out.state.biospheres.region1.populations,{});assert.equal(out.state.worldScopes.region1.terrainIntegrity,60);assert.equal(out.state.transmutation.a.form.remaining,before.transmutation.a.form.remaining-1);assert.equal(out.state.transmutation.a.proofs.length,12);assert.equal(out.result.transmutation.scopeEffect.restored,20);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+});
+
+test('earned adaptive bloodline and cultivated structural manifestations oppose distinct native pressure without borrowing resources',async()=>{
+ const {genesisHeritage}=await import('./transmutation-identity.mjs');
+ const {adaptiveAuthority}=await import('./transmutation-middle.mjs');
+ const {genesisManifestationPresence,replaceInjuredOrgan,genesisFormAuthority}=await import('./transmutation-advanced.mjs');
+ const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
+ const seed=extended(true),heritage=genesisHeritage(),gift='primordial-adaptive-bloodline';
+ seed.inheritanceCatalog=heritage.inheritanceCatalog;seed.supremeInheritances=heritage.supremeInheritances;
+ seed.actors.a.living.development.constitutions.push({id:gift,nativeLaw:'transmutation-v1',origin:'inherited',lineage:gift,expression:'dormant'});
+ validateTransmutation(seed);
+ const s=prepareXII(seed,'kinetic'),base=t('activate-metamorphosis',{subject:'resilience'});
+ act(s,base);act(s,use('metamorphic'));refill(s);
+ const evolve=stage=>t('evolve-genesis-trait',{subject:gift,stage});
+ act(s,t('awaken-genesis-trait',{subject:gift}));act(s,evolve(1));act(s,evolve(2));refill(s);
+ assert.equal(m(s).proofs.length,12);assert.equal(adaptiveAuthority(s,'a','kinetic',2),0);
+ const plain=structuredClone(s);delete m(plain).evolutions;plain.actors.a.living.development.constitutions=plain.actors.a.living.development.constitutions.filter(x=>x.id!==gift);
+ act(plain,adapt('kinetic'));act(s,adapt('kinetic'));
+ assert.equal(adaptiveAuthority(plain,'a','kinetic',2),3);
+ assert.equal(adaptiveAuthority(s,'a','kinetic',2),5);
+ assert.equal(adaptiveAuthority(s,'a','magical',2),0);
+ assert.equal(adaptiveAuthority(s,'a','spiritual',2),0);
+ const contact={location:'garden',combat:{damageKind:'kinetic'}},snap=JSON.stringify(s);
+ assert.equal(domainContest(s,'b','a',contact,2,{system:'martial'},true).adjustment,5);
+ assert.equal(domainContest(s,'a','b',contact,2,{system:'transmutation'},true),null);
+ assert.equal(JSON.stringify(s),snap);
+ for(const edit of [n=>{m(n).gcu=0;},n=>{m(n).metabolic=0;},n=>{m(n).adaptation.uses=0;},n=>{m(n).strain=l(n).strain;},n=>{n.actors.a.living.health.injuries.push({id:'bone-wound',site:'bone'});},n=>{n.time=m(n).adaptation.until;}]){
+  const n=structuredClone(s);edit(n);assert.equal(adaptiveAuthority(n,'a','kinetic',2),0);
+ }
+ const before={gcu:m(s).gcu,metabolic:m(s).metabolic,uses:m(s).adaptation.uses};
+ const incoming=hazard(s,'kinetic',100);
+ assert.ok(incoming.result.report?.absorbed>0);
+ assert.ok(m(s).gcu<before.gcu&&m(s).metabolic<before.metabolic);assert.equal(m(s).adaptation.uses,before.uses-1);
+ s.time=Math.max(m(s).form.until,m(s).adaptation.until);refill(s);
+ const expression={id:'iron-bloom',owner:'a',name:'Iron Bloom',appearance:'A lattice of living ivory and muscle',organs:['bone','bone']};
+ const activate=t('activate-metamorphosis',{subject:'resilience',expression});act(s,activate);
+ const formAuthority=state=>localAuthorities(state,'a','garden',2,'kinetic').find(x=>x.form==='personal-genesis-form');
+ assert.ok(formAuthority(s)?.strength>0);const fresh=formAuthority(s).strength;
+ const paid={...use('metamorphic'),combat:{damageKind:'kinetic'}};
+ assert.equal(domainContest(s,'a','b',paid,2,{system:'transmutation'},true).adjustment,-fresh);
+ const debit=plan(s,paid);assert.equal(debit.reason,undefined);
+ assert.equal(domainContest(s,'a','b',paid,2,{system:'transmutation'},true,{transmutation:debit}).adjustment,-fresh);
+ for(const changed of [{...debit,gcu:0},{...debit,metabolic:0},{...debit,presence:{...debit.presence,foundation:'wrong'}},{...debit,strain:l(s).strain+1}]){
+  assert.equal(genesisFormAuthority(s,'a',2,paid,changed),0);
+  assert.equal(domainContest(s,'a','b',paid,2,{system:'transmutation'},true,{transmutation:changed}),null);
+ }
+ assert.equal(domainContest(s,'a','b',{...paid,transmutationUse:{law:'lt',application:'cellular'}},2,{system:'transmutation'},true),null);
+ assert.equal(localAuthorities(s,'a','garden',2,'magical').some(x=>x.form==='personal-genesis-form'),false);
+ const health=s.actors.a.living.health;health.hp=health.maxHp;
+ const wound={onSuccess:{damage:1,damageKind:'kinetic',injury:{site:'bone',description:'Fracture'}}};
+ assert.equal(replaceInjuredOrgan(s,'a',wound,true).report.organ,'bone');
+ assert.equal(genesisManifestationPresence(s,'a').control,3);
+ assert.ok(formAuthority(s).strength>fresh);
+ const witnessed=formAuthority(s).strength;
+ const renewal=t('develop-personal-form',{subject:expression.id,expression:{id:'bone-renewal',name:'Ivory renewal',mode:'renewal',organ:'bone'}});
+ const circulation=t('develop-personal-form',{subject:expression.id,expression:{id:'bone-circulation',name:'Ivory circulation',mode:'circulation',organ:'bone'}});
+ act(s,renewal);act(s,circulation);
+ s.actors.a.living.health.hp=s.actors.a.living.health.maxHp-1;
+ act(s,t('use-personal-form',{subject:expression.id,method:'bone-renewal'}));
+ assert.equal(genesisManifestationPresence(s,'a').control,4);
+ assert.equal(formAuthority(s).strength,witnessed);
+ assert.equal(genesisManifestationPresence(s,'a').tissuePercent,20);
+ act(s,t('use-personal-form',{subject:expression.id,method:'bone-circulation'}));
+ assert.ok(formAuthority(s).strength>witnessed);
+ assert.equal(genesisManifestationPresence(s,'a').outputPercent,35);
+ const uses=m(s).form.remaining,native=plan(s,use('metamorphic'));assert.equal(native.reason,undefined);
+ act(s,use('metamorphic'),false);assert.equal(m(s).form.remaining,uses-1);
+ assert.equal(m(s).personalForms[expression.id].applications['bone-circulation'].uses,1);
+ const discarded=structuredClone(s);m(discarded).form.remaining=0;assert.equal(formAuthority(discarded),undefined);
+ const spent=structuredClone(s);m(spent).form.spares=[];assert.equal(formAuthority(spent),undefined);
+ validateTransmutation(s);
 });
