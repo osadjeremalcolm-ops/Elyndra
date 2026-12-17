@@ -1,3 +1,7 @@
+## 17 December — functional completion before final calibration
+
+User-directed sequencing correction: complete native capabilities, personal expressions and inherited architectures; integrate cross-system interaction and living-world use; exercise actual GM-led gameplay; only then perform final longitudinal and combat balance. Continue PR #70 and preserve the binding balance requirements below as completion requirements, not the immediate numerical tuning priority. Correct ordinary functional defects during implementation and use focused tests. No new framework, campaign migration or merge.
+
 ## 16 December — ordered execution plan for PR #70
 
 The user identifies the present development as stalled by disconnected additions rather than a coherent action plan. The following is the working execution order for the existing reopened balance scope, not a new engine architecture or a new scope. Prior binding design decisions below remain in force; historical completion notes do not close this package. Latest verified code baseline c6e8c4615c1335a1e4bdc225d3c946b19f41df0c: focused workflow 49875984667, 196/196 passed, zero failures/skips. Controlled native release is functional evidence, not evidence that full-output combat or progression is balanced. Existing work is retained unless a demonstrated defect warrants correction.

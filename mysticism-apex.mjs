@@ -124,6 +124,12 @@ function sacredProtection(s,a,channel,t={},seconds=0){
 }
 // The linked shrine carries the same patron-approved, finite domain,
  // not a second field. Match its actual protection eligibility and horizon.
+// An incarnation can conduct its own authorised contact away from the
+// shrine. It is not a passive sanctuary and never duplicates domain uses.
+export function sacredIncarnationAuthority(s,a,site,seconds=0){
+ const m=mFor(s,a),l=s.mysticismLaws?.[m?.law];
+ return s.embodiedAscension===true&&l?.apex&&grade(m)>=14&&live(s,a)&&live(s,m.patron)&&matches(s,m,site)&&known(s,a,site)&&m.incarnation?.site===site&&incarnation(s,m,seconds)?3:0;
+}
 export function linkedSacredAuthority(s,a,channel,seconds=0){
  const p=sacredProtection(s,a,channel,{},seconds);
  return p?.domain&&p.linked&&p.capacity>0?3:0;

@@ -3,7 +3,7 @@ import {architectureCondition} from './native-trauma.mjs';
 import {covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
-import {linkedSacredAuthority} from './mysticism-apex.mjs';
+import {linkedSacredAuthority,sacredIncarnationAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities} from './runic.mjs';
 // Persistent native fields are owned by their existing manifestations and
 // clock. This module reads them; it neither creates fields nor spends uses.
@@ -79,7 +79,14 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  const requested=t.arcaneUse?.manifestation;
  const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&
   (x.system!=='arcane'||!['domain','world','astral','personal'].includes(requested)||x.form===(requested==='domain'?'arcane-domain':'arcane-world'));
- const passive=strongest(own),offensive=refined&&offense?strongest(own.filter(matches)):null;
+ const passive=strongest(own);
+ let offensive=refined&&offense?strongest(own.filter(matches)):null;
+ if(refined&&offense?.system==='mysticism'&&t.mysticismUse?.mode==='incarnation'&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
+  const strength=cap(sacredIncarnationAuthority(s,a,t.mysticismUse.site,seconds)*architectureCondition(s,a,'mysticism')/100);
+  // The expressly selected incarnation conducts this contact even if a
+  // stronger local domain or another sacred field is also present.
+  offensive=strength?{system:'mysticism',form:'sacred-incarnation',strength}:null;
+ }
  // An established field can oppose a hostile field passively. Once a
  // specific native field is conducting a paid strike, however, compare
  // that conductor: a stronger unrelated manifestation cannot substitute.

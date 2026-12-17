@@ -159,3 +159,24 @@ test('a personal votive manifestation requires exact patron approval and willing
  const saved=protectVotiveContact(s,b,scene,hit,true);assert.equal(saved.report.absorbed,3);assert.equal(saved.report.shattered,true);assert.equal(saved.plan.onSuccess.damage,9);
  const harm=applyPhysical(s.actors.b,saved.plan,true);assert.equal(harm.hp,1);assert.equal(harm.fatal,undefined);assert.equal(harm.injuryId,'votive-hit');assert.equal(m(s).votive.status,'spent');assert.equal(m(s).votive.absorbed,3);assert.equal(protectVotiveContact(s,b,scene,hit,true).report,undefined);validateMysticism(s);
 });
+
+test('a paid remote incarnation conducts spiritual opposition without creating a remote passive sanctuary',async()=>{
+ const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+ const s=fourteen();fill(s);s.embodiedAscension=true;s.actors.a.location='hill';s.actors.b.location='hill';
+ const x={...mission(s,'incarnation-clash','incarnation',a,'hill'),mysticismUse:{law:'my',site,mode:'incarnation',focus:2},combat:{damageKind:'spiritual'}};
+ const before=JSON.stringify(s);
+ assert.equal(plan(s,x).reason,undefined);
+ assert.deepEqual(localAuthorities(s,a,'hill',3,'spiritual'),[]);
+ assert.deepEqual(domainContest(s,a,b,x,3,{system:'mysticism'},true),{adjustment:-3,report:{outcome:'dominant',attacking:'sacred-incarnation'}});
+ assert.equal(domainContest(s,a,b,x,3,{system:'mysticism'},false),null);
+ assert.equal(domainContest(s,b,a,x,3,null,false),null);
+ assert.equal(domainContest(s,a,b,{...x,mysticismUse:{...x.mysticismUse,site:'wrong'}},3,{system:'mysticism'},true),null);
+ assert.equal(JSON.stringify(s),before);
+ const dead=structuredClone(s);dead.actors.god.living.health.hp=0;assert.equal(domainContest(dead,a,b,x,3,{system:'mysticism'},true),null);
+ const expired=structuredClone(s);expired.time=m(expired).incarnation.until;assert.equal(domainContest(expired,a,b,x,3,{system:'mysticism'},true),null);
+ const uses=m(s).incarnation.remaining,domainUses=m(s).domain.remaining,charge=m(s).charge;
+ // Actual native application consumes both original uses even on failure.
+ const native={...x};delete native.combat;act(s,native,a,false);
+ assert.equal(m(s).incarnation.remaining,uses-1);assert.equal(m(s).domain.remaining,domainUses-1);assert.equal(m(s).charge,charge-2);
+ const spent=structuredClone(s);m(spent).incarnation.remaining=0;assert.equal(domainContest(spent,a,b,x,3,{system:'mysticism'},true),null);
+});
