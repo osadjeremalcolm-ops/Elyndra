@@ -4,7 +4,7 @@ import {architectureCondition} from './native-trauma.mjs';
 import {covenantField,covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence,divineEdictConduction} from './godhood-advanced.mjs';
-import {linkedSacredAuthority,sacredIncarnationAuthority,sacredSanctumConduction,carriedSacredAuthority} from './mysticism-apex.mjs';
+import {linkedSacredAuthority,sacredContactAuthority,carriedSacredAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities,runicLatticeConduction} from './runic.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 import {bladeManifestationPresence,bladeApplicationParent} from './martial-depth.mjs';
@@ -163,15 +163,12 @@ export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
    else if(m?.authority?.anchor!==u.anchor)offensive=null;
   }
  }
- if(refined&&offense?.system==='mysticism'&&t.mysticismUse?.mode==='sanctum'&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
-  const strength=cap(sacredSanctumConduction(s,a,t.mysticismUse.site,seconds)*architectureCondition(s,a,'mysticism')/100);
-  offensive=strength?{system:'mysticism',form:'linked-sacred-sanctum',strength}:null;
- }
- if(refined&&offense?.system==='mysticism'&&t.mysticismUse?.mode==='incarnation'&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
-  const strength=cap(sacredIncarnationAuthority(s,a,t.mysticismUse.site,seconds)*architectureCondition(s,a,'mysticism')/100);
-  // The expressly selected incarnation conducts this contact even if a
-  // stronger local domain or another sacred field is also present.
-  offensive=strength?{system:'mysticism',form:'sacred-incarnation',strength}:null;
+ if(refined&&offense?.system==='mysticism'&&t.mysticismUse&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
+  // Only the selected paid domain, sanctum or incarnation may conduct
+  // offensive authority. A guest uses the actual donor's condition, not
+  // their own unrelated attainment or inherited architecture.
+  const conductor=sacredContactAuthority(s,a,t.mysticismUse,seconds,plans.mysticism);
+  offensive=conductor?{system:'mysticism',form:conductor.form,strength:cap(conductor.strength)}:null;
  }
  // An established field can oppose a hostile field passively. Once a
  // specific native field is conducting a paid strike, however, compare
