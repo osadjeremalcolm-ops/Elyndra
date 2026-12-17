@@ -1490,6 +1490,43 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.deepEqual(exhausted.runicArtifacts[other],donorBefore);validate(exhausted);
   }
   const comparisonOpening=structuredClone(duel);
+  // The GM can portray the independently earned Magus choosing its own
+  // registered spell, then return control for the artificer's response.
+  // The two native reserves and their clocks stay with their owners.
+  {
+   const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+   const {runGmBatch,compactScene,reconcileGmBatch}=await import('./gm-turn.mjs');
+   const before=JSON.stringify(comparisonOpening);
+   const options=inspectNpcCombatPreparation(comparisonOpening,'rival','gm').combatOptions;
+   const cast=options.find(x=>x.targetId==='reciprocal');
+   assert.ok(cast?.ready,JSON.stringify(options));assert.equal(cast.system,'arcane');
+   assert.equal(JSON.stringify(comparisonOpening),before);
+   assert.throws(()=>inspectNpcCombatPreparation(comparisonOpening,'rival','player'),/unauthorized/);
+   const action={...q(comparisonOpening,'reciprocal','attempt'),requestId:'gm-magical-challenge',actorId:'rival'};
+   const follow={...q(comparisonOpening,'networkAttack','attempt'),requestId:'artificer-response'};
+   const batch={campaignId:comparisonOpening.campaignId,actorId:'a',expectedRevision:comparisonOpening.revision,steps:[{principal:'gm',action},{principal:'player',action:follow,options:{worldTurns:0}}]};
+   const opening=runGmBatch(comparisonOpening,batch);
+   assert.equal(opening.result.status,'committed',JSON.stringify(opening.result));assert.equal(opening.result.stop,'interruption');assert.equal(opening.result.steps.length,1);
+   assert.equal(opening.state.history[follow.requestId],undefined);
+   const receipt=opening.state.history[action.requestId].result;
+   assert.equal(receipt.combat.opponent,'a');assert.equal(receipt.npcAction.targetId,'reciprocal');
+   assert.equal(opening.state.actors.rival.mana,comparisonOpening.actors.rival.mana+receipt.manaDelta);
+   assert.ok(receipt.manaDelta<0);assert.deepEqual(opening.state.runicArtifacts,comparisonOpening.runicArtifacts);
+   assert.equal(opening.state.time,comparisonOpening.time+cast.seconds);
+   assert.equal(opening.state.actors.rival.controller,'world');
+   const scene=compactScene(opening.state,'a',{scene:'combat'});
+   assert.equal(scene.time,opening.state.time);assert.equal(scene.location,'yard');
+   assert.deepEqual(reconcileGmBatch(opening.state,batch,'gm').steps,opening.result.steps);
+   const response={...follow,expectedRevision:opening.state.revision};
+   const answer=runGmBatch(opening.state,{...batch,expectedRevision:opening.state.revision,steps:[{principal:'player',action:response,options:{worldTurns:0}}]});
+   assert.equal(answer.result.status,'committed',JSON.stringify(answer.result));assert.ok(answer.state.history[follow.requestId]);
+   const paid=answer.state.history[follow.requestId].result;
+   assert.ok(paid.runeUse.chargeDelta<0);assert.equal(paid.combat.opponent,'rival');
+   assert.equal(answer.state.runicArtifacts[root].charge,opening.state.runicArtifacts[root].charge+paid.runeUse.chargeDelta);
+   assert.equal(answer.state.actors.rival.living.health.hp,opening.state.actors.rival.living.health.hp-paid.combat.damage);
+   validate(answer.state);
+  }
+
   duel.runicArtifacts[root].charge=native.charge;duel.runicArtifacts[other].charge=native.donorCharge;validate(duel);
   const request=q(duel,'networkAttack','attempt'),out=resolveEncounter(duel,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.combat.exchange?.simultaneous,true,JSON.stringify(out.result));
   assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);assert.equal(out.state.runicArtifacts[root].charge,0);assert.equal(out.state.runicArtifacts[other].charge,0);
@@ -1528,15 +1565,15 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   advanced=step(advanced,'advanced-attach');
   // Earn the conduit on this independent branch, not just the lattice
   // design. A connected contact must precede evolution.
-  advanced=step(advanced,'lattice-charge');
+  if(advanced.runicArtifacts[root].charge<20)advanced=step(advanced,'lattice-charge');
   advanced=step(advanced,'lattice-raise');
   advanced=step(advanced,'advanced-lattice-witness','attempt');
   assert.deepEqual(advanced.runicArtifacts[root].personalLattice.witnessedApplications[advancedId],['radiate']);
   advanced=step(advanced,'lattice-evolve');
   assert.equal(advanced.runicArtifacts[root].personalLattice.conduit,true);
   advanced=step(advanced,'wait-120','wait');
-  advanced=step(advanced,'lattice-charge');
-  advanced=step(advanced,'advanced-charge');
+  if(advanced.runicArtifacts[root].charge<12)advanced=step(advanced,'lattice-charge');
+  if(advanced.runicArtifacts[advancedId].charge<28)advanced=step(advanced,'advanced-charge');
   assert.ok(advanced.runicArtifacts[advancedId].proven);
   assert.ok(advanced.runicArtifacts[advancedId].calibration.level>=1);
   const {runicConcentrationFits}=await import('./runic.mjs');
