@@ -397,7 +397,7 @@ test('current earned Primordial Covenant Authority pays exact network grants and
   // the paid circuit improves precision, never pays for that attack.
   const follow=structuredClone(s);
   follow.targets.followRecovery=t('resonate',{amount:4});
-  follow.targets.hit.combat.investment=1;
+  delete follow.targets.hit.combat.investment;
   let funded=follow;
   for(const who of [b,'fire']){
    if(m(funded,who).strain)funded=go(funded,who,'regulate','cultivate-covenant').state;
