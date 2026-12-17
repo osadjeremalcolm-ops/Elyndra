@@ -509,7 +509,14 @@ export function applyControl(s,q,p,success){
  if(p.mode==='devour-vital')return base;
  if(p.mode==='displace-intent'){
   const path=displacementPath(s,a,b,p.route,p.displacement.direction);if(!path||!samePoint(path.from,p.displacement.from)||!samePoint(path.to,p.displacement.to)||activeControl(s,a)||activeControl(s,b))return {...base,established:false};
-  const victim=s.actors[b];victim.combatCoordinates={location:victim.location,...path.to};delete victim.combatGuard;clearGroupMovement(s,b);const projectionLoss=reconcileProjectionDisplacement(s,b,path.from);return {...base,displacement:path,...(projectionLoss.length?{projectionLoss}:{})};
+  // A concept pushes a body along a real corridor; it is not a spatial
+   // exchange. Resolve the victim's actual traversed path through the
+   // same prepaid threshold owner as ordinary movement.
+   const victim=s.actors[b],threshold=interceptRunicThreshold(s,b,path.from,path.to),to=threshold&&!threshold.passThrough?threshold.point:path.to;
+   const traversed={...path,to:{...to},distance:distance(path.from,to)};
+   victim.combatCoordinates={location:victim.location,...to};delete victim.combatGuard;clearGroupMovement(s,b);
+   const projectionLoss=reconcileProjectionDisplacement(s,b,path.from);
+   return {...base,displacement:traversed,...(threshold?{threshold:{...threshold,intended:{...path.to}}}:{}),...(projectionLoss.length?{projectionLoss}:{})};
  }
  if(p.mode==='surrender'){
   s.actors[a].combatSurrender={recipient:b,targetId:q.targetId,receipt:q.requestId,revision:s.revision,until:p.until};
