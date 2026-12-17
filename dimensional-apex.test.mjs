@@ -423,7 +423,7 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
   step('first');step('walk1','attempt');const first=structuredClone(m(s).spatialMark),single=spatialManifestationPresence(s,'a');
   // A separate attuned anchor in the same region is a different reference.
   // Its use cannot borrow the first mark's control or strain relief.
-  const other=structuredClone(s);other.dimensionalAnchors['east-other']={...other.dimensionalAnchors.east};
+  const other=structuredClone(s);other.world.entities['east-other']={kind:'place',name:'Second eastern anchor',summary:'Known distinct spatial reference',links:[],revision:other.revision};other.world.facts['fact-east-other']={entityId:'east-other',kind:'fact',text:'Known second reference',discovery:'narrative',revision:other.revision};other.actors.a.knowledge.push('fact-east-other');other.dimensionalAnchors['east-other']={...other.dimensionalAnchors.east,fact:'fact-east-other'};
   act(other,t('attune-anchor',{subject:'east-other'},'east'));validate(other);
   const marked=use('weave','east','east'),unmarked=use('weave','east-other','east');
   assert.equal(plan(other,marked).presence.foundation,'first-horizon');assert.equal(plan(other,unmarked).presence,undefined);

@@ -8,7 +8,7 @@ import {validateSoulArchitectureLaw,validateSoulArchitectureState,validateSoulEv
 import {fieldAuthority,validateCycleRenewal,prepareCycleRenewal,applyCycleRenewal,validateOriginTarget,prepareOrigin,applyOrigin,validateOrigins,validateOriginAccess,originAccess,rootRecovery} from './soul-origin.mjs';
 import {extraSoulKinds,validateExtraSoulTarget,prepareExtraSoul,applyExtraSoul,validateSoulArchives,validateExtraSoulAccess,extraSoulAccess,heartProtection} from './soul-supreme.mjs';
 import {identityKinds,validateSoulIdentityLaw,validateSoulAptitudes,enrollSoulAptitudes,aptitudeGrade,soulAptitudeView,soulSpecialty,soulInheritedStudy,inheritedSoulRecovery,soulReconstructionCost,soulHeritageCapacity,innateSoulGift,supremeSoulCapacity,supremeEssenceCapacity,supremeEssenceIntake,innateLotus,validateSoulGiftTarget,prepareSoulGift,applySoulGift,protectSoulIdentity} from './soul-identity.mjs';
-import {apexStages,apexKinds,apexConfig,soulLimit,apexAuthority,validateApexLaw,validateApexState,apexEvidence,validateApexTarget,prepareApex,applyApex,validateApexAccess,apexAccess,resistSoulLoss,apexView,prepareWorldSoulRelease} from './soul-apex.mjs';
+import {apexStages,apexKinds,apexConfig,soulLimit,apexAuthority,validateApexLaw,validateApexState,apexEvidence,validateApexTarget,prepareApex,applyApex,validateApexAccess,apexAccess,resistSoulLoss,apexView,prepareWorldSoulRelease,soulRealmAt} from './soul-apex.mjs';
 import {chorusKinds,chorusReleaseKind,chorusApplication,soulManifestationPresence,validateChorusTarget,prepareChorus,applyChorus,activeSoulChorus,severChorusLinks,planChorusContact,witnessChorusContact,manifestationStages,manifestationKinds,manifestationConfig,validateManifestationLaw,validateManifestationState,manifestationEvidence,validateManifestationTarget,prepareManifestation,applyManifestation,manifestationAccess,validateManifestationAccess,manifestationView} from './soul-manifestation.mjs';
 // SC-01: recovered structure identities and ladder; provisional early capability requirements.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -183,7 +183,7 @@ export function developHistoricalSoul(s,a,choice){
  // An actual location is required for existence/world/astral anchoring;
  // historic personal trials never fabricate death or a current field.
  if(n>12){
-  const location=s.actors[a].location,realm=s.world.entities[location]?.kind==='realm';
+  const location=s.actors[a].location,realm=soulRealmAt(s,location);
   const open=k=>{if(m.open.includes(k))return;for(const dep of anatomy[k].requires)open(dep);m.open.push(k);};
   for(let i=Math.max(0,old-12);i<n-12;i++){
    const d=m.apex,existing=d?.trials[i]===apexStages[i];
@@ -192,9 +192,9 @@ export function developHistoricalSoul(s,a,choice){
    if(!m.coherence||!m.integrity||!m.consciousness||(i===0||i===5)&&(m.integrity!==100||m.consciousness!==100))throw Error('retrospective Soul apex requires intact identity');
    if(i===0)open('veil-2');
    if(i===1){if(!own(s.lifecycles,a))throw Error('retrospective Soul existence anchor requires lifecycle');open('veil-3');}
-   if(i===3&&(!realm||choice.world!==location))throw Error('retrospective Soul world requires actual realm');
-   if(i===4&&(!realm||location===d.world||!id(choice.astralFact)||s.world.facts[choice.astralFact]?.entityId!==d.world||!s.actors[a].knowledge.includes(choice.astralFact)))throw Error('retrospective Soul astral origin requires known distinct realm');
-   if(i===5){if(location!==d.astral?.origin)throw Error('retrospective Soul unification requires actual astral origin');for(const k of soulStructures)open(k);}
+   if(i===3&&(!realm||choice.world!==realm||s.worldScopes?.[realm]&&!s.actors[a].knowledge.includes(s.worldScopes[realm].fact)))throw Error('retrospective Soul world requires actual realm');
+   if(i===4&&(!realm||realm===d.world||!id(choice.astralFact)||s.world.facts[choice.astralFact]?.entityId!==d.world||!s.actors[a].knowledge.includes(choice.astralFact)))throw Error('retrospective Soul astral origin requires known distinct realm');
+   if(i===5){if(realm!==d.astral?.origin)throw Error('retrospective Soul unification requires actual astral origin');for(const k of soulStructures)open(k);}
    applyApex(s,a,l,m,{kind:apexKinds[i],...(i===4?{subject:choice.astralFact}:{})},true);
   }
  }

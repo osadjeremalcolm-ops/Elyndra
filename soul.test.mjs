@@ -33,7 +33,7 @@ function setup(profile='F',inherited=false,advanced=false,identity=null,current=
 function liveSoulSetup(profile='F',omitTarget){const s=setup(profile,false,2,null,'live',omitTarget);assert.equal(currentRulesReason(s),null);return s;}
 function fill(s){if(s.embodiedAscension!==true)return sv(s).su===sv(s).capacity?s:step(s,'fill');while(sv(s).su<sv(s).capacity)s=step(s,'fill');return s;}
 function open(s,g,n){for(let i=1;i<=n;i++){const k=g+'-'+i;if(s.soulLaws.sc.groupedAptitude){if(s.souls.a.open.includes(k))continue;const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)s=open(s,prev,(i-1)%soulGroups[prev]+1);if(s.souls.a.su<1)s=fill(s);}s=step(s,k);}return s;}
-function liveStudy(s,k,actorId='a'){const l=s.soulLaws.sc,m=()=>s.souls[actorId];while(m()[k]<soulStudyRequired(l,m(),k)){if(m().su<1){const r=resolve(s,{...q(s,'fill'),actorId},'player');assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}},r=resolveWithinTime(s,req,'player',s.time+86400,true);assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}return s;}
+function liveStudy(s,k,actorId='a'){const l=s.soulLaws.sc,m=()=>s.souls[actorId];while(m()[k]<soulStudyRequired(l,m(),k)){const study=s.targets[k].soul,cost=study.su*(l.perception>=7200&&l.refinementRequirements?Math.ceil(study.effort/6):1);while(m().su<cost){const r=resolve(s,{...q(s,'fill'),actorId},'player');assert.ok(r.result.success,JSON.stringify(r.result));assert.ok(r.state.souls[actorId].su>m().su);s=r.state;}const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}},r=resolveWithinTime(s,req,'player',s.time+86400,true);assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}return s;}
 function perception(s=setup()){s=fill(step(s,'awaken'));if(s.soulLaws.sc.groupedAptitude){s=open(s,'facet',s.soulLaws.sc.foundationAnatomy[0]);s=fill(liveStudy(s,'perception'));}else{s=open(s,'facet',2);s=step(s,'perception');}return step(s,'perceive');}
 function fortified(s=setup()){s=perception(s);if(s.soulLaws.sc.groupedAptitude)s=fill(open(s,'facet',s.soulLaws.sc.foundationAnatomy[1]));else s=step(step(s,'facet-3'),'facet-4');return step(s,'fortify');}
 function resonance(s=setup()){s=fill(fortified(s));if(s.soulLaws.sc.groupedAptitude){s=open(s,'channel',s.soulLaws.sc.foundationAnatomy[2]);s=fill(liveStudy(s,'resonance'));}else{s=open(s,'channel',3);s=step(s,'resonance');}return step(s,'resonate');}
@@ -1784,11 +1784,14 @@ test('current Ten Thousand Minds concentrates parallel thought on cumulative ref
  assert.equal(done.result.success,true);assert.equal(done.result.soulCultivation.gift.studies.refinement,2);assert.equal(done.state.souls.a.refinement,goal);assert.equal(rank(done.state),8);reject(done.state,'parallel');reject(done.state,'refinement');validate(done.state);
 });
 
-test('a World Soul uses its earned identity inside the registered realm, not only at its original location',()=>{
- const s=worldReady();
+test('a World Soul binds and uses its earned identity inside the registered realm, not only at its abstract realm location',()=>{
+ const s=step(sovereignReady(),'refillEssence');
  const scope=gm(s,{entities:{'soul-world':{kind:'world',name:'Soul world',summary:'Established world',links:[]},'soul-region':{kind:'region',name:'Soul region',summary:'Established region',links:[]}},facts:{'fact-soul-world':{entityId:'soul-world',text:'Established world',kind:'fact',discovery:'narrative'},'fact-soul-region':{entityId:'soul-region',text:'Established region',kind:'fact',discovery:'narrative'}},worldScopes:{yard:{kind:'realm',fact:'fact-world',resistance:0},'soul-world':{kind:'world',parent:'yard',fact:'fact-soul-world',resistance:0},'soul-region':{kind:'region',parent:'soul-world',fact:'fact-soul-region',resistance:0,locations:['east','yard']}},biospheres:{'soul-region':{capacity:100,populations:{}}}});
  assert.equal(scope.result.status,'committed',JSON.stringify(scope.result));
- const {state:n}=scope;n.actors.a.location='east';n.targets['use-world'].location='east';validate(n);
+ let n=scope.state;n.actors.a.location='east';for(const key of ['bind-world','world-soul'])n.targets[key].location='east';validate(n);
+ const ignorant=structuredClone(n);ignorant.actors.a.knowledge=ignorant.actors.a.knowledge.filter(k=>k!=='fact-world');reject(ignorant,'bind-world');
+ const bind=act(n,'bind-world');assert.equal(bind.result.status,'committed',JSON.stringify(bind.result));assert.ok(bind.result.success);assert.equal(bind.state.souls.a.apex.world,'yard');assert.equal(bind.state.souls.a.su,n.souls.a.su-n.targets['bind-world'].soul.su);n=step(bind.state,'world-soul');assert.equal(rank(n),16);
+ n.actors.a.location='yard';validate(n);
  const before=n.souls.a.su,request=q(n,'use-world','attempt'),out=resolve(n,request,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.state.souls.a.su<before);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const outside=structuredClone(n);outside.actors.a.location='astral';outside.targets['use-world'].location='astral';reject(outside,'use-world','soul-capability','attempt');

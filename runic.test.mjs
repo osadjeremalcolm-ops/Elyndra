@@ -1417,7 +1417,7 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   validate(tactical);
   const witnessed=resolve(tactical,{...q(tactical,'conduit-threat','attempt'),actorId:'b'},'buyer');
   assert.equal(witnessed.result.status,'committed',JSON.stringify(witnessed.result));tactical=witnessed.state;
-  assert.equal(prepareRunicUse(tactical,{actorId:'a'},attack).reason,'runic-capability');
+  assert.equal(prepareRunicUse(tactical,{actorId:'a'},attack).reason,'runic-charge');
   const request=q(tactical,'a','npc-turn'),formed=resolve(tactical,request,'world');
   assert.equal(formed.result.status,'committed',JSON.stringify(formed.result));
   assert.equal(formed.result.runicCultivation?.kind,'raise-personal-lattice',JSON.stringify(formed.result));
