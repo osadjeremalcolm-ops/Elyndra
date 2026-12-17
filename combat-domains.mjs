@@ -120,6 +120,18 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation','genesis-adaptation','personal-martial-intent'].includes(x.form)&&(x.form!=='personal-genesis-form'||t.transmutationUse?.application==='metamorphic'))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
+ // A witnessed focused chorus concentrates its own spiritual contact.
+ // Preserve the passive field as the defensive comparator, and replace
+ // only the selected, already-funded conductor by its directional control.
+ if(refined&&offense?.system==='soul'&&t.soulAccess?.chorus&&local(s,a,loc)&&kind==='spiritual'){
+  const u=t.soulAccess,base=own.find(x=>x.form==='personal-soul-chorus');
+  const normal=soulManifestationPresence(s,a,seconds),selected=soulManifestationPresence(s,a,seconds,u.chorusApplication);
+  if(base&&normal?.foundation===u.chorus&&selected?.foundation===u.chorus){
+   const condition=architectureCondition(s,a,'soul');
+   const gain=Math.floor(Math.floor(selected.control/2)*condition/100)-Math.floor(Math.floor(normal.control/2)*condition/100);
+   offensive={...base,strength:base.strength+Math.max(0,gain)};
+  }
+ }
  // A selected blade conducts its own deployed foundation, not another
  // simultaneous blade or the practitioner's separately established Domain.
  // Ordinary paid kinetic arts already receive condensed intent support.
