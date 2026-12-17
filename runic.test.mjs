@@ -1524,7 +1524,9 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
     // A prior strike may impose actual recovery. Wait through the existing
     // shared clock instead of resetting combat state or ignoring exertion.
     const opening=inspectCombatComposition(current,'a','player',choice);
-    if(opening.reason==='combat-recovering')current=step(current,'wait-60','wait');
+    if(opening.reason==='combat-recovering'){
+     const clock=current.time;current=step(current,'wait-60','wait');assert.ok(current.time>=clock+60);
+    }
     const before=structuredClone(current),preview=inspectCombatComposition(current,'a','player',choice);
     assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(current,before);
     const req={...q(current,preview.targetId,preview.intent),inputs:preview.inputs},out=resolve(current,req,'player');
