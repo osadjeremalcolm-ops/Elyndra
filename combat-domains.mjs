@@ -7,6 +7,7 @@ import {divineEdictPresence} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredIncarnationAuthority,sacredSanctumConduction,carriedSacredAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities} from './runic.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
+import {bladeManifestationPresence,bladeApplicationParent} from './martial-depth.mjs';
 import {adaptiveAuthority} from './transmutation-middle.mjs';
 import {genesisManifestationPresence} from './transmutation-advanced.mjs';
 // Persistent native fields are owned by their existing manifestations and
@@ -30,6 +31,10 @@ export function localAuthorities(s,a,loc,seconds,kind){
    const technique=s.martialTechniques[art],sovereign=m.mc01.apex.completed.includes('sovereignty');
    add('martial','martial-domain',Math.max(1,Math.floor((technique.modifier+(sovereign?l.mc01.apex.sovereignty.modifier:0))/4)));
   }
+ }
+ if(kind==='kinetic'){
+  const m=s.martial?.[a],l=s.martialLaws?.[m?.law],p=bladeManifestationPresence(s,a,seconds,'authority');
+  if(l?.refinementLaw&&p?.control>0)add('martial','personal-martial-intent',p.control);
  }
  if(kind==='kinetic'||kind==='magical')add('transmutation','genesis-adaptation',adaptiveAuthority(s,a,kind,seconds));
  if(kind==='kinetic'){
@@ -112,9 +117,22 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  // A sovereign Covenant is a collective conductor, not a generic bonus for
  // unrelated bilateral pacts. Its own paid network application is the only
  // offensive conductor; the field can still passively oppose hostile pressure.
- const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation','genesis-adaptation'].includes(x.form)&&(x.form!=='personal-genesis-form'||t.transmutationUse?.application==='metamorphic'))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation','genesis-adaptation','personal-martial-intent'].includes(x.form)&&(x.form!=='personal-genesis-form'||t.transmutationUse?.application==='metamorphic'))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
+ // A selected blade conducts its own deployed foundation, not another
+ // simultaneous blade or the practitioner's separately established Domain.
+ // Ordinary paid kinetic arts already receive condensed intent support.
+ if(refined&&offense?.system==='martial'&&t.martialUse&&local(s,a,loc)&&kind==='kinetic'){
+  const u=t.martialUse,method=s.martialTechniques?.[u.technique],m=s.martial?.[a],l=s.martialLaws?.[m?.law];
+  if(l?.refinementLaw&&method){
+   const personal=method.personalBlade===a,root=personal?bladeApplicationParent(s,u.technique):undefined;
+   const p=bladeManifestationPresence(s,a,seconds,'offense',root);
+   const strength=cap((p?.control??0)*architectureCondition(s,a,'martial')/100);
+   if(personal)offensive=strength?{system:'martial',form:'personal-martial-intent',strength}:null;
+   else if(!u.scope&&strength>(offensive?.strength??0))offensive={system:'martial',form:'personal-martial-intent',strength};
+  }
+ }
  // A marked spatial weave/fold conducts through its own reference, not
  // another simultaneously active authority or another anchor's mark.
  if(refined&&offense?.system==='dimensional'&&t.dimensionalUse&&local(s,a,loc)&&kind==='magical'){
