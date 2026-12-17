@@ -430,6 +430,13 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
   assert.equal(spatialManifestationPresence(other,'a',4,'east-other'),null);
   const clash={...marked,combat:{damageKind:'magical'}};
   assert.equal(domainContest(other,'a','missing',clash,4,{system:'dimensional'},true).report.attacking,'personal-spatial-mark');
+  const {localAuthorities}=await import('./combat-domains.mjs');
+  const snapshot=JSON.stringify(other),ward=localAuthorities(other,'a','east',4,'magical').find(x=>x.form==='personal-spatial-mark');
+  assert.ok(ward?.strength>0);
+  assert.equal(domainContest(other,'missing','a',clash,4,{system:'arcane'},true).report.defending,'personal-spatial-mark');
+  assert.equal(localAuthorities(other,'a','east',4,'spiritual').some(x=>x.form==='personal-spatial-mark'),false);
+  assert.equal(localAuthorities(other,'a','east',m(other).spatialMark.until-other.time+1,'magical').some(x=>x.form==='personal-spatial-mark'),false);
+  assert.equal(JSON.stringify(other),snapshot);
   assert.equal(domainContest(other,'a','missing',{...clash,dimensionalUse:unmarked.dimensionalUse},4,{system:'dimensional'},true),null);
   if(!inherited){assert.equal(resolve(s,req(s,'second','cultivate-dimensional'),'player').result.status,'rejected');continue;}
   const debit=plan(s,s.targets.second);assert.equal(debit.reason,undefined,JSON.stringify(debit));const before=m(s).sru;
