@@ -425,6 +425,12 @@ test('earned World Covenant conducts intermediate local grants and owner-funded 
  act(s,grant,'fire');assert.equal(getPlan(s,s.targets.worldHit,a,'worldHit').reason,undefined);
  const peers=structuredClone([m(s,b),m(s,'fire'),s.covenantNetworks,s.covenantPacts]);
  const worldCapacity=covenantProtectionCapacity(s,a,'spiritual');
+ // Re-establish an actual regional field at XIV: personal attainment
+ // and reserve survive but regional interception cannot borrow World flow.
+ const regionalAgain=structuredClone(s);refill(regionalAgain);approve(regionalAgain,'region');act(regionalAgain,regionalAgain.targets.region);refill(regionalAgain);
+ assert.equal(v(regionalAgain).grade.number,14);assert.equal(covenantField(regionalAgain,'grove').scope,'r1');
+ const smaller=covenantProtectionCapacity(regionalAgain,a,'spiritual');assert.ok(smaller<worldCapacity);
+ const regionalHit=protectCovenantExposure(regionalAgain,a,incoming,hit,true);assert.equal(regionalHit.report.absorbed,smaller);assert.equal(regionalHit.report.scope,'r1');validateCovenant(regionalAgain);
  const defended=protectCovenantExposure(s,a,incoming,hit,true);
  assert.equal(defended.report.absorbed,worldCapacity);
  assert.ok(worldCapacity>regionalCapacity);
@@ -516,6 +522,17 @@ test('an earned Worldbound Procession extends its witnessed regional design thro
  assert.equal(consumeCovenantPassage(s,distant.covenantPassage).remaining,4);
  assert.deepEqual(m(s).personalProcessions.localProcession,{crossings:3,routes:{ford:1,'hill-pass':1,'realm-pass':1},designs:['worldProcession','realmProcession']});
  assert.equal(covenantFieldPressure(s,a,1,'magical'),6);
+ // The inherited soul's earned evolutions retain more control under
+ // strain while preserving the same maximum and finite personal reserve.
+ const stabilized=structuredClone(s);act(stabilized,t('awaken-covenant-trait',{subject:gift}));act(stabilized,t('evolve-covenant-trait',{subject:gift,stage:1}));refill(stabilized);act(stabilized,t('evolve-covenant-trait',{subject:gift,stage:2}));refill(stabilized);
+ const stableField=stabilized.covenantFields.r1;assert.ok(stableField.passage.until>stabilized.time);
+ assert.equal(covenantFieldPressure(stabilized,a,1,'magical'),6);
+ const ordinary=structuredClone(stabilized);delete m(ordinary).evolutions;
+ const limit=stabilized.covenantLaws.cv.maxStrain;for(const x of [ordinary,stabilized])m(x).strain=Math.floor(limit/2);
+ assert.ok(covenantFieldPressure(stabilized,a,1,'magical')>covenantFieldPressure(ordinary,a,1,'magical'));
+ const attack={location:'grove',combat:{damageKind:'magical'}};
+ assert.ok(domainContest(stabilized,b,a,attack,1,{system:'arcane'},true).adjustment>domainContest(ordinary,b,a,attack,1,{system:'arcane'},true).adjustment);
+ m(stabilized).strain=limit;assert.equal(covenantFieldPressure(stabilized,a,1,'magical'),0);validateCovenant(stabilized);
  act(s,network('leave-network'),b);
  assert.equal(covenantManifestationPresence(s,a),null);
  assert.equal(prepareCovenantPassage(s,'visitor','realm-pass',s.targets['realm-pass']),null);
