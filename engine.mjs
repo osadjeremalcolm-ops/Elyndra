@@ -2308,10 +2308,11 @@ function covenantCombatPlan(s,a,x){
 // in the exact request to which the spirit must independently assent.
 const controlledNativeCompositions=new Set(['martialStrike','arcaneCast','soulCast','runicCast','spatialCast','genesisCombat','sacredCast']);
 // The existing area owner divides one native release across its footprint.
-// Specialized single-contact laws (weapons, links, outlets and focused arts)
-// keep their own application restrictions; this is not a new damage law.
+// Specialized single-contact laws (weapons, links and outlets) retain
+// their own restrictions. Proven compatible personal arts may shape the
+// same paid area release; native method validation still owns eligibility.
 const areaNativeCompositions=new Set(['arcaneCast','soulCast','runicCast','spatialCast','genesisCombat','sacredCast']);
-function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)||!Object.hasOwn(v,'opponents'))return null;const {opponents,...single}=v;if(!areaOpponents(opponents)||!['committed','heavy'].includes(v.tempo)||['opponent','weapon','powered','projection','outlet','relay','chorus','chorusApplication','embodiment','embodiedWard','method'].some(k=>Object.hasOwn(v,k))||Object.hasOwn(v,'outputCap')&&(!Number.isSafeInteger(v.outputCap)||v.outputCap<opponents.length))return null;return {opponents:[...opponents].sort(),single:{[key]:{...single,opponent:opponents[0]}}};}
+function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)||!Object.hasOwn(v,'opponents'))return null;const {opponents,...single}=v;if(!areaOpponents(opponents)||!['committed','heavy'].includes(v.tempo)||['opponent','weapon','powered','projection','outlet','relay','chorus','chorusApplication','embodiment','embodiedWard'].some(k=>Object.hasOwn(v,k))||Object.hasOwn(v,'outputCap')&&(!Number.isSafeInteger(v.outputCap)||v.outputCap<opponents.length))return null;return {opponents:[...opponents].sort(),single:{[key]:{...single,opponent:opponents[0]}}};}
 function validComposition(x){
  if(record(x)&&Object.keys(x).length===1){
   const key=Object.keys(x)[0],v=x[key];

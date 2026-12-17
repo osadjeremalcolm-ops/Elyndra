@@ -146,6 +146,28 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(limited.result.soulUse.suDelta,focused.result.soulUse.suDelta);
   assert.equal(limited.result.soulUse.coherenceDelta,focused.result.soulUse.coherenceDelta);
   assert.deepEqual(limited.state.souls[a].proofs,focused.state.souls[a].proofs);
+  // An earned personal focus can shape one divided spiritual release.
+  // Neither the other contact nor controlled output duplicates its energy.
+  const group=structuredClone(o.state);group.actors[a].knowledge.push('fact-warden');validate(group);
+  const area={soulCast:{form:'incarnation',opponents:['smith','warden'],tempo:'committed',investment:1,method:method.methodId}};
+  const ordinaryArea=inspectCombatComposition(group,a,'player',area);
+  const controlledArea=inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,outputCap:5}});
+  assert.ok(ordinaryArea.ready&&controlledArea.ready,JSON.stringify({ordinaryArea,controlledArea}));
+  assert.equal(controlledArea.preparedArea.output,5);
+  assert.deepEqual(controlledArea.expenditure,ordinaryArea.expenditure);
+  const release=deliver(group,{soulCast:{...area.soulCast,outputCap:5}});
+  assert.equal(release.result.combat.kind,'area');assert.equal(release.result.combat.impacts.length,2);
+  assert.equal(release.result.combat.controlledOutput.output,5);
+  assert.ok(release.result.combat.impacts.reduce((total,x)=>total+x.damage,0)<=5);
+  assert.equal(release.state.targets[controlledArea.targetId].soulAccess.personal,a);
+  assert.equal(release.result.personalExpression?.method,method.methodId);
+  assert.deepEqual(release.state.souls[a].proofs,group.souls[a].proofs);
+  const unrestricted=deliver(group,area);
+  assert.equal(release.result.soulUse.suDelta,unrestricted.result.soulUse.suDelta);
+  assert.equal(release.result.soulUse.coherenceDelta,unrestricted.result.soulUse.coherenceDelta);
+  assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,method:'unknown-method'}}).ready,false);
+  assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,form:'projection'}}).ready,false);
+  ctx.diagnostic('Personal Soul area '+JSON.stringify({method:method.methodId,output:release.result.combat.controlledOutput,damage:release.result.combat.impacts.map(x=>x.damage),su:release.result.soulUse.suDelta}));
   // Cross-discipline contact: the paid spiritual concentration is not
   // an additional magical evasion or a replacement for Arcane mana.
   const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};
