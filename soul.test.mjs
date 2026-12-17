@@ -1783,3 +1783,13 @@ test('current Ten Thousand Minds concentrates parallel thought on cumulative ref
  const near=structuredClone(s);near.souls.a.refinement=goal-2;const done=act(near,'parallel');
  assert.equal(done.result.success,true);assert.equal(done.result.soulCultivation.gift.studies.refinement,2);assert.equal(done.state.souls.a.refinement,goal);assert.equal(rank(done.state),8);reject(done.state,'parallel');reject(done.state,'refinement');validate(done.state);
 });
+
+test('a World Soul uses its earned identity inside the registered realm, not only at its original location',()=>{
+ const s=worldReady();
+ const scope=gm(s,{entities:{'soul-world':{kind:'world',name:'Soul world',summary:'Established world',links:[]},'soul-region':{kind:'region',name:'Soul region',summary:'Established region',links:[]}},facts:{'fact-soul-world':{entityId:'soul-world',text:'Established world',kind:'fact',discovery:'narrative'},'fact-soul-region':{entityId:'soul-region',text:'Established region',kind:'fact',discovery:'narrative'}},worldScopes:{yard:{kind:'realm',fact:'fact-world',resistance:0},'soul-world':{kind:'world',parent:'yard',fact:'fact-soul-world',resistance:0},'soul-region':{kind:'region',parent:'soul-world',fact:'fact-soul-region',resistance:0,locations:['east','yard']}},biospheres:{'soul-region':{capacity:100,populations:{}}}});
+ assert.equal(scope.result.status,'committed',JSON.stringify(scope.result));
+ const {state:n}=scope;n.actors.a.location='east';n.targets['use-world'].location='east';validate(n);
+ const before=n.souls.a.su,request=q(n,'use-world','attempt'),out=resolve(n,request,'player');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.state.souls.a.su<before);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
+ const outside=structuredClone(n);outside.actors.a.location='astral';outside.targets['use-world'].location='astral';reject(outside,'use-world','soul-capability','attempt');
+});

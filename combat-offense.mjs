@@ -192,7 +192,7 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
   // No borrowed hybrid physique, authority field, remote displacement,
   // geography effect or unearned fold is included in this release.
   if(s.embodiedAscension===true&&l.studyRequirements?.orientation>=43200&&
-     !u.authority&&['strike','area'].includes(t.combat.kind)&&m.proofs.includes(u.application)){
+     ['strike','area'].includes(t.combat.kind)&&m.proofs.includes(u.application)){
    const scale=dimensionalBodyScale(s,l,m),flow=dimensionalAscension(s,l,m);
    if(scale!==null)release=n(p.sru)*n(Math.max(0,scale-flow))*integrity*stability/(10000n*(fold?1n:3n));
   }

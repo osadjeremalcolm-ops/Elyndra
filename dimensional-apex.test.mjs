@@ -410,7 +410,7 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
    const heritage=dimensionalHeritage();initial.inheritanceCatalog={[gift]:heritage.inheritanceCatalog[gift]};initial.supremeInheritances={[gift]:heritage.supremeInheritances[gift]};
    const dev=initial.actors.a.living.development;dev.ancestry.lineages.push(gift);dev.constitutions.push({id:gift,nativeLaw:'dimensional-v1',origin:'inherited',lineage:gift,expression:'dormant'});
   }
-  const trained=reachMid(initial,7);refill(trained);
+  const trained=reachMid(initial,7);openHere(trained,'anchor',6);refill(trained);
   let s={...currentFixture('twin-spatial-marks'),...trained,revision:0,history:{},targets:{}};
   const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Horizon Weaver'),...a.living};a.combatCoordinates={location:'east',x:0,y:0};
   s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
@@ -568,7 +568,7 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  assert.equal(formed.result.dimensional.sruDelta,-12);assert.equal(guarded.result.combat.dimensionalWard.absorbed,710400);assert.equal(guarded.result.combat.dimensionalWard.sruDelta,-9600);assert.equal(guarded.result.combat.dimensionalWard.strainDelta,2);
  assert.equal(guarded.result.combat.damage,reply.result.combat.damage-710400);assert.ok(guarded.result.combat.damage>0);
  const scarce=structuredClone(s);m(scarce).sru=503;validate(scarce);assert.equal(resolve(scarce,req(scarce,'a','fold'),'player').result.reason,'spatial-resonance');
- const strained=structuredClone(s);m(strained).strain=l(strained).strain-8;validate(strained);assert.equal(resolve(strained,req(strained,'a','fold'),'player').result.reason,'spatial-resonance');
+ const strained=structuredClone(s);m(strained).strain=l(strained).strain-8;validate(strained);assert.equal(resolve(strained,req(strained,'a','fold'),'player').result.reason,'dimensional-strain');
  const repaired=go(heavy.state,'a','stabilize','cultivate-dimensional');assert.equal(repaired.result.dimensional.strainDelta,-9);assert.equal(repaired.result.dimensional.sruDelta,0);
  const recovered=go(repaired.state,'a','refill','cultivate-dimensional');assert.equal(recovered.result.dimensional.sruDelta,504);assert.equal(recovered.state.actors.a.living.health.hp,heavy.state.actors.a.living.health.hp);
  const utility=go(recovered.state,'a','utility');assert.equal(utility.result.dimensional.sruDelta,-7);
