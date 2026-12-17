@@ -430,6 +430,17 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
   assert.equal(spatialManifestationPresence(other,'a',4,'east-other'),null);
   const clash={...marked,combat:{damageKind:'magical'}};
   assert.equal(domainContest(other,'a','missing',clash,4,{system:'dimensional'},true).report.attacking,'personal-spatial-mark');
+  const payment=plan(other,clash);assert.equal(payment.reason,undefined);
+  assert.equal(domainContest(other,'a','missing',clash,4,{system:'dimensional'},true,{dimensional:payment}).report.attacking,'personal-spatial-mark');
+  assert.equal(domainContest(other,'a','missing',clash,4,{system:'dimensional'},true,{dimensional:{...payment,sru:0}}),null);
+  assert.equal(domainContest(other,'a','missing',clash,4,{system:'dimensional'},true,{dimensional:{...payment,presence:{...payment.presence,foundation:'wrong'}}}),null);
+  const distant=structuredClone(other);distant.actors.a.combatCoordinates.x=1000;
+  assert.equal(spatialManifestationPresence(distant,'a',4,'east'),null);
+  assert.equal(plan(distant,marked).presence,undefined);
+  assert.equal(domainContest(distant,'a','missing',clash,4,{system:'dimensional'},true,{dimensional:payment}),null);
+  assert.equal(m(distant).spatialMark.remaining,m(other).spatialMark.remaining);
+  distant.actors.a.combatCoordinates.x=30;
+  assert.equal(spatialManifestationPresence(distant,'a',4,'east').foundation,'first-horizon');
   const {localAuthorities}=await import('./combat-domains.mjs');
   const snapshot=JSON.stringify(other),ward=localAuthorities(other,'a','east',4,'magical').find(x=>x.form==='personal-spatial-mark');
   assert.ok(ward?.strength>0);
