@@ -1,4 +1,4 @@
-import {commissionedNative} from './world-registry.mjs';
+import {commissionedNative} from './native-commission.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {applyRecipeBatch,marketPrice} from './goods.mjs';
 import {applyPhysical} from './physical-health.mjs';
