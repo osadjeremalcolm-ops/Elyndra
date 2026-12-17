@@ -1657,6 +1657,14 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
     assert.equal(runicLatticeConduction(dry,'a',attack,2,payment),0);
     assert.equal(runicLatticeConduction(opening,'a',attack,2,{...payment,presence:{...payment.presence,member:false}}),0);
     assert.equal(runicLatticeConduction(opening,'a',{...attack,combat:{...attack.combat,damageKind:'kinetic'}},2,payment),0);
+    assert.equal(runicLatticeConduction(opening,'a',attack,2,{...payment,presence:{...payment.presence,control:payment.presence.control+20}}),0);
+    const worn=structuredClone(opening);worn.runicArtifacts[root].integrity=1;
+    assert.ok(runicLatticeConduction(worn,'a',attack,2,payment)<strength);
+    const disconnected=structuredClone(opening);disconnected.runicArtifacts[root].personalLattice.members=disconnected.runicArtifacts[root].personalLattice.members.filter(k=>k!==advancedId);
+    const ambient=prepareRunicUse(disconnected,{actorId:'a'},attack);assert.equal(ambient.reason,undefined);assert.equal(ambient.presence,undefined);
+    assert.equal(runicLatticeConduction(disconnected,'a',attack,2,payment),0);
+    const exhausted=structuredClone(opening);exhausted.runicArtifacts[advancedId].charge=0;
+    assert.equal(runicLatticeConduction(exhausted,'a',attack,2,payment),0);
    }else assert.equal(strength,0);
    assert.equal(localAuthorities(opening,'a','yard',2,'magical').some(x=>x.form==='personal-runic-lattice'),false);
    assert.equal(JSON.stringify(opening),beforeAuthority);
