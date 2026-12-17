@@ -7,7 +7,7 @@ import {soulCombatCondition} from './soul-refinement.mjs';
 import {divineEdictPresence,divineEdictConduction} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredContactAuthority,carriedSacredAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities,runicLatticeConduction} from './runic.mjs';
-import {spatialManifestationPresence} from './dimensional.mjs';
+import {spatialManifestationPresence,spatialMarkConduction} from './dimensional.mjs';
 import {bladeManifestationPresence,bladeApplicationParent} from './martial-depth.mjs';
 import {adaptiveAuthority} from './transmutation-middle.mjs';
 import {genesisManifestationPresence} from './transmutation-advanced.mjs';
@@ -154,14 +154,14 @@ export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
  }
  // A marked spatial weave/fold conducts through its own reference, not
  // another simultaneously active authority or another anchor's mark.
- if(refined&&offense?.system==='dimensional'&&t.dimensionalUse&&local(s,a,loc)&&kind==='magical'){
-  const u=t.dimensionalUse,m=s.dimensional?.[a];
-  if(u.authority){if(m?.authority?.anchor!==u.anchor)offensive=null;}
-  else if(['weave','fold'].includes(u.application)){
-   const p=spatialManifestationPresence(s,a,seconds,u.anchor);
+ if(refined&&offense?.system==='dimensional'&&t.dimensionalUse&&local(s,a,loc)&&['kinetic','magical'].includes(kind)){
+  const u=t.dimensionalUse,m=s.dimensional?.[a],paid=plans.dimensional;
+  if(u.authority){
+   if(m?.authority?.anchor!==u.anchor||paid&&(paid.authorityUsed!==u.anchor||paid.sru<=0||paid.sru>m.sru))offensive=null;
+  }else{
+   const p=kind==='magical'?spatialMarkConduction(s,a,t,seconds,paid):null;
    const strength=cap((p?.control??0)*architectureCondition(s,a,'dimensional')/100);
-   if(strength)offensive={system:'dimensional',form:'personal-spatial-mark',strength};
-   else if(m?.authority?.anchor!==u.anchor)offensive=null;
+   offensive=strength?{system:'dimensional',form:'personal-spatial-mark',strength}:null;
   }
  }
  if(refined&&offense?.system==='mysticism'&&t.mysticismUse&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
