@@ -1545,3 +1545,25 @@ test('direct portable Runic reinforcement pays actual charge and wear and ends o
  assert.ok(combatView(o.state,a).combatReinforcement.prepaid);assert.ok(manifestationResistance(o.state,a,'kinetic')?.reinforcement);assert.equal(manifestationResistance(o.state,a,'magical')?.reinforcement,undefined);assert.deepEqual(resolve(o.state,q,'player').result,o.result);
  assert.equal(inspectCombatComposition(o.state,a,'player',composition).ready,false);const broken=structuredClone(o.state);broken.runicArtifacts.brace.integrity=0;assert.equal(combatView(broken,a).combatReinforcement,undefined);
 });
+
+test('historical Martial NPC deepens next-breakthrough preparation during an authorised absence without acquiring a realm',async()=>{
+ const {martialView}=await import('./martial.mjs');
+ const s=setup(true),b=person(),law='foundation-martial';b.actors.elder.location='distant-hall';
+ Object.assign(b,martialProductionFoundation({progressionDifficulty:'high'}));b.martialEnroll={elder:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'},focus:'physical-architecture'}};
+ const history={realm:9,meridians:108,gates:192,refined:56,preparedRefined:55};
+ b.historicalAttainment={elder:{fact:'fact-elder',native:{martial:{...history,vital:7}}}};
+ const born=author(s,b);assert.equal(born.result.status,'committed',born.result.detail);let n=born.state;
+ const progress=state=>martialView(state,'elder').martial.nextRefinement;
+ assert.deepEqual([mcRealm(n.martial.elder),progress(n).current,progress(n).required],[9,55,56]);
+ const definition=(fact,from,native)=>({facts:{[fact]:{entityId:'person-elder',text:'Private conventional meridian refinement in the distant hall.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact,...(from?{from,native}:{})}}});
+ const mark=resolve(n,request(n,definition('fact-preparation-anchor'),'preparation-anchor'),'gm');assert.equal(mark.result.status,'committed',mark.result.detail);n=mark.state;
+ const update=preparedRefined=>definition('fact-prepared','preparation-anchor',{martial:{...history,preparedRefined}});
+ assert.equal(resolve(n,request(n,update(56),'early-prep'),'gm').result.status,'rejected');
+ const wait=resolve(n,{requestId:'preparation-time',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');assert.equal(wait.result.status,'committed',wait.result.detail);n=wait.state;
+ const bad=resolve(n,request(n,update(57),'invalid-prep'),'gm');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
+ const q=request(n,update(56),'finish-prep'),out=resolve(n,q,'gm');assert.equal(out.result.status,'committed',out.result.detail);
+ assert.equal(mcRealm(out.state.martial.elder),9);assert.equal(progress(out.state).current,56);
+ assert.equal(out.state.martial.elder.vital,n.martial.elder.vital);assert.deepEqual(out.state.actors.elder.living.health,n.actors.elder.living.health);
+ assert.deepEqual(out.result.world.npcDevelopment.elder.native.martial,{before:9,after:9,preparedRefined:56});
+ assert.equal(out.state.time,n.time);assert.equal(out.state.rng,n.rng);assert.ok(!out.state.actors.a.knowledge.includes('fact-prepared'));assert.deepEqual(resolve(out.state,q,'gm'),out);validate(out.state);
+});
