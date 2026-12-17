@@ -959,7 +959,16 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  // Conventional large anatomy is isolated as in goldenReady; the advances and
  // personal capabilities themselves must be earned by actual transactions.
  s=liveNetwork(again.state);
- s=earnAnatomy(coreReady(true,true,'live',s));s=step(s,'fill');s=step(s,'physique');s=step(s,'golden');s=step(s,'fill');s=advance(s,'external');assert.equal(rank(s),16);
+ s=coreReady(true,true,'live',s);
+ // The conventional anatomy of the intervening history is authored
+ // through the same native constructor as an established practitioner.
+ // All actual personal development, contact, payment and breakthroughs
+ // in this scenario still go through the ordinary action engine.
+ {const m=s.martial.a,h=historicalMC01(s,'a',{realm:13,meridians:216,gates:360,refined:216});
+  m.open=[...new Set([...m.open,...h.open])];
+  for(const [id,value] of Object.entries(h.depth.refined))m.depth.refined[id]=Math.max(m.depth.refined[id]??0,value);
+  validate(s);}
+ s=step(s,'fill');s=step(s,'physique');s=step(s,'golden');s=step(s,'fill');s=advance(s,'external');assert.equal(rank(s),16);
  const option=(n,kind)=>options(n).find(x=>x.kind===kind&&x.subject===k);
  const apply=(n,kind)=>{const p=option(n,kind);assert.ok(p,kind);return step(n,p.targetId);};
  const hitWith=(n,application)=>{const breath=view(n,'a','player').combatOptions.find(x=>x.kind==='recover'&&x.ready);if(breath)n=step(n,breath.targetId,'attempt');const p=cast(n,{application});assert.ok(p.ready,JSON.stringify(p));const req={...q(n,p.targetId,'attempt'),inputs:p.inputs},r=resolve(n,req,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.combat.hit,true);assert.equal(resolve(r.state,req,'player').state,r.state);validate(r.state);return r;};
