@@ -375,6 +375,45 @@ test('current earned Primordial Covenant Authority pays exact network grants and
   assert.equal(manifestationResistance(revoked.state,a,'spiritual'),null);
   assert.equal(m(revoked.state).cru,m(n).cru);
   ctx.diagnostic('Integrated Covenant reinforcement '+JSON.stringify(effect));
+  // Repeat through a real drafting and consent sequence on comparable
+  // branches. A severed field conducts only integration-grade control;
+  // the congenital Throne alters the actor's own efficiency and reflexes.
+  const deploy=base=>{
+   const p=inspectCombatComposition(base,a,'player',choice);assert.ok(p.ready,JSON.stringify(p));
+   const d=resolve(base,{...req(base,a,p.targetId),inputs:p.inputs},'player');assert.equal(d.result.status,'committed',JSON.stringify(d.result));assert.ok(d.result.success);
+   let x=d.state;for(const authorization of p.authorizations)x=go(x,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+   return go(x,a,p.applicationId);
+  };
+  const ordinary=structuredClone(s);delete ordinary.covenantFields.r1;validate(ordinary);
+  const integrated=deploy(ordinary).result.combat.reinforcement;
+  assert.equal(integrated.conductingGrade,12);assert.ok(integrated.addedResistance<effect.addedResistance);
+  const {covenantHeritage}=await import('./covenant-identity.mjs');
+  const born=structuredClone(s),heritage=covenantHeritage(),trait='throne-of-ten-thousand-spirits',dev=born.actors.a.living.development;
+  born.inheritanceCatalog={...born.inheritanceCatalog,...heritage.inheritanceCatalog};born.supremeInheritances={...born.supremeInheritances,...heritage.supremeInheritances};
+  dev.ancestry.lineages.push(trait);dev.constitutions.push({id:trait,nativeLaw:'covenant-v1',origin:'inherited',lineage:trait,expression:'dormant'});validate(born);
+  const gifted=deploy(born).result.combat.reinforcement;
+  assert.equal(gifted.conductingGrade,15);assert.ok(gifted.cruCost<effect.cruCost);assert.ok(gifted.addedResistance>effect.addedResistance);
+  // An additional attack still needs its own exact grants. Control from
+  // the paid circuit improves precision, never pays for that attack.
+  const follow=structuredClone(s);
+  follow.targets.followRecovery=t('resonate',{amount:4});
+  follow.targets.hit.combat.investment=1;
+  let funded=follow;
+  for(const who of [b,'fire']){
+   if(m(funded,who).strain)funded=go(funded,who,'regulate','cultivate-covenant').state;
+   while(m(funded,who).cru<12)funded=go(funded,who,'followRecovery','cultivate-covenant').state;
+  }
+  const sustained=deploy(funded).state;
+  assert.equal(resolve(sustained,req(sustained,a,'hit'),'player').result.reason,'covenant-capability');
+  let armed=sustained;for(const who of [b,'fire'])armed=go(armed,who,'grant','cultivate-covenant').state;
+  const unfocused=structuredClone(armed);delete unfocused.actors.a.combatReinforcement;
+  const normalStrike=go(unfocused,a,'hit'),guided=go(armed,a,'hit');
+  assert.ok(guided.result.combat.reinforcedControl>0,JSON.stringify(guided.result.combat));
+  assert.equal(normalStrike.result.combat.reinforcedControl,undefined);
+  assert.equal(guided.result.covenant.cruDelta,normalStrike.result.covenant.cruDelta);
+  assert.deepEqual(state(guided.state).permissions,{});
+  assert.deepEqual([m(guided.state,b),m(guided.state,'fire')],[m(armed,b),m(armed,'fire')]);
+  ctx.diagnostic('Integration-grade, inherited and guided network reinforcement '+JSON.stringify({integration:integrated,throne:gifted,guidedControl:guided.result.combat.reinforcedControl,attackCRU:-guided.result.covenant.cruDelta}));
  }
  const choice={covenantCombat:{network:'chorus',mode:'network',opponent:'c',tempo:'quick',investment:2}};
  const preview=inspectCombatComposition(s,a,'player',choice);

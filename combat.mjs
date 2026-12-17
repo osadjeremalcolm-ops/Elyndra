@@ -251,6 +251,9 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  if(allocation.output>Math.min(4,1+Math.floor(depth/3)))return bad;
  const source=reinforcementSource(s,a,t,seconds+duration);
  if(!source||source.until-s.time<seconds+duration)return {reason:'combat-reinforcement-expiring'};
+ // The larger body of a sovereign does not raise concentration limits
+ // for a severed network that can currently conduct only Grade XII.
+ if(base.network&&output>Math.min(4,1+Math.floor(Math.min(depth,source.conductingGrade-8)/3)))return bad;
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
  const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism','covenant'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
  const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),scale=base.network?covenantBodyScale(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],source.conductingGrade):embodiedScale(s,a,system,depth),resistance=Math.max(1,Math.floor(Math.sqrt(scale)*intensity*output*defense/2));
@@ -769,7 +772,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   const system=offense.system,u=t.soulAccess,cv=t.covenantUse,ms=t.mysticismUse;
   const eligible=system==='arcane'?!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin:
    system==='soul'?u?.form==='incarnation'&&!u.trait&&!u.chorus&&!plans.soulAccess?.consume:
-   system==='covenant'?cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission&&!plans.covenant.proof:
+   system==='covenant'?(!plans.covenant?.proof&&(cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission||cv?.mode==='network'&&cv.network===prepaid.network&&plans.covenant?.networkUse&&plans.covenant.conductingGrade===prepaid.conductingGrade)):
    system==='mysticism'?ms?.mode==='manifestation'&&ms.site===prepaid.site&&!plans.mysticism?.source&&!plans.mysticism?.radiance&&plans.mysticism?.kind==='use-manifestation':false;
   if(eligible)focusedControl=Math.min(system==='arcane'?8:12,prepaid.addedReflexes??0);
  }
