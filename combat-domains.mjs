@@ -5,7 +5,7 @@ import {covenantField,covenantFieldPressure,covenantManifestationPresence} from 
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredIncarnationAuthority,sacredSanctumConduction,carriedSacredAuthority} from './mysticism-apex.mjs';
-import {runicCitadelAuthorities} from './runic.mjs';
+import {runicCitadelAuthorities,runicLatticeConduction} from './runic.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 import {bladeManifestationPresence,bladeApplicationParent} from './martial-depth.mjs';
 import {adaptiveAuthority} from './transmutation-middle.mjs';
@@ -96,7 +96,7 @@ const strongest=fields=>fields.reduce((best,x)=>!best||x.strength>best.strength?
 // A field protects its owner against a matching incoming channel. To exert
 // offensive pressure the attacker must deliver a paid native application
 // of that field's own discipline. Multiple fields do not stack.
-export function domainContest(s,a,b,t,seconds,offense,refined){
+export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
  const kind=t.combat.damageKind,loc=t.location;
  const defend=strongest(localAuthorities(s,b,loc,seconds,kind));
  const own=localAuthorities(s,a,loc,seconds,kind);
@@ -144,6 +144,12 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
    if(personal)offensive=strength?{system:'martial',form:'personal-martial-intent',strength}:null;
    else if(!u.scope&&strength>(offensive?.strength??0))offensive={system:'martial',form:'personal-martial-intent',strength};
   }
+ }
+ // A Runic lattice conducts only its actual prepared member's contact;
+ // the supplying core selected by the native planner remains authoritative.
+ if(refined&&offense?.system==='runic'&&local(s,a,loc)&&kind==='magical'&&!t.runicUse?.authority){
+  const strength=cap(runicLatticeConduction(s,a,t,seconds,plans.runicUse)*architectureCondition(s,a,'runic')/100);
+  if(strength)offensive={system:'runic',form:'personal-runic-lattice',strength};
  }
  // A marked spatial weave/fold conducts through its own reference, not
  // another simultaneously active authority or another anchor's mark.
