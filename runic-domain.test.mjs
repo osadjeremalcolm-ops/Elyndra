@@ -45,6 +45,13 @@ test('operational Citadel contests hostile native delivery only through its qual
   assert.equal(domainContest(s,'a','d',incoming,2,{system:'runic'},true),null);
   assert.equal(domainContest(s,'a','d',{...incoming,runicUse:{site:'x1',authority:true}},2,{system:'runic'},true),null);
   assert.equal(domainContest(s,'a','d',{...incoming,runicUse:{site:'x0',authority:true}},2,{system:'runic'},true).adjustment,-strength);
+  const contact={...incoming,runicUse:{site:'x0',authority:true,application:'brace'}};
+  const prepared={apex:true,site:'x0',costs:[{site:'x0',charge:8,wear:1}]};
+  assert.equal(domainContest(s,'a','d',contact,2,{system:'runic'},true,{runicUse:prepared}).adjustment,-strength);
+  assert.equal(domainContest(s,'a','d',contact,2,{system:'runic'},true,{runicUse:{...prepared,costs:[{site:'x1',charge:8,wear:1}]}}),null);
+  const worn=structuredClone(s);worn.runicArtifacts.x2.integrity=10;
+  assert.equal(localAuthorities(worn,'a','yard',2,'magical')[0].strength,Math.ceil(strength/3));
+  assert.equal(domainContest(worn,'d','a',incoming,2,null,false).adjustment,Math.ceil(strength/3));
   assert.equal(JSON.stringify(s),before);
   assert.equal(fields('a',s.runicArtifacts.x0.formation.domain.until-s.time+1).length,0);
   const spent=structuredClone(s);spent.runicArtifacts.x2.charge=0;assert.equal(localAuthorities(spent,'a','yard',2,'magical').length,0);
