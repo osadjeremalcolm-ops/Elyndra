@@ -1,7 +1,7 @@
 import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {architectureCondition} from './native-trauma.mjs';
-import {covenantField,covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
+import {covenantField,covenantFieldPressure,covenantManifestationPresence,covenantShelterAuthority} from './covenant-apex.mjs';
 import {soulManifestationPresence,chorusApplication} from './soul-manifestation.mjs';
 import {soulCombatCondition} from './soul-refinement.mjs';
 import {divineEdictPresence,divineEdictConduction} from './godhood-advanced.mjs';
@@ -98,7 +98,17 @@ const strongest=fields=>fields.reduce((best,x)=>!best||x.strength>best.strength?
 // of that field's own discipline. Multiple fields do not stack.
 export function domainContest(s,a,b,t,seconds,offense,refined,plans={}){
  const kind=t.combat.damageKind,loc=t.location;
- const defend=strongest(localAuthorities(s,b,loc,seconds,kind));
+ const defensive=localAuthorities(s,b,loc,seconds,kind);
+ // A jointly established shelter opposes incoming authority on behalf of
+ // its beneficiaries, using the actual donor's condition and channel.
+ // It is defensive only: the recipient cannot conduct it into an attack.
+ const shelter=covenantShelterAuthority(s,b,loc,seconds,kind);
+ if(shelter){
+  const condition=architectureCondition(s,shelter.owner,'covenant');
+  const strength=cap(shelter.pressure*condition/100)+Math.floor(Math.min(6,Math.floor(shelter.control/2))*condition/100);
+  if(strength>0)defensive.push({system:'covenant',form:shelter.form,strength});
+ }
+ const defend=strongest(defensive);
  const own=localAuthorities(s,a,loc,seconds,kind);
  const requested=t.arcaneUse?.manifestation;
  const arcaneMatches=x=>{

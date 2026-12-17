@@ -150,6 +150,16 @@ test('a jointly authorized sanctuary field shelters others through actual owner-
  act(s,permitA('shelter'),b);assert.equal(getPlan(s,x,a,'shelter').reason,'covenant-capability');refill(s,'fire');act(s,permitA('shelter'),'fire');act(s,x);refill(s);
  assert.equal(s.covenantFields.r1.shelter,true);assert.equal(v(s).grade.number,13);const before=m(s).cru,spirit=m(s,b).cru;
  const physical={onSuccess:{damage:12,damageKind:'spiritual'}},t={location:'grove',combatImpact:true};
+ const {domainContest,localAuthorities}=await import('./combat-domains.mjs');
+ const attack={location:'grove',combat:{damageKind:'spiritual'}};
+ const own=localAuthorities(s,a,'grove',1,'spiritual').find(x=>x.system==='covenant');
+ assert.ok(own);
+ const snapshot=structuredClone(s);
+ const clash=domainContest(s,'fire',b,attack,1,{system:'soul'},true);
+ assert.equal(clash.adjustment,own.strength);assert.equal(clash.report.defending,'covenant-resonance-shelter');
+ assert.equal(domainContest(s,b,'fire',{...attack,combat:{damageKind:'magical'}},1,{system:'arcane'},true),null);
+ assert.equal(localAuthorities(s,b,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);
+ assert.deepEqual(s,snapshot);
  const r=protectCovenantExposure(s,b,t,physical,true);assert.equal(r.report.protector,a);assert.ok(r.report.absorbed>0);assert.equal(m(s).cru,before-r.report.cruSpent);assert.equal(m(s,b).cru,spirit);
  const ordinary=structuredClone(s);delete ordinary.covenantFields.r1.shelter;assert.equal(protectCovenantExposure(ordinary,b,t,physical,true).report,undefined);
  const departed=structuredClone(s);departed.actors.fire.location='hill';assert.equal(protectCovenantExposure(departed,b,t,physical,true).report,undefined);validateCovenant(s);
@@ -682,6 +692,16 @@ test('evolved Throne conducts a sovereign network across its established world w
  assert.equal(s.covenantSovereignPermissions.chorus,undefined);
  assert.deepEqual([m(s,b),m(s,'fire')],partners);
  const incoming={location:'hill',combatImpact:true},hit={onSuccess:{damage:10000,damageKind:'spiritual'}};
+ // The evolved Throne sustains the actual shelter across its attained
+ // world, not a local manifestation granted to a remote beneficiary.
+ const {covenantShelterAuthority}=await import('./covenant-apex.mjs');
+ const remoteField=covenantShelterAuthority(s,b,'hill',4,'spiritual');
+ assert.equal(remoteField.owner,a);assert.ok(remoteField.pressure>0);
+ assert.equal(covenantShelterAuthority(s,b,'hill',4,'magical'),null);
+ const remoteCut=structuredClone(s);remoteCut.covenantFields.r2.mode='silent';
+ assert.equal(covenantShelterAuthority(remoteCut,b,'hill',4,'spiritual'),null);
+ const remoteEmpty=structuredClone(s);m(remoteEmpty).cru=0;
+ assert.equal(covenantShelterAuthority(remoteEmpty,b,'hill',4,'spiritual'),null);
  const defended=protectCovenantExposure(s,b,incoming,hit,true);
  assert.equal(defended.report.protector,a);assert.ok(defended.report.absorbed>0);
  assert.deepEqual([m(s,b),m(s,'fire')],partners);

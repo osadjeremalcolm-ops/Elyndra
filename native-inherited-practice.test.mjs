@@ -77,6 +77,22 @@ test('inherited parallel formation is a paid discoverable native action from the
   assert.equal(s[x.owner].a.open.length-opened,option.positions.length);assert.equal(before-s[x.owner].a[x.reserve],offered[x.cost]);assert.equal(s[x.owner].a.strain-stress,offered.strain);assert.equal(s[x.owner].a.proofs.length,1);validate(s);
  }
 });
+test('innate primordial eyes expose funded paired alignment before awakening',async()=>{
+ const {personalGiftCandidates}=await import('./inheritance-training.mjs');
+ let s=step(make('covenant','elaris'),'cultivate-covenant','root-perceive');
+ const a='a',m=s.covenant[a];m.cru=view(s,a,'player').covenant.resonance.capacity;
+ const offered=x=>personalGiftCandidates(x,a).filter(o=>o.target.covenant?.kind==='align-nexus-pair');
+ assert.equal(offered(s).length,0);gift(s,a,'eyes-of-the-primordial-spirit');
+ const candidates=offered(s);assert.ok(candidates.length>0);
+ const p=prepareCovenant(s,{actorId:a},candidates[0].target);
+ assert.equal(p.reason,undefined);assert.equal(p.cru,3);assert.equal(p.strain,2);
+ assert.equal(s.actors[a].living.development.constitutions.find(c=>c.id==='eyes-of-the-primordial-spirit').expression,'dormant');
+ const option=nativeProgressionOptions(s,a,'player').find(o=>o.kind==='align-nexus-pair'&&o.source==='contextual');
+ assert.ok(option);const before=m.cru,opened=m.open.length;
+ s=step(s,'cultivate-covenant',option.targetId);
+ assert.equal(s.covenant[a].open.length,opened+2);assert.equal(s.covenant[a].cru,before-3);
+ assert.equal(s.covenant[a].proofs.length,1);validate(s);
+});
 test('Perfect Circuit reduces actual study mana without replacing knowledge or proof',()=>{
  const s=make('arcane','asteria'),t=s.targets['asteria-arcane-essence'],a='a',q={actorId:a},m=s.arcane[a],l=s.arcaneLaws[m.law];
  const ign=prepareArcane(s,q,s.targets['asteria-arcane-ignite']);assert.equal(ign.reason,undefined);applyArcane(s,q,ign,true);

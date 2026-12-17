@@ -116,6 +116,12 @@ export function personalGiftCandidates(s,a){
    // The evolved branch below remains responsible for older law snapshots.
    if(l?.masteryGrowth)continue;
   }
+  if(innate&&c.nativeLaw==='covenant-v1'&&c.id==='eyes-of-the-primordial-spirit'){
+   const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];
+   // Innate perception can resolve a dependent pair before expression.
+   // Unlike a same-group batch, the second position may require the first.
+   if(l?.groupedAptitude&&m.proofs.length){pairs('covenant',m,l,'align-nexus-pair',['core','sovereignty']);continue;}
+  }
   if(innate&&c.nativeLaw==='runic-v1'&&c.id==='living-codex-of-creation'){
    const m=s.runic?.[a],l=s.runicLaws?.[m?.law];
    if(l?.masteryGrowth)for(const [subject,p] of Object.entries(s.runicPatterns??{})){

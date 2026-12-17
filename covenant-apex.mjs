@@ -224,6 +224,20 @@ export function covenantFieldPressure(s,a,seconds,channel='spiritual'){
  const control=remaining+remaining*(1-remaining)*evolved/2;
  return Math.floor((scopeGrade-10+inherited)*control);
 }
+// Shelter is an explicitly authorized property of the existing field, not
+// a personal manifestation inherited by everyone standing in its scope.
+// Share this donor lookup with the clash and incoming-damage owners.
+function shelterOwner(s,a,loc){
+ const f=covenantField(s,loc),owner=f?.owner,home=covenantField(s,s.actors[owner]?.location);
+ return f?.mode==='resonant'&&f.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&s.actors[a].location===loc&&scopeContains(s,f.scope,loc)&&home?.mode==='resonant'&&home.owner===owner&&home.network===f.network&&home.scope===f.scope?owner:null;
+}
+export function covenantShelterAuthority(s,a,loc,seconds,channel){
+ const owner=shelterOwner(s,a,loc);if(!owner)return null;
+ const pressure=covenantFieldPressure(s,owner,seconds,channel);
+ if(!pressure)return null;
+ const presence=covenantManifestationPresence(s,owner,seconds);
+ return {owner,pressure,control:presence?.control??0,form:presence?'covenant-procession-shelter':'covenant-resonance-shelter'};
+}
 export function protectCovenantExposure(s,a,t,physical,success,contactStructure){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==s.actors[a]?.location||!e?.damage)return {plan:physical};
@@ -242,7 +256,7 @@ export function protectCovenantExposure(s,a,t,physical,success,contactStructure)
    s.covenantPacts[g.pact].state.guardian.remaining--;
    return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,guardian:true,pact:g.pact,spirit:g.spirit,remaining:g.remaining-1}};}
  }
- if(!p?.capacity){const f=covenantField(s,t.location),owner=f?.owner;if(f?.mode==='resonant'&&f.shelter&&owner!==a&&live(s,a)&&live(s,owner)&&scopeContains(s,f.scope,t.location)&&covenantField(s,s.actors[owner].location)?.network===f.network&&covenantField(s,s.actors[owner].location)?.scope===f.scope){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
+ if(!p?.capacity){const owner=shelterOwner(s,a,t.location);if(owner){p=covenantProtection(s,owner,e.damageKind);protector=owner;}}
  if(!p?.capacity&&covenantField(s,t.location)?.mode!=='silent'){
   const g=independentSpiritWard(s,a,e.damageKind,t.location);
   if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
