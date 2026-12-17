@@ -3412,6 +3412,14 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
  });
  return {revision:s.revision,time:s.time,options,combatOptions,travelOptions,restOptions};
 }
+// Registered professional work and public personal trade are ordinary
+// livelihood decisions. The actual planners retain all qualifications,
+// opportunity limits, employer funds, stock, price and ownership checks.
+function registeredNpcLivelihood(s,a,intent,t){
+ if(!t||t.location!==s.actors[a].location||Object.hasOwn(t,'secret'))return false;
+ if(intent==='work')return t.profession?.kind==='work';
+ return ['buy','sell'].includes(intent)&&t.goods?.kind===intent&&!t.goods.institution&&!t.goods.theft;
+}
 function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
@@ -3426,6 +3434,7 @@ function contextualInstitution(s,q,principal,portable){
  if(t?.location===a.location&&!t.secret){
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
+  if(registeredNpcLivelihood(s,q.actorId,q.intent,t))return q.intent==='work'?'livelihood':'commerce';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
   if(registeredNpcNativeAction(s,q.actorId,q.intent,t))return 'native-development';
   // A GM may select a disclosed, properly authorised institutional study
@@ -6935,7 +6944,8 @@ export function inspectLocalActions(s,actorId,principal){
 }
 function inspectLocalActionsPrepared(s,actorId,principal){
 
- if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ const npc=gmNativePractitioner(s,actorId,principal);
+ if(!npc&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const a=s.actors[actorId],options=[];
  const disclosedSurveys=new Set(localSurveyOptions(s,actorId).map(x=>x.targetId));
  for(const [targetId,t] of Object.entries(s.targets)){
@@ -6955,6 +6965,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   else if(t.goods&&(['buy','sell','appraise'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
   else continue;
+  if(npc&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
   const plan=planAction(s,{actorId,targetId,intent},principal);
   if(plan.reason)continue;
   // The disclosed local offer is the one the ordinary trade planner can
@@ -6970,6 +6981,9 @@ function inspectLocalActionsPrepared(s,actorId,principal){
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
   });
  }
+ // The GM's NPC livelihood view is deliberately limited to the same
+ // registered choices authorised above. No player-only portable action.
+ if(npc)return {revision:s.revision,time:s.time,options};
  // Carried-item actions remain available away from the place of
  // manufacture. Preview the same exact action planner; an unregistered
  // fitting exists only in this read-only proposal until committed.
