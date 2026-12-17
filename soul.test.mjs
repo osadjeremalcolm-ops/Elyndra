@@ -912,6 +912,14 @@ test('earned World Soul releases conserved spiritual pressure across known inhab
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='World Soul defender';s.souls.b=structuredClone(s.souls.a);s.lifecycles.b=structuredClone(s.lifecycles.a);
  const mortal=(name,location)=>({controller:'resident',location,attribute:1,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman(name)});
  s.actors.c=mortal('Local resident','yard');s.actors.d=mortal('Remote resident','east');s.actors.e=mortal('Hidden resident','elsewhere');validate(s);
+ // The previously paid ward retains its realm-local kinetic channel
+ // when the owner visits another registered region of the same realm.
+ const {soulWardChannel,applySpiritualWard}=await import('./soul-refinement.mjs');
+ const visitor=structuredClone(s);visitor.actors.a.location='east';validate(visitor);
+ assert.equal(soulWardChannel(visitor,'a','kinetic'),true);
+ const beforeWard=visitor.souls.a.su,warded=applySpiritualWard(visitor,'a',{location:'east',combatImpact:true},{onSuccess:{damage:1000000,damageKind:'kinetic'}},true);
+ assert.ok(warded.report?.absorbed>0,JSON.stringify(warded));assert.equal(visitor.souls.a.su,beforeWard-warded.report.suSpent);assert.equal(warded.report.channel,'kinetic');
+ const outside=structuredClone(s);outside.actors.a.location='astral';assert.equal(soulWardChannel(outside,'a','kinetic'),false);assert.equal(applySpiritualWard(outside,'a',{location:'astral',combatImpact:true},{onSuccess:{damage:1000000,damageKind:'kinetic'}},true).report,undefined);
  const legacy=structuredClone(s);delete legacy.embodiedAscension;
  const {soulView}=await import('./soul.mjs');
  for(const id of ['a','b'])legacy.souls[id].su=Math.min(legacy.souls[id].su,soulView(legacy,id).soul.capacity);
@@ -1219,6 +1227,10 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
 test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async()=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
  let s=fill(domain(2,liveSoulSetup()));
+ // Attainment increases the native coherence capacity but does not refill
+ // it. Begin a deliberately sustained chorus demonstration rested, not
+ // with the small reserve left over from the advancement trials.
+ while(sv(s).coherence<sv(s).maxCoherence)s=step(s,'stabilize');s=fill(s);
  for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
  s.actors.a.attribute=1000;s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  const entities={},facts={};for(const [i,id] of ['b','c','d'].entries()){s.actors[id]={...structuredClone(s.actors.a),controller:id,attribute:10,combatCoordinates:{location:'yard',x:i+1,y:0}};s.souls[id]=structuredClone(s.souls.a);entities['soul-peer-'+id]={kind:'person',name:'Peer '+id,summary:'Recognised spiritual practitioner',links:[{kind:'actor',id}]};facts['fact-peer-'+id]={entityId:'soul-peer-'+id,kind:'fact',text:'Known peer '+id,discovery:'narrative'};}
@@ -1239,7 +1251,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
  const chorusOpening=structuredClone(s);
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
-  if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
+  if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.ok(echo.echoes.length,JSON.stringify({echo,damage:out.result.combat.damage,peer:out.state.souls.c.coherence,integrity:out.state.souls.c.integrity}));assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
   if(i===1){
    {

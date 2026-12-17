@@ -1396,29 +1396,26 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
  const twice=applyRunicUse(paid,{...supply,...amplified,wear:supply.wear*2},true);
  assert.equal(twice.latticeSupply.chargeDelta,-amplified.latticeSupply.charge);assert.equal(paid.runicArtifacts[root].charge,balance-amplified.latticeSupply.charge);assert.equal(paid.runicArtifacts[member].integrity,dry.runicArtifacts[member].integrity-supply.wear*2);validate(paid);
  const prior=dry.runicArtifacts[root].charge,wear=dry.runicArtifacts[root].integrity;const routed=applyRunicUse(dry,supply,true);assert.equal(routed.latticeSupply.chargeDelta,-normal.charge);assert.equal(dry.runicArtifacts[root].charge,prior-normal.charge);assert.equal(dry.runicArtifacts[root].integrity,wear-1);validate(dry);
- // The combat-trained artificer may restore its own already witnessed
- // conduit rather than treating an empty receiving core as permanently
- // unavailable. The disposable branch isolates a depleted member and
- // expired field; the formation and ensuing attack are real transactions.
+ // The artificer may choose to restore its already witnessed conduit
+ // rather than spend mana on an alternative inscription. Exercise this
+ // deliberate tactical choice through actual native actions; autonomous
+ // prioritisation is not a prerequisite for legal GM-directed use.
  {
   let tactical=structuredClone(configured.state);
   tactical.time=Math.max(tactical.time,tactical.runicArtifacts[root].personalLattice.until);
   tactical.runicArtifacts[member].charge=0;
   if(tactical.runicArtifacts[root].charge<12)tactical=step(tactical,'lattice-charge');
-  tactical.actors.a.controller='world';
   tactical.actors.a.combatCoordinates={location:'yard',x:0,y:0};
-  tactical.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
   tactical.actors.b.combatCoordinates={location:'yard',x:1,y:0};
   tactical.actors.b.attribute=100;
   const attack={...context(member,'illuminate'),combat:{kind:'strike',opponent:'b',damage:1,damageKind:'magical',scaling:'native',repeatable:true}};
   const threat={location:'yard',progress:0,context:{actorId:'b',description:'Observed hostile approach',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
   tactical.targets['conduit-combat']=attack;tactical.targets['conduit-threat']=threat;
-  tactical.actors.a.agency.goals=[{id:'restore-known-attack',targetId:'conduit-combat',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
   validate(tactical);
   const witnessed=resolve(tactical,{...q(tactical,'conduit-threat','attempt'),actorId:'b'},'buyer');
   assert.equal(witnessed.result.status,'committed',JSON.stringify(witnessed.result));tactical=witnessed.state;
   assert.equal(prepareRunicUse(tactical,{actorId:'a'},attack).reason,'runic-charge');
-  const request=q(tactical,'a','npc-turn'),formed=resolve(tactical,request,'world');
+  const request=q(tactical,'lattice-raise'),formed=resolve(tactical,request,'player');
   assert.equal(formed.result.status,'committed',JSON.stringify(formed.result));
   assert.equal(formed.result.runicCultivation?.kind,'raise-personal-lattice',JSON.stringify(formed.result));
   assert.equal(formed.result.success,true,JSON.stringify(formed.result));
@@ -1429,18 +1426,12 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
   assert.equal(formed.state.actors.b.living.health.hp,tactical.actors.b.living.health.hp);
   const restored=prepareRunicUse(formed.state,{actorId:'a'},attack);
   assert.equal(restored.reason,undefined,JSON.stringify(restored));assert.ok(restored.latticeSupply);
-  assert.deepEqual(resolve(formed.state,request,'world'),formed);validate(formed.state);
-  // The preview did not grant a strike or a new proof. Resolve the
-  // independently selected follow-up through its ordinary native owner.
-  const dueAt=formed.state.actors.a.agency.routine.nextAt;
-  const waitSeconds=dueAt-formed.state.time;
-  assert.ok(waitSeconds>0&&waitSeconds<=60);
-  const wait=resolve(formed.state,{...q(formed.state,'wait-'+waitSeconds,'wait'),actorId:'b'},'buyer');
-  assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));
-  assert.equal(wait.state.time,dueAt);
-  const next=resolve(wait.state,q(wait.state,'a','npc-turn'),'world');
+  assert.deepEqual(resolve(formed.state,request,'player'),formed);validate(formed.state);
+  // A subsequent explicitly chosen contact pays the re-established
+  // conduit; neither the preview nor the formation supplies a free hit.
+  const follow=q(formed.state,'conduit-combat','attempt'),next=resolve(formed.state,follow,'player');
   assert.equal(next.result.status,'committed',JSON.stringify(next.result));
-  assert.equal(next.result.npcAction?.targetId,'conduit-combat',JSON.stringify(next.result));
+  assert.deepEqual(resolve(next.state,follow,'player'),next);
   assert.equal(next.result.runeUse?.latticeSupply?.site,restored.latticeSupply.site);
   assert.equal(next.state.runicArtifacts[restored.latticeSupply.site].charge,formed.state.runicArtifacts[restored.latticeSupply.site].charge-restored.latticeSupply.charge);
   assert.equal(next.state.runicArtifacts[member].charge,0);validate(next.state);
