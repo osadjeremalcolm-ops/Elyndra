@@ -390,7 +390,11 @@ export function ownedCombatCosts(s,a,p){
   for(const site of work.wear??work.path??[])artifact(site,0,work.bridgeCycles??1);
  }
  const rune=p.runicUse;
- if(rune?.apex){for(const x of rune.costs)artifact(x.site,x.charge,x.wear);}
+ if(rune?.apex){for(const x of rune.costs)artifact(x.site,x.charge,x.wear);
+  // A prepared active authority consumes no use token, but its actual
+  // window limits sequential paid releases. Do not infer future renewal.
+  if(rune.authorityUntil!==undefined&&s.runicArtifacts?.[rune.site]?.owner===a&&positive(seconds))add('runic-authority-uses',1,Math.floor(Math.max(0,rune.authorityUntil-s.time)/seconds),rune.site);
+ }
  else if(rune){artifact(rune.site,rune.charge,rune.wear);if(rune.donor)artifact(rune.donor,rune.donorCharge,1);if(rune.latticeSupply)artifact(rune.latticeSupply.site,rune.latticeSupply.charge,1);}
  // Native replenishment may itself consume finite materials. The same
  // pressure discourages burning the final substrate for an unnecessary refill.

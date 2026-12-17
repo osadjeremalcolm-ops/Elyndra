@@ -38,6 +38,9 @@ test('only renewable local Arcane and Primordial Soul combat applications may re
  for(const form of ['projection','incarnation','split','domain','world','primordial'])assert.equal(validCombatRoutine(s,{...base,soulAccess:{form}}),true);
  for(const soulAccess of [{form:'astral'},{form:'disembodied'},{form:'primordial',trait:'one-use'}])assert.equal(validCombatRoutine(s,{...base,soulAccess}),false);
  assert.equal(validCombatRoutine(s,{...base,context:{uses:1,successFacts:['fact-secret']},soulAccess:{form:'primordial'}}),false);
+ for(const runicUse of [{site:'core',network:true},{site:'core',array:true},{site:'core',authority:true},{site:'core',array:true,authority:true}])assert.equal(validCombatRoutine(s,{...base,runicUse}),true);
+ for(const runicUse of [{site:'core',construct:true},{site:'core',relay:'other'}])assert.equal(validCombatRoutine(s,{...base,runicUse}),false);
+ assert.equal(validCombatRoutine(s,{...base,context:{uses:1,successFacts:['proof']},runicUse:{site:'core',array:true}}),false);
 });
 
 test('funded sequential uses respect actual expression lifetimes and per-use costs',()=>{
@@ -164,4 +167,12 @@ test('concentrated release retains its matching heritage share without repeating
  assert.deepEqual(combatExpenditure(p).filter(x=>x.resource==='metamorphic-uses'),[{resource:'metamorphic-uses',amount:2,owner:'actor'}]);
  assert.equal(fundingCeiling(s,'a',p).uses,1);
  s.transmutation.a.form.remaining=1;assert.equal(fundingCeiling(s,'a',p).uses,0);
+ });
+
+ test('local Runic authority funding accounts for both paid nodes and the actual active window',()=>{
+ const s={time:10,actors:{a:{mana:0}},runicArtifacts:{root:{owner:'a',charge:100,integrity:20},node:{owner:'a',charge:30,integrity:20}}};
+ const p={action:{cost:0,seconds:4},runicUse:{apex:true,site:'root',authorityUntil:19,costs:[{site:'root',charge:8,wear:1},{site:'node',charge:5,wear:2}]}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'runic-authority-uses',site:'root'}]});
+ s.runicArtifacts.node.charge=5;
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:1,limitedBy:[{resource:'runic-charge',site:'node'}]});
  });
