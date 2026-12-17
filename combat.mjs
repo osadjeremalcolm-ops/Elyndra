@@ -31,6 +31,8 @@ import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {covenantField} from './covenant-apex.mjs';
+import {networkReinforcementSource} from './covenant-advanced.mjs';
+import {covenantBodyScale,innateCovenant} from './covenant-refinement.mjs';
 import {covenantSilenceResistance} from './covenant-identity.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x));
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
@@ -57,11 +59,11 @@ function contact(s,a,b,c,seconds,relay){
 // from genuine mastery preserve the authored nominal technique intensity.
 function reinforcementDefinition(t){
  const c=t.combat;
- const soul=t.soulAccess?.form==='incarnation'&&!t.soulAccess.trait,covenant=t.covenantUse?.mode==='embodiment';
+ const soul=t.soulAccess?.form==='incarnation'&&!t.soulAccess.trait,covenant=t.covenantUse?.mode==='embodiment',network=t.covenantUse?.mode==='network';
  const runic=t.runicUse?.application==='brace'&&Object.keys(t.runicUse).length===2;
  const sacred=t.mysticismUse?.mode==='manifestation'&&t.mysticismUse.focus===1&&!t.mysticismUse.embodiment;
  const martial=t.martialUse?.application==='reinforcement',arcane=t.arcaneUse?.application==='bodily-enchantment'&&Object.keys(t.arcaneUse).every(k=>['spell','application'].includes(k)),genesis=t.transmutationUse?.application==='metamorphic',spatial=['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority;
- return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis||spatial||sacred||runic||covenant):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
+ return c.reinforcement===true&&native.filter(k=>own(t,k)).length===1&&(c.kind==='reinforce'?(martial||arcane||soul||genesis||spatial||sacred||runic||covenant||network):c.kind==='reposition'?(martial||arcane||genesis||spatial):c.kind==='strike'&&c.damageKind==='kinetic'&&(martial||arcane||genesis||soul||covenant))&&!c.scaling&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!c.fatal&&!c.injury&&!own(c,'forceCap')&&!own(c,'investment');
 }
 const SUSTAIN_WINDOW=12,SUSTAIN_COST=3;
 const validAllocation=v=>only(v,['focus','output','seconds'])&&Object.keys(v).length===3&&['balanced','offense','defense'].includes(v.focus)&&int(v.output,1,4)&&int(v.seconds,12,120)&&v.seconds%12===0;
@@ -78,6 +80,7 @@ function covenantUnion(s,a,t){
 }
 // Keep each prepaid reinforcement attached to its actual native presence.
 function reinforcementSource(s,a,t,seconds=0){
+ if(t.covenantUse?.mode==='network')return networkReinforcementSource(s,a,t,seconds);
  if(t.covenantUse){const c=covenantUnion(s,a,t),p=c?.permission;if(!p||p.mode!=='embodiment'||p.source!==t.location||s.targets[p.target]!==t)return null;const until=Math.min(p.until,c.until);return until>s.time&&until-s.time>=seconds?{until}:null;}
  if(t.arcaneUse){const m=s.arcane?.[a];return m?.stability&&m.spells[t.arcaneUse.spell]?.proven?activeSustainedCircuits(s,a,m,seconds).find(v=>v.spell===t.arcaneUse.spell):null;}
  if(t.soulAccess){const m=s.souls?.[a],v=m?.manifestations?.incarnation;return m?.law===t.soulAccess.law&&m.consciousness&&m.integrity&&m.coherence&&v?.location===s.actors[a].location&&v.until>s.time&&v.until-s.time>=seconds?v:null;}
@@ -96,6 +99,7 @@ function activeReinforcement(s,a,seconds=0){
   return {...b,vitalCost:0,prepaid:true,until:x.until};
  }
  if(b.system==='runic')return runicBraceSource(s,a,t)?{...b,chargeCost:0,integrityCost:0,prepaid:true,until:x.until}:null;
+ if(b.system==='covenant'&&b.network)return networkReinforcementSource(s,a,t,seconds,b)?{...b,cruCost:0,strainCost:0,prepaid:true,until:x.until}:null;
  if(b.system==='covenant'){const c=covenantUnion(s,a,t);return c&&b.pact===t.covenantUse.pact&&c.until>=x.until?{...b,cruCost:0,strainCost:0,prepaid:true,until:x.until}:null;}
  const source=reinforcementSource(s,a,t,seconds);
  if(!source||source.until!==b.sourceUntil||b.system==='dimensional'&&source.anchor!==b.anchor||b.system==='transmutation'&&(source.kind!==b.form||(source.signature??null)!==(b.signature??null)))return null;
@@ -115,7 +119,10 @@ function validateReinforcement(s,a){
   if(t.soulAccess)valid=only(b,[...shared,'form','suCost','coherenceCost'])&&b.system==='soul'&&b.form==='incarnation'&&b.channel==='spiritual'&&int(b.suCost,1)&&int(b.coherenceCost)&&r.soulUse?.suDelta===-b.suCost&&(r.soulUse?.coherenceDelta??0)===-b.coherenceCost;
   if(t.dimensionalUse)valid=only(b,[...shared,'anchor','application','sruCost','strainCost','compression'])&&b.system==='dimensional'&&b.anchor===t.dimensionalUse.anchor&&b.application===t.dimensionalUse.application&&b.channel==='magical'&&int(b.sruCost,1)&&int(b.strainCost)&&int(b.compression,1)&&r.dimensional?.sruDelta===-b.sruCost&&r.dimensional?.strainDelta===b.strainCost;
   if(t.runicUse)valid=only(b,[...shared,'site','chargeCost','integrityCost'])&&b.system==='runic'&&b.channel==='kinetic'&&b.site===t.runicUse.site&&b.sourceUntil===x.until&&int(b.chargeCost,1)&&int(b.integrityCost,1)&&r.runeUse?.site===b.site&&r.runeUse.chargeDelta===-b.chargeCost&&r.runeUse.integrityDelta===-b.integrityCost;
-  if(t.covenantUse)valid=only(b,[...shared,'pact','cruCost','strainCost'])&&b.system==='covenant'&&b.pact===t.covenantUse.pact&&b.channel==='spiritual'&&int(b.cruCost,1)&&int(b.strainCost)&&r.covenant?.manifestation==='embodiment'&&r.covenant.cruDelta===-b.cruCost&&r.covenant.reinforcementGrant?.pact===b.pact&&r.covenant.reinforcementGrant.until===b.sourceUntil&&r.covenant.reinforcementGrant.strain===b.strainCost;
+  if(t.covenantUse?.mode==='network'){
+   const grant=r.covenant?.reinforcementGrant,n=s.covenantNetworks?.[b.network];
+   valid=only(b,[...shared,'network','conductingGrade','sources','cruCost','strainCost'])&&b.system==='covenant'&&b.channel==='spiritual'&&b.network===t.covenantUse.network&&n?.owner===a&&int(b.conductingGrade,12,15)&&rec(b.sources)&&Object.keys(b.sources).length===n.pacts.length&&n.pacts.every(k=>typeof b.sources[k]==='string')&&int(b.cruCost,1)&&int(b.strainCost)&&r.covenant?.network===b.network&&r.covenant.cruDelta===-b.cruCost&&grant?.network===b.network&&grant.until===b.sourceUntil&&grant.strain===b.strainCost&&grant.conductingGrade===b.conductingGrade&&JSON.stringify(grant.sources)===JSON.stringify(b.sources);
+  }else if(t.covenantUse)valid=only(b,[...shared,'pact','cruCost','strainCost'])&&b.system==='covenant'&&b.pact===t.covenantUse.pact&&b.channel==='spiritual'&&int(b.cruCost,1)&&int(b.strainCost)&&r.covenant?.manifestation==='embodiment'&&r.covenant.cruDelta===-b.cruCost&&r.covenant.reinforcementGrant?.pact===b.pact&&r.covenant.reinforcementGrant.until===b.sourceUntil&&r.covenant.reinforcementGrant.strain===b.strainCost;
   if(t.mysticismUse)valid=only(b,[...shared,'site','form','chargeCost','manifestationUses'])&&b.system==='mysticism'&&b.site===t.mysticismUse.site&&b.form==='manifestation'&&b.channel==='spiritual'&&int(b.chargeCost,1)&&b.manifestationUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.mysticism?.kind==='use-manifestation'&&r.mysticism.chargeSpent===b.chargeCost&&r.mysticism.manifestationUses===b.manifestationUses;
   if(t.transmutationUse)valid=only(b,[...shared,'form','signature','gcuCost','metabolicCost','strainCost','formUses'])&&b.system==='transmutation'&&['endurance','resilience','regulation'].includes(b.form)&&b.channel===(b.form==='regulation'?'magical':'kinetic')&&int(b.gcuCost,1)&&int(b.metabolicCost,1)&&int(b.strainCost)&&b.formUses===b.allocation.seconds/SUSTAIN_WINDOW&&r.transmutation?.gcuDelta===-b.gcuCost&&r.transmutation?.metabolicDelta===-b.metabolicCost&&r.transmutation?.strainDelta===b.strainCost&&r.transmutation?.formUses===b.formUses;
  }
@@ -157,6 +164,16 @@ function prepareForeignReinforcement(s,a,t,plans){
   // Focus an existing personal manifestation, not borrowed authority.
   const bonus=motion('mysticism',depth('mysticism')*2);if(!bonus)return bad;
   return {system:'mysticism',form:'manifestation',chargeCost:p.charge,until:source.until,addedReflexes:bonus};
+ }
+ if(t.covenantUse?.mode==='network'){
+  const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],p=plans.covenant,source=reinforcementSource(s,a,t,t.context.seconds);
+  if(!source||!p?.networkUse||p.proof||p.networkId!==t.covenantUse.network||!int(p.cru,1))return bad;
+  // Harmonized spiritual control, not another spirit's physical body.
+  const depth=source.conductingGrade-8,limit=depth+1;
+  const control=l.studyRequirements?1+Number(comprehensionContribution(m.study.harmony,l.studyRequirements.harmony,limit-1)):Math.min(limit,1+Math.floor((m.study.harmony??0)/4));
+  const throne=innateCovenant(s,a,l,'throne-of-ten-thousand-spirits','network')?1+(m.evolutions?.['throne-of-ten-thousand-spirits']?.length??0):0;
+  const reflexes=motion('covenant',control+throne);if(!reflexes)return bad;
+  return {system:'covenant',network:p.networkId,addedReflexes:reflexes};
  }
  if(t.covenantUse){
   const m=s.covenant?.[a],p=plans.covenant,pact=s.covenantPacts?.[t.covenantUse.pact],permission=pact?.state?.permission;
@@ -236,7 +253,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  if(!source||source.until-s.time<seconds+duration)return {reason:'combat-reinforcement-expiring'};
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
  const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism','covenant'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
- const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),resistance=Math.max(1,Math.floor(Math.sqrt(embodiedScale(s,a,system,depth))*intensity*output*defense/2));
+ const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),scale=base.network?covenantBodyScale(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],source.conductingGrade):embodiedScale(s,a,system,depth),resistance=Math.max(1,Math.floor(Math.sqrt(scale)*intensity*output*defense/2));
  if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel)&&!(system==='transmutation'&&base.form==='regulation'))return bad;
  const effect={system,allocation:{...allocation},sourceUntil:source.until,channel,addedResistance:resistance};
  for(const k of ['addedForce','addedSpeed','addedAcceleration','addedReflexes'])if(own(base,k)){const value=Math.floor(base[k]*output*offense/2);if(!int(value))return {reason:'overflow'};effect[k]=value;}
@@ -252,10 +269,11 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
   if(m.sru<sru)return {reason:'spatial-resonance'};if(m.strain+strain>l.strain)return {reason:'dimensional-strain'};
   Object.assign(p,{sru,strain});Object.assign(effect,{anchor:source.anchor,application:p.kind,sruCost:sru,strainCost:strain,compression:1+Math.floor((base.compression-1)*output*offense/2)});
  }else if(system==='covenant'){
-  const p=plans.covenant,m=s.covenant[a],l=s.covenantLaws[m.law],cru=p.cru*factor,strain=p.strain*factor;
+  const p=plans.covenant,m=s.covenant[a],l=s.covenantLaws[m.law],cru=p.cru*factor,strain=p.strain*(base.network?output*blocks:factor);
   if(!int(cru,1)||!int(strain))return {reason:'overflow'};
   if(m.cru<cru)return {reason:'covenant-resonance',fundingNeed:{resource:'CRU',amount:cru-m.cru}};if(strain>l.maxStrain-m.strain)return {reason:'covenant-strain'};
-  Object.assign(p,{cru,strain,reinforcementGrant:{pact:p.pactId,until:source.until,strain}});Object.assign(effect,{pact:p.pactId,cruCost:cru,strainCost:strain});
+  const identity=base.network?{network:base.network,conductingGrade:source.conductingGrade,sources:source.sources}:{pact:p.pactId};
+  Object.assign(p,{cru,strain,reinforcementGrant:{...identity,until:source.until,strain}});Object.assign(effect,{...identity,cruCost:cru,strainCost:strain});
  }else if(system==='mysticism'){
   const p=plans.mysticism,m=s.mysticism[a],charge=p.charge*factor;
   if(!int(charge,1))return {reason:'overflow'};
@@ -299,7 +317,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  const reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.addedResistance&&(reinforcement.channel??'kinetic')===channel){
   const base=nativeStructuralResistance(s,a,reinforcement.system,channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
-  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:reinforcement.pact?{pact:reinforcement.pact}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
+  choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:reinforcement.pact?{pact:reinforcement.pact}:reinforcement.network?{network:reinforcement.network,conductingGrade:reinforcement.conductingGrade}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
 }

@@ -342,6 +342,40 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  // combat target for every network attack. Both approvals are separate.
  const {inspectCombatComposition}=await import('./engine.mjs');
  const {availableTacticalApplication}=await import('./combat-routine.mjs');
+ // The mature integrated network may sustain a finite spiritual circuit,
+ // separately approved by every partner, and revoked after activation.
+ {
+  const {manifestationResistance}=await import('./combat.mjs');
+  const choice={covenantCombat:{network:'chorus',mode:'network',investment:1,allocation:{focus:'defense',output:1,seconds:12}}};
+  const preview=inspectCombatComposition(s,a,'player',choice);assert.ok(preview.ready,JSON.stringify(preview));
+  assert.equal(preview.authorizations.length,2);
+  const draft=resolve(s,{...req(s,a,preview.targetId),inputs:preview.inputs},'player');
+  assert.equal(draft.result.status,'committed',JSON.stringify(draft.result));assert.ok(draft.result.success);
+  let n=draft.state;
+  assert.equal(resolve(n,req(n,a,preview.applicationId),'player').result.reason,'covenant-capability');
+  for(const authorization of preview.authorizations){
+   n=go(n,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+  }
+  const reserve=m(n).cru,partners=structuredClone([m(n,b),m(n,'fire')]);
+  const reinforced=go(n,a,preview.applicationId);
+  const effect=reinforced.result.combat.reinforcement;
+  assert.equal(effect.network,'chorus');assert.equal(effect.conductingGrade,15);
+  assert.equal(effect.channel,'spiritual');assert.ok(effect.addedResistance>0);assert.equal(effect.addedForce,undefined);
+  assert.equal(m(reinforced.state).cru,reserve-effect.cruCost);
+  assert.deepEqual([m(reinforced.state,b),m(reinforced.state,'fire')],partners);assert.deepEqual(state(reinforced.state).permissions,{});
+  assert.equal(manifestationResistance(reinforced.state,a,'spiritual').reinforcement.network,'chorus');
+  assert.equal(manifestationResistance(reinforced.state,a,'magical'),null);
+  assert.equal(manifestationResistance(reinforced.state,a,'spiritual',13),null);
+  const cut=structuredClone(reinforced.state);delete cut.covenantFields.r1;
+  assert.equal(manifestationResistance(cut,a,'spiritual'),null);
+  const moved=structuredClone(reinforced.state);moved.actors.fire.location='hill';assert.equal(manifestationResistance(moved,a,'spiritual'),null);
+  n=structuredClone(reinforced.state);n.targets.revokeNetwork=network('revoke-network');validate(n);
+  const revoked=go(n,b,'revokeNetwork','cultivate-covenant');
+  assert.equal(revoked.state.actors.a.combatReinforcement,undefined);
+  assert.equal(manifestationResistance(revoked.state,a,'spiritual'),null);
+  assert.equal(m(revoked.state).cru,m(n).cru);
+  ctx.diagnostic('Integrated Covenant reinforcement '+JSON.stringify(effect));
+ }
  const choice={covenantCombat:{network:'chorus',mode:'network',opponent:'c',tempo:'quick',investment:2}};
  const preview=inspectCombatComposition(s,a,'player',choice);
  assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.requiresIndependentPermission,true);
