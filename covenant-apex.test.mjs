@@ -524,7 +524,8 @@ test('an earned Worldbound Procession extends its witnessed regional design thro
 
 test('evolved Throne conducts a sovereign network across its established world while each spirit retains independent location-bound consent',async()=>{
  const {covenantHeritage}=await import('./covenant-identity.mjs');
- const {covenantFieldPressure,covenantNetworkTempo,covenantProtectionCapacity,protectCovenantExposure}=await import('./covenant-apex.mjs');
+ const {covenantFieldPressure,covenantNetworkTempo,covenantProtectionCapacity,protectCovenantExposure,covenantSovereignConduction}=await import('./covenant-apex.mjs');
+ const {domainContest}=await import('./combat-domains.mjs');
  const initial=universe(true),heritage=covenantHeritage(),gift='throne-of-ten-thousand-spirits';
  initial.inheritanceCatalog=heritage.inheritanceCatalog;initial.supremeInheritances=heritage.supremeInheritances;
  initial.actors[a].living.development.constitutions.push({id:gift,nativeLaw:'covenant-v1',origin:'inherited',lineage:gift,expression:'dormant'});
@@ -544,6 +545,30 @@ test('evolved Throne conducts a sovereign network across its established world w
  assert.ok(covenantProtectionCapacity(s,a,'spiritual')>0);
  assert.ok(covenantFieldPressure(s,a,1,'spiritual')>0);
  assert.ok(covenantNetworkTempo(s,b,8,'chorus')<8);
+ // The evolved Throne can authorize a remote ordinary network contact,
+ // but sovereign amplification requires an unbroken, attained field.
+ {
+  const branch=structuredClone(s);
+  branch.targets.nativeHit={...structuredClone(branch.targets.chorusUse),context:{...branch.targets.chorusUse.context,uses:1},combat:{kind:'strike',opponent:'fire',damageKind:'spiritual',scaling:'native',damage:1}};
+  const grant=t('authorize-network',{subject:'chorus',target:'nativeHit'});
+  act(branch,{...grant,location:'hill'},b);act(branch,grant,'fire');
+  const hit=branch.targets.nativeHit,paid=getPlan(branch,hit,a,'nativeHit');
+  assert.equal(paid.reason,undefined,JSON.stringify(paid));assert.equal(covenantSovereignConduction(branch,a,'chorus',4),14);
+  const clash=domainContest(branch,a,'fire',hit,4,{system:'covenant'},true,{covenant:paid});
+  assert.ok(clash.adjustment<0);assert.equal(clash.report.attacking,'covenant-resonance');
+  assert.equal(domainContest(branch,a,'fire',hit,4,{system:'covenant'},true,{covenant:{...paid,networkUse:false}}),null);
+  const cut=structuredClone(branch);cut.covenantFields.r2.mode='silent';
+  const ordinary=getPlan(cut,cut.targets.nativeHit,a,'nativeHit');
+  assert.equal(ordinary.reason,undefined,JSON.stringify(ordinary));assert.equal(covenantSovereignConduction(cut,a,'chorus',4),0);
+  assert.ok(paid.cru>ordinary.cru);assert.ok(paid.strain<ordinary.strain);
+  assert.equal(domainContest(cut,a,'fire',cut.targets.nativeHit,4,{system:'covenant'},true,{covenant:ordinary}),null);
+  const kin={...hit,combat:{...hit.combat,damageKind:'kinetic'}};
+  assert.equal(domainContest(branch,a,'fire',kin,4,{system:'covenant'},true,{covenant:paid}),null);
+  const local=structuredClone(branch);local.actors[b].location='grove';
+  local.covenantFields.r1.scope='r1';assert.equal(covenantSovereignConduction(local,a,'chorus',4),13);
+  const partners=structuredClone([m(branch,b),m(branch,'fire')]);const reserve=m(branch).cru;
+  act(branch,hit);assert.equal(m(branch).cru,reserve-paid.cru);assert.deepEqual([m(branch,b),m(branch,'fire')],partners);assert.deepEqual(state(branch).permissions,{});
+ }
  const before=m(s,b).cru;
  act(s,remote,b);assert.equal(m(s,b).cru,before-10);
  assert.equal(s.covenantSovereignPermissions.chorus.pact2.source,'hill');
