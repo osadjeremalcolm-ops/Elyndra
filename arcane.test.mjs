@@ -98,7 +98,11 @@ test('GM-led current-law native commission chooses a personally proven method an
  commission.context.reward={payer:'guild',coins:8};
  commission.context.requirements={tools:{},supplies:{flux:1},credential:{profession:'smith',qualification:'license'}};
  commission.opportunity={intent:'attempt',motive:'duty',priority:80,knowledge:'fact-mechanism',opensAt:s.time,closesAt:s.time+3600,uses:1};
- const authored=gm(s,{targets:{commission}});assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
+ const authored=gm(s,{
+  entities:{annex:{kind:'site',name:'Sealed annex',summary:'Workshop annex beyond the mechanism',links:[]}},
+  targets:{commission,enterAnnex:{location:'yard',progress:0,travel:{to:'annex',seconds:10,cost:1,knowledge:'fact-mechanism',requiresCompletion:'commission'}},
+   inspectSeal:{location:'yard',progress:0,context:{actorId:'b',description:'Examine the opened mechanism',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:['fact-opened'],requiresCompletion:'commission'}}}
+ });assert.equal(authored.result.status,'committed',JSON.stringify(authored.result));s=authored.state;
  s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:20,diligence:90,caution:30,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
  validate(s);
  const before=JSON.stringify(s),read=n=>inspectLocalActions(n,'a','gm').options.find(x=>x.targetId==='commission'),offer=read(s);
@@ -106,14 +110,16 @@ test('GM-led current-law native commission chooses a personally proven method an
  const context=inspectGmContext({text:before},s.campaignId,'gm','b',{actorIds:['a'],contextual:true});
  assert.deepEqual(context.people.find(x=>x.id==='a').livelihood.options.find(x=>x.targetId==='commission'),offer);
  assert.equal(JSON.stringify(s),before);
- assert.ok(!compactScene(s,'b').options.some(x=>x.targetId==='commission'));
+ assert.ok(!compactScene(s,'b').options.some(x=>['commission','enterAnnex','inspectSeal'].includes(x.targetId)));
  const request={...q(s,'commission','attempt'),requestId:'gm-native-commission',inputs:offer.inputs};
  assert.equal(resolve(s,request,'player').result.reason,'unauthorized');
  for(const change of [n=>{n.economy.balances.guild=7;},n=>{n.goods.stocks.a={};},n=>{delete n.actors.a.career;},n=>{n.actors.a.knowledge=n.actors.a.knowledge.filter(k=>k!=='fact-mechanism');}]){
   const blocked=structuredClone(s);change(blocked);assert.equal(read(blocked),undefined);assert.equal(resolve(blocked,request,'gm').state,blocked);
  }
- const batch={campaignId:s.campaignId,actorId:'b',expectedRevision:s.revision,steps:[{principal:'gm',action:request}]};
- const out=runGmBatch(s,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true);
+ const enter={...request,actorId:'b',requestId:'visitor-enters-annex',intent:'move',targetId:'enterAnnex'};delete enter.inputs;
+ const inspect={...enter,requestId:'visitor-examines-seal',intent:'attempt',targetId:'inspectSeal'};
+ const batch={campaignId:s.campaignId,actorId:'b',expectedRevision:s.revision,steps:[{principal:'gm',action:request},{principal:'player',action:enter,options:{worldTurns:0}}]};
+ const out=runGmBatch(s,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true);assert.equal(out.result.stop,'interruption');assert.equal(out.result.steps.length,1);assert.equal(out.state.history[enter.requestId],undefined);
  const receipt=out.state.history[request.requestId].result;
  assert.equal(receipt.spellUse.spell,'spell-1');assert.equal(receipt.spellUse.manaDelta,-6);
  assert.equal(out.state.actors.a.mana,s.actors.a.mana-6);assert.equal(out.state.time,s.time+offer.seconds);
@@ -123,6 +129,12 @@ test('GM-led current-law native commission chooses a personally proven method an
  assert.equal(out.state.targets.commission.arcaneUse.spell,'spell-2');assert.equal(out.state.arcane.a.spells['spell-2'],undefined);
  assert.deepEqual(out.state.actors.b,s.actors.b);assert.equal(read(out.state),undefined);
  assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);
+ const local=compactScene(out.state,'b');assert.ok(local.options.some(x=>x.targetId==='enterAnnex'));assert.ok(local.options.some(x=>x.targetId==='inspectSeal'));
+ const next=runGmBatch(out.state,{...batch,expectedRevision:out.state.revision,steps:[{principal:'player',action:inspect,options:{worldTurns:0}},{principal:'player',action:enter,options:{worldTurns:0}}]});
+ assert.equal(next.result.status,'committed',JSON.stringify(next.result));
+ assert.equal(next.state.actors.b.location,'annex');assert.ok(next.state.actors.b.knowledge.includes('fact-opened'));
+ assert.equal(next.state.actors.a.location,'yard');assert.deepEqual(next.state.economy.balances,out.state.economy.balances);
+ assert.equal(next.state.time,out.state.time+12);validate(next.state);
 });
 test('failed casting pays mana and degrades stability without granting discovery',()=>{let s=ready();s.actors.a.attribute=10;s.actors.a.proficiency=0;s.targets.cast.context.dc=20;s.rng=0;const v=s.actors.a.mana,r=act(s,'cast','attempt');assert.equal(r.result.success,false);assert.equal(r.state.actors.a.mana,v-6);assert.equal(av(r.state).stability,99);assert.ok(!r.state.actors.a.knowledge.includes('fact-opened'));s=step(r.state,'stabilize');assert.equal(av(s).stability,100);});
 test('shared mana circulation replenishes actual deficit; potential assessed privately, no reroll',()=>{let a=step(setup(),'ignite'),b=step(setup('B'),'ignite');a.actors.a.mana=b.actors.a.mana=50;const r=act(a,'small');assert.equal(r.result.manaDelta,1);b=step(b,'small');assert.equal(b.actors.a.mana,58);assert.equal(av(b).potential,undefined);b=step(b,'assess');assert.equal(av(b).potential,'B');assert.equal(worldView(b,'player','a').arcane,undefined);assert.equal(gm(b,{arcaneEnroll:{a:{law:'ac'}}}).result.reason,'world-definition');});
