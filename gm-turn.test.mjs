@@ -172,6 +172,36 @@ test('GM can portray a local independent NPC using the existing freeform combat 
  assert.deepEqual(resolve(out.state,action,'gm').result,receipt);assert.equal(runGmBatch(out.state,b).state,out.state);
  const recon=reconcileGmBatch(out.state,b,'gm');assert.equal(recon.committed,1);assert.deepEqual(recon.steps[0].npcAction,receipt.npcAction);assert.equal(recon.endRevision,1);
  const remote=structuredClone(s);remote.actors.b.location='away';const blocked=runGmBatch(remote,b);assert.equal(blocked.result.steps[0].reason,'npc-scene-access');assert.equal(blocked.state,remote);
+ // The same GM can choose the registered action without reauthoring
+ // its magnitude or wrapping it in an unrelated composition.
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const read=inspectNpcCombatPreparation(s,'b','gm'),known=read.combatOptions.find(x=>x.targetId==='known');
+ assert.ok(known?.ready,JSON.stringify(read));assert.equal(known.opponent,'a');assert.equal(known.seconds,2);
+ assert.equal(JSON.stringify(s),before);
+ const registered={...action,requestId:'npc-registered',targetId:'known'};delete registered.inputs;
+ assert.equal(resolve(s,registered,'player').result.reason,'unauthorized');
+ assert.equal(resolve(s,registered,'world').result.reason,'npc-autonomous');
+ const registeredBatch=batch([{principal:'gm',action:registered},step('later-registered','wait-60')]),chosen=runGmBatch(s,registeredBatch);
+ assert.equal(chosen.result.status,'committed',JSON.stringify(chosen.result));assert.equal(chosen.result.stop,'interruption');
+ assert.equal(chosen.state.history['later-registered'],undefined);
+ const actual=chosen.state.history[registered.requestId].result;
+ assert.equal(actual.npcAction.targetId,'known');assert.equal(actual.combat.opponent,'a');
+ assert.equal(chosen.state.time,s.time+known.seconds);
+ assert.equal(chosen.state.actors.b.mana,s.actors.b.mana+actual.manaDelta);
+ assert.equal(chosen.state.actors.a.living.health.hp,s.actors.a.living.health.hp-actual.combat.damage);
+ assert.deepEqual(reconcileGmBatch(chosen.state,registeredBatch,'gm').steps,chosen.result.steps);
+ assert.equal(runGmBatch(chosen.state,registeredBatch).state,chosen.state);
+ const unknown=structuredClone(s);unknown.targets.known.context.requiresKnowledge=['unlearned-attack'];
+ // This fact belongs to the world, not the NPC's disclosed repertoire.
+ unknown.world.entities.manual={kind:'object',name:'Manual',summary:'A withheld method',links:[],revision:0};
+ unknown.world.facts['unlearned-attack']={entityId:'manual',text:'An undisclosed method.',kind:'fact',discovery:'narrative',revision:0};
+ validate(unknown);
+ assert.equal(inspectNpcCombatPreparation(unknown,'b','gm').combatOptions.some(x=>x.targetId==='known'),false);
+ assert.equal(resolve(unknown,registered,'gm').result.reason,'unauthorized');
+ const noInputs={...action,requestId:'missing-composition'};delete noInputs.inputs;
+ assert.equal(resolve(out.state,{...noInputs,expectedRevision:out.state.revision},'gm').result.reason,'unauthorized');
+ validate(chosen.state);
+
 });
 
 test('GM can portray an independent local researcher, then share route knowledge and explore without learning private findings',async()=>{
