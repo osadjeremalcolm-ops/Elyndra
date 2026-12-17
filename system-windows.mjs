@@ -4,6 +4,7 @@ import {monetaryRows} from './currency.mjs';
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),num=Number.isFinite;
 const label=s=>typeof s==='string'?s.replaceAll('-',' '):s;
 const signed=n=>n>0?'+'+n:String(n);
+const list=x=>x?.length?x.map(label).join(' · '):undefined;
 const amounts=o=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
 function row(label,value,unit){return {label,value,...(unit?{unit}:{})};}
 function meter(label,current,maximum,unit){return num(current)&&num(maximum)?{label,current,maximum,...(unit?{unit}:{})}:null;}
@@ -159,7 +160,7 @@ function recordDetails(all,v,actorId){
  const section=(title,rows)=>({title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null&&x.value!=='')});
  const attach=(kind,sections)=>{const p=all.find(x=>x.kind===kind),shown=sections.filter(x=>x.rows.length);if(p&&shown.length)p.sections=shown;};
  const groups=(o,formed='open')=>Object.entries(o??{}).map(([k,x])=>row(label(k),num(x)?x:num(x[formed])&&num(x.total)?x[formed]+' / '+x.total:undefined));
- const list=x=>x?.length?x.map(label).join(' · '):undefined;
+ 
  const timed=(title,x)=>x?section(title,[row('Status',typeof x.active==='boolean'?(x.active?'Active':'Inactive'):undefined),row('Remaining uses',x.remaining),row('Expires at',x.until)]):section(title,[]);
  const m=v.martial?.anatomy;
  if(m)attach('martial',[...(v.martial.personalManifestations??[]).map(x=>section(x.name,[row('Manifestation maturity',x.stage),row('Practice',x.practice+' / '+x.benchmark),row('Status',x.active?'Active':'Inactive'),row(x.concept||x.bodyForm?'Deployments remaining':'Condensed blades remaining',x.remaining),row('Embodied focus',x.activeFocus??x.bodyForm?.focus),row('Blade capacity',x.maximumBlades),row('Deployment capacity',x.maximumDeployments),row('Concept',x.concept),row('Demonstrated',x.concept?(x.demonstrated?'Yes':'Not yet'):undefined),row('Activation Vital Force',x.activationCost),row('Duration seconds',x.duration),row('Expires at',x.until),...(x.developedApplications??[]).map(p=>row(p.name,p.demonstrated?'Demonstrated':p.proven?'Proven':p.practice+' / '+p.benchmark))])),section('Meridian anatomy',[row('Independent manifestations',v.martial.manifestationControl?v.martial.manifestationControl.active+' / '+v.martial.manifestationControl.capacity:undefined),row('Meridians',num(m.meridians)&&num(m.totalMeridians)?m.meridians+' / '+m.totalMeridians:undefined),row('Gates',num(m.gates)&&num(m.totalGates)?m.gates+' / '+m.totalGates:undefined),row('Refined meridians',m.refined),...(m.dantians??[]).map(d=>row(d.name,d.formed?'Formed':'Unformed'))])]);
