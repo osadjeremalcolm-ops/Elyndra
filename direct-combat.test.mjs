@@ -632,3 +632,46 @@ test('GM limits actually prepared contact output across distinct native discipli
  }
  ctx.diagnostic(JSON.stringify({comparison:'Fully paid controlled native contacts',measured}));
 });
+
+test('GM-controlled native area releases conserve total output, native funding and target-specific harm',async ctx=>{
+ const {actionWindows}=await import('./system-windows.mjs');
+ const s=scene(1,true),attacker='smith',first='warden',second='observer';
+ const witness=structuredClone(s.actors.warden);witness.living=ordinaryHuman('Ari, consenting sparring partner');witness.combatCoordinates={location:'yard',x:2,y:0};witness.agency.memory=[];witness.knowledge=[];
+ s.actors[second]=witness;
+ s.world.entities[second]={kind:'person',name:'Ari',summary:'Known sparring partner',links:[{kind:'actor',id:second}],revision:0};
+ s.world.facts['fact-'+second]={entityId:second,kind:'fact',text:'Known sparring partner',discovery:'narrative',revision:0};
+ s.actors[attacker].knowledge.push('fact-'+second);validate(s);
+ const choice={arcaneCast:{spell:'ember-net',application:'heat',opponents:[first,second],tempo:'committed',investment:1}};
+ const full=inspectCombatComposition(s,attacker,'gm',choice);
+ const limited=inspectCombatComposition(s,attacker,'gm',{arcaneCast:{...choice.arcaneCast,outputCap:5}});
+ assert.ok(full.ready,JSON.stringify(full));assert.ok(limited.ready,JSON.stringify(limited));
+ assert.deepEqual(limited.controlledOutput,{cap:5,prepared:full.preparedArea.output,output:5});
+ assert.equal(limited.preparedArea.output,5);
+ assert.equal(limited.preparedArea.contacts.reduce((sum,x)=>sum+x.output,0),5);
+ assert.deepEqual(limited.expenditure,full.expenditure);assert.equal(limited.seconds,full.seconds);
+ const act=p=>{const q=request(s,attacker,p.intent,p.targetId,p.inputs),x=check(resolve(s,q,'gm'));assert.deepEqual(resolve(x.state,q,'gm'),x);return x;};
+ const ordinary=act(full),controlled=act(limited);
+ assert.equal(controlled.result.manaDelta,ordinary.result.manaDelta);assert.equal(controlled.result.elapsed,ordinary.result.elapsed);
+ assert.deepEqual(controlled.result.combat.controlledOutput,limited.controlledOutput);
+ assert.ok(controlled.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=5);
+ assert.ok(actionWindows(controlled.result).windows.some(x=>x.kind==='controlled-native-output'));
+ const bad={arcaneCast:{...choice.arcaneCast,outputCap:1}};
+ assert.throws(()=>inspectCombatComposition(s,attacker,'gm',bad),/unauthorized/);
+ // A registered target keeps its original footprint when a participant
+ // leaves. The survivor cannot receive their absent partner's allocation.
+ const moved=structuredClone(controlled.state);
+ delete moved.actors[second].combatCoordinates;moved.actors[second].location='hill';
+ const registered=moved.targets[limited.targetId];assert.equal(registered.combat.outputCap,5);
+ // Confirm actual execution with fresh resources on the registered target
+ // from the opening state, rather than resetting the prior contact.
+ const open=structuredClone(s);open.targets[limited.targetId]={...structuredClone(registered),progress:0};open.actors[second].location='hill';delete open.actors[second].combatCoordinates;
+ const preview=inspectCombatComposition(open,attacker,'gm',{arcaneCast:{...choice.arcaneCast,outputCap:5}});
+ assert.equal(preview.ready,false,'a new draft cannot target an undisclosed absent participant');
+ // Existing registered application still uses the ordinary shared planner.
+ open.actors[attacker].controller='player';delete open.actors[attacker].agency;validate(open);
+ const registeredRequest=request(open,attacker,'attempt',limited.targetId);
+ const later=check(resolve(open,registeredRequest,'player'));
+ assert.equal(later.result.combat.impacts.length,1);assert.ok(later.result.combat.impacts[0].damage<=3);
+ assert.equal(later.result.manaDelta,controlled.result.manaDelta);
+ ctx.diagnostic('Controlled Arcane footprint '+JSON.stringify({output:controlled.result.combat.controlledOutput,damage:controlled.result.combat.impacts.map(x=>x.damage),absent:later.result.combat.impacts[0].damage,mana:controlled.result.manaDelta}));
+});

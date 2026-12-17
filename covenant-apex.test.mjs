@@ -509,6 +509,20 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  const areaDraft=resolve(groupState,areaRequest,'player');assert.equal(areaDraft.result.status,'committed',JSON.stringify(areaDraft.result));assert.ok(areaDraft.result.success);
  let areaState=areaDraft.state;for(const authorization of areaPreview.authorizations)areaState=go(areaState,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
  const areaHit=go(areaState,a,areaPreview.applicationId);
+ // A controlled group request has its own exact grants and the same
+ // native reserve cost; it cannot appropriate the previous permission.
+ const controlledChoice={covenantCombat:{...areaChoice.covenantCombat,outputCap:5}};
+ const cp=inspectCombatComposition(groupState,a,'player',controlledChoice);assert.ok(cp.ready,JSON.stringify(cp));
+ const cd=resolve(groupState,{...req(groupState,a,cp.targetId),inputs:cp.inputs},'player');
+ assert.equal(cd.result.status,'committed',JSON.stringify(cd.result));assert.ok(cd.result.success);
+ let cs=cd.state;for(const authorization of cp.authorizations)cs=go(cs,authorization.actorId,authorization.targetId,'cultivate-covenant').state;
+ const limited=go(cs,a,cp.applicationId);
+ assert.equal(limited.result.combat.controlledOutput.output,5);
+ assert.equal(limited.result.combat.controlledOutput.prepared,areaHit.result.combat.offense.potentialDamage);
+ assert.equal(limited.result.covenant.cruDelta,areaHit.result.covenant.cruDelta);
+ assert.ok(limited.result.combat.impacts.reduce((n,x)=>n+x.damage,0)<=5);
+ assert.deepEqual(state(limited.state).permissions,{});
+ ctx.diagnostic('Controlled Covenant group contact '+JSON.stringify({output:limited.result.combat.controlledOutput,cru:limited.result.covenant.cruDelta,damage:limited.result.combat.impacts.map(x=>x.damage)}));
  assert.equal(areaHit.result.covenant.cruDelta,-252);assert.equal(areaHit.result.combat.impacts.length,2);
  assert.deepEqual(state(areaHit.state).permissions,{});assert.deepEqual([m(areaHit.state,b),m(areaHit.state,'fire')],[m(areaState,b),m(areaState,'fire')]);
  const intact=conduct(comparison),severed=conduct(cut);
@@ -528,14 +542,21 @@ test('current earned Primordial Covenant Authority pays exact network grants and
   const contact=go(autonomous,'c','weak');
   const response=resolve(contact.state,{...req(contact.state,a,a,'npc-turn'),requestId:'independent-network-draft'},'world');
   assert.equal(response.result.status,'committed',JSON.stringify(response.result));
-  const draftId=response.result.npcAction.targetId,application=response.state.targets[draftId.slice(0,-8)];
-  assert.ok(draftId.startsWith('covenant-combat-')&&draftId.endsWith('-prepare'),JSON.stringify(response.result.npcAction));
-  assert.equal(application.covenantUse.network,'chorus');
-  assert.equal(application.combat.opponent,'c');
+  // An autonomous decision may prefer immediate contact to requesting aid.
+  // Do not prescribe its choice through the test. Exercise the same
+  // proposal directly through the authenticated GM role on a fresh branch.
   assert.deepEqual(state(response.state).permissions,{});
-  assert.equal(m(response.state,a).cru,m(contact.state,a).cru);
   validate(response.state);
-  ctx.diagnostic('Autonomous integrated practitioner drafted '+draftId);
+  const p=inspectCombatComposition(contact.state,a,'gm',{covenantCombat:{network:'chorus',mode:'network',opponent:'c',tempo:'quick',investment:1}});
+  assert.ok(p.ready,JSON.stringify(p));
+  const q={...req(contact.state,a,p.targetId),inputs:p.inputs};
+  const draft=resolve(contact.state,q,'gm');
+  assert.equal(draft.result.status,'committed',JSON.stringify(draft.result));assert.ok(draft.result.success);
+  const application=draft.state.targets[p.applicationId];
+  assert.equal(application.covenantUse.network,'chorus');assert.equal(application.combat.opponent,'c');
+  assert.deepEqual(state(draft.state).permissions,{});assert.equal(m(draft.state,a).cru,m(contact.state,a).cru);
+  assert.deepEqual(resolve(draft.state,q,'gm'),draft);validate(draft.state);
+  ctx.diagnostic('Independent decision '+response.result.npcAction.targetId+'; GM-directed network proposal '+p.targetId);
  }
  const weak=go(s,'c','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(m(weak.state).cru,m(s).cru);assert.equal(m(weak.state).strain,0);
  const strong=go(weak.state,'c','strong');assert.equal(strong.result.combat.covenantProtection.absorbed,583200);assert.equal(strong.result.combat.covenantProtection.cruSpent,144);assert.equal(m(strong.state).strain,24);assert.equal(covenantProtectionCapacity(strong.state,a,'spiritual'),0);

@@ -594,7 +594,7 @@ export function validateCombat(s){
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(c.kind==='area'){
-   if(!only(c,['kind','opponents','damage','damageKind','fatal','injury','requires','scaling','tempo','repeatable','investment','reach'])||own(c,'reach')&&!int(c.reach,1,2000000)||!Array.isArray(c.opponents)||c.opponents.length<2||c.opponents.length>12||new Set(c.opponents).size!==c.opponents.length||c.opponents.some(b=>typeof b!=='string'||b===a||!own(s.actors,b)||!s.actors[b].living||c.fatal===true&&!own(s.lifecycles,b))||!int(c.damage,c.opponents.length)||!['kinetic','magical','spiritual'].includes(c.damageKind)||c.scaling!=='native'||!offensiveSystem(t)||!['committed','heavy'].includes(c.tempo)||t.context.seconds<tempoProfile(c.tempo).seconds)throw Error('invalid combat area');
+   if(!only(c,['kind','opponents','damage','damageKind','fatal','injury','requires','scaling','tempo','repeatable','investment','reach','outputCap'])||own(c,'outputCap')&&(!Array.isArray(c.opponents)||!int(c.outputCap,c.opponents.length)||c.fatal||c.injury||t.martialUse?.scope||!['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism'].includes(offensiveSystem(t)))||own(c,'reach')&&!int(c.reach,1,2000000)||!Array.isArray(c.opponents)||c.opponents.length<2||c.opponents.length>12||new Set(c.opponents).size!==c.opponents.length||c.opponents.some(b=>typeof b!=='string'||b===a||!own(s.actors,b)||!s.actors[b].living||c.fatal===true&&!own(s.lifecycles,b))||!int(c.damage,c.opponents.length)||!['kinetic','magical','spiritual'].includes(c.damageKind)||c.scaling!=='native'||!offensiveSystem(t)||!['committed','heavy'].includes(c.tempo)||t.context.seconds<tempoProfile(c.tempo).seconds)throw Error('invalid combat area');
    validatePhysical({physical:{requires:c.requires,onSuccess:effect(c)}});continue;
   }
   if(c.kind!=='strike'||!only(c,['kind','opponent','damage','damageKind','fatal','injury','requires','scaling','tempo','repeatable','investment','weapon','weaponPower','naturalForm','hunterKit','reach','forceCap','reinforcement','outputCap'])||own(c,'outputCap')&&(!int(c.outputCap,1)||c.scaling!=='native'||!['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism'].includes(offensiveSystem(t))||c.weapon||c.fatal||c.injury||c.reinforcement||t.martialUse?.scope)||own(c,'reinforcement')&&!reinforcementDefinition(t)||own(c,'forceCap')&&(!int(c.forceCap,1)||c.damageKind!=='kinetic'||c.scaling||c.weapon||c.naturalForm||c.hunterKit||native.some(k=>own(t,k))||c.fatal||c.injury)||own(c,'reach')&&!int(c.reach,1,2000000)||own(c,'weapon')&&c.weapon!==true||own(c,'weaponPower')&&(c.weaponPower!==true||c.weapon!==true)||c.opponent===a||!own(s.actors,c.opponent)||!s.actors[c.opponent].living||!int(c.damage,1)||!['kinetic','magical','spiritual'].includes(c.damageKind)||c.fatal===true&&!own(s.lifecycles,c.opponent))throw Error('invalid combat strike');
@@ -722,7 +722,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   const offense=nativeOffense(s,a,t,plans);if(offense.reason)return offense;
   // Divide the single paid output over the authored footprint, even if some
   // intended occupants have moved away. No refund or concentration on survivors.
-  const count=BigInt(c.opponents.length),power=BigInt(offense.potentialDamage),share=power/count,remainder=power%count,refined=!!refinedNative(s,a,t,offense.system,plans);
+  const refined=!!refinedNative(s,a,t,offense.system,plans);
+  if(own(c,'outputCap')&&!(s.embodiedAscension===true&&refined))return {reason:'combat-output-control-capability'};
+  // The cap limits the entire release, not each contact. Unreached
+  // targets retain their allotted share; the full native cost is paid.
+  const released=own(c,'outputCap')?Math.min(offense.potentialDamage,c.outputCap):offense.potentialDamage;
+  const controlledOutput=own(c,'outputCap')?{cap:c.outputCap,prepared:offense.potentialDamage,output:released}:null;
+  const count=BigInt(c.opponents.length),power=BigInt(released),share=power/count,remainder=power%count;
   if(share===0n)return {reason:'combat-area-output'};
   const impacts=[];
   for(let i=0;i<c.opponents.length;i++){
@@ -734,7 +740,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   }
   if(!impacts.length)return {reason:'combat-opponent-unavailable'};
   const force=nativeBodilyForce(s,a,t,offense.system);
-  return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,precision:deliveryPrecision(s,a,t,offense.system,plans),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
+  return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,...(controlledOutput?{controlledOutput}:{}),precision:deliveryPrecision(s,a,t,offense.system,plans),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
  }
  const b=c.opponent;if(!live(s,b)||s.actors[b].location!==t.location)return {reason:'combat-opponent-unavailable'};
  const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)return approach;
