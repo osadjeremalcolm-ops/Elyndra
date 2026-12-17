@@ -406,11 +406,24 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  // Capacity is earned, not refilled on advancement. Recover bodily stamina
  // with the established breathing action before attempting large exertion.
  while(s.actors.a.living.health.stamina<10000){const old=s.actors.a.living.health.stamina;s=host(s,combatReq(s,'a','breathe-a')).state;assert.ok(s.actors.a.living.health.stamina>old);}
+ const personalOpening=structuredClone(s);
  s=host(s,combatReq(s,'a','activate-a','cultivate-transmutation')).state;
  const spec={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},cast=(n,f)=>{const p=inspectCombatComposition(n,'a','player',{genesisCombat:{...spec.genesisCombat,investment:f}});assert.ok(p.ready,JSON.stringify(p));const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6*f);assert.equal(out.result.transmutation.metabolicDelta,-2*f);assert.equal(out.state.transmutation.a.form.remaining,n.transmutation.a.form.remaining-1);assert.equal(out.state.actors.c.living.health.hp,n.actors.c.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.stamina,n.actors.a.living.health.stamina+out.result.staminaDelta);return out;};
  const ordinaryPlan=inspectCombatComposition(s,'a','player',{unarmed:{opponent:'c',tempo:'quick'}});assert.ok(ordinaryPlan.ready);const ordinary=host(s,{...combatReq(s,'a',ordinaryPlan.targetId),inputs:ordinaryPlan.inputs});
  const plain=cast(s,1),doubled=cast(s,2),invested=cast(s,3);assert.ok(plain.result.combat.offense.potentialDamage>ordinary.result.combat.impact.output,JSON.stringify({ordinary:ordinary.result.combat.impact.output,metamorphic:plain.result.combat.offense.potentialDamage}));assert.ok(invested.result.combat.offense.potentialDamage>doubled.result.combat.offense.potentialDamage&&doubled.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);assert.ok(doubled.result.combat.damage>0&&invested.result.combat.damage>doubled.result.combat.damage);
  assert.ok(invested.result.combat.intrinsicProtection.absorbed>0);assert.ok(invested.result.combat.biologicalProtection.absorbed>0);
+ // An authored structural form is established and used through the same
+ // authenticated gameplay action owner. No pre-existing form is replaced.
+ const design={id:'ivory-titan',owner:'a',name:'Ivory Titan',appearance:'Reinforced living bone',organs:['bone']};
+ personalOpening.targets['activate-personal']={...structuredClone(personalOpening.targets['activate-a']),progress:0,transmutation:{...personalOpening.targets['activate-a'].transmutation,expression:design}};
+ validate(personalOpening);
+ const personal=host(personalOpening,combatReq(personalOpening,'a','activate-personal','cultivate-transmutation')).state;
+ const conducted=cast(personal,1);
+ assert.equal(conducted.result.transmutation.manifestationPresence.foundation,design.id);
+ assert.equal(conducted.result.combat.domainContest?.attacking,'personal-genesis-form');
+ assert.ok(conducted.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);
+ assert.deepEqual(conducted.state.transmutation.a.form.spares,['bone']);
+ assert.deepEqual(conducted.state.transmutation.a.proofs,personal.transmutation.a.proofs);
  // Recovery is for the actually wounded peer, not a free reset of a duel.
  const hurt=invested.state,old=structuredClone(hurt.actors.c.living.health),before=structuredClone(hurt.transmutation.c),stock=hurt.goods.stocks.c.biomass;
  assert.ok(old.hp<s.actors.c.living.health.hp);const repair=nativeProgressionOptions(hurt,'c','defender').find(x=>x.kind==='reconstruct-tissue'&&x.amount===1);assert.ok(repair,JSON.stringify({old,before}));
@@ -521,7 +534,7 @@ test('earned adaptive bloodline and cultivated structural manifestations oppose 
  const renewal=t('develop-personal-form',{subject:expression.id,expression:{id:'bone-renewal',name:'Ivory renewal',mode:'renewal',organ:'bone'}});
  const circulation=t('develop-personal-form',{subject:expression.id,expression:{id:'bone-circulation',name:'Ivory circulation',mode:'circulation',organ:'bone'}});
  act(s,renewal);act(s,circulation);
- health.hp=health.maxHp-1;
+ s.actors.a.living.health.hp=s.actors.a.living.health.maxHp-1;
  act(s,t('use-personal-form',{subject:expression.id,method:'bone-renewal'}));
  assert.equal(genesisManifestationPresence(s,'a').control,4);
  assert.equal(formAuthority(s).strength,witnessed);
