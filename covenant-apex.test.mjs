@@ -474,7 +474,7 @@ test('current earned Primordial Covenant Authority pays exact network grants and
   const same=propose(base,choice),grantId=same.proposal.authorizations.find(x=>x.actorId===b).targetId;
   const before=structuredClone(same.state);
   const wrongId=same.proposal.authorizations.find(x=>x.actorId==='fire').targetId;
-  const wrong=resolve(same.state,req(same.state,b,wrongId,'cultivate-covenant'),'world');
+  const wrong=resolve(same.state,req(same.state,b,wrongId,'cultivate-covenant'),'gm');
   assert.equal(wrong.result.reason,'covenant-capability');assert.equal(wrong.state,same.state);
   const yes=turn(same.state,b,'match');assert.equal(yes.result.status,'committed',JSON.stringify(yes.result));assert.equal(yes.result.npcAction.targetId,grantId);assert.ok(yes.result.success);
   assert.equal(m(yes.state,b).cru,m(before,b).cru-6);assert.equal(state(yes.state).permissions.pact2.target,same.proposal.applicationId);assert.equal(state(yes.state).permissions.pact3,undefined);
