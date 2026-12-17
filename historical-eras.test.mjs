@@ -112,10 +112,19 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
   if(target.runicUse){
    const site=target.runicUse.site,pattern=s.runicPatterns[s.runicSites[site].pattern],purchase=s.targets['guild-runic-prep-purchase'],inscription=s.targets['guild-runic-prep-inscribe'];
    assert.equal(s.runicArtifacts?.[site],undefined);assert.equal(s.goods.stocks[purchase.goods.vendor][pattern.material],2);
-   assert.equal(purchase.goods.item,pattern.material);assert.equal(inscription.runic.subject,site);
+   assert.equal(purchase.goods.item,pattern.material);assert.equal(purchase.goods.dc,0);assert.equal(inscription.runic.subject,site);
    assert.equal(purchase.opportunity.knowledge,target.opportunity.knowledge);assert.equal(inscription.opportunity.knowledge,target.opportunity.knowledge);
   }
   if(target.martialUse)assert.equal(s.martial[target.context.actorId].depth.techniques[target.martialUse.technique].proven,true);
+  if(target.mysticismUse){
+   const site=s.mysticismSites[target.mysticismUse.site],answer=s.targets['guild-sacred-prep-answer'];
+   assert.equal(answer.mysticism.subject,target.context.actorId);assert.equal(answer.location,s.actors[site.patron].location);
+   assert.ok(s.actors[site.patron].knowledge.includes(answer.opportunity.knowledge));
+   assert.ok(!a.knowledge.includes(answer.opportunity.knowledge));
+   assert.notEqual(s.mysticismRequests?.[target.context.actorId]?.status,'approved');
+   assert.notEqual(s.mysticismBlessings?.[target.context.actorId]?.status,'ready');
+   assert.equal(s.targets['guild-sacred-prep-petition'].mysticism.purpose,'benediction');
+  }
   assert.equal(target.context.uses,1);assert.equal(target.progress,0);
   assert.ok(s.economy.balances[org]>=target.context.reward.coins);
   assert.ok(target.context.successFacts.every(k=>s.world.facts[k].discovery==='resolved'&&!a.knowledge.includes(k)&&!s.actors.a.knowledge.includes(k)));

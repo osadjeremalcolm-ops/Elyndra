@@ -294,8 +294,8 @@ export function seededPopulationBatches(s,seed,h,era){
 // live artifact or another participant's permission is not pre-authorized.
 export function seededNativeCommissions(s){
  const facts={},targets={},entities={},runicSites={},accounts=[],stocks={};
- const candidates=Object.keys(s.actors).filter(id=>id.startsWith('seeded-native-')||id.startsWith('era-master-'));
- for(const system of ['arcane','soul','dimensional','transmutation','martial','runic']){
+ const candidates=Object.keys(s.actors).filter(id=>id.startsWith('seeded-native-')||id.startsWith('era-master-')||id.startsWith('power-seeded-tradition')&&id.endsWith('-worker'));
+ for(const system of ['arcane','soul','dimensional','transmutation','martial','runic','mysticism']){
   for(const id of candidates){
    const actor=s.actors[id],location=actor.location;
    const duty=actor.agency.goals.find(g=>g.intent==='work'&&s.targets[g.targetId]?.profession);
@@ -343,6 +343,17 @@ export function seededNativeCommissions(s){
      outcome='The guild has witnessed a functioning warming inscription.';
      preparation={site,vendor,pattern,material,law:m.law};
     }
+   }else if(system==='mysticism'&&s.mysticism[id]?.proofs.length>=2){
+    const m=s.mysticism[id],entry=Object.entries(s.mysticismSites).find(([k,v])=>v.law===m.law&&v.patron===m.patron&&v.location===location&&actor.knowledge.includes(v.fact));
+    if(entry){
+     const [site,shrine]=entry;
+     application={mysticismUse:{law:m.law,site}};
+     knowledge.push(shrine.fact);
+     description='Perform the fellowship’s sacred observation using an independently granted benediction.';
+     outcome='The fellowship has recorded completion of the sacred observation.';
+     seconds=5;
+     preparation={sacred:true,site,law:m.law,patron:shrine.patron};
+    }
    }else if(system==='transmutation'&&s.transmutation[id]?.proofs.length>=3){
     application={transmutationUse:{law:s.transmutation[id].law,application:'cellular'}};
     description='Demonstrate controlled cellular regulation for the guild’s biological inspection.';
@@ -354,13 +365,25 @@ export function seededNativeCommissions(s){
    // during world registration, independently of the public guild charter.
    facts[offer]={entityId:guild,text:description+' The guild offers three copper for successful completion.',kind:'fact',discovery:'narrative'};
    knowledge.push(offer);
-   if(preparation){
+   if(preparation?.sacred){
+    const {site,law,patron}=preparation;
+    // Separate response knowledge. The addressed patron can choose whether
+    // to respond; a commission never creates an approved petition.
+    const response=offer+'-response';
+    facts[response]={entityId:site,text:'The fellowship invites the patron to consider a new benediction petition from '+actor.living.name+'. No response is owed.',kind:'fact',discovery:'narrative'};
+    const opportunity=(priority,notice=offer,motive='duty',uses=1)=>({intent:'cultivate-mysticism',motive,priority,knowledge:notice,opensAt:s.time,closesAt:s.time+30*86400,uses});
+    const rite=(key,kind,extra,priority,loc=location,notice=offer,motive='duty',uses=1)=>targets['guild-sacred-prep-'+key]={location:loc,progress:0,mysticism:{law,site,kind,seconds:5,dc:1,...extra},opportunity:opportunity(priority,notice,motive,uses)};
+    rite('charge','prepare-rite',{amount:6},82,location,offer,'duty',3);
+    rite('petition','petition',{purpose:'benediction'},90);
+    rite('answer','answer',{subject:id},85,s.actors[patron].location,response,'aid');
+    rite('blessing','benediction',{},95);
+   }else if(preparation){
     const {site,vendor,pattern,material,law}=preparation;
     entities[site]={kind:'object',name:'Guild warming workpiece',summary:'An empty local substrate station for a contracted inscription.',links:[{kind:'entity',id:location},{kind:'entity',id:guild}]};
     entities[vendor]={kind:'shop',name:'Guild inscription supplier',summary:'A local supplier with two ordinary inscription materials available.',links:[{kind:'entity',id:location},{kind:'entity',id:guild}]};
     runicSites[site]={location,pattern};accounts.push(vendor);stocks[vendor]={[material]:2};
     const opportunity=(intent,priority)=>({intent,motive:'duty',priority,knowledge:offer,opensAt:s.time,closesAt:s.time+30*86400,uses:1});
-    targets['guild-runic-prep-purchase']={location,progress:0,goods:{kind:'buy',item:material,vendor,quantity:2,price:1,cost:0,seconds:60,dc:1,uses:1},opportunity:opportunity('buy',78)};
+    targets['guild-runic-prep-purchase']={location,progress:0,goods:{kind:'buy',item:material,vendor,quantity:2,price:1,cost:0,seconds:60,dc:0,uses:1},opportunity:opportunity('buy',78)};
     targets['guild-runic-prep-inscribe']={location,progress:0,runic:{law,kind:'inscribe',subject:site,seconds:120,dc:8},opportunity:opportunity('cultivate-runic',82)};
    }
    facts[result]={entityId:guild,text:outcome,kind:'fact',discovery:'resolved'};

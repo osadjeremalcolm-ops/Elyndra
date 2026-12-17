@@ -331,6 +331,19 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
     if(!id.startsWith('guild-native-commission-'))continue;
     const q={requestId:'foundation-native-offer-'+id,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:t.context.actorId,facts:[t.opportunity.knowledge]}};
     const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
+    if(t.mysticismUse){
+     const patron=s.mysticismSites[t.mysticismUse.site].patron,response=commissions.targets['guild-sacred-prep-answer'].opportunity.knowledge;
+     // These actors conduct an offered short ritual as part of local life.
+     // Match their routine to its actual permission lifetime, not a free
+     // extension of divine assent or of the blessing.
+     const interval=Math.min(30,Math.floor(s.mysticismLaws[t.mysticismUse.law].blessingSeconds/4));
+     for(const actor of [t.context.actorId,patron]){
+      const routine=s.actors[actor].agency.routine;routine.interval=Math.min(routine.interval,interval);
+      routine.nextAt=Math.min(routine.nextAt,s.time+interval);
+     }
+     const request={...q,requestId:q.requestId+'-patron',expectedRevision:s.revision,inputs:{actorId:patron,facts:[response]}};
+     const disclosed=resolveGenesisDefinition(s,request,'gm');if(disclosed.result.status!=='committed')throw Error(JSON.stringify(disclosed.result));s=disclosed.state;
+    }
    }
   }
   const civic=seededCivilisation(s,worldSeed,helpers);

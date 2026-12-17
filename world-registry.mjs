@@ -272,7 +272,7 @@ const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.cont
    key==='soulAccess'?only(p,['law','minimum','su']):
    key==='dimensionalUse'?only(p,['law','application','anchor'])&&['weave','fold'].includes(p.application):
    key==='transmutationUse'?only(p,['law','application'])&&p.application==='cellular':
-   key==='mysticismUse'?only(p,['law','site','mode'])&&p.mode==='manifestation':
+   key==='mysticismUse'?only(p,['law','site','mode'])&&(p.mode===undefined||p.mode==='manifestation'):
    key==='covenantUse'?only(p,['law','pact','mode'])&&p.mode==='cooperative':
    only(p,['law','domain','mode'])&&p.mode==='anchor';
   return valid?native:[];
