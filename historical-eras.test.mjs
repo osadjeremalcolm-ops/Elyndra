@@ -100,6 +100,18 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  // actual availability depends on the two attained repertoires. The
  // dedicated all-discipline mentorship tests exercise unfinished
  // registered development choices and consent independently.
+ // A generated commission names a real qualified practitioner and a
+ // finite local payroll. The result is not discovered at world creation.
+ const commissions=Object.entries(d.state.targets).filter(([id])=>id.startsWith('guild-native-commission-'));
+ assert.ok(commissions.length>=1);
+ for(const [id,target] of commissions){
+  const s=d.state,a=s.actors[target.context.actorId],org=target.context.reward.payer;
+  assert.equal(target.location,a.location);assert.ok(s.organisations[org].members[target.context.actorId]);
+  assert.ok(a.knowledge.includes(target.opportunity.knowledge));assert.equal(target.opportunity.uses,1);
+  assert.equal(target.context.uses,1);assert.equal(target.progress,0);
+  assert.ok(s.economy.balances[org]>=target.context.reward.coins);
+  assert.ok(target.context.successFacts.every(k=>s.world.facts[k].discovery==='resolved'&&!a.knowledge.includes(k)&&!s.actors.a.knowledge.includes(k)));
+ }
  assert.ok(masters.some(id=>d.state.dimensional[id]));assert.ok(masters.some(id=>d.state.transmutation[id]));
  assert.ok(historicalPracticeHours(20,{masters:'abundant',education:'abundant'})>historicalPracticeHours(20,{masters:'scarce',education:'scarce',conflict:'abundant'}));
  for(const [system,focus,key] of [['arcane','comprehension','circle'],['soul','spiritual-perception','stage'],['runic','glyph-comprehension','order'],['dimensional','perception','attainment'],['transmutation','regulation','stage']]){

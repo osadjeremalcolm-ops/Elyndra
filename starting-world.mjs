@@ -46,7 +46,7 @@ import {initializeCharacter,validateCreation,resolveStartingIdentity,resolveOpen
 import {variedNobleOpening,openingCommunity} from './starting-household.mjs';
 import {heritageFoundation,addHouseHeritage} from './starting-world-heritage.mjs';
 import {seededFrontierBatches,seededRiftSources,seededInstitutionBatches} from './seeded-world.mjs';
-import {seededPopulationBatches} from './seeded-population.mjs';
+import {seededPopulationBatches,seededNativeCommissions} from './seeded-population.mjs';
 import {seededCivilisation,seededAncestralHouse,seededRegionalTraditions} from './seeded-civilisation.mjs';
 import {seededSchools,seededIndependentOrders} from './seeded-schools.mjs';
 export {WORLD_EDITION};
@@ -324,6 +324,8 @@ function populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era){
    const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;
    s.actors[actorId].agency.shareable.push(...facts);
   }
+  const commissions=seededNativeCommissions(s);
+  if(Object.keys(commissions.targets).length)s=register(s,commissions,'seeded-native-commissions');
   const civic=seededCivilisation(s,worldSeed,helpers);
   for(const [i,b] of civic.batches.entries()){
    s=register(s,applyLocalEraDefinitions(s,b,worldSeed,era),'seeded-civic-'+(i+1));

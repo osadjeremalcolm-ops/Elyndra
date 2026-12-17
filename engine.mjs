@@ -2003,7 +2003,14 @@ export function inspectFormulaOffers(s,actorId,principal){
 // Practical substitution changes only the native method, never the
 // task's physical requirements, hazard, result facts or ownership.
 // Invention templates remain ordinary nonhazardous demonstrations.
-function practicalNativeTask(t,ordinary){
+// A commission can use an ordinary equivalent delivery without changing
+ // its owner, duration requirements, credentials, funding or opportunity.
+ // Do not extend the personal manifestation/composition planners here.
+ function practicalCommission(t,key){
+  if(!t?.context?.actorId||!t.context.reward||!t.opportunity||t.secret||t.physical)return false;
+  return Object.keys(t).every(k=>['location','progress','context','opportunity','affiliation',key].includes(k));
+ }
+ function practicalNativeTask(t,ordinary){
  if(!t||Object.hasOwn(t,'secret')||t.physical?.feat)return false;
  const {physical,...task}=t;return ordinary(task);
 }
@@ -2034,7 +2041,7 @@ function planSpellApplication(s,q,principal){
  const selection=q.inputs?.spellApplication;
  if(!validSpellApplication(selection))return {reason:'spell-application-capability'};
  const a=q.actorId,spell=applicationSpell(selection),actor=s.actors[a],t=s.targets[q.targetId],m=s.arcane?.[a],p=s.arcaneSpells?.[spell],bad={reason:'spell-application-capability'};
- if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||!Object.keys(t.arcaneUse).every(k=>['spell','application','manifestation','point'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(spell)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.arcaneUse||!(practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','arcaneUse'].includes(k)))||practicalCommission(t,'arcaneUse')&&typeof selection==='string'&&!p?.sustained)||!Object.keys(t.arcaneUse).every(k=>['spell','application','manifestation','point'].includes(k))||s.arcaneSpells[t.arcaneUse.spell]?.sustained&&!p?.sustained||p?.law!==m?.law||!m?.spells?.[spell]?.proven||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const manifestation=typeof selection==='string'?undefined:selection.manifestation,projection=typeof selection==='string'?undefined:selection.projection,relay=typeof selection==='string'?undefined:selection.relay,outlet=typeof selection==='string'?undefined:selection.outlet;
  if((projection||relay!==undefined)&&(!t.arcaneUse.point||t.physical||projection&&t.arcaneUse.manifestation))return bad;
  // An authored manifestation requirement is not optional. A chosen
@@ -2082,7 +2089,7 @@ export function inspectSpellApplications(s,actorId,principal){
 // application without duplicating its registered mission or success fact.
 function planTechniqueApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.techniqueApplication,actor=s.actors[a],t=s.targets[q.targetId],m=s.martial?.[a],tech=s.martialTechniques?.[id],bad={reason:'technique-application-capability'};
- if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.martialUse||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','martialUse'].includes(k)))||!m?.depth?.techniques[id]?.proven||tech?.law!==m.law||tech.law!==t.martialUse.law||!tech.applications.includes(t.martialUse.application)||tech.knowledge&&!actor.knowledge.includes(tech.knowledge)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.martialUse||!(practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','martialUse'].includes(k)))||practicalCommission(t,'martialUse')&&!tech?.personalBlade)||!m?.depth?.techniques[id]?.proven||tech?.law!==m.law||tech.law!==t.martialUse.law||!tech.applications.includes(t.martialUse.application)||tech.knowledge&&!actor.knowledge.includes(tech.knowledge)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,martialUse:{...t.martialUse,technique:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateMartial(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);
@@ -2100,7 +2107,7 @@ export function inspectTechniqueApplication(s,actorId,principal,targetId,techniq
 // direct application, not for its mission, site access, or required facts.
 function planRunicApplication(s,q,principal){
  const a=q.actorId,id=q.inputs?.runicApplication,actor=s.actors[a],t=s.targets[q.targetId],site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],bad={reason:'runic-application-capability'};
- if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||!Object.keys(t.runicUse).every(k=>['site','application','network'].includes(k))||!site||site.host&&t.runicUse.network||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
+ if(!validId(id)||!actor?.living?.health.hp||!t?.context||t.context.actorId!==a||t.location!==actor.location||!t.runicUse||t.secret||!(practicalNativeTask(t,x=>Object.keys(x).every(k=>['location','progress','context','runicUse'].includes(k)))||practicalCommission(t,'runicUse')&&!site?.host)||!Object.keys(t.runicUse).every(k=>['site','application','network'].includes(k))||!site||site.host&&t.runicUse.network||!p||!v?.proven||v.owner!==a||!site.portable&&site.location!==t.location||p.manual&&!actor.knowledge.includes(p.manual)||t.context.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return bad;
  const target={...t,runicUse:{...t.runicUse,site:id}},planning={...s,targets:{...s.targets,[q.targetId]:target}};
  try{validateRunic(planning);}catch{return bad;}
  const planned=planAction(planning,q,principal);

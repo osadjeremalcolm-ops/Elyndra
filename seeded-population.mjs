@@ -7,6 +7,7 @@ import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMart
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
+import {arcaneView} from './arcane.mjs';
 const races=[['human'],['elf'],['dwarf','highland-dwarf'],['beastfolk','river-beastfolk'],['halfling','marsh-halfling'],['orc'],['goblin'],['dragonkin','ridge-dragonkin']];
 const paths=[
  ['martial','field-service','patrol','physical-architecture'],
@@ -284,4 +285,53 @@ export function seededPopulationBatches(s,seed,h,era){
  out.push(b,{targets:publicTargets});
  }
  return out;
+}
+
+// Ordinary local commissions are disclosed by the existing guild charter,
+// not a new career or an automatic grant of reserves. Select an actual
+// established practitioner for each available service. Work which needs a
+// live artifact or another participant's permission is not pre-authorized.
+export function seededNativeCommissions(s){
+ const facts={},targets={};
+ const candidates=Object.keys(s.actors).filter(id=>id.startsWith('seeded-native-')||id.startsWith('era-master-'));
+ for(const system of ['arcane','soul','dimensional','transmutation']){
+  for(const id of candidates){
+   const actor=s.actors[id],location=actor.location;
+   const duty=actor.agency.goals.find(g=>g.intent==='work'&&s.targets[g.targetId]?.profession);
+   const guild=s.targets[duty?.targetId]?.profession?.employer,org=s.organisations[guild],notice=org?.entryFact??'fact-'+guild;
+   if(!org?.members[id]||!actor.knowledge.includes(notice)||!s.world.facts[notice]||s.economy.balances[guild]<3)continue;
+   let application,description,outcome,seconds=30,knowledge=[notice];
+   if(system==='arcane'&&s.arcane[id]){
+    const spell=Object.entries(arcaneView(s,id).arcane.spells).find(([k,v])=>v.proven&&!s.arcaneSpells[k].sustained&&v.applications.some(x=>['heat','illuminate'].includes(x)));
+    if(spell){
+     const mode=spell[1].applications.includes('heat')?'heat':'illuminate';
+     application={arcaneUse:{spell:spell[0],application:mode}};
+     seconds=Math.max(seconds,s.arcaneSpells[spell[0]].seconds);
+     description=mode==='heat'?'Apply controlled heat to a guild workshop test piece.':'Illuminate the guild archive for a supervised inspection.';
+     outcome=mode==='heat'?'The guild workshop test piece has undergone its controlled heating inspection.':'The guild archive illumination inspection has been completed.';
+    }
+   }else if(system==='soul'&&s.souls[id]?.proofs.length>=2){
+    application={soulAccess:{law:s.souls[id].law,minimum:2,su:2}};
+    description='Conduct the guild’s spiritual examination of its local records.';
+    outcome='The requested spiritual examination of the guild records has been completed.';
+   }else if(system==='dimensional'&&s.dimensional[id]?.proofs.length>=4){
+    const m=s.dimensional[id],anchor=m.anchors.find(k=>s.dimensionalAnchors[k]?.location===location&&actor.knowledge.includes(s.dimensionalAnchors[k].fact));
+    if(anchor){
+     application={dimensionalUse:{law:m.law,application:'weave',anchor}};knowledge.push(s.dimensionalAnchors[anchor].fact);
+     description='Weave a controlled spatial reference at the guild’s known survey landmark.';
+     outcome='The guild landmark has undergone its local spatial weaving survey.';
+    }
+   }else if(system==='transmutation'&&s.transmutation[id]?.proofs.length>=3){
+    application={transmutationUse:{law:s.transmutation[id].law,application:'cellular'}};
+    description='Demonstrate controlled cellular regulation for the guild’s biological inspection.';
+    outcome='The guild has recorded completion of the requested cellular regulation demonstration.';
+   }
+   if(!application)continue;
+   const target='guild-native-commission-'+system,result='fact-'+target;
+   facts[result]={entityId:guild,text:outcome,kind:'fact',discovery:'resolved'};
+   targets[target]={location,progress:0,context:{actorId:id,description,dc:8,cost:0,seconds,uses:1,requiresKnowledge:[...new Set(knowledge)],successFacts:[result],reward:{payer:guild,coins:3}},opportunity:{intent:'attempt',motive:'duty',priority:80,knowledge:notice,opensAt:s.time,closesAt:s.time+30*86400,uses:1},affiliation:{id:guild,roles:[org.members[id].role],standing:1},...application};
+   break;
+  }
+ }
+ return {facts,targets};
 }
