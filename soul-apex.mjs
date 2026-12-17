@@ -1,5 +1,6 @@
 import {retainOrigin,remoteOrigin,survivingOrigin} from './soul-origin.mjs';
-import {scopeContains,scopeLeaves,realmAt} from './world-scope.mjs';
+import {scopeContains,scopeLeaves,realmAt,realmIdentityAt as soulRealmAt} from './world-scope.mjs';
+export {soulRealmAt};
 import {nativeOffense} from './combat-offense.mjs';
 // SC-01 candidate apex mechanics. One identity, one chronology; body death remains final.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -15,7 +16,7 @@ const rank=m=>m.proofs.length;
 const realm=(s,k)=>s.world?.entities[k]?.kind==='realm';
 // A native identity belongs to the actual registered realm, not an
 // arbitrary region label. Legacy unscoped realm locations remain valid.
-export const soulRealmAt=(s,location)=>realmAt(s,location)??(realm(s,location)?location:undefined);
+
 const linked=(s,a)=>!!s.reincarnations?.[a]||Object.values(s.divinities??{}).some(d=>d.mortal===a);
 const field=(s,a,m,p)=>m.manifestations?.domain?.location===s.actors[a].location&&m.manifestations.domain.until>s.time&&m.manifestations.domain.until-s.time>=p.seconds;
 export function apexAuthority(l,m){return rank(m)>=15?l.apex.authority:rank(m)>=12?l.manifestation.authority:0;}
@@ -42,7 +43,7 @@ const surviving=(s,a,m)=>!!m?.apex?.survival&&!!s.lifecycles?.[a]?.death&&!linke
 const pure=t=>only(t,['location','progress','context','soulAccess'])&&t.context?.cost===0&&t.context.requiresKnowledge?.length>0&&t.context.successFacts?.length>0;
 export function validateApexAccess(l,r,t){const mins={disembodied:14,world:16,astral:17,primordial:18};if(!own(mins,r.form))return false;const min=mins[r.form];if(!l.apex||r.minimum<min||(['disembodied','astral'].includes(r.form)&&!pure(t)))throw Error('invalid apex soul access');return true;}
 export function disembodiedAction(s,q,t){return survivingOrigin(s,q,t)||q.intent==='attempt'&&t.soulAccess?.form==='disembodied'&&pure(t)&&surviving(s,q.actorId,s.souls?.[q.actorId]);}
-export function remoteSoulAction(s,q,t){const m=s.souls?.[q.actorId];return remoteOrigin(s,q,t)||q.intent==='attempt'&&t.soulAccess?.form==='astral'&&pure(t)&&m?.apex?.astral?.origin===soulRealmAt(s,s.actors[q.actorId].location)&&m.apex.world===soulRealmAt(s,t.location)&&rank(m)>=17&&!s.lifecycles?.[q.actorId]?.death;}
+export function remoteSoulAction(s,q,t){const m=s.souls?.[q.actorId];return remoteOrigin(s,q,t)||q.intent==='attempt'&&t.soulAccess?.form==='astral'&&pure(t)&&!!m?.apex?.astral?.origin&&m.apex.astral.origin===soulRealmAt(s,s.actors[q.actorId].location)&&m.apex.world===soulRealmAt(s,t.location)&&rank(m)>=17&&!s.lifecycles?.[q.actorId]?.death;}
 export function apexAccess(s,a,m,r,t){const d=m.apex;switch(r.form){case 'disembodied':return surviving(s,a,m)?{modifier:0}:{reason:'soul-capability'};case 'world':return d?.world&&d.world===soulRealmAt(s,s.actors[a].location)?{modifier:m.authority}:{reason:'soul-capability'};case 'astral':return remoteSoulAction(s,{intent:'attempt',actorId:a},t)?{modifier:0}:{reason:'soul-capability'};case 'primordial':return {modifier:m.authority};default:return null;}}
 export function resistSoulLoss(l,m,damage,reserved=0){if(!l.apex||rank(m)<18)return 0;const n=Math.min(damage,Math.max(0,m.su-reserved),l.apex.resistance);m.su-=n;return n;}
 export function apexView(s,a,m){const d=m.apex;if(!d)return {};return {apex:{...(d.anchor?{existenceAnchor:d.anchor}:{}),...(d.world?{world:d.world}:{}),...(d.astral?{astral:{...d.astral}}:{}),...(d.survival?{surviving:surviving(s,a,m)}:{})}};}

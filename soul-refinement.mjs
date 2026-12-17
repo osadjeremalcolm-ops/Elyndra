@@ -1,5 +1,5 @@
 import {architectureCondition} from './native-trauma.mjs';
-import {soulRealmAt} from './soul-apex.mjs';
+import {realmIdentityAt} from './world-scope.mjs';
 import {fundedInterception,applyIntrinsicDurability,wardFlowEfficiency,wardFundedCapacity,wardEnergyCost} from './native-durability.mjs';
 // SC-01 optional endurance law. Soul units, coherence and identity remain different resources.
 import {recordResonanceAbsorption} from './soul-expressions.mjs';
@@ -64,7 +64,7 @@ const adaptation=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.d
 export function wardStrength(m,g){return Math.min(70,20+2*rank(m)+profile(g)[2]);}
 // The tactical planner and actual contact use the same native channel law.
 export function soulWardChannel(s,a,kind){
- const m=s.souls?.[a],l=s.soulLaws?.[m?.law],loc=s.actors[a]?.location,realm=loc?soulRealmAt(s,loc):undefined;
+ const m=s.souls?.[a],l=s.soulLaws?.[m?.law],loc=s.actors[a]?.location,realm=loc?realmIdentityAt(s,loc):undefined;
  return !!(l?.refinementLaw&&rank(m)>=3&&m.coherence>0&&m.integrity>0&&m.consciousness>0&&(kind==='spiritual'||kind==='kinetic'&&s.embodiedAscension===true&&rank(m)>=16&&!!realm&&(realm===m.apex?.world||rank(m)>=18&&realm===m.apex?.astral?.origin)));
 }
 export function applySpiritualWard(s,a,t,plan,success,g,contactStructure){const m=s.souls?.[a],l=s.soulLaws?.[m?.law],e=success?plan?.onSuccess:plan?.onFailure;if(!l?.refinementLaw||t.soul||!m.coherence||!m.integrity||!m.consciousness||!wardActive(m,s.time)||s.lifecycles?.[a]?.death||!(s.actors[a]?.living?.health.hp>0)||!e?.damage)return {plan};

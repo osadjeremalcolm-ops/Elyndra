@@ -4,8 +4,8 @@ import {annihilatedLocation} from './world-scope.mjs';
 import {deceased} from './lifecycle.mjs';
 // Stocks remain in the existing goods ledger. A shipment has custody, not
 // a second inventory or an independent source of goods.
-export const freightManagement=['dispatch-freight','issue-stock','store-stock','offer-freight','recover-freight','configure-supply'];
-export const freightResponses=['deliver-freight','accept-freight','decline-freight'];
+import {freightManagement} from './freight-intents.mjs';
+export {freightManagement,freightResponses} from './freight-intents.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);

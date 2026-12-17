@@ -26,6 +26,9 @@ const strata=['mortal','greater-mortal','higher','divine'];
 const environmentKind=k=>id(k)&&/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(k);
 export function validRealmProfile(p){return only(p,['stratum','category','categories','aether','fabric'])&&strata.includes(p.stratum)&&environmentKind(p.category)&&(!own(p,'categories')||Array.isArray(p.categories)&&p.categories.length>0&&p.categories.length<=16&&p.categories.every(k=>environmentKind(k)&&k!==p.category)&&new Set(p.categories).size===p.categories.length)&&['sparse','ordinary','rich','extreme'].includes(p.aether)&&['stable','dense','variable','fractured'].includes(p.fabric);}
 export function realmAt(s,loc){const r=regionAt(s,loc);return r?s.worldScopes[s.worldScopes[r].parent]?.parent:undefined;}
+// Historical unscoped realms may themselves be actual locations.
+// Use the mapped realm first when a constituent region is registered.
+export function realmIdentityAt(s,loc){return realmAt(s,loc)??(s.world?.entities[loc]?.kind==='realm'?loc:undefined);}
 export function realmAtlasView(s,a){const actor=s.actors[a],local=realmAt(s,actor?.location);return Object.entries(s.worldScopes??{}).filter(([k,x])=>x.kind==='realm'&&x.realmProfile&&actor?.knowledge.includes(x.fact)).sort(([a],[b])=>a.localeCompare(b)).map(([id,x])=>({id,name:s.world.entities[id].name,...structuredClone(x.realmProfile),local:id===local}));}
 // A charted rift and its endpoints are separate knowledge. Derive schedules
 // from the existing directed rift owner, not a second connection registry.
