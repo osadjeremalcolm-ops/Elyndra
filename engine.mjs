@@ -5202,21 +5202,42 @@ function npcApplicationAlternative(s,actorId,targetId,principal,methods){
 }
 // Reuse the exact existing consent preference in peaceful and threatened
 // decisions. A preference is never a permission or an instruction to act.
+// Match a previously chosen policy, not a general willingness to help.
+// Network requests retain exact intensity, channel, targets and duration.
+function networkAuthorizationPolicy(previous,use){
+ const old=previous?.combat,c=use?.combat;
+ if(previous?.covenantUse?.mode!=='network'||previous.covenantUse.network!==use.covenantUse.network||!old||!c||old.kind!==c.kind)return false;
+ const canonical=x=>JSON.stringify(x??null);
+ if((old.investment??1)!==(c.investment??1)||old.outputCap!==c.outputCap||old.tempo!==c.tempo)return false;
+ if(c.kind==='strike')return old.opponent===c.opponent&&old.damageKind===c.damageKind;
+ if(c.kind==='area')return old.damageKind===c.damageKind&&canonical([...old.opponents].sort())===canonical([...c.opponents].sort());
+ if(c.kind==='guard')return old.mode===c.mode&&old.against===c.against;
+ return c.kind==='reinforce'&&old.allocation?.focus===c.allocation?.focus&&old.allocation?.output===c.allocation?.output&&old.allocation?.seconds===c.allocation?.seconds;
+}
+function authorizationPartner(s,actorId,p){
+ if(p?.kind==='authorize-network'){
+  const n=s.covenantNetworks?.[p.subject],key=n?.pacts.find(k=>s.covenantPacts[k]?.spirit===actorId);
+  if(!key||!n.state?.formed||!n.state.joined[key]||!s.actors[actorId].knowledge.includes(n.fact))return null;
+  return {pact:s.covenantPacts[key],deadline:Math.min(...n.pacts.map(k=>s.covenantPacts[k].state?.until??0)),network:n};
+ }
+ const b=s.covenantPacts?.[p?.subject];
+ return ['authorize-technique','project-spirit'].includes(p?.kind)&&b?.spirit===actorId?{pact:b,deadline:b.state?.until??0}:null;
+}
 function cooperativeAuthorizationChoices(s,actorId){
  const a=s.actors[actorId],n=a.agency,choices=[],known=new Set(a.knowledge),authored=new Set(n.goals.filter(g=>!g.done).map(g=>g.targetId));
  if(!s.covenant?.[actorId]||!a.living?.health.hp)return choices;
  // Respect existing recurring cooperative authorization policies. A new
  // design supplies an eligible proposal, not a grant or a new motive.
  for(const [id,t] of Object.entries(s.targets)){
-  const p=t.covenant;if(!['authorize-technique','project-spirit'].includes(p?.kind)||t.location!==a.location)continue;
-  const use=s.targets[p.target],b=s.covenantPacts?.[p.subject];
-  if(b?.spirit!==actorId||!use?.covenantUse)continue;
-  const method=use.covenantUse.method&&s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method);
+  const p=t.covenant,partner=authorizationPartner(s,actorId,p);if(!partner||t.location!==a.location||t.secret||t.opportunity)continue;
+  const use=s.targets[p.target],b=partner.pact;
+  if(!use?.covenantUse||partner.network&&use.covenantUse.network!==p.subject)continue;
+  const method=!partner.network&&use.covenantUse.method&&s.actors[b.initiator].knowledge.includes('fact-'+use.covenantUse.method);
   // A successfully drafted combat request is visible to its own partner
   // through the same explicit recurring authorization policy. Such a
   // policy is a preference, not a grant: actual independent action,
   // reserve payment and exact permission are still required.
-  const request=p.target.startsWith('covenant-combat-')&&s.targets[p.target+'-prepare']?.progress>0&&use.context.uses===1&&['strike','guard'].includes(use.combat?.kind);
+  const request=p.target.startsWith('covenant-combat-')&&s.targets[p.target+'-prepare']?.progress>0&&use.context.uses===1&&(partner.network?['strike','area','guard','reinforce']:['strike','guard']).includes(use.combat?.kind);
   if(!method&&!request)continue;
   const policy=n.goals.find(g=>{
    const original=s.targets[g.targetId]?.covenant,previous=s.targets[original?.target];
@@ -5225,6 +5246,7 @@ function cooperativeAuthorizationChoices(s,actorId){
    // attack. A recurring combat preference stays scoped to its prior
    // opponent or counter channel and the same cooperative mode.
    if(!request)return !previous?.combat;
+   if(partner.network)return networkAuthorizationPolicy(previous,use);
    const c=use.combat,old=previous?.combat;
    return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind:old.against===c.against);
   });
@@ -5241,13 +5263,13 @@ function cooperativeAuthorizationRecovery(s,actorId,principal,goals){
  if(!m)return {targets,choices};
  let options;
  for(const g of goals){
-  const t=s.targets[g.targetId],p=t?.covenant,b=s.covenantPacts?.[p?.subject],use=s.targets[p?.target];
-  if(!['authorize-technique','project-spirit'].includes(p?.kind)||b?.spirit!==actorId||!use?.context?.uses||!b.state||t.secret||t.opportunity||t.location!==a.location)continue;
+  const t=s.targets[g.targetId],p=t?.covenant,partner=authorizationPartner(s,actorId,p),use=s.targets[p?.target];
+  if(!partner||!use?.context?.uses||!partner.pact.state||t.secret||t.opportunity||t.location!==a.location)continue;
   if(!g.source&&(g.done||(g.nextAt??0)>s.time||g.requiresKnowledge&&!a.knowledge.includes(g.requiresKnowledge)))continue;
   const native=prepareCovenant(s,{actorId,targetId:g.targetId},t);
   const reason=native.reason??(native.action?.cost>a.mana?'resource':null);
   if(!['covenant-resonance','covenant-strain','resource'].includes(reason))continue;
-  const deadline=b.state.until-p.seconds-use.context.seconds;
+  const deadline=partner.deadline-p.seconds-use.context.seconds-(use.combat?.kind==='reinforce'?use.combat.allocation?.seconds??0:0);
   options??=[...Object.entries(s.targets),...Object.entries(contextualTraining(s,actorId)).map(([id,x])=>[id,x.target])];
   const candidates=[],blocked=new Set();
   const collect=need=>{

@@ -448,6 +448,42 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  assert.ok(released.result.combat.damage>0);assert.deepEqual(state(released.state).permissions,{});
  assert.deepEqual([m(released.state,b),m(released.state,'fire')],[m(prepared,b),m(prepared,'fire')]);
  assert.equal(availableTacticalApplication(released.state,a,released.state.targets[preview.applicationId]),false);
+ // The completed request is now a recurring preference of one independent
+ // spirit. A fresh matching draft may be chosen, but a stronger or otherwise
+ // changed request cannot inherit this preference, nor can a different spirit.
+ {
+  const base=structuredClone(released.state);
+  for(const who of [b,'fire']){
+   base.actors[who].controller='world';base.actors[who].attribute=3000;
+   base.actors[who].agency={personality:{ambition:0,diligence:90,caution:20,compassion:90,sociability:0},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  }
+  base.actors[b].agency.goals.push({id:'repeat-network-aid',targetId:preview.authorizations.find(x=>x.actorId===b).targetId,intent:'cultivate-covenant',motive:'aid',priority:100,repeat:true,done:false});
+  base.targets.networkPartnerRecovery=t('resonate',{amount:4});
+  for(const who of [b,'fire']){
+   // Restore readiness using the actual native owner before independent
+   // selection, then test a depleted copy separately.
+   refill(base,who);
+  }
+  validate(base);
+  const propose=(state,selection)=>{
+   const p=inspectCombatComposition(state,a,'player',selection);assert.ok(p.ready,JSON.stringify(p));
+   const out=resolve(state,{...req(state,a,p.targetId),inputs:p.inputs},'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);
+   return {state:out.state,proposal:p};
+  };
+  const turn=(state,who,tag)=>resolve(state,{...req(state,who,who,'npc-turn'),requestId:'network-npc-'+tag+'-'+state.revision},'world');
+  const same=propose(base,choice),grantId=same.proposal.authorizations.find(x=>x.actorId===b).targetId;
+  const before=structuredClone(same.state);
+  const yes=turn(same.state,b,'match');assert.equal(yes.result.status,'committed',JSON.stringify(yes.result));assert.equal(yes.result.npcAction.targetId,grantId);assert.ok(yes.result.success);
+  assert.equal(m(yes.state,b).cru,m(before,b).cru-6);assert.equal(state(yes.state).permissions.pact2.target,same.proposal.applicationId);assert.equal(state(yes.state).permissions.pact3,undefined);
+  assert.equal(resolve(yes.state,req(yes.state,a,same.proposal.applicationId),'player').result.reason,'covenant-capability');
+  const other=turn(yes.state,'fire','no-policy');assert.equal(state(other.state).permissions.pact3,undefined);
+  const stronger=propose(base,{covenantCombat:{...choice.covenantCombat,investment:3}});
+  const refusal=turn(stronger.state,b,'different-intensity');assert.equal(state(refusal.state).permissions.pact2,undefined);
+  const depleted=structuredClone(same.state);m(depleted,b).cru=0;
+  const recovery=turn(depleted,b,'recovery');assert.equal(recovery.result.status,'committed',JSON.stringify(recovery.result));assert.ok(m(recovery.state,b).cru>0);assert.equal(state(recovery.state).permissions.pact2,undefined);
+  validate(yes.state);validate(recovery.state);
+  ctx.diagnostic('Independent network policy selected '+yes.result.npcAction.targetId+'; funded recovery '+recovery.result.npcAction.targetId);
+ }
  // The exact same proposal protocol supports one divided multi-target
  // contact. The independently consenting spirits do not fund it twice.
  // A genuinely disclosed second target is registered through normal knowledge.
