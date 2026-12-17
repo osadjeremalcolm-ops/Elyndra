@@ -1,6 +1,6 @@
 // Shared shape rule for finite ordinary native commissions. No dependency on a native owner or registry.
 const own=(x,k)=>!!x&&Object.hasOwn(x,k);
-const only=(x,keys)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(k=>keys.includes(k));
+const only=(x,keys)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x))&&Object.keys(x).every(k=>keys.includes(k));
 export function commissionedNative(s,t){
   const keys=['arcaneUse','martialUse','runicUse','soulAccess','dimensionalUse','transmutationUse','mysticismUse','covenantUse','godhoodUse'],native=keys.filter(k=>own(t,k));
   if(native.length!==1||!t.context?.reward||!own(t.context,'actorId')||!t.opportunity||t.physical)return [];
