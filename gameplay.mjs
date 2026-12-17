@@ -258,7 +258,15 @@ export function localContextualChange(before,after,actorId,chosenTarget){
  const actor=before.actors[actorId],current=after.actors[actorId];
  if(actor.location!==current.location)return false;
  const known=new Set(actor.knowledge);
- let available;
+ let available,oldMarket,newMarket;
+ // A real local opportunity can disappear or become affordable when
+ // another actor works or trades. Compare only disclosed feasible offers,
+ // never reveal remote inventory or private employer balances.
+ const marketChanged=(id)=>{
+  const offers=state=>new Map(inspectLocalActions(state,actorId,actor.controller).options.filter(x=>['work','apprentice','qualify','buy','sell'].includes(x.intent)).map(x=>[x.targetId,[x.intent,x.price,x.quantity,x.wage,x.fee,x.lot?.item]]));
+  oldMarket??=offers(before);newMarket??=offers(after);
+  return JSON.stringify(oldMarket.get(id))!==JSON.stringify(newMarket.get(id));
+ };
  for(const [id,t] of Object.entries(before.targets)){
   if(t.location!==actor.location||t.secret||id===chosenTarget)continue;
   const next=after.targets[id];
@@ -267,6 +275,10 @@ export function localContextualChange(before,after,actorId,chosenTarget){
    const k=t.travel.requiresCompletion;
    if(before.targets[k].progress===0&&after.targets[k].progress>0)return true;
   }
+  const p=t.profession,g=t.goods;
+  if((p||['buy','sell'].includes(g?.kind))&&(!t.opportunity||known.has(t.opportunity.knowledge))&&
+   (p&&(p.uses!==next.profession?.uses||t.opportunity?.uses!==next.opportunity?.uses||before.economy?.balances?.[p.employer]!==after.economy?.balances?.[p.employer])||
+    g&&(g.uses!==next.goods?.uses||JSON.stringify(before.goods?.stocks?.[g.vendor])!==JSON.stringify(after.goods?.stocks?.[g.vendor])||before.economy?.balances?.[g.vendor]!==after.economy?.balances?.[g.vendor]))&&marketChanged(id))return true;
   const c=t.context,o=t.opportunity,dependency=c?.requiresCompletion;
   // Independent work can unlock a disclosed personal task without opening a
   // road. Reuse the ordinary local-action planner to avoid interrupting for
