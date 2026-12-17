@@ -3417,7 +3417,8 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
 // opportunity limits, employer funds, stock, price and ownership checks.
 function registeredNpcLivelihood(s,a,intent,t){
  if(!t||t.location!==s.actors[a].location||Object.hasOwn(t,'secret'))return false;
- if(intent==='work')return t.profession?.kind==='work';
+ if(['work','apprentice','qualify'].includes(intent))return t.profession?.kind===intent;
+ if(intent==='attempt')return !!(t.context?.reward&&t.opportunity?.intent==='attempt'&&!t.combat&&!t.warfare&&(!Object.hasOwn(t.context,'actorId')||t.context.actorId===a));
  return ['buy','sell'].includes(intent)&&t.goods?.kind===intent&&!t.goods.institution&&!t.goods.theft;
 }
 function contextualInstitution(s,q,principal,portable){
@@ -3427,6 +3428,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmMartialDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
+ if(nativeApplicationPlanner(q)&&registeredNpcLivelihood(s,q.actorId,q.intent,t))return 'livelihood';
  if(nativeNpcDesign(q)||nativeApplicationPlanner(q))return 'native-development';
  if(npcWorkshopDesign(q))return 'native-development';
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
@@ -3434,7 +3436,7 @@ function contextualInstitution(s,q,principal,portable){
  if(t?.location===a.location&&!t.secret){
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
-  if(registeredNpcLivelihood(s,q.actorId,q.intent,t))return q.intent==='work'?'livelihood':'commerce';
+  if(registeredNpcLivelihood(s,q.actorId,q.intent,t))return ['buy','sell'].includes(q.intent)?'commerce':'livelihood';
   if(Object.keys(trainingOwners).some(key=>q.intent==='cultivate-'+key&&plainTraining(t,key)))return 'native-development';
   if(registeredNpcNativeAction(s,q.actorId,q.intent,t))return 'native-development';
   // A GM may select a disclosed, properly authorised institutional study
@@ -6966,14 +6968,15 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
   else continue;
   if(npc&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
-  const plan=planAction(s,{actorId,targetId,intent},principal);
+  let plan=planAction(s,{actorId,targetId,intent},principal),inputs;
+  if(npc&&plan.reason&&intent==='attempt'&&t.context?.actorId===actorId){const alternative=npcApplicationAlternative(s,actorId,targetId,principal);if(alternative){plan=alternative.planned;inputs=alternative.inputs;}}
   if(plan.reason)continue;
   // The disclosed local offer is the one the ordinary trade planner can
   // actually fulfil. Never quote a template lot or the undiscounted base price.
   const offeredItem=t.goods?.creationSupply||t.goods?.medicineSupply?Object.keys(plan.goods.success)[0]:undefined;
   const offered=offeredItem?s.goods.items[offeredItem]:undefined,dose=t.goods?.medicineSupply&&offeredItem?craftedMedicine(s,offeredItem):null;
   const lot=offered?{item:offeredItem,quality:offered.creationRecord.quality,grade:offered.creationRecord.grade,properties:structuredClone(offered.creationRecord.properties),...(offered.material?{material:structuredClone(offered.material)}:{}),...(dose?{medicine:dose}:{})}:undefined;
-  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,
+  options.push({targetId,intent,name:offered?.name??name,seconds:plan.action.seconds,mana:plan.action.cost,...(inputs?{inputs:structuredClone(inputs)}:{}),...(npc&&intent==='attempt'?{expenditure:combatExpenditure(plan)}:{}),
    ...(observation||survey||contextualTask?{kind:observation?'observation':survey?'survey':'contextual-task',...(t.physical?.onFailure?{hazardous:true}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt}:{}),...(t.context.requirements?{requirements:structuredClone(t.context.requirements)}:{}),...(t.context.reward?{reward:structuredClone(t.context.reward)}:{}),...(t.affiliation?{institution:t.affiliation.id}:{})}:{}),
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
    ...(t.travel?{destination:t.travel.to,...(plan.travel?.journey?{journey:structuredClone(plan.travel.journey)}:{})}:{}),
