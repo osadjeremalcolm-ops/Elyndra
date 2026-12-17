@@ -1,4 +1,4 @@
-import {covenantNetworkTempo} from './covenant-apex.mjs';
+import {covenantNetworkTempo,covenantSovereignConduction} from './covenant-apex.mjs';
 import {covenantAscension} from './covenant-refinement.mjs';
 import {artifactSpiritActive} from './runic-host.mjs';
 import {remoteCovenantNetwork} from './covenant-identity.mjs';
@@ -60,8 +60,9 @@ export function prepareAdvancedCovenant(s,q,t,l,m,plan,spend,certain,ready){
  // An earned sovereign nexus channels higher paid output through its
  // completed links. The permissions still bind the exact target; no
  // spirit reserve is silently debited or reused.
- const mature=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)&&r>=13&&m.sovereignScope&&m.integration===key&&covenantAscension(s,l,m)>44;
- const factor=mature?1+Math.floor((covenantAscension(s,l,m)-44)**2/256):1;
+ const scope=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind)?covenantSovereignConduction(s,a,key,plan.action.seconds):0;
+ const flow=scope?covenantAscension(s,l,m,scope):0,mature=flow>44;
+ const factor=mature?1+Math.floor((flow-44)**2/256):1;
  return spend(28*factor,mature?6:9,{networkId:key,networkUse:true,proof:r===11?'integration':null,modifier:plan.modifier+12,action:{...plan.action,dc:plan.action.dc+2*Math.min(6,interference)}});}
  return bad;
 }
