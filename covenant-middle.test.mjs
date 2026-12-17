@@ -323,6 +323,29 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  run('a',original.prototypeId,'attempt',undefined,false);
  run('spirit',original.authorizationId,'cultivate-covenant');run('a',original.prototypeId);
  assert.equal(covenantMethodProven(state,'a',original.methodId),true);
+ // The shared native-use read exposes the exact paid preparation, not
+ // an authorization or a second independently usable opportunity.
+ {
+  const {inspectNativeApplications,inspectCovenantReuse}=await import('./engine.mjs');
+  let n=structuredClone(state);
+  n.actors.a.controller='world';
+  n.actors.a.agency={personality:{ambition:80,diligence:80,caution:40,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  n.targets.practical={...structuredClone(n.targets.cooperative),progress:0,context:{...n.targets.cooperative.context,description:'Shape a known resonance at the grove',uses:1,requiresKnowledge:['fact-pact2'],successFacts:[]}};
+  n.targets.undisclosed={...structuredClone(n.targets.practical),context:{...n.targets.practical.context,requiresKnowledge:['fact-other-pact2']}};
+  validate(n);
+  const before=structuredClone(n),design={method:original.methodId,template:'practical'},explicit=inspectCovenantReuse(n,'a','gm',design);
+  assert.equal(explicit.ready,true,JSON.stringify(explicit));
+  const options=inspectNativeApplications(n,'a','gm').options,p=options.find(v=>v.discipline==='covenant'&&v.sourceTargetId==='practical');
+  assert.ok(p,JSON.stringify(options));assert.deepEqual(n,before);assert.throws(()=>inspectNativeApplications(n,'a','player'),/unauthorized/);
+  assert.ok(!options.some(v=>v.sourceTargetId==='undisclosed'||v.sourceTargetId==='cooperative'));
+  for(const k of ['targetId','applicationId','authorizationId','intent','inputs','seconds','manaCost','requiresIndependentPermission'])assert.deepEqual(p[k],explicit[k]);
+  assert.equal(p.requiresIndependentPermission,true);assert.equal(n.targets[p.applicationId],undefined);
+  const rq=(id,inputs)=>({requestId:'gm-reuse-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',targetId:id,intent:'attempt',...(inputs?{inputs}:{})});
+  const q=rq(p.targetId,p.inputs),out=resolve(n,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(n.actors.a.mana-out.state.actors.a.mana,p.manaCost);assert.deepEqual(resolve(out.state,q,'gm'),out);n=out.state;
+  assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(n.targets.practical.context.uses,1);assert.equal(resolve(n,rq(p.applicationId),'gm').result.reason,'covenant-capability');
+  assert.ok(!inspectNativeApplications(n,'a','gm').options.some(v=>v.sourceTargetId==='practical'));
+  validate(n);
+ }
  const adapted={name:'Independent harmony',template:'other-cooperative',focus:2,source:original.methodId},adapt=()=>inspectCovenantMethod(state,'other-a','learner',adapted);
  assert.equal(adapt().ready,false);
  // Voluntary teaching and independent study use the same scheduler as
