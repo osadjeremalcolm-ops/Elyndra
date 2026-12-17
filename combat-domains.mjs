@@ -4,7 +4,7 @@ import {architectureCondition} from './native-trauma.mjs';
 import {covenantField,covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
-import {linkedSacredAuthority,sacredIncarnationAuthority} from './mysticism-apex.mjs';
+import {linkedSacredAuthority,sacredIncarnationAuthority,sacredSanctumConduction,carriedSacredAuthority} from './mysticism-apex.mjs';
 import {runicCitadelAuthorities} from './runic.mjs';
 import {spatialManifestationPresence} from './dimensional.mjs';
 // Persistent native fields are owned by their existing manifestations and
@@ -70,6 +70,7 @@ export function localAuthorities(s,a,loc,seconds,kind){
   if(l?.refinementLaw&&m.proofs.length>=10&&live(s,m.patron)&&timed(s,d,seconds)&&d.remaining>0&&site?.law===m.law&&site.patron===m.patron&&site.location===loc)
    add('mysticism','sacred-domain',3);
   else add('mysticism','linked-sacred-sanctum',linkedSacredAuthority(s,a,kind,seconds));
+  add('mysticism','carried-sacred-incarnation',carriedSacredAuthority(s,a,seconds));
   const g=s.divineFirmaments?.[a],law=s.divineFirmamentLaws?.[g?.law],v=g?.manifestation,domain=s.divineDomains?.[g?.domain];
   if(law?.refinementLaw&&g.proofs.length>=7&&timed(s,v,seconds)&&v.remaining>0&&domain?.law===g.law&&domain.location===loc)
    add('godhood','divine-manifestation',5);
@@ -102,7 +103,7 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
  // A sovereign Covenant is a collective conductor, not a generic bonus for
  // unrelated bilateral pacts. Its own paid network application is the only
  // offensive conductor; the field can still passively oppose hostile pressure.
- const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(x.form!=='personal-spatial-mark')&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='soul'||(t.soulAccess?.chorus?x.form==='personal-soul-chorus'&&soulManifestationPresence(s,a,seconds)?.foundation===t.soulAccess.chorus:x.form==='soul-domain'&&(!t.soulAccess||t.soulAccess.form==='domain')))&&(!['personal-spatial-mark','carried-sacred-incarnation'].includes(x.form))&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
  // A marked spatial weave/fold conducts through its own reference, not
@@ -116,6 +117,10 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
    if(strength)offensive={system:'dimensional',form:'personal-spatial-mark',strength};
    else if(m?.authority?.anchor!==u.anchor)offensive=null;
   }
+ }
+ if(refined&&offense?.system==='mysticism'&&t.mysticismUse?.mode==='sanctum'&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
+  const strength=cap(sacredSanctumConduction(s,a,t.mysticismUse.site,seconds)*architectureCondition(s,a,'mysticism')/100);
+  offensive=strength?{system:'mysticism',form:'linked-sacred-sanctum',strength}:null;
  }
  if(refined&&offense?.system==='mysticism'&&t.mysticismUse?.mode==='incarnation'&&local(s,a,loc)&&['magical','spiritual'].includes(kind)){
   const strength=cap(sacredIncarnationAuthority(s,a,t.mysticismUse.site,seconds)*architectureCondition(s,a,'mysticism')/100);
