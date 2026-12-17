@@ -1,7 +1,7 @@
 import {arcaneLayerSuppressed} from './arcane-world-layer.mjs';
 import {arcaneManifestationPresence} from './arcane-advanced.mjs';
 import {architectureCondition} from './native-trauma.mjs';
-import {covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
+import {covenantField,covenantFieldPressure,covenantManifestationPresence} from './covenant-apex.mjs';
 import {soulManifestationPresence} from './soul-manifestation.mjs';
 import {divineEdictPresence} from './godhood-advanced.mjs';
 import {linkedSacredAuthority,sacredIncarnationAuthority} from './mysticism-apex.mjs';
@@ -92,7 +92,10 @@ export function domainContest(s,a,b,t,seconds,offense,refined){
   const spell=s.arcaneSpells?.[t.arcaneUse.spell];
   return !!spell&&!!arcaneManifestationPresence(s,a,m,seconds,spell,false,'world')?.matched;
  };
- const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x);
+ // A sovereign Covenant is a collective conductor, not a generic bonus for
+ // unrelated bilateral pacts. Its own paid network application is the only
+ // offensive conductor; the field can still passively oppose hostile pressure.
+ const matches=x=>x.system===offense.system&&(!x.site||t.runicUse?.authority&&t.runicUse.site===x.site)&&arcaneMatches(x)&&(x.system!=='covenant'||t.covenantUse?.mode==='network'&&t.covenantUse.network===covenantField(s,loc)?.network);
  const passive=strongest(own);
  let offensive=refined&&offense?strongest(own.filter(matches)):null;
  // A marked spatial weave/fold conducts through its own reference, not
