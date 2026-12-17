@@ -731,3 +731,38 @@ test('GM can deliberately replace paid reinforcement allocation without refund, 
  }
  ctx.diagnostic('Paid reinforcement changes '+JSON.stringify(results));
 });
+
+test('GM discovers and executes independent NPC practical native applications with their own proof, knowledge and resources',async()=>{
+ const {inspectNativeApplications,inspectSpellApplications}=await import('./engine.mjs');
+ let s=scene(1);
+ const task=(actorId,description,requiresKnowledge,native)=>({location:'yard',progress:0,context:{actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge,successFacts:[]},...native});
+ const targets={
+  'forge-practical':task('smith','Heat a damaged fitting',['fact-smith'],{arcaneUse:{spell:'forge-1',application:'heat'}}),
+  'warden-practical':task('warden','Drive a stubborn wedge',['fact-warden'],{martialUse:{law:martialWorldLaw,technique:'river-fist',application:'punch'}}),
+  'unseen-practical':task('smith','Heat an undisclosed fitting',['fact-warden'],{arcaneUse:{spell:'forge-1',application:'heat'}})
+ };
+ s=check(resolve(s,{requestId:'practical-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets}},'gm')).state;
+ s.actors.smith.knowledge=s.actors.smith.knowledge.filter(k=>k!=='fact-warden');validate(s);
+ const before=structuredClone(s),arcane=inspectNativeApplications(s,'smith','gm'),martial=inspectNativeApplications(s,'warden','gm');
+ assert.deepEqual(s,before,'inspection must not act or spend');
+ assert.throws(()=>inspectNativeApplications(s,'smith','player'),/unauthorized/);
+ assert.throws(()=>inspectSpellApplications(s,'smith','player'),/unauthorized/);
+ assert.ok(!arcane.options.some(x=>['unseen-practical','warden-practical'].includes(x.targetId)));
+ assert.ok(!martial.options.some(x=>x.targetId==='forge-practical'));
+ const spell=arcane.options.find(x=>x.targetId==='forge-practical'&&x.inputs.spellApplication==='ember-net');
+ const technique=martial.options.find(x=>x.targetId==='warden-practical'&&x.inputs.techniqueApplication==='river-fist');
+ assert.ok(spell,JSON.stringify(arcane));assert.ok(technique,JSON.stringify(martial));
+ assert.ok(inspectSpellApplications(s,'smith','gm').options.some(x=>x.targetId===spell.targetId&&x.inputs.spellApplication==='ember-net'));
+ const blocked=structuredClone(s);blocked.actors.smith.mana=0;
+ assert.ok(!inspectNativeApplications(blocked,'smith','gm').options.some(x=>x.targetId===spell.targetId&&x.inputs.spellApplication==='ember-net'));
+ for(const [actor,p] of [['smith',spell],['warden',technique]]){
+  const q=request(s,actor,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  assert.equal(o.result.success,true);assert.equal(o.result.elapsed,p.seconds);
+  assert.equal(s.actors[actor].mana-o.state.actors[actor].mana,p.manaCost);
+  if(actor==='smith')assert.equal(o.result.spellUse.spell,'ember-net');
+  else {assert.equal(o.result.techniqueUse.technique,'river-fist');assert.equal(s.martial.warden.vital-o.state.martial.warden.vital,p.vitalCost);}
+  assert.deepEqual(resolve(o.state,q,'gm'),o);
+  assert.ok(!inspectNativeApplications(o.state,actor,'gm').options.some(x=>x.targetId===p.targetId));
+  s=o.state;
+ }
+});
