@@ -1527,7 +1527,13 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    const answer=runGmBatch(opening.state,{...batch,expectedRevision:opening.state.revision,steps:[{principal:'player',action:response,options:{worldTurns:0}}]});
    assert.equal(answer.result.status,'committed',JSON.stringify(answer.result));assert.ok(answer.state.history[follow.requestId]);
    const paid=answer.state.history[follow.requestId].result;
-   assert.ok(paid.runeUse.chargeDelta<0);assert.equal(paid.combat.opponent,'rival');
+   const prepared=prepareRunicUse(opening.state,{actorId:'a'},opening.state.targets.networkAttack);
+   assert.equal(prepared.reason,undefined,JSON.stringify(prepared));
+   assert.ok(prepared.charge+prepared.donorCharge>0);
+   assert.equal(paid.runeUse.chargeDelta,-prepared.charge||0);
+   assert.equal(paid.runeUse.donorChargeDelta,-prepared.donorCharge);
+   assert.equal(answer.state.runicArtifacts[other].charge,opening.state.runicArtifacts[other].charge-prepared.donorCharge);
+   assert.equal(paid.combat.opponent,'rival');
    assert.equal(answer.state.runicArtifacts[root].charge,opening.state.runicArtifacts[root].charge+paid.runeUse.chargeDelta);
    assert.equal(answer.state.actors.rival.living.health.hp,opening.state.actors.rival.living.health.hp-paid.combat.damage);
    validate(answer.state);
