@@ -19,10 +19,13 @@ const applicationDesign=x=>only(x,['id','name','mode'])&&id(x.id)&&label(x.name,
 const releaseDesign=x=>only(x,['id','owner','link'])&&id(x.id)&&id(x.owner)&&(!own(x,'link')||id(x.link)&&x.link!==x.owner);
 const developmentDesign=x=>only(x,['id','owner','application'])&&id(x.id)&&id(x.owner)&&applicationDesign(x.application);
 export function chorusApplication(s,a,key,application){return s.souls?.[a]?.manifestations?.personalChoruses?.[key]?.applications?.[application]??null;}
-export function soulManifestationPresence(s,a,seconds=0){
+export function soulManifestationPresence(s,a,seconds=0,application){
  const m=s.souls?.[a],c=m?.manifestations?.chorus;
  if(!c||!activeSoulChorus(s,a,c.id,seconds))return null;
- const x=m.manifestations.personalChoruses[c.id],mature=x.contacts>0,condition=soulCombatCondition(s,a),methods=Object.values(x.applications??{}),focus=methods.some(v=>v.mode==='focus'&&v.contacts>0),dispersion=methods.some(v=>v.mode==='dispersion'&&v.contacts>0),links=c.links.filter(b=>linked(s,a,b,c)).length;
+ const x=m.manifestations.personalChoruses[c.id],mature=x.contacts>0,condition=soulCombatCondition(s,a),methods=Object.values(x.applications??{}),focus=!!application&&x.applications?.[application]?.mode==='focus'&&x.applications[application].contacts>0,dispersion=methods.some(v=>v.mode==='dispersion'&&v.contacts>0),links=c.links.filter(b=>linked(s,a,b,c)).length;
+ // Witnessed dispersion reinforces the owner's continuing spiritual structure.
+ // Witnessed focus, by contrast, concentrates a deliberately selected
+ // application; its directional control cannot be borrowed by another art.
  const evasion=dispersion?8+links:mature?4:2;
  // A small but functional chorus may still reinforce spiritual structure
  // even when its discrete d20 evasion bonus rounds to zero. Scale the
