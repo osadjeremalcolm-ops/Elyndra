@@ -412,10 +412,10 @@ test('a GM-portrayed independent artisan earns credentials and wages, then compe
  validate(s);
  const read=n=>inspectLocalActions(n,'b','gm').options;
  const player=n=>inspectLocalActions(n,'a','player').options;
- const perform=(n,intent,targetId)=>{
-  const action=q(n,intent,targetId,'b'),batch={campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'gm',action}]};
+ const perform=(n,intent,targetId,playerNext)=>{
+  const action=q(n,intent,targetId,'b'),batch={campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'gm',action},...(playerNext?[{principal:'player',action:playerNext,options:{worldTurns:0}}]:[])]};
   const out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));
-  assert.equal(out.result.steps[0].success,true);assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);
+  assert.equal(out.result.steps[0].success,true);if(playerNext){assert.equal(out.result.stop,'interruption');assert.equal(out.result.steps.length,1);assert.equal(out.state.history[playerNext.requestId],undefined);}assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);
   assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);return out.state;
  };
  const opening=JSON.stringify(s);
@@ -431,16 +431,16 @@ test('a GM-portrayed independent artisan earns credentials and wages, then compe
  assert.ok(read(s).some(x=>x.targetId==='job'&&x.wage===8));assert.ok(!read(s).some(x=>x.targetId==='buyOre'));
  const hidden=structuredClone(s);hidden.actors.b.knowledge=[];assert.ok(!read(hidden).some(x=>x.targetId==='job'));
  const beforeWork=structuredClone(s);
- s=perform(s,'work','job');
+ s=perform(s,'work','job',q(s,'work','job','a'));
  assert.equal(s.economy.balances.b,8);assert.equal(s.economy.balances.guild,beforeWork.economy.balances.guild-8);assert.equal(s.targets.job.opportunity.uses,0);
  assert.equal(s.actors.b.career.smith.cp,8);assert.deepEqual(s.actors.a,beforeWork.actors.a);
  assert.ok(!player(s).some(x=>x.targetId==='job'));assert.ok(read(s).some(x=>x.targetId==='buyOre'&&x.price===3));
- const beforeTrade=structuredClone(s);s=perform(s,'buy','buyOre');
+ const beforeTrade=structuredClone(s);s=perform(s,'buy','buyOre',q(s,'buy','buyOre','a'));
  assert.equal(s.economy.balances.b,5);assert.equal(s.economy.balances.guild,beforeTrade.economy.balances.guild+3);
  assert.equal(s.goods.stocks.b.ore,1);assert.equal(s.goods.stocks.guild.ore,undefined);assert.ok(!player(s).some(x=>x.targetId==='buyOre'));
  assert.equal(resolve(s,q(s,'buy','buyOre'),'player').result.reason,'stock');
  assert.ok(!compactScene(s,'a').options.some(x=>x.targetId==='buyOre'));
- s=perform(s,'sell','sellOre');assert.equal(s.economy.balances.b,7);assert.equal(s.goods.stocks.guild.ore,1);assert.equal(s.goods.stocks.b.ore,undefined);
+ s=perform(s,'sell','sellOre',q(s,'buy','buyOre','a'));assert.equal(s.economy.balances.b,7);assert.equal(s.goods.stocks.guild.ore,1);assert.equal(s.goods.stocks.b.ore,undefined);
  assert.ok(player(s).some(x=>x.targetId==='buyOre'));assert.equal(s.actors.b.controller,'world');
  assert.equal(Object.values(s.economy.balances).reduce((x,y)=>x+y,0),Object.values(beforeWork.economy.balances).reduce((x,y)=>x+y,0));
 });
