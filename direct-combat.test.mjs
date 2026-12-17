@@ -146,6 +146,30 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(limited.result.soulUse.suDelta,focused.result.soulUse.suDelta);
   assert.equal(limited.result.soulUse.coherenceDelta,focused.result.soulUse.coherenceDelta);
   assert.deepEqual(limited.state.souls[a].proofs,focused.state.souls[a].proofs);
+  // A personal incarnation can divide one paid release over two known
+  // contacts, without converting its focus into a second source of SU.
+  const group=structuredClone(o.state);
+  const area={soulCast:{form:'incarnation',method:method.methodId,opponents:['smith','warden'],tempo:'committed',investment:1}};
+  assert.equal(inspectCombatComposition(group,a,'player',area).ready,false,'undisclosed contact');
+  group.actors[a].knowledge.push('fact-warden');validate(group);
+  const fullArea=deliver(group,area),limitedArea=deliver(group,{soulCast:{...area.soulCast,outputCap:2}});
+  assert.equal(fullArea.result.combat.impacts.length,2);
+  assert.equal(limitedArea.result.combat.impacts.length,2);
+  assert.equal(fullArea.state.souls[a].su-group.souls[a].su,fullArea.result.soulUse.suDelta);
+  assert.equal(limitedArea.state.souls[a].su-group.souls[a].su,limitedArea.result.soulUse.suDelta);
+  assert.deepEqual(fullArea.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:fullArea.result.targetId??inspectCombatComposition(group,a,'player',area).targetId,practical:true});
+  assert.equal(limitedArea.result.soulUse.suDelta,fullArea.result.soulUse.suDelta);
+  assert.equal(limitedArea.result.combat.controlledOutput.output,2);
+  assert.ok(limitedArea.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=2);
+  assert.deepEqual(limitedArea.state.souls[a].proofs,group.souls[a].proofs);
+  const wrongForm={soulCast:{...area.soulCast,form:'projection'}};
+  assert.equal(inspectCombatComposition(group,a,'player',wrongForm).ready,false);
+  const npc=structuredClone(group);npc.actors[a].controller='world';npc.actors[a].agency=structuredClone(s.actors[a].agency);validate(npc);
+  const gp=inspectCombatComposition(npc,a,'gm',area);assert.ok(gp.ready,JSON.stringify(gp));
+  const gq=request(npc,a,gp.intent,gp.targetId,gp.inputs),gr=check(resolve(npc,gq,'gm'));
+  assert.equal(gr.result.combat.impacts.length,2);
+  assert.equal(gr.result.soulUse.suDelta,fullArea.result.soulUse.suDelta);
+  assert.deepEqual(resolve(gr.state,gq,'gm').result,gr.result);
   // Cross-discipline contact: the paid spiritual concentration is not
   // an additional magical evasion or a replacement for Arcane mana.
   const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};
@@ -708,4 +732,23 @@ test('GM can deliberately replace paid reinforcement allocation without refund, 
   results.push({system:second.system,old:original.allocation.focus,current:second.allocation.focus,cost:second.manaCost??second.vitalCost,expires:revised.result.combat.until});
  }
  ctx.diagnostic('Paid reinforcement changes '+JSON.stringify(results));
+});
+
+// GM practical discovery uses the same native planners as player discovery.
+test('GM can discover and execute a known independent practitioner’s practical formula without exposing private targets',async()=>{
+ const {inspectNativeApplications}=await import('./engine.mjs');
+ const s=scene(1,true),a='smith',fact='fact-warden';
+ const task={location:'yard',progress:0,context:{actorId:a,description:'Heat the known damaged crossing fitting',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[fact],successFacts:[]},arcaneUse:{spell:'forge-1',application:'heat'}};
+ s.targets['practical-fitting']=task;
+ s.targets['unseen-fitting']={...structuredClone(task),location:'hill'};
+ validate(s);
+ const before=structuredClone(s),view=inspectNativeApplications(s,a,'gm');
+ assert.deepEqual(s,before,'inspection must not commit or spend');
+ const option=view.options.find(x=>x.targetId==='practical-fitting'&&x.inputs.spellApplication==='ember-net');
+ assert.ok(option,JSON.stringify(view));assert.ok(!view.options.some(x=>x.targetId==='unseen-fitting'));
+ assert.throws(()=>inspectNativeApplications(s,a,'player'),/unauthorized/);
+ const q=request(s,a,option.intent,option.targetId,option.inputs),out=check(resolve(s,q,'gm'));
+ assert.equal(out.result.success,true);assert.equal(out.state.targets['practical-fitting'].context.uses,0);
+ assert.equal(out.state.actors[a].mana-s.actors[a].mana,out.result.manaDelta);
+ assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
 });

@@ -467,6 +467,23 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const rec=view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,design.methodId);assert.equal(rec.application,'metamorphic');
  const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(inspectGenesisMethodApplication(expired,'a','player','metamorphic-work',next.methodId).ready,false);
  const ordinary=plan(s,s.targets['metamorphic-work']),enhanced=inspectGenesisMethodApplication(s,'a','player','metamorphic-work',next.methodId);assert.ok(enhanced.ready,JSON.stringify(enhanced));assert.equal(enhanced.gcuCost,ordinary.gcu+3);assert.equal(enhanced.metabolicCost,ordinary.metabolic+1);assert.equal(enhanced.strain,Math.max(0,ordinary.strain-1));
+ // A proven body signature can direct one divided kinetic release from
+ // the same actual finite form, not one transformation per contact.
+ {
+  const choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1,method:next.methodId}};
+  const preview=inspectCombatComposition(s,'a','player',choice);
+  assert.ok(preview.ready,JSON.stringify(preview));
+  const req={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},out=resolve(s,req,'player');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  assert.equal(out.result.combat.impacts.length,2);
+  assert.equal(out.result.transmutation.gcuDelta,-enhanced.gcuCost);
+  assert.equal(out.result.transmutation.metabolicDelta,-enhanced.metabolicCost);
+  assert.equal(m(out.state).form.remaining,m(s).form.remaining-1);
+  assert.equal(m(out.state).form.until,m(s).form.until);
+  assert.deepEqual(m(out.state).proofs,m(s).proofs);
+  assert.equal(out.result.personalExpression.method,next.methodId);
+  assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ }
  const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
 });
 
