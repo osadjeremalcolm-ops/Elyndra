@@ -289,6 +289,32 @@ test('current earned Primordial Covenant Authority pays exact network grants and
  let silencedReady=go(silenced,b,'grant','cultivate-covenant').state;silencedReady=go(silencedReady,'fire','grant','cultivate-covenant').state;
  const blocked=resolve(silencedReady,req(silencedReady,a,'hit'),'player');assert.equal(blocked.result.reason,'covenant-silence');assert.equal(blocked.state,silencedReady);
  const conduct=n=>{let x=go(n,b,'grant','cultivate-covenant').state;x=go(x,'fire','grant','cultivate-covenant').state;const out=go(x,a,'hit');assert.deepEqual(state(out.state).permissions,{});assert.deepEqual([m(out.state,b),m(out.state,'fire')],[m(x,b),m(x,'fire')]);return out;};
+ // Compose a fresh proposal during play rather than requiring an authored
+ // combat target for every network attack. Both approvals are separate.
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const {availableTacticalApplication}=await import('./combat-routine.mjs');
+ const choice={covenantCombat:{network:'chorus',mode:'network',opponent:'c',tempo:'quick',investment:2}};
+ const preview=inspectCombatComposition(s,a,'player',choice);
+ assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.requiresIndependentPermission,true);
+ assert.equal(preview.authorizations.length,2);assert.deepEqual(preview.authorizations.map(x=>x.actorId).sort(),['fire',b].sort());
+ assert.equal(s.targets[preview.applicationId],undefined);
+ const proposal={...req(s,a,preview.targetId),inputs:preview.inputs},draft=resolve(s,proposal,'player');
+ assert.equal(draft.result.status,'committed',JSON.stringify(draft.result));assert.ok(draft.result.success);validate(draft.state);
+ assert.deepEqual(resolve(draft.state,proposal,'player'),draft);
+ let prepared=draft.state;assert.deepEqual(state(prepared).permissions,{});
+ assert.equal(resolve(prepared,req(prepared,a,preview.applicationId),'player').result.reason,'covenant-capability');
+ for(const [index,authorization] of preview.authorizations.entries()){
+  const old=m(prepared,authorization.actorId).cru;
+  const grant=go(prepared,authorization.actorId,authorization.targetId,'cultivate-covenant');
+  prepared=grant.state;assert.equal(m(prepared,authorization.actorId).cru,old-6);
+  assert.equal(availableTacticalApplication(prepared,a,prepared.targets[preview.applicationId]),index===1);
+  if(index===0)assert.equal(resolve(prepared,req(prepared,a,preview.applicationId),'player').result.reason,'covenant-capability');
+ }
+ const released=go(prepared,a,preview.applicationId);
+ assert.equal(released.result.covenant.conductingGrade,15);assert.equal(released.result.covenant.cruDelta,-504);
+ assert.ok(released.result.combat.damage>0);assert.deepEqual(state(released.state).permissions,{});
+ assert.deepEqual([m(released.state,b),m(released.state,'fire')],[m(prepared,b),m(prepared,'fire')]);
+ assert.equal(availableTacticalApplication(released.state,a,released.state.targets[preview.applicationId]),false);
  const intact=conduct(comparison),severed=conduct(cut);
  assert.equal(intact.result.covenant.conductingGrade,15);assert.equal(severed.result.covenant.conductingGrade,12);
  assert.equal(intact.result.covenant.cruDelta,-504);assert.equal(severed.result.covenant.cruDelta,-56);
