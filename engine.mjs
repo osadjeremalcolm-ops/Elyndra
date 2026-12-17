@@ -5453,6 +5453,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // Before Vital Awakening, paid tissue preparation and its own native
  // proof may compete with other independent duties. Neither a rank nor
  // a completed exercise is awarded by this choice.
+ {
  const body=s.martial?.[actorId],bodyLaw=s.martialLaws?.[body?.law];
  if(body&&!body.awake&&bodyLaw?.mc01?.refinementDepthPercent){
   const subject=['flesh','tendon','bone','marrow','organ'][body.proofs.length];
@@ -5462,6 +5463,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
    if(!planAction(planning,{actorId,targetId:id,intent:'cultivate-martial'},principal).reason){add('martial',t,id,'growth',15);break;}
   }
+ }
  }
  // Self-practice is an optional low-priority growth activity, not a
  // mandatory routine or a substitute for advancement proofs. Reuse a
