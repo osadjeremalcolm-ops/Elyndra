@@ -213,6 +213,7 @@ test('GM can portray an independent local researcher, then share route knowledge
  s.targets.research={location:'yard',progress:0,context:{description:'Analyse the locking mechanism',dc:1,cost:2,seconds:5,uses:1,requiresKnowledge:['fact-method'],successFacts:['fact-finding','fact-route'],research:{tools:{},samples:{sample:1}}}};
  s.targets.enter={location:'yard',progress:0,travel:{to:'archive',seconds:10,cost:1,knowledge:'fact-route',concealed:true}};
  s.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}};
+ s.targets['archive-rest']={location:'archive',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:360,uses:1,manaRecovery:{amount:5,ceiling:100}}};
  s.targets.record={location:'archive',progress:0,context:{actorId:'a',description:'Read the inscription',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:['fact-route'],successFacts:['fact-inscription']}};
  s.targets.salvage={location:'archive',progress:0,goods:{kind:'gather',item:'fragment',vendor:'archive',quantity:1,price:0,cost:1,seconds:5,dc:0,uses:1,requiresKnowledge:['fact-inscription']}};
  validate(s);
@@ -254,6 +255,22 @@ test('GM can portray an independent local researcher, then share route knowledge
   const followed=runGmBatch(left.state,later);assert.equal(followed.result.status,'committed',JSON.stringify(followed.result));
   assert.equal(followed.state.actors.a.location,'archive');assert.equal(followed.state.actors.b.location,'archive');
   assert.ok(!followed.state.actors.a.knowledge.includes('fact-finding'));validate(followed.state);
+  const reunited=followed.state,pre=JSON.stringify(reunited);
+  const rest=inspectNpcCombatPreparation(reunited,'b','gm').restOptions.find(x=>x.targetId==='archive-rest');
+  assert.ok(rest,JSON.stringify(inspectNpcCombatPreparation(reunited,'b','gm')));assert.equal(rest.recovery.mana,3);assert.equal(rest.seconds,360);
+  assert.equal(JSON.stringify(reunited),pre);
+  const restAction={...depart,requestId:'researcher-rests',intent:'rest',targetId:rest.targetId,expectedRevision:reunited.revision};
+  assert.equal(resolve(reunited,restAction,'player').result.reason,'unauthorized');
+  const recoveryBatch={...batch([{principal:'gm',action:restAction}]),expectedRevision:reunited.revision};
+  const rested=runGmBatch(reunited,recoveryBatch);
+  assert.equal(rested.result.status,'committed',JSON.stringify(rested.result));assert.equal(rested.state.time,reunited.time+rest.seconds);
+  assert.equal(rested.state.actors.b.mana,100);assert.deepEqual(rested.state.actors.a,reunited.actors.a);
+  assert.equal(rested.state.history[restAction.requestId].result.health.manaDelta,3);
+  assert.equal(inspectNpcCombatPreparation(rested.state,'b','gm').restOptions.some(x=>x.targetId===rest.targetId),false);
+  assert.deepEqual(reconcileGmBatch(rested.state,recoveryBatch,'gm').steps,rested.result.steps);
+  assert.equal(runGmBatch(rested.state,recoveryBatch).state,rested.state);
+  assert.ok(!rested.state.actors.a.knowledge.includes('fact-finding'));validate(rested.state);
+
  }
 
  const action=(id,intent,targetId)=>({principal:'player',action:{...step(id,targetId).action,intent},options:{worldTurns:0}});
