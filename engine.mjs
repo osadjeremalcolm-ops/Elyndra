@@ -6331,7 +6331,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
    growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
  }
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[]),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
   // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
   if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&score<=0)continue;
@@ -6366,7 +6366,13 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   // law governs eligibility; never enroll remotely or on mere inspection.
   const entryKey=goal.intent==='attempt'&&genesisIntroduction(t,q.actorId)?'transmutation':goal.intent.startsWith('cultivate-')?goal.intent.slice(10):null;
   const entry=!remote&&!a.wildlife&&!invention&&!contextualTarget&&!goal.inputs&&(!goal.source||goal.source==='opportunity'&&goal.motive==='growth')&&['arcane','runic','martial','soul','dimensional','transmutation','covenant','mysticism'].includes(entryKey)&&!s[trainingOwners[entryKey]]?.[q.actorId]?nativeStudyEnrollment(s,q.actorId,t,entryKey):null;
-  const planning=entry?.state??invention?.state??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
+  // A mentorship request can register its exact contextual lesson, but
+  // neither registration nor the request performs study. Keep the proposed
+  // target in a private planning state until the selected dialogue commits.
+  const lessonId=goal.source==='social-obligation'&&goal.intent==='interact'&&goal.inputs?.purpose==='request-mentorship'?goal.inputs.target:undefined;
+  const lessonTarget=!remote&&lessonId?.startsWith('native-training-')&&!s.targets[lessonId]?growth.targets[lessonId]:undefined;
+  const lessonState=lessonTarget?{...s,targets:{...s.targets,[lessonId]:lessonTarget}}:undefined;
+  const planning=entry?.state??invention?.state??lessonState??(contextualTarget?{...hypothetical,targets:{...hypothetical.targets,[goal.targetId]:contextualTarget}}:hypothetical);
   const application=goal.source==='native-development'&&growth.applications?.[goal.targetId];
   let intent=goal.intent,selected={...q,intent,targetId:goal.targetId,...(application?{inputs:application.inputs}:invention?.inputs?{inputs:invention.inputs}:goal.inputs?{inputs:goal.inputs}:{})},planned=application?.planned??planAction(planning,selected,principal);
   // A duty or personal objective is not a request to use a particular
@@ -6396,7 +6402,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   }
   if(goal.source==='military'&&strategicAdjustment(s,q.actorId,goal,planned)<=0)continue;
   if(goal.source==='event'&&s.time+planned.action.seconds>goal.deadline)continue;
-  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
+  if(!remote){const traveling=intent!==goal.intent;if(routineFits(a,goal,s.time+planned.action.seconds,traveling)){const candidate={goal,planned,traveling,q:selected,contextualTarget,creationState:entry?.state??invention?.state??lessonState,nativeEnrollment:entry?.receipt,formulaShare:growth.shares?.[goal.targetId]};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);}continue;}
   for(const targetId of routeToward(s,a,destination)){
    const step={...q,intent:'move',targetId},leg=planAction(s,step,principal);
    if(!leg.reason&&routineFits(a,goal,s.time+leg.action.seconds,true)&&a.mana-leg.action.cost>=planned.action.cost&&(!t.opportunity||leg.action.seconds+planned.action.seconds<=t.opportunity.closesAt-s.time)&&(goal.source!=='event'||leg.action.seconds+planned.action.seconds+(a.agency.routine?.interval??0)<=goal.deadline-s.time)){const candidate={goal,planned:leg,traveling:true,q:step};if(ordinaryDecision&&!strategic&&eligible(candidate))return candidate;consider(candidate);break;}

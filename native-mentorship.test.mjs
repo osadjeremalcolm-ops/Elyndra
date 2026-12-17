@@ -121,6 +121,11 @@ test('all nine native curricula reward proven advanced instruction without trans
   const offered=mentorshipGoals(developing,'a',[growth]);assert.equal(offered.length,1,key);assert.equal(offered[0].intent,'interact');assert.equal(offered[0].inputs.target,'training');assert.equal(offered[0].priority,50);
   assert.deepEqual(developing,beforeDevelopment);
   assert.deepEqual(mentorshipGoals(developing,'a',[{...growth,targetId:'unregistered'}]),[]);
+  const contextualId='native-training-example',contextual={...growth,targetId:contextualId};
+  const proposed=mentorshipGoals(developing,'a',[contextual],{[contextualId]:t});
+  assert.equal(proposed.length,1,key);assert.equal(proposed[0].inputs.target,contextualId);
+  assert.equal(developing.targets[contextualId],undefined);assert.deepEqual(developing,beforeDevelopment);
+  assert.deepEqual(mentorshipGoals(developing,'a',[contextual],{[contextualId]:{...t,secret:true}}),[]);
   developing.actors.a.agency.goals=[npc.actors.a.agency.goals[0]];assert.equal(mentorshipGoals(developing,'a',[growth]).length,1);
   const unknown=structuredClone(npc);unknown.actors.a.agency.relationships={};assert.deepEqual(mentorshipGoals(unknown,'a'),[]);
   const refused=structuredClone(npc);refused.history={declined:{result:{success:true,social:{dialogue:{speaker:'a',npc:'b',purpose:'request-mentorship',lessonTarget:'training'}}}}};assert.deepEqual(mentorshipGoals(refused,'a'),[]);
