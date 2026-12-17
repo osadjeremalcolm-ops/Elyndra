@@ -659,19 +659,53 @@ test('GM-controlled native area releases conserve total output, native funding a
  assert.throws(()=>inspectCombatComposition(s,attacker,'gm',bad),/unauthorized/);
  // A registered target keeps its original footprint when a participant
  // leaves. The survivor cannot receive their absent partner's allocation.
- const moved=structuredClone(controlled.state);
- delete moved.actors[second].combatCoordinates;moved.actors[second].location='hill';
- const registered=moved.targets[limited.targetId];assert.equal(registered.combat.outputCap,5);
- // Confirm actual execution with fresh resources on the registered target
- // from the opening state, rather than resetting the prior contact.
- const open=structuredClone(s);open.targets[limited.targetId]={...structuredClone(registered),progress:0};open.actors[second].location='hill';delete open.actors[second].combatCoordinates;
+ const registered=controlled.state.targets[limited.targetId];assert.equal(registered.combat.outputCap,5);
+ // A separately registered ordinary drill preserves the same footprint.
+ // Composed action identifiers must instead be executed with their inputs.
+ const open=structuredClone(s);open.targets['registered-area-drill']={...structuredClone(registered),progress:0};open.actors[second].location='hill';delete open.actors[second].combatCoordinates;
  const preview=inspectCombatComposition(open,attacker,'gm',{arcaneCast:{...choice.arcaneCast,outputCap:5}});
  assert.equal(preview.ready,false,'a new draft cannot target an undisclosed absent participant');
  // Existing registered application still uses the ordinary shared planner.
- open.actors[attacker].controller='player';delete open.actors[attacker].agency;validate(open);
- const registeredRequest=request(open,attacker,'attempt',limited.targetId);
- const later=check(resolve(open,registeredRequest,'player'));
+ validate(open);
+ const registeredRequest=request(open,attacker,'attempt','registered-area-drill');
+ const later=check(resolve(open,registeredRequest,'gm'));
  assert.equal(later.result.combat.impacts.length,1);assert.ok(later.result.combat.impacts[0].damage<=3);
  assert.equal(later.result.manaDelta,controlled.result.manaDelta);
  ctx.diagnostic('Controlled Arcane footprint '+JSON.stringify({output:controlled.result.combat.controlledOutput,damage:controlled.result.combat.impacts.map(x=>x.damage),absent:later.result.combat.impacts[0].damage,mana:controlled.result.manaDelta}));
+});
+
+test('GM can deliberately replace paid reinforcement allocation without refund, stacking or waived native requirements',async ctx=>{
+ const {combatView,manifestationResistance}=await import('./combat.mjs');
+ const {actionWindows}=await import('./system-windows.mjs');
+ const base=scene(1,true);
+ base.arcane.smith.middle.sustained={spell:'forge-body',location:'yard',until:base.time+30};validate(base);
+ const cases=[['smith',{spell:'forge-body'},'magical'],['warden',{technique:'reed-step'},'kinetic']];
+ const results=[];
+ for(const [actor,source,channel] of cases){
+  const act=(s,choice)=>{
+   const p=inspectCombatComposition(s,actor,'gm',choice);assert.ok(p.ready,JSON.stringify(p));
+   const q=request(s,actor,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));assert.equal(o.result.success,true);assert.deepEqual(resolve(o.state,q,'gm'),o);return o;
+  };
+  const first=act(base,{reinforce:{...source,focus:'defense',output:1,seconds:12}});
+  const original=first.result.combat.reinforcement;
+  assert.equal(inspectCombatComposition(first.state,actor,'gm',{reinforce:{...source,focus:'offense',output:1,seconds:12}}).ready,false);
+  const revised=act(first.state,{reinforce:{...source,focus:'offense',output:1,seconds:12,replace:true}});
+  const second=revised.result.combat.reinforcement,prior=revised.result.combat.replaced;
+  assert.equal(prior.system,original.system);assert.equal(prior.until,first.result.combat.until);
+  assert.equal(second.allocation.focus,'offense');assert.ok(second.addedReflexes>original.addedReflexes);
+  assert.equal(combatView(revised.state,actor).combatReinforcement.allocation.focus,'offense');
+  assert.equal(manifestationResistance(revised.state,actor,channel).reinforcement.allocation.focus,'offense');
+  assert.equal(revised.state.actors[actor].combatReinforcement.receipt,'scene-'+first.state.revision);
+  assert.ok(actionWindows(revised.result).windows.some(w=>w.kind==='sustained-reinforcement'));
+  if(actor==='smith'){
+   assert.equal(base.actors[actor].mana-revised.state.actors[actor].mana,original.manaCost+second.manaCost);
+   const empty=structuredClone(first.state);empty.actors[actor].mana=0;
+   const blocked=inspectCombatComposition(empty,actor,'gm',{reinforce:{...source,focus:'offense',output:1,seconds:12,replace:true}});assert.equal(blocked.ready,false);
+   assert.deepEqual(empty.actors[actor].combatReinforcement,first.state.actors[actor].combatReinforcement);
+  }else{
+   assert.equal(base.martial[actor].vital-revised.state.martial[actor].vital,original.vitalCost+second.vitalCost);
+  }
+  results.push({system:second.system,old:original.allocation.focus,current:second.allocation.focus,cost:second.manaCost??second.vitalCost,expires:revised.result.combat.until});
+ }
+ ctx.diagnostic('Paid reinforcement changes '+JSON.stringify(results));
 });

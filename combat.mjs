@@ -132,7 +132,7 @@ export function applySustainedReinforcement(s,q,p,success){
  if(!success)return {kind:'reinforce',established:false};
  const x={targetId:q.targetId,receipt:q.requestId,revision:s.revision,until:p.until,condition:p.condition,effect:{...p.reinforcement}};
  s.actors[q.actorId].combatReinforcement=x;
- return {kind:'reinforce',established:true,actorId:q.actorId,targetId:q.targetId,until:x.until,condition:x.condition,reinforcement:{...x.effect}};
+ return {kind:'reinforce',established:true,actorId:q.actorId,targetId:q.targetId,until:x.until,condition:x.condition,reinforcement:{...x.effect},...(p.replaced?{replaced:{...p.replaced}}:{})};
 }
 // Native enhancements are distinct prepared effects, never conversions
 // between energy units. Arcane enchantment uses its proven maintained
@@ -209,7 +209,7 @@ function prepareForeignReinforcement(s,a,t,plans){
 }
 function prepareReinforcement(s,a,t,plans){
  if(!own(t.combat,'reinforcement'))return null;
- if(activeReinforcement(s,a))return {reason:'combat-reinforcement-active'};
+ if(activeReinforcement(s,a)&&!(t.combat.kind==='reinforce'&&t.combat.replace===true))return {reason:'combat-reinforcement-active'};
  if(s.embodiedAscension!==true||!reinforcementDefinition(t)||!Object.hasOwn(s.actors[a].living.health,'stamina')||s.actors[a].living.health.injuries.some(i=>i.blocks?.includes('reinforcement')))return {reason:'combat-reinforcement-capability'};
  if(!t.martialUse)return prepareForeignReinforcement(s,a,t,plans);
  const m=s.martial?.[a],p=plans.technique,body=embodiedCapability(s,a),depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
@@ -572,7 +572,7 @@ export function validateCombat(s){
    if(!trackingDefinition(s,t)||native.filter(k=>own(t,k)).length!==1)throw Error('invalid native tracking action');continue;
   }
   if(c.kind==='reinforce'){
-   if(!only(c,['kind','reinforcement','requires','repeatable','allocation'])||t.runicUse&&c.allocation?.focus!=='defense'||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||t.context.cost!==1):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse||t.soulAccess||t.runicUse?0:1)||(t.arcaneUse||t.runicUse)&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
+   if(!only(c,['kind','reinforcement','requires','repeatable','allocation','replace'])||own(c,'replace')&&(c.replace!==true||!c.allocation)||t.runicUse&&c.allocation?.focus!=='defense'||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||t.context.cost!==1):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse||t.soulAccess||t.runicUse?0:1)||(t.arcaneUse||t.runicUse)&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
    continue;
   }
   if(c.kind==='reposition'){
@@ -683,12 +683,17 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(c.kind==='reinforce'){
   const window=reinforcementWindow(t);
   if(!reinforcement||s.time>Number.MAX_SAFE_INTEGER-seconds-window)return bad;
-  if(!t.martialUse)return prepareSustainedForeign(s,a,t,plans,reinforcement,seconds);
+  // Explicitly replacing a paid state prepares a fresh application, with
+  // all normal costs and gates. Only successful resolution displaces the
+  // previous one. Unused old energy is not refunded or transferred.
+  const prior=c.replace&&activeReinforcement(s,a)?s.actors[a].combatReinforcement:null;
+  const replaced=prior?{system:prior.effect.system,targetId:prior.targetId,until:prior.until}:null;
+  if(!t.martialUse){const plan=prepareSustainedForeign(s,a,t,plans,reinforcement,seconds);return !plan.reason&&replaced?{...plan,replaced}:plan;}
   const cost=reinforcement.vitalCost*SUSTAIN_COST*(reinforcement.allocation?.output??1)*(window/SUSTAIN_WINDOW);
   if(!int(cost,1))return {reason:'overflow'};
   if(s.martial[a].vital<cost)return {reason:'vital-force'};
   plans.technique.cost=cost;
-  return {kind:'reinforce',until:s.time+seconds+window,condition:architectureCondition(s,a,'martial'),reinforcement:{...reinforcement,vitalCost:cost}};
+  return {kind:'reinforce',until:s.time+seconds+window,condition:architectureCondition(s,a,'martial'),reinforcement:{...reinforcement,vitalCost:cost},...(replaced?{replaced}:{})};
  }
  if(c.kind==='reposition'){
   if(own(t.dimensionalUse,'returnMark')){const x=plans.dimensional?.spatialExchange,old=position(s,a);if(!x||!old||!samePoint(old,x.from)||!samePoint(c.from,x.from)||!samePoint(c.to,x.to)||q.inputs?.mount||activeSurrender(s,a))return {reason:'combat-position-unavailable'};return {kind:'reposition',from:{...x.from},to:{...x.to},distance:distance(x.from,x.to),seconds,staminaCost:1,spatialExchange:x.id};}
