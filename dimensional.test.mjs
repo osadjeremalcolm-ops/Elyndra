@@ -82,7 +82,24 @@ test('original anchored spatial routing is earned through native lattice actions
   const rec=view(s,'a','player').personalSpatialExpressions.find(x=>x.id===p.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,parent);
   refill();const app=inspectSpatialMethodApplication(s,'a','player','second',p.methodId);assert.ok(app.ready,JSON.stringify(app));const used=action(app.targetId,'attempt',app.inputs);
   assert.equal(used.dimensional.sruDelta,-app.sruCost);assert.ok(s.actors.a.knowledge.includes('fact-second'));assert.equal(s.dimensional.a.proofs.length,4);validate(s);
-  refill();const {inspectCombatComposition}=await import('./engine.mjs');const composition={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1,method:p.methodId}};
+  refill();const {inspectCombatComposition}=await import('./engine.mjs');
+  // The same evolved signature can compress a known corridor with its own
+  // extra resonance and reduced strain, rather than grant a new route.
+  {
+   const n=structuredClone(s);n.actors.a.combatCoordinates={location:'yard',x:0,y:0};
+   n.targets['personal-route']={location:'yard',progress:0,context:{actorId:'a',description:'Known passage',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['fact-west'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true}};
+   validate(n);
+   const move={template:'personal-route',to:{x:30,y:0},nativeApplication:'weave'},normal=inspectCombatComposition(n,'a','player',{movement:move}),named=inspectCombatComposition(n,'a','player',{movement:{...move,method:p.methodId}});
+   assert.ok(normal.ready&&named.ready,JSON.stringify({normal,named}));
+   assert.equal(inspectCombatComposition(n,'a','player',{movement:{...move,method:parent}}).ready,false);
+   assert.equal(inspectCombatComposition(n,'a','player',{movement:{...move,to:{x:30,y:1},method:p.methodId}}).ready,false);
+   const run=preview=>{const req=request(preview.intent,preview.targetId,preview.inputs),out=resolve(n,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out;};
+   const base=run(normal),used=run(named);assert.equal(used.result.dimensional.sruDelta,base.result.dimensional.sruDelta-2);assert.equal(used.result.dimensional.strainDelta,base.result.dimensional.strainDelta-1);
+   assert.equal(used.state.actors.a.combatCoordinates.x,30);assert.equal(used.result.personalExpression.method,p.methodId);assert.equal(used.result.personalExpression.practical,true);
+   assert.deepEqual(used.state.dimensional.a.proofs,n.dimensional.a.proofs);
+   assert.deepEqual(used.state.targets['personal-route'],n.targets['personal-route']);
+  }
+  const composition={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1,method:p.methodId}};
   const guard=inspectCombatComposition(s,'a','player',composition);assert.ok(guard.ready,JSON.stringify(guard));assert.equal(inspectCombatComposition(s,'a','player',{spatialCast:{...composition.spatialCast,method:parent}}).ready,false);
   const result=action(guard.targetId,'attempt',guard.inputs);assert.equal(result.combat.kind,'guard');assert.equal(result.dimensional.sruDelta,-app.sruCost);assert.equal(result.dimensional.strainDelta,app.strain);
 

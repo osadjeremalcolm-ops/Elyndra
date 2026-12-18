@@ -470,6 +470,24 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const rec=view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,design.methodId);assert.equal(rec.application,'metamorphic');
  const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(inspectGenesisMethodApplication(expired,'a','player','metamorphic-work',next.methodId).ready,false);
  const ordinary=plan(s,s.targets['metamorphic-work']),enhanced=inspectGenesisMethodApplication(s,'a','player','metamorphic-work',next.methodId);assert.ok(enhanced.ready,JSON.stringify(enhanced));assert.equal(enhanced.gcuCost,ordinary.gcu+3);assert.equal(enhanced.metabolicCost,ordinary.metabolic+1);assert.equal(enhanced.strain,Math.max(0,ordinary.strain-1));
+ // Named metamorphic movement retains the endurance form, its finite
+ // uses, and the corridor's authored geometry. No extra form is created.
+ {
+  const state=structuredClone(s);state.actors.a.combatCoordinates={location:'garden',x:0,y:0};
+  state.targets['personal-route']={location:'garden',progress:0,context:{actorId:'a',description:'Known local passage',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true}};
+  validate(state);
+  const move={template:'personal-route',to:{x:30,y:0},nativeApplication:'metamorphic-work'},normal=inspectCombatComposition(state,'a','player',{movement:move}),named=inspectCombatComposition(state,'a','player',{movement:{...move,method:next.methodId}});
+  assert.ok(normal.ready&&named.ready,JSON.stringify({normal,named}));
+  assert.equal(inspectCombatComposition(state,'a','player',{movement:{...move,method:design.methodId}}).ready,false);
+  const late=structuredClone(state);late.time=m(late).form.until;assert.equal(inspectCombatComposition(late,'a','player',{movement:{...move,method:next.methodId}}).ready,false);
+  const run=p=>{const req={...combatReq(state,'a',p.targetId),inputs:p.inputs},out=resolve(state,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out;};
+  const base=run(normal),used=run(named);
+  assert.equal(used.result.transmutation.gcuDelta,base.result.transmutation.gcuDelta-3);assert.equal(used.result.transmutation.metabolicDelta,base.result.transmutation.metabolicDelta-1);
+  assert.equal(used.result.transmutation.strainDelta,base.result.transmutation.strainDelta-1);
+  assert.equal(used.state.actors.a.combatCoordinates.x,30);assert.equal(m(used.state).form.remaining,m(state).form.remaining-1);assert.equal(m(used.state).form.until,m(state).form.until);
+  assert.equal(used.result.personalExpression.method,next.methodId);assert.equal(used.result.personalExpression.practical,true);
+  assert.deepEqual(m(used.state).proofs,m(state).proofs);assert.deepEqual(used.state.targets['personal-route'],state.targets['personal-route']);
+ }
  // Branch from the same earned form: one personal release, two contacts.
  {
   const state=structuredClone(s),choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1,method:next.methodId}};
