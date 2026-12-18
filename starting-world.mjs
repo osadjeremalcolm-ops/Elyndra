@@ -108,7 +108,18 @@ function politicalBatches(r,opening,generatedWorld=false,progressionDifficulty='
  const kingBio=person(b,{id:king,name:r.ruler,location:capital,race:royalRace,age:royalAdult*2+15,story:r.ruler+' presides over the royal court. '+r.issue,traits:r.traits,job:career('governance',['administration','diplomacy'],35,32),org:id,goal:id+'-court-duty',share:['fact-'+id+'-public','fact-'+id+'-issue']});
  const heirBio=person(b,{id:heir,name:r.heir,location:capital,race:royalRace,age:royalAdult+5,story:r.heir+' is the publicly recognised adult heir, trained in administration rather than entitled to offensive licences.',traits:[r.traits[0]+5,64,55,57,68],job:career('governance',['administration'],10,8),org:id,goal:id+'-heir-duty',share:['fact-'+id+'-public']});
  b.accounts.push(id);b.stocks[id]={};b.organisations[id]=institution({...leaderRoles('Sovereign','Court retainer'),heir:role('Recognised heir',1)},[[king,'leader'],[heir,'heir']]);
+ // Continental defaults follow local traditions. GM-authored houses
+ // can register their own disclosed custom, independent of ancestry.
+ const custom=['elaris','lythria'].includes(id)?'permitted':'restricted';
+ const tradition=custom==='permitted'?'Titled members may cultivate under ordinary native laws.':'Local custom restricts personal cultivation while holding a title.';
+ const registerTitle=(family,org,location,factId)=>{
+  b.families[family].cultivationCustom={mode:custom,fact:factId};
+  b.facts[factId].text+=' '+tradition;
+  b.targets['relinquish-'+family]={location,progress:0,organisation:{kind:'relinquish-title',id:org,seconds:300,cost:0,uses:1000}};
+ };
+ b.facts['fact-'+court]=fact(court,'The recognised royal house of '+r.name+'.');
  b.families[court]={law:[],organisation:id,succession:{legitimacy:['recognised'],descendantOf:king}};
+ registerTitle(court,id,capital,'fact-'+court);
  b.kinship[king]={houses:[court],parents:[],birthOrder:1,legitimacy:'recognised',fact:kingBio};
  b.kinship[heir]={houses:[court],parents:[king],birthOrder:1,legitimacy:'recognised',fact:heirBio};
  relation(b,king,heir,55,60);
@@ -126,6 +137,7 @@ function politicalBatches(r,opening,generatedWorld=false,progressionDifficulty='
   const cb=person(b,{id:descendant,name:child,location:place,race:ancestry.race==='human'?undefined:ancestry.race,subtype:ancestry.subtype,age:variant?.heirAge??(adult+1),story:child+' is a recognised heir of '+name+' and studies lawful estate management.'+(variant?' The reason for recognition is that '+variant.reason+'.':''),traits:variant?.heirTraits??[82,69,49,60,72],job:career('governance',['administration'],6,3),org:house,goal:slug+'-heir-duty',share:['fact-'+house]});
   b.accounts.push(house);b.stocks[house]={};b.organisations[house]=institution({...leaderRoles(title,'House retainer'),heir:role('Heir',1)},[[leader,'leader'],[descendant,'heir']]);
   b.families[house]={law:[],organisation:house,succession:{legitimacy:['recognised'],descendantOf:leader}};
+  registerTitle(house,house,place,'fact-'+house);
   // Representative local customs, not a setting-wide marriage law.
   if(['thornefield','dravenhart'].includes(slug)){
    const fee=slug==='thornefield'?0:3;
@@ -797,10 +809,18 @@ export function fillStartingWorld(draft,request){
  const reserved=x=>({actor:x.actors.a,balance:x.economy?.balances.a,stock:x.goods?.stocks.a,kinship:x.kinship?.a,life:x.lifecycles?.a,background:x.backgrounds?.a,persona:x.personas?.a,mat:x.martial?.a,arc:x.arcane?.a,soul:x.souls?.a,run:x.runic?.a,dim:x.dimensional?.a,gen:x.transmutation?.a,cov:x.covenant?.a,mys:x.mysticism?.a,god:x.divineFirmaments?.a,memberships:Object.entries(x.organisations??{}).filter(([,o])=>o.members?.a).map(([id,o])=>[id,o.members.a])});
  if(n.time!==s.time||JSON.stringify(reserved(n))!==JSON.stringify(reserved(s))||n.world.entities['person-player'])throw Error('world fill cannot initialize the reserved player');
  if(draft.physicalEndurance)for(const [id,actor] of Object.entries(n.actors))if(!s.actors[id]&&actor.living?.origin==='mortal'&&!n.spirits?.[id]&&actor.living.health.hp&&actor.living.health.maxStamina===undefined){const capacity=100+enduranceDevelopment(n,id);Object.assign(actor.living.health,{stamina:capacity,maxStamina:capacity});}
- validate(n);return {draft:{...draft,state:n},result:out.result};
+ // Only a newly committed world authoring operation counts. Inspection,
+ // failed writes, retries and merely revealing facts cannot complete a draft.
+ const filled=draft.filled===true||n.revision>s.revision&&request.intent!=='gm-reveal'&&
+  Object.values(request.inputs).some(x=>x&&typeof x==='object'&&Object.keys(x).length);
+ validate(n);return {draft:{...draft,state:n,...(filled?{filled:true}:{})},result:out.result};
 }
 export function finishStartingWorld(draft,options={}){
- checkDraft(draft);let s=structuredClone(draft.state);
+ checkDraft(draft);
+ const c=options?.creation;
+ if(!c||typeof c!=='object'||Array.isArray(c)||c.randomize!==true&&
+    (!options.playerName||!c.origin&&!c.house&&!c.familyId))throw Error('character creation selections or delegation required');
+ let s=structuredClone(draft.state);
  if(draft.foundation==='authored')s=registerHistoricalWorld(s,draft.worldSeed,chooseHistoricalEra(draft.worldSeed,draft.era),draft.physicalEndurance,true);
  const {playerName,region,playerAge,creation,openingStats,context}=resolveEstablishedIdentity(s,options,(draft.worldSeed^0x5b19ac43)>>>0,regions,draft.foundation==='authored');
  const a=s.actors.a;a.location=context.location;a.living=mortalBody(playerName,creation.race,creation.subtype,creation.mixedHeritage,s);if(openingStats)a.attribute=openingStats.attribute;

@@ -219,3 +219,39 @@ test('authored geography admits contextual settlers, independent local instructi
  assert.equal(s.economy.balances[founder],12);const funded=turn();assert.equal(funded.npcAction.targetId,place+'-civic-fund');assert.equal(s.economy.balances[founder],6);assert.equal(s.economy.balances[cohort],10);assert.equal(s.goods.stocks[cohort]['nacre-grain'],2);
  const second=turn();assert.equal(second.npcAction.targetId,place+'-civic-buy');assert.equal(s.economy.balances[cohort],4);assert.equal(s.economy.balances[shop],32);assert.equal(s.goods.stocks[cohort]['nacre-grain'],4);assert.equal(s.goods.stocks[shop]['nacre-grain']??0,0);assert.equal(s.economy.balances[keeper],0);validate(s);
 });
+
+test('an explicit local subtype constrains fate and titled descendants follow the actual house charter',async()=>{
+ const {inspectScene,lockedGameplayOperation}=await import('./gameplay.mjs');
+ const {familyEligible,restrictedTitle}=await import('./families.mjs');
+ const draft=prepareStartingWorld({campaignId:'review-temporary',seed:123456789,worldRegion:'valedorn',era:'concord'});
+ assert.throws(()=>finishStartingWorld(draft,{}),/selections/);
+ const opts={playerName:'Example',playerAge:26,location:'seeded-frontier-2-town',creation:{origin:'commoner',race:'random',subtype:'highland-dwarf',discipline:'none',family:'none'}};
+ const player=finishStartingWorld(draft,opts).actors.a.living;
+ assert.equal(player.race,'dwarf');assert.equal(player.subtype,'highland-dwarf');
+ assert.equal(opts.creation.race,'random');
+ assert.throws(()=>finishStartingWorld(draft,{...opts,creation:{...opts.creation,race:'dragonkin'}}),/ancestry/);
+ assert.equal(finishStartingWorld(draft,{creation:{randomize:true}}).actors.a.living.origin,'mortal');
+ const scene=s=>inspectScene({text:JSON.stringify(s)},s.campaignId,'player','a',{scene:'training',records:['family','arcane']});
+ for(const [house,restricted] of [['house-aurevane',true],['valedorn-royal-house',true],['lythria-royal-house',false]]){
+  const s=finishStartingWorld(draft,{playerName:'Test descendant',playerAge:18,creation:{origin:'noble-descendant',house,discipline:'arcane',race:'human'}});
+  const v=scene(s),org=s.families[house].organisation;
+  assert.equal(restrictedTitle(s,'a'),restricted);
+  assert.equal(v.status.windows.some(p=>p.kind==='arcane'),!restricted);
+  // The local school still determines whether training is available.
+  if(restricted)assert.ok(!v.options.some(p=>p.intent==='cultivate-arcane'));
+  else assert.deepEqual(v.options.filter(p=>p.intent==='cultivate-arcane').map(x=>x.targetId),
+   scene({...s,kinship:{...s.kinship,a:{...s.kinship.a,titles:{[house]:'untitled'}}}}).options.filter(p=>p.intent==='cultivate-arcane').map(x=>x.targetId));
+  assert.equal(familyEligible(s,org,'a'),true);
+  const opt=v.options.find(p=>p.intent==='relinquish-title');assert.ok(opt);
+  const q={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,requestId:'relinquish',rulesVersion:s.rulesVersion,intent:opt.intent,targetId:opt.targetId};
+  const out=lockedGameplayOperation(s,q,'player',{worldTurns:0}),n=out.state;
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(n);
+  assert.equal(n.time,s.time+opt.seconds);assert.equal(familyEligible(n,org,'a'),false);assert.equal(restrictedTitle(n,'a'),false);
+  assert.deepEqual(n.kinship.a.parents,s.kinship.a.parents);assert.deepEqual(n.kinship.a.houses,s.kinship.a.houses);
+  assert.deepEqual(n.actors.a.living.development,s.actors.a.living.development);
+  assert.ok(scene(n).status.windows.some(p=>p.kind==='arcane'));
+  assert.equal(lockedGameplayOperation(n,q,'player',{worldTurns:0}).state,n);
+  assert.equal(lockedGameplayOperation(n,{...q,expectedRevision:n.revision,requestId:'again'},'player').result.reason,'title-unavailable');
+ }
+ assert.equal(draft.state.actors.a.living.name,'Reserved player slot');
+});

@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### Phase VI gameplay corrections
+
+The development branch connects mandatory combat responses, bounded waiting, disclosed identities and explicit world-first character submission. House standing now governs local cultivation presentation and title relinquishment. The GM transport exposes practical native applications and the direct combat planners accept attuned fields and linked Runic systems. The local host provides The Thread of Origin and the separate Archive of Attainment. Integration, distribution and campaign changes remain separate decisions.
+
 ## Phase V — native progression and full-output combat balance
 
 Phase IV merged with history preserved at `4ca4c15bf877aca7f6dca7ecade9110f8fac1d55` (223/223 focused tests on the reviewed head). Phase V begins separately: native Martial and Genesis delivery must use their own bodily architecture, including Martial territorial applications and embodied ward force; ordinary physical actions retain the strongest actual body. Historical Runic preparation uses the live throughput owner; abundant-era aptitude weights are a candidate 250/225/190/145/100/60/25/5 per thousand (F through SS), preserving rarity without removing exceptional eras. Extend existing longitudinal and uncapped paid-contact tests, not a new framework. Verification pending; final calibration remains open across all eight personal paths, including sustained exchanges, native resource recovery, meaningful inherited advantages and world/realm effects. No existing campaign mutation or universal rank conversion.

@@ -801,7 +801,7 @@ test('GM can deliberately replace paid reinforcement allocation without refund, 
 
 test('GM discovers and executes independent NPC practical native applications with their own proof, knowledge and resources',async()=>{
  const {inspectNativeApplications,inspectSpellApplications}=await import('./engine.mjs');
- let s=scene(1);
+ let s=scene(1,false,10,11,true);
  const task=(actorId,description,requiresKnowledge,native)=>({location:'yard',progress:0,context:{actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge,successFacts:[]},...native});
  const targets={
   'forge-practical':task('smith','Heat a damaged fitting',['fact-smith'],{arcaneUse:{spell:'forge-1',application:'heat'}}),
@@ -819,6 +819,21 @@ test('GM discovers and executes independent NPC practical native applications wi
  const spell=arcane.options.find(x=>x.targetId==='forge-practical'&&x.inputs.spellApplication==='ember-net');
  const technique=martial.options.find(x=>x.targetId==='warden-practical'&&x.inputs.techniqueApplication==='river-fist');
  assert.ok(spell,JSON.stringify(arcane));assert.ok(technique,JSON.stringify(martial));
+ const {createGameplayHost}=await import('./gameplay-host.mjs'),{dispatchGateway}=await import('./gateway.mjs');
+ const {mkdtempSync,writeFileSync,readFileSync,rmSync}=await import('node:fs'),{join}=await import('node:path'),{tmpdir}=await import('node:os');
+ const root=mkdtempSync(join(tmpdir(),'elyndra-repertoire-')),campaignId=s.campaignId,path=join(root,campaignId+'.json');
+ const playerToken='local-player-test-credential-00001',gmToken='local-gm-test-credential-00000001';
+ const host=createGameplayHost({root,playerToken,gmToken,campaignId,actorId:'a'});
+ try{
+  const original=JSON.stringify(s);writeFileSync(path,original);
+  await new Promise((ok,fail)=>{host.once('error',fail);host.listen(0,'127.0.0.1',ok);});
+  const command={campaignId,intent:'gameplay-native-applications',actorId:'smith'};
+  const preview=token=>fetch('http://127.0.0.1:'+host.address().port+'/command',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(command)});
+  const reply=await preview(gmToken);assert.equal(reply.status,200);
+  const options=await reply.json();assert.deepEqual(options,JSON.parse(JSON.stringify(arcane)));
+  assert.deepEqual(options,JSON.parse(JSON.stringify(await dispatchGateway(root,'gm',command))));
+  assert.equal((await preview(playerToken)).status,403);assert.equal(readFileSync(path,'utf8'),original);
+ }finally{host.close();rmSync(root,{recursive:true,force:true});}
  assert.ok(inspectSpellApplications(s,'smith','gm').options.some(x=>x.targetId===spell.targetId&&x.inputs.spellApplication==='ember-net'));
  const blocked=structuredClone(s);blocked.actors.smith.mana=0;
  assert.ok(!inspectNativeApplications(blocked,'smith','gm').options.some(x=>x.targetId===spell.targetId&&x.inputs.spellApplication==='ember-net'));
@@ -956,4 +971,23 @@ test('Stonebridge aftermath: a Soul examiner and dimensional cartographer indepe
  act('a','attempt','witness-record');act('a','move','enter-archive');assert.equal(s.actors.a.location,'archive');assert.ok(s.actors.a.knowledge.includes(publicFact));assert.ok(!s.actors.a.knowledge.includes(soulFact));assert.ok(!s.actors.a.knowledge.includes(foldFact));
  assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
  ctx.diagnostic(JSON.stringify({scene:'Stonebridge aftermath',trace,ending:{time:s.time,location:s.actors.a.location,balances:s.economy.balances,knowledge:s.actors.a.knowledge}}));
+});
+
+test('attuned Arcane field supports ordinary GM-led attacks and typed counters while actually active',()=>{
+ let s=scene(1,true,10,11,true),a='smith',opponent='warden';
+ const attack={arcaneCast:{spell:'ember-net',application:'heat',opponent,tempo:'quick',investment:1,field:true}};
+ const guard={arcaneCast:{spell:'ember-net',application:'heat',investment:1,field:true}};
+ const end=s.arcane[a].middle.field.until;
+ for(const choice of [attack,guard]){
+  const before=structuredClone(s),p=inspectCombatComposition(s,a,'gm',choice);
+  assert.ok(p.ready,JSON.stringify(p));assert.deepEqual(s,before);
+  const q=request(s,a,p.intent,p.targetId,p.inputs),out=check(resolve(s,q,'gm'));
+  assert.equal(out.result.spellUse.field,true);assert.ok(out.result.spellUse.manaDelta<0);
+  assert.equal(out.state.actors[a].mana,before.actors[a].mana+out.result.manaDelta);
+  assert.equal(out.state.arcane[a].middle.field.until,end);
+  assert.deepEqual(resolve(out.state,q,'gm'),out);
+  if(choice===attack)assert.equal(inspectCombatComposition(out.state,a,'gm',guard).reason,'combat-recovering');
+ }
+ const expired=structuredClone(s);expired.time=end;assert.equal(inspectCombatComposition(expired,a,'gm',attack).ready,false);
+ assert.throws(()=>inspectCombatComposition(s,a,'gm',{arcaneCast:{...attack.arcaneCast,investment:2}}),/unauthorized/);
 });

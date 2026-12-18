@@ -6,20 +6,25 @@ import {realpathSync,statSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {dispatchGateway} from './gateway.mjs';
 import {renderGameplay} from './gameplay-renderer.mjs';
+import {renderAttainmentArchive,renderThreadOfOrigin} from './chronicle-pages.mjs';
 
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const token=x=>typeof x==='string'&&x.length>=32&&x.length<=256&&!/\s/.test(x);
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
-const draftIntents=new Set(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gameplay-world-finalize']);
-const gmIntents=new Set([...draftIntents,'gm-scene','gm-batch','gm-batch-reconcile','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','world-view','gm-context','gameplay-composition','gameplay-physical-design','gameplay-manuscript-design','gameplay-native-design','gameplay-native-application','craft','gameplay-say','gameplay-turn','gameplay-reconcile','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
+const draftIntents=new Set(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gameplay-world-finalize','gameplay-create']);
+const gmIntents=new Set([...draftIntents,'gm-scene','gm-batch','gm-batch-reconcile','gm-register','gm-reveal','gm-populate','gm-expand','world-view','gm-context','gameplay-composition','gameplay-physical-design','gameplay-manuscript-design','gameplay-native-design','gameplay-native-application','gameplay-native-applications','craft','gameplay-say','gameplay-turn','gameplay-reconcile','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
 const writes=new Set(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-finalize','gm-batch','gameplay-turn','gameplay-say','gm-register','gm-reveal','gm-populate','gm-expand','gameplay-create','craft','accept-recruitment','decline-recruitment','accept-freight','decline-freight','grant-recognition','refuse-recognition','propose-treaty','ratify-treaty','reject-treaty','end-treaty','accept-succession','reject-succession','enter-institutional-contract','patronage','cultivate-mysticism','interact','attempt','apprentice','qualify','cultivate-martial','cultivate-arcane','cultivate-runic','cultivate-soul','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-godhood']);
 function failure(status,reason){return {status,reason};}
 function send(res,code,result){
  const body=JSON.stringify(result);
  res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
  res.end(body);
+}
+function manuscript(res,{html,policy}){
+ res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':policy,'Referrer-Policy':'no-referrer'});
+ res.end(html);
 }
 async function commandBody(req){
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']??''))throw Object.assign(Error('content type'),{http:415});
@@ -32,19 +37,34 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
  if(!id(campaignId)||!id(actorId)||!id(principal)||['gm','world'].includes(principal)||!token(playerToken)||gmToken!==undefined&&(!token(gmToken)||same(gmToken,playerToken)))throw Error('invalid host configuration');
  const directory=realpathSync(root);if(!statSync(directory).isDirectory())throw Error('invalid save directory');
  return createServer(async(req,res)=>{
-  const auth=req.headers.authorization,credential=typeof auth==='string'&&auth.startsWith('Bearer ')?auth.slice(7):null;
-  const role=same(credential,playerToken)?'player':same(credential,gmToken)?'gm':null;
+  const manuscriptRoute=req.url==='/origin'||req.url==='/archive';
+  // A loopback browser can authenticate these two pages using the existing
+  // GM credential. Never place a credential in HTML or accept Basic on /command.
+  const auth=req.headers.authorization??'',credential=auth.startsWith('Bearer ')?auth.slice(7):null;
+  const browserGM=manuscriptRoute&&gmToken&&auth.startsWith('Basic ')&&same(Buffer.from(auth.slice(6),'base64').toString('utf8'),'gm:'+gmToken);
+  const role=same(credential,playerToken)?'player':browserGM||same(credential,gmToken)?'gm':null;
+  if(!role&&manuscriptRoute&&gmToken&&req.method==='GET')res.setHeader('WWW-Authenticate','Basic realm="Elyndra local GM"');
   if(!role){req.resume();return send(res,401,failure('rejected','authentication'));}
   let q;
   try{
-   if(req.method==='GET'&&req.url==='/scene'&&role==='player')q={intent:'gameplay-scene'};
+   if(manuscriptRoute){
+    if(role!=='gm')return send(res,403,failure('rejected','host-scope'));
+    if(req.method==='GET'&&req.url==='/archive')return manuscript(res,renderAttainmentArchive());
+    if(req.method==='GET')q={intent:'gameplay-world-view'};
+    else if(req.method==='POST'&&req.url==='/origin'){
+     if(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')return send(res,403,failure('rejected','host-scope'));
+     q=await commandBody(req);
+     if(q.intent!=='gameplay-world-finalize')return send(res,403,failure('rejected','host-scope'));
+    }else return send(res,404,failure('rejected','unknown-route'));
+   }
+   else if(req.method==='GET'&&req.url==='/scene'&&role==='player')q={intent:'gameplay-scene'};
    else if(req.method==='POST'&&req.url==='/command')q=await commandBody(req);
    else return send(res,404,failure('rejected','unknown-route'));
   }catch(e){if(!res.destroyed)send(res,e.http??400,failure('rejected','invalid-command'));return;}
   if(own(q,'campaignId')&&q.campaignId!==campaignId||own(q,'principal')||typeof q.intent!=='string')return send(res,403,failure('rejected','host-scope'));
   if(role==='player'){
    const selected=own(q,'actorId')?q.actorId:q.action?.actorId??actorId;
-   if(!q.intent.startsWith('gameplay-')||(q.intent==='gameplay-create'||draftIntents.has(q.intent))||!id(selected)||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==selected))return send(res,403,failure('rejected','host-scope'));
+   if(!q.intent.startsWith('gameplay-')||draftIntents.has(q.intent)||!id(selected)||q.action&&(!object(q.action)||q.action.campaignId!==campaignId||q.action.actorId!==selected))return send(res,403,failure('rejected','host-scope'));
    q={...q,campaignId,actorId:selected};
   }else{
    if(!gmIntents.has(q.intent)||draftIntents.has(q.intent)&&own(q,'actorId')||(['gameplay-turn','gameplay-reconcile'].includes(q.intent)&&typeof q.action?.inputs?.npcDecision!=='boolean')||q.intent==='gameplay-say'&&typeof q.terms?.npcDecision!=='boolean')return send(res,403,failure('rejected','host-scope'));
@@ -52,6 +72,10 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
   }
   try{
    const result=await dispatchGateway(directory,role==='gm'?'gm':principal,q,role==='player'?{actorScope:actorId}:{});
+   if(manuscriptRoute&&req.method==='GET'){
+    if(!result.filled)return send(res,409,failure('rejected','world-fill-required'));
+    return manuscript(res,renderThreadOfOrigin(result));
+   }
    // Opt-in display of the same authoritative reply. Keep JSON as the
    // default for GM/chat tools; never render private GM authoring state.
    if(role==='player'&&['gameplay-scene','gameplay-view','gameplay-record','gameplay-turn','gameplay-say','gameplay-reconcile','gameplay-perspective'].includes(q.intent)&&String(req.headers.accept??'').split(',').some(x=>x.trim().split(';')[0]==='text/html')){
@@ -62,6 +86,8 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
    }
    return send(res,200,result);
   }catch(e){
+   if(manuscriptRoute&&e.code==='ORIGIN_INVALID')return send(res,422,failure('rejected','incompatible-origin'));
+   if(manuscriptRoute&&e.code==='DRAFT_CHANGED')return send(res,409,failure('rejected','world-draft-changed'));
    if(e.code==='HOST_SCOPE')return send(res,403,failure('rejected','host-scope'));
    // An exception from a mutating transaction is never evidence of
    // success or failure. The caller keeps the original request and may

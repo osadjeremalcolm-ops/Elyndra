@@ -14,7 +14,7 @@ async function open(root){
  const server=createGameplayHost({root,...scope,playerToken,gmToken});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
  const url='http://127.0.0.1:'+server.address().port;
- return {close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())),visual:async(q,cursor)=>{const r=await fetch(url+'/command',{method:'POST',headers:{Authorization:'Bearer '+playerToken,'Content-Type':'application/json',Accept:'text/html',...(cursor===undefined?{}:{'X-Elyndra-After-Receipt':String(cursor)})},body:JSON.stringify(q)});return {code:r.status,type:r.headers.get('content-type'),csp:r.headers.get('content-security-policy'),html:await r.text()};},call:async(q,credential=playerToken)=>{
+ return {url,close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve())),visual:async(q,cursor)=>{const r=await fetch(url+'/command',{method:'POST',headers:{Authorization:'Bearer '+playerToken,'Content-Type':'application/json',Accept:'text/html',...(cursor===undefined?{}:{'X-Elyndra-After-Receipt':String(cursor)})},body:JSON.stringify(q)});return {code:r.status,type:r.headers.get('content-type'),csp:r.headers.get('content-security-policy'),html:await r.text()};},call:async(q,credential=playerToken)=>{
   const r=await fetch(url+(q===undefined?'/scene':'/command'),{method:q===undefined?'GET':'POST',headers:{Authorization:'Bearer '+credential,...(q===undefined?{}:{'Content-Type':'application/json'})},...(q===undefined?{}:{body:JSON.stringify(q)})});
   return {code:r.status,result:await r.json()};
  }};
@@ -33,7 +33,7 @@ test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and sc
   host=await open(root);
   assert.equal((await host.call(undefined,'wrong')).code,401);
   const scene=(await host.call()).result;assert.equal(scene.revision,0);assert.equal(scene.time,0);assert.equal(scene.location,'yard');
-  assert.deepEqual(scene.conversation,[{targetId:'greet',npcId:'b',name:'Neighbour'}]);assert.ok(!JSON.stringify(scene).includes('Private secret'));assert.ok(Array.isArray(scene.options));
+  assert.deepEqual(scene.conversation,[{targetId:'greet',npcId:'b',name:'Unidentified person'}]);assert.ok(!JSON.stringify(scene).includes('Private secret'));assert.ok(Array.isArray(scene.options));
   const visual=await host.visual({intent:'gameplay-scene',records:['character','resources'],hidden:['resources']});
   assert.equal(visual.code,200);assert.match(visual.type,/text\/html/);assert.match(visual.csp,/default-src 'none'/);assert.match(visual.html,/Traveller/);assert.doesNotMatch(visual.html,/data-kind="resources"|Private secret/);assert.match(visual.html,/<li>Personal resources<\/li>/);
   assert.equal(readFileSync(path,'utf8'),original);
@@ -191,14 +191,39 @@ test('authenticated GM prepares, fills and finalizes an established world before
   const first=readFileSync(draftPath,'utf8');assert.equal((await host.call()).code,400);assert.equal((await gm(prepare)).code,503);assert.equal(readFileSync(draftPath,'utf8'),first);
   const inspected=await gm({intent:'gameplay-world-view',selection:{location:'asteria-capital'}});assert.equal(inspected.code,200,JSON.stringify(inspected.result));assert.ok(inspected.result.characterOptions.locations.some(x=>x.id==='asteria-capital'));assert.ok(inspected.result.characterOptions.training.length);assert.equal(inspected.result.revision,prepared.result.revision);
   assert.equal(readFileSync(draftPath,'utf8'),first);
+  const browser='Basic '+Buffer.from('gm:'+gmToken).toString('base64');
+  const page=(route,auth=browser,body)=>fetch(host.url+route,{headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{})});
+  assert.equal((await page('/origin','Bearer '+playerToken)).status,403);
+  assert.equal((await page('/origin')).status,409);
+  assert.equal((await page('/command',browser,{intent:'gameplay-world-view'})).status,401);
+  assert.equal((await page('/origin',browser,{intent:'gm-register'})).status,403);
+  const blank={intent:'gameplay-world-finalize',expectedRevision:prepared.result.revision,creationOptions:{creation:{randomize:true}}};
+  for(const intent of ['gameplay-world-finalize','gameplay-create'])assert.equal((await gm({...blank,intent})).result.reason,'world-fill-required');
+  assert.equal(readFileSync(draftPath,'utf8'),first);assert.equal(existsSync(path),false);
   const registration={campaignId:'alpha',requestId:'world-first-public-history',intent:'gm-register',expectedRevision:inspected.result.revision,rulesVersion:inspected.result.rulesVersion,inputs:{entities:{'new-world-archive':{kind:'institution',name:'An established archive',summary:'A regional record of previous generations.',links:[{kind:'entity',id:'asteria-capital'}]}},facts:{'fact-new-world-archive':{entityId:'new-world-archive',kind:'fact',discovery:'narrative',text:'A private historical record awaiting discovery.'}}}};
   const fill={intent:'gameplay-world-fill',registration},added=await gm(fill);assert.equal(added.code,200,JSON.stringify(added.result));assert.equal(added.result.result.status,'committed',JSON.stringify(added.result));const second=readFileSync(draftPath,'utf8');
   assert.equal((await gm(fill)).result.result.status,'committed');assert.equal(readFileSync(draftPath,'utf8'),second);
+  const draftPage=await page('/origin');assert.equal(draftPage.status,200);
+  const html=await draftPage.text();
+  assert.match(html,/The Thread of Origin/);assert.match(html,/Seal my origin/);
+  assert.match(draftPage.headers.get('content-security-policy'),/script-src 'nonce-/);
+  for(const secret of [gmToken,playerToken,'A private historical record awaiting discovery.','"seed":','"colleague":'])assert.ok(!html.includes(secret));
+  assert.equal(readFileSync(draftPath,'utf8'),second);
+  for(const creationOptions of [{},{creation:{}},{playerName:'Unfinished'}]){
+   assert.equal((await gm({...blank,expectedRevision:added.result.revision,creationOptions})).result.reason,'creation-submission-required');
+   assert.equal(readFileSync(draftPath,'utf8'),second);assert.equal(existsSync(path),false);
+  }
   const finalize={intent:'gameplay-world-finalize',expectedRevision:added.result.revision,creationOptions:{playerName:'Mira',region:'lythria',playerAge:22,creation:{origin:'commoner',race:'human',family:'none',discipline:'none'}}};
   assert.equal((await gm({...finalize,expectedRevision:prepared.result.revision})).code,503);assert.equal(readFileSync(draftPath,'utf8'),second);assert.equal(existsSync(path),false);
   await host.close();host=await open(root);
-  const done=await gm(finalize);assert.equal(done.code,200,JSON.stringify(done.result));assert.equal(done.result.location,'lythria-capital');assert.equal(existsSync(draftPath),false);
-  const saved=readFileSync(path,'utf8'),state=JSON.parse(saved);validate(state);assert.equal(state.actors.a.living.name,'Mira');assert.ok(state.world.facts['fact-new-world-archive']);assert.equal(state.time,prepared.result.time);
+  const bad=await page('/origin',browser,{...finalize,creationOptions:{...finalize.creationOptions,creation:{...finalize.creationOptions.creation,subtype:'highland-dwarf'}}});
+  assert.equal(bad.status,422);assert.equal(readFileSync(draftPath,'utf8'),second);
+  Object.assign(finalize.creationOptions.creation,{persona:{traits:['patient'],speech:'random',autonomy:'manual'},aspirations:'Learn to navigate',contextRequest:'Raised near the port'});
+  const done=await page('/origin',browser,finalize);assert.equal(done.status,200);assert.equal((await done.json()).location,'lythria-capital');assert.equal(existsSync(draftPath),false);
+  const saved=readFileSync(path,'utf8'),state=JSON.parse(saved);validate(state);assert.equal(state.actors.a.living.name,'Mira');
+  assert.deepEqual(state.personas.a.current.traits,['patient']);assert.equal(state.personas.a.current.autonomy,'manual');
+  assert.match(state.world.facts['fact-player-aspirations'].text,/Learn to navigate/);
+  assert.ok(state.world.facts['fact-new-world-archive']);assert.equal(state.time,prepared.result.time);
   const scene=await host.call();assert.equal(scene.code,200);assert.equal(scene.result.location,'lythria-capital');assert.ok(!JSON.stringify(scene.result).includes('A private historical record awaiting discovery.'));
   assert.equal((await gm(finalize)).code,503);assert.equal((await gm({intent:'gameplay-world-view'})).code,400);assert.equal(readFileSync(path,'utf8'),saved);assert.equal(readFileSync(join(root,'beta.json'),'utf8'),other);
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
@@ -243,4 +268,36 @@ test('WG-03 authenticated GM performs off-screen NPC invention through the exist
   assert.deepEqual(await gm(build),made);assert.equal(readFileSync(path,'utf8'),bytes);
   const ctx=await gm({intent:'gm-context',actorId:'a',selection:{actorIds:['b']}});assert.ok(ctx.people.some(p=>p.id==='b'));
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});
+
+test('attainment preview uses all nine native laws and keeps preview art out of ordinary records',async()=>{
+ const {paths,insignia}=await import('./attainment-art.mjs');
+ const {renderAttainmentArchive,renderThreadOfOrigin}=await import('./chronicle-pages.mjs');
+ const {renderGameplay}=await import('./gameplay-renderer.mjs');
+ const {statusWindows}=await import('./system-windows.mjs');
+ const {runInNewContext,Script}=await import('node:vm');
+ const marks=paths.flatMap(([kind,,,names])=>names.map((_,i)=>insignia(kind,i).replace(/#[0-9A-F]{6}/g,'')));
+ assert.equal(paths.length,9);assert.equal(marks.length,164);assert.equal(new Set(marks).size,164);
+ assert.equal(insignia('arcane',-1),'');assert.equal(insignia('arcane',21),'');
+ const script=html=>html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1];
+ const elements={};
+ const get=id=>elements[id]??={selectedIndex:0,replaceChildren(...items){this.items=items;this.selectedIndex=0;}};
+ const preview=renderAttainmentArchive();
+ assert.doesNotMatch(preview.policy,/connect-src/);
+ runInNewContext(script(preview.html),{document:{getElementById:get},Option:class{constructor(label){this.label=label;}}});
+ assert.equal(get('prev').disabled,true);assert.equal(get('title').textContent,'Flesh Tempering');
+ get('next').onclick();assert.equal(get('title').textContent,'Tendon Refinement');
+ get('discipline').selectedIndex=1;get('discipline').onchange();
+ assert.equal(get('stage').selectedIndex,0);assert.equal(get('rank').textContent,'Arcane · Spark · 0');
+ get('next').onclick();assert.equal(get('rank').textContent,'Arcane · Circle I');
+ get('stage').selectedIndex=20;get('stage').onchange();assert.equal(get('next').disabled,true);
+ get('next').onclick();assert.equal(get('art').innerHTML,insignia('arcane',20));
+ const player=structures=>renderGameplay({status:statusWindows({arcane:{structures,circle:{number:0,name:'Spark'}}})});
+ assert.ok(!player([]).includes(insignia('arcane',0)));
+ assert.ok(player(['core']).includes(insignia('arcane',0)));
+ assert.doesNotMatch(player(['core']),/Absolute Magus|<script/);
+ const draft={filled:true,revision:7,characterOptions:{locations:[{id:'harbour',name:'</script><script>forbidden()'}],ancestries:[],training:[],jobs:[],families:[],disciplines:[]}};
+ const origin=renderThreadOfOrigin(draft);
+ assert.doesNotMatch(origin.html,/<script>forbidden/);new Script(script(origin.html));
+ assert.throws(()=>renderThreadOfOrigin({...draft,filled:false}),/world-fill-required/);
 });

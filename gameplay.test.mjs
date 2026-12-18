@@ -47,7 +47,7 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
  const npc=(name,location)=>({controller:'world',location,mana:100,attribute:100,proficiency:2,knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:60,diligence:60,caution:20,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:100,nextAt:0}}});
  s.actors.b=npc('Unidentified attacker','yard');s.actors.c=npc('Remote attacker','elsewhere');
- s.actors.b.agency.routine.nextAt=1; // remote is older but not scene-relevant
+ s.actors.b.agency.routine.nextAt=6; // due exactly as the six-second practice ends, remote is older but not scene-relevant
  s.actors.d={controller:'other',location:'elsewhere',mana:100,attribute:14,proficiency:2,knowledge:[],living:ordinaryHuman('Remote victim')};
  const attack=(actorId,opponent,location,damage)=>({location,progress:0,context:{actorId,description:'An assault',cost:1,seconds:5,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true,fatal:false}});
  s.targets.localAttack=attack('b','a','yard',24);s.targets.remoteAttack=attack('c','d','elsewhere',12);
@@ -80,18 +80,23 @@ test('H gameplay reports confirmed autonomous attacks on the player without expo
  assert.equal(lockedGameplayOperation(down.state,q,'player',{worldTurns:5}).state,down.state);validate(down.state);
  const resting=structuredClone(s);resting.actors.a.mana=50;resting.targets.rest={location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
  const interrupted=await executeGameplay(provider(resting),{...q,requestId:'interrupted-rest',intent:'rest',targetId:'rest'},'player',{repeat:5,worldTurns:1});
- assert.equal(interrupted.activity.completed,1);assert.equal(interrupted.activity.stop,'danger');assert.ok(interrupted.activity.actions[0].action.windows.some(x=>x.kind==='incoming-combat'));
- // A bounded interval includes actual autonomous elapsed time. The same
- // chosen goal remains due if it cannot finish inside that interval.
- const wait={...q,requestId:'wait-near-attack',intent:'wait',targetId:'wait-60'};
- const longWait=lockedGameplayOperation(s,{...wait,targetId:'wait-period-86400'},'player',{maxSeconds:86400,worldTurns:1});assert.equal(longWait.result.reason,'period-not-quiet');assert.equal(longWait.state,s);
- const beforeHit=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:1});
- assert.equal(beforeHit.result.activity.completed,1);assert.equal(beforeHit.result.activity.stop,'danger');assert.equal(beforeHit.result.activity.elapsed,65);assert.ok(beforeHit.state.actors.a.living.health.hp<100);
- const moreTurns=lockedGameplayOperation(s,wait,'player',{repeat:5,maxSeconds:300,worldTurns:5});
- assert.equal(moreTurns.result.activity.stop,'danger');assert.equal(moreTurns.state.revision,2);assert.equal(moreTurns.state.time,65);assert.equal(moreTurns.state.actors.d.living.health.hp,100);
- const boundary=lockedGameplayOperation(s,wait,'player',{maxSeconds:64,worldTurns:1});
- assert.equal(boundary.state.time,60);assert.equal(boundary.state.actors.a.living.health.hp,100);assert.equal(nextNpcTurn(boundary.state,'world',{focusActor:'a'}).actorId,'b');
- assert.equal(boundary.result.activity.remaining,4);
+ assert.deepEqual([interrupted.status,interrupted.reason],['rejected','period-not-quiet']);
+ const wait={...q,requestId:'wait-near-attack',intent:'wait',targetId:'wait-3600'};
+ const imminent=structuredClone(s);imminent.actors.b.agency.routine.nextAt=1;
+ for(const worldTurns of [0,1,5]){
+  for(const [targetId,repeat] of [['wait-period-86400',1],['wait-3600',24],['wait-60',5]]){
+   const out=lockedGameplayOperation(imminent,{...wait,targetId},'player',{repeat,maxSeconds:86400,worldTurns});
+   assert.equal(out.result.reason,worldTurns===0&&repeat===1?'period-budget':'period-not-quiet');
+   assert.equal(out.state,imminent);
+   assert.ok(!JSON.stringify(out.result).includes('Unidentified attacker'));
+  }
+ }
+ // Six one-second intervals may reach the decision, never pass through it.
+ const split=lockedGameplayOperation(s,{...wait,targetId:'wait-1'},'player',{worldTurns:0,repeat:24,maxSeconds:10});
+ assert.equal(split.result.activity.stop,'period-not-quiet');assert.equal(split.state.time,6);
+ assert.equal(lockedGameplayOperation(split.state,{...q,requestId:'train',expectedRevision:6},'player',{worldTurns:0}).result.reason,'period-not-quiet');
+ assert.equal(lockedGameplayOperation(split.state,{...wait,targetId:'wait-1'},'player',{worldTurns:0,repeat:24,maxSeconds:10}).state,split.state);
+
 
 });
 
@@ -182,6 +187,8 @@ test('G03 local exploration discovers ordinary evidence, opens a surveyed passag
 test('G03 independent travelling companion follows a witnessed known passage, not an undiscovered one',async()=>{
  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Explorer');
  s.actors.b={controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:['fact-passage'],living:ordinaryHuman('Guide'),agency:{personality:{ambition:80,diligence:80,caution:40,compassion:70,sociability:70},relationships:{a:{trust:90,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}}};
+ s.world.entities.guide={kind:'person',name:'Guide',summary:'Survey guide',links:[{kind:'actor',id:'b'}],revision:0};
+ s.world.facts['fact-guide']={entityId:'guide',text:'The guide introduces herself.',kind:'fact',discovery:'narrative',revision:0};s.actors.a.knowledge.push('fact-guide');
  s.world.entities.chamber={kind:'ruin-chamber',name:'Surveyed chamber',summary:'A known concealed entrance.',links:[],revision:0};
  s.world.facts['fact-passage']={entityId:'chamber',text:'The concealed entrance has been surveyed.',kind:'fact',discovery:'resolved',revision:0};s.actors.a.knowledge.push('fact-passage');
  Object.assign(s.targets,{greet:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}},enter:{location:'yard',progress:0,travel:{to:'chamber',cost:2,seconds:60,requires:['walk'],concealed:true,knowledge:'fact-passage'}},exit:{location:'chamber',progress:0,travel:{to:'yard',cost:2,seconds:60,requires:['walk']}}});
@@ -716,3 +723,20 @@ test('explicit personal record exposes native-chat sections from the same author
  const v={revision:1,time:0,currencyUnit:'copper',living:{name:'Treasurer',health:{hp:100,maxHp:100}},institutionalContracts:[{title:'Bridge repairs',status:'open',reward:15000,projectFunds:15000},{title:'Foreign research prize',status:'open',reward:5000}]};
  const p=contextualWindows(v,{records:['politics']}).windows.find(x=>x.kind==='politics');assert.ok(p.rows.some(x=>x.label==='Published reward'&&x.value==='1 gold · 50 silver'));assert.equal(p.rows.filter(x=>x.label==='Project funds remaining').length,1);assert.equal(p.rows.find(x=>x.label==='Project funds remaining').value,'1 gold · 50 silver');
  });
+
+test('a public greeting and party invitation disclose only the identity the speaker actually knows',()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+ s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('Duchess Amara'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:65},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ for(const [id,name] of [['alias','The miller'],['identity','Duchess Amara']]){
+  s.world.entities[id]={kind:'person',name,summary:name,links:[{kind:'actor',id:'b'}],revision:0};
+  s.world.facts['fact-'+id]={entityId:id,text:name,kind:'fact',discovery:'narrative',revision:0};
+ }
+ const scene=()=>inspectGameplay({text:JSON.stringify(s)},'alpha','player','a');
+ s.actors.a.knowledge=['fact-alias'];
+ assert.equal(scene().conversation[0].name,'The miller');
+ s.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:10}};
+ const alias=scene();assert.deepEqual(alias.conversation,[{targetId:'greet',npcId:'b',name:'The miller'}]);
+ assert.ok(!JSON.stringify(alias).includes('Duchess Amara'));
+ s.actors.a.knowledge.push('fact-identity');assert.equal(scene().conversation[0].name,'Duchess Amara');
+ s.actors.a.knowledge=[];assert.equal(scene().conversation[0].name,'Unidentified person');
+});

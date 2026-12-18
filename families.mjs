@@ -1,3 +1,4 @@
+import {disclosedName} from './character-presentation.mjs';
 import {racialAdultYears} from './species.mjs';
 import {heritageDefinition} from './beast-heritage.mjs';
 // Genealogy is independent of institutional membership. Only explicit hereditary
@@ -47,14 +48,20 @@ export function validateFamilies(s,inputs={}){
  if(f!==undefined&&!rec(f)||k!==undefined&&!rec(k))throw Error('invalid family registry');
  const organisations=new Set();
  for(const [key,v] of Object.entries(f??{})){
-  if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession','marriage'])||!Array.isArray(v.law))throw Error('invalid family');
+  if(!id(key)||!own(s.world?.entities,key)||!only(v,['law','organisation','succession','marriage','cultivationCustom'])||!Array.isArray(v.law))throw Error('invalid family');
+  if(v.cultivationCustom!==undefined){
+   const c=v.cultivationCustom;
+   if(!nobleHouse(s,key)||!only(c,['mode','fact'])||!['permitted','restricted'].includes(c.mode)||
+      !id(c.fact)||s.world.facts[c.fact]?.entityId!==key||s.world.facts[c.fact].kind!=='fact')throw Error('invalid cultivation custom');
+  }
   const traits=new Set();for(const r of v.law){if(!only(r,['constitution','lineage','nativeLaw','parentExpression','transmission','chance'])||!label(r.constitution)||!label(r.lineage)||!label(r.nativeLaw)||!['any','expressed'].includes(r.parentExpression)||!(r.transmission==='certain'&&r.chance===undefined||r.transmission==='chance'&&uint(r.chance)&&r.chance>=1&&r.chance<=9999)||traits.has(r.constitution))throw Error('invalid hereditary law');traits.add(r.constitution);}
   if(v.organisation!==undefined){if(!own(s.organisations,v.organisation)||organisations.has(v.organisation))throw Error('invalid family institution');organisations.add(v.organisation);}
   if(v.marriage!==undefined){const m=v.marriage;if(!only(m,['fact','location','fee'])||s.world?.facts[m.fact]?.entityId!==key||s.world.facts[m.fact].kind!=='fact'||!own(s.world.entities,m.location)||!uint(m.fee)||m.fee>1000000||m.fee>0&&(!v.organisation||!own(s.economy?.balances,v.organisation)))throw Error('invalid marriage custom');}
   if(v.succession!==undefined){const p=v.succession;if(!v.organisation||!only(p,['legitimacy','descendantOf','vacancy'])||p.legitimacy!==undefined&&!list(p.legitimacy,label)||p.descendantOf!==undefined&&!actor(s,p.descendantOf)||p.vacancy!==undefined&&(p.vacancy!=='seniority'||!actor(s,p.descendantOf)))throw Error('invalid family succession');}
  }
  for(const [a,v] of Object.entries(k??{})){
-  if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision','breedingConsents','parentFacts','caregivers'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
+  if(!actor(s,a)||!only(v,['houses','parents','birthOrder','legitimacy','fact','revision','breedingConsents','parentFacts','caregivers','titles'])||!list(v.houses,h=>own(f,h))||!list(v.parents,p=>actor(s,p)&&p!==a&&own(k,p))||!uint(v.birthOrder)||v.birthOrder===0||!label(v.legitimacy)||!known(s,v.fact)||s.world.facts[v.fact].kind!=='fact'||!uint(v.revision)||v.revision>s.revision)throw Error('invalid kinship');
+  if(v.titles!==undefined&&(!rec(v.titles)||Object.entries(v.titles).some(([h,x])=>!v.houses.includes(h)||!nobleHouse(s,h)||!['untitled','recognised','relinquished'].includes(x))))throw Error('invalid legal title');
   if(v.parentFacts!==undefined&&(!rec(v.parentFacts)||!Object.keys(v.parentFacts).length||s.actors[a].living.origin!=='mortal'||Object.entries(v.parentFacts).some(([p,f])=>!v.parents.includes(p)||s.world.facts[f]?.kind!=='fact'||s.world.facts[f]?.discovery!=='narrative')))throw Error('invalid historical parentage facts');
   if(v.caregivers!==undefined&&(!rec(v.caregivers)||!Object.keys(v.caregivers).length||Object.keys(v.caregivers).length>4||Object.entries(v.caregivers).some(([p,r])=>v.parents.includes(p)||!validCaregiver(s,inputs,a,p,r))))throw Error('invalid historical caregiver');
   if(ancestry(s,a,a))throw Error('cyclic genealogy');
@@ -168,7 +175,23 @@ export function prepareKinship(s,t,a){return t.kinshipAccess&&!houses(s,a).inclu
 // New house recognition is a legal affiliation, distinct from birth.
  // Only independently recorded descent and the house's succession law
  // establish eligibility; no power is inherited by joining an institution.
+// The local charter controls public standing. Blood relationship alone
+// does not override the charter, confer an office or suppress an ability.
+export function nobleHouse(s,h){
+ return !!s.families?.[h]?.succession&&['house','noble-house','royal-house'].includes(s.world?.entities[h]?.kind);
+}
+export function titleStanding(s,h,a){
+ const k=s.kinship?.[a],p=s.families?.[h]?.succession;
+ if(!nobleHouse(s,h)||!k?.houses.includes(h))return null;
+ const recorded=k.titles?.[h];
+ if(recorded==='untitled'||recorded==='relinquished')return recorded;
+ if(p.legitimacy&&!p.legitimacy.includes(k.legitimacy)||p.descendantOf&&p.descendantOf!==a&&!ancestry(s,a,p.descendantOf))return 'untitled';
+ return s.world.entities[h].kind==='royal-house'?'royal':'noble';
+}
+export const holdsTitle=(s,h,a)=>['noble','royal'].includes(titleStanding(s,h,a));
+export const restrictedTitle=(s,a)=>houses(s,a).some(h=>holdsTitle(s,h,a)&&s.families[h].cultivationCustom?.mode!=='permitted');
 export function houseDescentEligible(s,house,a){
+ if(nobleHouse(s,house)&&houses(s,a).includes(house)&&!holdsTitle(s,house,a))return false;
  const p=s.families?.[house]?.succession,k=s.kinship?.[a];
  return !!p?.descendantOf&&!!k&&(!p.legitimacy||p.legitimacy.includes(k.legitimacy))&&(a===p.descendantOf||ancestry(s,a,p.descendantOf));
 }
@@ -176,6 +199,7 @@ export function familyEligible(s,org,a){
  const entry=Object.entries(s.families??{}).find(([,f])=>f.organisation===org&&f.succession!==undefined);
  if(!entry)return true;
  const [family,f]=entry,k=s.kinship?.[a],p=f.succession;
+ if(nobleHouse(s,family)&&!holdsTitle(s,family,a))return false;
  return !!k&&k.houses.includes(family)&&(!p.legitimacy||p.legitimacy.includes(k.legitimacy))&&(!p.descendantOf||ancestry(s,a,p.descendantOf)||s.world.entities[org]?.kind==='noble-house'&&a===p.descendantOf);
 }
 // Seniority is a particular authored house law, not a universal rule.
@@ -375,13 +399,16 @@ export function familyBondGoals(s,a){
 // The GM sees the genealogy; an actor sees only biographical facts they know.
 // Neither projection discloses hidden constitutions through kinship.
 export function familyView(s,a){
- const bonds=personalBonds(s,a).map(x=>({...x,name:s.actors[x.partner].living.name})),plans=familyPlans(s,a);
+ const bonds=personalBonds(s,a).map(x=>({...x,name:disclosedName(s,a,x.partner)})),plans=familyPlans(s,a);
  const dependents=familyDependents(s,a);
  const social={...(bonds.length?{personalBonds:bonds}:{}),...(plans.length?{familyPlans:plans}:{}),...(dependents.length?{familyDependents:dependents}:{})};
  if(!s.kinship)return social;
  const knowledge=s.actors[a].knowledge,visible=(x)=>!!s.kinship[x]&&knowledge.includes(s.kinship[x].fact);
  const ownRecord=visible(a)?s.kinship[a]:null;
- const families=ownRecord?ownRecord.houses.map(id=>({id,name:s.world.entities[id].name})):[];
+ const families=ownRecord?ownRecord.houses.map(id=>{
+  const title=titleStanding(s,id,a),custom=s.families[id].cultivationCustom;
+  return {id,name:s.world.entities[id].name,...(title?{title}:{}),...(custom&&knowledge.includes(custom.fact)?{cultivationCustom:custom.mode}:{})};
+ }):[];
  const ancestorSet=id=>{
   const found=new Set(),queue=disclosedParents(s,id,knowledge).filter(visible);
   while(queue.length){const p=queue.pop();if(found.has(p))continue;found.add(p);queue.push(...disclosedParents(s,p,knowledge).filter(visible));}

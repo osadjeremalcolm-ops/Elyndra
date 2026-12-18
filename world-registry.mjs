@@ -18,7 +18,8 @@ import {validateEmergences} from './rift-emergence.mjs';
 import {registerRunic,runicView} from './runic.mjs';
 import {registerArcane,arcaneView} from './arcane.mjs';
 import {registerSoul,soulView} from './soul.mjs';
-import {registerInheritance,validateInheritance} from './inheritance.mjs';
+import {equipmentView} from './crafted-equipment.mjs';
+import {registerInheritance,validateInheritance,inheritanceView} from './inheritance.mjs';
 import {inheritanceTrainingTargets} from './inheritance-training.mjs';
 import {registerSupremeBirths,validateSupremeBirths} from './supreme-birth.mjs';
 import {registerHigh} from './martial-high.mjs';
@@ -28,7 +29,7 @@ import {registerImmersion,localCalendarDate} from './immersion.mjs';
 import {registerBackgrounds} from './character-history.mjs';
 import {registerDivinities} from './divine-identity.mjs';
 import {registerLifecycles,deceased,prepareLifecycleBirthdays,completeBirthdays,birthDate} from './lifecycle.mjs';
-import {raceOf} from './species.mjs';
+import {raceOf,naturalCapabilities} from './species.mjs';
 import {registerFamilies} from './families.mjs';
 import {expandHistoricalHousehold} from './contextual-household.mjs';
 import {registerOrganisations} from './organisations.mjs';
@@ -205,6 +206,17 @@ function gmNativeAttainments(s,a,combat=false){
     const definition=registry[id];repertoire.push({id,name:definition.name,...(definition.applications?{applications:definition.applications}:{}),...(definition.components?{components:definition.components}:{}),...(definition.personalBlade?{personalManifestation:true}:{}),...(definition.bodyForm?{bodyForm:definition.bodyForm}:{}),...(definition.bladeConcept?{concept:definition.bladeConcept}:{}),...(definition.sustained?{sustained:true}:{}),...(proof.bladeDevelopment?{maturity:proof.bladeDevelopment}:{})});
    }
   }
+  if(combat){
+   // The remaining disciplines record personal methods through their
+   // disclosed manual and proof. Knowing a method never implies permission
+   // to use it, a ready pact, a valid target or sufficient reserves.
+   const prefix=({soul:'soul',dimensional:'spatial',transmutation:'genesis',covenant:'covenant',mysticism:'mystic',godhood:'divine'})[system];
+   if(prefix)for(const fact of s.actors[a].knowledge){
+    if(!fact.startsWith('fact-original-'+prefix+'-')||!fact.endsWith('-proven'))continue;
+    const id=fact.slice(5,-7),definition=s.world.entities[id];
+    if(definition?.kind==='manual'&&s.world.facts[fact]?.entityId===id)repertoire.push({id,name:definition.name,proof:fact});
+   }
+  }
   result[system]={law:state.law,...(attainment?{[field]:attainment}:{}),...(state.proofs?{proofs:[...state.proofs]}:{}),...(system==='martial'&&!attainment?{awake:state.awake===true}:{}),...(system==='arcane'?{provenSpells:Object.keys(state.spells).filter(k=>state.spells[k].proven)}:{}),...(combat?{details:v,...(repertoire.length?{repertoire}:{})}: {})};
  }
  return result;
@@ -236,7 +248,7 @@ export function gmContext(s,principal,actorId,selection={}){
  const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
-  return {id,name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selection.combat===true&&(selection.actorIds??[]).includes(id)),...(selection.combat===true&&(selection.actorIds??[]).includes(id)?{combat:{style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
+  return {id,name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selection.combat===true&&(selection.actorIds??[]).includes(id)),...(selection.combat===true&&(selection.actorIds??[]).includes(id)?{combat:{style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana,...equipmentView(s,id),...inheritanceView(s,id),...(a.living?{naturalCapabilities:naturalCapabilities(a.living,s)}:{})}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));

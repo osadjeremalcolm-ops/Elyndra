@@ -1,3 +1,4 @@
+import {disclosedName} from './character-presentation.mjs';
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
 // combat. No separate quest ledger, experience pool or encounter simulator.
 import {beastSenseSignal} from './beast-utility.mjs';
@@ -169,9 +170,9 @@ export function localExpeditionOptions(s,actorId){
   const p=t.social;if(p?.kind!=='expedition-agreement'||![p.leader,p.npc].includes(actorId)||t.secret||t.opportunity)continue;
   const leader=p.leader===actorId,other=leader?p.npc:p.leader,b=s.actors[other],job=s.targets[p.report],r=job.profession.surveyReport,decision=expeditionDecision(s,targetId);
   const completed=Object.values(s.history??{}).find(h=>h.result?.success===true&&h.result.occupation?.surveyReport?.agreement===targetId&&h.result.occupation.surveyReport.leader===p.leader&&h.result.occupation.surveyReport.companion===p.npc);
-  if(completed){const receipt=completed.result.occupation;out.push({targetId,companion:p.npc,name:b.living.name,role:leader?'leader':'companion',status:'completed',wageShare:r.wageShare,feeShare:r.feeShare,personalCoinDelta:leader?receipt.coinDelta:receipt.companionCoinDelta});continue;}
+  if(completed){const receipt=completed.result.occupation;out.push({targetId,companion:p.npc,name:disclosedName(s,actorId,other),role:leader?'leader':'companion',status:'completed',wageShare:r.wageShare,feeShare:r.feeShare,personalCoinDelta:leader?receipt.coinDelta:receipt.companionCoinDelta});continue;}
   if(b.location!==a.location||!activePerson(s,other)||!job.profession.uses||(!decision&&(!leader||a.location!==job.location)))continue;
-  out.push({targetId,companion:p.npc,name:b.living.name,role:leader?'leader':'companion',status:decision?.outcome??'available',wageShare:r.wageShare,feeShare:r.feeShare,...(leader&&a.location===job.location?(!decision?{intent:'interact'}:decision.outcome==='accepted'?{intent:'interact',inputs:{purpose:'withdraw-expedition',utterance:'I withdraw from our expedition agreement.'}}:{}):{})});
+  out.push({targetId,companion:p.npc,name:disclosedName(s,actorId,other),role:leader?'leader':'companion',status:decision?.outcome??'available',wageShare:r.wageShare,feeShare:r.feeShare,...(leader&&a.location===job.location?(!decision?{intent:'interact'}:decision.outcome==='accepted'?{intent:'interact',inputs:{purpose:'withdraw-expedition',utterance:'I withdraw from our expedition agreement.'}}:{}):{})});
  }
  return out;
 }
@@ -471,7 +472,7 @@ export function prepareMountedTravel(s,q){
 export function partyView(s,a){
  return partyAgreements(s,a).map(p=>{
   const other=p.leader===a?p.companion:p.leader,together=s.actors[other].location===s.actors[a].location;
-  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:s.actors[other].living.name,together,...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id),...(p.leader===a&&together&&trainedInterpreter(s.actors[a])&&s.targets[p.targetId]?.location===s.actors[a].location?{senseRequest:{targetId:p.targetId,intent:'interact',inputs:{purpose:'read-beast-signals',utterance:'I watch for what my companion is trying to show me.'}}}:{})}:{}),...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
+  return {agreement:p.id,role:p.leader===a?'leader':'companion',other,name:disclosedName(s,a,other),together,...(p.beastBond?{beastBond:true,ready:!!partyCanSupport(s,p.id),...(p.leader===a&&together&&trainedInterpreter(s.actors[a])&&s.targets[p.targetId]?.location===s.actors[a].location?{senseRequest:{targetId:p.targetId,intent:'interact',inputs:{purpose:'read-beast-signals',utterance:'I watch for what my companion is trying to show me.'}}}:{})}:{}),...(p.rewardShare||p.expenseShare?{rewardShare:p.rewardShare,expenseShare:p.expenseShare}:{}),...(p.leader===a&&together?{targetId:p.targetId,intent:'interact',inputs:{purpose:'leave-party',agreement:p.id,utterance:'I am ending our travelling agreement.'}}:{})};
  });
 }
 

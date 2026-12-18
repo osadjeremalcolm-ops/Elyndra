@@ -1,0 +1,263 @@
+// The two interactive GM pages are separate from script-free player scenes.
+// Only the explicit Seal button can submit, through the existing draft owner.
+import {randomBytes} from 'node:crypto';
+import {paths,insignia} from './attainment-art.mjs';
+
+const style=`
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;color:#e7dfed;background:#141220}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,4vw,36px)}
+main{position:relative;max-width:42rem;margin:auto;padding:clamp(18px,5vw,48px);border:1px solid #b49a60;outline:1px solid #645234;outline-offset:-6px;background:radial-gradient(ellipse at 50% 8%,#2c2341,transparent 64%),#181525}
+.corner{position:absolute;top:8px;left:8px;width:46px;color:#b49a60}.b,.d{left:auto;right:8px;transform:scaleX(-1)}.c,.d{top:auto;bottom:8px}.c{transform:scaleY(-1)}.d{transform:scale(-1)}
+header,.plate,footer{text-align:center}header{color:#b49a60;letter-spacing:.24em;font:small-caps 1rem Georgia,serif}header svg{display:block;margin:0 auto 10px;width:56px}header strong{font-size:1.4rem;letter-spacing:.38em}header small{display:block;font-size:.69rem;margin-top:6px}
+h1,h2,.rank{font:normal 1.65rem/1.2 Georgia,serif;color:#f0d9a4;margin:.6em 0;letter-spacing:normal}h1{font-size:clamp(1.75rem,6vw,2.5rem)}
+hr{border:0;height:1px;margin:1.4rem 0;background:linear-gradient(90deg,transparent,#b49a60,transparent)}hr:after{content:"";display:block;margin:auto;width:9px;height:9px;background:#b49a60;transform:translateY(-4px) rotate(45deg);outline:3px double #645234}
+p{color:#d1c6de}small,footer{font-size:.82rem;color:#c6b5d8}label{display:block;color:#e5ca92;font-size:.9rem;margin-top:1rem}
+button,select,input,textarea{border:1px solid #766449;border-radius:5px;color:inherit;font:inherit;background:#141220;min-height:44px;padding:8px 10px;max-width:100%}
+select,input,textarea{display:block;width:100%;margin:.32rem 0;color:#f3ecf6}textarea{resize:vertical}input[type=checkbox]{display:inline-block;width:auto;min-height:0;margin-right:.5rem;accent-color:#d1ab63}
+button{cursor:pointer;color:#eccf92;background:#271e37}button:hover,button[aria-current=true]{background:#453451;border-color:#f0d9a4}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid #d6b2f6;outline-offset:3px}
+nav,.controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:space-between;margin:1.2em 0}nav button{flex:1 1 9em;font-size:.88rem}.controls button{flex:1}
+.attainment{width:min(196px,100%);margin-top:1.5rem}.rank{color:#ceb4eb;font-size:1.2rem}.plate h2{margin:0}.plate p{max-width:30em;margin:1em auto}
+#seal{width:100%;background:#e2c17e;color:#21172b;font-weight:bold}#review{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid #b49a60;padding:0 1em}#notice{color:#f0d9a4}
+[hidden]{display:none!important}@media(max-width:400px){nav button{flex-basis:45%}main{padding:19px}label{font-size:1rem}}
+`;
+const corner=cls=>`<svg aria-hidden="true" class="corner ${cls}" viewBox="0 0 50 50" fill="none" stroke="currentColor"><path d="M1 46V1H46M7 35V7H35M1 20L20 1M7 17Q24 28 17 7M10 10L29 29M13 20L20 13"/></svg>`;
+function page(title,content,code,canSeal=false){
+ const nonce=randomBytes(18).toString('base64');
+ const policy=`default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; ${canSeal?"connect-src 'self'; ":''}base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Elyndra</title><style nonce="${nonce}">${style}</style><body><main>
+ ${['a','b','c','d'].map(corner).join('')}<header><svg viewBox="0 0 60 60" aria-hidden="true" stroke="currentColor" fill="none"><circle cx="30" cy="30" r="27"/><path d="M30 1L56 44H4ZM30 59L4 16H56ZM30 11L41 30 30 49 19 30Z"/></svg>
+ <strong>ELYNDRA</strong><small>THE LIVING CHRONICLE</small><h1>${title}</h1></header><hr>
+ ${content}<noscript>Local controls require JavaScript.</noscript></main><script nonce="${nonce}">"use strict";${code}</script></body></html>`;
+ return {html,policy};
+}
+const data=value=>JSON.stringify(value).replaceAll('<','\\u003c');
+function archiveControls(){
+ const get=id=>document.getElementById(id),discipline=get('discipline'),stage=get('stage');
+ function roman(n){
+  let text='';
+  for(const [value,glyph] of [[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=value){text+=glyph;n-=value;}
+  return text;
+ }
+ function label(path,i){return path[0]==='arcane'&&i===0?'Spark · 0':path[2]+' '+roman(i+(path[0]==='arcane'?0:1));}
+ function show(i){
+  const path=paths[discipline.selectedIndex];
+  if(!path[3][i])return;
+  stage.selectedIndex=i;
+  get('art').innerHTML=insignia(path[0],i);
+  get('rank').textContent=path[1]+' · '+label(path,i);
+  get('title').textContent=path[3][i];
+  get('caption').textContent=path[5];
+  get('prev').disabled=i===0;get('next').disabled=i===path[3].length-1;
+ }
+ function reset(){
+  const path=paths[discipline.selectedIndex];
+  stage.replaceChildren(...path[3].map((name,i)=>new Option(label(path,i)+' · '+name,String(i))));
+  show(0);
+ }
+ discipline.replaceChildren(...paths.map(([key,name])=>new Option(name,key)));
+ discipline.onchange=reset;stage.onchange=()=>show(stage.selectedIndex);
+ get('prev').onclick=()=>show(stage.selectedIndex-1);get('next').onclick=()=>show(stage.selectedIndex+1);
+ reset();
+}
+export function renderAttainmentArchive(){
+ return page('Archive of Attainment',`<footer>Design preview · No character progress is shown</footer>
+ <label>Discipline<select id="discipline"></select></label>
+ <div class="plate" aria-live="polite"><div id="art"></div><div class="rank" id="rank"></div><h2 id="title"></h2><p id="caption"></p></div>
+ <label>Attainment<select id="stage"></select></label><div class="controls"><button id="prev">Previous</button><button id="next">Next</button></div>
+ <footer>Each path follows its own laws. Godhood is a separate divine order.</footer>`,
+ `const paths=${data(paths)};\n${insignia.toString()}\n(${archiveControls.toString()})();`);
+}
+
+// The world-view route also carries private GM facts, history, the RNG seed
+// and NPC references. Pass a positive selection of creation fields only.
+function originCatalogue(view){
+ const {locations,families,jobs,disciplines,ancestries,training}=view.characterOptions;
+ return {
+  revision:view.revision,era:view.era,year:view.year,
+  locations:locations.map(({id,name,region})=>({id,name,region})),
+  families:families.map(({id,name,noble,cultivationCustom,parents})=>({id,name,noble,cultivationCustom,
+   parents:parents.map(({id,name,location,race})=>({id,name,location,race}))})),
+  jobs:jobs.map(({id,location,profession,skill})=>({id,location,profession,skill})),
+  training:training.map(({location,discipline,law,kind,targetId,institution,family})=>({location,discipline,law,kind,targetId,institution,family})),
+  disciplines,ancestries
+ };
+}
+
+export function renderThreadOfOrigin(view){
+ if(view.filled!==true)throw Error('world-fill-required');
+ return page('The Thread of Origin',`<p id="era" class="plate"></p>
+ <p>Where will your thread enter the chronicle? Write what you know. Leave the rest to fate.</p>
+ <label><input type="checkbox" id="randomise">Randomise all character choices</label>
+ <nav id="tabs" aria-label="Origin sections"></nav><div id="leaves"></div>
+ <p id="review"></p><p id="notice" role="status"></p>
+ <div class="controls"><button id="prev">Previous</button><button id="next">Next</button></div>
+ <button id="seal" hidden>Seal my origin</button><hr><footer>Only the seal creates a character. Browsing spends no time.</footer>`,
+ `(${originControls.toString()})(${data(originCatalogue(view))});`,true);
+}
+
+function originControls(book){
+ const get=id=>document.getElementById(id),fields={},leaves=[],tabs=[],titles=[
+  'Identity and blood','Homeland and lineage','Life before the story','The path of power','The unwritten soul'
+ ];
+ const fate=['random','Leave to fate'],none=['none','None'],pretty=s=>s.replaceAll('-',' '),named=x=>[x.id,x.name];
+ const node=(tag,root,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;root.append(el);return el;};
+ const val=id=>fields[id].control.value.trim();
+ const active=id=>!fields[id].label.hidden;
+ const show=(id,on)=>{fields[id].label.hidden=!on;};
+ const options=(id,rows)=>{
+  const el=fields[id].control,was=el.value;
+  el.replaceChildren(...rows.map(([value,label])=>new Option(label,value)));
+  if(rows.some(([v])=>v===was))el.value=was;
+ };
+ let section=0,busy=false,submitted=false;
+ get('era').textContent=[book.era,book.year].filter(x=>x!=null).join(' · ');
+ titles.forEach((title,i)=>{
+  const tab=node('button',get('tabs'),title);tab.onclick=()=>open(i);tabs.push(tab);
+  const leaf=node('section',get('leaves'));node('h2',leaf,title);leaves.push(leaf);
+ });
+ function field(i,id,title,choices,help){
+  const label=node('label',leaves[i],title);
+  const control=node(Array.isArray(choices)?'select':choices==='notes'?'textarea':'input',label);
+  control.id=id;fields[id]={title,label,control};
+  if(Array.isArray(choices))options(id,choices);
+  else{
+   if(choices==='age'){control.type='number';control.min='1';}
+   else control.maxLength=choices==='notes'?500:80;
+   control.placeholder=help||'Leave to fate';
+  }
+  if(help&&Array.isArray(choices))node('small',label,help);
+  control.onchange=refresh;
+ }
+ field(0,'playerName','Name');field(0,'gender','Gender');field(0,'playerAge','Age in years','age');
+ field(0,'race','Primary ancestry',[fate,...book.ancestries.map(named)]);
+ field(0,'subtype','Ancestral branch',[],'A chosen branch limits the compatible ancestry and birthplace.');
+ field(0,'second','Additional ancestry',[none,...book.ancestries.map(named)]);
+ field(0,'variant','Second branch',[]);field(0,'expression','Inherited physical trait',[]);
+ const ageHint=node('p',leaves[0]);
+ field(1,'location','Starting settlement',[fate,...book.locations.map(x=>[x.id,x.name+' · '+pretty(x.region)])]);
+ field(1,'upbringing','Childhood home',[['','Same as starting settlement'],fate,...book.locations.map(named)]);
+ field(1,'lineage','Household',[]);
+ field(1,'parent','Recorded parent',[]);field(1,'otherParent','Second recorded parent',[]);
+ field(1,'title','Standing in the house',[['recognised','Recognised descendant'],['untitled','Untitled relative']]);
+ field(1,'parentNames','Local parent names',null,'One or two names, separated by a comma');
+ const custom=node('p',leaves[1]);
+ field(2,'origin','Background',[],'Scholars seek admission. A working history records real experience without promising a licence.');
+ field(2,'job','Local work',[]);field(2,'years','Years of work','age','Two years by default');
+ field(2,'priorInstitution','Earlier membership',[]);field(2,'priorPractice','Work experience',[fate,['routine','Routine'],['skilled','Skilled']]);
+ field(2,'possessions','Opening supplies',[fate,none,['provisions','Local provisions']]);
+ field(3,'discipline','Discipline',[fate,...book.disciplines.map(id=>[id,({transmutation:'Living Transmutation',covenant:'Spirit Covenant'})[id]??id[0].toUpperCase()+id.slice(1)])],
+  'A discipline names a path to study. Attainment, access and inheritance depend on the established world.');
+ field(3,'nativeLaw','Local tradition',[]);
+ field(3,'nativeHistory','Prior training',[none,fate,['introductory','Introductory'],['experienced','Experienced']]);
+ field(3,'training','Opening practice',[]);
+ const trainingHint=node('p',leaves[3]);
+ field(4,'traits','Temperament',null,'Leave to fate or enter traits separated by commas');
+ field(4,'speech','Speaking style');
+ field(4,'autonomy','Dialogue choices',[['manual','I choose my words'],['mundane','Allow routine courtesies']]);
+ field(4,'aspirations','Aspirations','notes','What do you hope for?');
+ field(4,'contextRequest','Personal circumstances for the GM','notes','Optional requests about family, history or education');
+ node('small',leaves[4],'Requests guide the GM. They grant no equipment, ranks or permissions.');
+ node('h2',leaves[4],'Review your origin');
+ const family=()=>book.families.find(f=>val('lineage')==='family:'+f.id);
+ const ancestry=id=>book.ancestries.find(r=>r.id===val(id));
+ const local=x=>val('location')==='random'||val('location')===x.location;
+ const job=()=>book.jobs[Number(val('job'))];
+ function refresh(){
+  const race=ancestry('race'),second=ancestry('second');
+  const variants=race?race.subtypes:book.ancestries.flatMap(r=>r.subtypes);
+  options('subtype',[['',race?'No specific branch':'Leave to fate'],...variants.map(named)]);
+  show('subtype',variants.length>0);
+  options('variant',[['','No specific branch'],...(second?.subtypes??[]).map(named)]);
+  show('variant',second?.subtypes.length);
+  const traits=(r,id)=>r?.subtypes.find(x=>x.id===val(id))?.functions??r?.functions??[];
+  const inherited=traits(second,'variant').filter(t=>!traits(race,'subtype').includes(t));
+  options('expression',[['','No expression'],...inherited.map(t=>[t,pretty(t)])]);
+  show('expression',inherited.length);
+  ageHint.textContent=race?'Adulthood begins at '+race.adultYears+' years. Maximum starting age is '+race.startingAgeLimit+'. Family history may narrow this range.':'Age and ancestry must fit the chosen family and background.';
+  const families=book.families.filter(f=>f.parents.some(local));
+  options('lineage',[fate,['none','No generated household'],['local','Local household'],...families.map(f=>['family:'+f.id,f.name])]);
+  const f=family(),parents=f?.parents.filter(local)??[],parentLabel=p=>[p.id,p.name+' · '+pretty(p.race)];
+  options('parent',[['','Family line'],...parents.map(parentLabel)]);
+  options('otherParent',[['','No second parent'],...parents.filter(p=>p.id!==val('parent')).map(parentLabel)]);
+  show('parent',f);show('otherParent',f&&val('parent')&&parents.length>1);show('title',f?.noble);
+  show('parentNames',val('lineage')==='local');
+  const titled=f?.noble&&val('title')==='recognised',restricted=titled&&f.cultivationCustom!=='permitted';
+  custom.textContent=restricted?'This house restricts personal cultivation while you hold a title. Kinship remains if you relinquish it.':titled?'House custom permits cultivation under the discipline’s own laws.':f?'Recorded parents determine compatible ancestry and age.':'Choose a family already here or leave room for an ordinary local household.';
+  const jobs=book.jobs.map((x,i)=>[String(i),pretty(x.profession)+' · '+pretty(x.skill)+' · '+pretty(x.id)]).filter(([i])=>local(book.jobs[i]));
+  options('origin',titled?[['noble-descendant','Recognised house descendant']]:[fate,['commoner','Ordinary resident'],['prospective-scholar','Prospective scholar'],...(jobs.length?[['experienced-worker','Experienced worker']]:[])]);
+  const worker=val('origin')==='experienced-worker';
+  options('job',[fate,...jobs]);options('priorInstitution',[none,fate,...(job()?[[job().id,pretty(job().id)]]:[])]);
+  for(const k of ['job','years','priorInstitution','priorPractice'])show(k,worker);
+  const chosen=val('discipline');
+  const eligible=book.training.filter(t=>local(t)&&t.discipline===chosen&&(!t.family||t.family===f?.id)&&(!t.institution||worker&&t.institution===val('priorInstitution')));
+  const laws=[...new Set(eligible.map(t=>t.law))];
+  options('nativeLaw',laws.map(k=>[k,pretty(k)]));
+  const available=eligible.filter(t=>t.law===val('nativeLaw'));
+  options('training',[['','Follow local instruction'],...available.map(t=>[t.targetId,pretty(t.kind)+' · '+pretty(t.targetId)])]);
+  const canTrain=!restricted&&available.length&&(!race||!val('playerAge')||Number(val('playerAge'))>=race.adultYears);
+  show('nativeLaw',canTrain);show('nativeHistory',canTrain);
+  show('training',canTrain&&['introductory','experienced'].includes(val('nativeHistory')));
+  trainingHint.textContent=restricted?custom.textContent:canTrain?'Prior study uses local instruction. The engine checks age, resources and prerequisites.':'Select an available discipline and a compatible home to specify local training. Other circumstances can be requested below.';
+  review();
+ }
+ const split=id=>[...new Set(val(id).split(',').map(x=>x.trim()).filter(Boolean))];
+ function selection(){
+  if(get('randomise').checked)return {creation:{randomize:true}};
+  const f=family(),c={origin:val('origin'),gender:val('gender')||'random',race:val('race'),discipline:val('discipline'),possessions:val('possessions')};
+  for(const key of ['subtype','upbringing','aspirations','contextRequest'])if(active(key)&&val(key))c[key]=val(key);
+  if(ancestry('second'))c.mixedHeritage={race:val('second'),...(val('variant')?{subtype:val('variant')}:{}),...(val('expression')?{expression:val('expression')}:{})};
+  if(f){
+   c[c.origin==='noble-descendant'?'house':'familyId']=f.id;
+   if(val('parent'))c.parents=[val('parent'),...(active('otherParent')&&val('otherParent')?[val('otherParent')]:[])];
+  }else c.family=val('lineage');
+  if(active('parentNames')&&val('parentNames'))c.parentNames=split('parentNames');
+  if(active('job')){
+   if(job()){c.profession=job().profession;c.skill=job().skill;}
+   if(val('years'))c.years=Number(val('years'));
+   c.priorInstitution=val('priorInstitution');c.priorPractice=val('priorPractice');
+  }
+  if(active('nativeHistory')){
+   c.nativeHistory=val('nativeHistory');
+   if(c.nativeHistory!=='none')c.nativeLaw=val('nativeLaw');
+   if(active('training')&&val('training'))c.nativeTraining=[val('training')];
+  }
+  c.persona={traits:split('traits').length?split('traits'):'random',speech:val('speech')||'random',autonomy:val('autonomy')};
+  return {playerName:val('playerName')||'random',playerAge:val('playerAge')?Number(val('playerAge')):'random',location:val('location'),creation:c};
+ }
+ function review(){
+  const all=get('randomise').checked;
+  get('review').textContent=all?'All character choices are delegated to fate. Your manual selections are retained until you seal.':
+   Object.entries(fields).filter(([id])=>active(id)).map(([id,{title,control}])=>{
+    const value=control.selectedOptions?.[0]?.textContent||val(id)||(id==='years'?'2':['aspirations','contextRequest'].includes(id)?'None':'Leave to fate');
+    return title+' — '+value;
+   }).join('\n');
+ }
+ function open(i){
+  if(i<0||i>=leaves.length||busy||submitted)return;
+  section=i;
+  const last=i===leaves.length-1,all=get('randomise').checked;
+  leaves.forEach((leaf,j)=>{leaf.hidden=all||j!==i;tabs[j].setAttribute('aria-current',String(j===i));});
+  get('tabs').hidden=all;get('prev').disabled=!i;get('prev').hidden=all;
+  get('next').hidden=last;get('seal').hidden=get('review').hidden=!last;
+  refresh();
+ }
+ get('prev').onclick=()=>open(section-1);get('next').onclick=()=>open(section+1);
+ get('randomise').onchange=()=>open(get('randomise').checked?4:0);
+ get('leaves').oninput=review;
+ get('seal').onclick=async()=>{
+  if(busy||submitted||section!==4)return;
+  const request={intent:'gameplay-world-finalize',expectedRevision:book.revision,creationOptions:selection()};
+  busy=true;get('seal').disabled=true;get('notice').textContent='Inscribing your origin…';
+  try{
+   const r=await fetch('/origin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(request)});
+   const reply=await r.json();
+   if(r.ok&&Number.isSafeInteger(reply.revision)&&reply.actorId){
+    submitted=true;get('notice').textContent='Origin sealed. Your chronicle is ready.';get('tabs').hidden=get('leaves').hidden=get('seal').hidden=get('prev').hidden=true;
+   }else if(reply.status==='rejected')get('notice').textContent=reply.reason==='world-draft-changed'?'The world has changed. Reopen the draft.':'Your choices could not be combined. Check age, ancestry, family, work and training. Your selections are still here.';
+   else throw Error('unconfirmed');
+  }catch{
+   submitted=true;get('notice').textContent='The result is unconfirmed. Have the GM check the campaign before submitting again.';
+  }finally{busy=false;get('seal').disabled=get('randomise').disabled=submitted;}
+ };
+ open(0);
+}

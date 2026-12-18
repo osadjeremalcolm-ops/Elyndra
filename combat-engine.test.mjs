@@ -1493,7 +1493,7 @@ test('low stamina recovery can compete with a feasible reactive guard and remain
  assert.equal(out.result.combat.kind,'recover',JSON.stringify(out.result));assert.equal(s.time,before+10);
  assert.equal(s.actors.b.living.health.stamina,stamina+5);assert.equal(s.actors.b.combatGuard,undefined);
 });
-test('an observed opponent can interrupt deliberate breathing with a separately paid earlier attack',()=>{
+test('an observed opponent can interrupt deliberate breathing with a separately paid earlier attack',async()=>{
  let s=setup();s.embodiedAscension=true;s.actors.a.attribute=200;s.actors.b.attribute=200;
  for(const [i,id] of ['a','b'].entries()){
   Object.assign(s.actors[id].living.health,{hp:100,maxHp:100,stamina:50,maxStamina:100});
@@ -1507,6 +1507,13 @@ test('an observed opponent can interrupt deliberate breathing with a separately 
  // Give the attacker a certain hit without changing the earlier observation.
  s.actors.a.attribute=14;
  const before=s,request=req(s,'deliberate-breath'),out=resolveEncounter(s,request,'player');s=commit(out);
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ for(const worldTurns of [0,1]){
+  const result=lockedGameplayOperation(before,request,'player',{worldTurns});
+  assert.equal(result.state.time,before.time+2);assert.equal(result.state.revision,before.revision+2);
+  assert.deepEqual(result.state.actors.a.living.health,s.actors.a.living.health);
+  assert.equal(lockedGameplayOperation(result.state,request,'player',{worldTurns:0}).state,result.state);
+ }
  assert.equal(out.result.combat.kind,'recover');assert.equal(out.result.combat.interrupted,'combat-recovery-interrupted');
  assert.equal(out.result.combat.exchange.reaction.kind,'strike');assert.equal(out.result.combat.exchange.reaction.damage,12);
  assert.equal(s.time,before.time+2);assert.equal(s.revision,before.revision+2);

@@ -1514,6 +1514,32 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.deepEqual(exhausted.runicArtifacts[other],donorBefore);validate(exhausted);
   }
   const comparisonOpening=structuredClone(duel);
+  // The same real circuit is available to the GM's freeform combat
+  // composition, and each new contact pays the actual linked donor.
+  {
+   const {inspectCombatComposition}=await import('./engine.mjs');
+   let current=structuredClone(duel);
+   const choice={runicCast:{site:root,application:'warm',opponent:'rival',tempo:'quick',investment:1,network:true}};
+   for(let i=0;i<2;i++){
+    // Combat recovery requires the actual breathing action, not an idle
+    // world wait. Resolve it on the same clock before the next contact.
+    for(let breaths=0;inspectCombatComposition(current,'a','player',choice).reason==='combat-recovering';breaths++){
+     assert.ok(breaths<12,'recovery must actually finish');
+     const breath=view(current,'a','player').combatOptions?.find(x=>x.targetId.startsWith('combat-breath-'));
+     assert.ok(breath,JSON.stringify(view(current,'a','player').combatOptions));
+     const clock=current.time;current=step(current,breath.targetId,'attempt');assert.ok(current.time>clock);
+    }
+    const before=structuredClone(current),preview=inspectCombatComposition(current,'a','player',choice);
+    assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(current,before);
+    const req={...q(current,preview.targetId,preview.intent),inputs:preview.inputs},out=resolve(current,req,'player');
+    assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+    assert.equal(out.result.runeUse.donor,other);assert.ok(out.result.runeUse.donorChargeDelta<0);
+    assert.equal(out.state.runicArtifacts[other].charge,before.runicArtifacts[other].charge+out.result.runeUse.donorChargeDelta);
+    assert.equal(out.state.runicArtifacts[other].integrity,before.runicArtifacts[other].integrity-1);
+    assert.equal(out.state.targets[preview.targetId].context.uses,1);
+    assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);current=out.state;
+   }
+  }
   // The GM can portray the independently earned Magus choosing its own
   // registered spell, then return control for the artificer's response.
   // The two native reserves and their clocks stay with their owners.

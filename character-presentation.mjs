@@ -43,3 +43,22 @@ export function presentationView(l){
  const {basis,...p}=l.presentation.profile;
  return {appearance:{...structuredClone(p),bodyType:bodyDescription(p),observedAt:l.presentation.at}};
 }
+
+// A public opportunity to speak is separate from learning a person's name.
+// Only a disclosed individual record can replace an alias. Prefer an
+// explicitly learned true name when both identities have been disclosed.
+export function disclosedPeople(s,viewer){
+ const names=new Map();
+ for(const k of s.actors[viewer]?.knowledge??[]){
+  const fact=s.world?.facts[k],entity=s.world?.entities[fact?.entityId];
+  if(fact?.kind!=='fact'||!['person','spirit'].includes(entity?.kind))continue;
+  const links=entity.links.filter(l=>l.kind==='actor'&&(entity.kind==='person'||s.spirits?.[l.id]?.fact===k));
+  if(links.length!==1)continue;
+  const id=links[0].id;
+  if(!names.has(id)||s.actors[id]?.living?.name===entity.name)names.set(id,entity.name);
+ }
+ return names;
+}
+export function disclosedName(s,viewer,other,known=disclosedPeople(s,viewer)){
+ return known.get(other)??'Unidentified person';
+}

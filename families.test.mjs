@@ -414,8 +414,13 @@ test('known parenthood changes conversation without revealing unknown kinship or
  const d=definition();d.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:2}};d.actors.b.knowledge=['fact-a'];d.actors.b.agency.personality.compassion=65;d.actors.b.agency.relationships.a={trust:60,respect:0,affection:20,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0};
  const s=setup(d),say=x=>({...req(x,'interact','greet'),inputs:{purpose:'converse',utterance:'How are you?'}}),unknown=resolve(s,say(s),'player');
  assert.equal(unknown.result.social.outcome,'welcomed');assert.doesNotMatch(unknown.result.social.dialogue.reply,/Player/);assert.deepEqual(unknown.state.actors.a.knowledge,s.actors.a.knowledge);
- const known=reveal(s,['fact-a','fact-b']).state,request=say(known),r=resolve(known,request,'player');assert.equal(r.result.social.outcome,'welcomed');assert.match(r.result.social.dialogue.reply,/Player/);assert.deepEqual(r.state.actors.a.knowledge,known.actors.a.knowledge);assert.deepEqual(resolve(r.state,request,'player'),r);
- const cold=structuredClone(known);cold.actors.b.agency.relationships.a.trust=-100;cold.actors.b.agency.relationships.a.affection=0;cold.actors.b.agency.relationships.a.resentment=100;const refusal=resolve(cold,say(cold),'player');assert.equal(refusal.result.social.outcome,'reserved');assert.doesNotMatch(refusal.result.social.dialogue.reply,/Player/);
+ const known=reveal(s,['fact-a','fact-b']).state,request=say(known),r=resolve(known,request,'player');assert.equal(r.result.social.outcome,'welcomed');assert.match(r.result.social.dialogue.reply,/my child/);assert.deepEqual(r.state.actors.a.knowledge,known.actors.a.knowledge);assert.deepEqual(resolve(r.state,request,'player'),r);
+ const identified=structuredClone(known);
+ identified.world.entities.young={kind:'person',name:'Player',summary:'A familiar face',links:[{kind:'actor',id:'a'}],revision:known.revision};
+ identified.world.facts['fact-name']={kind:'fact',discovery:'narrative',entityId:'young',text:'Player',revision:known.revision};
+ identified.actors.b.knowledge.push('fact-name');
+ assert.match(resolve(identified,say(identified),'player').result.social.dialogue.reply,/Player/);
+ const cold=structuredClone(identified);cold.actors.b.agency.relationships.a.trust=-100;cold.actors.b.agency.relationships.a.affection=0;cold.actors.b.agency.relationships.a.resentment=100;const refusal=resolve(cold,say(cold),'player');assert.equal(refusal.result.social.outcome,'reserved');assert.doesNotMatch(refusal.result.social.dialogue.reply,/Player/);
 });
 
 
