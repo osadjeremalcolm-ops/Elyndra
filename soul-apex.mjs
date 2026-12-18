@@ -1,5 +1,5 @@
 import {retainOrigin,remoteOrigin,survivingOrigin} from './soul-origin.mjs';
-import {scopeContains,scopeLeaves,realmAt,realmIdentityAt as soulRealmAt} from './world-scope.mjs';
+import {scopeContains,scopeLeaves,worldAnnihilated,realmAt,realmIdentityAt as soulRealmAt} from './world-scope.mjs';
 export {soulRealmAt};
 import {nativeOffense} from './combat-offense.mjs';
 // SC-01 candidate apex mechanics. One identity, one chronology; body death remains final.
@@ -55,7 +55,7 @@ export function apexView(s,a,m){const d=m.apex;if(!d)return {};return {apex:{...
 export function prepareWorldSoulRelease(s,a,l,m,p){
  const bad={reason:'soul-capability'},x=s.worldScopes?.[p.subject],actor=s.actors[a],r=rank(m),local=realmAt(s,actor.location),d=m.apex;
  if(s.embodiedAscension!==true||!l.refinementLaw||r<16||!d?.world||!local||local!==d.world&&!(r>=18&&local===d.astral?.origin)||!x||!scopeContains(s,p.subject,actor.location)||!actor.knowledge.includes(x.fact)||x.kind==='realm'&&r<18||p.su>(r>=18?60:30))return bad;
- const regions=scopeLeaves(s,p.subject).filter(k=>actor.knowledge.includes(s.worldScopes[k].fact));
+ const regions=scopeLeaves(s,p.subject).filter(k=>!worldAnnihilated(s,k)&&actor.knowledge.includes(s.worldScopes[k].fact));
  if(!regions.length||!regions.some(k=>scopeContains(s,k,actor.location)))return bad;
  const su=p.su*regions.length;if(!Number.isSafeInteger(su)||m.su<su)return {reason:'soul-units'};
  const form=r>=18?'primordial':'world',power=nativeOffense(s,a,{soulAccess:{form},combat:{kind:'area',scaling:'native',damageKind:'spiritual',damage:1}},{soulAccess:{su:p.su,modifier:m.authority}});

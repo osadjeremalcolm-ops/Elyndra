@@ -547,8 +547,8 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  // A separately selected regional magical interception is not a personal
  // guard, nor can it intercept a kinetic release by changing its channel.
  const magical={martialTerrain:{...choice(region,'intercept').martialTerrain,against:'magical'}};
- assert.equal(inspectCombatComposition(s,'defender','gm',{martialTerrain:{...magical.martialTerrain,against:'spiritual'}}).ready,false);
- assert.equal(inspectCombatComposition(s,'defender','gm',{martialTerrain:{...choice(region,'release').martialTerrain,against:'magical'}}).ready,false);
+ assert.throws(()=>inspectCombatComposition(s,'defender','gm',{martialTerrain:{...magical.martialTerrain,against:'spiritual'}}),/unauthorized/);
+ assert.throws(()=>inspectCombatComposition(s,'defender','gm',{martialTerrain:{...choice(region,'release').martialTerrain,against:'magical'}}),/unauthorized/);
  const magicalWard=act(s,'defender',magical);assert.equal(magicalWard.result.combat.counter.against,'magical');
  const {activeCombatGuard,interceptRegionalGuard,counterAbsorption}=await import('./combat-defense.mjs');
  assert.equal(activeCombatGuard(magicalWard.state,'defender'),null);

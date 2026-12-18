@@ -1,5 +1,5 @@
 // Genesis Sanctuary, patient-owned native care authorisation, institutional living production.
-import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,restoreHabitat,worldAnnihilated} from './world-scope.mjs';
+import {regionAt,scopeLeaves,scopeTotals,ecologyDepleted,habitatMaximum,habitatSupportCapacity,restoreHabitat,worldAnnihilated} from './world-scope.mjs';
 import {hasCredential} from './professions.mjs';
 import {genesisGift} from './transmutation-identity.mjs';
 import {ownerAt} from './military-territory.mjs';
@@ -121,7 +121,7 @@ export function prepareGenesisInfrastructure(s,q,t,l,m,plan,spend,consume){const
  if(s.time>MAX-p.seconds-180||x.ward?.until>s.time&&x.ward.remaining>0)return bad;
  return spend(32,6,8,{ward:{until:s.time+p.seconds+180,remaining:3},action:{...plan.action,cost:16}});}
  if(k==='restore-sanctuary-life'){
- if(!known(s,a,s.wildSpecies[p.species].fact))return bad;const b=s.biospheres[region],maximum=habitatMaximum(b),step=Math.max(1,Math.floor(maximum/10)),capacityGain=Math.min(step,maximum-b.capacity),gap=b.capacity+capacityGain-scopeTotals(s,region).population,amount=Math.min(gap,step);
+ if(!known(s,a,s.wildSpecies[p.species].fact))return bad;const b=s.biospheres[region],maximum=habitatMaximum(b),step=Math.max(1,Math.floor(maximum/10)),support=habitatSupportCapacity(s,region),capacityGain=Math.min(step,Math.max(0,support-b.capacity)),gap=Math.max(0,Math.min(support,b.capacity+capacityGain)-scopeTotals(s,region).population),amount=Math.min(gap,step);
  if(!amount)return bad;const item=consume(l.substrate,12);return !item?{reason:'substrate'}:spend(36,8,10,{consume:item,restore:{region,species:p.species,amount,...(capacityGain?{capacityGain}:{})},action:{...plan.action,cost:18}});}
  return bad;
 }
@@ -138,7 +138,7 @@ export function applyGenesisInfrastructure(s,a,p){const k=p.p.subject;
  if(p.fieldCare){const u=s.militaryUnits[p.fieldCare.unit],recovered=Math.min(u.wounded,p.fieldCare.amount);u.wounded-=recovered;u.active+=recovered;u.revision=s.revision;return {unit:p.fieldCare.unit,recovered};}
 }
 export function sanctuaryResistance(s,a,scope,seconds){const leaves=new Set(scopeLeaves(s,scope)),sites=[];
- for(const [k,x] of Object.entries(s.genesisSanctuaries??{}).sort(([a],[b])=>a.localeCompare(b))){const d=s.genesisSites[k];if(d.owner!==a&&live(s,d.owner)&&leaves.has(x.region)&&x.ward?.remaining>0&&x.ward.until>=s.time+seconds)sites.push(k);}
+ for(const [k,x] of Object.entries(s.genesisSanctuaries??{}).sort(([a],[b])=>a.localeCompare(b))){const d=s.genesisSites[k];if(d.owner!==a&&live(s,d.owner)&&leaves.has(x.region)&&!worldAnnihilated(s,x.region)&&x.ward?.remaining>0&&x.ward.until>=s.time+seconds)sites.push(k);}
  return {sites,bonus:sites.length?Math.max(...sites.map(k=>4+Math.max(0,rank(s,s.genesisSites[k].owner)-16)*2)):0};
 }
 export function spendSanctuaryWards(s,p){for(const k of p.sanctuaryWards??[])s.genesisSanctuaries[k].ward.remaining--;}

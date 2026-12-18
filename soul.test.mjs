@@ -926,6 +926,14 @@ test('earned World Soul releases conserved spiritual pressure across known inhab
  const {soulView}=await import('./soul.mjs');
  for(const id of ['a','b'])legacy.souls[id].su=Math.min(legacy.souls[id].su,soulView(legacy,id).soul.capacity);
  reject(legacy,'release');reject(s,'realmRelease');
+ // Spiritual pressure does not reconstruct or require intact material
+ // surfaces, but an annihilated world is not a funded contact destination.
+ const {prepareWorldSoulRelease}=await import('./soul-apex.mjs');
+ const ruined=structuredClone(s);ruined.worldScopes.near.terrainIntegrity=0;
+ const p=prepareWorldSoulRelease(ruined,'a',ruined.soulLaws.sc,ruined.souls.a,release.soul);assert.equal(p.su,60);assert.deepEqual(p.contacts.map(x=>x.region),['far','near']);
+ const vanished=structuredClone(ruined);vanished.worldScopes.world1.annihilated=true;
+ for(const k of ['near','far','hidden']){vanished.worldScopes[k].terrainIntegrity=0;vanished.biospheres[k]={capacity:0,habitatMaximum:100,populations:{}};}
+ assert.equal(prepareWorldSoulRelease(vanished,'a',vanished.soulLaws.sc,vanished.souls.a,release.soul).reason,'soul-capability');assert.equal(vanished.souls.a.su,s.souls.a.su);
  const empty=structuredClone(s);empty.souls.a.su=59;reject(empty,'release','soul-units');
  const failed=structuredClone(s);failed.actors.a.attribute=10;failed.actors.a.proficiency=0;failed.targets.release.soul.dc=20;failed.rng=0;const failure=act(failed,'release');assert.equal(failure.result.status,'committed',JSON.stringify(failure.result));assert.equal(failure.result.success,false);assert.equal(failure.state.souls.a.su,failed.souls.a.su-60);assert.equal(failure.result.soulCultivation.spiritualEffect,undefined);assert.deepEqual(failure.state.actors.c,failed.actors.c);
  const req=q(s,'release'),out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);const effect=out.result.soulCultivation.spiritualEffect;

@@ -76,6 +76,12 @@ export function scopeTotals(s,k,leaves=scopeLeaves(s,k)){let capacity=0,populati
 // is retained only while damaged; zero capacity cannot support migration,
 // reproduction or gathering. No ancestor damage ledger is needed.
 export const habitatMaximum=b=>b.habitatMaximum??b.capacity;
+// Biology cannot reconstruct absent physical geography. Existing survivors
+// are not erased by this limit; it bounds new habitat and new populations.
+export function habitatSupportCapacity(s,region){
+ const b=s.biospheres[region];if(worldAnnihilated(s,region))return 0;
+ const maximum=habitatMaximum(b);return s.embodiedAscension===true?Math.floor(maximum*terrainCondition(s,region)/100):maximum;
+}
 export function scopeHabitatMaximum(s,k,leaves=scopeLeaves(s,k)){return leaves.reduce((n,j)=>n+habitatMaximum(s.biospheres[j]),0);}
 // Physical devastation removes available carrying capacity, never silently
 // removes living populations. The original maximum belongs to the biosphere
