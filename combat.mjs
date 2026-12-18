@@ -742,7 +742,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const offense=c.scaling?nativeOffense(s,a,t,plans,carrier):null;if(offense?.reason)return offense;
  if(carrier)reinforcement=carrier;
  const closeWeapon=s.embodiedAscension===true&&c.weapon&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&!c.naturalForm&&!c.hunterKit&&(!offense||offense.system==='martial'&&t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||offense.system==='transmutation');
- const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a).force:1);if(weapon?.reason)return weapon;
+ const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a,offense?.system??null).force:1);if(weapon?.reason)return weapon;
  const kit=prepareHunterCounter(s,q,t);if(kit?.reason)return kit;
  const nativeDamage=weapon?.damage??offense?.potentialDamage??Math.min(Number.MAX_SAFE_INTEGER-evolvedAttack(s,a,t),c.damage)+evolvedAttack(s,a,t),releasedForce=offense?.system==='martial'&&plans.technique?.capturedForce?Math.min(plans.technique.capturedForce,offense.potentialDamage,Number.MAX_SAFE_INTEGER-nativeDamage):0,baseDamage=nativeDamage+releasedForce;
  const body=embodiedCapability(s,a),unarmed=c.damageKind==='kinetic'&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!offense&&(!native.some(k=>own(t,k))||!!reinforcement);
@@ -812,7 +812,7 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  // A current Martial body's ordinary unarmed contact uses its own earned
  // motor coordination as well as reflexes, even with empty Vital Force.
  // This offsets only matching Martial native evasion, never other channels.
- const martialCarrier=unarmed||offense?.system==='martial'&&nativeBodilyForce(s,q.actorId,t,'martial')>1;
+ const martialCarrier=unarmed&&(!offense||offense.system==='martial')||offense?.system==='martial'&&nativeBodilyForce(s,q.actorId,t,'martial')>1;
  const bodilyTracking=s.embodiedAscension===true&&martialCarrier&&c.damageKind==='kinetic'&&s.martialLaws?.[s.martial?.[q.actorId]?.law]?.refinementLaw?.version===1;
  const trackingSystem=bodilyTracking?'martial':s.embodiedAscension===true&&refined?offense?.system:null;
  const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority||matchedNativeTracking(t,trackingSystem,c.damageKind);

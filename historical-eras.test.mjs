@@ -189,6 +189,10 @@ test('native practice and creature environments reflect distinct historical cond
  assert.equal(fast.targets.resonate.covenant.amount,4);
 
  const divine=chooseHistoricalEra(9,'divine');applyEraDefinitions({targets},divine);
+ const sacred={targets:{short:{mysticism:{kind:'prepare-rite',seconds:8,amount:6}},long:{mysticism:{kind:'prepare-rite',seconds:60,amount:6}}}};
+ applyEraDefinitions(sacred,divine);
+ assert.equal(sacred.targets.short.mysticism.seconds,6);assert.equal(sacred.targets.short.mysticism.amount,6);
+ assert.equal(sacred.targets.long.mysticism.seconds,12);
  assert.equal(targets.godhood.godhood.seconds,60);
  const b={biospheres:{r:{capacity:100,populations:{plant:50,pred:4,grazer:10}}},wildSpecies:{plant:{family:'plant'},pred:{family:'canid'},grazer:{family:'stag'}},entities:{},organisations:{},targets:{road:{travel:{seconds:300}}}};
  frontierEra(b,chooseHistoricalEra(1,'beasts'));assert.equal(b.biospheres.r.populations.grazer,80);assert.equal(b.biospheres.r.capacity,800);assert.equal(b.targets.road.travel.seconds,900);
