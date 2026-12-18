@@ -11,7 +11,7 @@ import {validateAssessmentTarget,prepareAssessment,applyAssessment} from './acad
 import {contextualConversations} from './dialogue.mjs';
 import {recordBeastTraining} from './npc-agency.mjs';
 import {provisionSpecies,prepareBeastProvision} from './wildlife-instincts.mjs';
-import {regionAt} from './world-scope.mjs';
+import {regionAt,annihilatedLocation} from './world-scope.mjs';
 import {prepareOwnedMaterial,applyRecipeBatch} from './goods.mjs';
 import {artisanAwards} from './artisan-distinction.mjs';
 import {validLegacyHallTraining,legacyHallAccess} from './patronage.mjs';
@@ -500,6 +500,7 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
 }
 export function prepareProfession(s,a,t,q){
  const p=t.profession;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
+ if(annihilatedLocation(s,t.location))return {reason:'world-annihilated'};
  if(!a.living||!own(s.economy.balances,q.actorId))return {reason:'career-unavailable'};
  const c=own(a.career,p.profession)?a.career[p.profession]:empty();
  if(!p.uses)return {reason:'job-unavailable'};

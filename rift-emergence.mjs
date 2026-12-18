@@ -318,7 +318,7 @@ export function advanceRiftEmergence(s,register){
  }
 }
 export function localSurveyOptions(s,actorId){
- const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
+ const a=s.actors[actorId];if(!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
  return Object.entries(s.targets).filter(([targetId,t])=>{const c=t.context;return c?.sharedSurvey===true&&!t.secret&&!t.opportunity&&territorySurveyAllowed(s,actorId,targetId,c.seconds)&&t.location===a.location&&c.uses&&c.successFacts.some(k=>!a.knowledge.includes(k))&&c.requiresKnowledge.every(k=>a.knowledge.includes(k))&&a.mana>=c.cost&&(!c.riftSurvey||canCrossRift(s.dimensionalRifts[c.riftSurvey],s.time,c.seconds));}).map(([targetId,t])=>({targetId,description:t.context.description,seconds:t.context.seconds,cost:t.context.cost}));
 }
 export function surveyGoals(s,actorId){
@@ -332,12 +332,12 @@ export function surveyGoals(s,actorId){
 export function localPassageOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
  return Object.entries(s.targets).filter(([,t])=>t.location===a.location&&t.travel?.rift&&a.knowledge.includes(t.travel.knowledge)).map(([targetId,t])=>{
-  const r=s.dimensionalRifts[t.travel.rift],w=riftWindow(r,s.time),p=prepareTravel(a,t,s),reason=p.reason??(a.mana<t.travel.cost?'mana':null);
+  const r=s.dimensionalRifts[t.travel.rift],w=riftWindow(r,s.time),p=prepareTravel(a,t,s),reason=annihilatedLocation(s,t.travel.to)?'world-annihilated':p.reason??(a.mana<t.travel.cost?'mana':null);
   return {targetId,intent:'move',rift:t.travel.rift,to:t.travel.to,seconds:t.travel.seconds,cost:t.travel.cost,...w,available:!reason,...(reason?{reason}:{})};
  });
 }
 export function frontierOptions(s,actorId){
- const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
+ const a=s.actors[actorId];if(!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
  const options=[];
  for(const [id,region] of Object.entries(s.worldScopes??{})){
   if(region.kind!=='region'||!id.startsWith('natural-')||!id.endsWith('-region')||!region.locations.includes(a.location)||!a.knowledge.includes(region.fact))continue;
@@ -457,6 +457,7 @@ function expeditionGoals(s,actorId){
 }
 export function frontierProvisionGoals(s,actorId){
  const a=s.actors[actorId],p=a.agency.personality,stock=s.goods?.stocks?.[actorId],h=a.living.health;
+ if(annihilatedLocation(s,a.location))return [];
  // Established local workers can recover between real paid operations.
  // Travel and care still resolve through the ordinary scheduler and owners.
  if(a.agency.livelihood&&actorId.startsWith('natural-')&&actorId.endsWith('-artisan')){
@@ -482,7 +483,7 @@ export function frontierProvisionGoals(s,actorId){
 
 function encounterId(creature,visitor){return 'frontier-enc-'+createHash('sha256').update(JSON.stringify([creature,visitor])).digest('hex').slice(0,32);}
 export function advanceFrontierEncounters(s,actorId,register){
- const a=s.actors[actorId];if(!a?.living?.health.hp||a.wildlife||s.lifecycles?.[actorId]?.death)return;
+ const a=s.actors[actorId];if(!a?.living?.health.hp||a.wildlife||s.lifecycles?.[actorId]?.death||annihilatedLocation(s,a.location))return;
  for(const [creature,x] of Object.entries(s.actors)){
   if(!creature.startsWith('natural-')||!creature.endsWith('-resident')||!x.wildlife?.instinct||!x.living.health.hp||s.lifecycles?.[creature]?.death||x.location!==a.location||x.location!==x.wildlife.instinct.range)continue;
   const fact=s.wildSpecies[x.wildlife.species].fact;if(!a.knowledge.includes(fact))continue;
@@ -494,7 +495,7 @@ export function advanceFrontierEncounters(s,actorId,register){
  }
 }
 export function frontierEncounters(s,actorId){
- const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
+ const a=s.actors[actorId];if(!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
  const result=[];
  for(const [creature,x] of Object.entries(s.actors)){
   if(!creature.startsWith('natural-')||!creature.endsWith('-resident')||!x.wildlife?.instinct||x.location!==a.location||!x.living.health.hp||s.lifecycles?.[creature]?.death||!a.knowledge.includes(s.wildSpecies[x.wildlife.species].fact))continue;

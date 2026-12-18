@@ -661,3 +661,13 @@ test('a disclosed magical aperture situation follows the real survey window and 
   s=act(s,'gather',base+'-recover-chamber-9').state;assert.equal(s.goods.stocks[room+'-cache'][room+'-fragment'],1);
   s=act(s,'move',base+'-leave-chamber-9').state;assert.equal(s.actors.a.location,parent);assert.deepEqual(s.goods.stocks[oldCache],old);assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
  });
+
+
+test('charted natural frontier passages distinguish historical coordinates from viable destinations',async()=>{
+ let s=setup(undefined,true);s=act(s,'practice','wait').state;s=act(s,'practice','wait2').state;s=act(s,'attempt',base+'-survey-out').state;
+ const {localPassageOptions,frontierOptions,localSurveyOptions}=await import('./rift-emergence.mjs');
+ const route=localPassageOptions(s,'a').find(x=>x.targetId===base+'-pass-out');assert.ok(route);
+ const world=s.worldScopes[base+'-region'].parent;s.worldScopes[world].annihilated=true;s.worldScopes[base+'-region'].terrainIntegrity=0;s.biospheres[base+'-region']={capacity:0,habitatMaximum:100,populations:{}};
+ const lost=localPassageOptions(s,'a').find(x=>x.targetId===base+'-pass-out');assert.equal(lost.available,false);assert.equal(lost.reason,'world-annihilated');
+ s.actors.a.location=base+'-landing';assert.deepEqual(frontierOptions(s,'a'),[]);assert.deepEqual(localSurveyOptions(s,'a'),[]);
+});

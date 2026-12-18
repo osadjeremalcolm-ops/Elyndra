@@ -6,10 +6,12 @@ import {divinePoliticsKinds,registerDivinePolitics,validateDivinePolitics,territ
 import {seaKinds,registerSea,validateSea,seaSpending,validSeaTarget,prepareSea,applySea,seaView,endSeaOffers,seaSoulAction,acceptedSeaAscension} from './sea-of-souls.mjs';
 import {kingdomKinds,registerKingdomServices,validateKingdomServices,kingdomSpending,validKingdomTarget,prepareKingdomAction,applyKingdomAction,kingdomServiceView,endKingdomServices} from './patronage-kingdom.mjs';
 import {hasCredential} from './professions.mjs';
+import {annihilatedLocation} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const MAX=Number.MAX_SAFE_INTEGER,DAY=86400,int=(n,a=0,b=MAX)=>Number.isSafeInteger(n)&&n>=a&&n<=b,id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype'].includes(k);
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death,known=(s,a,f)=>s.actors[a]?.knowledge.includes(f),acct=(s,a)=>s.patronages?.[a],site=(s,k)=>s.patronageShrines?.[k],firm=(s,a)=>s.divineFirmaments?.[a],rank=(s,a)=>firm(s,a)?.proofs.length??0;
 const active=(s,a)=>live(s,a)&&acct(s,a)?.status==='recognised';
+const survivingSite=(s,k)=>!!s.mysticismSites?.[k]&&!annihilatedLocation(s,s.mysticismSites[k].location);
 const officer=(s,a,o,p)=>{const org=s.organisations?.[o],r=org?.roles?.[org.members?.[a]?.role];return live(s,a)&&r?.permissions.includes(p)&&(!r.credential||hasCredential(s.actors[a],r.credential));};
 const descendant=(s,a,m)=>{const pending=[...(s.kinship?.[a]?.parents??[])],seen=new Set();while(pending.length){const x=pending.pop();if(x===m)return true;if(!seen.has(x)){seen.add(x);pending.push(...(s.kinship?.[x]?.parents??[]));}}return false;};
 const lineage=(s,a,p)=>!!acct(s,p)?.family&&live(s,a)&&!own(s.divinities,a)&&s.kinship?.[a]?.houses.includes(acct(s,p).family)&&descendant(s,a,s.divinities[p].mortal);
@@ -23,11 +25,11 @@ export function validLegacyHallTraining(s,t){
 export function legacyHallAccess(s,a,t){
  if(!validLegacyHallTraining(s,t))return false;
  const z=s.patronageInvestments[t.profession.legacyHall],g=z.patron,d=acct(s,g),v=s.mysticismSites[z.site];
- return z.status==='built'&&active(s,g)&&site(s,z.site)?.status==='built'&&live(s,a)&&s.actors[a].location===v.location&&known(s,a,v.fact)&&known(s,a,d.fact)&&own(s.organisations[d.organisation]?.members,a)&&(lineage(s,a,g)||believer(s,a,g))&&Object.keys(s.actors).some(teacher=>teacher!==a&&teacher!==g&&s.actors[teacher].location===v.location&&known(s,teacher,v.fact)&&officer(s,teacher,d.organisation,'treasury'));
+ return survivingSite(s,z.site)&&z.status==='built'&&active(s,g)&&site(s,z.site)?.status==='built'&&live(s,a)&&s.actors[a].location===v.location&&known(s,a,v.fact)&&known(s,a,d.fact)&&own(s.organisations[d.organisation]?.members,a)&&(lineage(s,a,g)||believer(s,a,g))&&Object.keys(s.actors).some(teacher=>teacher!==a&&teacher!==g&&s.actors[teacher].location===v.location&&known(s,teacher,v.fact)&&officer(s,teacher,d.organisation,'treasury'));
 }
 export const patronageIntent='patronage';
 export {patronageKinds} from './patronage-kinds.mjs';
-export function incomeRate(s,p){if(!active(s,p))return {lineage:0,territory:0,faith:0,total:0};const n=Object.keys(s.actors).filter(a=>lineage(s,a,p)).length,f=Object.keys(s.patronageFaith??{}).filter(a=>believer(s,a,p)).length,m=firm(s,p),t=territoryIncome(s,p)??new Set([m?.domain,m?.satellite].filter(k=>s.divineDomains?.[k]?.location).map(k=>s.divineDomains[k].location)).size;const investments=legacyInvestmentIncome(s,p,lineage,believer,officer);return {lineage:n,territory:t,faith:f,...(acct(s,p).refinement?{investments}:{}),total:n+10*t+f+investments.total};}
+export function incomeRate(s,p){if(!active(s,p))return {lineage:0,territory:0,faith:0,total:0};const n=Object.keys(s.actors).filter(a=>lineage(s,a,p)).length,f=Object.keys(s.patronageFaith??{}).filter(a=>believer(s,a,p)).length,m=firm(s,p),t=territoryIncome(s,p)??new Set([m?.domain,m?.satellite].filter(k=>s.divineDomains?.[k]?.location&&!annihilatedLocation(s,s.divineDomains[k].location)).map(k=>s.divineDomains[k].location)).size;const investments=legacyInvestmentIncome(s,p,lineage,believer,officer);return {lineage:n,territory:t,faith:f,...(acct(s,p).refinement?{investments}:{}),total:n+10*t+f+investments.total};}
 const room=p=>MAX-p.opening-p.passive-p.events;
 function credit(s,a,kind,n){const p=acct(s,a),v=Math.min(room(p),n);p[kind]+=v;s.divinities[a].dp+=v;return v;}
 // Pay elapsed boundaries using the pre-action state; changes at completion affect later days only.
@@ -87,14 +89,14 @@ export function preparePatronage(s,q,t){const p=t.patronage,a=q.actorId,g=p?.pat
  if(k==='end-patronage')return ['offered','recognised'].includes(d.status)&&(a===g||officer(s,a,d.organisation,'appoint')&&t.location===d.location)?plan:bad;
  if(k==='renounce-faith')return s.patronageFaith?.[a]===g?plan:bad;
  if(k==='profess-faith')return active(s,g)&&!own(s.divinities,a)&&!own(s.patronageFaith,a)?plan:bad;
- const z=site(s,p.site),v=s.mysticismSites?.[p.site];if(k==='fund-shrine')return a===g&&active(s,g)&&z?.status==='unfunded'&&known(s,a,v.fact)?pay(500,1000):bad;
+ const z=site(s,p.site),v=s.mysticismSites?.[p.site];if(p.site&&!survivingSite(s,p.site))return bad;if(k==='fund-shrine')return a===g&&active(s,g)&&z?.status==='unfunded'&&known(s,a,v.fact)?pay(500,1000):bad;
  if(k==='build-shrine'){const stock=s.goods.stocks[d.organisation];return active(s,g)&&a!==g&&z?.status==='funded'&&known(s,a,v.fact)&&officer(s,a,d.organisation,'treasury')&&Object.entries(z.materials).every(([i,n])=>(stock[i]??0)>=n)&&s.actors[a].mana>=2?{...plan,action:{...plan.action,cost:2}}:bad;}
  if(messageOffer(k))return a===g&&active(s,g)&&z?.status==='built'&&known(s,a,v.fact)&&known(s,a,p.fact)&&live(s,p.recipient)&&known(s,p.recipient,v.fact)&&!known(s,p.recipient,p.fact)&&(lineage(s,p.recipient,g)||believer(s,p.recipient,g))&&!own(s.patronageWarnings,q.targetId)&&s.time<=MAX-p.seconds-300?pay(messageCost(p),k==='offer-dream'?50:100):bad;
  const w=s.targets[p.offer]?.patronage,sh=site(s,w?.site);if(!w||!waiting(s,p.offer,p.seconds))return bad;
  if(k.startsWith('revoke-'))return a===g?plan:bad;
  if(a!==w.recipient||!known(s,a,s.mysticismSites[w.site].fact))return bad;
  if(k.startsWith('decline-'))return plan;
- return k.startsWith('receive-')&&active(s,g)&&sh.status==='built'&&(lineage(s,a,g)||believer(s,a,g))&&!known(s,a,w.fact)?plan:bad;}
+ return k.startsWith('receive-')&&survivingSite(s,w.site)&&active(s,g)&&sh.status==='built'&&(lineage(s,a,g)||believer(s,a,g))&&!known(s,a,w.fact)?plan:bad;}
 export function applyPatronage(s,q,plan,success=true){const {p,dp,deu}=plan,a=q.actorId,g=p.patron,d=acct(s,g),k=p.kind;d.spent+=dp;s.divinities[g].dp-=dp;if(deu)firm(s,g).deu-=deu;
  if(divineWorldKinds.includes(k))return {kind:k,dpSpent:dp,deuSpent:deu,...applyDivineWorld(s,q,plan)};
  if(divinePoliticsKinds.includes(k))return {kind:k,dpSpent:dp,deuSpent:deu,...applyDivinePolitics(s,q,plan)};
@@ -242,11 +244,11 @@ const messageOffer=k=>['offer-warning','offer-dream'].includes(k);
 const blessingKinds=['offer-blessing','accept-blessing','decline-blessing','revoke-blessing'];
 const eligible=(s,a,g)=>lineage(s,a,g)||believer(s,a,g);
 const blessOffer=(s,id)=>s.targets[id]?.patronage;
-const blessActive=(s,id,n=0)=>{const b=s.patronageBlessings?.[id],p=blessOffer(s,id);return !!b&&['offered','accepted'].includes(b.status)&&b.until>s.time&&b.until-s.time>=n&&active(s,p.patron);};
+const blessActive=(s,id,n=0)=>{const b=s.patronageBlessings?.[id],p=blessOffer(s,id);return !!b&&['offered','accepted'].includes(b.status)&&b.until>s.time&&b.until-s.time>=n&&active(s,p.patron)&&survivingSite(s,p.site);};
 function validBlessingOffer(s,p){const t=s.targets[p.mission],v=s.mysticismSites?.[p.site];return own(blessingCosts,p.effect)&&(!higher(p.effect)||acct(s,p.patron)?.refinement===true)&&site(s,p.site)?.patron===p.patron&&p.recipient!==p.patron&&!!s.actors[p.recipient]?.living&&t?.context?.actorId===p.recipient&&t.location===v?.location&&(!protective(p.effect)||!!t.physical||(t.combat?.kind==='guard'&&t.combat.mode==='counter'||t.combat?.kind==='battlefield'&&t.combat.mode==='protect')&&t.combat.scaling==='patronage');}
 function validateBlessings(s){for(const [k,b] of Object.entries(s.patronageBlessings??{})){const p=blessOffer(s,k);if(p?.kind!=='offer-blessing'||!validBlessingOffer(s,p)||!only(b,['status','until','array'])||!['offered','accepted','declined','revoked','spent'].includes(b.status)||!int(b.until,1,MAX)||b.until-s.time>(b.array?1200:600)||own(b,'array')&&(b.array!==true||!Object.values(s.patronageInvestments??{}).some(z=>z.kind==='array'&&z.status==='built'&&z.site===p.site&&z.patron===p.patron)))throw Error('invalid patronage blessing');}const accepted=new Set();for(const [k,b] of Object.entries(s.patronageBlessings??{}))if(b.status==='accepted'&&blessActive(s,k)){const p=blessOffer(s,k);if(accepted.has(p.mission))throw Error('duplicate accepted blessing');accepted.add(p.mission);}}
 function prepareBlessing(s,q,t,plan,pay){const p=plan.p,a=q.actorId,g=p.patron,bad={reason:'patronage-capability'},n=p.seconds;
- if(p.kind==='offer-blessing'){const v=s.mysticismSites[p.site],task=s.targets[p.mission],price=blessingCosts[p.effect];return a===g&&active(s,g)&&validBlessingOffer(s,p)&&site(s,p.site).status==='built'&&known(s,a,v.fact)&&known(s,p.recipient,v.fact)&&eligible(s,p.recipient,g)&&task.context.uses===1&&rank(s,g)>=price[3]&&!own(s.patronageBlessings,q.targetId)&&s.time<=MAX-n-1200?pay(price[0],price[1]):bad;}
+ if(p.kind==='offer-blessing'){const v=s.mysticismSites[p.site],task=s.targets[p.mission],price=blessingCosts[p.effect];return a===g&&active(s,g)&&validBlessingOffer(s,p)&&survivingSite(s,p.site)&&site(s,p.site).status==='built'&&known(s,a,v.fact)&&known(s,p.recipient,v.fact)&&eligible(s,p.recipient,g)&&task.context.uses===1&&rank(s,g)>=price[3]&&!own(s.patronageBlessings,q.targetId)&&s.time<=MAX-n-1200?pay(price[0],price[1]):bad;}
  const x=blessOffer(s,p.offer),b=s.patronageBlessings?.[p.offer];if(!x||!blessActive(s,p.offer,n))return bad;
  if(p.kind==='revoke-blessing')return a===g?plan:bad;
  if(a!==x.recipient||!known(s,a,s.mysticismSites[x.site].fact))return bad;
@@ -266,8 +268,8 @@ function registerInvestments(s,inputs){for(const [k,v] of Object.entries(inputs.
 const ownedSource=(s,z)=>{const m=firm(s,z.patron),v=s.mysticismSites[z.site],x=s.divineEssenceSources?.[z.source];return !!x&&x.law===m?.law&&x.location===v.location&&[m.domain,m.satellite].some(k=>s.divineDomains?.[k]?.location===x.location);};
 function validateInvestments(s){const sources=new Set(),arrays=new Set(),halls=new Set();for(const [k,z] of Object.entries(s.patronageInvestments??{})){const p=acct(s,z?.patron),x=s.divineEssenceSources?.[z?.source];if(!id(k)||!p||!only(z,['patron','site','kind','materials','labour','source','increase','status','builder','baseCapacity'])||!own(investmentCosts,z.kind)||site(s,z.site)?.patron!==z.patron||!own(s.goods?.stocks,p.organisation)||!rec(z.materials)||!Object.keys(z.materials).length||!Object.entries(z.materials).every(([i,n])=>own(s.goods.items,i)&&int(n,1,1000000))||!int(z.labour,60,86400)||!['unfunded','funded','built'].includes(z.status)||(z.status==='built'?(!s.actors[z.builder]?.living||z.builder===z.patron):own(z,'builder')))throw Error('invalid patronage investment');
  if(z.kind==='vein'){if(!ownedSource(s,z)||sources.has(z.source)||!int(z.increase,1,1000000000)||(z.status==='built'?(!int(z.baseCapacity,1,MAX-z.increase)||x.capacity!==z.baseCapacity+z.increase):own(z,'baseCapacity')||x.capacity>MAX-z.increase))throw Error('invalid spiritual vein');sources.add(z.source);}else if(z.kind==='array'){if(!p.family||arrays.has(z.site)||own(z,'source')||own(z,'increase')||own(z,'baseCapacity'))throw Error('invalid lineage array');arrays.add(z.site);}else{if(!p.refinement||halls.has(z.site)||own(z,'source')||own(z,'increase')||own(z,'baseCapacity'))throw Error('invalid legacy hall');halls.add(z.site);}}}
-const arrayActive=(s,p)=>Object.values(s.patronageInvestments??{}).some(z=>z.kind==='array'&&z.status==='built'&&z.site===p.site&&z.patron===p.patron)&&lineage(s,p.recipient,p.patron);
-function prepareInvestment(s,q,plan,pay){const p=plan.p,z=investment(s,p.investment),a=q.actorId,g=p.patron,bad={reason:'patronage-capability'},d=acct(s,g);if(!z||z.patron!==g||z.kind==='legacy-hall'&&!d.refinement||!active(s,g)||site(s,z.site)?.status!=='built'||!known(s,a,s.mysticismSites[z.site].fact))return bad;
+const arrayActive=(s,p)=>survivingSite(s,p.site)&&Object.values(s.patronageInvestments??{}).some(z=>z.kind==='array'&&z.status==='built'&&z.site===p.site&&z.patron===p.patron)&&lineage(s,p.recipient,p.patron);
+function prepareInvestment(s,q,plan,pay){const p=plan.p,z=investment(s,p.investment),a=q.actorId,g=p.patron,bad={reason:'patronage-capability'},d=acct(s,g);if(!z||!survivingSite(s,z.site)||z.patron!==g||z.kind==='legacy-hall'&&!d.refinement||!active(s,g)||site(s,z.site)?.status!=='built'||!known(s,a,s.mysticismSites[z.site].fact))return bad;
  if(z.kind==='vein'&&(!ownedSource(s,z)||!known(s,a,s.divineEssenceSources[z.source].fact)))return bad;
  if(p.kind==='fund-investment'){const c=investmentCosts[z.kind];return a===g&&z.status==='unfunded'&&rank(s,g)>=c[2]?pay(c[0],c[1]):bad;}
  const stock=s.goods.stocks[d.organisation];return a!==g&&z.status==='funded'&&officer(s,a,d.organisation,'treasury')&&Object.entries(z.materials).every(([i,n])=>(stock[i]??0)>=n)&&s.actors[a].mana>=2?{...plan,action:{...plan.action,cost:2}}:bad;}

@@ -456,3 +456,37 @@ test('a GM-portrayed independent artisan earns credentials and wages, then compe
  assert.ok(player(s).some(x=>x.targetId==='buyOre'));assert.equal(s.actors.b.controller,'world');
  assert.equal(Object.values(s.economy.balances).reduce((x,y)=>x+y,0),Object.values(beforeWork.economy.balances).reduce((x,y)=>x+y,0));
 });
+
+
+test('qualified local livelihood workers can perform real paid civic recovery without treasury office',async()=>{
+ const {civilianGoals,prepareCivilian,applyCivilian}=await import('./civilian-economy.mjs');
+ const s=qualified(setup());s.actors.b={...structuredClone(s.actors.a),controller:'world',knowledge:['notice'],agency:{personality:{ambition:50,diligence:80,caution:20,compassion:60,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',livelihood:{coinReserve:20,stock:{},opportunities:{}}}};
+ s.economy.balances.b=2;s.economy.balances.town=30;s.organisations={guild:{roles:{worker:{permissions:[]},steward:{permissions:['treasury']}},members:{b:{role:'worker'},a:{role:'steward'}}}};
+ s.goods={items:{grain:{kind:'food'},tools:{kind:'material'}},recipes:{},stocks:{town:{grain:50,tools:4},guild:{tools:3}}};
+ s.civilianSettlements={town:{name:'Town',location:'yard',founder:'guild',food:'grain',population:100,storage:100,productivity:10,resident:80,displaced:20,allocated:0,infrastructure:55,stability:50,governance:{confidence:{guild:45},grievances:20,serviceDays:{}}}};
+ const service=s.targets.service={location:'yard',progress:0,militaryRoutine:true,context:{description:'Repair public sanitation equipment',dc:0,cost:1,seconds:5,uses:1,requiresKnowledge:['notice'],successFacts:[]},warfare:{kind:'civic-service',settlement:'town',org:'guild',service:'sanitation',credential:{profession:'smith',qualification:'license'},item:'tools',amount:2,wage:8}};
+ assert.equal(civilianGoals(s,'b')[0]?.targetId,'service');const before=structuredClone(s);
+ const unqualified=structuredClone(s);unqualified.actors.b.career.smith.qualifications=[];assert.deepEqual(civilianGoals(unqualified,'b'),[]);
+ const unknown=structuredClone(s);unknown.actors.b.knowledge=[];assert.deepEqual(civilianGoals(unknown,'b'),[]);
+ const poor=structuredClone(s);poor.economy.balances.town=0;assert.deepEqual(civilianGoals(poor,'b'),[]);
+ const plan=prepareCivilian(s,{actorId:'b'},service);assert.equal(plan.reason,undefined);assert.deepEqual(s,before);
+ const receipt=applyCivilian(s,plan);assert.equal(receipt.wage,8);assert.equal(s.economy.balances.b,10);assert.equal(s.economy.balances.town,22);assert.equal(s.goods.stocks.town.tools,2);assert.equal(s.civilianSettlements.town.governance.confidence.guild,48);assert.equal(s.civilianSettlements.town.governance.grievances,17);assert.deepEqual(civilianGoals(s,'b'),[]);assert.deepEqual(s.actors.b.career,before.actors.b.career);assert.equal(s.economy.balances.guild,before.economy.balances.guild);
+ const rebuild={location:'yard',progress:0,militaryRoutine:true,context:{...service.context},warfare:{kind:'rebuild',settlement:'town',org:'guild',item:'tools',amount:20}};
+ s.worldScopes={realm:{kind:'realm'},world:{kind:'world',parent:'realm'},region:{kind:'region',parent:'world',locations:['yard'],terrainIntegrity:58}};
+ assert.equal(prepareCivilian(s,{actorId:'b'},rebuild).reason,'civilian-capability');const repair=prepareCivilian(s,{actorId:'a'},rebuild);assert.equal(repair.rebuild,3);assert.equal(applyCivilian(s,repair).rebuilt,3);assert.equal(s.goods.stocks.guild.tools,undefined);assert.equal(s.civilianSettlements.town.infrastructure,58);
+ s.worldScopes.world.annihilated=true;assert.equal(prepareCivilian(s,{actorId:'b'},service).reason,'world-annihilated');assert.deepEqual(civilianGoals(s,'b'),[]);
+ const {prepareProfession}=await import('./professions.mjs');assert.equal(prepareProfession(s,s.actors.b,s.targets.job,{actorId:'b',intent:'work',targetId:'job'}).reason,'world-annihilated');
+});
+
+
+test('historical professional biographies create independently capable new workers without granting live advancement or existing actors a career',async()=>{
+ const {emptyWorld}=await import('./world-registry.mjs');let s=setup();s.world=emptyWorld('gm');
+ const career={smith:{cp:40,skills:['temper'],qualifications:['license'],reputation:12,mastery:{temper:65}}},fact='fact-veteran';
+ const inputs={actors:{veteran:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[fact],living:ordinaryHuman('Veteran artisan'),agency:{personality:{ambition:40,diligence:80,caution:20,compassion:50,sociability:35},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}}},entities:{veteran:{kind:'person',name:'Veteran artisan',summary:'An experienced and licensed local smith.',links:[{kind:'actor',id:'veteran'}]}},facts:{[fact]:{entityId:'veteran',kind:'fact',discovery:'narrative',text:'A lifetime of work in the smithing guild; licensed temperer.'}},lifecycles:{veteran:{ageSeconds:45*31536000}},accounts:['veteran'],historicalAttainment:{veteran:{fact,career}}};
+ const request={requestId:'historical-artisan',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
+ const bad=structuredClone(request);bad.inputs.historicalAttainment.veteran.career.smith.qualifications=['imaginary'];assert.equal(resolve(s,bad,'gm').result.status,'rejected');assert.equal(s.actors.veteran,undefined);
+ const forged=structuredClone(request);forged.inputs.historicalAttainment.veteran.career.smith.mastery.temper=101;assert.equal(resolve(s,forged,'gm').result.status,'rejected');
+ const out=resolve(s,request,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(s.actors.veteran.career,career);assert.deepEqual(out.result.world.historicalAttainment.veteran.career,career);assert.equal(s.economy.balances.veteran,0);assert.deepEqual(resolve(s,request,'gm'),out);
+ const rewrite={...request,requestId:'rewrite-veteran',expectedRevision:s.revision,inputs:{historicalAttainment:{veteran:{fact,career}}}};assert.equal(resolve(s,rewrite,'gm').result.status,'rejected');
+ const paid=act(s,'work','job','veteran','gm');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.state.economy.balances.veteran,8);assert.equal(paid.state.actors.veteran.career.smith.cp,44);assert.equal(paid.state.economy.balances.guild,92);assert.equal(paid.state.actors.a.career,undefined);validate(paid.state);
+});

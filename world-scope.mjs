@@ -150,13 +150,13 @@ export function scopeView(s,a){const knowledge=s.actors[a]?.knowledge??[],local=
 // before the action's own effects. Extinct populations never respawn.
 export function advanceNaturalEcology(s,from,regions){
  const days=Math.floor(s.time/86400)-Math.floor(from/86400);if(days<=0)return;
- advancePressure(s,days,untrackedPopulation,regions);
+ advancePressure(s,days,untrackedPopulation,regions,habitatSupportCapacity);
  for(const [region,b] of Object.entries(s.biospheres??{})){
-  if(regions&&!regions.has(region)||b.pressure||b.abstract)continue;
-  const fed=new Set();for(const [predator,d] of Object.entries(b.diet??{}).sort(([a],[b])=>a.localeCompare(b))){if(!b.populations[predator])continue;const available=untrackedPopulation(s,region,d.prey),consumed=Math.min(available,days*d.daily);if(consumed){const left=b.populations[d.prey]-consumed;if(left)b.populations[d.prey]=left;else delete b.populations[d.prey];}if(consumed>=Math.min(days*d.daily,Number.MAX_SAFE_INTEGER))fed.add(predator);}
-  let room=b.capacity-Object.values(b.populations).reduce((sum,n)=>sum+n,0);
+  if(regions&&!regions.has(region)||b.pressure||b.abstract||worldAnnihilated(s,region))continue;
+  const fed=new Set();for(const [predator,d] of Object.entries(b.diet??{}).sort(([a],[b])=>a.localeCompare(b))){if(!untrackedPopulation(s,region,predator))continue;const available=untrackedPopulation(s,region,d.prey),consumed=Math.min(available,days*d.daily);if(consumed){const left=b.populations[d.prey]-consumed;if(left)b.populations[d.prey]=left;else delete b.populations[d.prey];}if(consumed>=Math.min(days*d.daily,Number.MAX_SAFE_INTEGER))fed.add(predator);}
+  let room=Math.max(0,Math.min(b.capacity,habitatSupportCapacity(s,region))-Object.values(b.populations).reduce((sum,n)=>sum+n,0));
   for(const [species,rate] of Object.entries(b.reproduction??{}).sort(([a],[b])=>a.localeCompare(b))){
-   if(!room||!b.populations[species]||b.diet?.[species]&&!fed.has(species))continue;
+   if(!room||!untrackedPopulation(s,region,species)||b.diet?.[species]&&!fed.has(species))continue;
    const growth=Math.min(room,days*rate);b.populations[species]+=growth;room-=growth;
   }
  }

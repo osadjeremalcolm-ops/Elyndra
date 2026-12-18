@@ -1,9 +1,10 @@
 // Incremental return from living beneficiaries, not passive money from empty buildings.
+import {annihilatedLocation} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 export const legacyHallPrice=Object.freeze([3000,8000,5]);
 export function legacyInvestmentIncome(s,g,eligibleLineage,eligibleFaith,officer){
  const account=s.patronages?.[g];if(!account?.refinement||account.status!=='recognised')return {shrine:0,array:0,hall:0,total:0};
- const shrines=Object.entries(s.patronageShrines??{}).filter(([k,z])=>z.patron===g&&z.status==='built'&&s.mysticismSites?.[k]?.patron===g);
+ const shrines=Object.entries(s.patronageShrines??{}).filter(([k,z])=>z.patron===g&&z.status==='built'&&s.mysticismSites?.[k]?.patron===g&&!annihilatedLocation(s,s.mysticismSites[k].location));
  const assets=Object.values(s.patronageInvestments??{}).filter(z=>z.patron===g&&z.status==='built');
  const people=Object.keys(s.actors).sort(),faith=new Set(),lineage=new Set(),members=new Set();
  const at=(a,k)=>s.actors[a]?.location===s.mysticismSites[k].location&&s.actors[a]?.knowledge.includes(s.mysticismSites[k].fact);

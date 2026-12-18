@@ -82,3 +82,26 @@ test('a funded and staffed ancestral hall opens real paid training to descendant
  const receipt=applyProfession(s,job,prepared,true);assert.equal(receipt.coinDelta,3);assert.deepEqual(awardPatronage(s,job,{success:true,occupation:receipt}),{god:200});assert.equal(s.divinities.god.dp,dp+200);assert.equal(awardPatronage(s,job,{success:true,occupation:receipt}),undefined);assert.equal(s.economy.balances.church,5);assert.equal(s.economy.balances[grandchild],5);
  validateProfessions(JSON.parse(JSON.stringify(s)));validatePatronage(JSON.parse(JSON.stringify(s)));
 });
+
+
+test('ancestral educational opportunity connects a known livelihood to actual funded training without automatic faith or office',async()=>{
+ const {livelihoodGoals}=await import('./npc-livelihood.mjs');const s=ready();act(s,invest(s,'hall'),g);act(s,invest(s,'hall','build-investment'),b);
+ const child='grandchild',namesake='namesake';for(const who of [child,namesake]){s.actors[who]=actor('village');s.actors[who].agency={goals:[],livelihood:{coinReserve:5,stock:{},opportunities:{copy:'shrine-fact',exam:'shrine-fact'}}};s.organisations.church.members[who]={role:'member'};}
+ s.kinship[child]={houses:['house'],parents:[a]};s.kinship[namesake]={houses:['house'],parents:[]};s.economy={balances:{church:30,[child]:0,[namesake]:0},professions:{scribe:{skills:['copying'],qualifications:['license'],levels:[{cp:0,title:'Learner'},{cp:2,title:'Scribe'}]}}};
+ const lesson=s.targets.lesson={location:'village',progress:0,profession:{kind:'apprentice',profession:'scribe',minimumCP:0,cost:1,seconds:60,dc:1,cp:2,uses:2,requiresSkills:[],requiresQualifications:[],requiresKnowledge:['shrine-fact'],skill:'copying',wage:2,fee:0,employer:'church',reputation:1,legacyHall:'hall'}};
+ const exam=s.targets.exam=structuredClone(lesson);Object.assign(exam.profession,{kind:'qualify',qualification:'license',minimumCP:2,requiresSkills:['copying'],wage:0,cp:0});delete exam.profession.skill;
+ const job=s.targets.copy=structuredClone(lesson);Object.assign(job.profession,{kind:'work',requiresSkills:['copying'],requiresQualifications:['license'],wage:8});delete job.profession.legacyHall;delete job.profession.skill;
+ validateProfessions(s);const snapshot=structuredClone(s);assert.ok(livelihoodGoals(s,child).some(x=>x.targetId==='lesson'));assert.equal(livelihoodGoals(s,namesake).some(x=>x.targetId==='lesson'),false);assert.deepEqual(s,snapshot);
+ const absent=structuredClone(s);absent.actors.elder.location='hill';assert.equal(livelihoodGoals(absent,child).some(x=>x.targetId==='lesson'),false);
+ const unknown=structuredClone(s);unknown.actors[child].knowledge=[];assert.deepEqual(livelihoodGoals(unknown,child),[]);
+ const action=(targetId,intent)=>{const q={actorId:child,targetId,intent},z=prepareProfession(s,s.actors[child],s.targets[targetId],q);assert.equal(z.reason,undefined);s.time+=z.action.seconds;return applyProfession(s,q,z,true);};
+ assert.equal(action('lesson','apprentice').skill,'copying');assert.ok(livelihoodGoals(s,child).some(x=>x.targetId==='exam'));assert.equal(livelihoodGoals(s,child).some(x=>x.targetId==='lesson'),false);assert.equal(action('exam','qualify').qualification,'license');assert.equal(action('copy','work').coinDelta,8);assert.equal(s.economy.balances[child],10);assert.equal(s.economy.balances.church,20);assert.equal(s.patronageFaith[child],undefined);assert.equal(s.organisations.church.members[child].role,'member');assert.deepEqual(s.actors[child].agency.livelihood.opportunities,{copy:'shrine-fact',exam:'shrine-fact'});
+});
+
+test('annihilated ancestral sites stop territorial and institutional income and investment without rewriting historical ownership',()=>{
+ const s=ready();act(s,invest(s,'hall'),g);act(s,invest(s,'hall','build-investment'),b);assert.equal(incomeRate(s,g).investments.hall,2);
+ s.worldScopes={realm:{kind:'realm'},world:{kind:'world',parent:'realm',annihilated:true},region:{kind:'region',parent:'world',locations:['village'],terrainIntegrity:0}};
+ const old=structuredClone(s.patronageInvestments),before=incomeRate(s,g);assert.equal(before.territory,1);assert.equal(before.investments.total,0);assert.equal(p(s,invest(s,'array'),g).reason,'patronage-capability');assert.deepEqual(s.patronageInvestments,old);
+ // Independent faith and genealogy are not erased along with a location.
+ assert.equal(before.lineage,1);assert.equal(before.faith,1);assert.equal(s.patronageInvestments.hall.status,'built');const dp=s.divinities.god.dp;tick(s,DAY);assert.equal(s.divinities.god.dp,dp+before.total);
+});
