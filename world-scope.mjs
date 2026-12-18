@@ -67,7 +67,9 @@ export function changeTerrain(s,k,amount){const x=s.worldScopes?.[k];if(x?.kind!
 // Both native geographical deliveries use the same health-contact conversion.
 export function terrainImpact(s,region,pressure,output,damageKind,structural=false){
  const change=changeTerrain(s,region,-pressure);
- return change&&(change.change<0||structural&&pressure>0)?{change,contact:{region,damage:Math.min(output,pressure*10),damageKind}}:null;
+ // A ruined region is still a place with residents and real incoming force.
+ // Only annihilation removes it. Do not debit terrain or habitat twice.
+ return change&&pressure>0&&output>0?{change,contact:{region,damage:Math.min(output,pressure*10),damageKind}}:null;
 }
 export function scopeTotals(s,k,leaves=scopeLeaves(s,k)){let capacity=0,population=0;const species={};for(const j of leaves){const b=s.biospheres[j];capacity+=b.capacity;for(const [i,n] of Object.entries(b.populations)){population+=n;species[i]=(species[i]??0)+n;}}return {capacity,population,species};}
 // Capacity belongs to the leaf habitat. Its recoverable original maximum

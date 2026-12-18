@@ -3,7 +3,7 @@ import {dimensionalAscension} from './dimensional-refinement.mjs';
 // DA-01 advanced spatial laws: witnessed realm corridors and finite prepaid shelters.
 import {prepareTravel} from './travel-law.mjs';
 import {canCrossRift} from './rift-window.mjs';
-import {scopeContains,terrainCondition} from './world-scope.mjs';
+import {scopeContains,worldAnnihilated} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
 const anchor=(s,k,law)=>own(s.dimensionalAnchors,k)&&s.dimensionalAnchors[k].law===law?s.dimensionalAnchors[k]:null;
@@ -118,7 +118,7 @@ export function applySanctuaryWard(s,p,physical,success){
 // Intercept the incoming pressure, not the remaining HP of the landscape.
 // Clamping to damaged terrain before absorption creates fictitious protection.
 export function protectTerrainDominion(s,attacker,region,amount,structural=false){
- const defences=[];let remaining=structural||terrainCondition(s,region)>0?amount:0;
+ const defences=[];let remaining=worldAnnihilated(s,region)?0:amount;
  if(s.embodiedAscension!==true||remaining<=0)return {amount:remaining,defences};
  for(const [owner,m] of Object.entries(s.dimensional??{}).sort(([a],[b])=>a.localeCompare(b))){
   const b=m.sanctuary,l=s.dimensionalLaws[m.law],loc=s.actors[owner]?.location;

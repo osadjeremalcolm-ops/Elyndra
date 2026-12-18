@@ -3,7 +3,7 @@ import {domainKinds} from './runic-kinds.mjs';
 import {domainCompatible,validDomain,domainEffect,domainCosts,domainDuration} from './runic-domain.mjs';
 // Coordinated territorial engineering, using real institutional nodes and the shared action owner.
 import {hasCredential} from './professions.mjs';
-import {scopeContains,terrainCondition} from './world-scope.mjs';
+import {scopeContains,worldAnnihilated} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,ks)=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
@@ -169,7 +169,7 @@ function prepareDomain(s,q,p,z,zs,f,plan,metrics){
 // this never creates a new regional ward or converts operator rank.
 // Keep the residual incoming pressure until the actual terrain mutation.
 export function protectFormationTerrain(s,a,region,amount,metrics,structural=false){
- let remaining=structural||terrainCondition(s,region)>0?amount:0;const defences=[];
+ let remaining=worldAnnihilated(s,region)?0:amount;const defences=[];
  if(s.embodiedAscension!==true||remaining<=0)return {amount:remaining,defences};
  for(const key of Object.keys(s.runicArtifacts??{}).sort()){
   if(!remaining)break;

@@ -556,6 +556,17 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  assert.ok(nakedRelease.state.biospheres[region].capacity<initial.biospheres[region].capacity);
  assert.equal(terrainCondition(protectedRelease.state,remote),100);
  assert.equal(protectedRelease.state.actors.defender.combatGuard,undefined);
+ // A charted ruined battlefield is still a valid target. The actual
+ // scoped interception remains separately paid and cannot repair the land.
+ const ruin=structuredClone(initial);ruin.worldScopes[region].terrainIntegrity=0;validate(ruin);
+ const ruinedWard=act(ruin,'defender',choice(region,'intercept')),ruinAttack=act(ruin,'aggressor',choice(region,'release')),ruinProtected=act(ruinedWard.state,'aggressor',choice(region,'release'));
+ const ruins=ruinAttack.result.techniqueUse.terrainEffect,screened=ruinProtected.result.techniqueUse.terrainEffect;
+ assert.deepEqual(ruins.changes,[{region,before:0,after:0,change:0}]);assert.ok(ruins.contacts[0].damage>0);
+ assert.ok(screened.defences.some(x=>x.owner==='defender'&&x.absorbed>0));assert.equal(ruinProtected.state.actors.defender.combatGuard,undefined);
+ assert.ok((screened.contacts[0]?.damage??0)<ruins.contacts[0].damage);
+ assert.deepEqual(ruinAttack.state.biospheres,ruin.biospheres);assert.deepEqual(ruinProtected.state.biospheres,ruin.biospheres);
+ assert.equal(terrainCondition(ruinProtected.state,region),0);assert.equal(terrainCondition(ruinProtected.state,remote),100);
+ assert.equal(worldAnnihilated(ruinAttack.state,world),false);validate(ruinAttack.state);validate(ruinProtected.state);
  // GM-led tactical continuation on the same historically authored
  // current-law characters: pressure at range, interception, closure,
  // evasive preparation, a named bodily contact and deliberate withdrawal.

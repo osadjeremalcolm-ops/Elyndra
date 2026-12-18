@@ -1076,6 +1076,15 @@ test('Absolute Magus fractures real known geography, spends finite mana and rest
  const spell=av(s).spells['spell-20'],output=spell.mu*spell.complexity,damage=Math.min(output,Math.floor(output/8)*10);assert.ok(damage>1000);assert.deepEqual(out.result.arcaneCultivation.terrainEffect.contacts,[{region:'region1',damage,damageKind:'magical'}]);
  assert.equal(terrainCondition(out.state,'region1'),0);assert.equal(terrainCondition(out.state,'region2'),100);assert.deepEqual(out.result.arcaneCultivation.terrainEffect.changes,[{region:'region1',before:100,after:0,change:-100}]);
  assert.ok(out.result.manaDelta<0);assert.equal(prepareTravel(out.state.actors.a,route,out.state).reason,'terrain-collapsed');assert.equal(out.state.actors.c.living.health.hp,0);assert.equal(out.state.lifecycles.c.death.targetId,'fracture');assert.equal(out.state.actors.d.living.health.hp,100);assert.equal(out.state.lifecycles.d.death,undefined);assert.equal(out.result.arcaneCultivation.terrainEffect.inhabitants.find(x=>x.actor==='c').death.targetId,'fracture');assert.equal(out.state.biospheres.region1.capacity,0);assert.equal(out.state.biospheres.region1.habitatMaximum,100);assert.deepEqual(out.state.biospheres.region2,s.biospheres.region2);assert.deepEqual(out.result.arcaneCultivation.terrainEffect.habitat,[{region:'region1',before:100,after:0,loss:100}]);assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);
+ // A second fully paid release crosses the ruined but existing region.
+ // The original dead inhabitant is not processed again; the distant leaf
+ // is still undisclosed and the exhausted terrain/habitat is not debited.
+ const ruined=fill(out.state),repeatRequest=q(ruined,'fracture'),again=resolve(ruined,repeatRequest,'player');
+ assert.equal(again.result.success,true,JSON.stringify(again.result));const repeated=again.result.arcaneCultivation.terrainEffect;
+ assert.deepEqual(repeated.contacts,[{region:'region1',damage,damageKind:'magical'}]);
+ assert.deepEqual(repeated.changes,[{region:'region1',before:0,after:0,change:0}]);assert.deepEqual(repeated.habitat,[]);assert.deepEqual(repeated.civilian,[]);
+ assert.deepEqual(again.state.biospheres,ruined.biospheres);assert.deepEqual(again.state.lifecycles.c.death,ruined.lifecycles.c.death);
+ assert.equal(again.state.actors.d.living.health.hp,ruined.actors.d.living.health.hp);assert.ok(again.result.manaDelta<0);assert.deepEqual(resolve(again.state,repeatRequest,'player'),again);validate(again.state);
  const restored=act(fill(out.state),'restore');assert.equal(restored.result.status,'committed',JSON.stringify(restored.result));assert.equal(restored.result.success,true);assert.equal(restored.state.worldScopes.region1.terrainIntegrity,undefined);assert.equal(restored.state.biospheres.region1.capacity,0);assert.equal(restored.state.actors.c.living.health.hp,0);assert.deepEqual(restored.state.lifecycles.c.death,out.state.lifecycles.c.death);assert.equal(prepareTravel(restored.state.actors.a,route,restored.state).reason,undefined);validate(restored.state);
  let defended=fill(step(s,'barrier'));defended.actors.b={...structuredClone(defended.actors.a),controller:'defender'};defended.actors.b.living.name='Independent Absolute Magus';defended.arcane.b=structuredClone(defended.arcane.a);delete defended.arcane.a.barrier;
  const before=defended.actors.b.mana,capacity=defended.arcane.b.barrier.remaining;const protectedResult=act(defended,'fracture');assert.equal(protectedResult.result.status,'committed',JSON.stringify(protectedResult.result));assert.equal(protectedResult.result.success,true);
@@ -1671,6 +1680,12 @@ test('a personally forged conditional move law pays to protect actual regional t
  const quiet=structuredClone(s),mana=quiet.actors.a.mana;assert.equal(impact(quiet,1000).defences.length,0);assert.equal(quiet.actors.a.mana,mana);assert.equal(quiet.worldScopes.region1.terrainIntegrity,90);
  const other=structuredClone(s);assert.equal(protectPersonalTerrain(other,'other','region1',50,'magical').amount,50);assert.equal(protectPersonalTerrain(other,'a','region1',50,'kinetic').amount,50);assert.equal(other.actors.a.mana,s.actors.a.mana);
  const contested=structuredClone(s),r=impact(contested,5000);assert.equal(r.defences[0].personalLaw,id);assert.equal(r.defences[0].absorbed,40);assert.equal(contested.actors.a.mana,s.actors.a.mana-400);assert.equal(contested.worldScopes.region1.terrainIntegrity,90);assert.deepEqual(contested.biospheres,s.biospheres);
+ // The same independently established Arcane law intercepts Martial
+ // pressure on collapsed land; no free charge or phantom reconstruction.
+ const ruined=structuredClone(s);ruined.worldScopes.region1.terrainIntegrity=0;
+ const contestedRuin=impact(ruined,5000);assert.equal(contestedRuin.defences[0].personalLaw,id);assert.equal(contestedRuin.defences[0].absorbed,40);
+ assert.equal(ruined.actors.a.mana,s.actors.a.mana-400);assert.deepEqual(contestedRuin.changes,[{region:'region1',before:0,after:0,change:0}]);
+ assert.deepEqual(contestedRuin.contacts,[{region:'region1',damage:100,damageKind:'kinetic'}]);assert.deepEqual(ruined.biospheres,s.biospheres);validate(ruined);
  const dry=structuredClone(s);dry.actors.a.mana=30;const partial=impact(dry,5000);assert.equal(partial.defences[0].absorbed,3);assert.equal(dry.actors.a.mana,0);assert.equal(dry.worldScopes.region1.terrainIntegrity,53);
  const expired=structuredClone(s);expired.time=expired.arcane.a.apex.world.until;assert.equal(impact(expired,5000).defences.length,0);assert.equal(expired.worldScopes.region1.terrainIntegrity,50);validate(contested);
 });

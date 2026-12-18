@@ -1,5 +1,5 @@
 import {martialAscensionMultiplier,meridianPracticeCap} from './martial-mc01.mjs';
-import {scopeContains,scopeLeaves,terrainCondition,worldAnnihilated} from './world-scope.mjs';
+import {scopeContains,scopeLeaves,worldAnnihilated} from './world-scope.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {appliedTechniqueBenefit} from './martial-mastery.mjs';
 import {aptitudeGrade,martialTraitBonuses,innateMartialGift} from './martial-identity.mjs';
@@ -165,7 +165,7 @@ export function prepareTechniqueUse(s,q,t,creationWork=false){
  if(!own(u,'scope'))return result;
  const a=q.actorId,scope=s.worldScopes[u.scope],guard=t.combat?.kind==='guard',force=embodiedCapability(s,a).force;
  if(s.embodiedAscension!==true||!scope||!scopeContains(s,u.scope,t.location)||!s.actors[a].knowledge.includes(scope.fact)||force<=1||!m.mc01?.apex?.completed.includes(u.application))return {reason:'technique-capability'};
- const structural=u.annihilate===true,leaves=scopeLeaves(s,u.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&s.actors[a].knowledge.includes(s.worldScopes[j].fact)&&(structural||guard||terrainCondition(s,j)>0));
+ const structural=u.annihilate===true,leaves=scopeLeaves(s,u.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&s.actors[a].knowledge.includes(s.worldScopes[j].fact));
  if(!regions.length||structural&&regions.length!==leaves.length)return {reason:'technique-capability'};
  const units=regions.length,perLeaf=cost*(structural?8:4),output=force*(structural?2:1)+10*perLeaf,stamina=Math.ceil(5*(force+9)/10)*units*(structural?2:1),paid=perLeaf*units;
  if(structural&&regions.some(j=>Math.floor(output/(100+20*s.worldScopes[j].resistance))<200+20*scope.resistance))return {reason:'technique-capability'};

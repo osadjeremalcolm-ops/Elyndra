@@ -120,7 +120,7 @@ export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.
   // own witnessed repertoire defines which formula can express the
   // geographic operation. Ordinary unexpressed apex work is unchanged.
   if(p.manifestation==='world'&&(!personal?.witnessed.includes(w.signature)||!personal.witnessed.includes(p.subject)||!worldMembers(w.signature,personal).includes(p.subject)))return bad;
-  const leaves=scopeLeaves(s,p.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&knows(s,a,s.worldScopes[j].fact)&&(annihilation||(repair?terrainCondition(s,j)<100:terrainCondition(s,j)>0)));
+  const leaves=scopeLeaves(s,p.scope),regions=leaves.filter(j=>!worldAnnihilated(s,j)&&knows(s,a,s.worldScopes[j].fact)&&(!repair||terrainCondition(s,j)<100));
   if(!regions.length||annihilation&&(scope.kind!=='world'||regions.length!==leaves.length||d.unified!==p.subject))return bad;
   const energy=metrics(l,sp).mu,base=energy*complexity*(annihilation?2:1),cost=(annihilation?8:4)*energy*regions.length+(remote?c.astralSurcharge:0);
   // Explicit personal World operations carry the same actually active,
