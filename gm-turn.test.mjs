@@ -360,6 +360,10 @@ test('GM-led native beginnings: a spatial traveller, a Genesis market visit and 
  // willing spirit does not eliminate the student's native readiness gates.
  const song=covenant.state.targets['root-offer-player-song'].covenant.fact;
  assert.ok(!covenant.state.actors.a.knowledge.includes(song));
+ // Syll is enrolled at genesis, not automatically attained. The existing
+ // perceive-self goal must resolve before any independent native teaching.
+ if(!covenant.state.covenant['root-echo'].proofs.length)covenant.act('cultivate-covenant','root-perceive',true,'root-echo','gm');
+ assert.ok(covenant.state.covenant['root-echo'].proofs.includes('perception'));
  covenant.act('cultivate-covenant','root-offer-player-song',true,'root-echo','gm');
  const offered=covenant.state.spiritMessages.a;assert.equal(offered.spirit,'root-echo');assert.equal(offered.fact,song);assert.ok(offered.until>covenant.state.time);
  assert.ok(!covenant.state.actors.a.knowledge.includes(song));covenant.act('cultivate-covenant','root-receive-song',false);
