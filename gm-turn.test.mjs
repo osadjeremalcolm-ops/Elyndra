@@ -298,3 +298,136 @@ test('GM scene opens the authorised native-chat personal record with one read-on
  assert.equal(compactScene(s,'a',{...selection,hidden:['character']}).status.personalRecord,undefined);
  assert.equal(out.revision,0);assert.equal(out.time,0);assert.equal(JSON.stringify(s),before);
 });
+
+
+test('GM authoring rejection retains the definition diagnostic without committing an action',()=>{
+ const s=world();s.world=emptyWorld('gm');const action={requestId:'bad-definition',campaignId:s.campaignId,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{'invalid-site':{kind:'site',name:'',summary:'Incomplete authoring',links:[]}}}};
+ const direct=resolve(s,{...action,expectedRevision:s.revision},'gm');assert.equal(direct.result.reason,'world-definition');assert.ok(direct.result.detail);
+ const b={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'gm',action},step('after-invalid','wait-60')]};
+ const result=runGmBatch(s,b);assert.equal(result.state,s);assert.equal(result.result.stop,'rejected');assert.equal(result.result.steps.length,1);assert.equal(result.result.steps[0].detail,direct.result.detail);assert.equal(s.history['after-invalid'],undefined);
+});
+
+// Ordinary beginnings in actual current-law worlds: the GM presents
+// choices, never substitutes invented skill, stock or spirit consent.
+test('GM-led native beginnings: a spatial traveller, a Genesis market visit and an independently perceived spirit',async ctx=>{
+ const {createStartingWorld}=await import('./starting-world.mjs');
+ const {currentRulesReason}=await import('./engine.mjs');
+ const results=[];
+ const make=(discipline,region)=>{
+  let s=createStartingWorld({campaignId:'gm-scene-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
+  assert.equal(currentRulesReason(s),null);
+  // Disposable opening aptitude fixture: the same high attribute used by
+  // the existing native journey tests, before any action is resolved.
+  s.actors.a.attribute=100;validate(s);
+  return {get state(){return s;},act(intent,targetId,expectedSuccess=true,actorId='a',principal='player'){
+   const before=s,action={requestId:'journey-'+s.revision+'-'+targetId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,actorId,intent,targetId,expectedRevision:s.revision};
+   const b={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal,action,...(actorId==='a'?{options:{worldTurns:0}}:{})}]};
+   const out=runGmBatch(s,b);
+   if(!expectedSuccess){assert.equal(out.result.status,'rejected',JSON.stringify({targetId,result:out.result}));assert.equal(out.state,s);return out.result.steps[0];}
+   assert.equal(out.result.status,'committed',JSON.stringify({targetId,result:out.result}));s=out.state;const receipt=s.history[action.requestId].result;assert.equal(receipt.success,true,JSON.stringify(receipt));assert.ok(s.time>before.time);assert.equal(reconcileGmBatch(s,b,'gm').committed,1);assert.equal(runGmBatch(s,b).state,s);
+   results.push({discipline,actorId,targetId,intent,seconds:s.time-before.time,revision:s.revision,mana:receipt.manaDelta,dimensional:receipt.dimensional,genesis:receipt.transmutation,covenant:receipt.covenant,goods:receipt.goods,location:s.actors.a.location});
+   return receipt;
+  }};
+ };
+ // A travelling practitioner can continue bodily lattice work at an
+ // established recovery site, but has not earned passage or orientation.
+ const spatial=make('dimensional','asteria');
+ spatial.act('attempt','spatial-orient',false);
+ spatial.act('cultivate-dimensional','spatial-awaken');spatial.act('cultivate-dimensional','spatial-axis-1');
+ spatial.act('move','road-asteria-valedorn');spatial.act('cultivate-dimensional','spatial-recover-valedorn');
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const axis=nativeProgressionOptions(spatial.state,'a','player').find(x=>x.intent==='cultivate-dimensional'&&x.kind==='open-position'&&x.subject==='axis-2');assert.ok(axis);
+ spatial.act(axis.intent,axis.targetId);assert.ok(spatial.state.dimensional.a.open.includes('axis-2'));assert.equal(spatial.state.dimensional.a.proofs.length,1);
+ spatial.act('cultivate-dimensional','spatial-attune-asteria',false);
+ // A Genesis student's choice to obtain ordinary food has a real economic
+ // consequence, followed by metabolic consumption and native expenditure.
+ const genesis=make('transmutation','elaris');
+ genesis.act('attempt','genesis-perceive');genesis.act('cultivate-transmutation','genesis-nourish',false);
+ const coin=genesis.state.economy.balances.a;
+ genesis.act('buy','buy-genesis-nutrient-fruit');assert.ok(genesis.state.economy.balances.a<coin);
+ genesis.act('cultivate-transmutation','genesis-nourish');assert.equal(genesis.state.goods.stocks.a['genesis-nutrient-fruit'],undefined);
+ const metabolic=genesis.state.transmutation.a.metabolic;
+ genesis.act('cultivate-transmutation','genesis-charge');assert.ok(genesis.state.transmutation.a.metabolic<metabolic);assert.ok(genesis.state.transmutation.a.gcu>0);
+ genesis.act('cultivate-transmutation','genesis-attune',false);
+ // A spirit is an independent person, not a reward for the student's
+ // perception. The student cannot select the spirit's offering as their own.
+ const covenant=make('covenant','elaris');
+ covenant.act('cultivate-covenant','root-perceive');assert.equal(covenant.state.covenant.a.perceived,'root-echo');
+ covenant.act('cultivate-covenant','root-offer-player-song',false);covenant.act('cultivate-covenant','root-receive-song',false);
+ covenant.act('cultivate-covenant','root-player-seal',false);assert.equal(covenant.state.covenantPacts['root-player-pact'].state,undefined);
+ covenant.act('cultivate-covenant','root-resonate');covenant.act('cultivate-covenant','root-communication');assert.equal(covenant.state.covenant.a.proofs.length,1);assert.equal(covenant.state.spiritMessages?.a,undefined);
+ // Syll independently offers the actual teaching once perceived. A
+ // willing spirit does not eliminate the student's native readiness gates.
+ const song=covenant.state.targets['root-offer-player-song'].covenant.fact;
+ assert.ok(!covenant.state.actors.a.knowledge.includes(song));
+ // Syll is enrolled at genesis, not automatically attained. The existing
+ // perceive-self goal must resolve before any independent native teaching.
+ if(!covenant.state.covenant['root-echo'].proofs.length)covenant.act('cultivate-covenant','root-perceive',true,'root-echo','gm');
+ assert.ok(covenant.state.covenant['root-echo'].proofs.includes('perception'));
+ covenant.act('cultivate-covenant','root-offer-player-song',true,'root-echo','gm');
+ const offered=covenant.state.spiritMessages.a;assert.equal(offered.spirit,'root-echo');assert.equal(offered.fact,song);assert.ok(offered.until>covenant.state.time);
+ assert.ok(!covenant.state.actors.a.knowledge.includes(song));covenant.act('cultivate-covenant','root-receive-song',false);
+ assert.equal(covenant.state.spiritMessages.a.fact,song);assert.deepEqual(covenant.state.covenant.a.proofs,['perception']);
+ // The witness can read the distinct proposed terms, but neither a public
+ // agreement nor an offered lesson has bound either party to a pact.
+ covenant.act('attempt','root-inspect-terms');assert.ok(covenant.state.actors.a.knowledge.includes('fact-root-player-pact'));
+ covenant.act('cultivate-covenant','root-player-seal',false);assert.equal(covenant.state.covenantPacts['root-player-pact'].state,undefined);
+ assert.ok(!covenant.state.actors.a.knowledge.includes(song));
+ for(const h of [spatial,genesis,covenant])validate(h.state);
+ ctx.diagnostic(JSON.stringify({scene:'Native beginnings',actions:results,ending:{spatial:spatial.state.actors.a.location,genesisCoins:genesis.state.economy.balances.a,genesisGCU:genesis.state.transmutation.a.gcu,covenantProofs:covenant.state.covenant.a.proofs,spiritTeaching:covenant.state.spiritMessages.a,spiritConsent:covenant.state.covenantPacts['root-player-pact'].state??null}}));
+});
+
+
+// A local workshop encounter: a portable circuit is a real independently
+// owned object. Neither speech nor a GM description transfers it or fills it.
+test('GM-led lantern commission: a Runic artisan demonstrates, offers and transfers a working finite artifact',async ctx=>{
+ const {heritageFoundation}=await import('./starting-world-heritage.mjs');
+ const {currentRulesReason}=await import('./engine.mjs');
+ const {decodeCurrent}=await import('./cloud-adapter.mjs');
+ let s=world();s.world=emptyWorld('gm');s.actors.a.attribute=100;
+ const law='foundation-runic',site='lantern',pattern='lantern-circuit',notice='fact-lantern',privateFact='fact-lantern-maker',discovery='fact-lantern-inspection';
+ const foundation=heritageFoundation({progressionDifficulty:'high'});
+ const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
+ const fact=(entityId,text,discovery='narrative')=>({entityId,text,kind:'fact',discovery});
+ const author=inputs=>{const action={requestId:'lantern-author-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};const o=runGmBatch(s,{...batch([{principal:'gm',action}]),expectedRevision:s.revision});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);};
+ author({items:foundation.items,runicLaws:foundation.runicLaws});
+ const task=(actorId,description,successFacts)=>({location:'yard',progress:0,context:{actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[notice],successFacts},runicUse:{site,application:'illuminate'}});
+ const rite=(kind,extra={})=>({location:'yard',progress:0,runic:{law,kind,subject:site,seconds:2,dc:1,...extra}});
+ author({entities:{artisan:entity('person','Ila Flint','A practical lantern maker with established Runic training.',[{kind:'actor',id:'artisan'}]),[site]:entity('object','Wayfarer lantern','An independently owned core-fed illumination circuit.',[{kind:'actor',id:'artisan'}])},facts:{'fact-artisan':fact('artisan','Ila has long worked with powered inscriptions.'),[notice]:fact(site,'A portable lantern may illuminate the dark inspection marks.'),[privateFact]:fact(site,'The maker privately notes a small flaw in her original lettering.','resolved'),[discovery]:fact(site,'The lantern illuminates the old inspection marks.','resolved')},actors:{artisan:{controller:'world',location:'yard',mana:100,attribute:80,proficiency:4,knowledge:['fact-artisan',notice],living:ordinaryHuman('Ila Flint'),agency:{personality:{ambition:60,diligence:80,caution:65,compassion:55,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}}},lifecycles:{artisan:{ageSeconds:40*31536000}},runicPatterns:{[pattern]:{law,name:'Wayfarer lantern circuit',glyphs:['thermal-warm','light-illuminate'],material:'continental-inscription-plate',core:'continental-inscription-core'}},runicSites:{[site]:{location:'yard',pattern,portable:true}},runicEnroll:{artisan:{law,talent:'B',focus:'glyph-comprehension'}},historicalAttainment:{artisan:{fact:'fact-artisan',native:{runic:{order:6,learnedPatterns:[pattern],inscriptions:{[site]:{integrity:20,charge:20}}}}}},targets:{'show-lantern':task('artisan','Demonstrate the lantern and inspect the maker mark',[privateFact]),'offer-lantern':rite('offer-artifact',{other:'a'}),'accept-lantern':rite('accept-artifact'),'inspect-lantern':task('a','Illuminate the inspection marks',[discovery]),'retain-lantern':task('artisan','Attempt a further use of the lantern',[])}});
+ const reveal={principal:'gm',action:{requestId:'lantern-disclosure',campaignId:s.campaignId,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[notice]}}};const learned=runGmBatch(s,{...batch([reveal]),expectedRevision:s.revision});assert.equal(learned.result.status,'committed');s=learned.state;assert.equal(currentRulesReason(s),null);
+ const trace=[];
+ function act(actorId,intent,targetId,allowed=true){const before=s,action={requestId:'lantern-'+s.revision+'-'+targetId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,actorId,intent,targetId},b={...batch([{principal:actorId==='a'?'player':'gm',action,...(actorId==='a'?{options:{worldTurns:0}}:{})}]),expectedRevision:s.revision};const o=runGmBatch(s,b);if(!allowed){assert.equal(o.result.status,'rejected',JSON.stringify(o.result));assert.equal(o.state,s);return;}assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);const r=s.history[action.requestId].result;assert.equal(r.success,true,JSON.stringify(r));assert.equal(reconcileGmBatch(s,b,'gm').committed,1);assert.equal(runGmBatch(s,b).state,s);trace.push({actorId,targetId,elapsed:s.time-before.time,owner:s.runicArtifacts[site].owner,charge:s.runicArtifacts[site].charge,integrity:s.runicArtifacts[site].integrity,mana:r.manaDelta,runeUse:r.runeUse,runicCultivation:r.runicCultivation});return r;}
+ act('a','attempt','inspect-lantern',false);act('a','cultivate-runic','accept-lantern',false);
+ const charge=s.runicArtifacts[site].charge;const demonstrated=act('artisan','attempt','show-lantern');assert.ok(demonstrated.runeUse.chargeDelta<0);assert.ok(s.runicArtifacts[site].charge<charge);assert.ok(s.actors.artisan.knowledge.includes(privateFact));assert.ok(!s.actors.a.knowledge.includes(privateFact));
+ const offeredCharge=s.runicArtifacts[site].charge;act('artisan','cultivate-runic','offer-lantern');assert.equal(s.runicArtifacts[site].owner,'artisan');act('a','attempt','inspect-lantern',false);
+ act('a','cultivate-runic','accept-lantern');assert.equal(s.runicArtifacts[site].owner,'a');assert.equal(s.runicArtifacts[site].creator,'artisan');assert.equal(s.runicArtifacts[site].charge,offeredCharge);
+ act('artisan','attempt','retain-lantern',false);const mana=s.actors.a.mana;act('a','attempt','inspect-lantern');assert.equal(s.actors.a.mana,mana);assert.ok(s.runicArtifacts[site].charge<offeredCharge);assert.ok(s.actors.a.knowledge.includes(discovery));assert.ok(!s.actors.a.knowledge.includes(privateFact));assert.equal(s.runic?.a,undefined);assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
+ ctx.diagnostic(JSON.stringify({scene:'Wayfarer lantern',trace,ending:{time:s.time,artifact:s.runicArtifacts[site],knowledge:s.actors.a.knowledge}}));
+});
+
+test('GM-led shrine encounter: independent patron refusal, recipient choice and finite sacred intercession',async ctx=>{
+ const {divineFoundation}=await import('./starting-world-divine.mjs');
+ const {currentRulesReason}=await import('./engine.mjs');
+ const {decodeCurrent}=await import('./cloud-adapter.mjs');
+ let s=world();s.world=emptyWorld('gm');s.actors.a.attribute=100;
+ const law='foundation-mysticism',site='threshold-shrine',notice='fact-threshold-shrine',record='fact-blessed-inspection';
+ const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
+ const fact=(entityId,text,discovery='narrative')=>({entityId,text,kind:'fact',discovery});
+ const foundation=divineFoundation({batch:()=>({entities:{},facts:{}}),entity,fact},{progressionDifficulty:'high'});
+ const author=inputs=>{const action={requestId:'shrine-author-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};const o=runGmBatch(s,{...batch([{principal:'gm',action}]),expectedRevision:s.revision});assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);};
+ author({mysticismLaws:foundation.mysticismLaws});
+ const actor=(name,knowledge,origin)=>{const living=ordinaryHuman(name);if(origin)living.origin=origin;return {controller:'world',location:'yard',mana:100,attribute:80,proficiency:4,knowledge,living,agency:{personality:{ambition:50,diligence:80,caution:65,compassion:70,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};};
+ // A visiting embodied deity and an experienced local priest share this
+ // scene. The GM chooses their independent replies, never a free blessing.
+ const rite=(kind,extra={})=>({location:'yard',progress:0,mysticism:{law,site,kind,seconds:3,dc:1,...extra}});
+ const use=()=>({location:'yard',progress:0,context:{actorId:'a',description:'Use the received sacred insight to inspect the threshold',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:[notice],successFacts:[record]},mysticismUse:{law,site}});
+ author({entities:{patron:entity('person','Aureth','An independently visiting traditional deity.',[{kind:'actor',id:'patron'}]),priest:entity('person','Sera Holt','An experienced minister of the threshold shrine.',[{kind:'actor',id:'priest'}]),[site]:entity('sacred-site','Threshold shrine','A site of voluntary sacred petitions.')},facts:{'fact-patron':fact('patron','Aureth is a traditional divine inhabitant.'),'fact-priest':fact('priest','Sera has attained the fourth Consecration.'),[notice]:fact(site,'The shrine allows voluntary intercession with independent patron approval.'),[record]:fact(site,'The threshold inscription is recorded through the received sacred insight.','resolved')},actors:{patron:actor('Aureth',['fact-patron',notice],'divine'),priest:actor('Sera Holt',['fact-priest',notice])},lifecycles:{patron:{ageSeconds:180*31536000},priest:{ageSeconds:42*31536000}},divinities:{patron:{origin:'traditional'}},mysticismSites:{[site]:{law,patron:'patron',location:'yard',fact:notice}},mysticismEnroll:{priest:{law,talent:{group:'sacred',disciplines:['mysticism'],profile:'B'},focus:'liturgy'}},historicalAttainment:{priest:{fact:'fact-priest',native:{mysticism:{consecration:4,site,charge:18}}}},targets:{'petition':rite('petition',{purpose:'intercession',beneficiary:'a'}),'answer':rite('answer',{subject:'priest'}),'decline':rite('decline',{subject:'priest'}),'offer':rite('offer-intercession'),'accept':rite('accept-intercession'),'refuse':rite('decline-intercession'),'blessed-inspection':use()}});
+ const reveal={principal:'gm',action:{requestId:'shrine-disclosure',campaignId:s.campaignId,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[notice]}}};const learned=runGmBatch(s,{...batch([reveal]),expectedRevision:s.revision});assert.equal(learned.result.status,'committed');s=learned.state;assert.equal(currentRulesReason(s),null);
+ const trace=[];
+ function act(actorId,intent,targetId,allowed=true){const before=s,action={requestId:'shrine-'+s.revision+'-'+targetId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,actorId,intent,targetId},b={...batch([{principal:actorId==='a'?'player':'gm',action,...(actorId==='a'?{options:{worldTurns:0}}:{})}]),expectedRevision:s.revision};const o=runGmBatch(s,b);if(!allowed){assert.equal(o.result.status,'rejected',JSON.stringify(o.result));assert.equal(o.state,s);return;}assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);const r=s.history[action.requestId].result;assert.equal(r.success,true,JSON.stringify(r));assert.equal(reconcileGmBatch(s,b,'gm').committed,1);assert.equal(runGmBatch(s,b).state,s);trace.push({actorId,targetId,elapsed:s.time-before.time,request:s.mysticismRequests?.priest?.status,blessing:s.mysticismBlessings?.a?.status,charge:s.mysticism.priest.charge,mana:r.manaDelta,mysticism:r.mysticism});return r;}
+ const initial=s.mysticism.priest.charge;
+ act('a','attempt','blessed-inspection',false);act('priest','cultivate-mysticism','petition');act('priest','cultivate-mysticism','answer',false);act('priest','cultivate-mysticism','offer',false);act('patron','cultivate-mysticism','decline');assert.equal(s.mysticismRequests.priest.status,'declined');assert.equal(s.mysticism.priest.charge,initial);
+ act('priest','cultivate-mysticism','petition');act('patron','cultivate-mysticism','answer');act('priest','cultivate-mysticism','offer');assert.equal(s.mysticismBlessings.a.status,'offered');assert.equal(s.mysticism.priest.charge,initial-6);act('a','attempt','blessed-inspection',false);act('a','cultivate-mysticism','refuse');assert.equal(s.mysticismBlessings.a.status,'declined');assert.equal(s.mysticism.priest.charge,initial-6);
+ act('priest','cultivate-mysticism','petition');act('patron','cultivate-mysticism','answer');act('priest','cultivate-mysticism','offer');act('a','cultivate-mysticism','accept');assert.equal(s.mysticismBlessings.a.status,'ready');act('a','attempt','blessed-inspection');assert.equal(s.mysticismBlessings.a.status,'spent');assert.ok(s.actors.a.knowledge.includes(record));assert.equal(s.mysticism.priest.charge,initial-12);assert.equal(s.mysticism.a,undefined);assert.equal(s.divinities.patron.dp,0);assert.equal(s.mysticism.priest.proofs.length,4);act('a','attempt','blessed-inspection',false);assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
+ ctx.diagnostic(JSON.stringify({scene:'Threshold shrine',trace,ending:{time:s.time,priestCharge:s.mysticism.priest.charge,blessing:s.mysticismBlessings.a,knowledge:s.actors.a.knowledge}}));
+});
