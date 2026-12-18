@@ -10,7 +10,7 @@ import {historicalGodhood,godhoodBreakthroughDifficulty,prepareGodhood,godhoodVi
 import {historicalMysticism,mysticismBreakthroughDifficulty,prepareMysticism,mysticismView,mysticismPreparationLearning,mysticismStudyThroughput} from './mysticism.mjs';
 import {historicalSoul,prepareSoul,soulStudyThroughput,prepareAppliedSoulInsight,soulBreakthroughDifficulty,soulView,developHistoricalSoul,prepareSoulAccess} from './soul.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap} from './martial-mc01.mjs';
-import {prepareMartial,applyMartial,martialBreakthroughDifficulty} from './martial.mjs';
+import {prepareMartial,applyMartial,martialBreakthroughDifficulty,martialCapacity} from './martial.mjs';
 import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {prepareTechniqueUse,applyTechniqueUse} from './martial-depth.mjs';
 import {nativeOffense,nativeBodilyForce} from './combat-offense.mjs';
@@ -1562,6 +1562,79 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   assert.equal(duel.arcane[mage].circle,s.arcane[mage].circle);
   ctx.diagnostic(JSON.stringify({encounter:'GM-directed unrestricted contest for the bridge anchor',elapsed:duel.time-start,history,hp:[duel.actors[mage].living.health.hp,duel.actors[spatial].living.health.hp]}));
  }
+ // Two Boundary Attainment specialists contest the same disclosed
+ // local anchor. Their lattices and reserves are independent. Each
+ // ward, fold, repair and renewed boundary is settled exactly once.
+ {
+  const ids=['boundary-keeper','boundary-challenger'],entity='boundary-encounter-peers',fact='fact-'+entity,law=landmark.law;
+  const actors=Object.fromEntries(ids.map(id=>[id,actor(id,[landmark.fact,fact])]));
+  const targets={};
+  for(const id of ids){
+   targets[id+'-boundary']={location,progress:0,dimensional:{law,kind:'raise-boundary',subject:anchor,seconds:5,dc:1}};
+   targets[id+'-restore']={location,progress:0,dimensional:{law,kind:'stabilize',seconds:20,dc:1,effort:4}};
+   targets[id+'-recover']={location,progress:0,dimensional:{law,kind:'recover',seconds:20,dc:1,effort:4}};
+   targets[id+'-breath']={location,progress:0,context:context(id,10),combat:{kind:'recover',repeatable:true}};
+  }
+  const registered=resolve(s,{requestId:'register-boundary-contest',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors,entities:{[entity]:{kind:'object',name:'Encounter at the bridge anchor',summary:'Two practitioners have identified each other at the anchor.',links:ids.map(id=>({kind:'actor',id}))}},facts:{[fact]:{entityId:entity,text:'The two practitioners know whom they are facing.',kind:'fact',discovery:'narrative'}},dimensionalEnroll:Object.fromEntries(ids.map(id=>[id,{law,talent:{group:'dimensional',disciplines:['dimensional'],profile:'B'}}])),targets}},'gm');
+  assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+  let duel=registered.state;const prior=structuredClone(duel),l=duel.dimensionalLaws[law];
+  for(const [i,id] of ids.entries()){
+   Object.assign(duel.dimensional[id],historicalDimensional(duel,id,{attainment:7,anchors:[anchor],sru:0,strain:0,integrity:l.integrity}));
+   duel.dimensional[id].sru=dimensionalView(duel,id).dimensional.resonance.capacity;
+   duel.actors[id].mana=100;
+   growEmbodiedHealth(prior,duel,id);growEndurance(prior,duel,id);
+   duel.actors[id].combatCoordinates={location,x:2*i,y:0};
+   duel.actors[id].living.health.stamina=duel.actors[id].living.health.maxStamina;
+  }
+  validate(duel);
+  const start=duel.time,history=[],proofs=Object.fromEntries(ids.map(id=>[id,[...duel.dimensional[id].proofs]]));
+  const alive=()=>ids.every(id=>duel.actors[id].living.health.hp>0);
+  const act=(id,intent,targetId,inputs)=>{
+   const old=duel,out=gmSceneAction(duel,id,'gm-boundary-contest-'+history.length,intent,targetId,inputs);duel=out.state;
+   const before=old.dimensional[id],after=duel.dimensional[id],r=out.result;
+   history.push({actor:id,kind:r.combat?.kind??duel.targets[targetId]?.dimensional?.kind,success:r.success,seconds:duel.time-old.time,sru:after.sru-before.sru,strain:after.strain-before.strain,integrity:after.integrity-before.integrity,mana:duel.actors[id].mana-old.actors[id].mana,output:r.combat?.offense?.potentialDamage,damage:r.combat?.damage??0,absorbed:r.combat?.counter?.absorbed??0,boundary:after.boundary?.until});
+   return r;
+  };
+  const train=(id,suffix)=>{
+   const target=id+suffix,p=prepareDimensional(duel,{actorId:id,targetId:target},duel.targets[target]);
+   if(p.reason||duel.actors[id].mana<p.action.cost)return false;
+   return act(id,'cultivate-dimensional',target).success===true;
+  };
+  const cast=(id,opponent,guard,tempo)=>{
+   for(const investment of [4,3,2,1]){
+    const art={anchor,application:'fold',investment,...(guard?{against:'magical',replace:true}:{opponent,tempo})};
+    const p=inspectCombatComposition(duel,id,'gm',{spatialCast:art});
+    if(p.ready){const result=act(id,p.intent,p.targetId,p.inputs);assert.equal(result.combat.controlledOutput,undefined);return result;}
+   }
+   return null;
+  };
+  // The keeper prepares their actual boundary; the challenger refuses
+  // to rush through it unprotected and raises their own local field.
+  for(const id of ids)assert.ok(train(id,'-boundary'));
+  const [keeper,challenger]=ids;
+  assert.ok(cast(keeper,challenger,true,'quick'));assert.ok(cast(challenger,keeper,false,'heavy'));
+  if(alive()){cast(challenger,keeper,true,'quick');cast(keeper,challenger,false,'committed');}
+  // After the first exchange the keeper buys space to repair damaged
+  // lattice structure, then both contest the anchor again. Their
+  // remaining resources and actual field lifetimes govern every choice.
+  for(const [lead,defender] of [[keeper,challenger],[challenger,keeper],[keeper,challenger]]){
+   if(!alive())break;
+   const before=duel.time;
+   for(const id of [defender,lead]){
+    train(id,'-restore');train(id,'-recover');
+    if((duel.dimensional[id].boundary?.until??0)<=duel.time)train(id,'-boundary');
+   }
+   cast(defender,lead,true,'quick');cast(lead,defender,false,'committed');
+   if(alive()){cast(lead,defender,true,'quick');cast(defender,lead,false,'quick');}
+   if(duel.time===before)break;
+  }
+  assert.ok(history.some(x=>x.kind==='raise-boundary'&&x.success&&x.sru<0));
+  assert.ok(history.some(x=>x.kind==='strike'&&x.output>0&&x.sru<0));
+  assert.ok(history.some(x=>x.kind==='guard'&&x.sru<0));
+  assert.ok(history.some(x=>x.kind==='recover'&&x.sru>0));
+  for(const id of ids)assert.deepEqual(duel.dimensional[id].proofs,proofs[id]);
+  ctx.diagnostic(JSON.stringify({encounter:'GM attained Dimensional boundary contest and lattice renewal',elapsed:duel.time-start,history,hp:ids.map(id=>duel.actors[id].living.health.hp)}));
+ }
  // Repeated controlled exchanges use the ordinary resolution owner. Start
  // from the same attained fixture, not fabricated HP loss or replenishment.
  let sustained=structuredClone(s);sustained.actors[spatial].mana=100;
@@ -1898,7 +1971,14 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   let duel=result.state;const prior=structuredClone(duel);
   Object.assign(duel.transmutation[adept],historicalGenesis(duel,adept,{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,strain:0,legacy:{fact,partner}},{registered:{facts:[fact],actors:[adept,partner]}}));
   Object.assign(duel.transmutation[partner],historicalGenesis(duel,partner,{stage:8,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',gcu:0,metabolic:0,strain:0}));
-  Object.assign(duel.martial[opponent],historicalMC01(duel,opponent,{realm:14,vital:100}));
+  // External Force is MC-01 Realm XVI, not XIV (Physique Integration).
+  // Disclose the historically learned art before deriving its native
+  // attained architecture; never add its proof after a failed preview.
+  const external=duel.martialLaws[duel.martial[opponent].law].mc01.embodiment.external.technique;
+  const manual=duel.martialTechniques[external].knowledge;
+  if(manual&&!duel.actors[opponent].knowledge.includes(manual))duel.actors[opponent].knowledge.push(manual);
+  Object.assign(duel.martial[opponent],historicalMC01(duel,opponent,{realm:16,vital:0}));
+  duel.martial[opponent].vital=martialCapacity(duel,opponent);
   const vessel=transmutationView(duel,adept).transmutation;
   duel.transmutation[adept].gcu=vessel.charge.capacity;duel.transmutation[adept].metabolic=vessel.metabolic.capacity;
   for(const [i,id] of [adept,opponent].entries()){growEmbodiedHealth(prior,duel,id);growEndurance(prior,duel,id);duel.actors[id].combatCoordinates={location,x:i,y:0};duel.actors[id].living.health.stamina=duel.actors[id].living.health.maxStamina;}
@@ -1925,6 +2005,8 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   }
   const proofs=[...duel.transmutation[adept].proofs];
   let activations=1;
+  const opening=inspectCombatComposition(duel,opponent,'gm',{martialStrike:{technique:method,application:'projection',opponent:adept,tempo:'heavy',investment:1}});
+  assert.ok(opening.ready,JSON.stringify({opening,realm:duel.martial[opponent].mc01,vital:duel.martial[opponent].vital}));
   for(let wave=0;wave<5;wave++){
    if(!duel.actors[adept].living.health.hp||!duel.actors[opponent].living.health.hp)break;
    const before=duel.time,form=duel.transmutation[adept].form;
