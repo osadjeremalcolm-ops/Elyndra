@@ -57,3 +57,15 @@ test('collapsed habitat cannot receive natural migrants and protected regions re
  day(s,3);assert.equal(b.capacity,0);assert.deepEqual(b.populations,{});assert.equal(b.habitatMaximum,capacity);validate(s);
  assert.equal(restoreHabitat(b,capacity),capacity);assert.equal(b.habitatMaximum,undefined);assert.equal(b.capacity,capacity);assert.deepEqual(b.populations,{});validate(s);
 });
+
+
+test('natural cohorts cannot spend an embodied animal meal or create births from an independently tracked sole survivor',()=>{
+ const s=fresh(),a=s.biospheres[ridge];a.reproduction={[griffin]:3};a.populations[griffin]=1;const prey=a.populations[ibex];delete a.pressure;delete a.shortages;
+ // The existing named griffin has its own feeding and breeding owners.
+ day(s);assert.equal(a.populations[griffin],1);assert.equal(a.populations[ibex],prey);assert.equal(untrackedPopulation(s,ridge,griffin),0);validate(s);
+});
+
+test('cohort recovery and migration respect actual supported habitat after regional damage',()=>{
+ const s=fresh(),a=s.biospheres[ridge],b=s.biospheres[low];a.reproduction={};b.reproduction={[grass]:100};delete a.populations[grass];s.worldScopes[low].terrainIntegrity=0;
+ const before=structuredClone(b.populations);day(s);assert.equal(b.populations[ibex]??0,before[ibex]??0);assert.ok((b.populations[grass]??0)<=(before[grass]??0));validate(s);
+});

@@ -19,7 +19,7 @@ export function validatePressure(s){
   if(own(b,'shortages')&&(!rec(b.shortages)||Object.entries(b.shortages).some(([k,v])=>!own(b.diet,k)||!int(v,1,p.starveAfter))))throw Error('invalid ecological shortages');
  }
 }
-function day(s,regions,available){
+function day(s,regions,available,support){
  const fed={};
  // One shared food stock per species; deterministic allocation by species ID.
  for(const [region,b] of regions){
@@ -48,7 +48,7 @@ function day(s,regions,available){
   const present=available(s,x.to,x.species),food=available(s,x.to,d.prey);
   // Destination must have enough remaining food for its next daily demand.
   const supported=Math.floor(food/d.daily)*dst.pressure.cohorts[x.species];
-  const n=Math.min(x.rate,Math.max(0,x.left-(sent[key]??0)),available(s,x.region,x.species),dst.capacity-total(dst),Math.max(0,supported-present));
+  const n=Math.min(x.rate,Math.max(0,x.left-(sent[key]??0)),available(s,x.region,x.species),Math.min(dst.capacity,support(s,x.to))-total(dst),Math.max(0,supported-present));
   if(n<=0)continue;
   set(src,x.species,src.populations[x.species]-n);set(dst,x.species,(dst.populations[x.species]??0)+n);sent[key]=(sent[key]??0)+n;
  }
@@ -58,15 +58,15 @@ function day(s,regions,available){
    if(days>=p.starveAfter){const loss=Math.min(p.loss,available(s,region,species));if(loss)set(b,species,b.populations[species]-loss);}
    if(!available(s,region,species))delete b.shortages[species];
   }
-  let room=b.capacity-total(b);
+  let room=Math.max(0,Math.min(b.capacity,support(s,region))-total(b));
   for(const [species,rate] of entries(b.reproduction)){
-   if(!room||!b.populations[species]||b.diet?.[species]&&!fed[region].has(species))continue;
+   if(!room||!available(s,region,species)||b.diet?.[species]&&!fed[region].has(species))continue;
    const n=Math.min(room,rate);set(b,species,b.populations[species]+n);room-=n;
   }
   if(!Object.keys(b.shortages).length)delete b.shortages;
  }
 }
-export function advancePressure(s,days,available,selection){
+export function advancePressure(s,days,available,selection,support=(s,k)=>s.biospheres[k].capacity){
  const regions=entries(s.biospheres).filter(([k,b])=>b.pressure&&(!selection||selection.has(k)));
  // Partial advancement is only safe for isolated newly formed habitats.
  if(selection&&regions.some(([,b])=>b.pressure.migration.length))throw Error('partial ecology requires isolated habitat');
@@ -79,6 +79,6 @@ export function advancePressure(s,days,available,selection){
   const prior=seen.get(key);
   if(prior!==undefined){const period=i-prior,skip=Math.floor((days-i)/period)*period;if(skip){i+=skip;continue;}}
   else seen.set(key,i);
-  day(s,regions,available);i++;
+  day(s,regions,available,support);i++;
  }
 }

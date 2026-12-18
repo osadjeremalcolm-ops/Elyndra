@@ -4271,7 +4271,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   const actor=s.actors[id],life=s.lifecycles?.[id],f=s.world.facts[p?.fact];
   const newNpc=!existingActors.has(id)&&world.registered.actors.includes(id)&&actor?.controller==='world'&&!!actor.agency;
   const newPlayer=genesisPlayer&&id==='a'&&actor?.controller==='player'&&!actor.agency;
-  if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined)throw Error('invalid historical attainment actor');
+  if(!validId(id)||!(newNpc||newPlayer)||!actor.living||!life||life.death||!record(p)||Object.keys(p).some(k=>!['fact','native','mana','stock','coins','career'].includes(k))||!f||f.kind!=='fact'||f.discovery!=='narrative'||!actor.knowledge.includes(p.fact)||!s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id)||p.native!==undefined&&!record(p.native)||!Object.keys(p.native??{}).length&&p.stock===undefined&&p.coins===undefined&&p.career===undefined||p.career!==undefined&&(!newNpc||!record(p.career)||!Object.keys(p.career).length||Object.hasOwn(actor,'career')||!world.accounts.includes(id)||Object.values(p.career).some(c=>!record(c)||Object.keys(c).some(k=>!['cp','skills','qualifications','reputation','mastery'].includes(k)))))throw Error('invalid historical attainment actor');
   const before={...s,actors:{...s.actors,[id]:structuredClone(actor)}};
   for(const [system,input] of Object.entries(p.native??{})){
    let patch=input;
@@ -4320,13 +4320,17 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
    if(!uint(p.coins)||!Object.hasOwn(s.economy?.balances??{},id)||!newPlayer&&(!world.accounts.includes(id)||s.economy.balances[id]!==0))throw Error('invalid historical personal wealth');
    s.economy.balances[id]=p.coins;
   }
+  // Only a newly authored historical person may establish a retrospective
+  // professional record. The ordinary career owner validates each credential
+  // and mastery; no invented completed jobs, awards or live wages.
+  if(p.career!==undefined)actor.career=structuredClone(p.career);
   beforeByActor[id]=before;
-  records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
+  records[id]={fact:p.fact,systems:Object.keys(p.native??{}),...(p.career?{career:structuredClone(p.career)}:{}),...(p.stock?{stock:structuredClone(p.stock)}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
  }
  for(const p of Object.values(plans)){const x=p.native?.transmutation;if(x?.stage>=11&&(!plans[x.legacy.partner]?.native?.transmutation||!s.transmutation[x.legacy.partner]?.proofs.length))throw Error('historical symbiosis partner requires independently attained Genesis proof');}
  // Check the whole newly authored batch once with the actual native owners.
  // A later actor's own state can be referenced without ordering artefacts.
- validateMartial(s);validateArcane(s);validateSoul(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);
+ validateMartial(s);validateArcane(s);validateSoul(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validateProfessions(s);
  for(const [id,p] of Object.entries(plans)){
   if(Object.hasOwn(p.native??{},'martial'))initializeHistoricalMartialHealth(s,id);
   growEndurance(beforeByActor[id],s,id);growEmbodiedHealth(beforeByActor[id],s,id);

@@ -664,7 +664,7 @@ test('a disclosed magical aperture situation follows the real survey window and 
 
 
 test('charted natural frontier passages distinguish historical coordinates from viable destinations',async()=>{
- let s=setup();s=act(s,'practice','wait').state;s=act(s,'practice','wait2').state;s=act(s,'attempt',base+'-survey-out').state;
+ let s=setup(undefined,true);s=act(s,'practice','wait').state;s=act(s,'practice','wait2').state;s=act(s,'attempt',base+'-survey-out').state;
  const {localPassageOptions,frontierOptions,localSurveyOptions}=await import('./rift-emergence.mjs');
  const route=localPassageOptions(s,'a').find(x=>x.targetId===base+'-pass-out');assert.ok(route);
  const world=s.worldScopes[base+'-region'].parent;s.worldScopes[world].annihilated=true;s.worldScopes[base+'-region'].terrainIntegrity=0;s.biospheres[base+'-region']={capacity:0,habitatMaximum:100,populations:{}};

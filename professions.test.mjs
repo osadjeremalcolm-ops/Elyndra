@@ -477,3 +477,16 @@ test('qualified local livelihood workers can perform real paid civic recovery wi
  s.worldScopes.world.annihilated=true;assert.equal(prepareCivilian(s,{actorId:'b'},service).reason,'world-annihilated');assert.deepEqual(civilianGoals(s,'b'),[]);
  const {prepareProfession}=await import('./professions.mjs');assert.equal(prepareProfession(s,s.actors.b,s.targets.job,{actorId:'b',intent:'work',targetId:'job'}).reason,'world-annihilated');
 });
+
+
+test('historical professional biographies create independently capable new workers without granting live advancement or existing actors a career',async()=>{
+ const {emptyWorld}=await import('./world-registry.mjs');let s=setup();s.world=emptyWorld('gm');
+ const career={smith:{cp:40,skills:['temper'],qualifications:['license'],reputation:12,mastery:{temper:65}}},fact='fact-veteran';
+ const inputs={actors:{veteran:{controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,knowledge:[fact],living:ordinaryHuman('Veteran artisan'),agency:{personality:{ambition:40,diligence:80,caution:20,compassion:50,sociability:35},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}}},entities:{veteran:{kind:'person',name:'Veteran artisan',summary:'An experienced and licensed local smith.',links:[{kind:'actor',id:'veteran'}]}},facts:{[fact]:{entityId:'veteran',kind:'fact',discovery:'narrative',text:'A lifetime of work in the smithing guild; licensed temperer.'}},lifecycles:{veteran:{ageSeconds:45*31536000}},accounts:['veteran'],historicalAttainment:{veteran:{fact,career}}};
+ const request={requestId:'historical-artisan',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};
+ const bad=structuredClone(request);bad.inputs.historicalAttainment.veteran.career.smith.qualifications=['imaginary'];assert.equal(resolve(s,bad,'gm').result.status,'rejected');assert.equal(s.actors.veteran,undefined);
+ const forged=structuredClone(request);forged.inputs.historicalAttainment.veteran.career.smith.mastery.temper=101;assert.equal(resolve(s,forged,'gm').result.status,'rejected');
+ const out=resolve(s,request,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(s.actors.veteran.career,career);assert.deepEqual(out.result.world.historicalAttainment.veteran.career,career);assert.equal(s.economy.balances.veteran,0);assert.deepEqual(resolve(s,request,'gm'),out);
+ const rewrite={...request,requestId:'rewrite-veteran',expectedRevision:s.revision,inputs:{historicalAttainment:{veteran:{fact,career}}}};assert.equal(resolve(s,rewrite,'gm').result.status,'rejected');
+ const paid=act(s,'work','job','veteran','gm');assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));assert.equal(paid.result.success,true);assert.equal(paid.state.economy.balances.veteran,8);assert.equal(paid.state.actors.veteran.career.smith.cp,44);assert.equal(paid.state.economy.balances.guild,92);assert.equal(paid.state.actors.a.career,undefined);validate(paid.state);
+});
