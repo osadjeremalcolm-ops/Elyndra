@@ -688,10 +688,15 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   // made eligible by this exception.
   const d=counterDefinition(t),arc=s.arcane?.[a],soul=s.souls?.[a],rune=plans.runicUse,space=s.dimensional?.[a],genesis=s.transmutation?.[a];
   const personal=d?.system==='arcane'?arc?.circle>=2&&arc.spells?.[t.arcaneUse.spell]?.proven&&plans.arcaneUse?.cost>0&&!plans.arcaneUse.sustained&&!plans.arcaneUse.origin&&!plans.arcaneUse.field&&!plans.arcaneUse.manifestation:
-   d?.system==='soul'?soul?.proofs.length>=9&&t.soulAccess.form==='projection'&&plans.soulAccess?.su>0&&!plans.soulAccess.consume:
+   d?.system==='soul'?soul?.proofs.length>=9&&(t.soulAccess.form==='projection'||t.soulAccess.form==='incarnation'&&currentDeliveryLaw(s,a,t,'soul',plans))&&plans.soulAccess?.su>0&&!plans.soulAccess.consume&&!t.soulAccess.chorus&&!t.soulAccess.trait:
    d?.system==='runic'?rune?.charge>0&&!rune.apex&&!rune.donor&&((s.runicSites?.[rune.site]?.portable&&!s.runicSites[rune.site].host&&s.runicArtifacts?.[rune.site]?.owner===a&&s.runicArtifacts[rune.site].proven)||runicCounterReservoir(s,a,t,plans)):
    d?.system==='dimensional'?space?.proofs.includes(t.dimensionalUse.application)&&plans.dimensional?.sru>0&&!plans.dimensional.proof&&!plans.dimensional.authorityUsed&&!plans.dimensional.travel:
-   d?.system==='transmutation'?genesis?.proofs.includes('metamorphosis')&&plans.transmutation?.metamorph&&!plans.transmutation.proof&&!plans.transmutation.consume&&!plans.transmutation.vital&&!plans.transmutation.sanctuaryWards?.length:false;
+   d?.system==='transmutation'?genesis?.proofs.includes('metamorphosis')&&plans.transmutation?.metamorph&&!plans.transmutation.proof&&!plans.transmutation.consume&&!plans.transmutation.vital&&!plans.transmutation.sanctuaryWards?.length:
+   // A previously paid sacred presence can meet an opening with a finite
+   // use; a cooperative counter must already carry the spirit's separate
+   // exact permission. No automatic grant, borrowed authority or first proof.
+   d?.system==='covenant'?currentDeliveryLaw(s,a,t,'covenant',plans)&&['cooperative','projection','embodiment'].includes(t.covenantUse?.mode)&&plans.covenant?.consumePermission===true&&plans.covenant.cru>0&&!plans.covenant.proof&&!plans.covenant.guardian:
+   d?.system==='mysticism'?currentDeliveryLaw(s,a,t,'mysticism',plans)&&t.mysticismUse?.mode==='manifestation'&&plans.mysticism?.kind==='use-manifestation'&&!plans.mysticism.source&&!plans.mysticism.radiance&&s.mysticism[a]?.manifestation?.remaining>0:false;
   const other=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&!c.embodiedWard&&(c.investment??1)<=2&&seconds<=recovering.until-s.time&&personal&&refinedNative(s,a,t,d.system,plans);
   if(!limited&&!other)return {reason:'combat-recovering'};
  }

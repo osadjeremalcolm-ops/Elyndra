@@ -2852,6 +2852,23 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.deepEqual(x.covenant[cv].proofs,attained.covenant[cv].proofs);
    contacts.push({damage:out.result.combat?.damage??0,cru:plan.cru,spiritCru:permission.cru,elapsed:out.elapsed,hp:x.actors[sacred].living.health.hp});
    if(!x.actors[sacred].living.health.hp)break;
+   if(i===0){
+    const guard='advanced-cooperative-interception',authorization=guard+'-grant';
+    x.targets[guard]={location,progress:0,context:context(cv,4,[fact]),covenantUse:{law:cl,pact:next,mode:'cooperative'},combat:{kind:'guard',mode:'counter',against:'spiritual',scaling:'native'}};
+    install(authorization,'authorize-technique',{subject:next,target:guard},4);validate(x);
+    assert.equal(prepareCovenant(x,{actorId:cv,targetId:guard},x.targets[guard]).reason,'covenant-capability');
+    const deadline=x.actors[cv].combatRecovery.until;assert.equal(x.actors[cv].combatRecovery.cause,'exertion');
+    const approved=gmFund(spirit,authorization),before=x.covenant[spirit].cru;
+    gmCommit(spirit,authorization);assert.equal(x.covenant[spirit].cru,before-approved.cru);
+    const prepared=gmFund(cv,guard),own=x.covenant[cv].cru;
+    assert.ok(x.time<deadline&&x.time+prepared.action.seconds<=deadline);
+    const defended=gmCommit(cv,guard,'attempt');assert.ok(defended.result.combat.established);
+    assert.equal(own-x.covenant[cv].cru,prepared.cru);assert.equal(x.covenantPacts[next].state.permission,undefined);
+    assert.equal(x.actors[cv].combatRecovery.until,deadline);
+    ctx.diagnostic(JSON.stringify({encounter:'GM cooperative interception during exertion',capacity:defended.result.combat.counter.capacity,cru:prepared.cru,spiritCru:approved.cru,elapsed:defended.elapsed}));
+    // The practitioner has actually recuperated by the time the next
+    // independently negotiated offensive grant can be used.
+   }
   }
   assert.deepEqual(x.divinities,attained.divinities);assert.deepEqual(x.divineFirmaments,attained.divineFirmaments);
   ctx.diagnostic(JSON.stringify({encounter:'Attained Grade VII repeated exact cooperative contacts',elapsed:x.time-attained.time,contacts}));
