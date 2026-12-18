@@ -33,7 +33,7 @@ export function counterDefinition(t){
 export function martialWardForce(s,a,t,plans){
  const u=t.martialUse,m=s.martial?.[a],l=s.martialLaws?.[m?.law],h=s.actors[a]?.living?.health;
  if(s.embodiedAscension!==true||t.combat?.embodiedWard!==true||t.combat.against!=='magical'||u?.scope||!['worldborne','primordial'].includes(u?.application)||l?.mc01?.apex?.[u.application]?.technique!==u.technique||!m.mc01?.apex?.completed.includes(u.application)||!m.depth?.techniques[u.technique]?.proven||!positive(plans.technique?.cost)||!Number.isSafeInteger(h?.stamina)||!h.hp)return 0;
- return embodiedCapability(s,a).force;
+ return embodiedCapability(s,a,'martial').force;
 }
 function embodiedWardCapacity(s,a,t,plans,system,capacity){
  if(s.embodiedAscension!==true)return 0;

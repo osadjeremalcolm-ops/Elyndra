@@ -345,3 +345,11 @@ test('independently authored annals use supplied history without a continental c
  assert.deepEqual(Object.keys(batch.entities),['era-history-remote-world']);assert.equal(batch.calendars,undefined);
  assert.match(batch.facts['fact-era-history-remote-world'].text,/Age of the Quiet Sea, year 12/);assert.match(batch.facts['fact-era-history-remote-world-tradition'].text,/independent migrations/);
 });
+
+
+test('abundant eras enrich aptitude without making supreme potential commonplace',ctx=>{
+ const sample=talent=>{const rng={rng:23},counts={};for(let i=0;i<20000;i++){const p=eraTalent(rng,{talent});counts[p]=(counts[p]??0)+1;}return counts;};
+ const ordinary=sample('ordinary'),abundant=sample('abundant'),scarce=sample('scarce');const rare=c=>(c.S??0)+(c.SS??0);
+ assert.ok(rare(abundant)>rare(ordinary));assert.ok(rare(ordinary)>rare(scarce));assert.ok(rare(abundant)<1000);assert.ok((abundant.SS??0)<200);assert.ok(abundant.F+abundant.E>8000);
+ ctx.diagnostic(JSON.stringify({ordinary,abundant,scarce}));
+});

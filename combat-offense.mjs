@@ -44,13 +44,13 @@ export function offensiveSystem(t){
 export function martialStructureForce(s,a,t){
  const c=t.combat,u=t.martialUse,m=s.martial?.[a],completed=m?.mc01?.apex?.completed;
  if(s.embodiedAscension!==true||c.kind!=='battlefield'||!(['breach','protect'].includes(c.mode)||c.mode==='disrupt'&&c.fatal===true)||c.damageKind!=='kinetic'||!['worldborne','primordial'].includes(u?.application)||!completed?.includes(u.application)||!m.depth?.techniques[u.technique]?.proven)return 1;
- return embodiedCapability(s,a).force;
+ return embodiedCapability(s,a,'martial').force;
 }
 export function nativeBodilyForce(s,a,t,system,reinforcement=null){
  if(system==='martial'&&t.combat.kind==='battlefield')return martialStructureForce(s,a,t);
  const c=t.combat;
  if(!(s.embodiedAscension===true&&['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&(system==='martial'&&!!t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||system==='transmutation')&&!c.weapon&&!c.naturalForm&&!c.hunterKit))return 1;
- const force=embodiedCapability(s,a).force;
+ const force=embodiedCapability(s,a,system).force;
  // This is an actual local bodily carrier, not a second multiplication
  // of native output. Only the already paid, matching native allocation
  // can supply additional force. Remote, area and weapon owners retain

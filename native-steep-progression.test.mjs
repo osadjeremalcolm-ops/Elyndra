@@ -13,7 +13,7 @@ import {historicalMC01,meridians,meridianRefinementBenchmark,meridianPracticeCap
 import {prepareMartial,applyMartial,martialBreakthroughDifficulty} from './martial.mjs';
 import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {prepareTechniqueUse,applyTechniqueUse} from './martial-depth.mjs';
-import {nativeOffense} from './combat-offense.mjs';
+import {nativeOffense,nativeBodilyForce} from './combat-offense.mjs';
 import {prepareCombat,reactionPressure,combatView,manifestationResistance} from './combat.mjs';
 import {embodiedCapability,embodiedVitality,intrinsicDurability} from './native-durability.mjs';
 import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-health.mjs';
@@ -1259,6 +1259,10 @@ test('a secondary early Martial body cannot borrow mature Soul HP to bypass comb
  Object.assign(s.martial[a],historicalMC01(s,a,{realm:9,vital:100}));
  validate(s);
  assert.equal(s.actors[a].living.health.maxHp,h.maxHp);
+ const ownBody=embodiedCapability(s,a,'martial'),wholeBody=embodiedCapability(s,a);
+ assert.ok(wholeBody.force>ownBody.force);
+ const local={combat:{kind:'strike',damageKind:'kinetic',reach:2},martialUse:{application:'strike'}};
+ assert.equal(nativeBodilyForce(s,a,local,'martial'),ownBody.force);
  const hybrid=naturalRecovery(s,a,10,true);
  assert.equal(hybrid,pure);
  assert.ok(naturalRecovery(s,a,10,false)>=quiet);
@@ -1435,6 +1439,18 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  const counterPlan=prepareCombat(s,{actorId:spatial,intent:'attempt',targetId:'peer-spatial-fold'},counter,4,{dimensional:sp});
  assert.equal(counterPlan.reason,undefined);assert.equal(counterPlan.counter.capacity,full.bonus);
  ctx.diagnostic(JSON.stringify({comparison:'Arcane Circle V and Dimensional Attainment V; measured actual prepared capabilities, not equivalence of rank',metrics,priorFold:old.potentialDamage,currentFold:full.potentialDamage,counterCapacity:counterPlan.counter.capacity}));
+ // Measure each practitioner's strongest feasible investment in an existing mastered art, without an output cap.
+ for(const [id,key,art] of [[mage,'arcaneCast',{spell:'academy-flame-lance',application:'heat',opponent:spatial,tempo:'heavy'}],[spatial,'spatialCast',{anchor,application:'fold',opponent:mage,tempo:'heavy'}]]){
+  const trial=structuredClone(s);let offer,investment;
+  for(const n of [4,3,2,1]){const p=inspectCombatComposition(trial,id,'gm',{[key]:{...art,investment:n}});if(p.ready){offer=p;investment=n;break;}}
+  assert.ok(offer,`No funded native contact for ${id}`);
+  const q={requestId:'full-native-'+id,campaignId:trial.campaignId,expectedRevision:trial.revision,rulesVersion:trial.rulesVersion,actorId:id,intent:offer.intent,targetId:offer.targetId,inputs:offer.inputs};
+  const out=resolve(trial,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
+  assert.ok(out.state.time>trial.time);assert.equal(out.result.combat?.controlledOutput,undefined);
+  const spent=id===mage?trial.actors[id].mana-out.state.actors[id].mana:trial.dimensional[id].sru-out.state.dimensional[id].sru;assert.ok(spent>0);
+  assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+  ctx.diagnostic(JSON.stringify({encounter:'uncapped funded contact',id,investment,spent,elapsed:out.state.time-trial.time,combat:out.result.combat}));
+ }
  // Repeated controlled exchanges use the ordinary resolution owner. Start
  // from the same attained fixture, not fabricated HP loss or replenishment.
  let sustained=structuredClone(s);sustained.actors[spatial].mana=100;

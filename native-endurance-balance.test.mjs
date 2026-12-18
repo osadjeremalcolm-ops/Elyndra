@@ -239,7 +239,7 @@ test('generated personal historical curricula respect actual preparation and pot
   const budget=focused.at(-1).hours;
   assert.deepEqual(historicalGuildCurriculum(s,system,'F',budget,maximum,focus),focused.at(-1).native);
   assert.ok((historicalGuildCurriculum(s,system,'F',budget,maximum)?.[key]??-1)<maximum);
-  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours),focusedFHours:Math.round(budget),focus}));
+  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours),focusedFHours:Math.round(budget),focus,marginalHoursF:low.map((x,i)=>Math.round(x.hours-(low[i-1]?.hours??0))),marginalHoursSS:high.map((x,i)=>Math.round(x.hours-(high[i-1]?.hours??0)))}));
  }
 });
 

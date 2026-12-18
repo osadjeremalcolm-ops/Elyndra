@@ -299,7 +299,8 @@ export function embodiedEndurance(s,a,system,depth){
  const earlyMartial=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?60*(mcRealm(s.martial[a])-1):0;
  return Math.max(earlyMartial,10*(scale-1)*efficiency);
 }
-export function embodiedCapability(s,a){
+// Native delivery may select its own architecture; ordinary physical actions retain the complete body.
+export function embodiedCapability(s,a,onlySystem=null){
  const h=s.actors[a]?.living?.health;
  if(!h?.hp||!embodiedEnabled(s,a))return {force:1,resistance:0,agility:0,endurance:0,system:null};
  let best={force:1,resistance:0,agility:0,endurance:0,system:null};
@@ -310,7 +311,7 @@ export function embodiedCapability(s,a){
  if(differentiated){
   Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
   const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
-  if(bornMartial(s,a,'world-bearing-titan-body')){
+  if((!onlySystem||onlySystem==='martial')&&bornMartial(s,a,'world-bearing-titan-body')){
    // The Titan frame grows with its own actual martial embodiment, not
    // another discipline's rank. Active load gifts remain separate.
    const depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
@@ -322,13 +323,14 @@ export function embodiedCapability(s,a){
     best.loadKg=Math.max(50,functional(1000*scale));
    }
   }
-  if(bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
+  if((!onlySystem||onlySystem==='martial')&&bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
    best.perception=4;
    if(!blocked('movement','reflexes'))best.reflexes=2;
    best.system??='martial';
   }
  }
  for(const [system,rank,first] of earlyEmbodiment(s,a)){
+  if(onlySystem&&system!==onlySystem)continue;
   const condition=architectureCondition(s,a,system),partial=n=>Math.floor(n*rank*condition/(first*100));
   // Integer resolution must not round an intact attained supernatural
   // body's strength or sensory/motor improvement back to the mortal
@@ -344,7 +346,7 @@ export function embodiedCapability(s,a){
   best.loadKg=Math.max(best.loadKg,50+partial(loadUnit));
  }
  for(const [system,depth] of embodiedDevelopment(s,a)){
-  if(!depth)continue;
+  if(!depth||onlySystem&&system!==onlySystem)continue;
   const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
