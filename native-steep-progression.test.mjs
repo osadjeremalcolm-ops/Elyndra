@@ -1439,6 +1439,18 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  const counterPlan=prepareCombat(s,{actorId:spatial,intent:'attempt',targetId:'peer-spatial-fold'},counter,4,{dimensional:sp});
  assert.equal(counterPlan.reason,undefined);assert.equal(counterPlan.counter.capacity,full.bonus);
  ctx.diagnostic(JSON.stringify({comparison:'Arcane Circle V and Dimensional Attainment V; measured actual prepared capabilities, not equivalence of rank',metrics,priorFold:old.potentialDamage,currentFold:full.potentialDamage,counterCapacity:counterPlan.counter.capacity}));
+ // Deliberately replace an existing paid guard through the same GM action
+ // path. No refund, automatic ward or changed native proof is possible.
+ for(const [id,key,art] of [[mage,'arcaneCast',{spell:'academy-stable-lance',application:'heat',investment:1}],[spatial,'spatialCast',{anchor,application:'fold',against:'magical',investment:1}]]){
+  const settle=(state,choice,requestId)=>{const p=inspectCombatComposition(state,id,'gm',choice);assert.ok(p.ready,JSON.stringify(p));const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId:id,intent:p.intent,targetId:p.targetId,inputs:p.inputs},out=resolve(state,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);return out;};
+  const first=settle(s,{[key]:art},'guard-original-'+id);
+  assert.equal(inspectCombatComposition(first.state,id,'gm',{[key]:art}).ready,false);
+  const second=settle(first.state,{[key]:{...art,replace:true}},'guard-replaced-'+id);
+  const reserve=state=>id===mage?state.actors[id].mana:state.dimensional[id].sru;
+  assert.ok(reserve(first.state)<reserve(s));assert.ok(reserve(second.state)<reserve(first.state));
+  assert.equal(second.state.actors[id].combatGuard.receipt,'guard-replaced-'+id);assert.deepEqual(second.state.history['guard-original-'+id],first.state.history['guard-original-'+id]);
+  assert.equal(second.state.actors[id].combatGuard.counter.system,id===mage?'arcane':'dimensional');
+ }
  // Measure each practitioner's strongest feasible investment in an existing mastered art, without an output cap.
  for(const [id,key,art] of [[mage,'arcaneCast',{spell:'academy-flame-lance',application:'heat',opponent:spatial,tempo:'heavy'}],[spatial,'spatialCast',{anchor,application:'fold',opponent:mage,tempo:'heavy'}]]){
   const trial=structuredClone(s);let offer,investment;
@@ -2020,14 +2032,14 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.deepEqual(result.state.runicArtifacts[peerRune],paid.state.runicArtifacts[peerRune]);assert.deepEqual(result.state.divinities,state.divinities);validate(result.state);
    ctx.diagnostic(JSON.stringify({encounter:'Dedicated paid Runic interception',capacity:counter.capacity,offensiveOutput:output.bonus,unallocatedOutput:unallocated.bonus,absorbed:counterAbsorption(counter,unallocated.bonus,'magical'),charge:p.charge,wear:p.wear}));
    // The same paid defensive discharge survives multiple actual
-   // matching contacts, within its existing thirty-second lifetime.
+   // matching contacts, within the lifetime earned by its stabilising design.
    // No repeated charge, wear, or new guard receipt is manufactured.
    {
     let z=structuredClone(result.state);
     delete z.actors[artisan].agency;z.actors[artisan].controller='controlled-ward-attacker';
     const charge='faith-ward-attacker-charge';z.targets[charge]=native('runic',rl,'charge-core',{subject:rune,amount:40});
     const action=(id,intent,requestId)=>{const req={requestId,campaignId:z.campaignId,expectedRevision:z.revision,rulesVersion:z.rulesVersion,actorId:artisan,intent,targetId:id},out=resolve(z,req,'controlled-ward-attacker');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'controlled-ward-attacker').result,out.result);validate(out.state);z=out.state;return out.result;};
-    const original=z.actors[peer].combatGuard;assert.equal(original.reserve,counter.capacity);
+    const original=z.actors[peer].combatGuard;assert.equal(original.reserve,counter.capacity);assert.equal(original.until-z.time,60);
     const source=structuredClone(z.runicArtifacts[ward]);
     action(charge,'cultivate-runic','ward-attacker-charge');
     const contacts=[];
@@ -2037,6 +2049,15 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      assert.equal(z.actors[peer].combatGuard.receipt,original.receipt);assert.deepEqual(z.runicArtifacts[ward],source);
      contacts.push({absorbed,remaining:z.actors[peer].combatGuard.reserve,damage:hit.combat.damage});
     }
+    // A real twenty-second recharge takes this encounter beyond the old
+    // thirty-second window; the original finite ward must still protect.
+    z.targets[charge].runic.seconds=20;
+    action(charge,'cultivate-runic','ward-attacker-renewal');
+    assert.ok(z.time-result.state.time>30);assert.ok(z.time<original.until);
+    const remaining=z.actors[peer].combatGuard.reserve,hit=action(artisan+'-peer-strike','attempt','ward-contact-after-renewal');
+    const absorbed=hit.combat.counter?.absorbed??0;assert.ok(absorbed>0);assert.equal(hit.combat.damage,0);
+    assert.equal(z.actors[peer].combatGuard.reserve,remaining-absorbed);assert.equal(z.actors[peer].combatGuard.receipt,original.receipt);assert.deepEqual(z.runicArtifacts[ward],source);
+    contacts.push({absorbed,remaining:z.actors[peer].combatGuard.reserve,damage:hit.combat.damage});
     assert.deepEqual(z.divinities,result.state.divinities);
     ctx.diagnostic(JSON.stringify({encounter:'One paid Runic ward, multiple actual contacts',capacity:counter.capacity,contacts,elapsed:z.time-result.state.time}));
    }
