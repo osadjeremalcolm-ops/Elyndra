@@ -1922,6 +1922,26 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   assert.deepEqual(duel.transmutation[adept].proofs,proofs);
   ctx.diagnostic(JSON.stringify({encounter:'GM mature metamorphic Genesis and external-force Martial contest',elapsed:duel.time-start,activations,history,hp:[duel.actors[adept].living.health.hp,duel.actors[opponent].living.health.hp]}));
  }
+ // An attained biological form has a distinct paid physical counter.
+ // Author the documented prior symbiosis on an isolated encounter, then
+ // actually activate and spend the form in a live GM-selected action.
+ {
+  const partner='contact-genesis-symbiont',fact='fact-contact-genesis-symbiosis',activation='contact-genesis-metamorphosis',guard='contact-genesis-metamorphic-guard';
+  const prior=structuredClone(s),reg=resolve(prior,{requestId:'register-genesis-metamorphic-history',campaignId:prior.campaignId,expectedRevision:prior.revision,rulesVersion:prior.rulesVersion,intent:'gm-register',inputs:{actors:{[partner]:{...actor('Former symbiosis partner',50),knowledge:[fact]}},entities:{[partner]:{kind:'person',name:'Former symbiosis partner',summary:'Both practitioners know the completed prior biological cooperation.',links:[{kind:'actor',id:partner}]}},facts:{[fact]:{entityId:partner,text:'Documented prior mutually completed biological symbiosis',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[partner]:{law,talent:{group:'transmutation',disciplines:['transmutation'],profile:'B'}}},targets:{[activation]:{location,progress:0,transmutation:{law,kind:'activate-metamorphosis',subject:'resilience',seconds:6,dc:1}},[guard]:{location,progress:0,context:context(gen,2),transmutationUse:{law,application:'metamorphic'},combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',repeatable:true}}}}},'gm');
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let x=reg.state;
+  x.actors[gen].knowledge.push(fact);
+  Object.assign(x.transmutation[gen],historicalGenesis(x,gen,{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,strain:0,legacy:{fact,partner}},{registered:{facts:[fact],actors:[partner]}}));
+  const reserves=transmutationView(x,gen).transmutation;x.transmutation[gen].gcu=reserves.charge.capacity;x.transmutation[gen].metabolic=reserves.metabolic.capacity;
+  growEmbodiedHealth(prior,x,gen);growEndurance(prior,x,gen);x.actors[gen].living.health.stamina=x.actors[gen].living.health.maxStamina;validate(x);
+  const opened=gmSceneAction(x,gen,'gm-genesis-activate-mature', 'cultivate-transmutation',activation);assert.equal(opened.result.success,true);x=opened.state;
+  const target=x.targets[guard],plan=prepareTransmutation(x,{actorId:gen},target);assert.equal(plan.reason,undefined);
+  const app={...target,combat:{kind:'strike',scaling:'native',damage:1,damageKind:'kinetic'}},power=nativeOffense(x,gen,app,{transmutation:plan});assert.equal(power.reason,undefined);assert.ok(power.potentialDamage>power.bonus);
+  const protectedScene=gmSceneAction(x,gen,'gm-genesis-mature-interception','attempt',guard);assert.equal(protectedScene.result.success,true);
+  assert.equal(protectedScene.result.combat.counter.capacity,power.potentialDamage);assert.equal(protectedScene.state.transmutation[gen].form.remaining,x.transmutation[gen].form.remaining-1);
+  assert.equal(x.transmutation[gen].gcu-protectedScene.state.transmutation[gen].gcu,plan.gcu);assert.equal(x.transmutation[gen].metabolic-protectedScene.state.transmutation[gen].metabolic,plan.metabolic);
+  assert.deepEqual(protectedScene.state.transmutation[partner],x.transmutation[partner]);assert.deepEqual(protectedScene.state.transmutation[gen].proofs,x.transmutation[gen].proofs);
+  ctx.diagnostic(JSON.stringify({encounter:'GM paid mature Genesis metamorphic interception',nativeOutput:power.bonus,capacity:power.potentialDamage,charge:plan.gcu,metabolic:plan.metabolic,formRemaining:protectedScene.state.transmutation[gen].form.remaining}));
+ }
  const bodies=[gen,mart].map(id=>({id,force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id)}));
  assert.ok(bodies[0].force/bodies[1].force>0.5&&bodies[0].force/bodies[1].force<2);
  const turn=(state,id,requestId)=>{
@@ -2489,7 +2509,9 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      const target=duel.targets[ward+'-charge'];
      const plan=prepareNetworkCharge(duel,{actorId:id},target);
      if(!plan.reason&&duel.actors[id].mana>=plan.action.cost)act(id,ward+'-charge','cultivate-runic');
-     if(!current||current.until<=duel.time){const p=prepareRunicUse(duel,{actorId:id},duel.targets[ward+'-guard']);if(!p.reason)act(id,ward+'-guard');}
+     const fresh=inspectCombatComposition(duel,id,'gm',{runicCast:{site:ward,application:'warm',against:'magical',investment:1,replace:true}});
+     if(fresh.ready){const old=duel,out=gmSceneAction(duel,id,'gm-runic-renewed-'+history.length,fresh.intent,fresh.targetId,fresh.inputs);duel=out.state;assert.equal(out.result.success,true);assert.equal(out.result.combat.established,true);assert.equal(duel.actors[id].combatGuard.reserve,out.result.combat.counter.capacity);assert.notEqual(duel.actors[id].combatGuard.receipt,current?.receipt);history.push({actor:id,target:fresh.targetId,seconds:duel.time-old.time,damage:0,absorbed:0,renewal:true,capacity:out.result.combat.counter.capacity,charge:out.result.runeUse?.chargeDelta,wear:out.result.runeUse?.integrityDelta});}
+     else if(!current||current.until<=duel.time){const p=prepareRunicUse(duel,{actorId:id},duel.targets[ward+'-guard']);if(!p.reason)act(id,ward+'-guard');}
     }
     for(const [id,other] of [[artisan,peer],[peer,artisan]]){
      if(!duel.actors[id].living.health.hp||!duel.actors[other].living.health.hp)break;

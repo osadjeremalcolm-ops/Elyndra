@@ -1,5 +1,5 @@
 // One prepared defensive application. The native action pays for it at activation.
-import {offensiveSystem,nativeOffense} from './combat-offense.mjs';
+import {offensiveSystem,nativeOffense,nativeBodilyForce} from './combat-offense.mjs';
 import {blessingCapacity} from './patronage.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
 import {embodiedDevelopment,embodiedCapability} from './native-durability.mjs';
@@ -103,8 +103,14 @@ export function prepareCounter(s,a,t,plans){
   // an extra roll, deal an attack or charge an additional cost.
   const power=nativeOffense(s,a,asApplication(t,d.channel),d.system==='runic'?{...plans,runicGuard:true}:plans);
   if(power.reason)return power;
-  capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,power.bonus);
   reinforced=!!refinedNative(s,a,asApplication(t,d.channel),d.system,plans);
+  // A proven local physical interception actually uses the native body
+  // carrying that paid technique. Its physical contribution is already
+  // in potentialDamage; do not multiply it or add a second reserve.
+  // Projected, territorial, borrowed and expressly embodied foreign-
+  // channel wards retain their own existing capacity calculation.
+  const bodily=reinforced&&d.against==='kinetic'&&!t.combat.embodiedWard&&!t.martialUse?.scope&&['martial','transmutation'].includes(d.system)&&nativeBodilyForce(s,a,asApplication(t,d.channel),d.system)>1;
+  capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,bodily?power.potentialDamage:power.bonus);
   if(d.system==='runic'&&reinforced)capacity=runicGuardCapacity(s,a,t,plans,capacity);
  }
  if(t.combat.embodiedWard){

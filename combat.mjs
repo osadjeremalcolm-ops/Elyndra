@@ -865,8 +865,14 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  }
  let reaction=0;
  if(c.damageKind==='kinetic'){
-  const attacker=embodiedCapability(s,q.actorId),defender=embodiedCapability(s,b);
-  const attack=(attacker.reflexes??attacker.agility)+(reinforcement?.addedReflexes??0),defence=(defender.reflexes??defender.agility)+(reactive?.addedReflexes??0);
+  // A native kinetic technique carries the coordination of its own
+  // attained body, just as its force already comes from that body.
+  // Ordinary movement, physical attacks and defensive reactions retain
+  // the strongest actually available shared physical faculties.
+  const nativeCarrier=s.embodiedAscension===true&&['martial','transmutation'].includes(offense?.system)?offense.system:null;
+  const attacker=embodiedCapability(s,q.actorId,nativeCarrier),defender=embodiedCapability(s,b);
+  const attackingReinforcement=!nativeCarrier||reinforcement?.system===nativeCarrier?reinforcement:null;
+  const attack=(attacker.reflexes??attacker.agility)+(attackingReinforcement?.addedReflexes??0),defence=(defender.reflexes??defender.agility)+(reactive?.addedReflexes??0);
   reaction=s.embodiedAscension===true&&(steepEmbodiedLaw(s,q.actorId)||steepEmbodiedLaw(s,b))?reactionPressure(attack,defence):defence-attack;
  }
  const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0)+evasion+pressure+reaction);if(!int(dc,1))return {reason:'overflow'};
