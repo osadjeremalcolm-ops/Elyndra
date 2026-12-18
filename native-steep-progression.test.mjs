@@ -1404,6 +1404,19 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   s.actors[id].combatCoordinates={location,x:i*2,y:0};
  }
  validate(s);
+ // Native study on the same attained practitioners: a damaged circuit or
+ // lattice reduces only acquired throughput, not the paid effort or the
+ // actual completed studies. A foreign wound does not reduce it.
+ for(const [id,system,planner,site] of [[mage,'arcane',prepareArcane,'mana-circuit'],[spatial,'dimensional',prepareDimensional,'spatial-lattice']]){
+  const m=s[system][id],l=s[system+'Laws'][m.law];
+  const subject=system==='arcane'?Object.keys(l.principles).find(k=>l.principles[k].minimum<=m.circle&&(m.study[k]??0)<l.principles[k].study):Object.keys(l.studyRequirements)[m.proofs.length-1];assert.ok(subject);
+  const study={location,progress:0,[system]:{law:m.law,kind:system==='arcane'?'study-principle':'study',subject,effort:4,seconds:120,dc:1}};
+  const ready=planner(s,{actorId:id},study);assert.equal(ready.reason,undefined);
+  const injured=structuredClone(s);injured.actors[id].living.health.injuries.push({id:'training-architecture',site,description:'Damaged native structure'});
+  const hurt=planner(injured,{actorId:id},study);assert.equal(hurt.reason,undefined);assert.ok(hurt.gain>0&&hurt.gain<ready.gain,JSON.stringify({system,ready:ready.gain,hurt:hurt.gain}));assert.deepEqual(hurt.action,ready.action);
+  injured.actors[id].living.health.injuries[0].site=system==='arcane'?'spatial-lattice':'mana-circuit';assert.equal(planner(injured,{actorId:id},study).gain,ready.gain);
+  ctx.diagnostic(JSON.stringify({discipline:system,ordinaryStudy:ready.gain,injuredStudy:hurt.gain,elapsed:ready.action.seconds}));
+ }
  const plans=[[mage,cast,'arcane',{arcaneUse:prepareArcaneUse(s,{actorId:mage},cast)}],[spatial,fold,'dimensional',{dimensional:prepareDimensional(s,{actorId:spatial},fold)}]];
  const metrics=[];
  for(const [id,t,system,p] of plans){
@@ -1615,6 +1628,13 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   growEmbodiedHealth(before,s,id);growEndurance(before,s,id);
   const h=s.actors[id].living.health;h.stamina=h.maxStamina;s.actors[id].combatCoordinates={location,x:i,y:0};
  }
+ {
+  const subject=Object.keys(s.transmutationLaws[law].studyRequirements)[m.proofs.length-1],study={location,progress:0,transmutation:{law,kind:'study',subject,effort:4,seconds:120,dc:1}};
+  const ordinary=prepareTransmutation(s,{actorId:gen},study);assert.equal(ordinary.reason,undefined);
+  const injured=structuredClone(s);injured.actors[gen].living.health.injuries.push({id:'matrix-study-wound',site:'genesis-core',description:'Damaged biological matrix'});
+  const hurt=prepareTransmutation(injured,{actorId:gen},study);assert.equal(hurt.reason,undefined);assert.ok(hurt.studyGain>0&&hurt.studyGain<ordinary.studyGain);assert.deepEqual(hurt.action,ordinary.action);assert.equal(hurt.gcu,ordinary.gcu);assert.equal(hurt.metabolic,ordinary.metabolic);
+  ctx.diagnostic(JSON.stringify({discipline:'Genesis',ordinaryStudy:ordinary.studyGain,injuredStudy:hurt.studyGain,elapsed:ordinary.action.seconds}));
+ }
  const goal=targetId=>({id:targetId,targetId,intent:targetId==='genesis-adapt-contact'?'cultivate-transmutation':'attempt',motive:'survival',priority:100,repeat:false,done:false});
  s.actors[mart].agency.goals=[goal('martial-genesis-strike')];validate(s);
  // Compare paid, GM-directed reinforcement allocations on disposable
@@ -1806,6 +1826,23 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
  s.divineFirmaments[god].deu=godhoodView(s,god).godhood.essence.capacity;
  for(const [i,id] of [cv,sacred,god,artisan].entries()){growEmbodiedHealth(before,s,id);growEndurance(before,s,id);s.actors[id].combatCoordinates={location,x:i,y:0};}
  validate(s);
+ // A damaged personal nexus or consecrated vessel impairs study without
+ // touching the spirit, existing assent, patron or sacred charge.
+ for(const [id,system,planner,siteName,gainField] of [[cv,'covenant',prepareCovenant,'covenant-nexus','studyGain'],[sacred,'mysticism',prepareMysticism,'sacred-vessel','gain']]){
+  const m=s[system][id],l=s[system+'Laws'][m.law],p=system==='covenant'?{kind:'study',subject:Object.keys(l.studyRequirements)[m.proofs.length-1],effort:4}:{kind:'study-liturgy',site,amount:4};
+  const study={location,progress:0,[system]:{law:m.law,seconds:120,dc:1,...p}},ordinary=planner(s,{actorId:id},study);assert.equal(ordinary.reason,undefined);
+  const injured=structuredClone(s);injured.actors[id].living.health.injuries.push({id:'study-native-wound',site:siteName,description:'Damaged native structure'});
+  const hurt=planner(injured,{actorId:id},study);assert.equal(hurt.reason,undefined);assert.ok(hurt[gainField]>0&&hurt[gainField]<ordinary[gainField]);assert.deepEqual(hurt.action,ordinary.action);assert.equal(hurt.cru,ordinary.cru);assert.equal(hurt.charge,ordinary.charge);
+  assert.deepEqual(injured.covenantPacts,s.covenantPacts);assert.deepEqual(injured.divinities,s.divinities);
+  ctx.diagnostic(JSON.stringify({discipline:system,ordinaryStudy:ordinary[gainField],injuredStudy:hurt[gainField],elapsed:ordinary.action.seconds}));
+ }
+ {
+  const {prepareRunicTrial}=await import('./runic-refinement.mjs');
+  const l=s.runicLaws[rl],m=s.runic[artisan],pattern=s.runicPatterns[design],glyph=Object.keys(l.glyphs).find(k=>l.glyphs[k].kind==='modifier'&&!pattern.glyphs.includes(k)&&l.glyphs[k].minimum<=m.order&&(m.study[k]??0)<l.glyphs[k].study&&l.glyphs[k].study>=1000);assert.ok(glyph);
+  const trial={...structuredClone(s.targets['faith-runic-cast']),runicTrial:{glyph,intensity:4}},q={actorId:artisan,intent:'attempt'},ordinary=prepareRunicTrial(s,q,trial);assert.equal(ordinary.reason,undefined);
+  const worn=structuredClone(s);worn.runicArtifacts[rune].integrity=1;const hurt=prepareRunicTrial(worn,q,trial);assert.equal(hurt.reason,undefined);assert.ok(hurt.gain>0&&hurt.gain<ordinary.gain);assert.deepEqual(worn.runic[artisan],s.runic[artisan]);
+  ctx.diagnostic(JSON.stringify({discipline:'Runic applied glyph insight',ordinaryStudy:ordinary.gain,wornStudy:hurt.gain}));
+ }
  const faithPreparation=structuredClone(s);
  // Two independent sacred practitioners with their own attained vessel
  // and charge must obtain separate, actually settled manifestations.

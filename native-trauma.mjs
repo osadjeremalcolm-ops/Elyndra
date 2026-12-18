@@ -22,8 +22,8 @@ export function architectureCondition(s,a,system){
 // combat. A wound does not erase basic aptitude, inherited knowledge, or
 // completed proofs; it reduces the extra yield supplied by attained anatomy.
 // The caller supplies its own native learning law and unchanged base rate.
-export function nativeLearningWithCondition(s,a,system,base,attained){
- if(attained<=base)return attained;
+export function nativeLearningWithCondition(s,a,system,base,attained,current=true){
+ if(!current||s.embodiedAscension!==true||attained<=base)return attained;
  const condition=architectureCondition(s,a,system);
  return condition===100?attained:base+(attained-base)*condition/100;
 }

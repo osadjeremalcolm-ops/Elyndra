@@ -241,7 +241,7 @@ export function soulPreparationLearning(l,base,inherited,stage=7,subject='refine
 // One native learning rate for ordinary study, applied insight and gifted contemplation.
 function soulStudyLearning(s,a,l,m,subject){
  const p={kind:'study-'+subject},base=soulBaseLearning(aptitudeGrade(s,a,l,p)??grade(s,a));
- return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p),rank(m),subject)*soulInheritedStudy(s,a,l,p)*nativeLearningWithCondition(s,a,'soul',1,soulStudyThroughput(s,l,m,subject));
+ return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p),rank(m),subject)*soulInheritedStudy(s,a,l,p)*nativeLearningWithCondition(s,a,'soul',1,soulStudyThroughput(s,l,m,subject),l.perception>=7200);
 }
 // Soul transformation requires a coherent identity, not merely adequate
 // SU. Preserve the existing native proofs and use the actual coherence
