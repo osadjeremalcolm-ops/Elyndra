@@ -100,6 +100,17 @@ test('embodied world and realm unmaking collapses actual habitat; paid Genesis r
  assert.equal(scopeView(s,'b').length,0);
  s.biospheres.r1.reproduction={ascendant:1000};const clock=s.time;s.time+=86400;advanceNaturalEcology(s,clock);assert.equal(scopeTotals(s,'world-one').population,0);validateWorldScopes(s);
  refill(s);const broken=structuredClone(s.biospheres);act(s,create,false);assert.deepEqual(s.biospheres,broken);refill(s);
+ // Genesis cannot replace missing stone with biology. A partial physical
+ // repair opens only the corresponding carrying capacity; other leaves
+ // remain independent and the existing dominion cannot expose unknown land.
+ const unknown=structuredClone(s);unknown.actors.a.knowledge=unknown.actors.a.knowledge.filter(k=>k!=='fact-r2');assert.equal(plan(unknown,create).reason,'genesis-capability');
+ const rubble=structuredClone(s);rubble.worldScopes.r1.terrainIntegrity=0;rubble.worldScopes.r2.terrainIntegrity=0;
+ assert.equal(plan(rubble,create).reason,'genesis-capability');assert.deepEqual(rubble.biospheres,s.biospheres);
+ rubble.worldScopes.r1.terrainIntegrity=25;
+ const partial=plan(rubble,create);assert.equal(partial.scopeEffect.affected,250000000000);
+ const restoredPartial=act(rubble,create).scopeEffect;assert.equal(restoredPartial.habitatCapacityAfter,250000000000);
+ assert.equal(rubble.biospheres.r1.capacity,250000000000);assert.equal(rubble.biospheres.r1.habitatMaximum,1000000000000);assert.equal(scopeTotals(rubble,'r1').population,250000000000);
+ assert.equal(rubble.worldScopes.r1.terrainIntegrity,25);assert.deepEqual(rubble.biospheres.r2,s.biospheres.r2);assert.deepEqual(rubble.biospheres.r3,s.biospheres.r3);validateWorldScopes(rubble);
  const repaired=act(s,create).scopeEffect;assert.equal(repaired.contacts,undefined);assert.equal(repaired.habitatCapacityBefore,0);assert.equal(repaired.habitatCapacityAfter,2000000000000);assert.equal(scopeTotals(s,'world-one').population,2000000000000);assert.equal(s.biospheres.r1.habitatMaximum,undefined);
  refill(s);const realm=act(s,destroy).scopeEffect;assert.equal(realm.habitatCapacityAfter,0);assert.equal(scopeTotals(s,'realm').population,0);assert.equal(scopeHabitatMaximum(s,'realm'),3000000000000);assert.equal(v(s).stage.number,17);validateWorldScopes(s);
  const malformed=structuredClone(s);malformed.biospheres.r1.habitatMaximum=0;assert.throws(()=>validateWorldScopes(malformed),/invalid biosphere/);

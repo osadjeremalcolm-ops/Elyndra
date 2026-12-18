@@ -9,7 +9,8 @@ import {evolvedAttack} from './biological-evolution.mjs';
 // Actor-targeted combat uses the engine's contextual action, roll and health owners.
 import {validatePhysical,preparePhysical} from './physical-health.mjs';
 import {offensiveSystem,nativeOffense,nativeBodilyForce,comprehensionContribution} from './combat-offense.mjs';
-import {counterDefinition,prepareCounter,validCounter,counterAbsorption,martialWardForce,runicCounterReservoir} from './combat-defense.mjs';
+import {counterDefinition,prepareCounter,validCounter,counterAbsorption,martialWardForce,runicCounterReservoir,activeAnyGuard,activeCombatGuard,spendCombatGuard,interceptRegionalGuard} from './combat-defense.mjs';
+export {activeCombatGuard,spendCombatGuard} from './combat-defense.mjs';
 import {tempoProfile,activeRecovery,validateRecovery,prepareTempo,exposedDefence,recoveryView} from './combat-timing.mjs';
 import {groupDefinition,validateGroupState,prepareGroup,prepareGroupStrike,consumeGroup,coverAbsorption,groupView,clearGroupMovement} from './combat-team.mjs';
 import {validBattlefield,prepareBattlefield} from './military-native.mjs';
@@ -618,25 +619,9 @@ export function validateCombat(s){
  }
 }
 function effect(c){return {damage:c.damage,damageKind:c.damageKind,...(own(c,'fatal')?{fatal:c.fatal}:{}),...(own(c,'injury')?{injury:c.injury}:{})};}
-const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;return live(s,a)&&g&&s.targets[g.targetId]?.location===s.actors[a].location&&g.until>s.time&&g.until-s.time>=seconds?g:null;};
-export function activeCombatGuard(s,a,seconds=0,scope=null){
- const g=activeAnyGuard(s,a,seconds);
- if(!g||(s.targets[g.targetId].martialUse?.scope??null)!==scope)return null;
- return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve}}:g;
-}
-// All interceptions spend the same prepared guard. A dedicated ward's
-// original receipt and capacity remain immutable; only its paid reserve
-// is reduced. A miss or mismatched channel cannot spend stored energy.
-export function spendCombatGuard(s,a,absorbed=0){
- const g=s.actors[a]?.combatGuard;if(!g)return;
- if(!own(g,'reserve')){delete s.actors[a].combatGuard;return;}
- if(!absorbed)return;
- g.reserve=Math.max(0,g.reserve-absorbed);
- if(!g.reserve)delete s.actors[a].combatGuard;
-}
 // A geographically scoped counter is a separately paid ordinary combat
 // guard. It intercepts one actual regional impact, never a personal attack.
-export function applyMartialTerrain(s,a,p){const changes=[],defences=[],contacts=[],structural=p.annihilation===true;let breached=0;for(const region of p.regions){let output=p.output;for(const owner of Object.keys(s.actors).sort()){if(owner===a||!output||!scopeContains(s,region,s.actors[owner].location))continue;const guard=activeCombatGuard(s,owner,0,region);if(!guard?.counter||guard.counter.system!=='martial'||guard.counter.against!=='kinetic')continue;const absorbed=Math.min(output,guard.counter.capacity);output-=absorbed;delete s.actors[owner].combatGuard;defences.push({region,owner,absorbed});}
+export function applyMartialTerrain(s,a,p){const changes=[],defences=[],contacts=[],structural=p.annihilation===true;let breached=0;for(const region of p.regions){const intercepted=interceptRegionalGuard(s,a,region,p.output,'kinetic');let output=intercepted.output;defences.push(...intercepted.defences);
  const amount=Math.floor(output/(100+20*s.worldScopes[region].resistance)),conditional=protectPersonalTerrain(s,a,region,amount,'kinetic'),defended=protectTerrainDominion(s,a,region,conditional.amount,structural),formed=protectRunicTerrain(s,a,region,defended.amount,structural);defences.push(...conditional.defences,...defended.defences,...formed.defences);if(structural&&formed.amount>=200+20*s.worldScopes[p.scope].resistance)breached++;const impact=terrainImpact(s,region,formed.amount,output,'kinetic',structural);if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
  const annihilated=structural&&breached===p.regions.length&&annihilateWorld(s,p.scope);return {kind:structural?'martial-world-annihilation':'martial-terrain-impact',scope:p.scope,changes,defences,contacts,...(structural?{annihilated:!!annihilated,regions:p.regions}:{})};}
 export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)return null;const a=q.actorId,bad={reason:'combat-capability'};

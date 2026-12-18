@@ -6,7 +6,7 @@ import {independentSpiritWard} from './spirit-evolution.mjs';
 import {covenantAuthorityResistance} from './covenant-identity.mjs';
 import {covenantAscension,innateCovenant} from './covenant-refinement.mjs';
 // Native apex Covenant. Persistent regional resonance, shared world scopes, independent spirit consent.
-import {scopeLeaves,scopeContains,regionAt} from './world-scope.mjs';
+import {scopeLeaves,scopeContains,regionAt,worldAnnihilated,annihilatedLocation} from './world-scope.mjs';
 import {prepareTravel,validRouteCompletion} from './travel-law.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k));
 const int=(v,a,b)=>Number.isSafeInteger(v)&&v>=a&&v<=b,MAX=Number.MAX_SAFE_INTEGER;
@@ -29,11 +29,11 @@ export function apexCovenantReady(l,m,n){const requirements=apexNexusRequirement
 // network, cross a silent/rival field, or substitute for a missing partner.
 function sovereignParticipant(s,n,a){
  if(!live(s,a))return false;
- const loc=s.actors[a].location;if(loc===n.location)return true;
+ const loc=s.actors[a].location;if(annihilatedLocation(s,loc))return false;if(loc===n.location)return true;
  const m=s.covenant?.[n.owner],l=s.covenantLaws?.[m?.law],key=m?.integration,home=covenantField(s,n.location),away=covenantField(s,loc);
  return a!==n.owner&&network(s,key)===n&&rank(s,n.owner)>=14&&innateCovenant(s,n.owner,l,'throne-of-ten-thousand-spirits','network')&&(m.evolutions?.['throne-of-ten-thousand-spirits']?.length??0)===2&&home?.mode==='resonant'&&away?.mode==='resonant'&&home.owner===n.owner&&away.owner===n.owner&&home.network===key&&away.network===key&&home.scope===away.scope&&[m.worldManifestation,m.realmManifestation].includes(home.scope)&&known(s,a,s.worldScopes[home.scope]?.fact);
 }
-function operational(s,n,end){return !!n?.state?.formed&&n.state.uses>0&&live(s,n.owner)&&s.actors[n.owner].location===n.location&&n.pacts.every(k=>{const p=pact(s,k);return p?.state?.status==='fulfilled'&&p.state.channeled&&p.state.until>=end&&own(n.state.joined,k)&&sovereignParticipant(s,n,p.spirit);});}
+function operational(s,n,end){return !!n?.state?.formed&&n.state.uses>0&&live(s,n.owner)&&s.actors[n.owner].location===n.location&&!annihilatedLocation(s,n.location)&&n.pacts.every(k=>{const p=pact(s,k);return p?.state?.status==='fulfilled'&&p.state.channeled&&p.state.until>=end&&own(n.state.joined,k)&&sovereignParticipant(s,n,p.spirit);});}
 function effectTarget(s,k,n){const t=s.targets[k],p=t?.covenant;return p&&effects.includes(p.kind)&&p.network===n?t:null;}
 const inScope=(s,outer,inner)=>scopeLeaves(s,inner).length>0&&scopeLeaves(s,inner).every(k=>scopeLeaves(s,outer).includes(k));
 // The partners consent to a specific personal expression and actual route,
@@ -79,7 +79,7 @@ export function prepareCovenantPassage(s,a,targetId,t){
 }
 export function consumeCovenantPassage(s,receipt){const f=s.covenantFields[receipt.region],p=f.passage;p.remaining--;p.crossings++;if(p.mission){const record=passageHistory(s,f);record.crossings++;record.routes[receipt.route]=(record.routes[receipt.route]??0)+1;}return {...receipt,remaining:p.remaining,crossings:p.crossings,...(p.mission?{manifestation:processionRoot(s,f.owner,p.mission),approvedDesign:p.mission,routeDemonstrations:passageHistory(s,f).routes[receipt.route]}:{})};}
 export function covenantManifestationPresence(s,a,seconds=0){const m=s.covenant?.[a],f=passageAt(s,regionAt(s,s.actors[a]?.location))?.field,p=f?.passage;if(!m||f?.owner!==a||!p?.remaining||p.until<=s.time||p.until-s.time<seconds||!validPassage(s,f)||m.integration!==f.network||!operational(s,network(s,f.network),s.time+seconds)||!m.cru)return null;const mature=p.crossings>0;return {foundation:p.name,control:mature?4:2,strainRelief:mature?2:1,outputPercent:mature?12:6,...(p.ward?{ward:p.ward}:{}),until:p.until};}
-export function covenantField(s,loc){return s.covenantFields?.[regionAt(s,loc)];}
+export function covenantField(s,loc){const region=regionAt(s,loc);return worldAnnihilated(s,region)?undefined:s.covenantFields?.[region];}
 // Sovereign amplification belongs to the actual conducting scope, not the
 // owner's nominal grade or a remote grant in isolation. Ordinary network
 // permissions remain valid under their own law if this field is severed.
@@ -126,7 +126,7 @@ export function validateApexTarget(s,l,t){const p=t.covenant,k=p.kind,n=network(
  else if(k==='revoke-sovereignty')ok=ok&&only(p,base);
  else {const x=s.worldScopes?.[p.subject];ok=ok&&only(p,[...base,'subject','shelter','expression','foundation'])&&(!own(p,'foundation')||processionKinds.includes(k)&&own(p,'expression')&&processionRevision(s,p))&&(!own(p,'expression')||processionKinds.includes(k)&&!!l.refinementLaw&&passageDesign(s,p.expression,p.subject))&&(!own(p,'shelter')||p.shelter===true&&k!=='unmake-resonance')&&p.seconds>=12&&!!x&&scopeContains(s,p.subject,t.location)&&n.location===t.location&&(k==='assert-spirit-domain'?x.kind==='region':k==='manifest-world-covenant'?x.kind==='world':k==='manifest-realm-covenant'?x.kind==='realm':x.kind!=='region');}
  if(!ok)throw Error('invalid apex Covenant target');}
-function contested(s,a,scope,end){const leaves=scopeLeaves(s,scope);let dc=12+(s.worldScopes[scope].resistance??0);const rivals=new Set();
+function contested(s,a,scope,end){const leaves=scopeLeaves(s,scope).filter(k=>!worldAnnihilated(s,k));let dc=12+(s.worldScopes[scope].resistance??0);const rivals=new Set();
  for(const k of leaves){const x=s.covenantFields?.[k];dc=Math.max(dc,12+(s.worldScopes[k].resistance??0));if(x&&x.owner!==a&&operational(s,network(s,x.network),end)){rivals.add(x.owner);dc=Math.max(dc,15+3*(rank(s,x.owner)-12)+(s.worldScopes[k].resistance??0)+covenantAuthorityResistance(s,x.owner));}}
  return {dc:dc+Math.min(4,Math.max(0,rivals.size-1)),rivals:[...rivals].sort()};}
 export function prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready){
@@ -137,9 +137,9 @@ export function prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready){
  if(k==='authorize-sovereignty'){const target=effectTarget(s,p.target,p.network);if(!j||!sovereignParticipant(s,n,a)||!target||rank(s,n.owner)<12||!known(s,a,s.worldScopes[target.covenant.subject]?.fact)||d?.[j]?.until>s.time||s.time>MAX-plan.action.seconds-120)return bad;
  const until=Math.min(end+120,...n.pacts.map(k=>pact(s,k).state.until));if(until<end+target.covenant.seconds)return bad;
  return spend(10,3,{sovereignNetwork:p.network,sovereignPermit:{j,target:p.target,until,source:t.location},action:{...plan.action,cost:5}});}
- const scope=p.subject,x=s.worldScopes?.[scope],leaves=scopeLeaves(s,scope),silent=k==='unmake-resonance',nGrade=x&&level[x.kind];
- if(a!==n.owner||m.integration!==p.network||s.targets[q.targetId]!==t||!x||!known(s,a,x.fact)||!leaves.length||!gate(nGrade)||silent&&r<nGrade||typeof q.targetId!=='string'||!n.pacts.every(j=>d?.[j]?.target===q.targetId&&d[j].until>=end&&d[j].source===s.actors[pact(s,j).spirit].location))return bad;
- if(x.kind==='world'&&(!m.sovereignScope||!inScope(s,scope,m.sovereignScope))||x.kind==='realm'&&(!m.worldManifestation||!inScope(s,scope,m.worldManifestation)||Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent===scope&&scopeLeaves(s,k).length).length<2))return bad;
+ const scope=p.subject,x=s.worldScopes?.[scope],leaves=scopeLeaves(s,scope).filter(k=>!worldAnnihilated(s,k)),silent=k==='unmake-resonance',nGrade=x&&level[x.kind];
+ if(a!==n.owner||m.integration!==p.network||s.targets[q.targetId]!==t||!x||!known(s,a,x.fact)||!leaves.length||s.embodiedAscension===true&&leaves.some(k=>!known(s,a,s.worldScopes[k].fact))||!gate(nGrade)||silent&&r<nGrade||typeof q.targetId!=='string'||!n.pacts.every(j=>d?.[j]?.target===q.targetId&&d[j].until>=end&&d[j].source===s.actors[pact(s,j).spirit].location))return bad;
+ if(x.kind==='world'&&(!m.sovereignScope||!inScope(s,scope,m.sovereignScope))||x.kind==='realm'&&(!m.worldManifestation||!inScope(s,scope,m.worldManifestation)||Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent===scope&&!worldAnnihilated(s,k)&&scopeLeaves(s,k).some(j=>!worldAnnihilated(s,j))).length<2))return bad;
  if(p.expression&&(s.embodiedAscension!==true||r<nGrade||!passageDesign(s,p.expression,scope)||!passageRoutes(p.expression).every(key=>known(s,a,s.targets[key].travel.knowledge??x.fact))||s.time>MAX-plan.action.seconds-180||leaves.some(k=>{const p=passageAt(s,k)?.field.passage;return p?.remaining&&p.until>s.time;})))return bad;
  if(!silent&&!p.expression&&leaves.every(k=>{const f=s.covenantFields?.[k];return f?.owner===a&&f.mode==='resonant'&&f.scope===scope&&f.network===p.network&&!!f.shelter===!!p.shelter&&(!p.expression||samePassage(f.passage,p.expression)&&f.passage.remaining&&f.passage.until>s.time);})||silent&&leaves.every(k=>s.covenantFields?.[k]?.mode==='silent'))return bad;
  const c=contested(s,a,scope,end),cost=x.kind==='region'?36:x.kind==='world'?46:58;
@@ -168,7 +168,7 @@ export function sovereignConsentRelevant(s,authorization){
  if(!n||!m||!l||!g||m.integration!==p.network||!known(s,n.owner,x.fact))return false;
  const r=rank(s,n.owner),silent=t.covenant.kind==='unmake-resonance',leaves=scopeLeaves(s,scope);
  if(r<g-1||r===g-1&&(!apexCovenantReady(l,m,g)||m.study[apexPrinciples[g-13]]!==(l.studyRequirements?.[apexPrinciples[g-13]]??l.study))||silent&&r<g||!leaves.length)return false;
- if(x.kind==='world'&&(!m.sovereignScope||!inScope(s,scope,m.sovereignScope))||x.kind==='realm'&&(!m.worldManifestation||!inScope(s,scope,m.worldManifestation)||Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent===scope&&scopeLeaves(s,k).length).length<2))return false;
+ if(x.kind==='world'&&(!m.sovereignScope||!inScope(s,scope,m.sovereignScope))||x.kind==='realm'&&(!m.worldManifestation||!inScope(s,scope,m.worldManifestation)||Object.keys(s.worldScopes).filter(k=>s.worldScopes[k].parent===scope&&!worldAnnihilated(s,k)&&scopeLeaves(s,k).some(j=>!worldAnnihilated(s,j))).length<2))return false;
  // A previously established lower scope is not an automatic request to
  // overwrite a broader field. Reconsider only a genuine upcoming proof,
  // a lost/silent field, or an explicitly proposed silent manifestation.
@@ -268,12 +268,21 @@ export function protectCovenantExposure(s,a,t,physical,success,contactStructure)
   if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
  }
  if(!p?.capacity)return {plan:physical};
- const {m,f,efficiency}=p;
+ const {m,f}=p;
  // As with a personal guardian, do not spend a mature realm field on
  // a contact already stopped by the recipient's intrinsic architecture.
  const residual=(p.distributed||s.covenantLaws[m.law]?.studyRequirements?.communication>=28800)?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage;
  const absorbed=Math.min(residual,p.capacity);if(!absorbed)return {plan:physical};
- const cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));
- m.cru-=cru;m.strain+=stress;
+ const {cru,stress}=spendCovenantProtection(p,absorbed);
  return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:cru,strain:stress,scope:f.scope,...(protector!==a?{protector,shelter:true}:{}),...(f.passage?.ward===e.damageKind?{manifestation:f.passage.name}:{})}};
+}
+
+// Territorial shelter intercepts one funded spiritual release before distribution.
+function spendCovenantProtection(p,absorbed){const {m,efficiency}=p,cru=Math.ceil(absorbed/(2*efficiency)),stress=Math.ceil(absorbed/(12*efficiency));m.cru-=cru;m.strain+=stress;return {cru,stress};}
+export function protectRegionalResonance(s,attacker,region,output){
+ const f=s.covenantFields?.[region],owner=f?.owner,home=covenantField(s,s.actors[owner]?.location);
+ if(!output||worldAnnihilated(s,region)||owner===attacker||f?.mode!=='resonant'||!f.shelter||home?.owner!==owner||home.network!==f.network||home.scope!==f.scope||!home.shelter)return {output};
+ const p=covenantProtection(s,owner,'spiritual');if(!p?.capacity)return {output};
+ const absorbed=Math.min(output,p.capacity),{cru,stress}=spendCovenantProtection(p,absorbed);
+ return {output:output-absorbed,report:{region,system:'covenant',scope:f.scope,absorbed,cruSpent:cru,strain:stress}};
 }

@@ -5,6 +5,7 @@ import {refinedNative} from './native-combat-delivery.mjs';
 import {embodiedDevelopment,embodiedCapability} from './native-durability.mjs';
 import {architectureCondition} from './native-trauma.mjs';
 import {runicDesignMinimum} from './runic-refinement.mjs';
+import {scopeContains} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),positive=x=>Number.isSafeInteger(x)&&x>0;
 // Maximum interception fraction, by actual kind of incoming harm, rather than
 // a shared rank comparison. Native delivery is bounded independently by capacity.
@@ -21,7 +22,7 @@ export function counterDefinition(t){
  const c=t.combat;if(c?.kind!=='guard'||c.mode!=='counter'||!kinds.includes(c.against))return null;
  if(c.scaling==='patronage')return {system:'patronage',against:c.against};
  if(c.scaling!=='native')return null;
- for(const channel of kinds){const system=offensiveSystem(asApplication(t,channel));if(system&&own(affinities[system],c.against)){if(system==='martial'&&c.against==='magical'&&!(c.embodiedWard===true&&!t.martialUse?.scope&&['worldborne','primordial'].includes(t.martialUse?.application)))continue;return {system,against:c.against,channel};}}
+ for(const channel of kinds){const system=offensiveSystem(asApplication(t,channel));if(system&&own(affinities[system],c.against)){if(system==='martial'&&c.against==='magical'&&!((c.embodiedWard===true&&!t.martialUse?.scope||!!t.martialUse?.scope)&&['worldborne','primordial'].includes(t.martialUse?.application)))continue;return {system,against:c.against,channel};}}
  return null;
 }
 // A deliberately embodied counter is still one paid, typed interception.
@@ -128,4 +129,37 @@ export function counterAbsorption(c,damage,kind){
   return Math.min(c.capacity,damage,Number(d*(percent>100n?100n:percent)/100n));
  }
  return Math.min(c.capacity,Number(BigInt(damage)*BigInt(fraction)/100n));
+}
+
+// One stored guard owner serves local and geographical contacts. The latter
+// retains its explicit scope, and never consumes a personal guard.
+export const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;return s.actors[a]?.living?.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a]&&g&&s.targets[g.targetId]?.location===s.actors[a].location&&g.until>s.time&&g.until-s.time>=seconds?g:null;};
+export function activeCombatGuard(s,a,seconds=0,scope=null){
+ const g=activeAnyGuard(s,a,seconds);
+ if(!g||(s.targets[g.targetId].martialUse?.scope??null)!==scope)return null;
+ return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve}}:g;
+}
+// All interceptions spend the same prepared guard. A dedicated ward's
+// original receipt and capacity remain immutable; only its paid reserve
+// is reduced. A miss or mismatched channel cannot spend stored energy.
+export function spendCombatGuard(s,a,absorbed=0){
+ const g=s.actors[a]?.combatGuard;if(!g)return;
+ if(!own(g,'reserve')){delete s.actors[a].combatGuard;return;}
+ if(!absorbed)return;
+ g.reserve=Math.max(0,g.reserve-absorbed);
+ if(!g.reserve)delete s.actors[a].combatGuard;
+}
+
+export function interceptRegionalGuard(s,attacker,region,output,channel){
+ const defences=[];
+ for(const owner of Object.keys(s.actors).sort()){
+  if(owner===attacker||!output||!scopeContains(s,region,s.actors[owner].location))continue;
+  const g=activeCombatGuard(s,owner,0,region);if(g?.counter?.system!=='martial'||g.counter.against!==channel)continue;
+  // The existing physical regional counter retains its exact capacity.
+  // Magical interception instead follows the native asymmetric affinity.
+  const absorbed=channel==='kinetic'?Math.min(output,g.counter.capacity):counterAbsorption(g.counter,output,channel);
+  if(!absorbed)continue;output-=absorbed;spendCombatGuard(s,owner,absorbed);
+  defences.push({region,owner,absorbed,...(channel==='magical'?{system:'martial',channel}:{})});
+ }
+ return {output,defences};
 }

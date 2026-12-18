@@ -31,7 +31,7 @@ import {recordInstitutionalContract,contractContributionAllowed} from './institu
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
-import {protectCovenantExposure,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
+import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
 import {localNaturalRoutes,prepareManifestedTravel,applyJourney,journeyOptions,journeyProvisionGoals} from './travel-law.mjs';
 import {consumeSacredTraversal,sacredRadiance} from './mysticism-middle.mjs';
@@ -2346,7 +2346,7 @@ function validComposition(x){
    return Number.isSafeInteger(outputCap)&&outputCap>=1&&validId(base.opponent)&&!base.weapon&&validComposition({[key]:base});
   }
  }
- if(record(x)&&Object.hasOwn(x,'martialTerrain')){const v=x.martialTerrain;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===3&&validId(v.scope)&&['worldborne','primordial'].includes(v.application)&&['release','intercept','annihilate'].includes(v.mode);}
+ if(record(x)&&Object.hasOwn(x,'martialTerrain')){const v=x.martialTerrain;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['scope','application','mode','against'].includes(k))&&validId(v.scope)&&['worldborne','primordial'].includes(v.application)&&['release','intercept','annihilate'].includes(v.mode)&&(!Object.hasOwn(v,'against')||v.mode==='intercept'&&['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'covenantCombat'))return Object.keys(x).length===1&&validCovenantCombat(x.covenantCombat);
  if(record(x)&&Object.hasOwn(x,'control'))return Object.keys(x).length===1&&record(x.control)&&Object.keys(x.control).length===2&&validId(x.control.opponent)&&['grapple','escape','release','disarm','maintain','pin','capture','surrender'].includes(x.control.mode);
  if(record(x)&&Object.hasOwn(x,'weapon'))return Object.keys(x).length===1&&record(x.weapon)&&Object.keys(x.weapon).every(k=>['opponent','tempo','powered'].includes(k))&&validId(x.weapon.opponent)&&['quick','committed','heavy'].includes(x.weapon.tempo)&&(!Object.hasOwn(x.weapon,'powered')||x.weapon.powered===true);
@@ -2445,12 +2445,12 @@ function composeCombat(s,a,x,awareness){
  }
  const actor=s.actors[a];
  if(x.martialTerrain){
-  const {scope:scopeId,application,mode}=x.martialTerrain,m=s.martial?.[a],scope=s.worldScopes?.[scopeId],technique=s.martialLaws?.[m?.law]?.mc01?.apex?.[application]?.technique;
+  const {scope:scopeId,application,mode,against='kinetic'}=x.martialTerrain,m=s.martial?.[a],scope=s.worldScopes?.[scopeId],technique=s.martialLaws?.[m?.law]?.mc01?.apex?.[application]?.technique;
   // A GM selects an attained geographic application, not an arbitrary
   // damage value. Both the scope and the existing art must be known.
   if(!actor.living?.health.hp||!scope||!['region','world'].includes(scope.kind)||!scopeContains(s,scopeId,actor.location)||!actor.knowledge.includes(scope.fact)||!technique||!m.depth?.techniques[technique]?.proven||!m.mc01?.apex?.completed.includes(application))return null;
   if(scope.kind==='world'&&application!=='primordial'||mode==='intercept'&&scope.kind!=='region'||mode==='annihilate'&&(scope.kind!=='world'||application!=='primordial'))return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:s.martialTechniques[technique].name+' · '+mode+' · '+s.world.entities[scopeId].name,dc:1,cost:1,seconds:12,uses:1,requiresKnowledge:[scope.fact],successFacts:[]},martialUse:{law:m.law,technique,application,scope:scopeId,...(mode==='annihilate'?{annihilate:true}:{})},...(mode==='intercept'?{combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'}}:{})};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:s.martialTechniques[technique].name+' · '+mode+' · '+s.world.entities[scopeId].name,dc:1,cost:1,seconds:12,uses:1,requiresKnowledge:[scope.fact],successFacts:[]},martialUse:{law:m.law,technique,application,scope:scopeId,...(mode==='annihilate'?{annihilate:true}:{})},...(mode==='intercept'?{combat:{kind:'guard',mode:'counter',against,scaling:'native'}}:{})};
   // Geographic contacts are finite, individually committed applications.
   return composedTarget(s,a,'martial-terrain-'+s.revision,target);
  }
@@ -3887,6 +3887,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   for(const contact of effect.contacts??[]){
    const change=terrain?effect.changes.find(x=>x.region===contact.region):null,remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
    const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
+   // A spiritual shelter only expends energy for actual inhabited contacts.
+   if(!terrain&&!genesis&&contact.damageKind==='spiritual'&&residents.length){const screened=protectRegionalResonance(n,q.actorId,contact.region,contact.damage);if(screened.report){contact.damage=screened.output;(effect.defences??=[]).push(screened.report);}}
    const share=terrain||genesis?contact.damage:Math.floor(contact.damage/Math.max(1,residents.length)),remainder=terrain||genesis?0:contact.damage%Math.max(1,residents.length);
    for(const [index,[id,actor]] of residents.entries()){
     const damage=share+(index<remainder?1:0);if(!damage)continue;

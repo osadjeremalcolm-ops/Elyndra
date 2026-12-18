@@ -67,13 +67,21 @@ export function changeTerrain(s,k,amount){const x=s.worldScopes?.[k];if(x?.kind!
 // Both native geographical deliveries use the same health-contact conversion.
 export function terrainImpact(s,region,pressure,output,damageKind,structural=false){
  const change=changeTerrain(s,region,-pressure);
- return change&&(change.change<0||structural&&pressure>0)?{change,contact:{region,damage:Math.min(output,pressure*10),damageKind}}:null;
+ // A ruined region is still a place with residents and real incoming force.
+ // Only annihilation removes it. Do not debit terrain or habitat twice.
+ return change&&pressure>0&&output>0?{change,contact:{region,damage:Math.min(output,pressure*10),damageKind}}:null;
 }
 export function scopeTotals(s,k,leaves=scopeLeaves(s,k)){let capacity=0,population=0;const species={};for(const j of leaves){const b=s.biospheres[j];capacity+=b.capacity;for(const [i,n] of Object.entries(b.populations)){population+=n;species[i]=(species[i]??0)+n;}}return {capacity,population,species};}
 // Capacity belongs to the leaf habitat. Its recoverable original maximum
 // is retained only while damaged; zero capacity cannot support migration,
 // reproduction or gathering. No ancestor damage ledger is needed.
 export const habitatMaximum=b=>b.habitatMaximum??b.capacity;
+// Biology cannot reconstruct absent physical geography. Existing survivors
+// are not erased by this limit; it bounds new habitat and new populations.
+export function habitatSupportCapacity(s,region){
+ const b=s.biospheres[region];if(worldAnnihilated(s,region))return 0;
+ const maximum=habitatMaximum(b);return s.embodiedAscension===true?Math.floor(maximum*terrainCondition(s,region)/100):maximum;
+}
 export function scopeHabitatMaximum(s,k,leaves=scopeLeaves(s,k)){return leaves.reduce((n,j)=>n+habitatMaximum(s.biospheres[j]),0);}
 // Physical devastation removes available carrying capacity, never silently
 // removes living populations. The original maximum belongs to the biosphere

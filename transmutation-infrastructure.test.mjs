@@ -113,6 +113,11 @@ test('paid sanctuary reconstruction restores damaged habitat gradually and prese
  assert.equal(s.biospheres.r1.capacity,0);assert.equal(s.biospheres.r2.capacity,0);
  const prior=structuredClone(s.biospheres),stock=s.goods.stocks.a.biomass;
  act(s,restore,false);assert.deepEqual(s.biospheres,prior);assert.equal(s.goods.stocks.a.biomass,stock-12);refill(s);
+ // A sanctuary is not an Arcane or Martial terrain reconstruction.
+ const rubble=structuredClone(s);rubble.worldScopes.r1.terrainIntegrity=0;assert.equal(plan(rubble,restore).reason,'genesis-capability');
+ rubble.worldScopes.r1.terrainIntegrity=5;
+ const bounded=act(rubble,restore).restoredEcology;assert.equal(bounded.capacityGain,50000000000);assert.equal(bounded.amount,50000000000);assert.equal(rubble.worldScopes.r1.terrainIntegrity,5);
+ assert.equal(rubble.biospheres.r1.capacity,50000000000);assert.deepEqual(rubble.biospheres.r2,s.biospheres.r2);assert.deepEqual(rubble.biospheres.r3,s.biospheres.r3);validateWorldScopes(rubble);
  const restored=act(s,restore).restoredEcology;assert.equal(restored.capacityGain,100000000000);assert.equal(restored.amount,100000000000);
  assert.equal(s.biospheres.r1.capacity,100000000000);assert.equal(s.biospheres.r1.habitatMaximum,1000000000000);assert.equal(scopeTotals(s,'r1').population,100000000000);
  assert.deepEqual(s.biospheres.r2,prior.r2);assert.deepEqual(s.biospheres.r3,prior.r3);refill(s);assert.equal(plan(s,cultivate).reason,undefined);validateWorldScopes(s);
