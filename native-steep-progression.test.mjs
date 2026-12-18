@@ -2608,6 +2608,34 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      const attack=duel.targets[id+'-peer-strike'],p=prepareRunicUse(duel,{actorId:id},attack);if(!p.reason)act(id,id+'-peer-strike');
     }
    }
+   // Continue under actual resource pressure rather than resetting either
+   // core. One architect presses an opening while the other can choose
+   // a paid ward or a counterattack. Each round reverses initiative.
+   const living=()=>[artisan,peer].every(id=>duel.actors[id].living.health.hp>0);
+   const chargeCore=(id,targetId)=>{
+    const p=prepareNetworkCharge(duel,{actorId:id},duel.targets[targetId]);
+    if(p.reason||duel.actors[id].mana<p.action.cost)return false;
+    act(id,targetId,'cultivate-runic');return true;
+   };
+   const contactReady=(id,targetId)=>{
+    const t=duel.targets[targetId],p=prepareRunicUse(duel,{actorId:id},t);
+    return !p.reason&&!prepareCombat(duel,{actorId:id,intent:'attempt',targetId},t,t.context.seconds,{runicUse:p}).reason;
+   };
+   for(let wave=0;wave<8&&living();wave++){
+    const oldTime=duel.time,lead=wave%2?peer:artisan,other=lead===artisan?peer:artisan;
+    const ward=other===artisan?'faith-artisan-ward':'faith-peer-ward',guard=duel.actors[other].combatGuard;
+    if(!guard||guard.until<=duel.time||!guard.reserve){
+     chargeCore(other,ward+'-charge');
+     if(contactReady(other,ward+'-guard'))act(other,ward+'-guard');
+    }
+    for(const id of [lead,lead,other]){
+     if(!living())break;
+     const strikeId=id+'-peer-strike',p=prepareRunicUse(duel,{actorId:id},duel.targets[strikeId]);
+     if(p.reason==='runic-charge')chargeCore(id,id+'-peer-charge');
+     if(contactReady(id,strikeId))act(id,strikeId);
+    }
+    if(duel.time===oldTime)break;
+   }
    assert.ok(history.some(x=>x.absorbed>0));assert.deepEqual(duel.divinities,defensiveState.divinities);
    ctx.diagnostic(JSON.stringify({encounter:'GM-directed independent Runic ward and offensive circuits',elapsed:duel.time-start,history,hp:[duel.actors[artisan].living.health.hp,duel.actors[peer].living.health.hp]}));
   }
@@ -2735,8 +2763,12 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      if(alive()){release(lead,other,true);release(other,lead,false);}
      if(duel.time===before)break;
     }
-    assert.ok(actions.some(x=>x.kind==='strike'&&x.deu<0),JSON.stringify(actions));
-    assert.ok(actions.some(x=>x.kind==='guard'&&x.deu<0),JSON.stringify(actions));
+    for(const id of ids){
+     assert.ok(actions.some(x=>x.actor===id&&x.kind==='strike'&&x.deu<0),JSON.stringify(actions));
+     assert.ok(actions.some(x=>x.actor===id&&x.kind==='guard'&&x.deu<0),JSON.stringify(actions));
+    }
+    assert.ok(actions.some(x=>x.kind==='withdraw-domain'&&x.deu>0&&x.reservoir===-x.deu),JSON.stringify(actions));
+    assert.ok(actions.filter(x=>x.kind==='manifest-authority'&&x.success&&x.deu<0).length>2,JSON.stringify(actions));
     for(const id of ids)assert.deepEqual(duel.divineFirmaments[id].proofs,baseline.divineFirmaments[id].proofs);
     assert.deepEqual(duel.divinities,baseline.divinities);assert.deepEqual(duel.divineDomains,baseline.divineDomains);
     assert.deepEqual(duel.divineEssenceSources,baseline.divineEssenceSources);
@@ -3277,6 +3309,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   // against a durable personal-path opponent. Each authorized release
   // is a separate settled attempt, never an extra spirit turn or grant.
   for(let i=0;i<3;i++){
+   if(!x.actors[cv].living.health.hp||!x.actors[sacred].living.health.hp)break;
    const targetId='advanced-cooperative-contact-'+i,grantId=targetId+'-grant';
    x.targets[targetId]=strike(cv,sacred,i===0?8:4,{covenantUse:{law:cl,pact:next,mode:'cooperative'}},'spiritual',false,[fact]);
    if(i===0)x.targets[targetId].combat.tempo='heavy';
@@ -3331,6 +3364,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      }
     }
   }
+  assert.ok(responses.some(r=>r.usesSpent>0),JSON.stringify({contacts,responses}));
   assert.deepEqual(x.divinities,attained.divinities);assert.deepEqual(x.divineFirmaments,attained.divineFirmaments);
   ctx.diagnostic(JSON.stringify({encounter:'Attained Grade VII repeated exact cooperative contacts',elapsed:x.time-attained.time,contacts,responses,hp:[x.actors[cv].living.health.hp,x.actors[sacred].living.health.hp]}));
  });
