@@ -2645,6 +2645,9 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    more.entities[id]={kind:'object',name:id,summary:'Historical recognition',links:[]};
    more.facts[f]={entityId:id,text:'Recorded historical recognition',kind:'fact',discovery:'narrative'};
   }
+   const contestEntity='faith-divine-peer-contest',contestFact='fact-'+contestEntity;
+   more.entities[contestEntity]={kind:'object',name:'Disputed local divine authority',summary:'The two independently recognised deities know each other at the local domain.',links:[{kind:'actor',id:god},{kind:'actor',id:rival}]};
+   more.facts[contestFact]={entityId:contestEntity,text:'The two present deities are known opponents.',kind:'fact',discovery:'narrative'};
   more.targets[keys[0]]={location,progress:0,context:context(god,5,[df]),godhoodUse:{law:dl,domain,mode:'authority'}};
   more.targets[keys[1]]={location,progress:0,context:context(rival,5,[rivalFact]),godhoodUse:{law:dl,domain:rivalDomain,mode:'authority'}};
   more.targets[keys[2]]=native('godhood',dl,'oppose-manifestation',{subject:domain,rival});
@@ -2682,6 +2685,63 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   assert.deepEqual(one.state.divineFirmaments[god].proofs,before.proofs);
   assert.deepEqual(one.state.divineEssenceSources,modest.divineEssenceSources);
   ctx.diagnostic(JSON.stringify({discipline:'Godhood',rank:10,withdrawal:1000000,alignment:m.alignment[10],deuSpent:1000000-m.deu,elapsed:second.state.time-x.time,oneEffortAlignment:one.state.divineFirmaments[god].alignment[10]}));
+   // Matched Greater Gods: distinct recognised local domains, independent
+   // reservoirs and finite manifestations. Begin from the registered
+   // historical fixture, not the result of the network study above.
+   {
+    let duel=structuredClone(initial);
+    const ids=[god,rival],domains={[god]:domain,[rival]:rivalDomain},actions=[];
+    for(const [i,id] of ids.entries()){
+     duel.actors[id].knowledge.push(contestFact);
+     Object.assign(duel.divineFirmaments[id],historicalGodhood(duel,id,{rank:7,domain:domains[id],authorityMission:keys[i],deu:0},w));
+     duel.divineFirmaments[id].deu=godhoodView(duel,id).godhood.essence.capacity;
+     growEmbodiedHealth(initial,duel,id);growEndurance(initial,duel,id);
+     duel.actors[id].combatCoordinates={location,x:i,y:0};
+     duel.actors[id].living.health.stamina=duel.actors[id].living.health.maxStamina;
+     for(const [suffix,kind,extra] of [['-manifest','manifest-authority',{}],['-deposit','deposit-domain',{amount:100000}],['-withdraw','withdraw-domain',{amount:100000}],['-dismiss','dismiss-authority',{}]]){
+      duel.targets[id+suffix]=native('godhood',dl,kind,{subject:domains[id],...extra});
+     }
+    }
+    validate(duel);
+    const start=duel.time,baseline=structuredClone(duel),alive=()=>ids.every(id=>duel.actors[id].living.health.hp>0);
+    const act=(id,intent,targetId,inputs)=>{
+     const old=duel,out=gmSceneAction(duel,id,'gm-divine-peer-'+actions.length,intent,targetId,inputs);duel=out.state;
+     const a=old.divineFirmaments[id],b=duel.divineFirmaments[id],r=out.result;
+     actions.push({actor:id,target:targetId,kind:r.combat?.kind??duel.targets[targetId]?.godhood?.kind,success:r.success,seconds:duel.time-old.time,deu:b.deu-a.deu,reservoir:b.reservoir.balance-a.reservoir.balance,uses:b.manifestation.remaining,damage:r.combat?.damage??0,absorbed:r.combat?.counter?.absorbed??0});
+     assert.deepEqual(duel.divineFirmaments[id===god?rival:god].proofs,baseline.divineFirmaments[id===god?rival:god].proofs);
+     return r;
+    };
+    const rite=(id,suffix)=>{
+     const target=id+suffix,p=prepareGodhood(duel,{actorId:id,targetId:target},duel.targets[target]);
+     return !p.reason&&duel.actors[id].mana>=p.action.cost&&act(id,'cultivate-godhood',target).success===true;
+    };
+    const release=(id,other,guard)=>{
+     const choice={domain:domains[id],mode:'manifestation',investment:1,...(guard?{against:'magical'}:{opponent:other,tempo:'quick',damageKind:'magical'})};
+     const p=inspectCombatComposition(duel,id,'gm',{divineCast:choice});
+     if(!p.ready)return false;
+     const r=act(id,p.intent,p.targetId,p.inputs);assert.equal(r.combat.controlledOutput,undefined);return true;
+    };
+    for(const id of ids){assert.ok(rite(id,'-deposit'));assert.ok(rite(id,'-manifest'));}
+    // Renew only when depleted or expired. Each counter uses the same
+    // finite presence as the attack, not a parallel free manifestation.
+    for(let wave=0;wave<12&&alive();wave++){
+     const before=duel.time,lead=ids[wave%2],other=ids[1-wave%2];
+     for(const id of ids){
+      const v=duel.divineFirmaments[id].manifestation;
+      if(!v.remaining||v.until<=duel.time)rite(id,'-manifest');
+      if(wave===1)rite(id,'-withdraw');
+     }
+     release(other,lead,true);release(lead,other,false);
+     if(alive()){release(lead,other,true);release(other,lead,false);}
+     if(duel.time===before)break;
+    }
+    assert.ok(actions.some(x=>x.kind==='strike'&&x.deu<0),JSON.stringify(actions));
+    assert.ok(actions.some(x=>x.kind==='guard'&&x.deu<0),JSON.stringify(actions));
+    for(const id of ids)assert.deepEqual(duel.divineFirmaments[id].proofs,baseline.divineFirmaments[id].proofs);
+    assert.deepEqual(duel.divinities,baseline.divinities);assert.deepEqual(duel.divineDomains,baseline.divineDomains);
+    assert.deepEqual(duel.divineEssenceSources,baseline.divineEssenceSources);
+    ctx.diagnostic(JSON.stringify({encounter:'GM Greater God peer manifestation and reservoir contest',elapsed:duel.time-start,history:actions,hp:ids.map(id=>duel.actors[id].living.health.hp)}));
+   }
  }
  // Actual independent native treatments spend owned reserves, restore
  // exactly one recorded wound, and neither grant proof nor request assent.
@@ -3206,6 +3266,10 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   // the actual earned sequence above, not a grant of extra attainment.
   for(const id of [cv,spirit]){x.actors[id].controller='world';x.actors[id].agency=agency();}
   validate(x);
+   const sacredResponse='advanced-covenant-sacred-response';
+   x.targets[sacredResponse]=strike(sacred,cv,5,{mysticismUse:{law:ml,site,mode:'manifestation',focus:3}},'spiritual',true,[shrine.fact]);
+   validate(x);
+   const responses=[];
   const attained=structuredClone(x),contacts=[];
   const gmCommit=(id,targetId,intent='cultivate-covenant')=>{const old=x,out=gmSceneAction(x,id,'gm-covenant-contact-'+x.revision,intent,targetId);x=out.state;assert.equal(out.result.success,true,JSON.stringify(out.result));return {result:out.result,elapsed:x.time-old.time};};
   const gmFund=(id,targetId)=>{for(let i=0;i<100;i++){const p=prepareCovenant(x,{actorId:id,targetId},x.targets[targetId]);if(!p.reason)return p;assert.ok(['covenant-resonance','covenant-strain'].includes(p.reason),JSON.stringify(p));let route=p.reason==='covenant-strain'?regulate:recover;if(prepareCovenant(x,{actorId:id,targetId:route},x.targets[route]).reason==='covenant-strain')route=regulate;gmCommit(id,route);}throw Error('native replenishment did not fund '+targetId);};
@@ -3247,9 +3311,28 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
     // The practitioner has actually recuperated by the time the next
     // independently negotiated offensive grant can be used.
    }
+    // The opponent chooses an independently authorised sacred response.
+    // Preserve the original immediate exertion interception above; the
+    // patron's assent and manifestation are separate real actions.
+    if(x.actors[sacred].living.health.hp&&x.actors[cv].living.health.hp){
+     const rite=(id,targetId)=>{
+      const p=prepareMysticism(x,{actorId:id,targetId},x.targets[targetId]);
+      if(p.reason||x.actors[id].mana<p.action.cost)return false;
+      const out=gmSceneAction(x,id,'gm-covenant-opposition-'+x.revision,'cultivate-mysticism',targetId);x=out.state;return out.result.success===true;
+     };
+     const v=x.mysticism[sacred].manifestation;
+     if(!v?.remaining||v.until<=x.time){
+      if(rite(sacred,'faith-petition')&&rite(patron,'faith-answer'))rite(sacred,'faith-manifest');
+     }
+     const target=x.targets[sacredResponse],p=prepareMysticism(x,{actorId:sacred,targetId:sacredResponse},target);
+     if(!p.reason&&!prepareCombat(x,{actorId:sacred,intent:'attempt',targetId:sacredResponse},target,target.context.seconds,{mysticism:p}).reason){
+      const old=x,out=gmSceneAction(x,sacred,'gm-covenant-sacred-response-'+x.revision,'attempt',sacredResponse);x=out.state;
+      responses.push({damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,elapsed:x.time-old.time,usesSpent:old.mysticism[sacred].manifestation.remaining-x.mysticism[sacred].manifestation.remaining});
+     }
+    }
   }
   assert.deepEqual(x.divinities,attained.divinities);assert.deepEqual(x.divineFirmaments,attained.divineFirmaments);
-  ctx.diagnostic(JSON.stringify({encounter:'Attained Grade VII repeated exact cooperative contacts',elapsed:x.time-attained.time,contacts}));
+  ctx.diagnostic(JSON.stringify({encounter:'Attained Grade VII repeated exact cooperative contacts',elapsed:x.time-attained.time,contacts,responses,hp:[x.actors[cv].living.health.hp,x.actors[sacred].living.health.hp]}));
  });
 });
 
