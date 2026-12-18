@@ -887,3 +887,57 @@ test('Stonebridge: GM-led bargaining, native intervention, local confrontation a
  const roundtrip=decode(JSON.stringify(s),s.campaignId);assert.deepEqual(roundtrip,s);validate(roundtrip);
  ctx.diagnostic(JSON.stringify({scene:'Stonebridge crossing',trace,ending:{time:s.time,revision:s.revision,balances:s.economy.balances,seal:s.goods.stocks.a.seal,playerKnowledge:s.actors.a.knowledge,smithMana:s.actors.smith.mana,wardenVital:s.martial.warden.vital}}));
 });
+
+
+test('Stonebridge aftermath: a Soul examiner and dimensional cartographer independently survey a dangerous repair',async ctx=>{
+ const {runGmBatch,reconcileGmBatch,compactScene}=await import('./gm-turn.mjs');
+ const {currentRulesReason,inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {soulFoundation}=await import('./world-native-integration.mjs');
+ const {spatialLifeFoundation}=await import('./world-native-spatial-life.mjs');
+ const {decodeCurrent}=await import('./cloud-adapter.mjs');
+ let s=currentFixture('stonebridge-aftermath');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Crossing witness');
+ const entity=(kind,name,summary,links=[])=>({kind,name,summary,links});
+ const f=(entityId,text,discovery='narrative')=>({entityId,text,kind:'fact',discovery});
+ const actor=(name,knowledge,ambition,caution)=>({controller:'world',location:'yard',attribute:50,proficiency:4,mana:100,knowledge,living:ordinaryHuman(name),agency:{personality:{ambition,diligence:80,caution,compassion:55,sociability:45},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+ const laws=soulFoundation({progressionDifficulty:'high'}),spatial=spatialLifeFoundation({progressionDifficulty:'high'});
+ const souls='foundation-soul',space='foundation-dimensional',anchor='crossing-stone',notice='fact-repair-notice',soulFact='fact-echo-reading',foldFact='fact-space-reading',publicFact='fact-crossing-record';
+ const entities={examiner:entity('person','Oryn Fen','An independent examiner who traces lingering spiritual impressions.',[{kind:'actor',id:'examiner'}]),cartographer:entity('person','Venn Holt','A spatial artisan who will not risk a passage without checking its boundary.',[{kind:'actor',id:'cartographer'}]),[anchor]:entity('object','Crossing survey stone','A fixed measured spatial landmark.'),archive:entity('site','Crossing archive','A repository for the publicly verified repair record.'),guild:entity('guild','Bridgewrights','Funds for two independent diagnostic commissions.')};
+ const facts={'fact-examiner':f('examiner',entities.examiner.summary),'fact-cartographer':f('cartographer',entities.cartographer.summary),'fact-crossing-stone':f(anchor,entities[anchor].summary),[notice]:f('archive','Spiritual residue requires investigation; passage depends on the verified spatial alignment.'),[soulFact]:f('archive','Oryn traces a residual spiritual imprint.','resolved'),[foldFact]:f('archive','Venn establishes the exact alignment of the repaired seam.','resolved'),[publicFact]:f('archive','A witness records the completed alignment.','resolved'),'fact-guild':f('guild','The bridgewrights hold a fund of twenty coins.')};
+ const task=(actorId,description,knowledge,successFacts,extra={})=>({location:'yard',progress:0,context:{actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:knowledge,successFacts},...extra});
+ const commission=(actorId,description,knowledge,successFacts,extra)=>{const t=task(actorId,description,knowledge,successFacts,extra);t.context.reward={payer:'guild',coins:4};t.opportunity={intent:'attempt',motive:'duty',priority:50,knowledge:knowledge[0],opensAt:0,closesAt:10000,uses:1};return t;};
+ function author(inputs){const q={requestId:'author-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs};const r=resolve(s,q,'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);}
+ // New characters have their own validated historical attainments and known
+ // anchor. Their current paid diagnostic work is not retrospective history.
+ author({...laws[0],...laws[1],...spatial});
+ author({entities,facts,actors:{examiner:actor('Oryn Fen',['fact-examiner',notice],50,75),cartographer:actor('Venn Holt',['fact-cartographer','fact-crossing-stone',notice],75,80)},accounts:['a','examiner','cartographer','guild'],accountEndowments:{guild:{fact:'fact-guild',coins:20}},lifecycles:{examiner:{ageSeconds:43*31536000},cartographer:{ageSeconds:35*31536000}},soulEnroll:{examiner:{law:souls,talent:{group:'spirit',disciplines:['soul'],profile:'B'}}},dimensionalEnroll:{cartographer:{law:space,talent:{group:'space',disciplines:['dimensional'],profile:'B'}}},dimensionalAnchors:{[anchor]:{law:space,location:'yard',fact:'fact-crossing-stone'}},historicalAttainment:{examiner:{fact:'fact-examiner',native:{soul:{stage:4,su:10}}},cartographer:{fact:'fact-cartographer',native:{dimensional:{attainment:7,anchors:[anchor],sru:100}}}},targets:{
+  'echo-examination':commission('examiner','Examine the spiritual residue on the repaired crossing',[notice],[soulFact],{soulAccess:{law:souls,minimum:2,su:3}}),
+  'spatial-examination':commission('cartographer','Check the geometry of the repaired seam',[notice,'fact-crossing-stone'],[foldFact],{dimensionalUse:{law:space,application:'fold',anchor}}),
+  'witness-record':{...task('a','Record the verified crossing alignment',[notice],[publicFact]),context:{...task('a','Record the verified crossing alignment',[notice],[publicFact]).context,requiresCompletion:'spatial-examination'}},
+  'enter-archive':{location:'yard',progress:0,travel:{to:'archive',seconds:5,cost:1,knowledge:notice,requires:['walk'],requiresCompletion:'witness-record'}}
+ }});
+ assert.equal(currentRulesReason(s),null);
+ const reveal=resolve(s,{requestId:'disclose-repair',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[notice]}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ const trace=[];
+ function act(actorId,intent,targetId,inputs){
+  const before=s,q=request(s,actorId,intent,targetId,inputs),step={principal:actorId==='a'?'player':'gm',action:q,...(actorId==='a'?{options:{worldTurns:0}}:{})},batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[step]};
+  const out=runGmBatch(s,batch);assert.equal(out.result.status,'committed',JSON.stringify({actorId,targetId,result:out.result}));s=out.state;validate(s);const receipt=s.history[q.requestId].result;
+  assert.equal(receipt.success,true,JSON.stringify(receipt));assert.equal(reconcileGmBatch(s,batch,'gm').committed,1);assert.equal(runGmBatch(s,batch).state,s);
+  trace.push({actorId,targetId,elapsed:s.time-before.time,receipt,su:s.souls.examiner.su-before.souls.examiner.su,sru:s.dimensional.cartographer.sru-before.dimensional.cartographer.sru});
+  return receipt;
+ }
+ assert.ok(!compactScene(s,'a',{allFacts:true}).options.some(x=>x.targetId==='enter-archive'||x.targetId==='witness-record'));
+ const su=s.souls.examiner.su;act('examiner','attempt','echo-examination');assert.ok(s.souls.examiner.su<su);assert.equal(s.economy.balances.examiner,4);assert.ok(s.actors.examiner.knowledge.includes(soulFact));assert.ok(!s.actors.cartographer.knowledge.includes(soulFact));assert.ok(!s.actors.a.knowledge.includes(soulFact));
+ // Venn chooses to raise a genuine attained spatial boundary before his
+ // inspection, with its own paid activation and duration.
+ const options=inspectNpcCombatPreparation(s,'cartographer','gm').options;
+ // Registered local activation is intentionally authored below if no
+ // contextual training site exists; it is still the ordinary native law.
+ if(!options.some(x=>x.kind==='raise-boundary'&&x.subject===anchor))author({targets:{'raise-crossing-boundary':{location:'yard',progress:0,dimensional:{law:space,kind:'raise-boundary',subject:anchor,seconds:2,dc:1}}}});
+ const boundary=inspectNpcCombatPreparation(s,'cartographer','gm').options.find(x=>x.kind==='raise-boundary'&&x.subject===anchor);assert.ok(boundary,JSON.stringify(inspectNpcCombatPreparation(s,'cartographer','gm')));
+ const sru=s.dimensional.cartographer.sru;act('cartographer',boundary.intent,boundary.targetId);assert.ok(s.dimensional.cartographer.sru<sru);assert.ok(s.dimensional.cartographer.boundary.until>s.time);
+ const before=s.dimensional.cartographer.sru;act('cartographer','attempt','spatial-examination');assert.ok(s.dimensional.cartographer.sru<before);assert.equal(s.economy.balances.cartographer,4);assert.equal(s.economy.balances.guild,12);assert.ok(s.actors.cartographer.knowledge.includes(foldFact));assert.ok(!s.actors.a.knowledge.includes(foldFact));
+ assert.ok(compactScene(s,'a').options.some(x=>x.targetId==='witness-record'));
+ act('a','attempt','witness-record');act('a','move','enter-archive');assert.equal(s.actors.a.location,'archive');assert.ok(s.actors.a.knowledge.includes(publicFact));assert.ok(!s.actors.a.knowledge.includes(soulFact));assert.ok(!s.actors.a.knowledge.includes(foldFact));
+ assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
+ ctx.diagnostic(JSON.stringify({scene:'Stonebridge aftermath',trace,ending:{time:s.time,location:s.actors.a.location,balances:s.economy.balances,knowledge:s.actors.a.knowledge}}));
+});
