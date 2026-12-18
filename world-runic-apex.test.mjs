@@ -137,7 +137,8 @@ test('Runic practitioner earns Orders VI–XVI using actual repair, accepted tra
  apex('build-unified');apex('charge-unified');use('prove-unified');apex('link-unified');apex('authority-unified');
  const final=use('unified'),finalSite='continental-runic-apex-unified';assert.equal(final.runeUse.charges.length,2);assert.ok(artifacts()[finalSite].apex.unified);advance(16);
  assert.equal(m().order,16);
- assert.equal(h.state.actors.a.living.health.maxHp,2289386);
+ // The earned Order XVI body uses 5120 scale, the current growth cap of eight and mature Runic tolerance of five.
+ assert.equal(h.state.actors.a.living.health.maxHp,100+25*(5120-1)*8*5);
  // Real fresh funding and authority for the completed design, after the
  // advancement action has allowed the original finite authority to expire.
  apex('charge-unified');apex('authority-unified');

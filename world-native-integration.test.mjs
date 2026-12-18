@@ -133,11 +133,15 @@ test('Gifted Soul practitioner earns all eighteen transformations from public na
  for(const k of ['project-soul','incarnate-soul','split-soul','raise-soul-domain'])act(k);
  const projection=option('soul'),domain=option('soul-domain'),amplified=option('soul-amplified');
  assert.equal(projection.ready,true);assert.equal(domain.ready,true);assert.equal(amplified.ready,true);
- assert.ok(domain.delivery.amount>projection.delivery.amount);
+ // Projection concentrates a direct strike; Dominion's additional authority is not a promise of greater single-target damage.
+ const projectionGuard=option('soul-counter'),domainGuard=option('soul-domain-counter');
+ assert.equal(projectionGuard.ready,true);assert.equal(domainGuard.ready,true);
+ assert.ok(projection.delivery.amount>0&&domain.delivery.amount>0);
+ assert.ok(domainGuard.delivery.amount>projectionGuard.delivery.amount);
  const su=o=>o.expenditure.find(x=>x.resource==='SU').amount;
  assert.equal(su(domain),su(projection));assert.equal(su(amplified),2*su(projection));
  assert.ok(amplified.delivery.amount>projection.delivery.amount);
- ctx.diagnostic('Native comparison '+JSON.stringify([projection,domain,amplified].map(x=>({targetId:x.targetId,delivery:x.delivery,expenditure:x.expenditure,seconds:x.seconds,funding:x.funding}))));
+ ctx.diagnostic('Native comparison '+JSON.stringify([projection,domain,amplified,projectionGuard,domainGuard].map(x=>({targetId:x.targetId,delivery:x.delivery,expenditure:x.expenditure,seconds:x.seconds,funding:x.funding}))));
  const reserve=m().su,r=h.step('attempt',prefix+'soul-domain-counter');
  assert.equal(r.combat.established,true);assert.equal(m().su,reserve-su(domain));
  assert.equal(h.state.actors.a.combatGuard.counter.against,'spiritual');

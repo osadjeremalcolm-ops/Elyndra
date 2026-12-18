@@ -142,7 +142,7 @@ test('Myriad Weapon Sovereign realizes compatible proven technique relationships
  const r=resolve(s,{requestId:'weapon-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{martialTechniques,targets}},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));h=harness(r.state);
  while((h.state.martial.a.depth?.techniques.sword?.practice??0)<martialTechniques.sword.benchmark){if(!h.state.martial.a.vital)h.step('mc-circulate');h.step('study-technique-sword');}h.step('prove-technique-sword');
  if(h.state.martial.a.vital<2)h.step('mc-circulate');
- const v=h.state.martial.a.vital;const blade=h.step('study-technique-blade').martial;assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:martialTechniques.blade.benchmark,proven:false});assert.ok(blade.transfer);const spear=h.step('study-technique-spear').martial;assert.ok(!spear.transfer);assert.ok(h.state.martial.a.depth.techniques.spear.practice<martialTechniques.spear.benchmark);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
+ const v=h.state.martial.a.vital;const blade=h.step('study-technique-blade').cultivation;assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:martialTechniques.blade.benchmark,proven:false});assert.ok(blade.transfer);const spear=h.step('study-technique-spear').cultivation;assert.ok(!spear.transfer);assert.ok(h.state.martial.a.depth.techniques.spear.practice<martialTechniques.spear.benchmark);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
 });
 
 import {supremeProtection} from './martial-supreme.mjs';
