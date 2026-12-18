@@ -126,6 +126,16 @@ test('original anchored spatial routing is earned through native lattice actions
   const unanchored=structuredClone(b);unanchored.dimensional.a.anchors=[];assert.equal(resolve(unanchored,rq('compress'),'player').result.reason,'dimensional-capability');assert.equal(inspect(unanchored).ready,false);
  }
  assert.equal(inspect({...design,junctions:['junction-1','junction-13']}).ready,false);
+ // GM-directed invention of transferable routing follows the same paid demonstration.
+ {
+  const n=structuredClone(s);n.actors.a.controller='world';n.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  validate(n);const snap={text:JSON.stringify(n)},p=inspectSpatialDesign(snap,n.campaignId,'gm','a',design);
+  assert.ok(p.ready,JSON.stringify(p));assert.throws(()=>inspectSpatialDesign(snap,n.campaignId,'player','a',design),/unauthorized/);
+  const req=request(p.intent,p.targetId,p.inputs);assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
+  const out=resolve(n,req,'gm');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.dimensional.sruDelta,-p.sruCost);
+  assert.equal(out.state.dimensional.a.proofs.length,4);assert.ok(out.state.actors.a.knowledge.includes('fact-'+p.methodId+'-proven'));
+  assert.equal(out.state.targets[p.targetId].dimensionalUse.personal,undefined);assert.deepEqual(resolve(out.state,req,'gm'),out);validate(out.state);
+ }
  const before=JSON.stringify(s),p=inspect(design);assert.ok(p.ready);assert.equal(JSON.stringify(s),before);assert.equal(p.sruCost,7);assert.equal(p.strain,1);
  const req=request(p.intent,p.targetId,p.inputs),prior=s.dimensional.a.sru,out=resolve(s,req,'player');assert.equal(out.result.success,true);s=out.state;validate(s);assert.equal(s.dimensional.a.sru,prior-7);assert.ok(s.actors.a.knowledge.includes('fact-'+p.methodId+'-proven'));assert.deepEqual(resolve(s,req,'player'),out);assert.equal(inspect({...design,name:'Renamed weave'}).ready,false);
  refill();const app=()=>inspectSpatialApplication(snapshot(),s.campaignId,'player','a','second',p.methodId);
@@ -156,7 +166,18 @@ test('original anchored spatial routing is earned through native lattice actions
  assert.equal(lesson().ready,false);assert.equal(useMethod().ready,false);assert.equal(s.dimensional.b.proofs.length,0);
  const revealB=resolve(s,{requestId:'reveal-west-b',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-west']}},'gm');assert.equal(revealB.result.status,'committed');s=revealB.state;
  action('awaken');open('axis',6);open('facet',12);study('orientation');action('b-orient','attempt');open('pathway',12);open('anchor',8);study('anchoring');action('attune');open('facet',12);open('pathway',24);open('junction',12);study('fabric');refill();action('b-weave','attempt');refill();
- assert.equal(useMethod().ready,false);const training=lesson();assert.ok(training.ready);const beforeStudy=s.dimensional.b.sru;action(training.targetId,training.intent,training.inputs);
+ assert.equal(useMethod().ready,false);const training=lesson();assert.ok(training.ready);
+ {
+  const n=structuredClone(s);n.actors.b.controller='world';n.actors.b.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  validate(n);const snap={text:JSON.stringify(n)},spec={method:p.methodId,template:'b-weave'};
+  const study=inspectSpatialLearning(snap,n.campaignId,'gm','b',spec);assert.ok(study.ready,JSON.stringify(study));
+  assert.throws(()=>inspectSpatialLearning(snap,n.campaignId,'player','b',spec),/unauthorized/);
+  const req=request(study.intent,study.targetId,study.inputs,'b');assert.equal(resolve(n,req,'player').result.reason,'unauthorized');
+  const out=resolve(n,req,'gm');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.dimensional.sruDelta,-study.sruCost);
+  assert.ok(out.state.actors.b.knowledge.includes(proof));assert.equal(out.state.dimensional.b.proofs.length,4);
+  assert.deepEqual(out.state.dimensional.a,n.dimensional.a);assert.deepEqual(resolve(out.state,req,'gm'),out);validate(out.state);
+ }
+ const beforeStudy=s.dimensional.b.sru;action(training.targetId,training.intent,training.inputs);
  assert.equal(s.dimensional.b.sru,beforeStudy-training.sruCost);assert.ok(s.actors.b.knowledge.includes(proof));assert.equal(s.dimensional.b.proofs.length,4);assert.equal(lesson().ready,false);
  refill();const actual=useMethod();assert.ok(actual.ready);
  // A learner now owns a demonstrated method. Independent practical use

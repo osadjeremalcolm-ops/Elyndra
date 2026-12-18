@@ -1108,6 +1108,19 @@ test('early personal Soul expression interprets opened facets and resolves a new
  const use=inspectSoulMethodApplication(s,'a','player','detail',p.methodId);assert.ok(use.ready,JSON.stringify(use));const applied=resolve(s,{...q(s,'detail','attempt'),inputs:use.inputs},'player');assert.equal(applied.result.success,true,JSON.stringify(applied.result));s=applied.state;assert.ok(s.actors.a.knowledge.includes('fact-echo-detail'));assert.equal(view(s,'a','player').personalSoulExpressions[0].practicalUses,1);assert.equal(applied.result.soulUse.suDelta,-use.suCost);assert.equal(rank(s),2);validate(s);
 });
 
+test('GM-directed Soul teacher earns a transferable method through their own paid demonstration',async()=>{
+ const {inspectSoulMethod}=await import('./engine.mjs');
+ let s=fill(fortified());s=observeEcho(s);s=fill(step(s,'analyse','attempt'));
+ const design={name:'Twin Echo Discernment',template:'analyse',facets:['facet-3','facet-4']};
+ s.actors.a.controller='world';s.actors.a.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};validate(s);
+ const before=JSON.stringify(s),p=inspectSoulMethod(s,'a','gm',design);assert.ok(p.ready,JSON.stringify(p));assert.equal(JSON.stringify(s),before);
+ assert.throws(()=>inspectSoulMethod(s,'a','player',design),/unauthorized/);
+ const req={...q(s,p.targetId,'attempt'),inputs:p.inputs};assert.equal(resolve(s,req,'player').result.reason,'unauthorized');
+ const out=resolve(s,req,'gm');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.soulUse.suDelta,-p.suCost);
+ assert.equal(out.state.souls.a.proofs.length,3);assert.equal(out.state.targets[p.targetId].soulAccess.personal,undefined);
+ assert.ok(out.state.actors.a.knowledge.includes('fact-'+p.methodId+'-proven'));assert.deepEqual(resolve(out.state,req,'gm'),out);validate(out.state);
+});
+
 test('innate Ten Thousand Minds and Eternal Soul Eyes support distinct early personal facet architecture',async()=>{
  const {inspectSoulMethod}=await import('./engine.mjs');
  for(const [traits,limit] of [[[],2],[['eternal-eyes'],3],[['ten-thousand-minds'],4]]){
