@@ -2608,7 +2608,9 @@ function composeCombat(s,a,x,awareness){
  }
  if(x.martialCounter){
   const {technique,against,investment=1,redirect=false}=x.martialCounter,m=s.martial?.[a],l=s.martialLaws?.[m?.law],method=s.martialTechniques?.[technique],h=actor.living?.health;
-  const apex=['worldborne','primordial'].find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
+  // Sovereignty can meet a local kinetic release through its own active
+  // domain. The native technique owner still requires domain, proof and funding.
+  const apex=(against==='kinetic'?['sovereignty','worldborne','primordial']:['worldborne','primordial']).find(k=>l?.mc01?.apex?.[k]?.technique===technique&&m.mc01?.apex?.completed.includes(k)&&method?.applications.includes(k));
   const personal=against==='kinetic'&&investment===1&&(m?.depth?.techniques[technique]?.bladeDevelopment&&bladeApplication(s,a,technique,'projection')||method?.personalBlade===a&&bladeConceptAllows(s,method,redirect?'redirection':'ward')&&bladeConceptReady(s,a,method));
   if(redirect&&!(method?.personalBlade===a&&personal&&bladeConceptAllows(s,method,'redirection')))return null;
   const stage=personal?'external':against==='kinetic'&&['external','intent','manifestation'].find(k=>l?.mc01?.embodiment?.[k]?.technique===technique&&m.mc01?.embodiment?.includes(k)&&method?.applications.includes(k==='external'?'projection':k));
