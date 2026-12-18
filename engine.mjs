@@ -2778,8 +2778,10 @@ function combatMethod(s,a,target,method){
   Object.assign(r,{focus:[...p.focus],personal:a,minimum:Math.max(r.minimum,p.minimum)});
  }else if(target.dimensionalUse){
   const p=root.dimensionalUse,r=target.dimensionalUse;
-  if(!method.startsWith('original-spatial-')||p?.personal!==a||p.law!==r.law||p.application!==r.application||r.authority||!spatialMethodProven(s,a,method))return false;
-  Object.assign(r,{routing:[...p.routing],personal:a});
+  if(!method.startsWith('original-spatial-')||!p?.routing||p.personal&&p.personal!==a||p.law!==r.law||p.application!==r.application||r.authority||!spatialMethodProven(s,a,method))return false;
+  // An independently demonstrated transferable weave retains its original
+  // routing without becoming the student's personal manifestation.
+  Object.assign(r,{routing:[...p.routing],...(p.personal?{personal:a}:{})});
  }else if(target.transmutationUse){
   const p=root.transmutationUse,r=target.transmutationUse;
   if(!method.startsWith('original-genesis-')||p?.personal!==a||p.law!==r.law||p.application!==r.application||!genesisMethodProven(s,a,method))return false;

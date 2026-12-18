@@ -184,6 +184,9 @@ test('original anchored spatial routing is earned through native lattice actions
  const revealB=resolve(s,{requestId:'reveal-west-b',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'b',facts:['fact-west']}},'gm');assert.equal(revealB.result.status,'committed');s=revealB.state;
  action('awaken');open('axis',6);open('facet',12);study('orientation');action('b-orient','attempt');open('pathway',12);open('anchor',8);study('anchoring');action('attune');open('facet',12);open('pathway',24);open('junction',12);study('fabric');refill();action('b-weave','attempt');refill();
  assert.equal(useMethod().ready,false);const training=lesson();assert.ok(training.ready);
+ const {inspectCombatComposition}=await import('./engine.mjs');
+ const learnedWard={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1,method:p.methodId}};
+ assert.equal(inspectCombatComposition(s,'b','player',learnedWard).ready,false);
  {
   const n=structuredClone(s);n.actors.b.controller='world';n.actors.b.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
   validate(n);const snap={text:JSON.stringify(n)},spec={method:p.methodId,template:'b-weave'};
@@ -197,6 +200,34 @@ test('original anchored spatial routing is earned through native lattice actions
  const beforeStudy=s.dimensional.b.sru;action(training.targetId,training.intent,training.inputs);
  assert.equal(s.dimensional.b.sru,beforeStudy-training.sruCost);assert.ok(s.actors.b.knowledge.includes(proof));assert.equal(s.dimensional.b.proofs.length,4);assert.equal(lesson().ready,false);
  refill();const actual=useMethod();assert.ok(actual.ready);
+ // A transferable routing is a real learned combat and movement method.
+ // The same pupil must pay for every application, without gaining a
+ // personal signature, new proof, or ownership of the teacher's lattice.
+ {
+  const n=structuredClone(s);n.actors.b.combatCoordinates={location:'yard',x:0,y:0};
+  n.actors.b.living.health.stamina=n.actors.b.living.health.maxStamina;
+  n.targets['student-route']={location:'yard',progress:0,context:{actorId:'b',description:'Known passage',dc:1,cost:1,seconds:4,uses:1,requiresKnowledge:['fact-west'],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true}};
+  validate(n);
+  const ordinaryWard={spatialCast:{anchor:'west',application:'weave',against:'kinetic',investment:1}};
+  const movement={movement:{template:'student-route',to:{x:30,y:0},nativeApplication:'b-weave'}};
+  const namedMove={movement:{...movement.movement,method:p.methodId}};
+  const useChoice=choice=>{const preview=inspectCombatComposition(n,'b','player',choice);assert.ok(preview.ready,JSON.stringify(preview));const req=request(preview.intent,preview.targetId,preview.inputs,'b'),out=resolve(n,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out;};
+  const ordinary=useChoice(ordinaryWard),ward=useChoice(learnedWard),plain=useChoice(movement),moving=useChoice(namedMove);
+  for(const [base,enhanced] of [[ordinary,ward],[plain,moving]]){
+   assert.equal(enhanced.result.dimensional.sruDelta,base.result.dimensional.sruDelta-2);
+   assert.equal(enhanced.result.dimensional.strainDelta,base.result.dimensional.strainDelta-1);
+   assert.equal(enhanced.result.personalExpression,undefined);
+   assert.deepEqual(enhanced.state.dimensional.a,n.dimensional.a);
+   assert.deepEqual(enhanced.state.dimensional.b.proofs,n.dimensional.b.proofs);
+  }
+  assert.equal(moving.state.actors.b.combatCoordinates.x,30);
+  assert.deepEqual(moving.state.targets['student-route'],n.targets['student-route']);
+  assert.equal(inspectCombatComposition(n,'b','player',{movement:{...namedMove.movement,to:{x:30,y:1}}}).ready,false);
+  const depleted=structuredClone(n);depleted.dimensional.b.sru=0;assert.equal(inspectCombatComposition(depleted,'b','player',learnedWard).ready,false);
+  const forged=structuredClone(n),wardTarget=inspectCombatComposition(n,'b','player',learnedWard).targetId;
+  forged.targets['unproven-routing']={...structuredClone(ward.state.targets[wardTarget]),progress:0};
+  forged.targets['unproven-routing'].context.requiresKnowledge=['fact-west'];assert.throws(()=>validate(forged),/spatial routing/);
+ }
  // A learner now owns a demonstrated method. Independent practical use
  // resolves the real observation through the native planner, not a new
  // invention, and does not silently disclose the discovery beforehand.
