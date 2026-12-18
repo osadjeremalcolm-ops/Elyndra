@@ -671,9 +671,9 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  local=opposed;
  const defended=turn('defender','Sovereignty Art interception',{martialCounter:{technique:'mc-sovereignty',against:'kinetic'}});
  assert.ok(defended.result.combat.counter.capacity>0);assert.ok(defended.result.techniqueUse.vitalDelta<0);
- const guarded=turn('aggressor','Sovereignty release against paid interception',strike('aggressor','defender'),false);
- if(guarded.result.combat.hit){assert.ok(guarded.result.combat.counter.absorbed>0);assert.ok(local.actors.defender.living.health.hp>0);}
- assert.equal(local.actors.defender.combatGuard,undefined);recordClash('aggressor',guarded);
+ const interceptedRelease=turn('aggressor','Sovereignty release against paid interception',strike('aggressor','defender'),false);
+ if(interceptedRelease.result.combat.hit){assert.ok(interceptedRelease.result.combat.counter.absorbed>0);assert.ok(local.actors.defender.living.health.hp>0);}
+ assert.equal(local.actors.defender.combatGuard,undefined);recordClash('aggressor',interceptedRelease);
  assert.equal(terrainCondition(local,region),100);
  ctx.diagnostic(JSON.stringify({encounter:'Paid Sovereignty comparison (independent branches)',elapsed:local.time-continuationStart,totalElapsed:local.time-start,renewal,domains:[firstDomain.cultivation.domain,secondDomain.cultivation.domain],clashes,worldborne:worldborne.result.techniqueUse.terrainEffect,final:people.map(a=>({actor:a,vital:local.martial[a].vital,hp:local.actors[a].living.health.hp,maxHp:local.actors[a].living.health.maxHp}))}));
  // World destruction is a separate deliberate application, not a side
