@@ -29,6 +29,17 @@ import {recoveryDefinition,recoveryUrgency,recoveryAddressesFailure,recoveryFund
 import {advanceMastery,professionalMasteryCost,nativeLesson,professionalGoalDependency} from './professions.mjs';
 import {tacticalAdjustment,combatAwareness} from './npc-combat.mjs';
 
+// The GM chooses each action in the scene. These are normal resolver calls,
+// not a duel simulator or an autonomous choice/score modification.
+function gmSceneAction(state,actorId,requestId,intent,targetId,inputs){
+ const q={requestId,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,actorId,intent,targetId,...(inputs?{inputs}:{})};
+ const out=resolve(state,q,'gm');
+ assert.equal(out.result.status,'committed',JSON.stringify({actorId,targetId,result:out.result}));
+ assert.ok(out.state.time>state.time);
+ validate(out.state);assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
+ return out;
+}
+
 test('new authored worlds persist distinct steep curves in all nine native laws and shared skills',()=>{
  const s=prepareStartingWorld({campaignId:'steep-native',foundation:'authored'}).state;
  validate(s);assert.equal(s.economy.masteryCurve,2);
@@ -50,7 +61,10 @@ test('new authored worlds persist distinct steep curves in all nine native laws 
  assert.equal(soul.refinementRequirements.length,11);assert.ok(soul.refinementRequirements.at(-1)>1000000000);
  for(const [registry,field,factor] of [['dimensionalLaws','studyRequirements',1.78],['transmutationLaws','studyRequirements',1.8],['covenantLaws','studyRequirements',1.85],['mysticismLaws','liturgyRequirements',1.85],['divineFirmamentLaws','alignmentRequirements',1.95]]){
   const v=Object.values(Object.values(s[registry])[0][field]);assert.ok(v.length>10);
-  for(let i=1;i<v.length;i++)assert.ok(Math.abs(v[i]/v[i-1]-factor)<0.001);
+  for(let i=1;i<v.length;i++){
+   const late=registry==='covenantLaws'&&i>7?1.12:registry==='mysticismLaws'&&i>10?1.09:1;
+   assert.ok(Math.abs(v[i]/v[i-1]-factor*late)<0.001,JSON.stringify({registry,i,observed:v[i]/v[i-1],expected:factor*late}));
+  }
  }
 });
 test('prospective professional mastery prices every actual point, including degree crossings, and legacy skills stay unchanged',()=>{
@@ -1170,6 +1184,21 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  delete encounter.personas?.a;
  encounter.actors.a.agency.goals=[{id:'opening-contact',targetId:'condition-strike',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
  validate(encounter);
+ {
+  // The investigator draws the escort out of reach, lets him disengage,
+  // then presses the returning opponent with a real projected contact.
+  let duel=structuredClone(encounter);const records=[],start=duel.time;
+  const act=(id,targetId,intent='attempt')=>{const out=gmSceneAction(duel,id,'gm-soul-scene-'+records.length,intent,targetId);records.push({actor:id,target:targetId,seconds:out.state.time-duel.time,hit:out.result.combat?.hit,damage:out.result.combat?.damage??0,su:out.result.soulUse?.suDelta,position:out.state.actors[id].combatCoordinates});duel=out.state;return out.result;};
+  const first=act('a','condition-strike');assert.ok(first.soulUse.suDelta<0);assert.equal(first.combat.controlledOutput,undefined);
+  if(duel.actors[enemy].living.health.hp){
+   act(enemy,'calibration-withdraw');
+   act(enemy,'calibration-recover-b');
+   if(duel.actors[enemy].combatCoordinates?.x===5)act(enemy,'calibration-close');
+   if(duel.actors[enemy].combatCoordinates?.x===1)act(enemy,'calibration-return');
+  }
+  assert.deepEqual(duel.souls.a.proofs,encounter.souls.a.proofs);
+  ctx.diagnostic(JSON.stringify({encounter:'GM-directed Soul pursuit and Martial return',elapsed:duel.time-start,records}));
+ }
  const beforeCombat=encounter.time,contacts=[];
  // Longer autonomous exchange: actors choose their own maintenance,
  // attacks, retreat or disengagement; no scripted continuation.
@@ -1479,6 +1508,37 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
   assert.deepEqual(resolve(out.state,q,'gm').result,out.result);
   ctx.diagnostic(JSON.stringify({encounter:'uncapped funded contact',id,investment,spent,elapsed:out.state.time-trial.time,combat:out.result.combat}));
  }
+ // A contested anchor: the arcanist buys time with a counter, the
+ // cartographer chooses a funded fold, then braces and returns pressure.
+ // Both can recuperate through their own native reserve owner.
+ {
+  let duel=structuredClone(s);const history=[],start=duel.time;
+  const commit=(id,intent,targetId,inputs)=>{const out=gmSceneAction(duel,id,'gm-anchor-contest-'+history.length,intent,targetId,inputs);history.push({actor:id,target:targetId,kind:out.result.combat?.kind??intent,seconds:out.state.time-duel.time,output:out.result.combat?.offense?.potentialDamage,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,mana:out.state.actors[mage].mana-duel.actors[mage].mana,sru:out.state.dimensional[spatial].sru-duel.dimensional[spatial].sru});duel=out.state;return out.result;};
+  const choose=(id,key,art,required=false)=>{
+   for(const investment of [4,3,2,1]){
+    const p=inspectCombatComposition(duel,id,'gm',{[key]:{...art,investment}});
+    if(p.ready){const result=commit(id,p.intent,p.targetId,p.inputs);assert.equal(result.combat.controlledOutput,undefined);return result;}
+   }
+   assert.ok(!required,'Required native application not funded: '+key);
+  };
+  choose(mage,'arcaneCast',{spell:'academy-stable-lance',application:'heat'},true);
+  choose(spatial,'spatialCast',{anchor,application:'fold',opponent:mage,tempo:'heavy'},true);
+  if(duel.actors[mage].living.health.hp&&duel.actors[spatial].living.health.hp){
+   choose(spatial,'spatialCast',{anchor,application:'fold',against:'magical'},true);
+   choose(mage,'arcaneCast',{spell:'academy-flame-lance',application:'heat',opponent:spatial,tempo:'heavy'},true);
+  }
+  if(duel.actors[mage].living.health.hp&&duel.actors[spatial].living.health.hp){
+   for(const [id,targetId,owner,intent] of [[spatial,'peer-spatial-stabilize',prepareDimensional,'cultivate-dimensional'],[spatial,'peer-spatial-recover',prepareDimensional,'cultivate-dimensional'],[mage,'peer-arcane-recover',prepareArcane,'cultivate-arcane']]){
+    const p=owner(duel,{actorId:id},duel.targets[targetId]);if(!p.reason&&duel.actors[id].mana>=p.action.cost)commit(id,intent,targetId);
+   }
+   choose(mage,'arcaneCast',{spell:'academy-shaped-lance',application:'heat',opponent:spatial,tempo:'quick'});
+   if(duel.actors[spatial].living.health.hp&&duel.actors[mage].living.health.hp)choose(spatial,'spatialCast',{anchor,application:'fold',opponent:mage,tempo:'committed'});
+  }
+  assert.ok(history.some(e=>e.kind==='guard'));assert.ok(history.some(e=>e.kind==='strike'&&e.sru<0));
+  assert.deepEqual(duel.dimensional[spatial].proofs,s.dimensional[spatial].proofs);
+  assert.equal(duel.arcane[mage].circle,s.arcane[mage].circle);
+  ctx.diagnostic(JSON.stringify({encounter:'GM-directed unrestricted contest for the bridge anchor',elapsed:duel.time-start,history,hp:[duel.actors[mage].living.health.hp,duel.actors[spatial].living.health.hp]}));
+ }
  // Repeated controlled exchanges use the ordinary resolution owner. Start
  // from the same attained fixture, not fabricated HP loss or replenishment.
  let sustained=structuredClone(s);sustained.actors[spatial].mana=100;
@@ -1665,6 +1725,19 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   assert.equal(offense.cost,defense.cost);assert.ok(offense.effect.addedForce>defense.effect.addedForce);
   assert.ok(defense.effect.addedResistance>offense.effect.addedResistance);assert.equal(balanced.cost,2*offense.cost);
   ctx.diagnostic(JSON.stringify({encounter:'GM-directed paid reinforcement allocation',offense,defense,balanced}));
+ }
+ // The Genesis adept consciously develops a defensive response before
+ // meeting a full bodily strike. Both actors remain ordinary independent
+ // world actors; the GM portrays their deliberate choices.
+ {
+  let duel=structuredClone(s);const history=[],start=duel.time;
+  const act=(id,targetId,intent='attempt')=>{const old=duel,out=gmSceneAction(duel,id,'gm-biological-contact-'+history.length,intent,targetId);duel=out.state;history.push({actor:id,target:targetId,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,gcu:duel.transmutation[gen].gcu-old.transmutation[gen].gcu,metabolic:duel.transmutation[gen].metabolic-old.transmutation[gen].metabolic});return out.result;};
+  assert.equal(act(gen,'genesis-adapt-contact','cultivate-transmutation').success,true);
+  const hit=act(mart,'martial-genesis-strike');assert.equal(hit.combat.controlledForce,undefined);
+  if(duel.actors[gen].living.health.hp)act(gen,'genesis-return-contact');
+  assert.ok(history[0].gcu<0&&history[0].metabolic<0);
+  assert.deepEqual(duel.transmutation[gen].proofs,s.transmutation[gen].proofs);
+  ctx.diagnostic(JSON.stringify({encounter:'GM-directed Genesis adaptation against full Martial contact',elapsed:duel.time-start,history}));
  }
  const bodies=[gen,mart].map(id=>({id,force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id)}));
  assert.ok(bodies[0].force/bodies[1].force>0.5&&bodies[0].force/bodies[1].force<2);
@@ -1935,6 +2008,23 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    ctx.diagnostic(JSON.stringify({comparison:'Paid native concentration protects its own delivery channel',system:'mysticism',checks}));
 
   }
+  {
+   // Two actual paid manifestations confront one another. The patron's
+   // previous independently settled responses are left intact.
+   let duel=structuredClone(state);const history=[],start=duel.time;
+   const act=(id,targetId,intent='attempt',inputs)=>{const old=duel,out=gmSceneAction(duel,id,'gm-sacred-contest-'+history.length,intent,targetId,inputs);duel=out.state;history.push({actor:id,kind:out.result.combat?.kind??intent,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:duel.mysticism[id].charge-old.mysticism[id].charge,uses:duel.mysticism[id].manifestation?.remaining});return out.result;};
+   act(peer,peer+'-personal-guard');
+   for(const [id,opponent] of [[sacred,peer],[peer,sacred]]){
+    if(!duel.actors[id].living.health.hp||!duel.actors[opponent].living.health.hp)break;
+    for(const investment of [4,3,2,1]){
+     const p=inspectCombatComposition(duel,id,'gm',{sacredCast:{site,opponent,tempo:'quick',damageKind:'magical',investment}});
+     if(p.ready){const out=act(id,p.targetId,p.intent,p.inputs);assert.equal(out.combat.controlledOutput,undefined);break;}
+    }
+   }
+   assert.ok(history.some(x=>x.kind==='strike'&&x.charge<0));
+   assert.deepEqual(duel.divinities,state.divinities);assert.deepEqual(duel.divineFirmaments,state.divineFirmaments);
+   ctx.diagnostic(JSON.stringify({encounter:'GM-directed sacred manifestations, paid interception and counter-release',elapsed:duel.time-start,history}));
+  }
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
   for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
   // The scene patron has an explicit standing preference to consider
@@ -2134,6 +2224,25 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   }
   assert.ok(entries.some(x=>x.wear>0||x.charge>0),JSON.stringify(entries));
   ctx.diagnostic(JSON.stringify({encounter:'Independent personal Runic peer combat',elapsed:state.time-start,entries,hp:[state.actors[artisan].living.health.hp,state.actors[peer].living.health.hp],cores:[state.runicArtifacts[rune],state.runicArtifacts[peerRune]]}));
+  // GM-selected formation duel: each artisan actually charges the
+  // separate apparatus, intercepts, discharges and renews. Do not wait
+  // for an autonomous score to decide whether an available ward is used.
+  {
+   let duel=structuredClone(defensiveState);const history=[],start=duel.time;
+   const act=(id,targetId,intent='attempt')=>{const old=duel,out=gmSceneAction(duel,id,'gm-runic-contest-'+history.length,intent,targetId);duel=out.state;history.push({actor:id,target:targetId,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:out.result.runeUse?.chargeDelta,wear:out.result.runeUse?.integrityDelta});return out.result;};
+   act(artisan,'faith-artisan-ward-charge','cultivate-runic');
+   act(artisan,artisan+'-peer-charge','cultivate-runic');
+   act(peer,peer+'-peer-charge','cultivate-runic');
+   act(artisan,'faith-artisan-ward-guard');act(peer,'faith-peer-ward-guard');
+   act(artisan,artisan+'-peer-strike');if(duel.actors[peer].living.health.hp)act(peer,peer+'-peer-strike');
+   if(duel.actors[artisan].living.health.hp&&duel.actors[peer].living.health.hp){
+    act(artisan,artisan+'-peer-charge','cultivate-runic');
+    act(peer,peer+'-peer-charge','cultivate-runic');
+    act(artisan,artisan+'-peer-strike');if(duel.actors[peer].living.health.hp)act(peer,peer+'-peer-strike');
+   }
+   assert.ok(history.some(x=>x.absorbed>0));assert.deepEqual(duel.divinities,defensiveState.divinities);
+   ctx.diagnostic(JSON.stringify({encounter:'GM-directed independent Runic ward and offensive circuits',elapsed:duel.time-start,history,hp:[duel.actors[artisan].living.health.hp,duel.actors[peer].living.health.hp]}));
+  }
   // Keep the original encounter as the unreinforced comparator.
   state=defensiveState;entries.length=0;
   act(artisan,'faith-artisan-ward-charge','cultivate-runic');
@@ -2717,7 +2826,15 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   assert.equal(x.covenant[cv].proofs.length,7);assert.equal(x.covenantPacts[next].state.permission,undefined);assert.deepEqual(x.covenant[spirit],spiritAfter);
   assert.deepEqual(x.divinities,initial.divinities);assert.deepEqual(x.divineFirmaments,initial.divineFirmaments);validate(x);
   ctx.diagnostic(JSON.stringify({discipline:'Covenant',attainedGrade:7,elapsed:x.time-initial.time,...counts,proofs:x.covenant[cv].proofs}));
+  // Restore the independent actors in this disposable fixture and use
+  // authenticated GM choices for the actual encounter, including each
+  // spirit's exact separately paid decision. Prior preparation remains
+  // the actual earned sequence above, not a grant of extra attainment.
+  for(const id of [cv,spirit]){x.actors[id].controller='world';x.actors[id].agency=agency();}
+  validate(x);
   const attained=structuredClone(x),contacts=[];
+  const gmCommit=(id,targetId,intent='cultivate-covenant')=>{const old=x,out=gmSceneAction(x,id,'gm-covenant-contact-'+x.revision,intent,targetId);x=out.state;assert.equal(out.result.success,true,JSON.stringify(out.result));return {result:out.result,elapsed:x.time-old.time};};
+  const gmFund=(id,targetId)=>{for(let i=0;i<100;i++){const p=prepareCovenant(x,{actorId:id,targetId},x.targets[targetId]);if(!p.reason)return p;assert.ok(['covenant-resonance','covenant-strain'].includes(p.reason),JSON.stringify(p));let route=p.reason==='covenant-strain'?regulate:recover;if(prepareCovenant(x,{actorId:id,targetId:route},x.targets[route]).reason==='covenant-strain')route=regulate;gmCommit(id,route);}throw Error('native replenishment did not fund '+targetId);};
   // Test the Grade VII practitioner's sustained cooperative output
   // against a durable personal-path opponent. Each authorized release
   // is a separate settled attempt, never an extra spirit turn or grant.
@@ -2726,10 +2843,10 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    x.targets[targetId]=strike(cv,sacred,4,{covenantUse:{law:cl,pact:next,mode:'cooperative'}},'spiritual',false,[fact]);
    install(grantId,'authorize-technique',{subject:next,target:targetId},4);validate(x);
    assert.equal(prepareCovenant(x,{actorId:cv,targetId},x.targets[targetId]).reason,'covenant-capability');
-   const permission=fund(spirit,grantId),spiritReserve=x.covenant[spirit].cru;
-   pay(spirit,grantId);assert.equal(x.covenant[spirit].cru,spiritReserve-permission.cru);
-   const plan=fund(cv,targetId),practitionerReserve=x.covenant[cv].cru,other=structuredClone(x.covenant[spirit]);
-   const out=commit(cv,targetId,'attempt');assert.equal(x.covenant[cv].cru,practitionerReserve-plan.cru);
+   const permission=gmFund(spirit,grantId),spiritReserve=x.covenant[spirit].cru;
+   gmCommit(spirit,grantId);assert.equal(x.covenant[spirit].cru,spiritReserve-permission.cru);
+   const plan=gmFund(cv,targetId),practitionerReserve=x.covenant[cv].cru,other=structuredClone(x.covenant[spirit]);
+   const out=gmCommit(cv,targetId,'attempt');assert.equal(x.covenant[cv].cru,practitionerReserve-plan.cru);
    assert.equal(x.covenantPacts[next].state.permission,undefined);
    assert.deepEqual(x.covenant[spirit],other);
    assert.deepEqual(x.covenant[cv].proofs,attained.covenant[cv].proofs);

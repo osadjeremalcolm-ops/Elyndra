@@ -3979,7 +3979,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    const {kind,...impact}=report;impacts.push({...impact,...(timing?.staggered?{staggered:true}:{})});
   }
   if(impacts.filter(x=>x.hit&&x.damage>0).length>=2&&t.martialUse)witnessBladeConcept(n,q.actorId,t.martialUse.technique,'sweep');
-  combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,...(combat.controlledOutput?{controlledOutput:combat.controlledOutput}:{}),...(combat.bodilyForce?{bodilyForce:combat.bodilyForce}:{}),impacts,recovery};
+  combatResult={kind:'area',targetId:q.targetId,tempo:combat.tempo.tempo,offense:combat.offense,...(combat.controlledOutput?{controlledOutput:combat.controlledOutput}:{}),...(combat.reinforcedControl?{reinforcedControl:combat.reinforcedControl}:{}),...(combat.bodilyForce?{bodilyForce:combat.bodilyForce}:{}),impacts,recovery};
  }
  if(exchange&&combatResult)combatResult.exchange={...exchange,endedAt:n.time};
  if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>(!x.onSuccess||success)&&(!interrupted||x.resource!=='equipment-integrity')).map(({onSuccess,...x})=>x)};

@@ -186,6 +186,12 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(release.result.personalExpression?.method,method.methodId);
   assert.deepEqual(release.state.souls[a].proofs,group.souls[a].proofs);
   const unrestricted=deliver(group,area);
+  const unfocusedGroup=structuredClone(group);delete unfocusedGroup.actors[a].combatReinforcement;
+  const ordinaryRelease=deliver(unfocusedGroup,area);
+  assert.ok(unrestricted.result.combat.reinforcedControl>0);
+  assert.equal(ordinaryRelease.result.combat.reinforcedControl,undefined);
+  assert.equal(unrestricted.result.combat.offense.potentialDamage,ordinaryRelease.result.combat.offense.potentialDamage);
+  assert.equal(unrestricted.result.soulUse.suDelta,ordinaryRelease.result.soulUse.suDelta);
   assert.equal(release.result.soulUse.suDelta,unrestricted.result.soulUse.suDelta);
   assert.equal(release.result.soulUse.coherenceDelta,unrestricted.result.soulUse.coherenceDelta);
   assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,method:'unknown-method'}}).ready,false);

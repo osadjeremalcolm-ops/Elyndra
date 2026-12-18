@@ -640,6 +640,21 @@ function effect(c){return {damage:c.damage,damageKind:c.damageKind,...(own(c,'fa
 export function applyMartialTerrain(s,a,p){const changes=[],defences=[],contacts=[],structural=p.annihilation===true;let breached=0;for(const region of p.regions){const intercepted=interceptRegionalGuard(s,a,region,p.output,'kinetic');let output=intercepted.output;defences.push(...intercepted.defences);
  const amount=Math.floor(output/(100+20*s.worldScopes[region].resistance)),conditional=protectPersonalTerrain(s,a,region,amount,'kinetic'),defended=protectTerrainDominion(s,a,region,conditional.amount,structural),formed=protectRunicTerrain(s,a,region,defended.amount,structural);defences.push(...conditional.defences,...defended.defences,...formed.defences);if(structural&&formed.amount>=200+20*s.worldScopes[p.scope].resistance)breached++;const impact=terrainImpact(s,region,formed.amount,output,'kinetic',structural);if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
  const annihilated=structural&&breached===p.regions.length&&annihilateWorld(s,p.scope);return {kind:structural?'martial-world-annihilation':'martial-terrain-impact',scope:p.scope,changes,defences,contacts,...(structural?{annihilated:!!annihilated,regions:p.regions}:{})};}
+// Local and divided releases share the same actual paid concentration.
+ // A native application still owns its own cost, control and manifestation;
+ // this only guides the already-funded delivery. No new energy is supplied.
+function paidDeliveryControl(s,a,t,plans,system,prepaid){
+ if(prepaid?.system!==system||!prepaid.allocation||t.combat.weapon)return 0;
+ const u=t.soulAccess,cv=t.covenantUse,ms=t.mysticismUse,space=t.dimensionalUse,gen=t.transmutationUse;
+ const eligible=system==='arcane'?t.arcaneUse&&!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin:
+  system==='soul'?u?.form==='incarnation'&&!u.trait&&!u.chorus&&!plans.soulAccess?.consume:
+  system==='dimensional'?space?.anchor===prepaid.anchor&&['weave','fold'].includes(space?.application)&&!space.authority&&!plans.dimensional?.travel&&!plans.dimensional?.proof:
+  system==='transmutation'?gen?.application==='metamorphic'&&prepaid.form==='regulation'&&plans.transmutation?.metamorph&&!plans.transmutation?.proof:
+  system==='covenant'?(!plans.covenant?.proof&&(cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission||cv?.mode==='network'&&cv.network===prepaid.network&&plans.covenant?.networkUse&&plans.covenant.conductingGrade===prepaid.conductingGrade)):
+  system==='mysticism'?ms?.mode==='manifestation'&&ms.site===prepaid.site&&!plans.mysticism?.source&&!plans.mysticism?.radiance&&plans.mysticism?.kind==='use-manifestation':false;
+ if(!eligible)return 0;
+ return Math.min(system==='arcane'?8:12,system==='dimensional'?Math.max(0,(prepaid.compression??1)-1):prepaid.addedReflexes??0);
+}
 export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)return null;const a=q.actorId,bad={reason:'combat-capability'};
  if(q.intent!=='attempt'||t.context.actorId!==a||!live(s,a)||s.actors[a].location!==t.location||s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>c.requires?.includes(k))))return bad;
  // Functional native wounds can disable a specific delivery apparatus;
@@ -737,6 +752,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   // targets retain their allotted share; the full native cost is paid.
   const released=own(c,'outputCap')?Math.min(offense.potentialDamage,c.outputCap):offense.potentialDamage;
   const controlledOutput=own(c,'outputCap')?{cap:c.outputCap,prepared:offense.potentialDamage,output:released}:null;
+  const prepaid=activeReinforcement(s,a,seconds),focusedControl=refined?paidDeliveryControl(s,a,t,plans,offense.system,prepaid):0;
   const count=BigInt(c.opponents.length),power=BigInt(released),share=power/count,remainder=power%count;
   if(share===0n)return {reason:'combat-area-output'};
   const impacts=[];
@@ -749,7 +765,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   }
   if(!impacts.length)return {reason:'combat-opponent-unavailable'};
   const force=nativeBodilyForce(s,a,t,offense.system);
-  return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,...(controlledOutput?{controlledOutput}:{}),precision:deliveryPrecision(s,a,t,offense.system,plans),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
+  return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,...(controlledOutput?{controlledOutput}:{}),precision:deliveryPrecision(s,a,t,offense.system,plans)+focusedControl,...(focusedControl?{reinforcedControl:focusedControl}:{}),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
  }
  const b=c.opponent;if(!live(s,b)||s.actors[b].location!==t.location)return {reason:'combat-opponent-unavailable'};
  const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)return approach;
@@ -778,19 +794,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(own(c,'outputCap')&&!(s.embodiedAscension===true&&refined))return {reason:'combat-output-control-capability'};
  const damage=own(c,'outputCap')?Math.min(preparedDamage,c.outputCap):preparedDamage;
  const controlledOutput=own(c,'outputCap')?{cap:c.outputCap,prepared:preparedDamage,output:damage}:null;
- // Prepaid personal concentration can guide its own native delivery;
- // it cannot add energy, authorize another application or improve a
- // different discipline's attack. The source and window were checked
- // by activeReinforcement; each path still pays its normal attack cost.
- let focusedControl=0;
- if(refined&&prepaid?.system===offense.system&&prepaid.allocation&&!c.weapon){
-  const system=offense.system,u=t.soulAccess,cv=t.covenantUse,ms=t.mysticismUse;
-  const eligible=system==='arcane'?!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin:
-   system==='soul'?u?.form==='incarnation'&&!u.trait&&!u.chorus&&!plans.soulAccess?.consume:
-   system==='covenant'?(!plans.covenant?.proof&&(cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission||cv?.mode==='network'&&cv.network===prepaid.network&&plans.covenant?.networkUse&&plans.covenant.conductingGrade===prepaid.conductingGrade)):
-   system==='mysticism'?ms?.mode==='manifestation'&&ms.site===prepaid.site&&!plans.mysticism?.source&&!plans.mysticism?.radiance&&plans.mysticism?.kind==='use-manifestation':false;
-  if(eligible)focusedControl=Math.min(system==='arcane'?8:12,prepaid.addedReflexes??0);
- }
+ const focusedControl=refined?paidDeliveryControl(s,a,t,plans,offense.system,prepaid):0;
  if(focusedControl)reinforcement=prepaid;
  const p=prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed||closeWeapon,plans);if(p.reason)return p;
  // Focus a funded direct native release on one local point. The
@@ -843,9 +847,10 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  // Channel-matched paid magical/spiritual concentration improves its
  // own defensive execution, just as paid bodily control aids reactions.
  // Competing native evasions remain alternatives, not cumulative bonuses.
- if(c.damageKind!=='kinetic'&&reactive?.allocation&&reactive.channel===c.damageKind&&reactive.addedReflexes>0){
+ const reactiveControl=reactive?.system==='dimensional'&&incoming==='dimensional'?Math.max(0,(reactive.compression??1)-1):reactive?.addedReflexes??0;
+ if(c.damageKind!=='kinetic'&&reactive?.allocation&&reactive.channel===c.damageKind&&reactiveControl>0){
   const ownEvasion=nativeEvasion(s,b,c.damageKind,incoming,reactive.system,tracking,seconds);
-  evasion=Math.max(evasion,ownEvasion+Math.min(reactive.system==='arcane'?8:12,reactive.addedReflexes));
+  evasion=Math.max(evasion,ownEvasion+Math.min(reactive.system==='arcane'?8:12,reactiveControl));
  }
  let reaction=0;
  if(c.damageKind==='kinetic'){
