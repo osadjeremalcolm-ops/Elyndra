@@ -1,4 +1,5 @@
 import {architectureCondition} from './native-trauma.mjs';
+import {annihilatedLocation} from './world-scope.mjs';
 import {applyIntrinsicDurability} from './native-durability.mjs';
 import {sacredUses,mysticismAscension,sacredCapacity} from './mysticism-refinement.mjs';
 import {mysticCapacityBonus,innateMystic} from './mysticism-identity.mjs';
@@ -11,7 +12,7 @@ const local=(s,a,b)=>live(s,a)&&live(s,b)&&actor(s,a).location===actor(s,b).loca
 const active=(x,s,n=0)=>!!x&&x.remaining>0&&x.until>s.time&&x.until-s.time>=n;
 const matches=(s,m,k)=>!!m&&siteFor(s,k)?.law===m.law&&siteFor(s,k)?.patron===m.patron;
 const target=(s,k)=>s.targets[k],known=(s,a,k)=>actor(s,a)?.knowledge.includes(siteFor(s,k)?.fact);
-const ownDomain=(s,m,k,n=0)=>m?.domain?.site===k&&active(m.domain,s,n);
+const ownDomain=(s,m,k,n=0)=>m?.domain?.site===k&&active(m.domain,s,n)&&!annihilatedLocation(s,siteFor(s,k)?.location);
 const incarnation=(s,m,n=0)=>active(m.incarnation,s,n)&&ownDomain(s,m,m.incarnation.site,n)&&m.incarnation.domainUntil===m.domain.until;
 // A personal votive embodiment is a prepaid, carried sacred presence,
 // not an additional HP pool or an ongoing action by its donor.
@@ -60,7 +61,7 @@ export function validApexActor(s,a,m,l){const n=grade(m);if(!l.apex)return !['re
  const o=m.restorationOffer;if(own(m,'restorationOffer')&&(!only(o,['mission','status','until'])||n<12||!restoration(s,a,target(s,o.mission)?.mysticism?.site,o.mission)||!matches(s,m,target(s,o.mission).mysticism.site)||!['offered','accepted','refused','spent'].includes(o.status)||!int(o.until,1,MAX)||o.until-s.time>l.apex.consentSeconds))return false;
  return true;
 }
-export function linkedSanctumAt(s,k){return Object.entries(s.mysticism??{}).find(([,m])=>m.sanctum&&m.sanctum.destination===k&&!m.sanctum.revoked&&ownDomain(s,m,m.sanctum.site)&&m.sanctum.domainUntil===m.domain.until);}
+export function linkedSanctumAt(s,k){return Object.entries(s.mysticism??{}).find(([,m])=>m.sanctum&&m.sanctum.destination===k&&!annihilatedLocation(s,siteFor(s,k)?.location)&&!m.sanctum.revoked&&ownDomain(s,m,m.sanctum.site)&&m.sanctum.domainUntil===m.domain.until);}
 const occupied=(s,k)=>!!linkedSanctumAt(s,k)||Object.values(s.mysticism??{}).some(m=>['domain','sanctification'].some(x=>m[x]?.site===k&&active(m[x],s)));
 export function validateApexWorld(s){const seen=new Set(Object.values(s.mysticism??{}).flatMap(m=>['domain','sanctification'].filter(x=>active(m[x],s)).map(x=>m[x].site)));for(const m of Object.values(s.mysticism??{})){const z=m.sanctum;if(z&&!z.revoked&&ownDomain(s,m,z.site)&&z.domainUntil===m.domain.until){if(seen.has(z.destination))throw Error('overlapping Mysticism sanctum');seen.add(z.destination);}}}
 export function prepareApex(s,q,t,m,l,plan,spend,certain,approved){const a=q.actorId,p=plan.p,k=plan.kind,site=siteFor(s,p.site),bad={reason:'mysticism-capability'},seconds=plan.action.seconds;
@@ -79,7 +80,7 @@ export function prepareApex(s,q,t,m,l,plan,spend,certain,approved){const a=q.act
  if(k==='offer-restoration'){const x=target(s,p.mission)?.mysticism,o=m.restorationOffer;return n>=12&&restoration(s,a,p.site,p.mission)&&approved('restoration')&&req.mission===p.mission&&local(s,a,x.patient)&&actor(s,x.patient).living.health.injuries.some(i=>i.id===x.injury)&&(!o||o.until<=s.time||['spent','refused'].includes(o.status))&&s.time<=MAX-seconds-l.apex.consentSeconds?{...plan,action:{...plan.action,cost:2}}:bad;}
  if(k==='restore-injury'){const o=m.restorationOffer;return n>=12&&a===p.subject&&domain&&approved('restoration')&&req.mission===q.targetId&&o?.mission===q.targetId&&o.status==='accepted'&&o.until-s.time>=seconds&&local(s,a,p.patient)&&actor(s,p.patient).living.health.injuries.some(i=>i.id===p.injury)?spend(16,{mission:q.targetId}):bad;}
  if(k==='incarnate')return n>=13&&domain&&m.domain.remaining>=2&&m.domain.until-s.time>seconds&&approved('incarnation')&&!incarnation(s,m)&&s.time<=MAX-seconds-l.apex.incarnationSeconds?spend(14):bad;
- if(k==='link-sanctum')return n>=15&&domain&&m.domain.remaining>=2&&approved('sanctum')&&req.mission===q.targetId&&known(s,a,p.destination)&&!occupied(s,p.destination)&&!linkedSanctumAt(s,m.sanctum?.destination)?spend(16,{mission:q.targetId}):bad;
+ if(k==='link-sanctum')return n>=15&&domain&&m.domain.remaining>=2&&approved('sanctum')&&req.mission===q.targetId&&known(s,a,p.destination)&&!annihilatedLocation(s,siteFor(s,p.destination)?.location)&&!occupied(s,p.destination)&&!linkedSanctumAt(s,m.sanctum?.destination)?spend(16,{mission:q.targetId}):bad;
  if(t.mysticismUse?.mode&&t.context.actorId===a){if(p.mode==='sanctum'){const f=eligibleSanctum(s,a,p.site,seconds);return f?{...plan,kind:'use-sanctum',source:f[0],modifier:8}:bad;}
   if(n<14||!incarnation(s,m,seconds)||m.incarnation.site!==p.site)return bad;
   if(p.mode==='sovereign')return domain&&approved('sovereignty')&&req.mission===q.targetId?spend(10,{kind:'use-sovereign',modifier:10}):bad;
@@ -108,11 +109,11 @@ export function apexView(s,a,m){const votives=Object.entries(s.mysticism??{}).fi
 // sacred field into a defensive contact, including at its authorised
 // linked sanctum. A guest's presence alone never spends the owner's uses.
 // No new permission, charge source, healing or progression is inferred.
-function sacredProtection(s,a,channel,t={},seconds=0){
- const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain,loc=actor(s,a)?.location;
- if(s.embodiedAscension!==true||!['magical','spiritual','environment'].includes(channel)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return null;
+function sacredProtection(s,a,channel,t={},seconds=0,loc=actor(s,a)?.location){
+ const m=mFor(s,a),l=s.mysticismLaws?.[m?.law],d=m?.domain;
+ if(s.embodiedAscension!==true||annihilatedLocation(s,loc)||!['magical','spiritual','environment'].includes(channel)||!l?.middle||grade(m)<6||!live(s,a)||!live(s,m.patron))return null;
  const z=m.sanctum,linked=!!d&&grade(m)>=16&&z&&!z.revoked&&z.domainUntil===d.until&&z.site===d.site&&siteFor(s,z.destination)?.location===loc&&known(s,a,z.destination),atSite=x=>siteFor(s,x.site)?.location===loc&&known(s,a,x.site);
- const domain=grade(m)>=10&&l.advanced&&active(d,s,seconds)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
+ const domain=grade(m)>=10&&l.advanced&&ownDomain(s,m,d?.site,seconds)&&d.remaining>(t.committedContactSacredUses??0)&&(atSite(d)||linked);
  const sanctification=m.sanctification,field=domain?d:active(sanctification,s,seconds)&&sanctification.remaining>(t.committedContactSanctificationUses??0)&&atSite(sanctification)?sanctification:null;
  if(!field)return null;
  // The earlier approved sanctuary also protects its owner. A valid
@@ -180,16 +181,21 @@ export function linkedSacredAuthority(s,a,channel,seconds=0){
 export function carriedSacredAuthority(s,a,seconds=0){
  const m=mFor(s,a);return evolvedMystic(s,a,'seraphic-incarnation-bloodline','manifestation')===2?sacredIncarnationAuthority(s,a,m?.incarnation?.site,seconds):0;
 }
-export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity??0;}
+function linkedGuestProtection(s,a,channel,t={},seconds=0){
+ const loc=actor(s,a)?.location;
+ for(const [site,z] of Object.entries(s.mysticismSites??{}).sort(([a],[b])=>a.localeCompare(b))){if(z.location!==loc)continue;const f=eligibleSanctum(s,a,site,seconds);if(!f||f[0]===a)continue;const p=sacredProtection(s,f[0],channel,t,seconds,loc);if(p?.linked&&p.capacity)return {...p,source:f[0]};}
+ return null;
+}
+export function sacredProtectionCapacity(s,a,channel){return sacredProtection(s,a,channel)?.capacity||linkedGuestProtection(s,a,channel)?.capacity||0;}
 export function protectSacredExposure(s,a,t,physical,success,contactStructure){
  const key=success?'onSuccess':'onFailure',e=physical?.[key];
  if(!t.combatImpact||t.location!==actor(s,a)?.location||!e?.damage)return {plan:physical};
- const p=sacredProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
+ const ownWard=sacredProtection(s,a,e.damageKind,t),p=ownWard?.capacity?ownWard:linkedGuestProtection(s,a,e.damageKind,t);if(!p?.capacity)return {plan:physical};
  const {field,domain,linked,z,capacity}=p;
  const residual=p.distributed||s.mysticismLaws?.[mFor(s,a)?.law]?.liturgyRequirements?.[0]>=3600?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage;
  const absorbed=Math.min(residual,capacity);if(!absorbed)return {plan:physical};
  field.remaining--;
- return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(!domain?{field:'sanctification'}:{})}};
+ return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{owner:p.source??a,site:domain&&linked?z.destination:field.site,absorbed,remaining:field.remaining,...(p.source?{linkedShelter:true}:{}),...(!domain?{field:'sanctification'}:{})}};
 }
 
 // Last-contact embodiment: the icon manifests between bearer and impact

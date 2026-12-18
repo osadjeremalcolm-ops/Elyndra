@@ -31,7 +31,7 @@ import {recordInstitutionalContract,contractContributionAllowed} from './institu
 import {freightGoals} from './institutional-freight.mjs';
 import {covenantMethodProven,naturalProjection} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
-import {protectCovenantExposure,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
+import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
 import {prepareCreationArcane,prepareCreationRunic,prepareCreationPrecision,validConvergence,nativeCreationReady,contributorDesign,covenantCalibrationTarget} from './creation-convergence.mjs';
 import {localNaturalRoutes,prepareManifestedTravel,applyJourney,journeyOptions,journeyProvisionGoals} from './travel-law.mjs';
 import {consumeSacredTraversal,sacredRadiance} from './mysticism-middle.mjs';
@@ -3887,6 +3887,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   for(const contact of effect.contacts??[]){
    const change=terrain?effect.changes.find(x=>x.region===contact.region):null,remote={region:contact.region,exposed:0,incapacitated:0,deceased:0};
    const residents=Object.entries(n.actors).filter(([id,actor])=>id!==q.actorId&&actor.living?.health.hp&&!deceased(n,id)&&!n.reincarnations?.[id]&&scopeContains(n,contact.region,actor.location)).sort(([a],[b])=>a.localeCompare(b));
+   // A spiritual shelter only expends energy for actual inhabited contacts.
+   if(!terrain&&!genesis&&contact.damageKind==='spiritual'&&residents.length){const screened=protectRegionalResonance(n,q.actorId,contact.region,contact.damage);if(screened.report){contact.damage=screened.output;(effect.defences??=[]).push(screened.report);}}
    const share=terrain||genesis?contact.damage:Math.floor(contact.damage/Math.max(1,residents.length)),remainder=terrain||genesis?0:contact.damage%Math.max(1,residents.length);
    for(const [index,[id,actor]] of residents.entries()){
     const damage=share+(index<remainder?1:0);if(!damage)continue;

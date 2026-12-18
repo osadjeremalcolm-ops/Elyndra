@@ -161,6 +161,12 @@ test('a jointly authorized sanctuary field shelters others through actual owner-
  assert.equal(localAuthorities(s,b,'grove',1,'spiritual').some(x=>x.system==='covenant'),false);
  assert.deepEqual(s,snapshot);
  const r=protectCovenantExposure(s,b,t,physical,true);assert.equal(r.report.protector,a);assert.ok(r.report.absorbed>0);assert.equal(m(s).cru,before-r.report.cruSpent);assert.equal(m(s,b).cru,spirit);
+ const {protectRegionalResonance}=await import('./covenant-apex.mjs');
+ const regional=structuredClone(snapshot),initialCRU=m(regional).cru,partnerCRU=m(regional,b).cru;
+ const stopped=protectRegionalResonance(regional,'foreign-soul','r1',12);assert.ok(stopped.report?.absorbed>0);assert.equal(stopped.output+stopped.report.absorbed,12);assert.equal(m(regional).cru,initialCRU-stopped.report.cruSpent);assert.equal(m(regional,b).cru,partnerCRU);
+ const other=structuredClone(snapshot);assert.equal(protectRegionalResonance(other,'foreign-soul','r2',12).output,12);assert.deepEqual(other,snapshot);assert.equal(protectRegionalResonance(other,a,'r1',12).output,12);
+ const revoked=structuredClone(snapshot);revoked.actors.fire.location='hill';assert.equal(protectRegionalResonance(revoked,'foreign-soul','r1',12).output,12);
+ const absent=structuredClone(snapshot);absent.worldScopes.w1.annihilated=true;assert.equal(covenantField(absent,'grove'),undefined);assert.equal(protectRegionalResonance(absent,'foreign-soul','r1',12).output,12);
  const ordinary=structuredClone(s);delete ordinary.covenantFields.r1.shelter;assert.equal(protectCovenantExposure(ordinary,b,t,physical,true).report,undefined);
  const departed=structuredClone(s);departed.actors.fire.location='hill';assert.equal(protectCovenantExposure(departed,b,t,physical,true).report,undefined);validateCovenant(s);
 });
