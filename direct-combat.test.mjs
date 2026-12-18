@@ -835,13 +835,14 @@ test('Stonebridge: GM-led bargaining, native intervention, local confrontation a
   'speak-smith':{location:'yard',progress:0,social:{kind:'greet',npc:'smith',seconds:5}},
   'speak-warden':{location:'yard',progress:0,social:{kind:'greet',npc:'warden',seconds:5}},
   'free-fitting':task('smith','Heat the seized bridge fitting',['fact-smith'],[privateFact],{arcaneUse:{spell:'forge-1',application:'heat'}}),
-  'wedge-fitting':task('warden','Drive the freed wedge into its socket',['fact-warden'],[],{martialUse:{law:martialWorldLaw,technique:'river-fist',application:'punch'}}),
+  'wedge-fitting':{...task('warden','Drive the freed wedge into its socket',['fact-warden'],[],{martialUse:{law:martialWorldLaw,technique:'river-fist',application:'punch'}}),opportunity:{intent:'attempt',motive:'duty',priority:50,knowledge:'fact-warden',opensAt:0,closesAt:86400,uses:1}},
   'repair-pay':{location:'yard',progress:0,profession:{kind:'work',profession:'smithing',minimumCP:30,cost:1,seconds:5,dc:1,cp:2,uses:1,requiresSkills:['fittings'],requiresQualifications:['master'],requiresKnowledge:['fact-smith'],wage:6,fee:0,employer:'bridge-guild',reputation:1}},
   'cross-vault':{location:'yard',progress:0,travel:{to:'bridge-vault',seconds:5,cost:1,requires:['walk'],knowledge:fact,requiresCompletion:'wedge-fitting'}},
   'read-vault':{...task('a','Read the crossing inscription',[fact],[record]),location:'bridge-vault'},
   'recover-seal':{location:'bridge-vault',progress:0,goods:{kind:'gather',cost:1,seconds:5,dc:0,uses:1,item:'seal',quantity:1,vendor:'bridge-cache',price:0,requiresKnowledge:[record]}},
   'leave-vault':{location:'bridge-vault',progress:0,travel:{to:'yard',seconds:5,cost:1,requires:['walk']}}
  }};
+ inputs.targets['wedge-fitting'].context.reward={payer:'bridge-guild',coins:2};
  const trace=[];
  function act(who,intent,targetId,inputs,principal=who==='a'?'player':'gm',suffix=false){
   const before=s,q={...request(s,who,intent,targetId,inputs),requestId:'stonebridge-'+s.revision};
@@ -875,14 +876,14 @@ test('Stonebridge: GM-led bargaining, native intervention, local confrontation a
  // The GM elects not to escalate the disagreement into a fight to the death.
  // No action is assigned to the player to force that narrative decision.
  const wedge=native('warden','wedge-fitting','techniqueApplication','river-fist');assert.equal(wedge.techniqueUse.technique,'river-fist');assert.ok(wedge.techniqueUse.vitalDelta<0);
- const work=act('smith','work','repair-pay');assert.equal(work.success,true);assert.equal(work.occupation.coinDelta,6);assert.equal(s.economy.balances.smith,18);assert.equal(s.economy.balances['bridge-guild'],14);
+ const work=act('smith','work','repair-pay');assert.equal(work.success,true);assert.equal(work.occupation.coinDelta,6);assert.equal(s.economy.balances.smith,18);assert.equal(s.economy.balances['bridge-guild'],12);
  assert.ok(compactScene(s,'a',{allFacts:true}).options.some(x=>x.targetId==='cross-vault'));
  assert.equal(act('a','move','cross-vault').success,true);assert.equal(s.actors.a.location,'bridge-vault');
  assert.equal(act('a','attempt','read-vault').success,true);assert.ok(s.actors.a.knowledge.includes(record));assert.ok(!s.actors.a.knowledge.includes(privateFact));
  assert.equal(act('a','gather','recover-seal').success,true);assert.equal(s.goods.stocks.a.seal,1);assert.equal(s.goods.stocks['bridge-cache'].seal,undefined);
  assert.equal(act('a','move','leave-vault').success,true);assert.equal(s.actors.a.location,'yard');
  assert.equal(act('a','interact','speak-warden',{purpose:'repay-loan',utterance:'Here are the four coins I promised.',loan:s.history[Object.keys(s.history).find(k=>s.history[k].result.social?.loan?.kind==='issued')].result.social.loan.id}).social.outcome,'repaid');
- assert.equal(s.economy.balances.a,0);assert.equal(s.economy.balances.warden,10);assert.equal(s.goods.stocks.a.seal,1);assert.ok(!s.actors.a.knowledge.includes(privateFact));
+ assert.equal(s.economy.balances.a,0);assert.equal(s.economy.balances.warden,12);assert.equal(s.goods.stocks.a.seal,1);assert.ok(!s.actors.a.knowledge.includes(privateFact));
  const roundtrip=decode(JSON.stringify(s),s.campaignId);assert.deepEqual(roundtrip,s);validate(roundtrip);
  ctx.diagnostic(JSON.stringify({scene:'Stonebridge crossing',trace,ending:{time:s.time,revision:s.revision,balances:s.economy.balances,seal:s.goods.stocks.a.seal,playerKnowledge:s.actors.a.knowledge,smithMana:s.actors.smith.mana,wardenVital:s.martial.warden.vital}}));
 });

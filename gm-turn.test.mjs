@@ -298,3 +298,64 @@ test('GM scene opens the authorised native-chat personal record with one read-on
  assert.equal(compactScene(s,'a',{...selection,hidden:['character']}).status.personalRecord,undefined);
  assert.equal(out.revision,0);assert.equal(out.time,0);assert.equal(JSON.stringify(s),before);
 });
+
+
+test('GM authoring rejection retains the definition diagnostic without committing an action',()=>{
+ const s=world();s.world=emptyWorld('gm');const action={requestId:'bad-definition',campaignId:s.campaignId,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{'invalid-site':{kind:'site',name:'',summary:'Incomplete authoring',links:[]}}}};
+ const direct=resolve(s,{...action,expectedRevision:s.revision},'gm');assert.equal(direct.result.reason,'world-definition');assert.ok(direct.result.detail);
+ const b={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'gm',action},step('after-invalid','wait-60')]};
+ const result=runGmBatch(s,b);assert.equal(result.state,s);assert.equal(result.result.stop,'rejected');assert.equal(result.result.steps.length,1);assert.equal(result.result.steps[0].detail,direct.result.detail);assert.equal(s.history['after-invalid'],undefined);
+});
+
+// Ordinary beginnings in actual current-law worlds: the GM presents
+// choices, never substitutes invented skill, stock or spirit consent.
+test('GM-led native beginnings: a spatial traveller, a Genesis market visit and an independently perceived spirit',async ctx=>{
+ const {createStartingWorld}=await import('./starting-world.mjs');
+ const {currentRulesReason}=await import('./engine.mjs');
+ const results=[];
+ const make=(discipline,region)=>{
+  let s=createStartingWorld({campaignId:'gm-scene-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
+  assert.equal(currentRulesReason(s),null);
+  // Disposable opening aptitude fixture: the same high attribute used by
+  // the existing native journey tests, before any action is resolved.
+  s.actors.a.attribute=100;validate(s);
+  return {get state(){return s;},act(intent,targetId,expectedSuccess=true,actorId='a',principal='player'){
+   const before=s,action={requestId:'journey-'+s.revision+'-'+targetId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,actorId,intent,targetId,expectedRevision:s.revision};
+   const b={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal,action,...(actorId==='a'?{options:{worldTurns:0}}:{})}]};
+   const out=runGmBatch(s,b);
+   if(!expectedSuccess){assert.equal(out.result.status,'rejected',JSON.stringify({targetId,result:out.result}));assert.equal(out.state,s);return out.result.steps[0];}
+   assert.equal(out.result.status,'committed',JSON.stringify({targetId,result:out.result}));s=out.state;const receipt=s.history[action.requestId].result;assert.equal(receipt.success,true,JSON.stringify(receipt));assert.ok(s.time>before.time);assert.equal(reconcileGmBatch(s,b,'gm').committed,1);assert.equal(runGmBatch(s,b).state,s);
+   results.push({discipline,actorId,targetId,intent,seconds:s.time-before.time,revision:s.revision,mana:receipt.manaDelta,dimensional:receipt.dimensional,genesis:receipt.transmutation,covenant:receipt.covenant,goods:receipt.goods,location:s.actors.a.location});
+   return receipt;
+  }};
+ };
+ // A travelling practitioner can continue bodily lattice work at an
+ // established recovery site, but has not earned passage or orientation.
+ const spatial=make('dimensional','asteria');
+ spatial.act('attempt','spatial-orient',false);
+ spatial.act('cultivate-dimensional','spatial-awaken');spatial.act('cultivate-dimensional','spatial-axis-1');
+ spatial.act('move','road-asteria-valedorn');spatial.act('cultivate-dimensional','spatial-recover-valedorn');
+ const {nativeProgressionOptions}=await import('./engine.mjs');
+ const axis=nativeProgressionOptions(spatial.state,'a','player').find(x=>x.intent==='cultivate-dimensional'&&x.kind==='open-position'&&x.subject==='axis-2');assert.ok(axis);
+ spatial.act(axis.intent,axis.targetId);assert.ok(spatial.state.dimensional.a.open.includes('axis-2'));assert.equal(spatial.state.dimensional.a.proofs.length,1);
+ spatial.act('cultivate-dimensional','spatial-attune-asteria',false);
+ // A Genesis student's choice to obtain ordinary food has a real economic
+ // consequence, followed by metabolic consumption and native expenditure.
+ const genesis=make('transmutation','elaris');
+ genesis.act('attempt','genesis-perceive');genesis.act('cultivate-transmutation','genesis-nourish',false);
+ const coin=genesis.state.economy.balances.a;
+ genesis.act('buy','buy-genesis-nutrient-fruit');assert.ok(genesis.state.economy.balances.a<coin);
+ genesis.act('cultivate-transmutation','genesis-nourish');assert.equal(genesis.state.goods.stocks.a['genesis-nutrient-fruit'],undefined);
+ const metabolic=genesis.state.transmutation.a.metabolic;
+ genesis.act('cultivate-transmutation','genesis-charge');assert.ok(genesis.state.transmutation.a.metabolic<metabolic);assert.ok(genesis.state.transmutation.a.gcu>0);
+ genesis.act('cultivate-transmutation','genesis-attune',false);
+ // A spirit is an independent person, not a reward for the student's
+ // perception. The student cannot select the spirit's offering as their own.
+ const covenant=make('covenant','elaris');
+ covenant.act('cultivate-covenant','root-perceive');assert.equal(covenant.state.covenant.a.perceived,'root-echo');
+ covenant.act('cultivate-covenant','root-offer-player-song',false);covenant.act('cultivate-covenant','root-receive-song',false);
+ covenant.act('cultivate-covenant','root-player-seal',false);assert.equal(covenant.state.covenantPacts['root-player-pact'].state,undefined);
+ covenant.act('cultivate-covenant','root-resonate');covenant.act('cultivate-covenant','root-communication');assert.equal(covenant.state.covenant.a.proofs.length,1);assert.equal(covenant.state.spiritMessages?.a,undefined);
+ for(const h of [spatial,genesis,covenant])validate(h.state);
+ ctx.diagnostic(JSON.stringify({scene:'Native beginnings',actions:results,ending:{spatial:spatial.state.actors.a.location,genesisCoins:genesis.state.economy.balances.a,genesisGCU:genesis.state.transmutation.a.gcu,covenantProofs:covenant.state.covenant.a.proofs,spiritConsent:covenant.state.covenantPacts['root-player-pact'].state??null}}));
+});
