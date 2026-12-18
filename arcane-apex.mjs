@@ -1,5 +1,6 @@
 import {scopeContains,scopeLeaves,terrainCondition,changeTerrain,terrainImpact,worldAnnihilated,annihilateWorld} from './world-scope.mjs';
 import {applyManaBarrier} from './arcane-refinement.mjs';
+import {interceptRegionalGuard} from './combat-defense.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectRunicTerrain} from './runic.mjs';
 import {arcaneLayers,arcaneLayer,arcaneLayerSuppressed} from './arcane-world-layer.mjs';
@@ -151,6 +152,7 @@ export function protectPersonalTerrain(s,attacker,region,amount,channel){
 }
 export function applyApex(s,a,l,m,p,geography){
  if(geography){const changes=[],defences=[],contacts=[],structural=geography.annihilation===true;let breached=0;for(const region of geography.regions){let output=geography.output;if(!geography.repair){
+  const intercepted=interceptRegionalGuard(s,a,region,output,'magical');output=intercepted.output;defences.push(...intercepted.defences);
   // Only an independently active local Arcane world can extend its paid
   // existing magical barrier to regional protection. Debit its real mana.
   for(const [owner,peer] of Object.entries(s.arcane??{}).sort(([a],[b])=>a.localeCompare(b))){if(owner===a||peer.circle<18||!peer.apex?.bond||!local(s,owner,peer.apex.world)||!scopeContains(s,region,s.actors[owner].location)||!output)continue;

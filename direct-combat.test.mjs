@@ -544,6 +544,23 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(world,'intercept')).ready,false);
  assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(world,'release','worldborne')).ready,false);
  assert.equal(inspectCombatComposition(s,'aggressor','gm',choice(region,'annihilate')).ready,false);
+ // A separately selected regional magical interception is not a personal
+ // guard, nor can it intercept a kinetic release by changing its channel.
+ const magical={martialTerrain:{...choice(region,'intercept').martialTerrain,against:'magical'}};
+ assert.equal(inspectCombatComposition(s,'defender','gm',{martialTerrain:{...magical.martialTerrain,against:'spiritual'}}).ready,false);
+ assert.equal(inspectCombatComposition(s,'defender','gm',{martialTerrain:{...choice(region,'release').martialTerrain,against:'magical'}}).ready,false);
+ const magicalWard=act(s,'defender',magical);assert.equal(magicalWard.result.combat.counter.against,'magical');
+ const {activeCombatGuard,interceptRegionalGuard,counterAbsorption}=await import('./combat-defense.mjs');
+ assert.equal(activeCombatGuard(magicalWard.state,'defender'),null);
+ const guardedRegion=activeCombatGuard(magicalWard.state,'defender',0,region);assert.ok(guardedRegion);
+ const wrong=structuredClone(magicalWard.state),wrongBefore=structuredClone(wrong);
+ assert.equal(interceptRegionalGuard(wrong,'aggressor',region,1000,'kinetic').output,1000);assert.deepEqual(wrong,wrongBefore);
+ const foreign=structuredClone(magicalWard.state);assert.equal(interceptRegionalGuard(foreign,'aggressor',remote,1000,'magical').output,1000);assert.deepEqual(foreign,magicalWard.state);
+ const correct=structuredClone(magicalWard.state),pressure=guardedRegion.counter.capacity,expected=counterAbsorption(guardedRegion.counter,pressure,'magical');
+ assert.ok(expected>0&&expected<pressure);
+ const contact=interceptRegionalGuard(correct,'aggressor',region,pressure,'magical');assert.equal(contact.output,pressure-expected);assert.equal(contact.defences[0].absorbed,expected);assert.equal(correct.actors.defender.combatGuard,undefined);
+ assert.equal(interceptRegionalGuard(correct,'aggressor',region,pressure,'magical').output,pressure);
+ assert.equal(correct.martial.defender.vital,magicalWard.state.martial.defender.vital);
  const ward=act(s,'defender',choice(region,'intercept'));
  assert.equal(ward.result.combat.kind,'guard');assert.equal(ward.result.combat.established,true);
  const protectedRelease=act(ward.state,'aggressor',choice(region,'release'));
