@@ -1677,7 +1677,7 @@ function soulStudyPlan(s,a,x){
  return {id,targetId,state:n};
 }
 export function inspectSoulStudy(s,actorId,principal,study){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=soulStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'soul-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{soulStudy:structuredClone(study)},seconds:p.action.seconds,suCost:p.soulAccess.su};
@@ -1756,7 +1756,7 @@ function spatialStudyPlan(s,a,x){
  return {id,targetId,state:n};
 }
 export function inspectSpatialStudy(s,actorId,principal,study){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=spatialStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'spatial-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{spatialStudy:structuredClone(study)},seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
@@ -1823,7 +1823,7 @@ function genesisStudyPlan(s,a,x){
  return {id,targetId,state:n};
 }
 export function inspectGenesisStudy(s,actorId,principal,study){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=genesisStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'genesis-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{genesisStudy:structuredClone(study)},seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
@@ -1890,7 +1890,7 @@ function mysticStudyPlan(s,a,x){
  return {id,targetId,state:n};
 }
 export function inspectMysticStudy(s,actorId,principal,study){
- validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=mysticStudyPlan(s,actorId,study);if(!x)return {ready:false,reason:'mystic-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{mysticStudy:structuredClone(study)},seconds:p.action.seconds,chargeCost:p.mysticism.charge};
@@ -3468,6 +3468,12 @@ function nativeNpcDesign(q){
  if(q.intent==='cultivate-arcane'&&validArcaneExpression(x.arcaneExpression))return [arcaneExpressionPlan,x.arcaneExpression];
  if(q.intent==='cultivate-runic'&&validRunicDesign(x.runicDesign))return [originalRunicPlan,x.runicDesign];
  if(q.intent!=='attempt')return null;
+ // A taught method is not a personal inheritance: the learner must
+ // independently demonstrate it through their own native architecture.
+ if(validSoulStudy(x.soulStudy))return [soulStudyPlan,x.soulStudy];
+ if(validSpatialStudy(x.spatialStudy))return [spatialStudyPlan,x.spatialStudy];
+ if(validGenesisStudy(x.genesisStudy))return [genesisStudyPlan,x.genesisStudy];
+ if(validMysticStudy(x.mysticStudy))return [mysticStudyPlan,x.mysticStudy];
  if(validSoulMethod(x.soulMethod)&&x.soulMethod.personal)return [originalSoulMethodPlan,x.soulMethod];
  if(validSpatialMethod(x.spatialMethod)&&x.spatialMethod.personal)return [originalSpatialMethodPlan,x.spatialMethod];
  if(validGenesisMethod(x.genesisMethod)&&x.genesisMethod.personal)return [originalGenesisMethodPlan,x.genesisMethod];
