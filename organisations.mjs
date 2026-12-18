@@ -103,7 +103,7 @@ function recruitmentCapability(s,org,o,from,subject,r,bonus,work,location){
  if(!alive(s,from)||!alive(s,subject)||s.actors[from].location!==location||candidate.location!==location)return 'recruitment-access';
  if(d.permissions.includes('appoint')&&!familyEligible(s,org,subject))return 'succession-unavailable';
  if(d.credential&&!hasCredential(candidate,d.credential)||o.roles[o.entryRole].credential&&!hasCredential(candidate,o.roles[o.entryRole].credential))return 'professional-capability';
- if(work!==undefined&&!validEmployment(s,org,r,work))return 'employment-unavailable';
+ if(work!==undefined&&(!validEmployment(s,org,r,work)||annihilatedLocation(s,s.targets[work].location)))return 'employment-unavailable';
  const b=s.economy.balances;
  if(bonus&&(!manager.permissions.includes('treasury')||b[org]<bonus||!own(b,subject)||b[subject]>Number.MAX_SAFE_INTEGER-bonus))return 'funds';
  return null;
@@ -501,7 +501,7 @@ export function recruitmentGoals(s,a){
    const feasible=!recruitmentCapability(s,org,o,x.from,a,x.role,x.bonus,x.work,x.location)&&(!x.work||!n.livelihood||livelihoodEmploymentReady(s,org,x));
    const intent=willing&&feasible?'accept-recruitment':'decline-recruitment';
    out.push({id:key+'-'+intent,targetId:key+'-'+intent,intent,source:'recruitment',motive:'duty',priority:60,repeat:false,done:false});
-  }else if(x.status==='accepted'&&x.work&&member(o,a)?.role===x.role&&s.targets[x.work].profession.uses&&!n.goals.some(g=>!g.done&&g.targetId===x.work))out.push({id:x.work,targetId:x.work,intent:'work',source:'employment',motive:'duty',priority:35,repeat:true,done:false});
+  }else if(x.status==='accepted'&&x.work&&member(o,a)?.role===x.role&&s.targets[x.work].profession.uses&&!annihilatedLocation(s,s.targets[x.work].location)&&!n.goals.some(g=>!g.done&&g.targetId===x.work))out.push({id:x.work,targetId:x.work,intent:'work',source:'employment',motive:'duty',priority:35,repeat:true,done:false});
  }
  return out;
 }

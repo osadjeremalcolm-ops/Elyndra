@@ -217,6 +217,7 @@ export function validCivilianOrder(s,t){
 }
 export function prepareCivilian(s,q,t,departure=s){
  const p=t.warfare,c=s.civilianSettlements[p.settlement],a=q.actorId,org=p.org,stock=s.goods.stocks[p.settlement],ownStock=s.goods.stocks[org],bad={reason:'civilian-capability'};
+ if(annihilatedLocation(s,c.location))return {reason:'world-annihilated'};
  if(!validCivilianOrder(s,t)||owner(s,c)!==org||(p.kind==='civic-service'?!canServe(s,a,p):!permission(s,org,a,'treasury')))return bad;
  const count=stock[c.food]??0;
  if(p.kind==='civic-service'){
@@ -284,7 +285,7 @@ export function prepareCivilian(s,q,t,departure=s){
   if(!scope||annihilatedLocation(s,c.location)||terrainCondition(s,region)+gain>100||c.resident<10*gain||c.stability<30||(ownStock?.[p.item]??0)<p.amount||count<dailyCivilian(c).need*3+gain)return bad;
   if(scope.locations.some(loc=>ownerAt(s,loc)&&ownerAt(s,loc)!==org)||Object.values(s.civilianSettlements).some(d=>regionAt(s,d.location)===region&&owner(s,d)!==org))return bad;
   return {p,certain:true,region,gain};
- }else if(p.kind==='rebuild'){if(annihilatedLocation(s,c.location)||c.infrastructure>=terrainCondition(s,regionAt(s,c.location))||(ownStock?.[p.item]??0)<p.amount)return bad;}
+ }else if(p.kind==='rebuild'){const needed=Math.min(p.amount,terrainCondition(s,regionAt(s,c.location))-c.infrastructure);if(needed<=0||(ownStock?.[p.item]??0)<needed)return bad;return {p,certain:true,rebuild:needed};}
  else if(p.kind==='resettle'){
   if(annihilatedLocation(s,c.location)||Math.min(c.infrastructure,terrainCondition(s,regionAt(s,c.location)))<50||c.stability<30||c.displaced<p.count||count<Math.ceil(p.count/10))return bad;
  }else{
@@ -323,7 +324,7 @@ export function applyCivilian(s,z){
  else if(p.kind==='reclaim-terrain'){
   debit(org,p.item,p.amount);debit(stock,c.food,z.gain);
   r.terrain=changeTerrain(s,z.region,z.gain);r.materialConsumed=p.amount;r.provisionsConsumed=z.gain;
- }else if(p.kind==='rebuild'){debit(org,p.item,p.amount);const change=Math.min(terrainCondition(s,regionAt(s,c.location))-c.infrastructure,p.amount);c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
+ }else if(p.kind==='rebuild'){const change=z.rebuild;debit(org,p.item,change);r.materialConsumed=change;c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
  else if(p.kind==='resettle'){const food=Math.ceil(p.count/10);debit(stock,c.food,food);c.displaced-=p.count;c.resident+=p.count;r.resettled=p.count;civicChange(s,c,2,-2);}
  else{const u=s.militaryUnits[p.unit];u.reserve-=p.count;u.released=(u.released??0)+p.count;u.revision=s.revision;c.allocated-=p.count;c.resident+=p.count;r.repatriated=p.count;}
  c.revision=s.revision;return {...r,resident:c.resident,displaced:c.displaced,infrastructure:c.infrastructure,stability:c.stability,...(c.governance?{governance:civicReport(s,c)}:{})};
@@ -344,9 +345,20 @@ export function validateStewardship(s,a){
  if(!Array.isArray(p)||!p.length||new Set(p).size!==p.length||p.some(k=>!own(s.civilianSettlements,k)))throw Error('invalid civilian stewardship');
 }
 export function civilianGoals(s,a){
- const actor=s.actors[a],policy=actor.agency.civilianStewardship;
- if(!policy||!actor.living.health.hp)return [];
+ const actor=s.actors[a],policy=actor.agency.civilianStewardship??[],livelihood=actor.agency.livelihood;
+ if(!actor.living.health.hp||annihilatedLocation(s,actor.location)||!policy.length&&!livelihood)return [];
  const out=[];
+ // Qualified local members may earn existing public-service wages as part
+ // of their own livelihood. No stewardship, treasury authority or new job
+ // is granted; the actual settlement pays for the actual service.
+ if(livelihood&&s.economy.balances[a]<livelihood.coinReserve){
+  for(const [targetId,t] of Object.entries(s.targets)){
+   const p=t.warfare,ctx=t.context,c=s.civilianSettlements?.[p?.settlement];
+   if(p?.kind!=='civic-service'||!c||policy.includes(p.settlement)||!sharedCivicOrder(t)||t.secret||t.opportunity||t.location!==actor.location||!ctx.uses||!ctx.requiresKnowledge.length||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k))||!canServe(s,a,p)||actor.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='attempt')||prepareCivilian(s,{actorId:a},t).reason)continue;
+   out.push({id:targetId,source:'civilian',targetId,intent:'attempt',motive:'survival',priority:35+Math.floor(30*(livelihood.coinReserve-s.economy.balances[a])/Math.max(1,livelihood.coinReserve)),repeat:true,done:false});
+  }
+ }
+ if(!policy.length)return out;
  for(const [targetId,t] of Object.entries(s.targets)){
   const p=t.warfare,c=s.civilianSettlements?.[p?.settlement],ctx=t.context;
   if(!c||!civilianKinds.includes(p.kind)||p.campaign!==undefined||!policy.includes(p.settlement)||t.location!==actor.location&&!['relocate-displaced','relocate-residents','civilian-convoy'].includes(p.kind)||(!sharedCivicOrder(t)&&ctx?.actorId!==a)||!ctx.uses||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k))||owner(s,c)!==p.org||(p.kind==='civic-service'?!canServe(s,a,p):!permission(s,p.org,a,'treasury'))||actor.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='attempt'))continue;

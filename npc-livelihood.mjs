@@ -1,4 +1,5 @@
 import {prepareTreatyAccess} from './politics.mjs';
+import {annihilatedLocation} from './world-scope.mjs';
 import {institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
@@ -46,7 +47,7 @@ export function validateInstitutionalLivelihood(s,owner,policy){
 }
 export function livelihoodGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
- if(!actor.living.health.hp)return [];
+ if(!actor.living.health.hp||annihilatedLocation(s,actor.location))return [];
  const out=n.livelihood?policyGoals(s,a,a,n.livelihood):[];
  for(const [owner,o] of Object.entries(s.organisations??{})){
   if(o.livelihood&&o.members[a])out.push(...policyGoals(s,a,owner,o.livelihood));
@@ -60,7 +61,7 @@ function policyGoals(s,a,owner,p){
  const expansion=[];
  for(const [targetId,x] of Object.entries(p.premises??{})){
   const t=s.targets[targetId],control=s.targets[x.control],known=actor.knowledge.includes(p.opportunities[targetId])&&!t.goods.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
-  if(!known||t.secret||t.opportunity||Object.values(o.offices??{}).some(y=>y.location===t.location)||x.office==='branch'&&!Object.values(o.offices??{}).some(y=>y.office==='headquarters'))continue;
+  if(!known||annihilatedLocation(s,t.location)||t.secret||t.opportunity||Object.values(o.offices??{}).some(y=>y.location===t.location)||x.office==='branch'&&!Object.values(o.offices??{}).some(y=>y.office==='headquarters'))continue;
   const built=Object.entries(s.goods.items).find(([,item])=>facilityOwner(item)===owner&&item.creationRecord?.facility?.target===targetId);
   if(built){if(role.permissions.includes('appoint')&&control.organisation.uses&&!built[1].facilitySale&&(equipmentCondition(s,built[0])?.remaining??1)>0)expansion.push({id:x.control,targetId:x.control,intent:'establish-office',inputs:{facility:built[0],name:x.name,office:x.office},source:'livelihood',motive:'duty',priority:85,repeat:false,done:false});continue;}
   const recipe=s.goods.recipes[t.goods.recipe];if(t.goods.uses&&t.affiliation?.roles.includes(o.members[a].role)&&stockOwner===owner&&institutionalStockAt(s,owner,t.location)===owner&&s.economy.balances[owner]-t.goods.institution.wage>=p.coinReserve&&Object.entries(recipe.inputs).every(([k,v])=>(s.goods.stocks[owner][k]??0)-v>=(p.stock[k]??0)))expansion.push({id:targetId,targetId,intent:'craft',source:'livelihood',motive:'duty',priority:75,repeat:false,done:false});
@@ -106,7 +107,7 @@ function policyGoals(s,a,owner,p){
  };
  // Known recipes create demand for inputs beyond protected reserves.
  const knowsGoods=t=>!t.goods?.requiresKnowledge?.some(k=>!actor.knowledge.includes(k));
- const eligible=Object.entries(p.opportunities).filter(([id,fact])=>(!institutional||stockOwner===owner&&institutionalStockAt(s,owner,s.targets[id].location)===owner||s.targets[id].location===actor.location)&&!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact)&&knowsGoods(s.targets[id]));
+ const eligible=Object.entries(p.opportunities).filter(([id,fact])=>!annihilatedLocation(s,s.targets[id].location)&&(!institutional||stockOwner===owner&&institutionalStockAt(s,owner,s.targets[id].location)===owner||s.targets[id].location===actor.location)&&!s.targets[id].secret&&!s.targets[id].opportunity&&actor.knowledge.includes(fact)&&knowsGoods(s.targets[id]));
  const required={...p.stock},plans={};
  // A disclosed local creation offer exposes its actual purchasable lot.
  // Remote offers can satisfy explicit output-type demand but do not reveal
@@ -142,7 +143,7 @@ function policyGoals(s,a,owner,p){
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate,stockOwner);
  const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
- const routes=(p.commerce??[]).filter(r=>actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
+ const routes=(p.commerce??[]).filter(r=>!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
  for(const r of routes){
   const b=s.targets[r.buy],x=s.targets[r.sell],lot=b.goods.quantity;
   if(!b.goods.uses||!x.goods.uses)continue;
@@ -162,7 +163,7 @@ function policyGoals(s,a,owner,p){
  const out=[];
  for(const [targetId,knowledge] of Object.entries(p.opportunities)){
   const t=s.targets[targetId],k=intent(t);
-  if(p.premises?.[targetId]||commerce.has(targetId)||t.secret||t.opportunity||!actor.knowledge.includes(knowledge)||!knowsGoods(t)||institutional&&(t.location!==actor.location||!t.affiliation?.roles.includes(o.members[a].role)||k!=='craft'&&!role.permissions.includes('treasury'))||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===k))continue;
+  if(annihilatedLocation(s,t.location)||p.premises?.[targetId]||commerce.has(targetId)||t.secret||t.opportunity||!actor.knowledge.includes(knowledge)||!knowsGoods(t)||institutional&&(t.location!==actor.location||!t.affiliation?.roles.includes(o.members[a].role)||k!=='craft'&&!role.permissions.includes('treasury'))||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===k))continue;
   let priority=0,motive='duty';
   if(k==='work'){
    const x=t.profession;
