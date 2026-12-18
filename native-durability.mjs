@@ -115,8 +115,8 @@ function spatialStructure(s,a){
 // The formed nexus resists spiritual disruption in its own right. Neither
 // a pact, its partner's reserve nor a currently granted manifestation is
 // part of this resistance. Resonance overload compromises the nexus.
-function covenantStructure(s,a){
- const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m);
+function covenantStructure(s,a,conductingGrade){
+ const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m,conductingGrade);
  if(scale===null||!l.maxStrain)return 0;
  const resistance=Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
  return l.studyRequirements?.communication>=28800?inheritedStructure(s,a,l,m,'covenant-v1','eternal-harmonic-heart',resistance,50,20):resistance;
@@ -149,7 +149,7 @@ function intrinsicProfiles(s,a){
 }
 // Each active reinforcement is derived from the same native anatomy which
 // would otherwise resist this contact. Never amplify a hybrid's foreign body.
-export function nativeStructuralResistance(s,a,system,channel){
+export function nativeStructuralResistance(s,a,system,channel,conductingGrade){
  let native=0;
  if(channel==='kinetic'&&['martial','transmutation'].includes(system)){
   const depth=embodiedDevelopment(s,a).find(([k])=>k===system)?.[1]??0;
@@ -158,7 +158,7 @@ export function nativeStructuralResistance(s,a,system,channel){
  }else if(channel==='magical'){
   native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }else if(channel==='spiritual'){
-  native=system==='soul'?soulStructure(s,a):system==='covenant'?covenantStructure(s,a):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
+  native=system==='soul'?soulStructure(s,a):system==='covenant'?covenantStructure(s,a,conductingGrade):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }
  return Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(native*architectureCondition(s,a,system)/100)));
 }
@@ -195,7 +195,12 @@ export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null,d
  if(!int(resistance)||!resistance)return {plan};
  const bypass=breachResistance(resistance,e.damage,t.tacticalBreach),effective=resistance-bypass;
  const flatAbsorbed=Math.min(e.damage,effective),residual=e.damage-flatAbsorbed;
- const damage=disperse?dispersedContact(s,a,permanent,e.damage,residual,t.tacticalBreach,t.nativeConcentration):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
+ // A funded same-architecture reinforcement strengthens both its flat
+ // threshold and compatible dispersion. A foreign ward does not acquire
+ // the permanent body's dispersion coefficient, nor does an artifact
+ // gain biological dispersion merely from its operator's attainment.
+ const dispersal=profile?.system===permanent?.system&&profile.system!=='runic'?profile:permanent;
+ const damage=disperse?dispersedContact(s,a,dispersal,e.damage,residual,t.tacticalBreach,t.nativeConcentration):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
  // An attack that barely exceeds intrinsic resistance cannot force the
  // scenario's injury tag through fully integrated anatomy.
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);

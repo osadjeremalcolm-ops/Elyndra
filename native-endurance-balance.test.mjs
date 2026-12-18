@@ -47,6 +47,15 @@ test('compatible architecture disperses peer contact, not overwhelming attacks o
   assert.equal(damage(s,id,output,'spiritual').plan.onSuccess.damage,output);
   const heavy=damage(s,id,output*2,'magical').plan.onSuccess.damage;
   assert.ok(heavy>2*n);
+  // A real same-native structural reinforcement changes the compatible
+  // dispersion threshold as well as the initial interception. This is
+  // a local calculation; actual paid reinforcement is tested separately.
+  const active={system:id==='a'?'arcane':'dimensional',channel:'magical',resistance:r*2};
+  const reinforced=applyIntrinsicDurability(s,id,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true,active);
+  const flat=applyIntrinsicDurability(s,id,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true,active,false);
+  assert.ok(reinforced.plan.onSuccess.damage<n);assert.ok(reinforced.plan.onSuccess.damage<=flat.plan.onSuccess.damage);
+  assert.equal(reinforced.report.absorbed+reinforced.plan.onSuccess.damage,output);
+  assert.equal(damage(s,id,output,'spiritual').plan.onSuccess.damage,output);
   // Concentration changes only the residual spreading of an otherwise
   // identical contact. The real funded delivery is exercised below.
   const focused=[2,3,4].map(nativeConcentration=>damage(s,id,output,'magical',{nativeConcentration}));

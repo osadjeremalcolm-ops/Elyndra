@@ -247,7 +247,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
   if(!int(charge,1)||!int(wear,1))return {reason:'overflow'};
   if(artifact.charge<charge)return {reason:'runic-charge'};if(artifact.integrity<=wear)return {reason:'runic-integrity'};
   Object.assign(p,{charge,wear});
-  return {kind:'reinforce',until,condition,reinforcement:{system,allocation:{...allocation},sourceUntil:until,channel:'kinetic',addedResistance:Math.max(1,Math.floor(Math.sqrt(base.capacity)*output)),site:t.runicUse.site,chargeCost:charge,integrityCost:wear}};
+  return {kind:'reinforce',until,condition,reinforcement:{system,allocation:{...allocation},sourceUntil:until,channel:'kinetic',addedResistance:Math.max(1,Math.floor(Math.sqrt(base.capacity)*output),law.masteryGrowth?Number(BigInt(base.capacity)*BigInt(output)/4n):0),site:t.runicUse.site,chargeCost:charge,integrityCost:wear}};
  }
  if(allocation.output>Math.min(4,1+Math.floor(depth/3)))return bad;
  const source=reinforcementSource(s,a,t,seconds+duration);
@@ -257,8 +257,15 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  if(base.network&&output>Math.min(4,1+Math.floor(Math.min(depth,source.conductingGrade-8)/3)))return bad;
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
  const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism','covenant'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
- const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),scale=base.network?covenantBodyScale(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],source.conductingGrade):embodiedScale(s,a,system,depth),resistance=Math.max(1,Math.floor(Math.sqrt(scale)*intensity*output*defense/2));
- if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel)&&!(system==='transmutation'&&base.form==='regulation'))return bad;
+ const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),scale=base.network?covenantBodyScale(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],source.conductingGrade):embodiedScale(s,a,system,depth);
+ const structure=nativeStructuralResistance(s,a,system,channel,base.network?source.conductingGrade:undefined);
+ // At high attainment a paid defensive concentration must reinforce the
+ // actual supplying structure, not become negligible beside its growth.
+ // The source, native cost, duration, channel and output limits above
+ // remain distinct. A weaker network cannot use the owner's full nexus.
+ const structuralBonus=steepEmbodiedLaw(s,a,system)?Number(BigInt(structure)*BigInt(output*defense)/8n):0;
+ const resistance=Math.max(1,Math.floor(Math.sqrt(scale)*intensity*output*defense/2),structuralBonus);
+ if(!int(resistance,1)||!structure&&!(system==='transmutation'&&base.form==='regulation'))return bad;
  const effect={system,allocation:{...allocation},sourceUntil:source.until,channel,addedResistance:resistance};
  for(const k of ['addedForce','addedSpeed','addedAcceleration','addedReflexes'])if(own(base,k)){const value=Math.floor(base[k]*output*offense/2);if(!int(value))return {reason:'overflow'};effect[k]=value;}
  if(system==='arcane'){
@@ -320,7 +327,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  }
  const reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.addedResistance&&(reinforcement.channel??'kinetic')===channel){
-  const base=nativeStructuralResistance(s,a,reinforcement.system,channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
+  const base=nativeStructuralResistance(s,a,reinforcement.system,channel,reinforcement.network?reinforcement.conductingGrade:undefined),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
   choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:reinforcement.pact?{pact:reinforcement.pact}:reinforcement.network?{network:reinforcement.network,conductingGrade:reinforcement.conductingGrade}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
