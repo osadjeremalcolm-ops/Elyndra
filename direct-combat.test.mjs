@@ -5,6 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw,arcaneView} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
+import {withArcaneIdentity} from './arcane-identity.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 import {martialView} from './martial.mjs';
 import {embodiedCapability} from './native-durability.mjs';
@@ -15,10 +16,11 @@ import {isCombatFundingFailure} from './combat-endurance.mjs';
 // histories. No training replay, copied progression or live campaign edits.
 const request=(s,a,intent,targetId,inputs)=>({requestId:'scene-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent,targetId,...(inputs?{inputs}:{})});
 const check=o=>{assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);return o;};
-function scene(distance=8,prepared=false,circle=10,realm=11){
+function scene(distance=8,prepared=false,circle=10,realm=11,current=false){
  let s=currentFixture('stonebridge');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
  const actor=(name,attribute,proficiency,personality,x,knowledge)=>({controller:'world',location:'yard',attribute,proficiency,mana:100,knowledge,living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality,relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
- const al=withArcaneRefinement(candidateArcaneLaw(3)),m=martialProductionFoundation();
+ let al=withArcaneRefinement(candidateArcaneLaw(3));const m=martialProductionFoundation({progressionDifficulty:current?'high':'standard'});
+ if(current){al=withArcaneIdentity(al);al.groupedAptitude=true;al.mastery=720;for(const p of Object.values(al.principles))p.study=Math.round(720*1.38**p.minimum*Math.max(1,p.complexity/2));}
  const lineage=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge','integrate','motion','unfold'];
  const arcaneSpells=Object.fromEntries(Array.from({length:Math.max(10,circle)},(_,i)=>['forge-'+(i+1),{law:'bridge-arcane',name:['Cinder Needle','Lantern Ray','Threaded Flame','Warding Cinder','Glassfire Weave','Lantern Furnace','Dawnfire Lattice','Furnace Sentinel','Sunlit Crucible','Crown of Coals','Tempered Sunfire','Threefold Forge','Crucible of the Dawn'][i],components:lineage.slice(0,i+2),seconds:2,...(i===7?{sustained:true}:{})}]));
  arcaneSpells['ember-net']={law:'bridge-arcane',name:'Ember Net',components:['flame','lance','shape','extend'],seconds:2};
@@ -30,6 +32,7 @@ function scene(distance=8,prepared=false,circle=10,realm=11){
  s=check(resolve(s,{requestId:'laws',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{...m,martialTechniques,arcaneLaws:{'bridge-arcane':al},arcaneSpells}},'gm')).state;
  const targets=distance>1&&realm<16?{'close-bridge':{location:'yard',progress:0,context:{actorId:'warden',description:'Advance along the open bridge deck',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:distance,y:0},to:{x:1,y:0},requires:['movement'],repeatable:true}}}:{};
  const inputs={actors,entities,facts,targets,lifecycles:{smith:{ageSeconds:46*31536000},warden:{ageSeconds:39*31536000}},martialEnroll:{warden:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}}},arcaneEnroll:{smith:{law:'bridge-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},historicalAttainment:{smith:{fact:'fact-smith',mana:circle>=10?12000:100,native:{arcane:circle>=10?{circle,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30},sustainProofs:['forge-8'],refined:Array.from({length:circle-8},(_,i)=>'forge-'+(i+9)),fieldProofs:['forge-10'],...(prepared?{sustained:{spell:'forge-8',location:'yard',until:30}}:{})},...(circle===13?{advanced:{integrated:['forge-11','forge-12','forge-13'],release:{spell:'forge-13',location:'yard',until:1},releaseProofs:['forge-13']}}:{})}:{circle,learnedSpells:Array.from({length:circle},(_,i)=>'forge-'+(i+1))}}},warden:{fact:'fact-warden',native:{martial:{realm,learnedTechniques:['river-fist','reed-step','stone-kick'],vital:1000}}}}};
+ if(current){inputs.accounts=['a','smith','warden'];inputs.professions={smithing:{skills:['fittings'],qualifications:['master'],levels:[{cp:0,title:'Apprentice'},{cp:30,title:'Master fittingsmith'}]}};inputs.historicalAttainment.smith.coins=12;inputs.historicalAttainment.smith.career={smithing:{cp:40,skills:['fittings'],qualifications:['master'],reputation:20,mastery:{fittings:65}}};inputs.historicalAttainment.warden.coins=10;}
  s=check(resolve(s,{requestId:'create',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
  // Authored opening reserves, not recovery during play.
  s.actors.smith.mana=arcaneView(s,'smith').arcane.capacity;
@@ -813,4 +816,73 @@ test('GM discovers and executes independent NPC practical native applications wi
   assert.ok(!inspectNativeApplications(o.state,actor,'gm').options.some(x=>x.targetId===p.targetId));
   s=o.state;
  }
+});
+
+
+// Phase IV: one contiguous disposable story rather than a second simulator.
+// The GM selects what independent characters attempt; the witness's sample
+// decisions are explicit commands. Current rules are required at the gateway.
+test('Stonebridge: GM-led bargaining, native intervention, local confrontation and a consequential crossing',async ctx=>{
+ const {runGmBatch,reconcileGmBatch,compactScene}=await import('./gm-turn.mjs');
+ const {currentRulesReason,inspectNativeApplications}=await import('./engine.mjs');
+ const {decode}=await import('./cloud-adapter.mjs');
+ let s=scene(1,false,10,11,true);assert.equal(currentRulesReason(s),null);
+ const fact='fact-crossing',privateFact='fact-private-fitting',record='fact-bridge-record';
+ const entity=(kind,name,summary)=>({kind,name,summary,links:[]});
+ const f=(entityId,text,discovery)=>({entityId,text,kind:'fact',discovery});
+ const task=(actorId,description,requiresKnowledge,successFacts,extra={})=>({location:'yard',progress:0,context:{actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge,successFacts},...extra});
+ const inputs={entities:{'bridge-guild':entity('guild','Bridgewrights','An independent guild pays for completed fittings.'),'bridge-vault':entity('site','Underbridge vault','The vault holds the crossing records.'),'bridge-cache':entity('relic-cache','Bridge record cache','One recoverable engraved seal.')},facts:{[fact]:f('bridge-vault','The crossing opens after the seized fitting is heated and freed.','narrative'),[privateFact]:f('bridge-vault','The hidden maker mark identifies a separate commission.','resolved'),[record]:f('bridge-vault','The vault contains the original crossing seal.','resolved'),'fact-guild-capital':f('bridge-guild','The guild has saved funds for the repair.','narrative')},accounts:['bridge-guild'],accountEndowments:{'bridge-guild':{fact:'fact-guild-capital',coins:20}},items:{seal:{kind:'relic',name:'Engraved crossing seal'}},stocks:{a:{},'bridge-cache':{seal:1}},targets:{
+  'speak-smith':{location:'yard',progress:0,social:{kind:'greet',npc:'smith',seconds:5}},
+  'speak-warden':{location:'yard',progress:0,social:{kind:'greet',npc:'warden',seconds:5}},
+  'free-fitting':task('smith','Heat the seized bridge fitting',['fact-smith'],[privateFact],{arcaneUse:{spell:'forge-1',application:'heat'}}),
+  'wedge-fitting':task('warden','Drive the freed wedge into its socket',['fact-warden'],[],{martialUse:{law:martialWorldLaw,technique:'river-fist',application:'punch'}}),
+  'repair-pay':{location:'yard',progress:0,profession:{kind:'work',profession:'smithing',minimumCP:30,cost:1,seconds:5,dc:1,cp:2,uses:1,requiresSkills:['fittings'],requiresQualifications:['master'],requiresKnowledge:['fact-smith'],wage:6,fee:0,employer:'bridge-guild',reputation:1}},
+  'cross-vault':{location:'yard',progress:0,travel:{to:'bridge-vault',seconds:5,cost:1,requires:['walk'],knowledge:fact,requiresCompletion:'wedge-fitting'}},
+  'read-vault':{...task('a','Read the crossing inscription',[fact],[record]),location:'bridge-vault'},
+  'recover-seal':{location:'bridge-vault',progress:0,goods:{kind:'gather',cost:1,seconds:5,dc:0,uses:1,item:'seal',quantity:1,vendor:'bridge-cache',price:0,requiresKnowledge:[record]}},
+  'leave-vault':{location:'bridge-vault',progress:0,travel:{to:'yard',seconds:5,cost:1,requires:['walk']}}
+ }};
+ const trace=[];
+ function act(who,intent,targetId,inputs,principal=who==='a'?'player':'gm',suffix=false){
+  const before=s,q={...request(s,who,intent,targetId,inputs),requestId:'stonebridge-'+s.revision};
+  const step={principal,action:q,...(who==='a'&&!intent.startsWith('gm-')?{options:{worldTurns:0}}:{})};
+  const later={principal:'player',action:{...request(s,'a','wait','wait-60'),requestId:'unselected-'+s.revision},options:{worldTurns:0}};
+  const batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:suffix?[step,later]:[step]};
+  const out=runGmBatch(s,batch);assert.equal(out.result.status,'committed',JSON.stringify({intent,targetId,result:out.result}));s=out.state;validate(s);
+  const receipt=s.history[q.requestId].result;assert.ok(receipt);assert.equal(reconcileGmBatch(s,batch,'gm').committed,1);assert.equal(runGmBatch(s,batch).state,s);
+  if(suffix){assert.equal(out.result.stop,'interruption');assert.equal(s.history[later.action.requestId],undefined);}
+  trace.push({actor:who,intent,target:targetId,elapsed:s.time-before.time,success:receipt.success,social:receipt.social?.outcome,mana:receipt.manaDelta,technique:receipt.techniqueUse,spell:receipt.spellUse,combat:receipt.combat,occupation:receipt.occupation,movement:receipt.movement,revision:s.revision});
+  return receipt;
+ }
+ // Trusted authoring sets the local circumstances, not an outcome.
+ function author(intent,inputs){const q={requestId:'stonebridge-author-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs};const batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[{principal:'gm',action:q}]};const o=runGmBatch(s,batch);assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;validate(s);}
+ author('gm-register',inputs);author('gm-reveal',{actorId:'a',facts:[fact]});
+ const opening=compactScene(s,'a',{allFacts:true});assert.ok(!opening.options.some(x=>x.targetId==='cross-vault'));assert.ok(!opening.facts.some(x=>x.id===privateFact));
+ // Maera is preserving her repair money. Joren is independently willing to
+ // help a witness. Neither decision is fabricated into a completed transfer.
+ const refusal=act('a','interact','speak-smith',{purpose:'request-loan',utterance:'Could you spare four coins for the crossing?',amount:4,days:1,npcDecision:false},'gm',true);
+ assert.equal(refusal.social.outcome,'declined');assert.equal(s.economy.balances.smith,12);assert.equal(s.economy.balances.a,0);
+ const agreement=act('a','interact','speak-warden',{purpose:'request-loan',utterance:'Four coins until tomorrow, if you can spare them.',amount:4,days:1,npcDecision:true},'gm');
+ assert.equal(agreement.social.outcome,'accepted');assert.equal(s.economy.balances.a,4);assert.equal(s.economy.balances.warden,6);
+ // Maera responds to the stuck fitting with a learned spell, not a new
+ // invented capability. Joren acts after the actual result is available.
+ const native=(who,target,field,value)=>{const p=inspectNativeApplications(s,who,'gm').options.find(x=>x.targetId===target&&x.inputs[field]===value);assert.ok(p,JSON.stringify(inspectNativeApplications(s,who,'gm')));const result=act(who,p.intent,p.targetId,p.inputs);assert.equal(result.success,true);return result;};
+ const heat=native('smith','free-fitting','spellApplication','ember-net');assert.equal(heat.spellUse.spell,'ember-net');assert.ok(heat.spellUse.manaDelta<0);assert.ok(s.actors.smith.knowledge.includes(privateFact));assert.ok(!s.actors.a.knowledge.includes(privateFact));
+ // A dispute over the work's ownership prompts a deliberately restrained
+ // demonstration. This is not evidence of full-output balance.
+ const cast=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1,outputCap:1}});assert.ok(cast.ready,JSON.stringify(cast));
+ const clash=act('smith',cast.intent,cast.targetId,cast.inputs,'gm',true);assert.equal(clash.combat.controlledOutput.output,1);assert.ok(clash.spellUse.manaDelta<0);assert.ok(s.actors.warden.living.health.hp>0);
+ // The GM elects not to escalate the disagreement into a fight to the death.
+ // No action is assigned to the player to force that narrative decision.
+ const wedge=native('warden','wedge-fitting','techniqueApplication','river-fist');assert.equal(wedge.techniqueUse.technique,'river-fist');assert.ok(wedge.techniqueUse.vitalDelta<0);
+ const work=act('smith','work','repair-pay');assert.equal(work.success,true);assert.equal(work.occupation.coinDelta,6);assert.equal(s.economy.balances.smith,18);assert.equal(s.economy.balances['bridge-guild'],14);
+ assert.ok(compactScene(s,'a',{allFacts:true}).options.some(x=>x.targetId==='cross-vault'));
+ assert.equal(act('a','move','cross-vault').success,true);assert.equal(s.actors.a.location,'bridge-vault');
+ assert.equal(act('a','attempt','read-vault').success,true);assert.ok(s.actors.a.knowledge.includes(record));assert.ok(!s.actors.a.knowledge.includes(privateFact));
+ assert.equal(act('a','gather','recover-seal').success,true);assert.equal(s.goods.stocks.a.seal,1);assert.equal(s.goods.stocks['bridge-cache'].seal,undefined);
+ assert.equal(act('a','move','leave-vault').success,true);assert.equal(s.actors.a.location,'yard');
+ assert.equal(act('a','interact','speak-warden',{purpose:'repay-loan',utterance:'Here are the four coins I promised.',loan:s.history[Object.keys(s.history).find(k=>s.history[k].result.social?.loan?.kind==='issued')].result.social.loan.id}).social.outcome,'repaid');
+ assert.equal(s.economy.balances.a,0);assert.equal(s.economy.balances.warden,10);assert.equal(s.goods.stocks.a.seal,1);assert.ok(!s.actors.a.knowledge.includes(privateFact));
+ const roundtrip=decode(JSON.stringify(s),s.campaignId);assert.deepEqual(roundtrip,s);validate(roundtrip);
+ ctx.diagnostic(JSON.stringify({scene:'Stonebridge crossing',trace,ending:{time:s.time,revision:s.revision,balances:s.economy.balances,seal:s.goods.stocks.a.seal,playerKnowledge:s.actors.a.knowledge,smithMana:s.actors.smith.mana,wardenVital:s.martial.warden.vital}}));
 });
