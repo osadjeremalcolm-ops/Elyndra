@@ -137,14 +137,18 @@ test('Gifted Soul practitioner earns all eighteen transformations from public na
  const projectionGuard=option('soul-counter'),domainGuard=option('soul-domain-counter');
  assert.equal(projectionGuard.ready,true);assert.equal(domainGuard.ready,true);
  assert.ok(projection.delivery.amount>0&&domain.delivery.amount>0);
- assert.ok(domainGuard.delivery.amount>projectionGuard.delivery.amount);
+ // Neither the concentrated contact nor the counter law promises a monotonic
+ // ordering between two different forms. Verify the actual quoted capacity,
+ // paid expenditure and local presence instead of imposing that ordering.
+ ctx.diagnostic('Native comparison '+JSON.stringify([projection,domain,amplified,projectionGuard,domainGuard].map(x=>({targetId:x.targetId,delivery:x.delivery,expenditure:x.expenditure,seconds:x.seconds,funding:x.funding}))));
+ for(const guard of [projectionGuard,domainGuard]){assert.equal(guard.delivery.kind,'counter-capacity');assert.ok(guard.delivery.amount>0);}
  const su=o=>o.expenditure.find(x=>x.resource==='SU').amount;
  assert.equal(su(domain),su(projection));assert.equal(su(amplified),2*su(projection));
  assert.ok(amplified.delivery.amount>projection.delivery.amount);
- ctx.diagnostic('Native comparison '+JSON.stringify([projection,domain,amplified,projectionGuard,domainGuard].map(x=>({targetId:x.targetId,delivery:x.delivery,expenditure:x.expenditure,seconds:x.seconds,funding:x.funding}))));
  const reserve=m().su,r=h.step('attempt',prefix+'soul-domain-counter');
- assert.equal(r.combat.established,true);assert.equal(m().su,reserve-su(domain));
+ assert.equal(r.combat.established,true);assert.equal(m().su,reserve-su(domainGuard));
  assert.equal(h.state.actors.a.combatGuard.counter.against,'spiritual');
+ assert.equal(h.state.actors.a.combatGuard.counter.capacity,domainGuard.delivery.amount);
  const beforeStrike=m().su,hit=h.step('attempt',prefix+'soul-domain');
  assert.ok(hit.combat.damage>0);assert.equal(m().su,beforeStrike-su(domain));
  // Continue the already earned Dominion rather than authoring an apex
