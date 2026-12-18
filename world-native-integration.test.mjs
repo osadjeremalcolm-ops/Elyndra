@@ -98,11 +98,20 @@ test('continental field opportunities preserve actual opponents, distinct native
  for(const k of ['flame','focus-amplified','martial','soul','arcane-counter'])assert.equal(h.act('attempt','wild-asteria-native-'+k).status,'rejected');
 });
 
-test('Soul practitioner earns all eighteen transformations from public native actions and compares live projection and dominion delivery',ctx=>{
- const h=harness(fresh('soul','elaris')),p='elaris-soul-',step=k=>h.step('cultivate-soul',p+k),m=()=>h.state.souls.a,l=h.state.soulLaws['foundation-soul'];
+test('Gifted Soul practitioner earns all eighteen transformations from public native actions and compares live projection and dominion delivery',ctx=>{
+ const initial=fresh('soul','elaris'),dev=initial.actors.a.living.development;
+ // A coherent exceptional aptitude and congenital minds shorten this actual journey, not its benchmarks or proofs.
+ for(const group of dev.potential)if(group.disciplines.includes('soul')||group.group.startsWith('soul-'))group.profile='SS';
+ if(!dev.ancestry.lineages.includes('ten-thousand-minds'))dev.ancestry.lineages.push('ten-thousand-minds');
+ if(!dev.constitutions.some(c=>c.id==='ten-thousand-minds'))dev.constitutions.push({id:'ten-thousand-minds',nativeLaw:'soul-v1',origin:'inherited',lineage:'ten-thousand-minds',expression:'dormant'});
+ validate(initial);
+ const h=harness(initial),p='elaris-soul-',step=k=>h.step('cultivate-soul',p+k),m=()=>h.state.souls.a,l=h.state.soulLaws['foundation-soul'];
  const refill=n=>{for(let i=0;m().su<n&&i<50;i++)step('meditate');assert.ok(m().su>=n);};
  const open=(g,n)=>{assert.ok(n<=soulGroups[g]);for(let i=1;i<=n;i++)if(!m().open.includes(g+'-'+i)){const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)open(prev,(i-1)%soulGroups[prev]+1);if(g==='veil')open('anchor',(i-1)*48+1);refill(l.structureCost);step(g+'-'+i);}};
- const study=(k,n)=>{for(let i=0;m()[k]<n&&i<10000;i++){refill(1);step('study-'+k);}assert.equal(m()[k],n);};
+ const study=(k,n)=>{for(let i=0;m()[k]<n;i++){assert.ok(i<10000,'native study must progress');refill(Math.min(100,view(h.state,'a','player').soul.capacity));const before=m()[k];h.train('cultivate-soul',p+'study-'+k);assert.ok(m()[k]>before);}assert.equal(m()[k],n);};
+ const refineNext=()=>study('refinement',view(h.state,'a','player').soul.studyRequirements.refinement);
+ const forms=['project-soul','incarnate-soul','split-soul','raise-soul-domain'],slots=['projection','incarnation','split','domain'];
+ const renewForms=count=>{for(let i=0;i<count;i++){const active=m().manifestations?.[slots[i]];if(active?.location===h.state.actors.a.location&&active.until>h.state.time)continue;step(forms[i]);}};
  const advance=(k,i)=>{refill(l.stageCosts[i]);step(k);assert.equal(m().proofs.length,i+1);};
  const essence=()=>{for(let i=0;m().essence<100&&i<10;i++)step('essence');assert.ok(m().essence>=100);};
  step('awaken');open('facet',l.foundationAnatomy[0]);study('perception',l.perception);advance('perceive',1);
@@ -111,9 +120,11 @@ test('Soul practitioner earns all eighteen transformations from public native ac
  open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
  // All four presences must coexist on their own anchors and native clock.
  assert.equal(h.act('cultivate-soul',p+'dominion').status,'rejected');
- refill(100);const before=m().su;
- for(const [i,form,proof] of [[0,'project-soul','projection'],[1,'incarnate-soul','incarnation'],[2,'split-soul','multiplicity'],[3,'raise-soul-domain','dominion']]){step(form);advance(proof,8+i);}
- assert.equal(m().su,before-l.manifestation.costs.reduce((a,b)=>a+b,0)-l.stageCosts.slice(8,12).reduce((a,b)=>a+b,0));
+ for(const [i,proof] of ['projection','incarnation','multiplicity','dominion'].entries()){
+  refineNext();refill(100);const before=m().su;
+  const newlyPaid=slots.slice(0,i+1).map((slot,j)=>{const active=m().manifestations?.[slot];return active?.location===h.state.actors.a.location&&active.until>h.state.time?0:l.manifestation.costs[j];}).reduce((a,b)=>a+b,0);
+  renewForms(i+1);advance(proof,8+i);assert.equal(m().su,before-newlyPaid-l.stageCosts[8+i]);
+ }
  assert.equal(m().authority,l.manifestation.authority);
  assert.equal(view(h.state,'a','player').soul.transformation.name,'Soul Dominion');
  refill(100);h.learn(h.state.targets['wild-elaris-strike-a'].context.requiresKnowledge.filter(k=>!h.state.actors.a.knowledge.includes(k)));h.step('move','road-wild-elaris');
@@ -154,32 +165,28 @@ test('Soul practitioner earns all eighteen transformations from public native ac
  assert.equal(ready('elaris-soul-integrate-identity'),false);
  assert.equal(ready('elaris-soul-apex-essence'),true);
  // Prefund the complete timed chain before raising the domain (171 SU).
- fill(p,100);refill(200);
- const renewDomain=()=>{for(const form of ['project-soul','incarnate-soul','split-soul','raise-soul-domain']){
-  const active=m().manifestations?.[{ 'project-soul':'projection','incarnate-soul':'incarnation','split-soul':'split','raise-soul-domain':'domain'}[form]];
-  if(active?.location===h.state.actors.a.location&&active.until>h.state.time)continue;
-  step(form);
- }};
- renewDomain();assert.equal(ready('elaris-soul-integrate-identity'),true);
+ refineNext();fill(p,100);refill(200);
+ renewForms(4);assert.equal(ready('elaris-soul-integrate-identity'),true);
  step('integrate-identity');advance('true-soul',12);
- step('anchor-existence');advance('undying-soul',13);
- // The three-second proof sequence fits the existing domain duration.
- step('prove-sovereignty');advance('sovereign-soul',14);
+ refineNext();refill(200);step('anchor-existence');advance('undying-soul',13);
+ refineNext();refill(200);renewForms(4);step('prove-sovereignty');advance('sovereign-soul',14);
  h.step('attempt','soul-discover-silver-echo');
- h.step('move','road-silver-echo');
+ refineNext();h.step('move','road-silver-echo');
  const at=(prefix,k)=>h.step('cultivate-soul',prefix+k);
  const first='silver-echo-soul-',second='star-veil-soul-';
  fill(first,100);while(m().su<100)at(first,'meditate');
  assert.equal(ready(first+'bind-world'),true);at(first,'bind-world');at(first,'world-soul');
  assert.equal(m().proofs.length,16);
- h.step('attempt','soul-discover-star-veil');h.step('move','road-star-veil');
+ h.step('attempt','soul-discover-star-veil');
+ h.step('move','road-silver-echo-return');refineNext();h.step('move','road-silver-echo');h.step('move','road-star-veil');
  fill(second,80);while(m().su<100)at(second,'meditate');
  at(second,'trace-astral');at(second,'astral-soul');
  const location=h.state.actors.a.location;
  h.step('attempt','soul-trace-remote-echo');
  assert.equal(h.state.actors.a.location,location);
  assert.ok(h.state.actors.a.knowledge.includes('fact-soul-astral-echo'));
- at(second,'unify-origin');at(second,'primordial-soul');
+ h.step('move','road-star-veil-return');h.step('move','road-silver-echo-return');refineNext();h.step('move','road-silver-echo');h.step('move','road-star-veil');
+ fill(second,l.essenceCosts[17]);while(m().su<100)at(second,'meditate');at(second,'unify-origin');at(second,'primordial-soul');
  assert.equal(m().proofs.length,18);assert.equal(m().open.length,268);
  assert.equal(m().apex.world,'soul-silver-echo-realm');assert.equal(m().apex.astral.origin,'soul-star-veil-realm');
  assert.equal(openingStock-stock(),m().essence-openingEssence+l.essenceCosts.slice(12).reduce((a,b)=>a+b,0));
@@ -328,12 +335,13 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
  const entrant=make('arcane','asteria');entrant.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
  const arc=harness(entrant),al=arc.state.arcaneLaws['foundation-arcane'];
- assert.equal(al.principles.flame.study,720);assert.ok(al.principles.axiom.study>al.principles.flame.study*100);assert.equal(al.mastery,720);
+ assert.equal(al.principles.flame.study,1440);assert.ok(al.principles.axiom.study>al.principles.flame.study*100);assert.equal(al.mastery,1440);
  arc.step('move','road-asteria-academy');arc.step('join','join-asteria-academy');
  arc.step('cultivate-arcane','asteria-arcane-ignite');
  assert.equal(arc.act('cultivate-arcane','asteria-arcane-weave').status,'rejected');
+ const lesson=arc.state.targets['asteria-arcane-essence'].arcane,studyCost=al.studyCost*Math.ceil(lesson.effort/4),studySeconds=Math.max(lesson.seconds,20*lesson.effort);
  const before=arc.state.actors.a.mana;arc.step('cultivate-arcane','asteria-arcane-essence');
- assert.equal(before-arc.state.actors.a.mana,al.studyCost);
+ assert.equal(before-arc.state.actors.a.mana,studyCost);
  const av=view(arc.state,'a','player').arcane;
  assert.ok(av.principles.flame>0&&av.principles.flame<al.principles.flame.study);assert.equal(av.principleRequirements.flame,al.principles.flame.study);
  assert.equal(arc.act('cultivate-arcane','asteria-arcane-weave').status,'rejected');
@@ -343,8 +351,8 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  const sessions=aggregate.result.sustained.sessions;
  assert.ok(sessions>=1&&sessions<=6);
  assert.equal(aggregate.state.arcane.a.study.flame-av.principles.flame,Math.min(al.principles.flame.study-av.principles.flame,av.principles.flame*sessions));
- assert.equal(aggregate.result.elapsed,sessions*300);
- assert.equal(aggregate.result.manaDelta,-al.studyCost*sessions);
+ assert.equal(aggregate.result.elapsed,sessions*studySeconds);
+ assert.equal(aggregate.result.manaDelta,-studyCost*sessions);
  const affiliation=academyState.targets[request.targetId].affiliation;
  assert.equal(aggregate.state.organisations[affiliation.id].members.a.standing,Math.min(100,academyState.organisations[affiliation.id].members.a.standing+sessions*affiliation.standing));
  validate(aggregate.state);
@@ -364,7 +372,7 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  assert.deepEqual(reconcileGmBatch(hosted.state,batch,'gm').steps,hosted.result.steps);
  assert.equal(runGmBatch(hosted.state,batch).state,hosted.state);validate(hosted.state);
  const run=harness(make('runic','asteria')),rl=run.state.runicLaws['foundation-runic'];
- assert.equal(rl.glyphs['thermal-warm'].study,960);assert.ok(Math.max(...Object.values(rl.glyphs).map(g=>g.study))>960*100);assert.equal(rl.mastery,960);
+ assert.equal(rl.glyphs['thermal-warm'].study,1920);assert.ok(Math.max(...Object.values(rl.glyphs).map(g=>g.study))>1920*100);assert.equal(rl.mastery,1920);
  const rm=run.state.actors.a.mana;run.step('cultivate-runic','continental-runic-warm');
  const rv=view(run.state,'a','player').runic;
  assert.equal(rm-run.state.actors.a.mana,rl.studyCost);
@@ -372,7 +380,7 @@ test('high difficulty Arcane, Runic and Soul use distinct native thresholds and 
  assert.equal(rv.studyRequirements['thermal-warm'],rl.glyphs['thermal-warm'].study);
  assert.equal(run.act('cultivate-runic','continental-runic-draft-1').status,'rejected');
  const soul=harness(make('soul','elaris')),sl=soul.state.soulLaws['foundation-soul'];
- assert.deepEqual([sl.perception,sl.resonance,sl.refinement],[3600,14400,57600]);
+ assert.deepEqual([sl.perception,sl.resonance,sl.refinement],[7200,43200,230400]);
  const step=k=>soul.step('cultivate-soul','elaris-soul-'+k);
  step('awaken');step('meditate');step('facet-1');step('facet-2');
  const su=soul.state.souls.a.su;step('study-perception');
