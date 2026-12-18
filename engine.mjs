@@ -3527,6 +3527,12 @@ function localNpcNativeApplication(s,a,t){
 // practitioner can perform. Autonomous training remains its deliberately
 // narrower catalogue; this is not a change to consent, roll or cost law.
 function registeredNpcNativeAction(s,a,intent,t){
+ // A patron is an independent decision owner, not necessarily a personal
+ // Mysticism practitioner. The GM may portray its response to a real
+ // petition through the ordinary native owner. No answer is bundled with
+ // the petitioner, and the planner still checks site, status and expiry.
+ const rite=t.mysticism,site=s.mysticismSites?.[rite?.site];
+ if(intent==='cultivate-mysticism'&&['answer','decline'].includes(rite?.kind)&&site?.patron===a&&site.law===rite.law&&Object.keys(t).every(k=>['location','progress','mysticism'].includes(k)))return true;
  for(const [key,owner] of Object.entries(trainingOwners)){
   const m=s[owner]?.[a],p=t[key];
   if(intent==='cultivate-'+key&&m&&p?.law===m.law&&Object.keys(t).every(k=>['location','progress',key].includes(k)))return true;

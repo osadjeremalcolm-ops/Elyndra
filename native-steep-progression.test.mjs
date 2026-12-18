@@ -1762,6 +1762,62 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   assert.deepEqual(duel.transmutation[gen].proofs,s.transmutation[gen].proofs);
   ctx.diagnostic(JSON.stringify({encounter:'GM-directed Genesis adaptation against full Martial contact',elapsed:duel.time-start,history}));
  }
+ // A mature Genesis form must be paid and renewed during actual combat,
+ // not represented only by an ordinary punch or passive regeneration.
+ {
+  const adept='formed-genesis-peer',partner='formed-genesis-partner',opponent='formed-martial-peer',entity='formed-genesis-history',fact='fact-'+entity;
+  const actors={[adept]:actor('Metamorphic Genesis practitioner',100),[partner]:actor('Independent former symbiotic partner',100),[opponent]:actor('External-force Martial practitioner',100)};
+  for(const id of [adept,partner])actors[id].knowledge=[fact];
+  const targets={
+   'formed-genesis-activate':{location,progress:0,transmutation:{law,kind:'activate-metamorphosis',subject:'resilience',seconds:6,dc:1}},
+   'formed-genesis-regulate':{location,progress:0,transmutation:{law,kind:'regulate',amount:4,seconds:8,dc:1}},
+   'formed-genesis-generate':{location,progress:0,transmutation:{law,kind:'generate-charge',amount:4,seconds:8,dc:1}},
+   'formed-genesis-nourish':{location,progress:0,transmutation:{law,kind:'nourish',amount:4,seconds:8,dc:1}},
+   'formed-genesis-breath':{location,progress:0,context:context(adept,10),combat:{kind:'recover',repeatable:true}},
+   'formed-martial-breath':{location,progress:0,context:context(opponent,10),combat:{kind:'recover',repeatable:true}}
+  };
+  const enroll={law,talent:{group:'transmutation',disciplines:['transmutation'],profile:'B'}};
+  const result=resolve(s,{requestId:'register-formed-genesis-peers',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors,entities:{[entity]:{kind:'object',name:'Closed symbiotic record',summary:'An established historical biological collaboration, with no present obligation.',links:[]}},facts:{[fact]:{entityId:entity,text:'Both practitioners completed their earlier symbiotic work.',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[adept]:enroll,[partner]:enroll},martialEnroll:{[opponent]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}},targets}},'gm');
+  assert.equal(result.result.status,'committed',JSON.stringify(result.result));
+  let duel=result.state;const prior=structuredClone(duel);
+  Object.assign(duel.transmutation[adept],historicalGenesis(duel,adept,{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,strain:0,legacy:{fact,partner}},{registered:{facts:[fact],actors:[adept,partner]}}));
+  Object.assign(duel.transmutation[partner],historicalGenesis(duel,partner,{stage:8,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',gcu:0,metabolic:0,strain:0}));
+  Object.assign(duel.martial[opponent],historicalMC01(duel,opponent,{realm:14,vital:100}));
+  const vessel=transmutationView(duel,adept).transmutation;
+  duel.transmutation[adept].gcu=vessel.charge.capacity;duel.transmutation[adept].metabolic=vessel.metabolic.capacity;
+  for(const [i,id] of [adept,opponent].entries()){growEmbodiedHealth(prior,duel,id);growEndurance(prior,duel,id);duel.actors[id].combatCoordinates={location,x:i,y:0};duel.actors[id].living.health.stamina=duel.actors[id].living.health.maxStamina;}
+  const nutrition=duel.transmutationLaws[law].nutrient;duel.goods.stocks[adept]??={};duel.goods.stocks[adept][nutrition]=24;
+  const martial=duel.martial[opponent],method=duel.martialLaws[martial.law].mc01.embodiment.external.technique;
+  const def=duel.martialTechniques[method];if(def.knowledge&&!duel.actors[opponent].knowledge.includes(def.knowledge))duel.actors[opponent].knowledge.push(def.knowledge);
+  validate(duel);
+  const start=duel.time,history=[];
+  const act=(id,intent,targetId,inputs)=>{const before=duel,out=gmSceneAction(duel,id,'gm-formed-genesis-'+history.length,intent,targetId,inputs);duel=out.state;history.push({id,targetId,seconds:duel.time-before.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,output:out.result.combat?.offense?.potentialDamage,gcu:duel.transmutation[adept].gcu-before.transmutation[adept].gcu,metabolic:duel.transmutation[adept].metabolic-before.transmutation[adept].metabolic,form:duel.transmutation[adept].form?.remaining,vital:duel.martial[opponent].vital-before.martial[opponent].vital});return out.result;};
+  const prep=(id,targetId,owner,intent)=>{const p=owner(duel,{actorId:id,targetId},duel.targets[targetId]);if(p.reason||duel.actors[id].mana<p.action.cost)return false;return act(id,intent,targetId).success===true;};
+  const release=(id,key,art)=>{for(const investment of [4,3,2,1]){const p=inspectCombatComposition(duel,id,'gm',{[key]:{...art,investment}});if(p.ready){const r=act(id,p.intent,p.targetId,p.inputs);assert.equal(r.combat.controlledOutput,undefined);return true;}}return false;};
+  assert.ok(prep(adept,'formed-genesis-activate',prepareTransmutation,'cultivate-transmutation'));
+  const proofs=[...duel.transmutation[adept].proofs];
+  let activations=1;
+  for(let wave=0;wave<5;wave++){
+   if(!duel.actors[adept].living.health.hp||!duel.actors[opponent].living.health.hp)break;
+   const before=duel.time,form=duel.transmutation[adept].form;
+   if(!form?.remaining||form.until<=duel.time){
+    prep(adept,'formed-genesis-regulate',prepareTransmutation,'cultivate-transmutation');
+    prep(adept,'formed-genesis-nourish',prepareTransmutation,'cultivate-transmutation');
+    prep(adept,'formed-genesis-generate',prepareTransmutation,'cultivate-transmutation');
+    if(prep(adept,'formed-genesis-activate',prepareTransmutation,'cultivate-transmutation'))activations++;
+   }
+   if(duel.transmutation[adept].form?.remaining>1)release(adept,'genesisCombat',{});
+   release(opponent,'martialStrike',{technique:method,application:'projection',opponent:adept,tempo:'heavy'});
+   if(duel.actors[adept].living.health.hp&&duel.actors[opponent].living.health.hp)release(adept,'genesisCombat',{opponent,tempo:'committed'});
+   for(const [id,targetId] of [[adept,'formed-genesis-breath'],[opponent,'formed-martial-breath']]){
+    if(duel.actors[id].living.health.hp&&!prepareCombat(duel,{actorId:id,intent:'attempt'},duel.targets[targetId],10).reason)act(id,'attempt',targetId);
+   }
+   if(duel.time===before)break;
+  }
+  assert.ok(history.some(x=>x.output>0&&x.gcu<0),JSON.stringify(history));assert.ok(history.some(x=>x.output>0&&x.vital<0),JSON.stringify(history));
+  assert.deepEqual(duel.transmutation[adept].proofs,proofs);
+  ctx.diagnostic(JSON.stringify({encounter:'GM mature metamorphic Genesis and external-force Martial contest',elapsed:duel.time-start,activations,history,hp:[duel.actors[adept].living.health.hp,duel.actors[opponent].living.health.hp]}));
+ }
  const bodies=[gen,mart].map(id=>({id,force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id)}));
  assert.ok(bodies[0].force/bodies[1].force>0.5&&bodies[0].force/bodies[1].force<2);
  const turn=(state,id,requestId)=>{
@@ -2046,7 +2102,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    // Two actual paid manifestations confront one another. The patron's
    // previous independently settled responses are left intact.
    let duel=structuredClone(state);const history=[],start=duel.time;
-   const act=(id,targetId,intent='attempt',inputs)=>{const old=duel,out=gmSceneAction(duel,id,'gm-sacred-contest-'+history.length,intent,targetId,inputs);duel=out.state;history.push({actor:id,kind:out.result.combat?.kind??intent,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:duel.mysticism[id].charge-old.mysticism[id].charge,uses:duel.mysticism[id].manifestation?.remaining,usesSpent:old.mysticism[id].manifestation.remaining-duel.mysticism[id].manifestation.remaining});return out.result;};
+   const act=(id,targetId,intent='attempt',inputs)=>{const old=duel,out=gmSceneAction(duel,id,'gm-sacred-contest-'+history.length,intent,targetId,inputs);duel=out.state;const before=old.mysticism[id],after=duel.mysticism[id];history.push({actor:id,target:targetId,kind:out.result.combat?.kind??duel.targets[targetId]?.mysticism?.kind??intent,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,...(before&&after?{charge:after.charge-before.charge,uses:after.manifestation?.remaining,usesSpent:(before.manifestation?.remaining??0)-(after.manifestation?.remaining??0)}:{}),request:duel.mysticismRequests[id]?.status});return out.result;};
    act(peer,peer+'-personal-guard');
    for(const [id,opponent] of [[sacred,peer],[peer,sacred]]){
     if(!duel.actors[id].living.health.hp||!duel.actors[opponent].living.health.hp)break;
@@ -2055,10 +2111,55 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      if(p.ready){const out=act(id,p.targetId,p.intent,p.inputs);assert.equal(out.combat.controlledOutput,undefined);break;}
     }
    }
+   // Continue the confrontation with actual finite manifestations and
+   // freshly decided patron responses. No scripted consent is folded into
+   // the casting action. The GM's patron portrayal is its own transaction.
+   let renewed=0,declineChecked=false;
+   const rite=(id,target)=>{const p=prepareMysticism(duel,{actorId:id,targetId:target},duel.targets[target]);if(p.reason||duel.actors[id].mana<p.action.cost)return false;const r=act(id,target,'cultivate-mysticism');return r.success===true;};
+   const renew=id=>{
+    const m=duel.mysticism[id],v=m.manifestation;
+    if(v?.remaining>0&&v.until>duel.time)return false;
+    const [petition,answer,manifest]=id===peer?['sacred-peer-petition','sacred-peer-answer','sacred-peer-manifest']:['faith-petition','faith-answer','faith-manifest'];
+    if(!rite(id,petition))return false;
+    assert.equal(duel.mysticismRequests[id].status,'pending');
+    // A non-patron cannot accept someone else's request. A real refusal
+    // on the disposable branch likewise creates no manifestation.
+    if(id===peer&&!declineChecked){
+     const request={requestId:'gm-wrong-patron',campaignId:duel.campaignId,expectedRevision:duel.revision,rulesVersion:duel.rulesVersion,actorId:sacred,intent:'cultivate-mysticism',targetId:answer};
+     const refused=resolve(duel,request,'gm');assert.notEqual(refused.result.status,'committed');assert.deepEqual(refused.state,duel);
+     const declined=gmSceneAction(duel,patron,'gm-sacred-decline','cultivate-mysticism','sacred-peer-decline');assert.equal(declined.state.mysticismRequests[id].status,'declined');assert.deepEqual(declined.state.mysticism[id],duel.mysticism[id]);declineChecked=true;
+    }
+    if(!rite(patron,answer))return false;
+    assert.equal(duel.mysticismRequests[id].status,'approved');
+    let p=prepareMysticism(duel,{actorId:id,targetId:manifest},duel.targets[manifest]);
+    if(p.reason==='mysticism-charge'){if(!rite(id,'sacred-local-rite-recovery'))return false;p=prepareMysticism(duel,{actorId:id,targetId:manifest},duel.targets[manifest]);}
+    if(p.reason||!rite(id,manifest))return false;
+    assert.equal(duel.mysticismRequests[id].status,'spent');assert.ok(duel.mysticism[id].manifestation.remaining>0);renewed++;return true;
+   };
+   const release=(id,opponent,against)=>{
+    for(const investment of [4,3,2,1]){
+     const choice=against?{site,against,investment}:{site,opponent,tempo:'quick',damageKind:'magical',investment};
+     const p=inspectCombatComposition(duel,id,'gm',{sacredCast:choice});if(p.ready){const r=act(id,p.targetId,p.intent,p.inputs);assert.equal(r.combat.controlledOutput,undefined);return true;}
+    }
+    return false;
+   };
+   // The two practitioners preserve their own charges and alternate
+   // interception, attacking exposed openings and separately seeking a
+   // replacement presence. Stop if no legal choice can progress the scene.
+   for(let wave=0;wave<6;wave++){
+    if(!duel.actors[sacred].living.health.hp||!duel.actors[peer].living.health.hp)break;
+    const before=duel.time,lead=wave%2?peer:sacred,other=lead===peer?sacred:peer;
+    for(const id of [lead,other]){const v=duel.mysticism[id].manifestation;if(!v?.remaining||v.until<=duel.time)renew(id);}
+    if(duel.mysticism[other].manifestation?.remaining>1)release(other,lead,'magical');
+    release(lead,other);
+    if(duel.actors[other].living.health.hp&&duel.actors[lead].living.health.hp)release(other,lead);
+    if(duel.time===before)break;
+   }
+   assert.ok(renewed>0,JSON.stringify({history,requests:duel.mysticismRequests}));assert.ok(declineChecked);
    assert.ok(history.some(x=>x.kind==='strike'&&x.usesSpent>0),JSON.stringify(history));
    assert.ok(history.filter(x=>['guard','strike'].includes(x.kind)).every(x=>x.usesSpent>0&&x.charge<=0));
    assert.deepEqual(duel.divinities,state.divinities);assert.deepEqual(duel.divineFirmaments,state.divineFirmaments);
-   ctx.diagnostic(JSON.stringify({encounter:'GM-directed sacred manifestations, paid interception and counter-release',elapsed:duel.time-start,history}));
+   ctx.diagnostic(JSON.stringify({encounter:'GM-directed sacred manifestations, paid interception and counter-release',elapsed:duel.time-start,renewed,history,hp:[duel.actors[sacred].living.health.hp,duel.actors[peer].living.health.hp]}));
   }
   opening.push(turn(sacred,'sacred-peer-first-contact',{targetId:sacred+'-personal-strike',intent:'attempt'}));
   for(const id of [sacred,peer,patron])state.actors[id].agency.goals=state.actors[id].agency.goals.filter(g=>!g.done);
