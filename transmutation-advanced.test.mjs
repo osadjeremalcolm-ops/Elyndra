@@ -467,6 +467,30 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const rec=view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,design.methodId);assert.equal(rec.application,'metamorphic');
  const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(inspectGenesisMethodApplication(expired,'a','player','metamorphic-work',next.methodId).ready,false);
  const ordinary=plan(s,s.targets['metamorphic-work']),enhanced=inspectGenesisMethodApplication(s,'a','player','metamorphic-work',next.methodId);assert.ok(enhanced.ready,JSON.stringify(enhanced));assert.equal(enhanced.gcuCost,ordinary.gcu+3);assert.equal(enhanced.metabolicCost,ordinary.metabolic+1);assert.equal(enhanced.strain,Math.max(0,ordinary.strain-1));
+ // Branch from the same earned form: one personal release, two contacts.
+ {
+  const state=structuredClone(s),choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1,method:next.methodId}};
+  const full=inspectCombatComposition(state,'a','player',choice);
+  const limitedChoice={genesisCombat:{...choice.genesisCombat,outputCap:5}};
+  const limited=inspectCombatComposition(state,'a','player',limitedChoice);
+  assert.ok(full.ready&&limited.ready,JSON.stringify({full,limited}));
+  assert.deepEqual(limited.expenditure,full.expenditure);
+  assert.equal(limited.preparedArea.output,5);
+  assert.equal(limited.preparedArea.contacts.reduce((sum,x)=>sum+x.output,0),5);
+  const cast=p=>{const q={...combatReq(state,'a',p.targetId),inputs:p.inputs},out=resolve(state,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);return out;};
+  const ordinary=cast(full),controlled=cast(limited);
+  assert.equal(controlled.result.combat.impacts.length,2);
+  assert.ok(controlled.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=5);
+  assert.equal(controlled.result.transmutation.gcuDelta,ordinary.result.transmutation.gcuDelta);
+  assert.equal(controlled.result.transmutation.metabolicDelta,ordinary.result.transmutation.metabolicDelta);
+  assert.equal(controlled.result.staminaDelta,ordinary.result.staminaDelta);
+  assert.equal(m(controlled.state).form.remaining,m(state).form.remaining-1);
+  assert.equal(m(controlled.state).form.until,m(state).form.until);
+  assert.deepEqual(m(controlled.state).proofs,m(state).proofs);
+  assert.equal(controlled.result.personalExpression?.method,next.methodId);
+  assert.equal(inspectCombatComposition(state,'a','player',{genesisCombat:{...choice.genesisCombat,method:'unknown-method'}}).ready,false);
+  assert.equal(inspectCombatComposition(expired,'a','player',limitedChoice).ready,false);
+ }
  const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
 });
 
