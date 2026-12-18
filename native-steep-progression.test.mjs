@@ -281,6 +281,9 @@ test('paid Soul refinement and applied insight share integral earned throughput 
  assert.ok(a.gain>0);assert.equal(b.gain,Math.floor(a.gain*8/7));assert.ok(b.sustainedRemaining/b.gain>a.sustainedRemaining/a.gain);
  const trial={context:{actorId:'a',uses:1},soulAccess:{law:late.souls.a.law},soulInsight:{study:'refinement',intensity:4}};
  const insight=prepareAppliedSoulInsight(late,{...q,intent:'attempt'},trial);assert.equal(insight.gain,b.gain);assert.ok(Number.isSafeInteger(insight.gain));
+ const injured=structuredClone(late);injured.actors.a.living.health.injuries.push({id:'injured-anchor',site:'soul-anchor',description:'Damaged native anchor'});
+ const hurt=prepareSoul(injured,q,injured.targets[target]),hurtInsight=prepareAppliedSoulInsight(injured,{...q,intent:'attempt'},trial);
+ assert.ok(hurt.gain<=b.gain&&hurt.gain>=a.gain);assert.equal(hurt.gain,hurtInsight.gain);assert.deepEqual(hurt.action,b.action);assert.deepEqual(injured.souls.a.proofs,late.souls.a.proofs);
  const request={...q,requestId:'soul-marginal-paid',campaignId:late.campaignId,expectedRevision:late.revision,rulesVersion:late.rulesVersion,intent:'cultivate-soul',targetId:target};
  const o=resolve(late,request,'player');assert.equal(o.result.status,'committed');assert.equal(o.result.success,true);
  assert.equal(o.state.souls.a.refinement,late.souls.a.refinement+b.gain);
@@ -2773,6 +2776,10 @@ test('acquired Martial circulation accelerates actual low-aptitude refinement an
  const gifted=structuredClone(state),gift='thousandfold-heavenly-meridian',record=gifted.inheritanceCatalog[gift],dev=gifted.actors[id].living.development;
  dev.ancestry.lineages.push(record.lineage);dev.constitutions.push({id:gift,nativeLaw:record.nativeLaw,origin:'inherited',lineage:record.lineage,expression:'dormant'});validate(gifted);
  const exceptional=prepareMartial(gifted,{actorId:id},target);assert.equal(exceptional.reason,undefined);assert.ok(exceptional.gain>=3*plan.gain);
+ const injured=structuredClone(state);injured.actors[id].living.health.injuries.push({id:'training-wound',site:'meridian',description:'Damaged meridian'});
+ const hurt=prepareMartial(injured,{actorId:id},target);assert.equal(hurt.reason,undefined);assert.ok(hurt.gain<plan.gain);assert.deepEqual(hurt.action,plan.action);
+ const inheritedInjury=structuredClone(gifted);inheritedInjury.actors[id].living.health.injuries.push({id:'training-wound',site:'meridian',description:'Damaged meridian'});
+ const injuredGift=prepareMartial(inheritedInjury,{actorId:id},target);assert.ok(injuredGift.gain>=3*hurt.gain-2);assert.ok(injuredGift.gain<exceptional.gain);
  for(const [label,initial,p] of [['ordinary',state,plan],['supreme',gifted,exceptional]]){
   initial.actors[id].agency.goals=[{id:targetId,targetId,intent:'cultivate-martial',motive:'growth',priority:100,repeat:false,done:false}];
   const q={requestId:'patient-refinement-'+label,campaignId:initial.campaignId,expectedRevision:initial.revision,rulesVersion:initial.rulesVersion,actorId:id,intent:'npc-turn',targetId:id};

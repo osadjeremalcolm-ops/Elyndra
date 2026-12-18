@@ -1,6 +1,6 @@
 import {nativePreparationSeconds} from './native-development.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
-import {protectedCultivationLoss} from './native-trauma.mjs';
+import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {expressionKinds,validateExpressionTarget,validateExpressionState,prepareExpression,applyExpression,soulExpressionView} from './soul-expressions.mjs';
 import {soulAscension,soulContactPressure,validateSoulRefinementLaw,refinedSoulReserve,maxCoherence,recoveryScale,refinedRecoveryLimit,validateSoulInsights,prepareSoulInsight,applySoulInsight,refinedAccessCost,wardKinds,validateSoulWardTarget,validateSoulWard,prepareSoulWard,applySoulWard,soulRefinementView,soulRefinementRequired,soulStudyRequired} from './soul-refinement.mjs';
@@ -241,7 +241,7 @@ export function soulPreparationLearning(l,base,inherited,stage=7,subject='refine
 // One native learning rate for ordinary study, applied insight and gifted contemplation.
 function soulStudyLearning(s,a,l,m,subject){
  const p={kind:'study-'+subject},base=soulBaseLearning(aptitudeGrade(s,a,l,p)??grade(s,a));
- return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p),rank(m),subject)*soulInheritedStudy(s,a,l,p)*soulStudyThroughput(s,l,m,subject);
+ return soulPreparationLearning(l,base,bonuses(s,a,l).learning+soulSpecialty(s,a,l,p),rank(m),subject)*soulInheritedStudy(s,a,l,p)*nativeLearningWithCondition(s,a,'soul',1,soulStudyThroughput(s,l,m,subject));
 }
 // Soul transformation requires a coherent identity, not merely adequate
 // SU. Preserve the existing native proofs and use the actual coherence
