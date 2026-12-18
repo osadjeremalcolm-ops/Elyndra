@@ -120,6 +120,26 @@ test('an independent Soul adept restores an attained presence during a real enco
   n=check(resolve(n,request(n,a,'attempt',obs),'player')).state;
   const method=inspectSoulMethod(n,a,'player',{name:'Stillwater Awareness',template:obs,facets:['facet-3'],personal:true,form:'incarnation'});
   assert.ok(method.ready,JSON.stringify(method));n=check(resolve(n,request(n,a,method.intent,method.targetId,method.inputs),'player')).state;
+  // A known practical task may use the earned presence without inventing
+  // a discovery or progression proof. An explicitly different form cannot.
+  {
+   const {inspectNativeApplications,inspectSoulMethodApplication}=await import('./engine.mjs');
+   const task=(description,form)=>({location:'yard',progress:0,context:{actorId:a,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-adept'],successFacts:[]},soulAccess:{law,minimum:form==='incarnation'?10:form==='projection'?9:2,su:1,...(form?{form}:{})}});
+   const state=check(resolve(n,{requestId:'adept-practical-register',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'gm-register',inputs:{targets:{'adept-practical':task('Examine a known lantern'), 'adept-embodied':task('Examine a known lantern in incarnation','incarnation'),'adept-projected':task('Examine a known lantern in projection','projection')}}},'gm')).state;
+   const invalid=structuredClone(state);invalid.targets['adept-embodied'].soulAccess.minimum=2;assert.throws(()=>validate(invalid),/invalid soul manifestation access/);
+   const undisclosed=structuredClone(state);undisclosed.targets['adept-practical'].context.requiresKnowledge=[];assert.throws(()=>validate(undisclosed),/invalid soul perception access/);
+   const ready=inspectNativeApplications(state,a,'player');
+   for(const id of ['adept-practical','adept-embodied']){
+    const p=inspectSoulMethodApplication(state,a,'player',id,method.methodId);
+    assert.ok(p.ready,JSON.stringify(p));assert.ok(ready.options.some(x=>x.targetId===id&&x.inputs.soulMethodApplication===method.methodId));
+    const q=request(state,a,p.intent,p.targetId,p.inputs),out=check(resolve(state,q,'player'));
+    assert.equal(out.result.success,true);assert.equal(state.souls[a].su-out.state.souls[a].su,p.suCost);
+    assert.deepEqual(out.state.souls[a].proofs,state.souls[a].proofs);
+    assert.deepEqual(resolve(out.state,q,'player'),out);
+    assert.equal(out.state.targets[id].context.uses,0);
+   }
+   assert.equal(inspectSoulMethodApplication(state,a,'player','adept-projected',method.methodId).ready,false);
+  }
   const composition={reinforce:{soul:'incarnation',method:method.methodId,focus:'defense',output:1,seconds:12}},plan=inspectCombatComposition(n,a,'player',composition);
   assert.ok(plan.ready,JSON.stringify(plan));const q=request(n,a,plan.intent,plan.targetId,plan.inputs),o=check(resolve(n,q,'player'));
   assert.equal(o.result.success,true);const effect=o.result.combat.reinforcement;
@@ -146,6 +166,28 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(limited.result.soulUse.suDelta,focused.result.soulUse.suDelta);
   assert.equal(limited.result.soulUse.coherenceDelta,focused.result.soulUse.coherenceDelta);
   assert.deepEqual(limited.state.souls[a].proofs,focused.state.souls[a].proofs);
+  // An earned personal focus can shape one divided spiritual release.
+  // Neither the other contact nor controlled output duplicates its energy.
+  const group=structuredClone(o.state);group.actors[a].knowledge.push('fact-warden');validate(group);
+  const area={soulCast:{form:'incarnation',opponents:['smith','warden'],tempo:'committed',investment:1,method:method.methodId}};
+  const ordinaryArea=inspectCombatComposition(group,a,'player',area);
+  const controlledArea=inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,outputCap:5}});
+  assert.ok(ordinaryArea.ready&&controlledArea.ready,JSON.stringify({ordinaryArea,controlledArea}));
+  assert.equal(controlledArea.preparedArea.output,5);
+  assert.deepEqual(controlledArea.expenditure,ordinaryArea.expenditure);
+  const release=deliver(group,{soulCast:{...area.soulCast,outputCap:5}});
+  assert.equal(release.result.combat.kind,'area');assert.equal(release.result.combat.impacts.length,2);
+  assert.equal(release.result.combat.controlledOutput.output,5);
+  assert.ok(release.result.combat.impacts.reduce((total,x)=>total+x.damage,0)<=5);
+  assert.equal(release.state.targets[controlledArea.targetId].soulAccess.personal,a);
+  assert.equal(release.result.personalExpression?.method,method.methodId);
+  assert.deepEqual(release.state.souls[a].proofs,group.souls[a].proofs);
+  const unrestricted=deliver(group,area);
+  assert.equal(release.result.soulUse.suDelta,unrestricted.result.soulUse.suDelta);
+  assert.equal(release.result.soulUse.coherenceDelta,unrestricted.result.soulUse.coherenceDelta);
+  assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,method:'unknown-method'}}).ready,false);
+  assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,form:'projection'}}).ready,false);
+  ctx.diagnostic('Personal Soul area '+JSON.stringify({method:method.methodId,output:release.result.combat.controlledOutput,damage:release.result.combat.impacts.map(x=>x.damage),su:release.result.soulUse.suDelta}));
   // Cross-discipline contact: the paid spiritual concentration is not
   // an additional magical evasion or a replacement for Arcane mana.
   const incoming=state=>{const p=inspectCombatComposition(state,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:a,tempo:'quick',investment:1}});assert.ok(p.ready,JSON.stringify(p));return check(resolve(state,request(state,'smith',p.intent,p.targetId,p.inputs),'gm')).result;};
@@ -708,4 +750,39 @@ test('GM can deliberately replace paid reinforcement allocation without refund, 
   results.push({system:second.system,old:original.allocation.focus,current:second.allocation.focus,cost:second.manaCost??second.vitalCost,expires:revised.result.combat.until});
  }
  ctx.diagnostic('Paid reinforcement changes '+JSON.stringify(results));
+});
+
+test('GM discovers and executes independent NPC practical native applications with their own proof, knowledge and resources',async()=>{
+ const {inspectNativeApplications,inspectSpellApplications}=await import('./engine.mjs');
+ let s=scene(1);
+ const task=(actorId,description,requiresKnowledge,native)=>({location:'yard',progress:0,context:{actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge,successFacts:[]},...native});
+ const targets={
+  'forge-practical':task('smith','Heat a damaged fitting',['fact-smith'],{arcaneUse:{spell:'forge-1',application:'heat'}}),
+  'warden-practical':task('warden','Drive a stubborn wedge',['fact-warden'],{martialUse:{law:martialWorldLaw,technique:'river-fist',application:'punch'}}),
+  'unseen-practical':task('smith','Heat an undisclosed fitting',['fact-warden'],{arcaneUse:{spell:'forge-1',application:'heat'}})
+ };
+ s=check(resolve(s,{requestId:'practical-work',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{targets}},'gm')).state;
+ s.actors.smith.knowledge=s.actors.smith.knowledge.filter(k=>k!=='fact-warden');validate(s);
+ const before=structuredClone(s),arcane=inspectNativeApplications(s,'smith','gm'),martial=inspectNativeApplications(s,'warden','gm');
+ assert.deepEqual(s,before,'inspection must not act or spend');
+ assert.throws(()=>inspectNativeApplications(s,'smith','player'),/unauthorized/);
+ assert.throws(()=>inspectSpellApplications(s,'smith','player'),/unauthorized/);
+ assert.ok(!arcane.options.some(x=>['unseen-practical','warden-practical'].includes(x.targetId)));
+ assert.ok(!martial.options.some(x=>x.targetId==='forge-practical'));
+ const spell=arcane.options.find(x=>x.targetId==='forge-practical'&&x.inputs.spellApplication==='ember-net');
+ const technique=martial.options.find(x=>x.targetId==='warden-practical'&&x.inputs.techniqueApplication==='river-fist');
+ assert.ok(spell,JSON.stringify(arcane));assert.ok(technique,JSON.stringify(martial));
+ assert.ok(inspectSpellApplications(s,'smith','gm').options.some(x=>x.targetId===spell.targetId&&x.inputs.spellApplication==='ember-net'));
+ const blocked=structuredClone(s);blocked.actors.smith.mana=0;
+ assert.ok(!inspectNativeApplications(blocked,'smith','gm').options.some(x=>x.targetId===spell.targetId&&x.inputs.spellApplication==='ember-net'));
+ for(const [actor,p] of [['smith',spell],['warden',technique]]){
+  const q=request(s,actor,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  assert.equal(o.result.success,true);assert.equal(o.result.elapsed,p.seconds);
+  assert.equal(s.actors[actor].mana-o.state.actors[actor].mana,p.manaCost);
+  if(actor==='smith')assert.equal(o.result.spellUse.spell,'ember-net');
+  else {assert.equal(o.result.techniqueUse.technique,'river-fist');assert.equal(s.martial.warden.vital-o.state.martial.warden.vital,p.vitalCost);}
+  assert.deepEqual(resolve(o.state,q,'gm'),o);
+  assert.ok(!inspectNativeApplications(o.state,actor,'gm').options.some(x=>x.targetId===p.targetId));
+  s=o.state;
+ }
 });

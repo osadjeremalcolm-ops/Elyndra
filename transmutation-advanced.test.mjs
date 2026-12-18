@@ -444,7 +444,10 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
 
 test('an actually applied cellular signature evolves into a regulated personal metamorphic form without granting or extending the form',async()=>{
  const {inspectGenesisMethod,inspectGenesisMethodApplication,view}=await import('./engine.mjs');
- let s=earnedCombatOpening('environment');s.actors.a.attribute=100;
+ let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
+ // Open the disposable encounter with the actually earned stamina capacity rested.
+ // The preceding cultivation intentionally grows capacity without refilling it.
+ s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
  const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
  for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic'],['metamorphic-work','metamorphic']])s.targets[id]=local(app);
  validate(s);s=committed(s,'a','cellular-study').state;
@@ -467,7 +470,103 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const rec=view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId);assert.equal(rec.stage,'Evolved');assert.equal(rec.evolvesFrom,design.methodId);assert.equal(rec.application,'metamorphic');
  const expired=structuredClone(s);expired.time=m(expired).form.until;assert.equal(inspectGenesisMethodApplication(expired,'a','player','metamorphic-work',next.methodId).ready,false);
  const ordinary=plan(s,s.targets['metamorphic-work']),enhanced=inspectGenesisMethodApplication(s,'a','player','metamorphic-work',next.methodId);assert.ok(enhanced.ready,JSON.stringify(enhanced));assert.equal(enhanced.gcuCost,ordinary.gcu+3);assert.equal(enhanced.metabolicCost,ordinary.metabolic+1);assert.equal(enhanced.strain,Math.max(0,ordinary.strain-1));
+ // Named metamorphic movement retains the endurance form, its finite
+ // uses, and the corridor's authored geometry. No extra form is created.
+ {
+  const state=structuredClone(s);state.actors.a.combatCoordinates={location:'garden',x:0,y:0};
+  state.targets['personal-route']={location:'garden',progress:0,context:{actorId:'a',description:'Known local passage',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement'],repeatable:true}};
+  validate(state);
+  const move={template:'personal-route',to:{x:30,y:0},nativeApplication:'metamorphic-work'},normal=inspectCombatComposition(state,'a','player',{movement:move}),named=inspectCombatComposition(state,'a','player',{movement:{...move,method:next.methodId}});
+  assert.ok(normal.ready&&named.ready,JSON.stringify({normal,named}));
+  assert.equal(inspectCombatComposition(state,'a','player',{movement:{...move,method:design.methodId}}).ready,false);
+  const late=structuredClone(state);late.time=m(late).form.until;assert.equal(inspectCombatComposition(late,'a','player',{movement:{...move,method:next.methodId}}).ready,false);
+  const run=p=>{const req={...combatReq(state,'a',p.targetId),inputs:p.inputs},out=resolve(state,req,'player');assert.equal(out.result.success,true,JSON.stringify(out.result));assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);return out;};
+  const base=run(normal),used=run(named);
+  assert.equal(used.result.transmutation.gcuDelta,base.result.transmutation.gcuDelta-3);assert.equal(used.result.transmutation.metabolicDelta,base.result.transmutation.metabolicDelta-1);
+  assert.equal(used.result.transmutation.strainDelta,base.result.transmutation.strainDelta-1);
+  assert.equal(used.state.actors.a.combatCoordinates.x,30);assert.equal(m(used.state).form.remaining,m(state).form.remaining-1);assert.equal(m(used.state).form.until,m(state).form.until);
+  assert.equal(used.result.personalExpression.method,next.methodId);assert.equal(used.result.personalExpression.practical,true);
+  assert.deepEqual(m(used.state).proofs,m(state).proofs);assert.deepEqual(used.state.targets['personal-route'],state.targets['personal-route']);
+ }
+ // Branch from the same earned form: one personal release, two contacts.
+ {
+  const state=structuredClone(s),choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1,method:next.methodId}};
+  const full=inspectCombatComposition(state,'a','player',choice);
+  const limitedChoice={genesisCombat:{...choice.genesisCombat,outputCap:5}};
+  const limited=inspectCombatComposition(state,'a','player',limitedChoice);
+  assert.ok(full.ready&&limited.ready,JSON.stringify({full,limited}));
+  assert.deepEqual(limited.expenditure,full.expenditure);
+  assert.equal(limited.preparedArea.output,5);
+  assert.equal(limited.preparedArea.contacts.reduce((sum,x)=>sum+x.output,0),5);
+  const cast=p=>{const q={...combatReq(state,'a',p.targetId),inputs:p.inputs},out=resolve(state,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);return out;};
+  const ordinary=cast(full),controlled=cast(limited);
+  assert.equal(controlled.result.combat.impacts.length,2);
+  assert.ok(controlled.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=5);
+  assert.equal(controlled.result.transmutation.gcuDelta,ordinary.result.transmutation.gcuDelta);
+  assert.equal(controlled.result.transmutation.metabolicDelta,ordinary.result.transmutation.metabolicDelta);
+  assert.equal(controlled.result.staminaDelta,ordinary.result.staminaDelta);
+  assert.equal(m(controlled.state).form.remaining,m(state).form.remaining-1);
+  assert.equal(m(controlled.state).form.until,m(state).form.until);
+  assert.deepEqual(m(controlled.state).proofs,m(state).proofs);
+  assert.equal(controlled.result.personalExpression?.method,next.methodId);
+  assert.equal(inspectCombatComposition(state,'a','player',{genesisCombat:{...choice.genesisCombat,method:'unknown-method'}}).ready,false);
+  assert.equal(inspectCombatComposition(expired,'a','player',limitedChoice).ready,false);
+ }
  const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
+});
+
+test('independent GM-portrayed Genesis teacher and pupil develop, exchange, learn and apply a nonpersonal method',async()=>{
+ const {inspectGenesisMethod,inspectGenesisStudy,inspectGenesisMethodApplication,inspectFormulaShare,inspectFormulaOffers}=await import('./engine.mjs');
+ const {genesisMethodProven}=await import('./transmutation-apex.mjs');
+ let s=earnedCombatOpening('environment');
+ const local=(actorId,description)=>({...use('cellular'),context:{...use('cellular').context,actorId,description}});
+ s.actors.a.attribute=100;s.actors.c.attribute=100;
+ s.targets['teacher-cellular']=local('a','Demonstrate a known cellular application');
+ s.targets['learner-cellular']=local('c','Demonstrate independent cellular control');
+ s.targets['learner-practical']=local('c','Apply cellular control to a separate local task');
+ validate(s);
+ s=committed(s,'a','teacher-cellular').state;s=committed(s,'c','learner-cellular').state;
+ const perform=(actor,principal,p)=>{
+  assert.ok(p.ready,JSON.stringify(p));
+  const q={...combatReq(s,actor,p.targetId),requestId:'study-'+s.revision+'-'+actor,...(p.inputs?{inputs:p.inputs}:{})},out=resolve(s,q,principal);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  assert.deepEqual(resolve(out.state,q,principal),out);s=out.state;validate(s);return out.result;
+ };
+ const spec={name:'Patient cellular weave',template:'teacher-cellular',node:'cellular-node-1',channel:'metabolic-channel-1'};
+ const agency=()=>({personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'});
+ s.actors.a.controller='world';s.actors.a.agency=agency();validate(s);
+ assert.throws(()=>inspectGenesisMethod(s,'a','player',spec),/unauthorized/);
+ const design=inspectGenesisMethod(s,'a','gm',spec);
+ const invalid=resolve(s,{...combatReq(s,'a',design.targetId),requestId:'unauthorized-teacher',inputs:design.inputs},'player');assert.equal(invalid.result.reason,'unauthorized');
+ const taught=perform('a','gm',design);assert.equal(taught.transmutation.gcuDelta,-design.gcuCost);
+ const method=design.methodId,manual='fact-'+method,proof=manual+'-proven',study={method,template:'learner-cellular'};
+ s.actors.c.controller='world';s.actors.c.agency=agency();
+ validate(s);
+ assert.equal(inspectGenesisStudy(s,'c','gm',study).ready,false);
+ perform('a','gm',inspectFormulaShare(s,'a','gm',{method,recipient:'c'}));
+ assert.ok(!s.actors.c.knowledge.includes(manual));
+ const [offer]=inspectFormulaOffers(s,'c','gm');assert.ok(offer);
+ perform('c','gm',{...offer,ready:true});
+ assert.ok(s.actors.c.knowledge.includes(manual));assert.ok(!s.actors.c.knowledge.includes(proof));
+ assert.equal(genesisMethodProven(s,'c',method),false);
+ assert.throws(()=>inspectGenesisStudy(s,'c','player',study),/unauthorized/);
+ const before=structuredClone(s),p=inspectGenesisStudy(s,'c','gm',study);
+ assert.ok(p.ready,JSON.stringify(p));assert.deepEqual(s,before);
+ const unfunded=structuredClone(s);unfunded.transmutation.c.gcu=0;
+ assert.equal(inspectGenesisStudy(unfunded,'c','gm',study).ready,false);
+ const denied=resolve(s,{...combatReq(s,'c',p.targetId),requestId:'unauthorized-study',inputs:p.inputs},'player');
+ assert.equal(denied.result.reason,'unauthorized');
+ const result=perform('c','gm',p);
+ assert.equal(result.transmutation.gcuDelta,-p.gcuCost);assert.equal(result.transmutation.metabolicDelta,-p.metabolicCost);
+ assert.equal(s.transmutation.c.gcu,before.transmutation.c.gcu-p.gcuCost);
+ assert.deepEqual(s.transmutation.a,before.transmutation.a);
+ assert.deepEqual(s.transmutation.c.proofs,before.transmutation.c.proofs);
+ assert.ok(genesisMethodProven(s,'c',method));
+ assert.equal(inspectGenesisStudy(s,'c','gm',study).ready,false);
+ const application=inspectGenesisMethodApplication(s,'c','gm','learner-practical',method);
+ const applied=perform('c','gm',application);
+ assert.equal(applied.transmutation.gcuDelta,-application.gcuCost);
+ assert.equal(s.targets['learner-practical'].context.uses,0);
 });
 
 test('personal Genesis metamorphosis restores habitat capacity without creating populations or rebuilding terrain',async()=>{

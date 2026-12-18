@@ -323,6 +323,29 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  run('a',original.prototypeId,'attempt',undefined,false);
  run('spirit',original.authorizationId,'cultivate-covenant');run('a',original.prototypeId);
  assert.equal(covenantMethodProven(state,'a',original.methodId),true);
+ // The shared native-use read exposes the exact paid preparation, not
+ // an authorization or a second independently usable opportunity.
+ {
+  const {inspectNativeApplications,inspectCovenantReuse}=await import('./engine.mjs');
+  let n=structuredClone(state);
+  n.actors.a.controller='world';
+  n.actors.a.agency={personality:{ambition:80,diligence:80,caution:40,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+  n.targets.practical={...structuredClone(n.targets.cooperative),progress:0,context:{...n.targets.cooperative.context,description:'Shape a known resonance at the grove',uses:1,requiresKnowledge:['fact-pact2'],successFacts:[]}};
+  n.targets.undisclosed={...structuredClone(n.targets.practical),context:{...n.targets.practical.context,requiresKnowledge:['fact-other-pact2']}};
+  validate(n);
+  const before=structuredClone(n),design={method:original.methodId,template:'practical'},explicit=inspectCovenantReuse(n,'a','gm',design);
+  assert.equal(explicit.ready,true,JSON.stringify(explicit));
+  const options=inspectNativeApplications(n,'a','gm').options,p=options.find(v=>v.discipline==='covenant'&&v.sourceTargetId==='practical');
+  assert.ok(p,JSON.stringify(options));assert.deepEqual(n,before);assert.throws(()=>inspectNativeApplications(n,'a','player'),/unauthorized/);
+  assert.ok(!options.some(v=>v.sourceTargetId==='undisclosed'||v.sourceTargetId==='cooperative'));
+  for(const k of ['targetId','applicationId','authorizationId','intent','inputs','seconds','manaCost','requiresIndependentPermission'])assert.deepEqual(p[k],explicit[k]);
+  assert.equal(p.requiresIndependentPermission,true);assert.equal(n.targets[p.applicationId],undefined);
+  const rq=(id,inputs)=>({requestId:'gm-reuse-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',targetId:id,intent:'attempt',...(inputs?{inputs}:{})});
+  const q=rq(p.targetId,p.inputs),out=resolve(n,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(n.actors.a.mana-out.state.actors.a.mana,p.manaCost);assert.deepEqual(resolve(out.state,q,'gm'),out);n=out.state;
+  assert.equal(n.covenantPacts.pact2.state.permission,undefined);assert.equal(n.targets.practical.context.uses,1);assert.equal(resolve(n,rq(p.applicationId),'gm').result.reason,'covenant-capability');
+  assert.ok(!inspectNativeApplications(n,'a','gm').options.some(v=>v.sourceTargetId==='practical'));
+  validate(n);
+ }
  const adapted={name:'Independent harmony',template:'other-cooperative',focus:2,source:original.methodId},adapt=()=>inspectCovenantMethod(state,'other-a','learner',adapted);
  assert.equal(adapt().ready,false);
  // Voluntary teaching and independent study use the same scheduler as
@@ -331,6 +354,29 @@ test('two independent Covenant practitioners transmit a demonstrated method and 
  const teacherAgency={personality:{ambition:20,diligence:60,caution:20,compassion:90,sociability:60},relationships:{'other-a':{trust:80,respect:40,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
  taught.actors.a.controller='world';taught.actors.a.agency=teacherAgency;
  taught.actors['other-a'].controller='world';taught.actors['other-a'].agency={...structuredClone(teacherAgency),personality:{...teacherAgency.personality,ambition:90,diligence:80,compassion:20},relationships:{}};
+ // Independent GM decisions use the same manuscript owner as the scheduler.
+ {
+  let n=structuredClone(taught);
+  const {inspectFormulaShare,inspectFormulaOffers}=await import('./engine.mjs');
+  const design={method:original.methodId,recipient:'other-a'},manual='fact-'+original.methodId,proof=manual+'-proven';
+  const before=structuredClone(n),offer=inspectFormulaShare(n,'a','gm',design);
+  assert.equal(offer.ready,true,JSON.stringify(offer));assert.deepEqual(n,before);
+  assert.throws(()=>inspectFormulaShare(n,'a','learner',design),/unauthorized/);
+  const request=(actorId,targetId,inputs)=>({requestId:'direct-teaching-'+n.revision,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId,targetId,intent:'attempt',...(inputs?{inputs}:{})});
+  const q=request('a',offer.targetId,offer.inputs);
+  assert.equal(resolve(n,q,'learner').result.status,'rejected');
+  let out=resolve(n,q,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.elapsed,offer.seconds);assert.deepEqual(resolve(out.state,q,'gm'),out);n=out.state;validate(n);
+  assert.ok(!n.actors['other-a'].knowledge.includes(manual));
+  assert.equal(inspectFormulaShare(n,'a','gm',design).ready,false);
+  assert.throws(()=>inspectFormulaOffers(n,'other-a','learner'),/unauthorized/);
+  const [reading]=inspectFormulaOffers(n,'other-a','gm');assert.ok(reading);
+  const read=request('other-a',reading.targetId);
+  assert.equal(resolve(n,read,'learner').result.status,'rejected');
+  out=resolve(n,read,'gm');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.result.elapsed,reading.seconds);assert.deepEqual(resolve(out.state,read,'gm'),out);n=out.state;validate(n);
+  assert.ok(n.actors['other-a'].knowledge.includes(manual));assert.ok(!n.actors['other-a'].knowledge.includes(proof));assert.equal(covenantMethodProven(n,'other-a',original.methodId),false);
+  assert.equal(inspectFormulaOffers(n,'other-a','gm').length,0);
+  assert.equal(n.covenantPacts['other-pact2'].state.permission,undefined);
+ }
  const teachTurn=who=>{const q={requestId:'teach-'+taught.revision,campaignId:taught.campaignId,rulesVersion:taught.rulesVersion,expectedRevision:taught.revision,actorId:who,targetId:who,intent:'npc-turn'};const out=resolve(taught,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));taught=out.state;validate(taught);return out.result;};
  const offered=teachTurn('a');assert.ok(offered.npcAction.targetId.startsWith('formula-share-'),JSON.stringify(offered));assert.ok(!taught.actors['other-a'].knowledge.includes('fact-'+original.methodId));
  const read=teachTurn('other-a');assert.ok(read.npcAction.targetId.startsWith('formula-read-'),JSON.stringify(read));assert.ok(taught.actors['other-a'].knowledge.includes('fact-'+original.methodId));assert.equal(covenantMethodProven(taught,'other-a',original.methodId),false);
