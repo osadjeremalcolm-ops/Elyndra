@@ -657,9 +657,9 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
 test('high-workload spatial, Genesis and Covenant preparation uses native escalating thresholds and paid actions',()=>{
  const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
  const d=harness(make('dimensional','asteria')),dl=d.state.dimensionalLaws['foundation-dimensional'];
- const check=(l,floor,growth,count)=>{
+ const check=(l,floor,growth,count,lateFactor=i=>1)=>{
   const vals=Object.values(l.studyRequirements);assert.equal(vals.length,count);assert.equal(vals[0],floor);
-  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i));
+  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i*lateFactor(i)));
  };
  check(dl,43200,1.78,18);
  d.step('cultivate-dimensional','spatial-awaken');
@@ -693,7 +693,8 @@ test('high-workload spatial, Genesis and Covenant preparation uses native escala
  assert.ok(gv.study.vital>0&&gv.study.vital<gl.studyRequirements.vital);assert.equal(gv.studyRequirements.vital,57600);assert.equal(gv.stage.number,1);
  assert.equal(g.act('cultivate-transmutation','genesis-attune').status,'rejected');
  const h=harness(make('covenant','elaris')),cl=h.state.covenantLaws['foundation-covenant'];
- check(cl,28800,1.85,14);
+ // Covenant's existing late coordination and network workload has an additional multiplier.
+ check(cl,28800,1.85,14,i=>1.12**Math.max(0,i-7));
  h.step('cultivate-covenant','root-perceive');h.step('cultivate-covenant','root-resonate');
  const covenantLesson=h.state.targets['root-communication'].covenant;
  const cru=h.state.covenant.a.cru,covenantStart=h.state.time,covenantBefore=h.state.covenant.a.study.communication??0;
