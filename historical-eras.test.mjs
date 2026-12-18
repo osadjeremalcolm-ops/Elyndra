@@ -119,6 +119,7 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
   if(target.mysticismUse){
    const site=s.mysticismSites[target.mysticismUse.site],answer=s.targets['guild-sacred-prep-answer'];
    assert.equal(answer.mysticism.subject,target.context.actorId);assert.equal(answer.location,s.actors[site.patron].location);
+   const charge=s.targets['guild-sacred-prep-charge'].mysticism;assert.ok(charge.seconds>=charge.amount);
    assert.ok(s.actors[site.patron].knowledge.includes(answer.opportunity.knowledge));
    assert.ok(!a.knowledge.includes(answer.opportunity.knowledge));
    assert.notEqual(s.mysticismRequests?.[target.context.actorId]?.status,'approved');
