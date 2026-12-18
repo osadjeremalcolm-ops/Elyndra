@@ -268,7 +268,7 @@ export function protectCovenantExposure(s,a,t,physical,success,contactStructure)
   if(g){const residual=applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage,absorbed=Math.min(residual,g.capacity);if(absorbed){g.ward.remaining=0;return {plan:{...physical,[key]:{...e,damage:e.damage-absorbed,...(absorbed===e.damage?{injury:undefined,fatal:false}:{})}},report:{absorbed,cruSpent:0,strain:0,manifestation:g.name,spirit:g.spirit,independentWard:true,remaining:0}};}}
  }
  if(!p?.capacity)return {plan:physical};
- const {f}=p;
+ const {m,f}=p;
  // As with a personal guardian, do not spend a mature realm field on
  // a contact already stopped by the recipient's intrinsic architecture.
  const residual=(p.distributed||s.covenantLaws[m.law]?.studyRequirements?.communication>=28800)?applyIntrinsicDurability(s,a,t,physical,success,contactStructure?.(),false).plan[key].damage:e.damage;
