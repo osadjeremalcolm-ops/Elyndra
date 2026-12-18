@@ -1655,9 +1655,8 @@ function originalSoulMethodPlan(s,a,x){
  return {id,targetId,state:n};
 }
 function gmNativePractitioner(s,a,principal){return gmAuthorized(s,principal)&&s.actors[a]?.controller==='world'&&!!s.actors[a].agency;}
-function gmPersonalMethod(s,a,principal,design){return design?.personal===true&&gmNativePractitioner(s,a,principal);}
 export function inspectSoulMethod(s,actorId,principal,design){
- validate(s);if(!gmPersonalMethod(s,actorId,principal,design)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=originalSoulMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'soul-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{soulMethod:structuredClone(design)},seconds:p.action.seconds,suCost:p.soulAccess.su};
@@ -1738,7 +1737,7 @@ function originalSpatialMethodPlan(s,a,x){
  return {id,targetId,state:n};
 }
 export function inspectSpatialMethod(s,actorId,principal,design){
- validate(s);if(!gmPersonalMethod(s,actorId,principal,design)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=originalSpatialMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'spatial-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{spatialMethod:structuredClone(design)},seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
@@ -1805,7 +1804,7 @@ function originalGenesisMethodPlan(s,a,x){
  return {id,targetId,state:n};
 }
 export function inspectGenesisMethod(s,actorId,principal,design){
- validate(s);if(!gmPersonalMethod(s,actorId,principal,design)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
+ validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  const x=originalGenesisMethodPlan(s,actorId,design);if(!x)return {ready:false,reason:'genesis-method-capability'};
  const p=planAction(x.state,{actorId,targetId:x.targetId,intent:'attempt'},principal);
  return p.reason?{ready:false,reason:p.reason}:{ready:true,methodId:x.id,targetId:x.targetId,intent:'attempt',inputs:{genesisMethod:structuredClone(design)},seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
@@ -3474,9 +3473,9 @@ function nativeNpcDesign(q){
  if(validSpatialStudy(x.spatialStudy))return [spatialStudyPlan,x.spatialStudy];
  if(validGenesisStudy(x.genesisStudy))return [genesisStudyPlan,x.genesisStudy];
  if(validMysticStudy(x.mysticStudy))return [mysticStudyPlan,x.mysticStudy];
- if(validSoulMethod(x.soulMethod)&&x.soulMethod.personal)return [originalSoulMethodPlan,x.soulMethod];
- if(validSpatialMethod(x.spatialMethod)&&x.spatialMethod.personal)return [originalSpatialMethodPlan,x.spatialMethod];
- if(validGenesisMethod(x.genesisMethod)&&x.genesisMethod.personal)return [originalGenesisMethodPlan,x.genesisMethod];
+ if(validSoulMethod(x.soulMethod))return [originalSoulMethodPlan,x.soulMethod];
+ if(validSpatialMethod(x.spatialMethod))return [originalSpatialMethodPlan,x.spatialMethod];
+ if(validGenesisMethod(x.genesisMethod))return [originalGenesisMethodPlan,x.genesisMethod];
  if(validMysticEvolution(x.mysticMethod))return [originalMysticMethodPlan,x.mysticMethod];
  if(validCovenantDesign(x.covenantMethod))return [originalCovenantMethodPlan,x.covenantMethod];
  if(validCovenantReuse(x.covenantReuse))return [covenantReusePlan,x.covenantReuse];

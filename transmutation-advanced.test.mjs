@@ -444,7 +444,7 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
 
 test('an actually applied cellular signature evolves into a regulated personal metamorphic form without granting or extending the form',async()=>{
  const {inspectGenesisMethod,inspectGenesisMethodApplication,view}=await import('./engine.mjs');
- let s=earnedCombatOpening('environment');s.actors.a.attribute=100;
+ let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
  const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
  for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic'],['metamorphic-work','metamorphic']])s.targets[id]=local(app);
  validate(s);s=committed(s,'a','cellular-study').state;
@@ -494,7 +494,7 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
 });
 
-test('a GM-selected Genesis pupil independently learns and applies a received nonpersonal method',async()=>{
+test('independent GM-portrayed Genesis teacher and pupil develop, exchange, learn and apply a nonpersonal method',async()=>{
  const {inspectGenesisMethod,inspectGenesisStudy,inspectGenesisMethodApplication,inspectFormulaShare,inspectFormulaOffers}=await import('./engine.mjs');
  const {genesisMethodProven}=await import('./transmutation-apex.mjs');
  let s=earnedCombatOpening('environment');
@@ -507,17 +507,22 @@ test('a GM-selected Genesis pupil independently learns and applies a received no
  s=committed(s,'a','teacher-cellular').state;s=committed(s,'c','learner-cellular').state;
  const perform=(actor,principal,p)=>{
   assert.ok(p.ready,JSON.stringify(p));
-  const q={...combatReq(s,actor,p.targetId),...(p.inputs?{inputs:p.inputs}:{})},out=resolve(s,q,principal);
+  const q={...combatReq(s,actor,p.targetId),requestId:'study-'+s.revision+'-'+actor,...(p.inputs?{inputs:p.inputs}:{})},out=resolve(s,q,principal);
   assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
   assert.deepEqual(resolve(out.state,q,principal),out);s=out.state;validate(s);return out.result;
  };
- const design=inspectGenesisMethod(s,'a','player',{name:'Patient cellular weave',template:'teacher-cellular',node:'cellular-node-1',channel:'metabolic-channel-1'});
- perform('a','player',design);
+ const spec={name:'Patient cellular weave',template:'teacher-cellular',node:'cellular-node-1',channel:'metabolic-channel-1'};
+ const agency=()=>({personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'});
+ s.actors.a.controller='world';s.actors.a.agency=agency();validate(s);
+ assert.throws(()=>inspectGenesisMethod(s,'a','player',spec),/unauthorized/);
+ const design=inspectGenesisMethod(s,'a','gm',spec);
+ const invalid=resolve(s,{...combatReq(s,'a',design.targetId),requestId:'unauthorized-teacher',inputs:design.inputs},'player');assert.equal(invalid.result.reason,'unauthorized');
+ const taught=perform('a','gm',design);assert.equal(taught.transmutation.gcuDelta,-design.gcuCost);
  const method=design.methodId,manual='fact-'+method,proof=manual+'-proven',study={method,template:'learner-cellular'};
- s.actors.c.controller='world';s.actors.c.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ s.actors.c.controller='world';s.actors.c.agency=agency();
  validate(s);
  assert.equal(inspectGenesisStudy(s,'c','gm',study).ready,false);
- perform('a','player',inspectFormulaShare(s,'a','player',{method,recipient:'c'}));
+ perform('a','gm',inspectFormulaShare(s,'a','gm',{method,recipient:'c'}));
  assert.ok(!s.actors.c.knowledge.includes(manual));
  const [offer]=inspectFormulaOffers(s,'c','gm');assert.ok(offer);
  perform('c','gm',{...offer,ready:true});
@@ -528,8 +533,8 @@ test('a GM-selected Genesis pupil independently learns and applies a received no
  assert.ok(p.ready,JSON.stringify(p));assert.deepEqual(s,before);
  const unfunded=structuredClone(s);unfunded.transmutation.c.gcu=0;
  assert.equal(inspectGenesisStudy(unfunded,'c','gm',study).ready,false);
- const denied=resolve(s,{...combatReq(s,'c',p.targetId),inputs:p.inputs},'player');
- assert.equal(denied.result.status,'rejected');
+ const denied=resolve(s,{...combatReq(s,'c',p.targetId),requestId:'unauthorized-study',inputs:p.inputs},'player');
+ assert.equal(denied.result.reason,'unauthorized');
  const result=perform('c','gm',p);
  assert.equal(result.transmutation.gcuDelta,-p.gcuCost);assert.equal(result.transmutation.metabolicDelta,-p.metabolicCost);
  assert.equal(s.transmutation.c.gcu,before.transmutation.c.gcu-p.gcuCost);
