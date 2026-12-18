@@ -120,6 +120,10 @@ export function validCounter(t,c){
 }
 export function counterAbsorption(c,damage,kind){
  if(!c||c.against!==kind)return 0;
+ // A dedicated, already paid and channel-matched circuit is a finite
+ // barrier, not a momentary redirection. Its stored output is the limit.
+ // The reservoir flag exists only on the live read of the stored guard.
+ if(c.system==='runic'&&c.reinforced&&c.reservoir===true)return Math.min(c.capacity,damage);
  const fraction=affinities[c.system]?.[kind]??0;
  // A paid refined defence with overwhelming capacity may stop the whole
  // incoming application; otherwise maintain its native channel affinity.
@@ -137,7 +141,7 @@ export const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;r
 export function activeCombatGuard(s,a,seconds=0,scope=null){
  const g=activeAnyGuard(s,a,seconds);
  if(!g||(s.targets[g.targetId].martialUse?.scope??null)!==scope)return null;
- return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve}}:g;
+ return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve,reservoir:true}}:g;
 }
 // All interceptions spend the same prepared guard. A dedicated ward's
 // original receipt and capacity remain immutable; only its paid reserve

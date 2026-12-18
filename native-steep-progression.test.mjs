@@ -2009,6 +2009,10 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    assert.ok(output.bonus<unallocated.bonus);
    const counter=prepareCounter(paid.state,peer,x.targets[guard],{runicUse:p});assert.equal(counter.reason,undefined);assert.ok(counter.capacity>unallocated.bonus);
    assert.ok(counterAbsorption(counter,unallocated.bonus,'magical')>counterAbsorption({...counter,capacity:unallocated.bonus},unallocated.bonus,'magical'));
+   const stored={...counter,reservoir:true,capacity:100};
+   assert.equal(counterAbsorption(stored,60,'magical'),60);
+   assert.equal(counterAbsorption(stored,180,'magical'),100);
+   assert.equal(counterAbsorption(stored,180,'spiritual'),0);
    const result=resolve(paid.state,{...q,requestId:guard,expectedRevision:paid.state.revision,intent:'attempt',targetId:guard},'controlled-runic-ward');
    assert.equal(result.result.status,'committed',JSON.stringify(result.result));assert.equal(result.result.success,true);
    assert.equal(result.state.runicArtifacts[ward].charge,paid.state.runicArtifacts[ward].charge-p.charge);
@@ -2029,7 +2033,7 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
     const contacts=[];
     for(let i=0;i<2;i++){
      const remaining=z.actors[peer].combatGuard.reserve,hit=action(artisan+'-peer-strike','attempt','ward-contact-'+i),absorbed=hit.combat.counter?.absorbed??0;
-     assert.ok(absorbed>0);assert.equal(z.actors[peer].combatGuard.reserve,remaining-absorbed);
+     assert.ok(absorbed>0);assert.equal(hit.combat.damage,0);assert.equal(z.actors[peer].combatGuard.reserve,remaining-absorbed);
      assert.equal(z.actors[peer].combatGuard.receipt,original.receipt);assert.deepEqual(z.runicArtifacts[ward],source);
      contacts.push({absorbed,remaining:z.actors[peer].combatGuard.reserve,damage:hit.combat.damage});
     }
