@@ -104,7 +104,8 @@ export function prepareRunicTrial(s,q,t){if(!t.runicTrial)return null;const a=q.
  // limits the added benefit of its applied trial; desk study and the
  // operator's own acquired grammar are not damaged.
  const rate=l.masteryGrowth?refinedStudyGain(s,a,l,'study-glyph',1,inheritedStudyBonus(s,a,l,'study-glyph')):runicPreparationLearning(l,profile(s,a,'glyph-comprehension')[0],1);
- const condition=l.masteryGrowth?Math.min(1,v.integrity/l.materials[sp.material].durability):1;
+ const pattern=s.runicPatterns[z.pattern];
+ const condition=l.masteryGrowth?Math.min(1,v.integrity/l.materials[pattern.material].durability):1;
  return {glyph:f.glyph,gain:Math.min(g.study-(m.study[f.glyph]??0),Math.floor(condition===1?f.intensity*rate:rate+rate*(f.intensity-1)*condition))};}
 export function applyRunicTrial(s,q,p,success,resolution={}){
  if(!p||s.lifecycles?.[q.actorId]?.death||!(s.actors[q.actorId]?.living?.health.hp>0))return null;

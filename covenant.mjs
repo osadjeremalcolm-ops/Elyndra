@@ -47,7 +47,7 @@ export function covenantPreparationLearning(l,aptitude,extra=0,grade=1){
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(28800*1.85**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(28800*1.85**i*1.12**Math.max(0,i-7))])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxGrade-1),v=l.studyRequirements;

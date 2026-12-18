@@ -2890,6 +2890,10 @@ test('effective Covenant, Mysticism and Godhood marginal personal preparation re
     const gain=Math.max(1,Math.floor(4*prep(law,aptitude,rank)*throughput(s,law,m)));
     const intervals=Math.ceil(required/gain);
     assert.ok(intervals>prior,JSON.stringify({system,aptitude,rank,intervals,prior}));
+    // Supreme perception and sacred-word study remain dramatically faster,
+    // but liturgy and personal network preparation must retain a rising
+    // workload even under sustained extraordinary study efficiency.
+    if(system==='Mysticism'&&i>0){const exceptionalGain=Math.max(1,Math.floor(4*prep(law,aptitude,rank)*throughput(s,law,m)*4));const priorRank=rank-1,priorState={open,proofs:Array(priorRank).fill('attained'),...(patron?{patron}:{})},priorExceptionalGain=Math.max(1,Math.floor(4*prep(law,aptitude,priorRank)*throughput(s,law,priorState)*4));assert.ok(Math.ceil(required/exceptionalGain)>Math.ceil(requirements(law)[i-1]/priorExceptionalGain));}
     prior=intervals;total+=intervals;marginal.push(intervals);
    }
    assert.ok(total<priorTotal,system);priorTotal=total;
