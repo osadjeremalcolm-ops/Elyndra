@@ -1705,15 +1705,23 @@ test('advanced Arcane releases and Soul domains sustain real GM-directed peer en
  const mages=['release-keeper','release-challenger'],souls=['domain-keeper','domain-challenger'];
  const agency=(ambition,caution)=>({personality:{ambition,diligence:85,caution,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
  const actor=(id,knowledge,i)=>({controller:'world',location,mana:0,attribute:100,proficiency:3,knowledge:[...new Set(knowledge)],living:ordinaryHuman(id),agency:agency(i%2?80:55,i%2?30:80)});
- const inputs={actors:{},arcaneEnroll:{},soulEnroll:{},targets:{}};
+ const inputs={actors:{},arcaneEnroll:{},soulEnroll:{},targets:{},entities:{},facts:{}};
+ // The two practitioners meet and identify their opponent before the
+ // confrontation. Register only that knowledge; no forced hostility or
+ // authorization to bypass an ordinary native gate is inferred.
+ for(const [system,pair] of [['arcane',mages],['soul',souls]]){
+  const entity='advanced-'+system+'-meeting',fact='fact-'+entity;
+  inputs.entities[entity]={kind:'object',name:'Meeting of the '+system+' practitioners',summary:'Both participants were introduced in this local encounter.',links:pair.map(id=>({kind:'actor',id}))};
+  inputs.facts[fact]={entityId:entity,text:'Both participants know whom they are facing.',kind:'fact',discovery:'narrative'};
+ }
  const local=(id,system,fields)=>({location,progress:0,[system]:fields});
  for(const [i,id] of mages.entries()){
-  inputs.actors[id]=actor(id,manuals,i);inputs.arcaneEnroll[id]={law:arcLaw,talent:{group:'arcane',disciplines:['arcane'],profile:'B'}};
+  inputs.actors[id]=actor(id,[...manuals,'fact-advanced-arcane-meeting'],i);inputs.arcaneEnroll[id]={law:arcLaw,talent:{group:'arcane',disciplines:['arcane'],profile:'B'}};
   inputs.targets[id+'-raise']=local(id,'arcane',{law:arcLaw,kind:'raise-release',subject:spell,seconds:8,dc:1});
   inputs.targets[id+'-replenish']=local(id,'arcane',{law:arcLaw,kind:'circulate',effort:10,seconds:30,dc:1});
  }
  for(const [i,id] of souls.entries()){
-  inputs.actors[id]=actor(id,[],i);inputs.soulEnroll[id]={law:soulLaw,talent:{group:'soul',disciplines:['soul'],profile:'B'}};
+  inputs.actors[id]=actor(id,['fact-advanced-soul-meeting'],i);inputs.soulEnroll[id]={law:soulLaw,talent:{group:'soul',disciplines:['soul'],profile:'B'}};
   for(const [j,kind] of ['project-soul','incarnate-soul','split-soul','raise-soul-domain'].entries())inputs.targets[id+'-'+kind]=local(id,'soul',{law:soulLaw,kind,su:soul.manifestation.costs[j],cost:0,seconds:4,dc:1,...(j<3?{subject:'anchor-'+(j+1)}:{})});
   inputs.targets[id+'-replenish']=local(id,'soul',{law:soulLaw,kind:'meditate',su:0,cost:0,effort:10,seconds:30,dc:1});
  }
@@ -1759,7 +1767,10 @@ test('advanced Arcane releases and Soul domains sustain real GM-directed peer en
   };
   const choose=(id,opponent,guard,tempo='committed',required=false)=>{
    const key=system==='arcane'?'arcaneCast':'soulCast';
-   for(const investment of [4,3,2,1]){
+   // Arcane release has its own funded manifestation law, not direct
+   // formula concentration. Soul domain access uses its permitted SU
+   // investment tiers. Neither may invent a stronger composition.
+   for(const investment of system==='arcane'?[1]:[4,3,2,1]){
     const art=system==='arcane'?{spell,application,manifestation:'release'}:{form:'domain'};
     const choice={[key]:{...art,...(guard?{replace:true}:{opponent,tempo}),investment}};
     const p=inspectCombatComposition(duel,id,'gm',choice);if(p.ready){const result=act(id,p.targetId,p.intent,p.inputs);assert.equal(result.combat.controlledOutput,undefined);return result;}
@@ -1871,9 +1882,10 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
  {
   const adept='formed-genesis-peer',partner='formed-genesis-partner',opponent='formed-martial-peer',entity='formed-genesis-history',fact='fact-'+entity;
   const actors={[adept]:actor('Metamorphic Genesis practitioner',100),[partner]:actor('Independent former symbiotic partner',100),[opponent]:actor('External-force Martial practitioner',100)};
-  for(const id of [adept,partner])actors[id].knowledge=[fact];
+  for(const id of [adept,partner,opponent])actors[id].knowledge=[fact];
   const targets={
    'formed-genesis-activate':{location,progress:0,transmutation:{law,kind:'activate-metamorphosis',subject:'resilience',seconds:6,dc:1}},
+   'formed-genesis-paid-counter':{location,progress:0,context:context(adept,2),transmutationUse:{law,application:'metamorphic'},combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',repeatable:true}},
    'formed-genesis-regulate':{location,progress:0,transmutation:{law,kind:'regulate',amount:4,seconds:8,dc:1}},
    'formed-genesis-generate':{location,progress:0,transmutation:{law,kind:'generate-charge',amount:4,seconds:8,dc:1}},
    'formed-genesis-nourish':{location,progress:0,transmutation:{law,kind:'nourish',amount:4,seconds:8,dc:1}},
@@ -1881,7 +1893,7 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
    'formed-martial-breath':{location,progress:0,context:context(opponent,10),combat:{kind:'recover',repeatable:true}}
   };
   const enroll={law,talent:{group:'transmutation',disciplines:['transmutation'],profile:'B'}};
-  const result=resolve(s,{requestId:'register-formed-genesis-peers',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors,entities:{[entity]:{kind:'object',name:'Closed symbiotic record',summary:'An established historical biological collaboration, with no present obligation.',links:[]}},facts:{[fact]:{entityId:entity,text:'Both practitioners completed their earlier symbiotic work.',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[adept]:enroll,[partner]:enroll},martialEnroll:{[opponent]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}},targets}},'gm');
+  const result=resolve(s,{requestId:'register-formed-genesis-peers',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{actors,entities:{[entity]:{kind:'object',name:'Closed symbiotic record',summary:'The former symbionts introduce themselves and the visiting martial practitioner; the historical collaboration creates no present obligation.',links:[adept,partner,opponent].map(id=>({kind:'actor',id}))}},facts:{[fact]:{entityId:entity,text:'The participants know one another and the documented earlier symbiotic work.',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[adept]:enroll,[partner]:enroll},martialEnroll:{[opponent]:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}},targets}},'gm');
   assert.equal(result.result.status,'committed',JSON.stringify(result.result));
   let duel=result.state;const prior=structuredClone(duel);
   Object.assign(duel.transmutation[adept],historicalGenesis(duel,adept,{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,strain:0,legacy:{fact,partner}},{registered:{facts:[fact],actors:[adept,partner]}}));
@@ -1899,6 +1911,18 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   const prep=(id,targetId,owner,intent)=>{const p=owner(duel,{actorId:id,targetId},duel.targets[targetId]);if(p.reason||duel.actors[id].mana<p.action.cost)return false;return act(id,intent,targetId).success===true;};
   const release=(id,key,art)=>{for(const investment of [4,3,2,1]){const p=inspectCombatComposition(duel,id,'gm',{[key]:{...art,investment}});if(p.ready){const r=act(id,p.intent,p.targetId,p.inputs);assert.equal(r.combat.controlledOutput,undefined);return true;}}return false;};
   assert.ok(prep(adept,'formed-genesis-activate',prepareTransmutation,'cultivate-transmutation'));
+  // Reuse this already validated mature history to demonstrate bodily
+  // interception. The sibling comparison is a separate live action,
+  // so the actual duel does not begin with an unaccounted spent form.
+  {
+   const target=duel.targets['formed-genesis-paid-counter'],plan=prepareTransmutation(duel,{actorId:adept},target);assert.equal(plan.reason,undefined);
+   const app={...target,combat:{kind:'strike',scaling:'native',damage:1,damageKind:'kinetic'}},power=nativeOffense(duel,adept,app,{transmutation:plan});assert.equal(power.reason,undefined);assert.ok(power.potentialDamage>power.bonus);
+   const paid=gmSceneAction(duel,adept,'gm-genesis-mature-interception','attempt','formed-genesis-paid-counter');assert.equal(paid.result.success,true);
+   assert.equal(paid.result.combat.counter.capacity,power.potentialDamage);assert.equal(paid.state.transmutation[adept].form.remaining,duel.transmutation[adept].form.remaining-1);
+   assert.equal(duel.transmutation[adept].gcu-paid.state.transmutation[adept].gcu,plan.gcu);assert.equal(duel.transmutation[adept].metabolic-paid.state.transmutation[adept].metabolic,plan.metabolic);
+   assert.deepEqual(paid.state.transmutation[partner],duel.transmutation[partner]);assert.deepEqual(paid.state.transmutation[adept].proofs,duel.transmutation[adept].proofs);
+   ctx.diagnostic(JSON.stringify({encounter:'GM paid mature Genesis metamorphic interception',nativeOutput:power.bonus,capacity:power.potentialDamage,charge:plan.gcu,metabolic:plan.metabolic,formRemaining:paid.state.transmutation[adept].form.remaining}));
+  }
   const proofs=[...duel.transmutation[adept].proofs];
   let activations=1;
   for(let wave=0;wave<5;wave++){
@@ -1921,26 +1945,6 @@ test('matched bodily Genesis and Martial contact measures paid congenital and pr
   assert.ok(history.some(x=>x.output>0&&x.gcu<0),JSON.stringify(history));assert.ok(history.some(x=>x.output>0&&x.vital<0),JSON.stringify(history));
   assert.deepEqual(duel.transmutation[adept].proofs,proofs);
   ctx.diagnostic(JSON.stringify({encounter:'GM mature metamorphic Genesis and external-force Martial contest',elapsed:duel.time-start,activations,history,hp:[duel.actors[adept].living.health.hp,duel.actors[opponent].living.health.hp]}));
- }
- // An attained biological form has a distinct paid physical counter.
- // Author the documented prior symbiosis on an isolated encounter, then
- // actually activate and spend the form in a live GM-selected action.
- {
-  const partner='contact-genesis-symbiont',fact='fact-contact-genesis-symbiosis',activation='contact-genesis-metamorphosis',guard='contact-genesis-metamorphic-guard';
-  const prior=structuredClone(s),reg=resolve(prior,{requestId:'register-genesis-metamorphic-history',campaignId:prior.campaignId,expectedRevision:prior.revision,rulesVersion:prior.rulesVersion,intent:'gm-register',inputs:{actors:{[partner]:{...actor('Former symbiosis partner',50),knowledge:[fact]}},entities:{[partner]:{kind:'person',name:'Former symbiosis partner',summary:'Both practitioners know the completed prior biological cooperation.',links:[{kind:'actor',id:partner}]}},facts:{[fact]:{entityId:partner,text:'Documented prior mutually completed biological symbiosis',kind:'fact',discovery:'narrative'}},transmutationEnroll:{[partner]:{law,talent:{group:'transmutation',disciplines:['transmutation'],profile:'B'}}},targets:{[activation]:{location,progress:0,transmutation:{law,kind:'activate-metamorphosis',subject:'resilience',seconds:6,dc:1}},[guard]:{location,progress:0,context:context(gen,2),transmutationUse:{law,application:'metamorphic'},combat:{kind:'guard',mode:'counter',against:'kinetic',scaling:'native',repeatable:true}}}}},'gm');
-  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));let x=reg.state;
-  x.actors[gen].knowledge.push(fact);
-  Object.assign(x.transmutation[gen],historicalGenesis(x,gen,{stage:12,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:0,metabolic:0,strain:0,legacy:{fact,partner}},{registered:{facts:[fact],actors:[partner]}}));
-  const reserves=transmutationView(x,gen).transmutation;x.transmutation[gen].gcu=reserves.charge.capacity;x.transmutation[gen].metabolic=reserves.metabolic.capacity;
-  growEmbodiedHealth(prior,x,gen);growEndurance(prior,x,gen);x.actors[gen].living.health.stamina=x.actors[gen].living.health.maxStamina;validate(x);
-  const opened=gmSceneAction(x,gen,'gm-genesis-activate-mature', 'cultivate-transmutation',activation);assert.equal(opened.result.success,true);x=opened.state;
-  const target=x.targets[guard],plan=prepareTransmutation(x,{actorId:gen},target);assert.equal(plan.reason,undefined);
-  const app={...target,combat:{kind:'strike',scaling:'native',damage:1,damageKind:'kinetic'}},power=nativeOffense(x,gen,app,{transmutation:plan});assert.equal(power.reason,undefined);assert.ok(power.potentialDamage>power.bonus);
-  const protectedScene=gmSceneAction(x,gen,'gm-genesis-mature-interception','attempt',guard);assert.equal(protectedScene.result.success,true);
-  assert.equal(protectedScene.result.combat.counter.capacity,power.potentialDamage);assert.equal(protectedScene.state.transmutation[gen].form.remaining,x.transmutation[gen].form.remaining-1);
-  assert.equal(x.transmutation[gen].gcu-protectedScene.state.transmutation[gen].gcu,plan.gcu);assert.equal(x.transmutation[gen].metabolic-protectedScene.state.transmutation[gen].metabolic,plan.metabolic);
-  assert.deepEqual(protectedScene.state.transmutation[partner],x.transmutation[partner]);assert.deepEqual(protectedScene.state.transmutation[gen].proofs,x.transmutation[gen].proofs);
-  ctx.diagnostic(JSON.stringify({encounter:'GM paid mature Genesis metamorphic interception',nativeOutput:power.bonus,capacity:power.potentialDamage,charge:plan.gcu,metabolic:plan.metabolic,formRemaining:protectedScene.state.transmutation[gen].form.remaining}));
  }
  const bodies=[gen,mart].map(id=>({id,force:embodiedCapability(s,id).force,hp:s.actors[id].living.health.maxHp,resistance:intrinsicDurability(s,id)}));
  assert.ok(bodies[0].force/bodies[1].force>0.5&&bodies[0].force/bodies[1].force<2);
@@ -2128,6 +2132,8 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   const targets={
    'sacred-peer-petition':native('mysticism',ml,'petition',{site,purpose:'manifestation'}),
    'sacred-peer-answer':native('mysticism',ml,'answer',{site,subject:peer},base.actors[patron].location),
+   'sacred-peer-decline':native('mysticism',ml,'decline',{site,subject:peer},base.actors[patron].location),
+   'sacred-local-rite-recovery':native('mysticism',ml,'prepare-rite',{site,amount:4}),
    'sacred-peer-manifest':native('mysticism',ml,'manifest',{site})
   };
   for(const [id,opponent] of [[sacred,peer],[peer,sacred]]){
@@ -3060,9 +3066,15 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
    const id=install('advanced-open-'+subject,'open-position',{subject});
    fund(cv,id);commit(cv,id);counts.positions++;
   };
+  let specificityReference=0;
   const learn=(subject,groups)=>{
    for(const [group,n] of Object.entries(groups))for(let i=1;i<=n;i++)open(group+'-'+i);
    const id=install('advanced-study-'+subject,'study',{subject,effort:10},300),required=law.studyRequirements[subject],from=x.time,oldProofs=[...x.covenant[cv].proofs];
+   const family=subject==='specificity'?'creativity':subject==='coordination'?'coordination':subject,profile=x.actors[cv].living.development.potential.find(g=>g.disciplines.includes('covenant-'+family))?.profile;
+   const actualPreparation=fund(cv,id);assert.ok(actualPreparation.studyGain>0);
+   const equalAptitude=Math.ceil(required/(10*covenantPreparationLearning(law,6,0,oldProofs.length)*covenantStudyThroughput(x,law,x.covenant[cv])));
+   if(subject==='specificity')specificityReference=equalAptitude;else if(subject==='coordination')assert.ok(equalAptitude>specificityReference);
+   ctx.diagnostic(JSON.stringify({discipline:'Covenant',subject,profile,actualStudyGain:actualPreparation.studyGain,equalBGradePreparationSessions:equalAptitude}));
    for(let i=0;i<1000&&(x.covenant[cv].study[subject]??0)<required;i++){
     const p=fund(cv,id),sessions=Math.max(1,Math.ceil((p.sustainedRemaining??p.studyGain)/p.studyGain)),old=x.covenant[cv].cru;
     const out=commit(cv,id,'cultivate-covenant',sessions);
