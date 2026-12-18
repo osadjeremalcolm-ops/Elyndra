@@ -20,7 +20,7 @@ import {growEmbodiedHealth,growEndurance,naturalRecovery} from './physical-healt
 import {dimensionalAscension} from './dimensional-refinement.mjs';
 import {soulAscension} from './soul-refinement.mjs';
 import {genesisAscension} from './transmutation-refinement.mjs';
-import {arcaneStudyThroughput,historicalArcane,arcaneBreakthroughDifficulty,prepareArcane,prepareArcaneUse,arcaneView,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired,arcaneCirclePrinciple} from './arcane.mjs';
+import {arcaneStudyThroughput,historicalArcane,developHistoricalArcane,arcaneBreakthroughDifficulty,prepareArcane,prepareArcaneUse,arcaneView,arcanePreparationSeconds,arcanePreparationLearning,spellPracticeRequired,arcaneCirclePrinciple} from './arcane.mjs';
 import {runicStudyThroughput,runicPreparationLearning,runicPracticeCost,patternPracticeRequired,runicOrderStudy} from './runic-refinement.mjs';
 import {runicBreakthroughDifficulty,prepareRunic} from './runic.mjs';
 import {soulStudyRequired,applySpiritualWard,soulCombatCondition} from './soul-refinement.mjs';
@@ -1692,6 +1692,110 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
  assert.deepEqual(resolve(restored.state,recoveryRequest,'test-'+spatial).result,restored.result);
  validate(restored.state);
  ctx.diagnostic(JSON.stringify({encounter:'Independent Arcane and Dimensional practitioners',elapsed:s.time-start,stabilizations:contacts.filter(x=>x.id===spatial&&x.strainDelta<0).length,contacts}));
+});
+
+test('advanced Arcane releases and Soul domains sustain real GM-directed peer encounters with native renewal',async ctx=>{
+ const {conventionalGuildCurriculum}=await import('./historical-eras.mjs');
+ const base=createStartingWorld({campaignId:'advanced-native-manifestation-encounters',playerName:'Witness',region:'valedorn',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
+ const location=base.actors.a.location,arcLaw='foundation-arcane',soulLaw='foundation-soul';
+ const curriculum=conventionalGuildCurriculum(base,'arcane','B').find(x=>x.native.circle===13);
+ assert.ok(curriculum,'complete historically attainable academy repertoire');
+ const repertoire=curriculum.native.learnedSpells,spell=curriculum.native.milestones[13],manuals=repertoire.map(k=>base.arcaneSpells[k].manual).filter(Boolean),arcane=base.arcaneLaws[arcLaw],soul=base.soulLaws[soulLaw];
+ const application=base.arcaneSpells[spell].components.map(k=>arcane.principles[k]).find(p=>p.kind==='essence'&&p.applications.length).applications[0];
+ const mages=['release-keeper','release-challenger'],souls=['domain-keeper','domain-challenger'];
+ const agency=(ambition,caution)=>({personality:{ambition,diligence:85,caution,compassion:40,sociability:40},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
+ const actor=(id,knowledge,i)=>({controller:'world',location,mana:0,attribute:100,proficiency:3,knowledge:[...new Set(knowledge)],living:ordinaryHuman(id),agency:agency(i%2?80:55,i%2?30:80)});
+ const inputs={actors:{},arcaneEnroll:{},soulEnroll:{},targets:{}};
+ const local=(id,system,fields)=>({location,progress:0,[system]:fields});
+ for(const [i,id] of mages.entries()){
+  inputs.actors[id]=actor(id,manuals,i);inputs.arcaneEnroll[id]={law:arcLaw,talent:{group:'arcane',disciplines:['arcane'],profile:'B'}};
+  inputs.targets[id+'-raise']=local(id,'arcane',{law:arcLaw,kind:'raise-release',subject:spell,seconds:8,dc:1});
+  inputs.targets[id+'-replenish']=local(id,'arcane',{law:arcLaw,kind:'circulate',effort:10,seconds:30,dc:1});
+ }
+ for(const [i,id] of souls.entries()){
+  inputs.actors[id]=actor(id,[],i);inputs.soulEnroll[id]={law:soulLaw,talent:{group:'soul',disciplines:['soul'],profile:'B'}};
+  for(const [j,kind] of ['project-soul','incarnate-soul','split-soul','raise-soul-domain'].entries())inputs.targets[id+'-'+kind]=local(id,'soul',{law:soulLaw,kind,su:soul.manifestation.costs[j],cost:0,seconds:4,dc:1,...(j<3?{subject:'anchor-'+(j+1)}:{})});
+  inputs.targets[id+'-replenish']=local(id,'soul',{law:soulLaw,kind:'meditate',su:0,cost:0,effort:10,seconds:30,dc:1});
+ }
+ for(const id of [...mages,...souls])inputs.targets[id+'-recover']={location,progress:0,context:{actorId:id,description:'Recover from the actual exchange',seconds:10,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'recover',repeatable:true}};
+ const reg=resolve(base,{requestId:'register-advanced-manifestation-peers',campaignId:base.campaignId,expectedRevision:base.revision,rulesVersion:base.rulesVersion,intent:'gm-register',inputs},'gm');assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+ const s=reg.state,prior=structuredClone(s);
+ // Histories establish attained anatomy and mastered repertoire only.
+ // Every presence, attack, ward and subsequent replenishment is live.
+ for(const id of mages){
+  Object.assign(s.arcane[id],historicalArcane(s,id,{circle:5,learnedSpells:repertoire.slice(0,5),stability:arcane.stability}));
+  developHistoricalArcane(s,id,curriculum.native);
+  s.arcane[id].stability=arcane.stability;
+  s.actors[id].mana=arcaneView(s,id).arcane.capacity;
+ }
+ for(const id of souls){
+  Object.assign(s.souls[id],historicalSoul(s,id,{stage:8,su:0}));
+  developHistoricalSoul(s,id,{stage:12,manifestationAnchors:{projection:'anchor-1',incarnation:'anchor-2',split:'anchor-3'}});
+  s.souls[id].su=soulView(s,id).soul.capacity;s.souls[id].coherence=soulView(s,id).soul.maxCoherence;
+ }
+ for(const pair of [mages,souls])for(const [i,id] of pair.entries()){
+  growEmbodiedHealth(prior,s,id);growEndurance(prior,s,id);s.actors[id].living.health.stamina=s.actors[id].living.health.maxStamina;s.actors[id].combatCoordinates={location,x:2*i,y:0};
+ }
+ validate(s);
+ for(const [system,pair] of [['arcane',mages],['soul',souls]]){
+  let duel=structuredClone(s);const [keeper,challenger]=pair,start=duel.time,history=[],native=()=>system==='arcane'?duel.arcane:duel.souls,energy=id=>system==='arcane'?duel.actors[id].mana:duel.souls[id].su;
+  const intent='cultivate-'+system,planner=system==='arcane'?prepareArcane:prepareSoul,alive=()=>pair.every(id=>duel.actors[id].living.health.hp>0);
+  const act=(id,targetId,actionIntent=intent,inputs)=>{
+   const old=duel,before=energy(id),out=gmSceneAction(duel,id,'advanced-'+system+'-'+history.length,actionIntent,targetId,inputs);duel=out.state;
+   history.push({actor:id,targetId,kind:out.result.combat?.kind??actionIntent,success:out.result.success,seconds:duel.time-old.time,energy:energy(id)-before,output:out.result.combat?.offense?.potentialDamage,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,hp:pair.map(a=>duel.actors[a].living.health.hp)});
+   return out.result;
+  };
+  const cultivate=(id,targetId,required=false)=>{
+   const plan=planner(duel,{actorId:id},duel.targets[targetId]);
+   if(plan.reason||duel.actors[id].mana<plan.action.cost){assert.ok(!required,JSON.stringify({targetId,plan}));return false;}
+   const result=act(id,targetId);if(required)assert.equal(result.success,true,JSON.stringify(result));return result.success;
+  };
+  const renew=id=>{
+   if(system==='arcane'){
+    if(native()[id].advanced.release.until<=duel.time+10)cultivate(id,id+'-raise',native()[id].advanced.release.until<=duel.time);
+   }else for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']]){
+    if(native()[id].manifestations[form].until<=duel.time)cultivate(id,id+'-'+kind);
+   }
+  };
+  const choose=(id,opponent,guard,tempo='committed',required=false)=>{
+   const key=system==='arcane'?'arcaneCast':'soulCast';
+   for(const investment of [4,3,2,1]){
+    const art=system==='arcane'?{spell,application,manifestation:'release'}:{form:'domain'};
+    const choice={[key]:{...art,...(guard?{replace:true}:{opponent,tempo}),investment}};
+    const p=inspectCombatComposition(duel,id,'gm',choice);if(p.ready){const result=act(id,p.targetId,p.intent,p.inputs);assert.equal(result.combat.controlledOutput,undefined);return result;}
+   }
+   assert.ok(!required,JSON.stringify({system,id,guard,tempo}));
+  };
+  // The keeper sets a defence first, the challenger commits a release.
+  // The keeper then responds, and the challenger pays for protection.
+  renew(keeper);renew(challenger);
+  assert.ok(system==='arcane'?native()[keeper].advanced.release.until>duel.time:native()[keeper].manifestations.domain.until>duel.time);
+  choose(keeper,challenger,true,'committed',true);
+  choose(challenger,keeper,false,'heavy',true);
+  if(alive()){
+   choose(challenger,keeper,true,'committed');
+   choose(keeper,challenger,false,'committed');
+  }
+  // They negotiate space for recovery rather than repeat undefended
+  // blows. Renew the actual expired presences from their own resources.
+  // Each phase is a distinct GM decision, not an artificial fight timer.
+  for(const phase of ['secure the threatened position','press after renewed protection','decide whether to withdraw']){
+   if(!alive())break;
+   for(const id of [keeper,challenger]){
+    const breath=duel.targets[id+'-recover'],ready=prepareCombat(duel,{actorId:id,intent:'attempt'},breath,breath.context.seconds);
+    if(!ready.reason)act(id,id+'-recover','attempt');
+    cultivate(id,id+'-replenish');renew(id);
+   }
+   if(phase==='decide whether to withdraw'&&pair.some(id=>duel.actors[id].living.health.hp*3<duel.actors[id].living.health.maxHp))break;
+   const defender=phase==='press after renewed protection'?challenger:keeper,attacker=defender===keeper?challenger:keeper;
+   choose(defender,attacker,true);
+   choose(attacker,defender,false,phase==='secure the threatened position'?'heavy':'committed');
+   if(alive()){choose(attacker,defender,true);choose(defender,attacker,false,'quick');}
+  }
+  assert.ok(history.some(x=>x.kind==='strike'&&x.energy<0&&x.output>0));assert.ok(history.some(x=>x.kind==='guard'&&x.energy<0));assert.ok(history.some(x=>x.absorbed>0),JSON.stringify(history));
+  for(const id of pair)if(system==='arcane')assert.equal(native()[id].circle,s.arcane[id].circle);else assert.deepEqual(native()[id].proofs,s.souls[id].proofs);
+  ctx.diagnostic(JSON.stringify({encounter:'GM-directed advanced '+system+' personal manifestations',attainment:system==='arcane'?13:12,elapsed:duel.time-start,hp:pair.map(id=>duel.actors[id].living.health.hp),history}));
+ }
 });
 
 test('matched bodily Genesis and Martial contact measures paid congenital and prepared adaptation rather than a free inherited ward',ctx=>{
