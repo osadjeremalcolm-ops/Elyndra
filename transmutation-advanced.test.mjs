@@ -445,6 +445,9 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
 test('an actually applied cellular signature evolves into a regulated personal metamorphic form without granting or extending the form',async()=>{
  const {inspectGenesisMethod,inspectGenesisMethodApplication,view}=await import('./engine.mjs');
  let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
+ // Open the disposable encounter with the actually earned stamina capacity rested.
+ // The preceding cultivation intentionally grows capacity without refilling it.
+ s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
  const local=application=>({...use(application),context:{...use(application).context,description:'Controlled personal Genesis study'}});
  for(const [id,app] of [['cellular-study','cellular'],['cellular-work','cellular'],['metamorphic-study','metamorphic'],['metamorphic-work','metamorphic']])s.targets[id]=local(app);
  validate(s);s=committed(s,'a','cellular-study').state;
