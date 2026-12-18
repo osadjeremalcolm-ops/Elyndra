@@ -2009,10 +2009,21 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
 
   }
   {
+   // A separate actual paid release and counter within its exertion window.
+   {
+    const branch=structuredClone(state),id=peer,p=inspectCombatComposition(branch,id,'gm',{sacredCast:{site,opponent:sacred,tempo:'heavy',damageKind:'magical',investment:1}});assert.ok(p.ready,JSON.stringify(p));
+    const released=gmSceneAction(branch,id,'gm-sacred-exertion-release',p.intent,p.targetId,p.inputs),before=released.state;
+    assert.equal(before.actors[id].combatRecovery?.cause,'exertion');
+    const guard=inspectCombatComposition(before,id,'gm',{sacredCast:{site,against:'magical',investment:1}});assert.ok(guard.ready,JSON.stringify(guard));
+    const defended=gmSceneAction(before,id,'gm-sacred-exertion-intercept',guard.intent,guard.targetId,guard.inputs);
+    assert.ok(defended.result.combat.established);assert.ok(defended.state.mysticism[id].manifestation.remaining<before.mysticism[id].manifestation.remaining);
+    assert.equal(defended.state.actors[id].combatRecovery.until,before.actors[id].combatRecovery.until);assert.deepEqual(defended.state.mysticismRequests,before.mysticismRequests);assert.deepEqual(defended.state.divineFirmaments,before.divineFirmaments);
+    ctx.diagnostic(JSON.stringify({encounter:'GM sacred finite interception during exertion',elapsed:defended.state.time-before.time,remaining:defended.state.mysticism[id].manifestation.remaining,capacity:defended.result.combat.counter.capacity}));
+   }
    // Two actual paid manifestations confront one another. The patron's
    // previous independently settled responses are left intact.
    let duel=structuredClone(state);const history=[],start=duel.time;
-   const act=(id,targetId,intent='attempt',inputs)=>{const old=duel,out=gmSceneAction(duel,id,'gm-sacred-contest-'+history.length,intent,targetId,inputs);duel=out.state;history.push({actor:id,kind:out.result.combat?.kind??intent,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:duel.mysticism[id].charge-old.mysticism[id].charge,uses:duel.mysticism[id].manifestation?.remaining});return out.result;};
+   const act=(id,targetId,intent='attempt',inputs)=>{const old=duel,out=gmSceneAction(duel,id,'gm-sacred-contest-'+history.length,intent,targetId,inputs);duel=out.state;history.push({actor:id,kind:out.result.combat?.kind??intent,seconds:duel.time-old.time,damage:out.result.combat?.damage??0,absorbed:out.result.combat?.counter?.absorbed??0,charge:duel.mysticism[id].charge-old.mysticism[id].charge,uses:duel.mysticism[id].manifestation?.remaining,usesSpent:old.mysticism[id].manifestation.remaining-duel.mysticism[id].manifestation.remaining});return out.result;};
    act(peer,peer+'-personal-guard');
    for(const [id,opponent] of [[sacred,peer],[peer,sacred]]){
     if(!duel.actors[id].living.health.hp||!duel.actors[opponent].living.health.hp)break;
@@ -2021,7 +2032,8 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
      if(p.ready){const out=act(id,p.targetId,p.intent,p.inputs);assert.equal(out.combat.controlledOutput,undefined);break;}
     }
    }
-   assert.ok(history.some(x=>x.kind==='strike'&&x.charge<0));
+   assert.ok(history.some(x=>x.kind==='strike'&&x.usesSpent>0),JSON.stringify(history));
+   assert.ok(history.filter(x=>['guard','strike'].includes(x.kind)).every(x=>x.usesSpent>0&&x.charge<=0));
    assert.deepEqual(duel.divinities,state.divinities);assert.deepEqual(duel.divineFirmaments,state.divineFirmaments);
    ctx.diagnostic(JSON.stringify({encounter:'GM-directed sacred manifestations, paid interception and counter-release',elapsed:duel.time-start,history}));
   }
@@ -2840,11 +2852,15 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
   // is a separate settled attempt, never an extra spirit turn or grant.
   for(let i=0;i<3;i++){
    const targetId='advanced-cooperative-contact-'+i,grantId=targetId+'-grant';
-   x.targets[targetId]=strike(cv,sacred,4,{covenantUse:{law:cl,pact:next,mode:'cooperative'}},'spiritual',false,[fact]);
+   x.targets[targetId]=strike(cv,sacred,i===0?8:4,{covenantUse:{law:cl,pact:next,mode:'cooperative'}},'spiritual',false,[fact]);
+   if(i===0)x.targets[targetId].combat.tempo='heavy';
    install(grantId,'authorize-technique',{subject:next,target:targetId},4);validate(x);
    assert.equal(prepareCovenant(x,{actorId:cv,targetId},x.targets[targetId]).reason,'covenant-capability');
    const permission=gmFund(spirit,grantId),spiritReserve=x.covenant[spirit].cru;
    gmCommit(spirit,grantId);assert.equal(x.covenant[spirit].cru,spiritReserve-permission.cru);
+   // Fund the immediate defence before the heavy release, rather than
+   // assuming an unfunded recovery can fit inside its exertion window.
+   if(i===0){const guardCost=20,spiritCost=12;while(x.covenant[cv].cru<guardCost+20)gmCommit(cv,recover);while(x.covenant[spirit].cru<spiritCost)gmCommit(spirit,recover);if(x.covenant[cv].strain>0)gmCommit(cv,regulate);if(x.covenant[spirit].strain>0)gmCommit(spirit,regulate);}
    const plan=gmFund(cv,targetId),practitionerReserve=x.covenant[cv].cru,other=structuredClone(x.covenant[spirit]);
    const out=gmCommit(cv,targetId,'attempt');assert.equal(x.covenant[cv].cru,practitionerReserve-plan.cru);
    assert.equal(x.covenantPacts[next].state.permission,undefined);
@@ -2858,9 +2874,9 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
     install(authorization,'authorize-technique',{subject:next,target:guard},4);validate(x);
     assert.equal(prepareCovenant(x,{actorId:cv,targetId:guard},x.targets[guard]).reason,'covenant-capability');
     const deadline=x.actors[cv].combatRecovery.until;assert.equal(x.actors[cv].combatRecovery.cause,'exertion');
-    const approved=gmFund(spirit,authorization),before=x.covenant[spirit].cru;
+    const approved=prepareCovenant(x,{actorId:spirit,targetId:authorization},x.targets[authorization]),before=x.covenant[spirit].cru;assert.equal(approved.reason,undefined,JSON.stringify(approved));
     gmCommit(spirit,authorization);assert.equal(x.covenant[spirit].cru,before-approved.cru);
-    const prepared=gmFund(cv,guard),own=x.covenant[cv].cru;
+    const prepared=prepareCovenant(x,{actorId:cv,targetId:guard},x.targets[guard]),own=x.covenant[cv].cru;assert.equal(prepared.reason,undefined,JSON.stringify(prepared));
     assert.ok(x.time<deadline&&x.time+prepared.action.seconds<=deadline);
     const defended=gmCommit(cv,guard,'attempt');assert.ok(defended.result.combat.established);
     assert.equal(own-x.covenant[cv].cru,prepared.cru);assert.equal(x.covenantPacts[next].state.permission,undefined);
