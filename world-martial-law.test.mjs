@@ -36,7 +36,7 @@ test('production MC-01 has all conventional anatomy, genuine nontrivial dependen
  for(const k of meridians){assert.ok(l.pathways[k]);assert.ok(l.depth.refinement[k]>2);}
  for(const k of gates)assert.ok(l.pathways[k].requires.some(x=>meridians.includes(x)));
  assert.equal(l.pathways['meridian-primary-1'].requires.length,0);assert.ok(l.pathways['meridian-primary-12'].requires.length);assert.ok(l.pathways['meridian-integration-28'].requires.length);
- assert.equal(l.mc01.network[2].meridians,108);assert.equal(Object.keys(l.mc01.embodiment).length,5);assert.equal(Object.keys(l.mc01.apex).length,6);assert.equal(Object.keys(f.martialTechniques).length,9);
+ assert.equal(l.mc01.network[2].meridians,108);assert.equal(Object.keys(l.mc01.embodiment).length,5);assert.equal(Object.keys(l.mc01.apex).length,6);assert.equal(Object.keys(f.martialTechniques).length,10);assert.ok(f.martialTechniques['mc-vital-mantle'].applications.includes('reinforcement'));
  assert.equal(l.refinementLaw.version,1);assert.equal(Object.keys(f.supremeInheritances).length,10);
 });
 test('normal Martial character earns physiological realms and awakening, not elapsed time or free Vital Force',()=>{
@@ -136,13 +136,13 @@ test('Origin Eyes permit native analysis without activating a timed gift but res
 });
 test('Myriad Weapon Sovereign realizes compatible proven technique relationships in one paid practice without granting proof',()=>{
  let h=awakenFixture(inheritedFixture('myriad-weapon-sovereign'));h.step('mc-circulate');h.step('mc-open-meridian-primary-1');
- const s=h.state,base={law:martialWorldLaw,pathways:['meridian-primary-1'],sea:false,benchmark:40,vitalCost:1,modifier:1};
- const martialTechniques={sword:{...base,name:'Sword form',applications:['cut']},blade:{...base,name:'Blade form',applications:['cut']},spear:{...base,name:'Spear form',applications:['thrust']}},targets={};
+ const s=h.state,base={law:martialWorldLaw,pathways:['meridian-primary-1'],sea:false,benchmark:400,vitalCost:1,modifier:1};
+ const martialTechniques={sword:{...base,name:'Sword form',applications:['cut']},blade:{...base,name:'Blade form',applications:['cut']},spear:{...base,benchmark:7200,name:'Spear form',applications:['thrust']}},targets={};
  for(const id of Object.keys(martialTechniques))for(const kind of ['study-technique','prove-technique'])targets[kind+'-'+id]={location:s.targets['mc-circulate'].location,progress:0,martial:{law:martialWorldLaw,kind,subject:id,seconds:2,dc:1,cost:0,vitalCost:1,...(kind==='study-technique'?{effort:1}:{})}};
  const r=resolve(s,{requestId:'weapon-register',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{martialTechniques,targets}},'gm');assert.equal(r.result.status,'committed',JSON.stringify(r.result));h=harness(r.state);
- while((h.state.martial.a.depth?.techniques.sword?.practice??0)<40){if(!h.state.martial.a.vital)h.step('mc-circulate');h.step('study-technique-sword');}h.step('prove-technique-sword');
+ while((h.state.martial.a.depth?.techniques.sword?.practice??0)<martialTechniques.sword.benchmark){if(!h.state.martial.a.vital)h.step('mc-circulate');h.step('study-technique-sword');}h.step('prove-technique-sword');
  if(h.state.martial.a.vital<2)h.step('mc-circulate');
- const v=h.state.martial.a.vital;h.step('study-technique-blade');assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:40,proven:false});h.step('study-technique-spear');assert.ok(h.state.martial.a.depth.techniques.spear.practice<40);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
+ const v=h.state.martial.a.vital;const blade=h.step('study-technique-blade').cultivation;assert.equal(h.state.martial.a.vital,v-1);assert.deepEqual(h.state.martial.a.depth.techniques.blade,{practice:martialTechniques.blade.benchmark,proven:false});assert.ok(blade.transfer);const spear=h.step('study-technique-spear').cultivation;assert.ok(!spear.transfer);assert.ok(h.state.martial.a.depth.techniques.spear.practice<martialTechniques.spear.benchmark);assert.equal(h.state.martial.a.gifts,undefined);validate(h.state);
 });
 
 import {supremeProtection} from './martial-supreme.mjs';
@@ -176,22 +176,22 @@ test('Adaptive War Body develops a bounded natural resistance only after actual 
 
 test('high-workload Martial foundation preserves native law, proof gates and meaningful actual conditioning time',()=>{
  const base=martialProductionFoundation(),high=martialProductionFoundation({progressionDifficulty:'high'}),l=high.martialLaws[martialWorldLaw];
- assert.deepEqual(Object.values(l.benchmarks),[14400,20160,28224,39514,55319]);
+ assert.deepEqual(Object.values(l.benchmarks),[28800,57600,115200,230400,460800]);
  assert.deepEqual(l.healthGains,base.martialLaws[martialWorldLaw].healthGains);
  assert.equal(Object.keys(l.pathways).length,Object.keys(base.martialLaws[martialWorldLaw].pathways).length);
  assert.ok(l.depth.refinement['meridian-integration-1']>l.depth.refinement['meridian-primary-1']*10);
  const techniques=Object.values(high.martialTechniques);
- for(let i=1;i<techniques.length;i++)assert.ok(techniques[i].benchmark>techniques[i-1].benchmark*1.6);
+ assert.equal(high.martialTechniques['mc-vital-mantle'].benchmark,7200);assert.equal(high.martialTechniques['mc-external'].benchmark,7200);for(let i=2;i<techniques.length;i++)assert.ok(techniques[i].benchmark>techniques[i-1].benchmark*1.6);
  assert.throws(()=>martialProductionFoundation({progressionDifficulty:'invalid'}),/difficulty/);
  const s=createStartingWorld({campaignId:'mc01-high',playerName:'Mira',region:'dravaryn',creation:{origin:'commoner',discipline:'martial'},progressionDifficulty:'high'});
  assert.deepEqual(s.martialLaws[martialWorldLaw].benchmarks,l.benchmarks);
  s.actors.a.attribute=100;
  const request=targetId=>({requestId:'high-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'cultivate-martial',targetId});
  const initial=view(s,'a','player').martial;
- assert.deepEqual(initial.conditioning,{tissue:'flesh',current:0,required:14400});
+ assert.deepEqual(initial.conditioning,{tissue:'flesh',current:0,required:28800});
  assert.equal(resolve(s,request('mc-prove-flesh'),'player').result.status,'rejected');
  const q=request('mc-condition-flesh'),plan=prepareMartial(s,q,s.targets[q.targetId]);
- assert.ok(plan.gain>0&&plan.gain<14400);
+ assert.ok(plan.gain>0&&plan.gain<l.benchmarks.flesh);
  const r=resolveWithinTime(s,{...q,inputs:{sustainedSessions:30}},'player',s.time+3600,true);
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));
  const n=r.state,spent=r.result.sustained.sessions;

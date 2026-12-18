@@ -119,6 +119,7 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
   if(target.mysticismUse){
    const site=s.mysticismSites[target.mysticismUse.site],answer=s.targets['guild-sacred-prep-answer'];
    assert.equal(answer.mysticism.subject,target.context.actorId);assert.equal(answer.location,s.actors[site.patron].location);
+   const charge=s.targets['guild-sacred-prep-charge'].mysticism;assert.ok(charge.seconds>=charge.amount);
    assert.ok(s.actors[site.patron].knowledge.includes(answer.opportunity.knowledge));
    assert.ok(!a.knowledge.includes(answer.opportunity.knowledge));
    assert.notEqual(s.mysticismRequests?.[target.context.actorId]?.status,'approved');
@@ -189,6 +190,10 @@ test('native practice and creature environments reflect distinct historical cond
  assert.equal(fast.targets.resonate.covenant.amount,4);
 
  const divine=chooseHistoricalEra(9,'divine');applyEraDefinitions({targets},divine);
+ const sacred={targets:{short:{mysticism:{kind:'prepare-rite',seconds:8,amount:6}},long:{mysticism:{kind:'prepare-rite',seconds:60,amount:6}}}};
+ applyEraDefinitions(sacred,divine);
+ assert.equal(sacred.targets.short.mysticism.seconds,6);assert.equal(sacred.targets.short.mysticism.amount,6);
+ assert.equal(sacred.targets.long.mysticism.seconds,12);
  assert.equal(targets.godhood.godhood.seconds,60);
  const b={biospheres:{r:{capacity:100,populations:{plant:50,pred:4,grazer:10}}},wildSpecies:{plant:{family:'plant'},pred:{family:'canid'},grazer:{family:'stag'}},entities:{},organisations:{},targets:{road:{travel:{seconds:300}}}};
  frontierEra(b,chooseHistoricalEra(1,'beasts'));assert.equal(b.biospheres.r.populations.grazer,80);assert.equal(b.biospheres.r.capacity,800);assert.equal(b.targets.road.travel.seconds,900);
@@ -344,4 +349,12 @@ test('independently authored annals use supplied history without a continental c
  const batch=historicalWorldBatch(state,2,era,{authoredOnly:true});
  assert.deepEqual(Object.keys(batch.entities),['era-history-remote-world']);assert.equal(batch.calendars,undefined);
  assert.match(batch.facts['fact-era-history-remote-world'].text,/Age of the Quiet Sea, year 12/);assert.match(batch.facts['fact-era-history-remote-world-tradition'].text,/independent migrations/);
+});
+
+
+test('abundant eras enrich aptitude without making supreme potential commonplace',ctx=>{
+ const sample=talent=>{const rng={rng:23},counts={};for(let i=0;i<20000;i++){const p=eraTalent(rng,{talent});counts[p]=(counts[p]??0)+1;}return counts;};
+ const ordinary=sample('ordinary'),abundant=sample('abundant'),scarce=sample('scarce');const rare=c=>(c.S??0)+(c.SS??0);
+ assert.ok(rare(abundant)>rare(ordinary));assert.ok(rare(ordinary)>rare(scarce));assert.ok(rare(abundant)<1000);assert.ok((abundant.SS??0)<200);assert.ok(abundant.F+abundant.E>8000);
+ ctx.diagnostic(JSON.stringify({ordinary,abundant,scarce}));
 });

@@ -657,14 +657,22 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
 test('high-workload spatial, Genesis and Covenant preparation uses native escalating thresholds and paid actions',()=>{
  const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
  const d=harness(make('dimensional','asteria')),dl=d.state.dimensionalLaws['foundation-dimensional'];
- const check=(l,floor,growth,count)=>{
+ const check=(l,floor,growth,count,lateFactor=i=>1)=>{
   const vals=Object.values(l.studyRequirements);assert.equal(vals.length,count);assert.equal(vals[0],floor);
-  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i));
+  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i*lateFactor(i)));
  };
  check(dl,43200,1.78,18);
  d.step('cultivate-dimensional','spatial-awaken');
- const sru=d.state.dimensional.a.sru;d.step('cultivate-dimensional','spatial-study-orientation');
- assert.equal(sru-d.state.dimensional.a.sru,1);
+ // High-workload lessons pay by actual effort, not the old flat one-unit fee.
+ const spatialLesson=d.state.targets['spatial-study-orientation'].dimensional;
+ const sru=d.state.dimensional.a.sru,spatialStart=d.state.time,spatialBefore=d.state.dimensional.a.study.orientation??0;
+ const spatialReceipt=d.step('cultivate-dimensional','spatial-study-orientation').dimensional;
+ const spatialCost=Math.ceil(spatialLesson.effort/4);
+ assert.equal(spatialCost,2);
+ assert.equal(sru-d.state.dimensional.a.sru,spatialCost);
+ assert.equal(spatialReceipt.sruDelta,-spatialCost);
+ assert.equal(d.state.time-spatialStart,Math.max(spatialLesson.seconds,30*spatialLesson.effort));
+ assert.equal(d.state.dimensional.a.study.orientation-spatialBefore,spatialReceipt.studyDelta);
  const dv=view(d.state,'a','player').dimensional;
  assert.ok(dv.study.orientation>0&&dv.study.orientation<dl.studyRequirements.orientation);
  assert.equal(dv.studyRequirements.orientation,43200);assert.equal(dv.attainment.number,1);
@@ -672,16 +680,30 @@ test('high-workload spatial, Genesis and Covenant preparation uses native escala
  const g=harness(make('transmutation','elaris')),gl=g.state.transmutationLaws['foundation-transmutation'];
  check(gl,57600,1.80,16);
  g.step('attempt','genesis-perceive');g.step('buy','buy-genesis-nutrient-fruit');g.step('cultivate-transmutation','genesis-nourish');g.step('cultivate-transmutation','genesis-charge');
- const gcu=g.state.transmutation.a.gcu;g.step('cultivate-transmutation','genesis-study-vital');
- assert.equal(gcu-g.state.transmutation.a.gcu,1);
+ const genesisLesson=g.state.targets['genesis-study-vital'].transmutation;
+ const gcu=g.state.transmutation.a.gcu,genesisStart=g.state.time,genesisBefore=g.state.transmutation.a.study.vital??0;
+ const genesisReceipt=g.step('cultivate-transmutation','genesis-study-vital').transmutation;
+ const genesisCost=Math.ceil(genesisLesson.effort/4);
+ assert.equal(genesisCost,2);
+ assert.equal(gcu-g.state.transmutation.a.gcu,genesisCost);
+ assert.equal(genesisReceipt.gcuDelta,-genesisCost);
+ assert.equal(g.state.time-genesisStart,Math.max(genesisLesson.seconds,30*genesisLesson.effort));
+ assert.equal(g.state.transmutation.a.study.vital-genesisBefore,genesisReceipt.studyDelta);
  const gv=view(g.state,'a','player').transmutation;
  assert.ok(gv.study.vital>0&&gv.study.vital<gl.studyRequirements.vital);assert.equal(gv.studyRequirements.vital,57600);assert.equal(gv.stage.number,1);
  assert.equal(g.act('cultivate-transmutation','genesis-attune').status,'rejected');
  const h=harness(make('covenant','elaris')),cl=h.state.covenantLaws['foundation-covenant'];
- check(cl,28800,1.85,14);
+ // Covenant's existing late coordination and network workload has an additional multiplier.
+ check(cl,28800,1.85,14,i=>1.12**Math.max(0,i-7));
  h.step('cultivate-covenant','root-perceive');h.step('cultivate-covenant','root-resonate');
- const cru=h.state.covenant.a.cru;h.step('cultivate-covenant','root-communication');
- assert.equal(cru-h.state.covenant.a.cru,1);
+ const covenantLesson=h.state.targets['root-communication'].covenant;
+ const cru=h.state.covenant.a.cru,covenantStart=h.state.time,covenantBefore=h.state.covenant.a.study.communication??0;
+ const covenantReceipt=h.step('cultivate-covenant','root-communication').covenant;
+ const covenantCost=Math.ceil(covenantLesson.effort/6);
+ assert.equal(cru-h.state.covenant.a.cru,covenantCost);
+ assert.equal(covenantReceipt.cruDelta,-covenantCost);
+ assert.equal(h.state.time-covenantStart,Math.max(covenantLesson.seconds,30*covenantLesson.effort));
+ assert.equal(h.state.covenant.a.study.communication-covenantBefore,covenantReceipt.studyDelta);
  const cv=view(h.state,'a','player').covenant;
  assert.ok(cv.study.communication>0&&cv.study.communication<cl.studyRequirements.communication);assert.equal(cv.studyRequirements.communication,28800);assert.equal(cv.grade.number,1);
  assert.equal(h.state.covenantPacts['root-player-pact'].state,undefined);

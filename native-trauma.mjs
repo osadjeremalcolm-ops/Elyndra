@@ -18,6 +18,15 @@ export function architectureCondition(s,a,system){
  const injuries=s.actors[a]?.living?.health.injuries??[];
  return Math.max(40,100-20*injuries.filter(i=>sites[system].includes(i.site)).length);
 }
+// Acquired native conductance depends on the same living architecture as
+// combat. A wound does not erase basic aptitude, inherited knowledge, or
+// completed proofs; it reduces the extra yield supplied by attained anatomy.
+// The caller supplies its own native learning law and unchanged base rate.
+export function nativeLearningWithCondition(s,a,system,base,attained,current=true){
+ if(!current||s.embodiedAscension!==true||attained<=base)return attained;
+ const condition=architectureCondition(s,a,system);
+ return condition===100?attained:base+(attained-base)*condition/100;
+}
 export function architectureWoundView(s,a){
  return Object.keys(sites).flatMap(system=>{
   const condition=architectureCondition(s,a,system);

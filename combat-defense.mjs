@@ -1,5 +1,5 @@
 // One prepared defensive application. The native action pays for it at activation.
-import {offensiveSystem,nativeOffense} from './combat-offense.mjs';
+import {offensiveSystem,nativeOffense,nativeBodilyForce} from './combat-offense.mjs';
 import {blessingCapacity} from './patronage.mjs';
 import {refinedNative} from './native-combat-delivery.mjs';
 import {embodiedDevelopment,embodiedCapability} from './native-durability.mjs';
@@ -33,7 +33,7 @@ export function counterDefinition(t){
 export function martialWardForce(s,a,t,plans){
  const u=t.martialUse,m=s.martial?.[a],l=s.martialLaws?.[m?.law],h=s.actors[a]?.living?.health;
  if(s.embodiedAscension!==true||t.combat?.embodiedWard!==true||t.combat.against!=='magical'||u?.scope||!['worldborne','primordial'].includes(u?.application)||l?.mc01?.apex?.[u.application]?.technique!==u.technique||!m.mc01?.apex?.completed.includes(u.application)||!m.depth?.techniques[u.technique]?.proven||!positive(plans.technique?.cost)||!Number.isSafeInteger(h?.stamina)||!h.hp)return 0;
- return embodiedCapability(s,a).force;
+ return embodiedCapability(s,a,'martial').force;
 }
 function embodiedWardCapacity(s,a,t,plans,system,capacity){
  if(s.embodiedAscension!==true)return 0;
@@ -103,8 +103,14 @@ export function prepareCounter(s,a,t,plans){
   // an extra roll, deal an attack or charge an additional cost.
   const power=nativeOffense(s,a,asApplication(t,d.channel),d.system==='runic'?{...plans,runicGuard:true}:plans);
   if(power.reason)return power;
-  capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,power.bonus);
   reinforced=!!refinedNative(s,a,asApplication(t,d.channel),d.system,plans);
+  // A proven local physical interception actually uses the native body
+  // carrying that paid technique. Its physical contribution is already
+  // in potentialDamage; do not multiply it or add a second reserve.
+  // Projected, territorial, borrowed and expressly embodied foreign-
+  // channel wards retain their own existing capacity calculation.
+  const bodily=reinforced&&d.against==='kinetic'&&!t.combat.embodiedWard&&!t.martialUse?.scope&&['martial','transmutation'].includes(d.system)&&nativeBodilyForce(s,a,asApplication(t,d.channel),d.system)>1;
+  capacity=plans.technique?.geography?.guard?plans.technique.geography.output:Math.max(1,bodily?power.potentialDamage:power.bonus);
   if(d.system==='runic'&&reinforced)capacity=runicGuardCapacity(s,a,t,plans,capacity);
  }
  if(t.combat.embodiedWard){
@@ -120,6 +126,10 @@ export function validCounter(t,c){
 }
 export function counterAbsorption(c,damage,kind){
  if(!c||c.against!==kind)return 0;
+ // A dedicated, already paid and channel-matched circuit is a finite
+ // barrier, not a momentary redirection. Its stored output is the limit.
+ // The reservoir flag exists only on the live read of the stored guard.
+ if(c.system==='runic'&&c.reinforced&&c.reservoir===true)return Math.min(c.capacity,damage);
  const fraction=affinities[c.system]?.[kind]??0;
  // A paid refined defence with overwhelming capacity may stop the whole
  // incoming application; otherwise maintain its native channel affinity.
@@ -137,7 +147,7 @@ export const activeAnyGuard=(s,a,seconds=0)=>{const g=s.actors[a]?.combatGuard;r
 export function activeCombatGuard(s,a,seconds=0,scope=null){
  const g=activeAnyGuard(s,a,seconds);
  if(!g||(s.targets[g.targetId].martialUse?.scope??null)!==scope)return null;
- return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve}}:g;
+ return own(g,'reserve')?{...g,counter:{...g.counter,capacity:g.reserve,reservoir:true}}:g;
 }
 // All interceptions spend the same prepared guard. A dedicated ward's
 // original receipt and capacity remain immutable; only its paid reserve

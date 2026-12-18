@@ -1,7 +1,7 @@
 import {nativePreparationSeconds} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {spiritEvolutionKinds,validSpiritLineage,validateSpiritEvolution,validateSpiritEvolutionTarget,prepareSpiritEvolution,applySpiritEvolution,spiritEvolutionView,validSpiritAttack,prepareSpiritAttack,validSpiritSense,prepareSpiritSense,validSpiritWork,prepareSpiritWork,validSpiritWard,prepareSpiritWard,validSpiritRestoration,prepareSpiritRestoration,prepareSpiritRefinement} from './spirit-evolution.mjs';
-import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
+import {nativeLearningWithCondition,protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validArtifactSpirit,artifactSpiritActive,bindMobileArtifact} from './runic-host.mjs';
 import {innateCovenant,resonanceCapacity,resonanceRecovery,resonanceRelief,covenantAscension,manifestationCost,validateCovenantRefinement,validateNexusBatch,prepareNexusBatch,covenantRefinementView} from './covenant-refinement.mjs';
 import {infrastructureKinds,validateCovenantInfrastructure,registerCovenantInfrastructure,validateInfrastructureTarget,prepareInfrastructure,consumeInfrastructure,applyInfrastructure,covenantInfrastructureView,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
@@ -47,7 +47,7 @@ export function covenantPreparationLearning(l,aptitude,extra=0,grade=1){
 export function withCovenantProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(28800*1.85**i)])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxGrade-1).map((k,i)=>[k,Math.round(28800*1.85**i*1.12**Math.max(0,i-7))])),foundationNexus:[{facet:8},{axis:4,channel:12},{node:12,chamber:1},{node:24,link:24}]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxGrade-1),v=l.studyRequirements;
@@ -297,7 +297,7 @@ function prepareCovenantBase(s,q,t){
   // The peer is present under an already fulfilled, mutually funded pact.
   // Study is personal; no new consent, contribution or peer action is assumed.
   const peer=l.groupedAptitude&&!field&&Object.values(s.covenantPacts??{}).some(b=>b.law===m.law&&member(b,a)&&b.state?.status==='fulfilled'&&b.state.until>=s.time+plan.action.seconds&&known(s,a,b.fact)&&known(s,other(b,a),b.fact)&&local(s,a,other(b,a)));
-  const localFactor=l.studyRequirements?(field?.mode==='resonant'?4:field?.mode==='silent'?0.25:peer?2:1):1,trainingEnvironment=nativeStudyEnvironment(s,a,t,l,plan.action.seconds,l.studyRequirements&&(field||peer)?{kind:field?'spirit-field':'fulfilled-pact',factor:localFactor}:null),environment=trainingEnvironment?.factor??1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=identity.studyProfile===undefined?learning:covenantBaseLearning(identity.studyProfile),gain=Math.min(required-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?required:Math.max(1,Math.floor(covenantPreparationLearning(l,aptitude,identity.learning,r)*p.effort*environment*inherited*covenantStudyThroughput(s,l,m))));return j>=0&&r>=j+1&&gain>0?spend(l.studyRequirements?.communication>=28800?Math.ceil(p.effort/6):1,0,{studyGain:gain,...(trainingEnvironment?{trainingEnvironment}:{}),...(l.studyRequirements&&(field||peer)?{}:{sustainedRemaining:required-(m.study[p.subject]??0)})}):bad;}
+  const localFactor=l.studyRequirements?(field?.mode==='resonant'?4:field?.mode==='silent'?0.25:peer?2:1):1,trainingEnvironment=nativeStudyEnvironment(s,a,t,l,plan.action.seconds,l.studyRequirements&&(field||peer)?{kind:field?'spirit-field':'fulfilled-pact',factor:localFactor}:null),environment=trainingEnvironment?.factor??1;const j=principles.indexOf(p.subject),required=studyRequired(l,p.subject),aptitude=identity.studyProfile===undefined?learning:covenantBaseLearning(identity.studyProfile),gain=Math.min(required-(m.study[p.subject]??0),innateCovenant(s,a,l,'eyes-of-the-primordial-spirit','perception')?required:Math.max(1,Math.floor(covenantPreparationLearning(l,aptitude,identity.learning,r)*p.effort*environment*inherited*nativeLearningWithCondition(s,a,'covenant',1,covenantStudyThroughput(s,l,m),l.studyRequirements?.communication>=28800))));return j>=0&&r>=j+1&&gain>0?spend(l.studyRequirements?.communication>=28800?Math.ceil(p.effort/6):1,0,{studyGain:gain,...(trainingEnvironment?{trainingEnvironment}:{}),...(l.studyRequirements&&(field||peer)?{}:{sustainedRemaining:required-(m.study[p.subject]??0)})}):bad;}
  if(k==='offer-communion'){
  if(!spirit(s,a)||a===p.subject||!local(s,a,p.subject)||!known(s,a,p.fact)||s.actors[a].agency&&!s.actors[a].agency.shareable.includes(p.fact)||mFor(s,p.subject)?.law!==m.law||!communionChannel(s,p.subject,a)||s.spiritMessages?.[p.subject]?.until>s.time||s.time>MAX-p.seconds-120)return bad;
  return certain({message:{recipient:p.subject,spirit:a,fact:p.fact,until:s.time+p.seconds+120}});}

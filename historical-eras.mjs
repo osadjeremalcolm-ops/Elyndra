@@ -15,7 +15,7 @@ import {currentAptitudeProfile as covenantAptitudes,covenantFamily} from './cove
 import {mysticismBaseLearning,mysticismPreparationLearning,mysticismStudyThroughput,mysticismNames} from './mysticism.mjs';
 import {currentAptitudeProfile as mysticismAptitudes} from './mysticism-identity.mjs';
 import {soulRefinementRequired} from './soul-refinement.mjs';
-import {runicBaseLearning,patternPracticeRequired,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
+import {runicBaseLearning,patternPracticeRequired,runicPreparationLearning,runicOrderStudy,runicStudyThroughput} from './runic-refinement.mjs';
 import {dimensionalBaseLearning,dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
 import {genesisBaseLearning,genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
 import {currentAptitudeProfile as martialAptitudes} from './martial-identity.mjs';
@@ -135,7 +135,7 @@ export function applyLocalEraDefinitions(s,batch,seed,main,options={}){
 export function eraTalent(rng,era){
  if(!era||era.talent==='ordinary')return drawPopulationPotential(rng);
  // Provisional grouped potential distribution, not a rank or entitlement.
- const weights=era.talent==='abundant'?[95,125,150,170,180,160,95,25]:[530,250,120,60,25,12,2,1];
+ const weights=era.talent==='abundant'?[250,225,190,145,100,60,25,5]:[530,250,120,60,25,12,2,1];
  let n=drawPopulation(rng,1000);
  for(const [i,w] of weights.entries()){if(n<w)return ['F','E','D','C','B','A','S','SS'][i];n-=w;}
  throw Error('invalid historical talent distribution');
@@ -169,7 +169,7 @@ export function applyEraDefinitions(batch,era,{inheritedCurriculum=false}={}){
   // spell casting, divine assent, battle or paid material cost is changed.
   if(!inheritedCurriculum){
    const exercises=[['martial',['condition','circulate'],era.vitality],['dimensional',['study','recover','stabilize'],era.spatial],['transmutation',['study','regulate'],era.vitality],['covenant',['study','resonate','regulate'],era.spiritual],['mysticism',['prepare-rite'],era.devotion],['godhood',['draw-essence','stabilize-circulation'],era.devotion]];
-   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.max(q.effort??1,system==='covenant'&&['resonate','regulate'].includes(q.kind)?2*(q.amount??1):1,Math.min(3600,duration(q.seconds,condition)));}
+   for(const [system,kinds,condition] of exercises){const q=t[system];if(q&&kinds.includes(q.kind))q.seconds=Math.max(q.effort??1,system==='covenant'&&['resonate','regulate'].includes(q.kind)?2*(q.amount??1):system==='mysticism'?(q.amount??1):1,Math.min(3600,duration(q.seconds,condition)));}
   }
   const p=t.profession;if(p?.kind==='apprentice'&&p.profession==='scholarship')p.seconds=duration(p.seconds,era.technical);
  }
@@ -566,7 +566,7 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
   for(let order=1;order<=5;order++){
    const id='continental-warm-pattern-'+order,p=s.runicPatterns[id];
    if(!p)break;
-   const prior=order-1,rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
+   const prior=order-1,rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*runicStudyThroughput({runic:{historical:{order:prior}}},'historical',l);
    for(const k of p.glyphs)if(!learned.has(k)){hours+=work(l.glyphs[k].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(k);}
    hours+=work(patternPracticeRequired(l,p),rate('inscription-control'),studySeconds('runic',l,'practice-pattern',4));
    // The conventional proof requires a real historical inscription and
@@ -583,7 +583,7 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
   // The distinct apex infrastructure proofs remain outside this local route.
   for(let order=6;order<=Math.min(10,l.maxOrder);order++){
    const glyph=runicOrderStudy(l,order),prior=order-1;
-   const rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*(1+prior/3);
+   const rate=family=>4*runicPreparationLearning(l,aptitude(family),1,0,prior)*runicStudyThroughput({runic:{historical:{order:prior}}},'historical',l);
    if(glyph&&!learned.has(glyph)){hours+=work(l.glyphs[glyph].study,rate('glyph-comprehension'),studySeconds('runic',l,'study-glyph',4));learned.add(glyph);}
    const pattern=order===9?'continental-runic-pattern-extended':order===10?'continental-runic-pattern-expanded':null;
    if(pattern){

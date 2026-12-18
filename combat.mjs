@@ -39,6 +39,15 @@ const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!
 const int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const live=(s,a)=>!!s.actors[a]?.living&&s.actors[a].living.health.hp>0&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const modes=['evade','brace','counter'],WINDOW=30;
+// A dedicated paid circuit retains its finite stored interception longer
+// through its actual stabilising glyphs. Ordinary counters remain brief.
+function guardWindow(s,t,reservoir=false){
+ if(!reservoir||!t?.runicUse||s.embodiedAscension!==true)return WINDOW;
+ const site=s.runicSites?.[t.runicUse.site],pattern=s.runicPatterns?.[site?.pattern],law=s.runicLaws?.[pattern?.law];
+ if(!law?.masteryGrowth)return WINDOW;
+ const stability=pattern.glyphs.reduce((n,k)=>n+(law.glyphs[k]?.family==='stability'?(law.glyphs[k].guard??0):0),0);
+ return WINDOW+Math.min(90,10*stability);
+}
 const native=['martialUse','martialIntentUse','arcaneUse','runicUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse'];
 const basic=['location','progress','secret','context','combat','beastUtility'];
 // Optional location-bound metre coordinates. The existing actor and clock
@@ -247,7 +256,7 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
   if(!int(charge,1)||!int(wear,1))return {reason:'overflow'};
   if(artifact.charge<charge)return {reason:'runic-charge'};if(artifact.integrity<=wear)return {reason:'runic-integrity'};
   Object.assign(p,{charge,wear});
-  return {kind:'reinforce',until,condition,reinforcement:{system,allocation:{...allocation},sourceUntil:until,channel:'kinetic',addedResistance:Math.max(1,Math.floor(Math.sqrt(base.capacity)*output)),site:t.runicUse.site,chargeCost:charge,integrityCost:wear}};
+  return {kind:'reinforce',until,condition,reinforcement:{system,allocation:{...allocation},sourceUntil:until,channel:'kinetic',addedResistance:Math.max(1,Math.floor(Math.sqrt(base.capacity)*output),law.masteryGrowth?Number(BigInt(base.capacity)*BigInt(output)/4n):0),site:t.runicUse.site,chargeCost:charge,integrityCost:wear}};
  }
  if(allocation.output>Math.min(4,1+Math.floor(depth/3)))return bad;
  const source=reinforcementSource(s,a,t,seconds+duration);
@@ -257,8 +266,15 @@ function prepareSustainedForeign(s,a,t,plans,base,seconds){
  if(base.network&&output>Math.min(4,1+Math.floor(Math.min(depth,source.conductingGrade-8)/3)))return bad;
  const blocks=duration/SUSTAIN_WINDOW,factor=SUSTAIN_COST*output*blocks,offense=focus==='offense'?3:focus==='defense'?1:2,defense=4-offense;
  const channel=['arcane','dimensional'].includes(system)?'magical':['soul','mysticism','covenant'].includes(system)?'spiritual':base.form==='regulation'?'magical':'kinetic';
- const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),scale=base.network?covenantBodyScale(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],source.conductingGrade):embodiedScale(s,a,system,depth),resistance=Math.max(1,Math.floor(Math.sqrt(scale)*intensity*output*defense/2));
- if(!int(resistance,1)||!nativeStructuralResistance(s,a,system,channel)&&!(system==='transmutation'&&base.form==='regulation'))return bad;
+ const intensity=Math.max(base.compression?base.compression-1:0,...['addedForce','addedSpeed','addedAcceleration','addedReflexes'].map(k=>base[k]??0)),scale=base.network?covenantBodyScale(s,s.covenantLaws[s.covenant[a].law],s.covenant[a],source.conductingGrade):embodiedScale(s,a,system,depth);
+ const structure=nativeStructuralResistance(s,a,system,channel,base.network?source.conductingGrade:undefined);
+ // At high attainment a paid defensive concentration must reinforce the
+ // actual supplying structure, not become negligible beside its growth.
+ // The source, native cost, duration, channel and output limits above
+ // remain distinct. A weaker network cannot use the owner's full nexus.
+ const structuralBonus=steepEmbodiedLaw(s,a,system)?Number(BigInt(structure)*BigInt(output*defense)/8n):0;
+ const resistance=Math.max(1,Math.floor(Math.sqrt(scale)*intensity*output*defense/2),structuralBonus);
+ if(!int(resistance,1)||!structure&&!(system==='transmutation'&&base.form==='regulation'))return bad;
  const effect={system,allocation:{...allocation},sourceUntil:source.until,channel,addedResistance:resistance};
  for(const k of ['addedForce','addedSpeed','addedAcceleration','addedReflexes'])if(own(base,k)){const value=Math.floor(base[k]*output*offense/2);if(!int(value))return {reason:'overflow'};effect[k]=value;}
  if(system==='arcane'){
@@ -320,7 +336,7 @@ export function manifestationResistance(s,a,channel,seconds=0){
  }
  const reinforcement=activeReinforcement(s,a,seconds);
  if(reinforcement?.addedResistance&&(reinforcement.channel??'kinetic')===channel){
-  const base=nativeStructuralResistance(s,a,reinforcement.system,channel),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
+  const base=nativeStructuralResistance(s,a,reinforcement.system,channel,reinforcement.network?reinforcement.conductingGrade:undefined),resistance=Math.min(Number.MAX_SAFE_INTEGER,base+reinforcement.addedResistance);
   choices.push({system:reinforcement.system,channel,resistance,reinforcement:{...(reinforcement.technique?{technique:reinforcement.technique}:reinforcement.spell?{spell:reinforcement.spell}:reinforcement.anchor?{anchor:reinforcement.anchor,application:reinforcement.application}:reinforcement.site?{site:reinforcement.site,...(reinforcement.form?{form:reinforcement.form}:{})}:reinforcement.pact?{pact:reinforcement.pact}:reinforcement.network?{network:reinforcement.network,conductingGrade:reinforcement.conductingGrade}:{form:reinforcement.form,...(reinforcement.signature?{signature:reinforcement.signature}:{})}),allocation:reinforcement.allocation,until:reinforcement.until}});
  }
  return choices.sort((x,y)=>y.resistance-x.resistance||x.system.localeCompare(y.system))[0]??null;
@@ -586,7 +602,7 @@ export function validateCombat(s){
   if(c.kind==='guard'){
    if(!modes.includes(c.mode)||t.context.seconds>WINDOW)throw Error('invalid combat guard');
    if(c.mode==='counter'){
-    if(!only(c,['kind','mode','requires','against','scaling','repeatable','investment','embodiedWard','redirect'])||own(c,'redirect')&&(c.redirect!==true||c.against!=='kinetic'||c.scaling!=='native'||own(c,'investment')||own(c,'embodiedWard')||t.martialUse?.application!=='projection'||s.martialTechniques?.[t.martialUse.technique]?.personalBlade!==a||!bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],'redirection'))||own(c,'embodiedWard')&&(c.embodiedWard!==true||c.scaling!=='native'||!['martial','runic','mysticism','godhood'].includes(counterDefinition(t)?.system)||own(c,'investment'))||!counterDefinition(t)||!int(t.context.cost)||c.scaling==='patronage'&&native.some(k=>own(t,k)))throw Error('invalid combat counter');
+    if(!only(c,['kind','mode','requires','against','scaling','repeatable','investment','embodiedWard','redirect','replace'])||own(c,'replace')&&(c.replace!==true||c.scaling!=='native')||own(c,'redirect')&&(c.redirect!==true||c.against!=='kinetic'||c.scaling!=='native'||own(c,'investment')||own(c,'embodiedWard')||t.martialUse?.application!=='projection'||s.martialTechniques?.[t.martialUse.technique]?.personalBlade!==a||!bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],'redirection'))||own(c,'embodiedWard')&&(c.embodiedWard!==true||c.scaling!=='native'||!['martial','runic','mysticism','godhood'].includes(counterDefinition(t)?.system)||own(c,'investment'))||!counterDefinition(t)||!int(t.context.cost)||c.scaling==='patronage'&&native.some(k=>own(t,k)))throw Error('invalid combat counter');
    }else if(!only(c,['kind','mode','requires','repeatable'])||native.some(k=>own(t,k))||!int(t.context.cost,1))throw Error('invalid combat guard');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
@@ -607,7 +623,7 @@ export function validateCombat(s){
  for(const [a,actor] of Object.entries(s.actors)){
   if(own(actor,'combatCoordinates')){const p=actor.combatCoordinates;if(!actor.living||!only(p,['location','x','y'])||p.location!==actor.location||!coordinate({x:p.x,y:p.y}))throw Error('invalid combat coordinates');}
   validateReinforcement(s,a);validateControl(s,a);validateRecovery(s,a);validateGroupState(s,a);if(!own(actor,'combatGuard'))continue;const g=actor.combatGuard,t=s.targets[g?.targetId];
-  if(!only(g,['targetId','mode','until','revision',...(g?.mode==='counter'?['counter','receipt','reserve']:recurringCombat(t)?['receipt']:[])])||!actor.living||t?.combat?.kind!=='guard'||t.context.actorId!==a||!completedCombat(t,true)||g.mode!==t.combat.mode||!int(g.revision,1,s.revision)||!int(g.until,1)||g.until-s.time>WINDOW)throw Error('invalid combat guard state');
+  if(!only(g,['targetId','mode','until','revision',...(g?.mode==='counter'?['counter','receipt','reserve']:recurringCombat(t)?['receipt']:[])])||!actor.living||t?.combat?.kind!=='guard'||t.context.actorId!==a||!completedCombat(t,true)||g.mode!==t.combat.mode||!int(g.revision,1,s.revision)||!int(g.until,1)||g.until-s.time>guardWindow(s,t,own(g,'reserve')))throw Error('invalid combat guard state');
   if(g.mode!=='counter'&&recurringCombat(t)){
    const r=s.history?.[g.receipt]?.result,x=r?.combat;
    if(typeof g.receipt!=='string'||r?.revision!==g.revision||r?.status!=='committed'||r?.success!==true||x?.kind!=='guard'||x.established!==true||x.actorId!==a||x.targetId!==g.targetId||x.mode!==g.mode||x.until!==g.until)throw Error('invalid recurring combat guard evidence');
@@ -624,6 +640,21 @@ function effect(c){return {damage:c.damage,damageKind:c.damageKind,...(own(c,'fa
 export function applyMartialTerrain(s,a,p){const changes=[],defences=[],contacts=[],structural=p.annihilation===true;let breached=0;for(const region of p.regions){const intercepted=interceptRegionalGuard(s,a,region,p.output,'kinetic');let output=intercepted.output;defences.push(...intercepted.defences);
  const amount=Math.floor(output/(100+20*s.worldScopes[region].resistance)),conditional=protectPersonalTerrain(s,a,region,amount,'kinetic'),defended=protectTerrainDominion(s,a,region,conditional.amount,structural),formed=protectRunicTerrain(s,a,region,defended.amount,structural);defences.push(...conditional.defences,...defended.defences,...formed.defences);if(structural&&formed.amount>=200+20*s.worldScopes[p.scope].resistance)breached++;const impact=terrainImpact(s,region,formed.amount,output,'kinetic',structural);if(impact){changes.push(impact.change);contacts.push(impact.contact);}}
  const annihilated=structural&&breached===p.regions.length&&annihilateWorld(s,p.scope);return {kind:structural?'martial-world-annihilation':'martial-terrain-impact',scope:p.scope,changes,defences,contacts,...(structural?{annihilated:!!annihilated,regions:p.regions}:{})};}
+// Local and divided releases share the same actual paid concentration.
+ // A native application still owns its own cost, control and manifestation;
+ // this only guides the already-funded delivery. No new energy is supplied.
+function paidDeliveryControl(s,a,t,plans,system,prepaid){
+ if(prepaid?.system!==system||!prepaid.allocation||t.combat.weapon)return 0;
+ const u=t.soulAccess,cv=t.covenantUse,ms=t.mysticismUse,space=t.dimensionalUse,gen=t.transmutationUse;
+ const eligible=system==='arcane'?t.arcaneUse&&!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin:
+  system==='soul'?u?.form==='incarnation'&&!u.trait&&!u.chorus&&!plans.soulAccess?.consume:
+  system==='dimensional'?space?.anchor===prepaid.anchor&&['weave','fold'].includes(space?.application)&&!space.authority&&!plans.dimensional?.travel&&!plans.dimensional?.proof:
+  system==='transmutation'?gen?.application==='metamorphic'&&prepaid.form==='regulation'&&plans.transmutation?.metamorph&&!plans.transmutation?.proof:
+  system==='covenant'?(!plans.covenant?.proof&&(cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission||cv?.mode==='network'&&cv.network===prepaid.network&&plans.covenant?.networkUse&&plans.covenant.conductingGrade===prepaid.conductingGrade)):
+  system==='mysticism'?ms?.mode==='manifestation'&&ms.site===prepaid.site&&!plans.mysticism?.source&&!plans.mysticism?.radiance&&plans.mysticism?.kind==='use-manifestation':false;
+ if(!eligible)return 0;
+ return Math.min(system==='arcane'?8:12,system==='dimensional'?Math.max(0,(prepaid.compression??1)-1):prepaid.addedReflexes??0);
+}
 export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)return null;const a=q.actorId,bad={reason:'combat-capability'};
  if(q.intent!=='attempt'||t.context.actorId!==a||!live(s,a)||s.actors[a].location!==t.location||s.actors[a].living.health.injuries.some(i=>i.blocks?.some(k=>c.requires?.includes(k))))return bad;
  // Functional native wounds can disable a specific delivery apparatus;
@@ -656,13 +687,24 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   // Borrowed authority, first proofs, shared sources and stagger are not
   // made eligible by this exception.
   const d=counterDefinition(t),arc=s.arcane?.[a],soul=s.souls?.[a],rune=plans.runicUse,space=s.dimensional?.[a],genesis=s.transmutation?.[a];
-  const personal=d?.system==='arcane'?arc?.circle>=2&&arc.spells?.[t.arcaneUse.spell]?.proven&&plans.arcaneUse?.cost>0&&!plans.arcaneUse.sustained&&!plans.arcaneUse.origin&&!plans.arcaneUse.field&&!plans.arcaneUse.manifestation:
-   d?.system==='soul'?soul?.proofs.length>=9&&t.soulAccess.form==='projection'&&plans.soulAccess?.su>0&&!plans.soulAccess.consume:
+  const personal=d?.system==='arcane'?arc?.circle>=2&&arc.spells?.[t.arcaneUse.spell]?.proven&&plans.arcaneUse?.cost>0&&!plans.arcaneUse.sustained&&!plans.arcaneUse.origin&&!plans.arcaneUse.field&&(!plans.arcaneUse.manifestation||currentDeliveryLaw(s,a,t,'arcane',plans)&&['release','domain'].includes(plans.arcaneUse.manifestation)&&!own(t.arcaneUse,'relay')&&!t.arcaneUse.projection&&!t.arcaneUse.outlet):
+   d?.system==='soul'?soul?.proofs.length>=9&&(t.soulAccess.form==='projection'||['incarnation','split','domain'].includes(t.soulAccess.form)&&currentDeliveryLaw(s,a,t,'soul',plans))&&plans.soulAccess?.su>0&&!plans.soulAccess.consume&&!t.soulAccess.chorus&&!t.soulAccess.trait:
    d?.system==='runic'?rune?.charge>0&&!rune.apex&&!rune.donor&&((s.runicSites?.[rune.site]?.portable&&!s.runicSites[rune.site].host&&s.runicArtifacts?.[rune.site]?.owner===a&&s.runicArtifacts[rune.site].proven)||runicCounterReservoir(s,a,t,plans)):
    d?.system==='dimensional'?space?.proofs.includes(t.dimensionalUse.application)&&plans.dimensional?.sru>0&&!plans.dimensional.proof&&!plans.dimensional.authorityUsed&&!plans.dimensional.travel:
-   d?.system==='transmutation'?genesis?.proofs.includes('metamorphosis')&&plans.transmutation?.metamorph&&!plans.transmutation.proof&&!plans.transmutation.consume&&!plans.transmutation.vital&&!plans.transmutation.sanctuaryWards?.length:false;
+   d?.system==='transmutation'?genesis?.proofs.includes('metamorphosis')&&plans.transmutation?.metamorph&&!plans.transmutation.proof&&!plans.transmutation.consume&&!plans.transmutation.vital&&!plans.transmutation.sanctuaryWards?.length:
+   // A previously paid sacred presence can meet an opening with a finite
+   // use; a cooperative counter must already carry the spirit's separate
+   // exact permission. No automatic grant, borrowed authority or first proof.
+   d?.system==='covenant'?currentDeliveryLaw(s,a,t,'covenant',plans)&&['cooperative','projection','embodiment'].includes(t.covenantUse?.mode)&&plans.covenant?.consumePermission===true&&plans.covenant.cru>0&&!plans.covenant.proof&&!plans.covenant.guardian:
+   d?.system==='mysticism'?currentDeliveryLaw(s,a,t,'mysticism',plans)&&t.mysticismUse?.mode==='manifestation'&&plans.mysticism?.kind==='use-manifestation'&&!plans.mysticism.source&&!plans.mysticism.radiance&&s.mysticism[a]?.manifestation?.remaining>0:false;
   const other=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&!c.embodiedWard&&(c.investment??1)<=2&&seconds<=recovering.until-s.time&&personal&&refinedNative(s,a,t,d.system,plans);
-  if(!limited&&!other)return {reason:'combat-recovering'};
+  // An exertion opening is vulnerability, not paralysis. Ordinary local
+  // movement may use the already active native locomotion carrier, but
+  // cannot initiate another powered application, mount or spatial exchange.
+  // The original recovery remains in force, and movement still pays its
+  // actual time and stamina and abandons the established guard.
+  const disengage=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='reposition'&&!c.reinforcement&&!q.inputs?.mount&&!['martialUse','arcaneUse','soulAccess','runicUse','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse'].some(k=>own(t,k));
+  if(!limited&&!other&&!disengage)return {reason:'combat-recovering'};
  }
  let reinforcement=prepareReinforcement(s,a,t,plans);if(reinforcement?.reason)return reinforcement;
  if(c.kind==='reinforce'){
@@ -698,14 +740,17 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(c.kind==='battlefield'){const field=prepareBattlefield(s,q,t,seconds,plans);return field.reason?field:{...field,precision:deliveryPrecision(s,a,t,field.power.system,plans)};}
  if(['team','position'].includes(c.kind))return prepareGroup(s,q,t,seconds);
  if(c.kind==='guard'){
-  if(activeAnyGuard(s,a)||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW)return bad;
+  if(activeAnyGuard(s,a)&&!c.replace||s.time>Number.MAX_SAFE_INTEGER-seconds-WINDOW)return bad;
   if(c.mode!=='counter'){
    // Bracing commits the actual available body, not an unfunded native ward.
    // Evasion remains ordinary positional preparation rather than full force.
    const force=s.embodiedAscension===true&&c.mode==='brace'?embodiedCapability(s,a).force:1;
    return {kind:'guard',mode:c.mode,...(force>1?{bodilyForce:force}:{})};
   }
-  const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):c.against==='kinetic'&&!t.martialUse?.scope?nativeBodilyForce(s,a,{...t,combat:{...c,kind:'strike',damageKind:'kinetic'}},counter.system):0;return {kind:'guard',mode:c.mode,counter,...(counter.system==='runic'&&counter.reinforced&&runicCounterReservoir(s,a,t,plans)?{reserve:counter.capacity}:{}),...(bodilyForce>1?{bodilyForce}:{})};
+  const counter=prepareCounter(s,a,t,plans);if(counter.reason)return counter;
+  const reservoir=counter.system==='runic'&&counter.reinforced&&runicCounterReservoir(s,a,t,plans);
+  if(s.time>Number.MAX_SAFE_INTEGER-seconds-guardWindow(s,t,reservoir))return bad;
+  const bodilyForce=counter.system==='martial'&&c.embodiedWard?martialWardForce(s,a,t,plans):c.against==='kinetic'&&!t.martialUse?.scope?nativeBodilyForce(s,a,{...t,combat:{...c,kind:'strike',damageKind:'kinetic'}},counter.system):0;return {kind:'guard',mode:c.mode,counter,...(reservoir?{reserve:counter.capacity}:{}),...(bodilyForce>1?{bodilyForce}:{})};
  }
  const tempo=prepareTempo(s,q,t,plans.preparationSeconds??seconds);if(tempo?.reason)return tempo;
  if(c.kind==='area'){
@@ -718,6 +763,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   // targets retain their allotted share; the full native cost is paid.
   const released=own(c,'outputCap')?Math.min(offense.potentialDamage,c.outputCap):offense.potentialDamage;
   const controlledOutput=own(c,'outputCap')?{cap:c.outputCap,prepared:offense.potentialDamage,output:released}:null;
+  const prepaid=activeReinforcement(s,a,seconds),focusedControl=refined?paidDeliveryControl(s,a,t,plans,offense.system,prepaid):0;
   const count=BigInt(c.opponents.length),power=BigInt(released),share=power/count,remainder=power%count;
   if(share===0n)return {reason:'combat-area-output'};
   const impacts=[];
@@ -730,7 +776,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
   }
   if(!impacts.length)return {reason:'combat-opponent-unavailable'};
   const force=nativeBodilyForce(s,a,t,offense.system);
-  return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,...(controlledOutput?{controlledOutput}:{}),precision:deliveryPrecision(s,a,t,offense.system,plans),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
+  return {kind:'area',dc:Math.min(...impacts.map(x=>x.dc)),offense,tempo,impacts,...(controlledOutput?{controlledOutput}:{}),precision:deliveryPrecision(s,a,t,offense.system,plans)+focusedControl,...(focusedControl?{reinforcedControl:focusedControl}:{}),...(force>1?{bodilyForce:force,bodilyOutput:offense.potentialDamage}:{})};
  }
  const b=c.opponent;if(!live(s,b)||s.actors[b].location!==t.location)return {reason:'combat-opponent-unavailable'};
  const approach=contact(s,a,b,c,seconds,plans.arcaneUse?.relay);if(approach?.reason)return approach;
@@ -742,7 +788,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  const offense=c.scaling?nativeOffense(s,a,t,plans,carrier):null;if(offense?.reason)return offense;
  if(carrier)reinforcement=carrier;
  const closeWeapon=s.embodiedAscension===true&&c.weapon&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&!c.naturalForm&&!c.hunterKit&&(!offense||offense.system==='martial'&&t.martialUse&&!['projection','intent','manifestation'].includes(t.martialUse.application)||offense.system==='transmutation');
- const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a).force:1);if(weapon?.reason)return weapon;
+ const weapon=weaponDelivery(s,a,t,offense,seconds,closeWeapon?embodiedCapability(s,a,offense?.system??null).force:1);if(weapon?.reason)return weapon;
  const kit=prepareHunterCounter(s,q,t);if(kit?.reason)return kit;
  const nativeDamage=weapon?.damage??offense?.potentialDamage??Math.min(Number.MAX_SAFE_INTEGER-evolvedAttack(s,a,t),c.damage)+evolvedAttack(s,a,t),releasedForce=offense?.system==='martial'&&plans.technique?.capturedForce?Math.min(plans.technique.capturedForce,offense.potentialDamage,Number.MAX_SAFE_INTEGER-nativeDamage):0,baseDamage=nativeDamage+releasedForce;
  const body=embodiedCapability(s,a),unarmed=c.damageKind==='kinetic'&&!c.weapon&&!c.naturalForm&&!c.hunterKit&&!offense&&(!native.some(k=>own(t,k))||!!reinforcement);
@@ -759,19 +805,7 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
  if(own(c,'outputCap')&&!(s.embodiedAscension===true&&refined))return {reason:'combat-output-control-capability'};
  const damage=own(c,'outputCap')?Math.min(preparedDamage,c.outputCap):preparedDamage;
  const controlledOutput=own(c,'outputCap')?{cap:c.outputCap,prepared:preparedDamage,output:damage}:null;
- // Prepaid personal concentration can guide its own native delivery;
- // it cannot add energy, authorize another application or improve a
- // different discipline's attack. The source and window were checked
- // by activeReinforcement; each path still pays its normal attack cost.
- let focusedControl=0;
- if(refined&&prepaid?.system===offense.system&&prepaid.allocation&&!c.weapon){
-  const system=offense.system,u=t.soulAccess,cv=t.covenantUse,ms=t.mysticismUse;
-  const eligible=system==='arcane'?!t.arcaneUse.relay&&t.arcaneUse.relay!==0&&!t.arcaneUse.projection&&!t.arcaneUse.origin:
-   system==='soul'?u?.form==='incarnation'&&!u.trait&&!u.chorus&&!plans.soulAccess?.consume:
-   system==='covenant'?(!plans.covenant?.proof&&(cv?.mode==='embodiment'&&cv.pact===prepaid.pact&&plans.covenant?.consumePermission||cv?.mode==='network'&&cv.network===prepaid.network&&plans.covenant?.networkUse&&plans.covenant.conductingGrade===prepaid.conductingGrade)):
-   system==='mysticism'?ms?.mode==='manifestation'&&ms.site===prepaid.site&&!plans.mysticism?.source&&!plans.mysticism?.radiance&&plans.mysticism?.kind==='use-manifestation':false;
-  if(eligible)focusedControl=Math.min(system==='arcane'?8:12,prepaid.addedReflexes??0);
- }
+ const focusedControl=refined?paidDeliveryControl(s,a,t,plans,offense.system,prepaid):0;
  if(focusedControl)reinforcement=prepaid;
  const p=prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarmed||closeWeapon,plans);if(p.reason)return p;
  // Focus a funded direct native release on one local point. The
@@ -812,7 +846,7 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  // A current Martial body's ordinary unarmed contact uses its own earned
  // motor coordination as well as reflexes, even with empty Vital Force.
  // This offsets only matching Martial native evasion, never other channels.
- const martialCarrier=unarmed||offense?.system==='martial'&&nativeBodilyForce(s,q.actorId,t,'martial')>1;
+ const martialCarrier=unarmed&&(!offense||offense.system==='martial')||offense?.system==='martial'&&nativeBodilyForce(s,q.actorId,t,'martial')>1;
  const bodilyTracking=s.embodiedAscension===true&&martialCarrier&&c.damageKind==='kinetic'&&s.martialLaws?.[s.martial?.[q.actorId]?.law]?.refinementLaw?.version===1;
  const trackingSystem=bodilyTracking?'martial':s.embodiedAscension===true&&refined?offense?.system:null;
  const matched=bodilyTracking||trackingSystem==='martial'&&c.damageKind==='kinetic'&&['projection','intent','manifestation'].includes(t.martialUse?.application)||trackingSystem==='arcane'&&c.damageKind==='magical'&&t.arcaneUse&&!t.arcaneUse.field&&!t.arcaneUse.origin&&!t.arcaneUse.manifestation&&!s.arcaneSpells[t.arcaneUse.spell]?.sustained||trackingSystem==='soul'&&c.damageKind==='spiritual'&&['projection','incarnation','split','domain','world','primordial'].includes(t.soulAccess?.form)&&!t.soulAccess.trait||trackingSystem==='transmutation'&&c.damageKind==='kinetic'&&t.transmutationUse?.application==='metamorphic'||trackingSystem==='dimensional'&&c.damageKind==='magical'&&['weave','fold'].includes(t.dimensionalUse?.application)&&!t.dimensionalUse.authority||matchedNativeTracking(t,trackingSystem,c.damageKind);
@@ -824,21 +858,28 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  // Channel-matched paid magical/spiritual concentration improves its
  // own defensive execution, just as paid bodily control aids reactions.
  // Competing native evasions remain alternatives, not cumulative bonuses.
- if(c.damageKind!=='kinetic'&&reactive?.allocation&&reactive.channel===c.damageKind&&reactive.addedReflexes>0){
+ const reactiveControl=reactive?.system==='dimensional'&&incoming==='dimensional'?Math.max(0,(reactive.compression??1)-1):reactive?.addedReflexes??0;
+ if(c.damageKind!=='kinetic'&&reactive?.allocation&&reactive.channel===c.damageKind&&reactiveControl>0){
   const ownEvasion=nativeEvasion(s,b,c.damageKind,incoming,reactive.system,tracking,seconds);
-  evasion=Math.max(evasion,ownEvasion+Math.min(reactive.system==='arcane'?8:12,reactive.addedReflexes));
+  evasion=Math.max(evasion,ownEvasion+Math.min(reactive.system==='arcane'?8:12,reactiveControl));
  }
  let reaction=0;
  if(c.damageKind==='kinetic'){
-  const attacker=embodiedCapability(s,q.actorId),defender=embodiedCapability(s,b);
-  const attack=(attacker.reflexes??attacker.agility)+(reinforcement?.addedReflexes??0),defence=(defender.reflexes??defender.agility)+(reactive?.addedReflexes??0);
+  // A native kinetic technique carries the coordination of its own
+  // attained body, just as its force already comes from that body.
+  // Ordinary movement, physical attacks and defensive reactions retain
+  // the strongest actually available shared physical faculties.
+  const nativeCarrier=s.embodiedAscension===true&&['martial','transmutation'].includes(offense?.system)?offense.system:null;
+  const attacker=embodiedCapability(s,q.actorId,nativeCarrier),defender=embodiedCapability(s,b);
+  const attackingReinforcement=!nativeCarrier||reinforcement?.system===nativeCarrier?reinforcement:null;
+  const attack=(attacker.reflexes??attacker.agility)+(attackingReinforcement?.addedReflexes??0),defence=(defender.reflexes??defender.agility)+(reactive?.addedReflexes??0);
   reaction=s.embodiedAscension===true&&(steepEmbodiedLaw(s,q.actorId)||steepEmbodiedLaw(s,b))?reactionPressure(attack,defence):defence-attack;
  }
  const dc=Math.max(1,10+Math.floor((x.attribute-10)/2)+x.proficiency+(guard?.mode==='evade'?4:0)-opening+(group?.adjustment??0)+evasion+pressure+reaction);if(!int(dc,1))return {reason:'overflow'};
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};
 }
-export function applyCombatGuard(s,q,p,success){if(!success)return {kind:'guard',established:false};const a=s.actors[q.actorId];a.combatGuard={targetId:q.targetId,mode:p.mode,until:s.time+WINDOW,revision:s.revision,...(p.counter?{counter:{...p.counter},receipt:q.requestId}:recurringCombat(s.targets[q.targetId])?{receipt:q.requestId}:{}),...(p.reserve?{reserve:p.reserve}:{})};return {kind:'guard',established:true,mode:p.mode,until:a.combatGuard.until,...(p.counter?{actorId:q.actorId,targetId:q.targetId,counter:{...p.counter}}:recurringCombat(s.targets[q.targetId])?{actorId:q.actorId,targetId:q.targetId}:{}),...(p.reserve?{reserve:p.reserve}:{})};}
+export function applyCombatGuard(s,q,p,success){if(!success)return {kind:'guard',established:false};const a=s.actors[q.actorId];a.combatGuard={targetId:q.targetId,mode:p.mode,until:s.time+guardWindow(s,s.targets[q.targetId],!!p.reserve),revision:s.revision,...(p.counter?{counter:{...p.counter},receipt:q.requestId}:recurringCombat(s.targets[q.targetId])?{receipt:q.requestId}:{}),...(p.reserve?{reserve:p.reserve}:{})};return {kind:'guard',established:true,mode:p.mode,until:a.combatGuard.until,...(p.counter?{actorId:q.actorId,targetId:q.targetId,counter:{...p.counter}}:recurringCombat(s.targets[q.targetId])?{actorId:q.actorId,targetId:q.targetId}:{}),...(p.reserve?{reserve:p.reserve}:{})};}
 export function incomingCombat(s,p,success){const b=s.actors[p.opponent];consumeGroup(s,p.group);if(!success){if(p.guard)spendCombatGuard(s,p.opponent);return null;}
  const raw=p.physical.onSuccess;
  // An ordinary stance can divert a fraction of an impact only within the

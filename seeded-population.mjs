@@ -372,7 +372,7 @@ export function seededNativeCommissions(s){
     const response=offer+'-response';
     facts[response]={entityId:site,text:'The fellowship invites the patron to consider a new benediction petition from '+actor.living.name+'. No response is owed.',kind:'fact',discovery:'narrative'};
     const opportunity=(priority,notice=offer,motive='duty',uses=1)=>({intent:'cultivate-mysticism',motive,priority,knowledge:notice,opensAt:s.time,closesAt:s.time+30*86400,uses});
-    const rite=(key,kind,extra,priority,loc=location,notice=offer,motive='duty',uses=1)=>targets['guild-sacred-prep-'+key]={location:loc,progress:0,mysticism:{law,site,kind,seconds:5,dc:1,...extra},opportunity:opportunity(priority,notice,motive,uses)};
+    const rite=(key,kind,extra,priority,loc=location,notice=offer,motive='duty',uses=1)=>targets['guild-sacred-prep-'+key]={location:loc,progress:0,mysticism:{law,site,kind,seconds:Math.max(5,extra.amount??1),dc:1,...extra},opportunity:opportunity(priority,notice,motive,uses)};
     rite('charge','prepare-rite',{amount:6},82,location,offer,'duty',3);
     rite('petition','petition',{purpose:'benediction'},90);
     rite('answer','answer',{subject:id},85,s.actors[patron].location,response,'aid');

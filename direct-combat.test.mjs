@@ -186,6 +186,12 @@ test('an independent Soul adept restores an attained presence during a real enco
   assert.equal(release.result.personalExpression?.method,method.methodId);
   assert.deepEqual(release.state.souls[a].proofs,group.souls[a].proofs);
   const unrestricted=deliver(group,area);
+  const unfocusedGroup=structuredClone(group);delete unfocusedGroup.actors[a].combatReinforcement;
+  const ordinaryRelease=deliver(unfocusedGroup,area);
+  assert.ok(unrestricted.result.combat.reinforcedControl>0);
+  assert.equal(ordinaryRelease.result.combat.reinforcedControl,undefined);
+  assert.equal(unrestricted.result.combat.offense.potentialDamage,ordinaryRelease.result.combat.offense.potentialDamage);
+  assert.equal(unrestricted.result.soulUse.suDelta,ordinaryRelease.result.soulUse.suDelta);
   assert.equal(release.result.soulUse.suDelta,unrestricted.result.soulUse.suDelta);
   assert.equal(release.result.soulUse.coherenceDelta,unrestricted.result.soulUse.coherenceDelta);
   assert.equal(inspectCombatComposition(group,a,'player',{soulCast:{...area.soulCast,method:'unknown-method'}}).ready,false);
@@ -660,11 +666,21 @@ test('GM-led primordial duel can intercept a regional release and commit actual 
  local=beforeClash;
  const secondDomain=prepareNative('defender','raise-domain');
  assert.equal(secondDomain.cultivation.vitalDelta,-30);
+ const opposed=structuredClone(local);
  const second=turn('aggressor','Sovereignty Art amid opposed domains',strike('aggressor','defender'),false);
  assert.equal(second.result.combat.domainContest.outcome,'contested');recordClash('aggressor',second);
  assert.equal(actionWindows(second.result).windows.find(x=>x.kind==='domain-contest').rows.find(x=>x.label==='Outcome').value,'contested');
  assert.ok(clashes.some(x=>x.damage>0),JSON.stringify(clashes));
  assert.equal(terrainCondition(local,region),100,'local strikes do not silently damage regional terrain');
+ // A third independent continuation uses a matching, fully funded
+ // Sovereignty interception, not merely the presence of a domain.
+ local=opposed;
+ const defended=turn('defender','Sovereignty Art interception',{martialCounter:{technique:'mc-sovereignty',against:'kinetic'}});
+ assert.ok(defended.result.combat.counter.capacity>0);assert.ok(defended.result.techniqueUse.vitalDelta<0);
+ const interceptedRelease=turn('aggressor','Sovereignty release against paid interception',strike('aggressor','defender'),false);
+ if(interceptedRelease.result.combat.hit){assert.ok(interceptedRelease.result.combat.counter.absorbed>0);assert.ok(local.actors.defender.living.health.hp>0);}
+ assert.equal(local.actors.defender.combatGuard,undefined);recordClash('aggressor',interceptedRelease);
+ assert.equal(terrainCondition(local,region),100);
  ctx.diagnostic(JSON.stringify({encounter:'Paid Sovereignty comparison (independent branches)',elapsed:local.time-continuationStart,totalElapsed:local.time-start,renewal,domains:[firstDomain.cultivation.domain,secondDomain.cultivation.domain],clashes,worldborne:worldborne.result.techniqueUse.terrainEffect,final:people.map(a=>({actor:a,vital:local.martial[a].vital,hp:local.actors[a].living.health.hp,maxHp:local.actors[a].living.health.maxHp}))}));
  // World destruction is a separate deliberate application, not a side
  // effect of a local release. Both leaves must meet the actual threshold.

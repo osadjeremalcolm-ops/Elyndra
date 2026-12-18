@@ -47,6 +47,15 @@ test('compatible architecture disperses peer contact, not overwhelming attacks o
   assert.equal(damage(s,id,output,'spiritual').plan.onSuccess.damage,output);
   const heavy=damage(s,id,output*2,'magical').plan.onSuccess.damage;
   assert.ok(heavy>2*n);
+  // A real same-native structural reinforcement changes the compatible
+  // dispersion threshold as well as the initial interception. This is
+  // a local calculation; actual paid reinforcement is tested separately.
+  const active={system:id==='a'?'arcane':'dimensional',channel:'magical',resistance:r*2};
+  const reinforced=applyIntrinsicDurability(s,id,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true,active);
+  const flat=applyIntrinsicDurability(s,id,{combatImpact:true},{onSuccess:{damage:output,damageKind:'magical'}},true,active,false);
+  assert.ok(reinforced.plan.onSuccess.damage<n);assert.ok(reinforced.plan.onSuccess.damage<=flat.plan.onSuccess.damage);
+  assert.equal(reinforced.report.absorbed+reinforced.plan.onSuccess.damage,output);
+  assert.equal(damage(s,id,output,'spiritual').plan.onSuccess.damage,output);
   // Concentration changes only the residual spreading of an otherwise
   // identical contact. The real funded delivery is exercised below.
   const focused=[2,3,4].map(nativeConcentration=>damage(s,id,output,'magical',{nativeConcentration}));
@@ -239,7 +248,7 @@ test('generated personal historical curricula respect actual preparation and pot
   const budget=focused.at(-1).hours;
   assert.deepEqual(historicalGuildCurriculum(s,system,'F',budget,maximum,focus),focused.at(-1).native);
   assert.ok((historicalGuildCurriculum(s,system,'F',budget,maximum)?.[key]??-1)<maximum);
-  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours),focusedFHours:Math.round(budget),focus}));
+  ctx.diagnostic(JSON.stringify({system,foundationHoursF:Math.round(low.at(-1).hours),foundationHoursSS:Math.round(high.at(-1).hours),focusedFHours:Math.round(budget),focus,marginalHoursF:low.map((x,i)=>Math.round(x.hours-(low[i-1]?.hours??0))),marginalHoursSS:high.map((x,i)=>Math.round(x.hours-(high[i-1]?.hours??0)))}));
  }
 });
 
@@ -282,6 +291,10 @@ test('higher Covenant study budgets use all fifteen grades and the actual full n
    assert.ok(open.every((k,i)=>l.positions[k].minimum<e.grade&&l.positions[k].requires.every(dep=>open.indexOf(dep)<i)));
   }
   assert.equal(entries.at(-1).positions,538);
+  const previous={...s,covenantLaws:{...s.covenantLaws,'foundation-covenant':{...l,studyRequirements:Object.fromEntries(Object.keys(l.studyRequirements).map((k,i)=>[k,Math.round(28800*1.85**i)]))}}};
+  const prior=conventionalCovenantCurriculum(previous,profile,'communication',1,true,true);
+  assert.deepEqual(entries.slice(0,9),prior.slice(0,9));
+  assert.ok(entries.at(-1).hours>prior.at(-1).hours*1.45);
   ctx.diagnostic(JSON.stringify({profile,covenantPreparation:entries.map(x=>({grade:x.grade,hours:Math.round(x.hours),positions:x.positions}))}));
  }
  assert.ok(conventionalCovenantCurriculum(s,'F',undefined,1,true,true).at(-1).hours>conventionalCovenantCurriculum(s,'SS',undefined,1,true,true).at(-1).hours);

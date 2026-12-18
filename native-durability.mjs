@@ -115,8 +115,8 @@ function spatialStructure(s,a){
 // The formed nexus resists spiritual disruption in its own right. Neither
 // a pact, its partner's reserve nor a currently granted manifestation is
 // part of this resistance. Resonance overload compromises the nexus.
-function covenantStructure(s,a){
- const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m);
+function covenantStructure(s,a,conductingGrade){
+ const m=s.covenant?.[a],l=s.covenantLaws?.[m?.law],scale=covenantBodyScale(s,l,m,conductingGrade);
  if(scale===null||!l.maxStrain)return 0;
  const resistance=Math.floor(3*(scale-1)*Math.max(0,l.maxStrain-m.strain)*potential(s,a,'covenant-resilience','covenant')/(100*l.maxStrain));
  return l.studyRequirements?.communication>=28800?inheritedStructure(s,a,l,m,'covenant-v1','eternal-harmonic-heart',resistance,50,20):resistance;
@@ -149,7 +149,7 @@ function intrinsicProfiles(s,a){
 }
 // Each active reinforcement is derived from the same native anatomy which
 // would otherwise resist this contact. Never amplify a hybrid's foreign body.
-export function nativeStructuralResistance(s,a,system,channel){
+export function nativeStructuralResistance(s,a,system,channel,conductingGrade){
  let native=0;
  if(channel==='kinetic'&&['martial','transmutation'].includes(system)){
   const depth=embodiedDevelopment(s,a).find(([k])=>k===system)?.[1]??0;
@@ -158,7 +158,7 @@ export function nativeStructuralResistance(s,a,system,channel){
  }else if(channel==='magical'){
   native=system==='arcane'?arcaneStructure(s,a):system==='dimensional'?spatialStructure(s,a):system==='transmutation'?genesisStructure(s,a,channel):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }else if(channel==='spiritual'){
-  native=system==='soul'?soulStructure(s,a):system==='covenant'?covenantStructure(s,a):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
+  native=system==='soul'?soulStructure(s,a):system==='covenant'?covenantStructure(s,a,conductingGrade):system==='mysticism'?sacredStructure(s,a,channel):system==='godhood'?divineStructure(s,a,channel):0;
  }
  return Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(native*architectureCondition(s,a,system)/100)));
 }
@@ -195,7 +195,12 @@ export function applyIntrinsicDurability(s,a,t,plan,success,manifestation=null,d
  if(!int(resistance)||!resistance)return {plan};
  const bypass=breachResistance(resistance,e.damage,t.tacticalBreach),effective=resistance-bypass;
  const flatAbsorbed=Math.min(e.damage,effective),residual=e.damage-flatAbsorbed;
- const damage=disperse?dispersedContact(s,a,permanent,e.damage,residual,t.tacticalBreach,t.nativeConcentration):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
+ // A funded same-architecture reinforcement strengthens both its flat
+ // threshold and compatible dispersion. A foreign ward does not acquire
+ // the permanent body's dispersion coefficient, nor does an artifact
+ // gain biological dispersion merely from its operator's attainment.
+ const dispersal=profile?.system===permanent?.system&&profile.system!=='runic'?profile:permanent;
+ const damage=disperse?dispersedContact(s,a,dispersal,e.damage,residual,t.tacticalBreach,t.nativeConcentration):residual,absorbed=e.damage-damage,penetrated=Math.min(e.damage,resistance)-flatAbsorbed;
  // An attack that barely exceeds intrinsic resistance cannot force the
  // scenario's injury tag through fully integrated anatomy.
  const injuryPrevented=!!e.injury&&damage<=Math.floor(effective/4);
@@ -299,7 +304,8 @@ export function embodiedEndurance(s,a,system,depth){
  const earlyMartial=system==='martial'&&martialBodyScale(s,s.martial?.[a])!==null?60*(mcRealm(s.martial[a])-1):0;
  return Math.max(earlyMartial,10*(scale-1)*efficiency);
 }
-export function embodiedCapability(s,a){
+// Native delivery may select its own architecture; ordinary physical actions retain the complete body.
+export function embodiedCapability(s,a,onlySystem=null){
  const h=s.actors[a]?.living?.health;
  if(!h?.hp||!embodiedEnabled(s,a))return {force:1,resistance:0,agility:0,endurance:0,system:null};
  let best={force:1,resistance:0,agility:0,endurance:0,system:null};
@@ -310,7 +316,7 @@ export function embodiedCapability(s,a){
  if(differentiated){
   Object.assign(best,{speed:1,acceleration:1,reflexes:0,perception:0,loadKg:50});
   const blocked=(...functions)=>h.injuries.some(i=>i.blocks?.some(k=>functions.includes(k)));
-  if(bornMartial(s,a,'world-bearing-titan-body')){
+  if((!onlySystem||onlySystem==='martial')&&bornMartial(s,a,'world-bearing-titan-body')){
    // The Titan frame grows with its own actual martial embodiment, not
    // another discipline's rank. Active load gifts remain separate.
    const depth=embodiedDevelopment(s,a).find(([k])=>k==='martial')?.[1]??0;
@@ -322,13 +328,14 @@ export function embodiedCapability(s,a){
     best.loadKg=Math.max(50,functional(1000*scale));
    }
   }
-  if(bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
+  if((!onlySystem||onlySystem==='martial')&&bornMartial(s,a,'eyes-of-martial-origin')&&!blocked('sight','vision','perception')){
    best.perception=4;
    if(!blocked('movement','reflexes'))best.reflexes=2;
    best.system??='martial';
   }
  }
  for(const [system,rank,first] of earlyEmbodiment(s,a)){
+  if(onlySystem&&system!==onlySystem)continue;
   const condition=architectureCondition(s,a,system),partial=n=>Math.floor(n*rank*condition/(first*100));
   // Integer resolution must not round an intact attained supernatural
   // body's strength or sensory/motor improvement back to the mortal
@@ -344,7 +351,7 @@ export function embodiedCapability(s,a){
   best.loadKg=Math.max(best.loadKg,50+partial(loadUnit));
  }
  for(const [system,depth] of embodiedDevelopment(s,a)){
-  if(!depth)continue;
+  if(!depth||onlySystem&&system!==onlySystem)continue;
   const scale=embodiedScale(s,a,system,depth),condition=architectureCondition(s,a,system);
   // Motor and sensory capability grows sublinearly relative to force,
   // but no longer stagnates at mortal-adjacent linear values.
