@@ -124,8 +124,10 @@ test('an independent Soul adept restores an attained presence during a real enco
   // a discovery or progression proof. An explicitly different form cannot.
   {
    const {inspectNativeApplications,inspectSoulMethodApplication}=await import('./engine.mjs');
-   const task=(description,form)=>({location:'yard',progress:0,context:{actorId:a,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-adept'],successFacts:[]},soulAccess:{law,minimum:2,su:1,...(form?{form}:{})}});
+   const task=(description,form)=>({location:'yard',progress:0,context:{actorId:a,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-adept'],successFacts:[]},soulAccess:{law,minimum:form==='incarnation'?10:form==='projection'?9:2,su:1,...(form?{form}:{})}});
    const state=check(resolve(n,{requestId:'adept-practical-register',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:'gm-register',inputs:{targets:{'adept-practical':task('Examine a known lantern'), 'adept-embodied':task('Examine a known lantern in incarnation','incarnation'),'adept-projected':task('Examine a known lantern in projection','projection')}}},'gm')).state;
+   const invalid=structuredClone(state);invalid.targets['adept-embodied'].soulAccess.minimum=2;assert.throws(()=>validate(invalid),/invalid soul manifestation access/);
+   const undisclosed=structuredClone(state);undisclosed.targets['adept-practical'].context.requiresKnowledge=[];assert.throws(()=>validate(undisclosed),/invalid soul perception access/);
    const ready=inspectNativeApplications(state,a,'player');
    for(const id of ['adept-practical','adept-embodied']){
     const p=inspectSoulMethodApplication(state,a,'player',id,method.methodId);
