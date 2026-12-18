@@ -494,6 +494,55 @@ test('an actually applied cellular signature evolves into a regulated personal m
  const deployed=attempt(enhanced);assert.equal(deployed.transmutation.gcuDelta,-enhanced.gcuCost);assert.equal(m(s).form.remaining,0);assert.equal(m(s).form.until,before.until);assert.equal(m(s).proofs.length,12);assert.equal(view(s,'a','player').personalGenesisExpressions.find(x=>x.id===next.methodId).practicalUses,1);
 });
 
+test('a GM-selected Genesis pupil independently learns and applies a received nonpersonal method',async()=>{
+ const {inspectGenesisMethod,inspectGenesisStudy,inspectGenesisMethodApplication,inspectFormulaShare,inspectFormulaOffers}=await import('./engine.mjs');
+ const {genesisMethodProven}=await import('./transmutation-apex.mjs');
+ let s=earnedCombatOpening('environment');
+ const local=(actorId,description)=>({...use('cellular'),context:{...use('cellular').context,actorId,description}});
+ s.actors.a.attribute=100;s.actors.c.attribute=100;
+ s.targets['teacher-cellular']=local('a','Demonstrate a known cellular application');
+ s.targets['learner-cellular']=local('c','Demonstrate independent cellular control');
+ s.targets['learner-practical']=local('c','Apply cellular control to a separate local task');
+ validate(s);
+ s=committed(s,'a','teacher-cellular').state;s=committed(s,'c','learner-cellular').state;
+ const perform=(actor,principal,p)=>{
+  assert.ok(p.ready,JSON.stringify(p));
+  const q={...combatReq(s,actor,p.targetId),...(p.inputs?{inputs:p.inputs}:{})},out=resolve(s,q,principal);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  assert.deepEqual(resolve(out.state,q,principal),out);s=out.state;validate(s);return out.result;
+ };
+ const design=inspectGenesisMethod(s,'a','player',{name:'Patient cellular weave',template:'teacher-cellular',node:'cellular-node-1',channel:'metabolic-channel-1'});
+ perform('a','player',design);
+ const method=design.methodId,manual='fact-'+method,proof=manual+'-proven',study={method,template:'learner-cellular'};
+ s.actors.c.controller='world';s.actors.c.agency={personality:{ambition:90,diligence:80,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'};
+ validate(s);
+ assert.equal(inspectGenesisStudy(s,'c','gm',study).ready,false);
+ perform('a','player',inspectFormulaShare(s,'a','player',{method,recipient:'c'}));
+ assert.ok(!s.actors.c.knowledge.includes(manual));
+ const [offer]=inspectFormulaOffers(s,'c','gm');assert.ok(offer);
+ perform('c','gm',{...offer,ready:true});
+ assert.ok(s.actors.c.knowledge.includes(manual));assert.ok(!s.actors.c.knowledge.includes(proof));
+ assert.equal(genesisMethodProven(s,'c',method),false);
+ assert.throws(()=>inspectGenesisStudy(s,'c','player',study),/unauthorized/);
+ const before=structuredClone(s),p=inspectGenesisStudy(s,'c','gm',study);
+ assert.ok(p.ready,JSON.stringify(p));assert.deepEqual(s,before);
+ const unfunded=structuredClone(s);unfunded.transmutation.c.gcu=0;
+ assert.equal(inspectGenesisStudy(unfunded,'c','gm',study).ready,false);
+ const denied=resolve(s,{...combatReq(s,'c',p.targetId),inputs:p.inputs},'player');
+ assert.equal(denied.result.status,'rejected');
+ const result=perform('c','gm',p);
+ assert.equal(result.transmutation.gcuDelta,-p.gcuCost);assert.equal(result.transmutation.metabolicDelta,-p.metabolicCost);
+ assert.equal(s.transmutation.c.gcu,before.transmutation.c.gcu-p.gcuCost);
+ assert.deepEqual(s.transmutation.a,before.transmutation.a);
+ assert.deepEqual(s.transmutation.c.proofs,before.transmutation.c.proofs);
+ assert.ok(genesisMethodProven(s,'c',method));
+ assert.equal(inspectGenesisStudy(s,'c','gm',study).ready,false);
+ const application=inspectGenesisMethodApplication(s,'c','gm','learner-practical',method);
+ const applied=perform('c','gm',application);
+ assert.equal(applied.transmutation.gcuDelta,-application.gcuCost);
+ assert.equal(s.targets['learner-practical'].context.uses,0);
+});
+
 test('personal Genesis metamorphosis restores habitat capacity without creating populations or rebuilding terrain',async()=>{
  const {inspectGenesisMethod,inspectGenesisMethodApplication,nativeProgressionOptions}=await import('./engine.mjs');
  let s=earnedCombatOpening('environment',true);s.actors.a.attribute=100;
