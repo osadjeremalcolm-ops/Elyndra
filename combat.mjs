@@ -698,7 +698,13 @@ export function prepareCombat(s,q,t,seconds,plans={}){const c=t.combat;if(!c)ret
    d?.system==='covenant'?currentDeliveryLaw(s,a,t,'covenant',plans)&&['cooperative','projection','embodiment'].includes(t.covenantUse?.mode)&&plans.covenant?.consumePermission===true&&plans.covenant.cru>0&&!plans.covenant.proof&&!plans.covenant.guardian:
    d?.system==='mysticism'?currentDeliveryLaw(s,a,t,'mysticism',plans)&&t.mysticismUse?.mode==='manifestation'&&plans.mysticism?.kind==='use-manifestation'&&!plans.mysticism.source&&!plans.mysticism.radiance&&s.mysticism[a]?.manifestation?.remaining>0:false;
   const other=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='guard'&&c.mode==='counter'&&!c.embodiedWard&&(c.investment??1)<=2&&seconds<=recovering.until-s.time&&personal&&refinedNative(s,a,t,d.system,plans);
-  if(!limited&&!other)return {reason:'combat-recovering'};
+  // An exertion opening is vulnerability, not paralysis. Ordinary local
+  // movement may use the already active native locomotion carrier, but
+  // cannot initiate another powered application, mount or spatial exchange.
+  // The original recovery remains in force, and movement still pays its
+  // actual time and stamina and abandons the established guard.
+  const disengage=s.embodiedAscension===true&&recovering.cause==='exertion'&&c.kind==='reposition'&&!c.reinforcement&&!q.inputs?.mount&&!['martialUse','arcaneUse','soulAccess','runicUse','dimensionalUse','transmutationUse','covenantUse','mysticismUse','godhoodUse'].some(k=>own(t,k));
+  if(!limited&&!other&&!disengage)return {reason:'combat-recovering'};
  }
  let reinforcement=prepareReinforcement(s,a,t,plans);if(reinforcement?.reason)return reinforcement;
  if(c.kind==='reinforce'){

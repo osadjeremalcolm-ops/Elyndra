@@ -1164,6 +1164,9 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
  // reactions. Subsequent choices use actual observed hostile contact.
  const context=(actorId,seconds,cost=0)=>({actorId,description:'Local training encounter',seconds,cost,dc:1,uses:1,requiresKnowledge:[],successFacts:[]});
  const targets={
+  'calibration-heavy-projection':{...structuredClone(encounter.targets['condition-strike']),context:{...encounter.targets['condition-strike'].context,seconds:8},combat:{...encounter.targets['condition-strike'].combat,tempo:'heavy'}},
+  'calibration-soul-withdraw':{location,progress:0,context:context('a',3,1),combat:{kind:'reposition',from:{x:0,y:0},to:{x:-4,y:0},requires:['movement'],repeatable:true}},
+  'calibration-soul-return':{location,progress:0,context:context('a',3,1),combat:{kind:'reposition',from:{x:-4,y:0},to:{x:0,y:0},requires:['movement'],repeatable:true}},
   'calibration-return':{location,progress:0,context:context(enemy,5),combat:{kind:'strike',opponent:'a',damage:12,damageKind:'kinetic',reach:2,repeatable:true}},
   'calibration-recover-a':{location,progress:0,context:context('a',10),combat:{kind:'recover',repeatable:true}},
   'calibration-recover-b':{location,progress:0,context:context(enemy,10),combat:{kind:'recover',repeatable:true}},
@@ -1189,10 +1192,18 @@ test('steep Soul coherence depletion reduces real paid spiritual output, evasion
   // then presses the returning opponent with a real projected contact.
   let duel=structuredClone(encounter);const records=[],start=duel.time;
   const act=(id,targetId,intent='attempt')=>{const out=gmSceneAction(duel,id,'gm-soul-scene-'+records.length,intent,targetId);records.push({actor:id,target:targetId,seconds:out.state.time-duel.time,hit:out.result.combat?.hit,damage:out.result.combat?.damage??0,su:out.result.soulUse?.suDelta,position:out.state.actors[id].combatCoordinates});duel=out.state;return out.result;};
-  const first=act('a','condition-strike');assert.ok(first.soulUse.suDelta<0);assert.equal(first.combat.controlledOutput,undefined);
+  const first=act('a','calibration-heavy-projection');assert.ok(first.soulUse.suDelta<0);assert.equal(first.combat.controlledOutput,undefined);
+  const deadline=duel.actors.a.combatRecovery.until,stamina=duel.actors.a.living.health.stamina;
+  assert.equal(duel.actors.a.combatRecovery.cause,'exertion');
+  const escape=act('a','calibration-soul-withdraw');assert.equal(escape.combat.moved,true);
+  assert.equal(duel.actors.a.combatCoordinates.x,-4);assert.ok(duel.actors.a.living.health.stamina<stamina);
+  assert.equal(duel.actors.a.combatRecovery.until,deadline);assert.ok(duel.time<deadline);
+  // Retreat is not an offensive recovery bypass.
+  const blocked=prepareCombat(duel,{actorId:'a',intent:'attempt'},duel.targets['calibration-heavy-projection'],8,{soulAccess:prepareSoulAccess(duel,{actorId:'a'},duel.targets['calibration-heavy-projection'])});assert.equal(blocked.reason,'combat-recovering');
   if(duel.actors[enemy].living.health.hp){
    act(enemy,'calibration-withdraw');
    act(enemy,'calibration-recover-b');
+   if(duel.actors.a.combatCoordinates?.x===-4)act('a','calibration-soul-return');
    if(duel.actors[enemy].combatCoordinates?.x===5)act(enemy,'calibration-close');
    if(duel.actors[enemy].combatCoordinates?.x===1)act(enemy,'calibration-return');
   }
@@ -1533,6 +1544,18 @@ test('independently attained Arcane and Dimensional practitioners exchange paid 
    }
    choose(mage,'arcaneCast',{spell:'academy-shaped-lance',application:'heat',opponent:spatial,tempo:'quick'});
    if(duel.actors[spatial].living.health.hp&&duel.actors[mage].living.health.hp)choose(spatial,'spatialCast',{anchor,application:'fold',opponent:mage,tempo:'committed'});
+  }
+  // Change the tactical choice after the first unguarded contacts:
+  // shelter the anchor, replenish actual reserves, and resume only while
+  // both practitioners can act. No additional health or reserve grant.
+  if(duel.actors[mage].living.health.hp&&duel.actors[spatial].living.health.hp){
+   for(const [id,targetId,owner,intent] of [[spatial,'peer-spatial-stabilize',prepareDimensional,'cultivate-dimensional'],[mage,'peer-arcane-recover',prepareArcane,'cultivate-arcane'],[spatial,'peer-spatial-recover',prepareDimensional,'cultivate-dimensional']]){
+    const p=owner(duel,{actorId:id},duel.targets[targetId]);if(!p.reason&&duel.actors[id].mana>=p.action.cost)commit(id,intent,targetId);
+   }
+   choose(mage,'arcaneCast',{spell:'academy-stable-lance',application:'heat',replace:true});
+   choose(spatial,'spatialCast',{anchor,application:'fold',against:'magical',replace:true});
+   choose(spatial,'spatialCast',{anchor,application:'fold',opponent:mage,tempo:'heavy'});
+   if(duel.actors[mage].living.health.hp&&duel.actors[spatial].living.health.hp)choose(mage,'arcaneCast',{spell:'academy-shaped-lance',application:'heat',opponent:spatial,tempo:'committed'});
   }
   assert.ok(history.some(e=>e.kind==='guard'));assert.ok(history.some(e=>e.kind==='strike'&&e.sru<0));
   assert.deepEqual(duel.dimensional[spatial].proofs,s.dimensional[spatial].proofs);
@@ -2251,6 +2274,24 @@ test('independent covenant harmony, sacred vessel and held divinity exchange pai
     act(artisan,artisan+'-peer-charge','cultivate-runic');
     act(peer,peer+'-peer-charge','cultivate-runic');
     act(artisan,artisan+'-peer-strike');if(duel.actors[peer].living.health.hp)act(peer,peer+'-peer-strike');
+   }
+   // The two artisans switch to renewing their dedicated wards once the
+   // original reservoir can no longer cover another known full discharge.
+   // Each renewal is a real separately paid action on the existing core.
+   if(duel.actors[artisan].living.health.hp&&duel.actors[peer].living.health.hp){
+    for(const [id,ward] of [[artisan,'faith-artisan-ward'],[peer,'faith-peer-ward']]){
+     const current=duel.actors[id].combatGuard;
+     const target=duel.targets[ward+'-charge'];
+     const plan=prepareNetworkCharge(duel,{actorId:id},target);
+     if(!plan.reason&&duel.actors[id].mana>=plan.action.cost)act(id,ward+'-charge','cultivate-runic');
+     if(!current||current.until<=duel.time){const p=prepareRunicUse(duel,{actorId:id},duel.targets[ward+'-guard']);if(!p.reason)act(id,ward+'-guard');}
+    }
+    for(const [id,other] of [[artisan,peer],[peer,artisan]]){
+     if(!duel.actors[id].living.health.hp||!duel.actors[other].living.health.hp)break;
+     const charge=id+'-peer-charge',plan=prepareNetworkCharge(duel,{actorId:id},duel.targets[charge]);
+     if(!plan.reason&&duel.actors[id].mana>=plan.action.cost)act(id,charge,'cultivate-runic');
+     const attack=duel.targets[id+'-peer-strike'],p=prepareRunicUse(duel,{actorId:id},attack);if(!p.reason)act(id,id+'-peer-strike');
+    }
    }
    assert.ok(history.some(x=>x.absorbed>0));assert.deepEqual(duel.divinities,defensiveState.divinities);
    ctx.diagnostic(JSON.stringify({encounter:'GM-directed independent Runic ward and offensive circuits',elapsed:duel.time-start,history,hp:[duel.actors[artisan].living.health.hp,duel.actors[peer].living.health.hp]}));
