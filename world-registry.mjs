@@ -1,4 +1,4 @@
-import {prepareCheck,validateCheck,validateCheckProfiles,ordinarySkillView} from './contextual-checks.mjs';
+import {prepareCheck,validateCheck,validateCheckProfiles,ordinarySkillView,skillContext} from './contextual-checks.mjs';
 import {commissionedNative} from './native-commission.mjs';
 import {attitudes,audienceReputationView} from './audience-reputation.mjs';
 export {audienceReputationView};
@@ -231,6 +231,10 @@ function gmNativeAttainments(s,a,combat=false){
 }
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
+ if(only(selection,['checks'])&&own(selection,'checks')){
+  const checks=skillContext(s,actorId,selection.checks);
+  return structuredClone({campaignId:s.campaignId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,actorId,location:s.actors[actorId].location,checks});
+ }
  if(!only(selection,['location','actorIds','entityIds','contextual','combat'])||selection.combat!==undefined&&typeof selection.combat!=='boolean'||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
  const player=s.actors[actorId],location=selection.location??player.location,region=regionAt(s,location),known=new Set(player.knowledge);
  const localIds=Object.keys(s.actors).filter(k=>s.actors[k].location===location&&!deceased(s,k));

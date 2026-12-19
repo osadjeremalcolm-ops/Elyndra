@@ -3,7 +3,7 @@ import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
-import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectArcaneManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectArcaneManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
@@ -51,7 +51,12 @@ export function selectContinuityPerspective(snapshot,campaignId,principal,actorI
 export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){return inspectLocalActions(decode(snapshot.text,campaignId),actorId,principal);}
 // One coherent player-scoped snapshot for a freeform narrative turn.
 export function inspectScene(snapshot,campaignId,principal,actorId,selection){
- const s=decode(snapshot.text,campaignId);
+ return inspectSceneState(decode(snapshot.text,campaignId),principal,actorId,selection);
+}
+// The local GM already has a parsed state. Use the same validated scene
+// reader without serialising and decoding the entire campaign again.
+export function inspectSceneState(s,principal,actorId,selection){
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!own(s.actors,actorId)||s.actors[actorId].agency||s.actors[actorId].controller!==principal)throw Error('unauthorized');
  const data=gameplaySceneData(s,actorId,principal,{local:true,scene:selection?.scene});
  const current=projection(s,actorId,principal,selection,data),local=data.local;
@@ -434,14 +439,49 @@ export function dialogueRequest(q){
  return {campaignId:q.campaignId,actorId:q.actorId,requestId:q.requestId,expectedRevision:q.expectedRevision,rulesVersion:q.rulesVersion,intent:'interact',targetId:q.targetId,inputs:{...q.terms,utterance:q.utterance,purpose:q.purpose??'converse'}};
 }
 export function reconcileGameplay(snapshot,q,principal,options){return reconcileGameplayState(decode(snapshot.text,q.campaignId),q,principal,options);}
-function reconcileGameplayState(s,q,principal,options){
- if(!eligible(s,q,principal))throw Error('gameplay-scope');
- const {receipt,data,continuation}=gameplayReceiptData(s,q,principal);
+function checkActivityOptions(q,receipt,options){
  if(options!==undefined){
   const {repeat=1,worldTurns=1,maxSeconds,sequence}=options;budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence);
   if(!activityMatches(receipt,plan.count,worldTurns,maxSeconds,activityDigest(plan.sequence)))throw Error('activity-conflict');
  }
- return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data),...(continuation?{continuation}:{})};
+}
+function receiptReport(s,q,receipt,continuation){
+ return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),...(continuation?{continuation}:{})};
+}
+function reconcileGameplayState(s,q,principal,options){
+ if(!eligible(s,q,principal))throw Error('gameplay-scope');
+ const {receipt,data,continuation}=gameplayReceiptData(s,q,principal);
+ checkActivityOptions(q,receipt,options);
+ return {...receiptReport(s,q,receipt,continuation),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data)};
+}
+
+// Compact GM readback never constructs a current character sheet for an
+// old step. Validate the exact activity plan and the original request.
+export function reconcileGmSteps(s,principal,commands){
+ const confirmed=gmReceiptData(s,principal,commands);
+ return confirmed.map(({receipt,continuation},i)=>{
+  const {q,principal:owner,direct,options}=commands[i];
+  if(direct)return receipt;
+  if(!eligible(s,q,owner))throw Error('gameplay-scope');
+  checkActivityOptions(q,receipt,options??{});
+  return receiptReport(s,q,receipt,continuation);
+ });
+}
+
+// Called for one new, explicit player step in a trusted batch. The ordinary
+// encounter resolver validates its input. The batch validates the resulting
+// state before publication. A perspective change needs the ordinary readback.
+export function gmPlayerStep(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
+ if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
+ if(own(s.history,q.requestId))return {state:s,result:{status:'rejected',reason:'request-collision'}};
+ budget(worldTurns);activityDuration(maxSeconds);
+ const plan=activityPlan(q,repeat,maxSeconds,sequence);
+ const out=applyRequestedGameplay(s,q,principal,worldTurns,plan.count,maxSeconds,plan.sequence);
+ if(out.result.status!=='committed')return out;
+ const receipt=out.state.history[q.requestId].result;
+ const continuation=receipt.divine?.divineId||receipt.patronage?.incarnation?
+  gameplayReceiptData(out.state,q,principal).continuation:undefined;
+ return {state:out.state,result:receiptReport(out.state,q,receipt,continuation)};
 }
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or

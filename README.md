@@ -105,6 +105,33 @@ The acting character submits `intent: 'attempt', targetId: 'crossing'` with ordi
 
 See [the executable examples](contextual-checks.test.mjs) and [the ordinary skill rules](contextual-checks.mjs) for supported skills, trait applicability and rejection cases.
 
+### Compact checks during a chat turn
+
+The trusted GM can send one ordinary check through the existing `gm-turn.mjs` batch command or the authenticated `gm-batch` endpoint. Use the current campaign, actor, location, rules version and opening revision. The actor's controller, two distinct request IDs, purpose, costs, duration and stakes are explicit. This illustrative crossing assumes that both participants already exist in the same yard.
+
+```json
+{
+  "campaignId": "training", "actorId": "runner",
+  "expectedRevision": 27, "rulesVersion": "b02b",
+  "attempt": {
+    "registrationId": "crossing-7-setup", "requestId": "crossing-7-play",
+    "targetId": "crossing-7", "principal": "player", "location": "yard",
+    "description": "Disguise the intended crossing",
+    "seconds": 12, "cost": 0,
+    "check": {
+      "skill": "deception",
+      "opponent": {"actorId": "reader", "skill": "observation"}
+    }
+  }
+}
+```
+
+For a fixed obstacle supply `attempt.dc` and omit `opponent`. Optional fields on `attempt` include `requiresKnowledge`, `minimumAttribute`, `requiresCompletion`, `requirements`, `physical`, `successFacts` and `worldTurns` (default 1). New `facts` must be resolved discoveries named in `successFacts`. The normal registration and player action each retain their existing receipt. A rejection before the action commits leaves the entire attempt unpublished. A loss or tie commits the action and its costs. Ordinary multi-step batches retain their established prefix behaviour.
+
+Use the exact same payload for `reconcile` or `gm-batch-reconcile` after an uncertain acknowledgement. One read checks every original fingerprint, revision span and activity budget. A partial pair cannot confirm a compact attempt. Readback returns the original action windows without rebuilding a present-day character sheet for every historical step.
+
+For a focused read, pass `{"actorId":"runner","selection":{"checks":{"skill":"deception","query":"crossing","limit":5}}}` to `context` or supply those fields to `gm-context`. The private record shows the character's current contribution, practice, recent personal rolls in either role and confirmed lesson candidates. A text match only filters the list. Select `insight` explicitly when the earlier discovery applies. The optional `limit` ranges from 1 to 20 and defaults to 5. A skill contribution alone cannot establish that an action is feasible. Actual access, opposition, resources and all consequences remain with the resolver.
+
 ## Inventory, crafting and exchange
 
 Optional goods records define persistent item types, recipes and owner stocks. GM registration accepts new item and recipe definitions and empty stock accounts; only newly introduced non-actor entities may bring opening stock into the world. Trusted gathering, purchase, sale and crafting targets use the shared action resolver. Gathering transfers finite source stock, purchases and sales conserve the existing coin balances, and crafting consumes recipe inputs while retaining tools. Recipes may require professional credentials and specify failure byproducts. Physical constraints, time, mana, finite uses, NPC goals and opportunities all remain authoritative. Fixed-price transfers are certain, while crafting uses the existing difficulty resolution. Actor views reveal only their own stock. No campaign migration or new currency conversion law. Prices are configured per target, not yet derived from regional supply and demand. Individual item quality, equipment effects, magical compatibility, dynamic market pricing, organisations and longer production chains remain open.

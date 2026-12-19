@@ -292,3 +292,129 @@ test('a check uses the selected ability for minimum capability and cannot succee
  assert.equal(act(n,'move').result.reason,'capability');
  assert.equal(act(n,'move').state,n);
 });
+
+// A single message binds the two original identities and the exact terms.
+function liveAttempt(s,extra={}){
+ return {campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,rulesVersion:s.rulesVersion,
+  attempt:{registrationId:'create-check',requestId:'try-check',targetId:'quick-check',principal:'player',location:'yard',
+   description:'Cross the practice yard',seconds:12,cost:2,worldTurns:0,check:{skill:'balance'},dc:12,...extra}};
+}
+function fullBatch(b){
+ const {attempt:x,campaignId,actorId,expectedRevision,rulesVersion}=b;
+ const {registrationId,requestId,targetId,principal,location,worldTurns,physical,facts,requiresKnowledge=[],successFacts=[],...terms}=x;
+ const target={location,progress:0,context:{actorId,...terms,uses:1,requiresKnowledge,successFacts},...(physical?{physical}:{})};
+ return {campaignId,actorId,expectedRevision,steps:[
+  {principal:'gm',action:{campaignId,rulesVersion,requestId:registrationId,intent:'gm-register',inputs:{...(facts?{facts}:{}),targets:{[targetId]:target}}}},
+  {principal,action:{campaignId,rulesVersion,requestId,actorId,intent:'attempt',targetId},options:{worldTurns}}
+ ]};
+}
+test('a compact fixed check and the two explicit steps produce identical campaign state including discovery and practice',()=>{
+ const s=register(fresh(),{entities:{reader:person}});
+ const b=liveAttempt(s,{dc:6,facts,successFacts:['fact-lesson']});
+ const old=runGmBatch(s,fullBatch(b)),out=runGmBatch(s,b);
+ assert.equal(out.result.status,'committed');assert.deepEqual(out.state,old.state);
+ assert.equal(out.result.steps[1].success,true);assert.equal(out.state.revision,s.revision+2);
+ assert.equal(out.state.time,12);assert.equal(out.state.actors.a.mana,98);
+ assert.deepEqual(out.result.steps[0].world.registered,{targets:['quick-check'],facts:['fact-lesson']});
+ assert.equal(out.result.facts.length,1);assert.equal(out.result.facts[0].id,'fact-lesson');
+ assert.deepEqual(out.result.steps[1],old.result.steps[1]);
+ assert.deepEqual(reconcileGmBatch(reload(out.state),b,'gm').steps,out.result.steps);
+ assert.equal(runGmBatch(out.state,b).state,out.state);
+ const altered=structuredClone(b);altered.attempt.dc++;
+ assert.throws(()=>reconcileGmBatch(out.state,altered,'gm'),/unconfirmed/);
+ const options=structuredClone(b);options.attempt.worldTurns=1;
+ assert.throws(()=>reconcileGmBatch(out.state,options,'gm'),/world-turn budget/);
+});
+test('an unavailable skill attempt leaves no target, fact, receipt or resource debit, while a normal batch retains its authored prefix',()=>{
+ const s=register(fresh(),{entities:{reader:person}}),before=structuredClone(s);
+ for(const cause of [{minimumAttribute:20},{location:'far'},{cost:101},{dc:50},{check:{skill:'balance',modifier:12}}]){
+  const b=liveAttempt(s,{facts,successFacts:['fact-lesson'],...cause}),out=runGmBatch(s,b);
+  assert.equal(out.result.status,'rejected');
+  assert.equal(out.result.steps.length,1);assert.equal(out.result.steps[0].status,'rejected');
+  assert.equal(out.state,s);assert.deepEqual(s,before);
+  assert.equal(reconcileGmBatch(s,b,'gm').status,'unconfirmed');
+ }
+ const b=liveAttempt(s,{cost:101}),plain=runGmBatch(s,fullBatch(b));
+ assert.equal(plain.state.revision,s.revision+1);assert.ok(plain.state.targets['quick-check']);
+ assert.throws(()=>reconcileGmBatch(plain.state,b,'gm'),/incomplete GM attempt/);
+});
+test('a single opposed roll pays on loss or tie and never exposes the reader or their calculation',()=>{
+ for(const [seed,outcome] of [[123456789,'loss'],[44,'tie'],[1234,'win']]){
+  const s=register(fresh(),{actors:{b:rival()}});s.rng=seed;
+  const b=liveAttempt(s,{check:contest().context.check});delete b.attempt.dc;
+  const {state,result}=runGmBatch(s,b);
+  const r=state.history['try-check'].result;
+  assert.equal(r.check.outcome,outcome);assert.equal(result.status,'committed');
+  assert.equal(state.time,12);assert.equal(state.actors.a.mana,98);assert.ok(state.history['try-check'].resistance);
+  assert.equal(state.targets['quick-check'].context.uses,0);
+  assert.deepEqual(reconcileGmBatch(reload(state),b,'gm').steps,result.steps);
+  assert.doesNotMatch(JSON.stringify(result),/Reader|observation|resistance/);
+  const absent=structuredClone(s);absent.actors.b.location='elsewhere';
+  assert.equal(runGmBatch(absent,b).state,absent);
+  assert.equal(runGmBatch(absent,b).result.reason,'opponent-unavailable');
+ }
+});
+test('single-check scope forbids substituted principals, extra steps, injected facts, hidden rolls and ambiguous identities',()=>{
+ const s=fresh(),before=structuredClone(s);
+ for(const patch of [{principal:'gm'},{registrationId:'try-check'},{requestId:''},{worldTurns:6},{inputs:{roll:20}},{facts},{uses:2},{actorId:'b'},{outcome:'win'}])
+  assert.throws(()=>runGmBatch(s,liveAttempt(s,patch)),/invalid GM/);
+ for(const patch of [{steps:[]},{rulesVersion:'b01'},{actorId:'missing'}])
+  assert.throws(()=>runGmBatch(s,{...liveAttempt(s),...patch}),/invalid GM/);
+ const b=liveAttempt(s);assert.throws(()=>reconcileGmBatch(s,b,'player'),/unauthorized/);
+ const stale={...b,expectedRevision:1};assert.equal(runGmBatch(s,stale).result.reason,'revision-or-replay');
+ assert.deepEqual(s,before);
+});
+test('a lost acknowledgement confirms a single compact publication, including the exact resistance die',async()=>{
+ const {executeGmBatch}=await import('./gm-turn.mjs');
+ const s=register(fresh(),{actors:{b:rival()}}),b=liveAttempt(s,{check:contest().context.check});delete b.attempt.dc;
+ let text=JSON.stringify(s),writes=0;
+ const provider={read:async()=>({revision:'v'+writes,text}),replace:async(revision,before,after)=>{
+  assert.equal(revision,'v0');assert.equal(before,text);writes++;text=after;throw Error('lost reply');
+ }};
+ const r=await executeGmBatch(provider,b),saved=decodeCurrent(text,s.campaignId);
+ assert.equal(r.status,'committed');assert.equal(saved.history['try-check'].resistance.roll,18);
+ assert.deepEqual(reconcileGmBatch(saved,b,'gm').steps,r.steps);
+ assert.equal((await executeGmBatch(provider,b)).reason,'revision-or-replay');assert.equal(writes,1);
+});
+
+test('small GM skill lookups distinguish actual prior rolls from current capability and never select an insight from text',async()=>{
+ const {inspectGmContext}=await import('./bridge.mjs');
+ const s=register(fresh(),{entities:{reader:person},actors:{b:rival()},facts,
+  targets:{learn:task('tactics',{}, {dc:6,successFacts:['fact-lesson']}),duel:contest()}});
+ const n=act(act(s,'learn').state,'duel').state,before=structuredClone(n);
+ const query={checks:{skill:'deception',query:'DECoy',limit:1}};
+ const x=gmContext(n,'gm','a',query);
+ assert.deepEqual(inspectGmContext({text:JSON.stringify(n)},n.campaignId,'gm','a',query),x);
+ assert.equal(x.checks.lessons.length,1);assert.equal(x.checks.lessons[0].id,'fact-lesson');
+ assert.equal(x.checks.contribution.modifier,2);
+ const withLesson=gmContext(n,'gm','a',{checks:{...query.checks,insight:'fact-lesson'}});
+ assert.equal(withLesson.checks.contribution.modifier,3);
+ assert.equal(withLesson.checks.recent[0].modifier,2);assert.equal(withLesson.checks.recent[0].role,'acting');
+ assert.equal(withLesson.checks.recent[0].roll,n.history['act-2'].result.roll);
+ assert.equal(x.people,undefined);assert.equal(x.entities,undefined);assert.equal(x.facts,undefined);
+ assert.doesNotMatch(JSON.stringify(x),/observation|Reader|resistance/);
+ const reader=gmContext(n,'gm','b',{checks:{skill:'observation',query:'decoy'}});
+ assert.equal(reader.checks.lessons.length,0);assert.equal(reader.checks.recent[0].role,'resisting');
+ assert.equal(reader.checks.recent[0].modifier,n.history['act-2'].resistance.modifier);
+ assert.equal(reader.checks.recent[0].roll,n.history['act-2'].resistance.roll);
+ assert.doesNotMatch(JSON.stringify(reader),/deception|Runner|decoy/);
+ x.checks.recent[0].parts.attribute=100;x.checks.lessons[0].text='changed';
+ assert.deepEqual(n,before);
+ assert.throws(()=>gmContext(n,'player','a',query),/unauthorized/);
+ for(const bad of [{limit:55},{modifier:20},{query:42},{skill:'missing'},{query:'x'.repeat(121)}])
+  assert.throws(()=>gmContext(n,'gm','a',{checks:{...query.checks,...bad}}),/invalid/);
+});
+
+test('old personal lessons remain available by evidence, with no attribution for ambiguous sources, gates or certain actions',()=>{
+ let s=register(fresh(),{entities:{reader:person},actors:{b:rival()},facts,targets:{
+  learned:task('tactics',{}, {dc:6,successFacts:['fact-lesson']}),duplicate:task('balance',{}, {actorId:'b',dc:1,successFacts:['fact-lesson']})}});
+ const lookup=(n,actor='a')=>gmContext(n,'gm',actor,{checks:{skill:'tactics'}}).checks.lessons;
+ assert.equal(lookup(s).length,0);
+ const sure=structuredClone(s);sure.targets.learned.context.dc=1;
+ assert.equal(lookup(act(sure,'learned').state).length,0);
+ s=act(s,'learned').state;delete s.targets.learned.context.check;delete s.history['act-1'].result.check;
+ s.actors.b.knowledge.push('fact-lesson');
+ assert.equal(lookup(reload(s)).length,1);assert.equal(lookup(s,'b').length,0);
+ delete s.targets.duplicate.context.check;s.targets.duplicate.progress=1;s.targets.duplicate.context.uses=0;
+ assert.equal(lookup(reload(s)).length,0);
+});

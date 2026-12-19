@@ -61,20 +61,31 @@ export function validateCheckProfiles(s){
 
 // Older campaign observations can transfer only from the actor's own
 // successful, rolled, timed discovery. A rumour or GM reveal cannot qualify.
-function earnedInsight(s,actor,fact){
- const f=s.world.facts[fact];
- if(f?.kind!=='fact'||f.discovery!=='resolved'||!s.actors[actor].knowledge.includes(fact))return false;
- let legacy=false;
+function personalLessons(s,actor,wanted){
+ const known=new Set(s.actors[actor].knowledge),lessons=new Map(),legacy=new Map();
  for(const {result:r} of Object.values(s.history)){
-  if(!r.success||!Number.isInteger(r.roll)||!r.elapsed||!r.discovery?.learned?.includes(fact))continue;
-  if(r.check?.actorId===actor)return true;
-  if(!r.check)legacy=true;
+  if(!r.success||!Number.isInteger(r.roll)||!r.elapsed||!r.discovery?.learned?.length)continue;
+  for(const fact of r.discovery.learned){
+   if(wanted!==undefined&&wanted!==fact||!known.has(fact))continue;
+   const f=s.world.facts[fact];
+   if(f?.kind!=='fact'||f.discovery!=='resolved')continue;
+   if(r.check?.actorId===actor)lessons.set(fact,r.revision);
+   else if(!r.check)legacy.set(fact,r.revision);
+  }
  }
- if(!legacy)return false;
- // Old discovery receipts lacked actor IDs. Only a unique completed
- // personal source is sufficient to attribute one to this character.
- const sources=Object.values(s.targets).filter(t=>t.progress&&t.context?.successFacts.includes(fact));
- return sources.length===1&&sources[0].context.actorId===actor&&!sources[0].context.check;
+ // Old receipts had no actor ID. Resolve all ambiguous sources in one
+ // pass, including shared discoveries, before suggesting an older lesson.
+ if(legacy.size){
+  const owners=new Map();
+  for(const t of Object.values(s.targets)){
+   const c=t.context;
+   if(!t.progress||!c)continue;
+   for(const fact of c.successFacts)if(legacy.has(fact))
+    owners.set(fact,owners.has(fact)||c.check?null:c.actorId);
+  }
+  for(const [fact,revision] of legacy)if(owners.get(fact)===actor&&!lessons.has(fact))lessons.set(fact,revision);
+ }
+ return lessons;
 }
 
 function validateSide(s,actor,x,opposing){
@@ -165,7 +176,7 @@ function participant(s,actor,x,location){
  if(a.location!==location||deceased(s,actor)||!h.hp)return {reason:'check-unavailable'};
  const moving=movement.includes(skill),bodily=physical.includes(skill);
  if(bodily&&h.stamina===0||h.injuries.some(i=>i.blocks?.some(k=>k===skill||moving&&k==='movement'||['archery','swordsmanship','lifting','wrestling'].includes(skill)&&k==='grip')))return {reason:'physical-capability'};
- if(x.insight&&!earnedInsight(s,actor,x.insight))return {reason:'check-insight'};
+ if(x.insight&&!personalLessons(s,actor,x.insight).has(x.insight))return {reason:'check-insight'};
  const attribute=skills[skill]??x.attribute,score=p?.attributes?.[attribute]??a.attribute;
  const specialty=p?.specialties?.includes(skill)?a.proficiency:0;
  const mastery=Math.max(0,...Object.values(a.career??{}).map(c=>c.skills.includes(skill)?skillDegree(c.mastery?.[skill]??10)?.degree??0:0));
@@ -194,6 +205,36 @@ function participant(s,actor,x,location){
  const modifier=Object.values(parts).reduce((n,m)=>n+m,0);
  if(!Number.isSafeInteger(modifier+20))return {reason:'overflow'};
  return {actorId:actor,skill,attribute,score,parts,modifier,...(x.insight?{insight:x.insight}:{})};
+}
+
+// Private, actor-scoped context for adjudicating a freeform action.
+// A search narrows eligible lessons. It never selects or grants a bonus.
+export function skillContext(s,actor,selection){
+ if(!only(selection,['skill','attribute','query','limit','insight','situation'])||
+    own(selection,'query')&&(typeof selection.query!=='string'||selection.query.length>120)||
+    own(selection,'limit')&&(!Number.isInteger(selection.limit)||selection.limit<1||selection.limit>20))
+  throw Error('invalid skill context');
+ const {limit=5,query='',...side}=selection;
+ validateSide(s,actor,side,false);
+ const contribution=participant(s,actor,side,s.actors[actor].location);
+ const recent=[];
+ for(const [requestId,h] of Object.entries(s.history)){
+  const r=h.result,x=r.check;
+  if(!x)continue;
+  const acting=x.actorId===actor;
+  const ownSide=acting?x:resistanceView(h,actor);
+  if(ownSide?.skill!==side.skill)continue;
+  recent.push({requestId,revision:r.revision,role:acting?'acting':'resisting',
+   roll:acting?r.roll:ownSide.roll,total:acting?r.total:ownSide.total,
+   ...(x.opposed?{opposed:true}:{dc:r.dc}),parts:ownSide.parts,modifier:ownSide.modifier,
+   outcome:ownSide.outcome,band:ownSide.band,...(ownSide.learning?{learning:ownSide.learning}:{})});
+ }
+ const newest=(a,b)=>b.revision-a.revision;
+ const term=query.trim().toLowerCase();
+ const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
+  .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
+ return {skill:side.skill,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
+  recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
 }
 
 export function prepareCheck(s,t){

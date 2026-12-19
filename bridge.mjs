@@ -28,6 +28,7 @@ export function schedule(snapshot,campaignId,principal){return nextNpcTurn(decod
 export function inspectWorld(snapshot,campaignId,principal,actorId){return worldView(decode(snapshot.text,campaignId),principal,actorId);}
 export function inspectGmContext(snapshot,campaignId,principal,actorId,selection){
  const s=decode(snapshot.text,campaignId),context=gmContext(s,principal,actorId,selection);
+ if(context.checks)return context;
  // Attach only the expressly selected independent actors' real local
  // opportunities. Ordinary scene reads and player views remain unchanged.
  for(const person of context.people){

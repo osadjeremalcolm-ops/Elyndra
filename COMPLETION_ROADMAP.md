@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 19 December 2026 — chat turns and practical skill evidence
+
+A [compact GM attempt](README.md#compact-checks-during-a-chat-turn) combines the ordinary registration and authorised player request in one publication. A rejected attempt leaves no provisional target. Confirmed losses and ties stand. Focused GM reads separate current capability, historical rolls and personally learned observations. The batch reader verifies each original receipt against one validated state, and compact steps avoid rebuilding a complete scene. Full character records remain available on request.
+
 ### 19 December 2026 — ordinary skill and opposition correction
 
 The shared attempt resolver now uses the relevant attribute, skill, verified lessons, applicable traits and conditions for new personal checks. Direct contests use both present actors in one transaction. Committed practice informs later attempts by either character. Local previews, player windows, autonomous challenges and reconciliation use the same records. [GM guidance and examples](README.md#ordinary-skill-checks-and-opposed-actions) describe the provisional balance values and tie rule. Existing campaign receipts and specialised laws retain their prior meaning. Release publication remains separate.

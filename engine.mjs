@@ -7512,17 +7512,37 @@ function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene}={}){
  return data;
 }
 
- // Reconciliation is a read of an existing exact request, never a new
- // action. Validate the current state once for both receipt and projection.
+// The state has been validated by the enclosing read. Never resolve a
+// missing request, including when only a batch prefix was published.
+function confirmedReceipt(s,q,principal){
+ if(!q||!Object.hasOwn(s.history,q.requestId))throw Error('commit unconfirmed');
+ const replay=resolveAction(s,q,principal,false,undefined,true,undefined,undefined,undefined,false,true);
+ if(replay.state!==s||replay.result.status!=='committed')throw Error('commit unconfirmed');
+ return replay.result;
+}
+function receiptContinuation(s,q,principal,receipt){
+ const destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
+ if(destination&&continuityOptionsPrepared(s,q.actorId,principal).links.some(x=>x.actorId===destination))
+  return {actorId:destination,kind:receipt.divine?'divine':'incarnation'};
+}
 export function gameplayReceiptData(s,q,principal){
  validate(s);
- if(!q||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency||!Object.hasOwn(s.history,q.requestId))throw Error('commit unconfirmed');
- const replay=resolveAction(s,q,principal,false,undefined,true);
- if(replay.state!==s||replay.result.status!=='committed')throw Error('commit unconfirmed');
- const receipt=replay.result,actor=q.actorId,destination=receipt.divine?.divineId??receipt.patronage?.incarnation;
+ if(!q||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Error('commit unconfirmed');
+ const receipt=confirmedReceipt(s,q,principal),actor=q.actorId;
  const data=gameplaySceneDataPrepared(s,actor,s.actors[actor].controller);
- const continuation=destination&&continuityOptionsPrepared(s,actor,principal).links.some(x=>x.actorId===destination)?{actorId:destination,kind:receipt.divine?'divine':'incarnation'}:undefined;
- return {receipt,data,continuation};
+ return {receipt,data,continuation:receiptContinuation(s,q,principal,receipt)};
+}
+
+// One authenticated read of the journal for a whole GM batch. The original
+// principal and full request fingerprint remain mandatory for every entry.
+export function gmReceiptData(s,principal,commands){
+ if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
+ validate(s);
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
+ return commands.map(({q,principal:owner,direct})=>{
+  const receipt=confirmedReceipt(s,q,owner);
+  return {receipt,...(direct?{}:{continuation:receiptContinuation(s,q,owner,receipt)})};
+ });
 }
 
 import {spendHunterCounter,settlePartyProceeds,recordPartyExpense,recordHuntContribution,beastConditioningBonus} from './adventurer-contracts.mjs';
