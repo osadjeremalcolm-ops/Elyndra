@@ -1,9 +1,10 @@
+import {workAssessment} from './authored-methods.mjs';
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
 import {itemFunctionValue,ordinaryIntegrity} from './item-functions.mjs';
 import {validStorageTarget} from './storage-items.mjs';
-import {validLanguageRequirement} from './professions.mjs';
+import {validLanguageRequirement,languageReady} from './professions.mjs';
 import {legacyManuscript} from './legacy-item-content.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const only=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k));
@@ -17,10 +18,11 @@ export const fieldMedicines={
 // physical ratings. Legacy purchased broth retains its identity and stock.
 export function consumableProfile(s,key){
  const item=s.goods?.items[key];if(!item||item.creationRecord?.facility)return null;
- const seconds=itemFunctionValue(item,'consume-seconds',key);
+ const serving=item.creationRecord&&s.goods.recipes?.[item.creationRecord.design]?.creation?.serving;
+ const seconds=serving?.seconds??itemFunctionValue(item,'consume-seconds',key);
  if(item.kind==='food'){
   const stamina=itemFunctionValue(item,'food-stamina',key);
-  if(seconds>0)return {kind:'eat',stamina,seconds};
+  if(seconds>0&&(!serving||stamina>0))return {kind:'eat',stamina,seconds};
  }
  if(item.kind==='medicine'&&!item.creationRecord&&!own(fieldMedicines,key)){
   const hp=itemFunctionValue(item,'medicine-hp',key);if(hp>0&&seconds>0)return {kind:'treat',hp,seconds};
@@ -48,6 +50,15 @@ export function craftedMedicine(s,key){
  if(item?.kind!=='medicine'||!m)return null;
  const hp=Math.min(m.maximum,Math.floor((x.properties[m.property]??0)/m.divisor));
  return hp>0?{hp,seconds:m.seconds}:null;
+}
+// A portion can be spent once, either on ordinary care or during a native
+// session. A preparation need not heal HP to carry a cultivation property.
+export function craftedDose(s,key){
+ const item=s.goods?.items[key],record=item?.creationRecord;
+ if(!record||!['medicine','food'].includes(item.kind))return null;
+ const serving=s.goods.recipes?.[record.design]?.creation?.serving;
+ const dose=serving??(item.kind==='medicine'?craftedMedicine(s,key):consumableProfile(s,key));
+ return dose?{kind:item.kind,seconds:dose.seconds}:null;
 }
 // A registered design identifies the advertised medicine class; ownership
 // and the individual derived potency decide which real dose is supplied.
@@ -78,6 +89,30 @@ export function validateOrdinaryManuscript(s,item){
 }
 export function readableManuscript(s,key){
  const item=s.goods?.items?.[key];return item?.creationRecord?craftedManuscript(s,key):item?.manuscript??legacyManuscript(s,key);
+}
+// Inventory and transaction windows expose bibliographic data only.
+// Even a section heading might disclose an unknown observation.
+export function workSummary(s,key,assessed=false){
+ const book=craftedManuscript(s,key);
+ if(!book)return;
+ return {title:s.goods.items[key].name,edition:book.edition??1,passages:book.facts.length,
+  sections:book.sections?.length??1,readingSeconds:book.seconds,
+  ...(assessed&&book.review?{assessment:workAssessment(s,book)}:{})};
+}
+export function inspectWrittenWork(s,a,key){
+ const actor=s.actors[a],book=readableManuscript(s,key);
+ if(!actor?.living?.health.hp||!book||!(s.goods?.stocks[a]?.[key]>0))return {ready:false,reason:'manuscript-unavailable'};
+ if(!languageReady(actor,book.language)||book.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))
+  return {ready:false,reason:'manuscript-comprehension'};
+ if(!book.facts.every(k=>actor.knowledge.includes(k)))return {ready:false,reason:'study-required',intent:'read',targetId:'read-'+key,seconds:book.seconds};
+ const item=s.goods.items[key],author=item.creationRecord?.maker===a;
+ const sections=book.sections??[{title:item.name,kind:'record',facts:book.facts}];
+ return {ready:true,item:key,title:item.name,edition:book.edition??1,
+  ...(author?{designId:item.creationRecord.design,...(book.parent?{parent:book.parent}:{})}:{}),
+  ...(book.review?{assessment:workAssessment(s,book)}:{}),
+  sections:sections.map(({kind,title,facts,buildsOn})=>({kind,title,...(buildsOn?{buildsOn:[...buildsOn]}:{}),passages:facts.map(id=>{
+   const f=s.world.facts[id];return {id,kind:f.kind,text:f.text,...(f.method?{method:structuredClone(f.method)}:{})};
+  })}))};
 }
 export function contextualReading(s,a,key){
  const actor=s.actors[a],b=readableManuscript(s,key),targetId='read-'+key;

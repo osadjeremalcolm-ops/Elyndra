@@ -30,7 +30,9 @@ export function itemFunctionValue(item,property,id){
 }
 // Ordinary durable goods are individual specimens, not interchangeable stacks.
 export function ordinaryIntegrity(s,key){
- const item=s.goods?.items?.[key],maximum=item?.functionalProperties?.['durability-max'];
+ const item=s.goods?.items?.[key],x=item?.creationRecord;
+ const machine=item?.kind==='tool'&&x&&s.goods.recipes?.[x.design]?.creation?.mechanism;
+ const maximum=machine?x.properties['service-life']:item?.functionalProperties?.['durability-max'];
  return maximum?{maximum,remaining:Math.max(0,maximum-(s.goods.wear?.[key]??0))}:null;
 }
 export function effectiveItemFunction(s,key,property){

@@ -1,3 +1,4 @@
+import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,needsSkill,ordinarySkillView,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
 import {currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
@@ -138,7 +139,7 @@ import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} 
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension,judicialPursuitGoals} from './justice.mjs';
 import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel} from './storage-items.mjs';
-import {chooseNpcCreationMaterials,resolveCreationMaterials} from './material-creation.mjs';
+import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
@@ -148,7 +149,7 @@ import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailabl
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
 import {validateAgencies,validateSocial,rankedGoals,goalScore,finishGoal,prepareInteraction,applyInteraction,completeSocialCommitment,developNpcDisposition} from './npc-agency.mjs';
 import {reactiveNativeGoal,combatAwareness,tacticalAllowed,tacticalAdjustment,arcaneTacticalForm,witnessedCombatObstruction,preparedCombatAlternative} from './npc-combat.mjs';
-import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading} from './field-items.mjs';
+import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
 import {validateNativeTarget,prepareNative,applyNative,nativePreparationSeconds,nativePreparationYield} from './native-development.mjs';
@@ -245,7 +246,7 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  // Stable ordinary preparations may repeat using real inventory. A
  // changing facility, household privilege, lesson, or special absorption
  // retains its individual resolution; no discount or proof is repeated.
- const repeatableAid=aid&&!aid.mode&&!aid.intensive&&!aid.protection&&!aid.wear&&aid.owner===q.actorId&&['material','medicine','treasure'].includes(aid.kind)&&!p.t.cultivationAid?.lesson;
+ const repeatableAid=aid&&!aid.mode&&!aid.intensive&&!aid.protection&&!aid.wear&&aid.owner===q.actorId&&['material','medicine','food','treasure'].includes(aid.kind)&&!p.t.cultivationAid?.lesson;
  if(native?.trainingResistance?.wearItems?.length||p.trainingMentorship||aid&&!repeatableAid||!p.certain||!native?.sustainedRemaining||!Number.isSafeInteger(unitGain)||unitGain<=0||!Object.keys(p.t).every(k=>['location','progress',key].includes(k)||k==='affiliation'&&academy||k==='sponsorshipAccess'&&sponsored||k==='cultivationAid'&&repeatableAid)||p.exertion.cost&&!p.exertion.repeatablePractice||activeRecovery(s,q.actorId))return {reason:'sustained-not-safe'};
  // Use the same quiet-period boundaries and hostility checks as waiting.
  const unit=p.action.seconds,limit=Math.min(30*86400,completeBy-s.time,Number.MAX_SAFE_INTEGER-s.time),mana=p.action.cost,stamina=p.exertion.cost;
@@ -1248,8 +1249,8 @@ const npc=gmNativePractitioner(s,actorId,principal);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
   const expenditure=combatExpenditure(plan),preparation=nativePreparationYield(key,p.kind,plan[key]);
-  if(plan.cultivationAid?.amount)expenditure.push({resource:'material',amount:plan.cultivationAid.amount,owner:plan.cultivationAid.item});
-  if(plan.cultivationAid?.protection)expenditure.push({resource:'medicine',amount:plan.cultivationAid.protection.amount,owner:plan.cultivationAid.protection.item});
+  if(plan.cultivationAid?.amount)expenditure.push({resource:plan.cultivationAid.kind,amount:plan.cultivationAid.amount,owner:plan.cultivationAid.item});
+  if(plan.cultivationAid?.protection)expenditure.push({resource:plan.cultivationAid.protection.kind??'medicine',amount:plan.cultivationAid.protection.amount,owner:plan.cultivationAid.protection.item});
   const addCost=(resource,amount,owner='actor')=>{if(Number.isSafeInteger(amount)&&amount>0)expenditure.push({resource,amount,owner});};
   // These two cultivation plans debit their native target parameters,
   // unlike the corresponding combat-use plans.
@@ -1291,47 +1292,119 @@ const npc=gmNativePractitioner(s,actorId,principal);
 // Original manuscripts compile genuinely known facts using an available
 // ordinary writing method. A prototype is an ordinary paid craft, not
 // a free registration of an item or an assertion of new world truth.
-function validManuscriptDesign(x){
- return record(x)&&Object.keys(x).length===3&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80&&Array.isArray(x.facts)&&x.facts.length>=1&&x.facts.length<=32&&x.facts.every(validId)&&new Set(x.facts).size===x.facts.length;
+function manuscriptReference(x){
+ return validId(x)||record(x)&&Object.keys(x).length===1&&record(x.method)||
+  record(x)&&Object.keys(x).length===2&&validId(x.source)&&
+  typeof x.excerpt==='string'&&x.excerpt.trim().length>0;
+}
+function validManuscriptDesign(x,outline=false){
+ if(!record(x)||typeof x.name!=='string'||!x.name.trim()||x.name.length>80)return false;
+ if(outline)return Object.keys(x).length===2&&!!manuscriptSections(x.sections,manuscriptReference);
+ if(!Object.keys(x).every(k=>['workshop','stationery','name','facts','sections','parent'].includes(k))||
+   Object.hasOwn(x,'workshop')===Object.hasOwn(x,'stationery')||!validId(x.workshop??x.stationery)||
+   Object.hasOwn(x,'parent')&&(!validId(x.parent)||!/^original-manuscript-[a-f0-9]{32}$/.test(x.parent)))return false;
+ if(Object.hasOwn(x,'sections'))return !Object.hasOwn(x,'facts')&&!!manuscriptSections(x.sections,manuscriptReference);
+ return !x.stationery&&Array.isArray(x.facts)&&x.facts.length>=1&&x.facts.length<=32&&x.facts.every(validId)&&new Set(x.facts).size===x.facts.length;
 }
 function validDesignMaterials(x){
  return record(x)&&Object.keys(x).length>0&&Object.keys(x).length<=32&&Object.entries(x).every(([k,v])=>validId(k)&&validId(v));
 }
 // Both written and physical inventions use the same persistent workshop
 // registration and paid prototype route. No standalone invention ledger.
-function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds,parent){
- const actor=s.actors[a],source=s.targets[workshop],p=source.goods,manual='fact-'+id,targetId=id+'-write',n=structuredClone(s),template=s.goods.items[Object.keys(s.goods.recipes[p.recipe].outputs)[0]];
+function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds,parent,excerpts={}){
+ const actor=s.actors[a],portable=!!recipe.creation.manuscript?.stationery;
+ const source=portable?{location:actor.location,progress:0,goods:{kind:'craft',cost:0,dc:1}}:s.targets[workshop];
+ const p=source.goods,manual='fact-'+id,targetId=id+'-write',n=structuredClone(s);
+ const template=portable?{kind:'manuscript'}:s.goods.items[Object.keys(s.goods.recipes[p.recipe].outputs)[0]];
  if(!Object.hasOwn(n.goods.recipes,id)){
   const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1,...(parent?{dc:Math.max(p.dc,parent.target.goods.dc),cost:Math.max(p.cost,parent.target.goods.cost),requiresKnowledge:[...new Set([...(p.requiresKnowledge??[]),...(parent.target.goods.requiresKnowledge??[]),'fact-'+parent.id])]}:{})}};
+  const passages=Object.fromEntries(Object.entries(excerpts).map(([key,f])=>[key,{...f,entityId:id}]));
   recipe.outputs={[id]:1};recipe.creation.knowledge=[...new Set([...(recipe.creation.knowledge??[]),manual])];
   try{
-   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:'Original workshop design by '+actor.living.name+'.',links:[{kind:'actor',id:a},{kind:'target',id:workshop},...(parent?[{kind:'entity',id:parent.id}]:[])]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original workshop design: '+name+'.'}},items:{[id]:{name,kind:template.kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
-   applyReveal(n,{actorId:a,facts:[manual]});
+   applyRegistration(n,{entities:{[id]:{kind:'manual',name,summary:(portable?'Manuscript by ':'Original workshop design by ')+actor.living.name+'.',links:[{kind:'actor',id:a},...(portable?[]:[{kind:'target',id:workshop}]),...(parent?[{kind:'entity',id:parent.id}]:[])]}},facts:{...passages,[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:(portable?'Manuscript draft: ':'Original workshop design: ')+name+'.'}},items:{[id]:{name,kind:template.kind}},recipes:{[id]:recipe},targets:{[targetId]:target}});
+   applyReveal(n,{actorId:a,facts:[manual,...Object.keys(passages)]});
   }catch{return null;}
  }else{
   if(!actor.knowledge.includes(manual)||!n.targets[targetId]||n.targets[targetId].goods.recipe!==id)return null;
   n.targets[targetId].goods.uses=1;
+  if(portable)n.targets[targetId].location=actor.location;
  }
- n.targets[workshop].goods.uses--;
+ if(!portable)n.targets[workshop].goods.uses--;
  try{validate(n);}catch{return null;}
  return {id,targetId,state:n};
 }
+function manuscriptContents(s,a,x){
+ const actor=s.actors[a],known=k=>actor.knowledge.includes(k);
+ if(!s.world||!actor?.living?.health.hp)return null;
+ // A notebook entry can contain several private observations. Materialise
+ // only exact quoted passages from a known source. The reader never needs
+ // the source ID or its discovery, achievement or permission metadata.
+ const excerpts={};
+ function passage(ref){
+  if(typeof ref==='string')return known(ref)&&Object.hasOwn(s.world.facts,ref)?ref:null;
+  if(ref.method){
+   const draft=draftMethod(s,a,ref.method,hash);
+   if(!draft)return null;
+   if(draft.entry)excerpts[draft.id]=draft.entry;
+   return draft.id;
+  }
+  if(!known(ref.source))return null;
+  const source=s.world.facts[ref.source],text=ref.excerpt.trim();
+  if(!source?.text.includes(text))return null;
+  const id='fact-excerpt-'+hash([a,ref.source,text]).slice(0,32);
+  const existing=s.world.facts[id],quote='“'+text+'”';
+  if(existing)return known(id)&&existing.text===quote&&existing.kind===source.kind&&existing.discovery==='narrative'?id:null;
+  excerpts[id]={kind:source.kind,discovery:'narrative',text:quote};
+  return id;
+ }
+ const sections=x.sections?.map(({kind,title,facts,buildsOn})=>({kind,title:title.trim(),facts:facts.map(passage),...(buildsOn?{buildsOn:[...buildsOn]}:{})}));
+ const facts=sections?manuscriptSections(sections):[...x.facts].sort();
+ if(!facts||facts.some(k=>!Object.hasOwn(excerpts,k)&&(!Object.hasOwn(s.world.facts,k)||!known(k))))return null;
+ return {sections,facts,excerpts};
+}
 function originalManuscriptPlan(s,a,x){
- if(!validManuscriptDesign(x)||!s.world)return null;
- const actor=s.actors[a],source=s.targets[x.workshop],p=source?.goods,r=s.goods?.recipes[p?.recipe],d=r?.creation,b=d?.manuscript;
- if(!actor?.living?.health.hp||!b||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-manuscript-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))||d.native||d.contributors||d.distinction||d.insight)return null;
- const known=k=>actor.knowledge.includes(k),facts=[...x.facts].sort(),name=x.name.trim();
- if([...facts,...b.requiresKnowledge,...(d.knowledge??[]),...(p.requiresKnowledge??[]),...b.facts].some(k=>!known(k))||facts.some(k=>!Object.hasOwn(s.world.facts,k)||b.requiresKnowledge.includes(k)))return null;
- // A different title alone is not an original compilation.
- if(JSON.stringify(facts)===JSON.stringify([...b.facts].sort()))return null;
- const id='original-manuscript-'+hash([a,x.workshop,name,facts]).slice(0,32);
- // An advanced subject grade can be preserved only when all of its
- // classified content is included; extra unclassified facts never raise it.
- const subjectGrade=b.facts.every(k=>facts.includes(k))?b.subjectGrade:1;
+ if(!validManuscriptDesign(x)||!s.goods)return null;
+ const contents=manuscriptContents(s,a,x);
+ if(!contents)return null;
+ const actor=s.actors[a],known=k=>actor.knowledge.includes(k),name=x.name.trim();
+ const {sections,facts,excerpts}=contents;
+ let parent,edition=1;
+ if(x.parent){
+  const entity=s.world.entities[x.parent],target=s.targets[x.parent+'-write'],b=s.goods.recipes[x.parent]?.creation?.manuscript;
+  // Editing a work needs its author's completed copy. Owning another
+  // person's book, a guessed id or a failed prototype is insufficient.
+  if(!known('fact-'+x.parent)||!b||target?.goods?.recipe!==x.parent||
+     !entity?.links.some(l=>l.kind==='actor'&&l.id===a)||
+     !Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===x.parent)||
+     !facts.some(k=>b.facts.includes(k))||facts.length===b.facts.length&&facts.every(k=>b.facts.includes(k)))return null;
+  if(b.stationery?!x.stationery:!entity.links.some(l=>l.kind==='target'&&l.id===x.workshop))return null;
+  parent={id:x.parent,target};edition=(b.edition??1)+1;
+ }
+ const changes={...(sections?{sections}:{}),...(parent?{parent:x.parent,edition}:{})};
+ const evaluated=sections?reviewDraft(s,sections,a,excerpts):null;
+ const assessment=evaluated?.assessment,review=evaluated?{review:evaluated.review}:{};
+ if(x.stationery){
+  if(!(s.goods.stocks[a]?.[x.stationery]>0)||!writingCapacity(s,a,x.stationery))return null;
+  const copy=personalCopy(s,x.stationery,facts,excerpts);
+  if(!copy||copy.study>86400)return null;
+  const id='original-manuscript-'+hash([a,'personal',x.stationery,name,sections,x.parent??null]).slice(0,32);
+  const recipe={inputs:{[x.stationery]:copy.bundles},tools:{},failure:{},creation:{
+   skills:['writing'],properties:{},challenge:1,manuscript:{stationery:x.stationery,
+    facts,requiresKnowledge:[],subjectGrade:assessment.subjectGrade,seconds:copy.study,...changes,...review}}};
+  return registerOriginalWorkshop(s,a,undefined,id,name,recipe,copy.seconds,parent,excerpts);
+ }
+ const source=s.targets[x.workshop],p=source?.goods,r=s.goods.recipes[p?.recipe],d=r?.creation,b=d?.manuscript;
+ if(!b||b.stationery||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||x.workshop.startsWith('reproduce-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))||d.native||d.contributors||d.distinction||d.insight)return null;
+ if([...b.requiresKnowledge,...(d.knowledge??[]),...(p.requiresKnowledge??[]),...b.facts].some(k=>!known(k))||facts.some(k=>b.requiresKnowledge.includes(k)))return null;
+ if(facts.length===b.facts.length&&facts.every(k=>b.facts.includes(k)))return null;
+ // Keep existing flat design IDs byte-for-byte stable.
+ const id='original-manuscript-'+hash([a,x.workshop,name,facts,...(parent||sections?[changes]:[])]).slice(0,32);
+ const subjectGrade=Math.max(assessment?.subjectGrade??1,b.facts.every(k=>facts.includes(k))?b.subjectGrade:1);
  const scale=Math.max(1,Math.ceil(facts.length/b.facts.length)),seconds=p.seconds*scale,reading=b.seconds*scale;
  if(!Number.isSafeInteger(seconds)||reading>86400)return null;
- const recipe=structuredClone(r);recipe.creation.manuscript={...b,facts,subjectGrade,seconds:reading};
- return registerOriginalWorkshop(s,a,x.workshop,id,name,recipe,seconds);
+ const recipe=structuredClone(r),{sections:oldSections,parent:oldParent,edition:oldEdition,review:oldReview,...basis}=b;
+ recipe.creation.manuscript={...basis,facts,subjectGrade,seconds:reading,...changes,...review};
+ return registerOriginalWorkshop(s,a,x.workshop,id,name,recipe,seconds,parent,excerpts);
 }
 function validPhysicalComponent(x){
  if(record(x)&&Object.hasOwn(x,'slot')){
@@ -1348,7 +1421,7 @@ function validPhysicalNative(n){
 }
 function physicalNative(x){return x.native===undefined?[]:Array.isArray(x.native)?x.native:[x.native];}
 function validPhysicalDesign(x){
- if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions'].includes(k)))return false;
+ if(!record(x)||!Object.keys(x).every(k=>['workshop','name','material','property','quantity','parent','native','interchangeable','components','substitutions','mechanism'].includes(k)))return false;
  const single=['material','property','quantity','interchangeable'].some(k=>Object.hasOwn(x,k));
  if(Object.hasOwn(x,'components')){
   if(single||!Array.isArray(x.components)||!x.components.length||x.components.length>8||!x.components.every(validPhysicalComponent)||new Set(x.components.map(c=>c.property)).size!==x.components.length)return false;
@@ -1357,8 +1430,15 @@ function validPhysicalDesign(x){
  if(Object.hasOwn(x,'native')&&(!native.length||native.length>8||!native.every(validPhysicalNative)||new Set(native.map(n=>n.system)).size!==native.length))return false;
  const substitutions=x.substitutions??[];
  if(Object.hasOwn(x,'substitutions')&&(!Array.isArray(substitutions)||!substitutions.length||substitutions.length>8||!substitutions.every(v=>record(v)&&Object.keys(v).length===2&&validId(v.slot)&&record(v.requirements)&&Object.keys(v.requirements).every(k=>['unit','category','form','minimumGrade','minimumPurity','minimumCondition','traits','properties'].includes(k))&&validId(v.requirements.unit)&&record(v.requirements.properties))||new Set(substitutions.map(v=>v.slot)).size!==substitutions.length))return false;
- if(!physicalComponents(x).length&&!native.length&&!substitutions.length)return false;
+ if(Object.hasOwn(x,'mechanism')&&!validMechanism(x.mechanism))return false;
+ if(!physicalComponents(x).length&&!native.length&&!substitutions.length&&!x.mechanism)return false;
  return (!Object.hasOwn(x,'parent')||typeof x.parent==='string'&&/^original-physical-[a-f0-9]{32}$/.test(x.parent))&&validId(x.workshop)&&typeof x.name==='string'&&!!x.name.trim()&&x.name.length<=80;
+}
+function physicalMethod(d,kind){
+ if(!d||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine&&!d.serving)return false;
+ return !!(d.facility||d.serving||kind==='medicine'&&d.medicine||
+  kind==='food'&&Object.hasOwn(d.properties??{},'consume-seconds')||
+  ['tool','weapon','armor','armour','component','clothing','accessory','container','storage'].includes(kind));
 }
 function originalPhysicalPlan(s,a,x){
  if(!validPhysicalDesign(x)||!s.world)return null;
@@ -1372,16 +1452,18 @@ function originalPhysicalPlan(s,a,x){
  const r=parent?s.goods?.recipes[parent.id]:base,d=r?.creation,kind=s.goods?.items[Object.keys(r?.outputs??{})[0]]?.kind;
  // Preserve the demonstrated design. A new process can stand on its own;
  // new material properties derive only from actual compatible stock.
- if(!actor?.living?.health.hp||!d||!(['tool','weapon','armor','armour','component'].includes(kind)||d.facility||kind==='medicine'&&d.medicine)||d.process||d.manuscript||d.distinction||d.insight&&!d.medicine||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
+ if(!actor?.living?.health.hp||!physicalMethod(d,kind)||p.kind!=='craft'||!p.uses||x.workshop.startsWith('original-')||source.location!==actor.location||Object.keys(source).some(k=>!['location','progress','goods','physical'].includes(k))||Object.keys(p).some(k=>!['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k)))return null;
  const known=k=>actor.knowledge.includes(k);
  if([...(d.knowledge??[]),...(p.requiresKnowledge??[]),...(d.insight?[d.insight]:[])].some(k=>!known(k)))return null;
  if(!Object.values(s.goods.items).some(i=>i.creationRecord?.maker===a&&i.creationRecord.design===(parent?.id??p.recipe)))return null;
- // A medicinal formulation may be adapted or undergo compatible paid
- // native processing, but an unrelated material property does not
- // invent a new healing effect. The original dose law stays intact.
- if(d.medicine&&physicalComponents(x).length)return null;
+ // Preserve the preparation, dose and healing law of a proven formula.
+ // Each new function must be paid for with a matching material or component.
+ if(['medicine','food'].includes(kind)&&physicalComponents(x).some(c=>
+    !isAidProperty(c.property)&&!(kind==='food'&&c.property==='food-stamina')))return null;
+ if(['clothing','accessory'].includes(kind)&&
+    [...Object.keys(d.properties),...physicalComponents(x).map(c=>c.property)].filter(k=>k.startsWith('wear-slot-')).length>1)return null;
  const recipe=structuredClone(r);
- if(d.medicine&&d.insight){
+ if((d.medicine||d.serving)&&d.insight){
   recipe.creation.knowledge=[...new Set([...(d.knowledge??[]),d.insight])];
   delete recipe.creation.insight;
  }
@@ -1435,17 +1517,19 @@ function originalPhysicalPlan(s,a,x){
   if(!validConvergence(s,recipe)||!nativeCreationReady(s,a,recipe.creation))return null;
  }
  if(!validConvergence(s,recipe))return null;
- const complexity=Math.max(1,physicalComponents(x).length+(x.substitutions?.length??0),native.length);
+ if(x.mechanism&&!assembleMechanism(s,recipe,kind,x.mechanism))return null;
+ const complexity=Math.max(1,physicalComponents(x).length+(x.substitutions?.length??0)+(x.mechanism?.stages.length??0),native.length);
  recipe.creation.challenge=Math.min(100,d.challenge+10*complexity);
  const seconds=Math.max(p.seconds,parent?.target.goods.seconds??0)*(1+complexity);if(!Number.isSafeInteger(seconds))return null;
  const nativeIdentity=native.map(n=>[n.system,n.subject,n.minimum,n.application,...(n.manifestation?['manifestation',n.manifestation]:[])]);
- const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[])]).slice(0,32);
+ const id='original-physical-'+hash([a,x.workshop,x.name.trim(),x.material,x.property,x.quantity,...(parent?[parent.id]:[]),...(native.length>1?['native-processes',nativeIdentity]:nativeIdentity),...(x.interchangeable?['interchangeable']:[]),...(x.components?['components',x.components.map(c=>Object.hasOwn(c,'slot')?['slot',c.slot,c.property,c.quantity,c.requirements,...(c.contributor?['contributor',c.contributor.design,c.contributor.minimumQuality]:[])]:[c.material,c.property,c.quantity,!!c.interchangeable])]:[]),...(x.substitutions?['substitutions',x.substitutions.map(v=>[v.slot,v.requirements])]:[]),...(x.mechanism?['mechanism',x.mechanism.property,x.mechanism.stages]:[])]).slice(0,32);
  return registerOriginalWorkshop(s,a,x.workshop,id,x.name.trim(),recipe,seconds,parent);
 }
 // Both established workshops and original designs report the same native
 // expenditures from the authoritative craft plan; this is inspection only.
-function workshopNativeQuote(recipe,p){
- return recipe?.creation?.native?.some(n=>n.application)?{nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:{};
+function workshopNativeQuote(s,recipe,p){
+ const mechanism=recipe?.creation?.mechanism?{mechanism:mechanismView(s,recipe,p.goods.creation.selection)}:{};
+ return recipe?.creation?.native?.some(n=>n.application)?{...mechanism,nativeWork:{...(p.technique?{vital:p.technique.cost}:{}),...(p.soulAccess?{su:p.soulAccess.su}:{}),...(p.arcaneUse?{arcaneMana:p.arcaneUse.cost}:{}),...(p.runicUse?{runicMana:p.runicUse.cost,charge:p.runicUse.charge,wear:p.runicUse.wear}:{}),...(p.dimensional?{sru:p.dimensional.sru,spatialStrain:p.dimensional.strain}:{}),...(p.transmutation?{gcu:p.transmutation.gcu,metabolic:p.transmutation.metabolic,regulatoryStrain:p.transmutation.strain}:{}),...(p.covenant?{cru:p.covenant.cru,covenantStrain:p.covenant.strain}:{}),...(p.mysticism?{sacredCharge:p.mysticism.charge,manifestationUses:1}:{}),...(p.godhood?{deu:p.godhood.deu}:{})}}:mechanism;
 }
 export function inspectOriginalPhysical(s,actorId,principal,design,materials){
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
@@ -1461,15 +1545,34 @@ export function inspectOriginalPhysical(s,actorId,principal,design,materials){
   materials={...(materials??{}),...selected};
  }
  const inputs={physicalDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...workshopNativeQuote(recipe,p)};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,...workshopNativeQuote(x.state,recipe,p)};
 }
 
 export function inspectOriginalManuscript(s,actorId,principal,design,materials){
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(materials!==undefined&&!validDesignMaterials(materials))return {ready:false,reason:'material-selection'};
+ if(record(design)&&Object.keys(design).every(k=>['method','after'].includes(k))&&validId(design.method)&&materials===undefined)
+  return inspectMethod(s,actorId,design.method,design.after);
+ if(record(design)&&Object.keys(design).length===1&&validId(design.item)&&materials===undefined)
+  return inspectWrittenWork(s,actorId,design.item);
+ // An outline can be costed before the author has access to a stationer.
+ // Deliberately return no target or inputs capable of committing a craft.
+ if(materials===undefined&&validManuscriptDesign(design,true)){
+  const contents=manuscriptContents(s,actorId,design);
+  if(!contents)return {ready:false,reason:'manuscript-design-capability'};
+  const layout=manuscriptLayout(s,contents.facts,contents.excerpts);
+  return {ready:false,reason:layout.study>86400?'manuscript-length':'stationery-required',
+   assessment:reviewDraft(s,contents.sections,actorId,contents.excerpts).assessment,
+   outline:{title:design.name.trim(),sections:contents.sections.length,passages:contents.facts.length,
+    leaves:layout.leaves,seconds:layout.seconds,readingSeconds:layout.study}};
+ }
  const x=originalManuscriptPlan(s,actorId,design);if(!x)return {ready:false,reason:'manuscript-design-capability'};
  const inputs={manuscriptDesign:structuredClone(design),...(materials===undefined?{}:{materials:structuredClone(materials)})},q={actorId,targetId:x.targetId,intent:'craft',inputs},p=planAction(x.state,q,principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,subjectGrade:x.state.goods.recipes[x.id].creation.manuscript.subjectGrade};
+ if(p.reason)return {ready:false,reason:p.reason};
+ const recipe=x.state.goods.recipes[x.id],b=recipe.creation.manuscript;
+ return {ready:true,designId:x.id,targetId:x.targetId,intent:'craft',inputs,seconds:p.action.seconds,manaCost:p.action.cost,
+  subjectGrade:b.subjectGrade,...(b.review?{assessment:workAssessment(x.state,b)}:{}),...(b.sections||b.parent?{edition:b.edition??1,readingSeconds:b.seconds,
+   passages:b.facts.length,...(b.stationery?{supplies:{...recipe.inputs}}:{})}:{})};
 }
 // Reproduction is a paid ordinary craft at a compatible local workshop.
 // The inventor's registered manual and successful prototype are authoritative;
@@ -4930,7 +5033,7 @@ function planAction(s,q,principal,remaining){
  if(a.mana<action.cost) return fail('resource');
  if(t.opportunity&&action.seconds>t.opportunity.closesAt-s.time)return fail('opportunity-unavailable');
  if(s.revision===Number.MAX_SAFE_INTEGER || s.time>Number.MAX_SAFE_INTEGER-action.seconds || t.progress===Number.MAX_SAFE_INTEGER || a.proficiency>Number.MAX_SAFE_INTEGER-Math.floor(a.attribute/2)-20) return fail("overflow");
- const modifier=warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(profession?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
+ const modifier=warfare&&!warfare.certain?warfare.modifier:(context?.check?.actor.modifier??goods?.creation?.personalModifier??(Math.floor((a.attribute-10)/2)+a.proficiency))+(martial?.modifier??0)+(soul?.modifier??0)+(arcane?.modifier??0)+(arcaneUse?.modifier??0)+(runic?.modifier??0)+(runicUse?.modifier??0)+(soulAccess?.modifier??0)+(technique?.modifier??0)+(grand?.modifier??0)+(support?.modifier??0)+(dimensional?.modifier??0)+(transmutation?.modifier??0)+(covenant?.modifier??0)+(mysticism?.modifier??0)+(godhood?.modifier??0)+(patronageEffect?.modifier??0)+(patronage?.modifier??0)+(combat?.precision??0)+(profession?.modifier??0)+beastTalent(s,q.actorId,t)+beastConditioningBonus(s,q.actorId,t)+(goods?.creation?.adjustment??0)+(goods?.appraisal?.adjustment??0)+(goods?.repair?.adjustment??0)+(goods?.certification?.adjustment??0);
  if(!Number.isSafeInteger(modifier+20))return fail('overflow');
  // Do not consume rare materials or wear a facility for an already certain proof.
  if(cultivationAid?.mode==='breakthrough'&&modifier-cultivationAid.proofModifier+1>=action.dc)return fail('cultivation-aid');
@@ -7404,6 +7507,7 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');
  const a=s.actors[actorId],g=s.goods,inventory=goodsView(s,actorId).inventory??[],stock=g?.stocks[actorId]??{},known=ids=>(ids??[]).every(k=>a.knowledge.includes(k));
  const options=[],reproductions=localReproductions(s,actorId);
+ const made=new Set(Object.values(g?.items??{}).flatMap(i=>i.creationRecord?.maker===actorId?[i.creationRecord.design]:[]));
  for(const [id,t] of Object.entries(s.targets)){
   const p=t.goods;
   if((id.startsWith('original-manuscript-')||id.startsWith('original-physical-')||id.startsWith('reproduce-'))||!p||!['craft','appraise'].includes(p.kind)||p.institution||t.secret||t.location!==a.location||!p.uses||!known(p.requiresKnowledge)||!known(t.context?.requiresKnowledge)||t.context?.actorId&&t.context.actorId!==actorId||t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,p.kind))||t.affiliation&&prepareAffiliation(s,t,actorId)?.reason)continue;
@@ -7412,12 +7516,30 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
    options.push({targetId:id,intent:p.kind,name:g.items[p.item].name});
   }else{
    const r=g.recipes[p.recipe];if(!known(r.creation?.knowledge))continue;
-   options.push({targetId:id,intent:p.kind,name:Object.keys(r.outputs).map(k=>g.items[k].name).join(' / ')});
+   const kind=g.items[Object.keys(r.outputs)[0]].kind;
+   const method=r.creation?.manuscript?'manuscript':physicalMethod(r.creation,kind)?'physical':undefined;
+   options.push({targetId:id,intent:p.kind,name:Object.keys(r.outputs).map(k=>g.items[k].name).join(' / '),
+    ...(method?{creation:{kind,method,demonstrated:made.has(p.recipe)}}:{})});
   }
  }
  for(const x of reproductions)options.push({targetId:x.targetId,intent:'craft',name:g.items[x.id].name,inputs:x.inputs});
  const header={revision:s.revision,time:s.time};
- if(targetId===undefined)return {...header,options};
+ if(targetId===undefined){
+  // Only the author's own completed personal works can supply a reprint.
+  // Keep the reference after a sale. Readers receive no private draft list.
+  const supplies=inventory.flatMap(({item,name,quantity})=>{
+   const leaves=writingCapacity(s,actorId,item);
+   return leaves?[{item,name,quantity,leaves}]:[];
+  });
+  const works=[];
+  for(const designId of made){
+   const b=g.recipes[designId].creation.manuscript;
+   if(!b?.stationery||!known(['fact-'+designId,...b.facts]))continue;
+   const design={name:g.items[designId].name,stationery:b.stationery,sections:structuredClone(b.sections),...(b.parent?{parent:b.parent}:{})};
+   works.push({designId,edition:b.edition??1,design});
+  }
+  return {...header,options,...(works.length||supplies.length?{writing:{supplies,works}}:{})};
+ }
  const option=options.find(x=>x.targetId===targetId);
  if(!option)return {...header,ready:false,reason:'workshop-access'};
  const reproduction=reproductions.find(x=>x.targetId===targetId),copy=reproduction&&reproductionPlan(s,actorId,reproduction.inputs.reproduceDesign);if(reproduction&&!copy)return {...header,ready:false,reason:'design-reproduction'};
@@ -7433,7 +7555,7 @@ export function inspectWorkshop(s,actorId,principal,targetId,materials){
  const q={actorId,targetId,intent:option.intent,...inputs};
  const plan=planAction(planning,q,principal);
  const design=r?{slots:Object.entries(r.inputs).map(([slot,quantity])=>({slot,quantity,...(r.creation?.alternatives?.[slot]?{requirements:structuredClone(r.creation.alternatives[slot])}:{name:g.items[slot]?.name})})),tools:Object.entries(r.tools).map(([item,quantity])=>({item,name:g.items[item].name,quantity})),...(r.creation?{profession:r.creation.profession,skills:[...r.creation.skills]}:{})}:undefined;
- return {...header,...option,...inputs,...(design?{design,materials:inventory.filter(x=>x.material).map(({item,name,quantity,material})=>({item,name,quantity,material}))}:{}),ready:!plan.reason,...(plan.reason?{reason:plan.reason}:{seconds:plan.action.seconds,mana:plan.action.cost,...workshopNativeQuote(r,plan)})};
+ return {...header,...option,...inputs,...(design?{design,materials:inventory.filter(x=>x.material).map(({item,name,quantity,material})=>({item,name,quantity,material}))}:{}),ready:!plan.reason,...(plan.reason?{reason:plan.reason}:{seconds:plan.action.seconds,mana:plan.action.cost,...workshopNativeQuote(planning,r,plan)})};
 }
 export function inspectOrganisationAction(s,actorId,principal,targetId,intent,inputs){
  validate(s);if(!authorized(s,principal,actorId)||s.actors[actorId].agency)throw Error('unauthorized');

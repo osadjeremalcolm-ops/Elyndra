@@ -42,7 +42,7 @@ function expandAttempt(s,b){
     !id(x.registrationId)||!id(x.requestId)||!id(x.targetId)||!id(x.location)||!object(x.check)||
     x.principal!==s.actors[actorId].controller||x.principal==='gm')throw Error('invalid GM attempt');
  const {registrationId,requestId,targetId,location,principal,worldTurns=1,physical,facts,requiresKnowledge=[],successFacts=[],...terms}=x;
- if(!Object.keys(terms).every(k=>['description','seconds','cost','check','dc','minimumAttribute','requiresCompletion','requirements'].includes(k))||
+ if(!Object.keys(terms).every(k=>['description','seconds','cost','check','method','dc','minimumAttribute','requiresCompletion','requirements'].includes(k))||
     !Number.isSafeInteger(worldTurns)||worldTurns<0||worldTurns>5||!Array.isArray(successFacts)||
     facts!==undefined&&(!object(facts)||!Object.entries(facts).every(([k,f])=>successFacts.includes(k)&&f?.kind==='fact'&&f.discovery==='resolved')))
   throw Error('invalid GM attempt terms');

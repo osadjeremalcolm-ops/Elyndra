@@ -1,3 +1,4 @@
+import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
 import {prepareCheck,validateCheck,validateCheckProfiles,ordinarySkillView,skillContext} from './contextual-checks.mjs';
 import {commissionedNative} from './native-commission.mjs';
 import {attitudes,audienceReputationView} from './audience-reputation.mjs';
@@ -104,7 +105,17 @@ export function validateRegistry(s){
   if(!id(k)||!only(e,['kind','name','summary','links','revision'])||!id(e.kind)||!text(e.name)||!text(e.summary)||!uint(e.revision)||e.revision>s.revision||!Array.isArray(e.links)||!e.links.every(l=>linkExists(s,l))||new Set(e.links.map(l=>JSON.stringify([l.kind,l.id]))).size!==e.links.length)throw Error('invalid world entity');
  }
  for(const [k,f] of Object.entries(w.facts)){
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','method','finding','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(own(f,'finding')){
+   const x=f.finding;
+   if(!only(f,['entityId','text','kind','discovery','revision','finding'])||f.kind!=='fact'||f.discovery!=='resolved'||
+      !only(x,['claim','verdict'])||!factId(x.claim)||!own(w.facts,x.claim)||w.facts[x.claim].revision>=f.revision||
+      !['supports','refutes'].includes(x.verdict))throw Error('invalid research finding');
+  }
+  if(own(f,'method')){
+   if(!only(f,['entityId','text','kind','discovery','revision','method']))throw Error('mixed method evidence');
+   validateMethod(s,f);
+  }
   if(own(f,'audienceReputation')){
    const x=f.audienceReputation;
    if(!only(x,['actor','audience','attitude'])||!id(x.actor)||!own(s.actors,x.actor)||!id(x.audience)||!own(w.entities,x.audience)||!own(attitudes,x.attitude)||!w.entities[f.entityId].links.some(l=>l.kind==='actor'&&l.id===x.actor)||f.discovery!=='narrative'||own(f,'skillAttainment')||own(f,'epithet')||own(f,'nativeAchievement')||own(f,'judicialNotice'))throw Error('invalid audience reputation');
@@ -289,8 +300,9 @@ const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.cont
  // shared access to another actor's instrument or cooperative permission.
  export function validateContext(s,t){
  const c=t.context;
- if(!only(c,['actorId','description','dc','check','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
  if(own(c,'check'))validateCheck(s,t);
+ if(own(c,'method'))validateMethodCheck(s,t);
  const commission=commissionedNative(s,t);
  if(own(t,'opportunity')&&(!only(t,['location','progress','context','physical','opportunity','affiliation',...commission])||t.opportunity.intent!=='attempt'||!own(s.world.facts,t.opportunity.knowledge)||!c.requiresKnowledge.includes(t.opportunity.knowledge)||c.publicNotice||c.sharedJustice||c.research||c.riftSurvey||c.siteSurvey))throw Error('invalid contextual opportunity');
  if(own(c,'requiresCompletion')&&(!only(t,['location','progress','context','physical','opportunity','affiliation'])||c.publicNotice||c.sharedJustice||c.sharedSurvey||c.research||c.riftSurvey||c.siteSurvey||!validContextCompletion(s,t)))throw Error('invalid contextual dependency');

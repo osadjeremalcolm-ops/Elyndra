@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture,resolveCurrent as resolve,validate,view,inspectLocalActions} from './engine.mjs';
+import {currentFixture,resolveCurrent as resolve,validate,view,inspectLocalActions,inspectOriginalManuscript} from './engine.mjs';
 import {emptyWorld,gmContext} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
@@ -415,6 +415,74 @@ test('old personal lessons remain available by evidence, with no attribution for
  s=act(s,'learned').state;delete s.targets.learned.context.check;delete s.history['act-1'].result.check;
  s.actors.b.knowledge.push('fact-lesson');
  assert.equal(lookup(reload(s)).length,1);assert.equal(lookup(s,'b').length,0);
+ const review=state=>inspectOriginalManuscript(state,'a','player',{name:'Trial record',sections:[
+  {kind:'experiment',title:'Footwork',facts:['fact-lesson']}
+ ]}).assessment;
+ assert.equal(review(s).originalContributions,1);assert.equal(review(s).subjectGrade,3);
  delete s.targets.duplicate.context.check;s.targets.duplicate.progress=1;s.targets.duplicate.context.uses=0;
  assert.equal(lookup(reload(s)).length,0);
+ assert.equal(review(s).originalContributions,0);assert.equal(review(s).accuracy.supported,1);
+});
+
+const crossing=(id,role,skill,win=[],loss=[],extra={})=>({id,name:id,role,skill,seconds:12,win,loss,...extra});
+const rules=(kind,moves,starts=[moves[0].id],limit=12)=>({entityId:'reader',kind:'fact',discovery:'narrative',text:'The agreed rules.',
+ method:{author:'a',name:kind==='game'?'Zodiac Passage':'The turn',kind,moves,starts,limit}});
+function taught(s,actorId,fact){
+ const o=resolve(s,request(s,{intent:'gm-reveal',inputs:{actorId,facts:[fact]}}),'gm');
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));return o.state;
+}
+test('a game branches on the real opposed result, preserves private resistance and cannot spend a crossing twice',()=>{
+ const fact='fact-passage',signs=['rat','ox','tiger','rabbit','dragon','snake','horse','goat','monkey','rooster','dog','pig'];
+ const game=rules('game',signs.map((id,i)=>crossing(id,'runner','deception',[signs[(i+1)%12]],[signs[(i+11)%12]],{opposition:'observation',tie:[id]})),signs,2);
+ let s=register(fresh(),{entities:{reader:person},actors:{b:rival()},facts:{[fact]:game}});
+ const menu=(state,after)=>inspectOriginalManuscript(state,'a','player',{method:fact,...(after?{after}:{})});
+ assert.equal(menu(s).ready,false);s=taught(s,'a',fact);assert.equal(menu(s).choices.length,12);
+ const play=(s,id,move,after)=>{
+  const b=liveAttempt(s,{targetId:id,registrationId:'set-'+id,requestId:'play-'+id,requiresKnowledge:[fact],
+   method:{fact,move,...(after?{after}:{})},check:{skill:'deception',opponent:{actorId:'b',skill:'observation'}}});
+  delete b.attempt.dc;return b;
+ };
+ assert.equal(runGmBatch(s,play(s,'first','rat')).state,s);
+ s=taught(s,'b',fact);
+ const b=play(s,'first','rat'),first=runGmBatch(s,b);
+ assert.equal(first.result.status,'committed',JSON.stringify(first.result));s=reload(first.state);
+ const r=s.history['play-first'].result;
+ assert.equal(r.check.outcome,'loss');assert.deepEqual(r.check.method.next,['pig']);
+ assert.ok(JSON.stringify(actionWindows(r)).includes('Zodiac Passage'));
+ assert.doesNotMatch(JSON.stringify(menu(s,'first')),/resistance|modifier|total|score/);
+ assert.deepEqual(menu(s,'first').choices.map(x=>x.move),['pig']);
+ assert.deepEqual(reconcileGmBatch(s,b,'gm').steps,first.result.steps);
+ const wrong=runGmBatch(s,play(s,'bad','ox','first'));
+ assert.equal(wrong.state,s);assert.equal(s.targets.bad,undefined);
+ const second=runGmBatch(s,play(s,'second','pig','first'));
+ assert.equal(second.result.status,'committed');s=reload(second.state);
+ assert.deepEqual(s.history['play-second'].result.check.method.next,[]);
+ assert.equal(s.time,24);assert.equal(s.actors.a.mana,96);
+ assert.equal(menu(s,'first').ready,false);assert.equal(menu(s,'second').ready,false);
+ assert.equal(runGmBatch(s,play(s,'fork','pig','first')).state,s);
+ const tampered=structuredClone(s);tampered.history['play-first'].result.check.method.next=['ox'];
+ assert.throws(()=>validate(tampered),/method history/);
+ const renamed=structuredClone(game);renamed.method.name='Other';renamed.method.parent=fact;
+ assert.equal(author(s,{facts:{'fact-rename':renamed}}).result.status,'rejected');
+ renamed.method.limit=3;assert.equal(author(s,{facts:{'fact-revised':renamed}}).result.status,'committed');
+});
+
+test('a formation requires the next role to be performed by another present actor on their own turn',()=>{
+ const fact='fact-formation',formation=rules('formation',[crossing('draw','lead','tactics',['cover']),crossing('cover','wing','balance')]);
+ const state=fresh();
+ state.actors.b={...structuredClone(state.actors.a),controller:'partner'};
+ let s=register(state,{entities:{reader:person},facts:{[fact]:formation}});
+ s=taught(taught(s,'a',fact),'b',fact);
+ const next=(actorId,move,skill,after)=>task(skill,{},{
+  actorId,dc:2,method:{fact,move,...(after?{after}:{})},requiresKnowledge:[fact]});
+ s=register(s,{targets:{draw:next('a','draw','tactics')}});
+ const first=act(s,'draw');assert.equal(first.result.success,true);s=first.state;
+ s=register(s,{targets:{solo:next('a','cover','balance','draw'),wing:next('b','cover','balance','draw')}});
+ assert.equal(act(s,'solo').result.reason,'method-role');
+ const q=request(s,{intent:'attempt',actorId:'b',targetId:'wing'});
+ assert.equal(resolve(s,q,'player').state,s);
+ const gone=structuredClone(s);gone.actors.a.location='road';
+ assert.equal(resolve(gone,q,'partner').result.reason,'method-participant');
+ const joined=resolve(s,q,'partner');assert.equal(joined.result.check.method.status,'completed');
+ assert.equal(joined.state.time,24);assert.equal(joined.state.actors.a.mana,98);assert.equal(joined.state.actors.b.mana,98);reload(joined.state);
 });

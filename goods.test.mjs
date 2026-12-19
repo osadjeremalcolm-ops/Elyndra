@@ -2,6 +2,7 @@ import {heritageFoundation} from './starting-world-heritage.mjs';
 import {spellPracticeRequired} from './arcane.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {moneyText} from './currency.mjs';
+import {storageTargetId} from './storage-items.mjs';
 import {test} from 'node:test';
 import {actionWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
@@ -1800,4 +1801,305 @@ test('Myriad Weapon Sovereign directs an actual owned weapon without adding dama
  s.actors.a.living.health.injuries=[{site:'hand',blocks:['grip']}];assert.deepEqual(weaponDelivery(s,'a',t,null,5),plain);
  s.actors.a.living.health.injuries=[];d.constitutions[0].lineage='forged';assert.deepEqual(weaponDelivery(s,'a',t,null,5),plain);
  d.constitutions[0].lineage=gift;s.goods.stocks.a[blade]=0;assert.equal(weaponDelivery(s,'a',t,null,5).reason,'equipment-capability');
+});
+
+test('a private field manuscript becomes a paid physical copy, revisable without rewriting its readers or earlier editions',()=>{
+ let s=setup(true);
+ const passages={
+  'fact-opening':{entityId:'shop',kind:'fact',discovery:'narrative',text:'The witness measured the first crossing.'},
+  'fact-idea':{entityId:'shop',kind:'belief',discovery:'narrative',text:'Attention may change the return.'},
+  'fact-later':{entityId:'shop',kind:'fact',discovery:'narrative',text:'A second trial used the same distance.'},
+  'fact-private':{entityId:'shop',kind:'fact',discovery:'narrative',text:'A private family observation. The final gate was closed.'},
+  'fact-hidden':{entityId:'shop',kind:'fact',discovery:'resolved',text:'The unrevealed result.'}
+ };
+ const setupWork=author(s,{facts:passages,entities:{stall:{kind:'market',name:'Paper merchant',summary:'Selling blank books.',links:[]}},
+  items:{folio:{kind:'material',name:'Paper and ink',functionalProperties:{'writing-capacity':2}}},
+  stocks:{stall:{folio:5}},targets:{supply:target('gather',{item:'folio',vendor:'stall',quantity:1,price:0})}});
+ assert.equal(setupWork.result.status,'committed',JSON.stringify(setupWork.result));s=setupWork.state;
+ const revealed=resolve(s,{requestId:'known-notes',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-reveal',
+  inputs:{actorId:'a',facts:['fact-opening','fact-idea','fact-private','fact-later']}},'gm');
+ assert.equal(revealed.result.status,'committed',JSON.stringify(revealed.result));s=revealed.state;
+ const inspect=(x,who='a',principal='player')=>inspectManuscriptDesign({text:JSON.stringify(s)},s.campaignId,principal,who,x);
+ const design={name:'Field Notes I',stationery:'folio',sections:[
+  {kind:'observation',title:'Crossings',facts:[{source:'fact-private',excerpt:'The final gate was closed.'}]},
+  {kind:'hypothesis',title:'An untested idea',facts:['fact-idea']}
+ ]};
+ const draft={name:design.name,sections:design.sections};
+ const outline=inspect(draft);
+ assert.equal(outline.ready,false);assert.equal(outline.reason,'stationery-required');
+ assert.deepEqual(outline.outline,{title:design.name,sections:2,passages:2,leaves:2,seconds:600,readingSeconds:120});
+ assert.deepEqual(outline.assessment.accuracy,{supported:0,open:2,refuted:0,disputed:0});
+ assert.equal(inspect(design).ready,false);
+ s=step(s,'gather','supply');
+ const workshop=(who='a',principal='player')=>inspectWorkshop({text:JSON.stringify(s)},s.campaignId,principal,who);
+ assert.deepEqual(workshop().writing,{supplies:[{item:'folio',name:'Paper and ink',quantity:1,leaves:2}],works:[]});
+ const before=structuredClone(s),plan=inspect(design);
+ assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(s,before);
+ assert.equal(plan.edition,1);assert.equal(plan.seconds,600);assert.deepEqual(plan.supplies,{folio:1});
+ for(const change of [{stationery:'ore'},{grade:6},{sections:[{...design.sections[0],facts:['fact-hidden']}]},{sections:[...design.sections,design.sections[0]]},{sections:[{...design.sections[0],kind:'proof'}]}]){
+  assert.equal(inspect({...design,...change}).ready,false);
+ }
+ for(const ref of [{source:'fact-hidden',excerpt:'The unrevealed result.'},{source:'fact-private',excerpt:'The final gate was open.'},{source:'fact-private',excerpt:' '}]){
+  assert.equal(inspect({...design,sections:[{...design.sections[0],facts:[ref]}]}).ready,false);
+ }
+ const request={...req(s,'craft',plan.targetId),inputs:plan.inputs};
+ const written=resolve(s,request,'player');assert.equal(written.result.success,true,JSON.stringify(written.result));s=written.state;
+ const book=written.result.inventory.creation.item;
+ const receipt=actionWindows(written.result).windows.find(x=>x.kind==='inventory-change');
+ assert.ok(receipt.rows.some(row=>row.label===design.name&&row.value==='+1'));
+ assert.ok(!JSON.stringify(receipt).includes('private family'));
+ assert.equal(written.result.inventory.creation.work.passages,2);assert.equal(written.result.inventory.creation.grade,1);
+ assert.equal(s.goods.stocks.a.folio,undefined);assert.equal(s.time,before.time+600);
+ assert.deepEqual(s.actors.a.career,before.actors.a.career);assert.deepEqual(resolve(s,request,'player'),written);
+ const first=inspect({item:book});assert.equal(first.sections[1].passages[0].kind,'belief');
+ assert.equal(first.designId,plan.designId);assert.equal(JSON.stringify(first).includes('private family'),false);
+ const quoteFact=first.sections[0].passages[0];
+ assert.match(quoteFact.id,/^fact-excerpt-/);assert.equal(quoteFact.text,'“The final gate was closed.”');
+ assert.equal(s.world.facts[quoteFact.id].discovery,'narrative');
+ assert.equal(s.actors.a.knowledge.includes('fact-hidden'),false);
+ const revised={...design,parent:plan.designId,sections:[...design.sections,{kind:'experiment',title:'Repeat',facts:['fact-later']}]};
+ s=step(s,'gather','supply');assert.equal(inspect(revised).reason,'materials-or-tools');s=step(s,'gather','supply');
+ assert.equal(inspect({...design,name:'Rename',parent:plan.designId}).ready,false);
+ assert.equal(inspect({...revised,parent:'original-manuscript-'+'b'.repeat(32)}).ready,false);
+ const quote=inspect(revised);assert.equal(quote.ready,true,JSON.stringify(quote));assert.equal(quote.edition,2);
+ const second=resolve(s,{...req(s,'craft',quote.targetId),inputs:quote.inputs},'player');
+ assert.equal(second.result.success,true,JSON.stringify(second.result));s=decode(JSON.stringify(second.state),s.campaignId);
+ const copy=second.result.inventory.creation.item;
+ assert.equal(inspect({item:copy}).parent,plan.designId);assert.equal(inspect({item:copy}).edition,2);
+ assert.deepEqual(inspect({item:book}),first);assert.equal(s.goods.stocks.a.folio,undefined);
+ s.actors.b={...structuredClone(s.actors.a),controller:'reader',knowledge:[]};s.goods.stocks.b={};s.economy.balances.b=7;
+ const reader=x=>inspect(x,'b','reader');
+ assert.equal(reader({item:book}).reason,'manuscript-unavailable');
+ const shop=author(s,{targets:{sellBook:target('sell',{item:book,vendor:'shop',quantity:1,price:2}),buyBook:target('buy',{item:book,vendor:'shop',quantity:1,price:3})}});
+ s=step(shop.state,'sell','sellBook');s=act(s,'buy','buyBook','b','reader').state;
+ const unstudied=reader({item:book});assert.equal(unstudied.reason,'study-required');
+ assert.ok(!JSON.stringify(unstudied).includes('untested'));assert.equal(inspect({item:book}).ready,false);
+ const read=act(s,'read',unstudied.targetId,'b','reader');s=read.state;
+ assert.equal(read.result.elapsed,plan.readingSeconds);assert.deepEqual(s.actors.b.knowledge,[quoteFact.id,'fact-idea']);
+ assert.equal(JSON.stringify(worldView(s,'reader','b')).includes('private family'),false);
+ assert.equal(JSON.stringify(reader({item:book})).includes('fact-private'),false);
+ assert.deepEqual(reader({item:book}).sections,first.sections);assert.equal(reader({item:book}).designId,undefined);
+ assert.equal(reader(revised).ready,false);assert.equal(s.goods.stocks.b[book],1);
+ assert.equal(workshop('b','reader').writing,undefined);
+ const catalogue=workshop().writing.works;assert.equal(catalogue.length,2);
+ assert.deepEqual(catalogue.find(x=>x.designId===plan.designId).design.sections[0].facts,[quoteFact.id]);
+ s=step(s,'gather','supply');
+ const again=inspect(catalogue.find(x=>x.designId===plan.designId).design);
+ assert.equal(again.designId,plan.designId);assert.equal(again.seconds,plan.seconds);
+ const reprint=resolve(s,{...req(s,'craft',again.targetId),inputs:again.inputs},'player');
+ assert.equal(reprint.result.success,true);s=reprint.state;
+ assert.notEqual(reprint.result.inventory.creation.item,book);assert.equal(s.goods.stocks.b[book],1);
+ assert.equal(s.goods.stocks.a.folio,undefined);assert.equal(workshop().writing.works.length,2);
+ const corrupt=structuredClone(s);corrupt.goods.recipes[quote.designId].creation.manuscript.sections[1].facts=['fact-private'];
+ assert.throws(()=>validate(corrupt),/manuscript/);validate(s);
+});
+
+test('a demonstrated wearable gains functional storage from the selected lining and still fits its original slot',()=>{
+ let s=creationFixture(95,true);
+ const lining={name:'Folding mesh',kind:'material',material:{grade:3,rarity:'uncommon',purity:100,condition:100,origin:'Workshop',form:'sheet',properties:{'storage-unit-capacity':5},traits:[]}};
+ const band=structuredClone(lining);band.name='Waist band';band.material.properties={'wear-slot-waist':10};
+ const registered=author(s,{
+  items:{band,lining,belt:{kind:'accessory',name:'Field belt'}},
+  entities:{tailor:{kind:'site',name:'Tailor',summary:'Workshop materials',links:[]}},
+  stocks:{tailor:{band:2,lining:1}},
+  recipes:{belt:{inputs:{band:1},outputs:{belt:1},tools:{hammer:1},failure:{},creation:{profession:'smith',skills:['forging'],challenge:20,properties:{'wear-slot-waist':['band']}}}},
+  targets:{fitBelt:target('craft',{recipe:'belt',dc:2}),bands:target('gather',{vendor:'tailor',item:'band',quantity:2,price:0}),mesh:target('gather',{vendor:'tailor',item:'lining',quantity:1,price:0})}
+ });
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ s=step(step(registered.state,'gather','bands'),'gather','mesh');
+ const method=()=>inspectWorkshop({text:JSON.stringify(s)},s.campaignId,'player','a').options.find(x=>x.targetId==='fitBelt').creation;
+ const design={name:'Pocket belt',workshop:'fitBelt',material:'lining',property:'storage-unit-capacity',quantity:1};
+ assert.deepEqual(method(),{kind:'accessory',method:'physical',demonstrated:false});
+ assert.equal(inspectOriginalPhysical(s,'a','player',design).ready,false);
+ s=step(s,'craft','fitBelt');assert.equal(method().demonstrated,true);
+ const plan=inspectOriginalPhysical(s,'a','player',design);assert.equal(plan.ready,true,JSON.stringify(plan));
+ const made=resolve(s,{...req(s,'craft',plan.targetId),inputs:plan.inputs},'player');
+ assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;
+ const belt=made.result.inventory.creation.item;
+ assert.equal(s.goods.stocks.a.lining,undefined);
+ s=step(s,'equip','equip-'+belt);assert.equal(s.goods.equipment.a['wear-waist'],belt);
+ const storage={container:belt,item:'channel',quantity:1};
+ const stored=resolve(s,{...req(s,'store-item',storageTargetId('store-item',storage)),inputs:{storage}},'player');
+ assert.equal(stored.result.success,true,JSON.stringify(stored.result));
+ assert.equal(stored.state.goods.stocks[belt].channel,1);assert.equal(stored.state.goods.stocks.a.channel,undefined);
+ validate(stored.state);
+});
+
+test('a workshop machine combines actual parallel components, is constrained in series, wears and accepts paid repairs',()=>{
+ let s=creationFixture(95,true);
+ const stock=(power)=>({name:'Conducting plate',kind:'material',material:{grade:4,rarity:'uncommon',purity:100,condition:100,
+  origin:'Workshop',form:'sheet',properties:{'heat-output':power,'service-life':4},traits:[]}});
+ const make=(input,output,properties,extra={})=>({inputs:{[input]:1},outputs:{[output]:1},tools:{hammer:1},failure:{},
+  creation:{profession:'smith',skills:['forging'],challenge:20,properties:Object.fromEntries(properties.map(p=>[p,[input]])),...extra}});
+ const part=k=>make(k,'element',['heat-output','service-life']);
+ const recipes={coil:part('thin'),junction:part('thick'),frame:make('riftMetal','chassis',['hardness']),
+  shape:make('channel','fitting',['spatial'],{capabilities:{'heat-output':80}})};
+ const o=author(s,{entities:{supplier:{kind:'site',name:'Machine yard',summary:'Rolled metal',links:[]}},
+  items:{thin:stock(60),thick:stock(100),chassis:{name:'Furnace frame',kind:'tool'},element:{name:'Heating element',kind:'component'},fitting:{name:'Fitting',kind:'component'}},
+  stocks:{supplier:{thin:4,thick:2}},recipes,targets:{
+   ...Object.fromEntries(Object.keys(recipes).map(recipe=>[recipe,target('craft',{recipe,dc:4})])),
+   plates:target('gather',{vendor:'supplier',item:'thin',quantity:4,price:0}),blocks:target('gather',{vendor:'supplier',item:'thick',quantity:2,price:0})
+  }});
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=o.state;
+ for(const task of ['plates','blocks','metal','channel'])s=step(s,'gather',task);
+ s=step(s,'craft','frame');reject(s,'craft','shape','workshop-capability');
+ const parts=()=>['coil','coil','junction'].map(k=>{
+  const made=act(s,'craft',k);assert.equal(made.result.success,true,JSON.stringify(made.result));s=made.state;return made.result.inventory.creation.item;
+ });
+ const [left,right,duct]=parts();
+ const design={workshop:'frame',name:'Twin furnace',mechanism:{property:'heat-output',stages:[['left','right'],['duct']]}};
+ const inspect=(d=design,selection={left,right,duct})=>inspectOriginalPhysical(s,'a','player',d,selection);
+ const before=structuredClone(s);
+ for(const stages of [[['left','left'],['duct']], [[],['duct']], [['duct']]]){
+  assert.equal(inspect({...design,mechanism:{...design.mechanism,stages}}).ready,false);
+ }
+ assert.equal(inspect(design,{left,right:left,duct}).ready,false);
+ assert.equal(inspect({...design,mechanism:{...design.mechanism,property:'service-life'}}).ready,false);
+ const plan=inspect();assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(before,s);
+ assert.deepEqual(plan.mechanism.stages.map(x=>[x.capacity,x.limiting]),[['120',false],['100',true]]);
+ const q={...req(s,'craft',plan.targetId),inputs:plan.inputs},done=resolve(s,q,'player');
+ assert.equal(done.result.success,true,JSON.stringify(done.result));s=done.state;
+ const machine=done.result.inventory.creation.item;
+ assert.equal(done.result.inventory.creation.properties['heat-output'],100);
+ assert.deepEqual(resolve(s,q,'player'),done);
+ for(const k of [left,right,duct])assert.equal(s.goods.stocks.a[k],undefined);
+ const corrupt=structuredClone(s);corrupt.goods.items[machine].creationRecord.properties['heat-output']=120;
+ assert.throws(()=>validate(corrupt),/provenance/);
+ const shaped=act(s,'craft','shape');assert.equal(shaped.result.success,true,JSON.stringify(shaped.result));s=shaped.state;
+ assert.deepEqual(shaped.result.inventory.workshop['heat-output'],{item:machine,value:100});
+ assert.equal(s.goods.wear[machine],1);assert.deepEqual(resolve(s,req(done.state,'craft','shape'),'player'),shaped);
+ reject(s,'craft','shape','workshop-capability');
+ const repair=author(s,{targets:{fix:target('repair',{item:machine,dc:3,repair:{
+  profession:'smith',skill:'forging',minimumMastery:10,challenge:20,material:'riftMetal',quantity:1,restore:1,tool:'hammer'}})}});
+ assert.equal(repair.result.status,'committed',JSON.stringify(repair.result));s=step(repair.state,'repair','fix');
+ assert.equal(s.goods.wear?.[machine],undefined);assert.equal(act(s,'craft','shape').result.success,true);
+ const [l,r,d]=parts(),change={...design,parent:plan.designId,name:'Series version',mechanism:{property:'heat-output',stages:[['left'],['right'],['duct']]}};
+ const revision=inspect(change,{left:l,right:r,duct:d});assert.equal(revision.ready,true,JSON.stringify(revision));
+ assert.equal(revision.mechanism.capacity,'60');
+ const rebuilt=resolve(s,{...req(s,'craft',revision.targetId),inputs:revision.inputs},'player');
+ assert.equal(rebuilt.result.success,true,JSON.stringify(rebuilt.result));
+ assert.equal(rebuilt.result.inventory.creation.properties['heat-output'],60);
+ assert.equal(rebuilt.state.goods.items[machine].creationRecord.properties['heat-output'],100);
+ validate(decode(JSON.stringify(rebuilt.state),s.campaignId));
+});
+
+test('a tested drill and resolved findings give an edition substance, teach the reader playable steps and preserve contrary evidence',()=>{
+ let s=setup(true);s.actors.a.attribute=14;
+ const claim='fact-prediction',drill='fact-step',support='fact-initial',counter='fact-counter';
+ const method={name:'Returning step',author:'a',kind:'drill',starts:['return'],limit:1,
+  moves:[{id:'return',name:'Find a foothold',skill:'balance',role:'trainee',seconds:10,win:[],loss:[]}]};
+ const entry=(text,extra={})=>({entityId:'shop',text,kind:'fact',discovery:'narrative',...extra});
+ const book=(design,who='a',principal='player')=>inspectManuscriptDesign({text:JSON.stringify(s)},s.campaignId,principal,who,design);
+ const base=author(s,{facts:{[claim]:entry('A wider step should steady the return.',{kind:'belief'}),[drill]:entry('Place the foot and recover.',{method})},
+  entities:{paperShop:{kind:'site',name:'Stationer',summary:'Local writing supplies.',links:[]}},
+  items:{paper:{name:'Folio',kind:'material',functionalProperties:{'writing-capacity':8}}},stocks:{paperShop:{paper:3}},
+  targets:{paper:target('gather',{item:'paper',vendor:'paperShop',quantity:1,price:0})}});
+ assert.equal(base.result.status,'committed',JSON.stringify(base.result));s=base.state;
+ const known=resolve(s,{campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,intent:'gm-reveal',requestId:'show-rules',inputs:{actorId:'a',facts:[claim,drill]}},'gm');
+ assert.equal(known.result.status,'committed',JSON.stringify(known.result));s=known.state;
+ const stepCase=(id,skill,extra={})=>({location:'yard',progress:0,context:{actorId:id,description:'Test a return',cost:0,seconds:12,uses:1,
+  requiresKnowledge:[drill],check:{skill},dc:4,successFacts:[],...extra}});
+ const finding=(text,verdict)=>entry(text,{discovery:'resolved',finding:{claim,verdict}});
+ const actions=author(s,{facts:{[support]:finding('A level surface supported it.','supports'),[counter]:finding('On a slope it failed.','refutes')},targets:{
+  observe:stepCase('a','observation',{successFacts:[support]}),test:stepCase('a','balance',{method:{fact:drill,move:'return'}}),
+  retest:stepCase('a','observation',{successFacts:[counter]})}});
+ assert.equal(actions.result.status,'committed',JSON.stringify(actions.result));s=actions.state;
+ const prediction={kind:'hypothesis',title:'Prediction',facts:[claim]},trial={kind:'experiment',title:'First trial',facts:[support]},
+  lesson={kind:'instruction',title:'Try the footwork',facts:[drill],buildsOn:[2]};
+ const outline={name:'Returning step',sections:[prediction,trial,lesson]};
+ assert.equal(book(outline).ready,false);assert.equal(book(outline).outline,undefined);
+ const early=book({name:'Trial',sections:[prediction,{...lesson,buildsOn:[1]}]});
+ assert.equal(early.assessment.subjectGrade,1);assert.equal(early.assessment.accuracy.open,2);
+ for(const id of ['observe','test']){
+  const checked=act(s,'attempt',id);
+  assert.equal(checked.result.success,true,JSON.stringify(checked.result));assert.ok(Number.isInteger(checked.result.roll));s=checked.state;
+ }
+ // A pre-check save retains the old timed discovery and completed
+ // target but lacks an actor field on its historical result.
+ const modern=s;
+ s=structuredClone(modern);delete s.targets.observe.context.check;
+ const old=Object.values(s.history).find(h=>h.result.check?.targetId==='observe');
+ delete old.result.check;
+ s=step(s,'gather','paper');
+ const older=book({...outline,stationery:'paper'});assert.equal(older.assessment.originalContributions,2);
+ const legacyCopy=resolve(s,{...req(s,'craft',older.targetId),inputs:older.inputs},'player');
+ assert.equal(legacyCopy.result.success,true);
+ s=decode(JSON.stringify(legacyCopy.state),s.campaignId);
+ const attribution=s.goods.recipes[older.designId].creation.manuscript.review.sources;
+ assert.deepEqual(attribution,{[support]:'observe'});
+ const item=legacyCopy.result.inventory.creation.item;
+ assert.equal(book({item}).assessment.originalContributions,2);
+ assert.equal(JSON.stringify(book({item})).includes('sources'),false);
+ attribution[support]='test';assert.throws(()=>validate(s),/manuscript attribution/);
+ s=modern;
+ const review=book(outline).assessment;
+ assert.deepEqual(review,{accuracy:{supported:3,open:0,refuted:0,disputed:0},originalContributions:2,depth:2,teaching:{instructions:1,methods:1},subjectGrade:5});
+ assert.equal(book({...outline,sections:[{...prediction,buildsOn:[1]}]}).outline,undefined);
+ assert.equal(book({...outline,assessment:review}).outline,undefined);
+ s=step(s,'gather','paper');
+ const plan=book({...outline,stationery:'paper'});assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(plan.assessment,review);
+ const written=resolve(s,{...req(s,'craft',plan.targetId),inputs:plan.inputs},'player');
+ assert.equal(written.result.success,true,JSON.stringify(written.result));s=written.state;
+ const work=written.result.inventory.creation;assert.ok(work.grade>1&&work.grade<=5);
+ assert.ok(JSON.stringify(actionWindows(written.result)).includes('3 supported'));
+ const repeated=act(s,'attempt','retest');assert.equal(repeated.result.success,true,JSON.stringify(repeated.result));s=repeated.state;
+ const review2=book({...outline,sections:[...outline.sections,{kind:'experiment',title:'Sloping ground',facts:[counter]}]}).assessment;
+ assert.equal(review2.accuracy.disputed,1);assert.equal(review2.subjectGrade,2);
+ assert.deepEqual(book({item:work.item}).assessment,review);
+ const corrupt=structuredClone(s);corrupt.goods.recipes[plan.designId].creation.manuscript.subjectGrade=8;
+ assert.throws(()=>validate(corrupt),/crafted item provenance/);
+ corrupt.goods.items[work.item].creationRecord.grade=Math.floor(8*work.quality/100);
+ assert.throws(()=>validate(corrupt),/subject grade/);
+ s.actors.b={...structuredClone(s.actors.a),controller:'reader',knowledge:[]};s.goods.stocks.b={};s.economy.balances.b=7;
+ const shop=author(s,{targets:{sellWork:target('sell',{item:work.item,vendor:'shop',quantity:1,price:2}),buyWork:target('buy',{item:work.item,vendor:'shop',quantity:1,price:3}),
+  practise:stepCase('b','balance',{method:{fact:drill,move:'return'}})}});
+ assert.equal(shop.result.status,'committed',JSON.stringify(shop.result));
+ s=step(shop.state,'sell','sellWork');s=act(s,'buy','buyWork','b','reader').state;
+ const reader=d=>book(d,'b','reader');
+ assert.equal(reader({method:drill}).ready,false);assert.equal(reader({item:work.item}).assessment,undefined);
+ assert.equal(act(s,'attempt','practise','b','reader').result.status,'rejected');
+ s=act(s,'read','read-'+work.item,'b','reader').state;
+ assert.equal(reader({method:drill}).choices[0].move,'return');
+ assert.deepEqual(reader({item:work.item}).assessment,review);
+ assert.equal(reader({method:drill}).practice.attempts,0);
+ const performed=act(s,'attempt','practise','b','reader');
+ assert.equal(performed.result.status,'committed',JSON.stringify(performed.result));
+ assert.equal(performed.result.check.parts.insight,undefined);s=decode(JSON.stringify(performed.state),s.campaignId);
+ assert.equal(reader({method:drill}).practice.attempts,1);
+ assert.equal(reader(outline).assessment.originalContributions,0);assert.ok(!s.actors.b.knowledge.includes(counter));
+});
+
+test('a writer can originate an executable drill in ordinary notes without a catalogue, a gifted lesson or an invented modifier',()=>{
+ let s=setup(true);
+ const reg=author(s,{entities:{stationer:{kind:'shop',name:'Stationer',summary:'Paper and ink',links:[]}},
+  items:{folio:{kind:'material',name:'Writing supplies',functionalProperties:{'writing-capacity':8}}},
+  stocks:{stationer:{folio:3}},targets:{paper:target('gather',{item:'folio',vendor:'stationer',quantity:1,price:0})}});
+ s=step(reg.state,'gather','paper');
+ const inspect=design=>inspectManuscriptDesign({text:JSON.stringify(s)},s.campaignId,'player','a',design);
+ const method={name:'Brace and recover',kind:'drill',limit:2,starts:['brace'],moves:[
+  {name:'Brace',id:'brace',role:'pupil',skill:'balance',seconds:15,win:['recover'],loss:[]},
+  {name:'Recover',id:'recover',role:'pupil',skill:'footwork',seconds:12,win:[],loss:[]}
+ ]};
+ const design=rules=>({name:'Yard lessons',stationery:'folio',sections:[{kind:'instruction',title:'Recovering balance',facts:[{method:rules}]}]});
+ const before=structuredClone(s);
+ for(const altered of [{author:'b'},{modifier:4},{starts:['missing']},{limit:1},{moves:[{...method.moves[0],dc:1},method.moves[1]]}]){
+  assert.equal(inspect(design({...method,...altered})).ready,false);
+ }
+ const plan=inspect(design(method));
+ assert.equal(plan.ready,true,JSON.stringify(plan));assert.deepEqual(s,before);assert.equal(plan.subjectGrade,1);
+ const written=resolve(s,{...req(s,'craft',plan.targetId),inputs:plan.inputs},'player');
+ assert.equal(written.result.success,true,JSON.stringify(written.result));s=written.state;
+ const passage=inspect({item:written.result.inventory.creation.item}).sections[0].passages[0];
+ assert.equal(passage.method.author,'a');assert.equal(inspect({method:passage.id}).choices[0].move,'brace');
+ assert.equal(inspect({method:passage.id}).practice.attempts,0);
+ s=step(s,'gather','paper');
+ assert.equal(inspect(design(method)).designId,plan.designId);
+ assert.equal(inspect(design({...method,name:'New name'})).ready,false);
+ assert.equal(inspect(design({...method,parent:passage.id,limit:3})).ready,false);
+ const revision=inspect(design({...method,parent:passage.id,limit:3,moves:[method.moves[0],{...method.moves[1],loss:['brace']}]}));
+ assert.equal(revision.ready,true,JSON.stringify(revision));
+ const altered=resolve(s,{...req(s,'craft',revision.targetId),inputs:revision.inputs},'player');
+ assert.equal(altered.result.success,true);s=decode(JSON.stringify(altered.state),s.campaignId);
+ assert.equal(inspect({item:altered.result.inventory.creation.item}).sections[0].passages[0].method.parent,passage.id);
+ assert.equal(inspect({item:written.result.inventory.creation.item}).sections[0].passages[0].method.limit,2);
 });

@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,nativeProgressionOptions} from './engine.mjs';
+import {actionWindows} from './system-windows.mjs';
+import {resolve,validate,nativeProgressionOptions,inspectOriginalPhysical} from './engine.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 import {prepareArcane,applyArcane} from './arcane.mjs';
 import {prepareMartial} from './martial.mjs';
@@ -689,4 +690,70 @@ test('source-backed heavenly insight covers all nine disciplines without substit
   assert.equal(state.goods.stocks[a][item],undefined);assert.deepEqual(state[owner][a],before[owner][a]);
   assert.equal(prepareCultivationAid(state,{actorId:a},target,{[key]:plan}).reason,'cultivation-aid',key);
  }
+});
+
+test('a crafted serving can be eaten or spent on compatible practice exactly once, including original recipes',()=>{
+ let s=make('martial','elaris');s.economy.balances.a=100;
+ s.actors.a.career={...s.actors.a.career,alchemy:{cp:6,skills:['preparation'],qualifications:['field-alchemy'],reputation:0,mastery:{preparation:90}}};
+ const practitioner=s.actors.a;
+ const exercise=s.targets['mc-condition-flesh'];
+ s.targets['local-set']={...exercise,location:practitioner.location,progress:0};
+ for(const id of ['buy-broth-stock','buy-verdan-root','buy-hunt-alchemy-tools'])s=step(s,'buy',id).state;
+ const change={workshop:'prepare-root-broth',name:'Double root decoction',material:'verdan-root',property:'native-recovery-martial',quantity:1};
+ assert.equal(inspectOriginalPhysical(s,'a','player',change).ready,false);
+ const cooked=step(s,'craft','prepare-root-broth'),record=cooked.result.inventory.creation,item=record.item;
+ s=cooked.state;assert.equal(s.goods.stocks.a['broth-stock'],undefined);assert.equal(s.goods.stocks.a['verdan-root'],undefined);
+ assert.equal(record.properties['cultivation-martial'],Math.floor(81*record.quality/100));
+ assert.equal(record.properties['food-stamina'],Math.floor(8*record.quality/100));
+ const tampered=structuredClone(s);tampered.goods.items[item].creationRecord.properties['cultivation-martial']++;
+ assert.throws(()=>validate(tampered),/provenance/);
+ const option=nativeProgressionOptions(s,'a','player').find(x=>x.cultivationAid?.item===item&&x.kind==='condition');
+ assert.ok(option);assert.equal(option.cultivationAid.kind,'food');
+ // Use actual shop supplies and a second cooking action. Both portions
+ // must be independently selectable in the same exercise.
+ let stocked=s;
+ for(const id of ['buy-broth-stock','buy-verdan-root'])stocked=step(stocked,'buy',id).state;
+ const extra=step(stocked,'craft','prepare-root-broth');
+ const choices=nativeProgressionOptions(extra.state,'a','player').filter(x=>x.kind==='condition'&&x.cultivationAid?.kind==='food');
+ const another=extra.result.inventory.creation.item;
+ assert.ok(choices.some(x=>x.cultivationAid.item===item));
+ const selected=choices.find(x=>x.cultivationAid.item===another);assert.ok(selected);
+ const used=step(extra.state,'cultivate-martial',selected.targetId);
+ assert.equal(used.state.goods.stocks.a[another],undefined);assert.equal(used.state.goods.stocks.a[item],1);
+ // A pressed pill transfers only its selected property. It cannot be
+ // prescribed as an HP remedy or used for a different native discipline.
+ const press=step(stocked,'buy','buy-medicine-solvent').state;
+ const pill=step(press,'craft','press-verdan-pill'),dose=pill.result.inventory.creation.item;
+ assert.deepEqual(Object.keys(pill.result.inventory.creation.properties),['cultivation-martial']);
+ assert.equal(pill.state.targets['use-'+dose],undefined);
+ const choicesForDose=nativeProgressionOptions(pill.state,'a','player').filter(x=>x.cultivationAid?.item===dose);
+ assert.ok(choicesForDose.length);assert.ok(choicesForDose.every(x=>x.intent==='cultivate-martial'));
+ const swallowed=step(pill.state,'cultivate-martial',choicesForDose.find(x=>x.kind==='condition').targetId);
+ assert.equal(swallowed.result.cultivationAid.kind,'medicine');assert.equal(swallowed.state.goods.stocks.a[dose],undefined);
+ assert.equal(swallowed.state.goods.stocks.a[item],1);assert.equal(swallowed.state.actors.a.living.health.hp,pill.state.actors.a.living.health.hp);
+ const plain=prepareMartial(s,{actorId:'a'},s.targets['local-set']);
+ const req=q(s,'cultivate-martial',option.targetId),trained=resolve(s,req,'player');
+ assert.equal(trained.result.success,true,JSON.stringify(trained.result));
+ assert.equal(trained.result.cultivationAid.amount,1);assert.equal(trained.state.goods.stocks.a[item],undefined);
+ assert.ok(JSON.stringify(actionWindows(trained.result)).includes('Silvergrove root broth × 1'));
+ assert.equal(trained.state.martial.a.training.flesh,plain.gain*trained.result.cultivationAid.factor);
+ assert.equal(trained.result.elapsed,option.seconds);assert.deepEqual(resolve(trained.state,req,'player'),trained);
+ assert.equal(resolve(trained.state,q(trained.state,'eat','eat-'+item),'player').result.status,'rejected');
+ const dinner=structuredClone(s);dinner.actors.a.living.health.stamina-=10;
+ const ate=step(dinner,'eat','eat-'+item);
+ assert.equal(ate.result.health.staminaDelta,record.properties['food-stamina']);assert.equal(ate.result.elapsed,60);
+ assert.deepEqual(ate.state.martial,dinner.martial);
+ assert.equal(resolve(ate.state,q(ate.state,'cultivate-martial',option.targetId),'player').result.status,'rejected');
+ const slow=structuredClone(s);slow.goods.recipes['prepare-root-broth'].creation.serving.seconds=3600;
+ assert.equal(prepareCultivationAid(slow,{actorId:'a'},{...slow.targets['local-set'],cultivationAid:{kind:'food',item}},{martial:structuredClone(plain)}).reason,'cultivation-aid');
+ s=trained.state;
+ for(const id of ['buy-broth-stock','buy-verdan-root','buy-verdan-root'])s=step(s,'buy',id).state;
+ assert.equal(inspectOriginalPhysical(s,'a','player',{...change,property:'medicine'}).ready,false);
+ const next=inspectOriginalPhysical(s,'a','player',change);assert.equal(next.ready,true,JSON.stringify(next));
+ const updated=resolve(s,{...q(s,'craft',next.targetId),inputs:next.inputs},'player');
+ assert.equal(updated.result.success,true,JSON.stringify(updated.result));
+ assert.equal(updated.result.inventory.creation.components['verdan-root'],2);
+ assert.equal(updated.state.goods.stocks.a['verdan-root'],undefined);
+ assert.equal(updated.result.inventory.creation.properties['native-recovery-martial'],Math.floor(90*updated.result.inventory.creation.quality/100));
+ assert.equal(updated.state.goods.recipes[next.designId].creation.serving.seconds,60);validate(updated.state);
 });
