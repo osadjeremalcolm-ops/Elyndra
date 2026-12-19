@@ -318,7 +318,7 @@ test('attainment preview uses all nine native laws and keeps preview art out of 
 test('origin controls keep conflicting ancestry visible and submit the corrected draft exactly once',async()=>{
  const {renderThreadOfOrigin}=await import('./chronicle-pages.mjs');
  const {runInNewContext}=await import('node:vm');
- const dwarf={id:'dwarf',name:'Dwarf',subtypes:[{id:'highland-dwarf',name:'Highland Dwarf'}],adultYears:25,startingAgeLimit:350};
+ const dwarf={id:'dwarf',name:'Dwarf',subtypes:[{id:'highland-dwarf',name:'Highland Dwarf',functions:['low-light-vision','climb-rock']}],adultYears:25,startingAgeLimit:350};
  const human={id:'human',name:'Human',subtypes:[],adultYears:18,startingAgeLimit:150};
  const {html}=renderThreadOfOrigin({revision:7,filled:true,characterOptions:{
   locations:[{id:'port',name:'Port',region:'coast'}],ancestries:[human,dwarf],jobs:[],families:[],disciplines:['none','arcane','martial'],
@@ -348,6 +348,11 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
  pick('race','human');nodes.tabs.children[4].onclick();
  assert.equal(nodes.subtype.value,'highland-dwarf');assert.equal(nodes.seal.disabled,true);
  await nodes.seal.onclick();assert.equal(requests.length,0);
+ assert.equal(nodes.fix.hidden,false);nodes.fix.onclick();assert.equal(nodes.tabs.children[0]['aria-current'],'true');
+ pick('race','random');assert.match(nodes.ancestry.textContent,/Dwarf adulthood begins at 25.*climb rock/);
+ pick('second','dwarf');assert.equal(nodes.seal.disabled,true);pick('second','none');
+ nodes.playerAge.validity={badInput:true};nodes.leaves.oninput();assert.equal(nodes.seal.disabled,true);
+ nodes.playerAge.validity={badInput:false};nodes.leaves.oninput();assert.equal(nodes.seal.disabled,false);
  nodes.randomise.checked=true;nodes.randomise.onchange();assert.match(nodes.review.textContent,/delegated/);
  nodes.randomise.checked=false;nodes.randomise.onchange();
  pick('race','random');nodes.next.onclick();pick('location','port');pick('lineage','none');
@@ -359,6 +364,9 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
  pick('nativeLaw','local-martial');assert.equal(nodes.seal.disabled,true);
  pick('training','stance');nodes.next.onclick();
  assert.equal(requests.length,0);assert.equal(nodes.seal.disabled,false);
+ const edit=nodes.review.children[0].children[0];assert.match(edit['aria-label'],/Identity/);
+ edit.onclick();assert.equal(nodes.tabs.children[0]['aria-current'],'true');assert.equal(nodes.training.value,'stance');
+ nodes.tabs.children[4].onclick();
  await nodes.seal.onclick();assert.equal(nodes.playerAge['aria-invalid'],'true');assert.equal(nodes.playerName.value,'Nara');
  pick('playerAge','28');nodes.tabs.children[4].onclick();
  await Promise.all([nodes.seal.onclick(),nodes.seal.onclick()]);
@@ -368,4 +376,74 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
  assert.equal(selected.creation.race,'random');assert.equal(selected.creation.subtype,'highland-dwarf');
  assert.equal(selected.creation.nativeLaw,'local-martial');assert.deepEqual(selected.creation.nativeTraining,['stance']);
  assert.equal(selected.location,'port');assert.deepEqual(navigation,['/origin/record']);
+});
+
+// Optional layout check using Chrome's offline renderer. Only fictional
+// fixtures enter the document. No host, credentials, save or external URLs.
+if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fit narrow and wide pages with working local controls',async t=>{
+ const {execFileSync}=await import('node:child_process');
+ const {pathToFileURL}=await import('node:url');
+ const {mkdirSync}=await import('node:fs');
+ const {renderThreadOfOrigin,renderAttainmentArchive}=await import('./chronicle-pages.mjs');
+ const {contextualWindows}=await import('./system-windows.mjs');
+ const {renderOriginRecord}=await import('./gameplay-renderer.mjs');
+ const {ancestryOptions}=await import('./species.mjs');
+ const root=mkdtempSync(join(tmpdir(),'elyndra-layout-'));
+ t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const origin=renderThreadOfOrigin({revision:1,filled:true,era:'Concord Era',year:742,characterOptions:{
+  locations:[{id:'haven',name:'Lantern Haven',region:'coast'}],ancestries:ancestryOptions({}),families:[],jobs:[],training:[],disciplines:['none','arcane']}}).html;
+ const archive=renderAttainmentArchive().html;
+ const v={revision:1,time:0,location:'lantern-haven',living:{name:'Mira Vale',race:{name:'Dwarf',subtypeName:'Highland Dwarf',naturalCapabilities:['low-light-vision','climb-rock']}},
+  persona:{traits:['Patient','Curious']},lifecycle:{ageSeconds:26*31536000},kinship:{parents:['m','n']},relatives:[{id:'m',name:'Sen Vale'},{id:'n',name:'Ira Vale'}],
+  background:{events:[{ageSeconds:0,text:'Mira grew up in the harbour district of Lantern Haven.'}]},inventory:[{item:'rope',name:'Braided rope',quantity:1}]};
+ const personal=renderOriginRecord({location:v.location,status:contextualWindows(v,{actorId:'a',records:['personal']})});
+ const frame=(doc,width)=>'<iframe width="'+width+'" srcdoc="'+doc.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
+ const frames=[origin,personal,archive].map(doc=>'<div>'+frame(doc,360)+frame(doc,880)+'</div>').join('');
+ const page=join(root,'layout.html');
+ writeFileSync(page,`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#141220}div{display:flex}iframe{border:0;flex:none}</style>${frames}<script>
+ addEventListener('error',e=>document.body.setAttribute('data-layout-error',e.message));
+ addEventListener('load',()=>{
+  for(const [i,f] of Array.from(document.querySelectorAll('iframe')).entries()){
+   const d=f.contentDocument, get=id=>d.getElementById(id), pick=(id,v)=>{get(id).value=v;get(id).onchange()};
+   if(i<2){
+    pick('playerName','Mira Vale');pick('playerAge','26');pick('subtype','highland-dwarf');
+    get('tabs').lastElementChild.click();
+    if(!get('review').textContent.includes('Mira Vale')||get('seal').disabled)throw Error('review');
+    get('review').querySelector('button').click();
+    if(get('playerName').value!=='Mira Vale'||get('playerName').offsetWidth<44)throw Error('edit');
+   }else if(i<4){
+    const tabs=d.querySelectorAll('.profile-book label');
+    for(const tab of tabs){
+     tab.click();
+     const visible=Array.from(d.querySelectorAll('.profile-leaf')).filter(x=>x.offsetWidth);
+     if(visible.length!==1||visible[0].getAttribute('aria-label')!==tab.textContent)throw Error('record');
+    }
+    tabs[i-2].click();
+   }else{
+    pick('discipline','arcane');get('next').click();
+    if(get('stage').selectedIndex!==1||get('rank').textContent!=='Arcane · Circle I')throw Error('archive');
+    if(i===5)pick('discipline','covenant');
+   }
+   // Measure again after the compact-height media rules stop applying.
+   f.height=d.documentElement.scrollHeight+2;
+   f.height=Math.max(Number(f.height),d.documentElement.scrollHeight)+2;
+   d.scrollingElement.scrollTop=0;
+   const width=+f.getAttribute('width');
+   if(d.documentElement.scrollWidth>width||d.documentElement.clientWidth!==width)throw Error('width');
+   f.setAttribute('data-layout',width+'x'+f.height);
+  }
+  window.scrollTo(0,0);
+ });
+ </script>`);
+ const args=['--headless','--disable-gpu','--disable-background-networking','--no-first-run','--hide-scrollbars','--user-data-dir='+join(root,'profile'),pathToFileURL(page).href];
+ const render=flags=>execFileSync('google-chrome',[...flags,...args],{encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']});
+ const dom=render(['--dump-dom']),sizes=Array.from(dom.matchAll(/data-layout="(\d+)x(\d+)"/g),m=>m.slice(1).map(Number));
+ t.diagnostic('Rendered page dimensions '+JSON.stringify(sizes));
+ const problem=dom.match(/data-layout-error="([^"]+)"/);
+ if(problem)assert.fail(problem[1]);
+ assert.deepEqual(sizes.map(x=>x[0]),[360,880,360,880,360,880]);
+ const height=[0,2,4].reduce((sum,i)=>sum+Math.max(sizes[i][1],sizes[i+1][1]),0);
+ const dir=process.env.ELYNDRA_PAGE_PREVIEW;
+ mkdirSync(dir,{recursive:true});
+ render(['--window-size=1240,'+height,'--screenshot='+join(dir,'chronicle.png')]);
 });

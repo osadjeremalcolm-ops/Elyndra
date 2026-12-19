@@ -740,3 +740,29 @@ test('a public greeting and party invitation disclose only the identity the spea
  s.actors.a.knowledge.push('fact-identity');assert.equal(scene().conversation[0].name,'Duchess Amara');
  s.actors.a.knowledge=[];assert.equal(scene().conversation[0].name,'Unidentified person');
 });
+
+test('a personal chronicle distinguishes administration from a local report and shows disclosed appearance and parentage',async()=>{
+ const {renderOriginRecord}=await import('./gameplay-renderer.mjs');
+ const v={revision:1,time:5,location:'port',living:{name:'Mira',race:{name:'Dwarf',naturalCapabilities:['low-light-vision','climb-rock'],mixedHeritage:{name:'Beastfolk',subtypeName:'River Beastfolk'}},
+  appearance:{features:'A <silver> braid',dress:'Linen coat',voice:'Low and even',basis:{health:'private-basis'}}},
+  kinship:{parents:['m','n']},relatives:[{id:'m',name:'Mara'},{id:'n',name:'<Nolan>'}],socialParents:[{id:'g',name:'Ilse',kind:'guardian'}],
+  civilianSettlements:[{name:'Public docks',owner:'harbour',resident:80},{name:'South ward',owner:'ward',resident:17,fiscal:{coins:12}}]};
+ const selection={actorId:'a',records:['personal']},read=(v,opts=selection)=>({status:contextualWindows(v,opts)});
+ const before=JSON.stringify(v),record=read(v),html=renderOriginRecord(record);
+ assert.match(html,/low light vision · climb rock/);assert.match(html,/River Beastfolk/);
+ assert.match(html,/A &lt;silver&gt; braid/);assert.match(html,/Linen coat/);assert.match(html,/Low and even/);
+ assert.match(html,/Mara<\/strong><strong>&lt;Nolan&gt;<\/strong><span>Parents of<\/span><strong>Mira/);
+ assert.match(html,/Ilse<\/strong><span>Guardian of<\/span><strong>Mira/);
+ assert.doesNotMatch(html,/private-basis|<silver>|<Nolan>|Public docks|South ward|>Estate<|<script/);
+ assert.ok(record.status.available.some(p=>p.kind==='domain'));
+ const explicit=read(v,{...selection,records:['personal','domain','treasury']});
+ assert.doesNotMatch(renderOriginRecord(explicit),/Public docks|South ward|>Estate</);
+ const civic=renderGameplay(explicit);
+ assert.match(civic,/Public docks/);assert.match(civic,/South ward/);assert.doesNotMatch(civic,/>Estate</);
+ const official={...v,institutionalTreasuries:[{id:'ward',name:'Ward council',coins:60}]};
+ const ledger=renderOriginRecord(read(official));
+ assert.match(ledger,/>Estate</);assert.match(ledger,/Ward council/);assert.match(ledger,/South ward/);
+ assert.doesNotMatch(ledger,/Public docks/);
+ assert.doesNotMatch(renderOriginRecord(read(official,{...selection,hidden:['family','domain','treasury']})),/Mara|Ilse|Ward council|South ward|>Estate</);
+ assert.equal(JSON.stringify(v),before);
+});

@@ -77,6 +77,8 @@ jobs:
           for(const f of syntax)run('--check',f);
           console.log('FOCUSED regression: '+selected.length+' / '+tests.length+' test files');
           console.log(selected.join('\n'));
+          if(process.env.EVENT==='pull_request'&&message.includes('[page preview]')&&selected.includes('gameplay-host.test.mjs'))
+            process.env.ELYNDRA_PAGE_PREVIEW=process.env.RUNNER_TEMP+'/elyndra-pages';
           if(worldDirective){
             const names=[...readFileSync(worldFile,'utf8').matchAll(/^test\('G03 ([^']+)'/gm)];
             if(!names.length)throw Error('No G03 foundation journeys found');
@@ -90,11 +92,21 @@ jobs:
         shell: bash
         run: |
           message="$(git log -1 --format=%B)"
+          if [[ -f "$RUNNER_TEMP/elyndra-pages/chronicle.png" ]]; then
+            echo 'preview=true' >> "$GITHUB_OUTPUT"
+          fi
           if [[ "$message" == *'[runtime working copy]'* ]]; then
             echo 'requested=true' >> "$GITHUB_OUTPUT"
           else
             echo 'requested=false' >> "$GITHUB_OUTPUT"
           fi
+      - name: Show requested fictional page layouts
+        if: steps.runtime_copy.outputs.preview == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: chronicle-layout
+          path: ${{ runner.temp }}/elyndra-pages/chronicle.png
+          retention-days: 1
   native-milestone:
     # A commit-message marker explicitly requests this existing long suite.
     # No concurrency group: a later routine PR update must not cancel it.

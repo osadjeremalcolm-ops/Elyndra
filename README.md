@@ -1454,9 +1454,13 @@ Open `/origin` on the loopback host after world filling, using the username `gm`
 
 Review all five sections before sealing. If a choice conflicts with an earlier selection, the form keeps it visible for correction. A selected lesson constrains a delegated hometown and discipline. An employer’s lesson still requires compatible work and membership.
 
-After publication the GM browser opens `/origin/record`. It reads the saved character’s personal record, local clock and known aspiration without advancing time or exposing private GM requests. If a submission is unconfirmed, check that record before submitting again. The GM provides the narrative opening under NC-01.
+The review links back to each section. Choosing an ancestral branch displays its age range and physical traits even when primary ancestry is delegated. The browser keeps earlier selections when editing.
+
+After publication the GM browser opens `/origin/record`. It reads the saved character’s personal record, local clock and known aspiration without advancing time or exposing private GM requests. If a submission is unconfirmed, check that record before submitting again. Known appearance, natural abilities and disclosed family relationships belong to this record. The Estate tab draws on the character’s existing treasury permissions. Public settlement reports remain available through `domain`. The GM provides the narrative opening under NC-01.
 
 **Archive of Attainment** is available at `/archive`. The preview follows the nine native rank catalogues and has no campaign connection. Character records only draw the insignia of a disclosed attainment. The ordinary HTML scene remains script-free.
+
+To inspect the three layouts locally with Google Chrome installed, run `ELYNDRA_PAGE_PREVIEW=/tmp/elyndra-preview node --test --test-name-pattern="origin, personal record and archive" gameplay-host.test.mjs`. This renders fictional fixtures at 360 and 880 CSS pixels in `chronicle.png` without a GM token, server or campaign. For a pull request, include `[page preview]` with the focused host test to make the layout available for one day in the existing test run.
 
 #### Timing, disclosure and house custom
 
