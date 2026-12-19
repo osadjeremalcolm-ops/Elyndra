@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 19 December 2026 — ordinary skill and opposition correction
+
+The shared attempt resolver now uses the relevant attribute, skill, verified lessons, applicable traits and conditions for new personal checks. Direct contests use both present actors in one transaction. Committed practice informs later attempts by either character. Local previews, player windows, autonomous challenges and reconciliation use the same records. [GM guidance and examples](README.md#ordinary-skill-checks-and-opposed-actions) describe the provisional balance values and tie rule. Existing campaign receipts and specialised laws retain their prior meaning. Release publication remains separate.
+
 ### Phase VI gameplay corrections
 
 The development branch connects mandatory combat responses, bounded waiting, disclosed identities and explicit world-first character submission. House standing now governs local cultivation presentation and title relinquishment. The GM transport exposes practical native applications and the direct combat planners accept attuned fields and linked Runic systems. The Thread of Origin preserves explicit choices, checks local work and instruction before publication, then opens the character’s saved personal record through the existing scene reader. The Archive of Attainment remains separate. A hostile interruption during Runic work applies even with zero optional turns. Integration, distribution and campaign changes remain separate decisions.

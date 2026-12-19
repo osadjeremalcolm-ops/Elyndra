@@ -1,3 +1,4 @@
+import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
@@ -166,7 +167,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // off-screen work. Leave that work due for ordinary world passage.
  if(first.requiresEncounter)worldTurns=Math.max(1,worldTurns);
  const encounterOnly=!!(first.requiresEncounter||first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
- const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
+ const incoming=[],control=[],opposed=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
@@ -194,8 +195,15 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   const service=out.result.commitment;
   if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
    services.push({revision:out.result.revision,name:disclosedName(out.state,q.actorId,service.promisor),target:service.target,intent:service.intent,late:service.late});
+  // A local NPC can initiate a contest through its own goals. Project
+  // only the player's resistance from that exact transaction.
+  if(out.result.check?.opposed&&!own(out.state.targets[out.result.check.targetId],'secret')){
+   const h=Object.values(out.state.history).find(h=>h.result===out.result);
+   const ownSide=h&&resistanceView(h,q.actorId);
+   if(ownSide)opposed.push(ownSide);
+  }
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
-  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded||opposed.length?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -210,6 +218,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  }
  if(incoming.length)n.history[q.requestId].result.gameplayIncoming=incoming;
  if(control.length)n.history[q.requestId].result.gameplayControl=control;
+ if(opposed.length)n.history[q.requestId].result.gameplayResistance=opposed;
  if(partyChanges.length)n.history[q.requestId].result.gameplayParty=partyChanges;
  if(services.length)n.history[q.requestId].result.gameplayService=services;
  // Carry the first material interruption to the enclosing activity. A
