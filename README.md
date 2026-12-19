@@ -1400,9 +1400,56 @@ Pass this example as `design` to `gameplay-manuscript-design`. Substitute actual
 
 1. With only the name and sections, inspection returns an outline with leaves and time estimates. It creates no item, knowledge or executable action. Choose up to 32 distinct passages in order. Section kinds are `observation`, `experiment`, `hypothesis`, `question`, `instruction` and `record`.
 2. A plain reference transfers the **entire entry**. For a private notebook use an exact excerpt. The reader gets the quoted text with its original fact, belief or rumour classification. The source reference and its proof or permission metadata stay private. A heading has no power to establish truth.
-3. Add `"stationery": "writing-folio"` or an actual compatible supply key to quote a personal copy. The proposed balance allows 800 characters per leaf, rounded up for each passage, five minutes to write and one minute to read per leaf. One opening-market bundle has eight leaves and costs one copper. Personal copies have introductory subject grade and use the writer’s Intelligence and applicable writing training. They award no professional mastery. For professional work use `workshop` instead, with its own preparation, grade, language, prerequisites and tools. Earlier flat workshop designs still work.
+3. Add `"stationery": "writing-folio"` or an actual compatible supply key to quote a personal copy. The proposed balance allows 800 characters per leaf, rounded up for each passage, five minutes to write and one minute to read per leaf. One opening-market bundle has eight leaves and costs one copper. Personal copies begin at introductory subject grade. Documented findings and demonstrated methods can raise the subject grade. Copying uses the writer’s Intelligence and applicable writing training. They award no professional mastery. For professional work use `workshop` instead, with its own preparation, grade, language, prerequisites and tools. Earlier flat workshop designs still work.
 4. Submit the ready preview through the normal gameplay turn exactly once. Reprinting pays for another physical copy. For a new edition include the earlier `designId` as `parent`, keep at least one passage and change the selection. Only the author can revise a completed edition. Earlier copies and readers remain unchanged.
 5. Inspect the held book with `{"item":"crafted-123"}` using its actual inventory key. If study is required, run the returned `read` action once and inspect again. Reading spends time, retains the book and teaches only missing passages.
+
+#### Evaluating and using a work
+
+The GM interprets the prose, how convincing the reasoning is and whether evidence actually addresses a claim. The engine reviews what was demonstrated in play. It cannot infer truth or global novelty from a title. Use the same sectioned manuscript inspection for an outline or a paid copy.
+
+- **Evidence.** A successful, rolled, timed discovery of a resolved fact supports that entry. A later resolved fact can carry `"finding":{"claim":"fact-earlier-claim","verdict":"supports"}` or `"refutes"` as its verdict. Include the claim and the earned findings in the edition. Opposing findings mark the claim disputed. Beliefs remain beliefs. Exact quotes carry text without the private source's evidence.
+- **Original contributions.** Credit the writer’s own timed, rolled check discoveries and authored procedures they have actually tested in a completed run. Reading another author’s work confers no authorship.
+- **Depth and teaching.** A section may cite distinct earlier sections using one-based `"buildsOn":[1,2]`. Depth follows the longest chain of evidenced sections. The review counts supported instructions linked to earlier evidence and identifies usable methods. A reader must still perform the exercises.
+- **Edition.** Freeze the assessment when registering the design. Later trials may inform a new edition. Existing copies and reprints retain their assessment. Unread inventory shows bibliographic details. The author and a reader who knows the passages can inspect the review.
+
+The provisional subject grade starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing grade floor. Workmanship still determines the physical copy's realised grade.
+
+#### Games, formations and training methods
+
+A manuscript section can contain an original procedure as one of its `facts`. This example teaches a two-step drill.
+
+```json
+{
+  "kind": "instruction",
+  "title": "Recovering balance",
+  "facts": [{
+    "method": {
+      "name": "Brace and recover",
+      "kind": "drill",
+      "limit": 2,
+      "starts": ["brace"],
+      "moves": [
+        {"id":"brace","name":"Brace","role":"pupil","skill":"balance","seconds":15,"win":["return"],"loss":[]},
+        {"id":"return","name":"Recover","role":"pupil","skill":"footwork","seconds":12,"win":[],"loss":[]}
+      ]
+    }
+  }]
+}
+```
+
+The writer is assigned by the engine. For an already established oral method, the GM can instead register the same `method` with its actual `author` on a world fact, then reveal the rules to those who learned them. Only a full reference teaches the procedure. A revision may reference the earlier known method fact in its `parent`. Change the mechanics of the method to create a revision. A manuscript edition's separate `parent` is a design ID.
+
+1. Inspect `gameplay-manuscript-design` with `{"method":"fact-known-rules"}` to see the actor’s available openings and personal trial record. Multiple starts or follow-ups are choices for the participant.
+2. The GM uses the ordinary compact attempt. Include that fact in `attempt.requiresKnowledge`, pass the returned `method` object in `attempt.method` and supply the actual check, time, cost and circumstances. Each step uses its own actor’s authorised turn. An opposed game move declares an `opposition` skill and `tie` branches. Both players must know the game. Establish participation through ordinary dialogue and individual decisions before scheduling a check.
+3. For a continuation, pass the previous **target ID** as `after` alongside the method fact in inspection. The prior outcome determines legal next moves. A previous step can fund only one continuation. A role stays with the same actor. Separate roles require distinct participants at the same site. The GM can offer a new role by registering a check for its intended participant. A formation needs at least two participants to complete.
+4. Empty branches end a run. Reaching the bound while more steps remain ends it without demonstrating completion. Individual successes, setbacks and time remain on their original skill receipts. This supports ordinary tactical coordination, games and drills. Native proofs, military orders and combat effects still require their own actions.
+
+#### Machines with interacting components
+
+For a demonstrated tool or component, an original physical design can specify `"mechanism":{"property":"press-force","stages":[["left","right"],["yoke"]]}`. Each slot requires a different real component with this measured workshop capability and `service-life`. Select actual component IDs through `materials` or let workshop inspection allocate qualifying stock. Components in a stage add their outputs. The lowest stage total limits the machine. Inspection shows input ratings and the limiting stage before assembly. Workmanship discounts the realised output and the weakest service life. A new arrangement of the same slots can be prototyped from a proven design using fresh parts.
+
+In a fresh world the Asteria millwright supplies spring steel and forged beams. Train forging, obtain smithing tools, make two `make-press-ram` components and one `make-press-yoke`, then inspect and craft `make-bench-press-frame`. The press can power `make-resistance-bow`, producing a resistance trainer. Use spends one unit of integrity per distinct retained machine per workshop attempt, including failed attempts. Worn machines deliver less output. Use the ordinary repair action with backing metal and tools to restore service.
 
 #### Preparing a serving
 

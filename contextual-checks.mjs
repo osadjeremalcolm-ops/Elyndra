@@ -1,3 +1,4 @@
+import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep} from './authored-methods.mjs';
 // Ordinary, finite GM-authored actions share the main action transaction.
 // No player input supplies a score, die, opponent, evidence or consequence.
 import {isDeepStrictEqual} from 'node:util';
@@ -99,7 +100,7 @@ function validateSide(s,actor,x,opposing){
 export function validateCheck(s,t){
  const c=t.context,x=c.check;
  if(!only(t,['location','context','progress','physical','secret'])||t.physical?.feat||
-    !only(c,['actorId','description','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','requirements','dc','check'])||
+    !only(c,['actorId','description','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','requirements','dc','check','method'])||
     !own(c,'actorId')||t.progress>1||t.progress&&c.uses)throw Error('invalid check target');
  validateSide(s,c.actorId,x,false);
  if(own(x,'opponent')){
@@ -248,10 +249,12 @@ export function prepareCheck(s,t){
  const actor=participant(s,c.actorId,x,t.location);
  if(actor.reason)return actor;
  if(actor.score<(c.minimumAttribute??0))return {reason:'capability'};
- if(!x.opponent)return {actor};
+ const method=c.method?prepareMethod(s,t):null;
+ if(method?.reason)return method;
+ if(!x.opponent)return {actor,...(method?{method}:{})};
  const opponent=participant(s,x.opponent.actorId,x.opponent,t.location);
  if(opponent.reason)return {reason:'opponent-unavailable'};
- return {actor,opponent};
+ return {actor,opponent,...(method?{method}:{})};
 }
 
 // Draw from the same campaign generator. Consecutive low bits of the
@@ -269,7 +272,7 @@ export function checkReceipt(plan,q,modifier,roll,total,dc,resistance,success){
  const n=Math.abs(margin);
  const outcome=success?'win':opponent&&margin===0?'tie':'loss';
  const band=margin===null?'certain':n===0?(opponent?'tie':'exact'):n<=2?'narrow':n<=5?'clear':n<=9?'strong':'overwhelming';
- return {...actor,parts,modifier,targetId:q.targetId,opposed:!!opponent,outcome,band};
+ return {...actor,parts,modifier,targetId:q.targetId,opposed:!!opponent,outcome,band,...(plan.method?{method:methodReceipt(plan.method,outcome)}:{})};
 }
 
 // Require classification for new ordinary uncertain tasks on live paths.
@@ -289,7 +292,7 @@ function consistentSide(x,actor,def){
 }
 const die=(roll,total,m)=>Number.isInteger(roll)&&roll>=1&&roll<=20&&roll+m===total;
 export function validateCheckHistory(s,used){
- const spent=new Set(),records=new Map();
+ const spent=new Set(),records=new Map(),methods=methodHistory();
  const receipts=Object.values(s.history).filter(h=>own(h.result,'check')||own(h,'resistance'));
  for(const h of receipts.sort((a,b)=>a.result.revision-b.result.revision)){
   const r=h.result,x=r.check,y=h.resistance;
@@ -304,6 +307,7 @@ export function validateCheckHistory(s,used){
   const success=certain||(x.opposed?r.total>y.total:r.total>=r.dc);
   const expected=checkReceipt({actor:x,opponent:y},x,x.modifier,r.roll,r.total,r.dc,y,success);
   if(certain!==(r.roll===null)||success!==r.success||x.outcome!==expected.outcome||x.band!==expected.band)throw Error('invalid skill outcome');
+  verifyMethodStep(s,t,x,methods);
   verifyPractice(records,x,r.roll!==null,success);
   if(y)verifyPractice(records,y,r.roll!==null,x.outcome==='loss');
  }

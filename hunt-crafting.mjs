@@ -74,7 +74,15 @@ export const huntDesigns={
  'oathbreaker-rod':{name:'Oathbreaker Rod',kind:'weapon',inputs:{'oathgrave-sigil-fragment':1,'forge-backing':1},properties:{resonance:['oathgrave-sigil-fragment'],toughness:['oathgrave-sigil-fragment','forge-backing']},challenge:70,channel:'spiritual',slot:'weapon',property:'resonance',divisor:12,advanced:true,activation:{name:'Oath Severance',fact:'fact-oath-severance',mana:5,property:'resonance',divisor:8,maximum:22,cooldown:50}}
 };
 export function installHuntEquipmentTargets(s,q,made,location){
- if(!made?.key||!Object.hasOwn(huntDesigns,made.record.design))return;
+ if(!made?.key)return;
+ const d=s.goods.recipes[made.record.design].creation;
+ if(d.mechanism&&d.profession===smith&&s.goods.items[made.key].kind==='tool'&&s.goods.items['forge-backing']&&s.goods.items['hunt-smith-tools']){
+  const id='repair-'+made.key;
+  if(Object.hasOwn(s.targets,id))throw Error('duplicate machine repair');
+  s.targets[id]={location,progress:0,portableItem:true,goods:{kind:'repair',item:made.key,cost:1,seconds:300,dc:6,uses:1000,
+   repair:{profession:smith,skill:'forging',minimumMastery:10,challenge:30,material:'forge-backing',quantity:1,restore:5,tool:'hunt-smith-tools'}}};
+ }
+ if(!Object.hasOwn(huntDesigns,made.record.design))return;
  // The crafted item has a unique stock identity. Author its fitting and
  // removal actions in the same transaction, not an extra GM action.
  for(const kind of ['equip','unequip']){
@@ -83,6 +91,38 @@ export function installHuntEquipmentTargets(s,q,made,location){
   s.targets[id]={location,progress:0,portableItem:true,goods:{kind,item:made.key,cost:0,seconds:5,dc:0,uses:1000}};
  }
  s.targets['repair-'+made.key]={location,progress:0,portableItem:true,goods:{kind:'repair',item:made.key,cost:1,seconds:300,dc:8,uses:1000,repair:{profession:'smithing',skill:'forging',minimumMastery:20,challenge:45,material:'forge-backing',quantity:1,restore:4,tool:'hunt-smith-tools'}}};
+}
+export function workshopMachinery({batch,entity,link}){
+ const b=batch(),store='asteria-millwright';
+ b.entities[store]=entity('shop','Asteria millwright','Press components and stock for local smiths.',[link('entity',artificers)]);
+ b.accounts.push(store);b.stocks[store]={};b.items={};b.recipes={};
+ const goods=(location,p)=>({location,progress:0,goods:{cost:0,seconds:60,dc:0,uses:100,...p}});
+ // Ordinary workshop machinery. A press is assembled from three
+ // individually manufactured parts and can form a working resistance bow.
+ const parts=['left','right','yoke'],property='press-force';
+ const piece=(id,name,kind,inputs,creation,seconds)=>{
+  const recipe='make-'+id;
+  b.items[id]={name,kind};
+  b.recipes[recipe]={inputs,outputs:{[id]:1},failure:{'hunt-scrap':1},tools:{'hunt-smith-tools':1},
+   creation:{profession:smith,skills:['forging'],challenge:20,...creation}};
+  b.targets[recipe]=goods(forge,{kind:'craft',recipe,seconds,dc:5,uses:24});
+ };
+ for(const [stock,part,name,power] of [['spring-steel','press-ram','Press ram',120],['forged-beam','press-yoke','Press yoke',200]]){
+  b.items[stock]={name:stock==='spring-steel'?'Spring steel':'Forged beam',kind:'material',
+   material:material(2,'common',100,100,'Artificers supply exchange','bar',{[property]:power,'service-life':20,...(stock==='spring-steel'?{'training-apparatus-kg':35}:{})},[])};
+  b.stocks[store][stock]=24;
+  b.targets['buy-'+stock]=goods(forge,{kind:'buy',vendor:store,item:stock,quantity:1,price:1,uses:24});
+  piece(part,name,'component',{[stock]:1},{properties:{[property]:[stock],'service-life':[stock]}},300);
+ }
+ piece('bench-press-frame','Twin-ram workshop press','tool',{left:1,right:1,yoke:1},{
+  properties:{[property]:parts,'service-life':parts},
+  alternatives:Object.fromEntries(parts.map(k=>[k,{component:true,properties:{[property]:k==='yoke'?90:1,'service-life':1}}])),
+  mechanism:{property,stages:[['left','right'],['yoke']]}
+ },600);
+ piece('resistance-bow','Spring resistance trainer','tool',{'spring-steel':1},{
+  properties:{'training-apparatus-kg':['spring-steel']},capabilities:{[property]:45}
+ },300);
+ return b;
 }
 export function huntCraftFoundation(h,progressionDifficulty='standard'){
  const {batch,entity,link,fact}=h,b=batch(),store='hunt-craft-supplies';

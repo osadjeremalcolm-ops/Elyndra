@@ -1,3 +1,4 @@
+import {workAssessment} from './authored-methods.mjs';
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
@@ -91,11 +92,12 @@ export function readableManuscript(s,key){
 }
 // Inventory and transaction windows expose bibliographic data only.
 // Even a section heading might disclose an unknown observation.
-export function workSummary(s,key){
+export function workSummary(s,key,assessed=false){
  const book=craftedManuscript(s,key);
  if(!book)return;
  return {title:s.goods.items[key].name,edition:book.edition??1,passages:book.facts.length,
-  sections:book.sections?.length??1,readingSeconds:book.seconds};
+  sections:book.sections?.length??1,readingSeconds:book.seconds,
+  ...(assessed&&book.review?{assessment:workAssessment(s,book)}:{})};
 }
 export function inspectWrittenWork(s,a,key){
  const actor=s.actors[a],book=readableManuscript(s,key);
@@ -107,8 +109,9 @@ export function inspectWrittenWork(s,a,key){
  const sections=book.sections??[{title:item.name,kind:'record',facts:book.facts}];
  return {ready:true,item:key,title:item.name,edition:book.edition??1,
   ...(author?{designId:item.creationRecord.design,...(book.parent?{parent:book.parent}:{})}:{}),
-  sections:sections.map(({kind,title,facts})=>({kind,title,passages:facts.map(id=>{
-   const f=s.world.facts[id];return {id,kind:f.kind,text:f.text};
+  ...(book.review?{assessment:workAssessment(s,book)}:{}),
+  sections:sections.map(({kind,title,facts,buildsOn})=>({kind,title,...(buildsOn?{buildsOn:[...buildsOn]}:{}),passages:facts.map(id=>{
+   const f=s.world.facts[id];return {id,kind:f.kind,text:f.text,...(f.method?{method:structuredClone(f.method)}:{})};
   })}))};
 }
 export function contextualReading(s,a,key){

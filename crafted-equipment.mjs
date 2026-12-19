@@ -68,7 +68,7 @@ export function trainingResistance(s,a,t,aid){
  return {item:items[0],...(items.length>1?{items}:{}),...(wearItems.length?{wearItems}:{}),massKg:Number(total),capacityKg,loadPercent:percent,stimulusPercent:stimulus>=2?stimulus:0};
 }
 function profile(s,item){
- const integrity=ordinaryIntegrity(s,item),durability=integrity?{wear:s.goods.items[item].functionalProperties['durability-wear']}:null,condition=integrity?{integrity,durability}:{};
+ const integrity=ordinaryIntegrity(s,item),durability=integrity?{wear:s.goods.items[item].functionalProperties?.['durability-wear']??1}:null,condition=integrity?{integrity,durability}:{};
  const weight=trainingWeight(s,item);if(weight)return {...weight,...condition};
  // Ordinary finished weapons and armor use the same delivery law as crafted
  // equipment. Their functional ratings are explicit, not inferred from names.
@@ -182,7 +182,7 @@ export function armorDelivery(s,a,channel,damage){
 export function equipmentCondition(s,item){const p=profile(s,item);return p?.integrity?{...p.integrity}:null;}
 // Wear follows the unique object across owners, not the actor or equipped slot.
 export function spendOrdinaryUse(s,item){
- const c=ordinaryIntegrity(s,item);return c?.remaining?spendEquipmentWear(s,{item,wear:s.goods.items[item].functionalProperties['durability-wear']}):null;
+ const c=ordinaryIntegrity(s,item);return c?.remaining?spendEquipmentWear(s,{item,wear:s.goods.items[item].functionalProperties?.['durability-wear']??1}):null;
 }
 export function spendEquipmentWear(s,p){
  if(!p?.wear)return null;

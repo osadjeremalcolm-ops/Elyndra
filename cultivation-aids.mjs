@@ -135,7 +135,7 @@ function access(s,a,t,k,modeOverride,paidSeconds){
  if(d.kind==='treasure'&&practiceWeapon(x)&&!heldPracticeWeapon(s,a,d.item))return null;
  const family=d.kind==='treasure'&&!wearableSlot(x)&&!practiceWeapon(x)&&t.kinshipAccess?.family,owner=family||a;
  if(family&&(!s.organisations?.[family]?.members[a]||!actor.knowledge.includes(s.organisations[family].entryFact??'fact-'+family)))return null;
- const integrity=ordinaryIntegrity(s,d.item),wear=integrity?x.functionalProperties['durability-wear']:0;
+ const integrity=ordinaryIntegrity(s,d.item),wear=integrity?(x.functionalProperties?.['durability-wear']??1):0;
  if(integrity&&!integrity.remaining)return null;
  const amount=d.intensive?2:1;
  if(!((s.goods.stocks[owner]?.[d.item]??0)>=amount))return null;

@@ -283,6 +283,7 @@ function skillWindow(x,r){
  const roll=r.roll===null?'Certain':r.roll+' '+signed(x.modifier)+' = '+r.total+(x.opposed?'':' vs '+r.dc);
  const learned=x.learning;
  return panel('skill-check',x.opposed?'Opposed check':'Skill check',[
+  ...(x.method?[row(x.method.name,x.method.step),row('Role',label(x.method.role)),row('Round',x.method.round),row('Method',label(x.method.status))]:[]),
   row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
   ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus):''))]:[])
  ]);
@@ -390,12 +391,17 @@ export function actionWindows(r){
  if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Returned damage',x.reflection?.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
  if(r.inventory){
-  const x=r.inventory,c=x.creation,m=x.appraisal?.material,title=c?.work?.title??c?.serving?.name;
+  const x=r.inventory,c=x.creation,m=x.appraisal?.material,title=c?.work?.title??c?.serving?.name??c?.mechanism?.name;
+  const review=c?.work?.assessment??x.reading?.assessment;
   out.push(panel('inventory-change',c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction',[
    row('Action',label(x.kind)),...(x.reading?[row('Manuscript',x.reading.title??label(x.reading.item)),row('Edition',x.reading.edition),row('Passages learned',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(item===c?.item&&title?title:label(item),signed(v))),
    ...Object.entries(x.tools??{}).map(([property,tool])=>row(label(property),label(tool.item)+' · '+tool.value)),
    ...(x.toolWear??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum)),
+   ...(review?[row('Evidence',Object.entries(review.accuracy).filter(([,v])=>v).map(([k,v])=>v+' '+k).join(' · ')),
+    row('Original contributions',review.originalContributions||undefined),row('Linked depth',review.depth||undefined),
+    row('Methods',review.teaching.methods||undefined)]:[]),
+   ...(c?.mechanism?c.mechanism.stages.map((stage,i)=>row('Stage '+(i+1)+(stage.limiting?' · limiting':''),stage.capacity)):[]),
    ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),row('Grade',c.gradeName??c.grade),...(c.gradeName?[row('Numerical grade',c.grade)]:[]),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
    ...(m?[row('Material',label(x.appraisal.item)),row('Category',label(m.category)),row('Grade',m.grade),row('Rarity',label(m.rarity)),row('Purity',m.purity,'%'),row('Condition',m.condition,'%'),row('Origin',label(m.origin)),row('Source',label(m.source)),...Object.entries(m.properties??{}).map(([k,v])=>row(label(k),v))]:[])
   ],[],{tone:r.success===false?'warning':'neutral'}));
