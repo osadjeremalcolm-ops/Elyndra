@@ -111,7 +111,7 @@ function civicRecords(v,personal=false){
 function specialisedRecords(v,academies){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
- add('skills','Skills and qualifications',(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))]));
+ add('skills','Skills and qualifications',[...(v.practicalSkills??[]).map(e=>row(label(e.skill)+' practice',signed(e.bonus)+' · '+(e.next?e.practice+' / '+e.next:'complete'))),...(v.career??[]).flatMap(c=>[row(c.title,(c.skills??[]).map(label).join(', ')||undefined),...Object.entries(c.skillDegrees??{}).flatMap(([k,d])=>[row(label(k),d.name),...(d.experience?[row('Unapplied skill experience',d.experience.available+' / '+d.experience.capacity,'SXP')]:[])]),...(!c.skillDegrees?Object.entries(c.mastery??{}).map(([k,n])=>row(label(k)+' mastery',n)):[]),...(c.qualifications??[]).map(k=>row('Qualification',label(k))),...(c.specialisations??[]).map(k=>row('Specialisation',label(k)))])]);
  add('skill-legacy','Exceptional skill and cultural legacy',[...(v.skillAttainments??[]).map(x=>row(label(x.skill),'Beyond conventional mastery')),...(v.skillEpithets??[]).map(x=>row(x.title,label(x.skill)+' · '+x.community))]);
  add('reputation','Known reputation',[...(v.career??[]).flatMap(c=>[row(c.title,c.reputation),...(c.distinctions??[]).map(x=>row('Distinction',x.name??x.title??(typeof x==='string'?x:undefined)))]),...(v.audienceReputation??[]).flatMap(x=>[row(x.subject+' · '+x.audienceName,label(x.attitude)+' ('+x.kind+')'),row('Reported standing',x.text)])]);
  add('academy','Academy record',[...academies.flatMap(x=>[row(x.name,x.title),row('Standing',x.standing)]),...(v.academicAssessments??[]).flatMap(x=>[row(label(x.edition)+(x.track?' · '+label(x.track):''),x.success?'Passed':'Unsuccessful'),row('Assessed score',x.score)]),...(v.studentCircles??[]).flatMap(x=>[row(x.name,label(x.role)??'Disclosed circle'),row('Membership',x.members+' / '+x.capacity)])]);
@@ -278,9 +278,20 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  const character=book.find(x=>x.kind==='character');
  return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:monetaryRows(windows,v.currencyUnit),...(character?{personalRecord:{title:character.title,sections:personalRecordSections(book)}}:{})};
 }
+function skillWindow(x,r){
+ const terms=Object.entries(x.parts).map(([k,n])=>label(k==='attribute'?x.attribute:k)+' '+signed(n)).join(' · ');
+ const roll=r.roll===null?'Certain':r.roll+' '+signed(x.modifier)+' = '+r.total+(x.opposed?'':' vs '+r.dc);
+ const learned=x.learning;
+ return panel('skill-check',x.opposed?'Opposed check':'Skill check',[
+  row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
+  ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus):''))]:[])
+ ]);
+}
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
+ if(r.check)out.push(skillWindow(r.check,r));
+ for(const x of r.gameplayResistance??[])out.push(skillWindow(x,x));
  if(r.combat?.intrinsicProtection?.manifestation){const x=r.combat.intrinsicProtection;rows.push(row('Manifested protection',label(x.manifestation.foundation)),row('Absorbed',x.absorbed));}
  if(r.combat?.manifestationMotion){const x=r.combat.manifestationMotion;rows.push(row('Manifested movement',label(x.foundation)),row('Movement time',x.seconds,'seconds'));}
  if(r.sustained)rows.push(row('Sustained sessions',r.sustained.sessions+' / '+r.sustained.requested));

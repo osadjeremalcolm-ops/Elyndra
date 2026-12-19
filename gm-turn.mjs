@@ -3,9 +3,9 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolveCurrent as resolve, currentRulesReason} from './engine.mjs';
-import {inspectScene, lockedGameplayOperation,reconcileGameplay,localContextualChange,personalMilestoneChanged} from './gameplay.mjs';
-import {reconcileState,inspectGmContext} from './bridge.mjs';
+import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,validate} from './engine.mjs';
+import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,personalMilestoneChanged} from './gameplay.mjs';
+import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {actionWindows} from './system-windows.mjs';
 import {gmAuthorized} from './world-registry.mjs';
@@ -18,7 +18,7 @@ const scope=s=>({revision:s.revision,time:s.time});
 // institutional, research and composed-combat decision gates.
 const directNpc=(s,q,principal)=>gmAuthorized(s,principal)&&s.actors[q.actorId]?.controller==='world'&&!!s.actors[q.actorId].agency;
 export function compactScene(s,actorId,selection={}){
- const v=inspectScene({text:JSON.stringify(s)},s.campaignId,s.actors[actorId]?.controller,actorId,selection);
+ const v=inspectSceneState(s,s.actors[actorId]?.controller,actorId,selection);
  const {facts,status,...scene}=v;
  const requested=new Set(selection.factIds??[]);
  // Known local facts only by default. Explicitly request any other known fact,
@@ -30,7 +30,33 @@ export function compactScene(s,actorId,selection={}){
  // those authorised records. Do not silently discard the engine's result
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
- return {...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})};
+ return structuredClone({...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+}
+// A single ordinary skill attempt may be authored and played together.
+// Both identities are explicit. Expand to the same registration, controller
+// request and time budget on execution and readback, even after travel.
+function expandAttempt(s,b){
+ const {campaignId,actorId,expectedRevision,rulesVersion,attempt:x}=b;
+ if(!gmAuthorized(s,'gm')||!object(x)||!Object.keys(b).every(k=>['campaignId','actorId','expectedRevision','rulesVersion','attempt'].includes(k))||
+    rulesVersion!==s.rulesVersion||!id(actorId)||!Object.hasOwn(s.actors,actorId)||s.actors[actorId].agency||
+    !id(x.registrationId)||!id(x.requestId)||!id(x.targetId)||!id(x.location)||!object(x.check)||
+    x.principal!==s.actors[actorId].controller||x.principal==='gm')throw Error('invalid GM attempt');
+ const {registrationId,requestId,targetId,location,principal,worldTurns=1,physical,facts,requiresKnowledge=[],successFacts=[],...terms}=x;
+ if(!Object.keys(terms).every(k=>['description','seconds','cost','check','dc','minimumAttribute','requiresCompletion','requirements'].includes(k))||
+    !Number.isSafeInteger(worldTurns)||worldTurns<0||worldTurns>5||!Array.isArray(successFacts)||
+    facts!==undefined&&(!object(facts)||!Object.entries(facts).every(([k,f])=>successFacts.includes(k)&&f?.kind==='fact'&&f.discovery==='resolved')))
+  throw Error('invalid GM attempt terms');
+ const context={actorId,...terms,uses:1,requiresKnowledge,successFacts};
+ const target={location,progress:0,context,...(physical!==undefined?{physical}:{})};
+ const scope={campaignId,rulesVersion};
+ return {campaignId,actorId,expectedRevision,steps:[
+  {principal:'gm',action:{...scope,requestId:registrationId,intent:'gm-register',inputs:{...(facts?{facts}:{}),targets:{[targetId]:target}}}},
+  {principal,action:{...scope,requestId,actorId,intent:'attempt',targetId},options:{worldTurns}}
+ ]};
+}
+function compactAuthoring(steps){
+ const source=steps[0].world.registered;
+ steps[0].world={registered:{targets:source.targets,...(source.facts?.length?{facts:source.facts}:{})}};
 }
 function batchIds(s,batch){
  if(!object(batch)||batch.campaignId!==s.campaignId||!id(batch.actorId)||!s.actors[batch.actorId]||s.actors[batch.actorId].agency||!Number.isSafeInteger(batch.expectedRevision)||!Array.isArray(batch.steps)||batch.steps.length<1||batch.steps.length>16)throw Error('invalid GM batch');
@@ -46,8 +72,17 @@ function batchIds(s,batch){
  }
  return ids;
 }
+function stepReport(q,author,npcDecision,r,receipt){
+ const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision};
+ if(author)return {...step,world:r.world};
+ if(npcDecision)return {...step,success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)};
+ return {...step,success:r.success,action:r.action,...(r.social?{social:r.social}:{}),
+  ...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})};
+}
 export function runGmBatch(s,batch){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete,...scope(s)}};
+ const single=object(batch)&&Object.hasOwn(batch,'attempt');
+ if(single)batch=expandAttempt(s,batch);
  const ids=batchIds(s,batch);
  if(s.revision!==batch.expectedRevision||[...ids].some(k=>Object.hasOwn(s.history,k)))return {state:s,result:{status:'rejected',reason:'revision-or-replay',...scope(s)}};
  let n=s,stop='complete';const steps=[];const known=new Set(s.actors[batch.actorId].knowledge);
@@ -57,16 +92,28 @@ export function runGmBatch(s,batch){
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(n,q,step.principal);
   const before=n;
   if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
-  const out=author||npcDecision?resolve(n,q,'gm'):lockedGameplayOperation(n,q,step.principal,step.options);
+  const out=author||npcDecision?resolve(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options);
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
   n=out.state;const r=out.result,receipt=n.history[q.requestId].result;
-  steps.push({requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(author?{world:r.world}:npcDecision?{success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
+  steps.push(stepReport(q,author,npcDecision,r,receipt));
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
+ // An ordinary batch keeps committed prefixes. For a single new check,
+ // discard provisional authoring only when the attempt never committed.
+ if(single){
+  if(stop==='rejected'){
+   const failure=steps.at(-1);
+   return {state:s,result:{status:'rejected',reason:failure.reason,stop,steps:[failure],...scope(s)}};
+  }
+  compactAuthoring(steps);
+ }
+ // Intermediate states pass through the next action's validation. The
+ // final committed player step may have no following command.
+ if(n!==s)validate(n);
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
  return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts}};
@@ -77,15 +124,17 @@ export function runGmBatch(s,batch){
 export function reconcileGmBatch(s,batch,principal){
  const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!gmAuthorized(s,principal))throw Error('unauthorized GM batch');
+ const single=object(batch)&&Object.hasOwn(batch,'attempt');
+ if(single)batch=expandAttempt(s,batch);
  batchIds(s,batch);
- const steps=[],snapshot={text:JSON.stringify(s)};
+ const commands=[];
  let revision=batch.expectedRevision,missing=false;
  for(const step of batch.steps){
   const q={...step.action,expectedRevision:revision};
   if(!Object.hasOwn(s.history,q.requestId)){missing=true;continue;}
   if(missing)throw Error('noncontiguous batch receipts');
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
-  const r=direct?reconcileState(s,q,'gm'):reconcileGameplay(snapshot,q,step.principal,step.options??{});
+  commands.push({q,principal:direct?'gm':step.principal,direct,author,npcDecision,options:step.options});
   const receipt=s.history[q.requestId].result;
   // The existing encounter resolver journals every independently paid
   // response before the player's own receipt, including equal-time wards.
@@ -96,8 +145,11 @@ export function reconcileGmBatch(s,batch,principal){
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
   revision=direct?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;
-  steps.push({requestId:q.requestId,status:'committed',receiptRevision:receipt.revision,...(author?{world:r.world}:npcDecision?{success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)}:{success:r.success,action:r.action,...(r.social?{social:r.social}:{}),...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})})});
  }
+ if(single&&commands.length===1)throw Error('incomplete GM attempt');
+ const confirmed=reconcileGmSteps(s,principal,commands);
+ const steps=commands.map(({q,author,npcDecision},i)=>stepReport(q,author,npcDecision,confirmed[i],s.history[q.requestId].result));
+ if(single&&steps.length)compactAuthoring(steps);
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};
 }
 // Conditional durable providers use the existing snapshot/replace contract.
@@ -128,7 +180,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  }else if(mode==='reconcile'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));
  }else if(mode==='context'){
-  const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=decode(readFileSync(path,'utf8'),campaignId);console.log(JSON.stringify(inspectGmContext({text:JSON.stringify(s)},campaignId,'gm',actorId,selection)));
+  const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(inspectGmContext({text:readFileSync(path,'utf8')},campaignId,'gm',actorId,selection)));
  }else if(mode==='scene'){
   const {actorId,selection}=JSON.parse(readFileSync(0,'utf8'));const s=JSON.parse(readFileSync(path,'utf8'));if(!id(actorId)||s.campaignId!==campaignId)throw Error('invalid scene');console.log(JSON.stringify(compactScene(s,actorId,selection)));
  }else throw Error('invalid mode');

@@ -486,3 +486,36 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
  mkdirSync(dir,{recursive:true});
  render(['--window-size=1240,'+height,'--screenshot='+join(dir,'chronicle.png')]);
 });
+
+test('one authenticated skill attempt publishes its paired receipts once, supports compact evidence and survives a host restart',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-skill-')),path=join(root,'alpha.json');let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  s.world.entities.yard={kind:'site',name:'Crossing',summary:'Private local context',links:[],revision:0};
+  const before=JSON.stringify(s);writeFileSync(path,before);host=await open(root);
+  const batch={...scope,expectedRevision:s.revision,rulesVersion:s.rulesVersion,attempt:{
+   principal:'player',registrationId:'author-crossing',requestId:'make-crossing',targetId:'crossing',
+   location:'yard',description:'Read the stepping pattern',seconds:6,cost:1,dc:6,worldTurns:0,check:{skill:'observation'},
+   facts:{'fact-stepping':{entityId:'yard',text:'The last stone shifts.',kind:'fact',discovery:'resolved'}},successFacts:['fact-stepping']}};
+  const envelope={intent:'gm-batch',actorId:'a',batch};
+  const context={intent:'gm-context',actorId:'a',selection:{checks:{skill:'observation',query:'stone'}}};
+  assert.equal((await host.call(envelope)).code,403);assert.equal((await host.call(context)).code,403);
+  const blocked=structuredClone(envelope);blocked.batch.attempt.cost=150;
+  const rejected=await host.call(blocked,gmToken);
+  assert.equal(rejected.result.reason,'resource');assert.equal(readFileSync(path,'utf8'),before);
+  const out=await host.call(envelope,gmToken);assert.equal(out.code,200,JSON.stringify(out));
+  assert.equal(out.result.steps.length,2);assert.equal(out.result.revision,2);
+  assert.equal(out.result.steps[1].action.windows[0].kind,'skill-check');
+  assert.equal(out.result.facts[0].id,'fact-stepping');
+  const saved=readFileSync(path,'utf8'),n=JSON.parse(saved);validate(n);assert.equal(n.time,6);assert.equal(n.actors.a.mana,99);
+  await host.close();host=await open(root);
+  const view=await host.call(context,gmToken);assert.equal(view.code,200);
+  assert.equal(view.result.checks.recent[0].roll,n.history['make-crossing'].result.roll);
+  assert.equal(view.result.checks.lessons[0].text,'The last stone shifts.');
+  assert.doesNotMatch(JSON.stringify(view.result),/Private local context/);
+  const confirmed=await host.call({...envelope,intent:'gm-batch-reconcile'},gmToken);
+  assert.deepEqual(confirmed.result.steps,out.result.steps);
+  assert.equal((await host.call(envelope,gmToken)).result.reason,'revision-or-replay');
+  assert.equal(readFileSync(path,'utf8'),saved);
+ }finally{await host?.close();rmSync(root,{recursive:true,force:true});}
+});

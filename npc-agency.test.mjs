@@ -663,7 +663,14 @@ test('a local promised service fulfilled independently stops a bounded player ro
  const out=lockedGameplayOperation(n,request,'player',opts),receipt=out.state.history[request.requestId].result;
  assert.equal(out.result.status,'committed');assert.equal(out.result.activity.completed,1);assert.equal(out.result.activity.stop,'changed-circumstances');
  assert.equal(out.state.goods.stocks.guild.cloth,2);assert.equal(out.state.economy.balances.b,3);
- assert.deepEqual(receipt.gameplayService,[{revision:n.revision+2,name:n.actors.b.living.name,target:'weave',intent:'craft',late:false}]);
+ // A promise and its performance do not disclose a private name.
+ assert.deepEqual(receipt.gameplayService,[{revision:n.revision+2,name:'Unidentified person',target:'weave',intent:'craft',late:false}]);
+ const known=structuredClone(n);
+ known.world.entities.weaver={kind:'person',name:'The local weaver',summary:'The artisan.',links:[{kind:'actor',id:'b'}],revision:n.revision};
+ known.world.facts['fact-weaver']={kind:'fact',entityId:'weaver',text:'You know the weaver.',discovery:'narrative',revision:n.revision};
+ known.actors.a.knowledge.push('fact-weaver');
+ const disclosed=lockedGameplayOperation(known,request,'player',opts);
+ assert.equal(disclosed.state.history[request.requestId].result.gameplayService[0].name,'The local weaver');
  assert.ok(out.result.action.windows.some(x=>x.kind==='service-fulfilled'));assert.equal(view(out.state,'a','player').socialObligations,undefined);
  assert.equal(lockedGameplayOperation(out.state,request,'player',opts).state,out.state);validate(out.state);
  const batch=runGmBatch(n,{campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action:request,options:{worldTurns:1}},{principal:'player',action:{...request,requestId:'after-service'},options:{worldTurns:0}}]});

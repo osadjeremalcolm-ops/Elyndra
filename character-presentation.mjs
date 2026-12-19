@@ -49,12 +49,15 @@ export function presentationView(l){
 // explicitly learned true name when both identities have been disclosed.
 export function disclosedPeople(s,viewer){
  const names=new Map();
+ // A previously established person may acquire an actor record later.
+ // Only an already disclosed fact about that person can reveal the name.
+ const linked=new Map(Object.entries(s.checkProfiles??{}).filter(([,p])=>p.person).map(([id,p])=>[p.person,id]));
  for(const k of s.actors[viewer]?.knowledge??[]){
   const fact=s.world?.facts[k],entity=s.world?.entities[fact?.entityId];
   if(fact?.kind!=='fact'||!['person','spirit'].includes(entity?.kind))continue;
   const links=entity.links.filter(l=>l.kind==='actor'&&(entity.kind==='person'||s.spirits?.[l.id]?.fact===k));
-  if(links.length!==1)continue;
-  const id=links[0].id;
+  const id=links.length===1?links[0].id:!links.length?linked.get(fact.entityId):undefined;
+  if(!id)continue;
   if(!names.has(id)||s.actors[id]?.living?.name===entity.name)names.set(id,entity.name);
  }
  return names;

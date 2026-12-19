@@ -1,0 +1,305 @@
+// Ordinary, finite GM-authored actions share the main action transaction.
+// No player input supplies a score, die, opponent, evidence or consequence.
+import {isDeepStrictEqual} from 'node:util';
+import {skillDegree} from './professions.mjs';
+import {deceased} from './lifecycle.mjs';
+import {aptitudeGrade} from './martial-identity.mjs';
+
+const own=(o,k)=>o!=null&&Object.hasOwn(o,k);
+const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+const only=(o,keys)=>record(o)&&Object.keys(o).every(k=>keys.includes(k));
+const id=k=>typeof k==='string'&&/^[a-z][a-z0-9-]{0,79}$/.test(k)&&!own(Object.prototype,k);
+const unique=(xs,p)=>Array.isArray(xs)&&xs.every(p)&&new Set(xs).size===xs.length;
+const attributes=['strength','dexterity','constitution','intelligence','wisdom','willpower','perception','presence','luck'];
+const skills={
+ athletics:'strength',lifting:'strength',wrestling:'strength',
+ footwork:'dexterity',balance:'dexterity',stealth:'dexterity',archery:'dexterity',riding:'dexterity',swordsmanship:'dexterity',
+ endurance:'constitution',swimming:'constitution',
+ tactics:'intelligence',investigation:'intelligence',recall:'intelligence',administration:'intelligence','magical-theory':'intelligence',
+ insight:'wisdom',healing:'wisdom',survival:'wisdom',
+ resistance:'willpower',concentration:'willpower',
+ observation:'perception',tracking:'perception',perception:'perception',
+ deception:'presence',negotiation:'presence',intimidation:'presence',persuasion:'presence',leadership:'presence',
+ fortune:'luck'
+};
+const traits={
+ 'sharp-eyes':['observation','perception','tracking','archery'],
+ 'iron-will':['resistance','concentration'],
+ 'natural-leader':['leadership'],
+ 'exceptional-memory':['recall'], 'poor-memory':['recall'],
+ 'strong-constitution':['endurance','swimming'],frail:['endurance','swimming'],
+ 'poor-coordination':['footwork','balance','archery','riding','stealth'],
+ reckless:['stealth','observation','concentration'],'short-temper':['negotiation','persuasion']
+};
+const disadvantages=['poor-memory','frail','poor-coordination','reckless','short-temper'];
+const situations={prepared:1,advantageous:2,distracted:-1,adverse:-2};
+const movement=['footwork','balance','stealth','athletics','wrestling','riding','swimming','endurance'];
+const coordination=['footwork','balance','stealth','archery','riding','swordsmanship'];
+const physical=[...movement,'lifting','archery','swordsmanship'];
+const steps=[3,10,25,60,150];
+const bonus=n=>steps.filter(min=>n>=min).length;
+
+export function validateCheckProfiles(s){
+ if(!own(s,'checkProfiles'))return;
+ if(!record(s.checkProfiles))throw Error('invalid check profiles');
+ const people=new Set();
+ for(const [actor,p] of Object.entries(s.checkProfiles)){
+  const a=s.actors[actor];
+  if(!own(s.actors,actor)||!a.living||!only(p,['attributes','traits','specialties','person'])||!Object.keys(p).length||
+   own(p,'attributes')&&(!only(p.attributes,attributes)||Object.values(p.attributes).some(n=>!Number.isSafeInteger(n)||n<1||n>30))||
+   own(p,'specialties')&&(!unique(p.specialties,id)||p.specialties.length>4)||
+   own(p,'traits')&&(!unique(p.traits,k=>typeof k==='string'&&own(traits,k))||
+    [['poor-memory','exceptional-memory'],['frail','strong-constitution']].some(pair=>pair.every(k=>p.traits.includes(k)))))throw Error('invalid check profile');
+  if(own(p,'person')){
+   const e=s.world.entities[p.person];
+   if(typeof p.person!=='string'||!own(s.world.entities,p.person)||e.kind!=='person'||e.name!==a.living.name||!a.agency||
+    people.has(p.person)||e.links.some(l=>l.kind==='actor'&&l.id!==actor))throw Error('invalid check person');
+   people.add(p.person);
+  }
+ }
+}
+
+// Older campaign observations can transfer only from the actor's own
+// successful, rolled, timed discovery. A rumour or GM reveal cannot qualify.
+function personalLessons(s,actor,wanted){
+ const known=new Set(s.actors[actor].knowledge),lessons=new Map(),legacy=new Map();
+ for(const {result:r} of Object.values(s.history)){
+  if(!r.success||!Number.isInteger(r.roll)||!r.elapsed||!r.discovery?.learned?.length)continue;
+  for(const fact of r.discovery.learned){
+   if(wanted!==undefined&&wanted!==fact||!known.has(fact))continue;
+   const f=s.world.facts[fact];
+   if(f?.kind!=='fact'||f.discovery!=='resolved')continue;
+   if(r.check?.actorId===actor)lessons.set(fact,r.revision);
+   else if(!r.check)legacy.set(fact,r.revision);
+  }
+ }
+ // Old receipts had no actor ID. Resolve all ambiguous sources in one
+ // pass, including shared discoveries, before suggesting an older lesson.
+ if(legacy.size){
+  const owners=new Map();
+  for(const t of Object.values(s.targets)){
+   const c=t.context;
+   if(!t.progress||!c)continue;
+   for(const fact of c.successFacts)if(legacy.has(fact))
+    owners.set(fact,owners.has(fact)||c.check?null:c.actorId);
+  }
+  for(const [fact,revision] of legacy)if(owners.get(fact)===actor&&!lessons.has(fact))lessons.set(fact,revision);
+ }
+ return lessons;
+}
+
+function validateSide(s,actor,x,opposing){
+ if(!only(x,['skill','attribute','insight','situation',opposing?'actorId':'opponent'])||!id(x.skill)||
+  !own(s.actors,actor)||!s.actors[actor].living||
+  (own(skills,x.skill)?own(x,'attribute')&&x.attribute!==skills[x.skill]:!attributes.includes(x.attribute))||
+  own(x,'situation')&&(typeof x.situation!=='string'||!own(situations,x.situation))||
+  own(x,'insight')&&(typeof x.insight!=='string'||!own(s.world.facts,x.insight)||s.world.facts[x.insight].discovery!=='resolved'||s.world.facts[x.insight].kind!=='fact'))throw Error('invalid check capability');
+}
+
+export function validateCheck(s,t){
+ const c=t.context,x=c.check;
+ if(!only(t,['location','context','progress','physical','secret'])||t.physical?.feat||
+    !only(c,['actorId','description','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','requirements','dc','check'])||
+    !own(c,'actorId')||t.progress>1||t.progress&&c.uses)throw Error('invalid check target');
+ validateSide(s,c.actorId,x,false);
+ if(own(x,'opponent')){
+  const o=x.opponent;
+  if(own(c,'dc')||typeof o?.actorId!=='string'||o.actorId===c.actorId)throw Error('invalid check opposition');
+  validateSide(s,o.actorId,o,true);
+ }else if(!Number.isSafeInteger(c.dc)||c.dc<1)throw Error('invalid check difficulty');
+}
+
+// Experience is derived from completed receipts, so replay, inspection,
+// rejected actions and written character profiles cannot grant practice.
+// A struggle teaches something, but failures alone cannot establish skill.
+function progress(e){
+ const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
+ return {...e,practice,bonus:bonus(practice),next:steps.find(n=>practice<n)??null};
+}
+function experience(s,actor){
+ const bySkill=new Map();
+ for(const h of Object.values(s.history)){
+  const r=h.result,c=r.check;
+  if(!c||r.roll===null||!r.elapsed)continue;
+  const defending=h.resistance?.actorId===actor;
+  if(!defending&&c.actorId!==actor)continue;
+  const skill=defending?h.resistance.skill:c.skill;
+  const e=bySkill.get(skill)??{skill,successes:0,setbacks:0};
+  if(c.outcome===(defending?'loss':'win'))e.successes++;
+  else e.setbacks++;
+  bySkill.set(skill,e);
+ }
+ return [...bySkill.values()].map(progress);
+}
+export function ordinarySkillView(s,actor){
+ const practicalSkills=experience(s,actor);
+ return practicalSkills.length?{practicalSkills}:{};
+}
+
+// Only preview/check the actor's own contribution. Resistance is private.
+export function checkPreview(check,modifier){
+ const {actor,opponent}=check;
+ return {skill:actor.skill,attribute:actor.attribute,modifier,opposed:!!opponent};
+}
+
+export function resistanceView(h,actor){
+ const r=h.result,x=h.resistance;
+ if(!x||x.actorId!==actor)return null;
+ const outcome={win:'loss',loss:'win',tie:'tie'}[r.check.outcome];
+ return {revision:r.revision,skill:x.skill,attribute:x.attribute,parts:{...x.parts},modifier:x.modifier,
+  roll:x.roll,total:x.total,opposed:true,outcome,band:r.check.band,...(x.learning?{learning:{...x.learning}}:{})};
+}
+
+function advancement(old,won){
+ const next=progress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
+ const gained=next.practice-old.practice;
+ return {next,learning:gained?{gained,practice:next.practice,bonus:next.bonus,next:next.next}:undefined};
+}
+export function recordPractice(s,side,won){
+ const old=experience(s,side.actorId).find(e=>e.skill===side.skill)??progress({successes:0,setbacks:0});
+ const {learning}=advancement(old,won);
+ if(learning)side.learning=learning;
+}
+
+// Validate the previous bonus and the new displayed award against the
+// chronology, even if a save serialises its request keys in another order.
+function verifyPractice(records,x,rolled,won){
+ const key=x.actorId+':'+x.skill;
+ const old=records.get(key)??progress({successes:0,setbacks:0});
+ const {next,learning}=rolled?advancement(old,won):{next:old};
+ if((x.parts.practice??0)!==old.bonus||!isDeepStrictEqual(x.learning,learning))throw Error('invalid skill practice');
+ records.set(key,next);
+}
+
+function participant(s,actor,x,location){
+ const a=s.actors[actor],h=a.living.health,p=s.checkProfiles?.[actor],skill=x.skill;
+ if(a.location!==location||deceased(s,actor)||!h.hp)return {reason:'check-unavailable'};
+ const moving=movement.includes(skill),bodily=physical.includes(skill);
+ if(bodily&&h.stamina===0||h.injuries.some(i=>i.blocks?.some(k=>k===skill||moving&&k==='movement'||['archery','swordsmanship','lifting','wrestling'].includes(skill)&&k==='grip')))return {reason:'physical-capability'};
+ if(x.insight&&!personalLessons(s,actor,x.insight).has(x.insight))return {reason:'check-insight'};
+ const attribute=skills[skill]??x.attribute,score=p?.attributes?.[attribute]??a.attribute;
+ const specialty=p?.specialties?.includes(skill)?a.proficiency:0;
+ const mastery=Math.max(0,...Object.values(a.career??{}).map(c=>c.skills.includes(skill)?skillDegree(c.mastery?.[skill]??10)?.degree??0:0));
+ const practice=experience(s,actor).find(e=>e.skill===skill)?.bonus??0;
+ const parts={attribute:Math.floor((score-10)/2)};
+ // An existing occupational degree and a background specialty express
+ // the same training. Keep the stronger source only.
+ if(mastery||specialty)parts[mastery>=specialty?'mastery':'specialty']=Math.max(mastery,specialty);
+ if(practice)parts.practice=practice;
+ if(x.insight)parts.insight=1;
+ const activeTraits=(p?.traits??[]).filter(k=>traits[k].includes(skill));
+ for(const k of activeTraits)parts[k]=disadvantages.includes(k)?-1:1;
+ const martial=s.martial?.[actor],law=s.martialLaws?.[martial?.law];
+ if(martial?.assessed&&law?.aptitudes&&coordination.includes(skill)){
+  const grade=aptitudeGrade(s,actor,{kind:'study-technique'});
+  const value={F:-2,E:-1,D:0,C:0,B:1,A:2,S:3,SS:4}[grade];
+  if(value)parts.coordination=value;
+ }
+ if(bodily&&law?.benchmarks?.flesh){
+  const ratio=martial.training.flesh/law.benchmarks.flesh;
+  if(ratio>=0.25)parts.conditioning=ratio>=1?2:1;
+ }
+ if(bodily&&h.stamina<=h.maxStamina/4)parts.fatigue=-2;
+ if(bodily&&h.hp<=h.maxHp/2)parts.wounded=-1;
+ if(x.situation)parts[x.situation]=situations[x.situation];
+ const modifier=Object.values(parts).reduce((n,m)=>n+m,0);
+ if(!Number.isSafeInteger(modifier+20))return {reason:'overflow'};
+ return {actorId:actor,skill,attribute,score,parts,modifier,...(x.insight?{insight:x.insight}:{})};
+}
+
+// Private, actor-scoped context for adjudicating a freeform action.
+// A search narrows eligible lessons. It never selects or grants a bonus.
+export function skillContext(s,actor,selection){
+ if(!only(selection,['skill','attribute','query','limit','insight','situation'])||
+    own(selection,'query')&&(typeof selection.query!=='string'||selection.query.length>120)||
+    own(selection,'limit')&&(!Number.isInteger(selection.limit)||selection.limit<1||selection.limit>20))
+  throw Error('invalid skill context');
+ const {limit=5,query='',...side}=selection;
+ validateSide(s,actor,side,false);
+ const contribution=participant(s,actor,side,s.actors[actor].location);
+ const recent=[];
+ for(const [requestId,h] of Object.entries(s.history)){
+  const r=h.result,x=r.check;
+  if(!x)continue;
+  const acting=x.actorId===actor;
+  const ownSide=acting?x:resistanceView(h,actor);
+  if(ownSide?.skill!==side.skill)continue;
+  recent.push({requestId,revision:r.revision,role:acting?'acting':'resisting',
+   roll:acting?r.roll:ownSide.roll,total:acting?r.total:ownSide.total,
+   ...(x.opposed?{opposed:true}:{dc:r.dc}),parts:ownSide.parts,modifier:ownSide.modifier,
+   outcome:ownSide.outcome,band:ownSide.band,...(ownSide.learning?{learning:ownSide.learning}:{})});
+ }
+ const newest=(a,b)=>b.revision-a.revision;
+ const term=query.trim().toLowerCase();
+ const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
+  .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
+ return {skill:side.skill,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
+  recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
+}
+
+export function prepareCheck(s,t){
+ const c=t.context,x=c.check;
+ const actor=participant(s,c.actorId,x,t.location);
+ if(actor.reason)return actor;
+ if(actor.score<(c.minimumAttribute??0))return {reason:'capability'};
+ if(!x.opponent)return {actor};
+ const opponent=participant(s,x.opponent.actorId,x.opponent,t.location);
+ if(opponent.reason)return {reason:'opponent-unavailable'};
+ return {actor,opponent};
+}
+
+// Draw from the same campaign generator. Consecutive low bits of the
+// generator alternate parity, so use equal-width buckets for contests.
+export function drawD20(s,contest=false){
+ let x;
+ do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=4294967280);
+ return (contest?Math.floor(x/214748364):x%20)+1;
+}
+
+export function checkReceipt(plan,q,modifier,roll,total,dc,resistance,success){
+ const {actor,opponent}=plan,parts={...actor.parts};
+ if(modifier!==actor.modifier)parts.support=modifier-actor.modifier;
+ const margin=roll===null?null:total-(opponent?resistance.total:dc);
+ const n=Math.abs(margin);
+ const outcome=success?'win':opponent&&margin===0?'tie':'loss';
+ const band=margin===null?'certain':n===0?(opponent?'tie':'exact'):n<=2?'narrow':n<=5?'clear':n<=9?'strong':'overwhelming';
+ return {...actor,parts,modifier,targetId:q.targetId,opposed:!!opponent,outcome,band};
+}
+
+// Require classification for new ordinary uncertain tasks on live paths.
+// Existing targets, genesis, notices and specialised laws retain their rules.
+export function needsSkill(t){
+ const c=t?.context;
+ return c?.actorId&&c.dc>1&&!own(c,'check')&&!c.research&&!t.physical?.feat&&
+  only(t,['location','context','progress','physical','secret']);
+}
+
+function consistentSide(x,actor,def){
+ return x?.actorId===actor&&x.skill===def.skill&&x.attribute===(skills[def.skill]??def.attribute)&&
+  x.insight===def.insight&&Number.isSafeInteger(x.score)&&x.score>=0&&
+  record(x.parts)&&x.parts.attribute===Math.floor((x.score-10)/2)&&
+  Object.values(x.parts).every(Number.isSafeInteger)&&Number.isSafeInteger(x.modifier+20)&&
+  Object.values(x.parts).reduce((n,m)=>n+m,0)===x.modifier;
+}
+const die=(roll,total,m)=>Number.isInteger(roll)&&roll>=1&&roll<=20&&roll+m===total;
+export function validateCheckHistory(s,used){
+ const spent=new Set(),records=new Map();
+ const receipts=Object.values(s.history).filter(h=>own(h.result,'check')||own(h,'resistance'));
+ for(const h of receipts.sort((a,b)=>a.result.revision-b.result.revision)){
+  const r=h.result,x=r.check,y=h.resistance;
+  const t=s.targets[x?.targetId],c=t?.context,d=c?.check;
+  if(!d||typeof r.success!=='boolean'||c.uses||spent.has(x.targetId)||!consistentSide(x,c.actorId,d)||x.opposed!==!!d.opponent||
+   own(h,'resistance')!==x.opposed||r.dc!==(c.dc??null)||r.elapsed!==c.seconds||t.progress!==Number(r.success)||
+   (r.roll===null?r.total!==null||!r.success||r.resolution!=='certain':!die(r.roll,r.total,x.modifier)))throw Error('invalid skill receipt');
+  spent.add(x.targetId);
+  if(x.opposed&&(!consistentSide(y,d.opponent.actorId,d.opponent)||
+   (r.roll===null?y.roll!==null||y.total!==null:!die(y.roll,y.total,y.modifier))))throw Error('invalid resistance receipt');
+  const certain=x.opposed?x.modifier+1>y.modifier+20:x.modifier+1>=r.dc;
+  const success=certain||(x.opposed?r.total>y.total:r.total>=r.dc);
+  const expected=checkReceipt({actor:x,opponent:y},x,x.modifier,r.roll,r.total,r.dc,y,success);
+  if(certain!==(r.roll===null)||success!==r.success||x.outcome!==expected.outcome||x.band!==expected.band)throw Error('invalid skill outcome');
+  verifyPractice(records,x,r.roll!==null,success);
+  if(y)verifyPractice(records,y,r.roll!==null,x.outcome==='loss');
+ }
+ if(spent.size!==used)throw Error('missing skill receipt');
+}

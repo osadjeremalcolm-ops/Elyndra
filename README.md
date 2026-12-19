@@ -70,9 +70,67 @@ The GM is responsible for freeform interpretation, creative expansion, natural d
 
 A trusted campaign setup may opt in with `emptyWorld(gmPrincipal)`, using a GM principal distinct from actor controllers. `gm-register` accepts an additive batch of entities, facts, new NPCs, targets, profession definitions and zero-balance accounts; references and native records are validated atomically through the existing engine. Each registration has a stable ID and revision. Existing entities and mechanics cannot be overwritten through registration. `gm-reveal` records narrative observations, not uncertain discoveries. Facts distinguish established information, rumours and beliefs; facts designated `resolved` cannot be directly revealed via that operation. Knowledge may also pass through normal NPC interactions. `world-view` in the trusted gateway or `inspectWorld` in the cloud bridge returns full authoring context to the GM, or only known registered facts to an authorized actor controller. Read-only queries do not spend time or consume RNG.
 
-For freeform uncertain actions without a more specific implemented domain law, the GM can register an actor-bound, single-use contextual target and the actor can submit `attempt`. A trusted description, justified DC, knowledge and attribute prerequisites, mana/time cost and optional physical effects define the attempt; the existing resolver decides feasibility, certainty and the actual roll. Success can disclose pre-established facts. No caller-supplied roll, reward or arbitrary state patch is accepted. This generic fallback cannot replace a native power, profession, combat or social law. Narrative registration and revelation use the same revision and replay journal without advancing world time; meaningful elapsed actions use the existing mechanical resolver.
+### Ordinary skill checks and opposed actions
 
-No campaign migration, final calibration or universal power-system law is implied. Dynamic registration currently creates additive content, not arbitrary revisions to canon or established actor history. New NPCs do not yet have an explicit initial historical achievement import contract, new accounts start at zero, and generic attempts do not yet model all skill/trait/situational modifiers or competing actors. New domains must extend shared owners rather than fork mechanics. Local suite: 118 passing tests (15 new registry and contextual resolution tests).
+Use an actor-bound, single-use `attempt` for an uncertain action outside a specialised law. Live `gm-register` requires `context.check` for a new ordinary personal task with a DC above 1. An opposed task omits DC entirely. Existing offers and receipts keep their original law. Conversations, consent, combat, professional advancement, native powers, shared work and world events keep their own operations.
+
+A quiet observation uses `check: {skill: 'observation'}` and a justified `dc` on the context. A feint against another person uses both actors. This example assumes two present characters and a previous, verified lesson. The GM registers the target once.
+
+```js
+const inputs = {
+  targets: {
+    crossing: {
+      location: 'yard', progress: 0,
+      context: {
+        actorId: 'runner', description: 'Disguise the intended crossing',
+        seconds: 12, cost: 0, uses: 1, requiresKnowledge: [], successFacts: [],
+        check: {
+          skill: 'deception', insight: 'fact-prior-practice',
+          opponent: {actorId: 'reader', skill: 'observation'}
+        }
+      }
+    }
+  }
+}
+```
+
+The acting character submits `intent: 'attempt', targetId: 'crossing'` with ordinary campaign, actor and request identity. The actor cannot choose a die, a bonus or a different opponent. If the reader has only a known person record, establish their actual NPC through ordinary GM actor registration. The optional `checkProfiles.reader.person` may bind that same name to the existing person ID once. A known fact about that person still governs disclosure. A contest grants no agreement, transfer of property, consent or native proof.
+
+- **Attribute.** The skill selects a relevant attribute. For an additional skill, supply a stable lower-case skill ID and its `attribute`, for example `{skill: 'navigation', attribute: 'wisdom'}`. An optional one-time GM profile such as `checkProfiles: {reader: {attributes: {perception: 15}, specialties: ['observation'], traits: ['sharp-eyes']}}` describes established character details. Unspecified scores use the actor's existing attribute. The modifier is the floor of (score − 10) / 2.
+- **Training.** The stronger of an exact professional skill degree and an explicitly named background specialty applies. Only specialties use the character's general proficiency. Training in another field gives no bonus. A matching `insight` adds one for a personally acquired, resolved fact from a successful rolled action. An older discovery must have one unambiguous completed personal source. A knowledge gate alone adds nothing.
+- **Conditions.** Relevant traits, assessed motor coordination, physical training, fatigue and wounds contribute separately. The optional GM situation is one of `prepared` (+1), `advantageous` (+2), `distracted` (−1) or `adverse` (−2). Use specific evidence for it and count each circumstance once. Current provisional coordination modifiers for F through SS are −2, −1, 0, 0, +1, +2, +3 and +4. Physical conditioning adds one at a quarter of the applicable flesh benchmark and two at completion.
+- **Resolution.** A fixed check meets or exceeds its DC. Under direct opposition the higher total wins. Equal totals leave the objective unmet, consume the attempt and award neither side a victory. The ordinary failure terms still apply. A margin of 1–2 is narrow, 3–5 clear, 6–9 strong and 10 or more overwhelming. Impossible actions reject before payment. Certain outcomes require no random draw. The resisting character defends without a second action or resource charge.
+- **Practice.** Both characters learn in their own skill from committed, timed rolls. Each success contributes two points. Setbacks, including draws, contribute one each up to one more than the number of successes. The current practice bonus rises by one at 3, 10, 25, 60 and 150 points. These are provisional balance values. Preview, certainty, refusal and replay earn nothing. Professional degrees and native progress remain independently earned.
+- **Presentation.** Local offers preview the acting skill and total modifier. The action window reports the confirmed personal roll, modifier components, result and learning. The opposing calculation stays in the private history entry. A visible NPC-initiated contest interrupts the player's routine and reports only that player's resistance. The Skills record lists practical progress. Reconcile the original request to revisit any uncertain write.
+
+See [the executable examples](contextual-checks.test.mjs) and [the ordinary skill rules](contextual-checks.mjs) for supported skills, trait applicability and rejection cases.
+
+### Compact checks during a chat turn
+
+The trusted GM can send one ordinary check through the existing `gm-turn.mjs` batch command or the authenticated `gm-batch` endpoint. Use the current campaign, actor, location, rules version and opening revision. The actor's controller, two distinct request IDs, purpose, costs, duration and stakes are explicit. This illustrative crossing assumes that both participants already exist in the same yard.
+
+```json
+{
+  "campaignId": "training", "actorId": "runner",
+  "expectedRevision": 27, "rulesVersion": "b02b",
+  "attempt": {
+    "registrationId": "crossing-7-setup", "requestId": "crossing-7-play",
+    "targetId": "crossing-7", "principal": "player", "location": "yard",
+    "description": "Disguise the intended crossing",
+    "seconds": 12, "cost": 0,
+    "check": {
+      "skill": "deception",
+      "opponent": {"actorId": "reader", "skill": "observation"}
+    }
+  }
+}
+```
+
+For a fixed obstacle supply `attempt.dc` and omit `opponent`. Optional fields on `attempt` include `requiresKnowledge`, `minimumAttribute`, `requiresCompletion`, `requirements`, `physical`, `successFacts` and `worldTurns` (default 1). New `facts` must be resolved discoveries named in `successFacts`. The normal registration and player action each retain their existing receipt. A rejection before the action commits leaves the entire attempt unpublished. A loss or tie commits the action and its costs. Ordinary multi-step batches retain their established prefix behaviour.
+
+Use the exact same payload for `reconcile` or `gm-batch-reconcile` after an uncertain acknowledgement. One read checks every original fingerprint, revision span and activity budget. A partial pair cannot confirm a compact attempt. Readback returns the original action windows without rebuilding a present-day character sheet for every historical step.
+
+For a focused read, pass `{"actorId":"runner","selection":{"checks":{"skill":"deception","query":"crossing","limit":5}}}` to `context` or supply those fields to `gm-context`. The private record shows the character's current contribution, practice, recent personal rolls in either role and confirmed lesson candidates. A text match only filters the list. Select `insight` explicitly when the earlier discovery applies. The optional `limit` ranges from 1 to 20 and defaults to 5. A skill contribution alone cannot establish that an action is feasible. Actual access, opposition, resources and all consequences remain with the resolver.
 
 ## Inventory, crafting and exchange
 

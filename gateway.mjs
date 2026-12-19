@@ -78,29 +78,35 @@ if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
  }
  return transact(path,dialogueRequest(q),principal,{gameplay:true,worldTurns:q.worldTurns??1});
 }
-const s=JSON.parse(readFileSync(path,'utf8'));validate(s);
-if(s.campaignId!==q.campaignId) throw Error('campaign mismatch');
+const s=JSON.parse(readFileSync(path,'utf8'));
+if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
 const obsolete=currentRulesReason(s);if(obsolete)return {status:'rejected',reason:obsolete};
+if(q.intent==='gm-batch-reconcile'){
+ if(principal!=='gm'||actorScope!==undefined||q.batch?.actorId!==q.actorId||q.batch?.campaignId!==q.campaignId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ return reconcileGmBatch(s,q.batch,principal);
+}else if(q.intent==='gm-scene'){
+ // Use the same compact, actor-scoped scene as the trusted local GM CLI.
+ // The GM credential does not turn this into a private world-state dump.
+ if(actorScope!==undefined||!gmAuthorized(s,principal)||typeof q.actorId!=='string'||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ return compactScene(s,q.actorId,q.selection);
+}
+if(q.intent==='gameplay-scene'){
+ if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+ return nativeGameplay.inspectSceneState(s,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
+}
+validate(s);
 if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+if(q.intent==='gm-context')return gmContext(s,principal,q.actorId,q.selection);
 const snapshot={revision:String(s.revision),text:JSON.stringify(s)};
 let result;
 if(q.intent==='gameplay-reconcile'){
  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
  result=reconcileGameplay(snapshot,action,principal,['repeat','maxSeconds','sequence','worldTurns'].some(k=>Object.hasOwn(q,k))?{worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence}:undefined);
-}else if(q.intent==='gm-batch-reconcile'){
- if(principal!=='gm'||actorScope!==undefined||q.batch?.actorId!==q.actorId||q.batch?.campaignId!==q.campaignId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
- result=reconcileGmBatch(s,q.batch,principal);
-}else if(q.intent==='gm-scene'){
- // Use the same compact, actor-scoped scene as the trusted local GM CLI.
- // The GM credential does not turn this into a private world-state dump.
- if(actorScope!==undefined||!gmAuthorized(s,principal)||typeof q.actorId!=='string'||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
- result=compactScene(s,q.actorId,q.selection);
-}else if(q.intent==='gm-context')result=gmContext(s,principal,q.actorId,q.selection);
+}
 else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
 else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-scene')result=nativeGameplay.inspectScene(snapshot,q.campaignId,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
 else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
 else if(q.intent==='gameplay-options')result=inspectLocalGameplay(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-combat')result=inspectCombat(snapshot,q.campaignId,principal,q.actorId);
