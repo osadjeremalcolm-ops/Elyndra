@@ -1,12 +1,183 @@
 # Elyndra — Living Chronicle and Dynamic Panel Standard
 **LC-01 · Binding presentation specification · 29 November 2026**
 
+*Guidance for use across models refined on 19 December 2026. See [the GM guide](NARRATIVE_STANDARD.md#at-the-table) for decisions and narration.*
+
 ## 1. Authority and scope
 This is the single presentation standard for Elyndra development reports and gameplay panels. Consult it before rendering either. It consolidates the user's approved Living Chronicle direction and prior dynamic-panel decisions from the 28 November discussions, the Campaign Bible §§105–115, 140, 147, 160 and the transfer reference § presentation. Later explicit user decisions override earlier ASCII examples and always-visible resource bars. The two presentation modes share a visual language but are not interchangeable. Do not redesign them merely because a new chat starts. Changes to this standard require explicit user approval. The existing engine's system-windows.mjs supplies data, not a visual design mandate. This standard does not change game mechanics, saves, or the development roadmap.
 
+## Choosing a window
+
+Keep the highly ornamental Living Chronicle **inside the conversation**. Use selectable text, native layout, original vector ornament and genuine controls where supported. Never invoke image generation, request artwork, substitute a screenshot, or send the player to an external page to reproduce a chat window. Describe a portrait in words. The existing live compositions remain the visual reference. A model change is no reason to simplify a capable interface.
+
+**Decide first whether a window helps.** Ask what the player needs to see or decide. A spoken answer can stand alone. A full character record should feel like opening an illuminated volume. Keep that difference.
+
+| Moment | Response |
+|---|---|
+| Conversation, harmless gesture, familiar surroundings | Let the scene breathe. No standing overlay, dice strip, biography or unchanged balance. |
+| One requested fact | Give the answer directly with its known unit or uncertainty. Open a larger record only if requested or genuinely useful. |
+| A confirmed change that matters | Put one small, ornamented receipt beside the relevant moment. Show what changed once. Put the physical or social effect in the prose. |
+| Immediate danger or a decision about resources | Lead with the observable change. Give a compact view of the positions, constraints and resources that affect this decision. Retire it when the situation ends. |
+| A personal, family, discipline, professional or civic record | Open one engraved record with live text and a subject-specific seal. Use only the sections actually available to this viewer. Begin on the requested section when possible. |
+| An earned awakening, transformation, breakthrough or evolution | Allow a ceremonial reveal with the actual native seal, name, change and demonstrated consequence. Do not show the future as earned. The ceremony consumes no additional action. |
+| A comparison, design preview or Archive request | Label the reference clearly. Keep it separate from the character’s history. Inspecting a path grants nothing. |
+| A return, refresh or repeat request | Present the current scoped record or the requested past event. Avoid a second announcement of an old gain. A fresh view never advances the story. |
+
+When several apply, answer the explicit request, preserve immediate safety and meaningful changes, then leave reference material available. Keep urgent facts in the scene even if the player hides the panel. A panel preference changes presentation only. “Hide my resources” cannot hide an observable wound from the person experiencing it. “Show everything” expands authorised information only.
+
+### Build it in the chat you actually have
+
+**Use the richest functioning treatment the host supports.** Keep the same meaning, order and permissions across clients. Never route through an image service. Do not print markup, a design brief or instructions to install a renderer in place of a game response.
+
+1. **Live ornamental record.** Use the established in-chat composition if the client supports it. Centre the geometric Elyndra seal, spaced wordmark, small Living Chronicle inscription and warm title inside a double antique-gold frame. Mirror engraved filigree at the corners. Separate the heading from the body with a hairline and a small central lozenge. Keep the text live. Follow the approved colours, emblems and native geometry below.
+2. **Styled text with limited controls.** Keep the frame, engraving, subject seal and hierarchy where possible. Show real disclosure controls only if they work. Otherwise use named sections in reading order with the requested section first. A heading needs no pretend button. Where styling is unavailable, use the text treatment below for all records, including creation and the Archive.
+3. **Text or Markdown only.** Keep the Chronicle recognisable with an inset quotation, one small typographic seal, a letterspaced inscription, a strong title, a diamond section mark and clean lines. Use a short italic footer only when it conveys something. On a client without formatting, keep the seal, words, whitespace and reading order. Let the player name another section in ordinary speech. Never draw a box out of characters, counterfeit tabs with brackets or claim a colour, click or animation the client cannot deliver.
+
+**Compose for a phone first.** Give the seal and title room. Put detailed values under long labels on a narrow screen. Wrap long names, spoken-language labels, denominations and units. Use one column when two would hide a value. Keep ornaments clear of text. Make focus visible, active sections identifiable without colour, controls operable by keyboard and touch, and decorative geometry silent to assistive technology. A diagram must have a readable equivalent. Keep numeric values visible even when a meter is available. Show a meter only with a meaningful confirmed maximum. Preserve zero. An absent value is unknown or inapplicable.
+
+**Keep controls honest.** Switching a tab, opening Lineage, changing a preview stage or hiding a pane operates on the information already supplied. It never rolls, reveals a secret, consumes an item, makes a request to change the world or advances time. If the player asks for a different record or newer state, use a scoped read. A creation control can submit only when genuinely connected and explicitly invoked. In text chat accept the player’s clear natural-language submission through the authorised GM route. Never imply that a decorative seal committed anything.
+
+### What may enter the frame
+
+Filter before composing. Apply the same limits to narration, title, subtitles, links, labels, emblems, alternatives for diagrams, tooltips, disabled controls and collapsed sections. Do not include secret data in the client at all. Never infer an identity from an internal key, a rumour, a uniform, an emblem or an undisclosed family connection. Use the established public description until a name has been learned. An unknown assailant stays unknown even if their private record supplies a name.
+
+| Source | How to use it |
+|---|---|
+| Current character view | Use the current campaign, actor and perspective. Use disclosed place names, local calendar, known features, relevant position and visible conditions. Distinguish present condition from a historical receipt. |
+| A fact, report, rumour or belief | Preserve the source and certainty. “The ferryman says the road is closed” leaves room for error. Never promote a rumour to a route closure or label a suspicion as the culprit. |
+| Actual result of one action | Take costs, gains, time and evidence of achievement from the committed result. Use final state for a remaining balance. Do not add the change to that balance again. |
+| A multi-step activity | Use completed steps and the interruption actually returned. A total and its component entries describe the same events. Show one level by default. Totals of player actions may differ from the final balance after world activity. |
+| An offer, preview, possible route or requirement | Identify it as a quote, possibility or known requirement. Keep it separate from possessions, permissions, confirmed costs and earned attainment. |
+| Missing or withheld detail | Omit unused fields. If asked directly, say what the character can establish without confirming the existence of a secret. An unread record may need a scoped read. |
+
+### Use the existing records
+
+For a personal record the trusted GM can request `gm-scene` with the active actor and `selection.records` set to `["personal"]`. For the original player slot the scene arguments are `{"actorId":"a","selection":{"records":["personal"]}}`. Use the selected actor for any other perspective. These identifiers are for the GM.
+
+- Use `status.personalRecord.title` and `status.personalRecord.sections`. Match each section’s `records` to `kind` in the returned `status.windows`. Preserve the order and omit empty groups. `status.available` is an index. It does not contain the values for a missing section. Honour `hidden`. Never rebuild missing rows from private GM context.
+- **Identity** can include the personal chronicle, temperament, known appearance, affiliation, occupation and relationships. **Lineage** follows disclosed edges. Put two confirmed parents together over their child when space allows. Preserve same-named people as distinct individuals. Label guardianship, adoption and step relationships accurately. A common surname proves no kinship. An eldest child is not automatically the heir.
+- **Abilities** follows known native structure, earned methods and personal skills. **Possessions** uses actual carried or stored items and their proper owners. **Estate** is for actual administrative responsibility. A resident can request a public settlement report separately through `domain`. A noble surname, known settlement or public balance grants no access to a private treasury.
+- Keep a character’s pocket, household wealth, institutional treasury and project funds separate. Preserve the engine’s displayed denominations. In a copper-denominated campaign, 125 copper is 1 silver and 25 copper. Never assign a denomination to an older unlabelled balance. Preserve each native resource and its unit. Divine authority, divine essence and a mortal reserve have distinct meanings.
+- Read `action.windows` for a committed player action, `activity.actions` for a routine, or the committed `steps` of a GM batch when applicable. Use `current` or a fresh scoped scene for present state. Do not render outgoing receipts twice. A private NPC step never gives permission to print that actor’s attributes or resources.
+- Follow `system-windows.mjs` for authorised fields, `gameplay-renderer.mjs` for record composition, `chronicle-pages.mjs` for the two interactive manuscripts and `attainment-art.mjs` for the native insignia. The local GM pages are private references. Do not share their credentials, expose private drafts or assume the player’s chat can open the GM host.
+
+### A window should belong to its subject
+
+| Subject | Distinctive treatment | What belongs in view |
+|---|---|---|
+| Identity and family | Personal seal, engraved branches, joined lines for known parentage | Current name, personal history, family relationships and recognised responsibilities |
+| Study and cultivation | Native structure, discipline colour and authorised stage seal | What has been attained, what can be used now and what remains to be demonstrated |
+| Household, court and estate | Heraldic border and a small account or succession register | Recognised standing, local custom, actual authority and separate funds |
+| Battle, pursuit and war | Bronze geometry with restrained crimson marks | Visible lines of approach, reach, conditions and confirmed effects. Opponent intent stays private |
+| Journeys, rifts and exploration | Compass engraving or a known route diagram | Observed terrain, known endpoints, time, loads and relevant supplies. Leave unknown territory uncharted |
+| Work, trade, research and invention | A maker’s mark and a work ledger | Materials actually present or spent, agreed terms, progress and proven properties |
+| Spirits, temples and divinity | Paired Covenant forms or the appropriate sacred seal | Independent parties, known terms, consent, duration and the actual beneficiary |
+
+The design identifies the kind of record. It never grants a coat of arms, an office, a power, a discovery or a binding relationship.
+
+### Worked examples for a text-only conversation
+
+The following insets demonstrate the reading order when the client has no live widget. All people, dates, values and events here are illustrative. Use the full engraved composition whenever supported. Vary the scale. Keep ordinary speech outside the frame.
+
+**A personal record opened to Lineage.** Assume the viewer knows both parents and the guardian, and has no estate authority. A live chat uses a branching design with two parents above their child and the guardian identified separately.
+
+> ✧　**E L Y N D R A**　✧
+>
+> *THE LIVING CHRONICLE*
+>
+> ### Mira Vale
+>
+> **Highland Dwarf**　·　Lantern Haven
+>
+> ❖　**Lineage**
+>
+> **Sen Vale** and **Ira Vale**\
+> Parents of Mira Vale
+>
+> **Oren Pell**\
+> Guardian of Mira Vale
+>
+> *Also recorded　·　Identity　·　Possessions*
+
+**A purchase.** Assume a confirmed payment of 25 copper for a wick, a remaining personal balance of 1 silver and an unchanged lamp. The spoken line can come before the receipt.
+
+“Keep the braid loose at the top,” the chandler says. “It draws better.”
+
+> ◇　**The chandler’s counter**
+>
+> Lampwick　**+1**　·　Paid **25 copper**\
+> Purse remaining　**1 silver**
+
+**A tactical pause.** Assume a disclosed wound, an unknown opponent and the visible position from the stair exchange. Neither the enemy’s identity nor a second attack can be inferred.
+
+> ❖　**The lower stair**
+>
+> **Position**　The stranger holds the step above you.\
+> **Condition**　Cut to the forearm.
+
+Use this inset only when it adds tactical clarity. If the prose has already supplied everything and the player needs no record, let the last sentence stand.
+
+**A catalogue entry viewed out of play.** In rich chat the Arcane seal sits above the title. Use the actual selector and controls there. In plain chat a request such as “Next circle” changes only the reference entry.
+
+> ✧　**E L Y N D R A**　✧
+>
+> *THE LIVING CHRONICLE*
+>
+> ### Archive of Attainment
+>
+> *Design preview　·　No character progress*
+>
+> ❖　**Arcane　·　Circle I**
+>
+> **Initiate**
+>
+> A spark lights the centre of the first circuit.
+
+**A milestone that was actually earned.** Suppose the engine has confirmed the first Martial realm. A rich record uses the figure and tempered torso of that specific stage. Let the title carry the ceremony. Give any actual new technique or measured change its own proper name only if the result supplies it.
+
+> ✧　**E L Y N D R A**　✧
+>
+> *THE LIVING CHRONICLE*
+>
+> ❧　◇　❧
+>
+> ### Flesh Tempering
+>
+> **Martial　·　Realm I**
+>
+> *Attained*
+>
+> ❧　◇　❧
+
+Keep an earned stage, a recorded practice session and a catalogue preview visibly distinct. An ordinary session can matter without changing the realm. Describe what improved and what the character could observe, if anything.
+
+**A private question.** If the player asks “Does the captain trust me?” and only the captain’s words are known, answer in prose. “She left you the cabin key. She kept the key to the strongbox.” Use those details only if established. A relationship percentage, concealed motive or invented suspicion would change the answer.
+
+### The Thread of Origin in different clients
+
+Begin by asking for the world or era preference only if missing. Use the filled world to offer actual choices in the five sections. Retain volunteered answers even when the player supplies them out of order. In a limited client keep the same manuscript, mark the current section by name and accept ordinary language to move, revise or delegate. Display the player’s choices, unresolved conflicts and explicitly proposed defaults at review. “Let fate decide my family” delegates only family. “Show me a random example” creates no campaign.
+
+> ✧　**E L Y N D R A**　✧
+>
+> *THE LIVING CHRONICLE*
+>
+> ### The Thread of Origin
+>
+> *Illustrative draft　·　Homeland and lineage*
+>
+> ❖　**Starting settlement**\
+> Ironwatch, through your chosen work
+>
+> **Childhood home**　Still open\
+> **Household**　Leave to fate
+>
+> *Where did you grow up? You may name a place, describe it or leave it to fate.*
+
+Only an informed submission or explicit full delegation permits creation. “Seal my origin” is a real submit control in a connected creation form and can be an ordinary spoken instruction in chat. Editing, inspection and switching sections do not submit. If there is no engine access, keep the preferences as a draft. Never present a sample as the saved personal record.
+
 ## 2. Common visual identity
 - Ancient, sophisticated, mysterious, living high fantasy: a civilisation documenting itself, not a software dashboard wearing fantasy decoration.
-- Dark indigo foundation, antique gold framing, restrained violet accents; engraved geometric/seal ornamentation. Clear titles and a calm, readable typographic hierarchy. Native in-chat layout; actual text and usable controls, not an image of a panel. Never use crude ASCII boxes, block-character meters or screenshot mockups as the normal presentation.
+- Dark indigo foundation, antique gold framing, restrained violet accents; engraved geometric/seal ornamentation. Clear titles and a calm, readable typographic hierarchy. Native in-chat layout; actual text and usable controls, not an image of a panel. Never use ASCII boxes, block-character meters, screenshots or generated artwork as panels.
 - Use purposeful, original geometric seals, inscriptions, diagrams and heraldic emblems; each has a meaning. No unrelated stock images, internet fantasy artwork, generic icon grids, neon HUD, emoji decoration, repeated generic cards, badge walls or statistical tile mosaics. Not every paragraph needs a container.
 - Prefer one coherent, restrained framed record with meaningful sections. Let prose and compact tables breathe outside it as appropriate. Visual ornament must not compromise mobile legibility. Use accessible native fallback when styling is unavailable; preserve hierarchy and actual data, never claim unavailable effects. No fabricated heraldry presented as established canon.
 - Contextual palette families: arcane academy records (indigo/violet, geometric seals); noble/royal chronicles (antique gold, heraldic); military dispatches (crimson/bronze); temple archives (ivory/gold, celestial); engineering/artisan records (restrained engraved geometry); travel/exploration accounts (cartographic). These are visual conventions, not new faction or setting canon.
@@ -24,8 +195,8 @@ The user rejected generated-image panels for their latency and lack of interacti
 The actual GM-led starting-world filling stage and diverse historical/cosmological setting are mandatory parts of this baseline under [WG-02 in NARRATIVE_STANDARD.md](NARRATIVE_STANDARD.md). Complete substantive world-draft authorship before player finalisation; a polished introduction alone is not sufficient. Expose campaign-era preferences or Leave to fate, and make the prologue reflect the established world and historical period rather than repeat a universal First Dragons/Concord Era origin.
 The user explicitly approved both the interactive creation interface **The Thread of Origin** and the complete opening of Chronicle II, **Beyond the Crystal Veil** (Osard Lowmoor, Glassreach Haven), as the baseline for all subsequent new campaigns. Retain their structure, ornamental quality, narrative depth, and player agency; the particular character, setting, outcomes and imagery are examples, not mandatory repeated content. This supplements CC-01 and NC-01 in NARRATIVE_STANDARD.md and does not change mechanics.
 
-- Open creation with the Elyndra geometric seal, indigo/gold engraved framing and a brief in-world invitation. Use five genuinely interactive sections: Identity and blood; Homeland and lineage; Life before the story; The path of power; The unwritten soul (personality, aspirations and review). Keep selections when switching sections, show meaningful option descriptions and conditional ancestry details, allow freeform contextual requests, individual Leave to fate choices and explicit full randomisation. Provide a review and one explicit submission (Seal my origin); no extra confirmation ritual or generation before submission. Keep the full existing applicable creation options, not a simplified questionnaire; adapt options to actual native, age, locality and lineage constraints.
-- After authorised generation and persistence, present a substantial opening in this order: ornamental Chronicle title and thematic epigraph; historical prologue (ancient ages, present political/cultural world, distinct power systems and divine traditions, realms/rifts and local homeland); personalised character origins (family, childhood and established circumstances); actual family relationships in a legible ornamental lineage diagram where useful; character portrait/description and interactive personal record; date/time/location panel; immersive grounded opening scene and freeform handover. Use headings, rich prose and context-appropriate visual references selectively; illustrations are illustrative, never substitutes for live controls or proof of canonical appearance. Scale detail to the actual campaign, preserving unknown information and distinguishing GM-authored descriptive details from mechanically established facts.
+- Open creation with the Elyndra geometric seal, indigo/gold engraved framing and a brief in-world invitation. Use five genuinely interactive sections: Identity and blood; Homeland and lineage; Life before the story; The path of power; The unwritten soul (personality, aspirations and review). Keep selections when switching sections, show meaningful option descriptions and conditional ancestry details, allow freeform contextual requests, individual Leave to fate choices and explicit full randomisation. Provide a review and one explicit submission (Seal my origin). Only the unpublished world may be prepared before submission. A clear final submission needs no second confirmation. Keep the full existing applicable creation options, not a simplified questionnaire; adapt options to actual native, age, locality and lineage constraints.
+- After authorised generation and persistence, present a substantial opening in this order: ornamental Chronicle title and thematic epigraph; historical prologue (ancient ages, present political/cultural world, distinct power systems and divine traditions, realms/rifts and local homeland); personalised character origins (family, childhood and established circumstances); actual family relationships in a legible ornamental lineage diagram where useful; character portrait/description and interactive personal record; date/time/location panel; immersive grounded opening scene and freeform handover. Use headings, rich prose, native motifs and a written character portrait. Only known descriptions support appearance. Never call an image generator for an opening or a panel. Scale detail to the actual campaign, preserving unknown information and distinguishing GM-authored descriptive details from mechanically established facts.
 - The personal record follows the approved Osard example: ornamental dark indigo/gold treatment, portrait and identity heading, relevant interactive tabs (Identity, Lineage, Abilities, Possessions in that example), temperament markers, native/anatomical capabilities where known and actual personal possessions. Adapt tabs to the character, e.g. Estate or Cultivation when applicable. Never expose hidden potential or invent mechanical values. Tabs are read-only and consume no world time.
 - End the opening in an ordinary, concrete living-world situation when appropriate, with no imposed destiny, quest, thoughts, dialogue or action. The player chooses what happens next. Do not repeat the full genesis presentation on campaign resume; retain the established aesthetic for subsequent contextual records and let ordinary narrative flow.
 
@@ -34,7 +205,7 @@ The user explicitly approved both the interactive creation interface **The Threa
 The user explicitly approved the live, native-chat **Archive of Attainment** specimen after rejecting static generated concept sheets as slow and non-interactive. Preserve this exact presentation approach alongside the previously approved Lady Wren Vale record and Thread of Origin. The approved design is a live interactive composition, not a screenshot, a new renderer service, a requirement to generate images during gameplay, or an approval of invented progression names. Do not revert to the preceding illustrated approval sheets. No changes to the mechanical engine are required.
 
 - Outer indigo ground #141220, antique gold #B49A60 and #645234, illuminated title #F0D9A4, restrained violet accents; nested gold frame, fine mirrored engraved corner ornaments and a central diamond divider. Centered Elyndra wordmark, Living Chronicle inscription and Archive of Attainment title. Use live text and native vector geometry.
-- The archive has a real discipline selector, a large centered vector insignia (200×200 logical coordinates, approximately 196 display units in the approved specimen), the native discipline and numbered/title attainment below it, a concise description, a stage selector and Previous/Next controls. Change discipline resets selection to the first catalogued attainment; previous/next stops at the ends. Inspection state is local, not a new user action, engine call, roll, world-clock advance or save write. A compact gameplay attainment record uses the same insignia and actual known title without forcing the entire gallery into every turn.
+- In a client with interactive controls the archive has a real discipline selector, a large centered vector insignia (200×200 logical coordinates, approximately 196 display units in the approved specimen), the native discipline and numbered/title attainment below it, a concise description, a stage selector and Previous/Next controls. Change discipline resets selection to the first catalogued attainment; previous/next stops at the ends. Inspection state is local, not a new user action, engine call, roll, world-clock advance or save write. A compact gameplay attainment record uses the same insignia and actual known title without forcing the entire gallery into every turn.
 - The approved specimen is a design preview, not an active character's attained progress. A catalogue count or previewed stage must never be read as earned progression, equivalent strength across paths or known future technique access. Actual character views follow authorised native fields, declared knowledge and noble presentation limits; unrecognised stages may be labelled only as legitimately known. Render no unearned rank, hidden inheritance, assumed divine consent, invented milestones or arbitrary gates.
 - The previous gallery artwork was not recovered. The user approved this replacement visual method and specimen; individual decorative forms are still symbolic and may be refined for clarity. Every stage must have a distinguishable silhouette or internal geometry rather than relying on colour, stars, a numeral, generic rank dots or the title alone. Where two early provisional marks are identical, distinguish them using their native symbolic structure, not a fabricated mechanical count. The eight personal manifestation paths and separately governed Godhood must retain their distinct native laws.
 
@@ -258,11 +429,11 @@ The report is an archival volume, not a gameplay character sheet or project-mana
 3. Extract from the Archives: optionally use a meaningful authored diagram, emblem, or compact specimen/record to explain new mechanics. Not generic KPI tiles, irrelevant pictures, or a card for each attainment. Use tables only where comparison matters; avoid constant statistics, icons and progress bars. A progress indicator is allowed only where the denominator and evidence are real and it genuinely adds value; no fabricated project percentages.
 4. The State of the Record: show actual source branch/commit links and concise verified vs authored vs pending vs failed evidence. Test counts must be exact and revision-specific. Mark defects, limitations and independent provisional design decisions plainly. No badge wall, no implication of completed balance from a representative trajectory.
 5. The Unfinished Chronicle: name the actual next functional package and its scope, without restating the roadmap or substituting planning for work.
-6. End EVERY development report with exactly one functional in-chat continuation button, visibly labelled Continue Development (thematic continuation label may accompany it). Its action must send a continuation request identifying the next package, current roadmap, outstanding tests/repairs, substantial implementation, GitHub commit expectation and this LC-01 standard. No static imitation of a button, no extra unrelated controls. Keep its payload aligned with current work, not a stale package.
-The seal/wordmark, section hierarchy, thematic record style and final continuation are stable; subject-specific layouts may vary without changing this identity.
+6. Where sending a message from a real native control is supported, end every development report with exactly one functional in-chat button labelled Continue Development. Its action must send a continuation request identifying the next package, current roadmap, outstanding tests/repairs, substantial implementation, GitHub commit expectation and this LC-01 standard. No static imitation of a button, no extra unrelated controls. Keep its payload aligned with current work, not a stale package.
+When the client has no such control, leave the next development step in plain text. Never imitate a button or place a development action in a gameplay scene. Preserve the seal, wordmark, hierarchy and thematic record style.
 
 ## 4. Gameplay — contextual dynamic system windows
-Gameplay windows are distinct from the Chronicle. They are not development reports. Use the established gallery as the design authority, not generic statusWindows rows. All data must come from authorized engine views, confirmed receipts and legitimately known facts. Render no fabricated changes, rank, consent, resource, dice result, progress or hidden knowledge.
+Gameplay uses the Chronicle’s visual language. Keep development status, source links, test counts and continuation controls out of play. Use the engraved personal record and Archive of Attainment above as the visual references. Convert authorised rows into a record that suits the subject. All data must come from authorized engine views, confirmed receipts and legitimately known facts. Render no fabricated changes, rank, consent, resource, dice result, progress or hidden knowledge.
 - Character record is always available, not forcibly displayed every turn. Person first: name, age, race/subtype, origin, actual occupation/role, affiliation and relevant known condition, identity and responsibilities. An ordinary everyday character record omits HP, stamina, mana, qi and native reserves unless the situation calls for them. Do not display empty rank fields for unrelated systems.
 - Cultivation records: one distinct visual identity for each of Martial, Arcane, Runic, Soul, Dimensional, Living Transmutation, Spirit Covenant, Mysticism and Godhood. Each has its own symbolic grammar and increasingly developed stage insignia reflecting its own native architecture; identity and attainment should be recognizable from the emblem alone when the approved emblem set exists. Preserve distinct titles, stages, units and requirements. No shared rank ladder, reused generic progress track, invented potential, or forced CP percentage. Display actual native structure and relevant reserves, mastery, techniques, next requirements only as known. Do not treat a conceptual emblem as a final approved asset.
 - Noble and royal standing follows the recognised succession line, personal title record and local house custom. Restricted titleholders see their responsibilities, ancestry and known theory. Permitted houses and untitled relatives may see their actual personal attainments. A title grants no capability. A social restriction does not make a physically possible action impossible. Relinquishing a title ends that claim while preserving bloodline, inheritance, kinship and independently earned knowledge. Apply disclosed local law and actual consequences through their existing owners.
@@ -275,7 +446,8 @@ Gameplay windows are distinct from the Chronicle. They are not development repor
 ## 5. Integration and precedence
 Before a development report, read this standard and the latest roadmap/repository state. Before rendering gameplay, choose the contextually appropriate record, use authorized state and actual receipts, then apply the established visual language. The Campaign Bible remains authoritative for content not superseded by later approved decisions. Its historical ASCII and generic CP examples are not mandates for the current visual renderer or native laws. The engineering transfer reference is optional, not a second mandatory presentation standard. Do not rebuild existing engine systems solely to implement appearance.
 
-Existing data projection may expose fields beyond the current context. Filter at the rendering layer; do not confuse data availability with a requirement to show every field. The GM-led native chat presentation and local fallback use the authorised records released in PR #52. The Archive of Attainment is the approved interactive presentation reference. Automatic renderer deployment is not required for tool-mediated play and is not claimed; the individual decorative refinements remain provisional. GitHub records the design and mechanical authority, not an automatic native-chat renderer.
+Existing data projection may expose fields beyond the current context. Filter at the rendering layer; do not confuse data availability with a requirement to show every field. Use the current authorised records for both native chat and the local fallback. Keep the disclosure, lineage, title and Estate refinements from PR #81. The Archive of Attainment is the approved interactive presentation reference. Automatic renderer deployment is not required for tool-mediated play and is not claimed; the individual decorative refinements remain provisional. GitHub records the design and mechanical authority, not an automatic native-chat renderer.
 
 ## 6. Final presentation check
-Is this the correct mode? Is the record recognizably Elyndra, not a generic dashboard? Does every displayed field/diagram have a reason? Are all mechanics and test statuses grounded and knowledge-safe? Is it legible on mobile? Is the actual continuation button present at the end of a development report? If not, correct the presentation before delivering it. Do not create a new verification framework for appearance.
+
+Read the response as the character receiving it. Can they know every displayed detail? Does the window reveal a choice, condition or change that matters, or answer a request? Can someone on a phone read every name and value without guessing what a symbol means? Does each control actually work here? Remove duplicates and any suggestion of an unearned outcome. Keep the engraved identity and let the scene continue. Development reports alone use the development continuation rule.
