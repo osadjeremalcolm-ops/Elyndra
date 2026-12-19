@@ -2014,6 +2014,24 @@ test('a tested drill and resolved findings give an edition substance, teach the 
   const checked=act(s,'attempt',id);
   assert.equal(checked.result.success,true,JSON.stringify(checked.result));assert.ok(Number.isInteger(checked.result.roll));s=checked.state;
  }
+ // A pre-check save retains the old timed discovery and completed
+ // target but lacks an actor field on its historical result.
+ const modern=s;
+ s=structuredClone(modern);delete s.targets.observe.context.check;
+ const old=Object.values(s.history).find(h=>h.result.check?.targetId==='observe');
+ delete old.result.check;
+ s=step(s,'gather','paper');
+ const older=book({...outline,stationery:'paper'});assert.equal(older.assessment.originalContributions,2);
+ const legacyCopy=resolve(s,{...req(s,'craft',older.targetId),inputs:older.inputs},'player');
+ assert.equal(legacyCopy.result.success,true);
+ s=decode(JSON.stringify(legacyCopy.state),s.campaignId);
+ const attribution=s.goods.recipes[older.designId].creation.manuscript.review.sources;
+ assert.deepEqual(attribution,{[support]:'observe'});
+ const item=legacyCopy.result.inventory.creation.item;
+ assert.equal(book({item}).assessment.originalContributions,2);
+ assert.equal(JSON.stringify(book({item})).includes('sources'),false);
+ attribution[support]='test';assert.throws(()=>validate(s),/manuscript attribution/);
+ s=modern;
  const review=book(outline).assessment;
  assert.deepEqual(review,{accuracy:{supported:3,open:0,refuted:0,disputed:0},originalContributions:2,depth:2,teaching:{instructions:1,methods:1},subjectGrade:5});
  assert.equal(book({...outline,sections:[{...prediction,buildsOn:[1]}]}).outline,undefined);

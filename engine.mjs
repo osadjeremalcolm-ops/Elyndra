@@ -1,4 +1,4 @@
-import {inspectMethod,assessWork,workAssessment,draftMethod} from './authored-methods.mjs';
+import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,needsSkill,ordinarySkillView,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
 import {currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
@@ -1381,8 +1381,8 @@ function originalManuscriptPlan(s,a,x){
   parent={id:x.parent,target};edition=(b.edition??1)+1;
  }
  const changes={...(sections?{sections}:{}),...(parent?{parent:x.parent,edition}:{})};
- const assessment=sections?assessWork(s,sections,a,s.revision,excerpts):null;
- const review=assessment?{review:{author:a,revision:s.revision}}:{};
+ const evaluated=sections?reviewDraft(s,sections,a,excerpts):null;
+ const assessment=evaluated?.assessment,review=evaluated?{review:evaluated.review}:{};
  if(x.stationery){
   if(!(s.goods.stocks[a]?.[x.stationery]>0)||!writingCapacity(s,a,x.stationery))return null;
   const copy=personalCopy(s,x.stationery,facts,excerpts);
@@ -1562,7 +1562,7 @@ export function inspectOriginalManuscript(s,actorId,principal,design,materials){
   if(!contents)return {ready:false,reason:'manuscript-design-capability'};
   const layout=manuscriptLayout(s,contents.facts,contents.excerpts);
   return {ready:false,reason:layout.study>86400?'manuscript-length':'stationery-required',
-   assessment:assessWork(s,contents.sections,actorId,s.revision,contents.excerpts),
+   assessment:reviewDraft(s,contents.sections,actorId,contents.excerpts).assessment,
    outline:{title:design.name.trim(),sections:contents.sections.length,passages:contents.facts.length,
     leaves:layout.leaves,seconds:layout.seconds,readingSeconds:layout.study}};
  }

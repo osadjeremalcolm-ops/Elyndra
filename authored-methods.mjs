@@ -149,12 +149,40 @@ export function inspectMethod(s,a,fact,after){
    setbacks:trials.filter(r=>r.check.outcome==='loss').length}};
 }
 
+// Older checks did not record the acting character. Ordinary skill
+// transfer and book attribution must use the same unambiguous source.
+export function legacyLessonSources(s,legacy,actor){
+ const found=new Map(),seen=new Set();
+ for(const [id,t] of Object.entries(s.targets)){
+  const c=t.context;
+  if(!t.progress||!c)continue;
+  for(const fact of c.successFacts)if(legacy.has(fact)){
+   if(seen.has(fact)||c.check||c.actorId!==actor)found.delete(fact);
+   else found.set(fact,id);
+   seen.add(fact);
+  }
+ }
+ return found;
+}
+// Freeze only the selected legacy attributions. A later independent trial
+// of the same question must not change the original author's edition.
+function historicalCredits(s,legacy,author,snapshot){
+ if(snapshot===undefined)return legacy.size?legacyLessonSources(s,legacy,author):new Map();
+ const credits=new Map();
+ for(const [fact,target] of Object.entries(snapshot)){
+  const t=s.targets[target],c=t?.context;
+  if(!legacy.has(fact)||!id(target)||!t?.progress||!c||c.check||c.actorId!==author||!c.successFacts.includes(fact))
+   throw Error('invalid manuscript attribution');
+  credits.set(fact,target);
+ }
+ return credits;
+}
 // Review the evidence the author actually included, frozen at the edition's
 // registration revision. A statement can be novel without being established.
 // A heading, reputation or a second copy of the same text is not evidence.
-export function assessWork(s,sections,author,revision=s.revision,pending={}){
+function reviewEvidence(s,sections,author,revision,pending,snapshot){
  const ids=new Set(sections.flatMap(x=>x.facts)),tested=new Set(),original=new Set(),outcomes=new Map();
- const facts=s.world.facts,steps=new Map(),completed=[];
+ const facts=s.world.facts,steps=new Map(),completed=[],legacy=new Set();
  for(const {result:r} of Object.values(s.history)){
   if(r.revision>revision||!r.elapsed)continue;
   const c=r.check,m=c?.method;
@@ -166,13 +194,17 @@ export function assessWork(s,sections,author,revision=s.revision,pending={}){
   for(const key of r.discovery?.learned??[]){
    const f=facts[key];
    if(!ids.has(key)||f?.kind!=='fact'||f.discovery!=='resolved')continue;
-   tested.add(key);if(c?.actorId===author)original.add(key);
+   tested.add(key);
+   if(c?.actorId===author)original.add(key);
+   else if(!c)legacy.add(key);
    if(f.finding&&ids.has(f.finding.claim)){
     if(!outcomes.has(f.finding.claim))outcomes.set(f.finding.claim,new Set());
     outcomes.get(f.finding.claim).add(f.finding.verdict);
    }
   }
  }
+ const credits=historicalCredits(s,legacy,author,snapshot);
+ for(const fact of credits.keys())original.add(fact);
  // A formation may finish on a partner's turn. Count a completed
  // trial for this writer only if they actually performed a rolled step.
  for(const last of completed){
@@ -207,10 +239,14 @@ export function assessWork(s,sections,author,revision=s.revision,pending={}){
  // A conservative ceiling tied to evidenced content. Real workmanship
  // still bounds the grade of each physical copy separately.
  const subjectGrade=1+Number(supported>0)+Number(original.size>0)+Number(depth>=2)+Number(instructions>0);
- return {accuracy:{supported,open,refuted,disputed},originalContributions:original.size,depth,
+ const assessment={accuracy:{supported,open,refuted,disputed},originalContributions:original.size,depth,
   teaching:{instructions,methods},subjectGrade:refuted||disputed?Math.min(2,subjectGrade):subjectGrade};
+ return {assessment,review:{author,revision,...(credits.size?{sources:Object.fromEntries(credits)}:{})}};
+}
+export function reviewDraft(s,sections,author,pending={}){
+ return reviewEvidence(s,sections,author,s.revision,pending);
 }
 export function workAssessment(s,book){
  const r=book.review;
- return r?assessWork(s,book.sections,r.author,r.revision):undefined;
+ return r?reviewEvidence(s,book.sections,r.author,r.revision,{},r.sources??{}).assessment:undefined;
 }

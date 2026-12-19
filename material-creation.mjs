@@ -259,7 +259,7 @@ export function validateCreation(s,r){
   if(b.sections!==undefined&&JSON.stringify(manuscriptSections(b.sections))!==JSON.stringify(b.facts))throw Error('invalid manuscript sections');
   if(b.review!==undefined){
    const v=b.review,work=s.world.entities[out[0][0]];
-   if(!b.sections||!only(v,['author','revision'])||!own(s.actors,v.author)||!int(v.revision,0,s.revision)||
+   if(!b.sections||!only(v,['author','revision','sources'])||own(v,'sources')&&(!rec(v.sources)||!Object.keys(v.sources).length)||!own(s.actors,v.author)||!int(v.revision,0,s.revision)||
       work?.revision!==v.revision||!work.links.some(x=>x.kind==='actor'&&x.id===v.author)||
       b.facts.some(key=>s.world.facts[key].revision>v.revision))throw Error('invalid manuscript review');
    const assessed=workAssessment(s,b).subjectGrade;

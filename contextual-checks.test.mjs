@@ -415,8 +415,13 @@ test('old personal lessons remain available by evidence, with no attribution for
  s=act(s,'learned').state;delete s.targets.learned.context.check;delete s.history['act-1'].result.check;
  s.actors.b.knowledge.push('fact-lesson');
  assert.equal(lookup(reload(s)).length,1);assert.equal(lookup(s,'b').length,0);
+ const review=state=>inspectOriginalManuscript(state,'a','player',{name:'Trial record',sections:[
+  {kind:'experiment',title:'Footwork',facts:['fact-lesson']}
+ ]}).assessment;
+ assert.equal(review(s).originalContributions,1);assert.equal(review(s).subjectGrade,3);
  delete s.targets.duplicate.context.check;s.targets.duplicate.progress=1;s.targets.duplicate.context.uses=0;
  assert.equal(lookup(reload(s)).length,0);
+ assert.equal(review(s).originalContributions,0);assert.equal(review(s).accuracy.supported,1);
 });
 
 const crossing=(id,role,skill,win=[],loss=[],extra={})=>({id,name:id,role,skill,seconds:12,win,loss,...extra});

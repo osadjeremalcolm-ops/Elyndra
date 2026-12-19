@@ -1,4 +1,4 @@
-import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep} from './authored-methods.mjs';
+import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep,legacyLessonSources} from './authored-methods.mjs';
 // Ordinary, finite GM-authored actions share the main action transaction.
 // No player input supplies a score, die, opponent, evidence or consequence.
 import {isDeepStrictEqual} from 'node:util';
@@ -77,14 +77,8 @@ function personalLessons(s,actor,wanted){
  // Old receipts had no actor ID. Resolve all ambiguous sources in one
  // pass, including shared discoveries, before suggesting an older lesson.
  if(legacy.size){
-  const owners=new Map();
-  for(const t of Object.values(s.targets)){
-   const c=t.context;
-   if(!t.progress||!c)continue;
-   for(const fact of c.successFacts)if(legacy.has(fact))
-    owners.set(fact,owners.has(fact)||c.check?null:c.actorId);
-  }
-  for(const [fact,revision] of legacy)if(owners.get(fact)===actor&&!lessons.has(fact))lessons.set(fact,revision);
+  const sources=legacyLessonSources(s,legacy,actor);
+  for(const [fact,revision] of legacy)if(sources.has(fact)&&!lessons.has(fact))lessons.set(fact,revision);
  }
  return lessons;
 }
