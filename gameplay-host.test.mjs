@@ -232,6 +232,8 @@ test('authenticated GM prepares, fills and finalizes an established world before
   const record=await page('/origin/record');assert.equal(record.status,200);
   const personal=await record.text();
   assert.match(personal,/Mira/);assert.match(personal,/Learn to navigate/);
+  assert.ok(personal.includes(state.world.entities[state.actors.a.location].name));
+  assert.doesNotMatch(personal,/lythria[ -]capital/);
   assert.match(personal,/personal-record/);assert.match(personal,/patient/);
   assert.doesNotMatch(personal,/Raised near the port|A private historical record awaiting discovery|<script|Seal my origin/);
   assert.equal((await page('/origin/record',browser,finalize)).status,404);
@@ -349,7 +351,7 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
  assert.equal(nodes.subtype.value,'highland-dwarf');assert.equal(nodes.seal.disabled,true);
  await nodes.seal.onclick();assert.equal(requests.length,0);
  assert.equal(nodes.fix.hidden,false);nodes.fix.onclick();assert.equal(nodes.tabs.children[0]['aria-current'],'true');
- pick('race','random');assert.match(nodes.ancestry.textContent,/Dwarf adulthood begins at 25.*climb rock/);
+ pick('race','random');assert.match(nodes.ancestry.textContent,/Dwarf adulthood begins at 25.*rock climbing/);
  pick('second','dwarf');assert.equal(nodes.seal.disabled,true);pick('second','none');
  nodes.playerAge.validity={badInput:true};nodes.leaves.oninput();assert.equal(nodes.seal.disabled,true);
  nodes.playerAge.validity={badInput:false};nodes.leaves.oninput();assert.equal(nodes.seal.disabled,false);
@@ -393,10 +395,11 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
  const origin=renderThreadOfOrigin({revision:1,filled:true,era:'Concord Era',year:742,characterOptions:{
   locations:[{id:'haven',name:'Lantern Haven',region:'coast'}],ancestries:ancestryOptions({}),families:[],jobs:[],training:[],disciplines:['none','arcane']}}).html;
  const archive=renderAttainmentArchive().html;
- const v={revision:1,time:0,location:'lantern-haven',living:{name:'Mira Vale',race:{name:'Dwarf',subtypeName:'Highland Dwarf',naturalCapabilities:['low-light-vision','climb-rock']}},
+ const v={revision:1,time:0,location:'lantern-haven',locationName:'Lantern Haven',living:{name:'Mira Vale',race:{name:'Dwarf',subtypeName:'Highland Dwarf',naturalCapabilities:['low-light-vision','climb-rock']}},
   persona:{traits:['Patient','Curious']},lifecycle:{ageSeconds:26*31536000},kinship:{parents:['m','n']},relatives:[{id:'m',name:'Sen Vale'},{id:'n',name:'Ira Vale'}],
   background:{events:[{ageSeconds:0,text:'Mira grew up in the harbour district of Lantern Haven.'}]},inventory:[{item:'rope',name:'Braided rope',quantity:1}]};
- const personal=renderOriginRecord({location:v.location,status:contextualWindows(v,{actorId:'a',records:['personal']})});
+ const personal=renderOriginRecord({location:v.location,locationName:v.locationName,
+  date:{day:1,month:'Sunreach',year:742,era:'Concord Era',weekday:'Secondday',hour:8,minute:0,second:30},status:contextualWindows(v,{actorId:'a',records:['personal']})});
  const frame=(doc,width)=>'<iframe width="'+width+'" srcdoc="'+doc.replaceAll('&','&amp;').replaceAll('"','&quot;')+'"></iframe>';
  const frames=[origin,personal,archive].map(doc=>'<div>'+frame(doc,360)+frame(doc,880)+'</div>').join('');
  const page=join(root,'layout.html');
@@ -407,19 +410,27 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
    const d=f.contentDocument, get=id=>d.getElementById(id), pick=(id,v)=>{get(id).value=v;get(id).onchange()};
    if(i<2){
     pick('playerName','Mira Vale');pick('playerAge','26');pick('subtype','highland-dwarf');
-    get('tabs').lastElementChild.click();
+    for(const tab of get('tabs').children){
+     tab.click();
+     if(d.documentElement.scrollWidth>Number(f.width))throw Error('section '+tab.textContent);
+    }
     if(!get('review').textContent.includes('Mira Vale')||get('seal').disabled)throw Error('review');
     get('review').querySelector('button').click();
     if(get('playerName').value!=='Mira Vale'||get('playerName').offsetWidth<44)throw Error('edit');
+    if(i===1)get('tabs').lastElementChild.click();
    }else if(i<4){
     const tabs=d.querySelectorAll('.profile-book label');
     for(const tab of tabs){
      tab.click();
      const visible=Array.from(d.querySelectorAll('.profile-leaf')).filter(x=>x.offsetWidth);
-     if(visible.length!==1||visible[0].getAttribute('aria-label')!==tab.textContent)throw Error('record');
+     if(visible.length!==1||visible[0].getAttribute('aria-label')!==tab.textContent||d.documentElement.scrollWidth>Number(f.width))throw Error('record');
     }
     tabs[i-2].click();
    }else{
+    for(const option of get('discipline').options){
+     pick('discipline',option.value);
+     if(!get('prev').disabled||get('stage').selectedIndex!==0||d.documentElement.scrollWidth>Number(f.width))throw Error('discipline '+option.value);
+    }
     pick('discipline','arcane');get('next').click();
     if(get('stage').selectedIndex!==1||get('rank').textContent!=='Arcane · Circle I')throw Error('archive');
     if(i===5)pick('discipline','covenant');

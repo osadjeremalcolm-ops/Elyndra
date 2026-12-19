@@ -3,6 +3,8 @@ import {monetaryRows} from './currency.mjs';
 // No rolls, resource changes, inferred ranks or undisclosed talent.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),num=Number.isFinite;
 const label=s=>typeof s==='string'?s.replaceAll('-',' '):s;
+export const anatomyLabels=Object.freeze({'low-light-vision':'low-light vision','compact-frame':'compact frame','climb-rock':'rock climbing','swim-current':'swimming in currents'});
+const anatomyName=k=>Object.hasOwn(anatomyLabels,k)?anatomyLabels[k]:label(k);
 const signed=n=>n>0?'+'+n:String(n);
 const list=x=>x?.length?x.map(label).join(' · '):undefined;
 const amounts=o=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
@@ -31,7 +33,7 @@ const systems=[
 ];
 export function statusWindows(v){
  const out=[],h=v.living?.health;
- if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',label(v.living.race?.mixedHeritage?.expression)),row('Location',label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
+ if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',anatomyName(v.living.race?.mixedHeritage?.expression)),row('Location',v.locationName??label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
@@ -227,7 +229,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   if(personal&&!hidden?.includes('personal')){
    const {appearance:p,race}=v.living;
    if(race?.mixedHeritage?.subtypeName)rows.push(row('Secondary branch',race.mixedHeritage.subtypeName));
-   if(race?.naturalCapabilities?.length)rows.push(row('Natural abilities',list(race.naturalCapabilities)));
+   if(race?.naturalCapabilities?.length)rows.push(row('Natural abilities',race.naturalCapabilities.map(anatomyName).join(' · ')));
    // Visible features only. Never project the private basis of appearance.
    if(p)portrait.push(row('Stature',label(p.stature)),row('Build',p.bodyType),row('Features',p.features),
     row('Grooming',p.grooming),row('Dress',p.dress),row('Voice',p.voice));

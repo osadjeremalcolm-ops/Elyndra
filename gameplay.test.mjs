@@ -749,7 +749,7 @@ test('a personal chronicle distinguishes administration from a local report and 
   civilianSettlements:[{name:'Public docks',owner:'harbour',resident:80},{name:'South ward',owner:'ward',resident:17,fiscal:{coins:12}}]};
  const selection={actorId:'a',records:['personal']},read=(v,opts=selection)=>({status:contextualWindows(v,opts)});
  const before=JSON.stringify(v),record=read(v),html=renderOriginRecord(record);
- assert.match(html,/low light vision · climb rock/);assert.match(html,/River Beastfolk/);
+ assert.match(html,/low-light vision · rock climbing/);assert.match(html,/River Beastfolk/);
  assert.match(html,/A &lt;silver&gt; braid/);assert.match(html,/Linen coat/);assert.match(html,/Low and even/);
  assert.match(html,/Mara<\/strong><strong>&lt;Nolan&gt;<\/strong><span>Parents of<\/span><strong>Mira/);
  assert.match(html,/Ilse<\/strong><span>Guardian of<\/span><strong>Mira/);
@@ -765,4 +765,25 @@ test('a personal chronicle distinguishes administration from a local report and 
  assert.doesNotMatch(ledger,/Public docks/);
  assert.doesNotMatch(renderOriginRecord(read(official,{...selection,hidden:['family','domain','treasury']})),/Mara|Ilse|Ward council|South ward|>Estate</);
  assert.equal(JSON.stringify(v),before);
+});
+
+test('location labels require a disclosed place or a linked fact naming it, and keep the routing ID',()=>{
+ const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Reader');
+ const name='Aster & Vale';
+ s.world.entities.yard={kind:'town',name,summary:'An unnamed stopping place.',revision:0,links:[]};
+ s.world.entities.route={kind:'road',name:'Old road',summary:'A local road.',revision:0,links:[{kind:'entity',id:'yard'}]};
+ const fact=(entityId,text,kind='fact')=>({kind,entityId,text,discovery:'narrative',revision:0});
+ s.world.facts={'fact-road':fact('route','The road ends here.'),'fact-guess':fact('yard','Possibly a royal town.','rumour'),
+  'fact-town':fact('yard','Two roads converge at the bridge.'),'fact-guide':fact('route','The road enters '+name+'.')};
+ const read=()=>inspectGameplay({text:JSON.stringify(s)},'alpha','player','a',{records:['personal']});
+ s.actors.a.knowledge=['fact-road','fact-guess'];
+ const seen=read();
+ assert.equal(seen.location,'yard');assert.equal(seen.locationName,undefined);
+ assert.doesNotMatch(renderGameplay(seen),/Aster/);
+ for(const id of ['fact-town','fact-guide']){
+  s.actors.a.knowledge=[id];const snapshot=JSON.stringify(s),labelled=read();
+  assert.equal(labelled.location,'yard');assert.equal(labelled.locationName,name);
+  assert.equal(labelled.status.windows.find(w=>w.kind==='character').rows.find(r=>r.label==='Location').value,name);
+  assert.match(renderGameplay(labelled),/Aster &amp; Vale/);assert.equal(JSON.stringify(s),snapshot);
+ }
 });

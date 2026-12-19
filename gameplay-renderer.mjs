@@ -120,7 +120,7 @@ export function renderGameplay(result,{afterReceiptRevision=-1}={}){
  const available=current?.status?.available??[];
  const choices=current?.options??[];
  const body=current?action+renderSelected(selected,current.status?.personalRecord)+(!committed&&available.length?'<details class="catalogue"><summary>Available records</summary><ul>'+available.map(x=>'<li>'+esc(x.title)+'</li>').join('')+'</ul></details>':'')+(!committed&&choices.length?'<details class="catalogue"><summary>Local opportunities</summary><ul>'+choices.map(x=>'<li>'+esc(x.name??x.intent)+(x.expenditure?.length?x.expenditure.map(v=>v.amount+' '+v.resource+(v.owner!=='actor'?' ('+v.owner+')':'')):[x.dpCost>0?x.dpCost+' DP':null,x.deuCost>0?x.deuCost+' DEU':null,x.manaCost>0?x.manaCost+' mana':null]).filter(Boolean).map(v=>' · '+esc(v)).join('')+'</li>').join('')+'</ul></details>':''):'<p class="notice">'+(result.status==='unconfirmed'?'Outcome unconfirmed. Retain the original request and reconcile.':'Action rejected: '+esc(result.reason))+'</p>';
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elyndra · Field record</title><style>'+css+'</style></head><body><main><header>ELYNDRA · FIELD RECORD'+(current?'<span>'+esc(current.location)+' · Revision '+esc(current.revision)+'</span>':'')+'</header>'+body+'</main></body></html>';
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Elyndra · Field record</title><style>'+css+'</style></head><body><main><header>ELYNDRA · FIELD RECORD'+(current?'<span>'+esc(current.locationName??current.location)+' · Revision '+esc(current.revision)+'</span>':'')+'</header>'+body+'</main></body></html>';
 }
 
 // The GM's creation page can open this read-only record after publication.
@@ -134,7 +134,7 @@ export function renderOriginRecord(current){
  const when=date?[date.weekday,[date.day,date.month,date.year].join(' '),date.era,
   [date.hour,date.minute,date.second].map(clock).join(':')].filter(Boolean).join(' · '):null;
  const aspiration=current.facts?.find(f=>f.id==='fact-player-aspirations'&&f.kind==='fact');
- const context=[when,current.location?.replaceAll('-',' ')].filter(Boolean);
+ const context=[when,current.locationName??current.location?.replaceAll('-',' ')].filter(Boolean);
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
  <title>${esc(personalRecord.title)} · Elyndra</title><style>${css}
  .vow{border-left:1px solid #b49a60;color:#ebd7b4;padding:.5rem 1rem;font:italic 1.06rem/1.55 Georgia,serif}

@@ -2,6 +2,7 @@
 // Only the explicit Seal button can submit, through the existing draft owner.
 import {randomBytes} from 'node:crypto';
 import {paths,insignia} from './attainment-art.mjs';
+import {anatomyLabels} from './system-windows.mjs';
 
 const style=`
 :root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;color:#e7dfed;background:#141220}
@@ -10,7 +11,7 @@ main{position:relative;max-width:42rem;margin:auto;padding:clamp(18px,5vw,48px);
 .corner{position:absolute;top:8px;left:8px;width:46px;color:#b49a60}.b,.d{left:auto;right:8px;transform:scaleX(-1)}.c,.d{top:auto;bottom:8px}.c{transform:scaleY(-1)}.d{transform:scale(-1)}
 header,.plate,footer{text-align:center}header{color:#b49a60;letter-spacing:.24em;font:small-caps 1rem Georgia,serif}header svg{display:block;margin:0 auto 10px;width:56px}header strong{font-size:1.4rem;letter-spacing:.38em}header small{display:block;font-size:.69rem;margin-top:6px}
 h1,h2,.rank{font:normal 1.65rem/1.2 Georgia,serif;color:#f0d9a4;margin:.6em 0;letter-spacing:normal}h1{font-size:clamp(1.75rem,6vw,2.5rem)}
-hr{border:0;height:1px;margin:1.4rem 0;background:linear-gradient(90deg,transparent,#b49a60,transparent)}hr:after{content:"";display:block;margin:auto;width:9px;height:9px;background:#b49a60;transform:translateY(-4px) rotate(45deg);outline:3px double #645234}
+hr{border:0;overflow:visible;height:1px;margin:1.4rem 0;background:linear-gradient(90deg,transparent,#b49a60,transparent)}hr:after{content:"";display:block;margin:auto;width:9px;height:9px;background:#b49a60;transform:translateY(-4px) rotate(45deg);outline:3px double #645234}
 p{color:#d1c6de}small,footer{font-size:.82rem;color:#c6b5d8}label{display:block;color:#e5ca92;font-size:.9rem;margin-top:1rem}
 button,select,input,textarea{border:1px solid #766449;border-radius:5px;color:inherit;font:inherit;background:#141220;min-height:44px;padding:8px 10px;max-width:100%}
 select,input,textarea{display:block;width:100%;margin:.32rem 0;color:#f3ecf6}textarea{resize:vertical}input[type=checkbox]{display:inline-block;width:auto;min-height:0;margin-right:.5rem;accent-color:#d1ab63}
@@ -30,6 +31,8 @@ main{min-width:0;overflow-wrap:anywhere}header strong{padding-left:.38em}h1,h2{t
 #instruction:empty{display:none}#stage,#discipline{min-width:0;text-overflow:ellipsis}
 #art{display:grid;place-items:center}#caption{max-width:32em}.rank{letter-spacing:.04em}
 #progress:focus{outline:none}
+::placeholder{color:#bcb0cb;opacity:1}
+@media(min-width:610px){nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}nav button{padding-inline:4px;line-height:1.35;text-wrap:balance}}
 [hidden]{display:none!important}
 @media(max-width:480px){
  body{padding:10px}main{padding:22px 19px}label{font-size:1rem}select{padding-right:1.1rem}
@@ -101,7 +104,7 @@ function originCatalogue(view){
    parents:parents.map(({id,name,location,race})=>({id,name,location,race}))})),
   jobs:jobs.map(({id,location,profession,skill})=>({id,location,profession,skill})),
   training:training.map(({location,discipline,law,kind,targetId,institution,family})=>({location,discipline,law,kind,targetId,institution,family})),
-  disciplines,ancestries
+  disciplines,ancestries,anatomyLabels
  };
 }
 
@@ -124,6 +127,7 @@ function originControls(book){
   'Identity and blood','Homeland and lineage','Life before the story','The path of power','The unwritten soul'
  ];
  const fate=['random','Leave to fate'],none=['none','None'],pretty=s=>s.replaceAll('-',' '),named=x=>[x.id,x.name];
+ const anatomyName=k=>Object.hasOwn(book.anatomyLabels,k)?book.anatomyLabels[k]:pretty(k);
  const node=(tag,root,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;root.append(el);return el;};
  const val=id=>fields[id].control.value.trim();
  const active=id=>!fields[id].label.hidden;
@@ -209,10 +213,10 @@ function originControls(book){
   const traits=(r,id)=>r?.subtypes.find(x=>x.id===val(id))?.functions??r?.functions??[];
   const race=primary(),abilities=traits(race,'subtype');
   const inherited=traits(second,'variant').filter(t=>!abilities.includes(t));
-  options('expression',[['','No expression'],...inherited.map(t=>[t,pretty(t)])]);
+  options('expression',[['','No expression'],...inherited.map(t=>[t,anatomyName(t)])]);
   show('expression',second&&(inherited.length||conflicts.has('expression')));
   ageHint.textContent=race?race.name+' adulthood begins at '+race.adultYears+' years. Maximum starting age is '+race.startingAgeLimit+'. Family history may narrow this range.'+
-   (abilities.length?' Natural abilities include '+abilities.map(pretty).join(', ')+'.':''):'Age and ancestry must fit the chosen family and background.';
+   (abilities.length?' Natural traits include '+abilities.map(anatomyName).join(' and ')+'.':''):'Age and ancestry must fit the chosen family and background.';
   const families=book.families.filter(f=>f.parents.some(local));
   options('lineage',[fate,['none','No generated household'],['local','Local household'],...families.map(f=>['family:'+f.id,f.name])]);
   const f=family(),parents=f?.parents.filter(local)??[],parentLabel=p=>[p.id,p.name+' · '+pretty(p.race)];
