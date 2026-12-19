@@ -1367,6 +1367,51 @@ Academic native study: after personally earning research mastery of 20 and acade
 
 The same trusted local gateway exposes read-only `gameplay-physical-design` and `gameplay-manuscript-design` with `design` and optional `materials`. Use the returned targetId, intent and inputs in the ordinary gameplay-turn envelope; a preview never consumes stock, advances time, grants a proof or publishes a design. `gameplay-formula-share` accepts `share`, and `gameplay-formula-offers` lists the actor's available reading actions. Covenant is supported in `gameplay-native-design` and `gameplay-native-application` with `discipline: "covenant"` and a `design` object; the application is a preparation request, not spirit assent or the final use. Existing native and material laws remain authoritative. This exposes existing capabilities to the local host, not a deployed ChatGPT connection.
 
+### Free Creation in play
+
+Leave ordinary meals in the narration unless a real cost, supply, recovery or other consequence matters. Use existing food actions for those consequences. There is no daily nutrition ledger. A prepared serving can also be a specific ingredient in cultivation. Ask which use the player intends if both are plausible.
+
+Use the existing creation route that owns the result.
+
+| Work | Inputs and limits | What survives |
+| --- | --- | --- |
+| Manuscripts, field notes, research reports, maps in prose, rules of a game or training manuals | Select known passages. Use an owned writing bundle for a personal copy or an established scribal workshop for professional work. | A physical edition, author, workmanship and exactly the selected content. Understanding a technique still takes its own practice. |
+| Meals, pills and other preparations | Use a verified recipe, tools and actual ingredient lots. The selected properties, purity, condition and workmanship determine potency. | Each successful craft produces one portion. Eating or using it in compatible practice spends that portion once. |
+| Weapons, armour, tools, clothing, accessories, containers, components and facilities | Adapt a demonstrated design with an actual material, qualified slot, component or eligible native process. | The resulting item uses the existing fitting, storage, wear, property, title or production rules where applicable. |
+| Spells, patterns, techniques and other native inventions | Use the corresponding discipline’s existing design, practice and proof rules. | A written account can convey knowledge. It cannot confer attainment, a qualification or an extra modifier. |
+
+The trusted `gameplay-workshop` inspection identifies local methods and whether this maker has produced the base design. A method still needs a successful design preview. When the actor has stationery or previous personal works, `writing.supplies` lists usable bundles and `writing.works` contains their own completed designs for reprinting or revision. These records belong to the author even if they sell the last copy. Keep the index and private passages out of other actors’ views.
+
+#### Preparing a manuscript
+
+Pass this example as `design` to `gameplay-manuscript-design`. Substitute actual known entries and exact words from the actor’s notes.
+
+```json
+{
+  "name": "Crossing studies, volume I",
+  "sections": [
+    {"kind": "observation", "title": "First trial", "facts": [
+      {"source": "fact-private-field-notes", "excerpt": "The final gate was closed."}
+    ]},
+    {"kind": "hypothesis", "title": "What might change the return", "facts": ["fact-working-idea"]}
+  ]
+}
+```
+
+1. With only the name and sections, inspection returns an outline with leaves and time estimates. It creates no item, knowledge or executable action. Choose up to 32 distinct passages in order. Section kinds are `observation`, `experiment`, `hypothesis`, `question`, `instruction` and `record`.
+2. A plain reference transfers the **entire entry**. For a private notebook use an exact excerpt. The reader gets the quoted text with its original fact, belief or rumour classification. The source reference and its proof or permission metadata stay private. A heading has no power to establish truth.
+3. Add `"stationery": "writing-folio"` or an actual compatible supply key to quote a personal copy. The proposed balance allows 800 characters per leaf, rounded up for each passage, five minutes to write and one minute to read per leaf. One opening-market bundle has eight leaves and costs one copper. Personal copies have introductory subject grade and use the writer’s Intelligence and applicable writing training. They award no professional mastery. For professional work use `workshop` instead, with its own preparation, grade, language, prerequisites and tools. Earlier flat workshop designs still work.
+4. Submit the ready preview through the normal gameplay turn exactly once. Reprinting pays for another physical copy. For a new edition include the earlier `designId` as `parent`, keep at least one passage and change the selection. Only the author can revise a completed edition. Earlier copies and readers remain unchanged.
+5. Inspect the held book with `{"item":"crafted-123"}` using its actual inventory key. If study is required, run the returned `read` action once and inspect again. Reading spends time, retains the book and teaches only missing passages.
+
+#### Preparing a serving
+
+A recipe with output kind `food` or `medicine` may specify `creation.serving` with just a positive `seconds` duration. Choose supported properties from the actual input lots through `creation.properties`. Use `food-stamina` for ordinary stamina recovery, or a compatible cultivation, focused training or native support property for a selected session. Existing healing formulae retain their own `creation.medicine` law. A cultivation pill has no implicit HP benefit. The session must cover the preparation time and meet the existing strength, stock, native eligibility and risk rules.
+
+In fresh high-difficulty foundations, the Silvergrove workshop offers `prepare-root-broth` and `press-verdan-pill`. The broth offers a choice of eating or compatible training. The pill is for training. Use `gameplay-physical-design` to adapt a demonstrated preparation. Each added function needs a qualifying ingredient and cannot change the dose or invent healing. The player can choose an individual usable portion and reserve others for later.
+
+Fresh regional markets sell blank folios. Older worlds keep their inventories. Where appropriate, introduce a real supplier through ordinary world authoring with a finite material item whose `functionalProperties` includes `writing-capacity`, or use an existing rated supply. Never grant stock or convert private notes on load.
+
 ### Organisation and Dynasty Development I — player-founded institutions
 
 A known local registrar charter (`organisation.kind: "found"`) defines permitted organisation type, minimum capital, fee, local knowledge, and institution-specific roles, including a leader and nonprivileged entry role. `gameplay-institutions` exposes known charters and role-scoped management records. `gameplay-organisation` previews `targetId`, `operation` and `inputs` (founding: `{founding:{name,capital,open}}`; transfer: `{amount}`; appointment: `{subject,role}`). Submit the returned action via gameplay-turn. Founding debits the founder, pays the registrar and establishes an independent treasury, empty stock, known registration fact and founder role atomically. Members join voluntarily using existing membership mechanics. Generated local management actions use actual existing authority and variable amounts, not new role or economy systems. Charter fees, capital and roles are authored, not universal values. This initial package excludes automatic noble recognition, closed recruitment, property acquisition, branch expansion and autonomous management policy creation. No migration.

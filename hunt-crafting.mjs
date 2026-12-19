@@ -140,6 +140,23 @@ export function huntCraftFoundation(h,progressionDifficulty='standard'){
  for(const [id,price] of [['ashglass-eye',28],['redspire-stinger',38],['tidevault-scale',95],['cinderwake-core-shard',45],['oathgrave-sigil-fragment',50],['gilded-mimic-membrane',35]])b.targets['buy-recovered-'+id]=goods(forge,{kind:'buy',vendor:'guild-adventurers',item:id,quantity:1,price,uses:progressionDifficulty==='high'?100:1});
  if(progressionDifficulty==='high'){
   for(const [item,location,price] of [['verdan-root',lab,4],['lucent-quartz',forge,5],['votive-amber','valedorn-capital',6]]){b.stocks[store][item]=12;b.targets['buy-'+item]=goods(location,{kind:'buy',vendor:store,item,quantity:1,price,uses:12});}
+  // One ordinary cooking method with two uses for the resulting portion.
+  // Later adaptations draw additional functions from actual ingredients.
+  b.items['root-broth']={name:'Silvergrove root broth',kind:'food'};
+  b.items['broth-stock']={name:'Dried vegetable stock',kind:'material',material:{grade:1,rarity:'common',purity:100,condition:100,origin:'Silvergrove',form:'powder',unit:'portion',properties:{'food-stamina':8},traits:[]}};
+  b.stocks[store]['broth-stock']=12;
+  b.targets['buy-broth-stock']=goods(lab,{kind:'buy',vendor:store,item:'broth-stock',quantity:1,price:1,uses:12});
+  b.recipes['prepare-root-broth']={inputs:{'broth-stock':1,'verdan-root':1},outputs:{'root-broth':1},failure:{},tools:{'hunt-alchemy-tools':1},creation:{profession:alchemy,skills:['preparation'],challenge:25,properties:{'food-stamina':['broth-stock'],'cultivation-martial':['verdan-root']},serving:{seconds:60}}};
+  b.targets['prepare-root-broth']=goods(lab,{kind:'craft',recipe:'prepare-root-broth',cost:0,seconds:600,dc:6,uses:20});
+  // A non-healing dose can assist the selected practice without acquiring
+  // the root's other functions (including the medicinal property).
+  b.items['verdan-pill']={name:'Verdan conditioning pill',kind:'medicine'};
+  b.recipes['press-verdan-pill']={
+   inputs:{'verdan-root':1,'medicine-solvent':1},outputs:{'verdan-pill':1},failure:{'hunt-scrap':1},
+   tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'field-alchemy'},
+   creation:{profession:alchemy,skills:['preparation'],challenge:45,properties:{'cultivation-martial':['verdan-root']},serving:{seconds:15}}
+  };
+  b.targets['press-verdan-pill']=goods(lab,{kind:'craft',recipe:'press-verdan-pill',cost:1,seconds:300,dc:8,uses:20});
   const tonic='brew-verdan-cultivation-tonic',dose='verdan-cultivation-tonic';
   b.recipes[tonic]={inputs:{'verdan-root':2,'medicine-solvent':1},outputs:{[dose]:1},failure:{'hunt-scrap':1},tools:{'hunt-alchemy-tools':1},credential:{profession:alchemy,qualification:'field-alchemy'},creation:{profession:alchemy,skills:['preparation'],properties:{medicine:['verdan-root'],'cultivation-martial':['verdan-root'],'cultivation-transmutation':['verdan-root']},challenge:45,medicine:{property:'medicine',divisor:4,maximum:25,seconds:30}}};
   b.targets[tonic]=goods(lab,{kind:'craft',recipe:tonic,cost:3,seconds:600,dc:8,uses:20});

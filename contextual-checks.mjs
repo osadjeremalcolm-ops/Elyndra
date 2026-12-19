@@ -207,6 +207,12 @@ function participant(s,actor,x,location){
  return {actorId:actor,skill,attribute,score,parts,modifier,...(x.insight?{insight:x.insight}:{})};
 }
 
+// Fair copies use the writer's actual aptitude, prior personal practice
+// and any trained writing skill. Copying is not itself a second skill roll.
+export function writingCapability(s,actor){
+ return participant(s,actor,{skill:'writing',attribute:'intelligence'},s.actors[actor].location);
+}
+
 // Private, actor-scoped context for adjudicating a freeform action.
 // A search narrows eligible lessons. It never selects or grants a bonus.
 export function skillContext(s,actor,selection){

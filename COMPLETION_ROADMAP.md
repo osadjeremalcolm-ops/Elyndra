@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 19 December 2026 — Free Creation for personal works and preparations
+
+[Free Creation in play](README.md#free-creation-in-play) connects selected knowledge, exact excerpts, physical editions, study and reprinting to the existing manuscript and workshop owners. Demonstrated recipes now cover compatible servings, pills, wearables and storage. Each use draws on the actual item and its derived properties. Ordinary meals retain their simple handling. Copying rates, supply prices and the two example preparations are candidate balance values. Existing campaigns receive no stock, knowledge or changes on load.
+
 ### 19 December 2026 — chat turns and practical skill evidence
 
 A [compact GM attempt](README.md#compact-checks-during-a-chat-turn) combines the ordinary registration and authorised player request in one publication. A rejected attempt leaves no provisional target. Confirmed losses and ties stand. Focused GM reads separate current capability, historical rolls and personally learned observations. The batch reader verifies each original receipt against one validated state, and compact steps avoid rebuilding a complete scene. Full character records remain available on request.

@@ -36,6 +36,14 @@ export function regionalMarketBatch(h){
   const properties={'trail-rations':{'mass-kg':1,'food-stamina':6,'consume-seconds':120},'drinking-water':{'mass-kg':1,'food-stamina':2,'consume-seconds':30},'field-shelter':{'mass-kg':4}}[item];
   b.items[item]={name,kind,functionalProperties:properties};for(const region of Object.keys(markets)){const vendor='market-'+region;b.stocks[vendor][item]=quantity;b.targets['buy-'+region+'-'+item]={location:region+'-capital',progress:0,goods:{kind:'buy',cost:0,seconds:60,dc:0,uses:quantity,vendor,item,quantity:1,price}};}
  }
+ // A portable writing bundle includes ink and paper. Each physical copy
+ // spends actual stock, independent of the author's profession.
+ b.items['writing-folio']={name:'Blank folio and ink',kind:'material',functionalProperties:{'writing-capacity':8}};
+ for(const region of Object.keys(markets)){
+  const vendor='market-'+region;
+  b.stocks[vendor]['writing-folio']=16;
+  b.targets['buy-'+region+'-writing-folio']={location:region+'-capital',progress:0,goods:{kind:'buy',vendor,item:'writing-folio',quantity:1,price:1,cost:0,seconds:60,dc:0,uses:16}};
+ }
  // Explicit authored price tiers, not universal grade multipliers. Ordinary
  // food and wages retain their original small-unit benchmark.
  for(const [item,name,kind,price,stock,region] of [['iron-training-weights','Iron training weights','tool',30,6,'valedorn'],['smith-tool-set','Smith tool set','tool',120,4,'dravaryn'],['surveyors-field-kit','Surveyor field kit','tool',80,4,'lythria'],['fine-steel-sword','Fine steel sword','weapon',250,3,'dravaryn'],['aether-crystal-lot','Refined aether crystal lot','material',1200,2,'asteria'],['exceptional-aether-crystal','Exceptional aether crystal','material',15000,1,'asteria']]){
