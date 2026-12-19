@@ -322,11 +322,17 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
  const {runInNewContext}=await import('node:vm');
  const dwarf={id:'dwarf',name:'Dwarf',subtypes:[{id:'highland-dwarf',name:'Highland Dwarf',functions:['low-light-vision','climb-rock']}],adultYears:25,startingAgeLimit:350};
  const human={id:'human',name:'Human',subtypes:[],adultYears:18,startingAgeLimit:150};
- const {html}=renderThreadOfOrigin({revision:7,filled:true,characterOptions:{
-  locations:[{id:'port',name:'Port',region:'coast'}],ancestries:[human,dwarf],jobs:[],families:[],disciplines:['none','arcane','martial'],
+ const {html}=renderThreadOfOrigin({revision:7,filled:true,institutions:[{id:'artisans',name:'Harbour Artisans',treasury:1234567}],characterOptions:{
+  locations:[{id:'port',name:'Port',region:'coast'},{id:'inland',name:'Hill Town',region:'hills'}],ancestries:[human,dwarf],
+  jobs:[{id:'merchants',location:'inland',profession:'guild-service',skill:'administration'},
+   {id:'artisans',location:'port',profession:'guild-service',skill:'administration'},
+   {id:'sailors',location:'port',profession:'guild-service',skill:'administration'}],
+  families:[],disciplines:['none','arcane','martial'],
   training:[{location:'port',discipline:'arcane',law:'local-arcane',targetId:'spark',kind:'ignite'},
+   {location:'inland',discipline:'martial',law:'hill-martial',targetId:'hill-stance',kind:'train'},
    {location:'port',discipline:'martial',law:'local-martial',targetId:'stance',kind:'train'}]
  }});
+ assert.doesNotMatch(html,/1234567|treasury/);
  const nodes={},requests=[],navigation=[];
  class Element{
   children=[];value='';textContent='';
@@ -366,18 +372,38 @@ test('origin controls keep conflicting ancestry visible and submit the corrected
  pick('nativeLaw','local-martial');assert.equal(nodes.seal.disabled,true);
  pick('training','stance');nodes.next.onclick();
  assert.equal(requests.length,0);assert.equal(nodes.seal.disabled,false);
- const edit=nodes.review.children[0].children[0];assert.match(edit['aria-label'],/Identity/);
+ const edit=nodes.review.children[1].children[0];assert.match(edit['aria-label'],/Identity/);
  edit.onclick();assert.equal(nodes.tabs.children[0]['aria-current'],'true');assert.equal(nodes.training.value,'stance');
  nodes.tabs.children[4].onclick();
  await nodes.seal.onclick();assert.equal(nodes.playerAge['aria-invalid'],'true');assert.equal(nodes.playerName.value,'Nara');
- pick('playerAge','28');nodes.tabs.children[4].onclick();
+ pick('playerAge','28');pick('location','random');pick('lineage','local');pick('parentNames','Ren, Ren');
+ pick('origin','experienced-worker');
+ assert.equal(nodes.job.children.length,3);
+ pick('job','1');
+ assert.equal(nodes.workplace.textContent.includes('Port'),true);
+ assert.equal(nodes.priorInstitution.value,'none');
+ assert.deepEqual(Array.from(nodes.priorInstitution.children,o=>o.textContent),['None','Leave to fate','Harbour Artisans','sailors']);
+ assert.equal(nodes.nativeLaw.children.some(o=>o.value==='hill-martial'),false);
+ pick('location','inland');assert.equal(nodes.seal.disabled,true);
+ pick('location','random');assert.equal(nodes.seal.disabled,false);
+ pick('origin','commoner');assert.equal(nodes.nativeLaw.children.some(o=>o.value==='hill-martial'),true);
+ pick('origin','experienced-worker');nodes.tabs.children[4].onclick();
+ assert.equal(nodes.traits.placeholder,'Leave to fate');
+ assert.match(nodes[nodes.traits['aria-describedby']].textContent,/commas/);
+ pick('traits',', ,');await nodes.seal.onclick();assert.equal(requests.length,1);assert.equal(nodes.traits['aria-invalid'],'true');
+ pick('traits','patient, curious, patient');
+ const reviewed=nodes.review.children.flatMap(el=>el.children.map(row=>row.textContent));
+ assert.ok(reviewed.includes('Port · from local work'));assert.ok(reviewed.includes('patient, curious'));
  await Promise.all([nodes.seal.onclick(),nodes.seal.onclick()]);
  assert.equal(requests.length,2);assert.equal(requests[1].expectedRevision,7);
  const selected=requests[1].creationOptions;
  assert.equal(selected.playerName,'Nara');assert.equal(selected.playerAge,28);
  assert.equal(selected.creation.race,'random');assert.equal(selected.creation.subtype,'highland-dwarf');
  assert.equal(selected.creation.nativeLaw,'local-martial');assert.deepEqual(selected.creation.nativeTraining,['stance']);
- assert.equal(selected.location,'port');assert.deepEqual(navigation,['/origin/record']);
+ assert.equal(selected.location,'port');assert.equal(selected.creation.profession,'guild-service');
+ assert.equal(selected.creation.skill,'administration');assert.equal(selected.creation.priorInstitution,'none');
+ assert.deepEqual(selected.creation.parentNames,['Ren','Ren']);
+ assert.deepEqual(selected.creation.persona.traits,['patient','curious']);assert.deepEqual(navigation,['/origin/record']);
 });
 
 // Optional layout check using Chrome's offline renderer. Only fictional
@@ -415,6 +441,8 @@ if(process.env.ELYNDRA_PAGE_PREVIEW)test('origin, personal record and archive fi
      if(d.documentElement.scrollWidth>Number(f.width))throw Error('section '+tab.textContent);
     }
     if(!get('review').textContent.includes('Mira Vale')||get('seal').disabled)throw Error('review');
+    const hint=get(get('traits').getAttribute('aria-describedby'));
+    if(!hint.offsetHeight||hint.scrollWidth>hint.clientWidth||!hint.textContent.includes('commas'))throw Error('trait hint');
     get('review').querySelector('button').click();
     if(get('playerName').value!=='Mira Vale'||get('playerName').offsetWidth<44)throw Error('edit');
     if(i===1)get('tabs').lastElementChild.click();

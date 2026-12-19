@@ -30,7 +30,8 @@ main{min-width:0;overflow-wrap:anywhere}header strong{padding-left:.38em}h1,h2{t
 #ancestry,#instruction{border-left:1px solid #b49a60;padding-left:.85rem}
 #instruction:empty{display:none}#stage,#discipline{min-width:0;text-overflow:ellipsis}
 #art{display:grid;place-items:center}#caption{max-width:32em}.rank{letter-spacing:.04em}
-#progress:focus{outline:none}
+#progress:focus{outline:none}#review h2{margin-top:1.25rem}
+label small{display:block}#workplace:empty{display:none}
 ::placeholder{color:#bcb0cb;opacity:1}
 @media(min-width:610px){nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}nav button{padding-inline:4px;line-height:1.35;text-wrap:balance}}
 [hidden]{display:none!important}
@@ -97,12 +98,21 @@ export function renderAttainmentArchive(){
 // and NPC references. Pass a positive selection of creation fields only.
 function originCatalogue(view){
  const {locations,families,jobs,disciplines,ancestries,training}=view.characterOptions;
+ // Work is a trade in a particular town. Earlier guild membership is
+ // chosen separately, even if several guilds offer the same work.
+ const names=new Map((view.institutions??[]).map(x=>[x.id,x.name]));
+ const work=new Map();
+ for(const {id,location,profession,skill} of jobs){
+  const key=JSON.stringify([location,profession,skill]);
+  if(!work.has(key))work.set(key,{location,profession,skill,employers:[]});
+  work.get(key).employers.push({id,name:names.get(id)??id.replaceAll('-',' ')});
+ }
  return {
   revision:view.revision,era:view.era,year:view.year,
   locations:locations.map(({id,name,region})=>({id,name,region})),
   families:families.map(({id,name,noble,cultivationCustom,parents})=>({id,name,noble,cultivationCustom,
    parents:parents.map(({id,name,location,race})=>({id,name,location,race}))})),
-  jobs:jobs.map(({id,location,profession,skill})=>({id,location,profession,skill})),
+  jobs:[...work.values()],
   training:training.map(({location,discipline,law,kind,targetId,institution,family})=>({location,discipline,law,kind,targetId,institution,family})),
   disciplines,ancestries,anatomyLabels
  };
@@ -151,15 +161,20 @@ function originControls(book){
  });
  function field(i,id,title,choices,help){
   const label=node('label',leaves[i],title);
+  const prompt=choices==='notes'||choices==='age';
   const control=node(Array.isArray(choices)?'select':choices==='notes'?'textarea':'input',label);
   control.id=id;fields[id]={title,label,control,section:i};
   if(Array.isArray(choices))options(id,choices);
   else{
    if(choices==='age'){control.type='number';control.min='1';}
    else control.maxLength=choices==='notes'?500:80;
-   control.placeholder=help||'Leave to fate';
+   control.placeholder=prompt&&help?help:'Leave to fate';
   }
-  if(help&&Array.isArray(choices))node('small',label,help);
+  if(help&&!prompt){
+   const hintId=id+'-hint';
+   node('small',label,help).id=hintId;
+   control.setAttribute('aria-describedby',hintId);
+  }
   control.onchange=()=>{
    const value=val(id);
    if(Array.isArray(choices))fields[id].pick=['','random','none'].includes(value)?null:
@@ -179,10 +194,13 @@ function originControls(book){
  field(1,'lineage','Household',[]);
  field(1,'parent','Recorded parent',[]);field(1,'otherParent','Second recorded parent',[]);
  field(1,'title','Standing in the house',[['recognised','Recognised descendant'],['untitled','Untitled relative']]);
- field(1,'parentNames','Local parent names',null,'One or two names, separated by a comma');
+ field(1,'parentNames','Local parent names',null,'Enter one or two names. Separate two names with a comma.');
  const custom=node('p',leaves[1]);
  field(2,'origin','Background',[],'Scholars seek admission. A working history records real experience without promising a licence.');
- field(2,'job','Local work',[]);field(2,'years','Years of work','age','Two years by default');
+ field(2,'job','Local work',[]);
+ const workplace=node('small',fields.job.label);workplace.id='workplace';
+ fields.job.control.setAttribute('aria-describedby','workplace');
+ field(2,'years','Years of work','age','Two years by default');
  field(2,'priorInstitution','Earlier membership',[]);field(2,'priorPractice','Work experience',[fate,['routine','Routine'],['skilled','Skilled']]);
  field(2,'possessions','Opening supplies',[fate,none,['provisions','Local provisions']]);
  field(3,'discipline','Discipline',[fate,...book.disciplines.map(id=>[id,({transmutation:'Living Transmutation',covenant:'Spirit Covenant'})[id]??id[0].toUpperCase()+id.slice(1)])],
@@ -191,18 +209,19 @@ function originControls(book){
  field(3,'nativeHistory','Prior training',[none,fate,['introductory','Introductory'],['experienced','Experienced']]);
  field(3,'training','Opening practice',[]);
  const trainingHint=node('p',leaves[3]);trainingHint.id='instruction';
- field(4,'traits','Temperament',null,'Leave to fate or enter traits separated by commas');
+ field(4,'traits','Temperament',null,'Separate traits with commas.');
  field(4,'speech','Speaking style');
  field(4,'autonomy','Dialogue choices',[['manual','I choose my words'],['mundane','Allow routine courtesies']]);
  field(4,'aspirations','Aspirations','notes','What do you hope for?');
  field(4,'contextRequest','Personal circumstances for the GM','notes','Optional requests about family, history or education');
  node('small',leaves[4],'Requests guide the GM. They grant no equipment, ranks or permissions.');
- node('h2',leaves[4],'Review your origin');
  const family=()=>book.families.find(f=>val('lineage')==='family:'+f.id);
  const ancestry=id=>book.ancestries.find(r=>r.id===val(id));
  const primary=()=>ancestry('race')??book.ancestries.find(r=>r.subtypes.some(x=>x.id===val('subtype')));
  const local=x=>val('location')==='random'||val('location')===x.location;
- const job=()=>book.jobs[Number(val('job'))];
+ const towns=new Map(book.locations.map(x=>[x.id,x.name]));
+ const job=()=>val('origin')==='experienced-worker'?book.jobs[val('job')]:undefined;
+ const startingTown=()=>val('location')==='random'?job()?.location??'random':val('location');
  function refresh(){
   const chosenRace=ancestry('race'),second=ancestry('second');
   const variants=chosenRace?chosenRace.subtypes:book.ancestries.flatMap(r=>r.subtypes);
@@ -226,13 +245,16 @@ function originControls(book){
   show('parentNames',val('lineage')==='local');
   const titled=f?.noble&&val('title')==='recognised',restricted=titled&&f.cultivationCustom!=='permitted';
   custom.textContent=restricted?'This house restricts personal cultivation while you hold a title. Kinship remains if you relinquish it.':titled?'House custom permits cultivation under the discipline’s own laws.':f?'Recorded parents determine compatible ancestry and age.':'Choose a family already here or leave room for an ordinary local household.';
-  const jobs=book.jobs.map((x,i)=>[String(i),pretty(x.profession)+' · '+pretty(x.skill)+' · '+pretty(x.id)]).filter(([i])=>local(book.jobs[i]));
+  const jobs=book.jobs.map((x,i)=>[String(i),towns.get(x.location)+' · '+pretty(x.profession)+' · '+pretty(x.skill)]).filter(([i])=>local(book.jobs[i]));
   options('origin',titled?[['noble-descendant','Recognised house descendant']]:[fate,['commoner','Ordinary resident'],['prospective-scholar','Prospective scholar'],...(jobs.length?[['experienced-worker','Experienced worker']]:[])]);
   const worker=val('origin')==='experienced-worker';
-  options('job',[fate,...jobs]);options('priorInstitution',[none,fate,...(job()?[[job().id,pretty(job().id)]]:[])]);
+  options('job',[fate,...jobs]);
+  const work=job(),town=startingTown();
+  options('priorInstitution',[none,fate,...(work?.employers??[]).map(named)]);
+  workplace.textContent=work&&!conflicts.has('job')?'Your work in '+pretty(work.profession)+' ('+pretty(work.skill)+') places you in '+towns.get(work.location)+'.':'';
   for(const k of ['job','years','priorInstitution','priorPractice'])show(k,worker);
   const chosen=val('discipline');
-  const eligible=book.training.filter(t=>local(t)&&t.discipline===chosen&&(!t.family||t.family===f?.id)&&(!t.institution||worker&&t.institution===val('priorInstitution')));
+  const eligible=book.training.filter(t=>(town==='random'||t.location===town)&&t.discipline===chosen&&(!t.family||t.family===f?.id)&&(!t.institution||worker&&t.institution===val('priorInstitution')));
   const laws=[...new Set(eligible.map(t=>t.law))];
   options('nativeLaw',laws.map(k=>[k,pretty(k)]));
   const available=eligible.filter(t=>t.law===val('nativeLaw'));
@@ -243,10 +265,11 @@ function originControls(book){
   show('nativeLaw',canTrain&&studying);
   show('training',canTrain&&['introductory','experienced'].includes(val('nativeHistory')));
   if(!canTrain&&studying)conflicts.add('nativeHistory');else conflicts.delete('nativeHistory');
-  trainingHint.textContent=restricted?custom.textContent:canTrain?'Prior study uses local instruction. The engine checks age, resources and prerequisites.':'Select an available discipline and a compatible home to specify local training. Other circumstances can be requested below.';
+  trainingHint.textContent=restricted?custom.textContent:canTrain?'Prior study uses local instruction. The engine checks age, resources and prerequisites.':'Select an available discipline and a compatible home to specify local training. You can describe other circumstances in the final section.';
   review();
  }
- const split=id=>[...new Set(val(id).split(',').map(x=>x.trim()).filter(Boolean))];
+ const split=id=>val(id).split(',').map(x=>x.trim()).filter(Boolean);
+ const traits=()=>[...new Set(split('traits'))];
  function selection(){
   if(get('randomise').checked)return {creation:{randomize:true}};
   const f=family(),c={origin:val('origin'),gender:val('gender')||'random',race:val('race'),discipline:val('discipline'),possessions:val('possessions')};
@@ -267,8 +290,8 @@ function originControls(book){
    if(c.nativeHistory!=='none')c.nativeLaw=val('nativeLaw');
    if(active('training')&&val('training'))c.nativeTraining=[val('training')];
   }
-  c.persona={traits:split('traits').length?split('traits'):'random',speech:val('speech')||'random',autonomy:val('autonomy')};
-  return {playerName:val('playerName')||'random',playerAge:val('playerAge')?Number(val('playerAge')):'random',location:val('location'),creation:c};
+  c.persona={traits:val('traits')?traits():'random',speech:val('speech')||'random',autonomy:val('autonomy')};
+  return {playerName:val('playerName')||'random',playerAge:val('playerAge')?Number(val('playerAge')):'random',location:startingTown(),creation:c};
  }
  function problem(){
   if(get('randomise').checked)return;
@@ -285,6 +308,7 @@ function originControls(book){
    const count=split('parentNames').length;
    if(count>2||!count||ancestry('second')&&count!==2)return ['parentNames','Enter one or two names. Mixed family ancestry needs two parents.'];
   }
+  if(val('traits')&&!traits().length)return ['traits','Enter a trait or clear the field to leave temperament to fate.'];
  }
  function review(){
   if(busy||submitted)return;
@@ -298,6 +322,7 @@ function originControls(book){
   if(section!==4)return;
   review.replaceChildren();
   if(all){review.textContent='All character choices are delegated to fate. Your manual selections are retained until you seal.';return;}
+  node('h2',review,'Review your origin');
   titles.forEach((title,i)=>{
    const heading=node('h3',review,title),edit=node('button',heading,'Edit');
    edit.setAttribute('aria-label','Edit '+title);
@@ -305,7 +330,10 @@ function originControls(book){
    const summary=node('dl',review);
    for(const [id,f] of Object.entries(fields)){
     if(f.section!==i||!active(id))continue;
-    const value=f.control.selectedOptions?.[0]?.textContent||val(id)||(id==='years'?'2':['aspirations','contextRequest'].includes(id)?'None':'Leave to fate');
+    let value=f.control.selectedOptions?.[0]?.textContent||val(id)||(id==='years'?'2':['aspirations','contextRequest'].includes(id)?'None':'Leave to fate');
+    if(id==='location'&&val(id)==='random'&&job())value=towns.get(startingTown())+' · from local work';
+    if(id==='traits'&&traits().length)value=traits().join(', ');
+    if(id==='parentNames'&&split(id).length)value=split(id).join(', ');
     node('dt',summary,f.title);node('dd',summary,value);
    }
   });
