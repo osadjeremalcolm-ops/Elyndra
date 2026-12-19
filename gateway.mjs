@@ -13,7 +13,7 @@ export async function dispatchGateway(root,principal,q,{actorScope}={}){
 if(!root||!principal||!q||typeof q.campaignId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(q.campaignId)) throw Error('invalid gateway scope');
 const directory=realpathSync(root),path=join(directory,q.campaignId+'.json');
 // Drafts have a non-campaign filename and never enter ordinary gameplay.
-if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gameplay-world-finalize'].includes(q.intent)){
+if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gameplay-world-finalize','gameplay-create'].includes(q.intent)){
  if(principal!=='gm'||actorScope!==undefined)throw Error('invalid world preparation scope');
  const draftPath=join(directory,q.campaignId+'.world-draft.json'),lock=draftPath+'.lock';
  const {prepareStartingWorld,fillStartingWorld,finishStartingWorld}=await import('./starting-world.mjs');
@@ -27,7 +27,7 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
   }finally{rmSync(temporary,{recursive:true,force:true});}
  };
  const read=()=>{const value=JSON.parse(readFileSync(draftPath,'utf8'));if(value.state?.campaignId!==q.campaignId||value.kind!=='elyndra-world-draft')throw Error('invalid world draft scope');validate(value.state);const obsolete=currentRulesReason(value.state);if(obsolete)throw Error(obsolete);return value;};
- const summary=value=>({campaignId:q.campaignId,stage:'world-before-character',...(value.foundation==='authored'?{foundation:'authored'}:{}),era:value.state.calendars?.common?.era??null,year:value.state.calendars?.common?.year??null,seed:value.worldSeed,revision:value.state.revision,time:value.state.time,actors:Object.keys(value.state.actors).length-1,entities:Object.keys(value.state.world.entities).length,organisations:Object.keys(value.state.organisations??{}).length});
+ const summary=value=>({campaignId:q.campaignId,stage:'world-before-character',filled:value.filled===true,...(value.foundation==='authored'?{foundation:'authored'}:{}),era:value.state.calendars?.common?.era??null,year:value.state.calendars?.common?.year??null,seed:value.worldSeed,revision:value.state.revision,time:value.state.time,actors:Object.keys(value.state.actors).length-1,entities:Object.keys(value.state.world.entities).length,organisations:Object.keys(value.state.organisations??{}).length});
  if(q.intent==='gameplay-world-view'){if(existsSync(path))throw Error('campaign already finalized');const value=read(),s=value.state;return {...summary(value),rulesVersion:s.rulesVersion,characterOptions:establishedOpeningOptions(s),regions:Object.entries(s.world.entities).filter(([,e])=>['kingdom','region','city','settlement','realm','world'].includes(e.kind)).map(([id,e])=>({id,name:e.name,kind:e.kind,summary:e.summary})),population:Object.entries(s.civilianSettlements??{}).map(([id,c])=>({id,location:c.location,population:c.population,resident:c.resident,displaced:c.displaced,allocated:c.allocated,deceased:c.deceased??0,cohorts:c.cohorts})),institutions:Object.keys(s.organisations??{}).map(id=>({id,name:s.world.entities[id]?.name,kind:s.world.entities[id]?.kind,members:Object.keys(s.organisations[id].members).length,treasury:s.economy?.balances[id]})),nativeEnrollments:Object.fromEntries(['martial','arcane','souls','runic','dimensional','transmutation','covenant','mysticism','divineFirmaments'].map(k=>[k,Object.keys(s[k]??{}).filter(id=>id!=='a').map(id=>({id,location:s.actors[id].location}))])),world:gmContext(s,'gm','a',q.selection)};}
  // A draft has one short, exclusive writer. All writes are synchronous
  // inside the lock, never overwrite a published campaign, and keep the
@@ -46,27 +46,18 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
    const out=fillStartingWorld(value,q.registration);const obsolete=currentRulesReason(out.draft.state);if(obsolete)return {status:'rejected',reason:obsolete};if(out.result.status==='committed'&&out.draft.state.revision!==value.state.revision)publish(draftPath,out.draft,true);
    return {...summary(out.draft),result:out.result};
   }
-  if(q.expectedRevision!==value.state.revision)throw Error('world draft revision mismatch');
-  const initial=finishStartingWorld(value,q.creationOptions),result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
+  if(q.expectedRevision!==value.state.revision)throw Object.assign(Error('world draft revision mismatch'),{code:'DRAFT_CHANGED'});
+  if(!value.filled)return {status:'rejected',reason:'world-fill-required'};
+  const opts=q.creationOptions,c=opts?.creation;
+  if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(opts).some(k=>!['playerName','playerAge','location','region','creation'].includes(k))||
+     c.randomize!==true&&(!opts.playerName||!opts.playerAge||!opts.region&&!opts.location||!c.origin&&!c.house&&!c.familyId))
+   return {status:'rejected',reason:'creation-submission-required'};
+  let initial;
+  try{initial=finishStartingWorld(value,opts);}
+  catch(e){throw Object.assign(e,{code:'ORIGIN_INVALID'});}
+  const result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
   publish(path,initial);rmSync(draftPath);return result;
  }finally{rmSync(lock,{recursive:true,force:true});}
-}
-// Explicit genesis only. Publish the complete new file without replacing
-// an existing campaign, including a competing creator's file.
-if(q.intent==='gameplay-create'){
- if(principal!=='gm'||!q.creationOptions||typeof q.creationOptions!=='object'||Array.isArray(q.creationOptions)||Object.hasOwn(q.creationOptions,'campaignId'))throw Error('invalid campaign creation scope');
- if(existsSync(path)||existsSync(join(directory,q.campaignId+'.world-draft.json'))||existsSync(join(directory,q.campaignId+'.world-draft.json.lock')))throw Error('campaign already exists or has a world draft');
- const {createStartingWorld}=await import('./starting-world.mjs');
- const initial=createStartingWorld({generatedWorld:true,physicalEndurance:true,seed:randomBytes(4).readUInt32LE(0),...q.creationOptions,creation:q.creationOptions.creation===undefined?{origin:'commoner'}:q.creationOptions.creation,campaignId:q.campaignId});
- const result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
- const temporary=mkdtempSync(join(directory,'.elyndra-new-'));
- try{
-  const candidate=join(temporary,'campaign.json'),f=openSync(candidate,'wx',0o600);
-  try{writeFileSync(f,JSON.stringify(initial));fsyncSync(f);}finally{closeSync(f);}
-  linkSync(candidate,path);
-  const dir=openSync(directory,'r');try{fsyncSync(dir);}finally{closeSync(dir);}
- }finally{rmSync(temporary,{recursive:true,force:true});}
- return result;
 }
 if(!lstatSync(path).isFile()) throw Error('not a regular save');
 // The ordinary local write needs no outer full-world read: the transaction

@@ -3,6 +3,8 @@ import {monetaryRows} from './currency.mjs';
 // No rolls, resource changes, inferred ranks or undisclosed talent.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),num=Number.isFinite;
 const label=s=>typeof s==='string'?s.replaceAll('-',' '):s;
+export const anatomyLabels=Object.freeze({'low-light-vision':'low-light vision','compact-frame':'compact frame','climb-rock':'rock climbing','swim-current':'swimming in currents'});
+const anatomyName=k=>Object.hasOwn(anatomyLabels,k)?anatomyLabels[k]:label(k);
 const signed=n=>n>0?'+'+n:String(n);
 const list=x=>x?.length?x.map(label).join(' · '):undefined;
 const amounts=o=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
@@ -31,7 +33,7 @@ const systems=[
 ];
 export function statusWindows(v){
  const out=[],h=v.living?.health;
- if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',label(v.living.race?.mixedHeritage?.expression)),row('Location',label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
+ if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',anatomyName(v.living.race?.mixedHeritage?.expression)),row('Location',v.locationName??label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
@@ -45,7 +47,7 @@ export function statusWindows(v){
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[...reinforcementRows(x),row('Remaining',num(v.time)?Math.max(0,x.until-v.time):undefined,'s'),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
   const x=v[key];if(!rec(x))continue;
-  out.push(panel(key,title,[row(rankLabel,rank(x[field])),row('Next',x[field]?.next),row('Assessed potential',typeof x.potential==='string'?x.potential:undefined),...rows(x)],meters(x)));
+  out.push(panel(key,title,[row(rankLabel,key==='arcane'&&x.circle?.number===0&&!x.structures?.includes('core')?'Unawakened / not attained':rank(x[field])),row('Next',x[field]?.next),row('Assessed potential',typeof x.potential==='string'?x.potential:undefined),...rows(x)],meters(x)));
  }
  if(v.martial)out.push(panel('martial','Martial',[row('Awakening',typeof v.martial.awake==='boolean'?(v.martial.awake?'Awakened':'Unawakened'):undefined),row('Opened pathways',v.martial.open?.length),row('Assessed potential',typeof v.martial.potential==='string'?v.martial.potential:undefined)],[]));
  if(v.martial?.mc01?.apex?.field?.until>v.time&&v.martial.mc01.apex.field.location===v.location)out.push(panel('martial-domain','Martial Domain',[row('Remaining',v.martial.mc01.apex.field.until-v.time,'s')]));
@@ -95,6 +97,17 @@ export function statusWindows(v){
 const cultivationKinds=new Set(['martial',...systems.map(x=>x[0]),'inheritance-training','native-combat','native-recovery','genesis-restoration','sustained-reinforcement','martial-techniques','arcane-principles','runic-glyphs','runic-patterns']);
 // All specialised records consume the existing actor-scoped view. No raw
 // foreign account, undisclosed route, opponent state or private NPC goal.
+// A public view of the settlement is useful to a visitor. Only the
+// existing treasury permission qualifies an actor to administer it.
+function civicRecords(v,personal=false){
+ const treasuries=v.institutionalTreasuries??[];
+ const offices=new Set(treasuries.map(t=>t.id).filter(Boolean));
+ const settlements=(v.civilianSettlements??[]).filter(x=>!personal||offices.has(x.owner));
+ const out=[],add=(kind,title,rows)=>{const record=panel(kind,title,rows);if(record.rows.length)out.push(record);};
+ add('domain','Settlement administration',settlements.flatMap(x=>[row(x.name,label(x.owner)),row('Residents',x.resident),row('Displaced',x.displaced),row('Infrastructure',x.infrastructure),row('Stability',x.stability),row('Confidence',x.governance?.confidence),row('Grievances',x.governance?.grievances),row('Food stock',x.food),row('Daily food requirement',x.need),row('Food reserve',x.foodReserveDays,'days'),row('Daily production',x.production),row('Net food per day',x.netFoodPerDay),row('Shortage days',x.shortageDays)]));
+ add('treasury','Authorised fiscal records',[...treasuries.flatMap(x=>[row(x.name,x.coins,'coins'),row('Institutional reserve',x.reserveCoins,'coins'),row('Military budget',x.militaryFunds,'coins')]),...settlements.filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')])]);
+ return out;
+}
 function specialisedRecords(v,academies){
  const out=[],add=(kind,title,rows,extra={})=>{const p=panel(kind,title,rows,[],extra);if(p.rows.length||p.options?.length)out.push(p);};
  const options=(rows,intent)=>rows.map(x=>({targetId:x.targetId,intent:x.intent??intent,...(x.inputs?{inputs:x.inputs}:{})}));
@@ -115,8 +128,7 @@ function specialisedRecords(v,academies){
  add('journey-provisions','Expedition provisions',(v.journeyOptions??[]).flatMap(x=>[row('Destination',label(x.to)),row('Travel time',x.seconds,'seconds'),...(x.weather?[row('Weather',x.weather.condition),row('Visibility',label(x.weather.visibility)),row('Weather restriction',x.weather.closed?'Closed':undefined)]:[]),row('Fatigue',x.fatigue||undefined,'stamina'),row('Required supplies',amounts(x.supplies)),row('Missing supplies',amounts(x.missing)),row('Shelter',x.shelter?x.sheltered?'Carried':label(x.shelter)+' required for protection':undefined),row('Exposure damage',x.exposure,'HP'),row('Availability',x.available?'Ready':label(x.reason))]),{options:options((v.journeyOptions??[]).filter(x=>x.available),'move')});
  add('exploration','Exploration and local passages',[...(v.localSurveys??[]).map(x=>row(x.description,x.seconds,'seconds')),...(v.localPassages??[]).flatMap(x=>[row('Passage to '+label(x.to),x.available?'Available':label(x.reason)),row('Journey',x.seconds,'seconds')]),...(v.frontierOptions??[]).map(x=>row(label(x.intent)+(x.to?' · '+label(x.to):x.item?' · '+label(x.item):''),x.seconds,'seconds')),...(v.frontierEncounters??[]).map(x=>row(x.name,label(x.disposition)))],{options:[...options(v.localSurveys??[],'attempt'),...options((v.localPassages??[]).filter(x=>x.available),'move'),...options(v.frontierOptions??[])]});
  add('politics','Political relationships',[...(v.treaties??[]).map(x=>row(label(x.from)+' / '+label(x.to),label(x.status))),...(v.rivalries??[]).map(x=>row(label(x.from)+' / '+label(x.to),'Rivalry')),...(v.nominations??[]).map(x=>row(label(x.org),'Succession nomination')),...(v.institutionalContracts??[]).flatMap(x=>[row(x.title,label(x.status)),row('Published reward',x.reward,'coins'),row('Project funds remaining',x.projectFunds,'coins')])]);
- add('domain','Settlement administration',(v.civilianSettlements??[]).flatMap(x=>[row(x.name,label(x.owner)),row('Residents',x.resident),row('Displaced',x.displaced),row('Infrastructure',x.infrastructure),row('Stability',x.stability),row('Confidence',x.governance?.confidence),row('Grievances',x.governance?.grievances),row('Food stock',x.food),row('Daily food requirement',x.need),row('Food reserve',x.foodReserveDays,'days'),row('Daily production',x.production),row('Net food per day',x.netFoodPerDay),row('Shortage days',x.shortageDays)]));
- add('treasury','Authorised fiscal records',[...(v.institutionalTreasuries??[]).flatMap(x=>[row(x.name,x.coins,'coins'),row('Institutional reserve',x.reserveCoins,'coins'),row('Military budget',x.militaryFunds,'coins')]),...(v.civilianSettlements??[]).filter(x=>x.fiscal).flatMap(x=>[row(x.name,x.fiscal.coins,'coins'),row('Protected reserve',x.fiscal.reserveCoins,'coins'),row('Levy',x.fiscal.levyPercent,'%'),row('Daily cap',x.fiscal.dailyCap,'coins')])]);
+ out.push(...civicRecords(v));
  add('military','Military dispatches',[...(v.military?.units??[]).flatMap(x=>[row(x.name,label(x.location)),row('Active',x.active),row('Reserve',x.reserve),row('Wounded',x.wounded),row('Morale',x.morale),row('Supplies',x.supplies),...(x.intel&&num(v.time)&&v.time-x.intel.time<259200?[row('Observed opposing formations',x.intel.formations),row('Observed native effects',x.intel.nativeSignals),row('Assessed supernatural pressure',label(x.intel.nativeThreat)),row('Attributed opposing institution',label(x.intel.nativeOpponent))]:[])]),...(v.military?.campaigns??[]).flatMap(x=>[row(x.name,label(x.status)),...(x.coalitions?x.coalitions.map((g,i)=>row('Coalition '+(i+1),g.filter(o=>o===g[0]||x.joined?.includes(o)).map(label).join(', '))):[]),...x.fronts.map(f=>row(label(f.location),label(f.terrain)))]),...(v.military?.depots??[]).map(x=>row('Depot '+label(x.id),amounts(x.stock)))]);
  add('agreements','Personal commitments',(v.socialObligations??[]).flatMap(x=>[row(x.kind?label(x.kind):'Agreement',label(x.status)),row('Due at',x.due),row('Amount',x.amount,'coins'),row('Service',label(x.target))]));
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
@@ -204,6 +216,7 @@ function contextualActivityRecords(all,v,localOptions,administration){
 }
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,administration}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
+ const selected=records??[...sceneRecords[scene],'combat-condition'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
@@ -212,7 +225,17 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   for(const f of v.families??[])rows.push(row('Family',f.name));
   if(v.persona?.traits?.length)rows.push(row('Temperament',v.persona.traits.join(' · ')));
   if(h?.injuries?.length)rows.push(row('Condition',h.injuries.length+' recorded injuries'));
-  all.unshift(panel('character',base.title,rows));
+  const portrait=[];
+  if(personal&&!hidden?.includes('personal')){
+   const {appearance:p,race}=v.living;
+   if(race?.mixedHeritage?.subtypeName)rows.push(row('Secondary branch',race.mixedHeritage.subtypeName));
+   if(race?.naturalCapabilities?.length)rows.push(row('Natural abilities',race.naturalCapabilities.map(anatomyName).join(' · ')));
+   // Visible features only. Never project the private basis of appearance.
+   if(p)portrait.push(row('Stature',label(p.stature)),row('Build',p.bodyType),row('Features',p.features),
+    row('Grooming',p.grooming),row('Dress',p.dress),row('Voice',p.voice));
+  }
+  const visible=portrait.filter(r=>r.value);
+  all.unshift(panel('character',base.title,rows,[],visible.length?{sections:[{title:'Appearance',rows:visible}]}:{}));
   all.push(panel('resources','Personal resources',[row('Coins',v.coins),...(!noble?[row('Mana',v.mana)]:[]),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP'),meter('Stamina',h?.stamina,h?.maxStamina)]));
  }
  const martial=all.find(x=>x.kind==='martial');
@@ -224,7 +247,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  }
  if(v.memberships?.length)all.push(panel('affiliations','Institutional affiliations',v.memberships.flatMap(m=>[row(m.name,m.title),row('Standing',m.standing)])));
  const lineage=knownLineage(v,actorId);
- if(v.families?.length||v.relatives?.length||v.socialParents?.length||v.socialChildren?.length||lineage?.edges.length)all.push(panel('family','Family record',[...(v.families??[]).map(f=>row('Family',f.name)),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy)),...(v.socialParents??[]).map(r=>row(r.name,label(r.kind))),...(v.socialChildren??[]).map(r=>row(r.name,'Raised under your care'))],[],lineage?{lineage}:{}));
+ if(v.families?.length||v.relatives?.length||v.socialParents?.length||v.socialChildren?.length||lineage?.edges.length)all.push(panel('family','Family record',[...(v.families??[]).flatMap(f=>[row('Family',f.name),...(f.title?[row('Legal standing',label(f.title))]:[]),...(f.cultivationCustom?[row('Cultivation custom',label(f.cultivationCustom))]:[])]),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy)),...(v.socialParents??[]).map(r=>row(r.name,label(r.kind))),...(v.socialChildren??[]).map(r=>row(r.name,'Raised under your care'))],[],lineage?{lineage}:{}));
  if(v.background?.events?.length)all.push(panel('history','Personal chronicle',v.background.events.map(e=>row('Age '+Math.floor(e.ageSeconds/31536000),e.text))));
  if(v.personalBonds?.length||v.familyPlans?.length||v.familyDependents?.length)all.push(panel('relationships','Personal relationships',[...(v.personalBonds??[]).map(x=>row(x.name,label(x.kind??x.status))),...(v.familyPlans??[]).map(x=>row('Family agreement',label(x.status??x.kind))),...(v.familyDependents??[]).map(x=>row(x.name??'Dependent',label(x.status??x.kind)))]));
  if(!noble&&Object.keys(v.arcane?.spells??{}).length)all.push(panel('arcane-spells','Personal spell repertoire',Object.values(v.arcane.spells).flatMap(x=>[row(x.name,x.proven?'Proven':'Unproven'),row('Principles',x.components?.map(label).join(' · ')),row('Practice',x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Mana cost',x.mu,'MU'),row('Complexity',x.complexity),row('Casting time',x.seconds,'seconds')])));
@@ -239,10 +262,21 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
  // Show a live condition by default even during dialogue or aftermath.
  // Explicit record selections retain their existing meaning.
- const selected=records??[...sceneRecords[scene],'combat-condition'],personal=selected.includes('personal');
- const windows=usable.filter(x=>(selected.includes(x.kind)||personal&&personalKinds.has(x.kind))&&!hidden?.includes(x.kind)&&!(hidden?.includes('personal')&&personalKinds.has(x.kind)));
- const character=windows.find(x=>x.kind==='character');
- return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:monetaryRows(windows,v.currencyUnit),...(personal&&character?{personalRecord:{title:character.title,sections:personalRecordSections(windows)}}:{})};
+ // Keep explicitly requested civic reports in full, outside the personal
+ // book. Its Estate tab only includes the character's own responsibilities.
+ const estate=personal?civicRecords(v,true):[];
+ const windows=[],book=[];
+ for(const source of usable){
+  const kind=source.kind,explicit=selected.includes(kind),civic=kind==='domain'||kind==='treasury';
+  if(hidden?.includes(kind)||hidden?.includes('personal')&&personalKinds.has(kind))continue;
+  if(!explicit&&!(personal&&personalKinds.has(kind)))continue;
+  const shown=civic&&!explicit?estate.find(p=>p.kind===kind):source;
+  if(!shown)continue;
+  windows.push(shown);
+  if(personal&&!(civic&&explicit))book.push(shown);
+ }
+ const character=book.find(x=>x.kind==='character');
+ return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:monetaryRows(windows,v.currencyUnit),...(character?{personalRecord:{title:character.title,sections:personalRecordSections(book)}}:{})};
 }
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
@@ -422,6 +456,7 @@ export function actionWindows(r){
  if(r.evolution)out.push(panel('evolution',r.evolution.name,[row('Previous form',r.evolution.previousForm),row('Maximum health',signed(r.evolution.maxHpDelta),'HP'),row('Natural attack bonus',r.evolution.naturalAttackBonus)]));
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
  if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
+ if(r.cultivationCustom==='restricted')out.push(panel('house-custom','House custom',[row('Personal cultivation','Restricted while titled')]));
  if(r.institution){const x=r.institution;out.push(panel('institution-update','Institutional record',[row('Institution',label(x.id)),row('Action',label(x.kind)),row('Role',label(x.role)),row('Coins',x.coinDelta?signed(x.coinDelta):undefined),row('Appointed role',label(x.appointedRole)),row('Budget transfer',x.amount,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Institutional capital',x.capital,'coins'),row('Filing fee',x.fee,'coins'),row('Facility',label(x.facility)),row('Property price',x.price,'coins'),row('Treasury change',x.treasuryDelta===undefined?undefined:signed(x.treasuryDelta),'coins')]));}
  if(r.political){const x=r.political;out.push(panel('political-update','Political record',[row('Institution',label(x.org)),row('Decision',label(x.kind)),row('Treaty',label(x.treaty)),row('Status',label(x.status)),row('Successor',label(x.successor)),row('Declined by',label(x.declined)),row('Reward',x.reward,'coins'),row('Project funds remaining',x.projectFunds,'coins')]));}
  if(r.justiceCustody?.kind==='departed-custody')out.push(panel('justice-custody','Custody departure',[row('Case',label(r.justiceCustody.caseId)),row('Status','Escaped custody'),row('Location',label(r.justiceCustody.location))]));

@@ -126,7 +126,7 @@ import {seaSoulAction,completeSeaAscension} from './sea-of-souls.mjs';
 import {registerPatronage,patronageIntent,validatePatronage,preparePatronage,applyPatronage,advancePatronage,awardPatronage,patronageView,patronageGoals,seaContinuityGoals,preparePatronageEffect,applyPatronageEffect} from './patronage.mjs';
 import {divineIntents,validateDivinities,prepareAscension,applyAscension,divineView} from './divine-identity.mjs';
 import {deceased,estateIntents,validateLifecycles,prepareEstate,applyEstate,recordDeath,lifecycleView,estateGoals} from './lifecycle.mjs';
-import {validateFamilies,prepareKinship,familyView} from './families.mjs';
+import {validateFamilies,prepareKinship,familyView,restrictedTitle} from './families.mjs';
 import {politicalIntents,validatePolitics,preparePolitics,applyPolitics,prepareTreatyAccess,politicsView,publishHouseVacancies,houseSuccessionGoals,recognitionGoals,recognitionPetitionReady,institutionalContractGoals} from './politics.mjs';
 import {validateOrganisations,prepareOrganisation,applyOrganisation,prepareAffiliation,applyAffiliation,organisationView,institutionalOptions,organisationAdministration,validOrganisationInputs,organisationIntents,recruitmentGoals,institutionalDutyGoals} from './organisations.mjs';
 import {advanceNaturalEcology,removeWildDeath,reconcileWildScope,finishWildUnmaking,scopeContains,annihilatedLocation,scopeTotals,collapseHabitat,reservedWildlife,realmAtlasView,riftAtlasView,damageHabitatCapacity,applyWildlifeRelocation} from './world-scope.mjs';
@@ -195,17 +195,36 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  // do not jump past a player's own managed production/maintenance cycle.
  for(const m of machineryView(s,a).runicMachinery??[])if(m.location===actor.location){if(m.nextAt<=s.time)return {reason:'period-not-quiet'};consider(m.nextAt);}
  const petition=s.mysticismRequests?.[a];if(['pending','approved'].includes(petition?.status))consider(petition.until);
- // A registered, still-pending assault is not an uneventful interval.
- // Do not disclose the hidden attacker or assume their attack succeeds.
  const until=Math.min(end,boundary);
- if(!encounter)for(const [id,n] of Object.entries(s.actors))if(n.agency&&n.living?.health.hp&&n.location===actor.location&&populationAdult(s,id)){
-  if(n.agency.combatTactics&&combatAwareness(s,id).threats.has(a))return {reason:'period-not-quiet'};
-  if((n.agency.routine?.nextAt??s.time)>until)continue;
-  for(const g of n.agency.goals){const t=s.targets[g.targetId],c=t?.combat;if(g.done||(g.nextAt??s.time)>until||t?.location!==actor.location||!c)continue;
-   if(c.opponent===a||c.opponents?.includes(a))return {reason:'period-not-quiet'};
+ if(!encounter&&exposedInterval(s,a,until,true))return {reason:'period-not-quiet'};
+ return {seconds:until-s.time,boundary:Number.isFinite(boundary)};
+}
+// A routine cannot cross the start of a pending local assault. Re-evaluate
+// each step against the live state so splitting an interval buys no time.
+// Do not project an assailant's identity or resolve a future hit here.
+function wildlifeWillStrike(s,id,opponent){
+ const n=s.actors[id];
+ return s.actors[opponent]?.location===n.location&&(n.wildlife.aggressive||
+  n.agency.memory.some(m=>m.actorId===opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))||
+  wildlifeDefenceOpponents(s,id).includes(opponent));
+}
+function exposedInterval(s,a,end,inclusive=false){
+ const actor=s.actors[a],inside=t=>inclusive?t<=end:t<end;
+ if(end<=s.time)return false;
+ if(activeSurrender(s,a)||surrenderOffers(s,a).length)return true;
+ for(const [id,n] of Object.entries(s.actors)){
+  if(id===a||!n.agency||!n.living?.health.hp||n.location!==actor.location||!populationAdult(s,id))continue;
+  if(n.agency.combatTactics&&combatAwareness(s,id).threats.has(a))return true;
+  if(!inside(n.agency.routine?.nextAt??s.time))continue;
+  for(const g of n.agency.goals){
+   const t=s.targets[g.targetId],c=t?.combat;
+   if(g.done||!inside(g.nextAt??s.time)||t?.location!==actor.location||!c||t.context?.uses===0&&!c.repeatable)continue;
+   if(c.opponent!==a&&!c.opponents?.includes(a)||g.requiresKnowledge&&!n.knowledge.includes(g.requiresKnowledge))continue;
+   if(n.wildlife&&c.kind==='strike'&&!wildlifeWillStrike(s,id,a))continue;
+   return true;
   }
  }
- return {seconds:until-s.time,boundary:Number.isFinite(boundary)};
+ return false;
 }
 // Explicit consolidated sessions use the original native preparation's
 // gain, resource cost and cap. Only pure certain linear study is eligible.
@@ -1213,7 +1232,7 @@ export function nativeProgressionOptions(s,actorId,principal){
 function nativeProgressionOptionsPrepared(s,actorId,principal){
 const npc=gmNativePractitioner(s,actorId,principal);
  if(!npc&&!authorized(s,principal,actorId))throw Error('unauthorized');
- if(s.actors[actorId].agency&&!npc)return [];
+ if(!npc&&(s.actors[actorId].agency||restrictedTitle(s,actorId)))return [];
  const actor=s.actors[actorId],generated=contextualTraining(s,actorId),options=[],runicProofs=runicEvolutionCandidates(s,actorId);
  const inspect=(id,key,t,source)=>{
   const guardianAction=key==='covenant'&&(t.covenant?.kind==='dismiss-guardian'||['authorize-technique','project-spirit'].includes(t.covenant?.kind)&&s.targets[t.covenant.target]?.covenantUse?.guardian)&&Object.keys(t).every(k=>['location','progress','covenant'].includes(k));
@@ -2368,8 +2387,8 @@ function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'genesisCombat')){const v=x.genesisCombat;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['opponent','tempo','investment','method'].includes(k))&&(!Object.hasOwn(v,'method')||validId(v.method))&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  if(record(x)&&Object.hasOwn(x,'spatialCast')){const v=x.spatialCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['anchor','application','opponent','tempo','against','investment','authority','method'].includes(k))&&(!Object.hasOwn(v,'method')||validId(v.method)&&!v.authority)&&(!Object.hasOwn(v,'authority')||v.authority===true)&&validId(v.anchor)&&['weave','fold'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
  if(record(x)&&Object.hasOwn(x,'soulCast')){const v=x.soulCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['form','opponent','tempo','investment','method','chorus','chorusApplication'].includes(k))&&(!Object.hasOwn(v,'chorusApplication')||validId(v.chorusApplication)&&validId(v.chorus))&&(!Object.hasOwn(v,'chorus')||validId(v.chorus)&&v.form==='domain'&&validId(v.opponent)&&v.investment===1&&!Object.hasOwn(v,'method'))&&(!Object.hasOwn(v,'method')||validId(v.method))&&['projection','incarnation','split','domain','world','primordial'].includes(v.form)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
- if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment','embodiedWard'].includes(k))&&(!Object.hasOwn(v,'embodiedWard')||v.embodiedWard===true&&v.opponent===undefined&&v.investment===1&&v.application==='brace'&&v.against==='kinetic')&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
- if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment','weapon','powered','manifestation','relay','projection','outlet'].includes(k))&&(!Object.hasOwn(v,'outlet')||Object.hasOwn(v,'projection')&&v.outlet===1)&&(!Object.hasOwn(v,'projection')||(v.projection===true||validId(v.projection))&&validId(v.opponent)&&v.investment===1&&!v.weapon&&!v.manifestation&&v.relay===undefined)&&(!Object.hasOwn(v,'relay')||Number.isSafeInteger(v.relay)&&v.relay>=0&&v.relay<6&&v.manifestation==='release'&&validId(v.opponent))&&(!Object.hasOwn(v,'manifestation')||['release','domain','world','personal'].includes(v.manifestation)&&v.investment===1&&!v.weapon)&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&validId(v.opponent))&&(!Object.hasOwn(v,'powered')||v.powered===true&&v.weapon===true)&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
+ if(record(x)&&Object.hasOwn(x,'runicCast')){const v=x.runicCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['site','application','opponent','tempo','against','investment','embodiedWard','network','array','authority'].includes(k))&&['network','array','authority'].every(k=>!Object.hasOwn(v,k)||v[k]===true)&&!(v.network&&(v.array||v.authority))&&(!Object.hasOwn(v,'embodiedWard')||v.embodiedWard===true&&v.opponent===undefined&&v.investment===1&&v.application==='brace'&&v.against==='kinetic')&&validId(v.site)&&validId(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo)&&!Object.hasOwn(v,'against'):['kinetic','magical'].includes(v.against));}
+ if(record(x)&&Object.hasOwn(x,'arcaneCast')){const v=x.arcaneCast;return Object.keys(x).length===1&&record(v)&&Object.keys(v).every(k=>['spell','application','opponent','tempo','investment','weapon','powered','manifestation','relay','projection','outlet','field'].includes(k))&&(!Object.hasOwn(v,'field')||v.field===true&&v.investment===1&&!v.weapon&&!v.manifestation&&!v.projection&&v.relay===undefined)&&(!Object.hasOwn(v,'outlet')||Object.hasOwn(v,'projection')&&v.outlet===1)&&(!Object.hasOwn(v,'projection')||(v.projection===true||validId(v.projection))&&validId(v.opponent)&&v.investment===1&&!v.weapon&&!v.manifestation&&v.relay===undefined)&&(!Object.hasOwn(v,'relay')||Number.isSafeInteger(v.relay)&&v.relay>=0&&v.relay<6&&v.manifestation==='release'&&validId(v.opponent))&&(!Object.hasOwn(v,'manifestation')||['release','domain','world','personal'].includes(v.manifestation)&&v.investment===1&&!v.weapon)&&(!Object.hasOwn(v,'weapon')||v.weapon===true&&validId(v.opponent))&&(!Object.hasOwn(v,'powered')||v.powered===true&&v.weapon===true)&&validId(v.spell)&&['heat','move'].includes(v.application)&&Number.isSafeInteger(v.investment)&&v.investment>=1&&v.investment<=4&&(Object.hasOwn(v,'opponent')||Object.hasOwn(v,'tempo')?validId(v.opponent)&&['quick','committed','heavy'].includes(v.tempo):true);}
  // Contact techniques use their own proven application, never a utility
  // technique relabelled as damage, an invented range or a free advancement.
  if(record(x)&&Object.hasOwn(x,'martialDisplace')){const v=x.martialDisplace;return Object.keys(x).length===1&&record(v)&&Object.keys(v).length===4&&validId(v.technique)&&validId(v.opponent)&&validId(v.route)&&['push','pull'].includes(v.direction);}
@@ -2561,8 +2580,11 @@ function composeCombat(s,a,x,awareness){
   if(composed)try{validateSoul({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}return composed;
  }
  if(x.runicCast){
-  const {site:id,application,opponent,tempo,against,investment}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
+  const {site:id,application,opponent,tempo,against,investment,network,array,authority}=x.runicCast,site=s.runicSites?.[id],v=s.runicArtifacts?.[id],p=site&&s.runicPatterns[site.pattern],l=p&&s.runicLaws[p.law];
   if(!actor.living?.health.hp||!site||!v?.proven||v.owner!==a||!site.portable&&site.location!==actor.location||!p||!l||p.manual&&!actor.knowledge.includes(p.manual))return null;
+  // Advanced circuits must be local, fixed and core-backed. Their native
+  // owner checks earned qualification, exact linked nodes and funded duration.
+  if((network||array||authority)&&(site.portable||site.host||!p.core||network&&l.maxOrder<10||(array||authority)&&l.maxOrder!==16))return null;
   // The native use planner owns operator qualification: a portable artifact
   // can be operated by its lawful recipient without personal Runic attainment.
   // A bound inscription is delivered only by its actual equipped host.
@@ -2573,14 +2595,14 @@ function composeCombat(s,a,x,awareness){
   // force. Utility, life and sensory inscriptions are not generic weapons.
   const guard=opponent===undefined,compatible=runicCombatApplication(p,l,application,guard,against);
   if(!compatible||!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(site.host?{weapon:true,requires:['grip']}: {})}),scaling:'native',repeatable:true,...(x.runicCast.embodiedWard?{embodiedWard:true}:{}),...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:p.name+' · '+application+(network?' · linked core':'')+(array?' · array':'')+(authority?' · authority':'')+(guard?' interception':' discharge'),dc:1,cost:0,seconds:guard?2:tempoProfile(tempo).seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},runicUse:{site:id,application,...(network?{network:true}:{}),...(array?{array:true}:{}),...(authority?{authority:true}:{})},combat:{...(guard?{kind:'guard',mode:'counter',against}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(site.host?{weapon:true,requires:['grip']}: {})}),scaling:'native',repeatable:true,...(x.runicCast.embodiedWard?{embodiedWard:true}:{}),...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;return composedTarget(s,a,'direct-runic-cast',target);
  }
  if(x.arcaneCast){
-  const {spell,application,opponent,tempo,investment,weapon,powered,manifestation,relay,projection,outlet}=x.arcaneCast,m=s.arcane?.[a],p=s.arcaneSpells?.[spell],l=s.arcaneLaws?.[m?.law];
+  const {spell,application,opponent,tempo,investment,weapon,powered,manifestation,relay,projection,outlet,field}=x.arcaneCast,m=s.arcane?.[a],p=s.arcaneSpells?.[spell],l=s.arcaneLaws?.[m?.law];
   if(!actor.living?.health.hp||!m?.spells?.[spell]?.proven||p?.law!==m.law||!l||p.manual&&!actor.knowledge.includes(p.manual)||!p.components.some(k=>l.principles[k]?.kind==='essence'&&l.principles[k].applications.includes(application)))return null;
   const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
-  const seconds=Math.max(p.seconds,guard?2:tempoProfile(tempo).seconds),target={location:actor.location,progress:0,context:{actorId:a,description:p.name+(manifestation?' · '+manifestation:'')+(relay!==undefined?' · outlet '+(relay+1):'')+(projection?' · projected figure':'')+(guard?' · magical interception':' · '+tempo+' cast'),dc:1,cost:0,seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},arcaneUse:{spell,application,...(manifestation?{manifestation}:{}),...(relay!==undefined?{relay}:{}),...(projection?{projection}:{}) ,...(outlet===1?{outlet}: {})},combat:{...(guard?{kind:'guard',mode:'counter',against:'magical'}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(weapon?{weapon:true,requires:['grip'],...(powered?{weaponPower:true}:{})}:{})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const seconds=Math.max(p.seconds,guard?2:tempoProfile(tempo).seconds),target={location:actor.location,progress:0,context:{actorId:a,description:p.name+(field?' · attuned field':'')+(manifestation?' · '+manifestation:'')+(relay!==undefined?' · outlet '+(relay+1):'')+(projection?' · projected figure':'')+(guard?' · magical interception':' · '+tempo+' cast'),dc:1,cost:0,seconds,uses:1,requiresKnowledge:p.manual?[p.manual]:[],successFacts:[]},arcaneUse:{spell,application,...(field?{field:true}:{}),...(manifestation?{manifestation}:{}),...(relay!==undefined?{relay}:{}),...(projection?{projection}:{}) ,...(outlet===1?{outlet}: {})},combat:{...(guard?{kind:'guard',mode:'counter',against:'magical'}:{kind:'strike',opponent,damage:1,damageKind:'magical',tempo,...(weapon?{weapon:true,requires:['grip'],...(powered?{weaponPower:true}:{})}:{})}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!validInvestment(s,target))return null;
   return composedTarget(s,a,'direct-arcane-cast',target);
  }
@@ -2880,6 +2902,7 @@ function nativeCombatChoices(s,a,awareness){
   if(def.sustained&&!activeSustainedCircuits(s,a,arc).some(v=>v.spell===spell))continue;
   for(const application of ['heat','move'])if(def.components.some(k=>al.principles[k]?.kind==='essence'&&al.principles[k].applications.includes(application))){
    offer('arcaneCast',{spell,application},['magical']);
+   if(arc.circle>=6&&arc.middle?.field?.location===actor.location&&arc.middle.field.until>s.time)offer('arcaneCast',{spell,application,field:true},['magical']);
    // An already raised local expression is a separate lawful response.
    // Native use rechecks the exact circuit, application, expiry and funding.
    for(const manifestation of ['release','domain','world','personal']){
@@ -2920,7 +2943,18 @@ function nativeCombatChoices(s,a,awareness){
  for(const [site,artifact] of Object.entries(s.runicArtifacts??{})){
   const def=s.runicSites[site];if(artifact.owner!==a||!artifact.proven||!def.portable&&def.location!==actor.location||def.host&&(!hostSound(s,a,def)||equipped?.item!==def.host.item))continue;
   const pattern=s.runicPatterns[def.pattern],law=s.runicLaws[pattern.law];
-  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application)))offer('runicCast',{site,application},def.host?[]:['kinetic','magical'],true);
+  for(const application of new Set(pattern.glyphs.filter(k=>law.glyphs[k]?.kind==='root').map(k=>law.glyphs[k].application))){
+   const fields={site,application},against=def.host?[]:['kinetic','magical'];
+   offer('runicCast',fields,against,true);
+   if(def.portable||def.host||!pattern.core)continue;
+   const m=s.runic?.[a],linked=artifact.donor&&s.runicArtifacts[artifact.donor]?.owner===a;
+   if(linked&&m?.order>=7&&law.maxOrder>=10)offer('runicCast',{...fields,network:true},against,true);
+   if(law.maxOrder!==16)continue;
+   const array=linked&&m?.order>=11,authority=artifact.apex?.authority?.application===application&&artifact.apex.authority.until>s.time;
+   if(array)offer('runicCast',{...fields,array:true},against,true);
+   if(authority)offer('runicCast',{...fields,authority:true},against,true);
+   if(array&&authority)offer('runicCast',{...fields,array:true,authority:true},against,true);
+  }
  }
  // Offer proven personal variants of compatible native deliveries, not a
  // separate decision tree or an automatic activation. Actual cost and
@@ -3816,6 +3850,19 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  }
  if(validSustained(q)){planned=sustainPrepared(s,q,planned,completeBy,allowReaction);if(planned.reason)return reject(planned.reason);}
  if(completeBy!==undefined&&planned.action.seconds>completeBy-s.time)return reject('time-limit');
+ // A committed combat preparation has its own paid response window below.
+ // Ordinary rest, training and waiting cannot erase a pending encounter.
+ let requiresEncounter=false;
+ // Isolated resolve() is also used to assemble a historical comparison
+ // before its duel. Only live, bounded or durable turns own the scheduler.
+ if((allowReaction||currentOnly||completeBy!==undefined)&&!npc&&!historical&&!planned.combat&&!planned.action.period&&!planned.action.sustained&&
+    (waiting||['rest','practice','work','apprentice','qualify','demonstrate','awaken'].includes(q.intent)||q.intent.startsWith('cultivate-'))&&
+    !contestedNative(s,q,planned)&&exposedInterval(s,q.actorId,s.time+planned.action.seconds)){
+  // The smallest interactive pause can hand the scene directly to a due
+  // grappler, attacker or surrendering opponent. Never bank a free second.
+  if(!waiting||!allowReaction||planned.action.seconds!==1||activeSurrender(s,q.actorId)||surrenderOffers(s,q.actorId).length)return reject('period-not-quiet');
+  requiresEncounter=true;
+ }
  let exchange,interrupted;
  // Local NPC-initiated encounters use the same paid response window as
  // player-initiated encounters. A selected reaction cannot recurse, and
@@ -4054,6 +4101,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(martial?.trainingResistance?.wearItems?.length)result.trainingResistance.condition=martial.trainingResistance.wearItems.map(item=>spendOrdinaryUse(n,item)).filter(Boolean);
  if(planned.cultivationAid)result.cultivationAid=applyCultivationAid(n,planned.cultivationAid,success);
  if(historical)return {state:n,result};
+ // Keep breaches observable to the actor and GM. Only an actual local
+ // justice action may establish an offence, witnesses, or a penalty.
+ if(q.intent.startsWith('cultivate-')&&restrictedTitle(s,q.actorId))result.cultivationCustom='restricted';
  if(planned.trainingMentorship){const lesson=planned.trainingMentorship;result.trainingMentorship=lesson;const teacher=n.actors[lesson.mentor].agency;teacher.memory.push({revision:n.revision,time:n.time,actorId:q.actorId,targetId:q.targetId,intent:q.intent,outcome:success?'lesson-taught':'lesson-attempted'});if(teacher.routine){delete teacher.routine.pending;teacher.routine.nextAt=Math.max(teacher.routine.nextAt,n.time+1);}}
  recordHuntContribution(s,q,t,result);
  if(affiliation&&q.intent!=='request-care'&&achieved(result))result.affiliation=applyAffiliation(n,q.actorId,affiliation);
@@ -4086,7 +4136,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  publishHouseVacancies(n,s.revision);
  if(n.economy?.currencyUnit)result.currencyUnit=n.economy.currencyUnit;
  n.history[q.requestId]={fingerprint,result};
- return {state:n,result,...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
+ return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs
 // and local personal practice targets. No rank input, future
@@ -6643,7 +6693,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const destination=portableFieldAction(t)?a.location:targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.
   if(t.wildlifeInstinct&&destination!==a.location)continue;
-  if(a.wildlife&&t.combat?.kind==='strike'&&(!a.wildlife.aggressive&&!a.agency.memory.some(m=>m.actorId===t.combat.opponent&&['attacked-hit','attacked-miss'].includes(m.outcome))&&!wildlifeDefenceOpponents(s,q.actorId).includes(t.combat.opponent)||s.actors[t.combat.opponent].location!==a.location))continue;
+  if(a.wildlife&&t.combat?.kind==='strike'&&!wildlifeWillStrike(s,q.actorId,t.combat.opponent))continue;
   if(strategic&&(t.warfare||t.combat?.kind==='battlefield')&&destination!==a.location)continue;
   if(t.opportunity&&(!opportunityAvailable(s,a,t)||!opportunityIntent(t,goal.intent)))continue;
   const remote=destination!==a.location&&!remoteSoulAction(s,{...q,intent:goal.intent},t)&&!remoteArcaneAction(s,{...q,intent:goal.intent},t);
@@ -7228,6 +7278,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
   else if(t.profession){intent=t.profession.kind;name=t.profession.profession+' — '+intent;}
   else if(t.goods&&(['buy','sell','appraise'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
+  else if(t.organisation?.kind==='relinquish-title'){intent='relinquish-title';name='Relinquish title · '+s.world.entities[t.organisation.id].name;}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
   else continue;
   if(npc&&!templeAction&&!registeredNpcLivelihood(s,actorId,intent,t))continue;

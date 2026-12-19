@@ -22,6 +22,11 @@ const subtypes={
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,keys)=>rec(o)&&Object.keys(o).every(k=>keys.includes(k)),id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype','random'].includes(k),label=x=>typeof x==='string'&&x.trim().length>0,int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const subtypeDefinition=(key,s)=>own(subtypes,key)?subtypes[key]:own(s?.mortalSubtypes,key)?s.mortalSubtypes[key]:undefined;
+export function ancestryOptions(s){
+ return Object.entries({...profiles,...s.mortalSpecies}).map(([id,p])=>({id,name:p.name,functions:baseFunctions(id,undefined,s),adultYears:p.adultYears,startingAgeLimit:p.startingAgeLimit,
+  subtypes:Object.entries({...subtypes,...s.mortalSubtypes}).filter(([,v])=>v.race===id).map(([id,v])=>({id,name:v.name,functions:baseFunctions(v.race,id,s)}))
+ }));
+}
 export const validSubtype=(race,subtype,s)=>subtypeDefinition(subtype,s)?.race===race&&typeof race==='string';
 const baseFunctions=(race,subtype,s)=>[...new Set([...(own(anatomy,race)?anatomy[race]:s?.mortalSpecies?.[race]?.functions??[]),...(validSubtype(race,subtype,s)?subtypeDefinition(subtype,s).functions:[])])];
 // Data-only extension of the existing physiology owner. A new population

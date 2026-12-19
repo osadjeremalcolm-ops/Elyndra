@@ -11,7 +11,7 @@ import {validateCircle,validateCircleMemberships,prepareCircleMembership} from '
 import {validateAcademy,prepareAcademyAdmission} from './academy-admission.mjs';
 import {deceased} from './lifecycle.mjs';
 import {validateInstitutionalLivelihood} from './npc-livelihood.mjs';
-import {familyEligible,houseDescentEligible} from './families.mjs';
+import {familyEligible,houseDescentEligible,holdsTitle} from './families.mjs';
 // Organisations own membership and collective objectives; money stays in economy.
 import {hasCredential,validateCredential,prepareProfession} from './professions.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -20,7 +20,7 @@ const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__',
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
 const positive=x=>uint(x)&&x>0;
 const text=x=>typeof x==='string'&&x.trim().length>0;
-export const organisationIntents=['join','leave','appoint','contribute','withdraw','allocate-military','release-military','found','invite-member','accept-recruitment','decline-recruitment','revoke-recruitment','create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office','premises-sale','acquire-premises',...freightManagement,...freightResponses];
+export const organisationIntents=['join','leave','relinquish-title','appoint','contribute','withdraw','allocate-military','release-military','found','invite-member','accept-recruitment','decline-recruitment','revoke-recruitment','create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office','premises-sale','acquire-premises',...freightManagement,...freightResponses];
 const kinds=organisationIntents;
 const responses=['accept-recruitment','decline-recruitment','revoke-recruitment'];
 const managementKinds=['create-role','set-recruitment','configure-policy','brief-member','end-employment','establish-office','premises-sale','acquire-premises',...freightManagement];
@@ -199,6 +199,14 @@ export function prepareOrganisation(s,a,t,q){
  if(p.kind==='found')return foundingPlan(s,a,p,q);
  if(p.variable){if(!validOrganisationInputs(p.kind,q.inputs))return {reason:'organisation-management-input'};p={...p,...q.inputs};}
  else if(q.inputs!=null)return {reason:'organisation-management-input'};
+ if(p.kind==='relinquish-title'){
+  const house=s.kinship?.[q.actorId]?.houses.find(h=>s.families[h]?.organisation===p.id&&holdsTitle(s,h,q.actorId));
+  if(!house||!a.knowledge.includes(s.kinship[q.actorId].fact))return {reason:'title-unavailable'};
+  // A reigning manager must arrange succession first. A household job
+  // held under a separate contract does not disappear with the title.
+  if(m&&permits(o,q.actorId,'appoint'))return {reason:'transfer-office-first'};
+  return {p,house,action:{cost:p.cost,seconds:p.seconds,dc:0}};
+ }
  if(['allocate-military','release-military'].includes(p.kind)){
   if(!m||!permits(o,q.actorId,'treasury'))return {reason:'organisation-authority'};
   if(!canAllocate(s,p.id,p.amount,p.kind==='release-military'))return {reason:'funds'};
@@ -312,8 +320,14 @@ function prepareManagement(s,a,t,q,p,o){
  }else if(p.kind==='set-recruitment'&&o.open===p.open)return {reason:'organisation-policy'};
  return {p,action,management:true};
 }
-export function applyOrganisation(s,q,{p,admission,houseAdmission,founding,recruitment,management,freight}){
+export function applyOrganisation(s,q,{p,admission,houseAdmission,founding,recruitment,management,freight,house}){
  const o=s.organisations[p.id];s.targets[q.targetId].organisation.uses--;
+ if(p.kind==='relinquish-title'){
+  const k=s.kinship[q.actorId];
+  (k.titles??={})[house]='relinquished';
+  if(o.members[q.actorId]?.role==='heir')o.members[q.actorId].role=o.entryRole;
+  return {id:p.id,kind:p.kind,house,role:o.members[q.actorId]?.role??null,coinDelta:0};
+ }
  if(freight)return applyFreight(s,q,p,o,freight);
  if(founding){
   const {org,fact,name,capital,open,recognition}=founding,c=p.founding,a=q.actorId,location=s.actors[a].location,b=s.economy.balances;

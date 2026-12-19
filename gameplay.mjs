@@ -1,10 +1,11 @@
+import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
-import {currentRulesReason,resolve,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectArcaneManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectArcaneManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView} from './adventurer-contracts.mjs';
-import {familyDependents,personalBonds,familyPlans} from './families.mjs';
+import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
 import {validDialogue,contextualDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
 import {activeCombatGuard,activeControl} from './combat.mjs';
@@ -17,9 +18,16 @@ function eligible(s,q,principal){
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){
  const v=data.view,world=data.world;
- const noble=(v.families??[]).some(x=>s.world?.entities?.[x.id]?.kind==='noble-house');
+ // The location ID remains the routing key. A link alone does not disclose
+ // the destination's name. Use a known fact about it, or a linked account
+ // which actually names it (for instance the character's own biography).
+ const location=s.actors[actorId].location,place=s.world?.entities?.[location];
+ const named=place&&world.facts.some(f=>f.kind==='fact'&&(f.entityId===location||
+  f.text.includes(place.name)&&s.world.entities[f.entityId]?.links.some(x=>x.kind==='entity'&&x.id===location)));
+ const address=named?{locationName:place.name}:{};
+ const noble=restrictedTitle(s,actorId);
  const academies=(v.memberships??[]).filter(x=>s.world?.entities?.[x.id]?.kind==='academy');
- return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location:s.actors[actorId].location,...(world.date?{date:world.date}:{}),status:contextualWindows(v,{...selection,noble,academies,actorId,localOptions:data.local?.options,administration:data.administration}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.socialParents?.length?{socialParents:v.socialParents}:{}),...(v.socialChildren?.length?{socialChildren:v.socialChildren}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
+ return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location,...address,...(world.date?{date:world.date}:{}),status:contextualWindows(named?{...v,...address}:v,{...selection,noble,academies,actorId,localOptions:data.local?.options,administration:data.administration}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.socialParents?.length?{socialParents:v.socialParents}:{}),...(v.socialChildren?.length?{socialChildren:v.socialChildren}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
 export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
 export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
@@ -141,17 +149,23 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
  // A player-authorised reflection is an existing zero-time identity
  // transaction, not an autonomous world turn or an extra opportunity.
  if(q.intent==='persona-reflect')worldTurns=0;
- const first=completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,worldTurns>0):worldTurns?resolveEncounter(s,q,principal):resolve(s,q,principal);
+ // A budget of zero suppresses optional follow-ups only. An earlier
+ // reaction belongs to this exchange, even in a manually sequenced batch.
+ const first=completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,true):resolveEncounter(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
  // An authorised skip ends at its first actual material interruption,
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  let interruption=lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
- if(interruption)return {state:n,result:first.result,interruption};
+ // A one-second interactive pause is provisional until the same scheduler
+ // actually commits the due response. No second goal selection or roll.
+ const unsafePause=()=>({state:s,result:{status:'rejected',reason:'period-not-quiet'}});
+ if(interruption)return first.requiresEncounter?unsafePause():{state:n,result:first.result,interruption};
  // A local combat exchange must not be stretched by unrelated serial
  // off-screen work. Leave that work due for ordinary world passage.
- const encounterOnly=!!(first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
+ if(first.requiresEncounter)worldTurns=Math.max(1,worldTurns);
+ const encounterOnly=!!(first.requiresEncounter||first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
  const incoming=[],control=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
@@ -159,7 +173,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   const parallel=n.time===first.state.time&&n.time>s.time;
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy&&!parallel)break;
   const coarse=first.result.waiting?.period||first.result.sustained;
-  const out=resolveScheduledNpcTurn(n,'world',{...(encounterOnly?{focusActor:q.actorId,encounterOnly}:i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});if(!out)break;
+  const out=resolveScheduledNpcTurn(n,'world',{...(encounterOnly?{focusActor:q.actorId,encounterOnly}:i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});
+  if(!out){if(first.requiresEncounter&&i===0)return unsafePause();break;}
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote
   // NPC actions, attacker statistics, private goals or unseen combatants.
@@ -178,7 +193,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
   // beneficiary. Never announce a remote service or another person's promise.
   const service=out.result.commitment;
   if(service?.kind==='fulfilled'&&service.beneficiary===q.actorId&&out.state.actors[service.promisor]?.location===out.state.actors[q.actorId].location)
-   services.push({revision:out.result.revision,name:out.state.actors[service.promisor].living.name,target:service.target,intent:service.intent,late:service.late});
+   services.push({revision:out.result.revision,name:disclosedName(out.state,q.actorId,service.promisor),target:service.target,intent:service.intent,late:service.late});
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
   interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;

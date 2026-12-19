@@ -11,6 +11,14 @@ import {dialogueRequest} from './gameplay.mjs';
 import {dispatchGateway} from './gateway.mjs';
 import {liveArcaneSetup as arcaneSetup} from './arcane-test-fixture.mjs';
 import {prepareArcane,spellPracticeRequired,arcaneView} from './arcane.mjs';
+
+async function establishTown(call,campaignId,draft){
+ const registration={campaignId,intent:'gm-register',requestId:'town-history',expectedRevision:draft.revision,rulesVersion:'b02b',
+  inputs:{entities:{'archive-river':{kind:'institution',name:'The River Archive',summary:'Town clerks preserve flood records and the crossings closed by past winters.',links:[{kind:'entity',id:'valedorn-capital'}]}}}};
+ const out=await call('gameplay-world-fill',{registration},'gm');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ return out.revision;
+}
 test('gateway separate processes, campaign isolation and backup restoration',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-gateway-'));try{for(const id of ['alpha','beta'])writeFileSync(join(d,id+'.json'),JSON.stringify(fixture(id)),{mode:0o600});const call=(q,principal='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};const b=readFileSync(join(d,'beta.json'),'utf8');const first=call(q);assert.equal(first.status,0,first.stderr);assert.equal(JSON.parse(first.stdout).status,'committed');assert.equal(readFileSync(join(d,'beta.json'),'utf8'),b);copyFileSync(join(d,'alpha.json'),join(d,'backup.json'));rmSync(join(d,'alpha.json'));copyFileSync(join(d,'backup.json'),join(d,'alpha.json'));assert.deepEqual(JSON.parse(call(q).stdout),JSON.parse(first.stdout));assert.equal(JSON.parse(call(q,'other').stdout).reason,'unauthorized');assert.notEqual(call({...q,campaignId:'../alpha'}).status,0);assert.equal(JSON.parse(call({campaignId:'alpha',actorId:'a',intent:'view'}).stdout).mana,90);}finally{rmSync(d,{recursive:true,force:true});}});
 
 test('trusted gateway schedules an owned NPC without mutating the save',()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-routine-'));try{const s=fixture('alpha');s.actors.b={...structuredClone(s.actors.a),controller:'world',living:ordinaryHuman('NPC'),agency:{personality:{ambition:50,diligence:50,caution:50,compassion:50,sociability:50},relationships:{},goals:[{id:'train',targetId:'stone',intent:'practice',motive:'growth',priority:10,repeat:true,done:false}],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:10,nextAt:0}}};const path=join(d,'alpha.json'),before=JSON.stringify(s);writeFileSync(path,before);const call=(q,principal)=>{const r=spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,principal],{input:JSON.stringify(q),encoding:'utf8'});assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};const query={campaignId:'alpha',intent:'next-npc'};assert.equal(call(query,'player'),null);const request=call(query,'world');assert.equal(request.actorId,'b');assert.equal(readFileSync(path,'utf8'),before);assert.equal(call(request,'world').status,'committed');assert.equal(call(query,'world'),null);assert.equal(JSON.parse(readFileSync(path)).actors.b.agency.routine.nextAt,16);}finally{rmSync(d,{recursive:true,force:true});}});
@@ -38,7 +46,7 @@ test('natural dialogue gateway preserves exact player speech, independent reply 
  const path=join(d,'alpha.json');writeFileSync(path,JSON.stringify(s));
  const call=(q,p='player')=>spawnSync(process.execPath,[new URL('./gateway.mjs',import.meta.url).pathname,d,p],{input:JSON.stringify(q),encoding:'utf8'});
  const read=q=>{const r=call(q);assert.equal(r.status,0,r.stderr);return JSON.parse(r.stdout);};
- const scope={campaignId:'alpha',actorId:'a'},v=read({...scope,intent:'gameplay-view'});assert.equal(v.rulesVersion,'b02b');assert.equal(v.location,'yard');assert.deepEqual(v.conversation,[{targetId:'greet',npcId:'b',name:'Neighbour'}]);
+ const scope={campaignId:'alpha',actorId:'a'},v=read({...scope,intent:'gameplay-view'});assert.equal(v.rulesVersion,'b02b');assert.equal(v.location,'yard');assert.deepEqual(v.conversation,[{targetId:'greet',npcId:'b',name:'Unidentified person'}]);
  const q={...scope,intent:'gameplay-say',requestId:'greeting',expectedRevision:v.revision,rulesVersion:v.rulesVersion,targetId:v.conversation[0].targetId,utterance:'Good morning. How are you?',worldTurns:0};
  const first=read(q);assert.equal(first.status,'committed');assert.equal(first.social.outcome,'welcomed');assert.equal(first.social.dialogue.utterance,q.utterance);assert.ok(first.social.dialogue.reply);assert.equal(first.current.time,60);assert.equal(first.current.recentDialogue[0].utterance,q.utterance);
  const after=readFileSync(path,'utf8');assert.deepEqual(read(q),first);assert.deepEqual(read({...scope,intent:'gameplay-reconcile',action:dialogueRequest(q)}),first);assert.equal(readFileSync(path,'utf8'),after);
@@ -132,7 +140,9 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
   const campaignId='seeded-play',scope={campaignId,actorId:'a'},path=join(d,campaignId+'.json'),id='seeded-frontier-1',beast=id+'-beast';
   const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
   const state=()=>JSON.parse(readFileSync(path,'utf8'));
-  const initial=await call('gameplay-create',{creationOptions:{seed:2,playerName:'Mira Reed',region:'valedorn',playerAge:24,creation:{origin:'commoner',race:'human',discipline:'arcane',family:'none',possessions:'none'}}},'gm');
+  const draft=await call('gameplay-world-prepare',{worldOptions:{seed:2,worldRegion:'valedorn',era:'concord'}},'gm');
+  const expectedRevision=await establishTown(call,campaignId,draft);
+  const initial=await call('gameplay-create',{expectedRevision,creationOptions:{playerName:'Mira Reed',region:'valedorn',playerAge:24,creation:{origin:'commoner',race:'human',discipline:'arcane',family:'none',possessions:'none'}}},'gm');
   assert.equal(initial.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Mira Reed');assert.equal(state().actors.a.living.race,'human');assert.equal(state().arcane.a.circle,-1);assert.ok(state().actors.a.living.health.stamina>0);
   assert.equal(initial.persona.autonomy,'mundane');assert.ok(initial.persona.speech);assert.ok(initial.background.events.some(x=>x.fact==='fact-player-origin'&&x.text.includes('Mira Reed')));assert.ok(initial.persona.history.some(x=>x.fact==='fact-player-origin'));
   assert.equal(initial.facts.some(x=>x.id==='fact-seeded-world-origin'),false);
@@ -148,8 +158,9 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
    assert.equal(out.status,'committed',JSON.stringify(out));v=out.current;return {out,action,envelope};
   }
   const inspectBefore=readFileSync(path,'utf8'),local=await call('gameplay-options');
-  assert.ok(local.options.some(x=>x.targetId===id+'-notice-approach'));assert.equal(readFileSync(path,'utf8'),inspectBefore);
-  await act(id+'-notice-approach');await act(id+'-road','move');
+  assert.ok(local.options.some(x=>x.targetId===id+'-road'));assert.equal(readFileSync(path,'utf8'),inspectBefore);
+  assert.ok(state().targets[id+'-notice-approach'].context.successFacts.every(k=>state().actors.a.knowledge.includes(k)));
+  await act(id+'-road','move');
   assert.equal(v.location,id+'-town');await act(id+'-notice-town');
   const options=await call('gameplay-options');assert.ok(options.options.some(x=>x.targetId===id+'-buy'));
   const price=options.options.find(x=>x.targetId===id+'-buy').price,coins=state().economy.balances.a;
@@ -188,7 +199,7 @@ test('WGEN seeded campaign: ordinary character creation, discovered opportunitie
    const seen=new Set([v.location]),queue=[{location:v.location,legs:[]}];
    while(queue.length){const p=queue.shift();if(p.location===home){legs.push(...p.legs);break;}for(const [key,t] of roads)if(t.location===p.location&&!seen.has(t.travel.to)){seen.add(t.travel.to);queue.push({location:t.travel.to,legs:[...p.legs,key]});}}
    assert.ok(legs.length,'known geographical connection');
-   for(const leg of legs){if(leg.endsWith('-road'))await act(leg.replace('-road','-notice-approach'));await act(leg,'move');}
+   for(const leg of legs){if(leg.endsWith('-road')){const target=leg.replace('-road','-notice-approach');if(!state().targets[target].context.successFacts.every(k=>state().actors.a.knowledge.includes(k)))await act(target);}await act(leg,'move');}
    assert.equal(v.location,home);
   }
   const progression=await call('gameplay-progression');const ignition=progression.options.find(x=>x.intent==='cultivate-arcane'&&x.kind==='ignite');
@@ -226,7 +237,9 @@ test('WGEN second seed: a traveller discovers a regional school, meets its facul
   const campaignId='seeded-school-journey',scope={campaignId,actorId:'a'},path=join(d,campaignId+'.json'),id='seeded-frontier-1',school=id+'-school';
   const call=(intent,extra={},principal='player')=>dispatchGateway(d,principal,{...scope,intent,...extra});
   const state=()=>JSON.parse(readFileSync(path,'utf8'));
-  let v=await call('gameplay-create',{creationOptions:{seed:3,playerName:'Tarin Vale',region:'valedorn',playerAge:23,creation:{origin:'commoner',race:'human',family:'none',possessions:'none'}}},'gm');
+  const draft=await call('gameplay-world-prepare',{worldOptions:{seed:3,worldRegion:'valedorn',era:'concord'}},'gm');
+  const expectedRevision=await establishTown(call,campaignId,draft);
+  let v=await call('gameplay-create',{expectedRevision,creationOptions:{playerName:'Tarin Vale',region:'valedorn',playerAge:23,creation:{origin:'commoner',race:'human',family:'none',possessions:'none'}}},'gm');
   assert.equal(v.location,'valedorn-capital');assert.equal(state().actors.a.living.name,'Tarin Vale');
   const initial=state(),policy=initial.organisations[school].academy,lesson=initial.targets[school+'-lesson'].profession;
   assert.equal(initial.actors.a.knowledge.includes('fact-'+school),false);
@@ -236,7 +249,8 @@ test('WGEN second seed: a traveller discovers a regional school, meets its facul
   };
   // Follow actual disclosed roads and public notices, without editing an
   // actor's knowledge, funds, history or an NPC's independent goals.
-  await act(id+'-notice-approach');await act(id+'-road','move');
+  assert.ok(state().targets[id+'-notice-approach'].context.successFacts.every(k=>state().actors.a.knowledge.includes(k)));
+  await act(id+'-road','move');
   await act(id+'-satellite-notice-approach');await act(id+'-satellite-road','move');
   await act(school+'-notice-village');assert.ok(state().actors.a.knowledge.includes('fact-'+school));
   await act(school+'-road','move');assert.equal(v.location,school);
@@ -297,7 +311,8 @@ test('WGEN third seed: established traveller trades across regions and explores 
   const draft=await call('gameplay-world-prepare',{worldOptions:{seed:4,worldRegion:'valedorn'}},'gm');
   const opening=await call('gameplay-world-view',{},'gm');
   assert.equal(opening.revision,draft.revision);
-  let v=await call('gameplay-world-finalize',{expectedRevision:draft.revision,creationOptions:{playerName:'Sera Ash',region:'valedorn',playerAge:31,creation:{origin:'commoner',race:'human',family:'none',discipline:'martial',possessions:'none',historicalAttainment:{native:{martial:{realm:6,vital:10}},coins:40,biography:'Sera trained as a Martial practitioner before taking to the trade roads, saving money for her travels.'}}}},'gm');
+  const expectedRevision=await establishTown(call,campaignId,draft);
+  let v=await call('gameplay-world-finalize',{expectedRevision,creationOptions:{playerName:'Sera Ash',region:'valedorn',playerAge:31,creation:{origin:'commoner',race:'human',family:'none',discipline:'martial',possessions:'none',historicalAttainment:{native:{martial:{realm:6,vital:10}},coins:40,biography:'Sera trained as a Martial practitioner before taking to the trade roads, saving money for her travels.'}}}},'gm');
   const initial=state();assert.equal(v.location,'valedorn-capital');assert.equal(initial.time,draft.time);assert.equal(initial.martial.a.awake,true);assert.equal(initial.martial.a.vital,10);assert.equal(initial.economy.balances.a,40);
   assert.ok(initial.backgrounds.a.events.some(x=>x.fact==='fact-player-native-attainment'));
   assert.ok(!Object.keys(initial.history).some(k=>k.startsWith('foundation-player-native-0')));

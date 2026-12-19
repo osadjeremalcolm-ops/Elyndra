@@ -1060,7 +1060,24 @@ test('earned fixed Runic maintenance is exposed to a real earlier hostile respon
   assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-x.reaction.damage);
   assert.ok(out.result.action.windows.some(w=>w.kind==='native-exchange'&&w.rows.some(r=>r.label==='Incoming damage'&&r.value===x.reaction.damage)));
   assert.equal(rv(n).order.number,5);validate(n);assert.deepEqual(lockedGameplayOperation(n,req,'player',{worldTurns:5}).result,out.result);
-  const quiet=lockedGameplayOperation(s,req,'player',{worldTurns:0});assert.equal(quiet.result.success,true,JSON.stringify(quiet.result));assert.equal(quiet.state.time,s.time+option.seconds);
+  // The response belongs to the exchange, regardless of the optional
+  // background budget. Compare the complete paid interruption and replay.
+  const immediate=lockedGameplayOperation(s,req,'player',{worldTurns:0});
+  assert.deepEqual(immediate.result,out.result);
+  assert.deepEqual(immediate.state.history[req.requestId].result.nativeExchange,x);
+  assert.deepEqual(immediate.state.actors,n.actors);
+  assert.deepEqual(immediate.state.runicArtifacts,n.runicArtifacts);
+  assert.deepEqual(immediate.state.goods.stocks,n.goods.stocks);
+  assert.equal(immediate.state.time,n.time);assert.equal(immediate.state.revision,n.revision);
+  assert.equal(lockedGameplayOperation(immediate.state,req,'player',{worldTurns:0}).state,immediate.state);
+  // Keep a genuine uninterrupted control. The rival has left the yard.
+  const alone=structuredClone(s);
+  alone.actors.b.location=alone.actors.b.combatCoordinates.location='field';
+  validate(alone);
+  const quiet=lockedGameplayOperation(alone,req,'player',{worldTurns:0});
+  assert.equal(quiet.result.success,true,JSON.stringify(quiet.result));assert.equal(quiet.state.time,s.time+option.seconds);
+  assert.equal(quiet.state.history[req.requestId].result.nativeExchange,undefined);
+  assert.equal(quiet.state.revision,s.revision+1);
   assert.ok(kind==='charge-core'?quiet.state.runicArtifacts[site].charge>s.runicArtifacts[site].charge:quiet.state.runicArtifacts[site].integrity>s.runicArtifacts[site].integrity);
   records.push({kind,damage:x.reaction.damage,mana:receipt.manaDelta,material:receipt.runicCultivation.consumed,elapsed:n.time-s.time});
  }
@@ -1514,6 +1531,32 @@ test('a mature personal lattice coordinates separate real inscriptions and reinf
    assert.deepEqual(exhausted.runicArtifacts[other],donorBefore);validate(exhausted);
   }
   const comparisonOpening=structuredClone(duel);
+  // The same real circuit is available to the GM's freeform combat
+  // composition, and each new contact pays the actual linked donor.
+  {
+   const {inspectCombatComposition}=await import('./engine.mjs');
+   let current=structuredClone(duel);
+   const choice={runicCast:{site:root,application:'warm',opponent:'rival',tempo:'quick',investment:1,network:true}};
+   for(let i=0;i<2;i++){
+    // Combat recovery requires the actual breathing action, not an idle
+    // world wait. Resolve it on the same clock before the next contact.
+    for(let breaths=0;inspectCombatComposition(current,'a','player',choice).reason==='combat-recovering';breaths++){
+     assert.ok(breaths<12,'recovery must actually finish');
+     const breath=view(current,'a','player').combatOptions?.find(x=>x.targetId.startsWith('combat-breath-'));
+     assert.ok(breath,JSON.stringify(view(current,'a','player').combatOptions));
+     const clock=current.time;current=step(current,breath.targetId,'attempt');assert.ok(current.time>clock);
+    }
+    const before=structuredClone(current),preview=inspectCombatComposition(current,'a','player',choice);
+    assert.ok(preview.ready,JSON.stringify(preview));assert.deepEqual(current,before);
+    const req={...q(current,preview.targetId,preview.intent),inputs:preview.inputs},out=resolve(current,req,'player');
+    assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+    assert.equal(out.result.runeUse.donor,other);assert.ok(out.result.runeUse.donorChargeDelta<0);
+    assert.equal(out.state.runicArtifacts[other].charge,before.runicArtifacts[other].charge+out.result.runeUse.donorChargeDelta);
+    assert.equal(out.state.runicArtifacts[other].integrity,before.runicArtifacts[other].integrity-1);
+    assert.equal(out.state.targets[preview.targetId].context.uses,1);
+    assert.deepEqual(resolve(out.state,req,'player'),out);validate(out.state);current=out.state;
+   }
+  }
   // The GM can portray the independently earned Magus choosing its own
   // registered spell, then return control for the artificer's response.
   // The two native reserves and their clocks stay with their owners.
