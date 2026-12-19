@@ -195,6 +195,8 @@ test('authenticated GM prepares, fills and finalizes an established world before
   const page=(route,auth=browser,body)=>fetch(host.url+route,{headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{method:'POST',body:JSON.stringify(body)}:{})});
   assert.equal((await page('/origin','Bearer '+playerToken)).status,403);
   assert.equal((await page('/origin')).status,409);
+  assert.equal((await page('/origin/record')).status,404);
+  assert.equal((await page('/origin/record','Bearer '+playerToken)).status,403);
   assert.equal((await page('/command',browser,{intent:'gameplay-world-view'})).status,401);
   assert.equal((await page('/origin',browser,{intent:'gm-register'})).status,403);
   const blank={intent:'gameplay-world-finalize',expectedRevision:prepared.result.revision,creationOptions:{creation:{randomize:true}}};
@@ -217,13 +219,24 @@ test('authenticated GM prepares, fills and finalizes an established world before
   assert.equal((await gm({...finalize,expectedRevision:prepared.result.revision})).code,503);assert.equal(readFileSync(draftPath,'utf8'),second);assert.equal(existsSync(path),false);
   await host.close();host=await open(root);
   const bad=await page('/origin',browser,{...finalize,creationOptions:{...finalize.creationOptions,creation:{...finalize.creationOptions.creation,subtype:'highland-dwarf'}}});
-  assert.equal(bad.status,422);assert.equal(readFileSync(draftPath,'utf8'),second);
+  assert.equal(bad.status,422);
+  assert.deepEqual(await bad.json(),{status:'rejected',reason:'incompatible-origin',field:'race'});
+  assert.equal((await page('/origin',browser,{...finalize,expectedRevision:prepared.result.revision})).status,409);
+  assert.equal(readFileSync(draftPath,'utf8'),second);
   Object.assign(finalize.creationOptions.creation,{persona:{traits:['patient'],speech:'random',autonomy:'manual'},aspirations:'Learn to navigate',contextRequest:'Raised near the port'});
   const done=await page('/origin',browser,finalize);assert.equal(done.status,200);assert.equal((await done.json()).location,'lythria-capital');assert.equal(existsSync(draftPath),false);
   const saved=readFileSync(path,'utf8'),state=JSON.parse(saved);validate(state);assert.equal(state.actors.a.living.name,'Mira');
   assert.deepEqual(state.personas.a.current.traits,['patient']);assert.equal(state.personas.a.current.autonomy,'manual');
   assert.match(state.world.facts['fact-player-aspirations'].text,/Learn to navigate/);
   assert.ok(state.world.facts['fact-new-world-archive']);assert.equal(state.time,prepared.result.time);
+  const record=await page('/origin/record');assert.equal(record.status,200);
+  const personal=await record.text();
+  assert.match(personal,/Mira/);assert.match(personal,/Learn to navigate/);
+  assert.match(personal,/personal-record/);assert.match(personal,/patient/);
+  assert.doesNotMatch(personal,/Raised near the port|A private historical record awaiting discovery|<script|Seal my origin/);
+  assert.equal((await page('/origin/record',browser,finalize)).status,404);
+  assert.equal(await (await page('/origin/record','Bearer '+gmToken)).text(),personal);
+  assert.equal(readFileSync(path,'utf8'),saved);
   const scene=await host.call();assert.equal(scene.code,200);assert.equal(scene.result.location,'lythria-capital');assert.ok(!JSON.stringify(scene.result).includes('A private historical record awaiting discovery.'));
   assert.equal((await gm(finalize)).code,503);assert.equal((await gm({intent:'gameplay-world-view'})).code,400);assert.equal(readFileSync(path,'utf8'),saved);assert.equal(readFileSync(join(root,'beta.json'),'utf8'),other);
  }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
@@ -300,4 +313,59 @@ test('attainment preview uses all nine native laws and keeps preview art out of 
  const origin=renderThreadOfOrigin(draft);
  assert.doesNotMatch(origin.html,/<script>forbidden/);new Script(script(origin.html));
  assert.throws(()=>renderThreadOfOrigin({...draft,filled:false}),/world-fill-required/);
+});
+
+test('origin controls keep conflicting ancestry visible and submit the corrected draft exactly once',async()=>{
+ const {renderThreadOfOrigin}=await import('./chronicle-pages.mjs');
+ const {runInNewContext}=await import('node:vm');
+ const dwarf={id:'dwarf',name:'Dwarf',subtypes:[{id:'highland-dwarf',name:'Highland Dwarf'}],adultYears:25,startingAgeLimit:350};
+ const human={id:'human',name:'Human',subtypes:[],adultYears:18,startingAgeLimit:150};
+ const {html}=renderThreadOfOrigin({revision:7,filled:true,characterOptions:{
+  locations:[{id:'port',name:'Port',region:'coast'}],ancestries:[human,dwarf],jobs:[],families:[],disciplines:['none','arcane','martial'],
+  training:[{location:'port',discipline:'arcane',law:'local-arcane',targetId:'spark',kind:'ignite'},
+   {location:'port',discipline:'martial',law:'local-martial',targetId:'stance',kind:'train'}]
+ }});
+ const nodes={},requests=[],navigation=[];
+ class Element{
+  children=[];value='';textContent='';
+  set id(id){nodes[id]=this;}
+  append(node){this.children.push(node);}
+  replaceChildren(...nodes){this.children=nodes;this.value=nodes[0]?.value??'';this.textContent='';}
+  get selectedOptions(){return this.children.filter(x=>x.value===this.value);}
+  setAttribute(k,v){this[k]=v;}
+  scrollIntoView(){}
+ }
+ for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]=new Element();
+ const document={getElementById:id=>nodes[id],createElement:()=>new Element()};
+ const pick=(id,value)=>{const e=nodes[id];e.value=value;e.onchange();};
+ const fetch=async(path,{body})=>{
+  assert.equal(path,'/origin');requests.push(JSON.parse(body));
+  return requests.length===1?{ok:false,json:()=>({status:'rejected',field:'playerAge'})}:{ok:true,json:()=>({revision:9,actorId:'a'})};
+ };
+ runInNewContext(html.match(/<script nonce="[^"]+">([\s\S]*?)<\/script>/)[1],{document,
+  Option:class{constructor(label,value){this.textContent=label;this.value=value;}},window:{location:{replace:path=>navigation.push(path)}},fetch});
+ pick('playerName','Nara');pick('playerAge','26');pick('subtype','highland-dwarf');
+ pick('race','human');nodes.tabs.children[4].onclick();
+ assert.equal(nodes.subtype.value,'highland-dwarf');assert.equal(nodes.seal.disabled,true);
+ await nodes.seal.onclick();assert.equal(requests.length,0);
+ nodes.randomise.checked=true;nodes.randomise.onchange();assert.match(nodes.review.textContent,/delegated/);
+ nodes.randomise.checked=false;nodes.randomise.onchange();
+ pick('race','random');nodes.next.onclick();pick('location','port');pick('lineage','none');
+ nodes.next.onclick();pick('origin','commoner');nodes.next.onclick();pick('discipline','arcane');
+ pick('nativeHistory','introductory');pick('nativeLaw','local-arcane');pick('training','spark');
+ pick('discipline','martial');
+ assert.equal(nodes.seal.disabled,true);assert.equal(nodes.nativeLaw.value,'local-arcane');
+ assert.equal(nodes.leaves.children[3].children.find(n=>n.children.includes(nodes.nativeLaw)).hidden,false);
+ pick('nativeLaw','local-martial');assert.equal(nodes.seal.disabled,true);
+ pick('training','stance');nodes.next.onclick();
+ assert.equal(requests.length,0);assert.equal(nodes.seal.disabled,false);
+ await nodes.seal.onclick();assert.equal(nodes.playerAge['aria-invalid'],'true');assert.equal(nodes.playerName.value,'Nara');
+ pick('playerAge','28');nodes.tabs.children[4].onclick();
+ await Promise.all([nodes.seal.onclick(),nodes.seal.onclick()]);
+ assert.equal(requests.length,2);assert.equal(requests[1].expectedRevision,7);
+ const selected=requests[1].creationOptions;
+ assert.equal(selected.playerName,'Nara');assert.equal(selected.playerAge,28);
+ assert.equal(selected.creation.race,'random');assert.equal(selected.creation.subtype,'highland-dwarf');
+ assert.equal(selected.creation.nativeLaw,'local-martial');assert.deepEqual(selected.creation.nativeTraining,['stance']);
+ assert.equal(selected.location,'port');assert.deepEqual(navigation,['/origin/record']);
 });

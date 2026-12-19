@@ -17,7 +17,10 @@ select,input,textarea{display:block;width:100%;margin:.32rem 0;color:#f3ecf6}tex
 button{cursor:pointer;color:#eccf92;background:#271e37}button:hover,button[aria-current=true]{background:#453451;border-color:#f0d9a4}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid #d6b2f6;outline-offset:3px}
 nav,.controls{display:flex;gap:7px;flex-wrap:wrap;justify-content:space-between;margin:1.2em 0}nav button{flex:1 1 9em;font-size:.88rem}.controls button{flex:1}
 .attainment{width:min(196px,100%);margin-top:1.5rem}.rank{color:#ceb4eb;font-size:1.2rem}.plate h2{margin:0}.plate p{max-width:30em;margin:1em auto}
-#seal{width:100%;background:#e2c17e;color:#21172b;font-weight:bold}#review{white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid #b49a60;padding:0 1em}#notice{color:#f0d9a4}
+#seal{width:100%;background:#e2c17e;color:#21172b;font-weight:bold}#review{overflow-wrap:anywhere}#review h3{font:1.1rem Georgia,serif;color:#f0d9a4;border-bottom:1px solid #645234;padding-bottom:.5rem}
+#review dl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:.55em .9em;font-size:.94rem}#review dd{margin:0}#review dt{color:#c6b5d8}
+#notice,#read{color:#f0d9a4}#problem{color:#ffd1bc}#problem:empty,#notice:empty{display:none}[aria-invalid=true]{border-color:#ed9b7e}
+#progress{text-align:center;color:#d6b2f6;font-size:.8rem;letter-spacing:.1em}#leaves h2{margin-top:0}#leaves{scroll-margin-top:1.2rem}#read{display:block;text-align:center;padding:.8rem}
 [hidden]{display:none!important}@media(max-width:400px){nav button{flex-basis:45%}main{padding:19px}label{font-size:1rem}}
 `;
 const corner=cls=>`<svg aria-hidden="true" class="corner ${cls}" viewBox="0 0 50 50" fill="none" stroke="currentColor"><path d="M1 46V1H46M7 35V7H35M1 20L20 1M7 17Q24 28 17 7M10 10L29 29M13 20L20 13"/></svg>`;
@@ -88,8 +91,10 @@ export function renderThreadOfOrigin(view){
  return page('The Thread of Origin',`<p id="era" class="plate"></p>
  <p>Where will your thread enter the chronicle? Write what you know. Leave the rest to fate.</p>
  <label><input type="checkbox" id="randomise">Randomise all character choices</label>
- <nav id="tabs" aria-label="Origin sections"></nav><div id="leaves"></div>
- <p id="review"></p><p id="notice" role="status"></p>
+ <nav id="tabs" aria-label="Origin sections"></nav><p id="progress"></p>
+ <p id="problem" role="alert"></p><div id="leaves"></div>
+ <div id="review"></div><p id="notice" role="status" tabindex="-1"></p>
+ <a id="read" href="/origin/record" hidden>Read the saved personal record</a>
  <div class="controls"><button id="prev">Previous</button><button id="next">Next</button></div>
  <button id="seal" hidden>Seal my origin</button><hr><footer>Only the seal creates a character. Browsing spends no time.</footer>`,
  `(${originControls.toString()})(${data(originCatalogue(view))});`,true);
@@ -104,8 +109,14 @@ function originControls(book){
  const val=id=>fields[id].control.value.trim();
  const active=id=>!fields[id].label.hidden;
  const show=(id,on)=>{fields[id].label.hidden=!on;};
+ // Preserve an explicit choice even if a later field makes it unavailable.
+ // A temporary conflict is reversible and can never silently submit a default.
+ const conflicts=new Set();
  const options=(id,rows)=>{
-  const el=fields[id].control,was=el.value;
+  const {control:el,pick}=fields[id],was=pick?.value??el.value;
+  if(pick&&!rows.some(([v])=>v===was)){
+   conflicts.add(id);rows=[...rows,[was,pick.label+' · incompatible']];
+  }else conflicts.delete(id);
   el.replaceChildren(...rows.map(([value,label])=>new Option(label,value)));
   if(rows.some(([v])=>v===was))el.value=was;
  };
@@ -118,7 +129,7 @@ function originControls(book){
  function field(i,id,title,choices,help){
   const label=node('label',leaves[i],title);
   const control=node(Array.isArray(choices)?'select':choices==='notes'?'textarea':'input',label);
-  control.id=id;fields[id]={title,label,control};
+  control.id=id;fields[id]={title,label,control,section:i};
   if(Array.isArray(choices))options(id,choices);
   else{
    if(choices==='age'){control.type='number';control.min='1';}
@@ -126,7 +137,13 @@ function originControls(book){
    control.placeholder=help||'Leave to fate';
   }
   if(help&&Array.isArray(choices))node('small',label,help);
-  control.onchange=refresh;
+  control.onchange=()=>{
+   const value=val(id);
+   if(Array.isArray(choices))fields[id].pick=['','random','none'].includes(value)?null:
+    {value,label:control.selectedOptions[0].textContent};
+   get('notice').textContent='';
+   refresh();
+  };
  }
  field(0,'playerName','Name');field(0,'gender','Gender');field(0,'playerAge','Age in years','age');
  field(0,'race','Primary ancestry',[fate,...book.ancestries.map(named)]);
@@ -166,20 +183,20 @@ function originControls(book){
   const race=ancestry('race'),second=ancestry('second');
   const variants=race?race.subtypes:book.ancestries.flatMap(r=>r.subtypes);
   options('subtype',[['',race?'No specific branch':'Leave to fate'],...variants.map(named)]);
-  show('subtype',variants.length>0);
+  show('subtype',variants.length>0||conflicts.has('subtype'));
   options('variant',[['','No specific branch'],...(second?.subtypes??[]).map(named)]);
-  show('variant',second?.subtypes.length);
+  show('variant',second&&(second.subtypes.length||conflicts.has('variant')));
   const traits=(r,id)=>r?.subtypes.find(x=>x.id===val(id))?.functions??r?.functions??[];
   const inherited=traits(second,'variant').filter(t=>!traits(race,'subtype').includes(t));
   options('expression',[['','No expression'],...inherited.map(t=>[t,pretty(t)])]);
-  show('expression',inherited.length);
+  show('expression',second&&(inherited.length||conflicts.has('expression')));
   ageHint.textContent=race?'Adulthood begins at '+race.adultYears+' years. Maximum starting age is '+race.startingAgeLimit+'. Family history may narrow this range.':'Age and ancestry must fit the chosen family and background.';
   const families=book.families.filter(f=>f.parents.some(local));
   options('lineage',[fate,['none','No generated household'],['local','Local household'],...families.map(f=>['family:'+f.id,f.name])]);
   const f=family(),parents=f?.parents.filter(local)??[],parentLabel=p=>[p.id,p.name+' · '+pretty(p.race)];
   options('parent',[['','Family line'],...parents.map(parentLabel)]);
   options('otherParent',[['','No second parent'],...parents.filter(p=>p.id!==val('parent')).map(parentLabel)]);
-  show('parent',f);show('otherParent',f&&val('parent')&&parents.length>1);show('title',f?.noble);
+  show('parent',f);show('otherParent',f&&val('parent')&&(parents.length>1||conflicts.has('otherParent')));show('title',f?.noble);
   show('parentNames',val('lineage')==='local');
   const titled=f?.noble&&val('title')==='recognised',restricted=titled&&f.cultivationCustom!=='permitted';
   custom.textContent=restricted?'This house restricts personal cultivation while you hold a title. Kinship remains if you relinquish it.':titled?'House custom permits cultivation under the discipline’s own laws.':f?'Recorded parents determine compatible ancestry and age.':'Choose a family already here or leave room for an ordinary local household.';
@@ -194,9 +211,12 @@ function originControls(book){
   options('nativeLaw',laws.map(k=>[k,pretty(k)]));
   const available=eligible.filter(t=>t.law===val('nativeLaw'));
   options('training',[['','Follow local instruction'],...available.map(t=>[t.targetId,pretty(t.kind)+' · '+pretty(t.targetId)])]);
-  const canTrain=!restricted&&available.length&&(!race||!val('playerAge')||Number(val('playerAge'))>=race.adultYears);
-  show('nativeLaw',canTrain);show('nativeHistory',canTrain);
+  const canTrain=!restricted&&eligible.length&&(!race||!val('playerAge')||Number(val('playerAge'))>=race.adultYears);
+  const studying=val('nativeHistory')!=='none';
+  show('nativeHistory',canTrain||studying);
+  show('nativeLaw',canTrain&&studying);
   show('training',canTrain&&['introductory','experienced'].includes(val('nativeHistory')));
+  if(!canTrain&&studying)conflicts.add('nativeHistory');else conflicts.delete('nativeHistory');
   trainingHint.textContent=restricted?custom.textContent:canTrain?'Prior study uses local instruction. The engine checks age, resources and prerequisites.':'Select an available discipline and a compatible home to specify local training. Other circumstances can be requested below.';
   review();
  }
@@ -224,13 +244,39 @@ function originControls(book){
   c.persona={traits:split('traits').length?split('traits'):'random',speech:val('speech')||'random',autonomy:val('autonomy')};
   return {playerName:val('playerName')||'random',playerAge:val('playerAge')?Number(val('playerAge')):'random',location:val('location'),creation:c};
  }
+ function problem(){
+  if(get('randomise').checked)return;
+  for(const id of conflicts)if(active(id))return [id,'Your choice for '+fields[id].title.toLowerCase()+' no longer fits. Restore the earlier choices or select another option.'];
+  if(val('race')===val('second'))return ['second','Choose a different additional ancestry or select None.'];
+  const race=ancestry('race'),age=Number(val('playerAge'));
+  if(val('playerAge')&&(!Number.isSafeInteger(age)||age<1||race&&age>race.startingAgeLimit))return ['playerAge','Choose a whole age within the starting range for this ancestry.'];
+  if(active('years')){
+   const years=Number(val('years')||2);
+   if(!Number.isSafeInteger(years)||years<2||age&&race&&age<race.adultYears+years)return ['years','Work history needs at least two full years after adulthood.'];
+  }
+  if(active('parentNames')&&val('parentNames')){
+   const count=split('parentNames').length;
+   if(count>2||!count||ancestry('second')&&count!==2)return ['parentNames','Enter one or two names. Mixed family ancestry needs two parents.'];
+  }
+ }
  function review(){
-  const all=get('randomise').checked;
-  get('review').textContent=all?'All character choices are delegated to fate. Your manual selections are retained until you seal.':
-   Object.entries(fields).filter(([id])=>active(id)).map(([id,{title,control}])=>{
-    const value=control.selectedOptions?.[0]?.textContent||val(id)||(id==='years'?'2':['aspirations','contextRequest'].includes(id)?'None':'Leave to fate');
-    return title+' — '+value;
-   }).join('\n');
+  if(busy||submitted)return;
+  const all=get('randomise').checked,issue=problem(),review=get('review');
+  get('problem').textContent=issue?titles[fields[issue[0]].section]+' — '+issue[1]:'';
+  for(const [id,f] of Object.entries(fields))f.control.setAttribute('aria-invalid',String(issue?.[0]===id));
+  get('seal').disabled=!!issue;
+  if(section!==4)return;
+  review.replaceChildren();
+  if(all){review.textContent='All character choices are delegated to fate. Your manual selections are retained until you seal.';return;}
+  titles.forEach((title,i)=>{
+   node('h3',review,title);
+   const summary=node('dl',review);
+   for(const [id,f] of Object.entries(fields)){
+    if(f.section!==i||!active(id))continue;
+    const value=f.control.selectedOptions?.[0]?.textContent||val(id)||(id==='years'?'2':['aspirations','contextRequest'].includes(id)?'None':'Leave to fate');
+    node('dt',summary,f.title);node('dd',summary,value);
+   }
+  });
  }
  function open(i){
   if(i<0||i>=leaves.length||busy||submitted)return;
@@ -238,26 +284,66 @@ function originControls(book){
   const last=i===leaves.length-1,all=get('randomise').checked;
   leaves.forEach((leaf,j)=>{leaf.hidden=all||j!==i;tabs[j].setAttribute('aria-current',String(j===i));});
   get('tabs').hidden=all;get('prev').disabled=!i;get('prev').hidden=all;
+  get('progress').textContent=all?'FULL DELEGATION':'SECTION '+(i+1)+' OF '+leaves.length;
   get('next').hidden=last;get('seal').hidden=get('review').hidden=!last;
   refresh();
  }
- get('prev').onclick=()=>open(section-1);get('next').onclick=()=>open(section+1);
+ const step=delta=>{open(section+delta);get('progress').scrollIntoView({block:'start'});};
+ get('prev').onclick=()=>step(-1);get('next').onclick=()=>step(1);
  get('randomise').onchange=()=>open(get('randomise').checked?4:0);
  get('leaves').oninput=review;
+ const guidance={
+  race:'Check the ancestry against the selected branch and recorded parents.',
+  second:'Choose a compatible second ancestry or another starting settlement.',
+  subtype:'This settlement has no compatible local ancestry. Check the branch, age and household or choose another home.',
+  playerAge:'Check the age against ancestry, older siblings and recorded parents.',
+  location:'Choose a settlement that fits this household and background.',
+  parent:'Choose recorded parents living in the same starting settlement.',
+  parentNames:'Check the number and names of local parents.',
+  lineage:'This household does not fit the selected ancestry and age.',
+  origin:'Choose a background compatible with the household and occupation.',
+  years:'Check the years of work against the age of adulthood.',
+  job:'This occupation is not available at the selected settlement.',
+  training:'Choose local instruction that fits your age, tradition, family and membership.'
+ };
+ function lock(on){
+  busy=on;
+  for(const f of Object.values(fields))f.control.disabled=on;
+  get('randomise').disabled=get('seal').disabled=on;
+ }
  get('seal').onclick=async()=>{
-  if(busy||submitted||section!==4)return;
+  if(busy||submitted||section!==4||problem())return;
   const request={intent:'gameplay-world-finalize',expectedRevision:book.revision,creationOptions:selection()};
-  busy=true;get('seal').disabled=true;get('notice').textContent='Inscribing your origin…';
+  const notice=get('notice');
+  lock(true);notice.textContent='Inscribing your origin…';
   try{
    const r=await fetch('/origin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(request)});
    const reply=await r.json();
    if(r.ok&&Number.isSafeInteger(reply.revision)&&reply.actorId){
-    submitted=true;get('notice').textContent='Origin sealed. Your chronicle is ready.';get('tabs').hidden=get('leaves').hidden=get('seal').hidden=get('prev').hidden=true;
-   }else if(reply.status==='rejected')get('notice').textContent=reply.reason==='world-draft-changed'?'The world has changed. Reopen the draft.':'Your choices could not be combined. Check age, ancestry, family, work and training. Your selections are still here.';
-   else throw Error('unconfirmed');
+    submitted=true;notice.textContent='Origin sealed. Your personal record is ready.';
+    for(const id of ['tabs','leaves','seal','prev','review','progress'])get(id).hidden=true;
+    get('read').hidden=false;
+   }else if(reply.status==='rejected'){
+    lock(false);
+    if(reply.reason==='world-draft-changed'){
+     notice.textContent='The world has changed. Reopen the draft to review the updated choices.';
+     lock(true);get('read').href='/origin';get('read').textContent='Open the updated world';get('read').hidden=false;
+    }else{
+     if(Object.hasOwn(guidance,reply.field)&&!get('randomise').checked){
+      const f=fields[reply.field];open(f.section);
+      notice.textContent='Your selections are still here.';
+      f.control.setAttribute('aria-invalid','true');
+      get('problem').textContent=guidance[reply.field];
+      get('problem').scrollIntoView({block:'center'});
+     }else notice.textContent='Check age, ancestry, family, work and training. Your selections are still here.';
+    }
+   }else throw Error('unconfirmed');
   }catch{
-   submitted=true;get('notice').textContent='The result is unconfirmed. Have the GM check the campaign before submitting again.';
-  }finally{busy=false;get('seal').disabled=get('randomise').disabled=submitted;}
+   submitted=true;notice.textContent='The result is unconfirmed. Check for a saved record before trying again.';
+   get('read').textContent='Check for a saved character';get('read').hidden=false;
+   return;
+  }
+  if(submitted)window.location.replace('/origin/record');
  };
  open(0);
 }

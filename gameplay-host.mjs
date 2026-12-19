@@ -5,7 +5,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {realpathSync,statSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {dispatchGateway} from './gateway.mjs';
-import {renderGameplay} from './gameplay-renderer.mjs';
+import {renderGameplay,renderOriginRecord} from './gameplay-renderer.mjs';
 import {renderAttainmentArchive,renderThreadOfOrigin} from './chronicle-pages.mjs';
 
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -37,8 +37,9 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
  if(!id(campaignId)||!id(actorId)||!id(principal)||['gm','world'].includes(principal)||!token(playerToken)||gmToken!==undefined&&(!token(gmToken)||same(gmToken,playerToken)))throw Error('invalid host configuration');
  const directory=realpathSync(root);if(!statSync(directory).isDirectory())throw Error('invalid save directory');
  return createServer(async(req,res)=>{
-  const manuscriptRoute=req.url==='/origin'||req.url==='/archive';
-  // A loopback browser can authenticate these two pages using the existing
+  const originRecord=req.url==='/origin/record';
+  const manuscriptRoute=req.url==='/origin'||req.url==='/archive'||originRecord;
+  // A loopback browser can authenticate these pages using the existing
   // GM credential. Never place a credential in HTML or accept Basic on /command.
   const auth=req.headers.authorization??'',credential=auth.startsWith('Bearer ')?auth.slice(7):null;
   const browserGM=manuscriptRoute&&gmToken&&auth.startsWith('Basic ')&&same(Buffer.from(auth.slice(6),'base64').toString('utf8'),'gm:'+gmToken);
@@ -50,7 +51,11 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
    if(manuscriptRoute){
     if(role!=='gm')return send(res,403,failure('rejected','host-scope'));
     if(req.method==='GET'&&req.url==='/archive')return manuscript(res,renderAttainmentArchive());
-    if(req.method==='GET')q={intent:'gameplay-world-view'};
+    // Creation always publishes the reserved actor 'a'. GM scene reads
+    // project through that actor, even for a GM holding private knowledge.
+    if(req.method==='GET')q=originRecord
+     ?{intent:'gm-scene',actorId:'a',selection:{records:['personal'],factIds:['fact-player-aspirations']}}
+     :{intent:'gameplay-world-view'};
     else if(req.method==='POST'&&req.url==='/origin'){
      if(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')return send(res,403,failure('rejected','host-scope'));
      q=await commandBody(req);
@@ -73,6 +78,7 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
   try{
    const result=await dispatchGateway(directory,role==='gm'?'gm':principal,q,role==='player'?{actorScope:actorId}:{});
    if(manuscriptRoute&&req.method==='GET'){
+    if(originRecord)return manuscript(res,{html:renderOriginRecord(result),policy:"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"});
     if(!result.filled)return send(res,409,failure('rejected','world-fill-required'));
     return manuscript(res,renderThreadOfOrigin(result));
    }
@@ -86,7 +92,8 @@ export function createGameplayHost({root,campaignId,actorId,principal='player',p
    }
    return send(res,200,result);
   }catch(e){
-   if(manuscriptRoute&&e.code==='ORIGIN_INVALID')return send(res,422,failure('rejected','incompatible-origin'));
+   if(originRecord&&e.code==='ENOENT')return send(res,404,failure('rejected','no-published-character'));
+   if(manuscriptRoute&&e.code==='ORIGIN_INVALID')return send(res,422,{...failure('rejected','incompatible-origin'),...(e.originField?{field:e.originField}:{})});
    if(manuscriptRoute&&e.code==='DRAFT_CHANGED')return send(res,409,failure('rejected','world-draft-changed'));
    if(e.code==='HOST_SCOPE')return send(res,403,failure('rejected','host-scope'));
    // An exception from a mutating transaction is never evidence of

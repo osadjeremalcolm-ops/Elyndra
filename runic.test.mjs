@@ -1060,7 +1060,24 @@ test('earned fixed Runic maintenance is exposed to a real earlier hostile respon
   assert.equal(n.actors.a.living.health.hp,s.actors.a.living.health.hp-x.reaction.damage);
   assert.ok(out.result.action.windows.some(w=>w.kind==='native-exchange'&&w.rows.some(r=>r.label==='Incoming damage'&&r.value===x.reaction.damage)));
   assert.equal(rv(n).order.number,5);validate(n);assert.deepEqual(lockedGameplayOperation(n,req,'player',{worldTurns:5}).result,out.result);
-  const quiet=lockedGameplayOperation(s,req,'player',{worldTurns:0});assert.equal(quiet.result.success,true,JSON.stringify(quiet.result));assert.equal(quiet.state.time,s.time+option.seconds);
+  // The response belongs to the exchange, regardless of the optional
+  // background budget. Compare the complete paid interruption and replay.
+  const immediate=lockedGameplayOperation(s,req,'player',{worldTurns:0});
+  assert.deepEqual(immediate.result,out.result);
+  assert.deepEqual(immediate.state.history[req.requestId].result.nativeExchange,x);
+  assert.deepEqual(immediate.state.actors,n.actors);
+  assert.deepEqual(immediate.state.runicArtifacts,n.runicArtifacts);
+  assert.deepEqual(immediate.state.goods.stocks,n.goods.stocks);
+  assert.equal(immediate.state.time,n.time);assert.equal(immediate.state.revision,n.revision);
+  assert.equal(lockedGameplayOperation(immediate.state,req,'player',{worldTurns:0}).state,immediate.state);
+  // Keep a genuine uninterrupted control. The rival has left the yard.
+  const alone=structuredClone(s);
+  alone.actors.b.location=alone.actors.b.combatCoordinates.location='field';
+  validate(alone);
+  const quiet=lockedGameplayOperation(alone,req,'player',{worldTurns:0});
+  assert.equal(quiet.result.success,true,JSON.stringify(quiet.result));assert.equal(quiet.state.time,s.time+option.seconds);
+  assert.equal(quiet.state.history[req.requestId].result.nativeExchange,undefined);
+  assert.equal(quiet.state.revision,s.revision+1);
   assert.ok(kind==='charge-core'?quiet.state.runicArtifacts[site].charge>s.runicArtifacts[site].charge:quiet.state.runicArtifacts[site].integrity>s.runicArtifacts[site].integrity);
   records.push({kind,damage:x.reaction.damage,mana:receipt.manaDelta,material:receipt.runicCultivation.consumed,elapsed:n.time-s.time});
  }

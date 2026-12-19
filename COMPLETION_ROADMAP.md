@@ -8,7 +8,7 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 ### Phase VI gameplay corrections
 
-The development branch connects mandatory combat responses, bounded waiting, disclosed identities and explicit world-first character submission. House standing now governs local cultivation presentation and title relinquishment. The GM transport exposes practical native applications and the direct combat planners accept attuned fields and linked Runic systems. The local host provides The Thread of Origin and the separate Archive of Attainment. Integration, distribution and campaign changes remain separate decisions.
+The development branch connects mandatory combat responses, bounded waiting, disclosed identities and explicit world-first character submission. House standing now governs local cultivation presentation and title relinquishment. The GM transport exposes practical native applications and the direct combat planners accept attuned fields and linked Runic systems. The Thread of Origin preserves explicit choices, checks local work and instruction before publication, then opens the character’s saved personal record through the existing scene reader. The Archive of Attainment remains separate. A hostile interruption during Runic work applies even with zero optional turns. Integration, distribution and campaign changes remain separate decisions.
 
 ## Phase V — native progression and full-output combat balance
 

@@ -1448,9 +1448,13 @@ Use `GET /scene` with `Authorization: Bearer <player-token>` for one coherent ac
 
 #### Interactive GM pages on the local host
 
-Open `/origin` on the loopback host after world filling, using the username `gm` and the existing GM token as password. Only the GM should operate this browser. The two pages also accept the existing GM bearer header. Browser credentials for these pages have no access to `/command`. Keep the ordinary player view on `/scene`.
+Open `/origin` on the loopback host after world filling, using the username `gm` and the existing GM token as password. Only the GM should operate this browser. These pages also accept the existing GM bearer header. Browser credentials for these pages have no access to `/command`. Keep the ordinary player view on `/scene`.
 
 **The Thread of Origin** keeps five sections in the browser until **Seal my origin**. The form uses the actual settlement, household, career and training choices available in the draft. Aspirations and contextual requests enter the personal history as requests. They confer no mechanical benefits. The GM can use the same submission through the CLI or `POST /command`. Supply a name, age, location or region, and a background or family. Use `"random"` for individually delegated choices. Use `{"creation":{"randomize":true}}` as the entire `creationOptions` only for explicit full delegation. An incompatible submission leaves the draft intact.
+
+Review all five sections before sealing. If a choice conflicts with an earlier selection, the form keeps it visible for correction. A selected lesson constrains a delegated hometown and discipline. An employer’s lesson still requires compatible work and membership.
+
+After publication the GM browser opens `/origin/record`. It reads the saved character’s personal record, local clock and known aspiration without advancing time or exposing private GM requests. If a submission is unconfirmed, check that record before submitting again. The GM provides the narrative opening under NC-01.
 
 **Archive of Attainment** is available at `/archive`. The preview follows the nine native rank catalogues and has no campaign connection. Character records only draw the insignia of a disclosed attainment. The ordinary HTML scene remains script-free.
 

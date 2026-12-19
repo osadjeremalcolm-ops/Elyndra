@@ -227,6 +227,32 @@ test('an explicit local subtype constrains fate and titled descendants follow th
  assert.throws(()=>finishStartingWorld(draft,{}),/selections/);
  const opts={playerName:'Example',playerAge:26,location:'seeded-frontier-2-town',creation:{origin:'commoner',race:'random',subtype:'highland-dwarf',discipline:'none',family:'none'}};
  const player=finishStartingWorld(draft,opts).actors.a.living;
+ const {establishedOpeningOptions,resolveEstablishedIdentity}=await import('./starting-character.mjs');
+ const catalog=establishedOpeningOptions(draft.state);
+ const lesson=catalog.training.find(t=>t.discipline==='arcane'&&t.kind==='ignite'&&!t.family&&!t.institution&&t.location!=='valedorn-capital');
+ assert.ok(lesson);
+ const delegated={...opts,location:'random',creation:{origin:'commoner',race:'human',family:'none',discipline:'random',nativeTraining:[lesson.targetId]}};
+ const identity=resolveEstablishedIdentity(draft.state,delegated,17,[]);
+ assert.equal(identity.context.location,lesson.location);assert.equal(identity.creation.discipline,'arcane');
+ assert.deepEqual(identity.context.training.sequence,[lesson.targetId]);
+ assert.equal(delegated.creation.discipline,'random');
+ const chosen=resolveEstablishedIdentity(draft.state,{...delegated,creation:{origin:'commoner',race:'human',
+  nativeHistory:'random',nativeTraining:[lesson.targetId],parentNames:['Iris'],family:'random'}},9,[]);
+ assert.equal(chosen.creation.discipline,'arcane');assert.equal(chosen.creation.nativeHistory,'introductory');
+ assert.equal(chosen.creation.family,'local');assert.deepEqual(chosen.creation.parentNames,['Iris']);
+ const taught=catalog.training.find(t=>t.institution&&t.kind==='ignite'&&catalog.jobs.some(j=>j.location===t.location&&j.id===t.institution));
+ assert.ok(taught);
+ const course={...delegated,creation:{origin:'experienced-worker',race:'human',discipline:'arcane',priorInstitution:'random',nativeTraining:[taught.targetId]}};
+ const worker=resolveEstablishedIdentity(draft.state,course,5,[]);
+ assert.equal(worker.context.institution.id,taught.institution);assert.equal(worker.context.location,taught.location);
+ assert.equal(worker.creation.priorInstitution,taught.institution);assert.equal(worker.creation.profession,worker.context.institution.profession);
+ assert.throws(()=>resolveEstablishedIdentity(draft.state,{...course,creation:{...course.creation,priorInstitution:'none'}},5,[]),e=>e.originField==='training');
+ assert.throws(()=>resolveEstablishedIdentity(draft.state,{...delegated,location:'valedorn-capital'},17,[]),e=>e.originField==='training');
+ const settled=resolveEstablishedIdentity(draft.state,{...opts,location:'random'},17,[]);
+ assert.equal(settled.creation.race,'dwarf');assert.equal(settled.creation.subtype,'highland-dwarf');
+ assert.throws(()=>resolveEstablishedIdentity(draft.state,{...opts,playerAge:5,creation:{...opts.creation,origin:'experienced-worker'}},17,[]),
+  e=>['subtype','job','years'].includes(e.originField));
+
  assert.equal(player.race,'dwarf');assert.equal(player.subtype,'highland-dwarf');
  assert.equal(opts.creation.race,'random');
  assert.throws(()=>finishStartingWorld(draft,{...opts,creation:{...opts.creation,race:'dragonkin'}}),/ancestry/);
