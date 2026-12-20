@@ -117,6 +117,9 @@ else if(q.intent==='gameplay-spell-applications')result=inspectApplications(snap
 else if(q.intent==='gameplay-formula-share')result=nativeGameplay.inspectShareFormula(snapshot,q.campaignId,principal,q.actorId,q.share);
 else if(q.intent==='gameplay-formula-offers')result=nativeGameplay.inspectOfferedFormulas(snapshot,q.campaignId,principal,q.actorId);
 else if(q.intent==='gameplay-native-applications')result=nativeGameplay.inspectNativeUses(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-native-design'&&q.design?.kind&&q.design.expression&&['arcane','soul','dimensional','transmutation'].includes(q.discipline)){
+ result=nativeGameplay.inspectManifestation(snapshot,q.campaignId,principal,q.actorId,q.design,q.discipline);
+}
 else if(q.intent==='gameplay-native-design'||q.intent==='gameplay-native-study'||q.intent==='gameplay-native-application'){
  const designs={arcane:nativeGameplay.inspectFormula,martial:nativeGameplay.inspectTechniqueDesign,runic:nativeGameplay.inspectRunicDesign,soul:nativeGameplay.inspectSoulDesign,dimensional:nativeGameplay.inspectSpatialDesign,transmutation:nativeGameplay.inspectGenesisDesign,mysticism:nativeGameplay.inspectMysticDesign,godhood:nativeGameplay.inspectDivineDesign,covenant:nativeGameplay.inspectCovenantDesign};
  const studies={soul:nativeGameplay.inspectSoulLearning,dimensional:nativeGameplay.inspectSpatialLearning,transmutation:nativeGameplay.inspectGenesisLearning,mysticism:nativeGameplay.inspectMysticLearning};

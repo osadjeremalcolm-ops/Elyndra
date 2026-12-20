@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 20 December 2026 — personal manifestation design in play
+
+Progression and combat balance merged in PR #85. The next package connects personal Arcane expressions, Soul choruses and vessels, Dimensional marks and pocket apertures, and Genesis forms to `gameplay-native-design`. The practitioner can propose a form directly and attempt it in a normal player or GM turn. The discipline still owns its evidence, expenditure, opposition and consequences. Existing Martial and Runic designs, spirit decisions and patron petitions keep their own paths. Godhood remains outside the personal sequence.
+
+Learned Soul presences can be rebuilt after travel. Re-forming a chorus costs Soul Units, requires a local domain and carries no old links. An opponent may interrupt an earned presence or chorus during formation. A first chorus or transformation trial requires quiet. Authored spatial marks, Soul vessels and witnessed Arcane Releases use the same response window as equivalent registered actions. No new campaign fields, migrations, automatic ranks or permanent effects are introduced.
+
 ### 20 December 2026 — practical progression and combat balance
 
 The latest player direction sets the scale of exceptional attainment in centuries of sustained work. Age never grants or blocks a rank. Young prodigies can become formidable while experienced working practitioners often remain in the middle of their own discipline. Lifespan follows earned development. Survival, time to practise, opportunity, talent, assistants, inheritance and the outcome of each proof vary independently. The balance measurements here describe new high-difficulty worlds. Existing worlds keep their stored costs.

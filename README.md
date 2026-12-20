@@ -24,6 +24,35 @@ The sections below are chronological implementation notes, not a current list of
 
 These are current integration directions. Phase V has been merged with user approval; this is not a claim of exhaustive matchup coverage, live runtime deployment or an existing campaign migration.
 
+## Designing a personal manifestation in play
+
+Use `gameplay-native-design` with the acting character, their `discipline` and a `design`. Inspection leaves the world unchanged. For a ready design, pass its exact `intent`, `targetId` and `inputs` to the normal gameplay turn or authorised GM step. The engine rechecks the character, location, native requirements and available resources at execution. The expenditure is a quote for one attempt. Success and interruption are resolved during the turn.
+
+| Discipline | What the character can design | What has to be earned or supplied |
+| --- | --- | --- |
+| Arcane | The existing personal Projection, Release, Domain and World designs, including their native evolutions | The relevant formula, structures, prior demonstrations and mana |
+| Soul | `manifest-soul-chorus` and `develop-soul-chorus` | A live local Soul domain to form a chorus. Real contacts before developing a named focus or dispersion application |
+| Soul | `manifest-soul-vessel` | A demonstrated personal method as `subject`, the right active presence and anchor, Soul Units and Essence |
+| Dimensional | `manifest-spatial-mark`, `develop-spatial-mark` and `shape-pocket-aperture` | An attuned local anchor and actual position for a mark. A real exchange before developing it. A proven personal Fold and the appropriate boundary for a pocket |
+| Living Transmutation | `grow-renewal-form`, `activate-metamorphosis` and `develop-personal-form` | Compatible integrated organs, sufficient substrate and native reserves. A spare organ must have actually worked before a related application can be developed |
+
+For example, a practitioner with an active Soul domain can propose this design.
+
+```json
+{
+  "kind": "manifest-soul-chorus",
+  "expression": {
+    "id": "winter-bells",
+    "name": "Winter Bells",
+    "appearance": "Frost traces the shape of a bell in the air."
+  }
+}
+```
+
+The actor owns the chorus. A successful formation starts with no links and ends with its domain. After travel, use `gameplay-progression` to rebuild earned presences and raise the learned chorus locally. An aware opponent can interrupt that preparation. The first design and any new transformation trials still require a quiet interval.
+
+Martial techniques and Runic patterns retain their existing design inputs. A Covenant guardian requires a separate spirit decision. A personal sacred manifestation requires the patron's approval for that exact request. No divine rank supplies a second personal manifestation.
+
 ## C-01 living actor and developmental actions
 
 - Optional living actors retain shared HP, structural injuries, lineage and grouped potential without migrating legacy saves.

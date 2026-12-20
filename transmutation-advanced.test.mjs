@@ -21,7 +21,23 @@ function refill(s){
 }
 function open(s,k){if(!m(s).open.includes(k)){refill(s);act(s,t('open-position',{subject:k}));}}
 function axis(s,a,n=4,deep=false){open(s,a+'-axis');for(let j=1;j<=n;j++)open(s,a+'-channel-'+j);if(deep){for(let j=1;j<=n;j++)open(s,a+'-node-'+j);for(let j=1;j<=n;j++)open(s,a+'-locus-'+j);}}
-function learn(s,k){if(!l(s).studyRequirements){refill(s);act(s,t('study',{subject:k,effort:6}));return;}while((m(s).study[k]??0)<l(s).studyRequirements[k]){refill(s);act(s,t('study',{subject:k,effort:10,seconds:10}));}}
+function learn(s,k){
+ if(!l(s).studyRequirements){refill(s);act(s,t('study',{subject:k,effort:6}));return;}
+ // Let the existing sustained-study owner spend a full available charge
+ // before refilling. Topping off after every lesson wastes the whole yield
+ // of an attained matrix on a three-unit deficit.
+ const lesson=t('study',{subject:k,effort:10,seconds:10});
+ refill(s);
+ while((m(s).study[k]??0)<l(s).studyRequirements[k]){
+  if(plan(s,lesson).reason==='genesis-charge')refill(s);
+  const before=m(s).study[k]??0;
+  const request={...combatReq(s,'a','lesson','cultivate-transmutation'),inputs:{sustainedSessions:100000}};
+  const out=resolveWithinTime({...s,targets:{lesson}},request,'player',s.time+30*86400,true);
+  assert.ok(out.result.success,JSON.stringify({k,result:out.result}));
+  assert.ok(m(out.state).study[k]>before);
+  Object.assign(s,out.state);
+ }
+}
 function ready2(s){act(s,use('perceive'));axis(s,'cellular',l(s).foundationMatrix?.[0]??2);axis(s,'metabolic',l(s).foundationMatrix?.[0]??2);learn(s,'vital');refill(s);return s;}
 function ready3(s){act(s,t('attune'));axis(s,'cellular',4);for(let j=1;j<=(l(s).foundationMatrix?.[1]??4);j++)open(s,'cellular-node-'+j);learn(s,'cellular');refill(s);return s;}
 function ready4(s){act(s,use('cellular'));axis(s,'regenerative',4,true);if(l(s).foundationMatrix)deepen(s,'regenerative',l(s).foundationMatrix[2]);learn(s,'tissue');refill(s);return s;}
@@ -30,7 +46,7 @@ function reach(s,n){if(n===1){act(s,use('perceive'));return s;}ready2(s);if(n===
 
 import {withIntermediateTransmutation,prepareBiologicalProtection,applyBiologicalProtection} from './transmutation-middle.mjs';
 import {preparePhysical,applyPhysical,growEndurance,growEmbodiedHealth} from './physical-health.mjs';
-import {fixture,resolve,resolveEncounter,validate,inspectCombatComposition} from './engine.mjs';
+import {currentFixture,fixture,resolve,resolveEncounter,resolveWithinTime,validate,inspectCombatComposition} from './engine.mjs';
 import {middleSetup as arcaneSetup,midReady as arcaneReady,midProof as arcaneProof,step as arcaneStep,fill as arcaneFill} from './arcane-test-fixture.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -50,9 +66,21 @@ import {withAdvancedTransmutation,validateGenesisSites} from './transmutation-ad
 import {validateDevelopment} from './living-actor.mjs';
 import {prepareGoods} from './goods.mjs';
 function extended(current=false){
- const s=setup(current==='live'?'SS':'F',current);s.world={entities:{grove:{kind:'structure'}},facts:{'grove-fact':{entityId:'grove',kind:'fact'}}};s.actors.a.knowledge.push('grove-fact');
+ const s=setup(current==='live'?'SS':'F',current);
+ s.world=emptyWorld('gm');
+ s.world.entities.grove={kind:'structure',name:'Grove',summary:'Cultivated grove',links:[],revision:0};
+ s.world.facts['fact-grove']={entityId:'grove',kind:'fact',discovery:'narrative',text:'Known garden',revision:0};
+ s.actors.a.knowledge.push('fact-grove');
  s.actors.b={location:'garden',mana:100,knowledge:[],living:{health:{hp:100,maxHp:100,injuries:[]}}};
- s.goods.stocks.b={};s.goods.stocks.grove={};registerTransmutation(s,{transmutationEnroll:{b:{law:'lt',talent:{group:'other',disciplines:['transmutation'],profile:'F'},...(current?{focus:'adaptation'}:{})}},genesisSites:{grove:{law:'lt',owner:'a',location:'garden',fact:'grove-fact',output:'fruit'}}});
+ s.goods.stocks.b={};s.goods.stocks.grove={};registerTransmutation(s,{transmutationEnroll:{b:{law:'lt',talent:{group:'other',disciplines:['transmutation'],profile:'F'},...(current?{focus:'adaptation'}:{})}},genesisSites:{grove:{law:'lt',owner:'a',location:'garden',fact:'fact-grove',output:'fruit'}}});
+ if(current==='live'){
+  for(const [id,a] of Object.entries(s.actors)){
+   a.controller=id==='a'?'player':'partner';a.attribute=50;a.proficiency=0;
+   a.living={...ordinaryHuman(id==='a'?'Genesis practitioner':'Symbiotic partner'),...a.living};
+  }
+  Object.assign(s,{...currentFixture('genesis-live-training'),...s});
+  validate(s);
+ }
  const p=prepareTransmutation(s,{actorId:'b'},use('perceive'));assert.equal(p.reason,undefined);s.actors.b.mana-=p.action.cost;s.time+=p.action.seconds;applyTransmutation(s,{actorId:'b'},p,true);validateTransmutation(s);return s;
 }
 const im=t('imprint-heredity',{subject:'endurance'}),offer=t('offer-symbiosis',{subject:'b'}),accept=t('accept-symbiosis',{subject:'a'}),share=t('share-genesis',{subject:'b',amount:4}),form=t('activate-metamorphosis',{subject:'endurance'}),grow=t('grow-architecture',{subject:'grove'}),cultivate=t('cultivate-architecture',{subject:'grove'}),harvest=t('harvest-architecture',{subject:'grove',amount:5});
@@ -426,6 +454,38 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  // An authored structural form is established and used through the same
  // authenticated gameplay action owner. No pre-existing form is replaced.
  const design={id:'ivory-titan',owner:'a',name:'Ivory Titan',appearance:'Reinforced living bone',organs:['bone']};
+ {
+  const {dispatchGateway}=await import('./gateway.mjs');
+  const {mkdtempSync,writeFileSync,readFileSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os'),{join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'elyndra-genesis-'));
+  try{
+   const scope={campaignId:personalOpening.campaignId,actorId:'a'},path=join(dir,scope.campaignId+'.json');
+   const initial=JSON.stringify(personalOpening);writeFileSync(path,initial);
+   const inspect=(x,principal='player')=>dispatchGateway(dir,principal,{...scope,intent:'gameplay-native-design',discipline:'transmutation',design:x});
+   const {owner,...expression}=design,body={kind:'activate-metamorphosis',subject:'resilience',expression};
+   const method={kind:'develop-personal-form',subject:expression.id,expression:{id:'ivory-flow',name:'Ivory Flow',organ:'bone',mode:'circulation'}};
+   await assert.rejects(inspect(body,'outsider'),/unauthorized/);
+   for(const other of [method,{...body,cost:0},{...body,expression:{...design,owner:'c'}},{...body,expression:{...design,organs:['brain']}}])assert.equal((await inspect(other)).ready,false);
+   const seed=await inspect({kind:'grow-renewal-form',subject:'renewal-seed',expression});
+   assert.ok(seed.ready,JSON.stringify(seed));assert.equal(seed.expenditure.find(x=>x.resource==='material').amount,4);
+   const plan=await inspect(body);assert.ok(plan.ready,JSON.stringify(plan));
+   assert.equal(readFileSync(path,'utf8'),initial);
+   const action={...combatReq(personalOpening,'a',plan.targetId,plan.intent),inputs:plan.inputs};
+   const envelope={...scope,intent:'gameplay-turn',action,worldTurns:0};
+   const turn=await dispatchGateway(dir,'player',envelope);assert.equal(turn.status,'committed',JSON.stringify(turn));
+   const saved=readFileSync(path,'utf8'),after=JSON.parse(saved);validate(after);
+   assert.deepEqual(await dispatchGateway(dir,'player',envelope),turn);assert.equal(readFileSync(path,'utf8'),saved);
+   assert.equal(after.transmutation.a.form.signature,expression.id);assert.equal(after.transmutation.a.personalForms[expression.id].owner,'a');
+   assert.equal(after.goods.stocks.a.biomass,personalOpening.goods.stocks.a.biomass-plan.expenditure.find(x=>x.resource==='material').amount);
+   assert.equal(after.transmutation.a.gcu,personalOpening.transmutation.a.gcu-plan.expenditure.find(x=>x.resource==='GCU').amount);
+   assert.equal(after.time,personalOpening.time+plan.seconds);
+   assert.deepEqual(after.transmutation.a.proofs,personalOpening.transmutation.a.proofs);
+   assert.equal((await inspect(body)).ready,false);assert.equal((await inspect(method)).ready,false);
+   const offered=await dispatchGateway(dir,'player',{...scope,intent:'gameplay-progression'});
+   assert.ok(offered.options.some(x=>x.kind==='dismiss-personal-form'&&x.subject===expression.id));
+  }finally{rmSync(dir,{recursive:true,force:true});}
+ }
  personalOpening.targets['activate-personal']={...structuredClone(personalOpening.targets['activate-a']),progress:0,transmutation:{...personalOpening.targets['activate-a'].transmutation,expression:design}};
  validate(personalOpening);
  const personal=host(personalOpening,combatReq(personalOpening,'a','activate-personal','cultivate-transmutation')).state;

@@ -1430,6 +1430,14 @@ test('a personally invented proven Arcane formula can be developed into a paid n
     const {prepareArcane}=await import('./arcane.mjs'),prepared=prepareArcane(state,{actorId:'a'},state.targets['renew-personal-mantle']);
     assert.equal(prepared.reason,undefined);const request=q(state,'renew-personal-mantle'),out=resolveEncounter(state,request,'player');
     assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false);assert.equal(out.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(out.result));assert.ok(out.result.nativeExchange.reaction.damage>0);
+    const {inspectArcaneManifestation}=await import('./engine.mjs');
+    const plan=inspectArcaneManifestation(state,'a','player',{kind:'raise-release',subject,expression:{mode:'mantle'}});
+    assert.ok(plan.ready,JSON.stringify(plan));
+    const designed=resolveEncounter(state,{...q(state,plan.targetId),inputs:plan.inputs},'player');
+    assert.equal(designed.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(designed.result));
+    assert.equal(designed.state.time,state.time+2);assert.deepEqual(designed.state.arcane.a,out.state.arcane.a);
+    assert.equal(designed.state.actors.a.mana,state.actors.a.mana-plan.manaCost);
+    assert.deepEqual(designed.state.actors.b,out.state.actors.b);
     assert.equal(out.state.time,state.time+2);assert.equal(out.state.actors.a.mana,state.actors.a.mana-prepared.action.cost);assert.equal(out.state.arcane.a.stability,Math.max(0,state.arcane.a.stability-1));
     assert.deepEqual(out.state.arcane.a.advanced.release,state.arcane.a.advanced.release);assert.deepEqual(out.state.arcane.a.advanced.personalReleases[subject],state.arcane.a.advanced.personalReleases[subject]);
     assert.equal(out.state.arcane.a.circle,state.arcane.a.circle);const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
