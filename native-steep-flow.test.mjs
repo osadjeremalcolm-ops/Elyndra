@@ -60,10 +60,11 @@ import {prepareIdentity,applyIdentity} from './runic-identity.mjs';
 import {prepareRunicTrial,applyRunicTrial,refinedStudyGain} from './runic-refinement.mjs';
 function appliedRunicState(){
  const l=structuredClone(first(heritageFoundation({progressionDifficulty:'high'}).runicLaws));
+ const material='continental-inscription-plate',integrity=l.materials[material].durability;
  const codex='living-codex-of-creation',heritage='runic-heritage-glyph-comprehension-rare';
  const m={law:'ra',order:2,study:{},patterns:{}};
  const a={knowledge:['manual'],living:{health:{hp:100},development:{potential:[{disciplines:['runic-glyph-comprehension'],profile:'C'}],constitutions:[{id:codex,nativeLaw:'runic-v1',expression:'expressed'},{id:heritage,nativeLaw:'runic-v1',expression:'expressed'}]}}};
- return {runic:{a:m},runicLaws:{ra:l},actors:{a},runicPatterns:{lamp:{law:'ra',manual:'manual',glyphs:['light-illuminate','thermal-cool']}},runicSites:{artifact:{pattern:'lamp'}},runicArtifacts:{artifact:{owner:'a',creator:'a',proven:true}},goods:{stocks:{a:{}}},targets:{}};
+ return {runic:{a:m},runicLaws:{ra:l},actors:{a},runicPatterns:{lamp:{law:'ra',material,manual:'manual',glyphs:['light-illuminate','thermal-cool']}},runicSites:{artifact:{pattern:'lamp'}},runicArtifacts:{artifact:{owner:'a',creator:'a',proven:true,integrity}},goods:{stocks:{a:{}}},targets:{}};
 }
 test('non-congenital codex study retains earned order efficiency but commits whole glyph insight only',()=>{
  const s=appliedRunicState(),m=s.runic.a,l=s.runicLaws.ra,q={actorId:'a'},t={runic:{law:'ra',kind:'study-codex',subject:'lamp',seconds:120,dc:1}};
@@ -78,6 +79,9 @@ test('finite applied Runic research uses attained order and inherited comprehens
  const s=appliedRunicState(),m=s.runic.a,l=s.runicLaws.ra,q={actorId:'a',intent:'attempt',targetId:'trial'},t={context:{actorId:'a',uses:1},progress:0,runicUse:{site:'artifact'},runicTrial:{glyph:'precision-1',intensity:2}};
  s.targets.trial=t;const p=prepareRunicTrial(s,q,t),raw=2*refinedStudyGain(s,'a',l,'study-glyph',1,3);
  assert.equal(p.gain,Math.floor(raw));assert.ok(Number.isSafeInteger(p.gain));
+ const worn=structuredClone(s);worn.runicArtifacts.artifact.integrity/=2;
+ const reduced=prepareRunicTrial(worn,q,worn.targets.trial);
+ assert.ok(reduced.gain>0&&reduced.gain<p.gain);
  const old=structuredClone(s);delete old.runicLaws.ra.masteryGrowth;
  assert.equal(prepareRunicTrial(old,q,old.targets.trial).gain,16);
  assert.ok(p.gain>16);

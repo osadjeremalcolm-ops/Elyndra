@@ -6,6 +6,14 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 20 December 2026 — practical progression and combat balance
+
+New high-difficulty Arcane laws include each pair of components in the spell’s existing practice total. A fixed 30,000 practice per pair keeps the cost of integrating components separate from the exponential depth of the formula. This tuning choice applies equally to original spells, the academy, independent practice and historical training. Stored laws without this term keep their existing requirements. The conventional academy route now requires increasing successful work from Circle I through XV at every broad aptitude F–SS.
+
+With a 100-hour successful preparation budget and broad B aptitude, the conventional Arcane history changed from Circle IX to IV, moving rested bodily force from 768 to 32. Martial reached 10, Genesis 16, Dimensional 24, Runic 28 and Soul 96. These are validated single-discipline histories with prerequisites available. The estimate excludes admission, failed attempts, replenishment and acquiring materials. It cannot award consent, measure a duel or equate ranks. Soul IV–VII still compresses into about 2.2 hours before about 122 hours for VIII. Martial V–VII also compresses after Organ Refinement. Keep both transitions open for work on earned progression and compare actual technique access and defence at multiple workloads.
+
+Optional local openings now use actual admission, paid supplies and native preparation. Combat estimates account for required Arcane, Soul, spatial and Runic effects expiring during actions and recovery. Permissions, actual expenditure and the GM’s control of the encounter remain intact.
+
 ### 19 December 2026 — authored methods, reviewed works and machines
 
 [Free Creation](README.md#evaluating-and-using-a-work) now assesses included findings and demonstrated methods, binds game, drill and formation choices to real skill outcomes and derives workshop machinery from consumed components. Reprints preserve their assessment. Asteria’s fresh-world millwright supplies the press and resistance trainer route. The evidence weights, starter ratings and costs are provisional. The GM adjudicates meaning and participation. No automatic claim of truth, consent, combat advantage or world-first novelty.

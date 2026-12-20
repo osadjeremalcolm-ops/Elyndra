@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
-import {fundingCeiling,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {fundingCeiling,recoveryFundingOpportunity,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {scaleNativeBonus,scaleConcentratedRelease} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
@@ -181,4 +181,53 @@ test('an active Arcane field bounds paid sequential applications without consumi
  const s={time:10,actors:{a:{mana:100}}},p={action:{cost:3,seconds:4},arcaneUse:{field:true,fieldUntil:19}};
  assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'arcane-field-uses'}]});
  assert.deepEqual(combatExpenditure(p),[{resource:'mana',amount:3,owner:'actor'}]);
+});
+
+test('timed Arcane casting uses the actual circuit, Release, Domain or World, never a nearby bonus',()=>{
+ const s={time:10,actors:{a:{location:'yard',mana:1000}},arcane:{a:{middle:{
+  sustained:{spell:'short',location:'yard',until:14},
+  parallelSustained:{spell:'long',location:'yard',until:26,projection:true}
+ },advanced:{release:{until:19},domain:{until:22}},apex:{world:{until:30}}}}};
+ const before=structuredClone(s),plan=arcaneUse=>({action:{cost:5,seconds:4},arcaneUse});
+ for(const [arc,uses,resource] of [
+  [{spell:'short',sustained:true},1,'arcane-sustained-uses'],
+  [{spell:'member',personalProjection:'long'},4,'arcane-projection-uses'],
+  [{spell:'short',sustained:true,personalProjection:'long'},1,'arcane-sustained-uses'],
+  [{manifestation:'release'},2,'arcane-release-uses'],
+  [{manifestation:'domain'},3,'arcane-domain-uses'],
+  [{manifestation:'domain',fieldUntil:14},1,'arcane-field-uses'],
+  [{manifestation:'world'},5,'arcane-world-uses'],
+  [{manifestation:'personal'},5,'arcane-world-uses']
+ ]){
+  const p=plan(arc);
+  assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses,limitedBy:[{resource}]});
+  assert.deepEqual(combatExpenditure(p),[{resource:'mana',amount:5,owner:'actor'}]);
+  assert.equal(ownedCostPressure(s,'a',p),ownedCostPressure(s,'a',plan({})));
+ }
+ assert.equal(fundingCeiling(s,'a',plan({presence:{control:2}})).uses,200);
+ assert.deepEqual(s,before);
+ s.time=16;assert.equal(fundingCeiling(s,'a',plan({manifestation:'release'})).uses,0);
+});
+
+test('Soul tempo and required manifestations constrain paid contact and the value of recovery',()=>{
+ const s={time:10,actors:{a:{mana:0}},souls:{a:{su:27070,manifestations:{projection:{until:16},incarnation:{until:20},split:{until:22},domain:{until:24},chorus:{until:24}}}}};
+ const plan=(form,seconds=2)=>({t:{soulAccess:{form}},action:{seconds,cost:0},soulAccess:{su:10}});
+ for(const [form,uses] of [['projection',3],['incarnation',5],['split',6],['domain',7],['world',2707],['primordial',2707]]){
+  assert.equal(fundingCeiling(s,'a',plan(form)).uses,uses);
+ }
+ assert.deepEqual(fundingCeiling(s,'a',plan('domain',5)),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'soul-domain-uses'}]});
+ const chorus=plan('primordial');chorus.t.soulAccess.chorus='choir';
+ assert.equal(fundingCeiling(s,'a',chorus).uses,7);
+ s.souls.a.su=10;
+ const d={system:'soul',kind:'meditate',resource:'SU'},benefit=seconds=>recoveryFundingOpportunity(s,'a',d,{action:{cost:0,seconds},soul:{p:{su:0},gain:20}},[plan('domain',5)]);
+ assert.equal(benefit(4),1);assert.equal(benefit(5),0);
+ s.time=23;assert.equal(fundingCeiling(s,'a',plan('domain')).uses,0);
+});
+
+test('spatial authority only constrains an application using its own active anchor',()=>{
+ const s={time:4,actors:{a:{mana:0}},dimensional:{a:{sru:80,authority:{anchor:'bridge',until:15}}}};
+ const p={action:{cost:0,seconds:5},dimensional:{sru:4,authorityUsed:'bridge'}};
+ assert.deepEqual(fundingCeiling(s,'a',p),{scope:'owned-reserves-only',uses:2,limitedBy:[{resource:'spatial-authority-uses',site:'bridge'}]});
+ s.dimensional.a.authority.anchor='road';assert.equal(fundingCeiling(s,'a',p).uses,0);
+ delete p.dimensional.authorityUsed;assert.equal(fundingCeiling(s,'a',p).uses,20);
 });

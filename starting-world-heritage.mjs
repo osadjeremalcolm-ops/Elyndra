@@ -34,6 +34,9 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   // practice remains a separately earned, mana-funded requirement.
   for(const p of Object.values(arcane.principles))p.study=Math.round(1440*1.75**p.minimum*Math.max(1,p.complexity/2));
   arcane.mastery=1440;arcane.masteryGrowth=1.75;
+  // Rehearse the interaction of each pair in the ordinary practice total.
+  // Keep this cost fixed so high Circles do not compound depth twice.
+  arcane.linkPractice=30000;
   // Glyph load and native minimum Order govern inscription comprehension.
   // Keep pattern accuracy, actual substrate and proof of function separate.
   const orderGrammar=runicApexGlyphs();Object.assign(runic.glyphs,orderGrammar);

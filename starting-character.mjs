@@ -10,7 +10,7 @@ import {registerBackgrounds} from './character-history.mjs';
 import {drawPopulation,populationName} from './population.mjs';
 import {mortalCommunities,YEAR} from './starting-world-data.mjs';
 import {regionalPowers} from './starting-world-powers.mjs';
-import {academyPolicies} from './starting-world-academy-prestige.mjs';
+import {prepareAcademyAdmission} from './academy-admission.mjs';
 import {openingHousehold} from './starting-household.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const origins=['commoner','prospective-scholar','noble-descendant','experienced-worker'];
@@ -29,12 +29,14 @@ const sacredOrigin={valedorn:'hearth',asteria:'stars',lythria:'tides'};
 export function openingNativeTargets(discipline,region,experienced=false){
  if(discipline==='arcane')return [region+'-arcane-ignite',region+'-arcane-essence',region+'-arcane-form',...(experienced?[region+'-arcane-essence',region+'-arcane-form',region+'-arcane-weave',region+'-arcane-practice',region+'-arcane-prove']:[])];
  if(discipline==='mysticism'&&own(sacredOrigin,region)){const k=sacredOrigin[region];return [k+'-pilgrim-survey',k+'-study-liturgy',k+'-petition-communion',k+'-commune',...(experienced?[k+'-study-liturgy',k+'-consecrate',k+'-prepare-rite']:[])];}
- if(discipline==='soul')return [region+'-soul-awaken',region+'-soul-facet-1',region+'-soul-meditate',...(experienced?[...Array.from({length:5},(_,i)=>region+'-soul-facet-'+(i+2)),region+'-soul-study-perception',region+'-soul-perceive']:[])];
+ // Pay for the internal reserve before attempting to spend it. These
+ // are short local histories, never a promise of completed preparation.
+ if(discipline==='soul')return [region+'-soul-awaken',region+'-soul-meditate',region+'-soul-facet-1',...(experienced?[region+'-soul-study-perception',...Array.from({length:3},(_,i)=>region+'-soul-facet-'+(i+2)),region+'-soul-perceive']:[])];
  if(discipline==='martial'&&region==='dravaryn')return [...Array(experienced?6:2).fill('mc-condition-flesh'),'mc-prove-flesh',...(experienced?['mc-condition-tendon','mc-condition-tendon','mc-prove-tendon']:[])];
- if(discipline==='runic'&&region==='asteria')return ['continental-runic-warm','continental-runic-warm','continental-runic-precision'];
+ if(discipline==='runic'&&region==='asteria')return [...Array(experienced?6:2).fill('continental-runic-warm'),'continental-runic-draft-1'];
  if(discipline==='dimensional'&&region==='asteria')return ['spatial-awaken','spatial-axis-1','spatial-recover',...(experienced?['spatial-axis-2','spatial-study-orientation']:[])];
- if(discipline==='transmutation'&&region==='elaris')return ['genesis-perceive','genesis-study-vital','genesis-cellular-axis','genesis-attune'];
- if(discipline==='covenant'&&region==='elaris')return ['root-perceive','root-communication','root-axis-1'];
+ if(discipline==='transmutation'&&region==='elaris')return ['genesis-perceive','buy-genesis-nutrient-fruit','genesis-nourish','genesis-charge','genesis-study-vital',...(experienced?['genesis-cellular-axis','genesis-study-vital','genesis-attune']:[])];
+ if(discipline==='covenant'&&region==='elaris')return ['root-perceive','root-resonate','root-communication',...(experienced?['root-facet-1','root-communication']:[])];
  return [];
 }
 export function resolveStartingIdentity({playerName,region,playerAge,seed,creation,generatedWorld=false},regions){
@@ -478,7 +480,8 @@ export function resolveOpeningNativeHistory(s,creation,region,age,register,resol
   const out=resolve(s,q,'player');if(out.result.status!=='committed')return {committed:false,success:false,reason:out.result.reason};
   s=out.state;
   const fact='fact-player-native-'+i,kind=t[discipline]?.kind??t[discipline+'Use']?.application??intent;
-  facts[fact]={entityId:'person-player',text:s.actors.a.living.name+' '+(out.result.success?'successfully completed':'attempted but did not succeed in')+' opening '+discipline+' training ('+kind+'). Recorded action: '+q.requestId+'.',kind:'fact',discovery:'narrative'};
+  const description=intent==='buy'?'purchase of '+s.goods.items[t.goods.item].name+' for Genesis study':intent==='apprentice'?'public research preparation':intent==='rest'?'a rest during study':'opening '+discipline+' training ('+kind+')';
+  facts[fact]={entityId:'person-player',text:s.actors.a.living.name+' '+(out.result.success?'successfully completed':'attempted but did not succeed in')+' '+description+'. Recorded action: '+q.requestId+'.',kind:'fact',discovery:'narrative'};
   events.push({fact,ageSeconds:age*YEAR});return {committed:true,success:out.result.success};
  };
  const runTargets=()=>{
@@ -494,8 +497,12 @@ export function resolveOpeningNativeHistory(s,creation,region,age,register,resol
     }
     if(s.mysticismRequests?.a?.status!=='approved')break;
    }
-   const r=act(targetId);
-   if(!r.committed&&['condition','study-principle','meditate','recover','prepare-rite'].includes(kind))continue;
+   // The canonical Elaris prelude needs real nutrition. Buy only its
+   // listed serving, and only if the character cannot already supply it.
+   const supply=targetId==='buy-genesis-nutrient-fruit';
+   if(supply&&(s.goods.stocks.a?.[t.goods.item]??0)>=s.targets['genesis-nourish'].transmutation.amount)continue;
+   const r=act(targetId,supply?'buy':undefined);
+   if(!r.committed&&['condition','study-principle','study-glyph','meditate','recover','prepare-rite'].includes(kind))continue;
    if(!r.success)break;
   }
  };
@@ -507,15 +514,17 @@ export function resolveOpeningNativeHistory(s,creation,region,age,register,resol
    counts.set(target,(counts.get(target)??0)+1);if(!act(target,'cultivate-'+discipline).success)break;
   }
  }else if(discipline==='arcane'){
-  const academy=region+'-academy',policy=academyPolicies[region],minimum=policy.paths.find(p=>p.kind==='professional'&&p.profession==='scholarship')?.minimum??0;
-  // Real public preparation is optional effort selected at creation, not
-  // a free credential. Stop after twelve lessons or once eligible.
-  for(let i=0;i<12&&minimum>0;i++){
-   const c=s.actors.a.career?.scholarship;
-   if((c?.mastery?.research??(c?.skills.includes('research')?10:0))>=minimum)break;
-   if(!act(region+'-public-preparation','apprentice').success)break;
+  const academy=region+'-academy',course=region+'-public-preparation',lesson=s.targets[course];
+  // Respect every actual route into the academy. The retired twelve-lesson
+  // cutoff predates the steep professional curve. Stop at eligibility or
+  // the finite local course, never at a prescribed mastery or elapsed year.
+  const admission=()=>prepareAcademyAdmission(s,'a',academy);
+  const available=lesson.profession.uses;
+  for(let i=0;i<available&&admission()?.reason==='academy-admission-capability';i++){
+   if(s.actors.a.mana<lesson.profession.cost&&!act('mana-rest-'+s.actors.a.location,'rest').success)break;
+   if(!act(course,'apprentice').success)break;
   }
-  if(act('road-'+region+'-academy','move').success){
+  if(!admission()?.reason&&act('road-'+region+'-academy','move').success){
    if(act('join-'+academy,'join').success)runTargets();
    // Retain actual membership and costs, return to chosen home by the
    // ordinary route even if admission or a training attempt failed.

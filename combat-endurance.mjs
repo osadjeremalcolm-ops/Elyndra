@@ -6,6 +6,7 @@ import {bladeDeployment} from './martial-depth.mjs';
 import {markAt} from './dimensional.mjs';
 import {soulWardChannel,maxCoherence} from './soul-refinement.mjs';
 import {arcaneRecoveryYield} from './arcane-identity.mjs';
+import {activeSustainedCircuits} from './arcane-middle.mjs';
 import {steepEmbodiedLaw} from './native-durability.mjs';
 import {prepareMysticism} from './mysticism.mjs';
 import {prepareGodhood} from './godhood.mjs';
@@ -291,7 +292,6 @@ export function ownedCombatCosts(s,a,p){
   else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
  };
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
- if(p.arcaneUse?.fieldUntil!==undefined&&positive(seconds))add('arcane-field-uses',1,Math.floor(Math.max(0,p.arcaneUse.fieldUntil-s.time)/seconds));
  // The prepared patronage blessing is a mission-specific, single-use grant.
  // It cannot be renewed by the recipient's mana or the patron's wealth.
  if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id);}
@@ -391,11 +391,7 @@ export function ownedCombatCosts(s,a,p){
   for(const site of work.wear??work.path??[])artifact(site,0,work.bridgeCycles??1);
  }
  const rune=p.runicUse;
- if(rune?.apex){for(const x of rune.costs)artifact(x.site,x.charge,x.wear);
-  // A prepared active authority consumes no use token, but its actual
-  // window limits sequential paid releases. Do not infer future renewal.
-  if(rune.authorityUntil!==undefined&&s.runicArtifacts?.[rune.site]?.owner===a&&positive(seconds))add('runic-authority-uses',1,Math.floor(Math.max(0,rune.authorityUntil-s.time)/seconds),rune.site);
- }
+ if(rune?.apex)for(const x of rune.costs)artifact(x.site,x.charge,x.wear);
  else if(rune){artifact(rune.site,rune.charge,rune.wear);if(rune.donor)artifact(rune.donor,rune.donorCharge,1);if(rune.latticeSupply)artifact(rune.latticeSupply.site,rune.latticeSupply.charge,1);}
  // Native replenishment may itself consume finite materials. The same
  // pressure discourages burning the final substrate for an unnecessary refill.
@@ -404,11 +400,52 @@ export function ownedCombatCosts(s,a,p){
  if(Array.isArray(p.runic?.consume))for(const id of p.runic.consume)add('material',1,stock?.[id],id);
  return [...pools.values()];
 }
+// An active expression can run out of time without spending a token.
+// A direct formula or ordinary Soul technique may benefit from a nearby
+// manifestation without depending on it. Only price required sources.
+// Keep time out of reserve pressure: hoarding mana cannot extend a release.
+function applicationWindows(s,a,p,delay=0){
+ const seconds=p.action.seconds,bounds=[];
+ if(!positive(seconds))return bounds;
+ const limit=(resource,until,site)=>{
+  const uses=Number.isSafeInteger(until)?Math.floor(Math.max(0,until-s.time-delay)/seconds):0;
+  bounds.push({resource,...(site?{site}:{}),uses});
+ };
+ const arc=p.arcaneUse,m=s.arcane?.[a];
+ if(arc){
+  if(arc.fieldUntil!==undefined)limit('arcane-field-uses',arc.fieldUntil);
+  if(arc.sustained||arc.personalProjection){
+   const circuits=activeSustainedCircuits(s,a,m,seconds);
+   // A projected member spell may depend on a different maintained
+   // foundation. Another active slot never extends the required circuit.
+   if(arc.sustained)limit('arcane-sustained-uses',circuits.find(x=>x.spell===arc.spell)?.until);
+   if(arc.personalProjection)limit('arcane-projection-uses',circuits.find(x=>x.spell===arc.personalProjection&&x.projection)?.until);
+  }
+  const form=arc.manifestation;
+  if(form==='release'||form==='domain')limit('arcane-'+form+'-uses',m?.advanced?.[form]?.until);
+  if(['world','personal','astral'].includes(form))limit('arcane-world-uses',m?.apex?.world?.until);
+ }
+ const access=p.t?.soulAccess;
+ if(p.soulAccess&&access){
+  const d=s.souls?.[a]?.manifestations,form=access.form;
+  if(['projection','incarnation','split','domain'].includes(form))limit('soul-'+form+'-uses',d?.[form]?.until);
+  if(access.chorus&&form!=='domain')limit('soul-chorus-uses',d?.chorus?.until);
+ }
+ const anchor=p.dimensional?.authorityUsed;
+ if(anchor){
+  const authority=s.dimensional?.[a]?.authority;
+  limit('spatial-authority-uses',authority?.anchor===anchor?authority.until:undefined,anchor);
+ }
+ const rune=p.runicUse;
+ if(rune?.apex&&rune.authorityUntil!==undefined&&s.runicArtifacts?.[rune.site]?.owner===a)limit('runic-authority-uses',rune.authorityUntil,rune.site);
+ return bounds;
+}
 export function fundingCeiling(s,a,p){
  const costs=ownedCombatCosts(s,a,p);
- if(!costs.length)return null;
  // Weapon delivery permits a final partial wear payment, unlike fixed reserve debits.
  const bounds=costs.map(x=>({resource:x.resource,...(x.site?{site:x.site}:{}),uses:Number((BigInt(x.available)+(x.resource==='equipment-integrity'?x.cost-1n:0n))/x.cost)}));
+ bounds.push(...applicationWindows(s,a,p));
+ if(!bounds.length)return null;
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }
@@ -440,7 +477,8 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
   if(!costs.some(match)||costs.some(x=>/(-uses|-permissions)$/.test(x.resource)||x.resource==='accepted-patronage-blessing'||x.resource==='captured-force'))continue;
   const before=fundingCeiling(s,a,application)?.uses??0;
   if(before<1||before>2)continue;
-  let after=Infinity;
+  // The recovery action itself consumes part of any required window.
+  let after=Math.min(...applicationWindows(s,a,application,p.action.seconds).map(x=>x.uses));
   for(const x of costs){
    const paid=debits.filter(y=>y.resource===x.resource&&y.site===x.site).reduce((n,y)=>n+y.cost,0n);
    const balance=BigInt(x.available)-paid+(match(x)?BigInt(restored):0n);
