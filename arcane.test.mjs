@@ -2737,6 +2737,18 @@ test('a Myriad Element Origin Arcanist builds a non-flame observatory Domain and
  const restored=step(s,again.targetId);assert.deepEqual(restored.arcane.a.apex.personalWorlds[root],history);validate(restored);
 });
 
+function observedRelayThreat(s,peer,peerArcane,point){
+  let npc=structuredClone(s);npc.actors.b={...structuredClone(peer),controller:'defender',combatCoordinates:{location:'yard',x:2,y:0}};npc.arcane.b=structuredClone(peerArcane);
+  for(const actor of Object.values(npc.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
+  npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  npc.world.entities.atlasRival={kind:'person',name:'Known pursuer',summary:'Local arcanist',links:[{kind:'actor',id:'b'}],revision:npc.revision};
+  npc.world.facts['fact-atlas-rival']={entityId:'atlasRival',kind:'fact',text:'Known pursuer',discovery:'narrative',revision:npc.revision};npc.actors.a.knowledge.push('fact-atlas-rival');
+  npc.targets['atlas-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
+  validate(npc);const contact=resolve(npc,{...q(npc,'atlas-probe','attempt'),actorId:'b'},'defender');assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));npc=contact.state;
+  npc.actors.b.combatCoordinates={location:'yard',...point};npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+  return npc;
+}
+
 test('a First Arcana cartographer guides witnessed celestial apertures rather than replacing or extending the Release',async()=>{
  const {inspectArcaneManifestation,inspectSpellApplication}=await import('./engine.mjs');
  let s=advancedReady(13,currentApexSetup(evolutionSetup('eyes-first-arcana')));
@@ -2768,14 +2780,7 @@ test('a First Arcana cartographer guides witnessed celestial apertures rather th
  // current observed threat and the funded array determine its choice.
  {
   const {inspectCombatComposition}=await import('./engine.mjs');
-  let npc=structuredClone(s);npc.actors.b={...structuredClone(peer),controller:'defender',combatCoordinates:{location:'yard',x:2,y:0}};npc.arcane.b=structuredClone(peerArcane);
-  for(const actor of Object.values(npc.actors)){const h=actor.living?.health;if(h){h.hp=h.maxHp;h.stamina=h.maxStamina;}}
-  npc.actors.a.controller='world';npc.actors.a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
-  npc.world.entities.atlasRival={kind:'person',name:'Known pursuer',summary:'Local arcanist',links:[{kind:'actor',id:'b'}],revision:npc.revision};
-  npc.world.facts['fact-atlas-rival']={entityId:'atlasRival',kind:'fact',text:'Known pursuer',discovery:'narrative',revision:npc.revision};npc.actors.a.knowledge.push('fact-atlas-rival');
-  npc.targets['atlas-probe']={location:'yard',progress:0,context:{actorId:'b',description:'A probing strike',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'kinetic',repeatable:true}};
-  validate(npc);const contact=resolve(npc,{...q(npc,'atlas-probe','attempt'),actorId:'b'},'defender');assert.equal(contact.result.status,'committed',JSON.stringify(contact.result));npc=contact.state;
-  npc.actors.b.combatCoordinates={location:'yard',x:12,y:44};npc.time=Math.max(npc.time,npc.actors.a.agency.routine.nextAt);
+  const npc=observedRelayThreat(s,peer,peerArcane,{x:12,y:44});
   const cast={arcaneCast:{spell:subject,application:'move',opponent:'b',tempo:'quick',investment:1,manifestation:'release',relay:0}};
   assert.equal(inspectCombatComposition(npc,'a','gm',cast).ready,false);
   const request=nextNpcTurn(npc,'world');assert.ok(request);
@@ -2814,6 +2819,7 @@ test('a furnace-architect evolves a demonstrated Release into differentiated cel
  let s=advancedReady(13,currentApexSetup(evolutionSetup('world-devouring-mana-core')));
  s=step(fill(s),'express');s=step(fill(s),'study-wind');s=step(fill(s),'study-vigor');
  let root,member;
+ const peer=structuredClone(s.actors.a),peerArcane=structuredClone(s.arcane.a);
  const base=s.arcaneSpells['spell-13'].components;
  [s,root]=await personalManifestationFormula(s,'Twin Hearts of the Star Furnace',base.map(k=>k==='light'?'vigor':k));
  [s,member]=await personalManifestationFormula(s,'Breath of the Hollow Star',base.map(k=>k==='flame'?'wind':k));
@@ -2840,7 +2846,30 @@ test('a furnace-architect evolves a demonstrated Release into differentiated cel
  s=execute(s,{kind:'develop-application',subject:member,expression:{mode:'application',form:'release',parent:root}});
  const unproved=structuredClone(s);unproved.time=unproved.arcane.a.advanced.release.until;
  assert.equal(inspectArcaneManifestation(unproved,'a','player',evolution).ready,false);
+ const turn={kind:'guide-release-outlet',from:{form:'release',id:root},expression:{turn:'left'}};
+ assert.equal(inspectArcaneManifestation(s,'a','player',turn).ready,false);
  s=cast(s,'star-west',member,1);
+ {
+  const preview=inspectArcaneManifestation(s,'a','player',turn);assert.ok(preview.ready,JSON.stringify(preview));
+  assert.equal(preview.manaCost,3*Math.ceil(av(s).spells[root].mu/3));
+  const {actionWindows,contextualWindows}=await import('./system-windows.mjs');
+  const turns=nativeProgressionOptions(s,'a','player').filter(x=>x.kind==='guide-release-outlet'&&x.expression?.turn);
+  assert.deepEqual(turns.map(x=>x.expression.turn).sort(),['left','right']);
+  const left=turns.find(x=>x.expression.turn==='left');assert.equal(left.manaCost,preview.manaCost);
+  const order=q(s,left.targetId,left.intent),selected=resolve(s,order,'player');
+  assert.ok(selected.result.success,JSON.stringify(selected.result));
+  assert.deepEqual(resolve(selected.state,order,'player'),selected);
+  const rotated=execute(s,turn);
+  assert.deepEqual(selected.result.arcaneCultivation.rotatedRelease.anchors,av(rotated).advanced.release.anchors);
+  assert.match(JSON.stringify(actionWindows(selected.result)),/Relay turn/);
+  assert.match(JSON.stringify(contextualWindows(view(rotated,'a','player'),{records:['arcane']})),/Live outlets/);
+  assert.deepEqual(av(rotated).advanced.release.anchors,[{x:0,y:24},{x:0,y:-12}]);
+  assert.deepEqual(rotated.arcane.a.advanced.personalReleases[root],s.arcane.a.advanced.personalReleases[root]);
+  assert.equal(rotated.arcane.a.advanced.release.until,s.arcane.a.advanced.release.until);
+  assert.equal(inspect(rotated,'star-new-east',root,0).ready,false);
+  const back=execute(rotated,{...turn,expression:{turn:'right'}});
+  assert.ok(inspect(back,'star-new-east',root,0).ready);assert.equal(back.arcane.a.advanced.release.until,s.arcane.a.advanced.release.until);
+ }
  const genericEast=inspect(s,'star-new-east',root,0),genericWest=inspect(s,'star-new-west',member,1);
  assert.ok(genericEast.ready&&genericWest.ready);
  assert.equal(inspectArcaneManifestation(s,'a','player',evolution).ready,false);
@@ -2858,6 +2887,22 @@ test('a furnace-architect evolves a demonstrated Release into differentiated cel
  assert.equal(preview.manaCost,s.arcaneLaws.ac.advanced.releaseCost+av(s).spells[root].mu+av(s).spells[member].mu+s.arcaneLaws.ac.advanced.integrationCost);
  s=execute(s,rework);
  const learned=s.arcane.a.advanced.personalReleases[root];assert.deepEqual(learned.witnessed,record.witnessed);assert.deepEqual(learned.relayWitnesses,record.relayWitnesses);assert.deepEqual(learned.outletSpells,[root,member]);
+ // The assailant is beyond the reach of a single guided step of the
+ // heat outlet. The owner can turn the whole formation to align it.
+ {
+  const {inspectCombatComposition}=await import('./engine.mjs');
+  const aligned=execute(s,{kind:'guide-release-outlet',subject:root,expression:{index:1,point:{x:0,y:-20}}});
+  const npc=observedRelayThreat(aligned,peer,peerArcane,{x:0,y:50});
+  const choice={arcaneCast:{spell:root,application:'heat',opponent:'b',tempo:'quick',investment:1,manifestation:'release',relay:0}};
+  assert.equal(inspectCombatComposition(npc,'a','gm',choice).ready,false);
+  const request=nextNpcTurn(npc,'world');assert.ok(request);
+  const guided=resolve(npc,request,'world');
+  assert.equal(guided.result.arcaneCultivation?.rotatedRelease?.turn,'left',JSON.stringify(guided.result));
+  assert.equal(guided.result.manaDelta,-4*Math.ceil(av(aligned).spells[root].mu/3));
+  assert.equal(guided.state.actors.b.living.health.hp,npc.actors.b.living.health.hp);
+  assert.ok(inspectCombatComposition(guided.state,'a','gm',choice).ready);
+  assert.deepEqual(resolve(guided.state,request,'world'),guided);validate(guided.state);
+ }
  // At the original east geometry both circuits are compatible, but only
  // the assigned formula can now be cast through that aperture.
  const generic={...structuredClone(s.targets['star-new-east']),arcaneUse:{spell:member,application:'ventilate',point:{x:50,y:0}}};

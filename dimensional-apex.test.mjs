@@ -336,6 +336,25 @@ test('a personal spatial marker actually exchanges places with its owner through
   for(const k of ['actors','goods','time','rng','history','targets','world'])assert.deepEqual(dormant[k],before[k]);
   assert.throws(()=>developHistoricalSpatialMark(dormant,'a',design,expression.id),/mark application/);
  }
+ {
+  const reach=percent=>({kind:'develop-spatial-mark',from:{form:'mark',id:expression.id},expression:{id:'partway',name:'Three quarters of the thread',mode:'approach',percent}});
+  assert.equal(inspect(fresh.state,reach(75)).ready,false);
+  assert.equal(inspect(out.state,reach(100)).ready,false);
+  const branch=inspect(out.state,reach(75));assert.ok(branch.ready,JSON.stringify(branch));
+  const trained=resolve(out.state,req(out.state,branch.targetId,branch.intent,branch.inputs),'player');
+  assert.ok(trained.result.success,JSON.stringify(trained.result));
+  const n=trained.state,partial={spatialExchange:{mark:expression.id,application:'partway'}};
+  const option=inspectCombatComposition(n,'a','player',partial);assert.ok(option.ready,JSON.stringify(option));
+  const action=req(n,option.targetId,option.intent,option.inputs),travel=resolve(n,action,'player');
+  assert.ok(travel.result.success,JSON.stringify(travel.result));
+  const {actionWindows}=await import('./system-windows.mjs');
+  assert.match(JSON.stringify(actionWindows(travel.result)),/75% approach/);
+  assert.equal(travel.state.actors.a.combatCoordinates.x,30);assert.equal(m(travel.state).spatialMark.point.x,0);
+  assert.equal(m(travel.state).spatialMark.remaining,m(n).spatialMark.remaining-1);
+  assert.equal(m(travel.state).personalMarks[expression.id].applications.partway.uses,1);
+  assert.equal(m(n).sru-m(travel.state).sru,14);assert.deepEqual(resolve(travel.state,action,'player'),travel);
+  assert.equal(inspectCombatComposition(travel.state,'a','player',partial).ready,false);
+ }
  const poor=structuredClone(out.state);m(poor).sru=0;assert.equal(inspectCombatComposition(poor,'a','player',choice).ready,false);
  {
   const independent=structuredClone(out.state),actor=independent.actors.a;

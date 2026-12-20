@@ -64,7 +64,7 @@ export function replaceInjuredOrgan(s,a,physical,success){
  // Ablative forms express cultivated bone as breakaway plates rather than
  // spare internal organs. Only substantial delivered kinetic contact can
  // consume a plate; damage and any injury still belong to shared health.
- if(design?.response==='ablative'&&l?.refinementLaw&&renewalLive(s,a,m)&&healthyForm(s,a,m)&&f.spares.includes('bone')&&e.damageKind==='kinetic'&&e.damage>=Math.max(3,Math.ceil(h.maxHp/20))){
+ if(design?.response==='ablative'&&(!f.reserve||e.damage>=h.hp)&&l?.refinementLaw&&renewalLive(s,a,m)&&healthyForm(s,a,m)&&f.spares.includes('bone')&&e.damageKind==='kinetic'&&e.damage>=Math.max(3,Math.ceil(h.maxHp/20))){
   const absorbed=Math.min(Math.floor(e.damage/3),Math.max(1,Math.floor(h.maxHp/10)));
   const report=spendOrgan(m,'bone');
   return {plan:{...physical,[k]:{...e,damage:e.damage-absorbed}},report:{...report,kind:'ablation',absorbed}};
@@ -116,7 +116,7 @@ export function validAdvancedTransmutation(s,a,l,m){
  if(own(m,'symbioticProof')&&(r<11||!own(s.transmutation,m.symbioticProof)||m.symbioticProof===a||s.transmutation[m.symbioticProof].law!==m.law))return false;
  if(r>=11&&!m.symbioticProof)return false;
  if(own(m,'personalForms')){if(!s.embodiedAscension||!l.refinementLaw||!rec(m.personalForms)||!Object.keys(m.personalForms).length)return false;for(const [key,x] of Object.entries(m.personalForms)){if(!only(x,['id','owner','name','appearance','organs','witnessed','evolves','grafts','applications','response'])||!expressionValid({id:x.id,owner:x.owner,name:x.name,appearance:x.appearance,organs:x.organs,...(own(x,'evolves')?{evolves:x.evolves}:{}),...(own(x,'response')?{response:x.response}:{})})||key!==x.id||x.owner!==a||!reserveAllowed(s,a,l,m,x)||!graftDesign(m,x)||own(x,'evolves')&&(!l.infrastructure||!int(x.grafts,0,MAX)||x.witnessed.length!==0)||!own(x,'evolves')&&own(x,'grafts')||!Array.isArray(x.witnessed)||new Set(x.witnessed).size!==x.witnessed.length||!x.witnessed.every(k=>x.organs.includes(k))||own(x,'applications')&&(x.evolves||x.response||!rec(x.applications)||!Object.keys(x.applications).length||!Object.entries(x.applications).every(([key,v])=>only(v,['name','mode','organ','uses'])&&formApplication({id:key,name:v.name,mode:v.mode,organ:v.organ})&&x.witnessed.includes(v.organ)&&int(v.uses,0,MAX))))return false;}}
- if(own(m,'form')){const f=m.form,x=m.personalForms?.[f.signature];if(!only(f,['kind','until','remaining','signature','spares'])||(f.kind==='renewal-seed'?(!x||!seedAllowed(s,a,l,m,x)||f.remaining!==0):r<11||f.kind!==m.refinement)||!int(f.until,1,MAX)||f.until-s.time>120||!int(f.remaining,0,3)||own(f,'signature')&&(!x||x.evolves&&f.remaining!==0||!Array.isArray(f.spares)||!f.spares.every(k=>x.organs.includes(k))||x.organs.some(k=>count(f.spares,k)>count(x.organs,k)))||!own(f,'signature')&&own(f,'spares'))return false;}
+ if(own(m,'form')){const f=m.form,x=m.personalForms?.[f.signature];if(!only(f,['kind','until','remaining','signature','spares','reserve'])||own(f,'reserve')&&(f.reserve!=='critical'||x?.response!=='ablative'||!x.witnessed.includes('bone'))||(f.kind==='renewal-seed'?(!x||!seedAllowed(s,a,l,m,x)||f.remaining!==0):r<11||f.kind!==m.refinement)||!int(f.until,1,MAX)||f.until-s.time>120||!int(f.remaining,0,3)||own(f,'signature')&&(!x||x.evolves&&f.remaining!==0||!Array.isArray(f.spares)||!f.spares.every(k=>x.organs.includes(k))||x.organs.some(k=>count(f.spares,k)>count(x.organs,k)))||!own(f,'signature')&&own(f,'spares'))return false;}
  if(own(m,'metamorphicProof')&&(r<12||m.metamorphicProof!==m.refinement))return false;
  if(r>=12&&!m.metamorphicProof)return false;
  if(own(m,'architectureProof')&&(r<13||!site(s,m.architectureProof,a,m)?.growth))return false;
@@ -139,8 +139,9 @@ export function historicalMetamorphosis(s,a,m){
 export const advancedKinds=['imprint-heredity','offer-symbiosis','accept-symbiosis','withdraw-symbiosis','share-genesis','activate-metamorphosis','grow-renewal-form','dismiss-personal-form','replace-organ','regrow-organ','develop-personal-form','use-personal-form','grow-architecture','cultivate-architecture','harvest-architecture'];
 export function validateAdvancedTarget(s,l,t){const p=t.transmutation,k=p.kind,base=['law','kind','seconds','dc','subject'];let ok=false;
  if(l.maxStage<13)throw Error('invalid advanced Genesis law');
- if(k==='imprint-heredity'||k==='activate-metamorphosis')ok=only(p,k==='activate-metamorphosis'?[...base,'expression']:base)&&own(forms,p.subject)&&p.seconds>=6&&(!own(p,'expression')||!!l.refinementLaw&&expressionValid(p.expression)&&s.transmutation?.[p.expression.owner]?.law===p.law);
- else if(k==='grow-renewal-form')ok=!!l.refinementLaw&&only(p,[...base,'expression'])&&p.subject==='renewal-seed'&&p.seconds>=6&&expressionValid(p.expression)&&!p.expression.evolves&&p.expression.organs.length===1&&s.transmutation?.[p.expression.owner]?.law===p.law;
+ if(own(p,'reserve')&&(!['activate-metamorphosis','grow-renewal-form'].includes(k)||p.reserve!=='critical'||p.expression?.response!=='ablative'))throw Error('invalid bone reserve');
+ if(k==='imprint-heredity'||k==='activate-metamorphosis')ok=only(p,k==='activate-metamorphosis'?[...base,'expression','reserve']:base)&&own(forms,p.subject)&&p.seconds>=6&&(!own(p,'expression')||!!l.refinementLaw&&expressionValid(p.expression)&&s.transmutation?.[p.expression.owner]?.law===p.law);
+ else if(k==='grow-renewal-form')ok=!!l.refinementLaw&&only(p,[...base,'expression','reserve'])&&p.subject==='renewal-seed'&&p.seconds>=6&&expressionValid(p.expression)&&!p.expression.evolves&&p.expression.organs.length===1&&s.transmutation?.[p.expression.owner]?.law===p.law;
  else if(k==='dismiss-personal-form')ok=!!l.refinementLaw&&only(p,base)&&id(p.subject)&&p.seconds>=6;
  else if(k==='develop-personal-form')ok=!!l.refinementLaw&&only(p,[...base,'expression'])&&id(p.subject)&&formApplication(p.expression)&&p.seconds>=6;
  else if(k==='use-personal-form')ok=!!l.refinementLaw&&only(p,[...base,'method'])&&id(p.subject)&&id(p.method)&&p.seconds>=6;
@@ -167,17 +168,20 @@ export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume)
  if(k==='share-genesis'){
  const o=s.transmutation?.[p.subject];if(r<10||!gate(11)||!partner(s,a,m,p.subject)||m.bond?.status!=='active'||m.bond.other!==p.subject||o.bond?.other!==a||o.bond.status!=='active'||genesisCapacity(s,p.subject,l,o)-o.gcu<p.amount)return bad;
  return spend(p.amount+2,1,2,{share:{other:p.subject,amount:p.amount},proof:r===10?'symbiosis':null});}
+ // Holding bone plates in reserve is learned from a real ablation.
+ // The choice lasts only for this growth and creates no extra plate.
+ if(p.reserve&&(!m.personalForms?.[p.expression?.id]?.witnessed.includes('bone')||p.expression?.response!=='ablative'||p.reserve!=='critical'))return bad;
  if(k==='grow-renewal-form'){
   const x=p.expression,prior=m.personalForms?.[x?.id];
   if(s.embodiedAscension!==true||!l.refinementLaw||x?.owner!==a||!seedAllowed(s,a,l,m,x)||!healthySeed(s,a,m)||prior&&!sameDesign(prior,x)||m.form?.until>s.time&&(m.form.remaining||m.form.signature)||s.time>MAX-p.seconds-90)return bad;
   const item=consume(l.substrate,4);if(!item)return {reason:'substrate'};
-  return spend(16,5,5,{consume:item,personalDesign:x,form:{kind:'renewal-seed',until:s.time+p.seconds+90,remaining:0,signature:x.id,spares:[...x.organs]},action:{...plan.action,cost:6}});
+  return spend(16,5,5,{consume:item,personalDesign:x,form:{kind:'renewal-seed',until:s.time+p.seconds+90,remaining:0,signature:x.id,spares:[...x.organs],...(p.reserve?{reserve:p.reserve}:{})},action:{...plan.action,cost:6}});
  }
  if(k==='activate-metamorphosis'){
  if(!gate(12)||p.subject!==m.refinement||!healthy(s,a,m)||m.form?.until>s.time&&(m.form.remaining||m.form.signature)||s.time>MAX-p.seconds-120)return bad;
  if(p.expression){const x=p.expression,prior=m.personalForms?.[x.id];if(s.embodiedAscension!==true||!l.refinementLaw||x.owner!==a||r<12||!reserveAllowed(s,a,l,m,x)||!graftDesign(m,x)||x.evolves&&!l.infrastructure||prior&&!sameDesign(prior,x))return bad;
  const n=x.organs.length,item=consume(l.substrate,4*n);if(!item)return {reason:'substrate'};
- return spend(24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:x.evolves?0:3,signature:x.id,spares:[...x.organs]},action:{...plan.action,cost:10}});}
+ return spend(24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:x.evolves?0:3,signature:x.id,spares:[...x.organs],...(p.reserve?{reserve:p.reserve}:{})},action:{...plan.action,cost:10}});}
  return spend(24,6,8,{form:{kind:p.subject,until:s.time+p.seconds+120,remaining:3},action:{...plan.action,cost:10}});}
  if(k==='dismiss-personal-form'){
  if(!renewalLive(s,a,m,p.seconds)||m.form.signature!==p.subject)return bad;
@@ -245,4 +249,4 @@ export function applyAdvancedTransmutation(s,a,m,p){
  if(p.cultivate){const x=s.genesisSites[p.cultivate];x.growth.cycles++;stock(s,p.cultivate)[x.output]=(stock(s,p.cultivate)[x.output]??0)+6;}
  if(p.harvest){const x=s.genesisSites[p.harvest.site],st=stock(s,p.harvest.site),dst=stock(s,a);st[x.output]-=p.harvest.amount;if(!st[x.output])delete st[x.output];dst[x.output]=(dst[x.output]??0)+p.harvest.amount;}
 }
-export function advancedTransmutationView(s,a,l,m){if(l.maxStage<13)return {};return {...(genesisManifestationPresence(s,a)?{activeManifestationPresence:genesisManifestationPresence(s,a)}:{}),...(m.hereditary?{hereditaryImprint:{id:traitId(m),kind:m.hereditary,transmissible:false}}:{}),...(m.bond?{symbiosis:{...m.bond}}:{}),...(m.form?{metamorphosis:{...structuredClone(m.form),active:m.form.until>s.time&&(m.form.remaining>0||m.form.kind==='renewal-seed'&&m.form.spares.length>0)&&!!healthyForm(s,a,m)}}:{}),...(m.personalForms?{personalForms:Object.values(m.personalForms).map(x=>({...structuredClone(x),active:m.form?.signature===x.id&&renewalLive(s,a,m),...(m.form?.signature===x.id?{expressionKind:m.form.kind==='renewal-seed'?'renewal-seed':'metamorphic'}:{}),spares:m.form?.signature===x.id&&renewalLive(s,a,m)?[...m.form.spares]:[]}))}:{}),livingStructures:Object.entries(s.genesisSites??{}).filter(([,x])=>x.owner===a).map(([id,x])=>({id,location:x.location,output:x.output,formed:!!x.growth,...(x.growth?{cycles:x.growth.cycles,stock:stock(s,id)[x.output]??0,...(x.nursery?{nursery:structuredClone(x.nursery)}:{})}:{})}))};}
+export function advancedTransmutationView(s,a,l,m){if(l.maxStage<13)return {};return {...(genesisManifestationPresence(s,a)?{activeManifestationPresence:genesisManifestationPresence(s,a)}:{}),...(m.hereditary?{hereditaryImprint:{id:traitId(m),kind:m.hereditary,transmissible:false}}:{}),...(m.bond?{symbiosis:{...m.bond}}:{}),...(m.form?{metamorphosis:{...structuredClone(m.form),active:m.form.until>s.time&&(m.form.remaining>0||m.form.kind==='renewal-seed'&&m.form.spares.length>0)&&!!healthyForm(s,a,m)}}:{}),...(m.personalForms?{personalForms:Object.values(m.personalForms).map(x=>({...structuredClone(x),active:m.form?.signature===x.id&&renewalLive(s,a,m),...(m.form?.signature===x.id?{...(m.form.reserve&&renewalLive(s,a,m)?{reserve:m.form.reserve}:{}),expressionKind:m.form.kind==='renewal-seed'?'renewal-seed':'metamorphic'}:{}),spares:m.form?.signature===x.id&&renewalLive(s,a,m)?[...m.form.spares]:[]}))}:{}),livingStructures:Object.entries(s.genesisSites??{}).filter(([,x])=>x.owner===a).map(([id,x])=>({id,location:x.location,output:x.output,formed:!!x.growth,...(x.growth?{cycles:x.growth.cycles,stock:stock(s,id)[x.output]??0,...(x.nursery?{nursery:structuredClone(x.nursery)}:{})}:{})}))};}

@@ -1432,6 +1432,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     const {nativeProgressionReport}=await import('./engine.mjs');
     const chorus=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===focus.id);
     assert.ok(chorus.contacts>0);
+    assert.equal(inspectNativeManifestation(s,'a','player','soul',{kind:'develop-soul-chorus',from:chorus.foundation,expression:{id:'early',name:'Early bell',mode:'relay',direction:'forward'}}).ready,false);
     const custom=inspectNativeManifestation(s,'a','player','soul',{kind:'develop-soul-chorus',from:chorus.foundation,expression:focus.application});
     assert.deepEqual(custom.inputs.soulExpression.expression,{id:focus.id,application:focus.application});
     assert.ok(custom.ready,JSON.stringify(custom));
@@ -1588,6 +1589,29 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  }
  assert.deepEqual(s.souls.a.manifestations.chorus.links,['b','c']);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);
  const {soulManifestationPresence,planChorusContact,severChorusLinks}=await import('./soul-manifestation.mjs'),{prepareSoulAccess}=await import('./soul.mjs');
+ // A directed relay follows the order of paid contacts, not actor IDs.
+ {
+  const {chorusEchoRecipients}=await import('./soul-manifestation.mjs');
+  const develop=(state,direction)=>inspectNativeManifestation(state,'a','player','soul',{kind:'develop-soul-chorus',from:{form:'chorus',id:expression.id},expression:{id:'turning-bell',name:'The Returning Toll',mode:'relay',direction}});
+  assert.equal(develop(s,'all').ready,false);
+  for(const [direction,actor] of [['forward','c'],['reverse','d']]){
+   const method=develop(s,direction);assert.ok(method.ready,JSON.stringify(method));
+   const grown=resolve(s,{...q(s,method.targetId),inputs:method.inputs},'player');assert.ok(grown.result.success);
+   const branch=gm(grown.state,{targets:{bellD:cast('d'),relayBell:named('b','turning-bell')}});
+   assert.equal(branch.result.status,'committed',JSON.stringify(branch.result));
+   const last=resolve(branch.state,q(branch.state,'bellD','attempt'),'player');assert.ok(last.result.success,JSON.stringify(last.result));
+   const n=last.state;assert.deepEqual(n.souls.a.manifestations.chorus.links,['b','c','d']);
+   assert.deepEqual(chorusEchoRecipients(n,'a','b',expression.id,'turning-bell',2),[actor]);
+   const quiet=structuredClone(n);quiet.actors[actor].combatCoordinates.x=80;
+   assert.deepEqual(chorusEchoRecipients(quiet,'a','b',expression.id,'turning-bell',2),[]);
+   const plan=planChorusContact(n,'a','b',expression.id,101,'turning-bell');
+   assert.equal(plan.primary,51);assert.deepEqual(plan.others,[{actorId:actor,pressure:50}]);
+   const req=q(n,'relayBell','attempt'),r=resolve(n,req,'player');assert.ok(r.result.success,JSON.stringify(r.result));
+   assert.deepEqual(r.result.combat.soulChorus.echoes.map(x=>x.actorId),[actor]);
+   const untouched=actor==='c'?'d':'c';assert.deepEqual(r.state.souls[untouched],n.souls[untouched]);
+   assert.deepEqual(resolve(r.state,req,'player'),r);validate(r.state);
+  }
+ }
  // The source can voluntarily release only an actual link or dismiss its
  // entire chorus, without granting a fresh domain or losing earned mastery.
  {

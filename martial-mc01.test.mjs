@@ -1315,8 +1315,10 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
    const body=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===k);
    assert.ok(body.absorbed);
    const branch={kind:'evolve-body',from:body.foundation,expression:{name:evolution.name,appearance:evolution.bodyForm.appearance}};
-   const learned=inspectNativeManifestation(s,'a','player','martial',branch);assert.ok(learned.ready,JSON.stringify(learned));
-   assert.deepEqual(learned,inspectOriginalTechnique(s,'a','player',evolution));
+   assert.deepEqual(inspectNativeManifestation(s,'a','player','martial',branch),inspectOriginalTechnique(s,'a','player',evolution));
+   const tune=minimumAbsorption=>inspectNativeManifestation(s,'a','player','martial',{...branch,expression:{...branch.expression,minimumAbsorption}});
+   assert.ok(body.peakAbsorption>0);assert.equal(tune(body.peakAbsorption+1).ready,false);
+   const learned=tune(body.peakAbsorption);assert.ok(learned.ready,JSON.stringify(learned));
    const made=resolve(s,{...q(s,learned.targetId),inputs:learned.inputs},'player');assert.ok(made.result.success,JSON.stringify(made.result));s=made.state;const child=learned.techniqueId;
    while(s.martial.a.depth.techniques[child].practice<4)s=step(s,child+'-study');s=step(s,child+'-prove');s=step(s,'fill');
    const raise=n=>nativeProgressionOptions(n,'a','player').find(x=>x.kind==='raise-personal-blades'&&x.subject===child),current=n=>view(n,'a','player').martial.personalManifestations.find(x=>x.id===child);
@@ -1327,7 +1329,10 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
    const magic=hit(s,'shell-magic');assert.equal(magic.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(magic.state).activeFocus,'guard');
    // A committed attack has first claim on the last pulse of this exact
    // deployment. An unrelated deployment must not reserve it.
-   {const {turnBodyForm}=await import('./martial-depth.mjs');const scarce=structuredClone(s);scarce.martial.a.personalBlades.remaining=1;const baseline=1,report={manifestation:{foundation:child},absorbed:2};assert.equal(turnBodyForm(scarce,'a',report,baseline,{root:child,uses:1}),null);assert.equal(scarce.martial.a.personalBlades.remaining,1);assert.equal(turnBodyForm(scarce,'a',report,baseline,{root:k,uses:1}).remaining,0);}
+   {const {turnBodyForm}=await import('./martial-depth.mjs');const scarce=structuredClone(s);scarce.martial.a.personalBlades.remaining=1;const baseline=1,report={manifestation:{foundation:child,extraAbsorbed:body.peakAbsorption},absorbed:baseline+body.peakAbsorption};
+    const light={manifestation:{foundation:child,extraAbsorbed:body.peakAbsorption-1},absorbed:baseline+body.peakAbsorption-1};
+    assert.equal(turnBodyForm(scarce,'a',light,baseline),null);assert.equal(scarce.martial.a.personalBlades.remaining,1);
+    assert.equal(turnBodyForm(scarce,'a',report,baseline,{root:child,uses:1}),null);assert.equal(scarce.martial.a.personalBlades.remaining,1);assert.equal(turnBodyForm(scarce,'a',report,baseline,{root:k,uses:1}).remaining,0);}
    const turned=hit(s,'shell-turn');s=turned.state;assert.deepEqual(turned.result.combat.intrinsicProtection.transition,{foundation:child,from:'guard',to:'stride',remaining:2,until:expiry});
    assert.equal(current(s).activeFocus,'stride');assert.equal(current(s).remaining,2);assert.equal(current(s).until,expiry);assert.equal(manifestationResistance(s,'a','kinetic'),null);assert.ok(bladeManifestationPresence(s,'a').motionPercent>0);assert.equal(rank(s),6);
    const repeated=hit(s,'shell-repeat');s=repeated.state;assert.equal(repeated.result.combat.intrinsicProtection?.transition,undefined);assert.equal(current(s).remaining,2);

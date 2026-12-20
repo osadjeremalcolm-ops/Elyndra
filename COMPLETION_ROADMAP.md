@@ -8,6 +8,10 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 ### 20 December 2026 — personal manifestation design in play
 
+Practitioners can now develop different responses from the same foundation. A Martial guard can wait for a demonstrated amount of absorbed force, a Soul chorus can relay to one adjacent link, and a spatial mark can carry its owner partway. A witnessed Arcane array can turn as a unit. An independent caster can use this to reach an observed threat when moving one outlet is insufficient. The actual cast still takes its own action.
+
+An experienced Runic seal can recognise a returning traveller. A Living Transmutation practitioner can reserve a proven plate for a disabling hit. A spirit can approve a guardian for its own protection. A sacred bridge can carry a previous beneficiary of intercession on that beneficiary's own turn. Native records and action windows show the selected behaviour. These choices use the existing costs, testimony and expiry of each discipline.
+
 Progression and combat balance merged in PR #85. PR #86 connects all eight personal disciplines to `gameplay-native-design`. Martial techniques, Arcane expressions, Soul choruses and vessels, Runic thresholds and terrain formations, Dimensional marks and apertures, Genesis anatomy, Covenant guardians and sacred forms can be proposed directly. The training scene and `gameplay-progression` return owned foundations with their native evidence. The character can refer to a foundation when developing an application, reshaping it or using it again.
 
 A spirit can authorise or decline an exact guardian request. A patron can answer or decline a particular sacred petition. The practitioner's later action still checks the grant, location, resources and capability. Inherited access can change the available form without granting a cooperative decision. Godhood remains outside the personal sequence.

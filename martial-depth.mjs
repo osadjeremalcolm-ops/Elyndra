@@ -19,7 +19,7 @@ const empty=()=>({refined:{},sea:false,techniques:{}});
 export const bladeConceptEffects=['sweep','ward','sever','hunger','binding','displacement','redirection'];
 const conceptCosts={sweep:12,ward:12,sever:16,hunger:20,binding:18,displacement:22,redirection:24};
 export function bladeConceptCost(s,t){const c=t.bladeConcept;return c?.effect==='concord'?Math.max(12,...(c.components??[]).map(k=>conceptCosts[s.martialTechniques[k]?.bladeConcept?.effect]??12)):conceptCosts[c?.effect]??12;}
-export function validBodyForm(x){return only(x,['focus','appearance','evolves','response'])&&['guard','stride'].includes(x.focus)&&(!own(x,'evolves')&&!own(x,'response')||x.focus==='guard'&&id(x.evolves)&&x.response==='stride')&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240;}
+export function validBodyForm(x){return only(x,['focus','appearance','evolves','response','minimumAbsorption'])&&(!own(x,'minimumAbsorption')||own(x,'evolves')&&Number.isSafeInteger(x.minimumAbsorption)&&x.minimumAbsorption>0)&&['guard','stride'].includes(x.focus)&&(!own(x,'evolves')&&!own(x,'response')||x.focus==='guard'&&id(x.evolves)&&x.response==='stride')&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240;}
 export function bladeProfile(v,t){
  // A body-bound expression channels finite pulses, not a complement
  // of weapons. Its passive reinforcement is specialised below.
@@ -70,7 +70,7 @@ export function bladeManifestationPresence(s,a,seconds=0,purpose='offense',found
 // drives this learned one-way change of bodily expression. No new energy.
 export function turnBodyForm(s,a,report,baseline,committed){
  const k=report?.manifestation?.foundation,t=s.martialTechniques?.[k],b=bladeExpression(s.martial?.[a],k);
- if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||report.absorbed-(report.dispersed??0)<=baseline||b.remaining<=(committed?.root===k?committed.uses:0))return null;
+ if(t?.personalBlade!==a||!t.bodyForm?.evolves||!b||b.turned||!bladeOccupied(s,a,b)||t.bodyForm.minimumAbsorption&&!(report.manifestation.extraAbsorbed>=t.bodyForm.minimumAbsorption)||report.absorbed-(report.dispersed??0)<=baseline||b.remaining<=(committed?.root===k?committed.uses:0))return null;
  b.turned=true;b.remaining--;return {foundation:k,from:'guard',to:'stride',remaining:b.remaining,until:b.until};
 }
 // Role evidence is the actual resolved protection or accelerated arrival,

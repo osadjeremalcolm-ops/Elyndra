@@ -35,7 +35,7 @@ Use `gameplay-native-design` with the acting character, their `discipline` and a
 | Spirit Covenant | `propose-guardian` | The fulfilled, extended pact, its cooperative or projected capability, the spirit's own decision and both participants' contributions |
 | Divine Mysticism | `petition-manifestation` | A compatible vessel and known shrine. The patron decides on a specific form. A bridge requires a real crossing using its parent and an eligible known route |
 | Arcane | The existing personal Projection, Release, Domain and World designs, including their native evolutions | The relevant formula, structures, prior demonstrations and mana |
-| Soul | `manifest-soul-chorus` and `develop-soul-chorus` | A live local Soul domain to form a chorus. Real contacts before developing a named focus or dispersion application |
+| Soul | `manifest-soul-chorus` and `develop-soul-chorus` | A live local Soul domain to form a chorus. Real contacts before developing a named focus or dispersion application. A directional relay also requires a successful transmission |
 | Soul | `manifest-soul-vessel` | A demonstrated personal method as `subject`, the right active presence and anchor, Soul Units and Essence |
 | Dimensional | `manifest-spatial-mark`, `develop-spatial-mark` and `shape-pocket-aperture` | An attuned local anchor and actual position for a mark. A real exchange before developing it. A proven personal Fold and the appropriate boundary for a pocket |
 | Living Transmutation | `grow-renewal-form`, `activate-metamorphosis` and `develop-personal-form` | Compatible integrated organs, sufficient substrate and native reserves. A spare organ must have actually worked before a related application can be developed |
@@ -78,11 +78,28 @@ Copy the chosen entry's `foundation` into `from`. The preview fills in the nativ
 | Arcane projection | `develop-projection` | Use an empty object and supply the other formula as `subject` |
 | Arcane release, domain or world | `develop-application` or `mature-manifestation` | Supply the formula as `subject` and an empty expression for an application, or a native `focus` for maturation |
 | Soul vessel | `manifest-soul-vessel` | An empty object renews the design. Setting `mode` to `embodied` requires restoration evidence and embodiment access |
-| Dimensional mark or aperture | `develop-spatial-mark` or `shape-pocket-aperture` | A mark application needs `id`, `name` and a `mode` of distance or stability. An aperture retains its Fold. Select mobile with a local `anchor` or interior with the requisite prior transfers |
+| Dimensional mark or aperture | `develop-spatial-mark` or `shape-pocket-aperture` | A mark application needs `id`, `name` and a `mode` of distance, stability or approach. An aperture retains its Fold. Select mobile with a local `anchor` or interior with the requisite prior transfers |
 | Genesis anatomy | `develop-personal-form` or `activate-metamorphosis` | An application names its witnessed `organ`, `mode`, `id` and `name`. An evolved form needs its own `id`, `name`, `appearance` and `organs`. An empty expression attempts to form the existing anatomy again |
 | Runic inscription | `inscribe-personal-threshold` or `arm-personal-formation` | A threshold takes `amount` and the first `appearance`. An experienced threshold can add a `direction` or `relay`. A formation takes the local region's `fact`, the demonstrated `application` and minimum pressure as `amount` |
 | Sacred passage | `petition-manifestation` | A new `name`, `appearance` and `route` propose a bridge derived from the witnessed passage. An empty expression petitions again for the original design |
 | Pact guardian | `propose-guardian` | An empty expression proposes the same design. Changing to projection or requesting an enduring guardian requires the relevant native capability and fresh assent |
+
+### Choices earned through use
+
+The owner of Winter Bells has linked three opponents in the order Ash, Briar, Corin. They can now develop a relay if an echo has already reached another soul. With a forward relay, striking Briar sends the echo to Corin. A reverse relay sends it to Ash. If the chosen recipient leaves reach, the original strike keeps the pressure. The chorus cannot silently choose a replacement.
+
+| Discipline and action | Choice in `expression` | Effect in play |
+| --- | --- | --- |
+| Soul · `develop-soul-chorus` | Give an application its own `id`, `name`, `mode: "relay"` and `direction` of `forward` or `reverse` | Select the learned application on a domain strike. Up to half the pressure follows one adjacent link, wrapping around the contact order. |
+| Martial · `evolve-body` | Add `minimumAbsorption` to the new guard's name and appearance | Set a positive threshold up to the extra force the parent guard absorbed in a single hit. Lighter blows leave the guard up. A qualifying hit spends a remaining deployment to turn defence into a stride. |
+| Arcane · `guide-release-outlet` | Set `turn` to `left` or `right` on a Relay Release | Rotate the entire array a quarter turn around its original centre. Every outlet must be witnessed, intact and within control range. Moving each costs mana. Formula assignments and expiry stay fixed. |
+| Dimensional · `develop-spatial-mark` | Supply `id`, `name`, `mode: "approach"` and an integer `percent` from 1 to 99 | The traveller stops partway along the line. Both landing and mark must be clear. The landing must be exact. The mark takes the original position and the full link determines cost. |
+| Living Transmutation · `grow-renewal-form` or `activate-metamorphosis` | Set `reserve` to `critical` when forming a proven ablative carapace | A plate that has already proved itself can be held for a substantial kinetic hit that would reduce health to zero. The same plate can still break without saving its wearer. The choice lasts for this deployment. |
+| Runic · `inscribe-personal-threshold` | Set `mode` to `return` and `amount` to 2 after a previous crossing | Prepay both contacts. Let the first traveller pass, then stop only that traveller crossing back. The owner can see a return is pending. The seal keeps the identity private. |
+| Spirit Covenant · `propose-guardian` | Set `protect` to `spirit` on a cooperative design. With `from`, choose `practitioner` to switch back | The local guardian intercepts hits against one agreed bearer. The spirit must assent to the new design. An existing ward keeps its original bearer until it ends. |
+| Divine Mysticism · `petition-manifestation` | Add `traveller` to a bridge petition with a witnessed parent, specifying a previous beneficiary of the petitioner's intercession | The patron grants the named passage. The beneficiary must know the route and choose to cross while both are present. It spends the petitioner's use, leaves them behind and preserves the obstacle. |
+
+The training scene offers valid Relay turns and carapace choices directly. Each action still goes through its discipline's ordinary preview and resolution. Existing forms retain their previous behaviour when these optional choices are omitted.
 
 ### Shared decisions
 

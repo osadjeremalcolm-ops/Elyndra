@@ -247,6 +247,8 @@ test('an individually shaped ablative Genesis carapace spends real cultivated bo
  prepareIX(s,'kinetic');act(s,refine('resilience'));refill(s);
  const design={id:'ivory-mandala',owner:'a',name:'Ivory Mandala',appearance:'Overlapping pale rosettes of living bone',organs:['bone'],response:'ablative'};
  const activate=t('grow-renewal-form',{subject:'renewal-seed',expression:design});
+ const reserved=t('grow-renewal-form',{subject:'renewal-seed',expression:design,reserve:'critical'});
+ assert.equal(plan(s,reserved).reason,'genesis-capability');
  assert.equal(v(s).stage.number,9);
  assert.throws(()=>validateTransmutationTarget(s,t('grow-renewal-form',{subject:'renewal-seed',expression:{...design,organs:['heart']}})),/invalid advanced Genesis target/);
  const material=s.goods.stocks.a.biomass,paid=plan(s,activate);
@@ -273,6 +275,15 @@ test('an individually shaped ablative Genesis carapace spends real cultivated bo
  assert.deepEqual(m(s).form.spares,['bone']);
  const expired=structuredClone(s);expired.time=expiry;
  assert.equal(replaceInjuredOrgan(expired,'a',contact,true).report,undefined);assert.equal(plan(expired,regrow).reason,'genesis-capability');
+ refill(expired);
+ const reserve=act(expired,reserved);assert.equal(reserve.personalForm.reserve,'critical');
+ assert.equal(replaceInjuredOrgan(expired,'a',contact,true).report,undefined);
+ assert.deepEqual(m(expired).form.spares,['bone']);
+ const life=expired.actors.a.living.health;
+ const critical=replaceInjuredOrgan(expired,'a',{onSuccess:{damage:life.hp,damageKind:'kinetic'}},true);
+ assert.ok(critical.report.absorbed>0);assert.equal(critical.report.remaining,0);
+ assert.equal(critical.plan.onSuccess.damage,life.hp-critical.report.absorbed);
+ assert.ok(!m(expired).personalForms[design.id].reserve);validateTransmutation(expired);
  validateTransmutation(s);
  const forged=structuredClone(s);m(forged).personalForms[design.id].response='free-defense';assert.throws(()=>validateTransmutation(forged),/invalid Genesis actor/);
 });
@@ -303,5 +314,20 @@ test('inherited adaptive anatomy can originate a distinctive protective manifest
  const id=m(s).form.signature;assert.equal(s.goods.stocks.a.biomass,stock-created.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);
  s.targets.secondImpact=hazardTarget();s.actors.a.agency.goals.push({id:'second-duty',targetId:'secondImpact',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false});
  const actual=step();assert.equal(actual.health.metamorphicRenewal.kind,'ablation',JSON.stringify(actual));assert.ok(actual.health.metamorphicRenewal.absorbed>0);assert.deepEqual(m(s).form.spares,[]);assert.deepEqual(m(s).personalForms[id].witnessed,['bone']);
+ {
+  const {inspectNativeManifestation}=await import('./engine.mjs');
+  const {actionWindows}=await import('./system-windows.mjs');
+  const n=structuredClone(s);n.time=m(n).form.until;
+  const options=nativeProgressionOptions(n,'a','gm').filter(x=>x.kind==='grow-renewal-form'&&x.expression?.id===id);
+  assert.ok(options.some(x=>!x.reserve));assert.ok(options.some(x=>x.reserve==='critical'));
+  const inspect=reserve=>inspectNativeManifestation(n,'a','gm','transmutation',{kind:'grow-renewal-form',from:{form:'anatomy',id},expression:{reserve}});
+  assert.equal(inspect('invulnerable').ready,false);
+  const prepared=inspect('critical');assert.ok(prepared.ready,JSON.stringify(prepared));
+  const request={requestId:'last-plate',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:prepared.intent,targetId:prepared.targetId,actorId:'a',inputs:prepared.inputs};
+  const reserved=resolve(n,request,'gm');assert.ok(reserved.result.success,JSON.stringify(reserved.result));
+  assert.match(JSON.stringify(actionWindows(reserved.result)),/Only on a disabling hit/);
+  assert.equal(m(reserved.state).form.reserve,'critical');assert.equal(m(reserved.state).personalForms[id].reserve,undefined);
+  assert.deepEqual(resolve(reserved.state,request,'gm'),reserved);validate(reserved.state);
+ }
  const material=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow',JSON.stringify(regrown));assert.equal(s.goods.stocks.a.biomass,material-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);assert.equal(m(s).proofs.length,8);
 });

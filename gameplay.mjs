@@ -94,7 +94,9 @@ export function inspectSceneState(s,principal,actorId,selection){
   for(const x of data.training){
    const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
    const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
-   options.push({...x,name:x.label??method[0].toUpperCase()+method.slice(1)+subject});
+   const name=x.kind==='guide-release-outlet'&&x.expression?.turn?'Turn relay '+x.expression.turn+subject:
+    x.reserve==='critical'?'Reserve '+x.expression.name+' for a disabling hit':method[0].toUpperCase()+method.slice(1)+subject;
+   options.push({...x,name:x.label??name});
   }
   return {...current,options,...(data.manifestations?{manifestations:data.manifestations}:{})};
  }

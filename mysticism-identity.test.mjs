@@ -218,6 +218,24 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  const extend=n=>inspectNativeManifestation(n,a,'player','mysticism',{kind:'petition-manifestation',from:petals.foundation,expression:{name:'Causeway',appearance:'A narrow arc of petals',route:'gap'}});
  const bridgeDraft=extend(s);assert.ok(bridgeDraft.ready,JSON.stringify(bridgeDraft));
  assert.equal(bridgeDraft.inputs.mysticExpression.expression.evolves,'form');
+ {
+  const original=s;s=structuredClone(s);
+  const escort=traveller=>inspectNativeManifestation(s,a,'player','mysticism',{kind:'petition-manifestation',from:petals.foundation,expression:{name:'The other shore',appearance:'One petal beneath each step',route:'gap',traveller}});
+  assert.equal(escort(g).ready,false);
+  const offer=escort(b);assert.ok(offer.ready,JSON.stringify(offer));
+  const submit={...req(a,offer.intent,offer.targetId),inputs:offer.inputs},asked=resolve(s,submit,'player');
+  assert.ok(asked.result.success,JSON.stringify(asked.result));s=asked.state;
+  step(g,offer.intent,offer.answerId,'gm');step(a,offer.intent,offer.missionId,'player');
+  const before=m(s).manifestation.remaining,prior=s.actors[a].location;
+  assert.equal(resolve(s,req(a,'move','gap'),'player').result.status,'rejected');
+  assert.equal(resolve(s,req(b,'move','gap'),b).result.status,'rejected');
+  // The beneficiary independently knows the route and chooses to use it.
+  s.actors[b].knowledge.push('fact-shrine');validate(s);
+  const arrival=step(b,'move','gap',b);assert.equal(arrival.movement.sacredTraversal.source,a);
+  assert.equal(s.actors[b].location,'bank');assert.equal(s.actors[a].location,prior);
+  assert.equal(m(s).manifestation.remaining,before-1);assert.equal(s.targets.obstruction.progress,0);
+  s=original;
+ }
  s.targets.askBridge=t('petition',{purpose:'manifestation',mission:'evolved',dc:1});
  assert.equal(grade(s),6);assert.ok(!plan(s,s.targets.askBridge).reason);
  const unwitnessed=structuredClone(s);unwitnessed.history={};assert.equal(plan(unwitnessed,unwitnessed.targets.askBridge).reason,'mysticism-capability');

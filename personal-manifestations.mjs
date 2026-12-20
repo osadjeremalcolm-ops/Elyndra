@@ -11,11 +11,14 @@ export function personalManifestations(s,a){
  const records=[];
  const add=(discipline,form,id,name,details)=>records.push({discipline,foundation:{form,id},name,...structuredClone(details)});
  const martial=s.martial?.[a],arcane=s.arcane?.[a],soul=s.souls?.[a]?.manifestations,space=s.dimensional?.[a];
- const guards=new Set(),traversals=new Set(),missions=new Set(),guardians=new Set();
+ const guards=new Map(),traversals=new Set(),missions=new Set(),guardians=new Set();
  if(martial||s.mysticism?.[a]||s.covenant?.[a])for(const {result:r} of Object.values(s.history)){
   if(!r?.success)continue;
   const c=r.combat,protection=c?.intrinsicProtection;
-  if(c?.hit&&c.opponent===a&&protection?.absorbed>0&&protection.manifestation)guards.add(protection.manifestation.foundation);
+  if(c?.hit&&c.opponent===a&&protection?.absorbed>0&&protection.manifestation){
+   const {foundation,extraAbsorbed=0}=protection.manifestation;
+   guards.set(foundation,Math.max(guards.get(foundation)??0,extraAbsorbed));
+  }
   if(r.mysticism?.personalManifestation?.owner===a)missions.add(r.mysticism.personalManifestation.mission);
   if(r.movement?.sacredTraversal)traversals.add(r.movement.sacredTraversal.mission);
   const g=r.covenant?.guardian;
@@ -25,7 +28,7 @@ export function personalManifestations(s,a){
   const t=s.martialTechniques[id];
   if(!v.proven||t.personalBlade!==a)continue;
   const form=t.bodyForm?'body':t.bladeConcept?'concept':'blade';
-  add('martial',form,id,t.name,{stage:bladeProfile(v,t).stage,...(t.bodyForm?{...t.bodyForm,absorbed:guards.has(id)}:{}),
+  add('martial',form,id,t.name,{stage:bladeProfile(v,t).stage,...(t.bodyForm?{...t.bodyForm,absorbed:guards.has(id),peakAbsorption:guards.get(id)??0}:{}),
    ...(t.bladeConcept?{...t.bladeConcept,witnessed:!!v.bladeWitness}:{})});
  }
  for(const [form,store] of [['projection',arcane?.middle?.personalProjections],['release',arcane?.advanced?.personalReleases],
@@ -43,7 +46,8 @@ export function personalManifestations(s,a){
   if(p.personal!==a)continue;
   const threshold=v.personalThreshold;
   add('runic','inscription',id,p.name,{pattern,applications:v.personalApplications??[],networked:!!v.networked,
-   ...(threshold?{threshold:fields(threshold,['appearance','contacts','direction','mode'])}:{}),
+   ...(threshold?{threshold:{...fields(threshold,['appearance','contacts','direction','mode','remaining','until']),
+    ...(threshold.outbound&&threshold.until>s.time&&v.integrity>0?{awaitingReturn:true}:{})}}:{}),
    ...(v.personalLattice?{demonstrated:v.personalLattice.demonstrated??[]}:{}),...fields(p,['evolves'])});
  }
  for(const id of missions){
@@ -74,7 +78,7 @@ export function deriveManifestation(s,a,key,x){
  if(Object.hasOwn(x,'subject')&&!(form==='mark'&&kind==='manifest-spatial-mark'||key==='arcane'&&['develop-application','develop-projection'].includes(kind)))return null;
  switch(form){
   case 'body':
-   if(kind==='evolve-body'&&v.focus==='guard'&&v.absorbed&&only('name','appearance'))return design(e);
+   if(kind==='evolve-body'&&v.focus==='guard'&&v.absorbed&&only('name','appearance','minimumAbsorption'))return design(e);
    break;
   case 'blade':
    if(kind==='develop-blade-application')return design(e);
@@ -86,6 +90,7 @@ export function deriveManifestation(s,a,key,x){
   case 'release':case 'domain':case 'world':
    if(kind==='mature-manifestation'&&only('focus'))return design({form,...e});
    if(kind==='develop-application'&&subject&&only())return design({mode:'application',form,parent:id},subject);
+   if(kind==='guide-release-outlet'&&form==='release')return design(e);
    if(kind==='evolve-release'&&form==='release'&&!Object.hasOwn(e,'evolves')&&!Object.hasOwn(e,'precursor'))return design({...fields(v,['evolves','precursor']),...e});
    if(kind==='evolve-domain'&&form==='domain'&&only('secondary'))return design({mode:'lattice',...e});
    if(form==='world'&&['evolve-world-horizon','inscribe-world-layer'].includes(kind))return design(e);
@@ -108,10 +113,10 @@ export function deriveManifestation(s,a,key,x){
    if(kind==='develop-personal-form')return design(e);
    if(kind==='activate-metamorphosis'){
     const base=s.transmutation[a].refinement;
-    if(only())return design({...identity,id,...fields(v,['organs','evolves','response'])},base);
+    if(only('reserve'))return design({...identity,id,...fields(v,['organs','evolves','response']),...e},base);
     if(only('id','name','appearance','organs','response'))return design({...e,evolves:id},base);
    }
-   if(kind==='grow-renewal-form'&&only()&&!v.evolves)return design({...identity,id,...fields(v,['organs','response'])},'renewal-seed');
+   if(kind==='grow-renewal-form'&&only('reserve')&&!v.evolves)return design({...identity,id,...fields(v,['organs','response']),...e},'renewal-seed');
    break;
   case 'inscription':
    if(kind==='arm-personal-formation')return design(e);
@@ -119,12 +124,16 @@ export function deriveManifestation(s,a,key,x){
    break;
   case 'sacred':
    if(kind==='petition-manifestation'){
-    if(only())return design({...identity,...fields(v,['capability','evolves','route','channel'])},v.site);
-    if(v.traversed&&only('name','appearance','route'))return design({...e,evolves:id,capability:'bridge'},v.site);
+    if(only())return design({...identity,...fields(v,['capability','evolves','route','channel','traveller'])},v.site);
+    if(v.traversed&&only('name','appearance','route','traveller'))return design({...e,evolves:id,capability:'bridge'},v.site);
    }
    break;
   case 'guardian':
-   if(kind==='propose-guardian'&&only('mode','enduring'))return design({...identity,channel:v.channel,mode:v.mode,...fields(v,['enduring']),...e},v.pact);
+   if(kind==='propose-guardian'&&only('mode','enduring','protect')){
+    const guardian={...identity,channel:v.channel,mode:v.mode,...fields(v,['enduring','protect']),...e};
+    if(guardian.protect==='practitioner')delete guardian.protect;
+    return design(guardian,v.pact);
+   }
  }
  return null;
 }

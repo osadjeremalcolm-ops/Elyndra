@@ -32,7 +32,7 @@ function targetUse(s,k,p,mode){const t=permissionTarget(s,k);return t?.covenantU
 const label=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 export function validGuardianUse(s,t){
  const p=t.covenantUse,x=p?.guardian,b=s.covenantPacts?.[p?.pact],l=s.covenantLaws?.[p?.law];
- return s.embodiedAscension===true&&!!l?.refinementLaw&&['cooperative','projection'].includes(p.mode)&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel','enduring'])&&(!own(x,'enduring')||x.enduring===true)&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&only(t.context,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'])&&Array.isArray(t.context.successFacts)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
+ return s.embodiedAscension===true&&!!l?.refinementLaw&&['cooperative','projection'].includes(p.mode)&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel','enduring','protect'])&&(!own(x,'protect')||p.mode==='cooperative'&&x.protect==='spirit')&&(!own(x,'enduring')||x.enduring===true)&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&only(t.context,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'])&&Array.isArray(t.context.successFacts)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
 }
 // Jointly funded guardians conduct protection through the practitioner's
 // attained pact-link architecture, not an assumed second spirit attack.
@@ -50,7 +50,10 @@ function guardianLive(s,k,b){
 export function personalGuardian(s,a,channel){
  const matches=Object.entries(s.covenantPacts??{}).flatMap(([k,b])=>{
   const g=b.state?.guardian,t=s.targets[g?.target];
-  return b.initiator===a&&guardianLive(s,k,b)&&t.covenantUse.guardian.channel===channel?[{pact:k,spirit:b.spirit,...t.covenantUse.guardian,mode:t.covenantUse.mode,...g}]:[];
+  // The jointly approved design names exactly one bearer. A ward for
+  // the spirit stays local and never also shields the practitioner.
+  const bearer=t?.covenantUse?.guardian?.protect==='spirit'?b.spirit:b.initiator;
+  return bearer===a&&guardianLive(s,k,b)&&t.covenantUse.guardian.channel===channel?[{pact:k,spirit:b.spirit,...t.covenantUse.guardian,mode:t.covenantUse.mode,...g}]:[];
  });
  return matches.sort((a,b)=>b.capacity-a.capacity||a.pact.localeCompare(b.pact))[0]??null;
 }

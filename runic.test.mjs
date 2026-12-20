@@ -1342,6 +1342,31 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
  const {nativeProgressionReport}=await import('./engine.mjs');
  const gate=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===site);
  assert.ok(gate.threshold.contacts>=2);
+ {
+  const select=amount=>inspectNativeManifestation(s,'a','player','runic',{kind:'inscribe-personal-threshold',from:gate.foundation,expression:{amount,mode:'return'}});
+  assert.equal(select(1).ready,false);
+  const draft=select(2);assert.ok(draft.ready,JSON.stringify(draft));
+  const armed=resolve(s,{...q(s,draft.targetId),inputs:draft.inputs},'player');assert.ok(armed.result.success);
+  const leaving=move(armed.state,'walkBack');assert.ok(leaving.result.combat.threshold.outbound);
+  assert.equal(leaving.state.actors.b.combatCoordinates.x,0);
+  const seen=rv(leaving.state).artifacts[site].personalThreshold;
+  assert.equal(seen.awaitingReturn,true);assert.equal(seen.outbound,undefined);
+  const record=nativeProgressionReport(leaving.state,'a','player').manifestations.find(x=>x.foundation.id===site);
+  assert.equal(record.threshold.awaitingReturn,true);assert.equal(record.threshold.remaining,1);
+  assert.equal(record.threshold.outbound,undefined);assert.equal(record.threshold.actor,undefined);
+  const {interceptRunicThreshold}=await import('./runic.mjs');
+  const another=structuredClone(leaving.state);another.actors.c=structuredClone(another.actors.b);
+  assert.equal(interceptRunicThreshold(another,'c',{x:0,y:0},{x:20,y:0}),null);
+  assert.equal(interceptRunicThreshold(another,'b',{x:20,y:0},{x:0,y:0}),null);
+  assert.equal(another.runicArtifacts[site].personalThreshold.remaining,1);
+  const back=move(leaving.state,'walkThrough');assert.ok(back.result.combat.threshold.returned);
+  const {actionWindows}=await import('./system-windows.mjs');
+  assert.match(JSON.stringify(actionWindows(leaving.result)),/Outward crossing recorded/);
+  assert.match(JSON.stringify(actionWindows(back.result)),/Return crossing stopped/);
+  assert.equal(back.state.actors.b.combatCoordinates.x,10);
+  assert.equal(back.state.runicArtifacts[site].personalThreshold.remaining,0);
+  assert.equal(back.state.runicArtifacts[site].charge,armed.state.runicArtifacts[site].charge);validate(back.state);
+ }
  const repeat=inspectNativeManifestation(s,'a','player','runic',{kind:'inscribe-personal-threshold',from:gate.foundation,expression:{amount:2,relay,direction:{x:1,y:0},mode:'signal'}});
  assert.ok(repeat.ready,JSON.stringify(repeat));assert.equal(repeat.inputs.runicExpression.expression.appearance,seal.runic.appearance);
  const signalOnly=t('inscribe-personal-threshold',site,{amount:2,appearance:seal.runic.appearance,point:{x:10,y:0},seconds:4,relay,direction:{x:1,y:0},mode:'signal'});

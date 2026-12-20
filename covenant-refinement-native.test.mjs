@@ -229,10 +229,36 @@ test('current earned harmonic coordination guardian preserves prepaid protection
  const another=inspectNativeManifestation(voiced,a,'player','covenant',{kind:'propose-guardian',from:learned.foundation,expression:{}});
  assert.ok(another.ready);assert.notEqual(another.applicationId,draft.applicationId);
  assert.equal(another.requires,'spirit');
+ const changed=inspectNativeManifestation(voiced,a,'player','covenant',{kind:'propose-guardian',from:learned.foundation,expression:{protect:'spirit'}});
+ assert.ok(changed.ready);assert.equal(changed.requires,'spirit');assert.notEqual(changed.applicationId,another.applicationId);
+ const pending=run(voiced,a,changed.targetId,changed.intent,changed.inputs).state;
+ assert.equal(pending.covenantPacts.pact2.state.guardian.target,draft.applicationId);
+ assert.equal(pending.covenantPacts.pact2.state.permission,undefined);
+ assert.ok(!nativeProgressionReport(pending,b,'spirit-controller').options.some(x=>x.targetId===changed.authorizationId));
+ pending.time=pending.covenantPacts.pact2.state.guardian.until;
+ const choice=nativeProgressionReport(pending,b,'spirit-controller').options.find(x=>x.targetId===changed.authorizationId);
+ assert.equal(choice.guardian.protect,'spirit');
+ assert.equal(inspectNativeManifestation(voiced,a,'player','covenant',{kind:'propose-guardian',from:learned.foundation,expression:{protect:'spirit',mode:'projection'}}).ready,false);
+ // The same two partners can instead dedicate a local guardian to
+ // the spirit. It can intercept only the chosen bearer's contact.
+ const forSpirit=propose({protect:'spirit',channel:'spiritual'});
+ assert.ok(forSpirit.ready);assert.equal(propose({protect:'challenger'}).ready,false);
+ const protective=run(s,a,forSpirit.targetId,forSpirit.intent,forSpirit.inputs).state;
+ const allowed=run(protective,b,forSpirit.authorizationId,'cultivate-covenant').state;
+ const protectedSpirit=run(allowed,a,forSpirit.applicationId).state;
+ const {personalGuardian}=await import('./covenant-middle.mjs');
+ assert.equal(personalGuardian(protectedSpirit,a,'spiritual'),null);
+ assert.equal(personalGuardian(protectedSpirit,b,'spiritual').target,forSpirit.applicationId);
  const grant=run(s,b,'authGuard','cultivate-covenant');assert.equal(m(s,b).cru-m(grant.state,b).cru,10);
  const paid=run(grant.state,a,'guard');assert.equal(m(grant.state).cru-m(paid.state).cru,18);
  s=paid.state;const g=s.covenantPacts.pact2.state.guardian,resistance=intrinsicDurability(s,a).spiritual;assert.equal(g.capacity,576);assert.equal(g.remaining,1);assert.equal(resistance,429);
  const strike=damage=>({location:'grove',progress:0,context:{actorId:'challenger',description:'Test contact',seconds:4,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:a,damage,damageKind:'spiritual'}});
+ const danger=strike(intrinsicDurability(protectedSpirit,b).spiritual+12);danger.combat.opponent=b;
+ protectedSpirit.targets.spiritStrike=danger;validate(protectedSpirit);
+ const rescued=run(protectedSpirit,'challenger','spiritStrike');
+ assert.equal(rescued.result.combat.covenantProtection.absorbed,12);
+ assert.equal(rescued.state.covenantPacts.pact2.state.guardian.remaining,0);
+ assert.equal(rescued.state.actors[b].living.health.hp,protectedSpirit.actors[b].living.health.hp);
  s.targets.weak=strike(Math.floor(resistance/2));s.targets.strong=strike(resistance+1200);validate(s);
  const weak=run(s,'challenger','weak');assert.equal(weak.result.combat.damage,0);assert.equal(weak.result.combat.covenantProtection,undefined);assert.equal(weak.state.covenantPacts.pact2.state.guardian.remaining,1);
  const strong=run(weak.state,'challenger','strong');assert.equal(strong.result.combat.damage,624);assert.equal(strong.result.combat.covenantProtection.absorbed,576);assert.equal(strong.state.covenantPacts.pact2.state.guardian.remaining,0);
