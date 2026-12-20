@@ -110,7 +110,7 @@ test('Soul pursuit uses the same bounded learned perception as evasion',()=>{
  assert.equal(prepareTracking(s,{actorId:a},target,{}).reason,'tracking-capability');
 });
 
-import {historicalSpatialRoute,historicalGuildCurriculum,conventionalMartialPreparationHours,conventionalGuildCurriculum,conventionalCovenantCurriculum,conventionalMysticismCurriculum} from './historical-eras.mjs';
+import {historicalPracticeHours,historicalGuildMartialRealm,historicalSpatialRoute,historicalGuildCurriculum,conventionalMartialPreparationHours,conventionalGuildCurriculum,conventionalCovenantCurriculum,conventionalMysticismCurriculum} from './historical-eras.mjs';
 import {martialRefinementProfiles} from './martial-refinement.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {arcaneBaseLearning} from './arcane.mjs';
@@ -170,9 +170,34 @@ test('historical workload uses native preparation grades, full proof duration an
  validate(s);ctx.diagnostic(JSON.stringify(rows));
 });
 
+test('a young prodigy can surpass a working lifetime while remaining well below world-scale power',()=>{
+ const s=createStartingWorld({campaignId:'earned-careers',playerName:'Mira',region:'asteria',creation:{origin:'commoner',discipline:'soul'}});
+ const l=s.martialLaws['foundation-martial'],techniques=s.martialTechniques;
+ const practice=(grade,hours)=>({
+  martial:historicalGuildMartialRealm(l,grade,hours,24,undefined,techniques),
+  arcane:historicalGuildCurriculum(s,'arcane',grade,hours).circle,
+  soul:historicalGuildCurriculum(s,'soul',grade,hours).stage,
+  covenant:conventionalCovenantCurriculum(s,grade,undefined,1,false,true).filter(x=>x.hours<=hours).length,
+  mysticism:conventionalMysticismCurriculum(s,grade).filter(x=>x.hours<=hours).length
+ });
+ // Each entry is a separately dedicated specialist. Conditional studies
+ // still cannot confer pact consent, a patron, or a higher local route.
+ const career=historicalPracticeHours(40,{}),intensive=10*365*4;
+ const veteran=practice('B',career),peer=practice('B',intensive),prodigy=practice('SS',intensive);
+ assert.deepEqual(veteran,{martial:13,arcane:12,soul:10,covenant:8,mysticism:10});
+ const limits={martial:23,arcane:19,soul:16,covenant:14,mysticism:16};
+ for(const key of Object.keys(limits)){
+  assert.ok(veteran[key]<=peer[key]&&peer[key]<prodigy[key],key);
+  assert.ok(prodigy[key]<limits[key]-2,key);
+ }
+ assert.equal(historicalGuildMartialRealm(l,'SS',0,24,undefined,techniques),0);
+ assert.equal(s.arcane?.a,undefined);
+ assert.equal(s.souls.a.proofs.length,0);
+});
+
 test('funded spells and spatial defence follow actual training, access and disparity at three work budgets',ctx=>{
  const exchanges=[];
- for(const [hours,circle,attainment] of [[100,4,4],[300,8,7],[1000,11,7]]){
+ for(const [hours,circle,attainment] of [[100,4,4],[400,8,7],[3000,11,7]]){
   const base=createStartingWorld({campaignId:'weave-lance',region:'valedorn',playerName:'Witness',creation:{origin:'commoner',discipline:'soul'}});
   const anchor='continental-spatial-anchor-valedorn',location=base.dimensionalAnchors[anchor].location,route=historicalSpatialRoute(base,location);
   const mage='mage',weaver='weaver',facts=['fact-mage','fact-weaver'];

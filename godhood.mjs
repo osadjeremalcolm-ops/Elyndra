@@ -1,4 +1,4 @@
-import {nativePreparationSeconds} from './native-development.mjs';
+import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefinement,validFirmamentBatch,prepareFirmamentBatch,divineRefinementView,firmamentOpeningInvestment,godhoodAscension,firmamentBatchLimit} from './godhood-refinement.mjs';
 export {withGodhoodRefinement} from './godhood-refinement.mjs';
@@ -35,7 +35,7 @@ const required=(n)=>Object.keys(earlyPositions()).filter(k=>earlyPositions()[k][
 // the next structure/authority, rather than making capacity itself a proof.
 export function withGodhoodProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
- return mode==='high'?{...l,groupedAptitude:true,alignmentRequirements:Array.from({length:l.maxRank},(_,i)=>Math.round(4800*1.95**i)),openingMultipliers:[2,2,2,3,3,3,3,4,4,4,4,5,5,5,5].slice(0,l.maxRank-1)}:l;
+ return mode==='high'?{...l,groupedAptitude:true,alignmentRequirements:Array.from({length:l.maxRank},(_,i)=>Math.round(4800*1.95**i*compoundedStudy(i+1,6,10,3.2))),openingMultipliers:[2,2,2,3,3,3,3,4,4,4,4,5,5,5,5].slice(0,l.maxRank-1)}:l;
 }
 // Preserve earlier persisted laws; new steep study rounds only the final gain.
 export function godhoodPreparationLearning(l,aptitude,rank=0){
@@ -54,7 +54,7 @@ function validAlignment(l,m){
 }
 const divineProofs=['ignite-spark','stabilize-circulation','use-domain','anchor-existence','withdraw-domain','use-authority','manifest-authority','oppose-manifestation','use-jurisdiction','route-essence','found-kingdom','use-personal-law','restore-continuity','restore-essence-source','deliver-accord','integrate-sovereignty'];
 export function candidateGodhoodLaw(){return {name:'Divine Firmament early candidate',maxRank:4,sourceDrawMax:100000,claimSeconds:180};}
-function validLaw(l){return only(l,['name','maxRank','sourceDrawMax','claimSeconds','middle','advanced','apex','identity','refinementLaw','alignmentRequirements','openingMultipliers','groupedAptitude'])&&(l.groupedAptitude===undefined||l.groupedAptitude===true&&!!l.identity)&&typeof l.name==='string'&&l.name.trim()&&validMiddleLaw(l)&&validAdvancedLaw(l)&&validApexLaw(l)&&validGodhoodIdentityLaw(l)&&validGodhoodRefinement(l)&&int(l.sourceDrawMax,1,l.apex?10000000000:l.advanced?100000000:1000000)&&int(l.claimSeconds,10,3600)&&(l.openingMultipliers===undefined||!!l.alignmentRequirements&&Array.isArray(l.openingMultipliers)&&l.openingMultipliers.length===l.maxRank-1&&l.openingMultipliers.every((n,i)=>int(n,1,10)&&(i===0||n>=l.openingMultipliers[i-1])))&&(l.alignmentRequirements===undefined||!!l.refinementLaw&&Array.isArray(l.alignmentRequirements)&&l.alignmentRequirements.length===l.maxRank&&l.alignmentRequirements.every((n,i)=>int(n,1,1000000000)&&(i===0||n>l.alignmentRequirements[i-1])));}
+function validLaw(l){return only(l,['name','maxRank','sourceDrawMax','claimSeconds','middle','advanced','apex','identity','refinementLaw','alignmentRequirements','openingMultipliers','groupedAptitude'])&&(l.groupedAptitude===undefined||l.groupedAptitude===true&&!!l.identity)&&typeof l.name==='string'&&l.name.trim()&&validMiddleLaw(l)&&validAdvancedLaw(l)&&validApexLaw(l)&&validGodhoodIdentityLaw(l)&&validGodhoodRefinement(l)&&int(l.sourceDrawMax,1,l.apex?10000000000:l.advanced?100000000:1000000)&&int(l.claimSeconds,10,3600)&&(l.openingMultipliers===undefined||!!l.alignmentRequirements&&Array.isArray(l.openingMultipliers)&&l.openingMultipliers.length===l.maxRank-1&&l.openingMultipliers.every((n,i)=>int(n,1,10)&&(i===0||n>=l.openingMultipliers[i-1])))&&(l.alignmentRequirements===undefined||!!l.refinementLaw&&Array.isArray(l.alignmentRequirements)&&l.alignmentRequirements.length===l.maxRank&&l.alignmentRequirements.every((n,i)=>int(n,1,nativeStudyLimit)&&(i===0||n>l.alignmentRequirements[i-1])));}
 const profiles={F:[1,0,400],E:[1,0,250],D:[2,1,150],C:[2,2,100],B:[3,3,60],A:[4,5,30],S:[5,8,9],SS:[6,12,1]};
 const potential=(s,a)=>s.actors[a]?.living?.development?.potential.find(g=>g.disciplines.includes('godhood'))?.profile;
 function draw(s){let x;do{s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;x=s.rng;}while(x>=4294967000);let n=x%1000;for(const [k,v] of Object.entries(profiles)){if(n<v[2])return k;n-=v[2];}throw Error('invalid divine potential');}

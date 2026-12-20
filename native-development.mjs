@@ -1,4 +1,15 @@
 import {demonstrated} from './development-challenge.mjs';
+// Upper bound for a single persisted study requirement. Even a basis-point
+// calculation on the largest allowed value stays within safe integer range.
+export const nativeStudyLimit=500_000_000_000;
+
+// World authoring only. Compound the extra work at each milestone in
+// the inclusive interval, then keep its full weight while the native
+// base keeps growing. The saved law owns the resulting integer costs.
+export function compoundedStudy(milestone,first,last,factor){
+ return factor**Math.max(0,Math.min(milestone,last)-first+1);
+}
+
 // Candidate native practice law. Numerical calibration is provisional, not canon.
 // Only explicitly configured native targets activate this law; legacy practice is unchanged.
 const grades=Object.freeze({F:1,E:1,D:2,C:2,B:3,A:3,S:4,SS:5});

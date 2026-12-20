@@ -1,3 +1,4 @@
+import {compoundedStudy} from './native-development.mjs';
 import {deepenRunicLaw} from './runic-evolution.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {withRunicRefinement,runicApexGlyphs} from './runic-refinement.mjs';
@@ -32,7 +33,11 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   arcane.groupedAptitude=true;runic.groupedAptitude=true;
   // Comprehension follows each principle's own minimum circle. Formula
   // practice remains a separately earned, mana-funded requirement.
-  for(const p of Object.values(arcane.principles))p.study=Math.round(1440*1.75**p.minimum*Math.max(1,p.complexity/2));
+  for(const p of Object.values(arcane.principles)){
+   // Integration through unfolding compounds faster than later specialisation.
+   const depth=compoundedStudy(p.minimum,7,12,3.2)*1.15**Math.max(0,p.minimum-12);
+   p.study=Math.round(1440*1.75**p.minimum*Math.max(1,p.complexity/2)*depth);
+  }
   arcane.mastery=1440;arcane.masteryGrowth=1.75;
   // Rehearse the interaction of each pair in the ordinary practice total.
   // Keep this cost fixed so high Circles do not compound depth twice.
@@ -43,7 +48,10 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   // A new Order principle coordinates complete patterns and working
   // circuits, rather than one ordinary glyph. Its four-part workload
   // uses the same study owner, rate, aptitude and actual proof gates.
-  for(const [id,g] of Object.entries(runic.glyphs))g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4)*(Object.hasOwn(orderGrammar,id)?4:1));
+  for(const [id,g] of Object.entries(runic.glyphs)){
+   const coordination=Object.hasOwn(orderGrammar,id)?4*compoundedStudy(g.minimum+1,7,11,3):1;
+   g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4)*coordination);
+  }
   runic.mastery=1920;runic.masteryGrowth=1.82;
  }
  return {items:{'continental-inscription-core':{name:'Continental inscription core',kind:'material'},'continental-inscription-plate':{name:'Continental inscription plate',kind:'material'}},inheritanceCatalog:Object.fromEntries(Object.values(houseHeritages).filter(h=>['arcane','runic'].includes(h.system)).map(h=>[h.trait,catalog[h.trait]])),arcaneLaws:{'foundation-arcane':{...arcane,name:'Continental Arcane disciplines'}},runicLaws:{'foundation-runic':{...withRunicEnterprise(withRunicIndustry(withRunicRefinement(runic))),name:'Continental Runic disciplines'}}};

@@ -33,13 +33,22 @@ const supremeDefs=[
 // not in an actor timer, rank conversion, or parallel progression record.
 const highTissueBenchmarks=Object.freeze({flesh:28800,tendon:57600,bone:115200,marrow:230400,organ:460800});
 const highMeridianBenchmarks=Object.freeze({primary:76000,extraordinary:78000,organ:80000,skeletal:156000,muscular:165000,peripheral:344374,integration:929809});
+// Depth across the network and the difficulty of one channel are separate.
+// After the skeleton, each muscle and each pair of peripheral pathways
+// compounds the workload. Integration draws on the entire finished network.
+// Use the channel's identity so changing the order of practice cannot reset it.
+function highMeridianWork(group,i){
+ const muscle=group==='muscular'?i:['peripheral','integration'].includes(group)?meridianGroups.muscular:0;
+ const peripheral=group==='peripheral'?i:group==='integration'?meridianGroups.peripheral:0;
+ return Math.round(highMeridianBenchmarks[group]*1.063**(muscle+peripheral/2));
+}
 export function martialProductionFoundation({progressionDifficulty='standard'}={}){
  if(!['standard','high'].includes(progressionDifficulty))throw Error('invalid progression difficulty');
  const high=progressionDifficulty==='high';
  const pathways={},refinement={};
  for(const [group,n] of Object.entries(meridianGroups))for(let i=1;i<=n;i++){
   const k=m(group,i),requires=group==='primary'?(i===1?[]:[m('primary',i-1)]):group==='extraordinary'?[at('meridian','primary',i,12)]:group==='organ'?[at('meridian','primary',i,12)]:group==='skeletal'?[at('meridian','organ',i,24),at('meridian','extraordinary',i,8)]:group==='muscular'?[at('meridian','skeletal',i,24)]:group==='peripheral'?[at('meridian','muscular',i,48)]:[at('meridian','peripheral',i,72),at('meridian','extraordinary',i,8)];
-  pathways[k]={requires,capacity:group==='primary'||group==='integration'?4:2};refinement[k]=high?highMeridianBenchmarks[group]:group==='primary'?12:group==='integration'?32:20;
+  pathways[k]={requires,capacity:group==='primary'||group==='integration'?4:2};refinement[k]=high?highMeridianWork(group,i):group==='primary'?12:group==='integration'?32:20;
  }
  const links={foundation:['primary',12],distribution:['primary',12],organ:['organ',24],skeletal:['skeletal',24],peripheral:['peripheral',72],integration:['integration',28],sovereign:['integration',28]};
  for(const [group,n] of Object.entries(gateGroups))for(let i=1;i<=n;i++){
@@ -68,7 +77,7 @@ export function martialProductionFoundation({progressionDifficulty='standard'}={
   law.mc01.proofPercent={flesh:100,tendon:100,bone:85,marrow:70,organ:55};
   law.mc01.foundationRefinementMinima=[56,64];
   law.mc01.refinementMinima=[72,96,120,132,144,156,168,180,192,200,208,212,216];
-  law.mc01.refinementDepthPercent=[100,100,100,139,179,222,222,229,256,293,340,399,472,532,599,687,847,1046];
+  law.mc01.refinementDepthPercent=[100,100,100,139,179,222,222,229,256,293,340,399,472,532,599,700,930,1250];
  }
  law=deepenMartialLaw(law,{root:first,phoenix:'eternal-phoenix-marrow',nine:'nine-heavenly-dantian',thousandfold:'thousandfold-heavenly-meridian'});
  law=deepenSupremeLaw(law,{root:first,bindings:{'endless-furnace':'primordial-heavenly-war-body','world-bearing-frame':'world-bearing-titan-body','origin-perception':'eyes-of-martial-origin','void-assimilation':'void-emperor-physique','weapon-memory':'myriad-weapon-sovereign','persistent-adaptation':'primordial-adaptive-war-body','unbroken-law':'heavens-unbroken-body'}});

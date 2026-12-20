@@ -99,7 +99,10 @@ export const deepKinds=['refine-pathway','form-dantian','study-technique','prove
 export function validateDepthLaw(l){
  if(l.depth===undefined)return;const d=l.depth;
  if(!only(d,['refinement','dantian'])||!rec(d.refinement)||!only(d.dantian,['requires','reserve','cost'])||!ids(d.dantian.requires)||!d.dantian.requires.length||!int(d.dantian.reserve,1)||!int(d.dantian.cost,1))throw Error('invalid dantian law');
- for(const [k,v] of Object.entries(d.refinement))if(!own(l.pathways,k)||!int(v,1))throw Error('invalid refinement benchmark');
+ // The base channel cost is independent of the optional depth multiplier.
+ // MC-01 supports up to 100 times this amount per channel at full depth.
+ const limit=l.mc01?200_000_000:1_000_000;
+ for(const [k,v] of Object.entries(d.refinement))if(!own(l.pathways,k)||!int(v,1,limit))throw Error('invalid refinement benchmark');
  if(!d.dantian.requires.every(k=>own(d.refinement,k)))throw Error('invalid dantian prerequisites');
 }
 export function registerTechniques(s,inputs){

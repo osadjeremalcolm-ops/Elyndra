@@ -1,4 +1,4 @@
-import {nativePreparationSeconds} from './native-development.mjs';
+import {nativePreparationSeconds,nativeStudyLimit} from './native-development.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
@@ -51,7 +51,7 @@ function validLaw(l){if(!only(l,['name','reserve','essenceCapacity','perception'
   const partial=(k,count)=>{const v=l.foundationStudy[k];return Array.isArray(v)&&v.length===count&&v.every((n,i)=>int(n,1,l[k]-1)&&(!i||n>v[i-1]));};
   if(!l.refinementRequirements||!only(l.foundationStudy,['resonance','refinement'])||!partial('resonance',1)||!partial('refinement',3))throw Error('invalid Soul foundation study');
  }
- if(own(l,'refinementRequirements')){const v=l.refinementRequirements;if(!l.groupedAptitude||!Array.isArray(v)||v.length!==soulLimit(l)-7||v[0]!==l.refinement||!v.every((n,i)=>int(n,1,2000000000)&&(i===0||n>v[i-1])))throw Error('invalid Soul cumulative refinement curve');}validateSoulRefinementLaw(l);validateManifestationLaw(l);validateApexLaw(l);validateSoulIdentityLaw(l);validateSoulArchitectureLaw(l,anatomy);for(const [k,t] of Object.entries(l.traits))if(!id(k)||!only(t,['learning','reserve','minimum','specialties','coherence','essence','gift','architecture'])||!int(t.learning,0,100)||!int(t.reserve)||!int(t.minimum,1,soulLimit(l)))throw Error('invalid soul trait');}
+ if(own(l,'refinementRequirements')){const v=l.refinementRequirements;if(!l.groupedAptitude||!Array.isArray(v)||v.length!==soulLimit(l)-7||v[0]!==l.refinement||!v.every((n,i)=>int(n,1,nativeStudyLimit)&&(i===0||n>v[i-1])))throw Error('invalid Soul cumulative refinement curve');}validateSoulRefinementLaw(l);validateManifestationLaw(l);validateApexLaw(l);validateSoulIdentityLaw(l);validateSoulArchitectureLaw(l,anatomy);for(const [k,t] of Object.entries(l.traits))if(!id(k)||!only(t,['learning','reserve','minimum','specialties','coherence','essence','gift','architecture'])||!int(t.learning,0,100)||!int(t.reserve)||!int(t.minimum,1,soulLimit(l)))throw Error('invalid soul trait');}
 // Each foundational transformation requires its own actual spiritual anatomy.
 // Store prospective high-difficulty thresholds in the law; older snapshots
 // retain the original requirements, including previously authored characters.
