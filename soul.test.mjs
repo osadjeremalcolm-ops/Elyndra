@@ -33,7 +33,28 @@ function setup(profile='F',inherited=false,advanced=false,identity=null,current=
 function liveSoulSetup(profile='F',omitTarget){const s=setup(profile,false,2,null,'live',omitTarget);assert.equal(currentRulesReason(s),null);return s;}
 function fill(s){if(s.embodiedAscension!==true)return sv(s).su===sv(s).capacity?s:step(s,'fill');while(sv(s).su<sv(s).capacity)s=step(s,'fill');return s;}
 function open(s,g,n){for(let i=1;i<=n;i++){const k=g+'-'+i;if(s.soulLaws.sc.groupedAptitude){if(s.souls.a.open.includes(k))continue;const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)s=open(s,prev,(i-1)%soulGroups[prev]+1);if(s.souls.a.su<1)s=fill(s);}s=step(s,k);}return s;}
-function liveStudy(s,k,actorId='a'){const l=s.soulLaws.sc,m=()=>s.souls[actorId];while(m()[k]<soulStudyRequired(l,m(),k)){const study=s.targets[k].soul,cost=study.su*(l.perception>=7200&&l.refinementRequirements?Math.ceil(study.effort/6):1);while(m().su<cost){const r=resolve(s,{...q(s,'fill'),actorId},'player');assert.ok(r.result.success,JSON.stringify(r.result));assert.ok(r.state.souls[actorId].su>m().su);s=r.state;}const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}},r=resolveWithinTime(s,req,'player',s.time+86400,true);assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}return s;}
+function liveStudy(s,k,actorId='a'){
+ const l=s.soulLaws.sc,m=()=>s.souls[actorId];
+ const required=soulStudyRequired(l,m(),k);
+ while(m()[k]<required){
+  const study=s.targets[k].soul,cost=study.su*(l.perception>=7200&&l.refinementRequirements?Math.ceil(study.effort/6):1);
+  while(m().su<cost){
+   const r=resolve(s,{...q(s,'fill'),actorId},'player');
+   assert.ok(r.result.success,JSON.stringify(r.result));assert.ok(r.state.souls[actorId].su>m().su);s=r.state;
+  }
+  const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}};
+  const plan=prepareSoul(s,req,s.targets[k]);
+  const r=resolveWithinTime(s,req,'player',s.time+30*86400,true);
+  assert.ok(r.result.success,JSON.stringify(r.result));
+  const n=r.result.sustained.sessions,after=r.state.souls[actorId];
+  assert.equal(r.state.time-s.time,n*plan.action.seconds);
+  assert.equal(m().su-after.su,n*cost);
+  assert.equal(after[k],Math.min(required,m()[k]+n*plan.gain));
+  assert.deepEqual(after.proofs,m().proofs);
+  s=r.state;
+ }
+ return s;
+}
 function perception(s=setup()){s=fill(step(s,'awaken'));if(s.soulLaws.sc.groupedAptitude){s=open(s,'facet',s.soulLaws.sc.foundationAnatomy[0]);s=fill(liveStudy(s,'perception'));}else{s=open(s,'facet',2);s=step(s,'perception');}return step(s,'perceive');}
 function fortified(s=setup()){s=perception(s);if(s.soulLaws.sc.groupedAptitude){
  s=open(s,'facet',s.soulLaws.sc.foundationAnatomy[1]);
@@ -1264,7 +1285,9 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
 
 test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async()=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
- let s=fill(domain(2,liveSoulSetup()));
+ // The Projection peers above cover F aptitude. These matched specialists
+ // earn all twelve transformations at SS, including each paid renewal.
+ let s=fill(domain(2,liveSoulSetup('SS')));
  // Attainment increases the native coherence capacity but does not refill
  // it. Begin a deliberately sustained chorus demonstration rested, not
  // with the small reserve left over from the advancement trials.
