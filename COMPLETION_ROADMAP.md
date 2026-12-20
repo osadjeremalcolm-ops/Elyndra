@@ -8,7 +8,9 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 ### 20 December 2026 — personal manifestation design in play
 
-Progression and combat balance merged in PR #85. The next package connects personal Arcane expressions, Soul choruses and vessels, Dimensional marks and pocket apertures, and Genesis forms to `gameplay-native-design`. The practitioner can propose a form directly and attempt it in a normal player or GM turn. The discipline still owns its evidence, expenditure, opposition and consequences. Existing Martial and Runic designs, spirit decisions and patron petitions keep their own paths. Godhood remains outside the personal sequence.
+Progression and combat balance merged in PR #85. PR #86 connects all eight personal disciplines to `gameplay-native-design`. Martial techniques, Arcane expressions, Soul choruses and vessels, Runic thresholds and terrain formations, Dimensional marks and apertures, Genesis anatomy, Covenant guardians and sacred forms can be proposed directly. The training scene and `gameplay-progression` return owned foundations with their native evidence. The character can refer to a foundation when developing an application, reshaping it or using it again.
+
+A spirit can authorise or decline an exact guardian request. A patron can answer or decline a particular sacred petition. The practitioner's later action still checks the grant, location, resources and capability. Inherited access can change the available form without granting a cooperative decision. Godhood remains outside the personal sequence.
 
 Learned Soul presences can be rebuilt after travel. Re-forming a chorus costs Soul Units, requires a local domain and carries no old links. An opponent may interrupt an earned presence or chorus during formation. A first chorus or transformation trial requires quiet. Authored spatial marks, Soul vessels and witnessed Arcane Releases use the same response window as equivalent registered actions. No new campaign fields, migrations, automatic ranks or permanent effects are introduced.
 

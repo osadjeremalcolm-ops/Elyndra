@@ -30,6 +30,10 @@ Use `gameplay-native-design` with the acting character, their `discipline` and a
 
 | Discipline | What the character can design | What has to be earned or supplied |
 | --- | --- | --- |
+| Martial | `manifest-body`, `manifest-blade`, `evolve-body` and `develop-blade-application` | A personal technique has to be practised and proven. A guard must actually have absorbed a hit before it can develop a stride response. Blade applications require a mature foundation and a demonstrated Intent strike |
+| Runic | `inscribe-personal-threshold` and `arm-personal-formation` | A proven personal inscription, a demonstrated application, charge and integrity. A threshold is drawn at the user's real position. A regional defence also needs a known region and a functioning linked donor |
+| Spirit Covenant | `propose-guardian` | The fulfilled, extended pact, its cooperative or projected capability, the spirit's own decision and both participants' contributions |
+| Divine Mysticism | `petition-manifestation` | A compatible vessel and known shrine. The patron decides on a specific form. A bridge requires a real crossing using its parent and an eligible known route |
 | Arcane | The existing personal Projection, Release, Domain and World designs, including their native evolutions | The relevant formula, structures, prior demonstrations and mana |
 | Soul | `manifest-soul-chorus` and `develop-soul-chorus` | A live local Soul domain to form a chorus. Real contacts before developing a named focus or dispersion application |
 | Soul | `manifest-soul-vessel` | A demonstrated personal method as `subject`, the right active presence and anchor, Soul Units and Essence |
@@ -51,7 +55,42 @@ For example, a practitioner with an active Soul domain can propose this design.
 
 The actor owns the chorus. A successful formation starts with no links and ends with its domain. After travel, use `gameplay-progression` to rebuild earned presences and raise the learned chorus locally. An aware opponent can interrupt that preparation. The first design and any new transformation trials still require a quiet interval.
 
-Martial techniques and Runic patterns retain their existing design inputs. A Covenant guardian requires a separate spirit decision. A personal sacred manifestation requires the patron's approval for that exact request. No divine rank supplies a second personal manifestation.
+### Developing an earned form
+
+The training scene and `gameplay-progression` expose the acting character's `manifestations` when present. Each entry gives the discipline, a `foundation` reference, the personal design and native evidence. A witnessed organ, a struck target and an exchange of positions are different events. They do not contribute to a shared level. A record can outlast its active effect.
+
+To develop Winter Bells after a real contact, send this design with `discipline` set to `soul`.
+
+```json
+{
+  "kind": "develop-soul-chorus",
+  "from": { "form": "chorus", "id": "winter-bells" },
+  "expression": { "id": "last-note", "name": "The Last Note", "mode": "focus" }
+}
+```
+
+Copy the chosen entry's `foundation` into `from`. The preview fills in the native fields and returns the complete action inputs. Submit only the returned action through the ordinary turn. The following examples describe the new information the character chooses.
+
+| Foundation | Action | Fields in `expression` |
+| --- | --- | --- |
+| Martial body | `evolve-body` | A new `name` and `appearance`. The demonstrated guard can turn force into a stride |
+| Martial blade | `develop-blade-application` | `name`, `application` and optional `appearance` |
+| Arcane projection | `develop-projection` | Use an empty object and supply the other formula as `subject` |
+| Arcane release, domain or world | `develop-application` or `mature-manifestation` | Supply the formula as `subject` and an empty expression for an application, or a native `focus` for maturation |
+| Soul vessel | `manifest-soul-vessel` | An empty object renews the design. Setting `mode` to `embodied` requires restoration evidence and embodiment access |
+| Dimensional mark or aperture | `develop-spatial-mark` or `shape-pocket-aperture` | A mark application needs `id`, `name` and a `mode` of distance or stability. An aperture retains its Fold. Select mobile with a local `anchor` or interior with the requisite prior transfers |
+| Genesis anatomy | `develop-personal-form` or `activate-metamorphosis` | An application names its witnessed `organ`, `mode`, `id` and `name`. An evolved form needs its own `id`, `name`, `appearance` and `organs`. An empty expression attempts to form the existing anatomy again |
+| Runic inscription | `inscribe-personal-threshold` or `arm-personal-formation` | A threshold takes `amount` and the first `appearance`. An experienced threshold can add a `direction` or `relay`. A formation takes the local region's `fact`, the demonstrated `application` and minimum pressure as `amount` |
+| Sacred passage | `petition-manifestation` | A new `name`, `appearance` and `route` propose a bridge derived from the witnessed passage. An empty expression petitions again for the original design |
+| Pact guardian | `propose-guardian` | An empty expression proposes the same design. Changing to projection or requesting an enduring guardian requires the relevant native capability and fresh assent |
+
+### Shared decisions
+
+For a first guardian proposal, supply the pact as `subject` and give the expression a `name`, `appearance`, `mode` of cooperative or projection, and `channel` of kinetic, magical or spiritual. An eligible inheritance permits `enduring` set to true. The initial action pays for a request. The spirit may act on `authorizationId` or `declineId` using `cultivate-covenant`. A refusal closes just that proposal. After a grant the practitioner must still use `attempt` on the exact `applicationId`.
+
+For a first sacred form, supply the shrine as `subject` and give the expression a `name`, `appearance` and `capability` of `swim-current`, `climb-rock` or `radiance`. Radiance also takes a magical or spiritual `channel`. The patron may use `answerId` or `declineId`. Once approved, the practitioner can form the exact `missionId` with sacred charge. All three actions use `cultivate-mysticism`.
+
+Neither the initial quote nor a successful proposal funds a later action. A fresh revision, a valid participant and the appropriate native resources are required at each step. Godhood remains a separate divine system. Ascension does not supply a second personal manifestation.
 
 ## C-01 living actor and developmental actions
 

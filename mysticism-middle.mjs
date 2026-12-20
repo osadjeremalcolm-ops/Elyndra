@@ -20,7 +20,7 @@ function missionMatches(s,a,site,target){const t=s.targets[target];return !!t&&t
 const naturalSanctuary=(s,a,l,m)=>grade(m)>=6&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
 // The Sanctuary Crown can embody an existing vessel at another known shrine
 // of the same patron, but each manifestation still needs its own local grant.
-const vesselAt=(s,a,l,m,site)=>m.vessel?.site===site||!!m.vessel&&grade(m)>=5&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
+export const vesselAt=(s,a,l,m,site)=>m.vessel?.site===site||!!m.vessel&&grade(m)>=5&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
 // A personal embodiment is a specific patron-approved design, not a
 // general permission to invent a new capability after assent.
 const passageForm=x=>only(x,['owner','name','appearance','capability','evolves','route','channel'])&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&(x.capability==='radiance'?['magical','spiritual'].includes(x.channel)&&!own(x,'evolves')&&!own(x,'route'):!own(x,'channel')&&(['swim-current','climb-rock'].includes(x.capability)&&!own(x,'evolves')&&!own(x,'route')||x.capability==='bridge'&&typeof x.evolves==='string'&&typeof x.route==='string'));

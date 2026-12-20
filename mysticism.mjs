@@ -208,7 +208,9 @@ function prepareNativeMysticism(s,q,t){
    return spend(2*x.focus,{modifier:b.modifier+x.focus,personalBenediction:{owner:a,name:x.name,site:p.site,focus:x.focus,patron:m.patron}});
   }
   return {...plan,modifier:b.modifier};}
- if(['answer','decline'].includes(k)){const r=s.mysticismRequests?.[p.subject];return a===site.patron&&live(s,p.subject)&&r?.site===p.site&&(r.status==='pending'||k==='decline'&&r.status==='approved')&&finishes(r,s,p.seconds)?certain({subject:p.subject}):bad;}
+ if(['answer','decline'].includes(k)){const r=s.mysticismRequests?.[p.subject];
+  if(q.targetId?.startsWith('sacred-design-')&&q.targetId!==r?.mission+'-'+k)return bad;
+  return a===site.patron&&live(s,p.subject)&&r?.site===p.site&&(r.status==='pending'||k==='decline'&&r.status==='approved')&&finishes(r,s,p.seconds)?certain({subject:p.subject}):bad;}
  if(['accept-intercession','decline-intercession'].includes(k)){const b=s.mysticismBlessings?.[a];return b?.site===p.site&&b.status==='offered'&&finishes(b,s,p.seconds)&&live(s,b.source)&&mFor(s,b.source)?.patron===site.patron?certain({source:b.source}):bad;}
  if(!m||!l||m.law!==p.law)return bad;
  const r=grade(m),[efficiency,modifier]=profiles[potential(s,a)];plan.modifier=modifier;

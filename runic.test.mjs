@@ -1243,6 +1243,46 @@ test('a personal Runic signature develops a finite independently charged network
  n.runicArtifacts[donor].charge=0;assert.equal(prepareCreationRunic(n,request,task,{recipe:'network-work'},prepareRunicUse).reason,'creation-runic-workshop');
 });
 
+test('a designed Runic terrain formation pays both cores and responds only to sufficient pressure in the known region',async()=>{
+ const {inspectOriginalRunic,inspectNativeManifestation}=await import('./engine.mjs');
+ const {protectRunicTerrain}=await import('./runic.mjs');
+ let s=midThrough(7,middleSetup(2,{focus:'glyph-comprehension'},'live'));
+ s.runicLaws.ra.materials.plate.families.push('structure');
+ const fact=entityId=>({entityId,text:'Survey of the foundry yard',kind:'fact',discovery:'narrative'});
+ const terrain=gm(s,{entities:{realm:{...entity('Realm'),kind:'realm'},land:{...entity('Land'),kind:'world'},ward:{...entity('Ward'),kind:'region'}},
+  facts:{'fact-realm':fact('realm'),'fact-land':fact('land'),'fact-ward':fact('ward')},
+  worldScopes:{realm:{kind:'realm',fact:'fact-realm',resistance:0},land:{kind:'world',parent:'realm',fact:'fact-land',resistance:0},ward:{kind:'region',parent:'land',fact:'fact-ward',resistance:0,locations:['yard']}},
+  biospheres:{ward:{capacity:100,populations:{}}},targets:{learnBrace:t('study-glyph','structure-brace')}});
+ assert.equal(terrain.result.status,'committed',JSON.stringify(terrain.result));s=terrain.state;
+ while((s.runic.a.study['structure-brace']??0)<s.runicLaws.ra.glyphs['structure-brace'].study)s=step(s,'learnBrace');
+ const p=inspectOriginalRunic(s,'a','player',{name:'The Pillars Below',glyphs:['structure-brace'],material:'plate',core:'crystal',personal:true});
+ assert.ok(p.ready,JSON.stringify(p));
+ const made=resolve(s,{...q(s,p.targetId),inputs:p.inputs},'player');assert.ok(made.result.success);s=made.state;
+ while(s.runic.a.patterns[p.patternId]<rv(s).patterns[p.patternId].requiredPractice)s=step(s,p.patternId+'-practice');
+ for(const suffix of ['-inscribe','-charge'])s=step(s,p.patternId+suffix);
+ s=step(s,p.patternId+'-use-0','attempt');
+ const site=p.siteId,donor='site-4';
+ const linked=gm(s,{targets:{linkWard:t('link-core',site,{other:donor}),feedWard:{...context(site,'brace'),runicUse:{site,application:'brace',network:true}}}});
+ assert.equal(linked.result.status,'committed',JSON.stringify(linked.result));
+ s=step(linked.state,'linkWard');s=step(s,'feedWard','attempt');
+ const arm=n=>inspectNativeManifestation(n,'a','player','runic',{kind:'arm-personal-formation',subject:site,expression:{amount:8,application:'brace',fact:'fact-ward'}});
+ assert.equal(arm(s).ready,false);
+ s.actors.a.knowledge.push('fact-ward');validate(s);
+ const draft=arm(s);assert.ok(draft.ready,JSON.stringify(draft));
+ const request={...q(s,draft.targetId),inputs:draft.inputs},out=resolve(s,request,'player');assert.ok(out.result.success,JSON.stringify(out.result));
+ assert.deepEqual(resolve(out.state,request,'player'),out);
+ for(const owner of [site,donor])for(const resource of ['charge','integrity']){
+  const cost=draft.expenditure.find(x=>x.owner===owner&&x.resource===resource)?.amount??0;
+  assert.equal(s.runicArtifacts[owner][resource]-out.state.runicArtifacts[owner][resource],cost);
+ }
+ assert.ok(out.state.runicArtifacts[donor].charge<s.runicArtifacts[donor].charge);
+ assert.equal(arm(out.state).ready,false);
+ const n=structuredClone(out.state);
+ assert.equal(protectRunicTerrain(n,'b','ward',7).amount,7);assert.deepEqual(n,out.state);
+ const defended=protectRunicTerrain(n,'b','ward',9);
+ assert.ok(defended.amount<9);assert.equal(defended.defences[0].site,site);validate(n);
+});
+
 test('a personal Runic threshold consumes real inscription charge and interrupts a traversing actor at the marked point',async()=>{
  const {inspectOriginalRunic}=await import('./engine.mjs');
  let s=midThrough(7,middleSetup(2,{focus:'glyph-comprehension'}));s.embodiedAscension=true;s.runicLaws.ra=withRunicRefinement(s.runicLaws.ra);s.runicLaws.ra.materials.plate.families.push('structure');validate(s);
@@ -1254,7 +1294,22 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
  const route=(actorId,from,to)=>({location:'yard',progress:0,context:{actorId,description:'Walk across the courtyard',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from,to,requires:['movement'],repeatable:true}});
  const seal=t('inscribe-personal-threshold',site,{amount:2,appearance:'A vermilion gate of suspended calligraphy',point:{x:10,y:0},seconds:4});
  const reg=gm(s,{targets:{seal,thresholdCharge:t('charge-core',site,{amount:20}),pushRoute:route('a',{x:8,y:0},{x:14,y:0}),walkThrough:route('b',{x:0,y:0},{x:20,y:0}),walkAway:route('b',{x:10,y:0},{x:20,y:0}),walkBack:route('b',{x:20,y:0},{x:0,y:0}),finishBack:route('b',{x:10,y:0},{x:0,y:0})}});assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
- s=step(s,'thresholdCharge');const empty=structuredClone(s);empty.runicArtifacts[site].charge=0;reject(empty,'seal');
+ s=step(s,'thresholdCharge');
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ const draft=expression=>inspectNativeManifestation(s,'a','player','runic',{kind:'inscribe-personal-threshold',subject:site,expression});
+ const ink={amount:2,appearance:'Vermilion leaves swept into an arch'};
+ assert.equal(draft({...ink,point:{x:19,y:0}}).ready,false);
+ assert.equal(draft({...ink,direction:{x:1,y:0}}).ready,false);
+ const proposal=draft(ink);assert.ok(proposal.ready,JSON.stringify(proposal));
+ const authoredRequest={...q(s,proposal.targetId),inputs:proposal.inputs},authored=resolve(s,authoredRequest,'player');
+ assert.ok(authored.result.success,JSON.stringify(authored.result));validate(authored.state);
+ assert.deepEqual(authored.state.targets[proposal.targetId].runic.point,{x:10,y:0});
+ for(const [resource,field] of [['charge','charge'],['integrity','integrity']]){
+  const paid=s.runicArtifacts[site][field]-authored.state.runicArtifacts[site][field];
+  assert.ok(paid>0);assert.ok(proposal.expenditure.some(d=>d.resource===resource&&d.amount===paid),JSON.stringify(proposal.expenditure));
+ }
+ assert.deepEqual(resolve(authored.state,authoredRequest,'player'),authored);
+ const empty=structuredClone(s);empty.runicArtifacts[site].charge=0;reject(empty,'seal');
  const before=s.runicArtifacts[site].charge,req=q(s,'seal'),armed=resolve(s,req,'player');assert.equal(armed.result.status,'committed',JSON.stringify(armed.result));assert.ok(armed.result.success);assert.ok(armed.state.runicArtifacts[site].charge<before);assert.equal(armed.state.runicArtifacts[site].personalThreshold.remaining,2);assert.deepEqual(resolve(armed.state,req,'player'),armed);s=armed.state;reject(s,'seal');
  const move=(n,key)=>{const request={...q(n,key,'attempt'),actorId:'b'},out=resolve(n,request,'buyer');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(resolve(out.state,request,'buyer'),out);validate(out.state);return out;};
  // The same native threshold receives a physically pushed traveler.
@@ -1284,6 +1339,11 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
  if(s.runicArtifacts[site].charge<10)s=step(s,'signal-refill');
  // An alternative, direction-sensitive signal is an authored variation
  // of the same witnessed threshold. It cannot interrupt a traveler.
+ const {nativeProgressionReport}=await import('./engine.mjs');
+ const gate=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===site);
+ assert.ok(gate.threshold.contacts>=2);
+ const repeat=inspectNativeManifestation(s,'a','player','runic',{kind:'inscribe-personal-threshold',from:gate.foundation,expression:{amount:2,relay,direction:{x:1,y:0},mode:'signal'}});
+ assert.ok(repeat.ready,JSON.stringify(repeat));assert.equal(repeat.inputs.runicExpression.expression.appearance,seal.runic.appearance);
  const signalOnly=t('inscribe-personal-threshold',site,{amount:2,appearance:seal.runic.appearance,point:{x:10,y:0},seconds:4,relay,direction:{x:1,y:0},mode:'signal'});
  const variant=gm(s,{targets:{'one-way-signal':signalOnly}});assert.equal(variant.result.status,'committed',JSON.stringify(variant.result));
  const signal=resolve(variant.state,q(variant.state,'one-way-signal'),'player');assert.ok(signal.result.success,JSON.stringify(signal.result));

@@ -1311,7 +1311,12 @@ test('distinct body-bound Martial foundations specialise actual kinetic resistan
    advanced=step(advanced,'fill');advanced=doOption(advanced,'raise-personal-blades');assert.equal(bladeManifestationPresence(advanced,'a').structuralPercent,120);assert.equal(advanced.martial.a.personalBlades.remaining,24);validate(advanced);
    assert.equal(inspectOriginalTechnique(s,'a','player',evolution).ready,false);
    s.time=s.martial.a.personalBlades.until;s=step(s,'fill');s=step(s,'m0');s=step(s,'r0');s=step(s,'fill');
-   const learned=inspectOriginalTechnique(s,'a','player',evolution);assert.ok(learned.ready,JSON.stringify(learned));
+   const {inspectNativeManifestation,nativeProgressionReport}=await import('./engine.mjs');
+   const body=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===k);
+   assert.ok(body.absorbed);
+   const branch={kind:'evolve-body',from:body.foundation,expression:{name:evolution.name,appearance:evolution.bodyForm.appearance}};
+   const learned=inspectNativeManifestation(s,'a','player','martial',branch);assert.ok(learned.ready,JSON.stringify(learned));
+   assert.deepEqual(learned,inspectOriginalTechnique(s,'a','player',evolution));
    const made=resolve(s,{...q(s,learned.targetId),inputs:learned.inputs},'player');assert.ok(made.result.success,JSON.stringify(made.result));s=made.state;const child=learned.techniqueId;
    while(s.martial.a.depth.techniques[child].practice<4)s=step(s,child+'-study');s=step(s,child+'-prove');s=step(s,'fill');
    const raise=n=>nativeProgressionOptions(n,'a','player').find(x=>x.kind==='raise-personal-blades'&&x.subject===child),current=n=>view(n,'a','player').martial.personalManifestations.find(x=>x.id===child);

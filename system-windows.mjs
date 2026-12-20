@@ -436,6 +436,7 @@ export function actionWindows(r){
   if(key==='soulCultivation'&&x.ward?.severedLinks)changes.push(row('Hostile Chorus links severed',x.ward.severedLinks));
   if(key==='covenant'&&num(x.conductingGrade))changes.push(row('Network conducting grade',x.conductingGrade));
   if(key==='covenant'&&x.restoration){const h=x.restoration;changes.push(row('Recipient',label(h.patientId)),row('HP restored',h.hpDelta,'HP'),row('Stamina restored',h.staminaDelta,'stamina'),row('Surface injury treated',h.treatedInjury),row('Restoration outcome',label(h.reason)));}
+  if(key==='covenant'&&x.declinedGuardian)changes.push(row('Guardian declined',x.declinedGuardian.name));
   if(key==='covenant'&&x.guardian){changes.push(row('Joint guardian',x.guardian.name),row('Remaining contacts',x.guardian.remaining),row('Prepaid capacity',x.guardian.capacity));}
   if(key==='covenant'&&x.personalCommunion){changes.push(row('Personal communion',x.personalCommunion.name),row('Spirit',label(x.personalCommunion.spirit)),row('Teaching received',x.personalCommunion.fact));}
   if(key==='arcaneCultivation'&&r.success===true){

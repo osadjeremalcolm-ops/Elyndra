@@ -1429,7 +1429,11 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
   if(i===1){
    {
-    const custom=inspectNativeManifestation(s,'a','player','soul',{kind:'develop-soul-chorus',expression:focus});
+    const {nativeProgressionReport}=await import('./engine.mjs');
+    const chorus=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===focus.id);
+    assert.ok(chorus.contacts>0);
+    const custom=inspectNativeManifestation(s,'a','player','soul',{kind:'develop-soul-chorus',from:chorus.foundation,expression:focus.application});
+    assert.deepEqual(custom.inputs.soulExpression.expression,{id:focus.id,application:focus.application});
     assert.ok(custom.ready,JSON.stringify(custom));
     const developed=resolve(s,{...q(s,custom.targetId),inputs:custom.inputs},'player');
     assert.ok(developed.result.success,JSON.stringify(developed.result));assert.equal(developed.state.souls.a.su,s.souls.a.su-8);

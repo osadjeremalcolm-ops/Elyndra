@@ -3,7 +3,7 @@ import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
-import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
@@ -96,7 +96,7 @@ export function inspectSceneState(s,principal,actorId,selection){
    const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
    options.push({...x,name:x.label??method[0].toUpperCase()+method.slice(1)+subject});
   }
-  return {...current,options};
+  return {...current,options,...(data.manifestations?{manifestations:data.manifestations}:{})};
  }
  if(selection?.scene==='divine'){
   const {patronage,continuity,divineTraining}=data;
@@ -115,7 +115,7 @@ export function inspectGameplay(snapshot,campaignId,principal,actorId,selection)
 // use the ordinary prepare/replace/reconcile transaction below.
 export function inspectProgression(snapshot,campaignId,principal,actorId){
  const s=decode(snapshot.text,campaignId);
- return {revision:s.revision,time:s.time,options:nativeProgressionOptions(s,actorId,principal)};
+ return nativeProgressionReport(s,actorId,principal);
 }
 export function inspectCombat(snapshot,campaignId,principal,actorId){const s=decode(snapshot.text,campaignId),v=view(s,actorId,principal);return {revision:s.revision,time:s.time,options:v.combatOptions??[],recovery:v.combatRecoveryOptions??[]};}
 export function inspectRunicDesign(snapshot,campaignId,principal,actorId,design){return inspectOriginalRunic(decode(snapshot.text,campaignId),actorId,principal,design);}

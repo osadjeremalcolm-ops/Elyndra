@@ -2848,9 +2848,15 @@ test('a furnace-architect evolves a demonstrated Release into differentiated cel
  s.time=s.arcane.a.advanced.release.until;s=fill(s);
  assert.equal(inspectArcaneManifestation(s,'a','player',{...evolution,expression:{...specialized,outletSpells:[root,root]}}).ready,false);
  assert.equal(inspectArcaneManifestation(s,'a','player',{...evolution,expression:{...specialized,anchors:[{x:23,y:0},{x:-12,y:0}]}}).ready,false);
- const preview=inspectArcaneManifestation(s,'a','player',evolution);assert.ok(preview.ready,JSON.stringify(preview));
+ const {nativeProgressionReport}=await import('./engine.mjs');
+ const release=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===root&&x.foundation.form==='release');
+ assert.deepEqual(release.witnessed,record.witnessed);
+ const rework={kind:evolution.kind,from:release.foundation,expression:specialized};
+ assert.equal(inspectArcaneManifestation(unproved,'a','player',rework).ready,false);
+ const preview=inspectArcaneManifestation(s,'a','player',rework);assert.ok(preview.ready,JSON.stringify(preview));
+ assert.deepEqual(preview,inspectArcaneManifestation(s,'a','player',evolution));
  assert.equal(preview.manaCost,s.arcaneLaws.ac.advanced.releaseCost+av(s).spells[root].mu+av(s).spells[member].mu+s.arcaneLaws.ac.advanced.integrationCost);
- s=execute(s,evolution);
+ s=execute(s,rework);
  const learned=s.arcane.a.advanced.personalReleases[root];assert.deepEqual(learned.witnessed,record.witnessed);assert.deepEqual(learned.relayWitnesses,record.relayWitnesses);assert.deepEqual(learned.outletSpells,[root,member]);
  // At the original east geometry both circuits are compatible, but only
  // the assigned formula can now be cast through that aperture.

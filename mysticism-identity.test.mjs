@@ -179,6 +179,28 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  validate(s);
  const req=(who,intent,targetId)=>({requestId:'sacred-'+s.revision+'-'+who,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:who,intent,targetId});
  const step=(who,intent,targetId,principal='world')=>{const q=req(who,intent,targetId),out=resolve(s,q,principal);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,principal),out);return out.result;};
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ const original=s;
+ const propose=extra=>inspectNativeManifestation(s,a,'gm','mysticism',{kind:'petition-manifestation',subject:'shrine',expression:{name:'River lanterns',appearance:'Pale lanterns floating beneath each step',capability:'swim-current',...extra}});
+ assert.equal(propose({owner:b}).ready,false);
+ assert.equal(propose({capability:'bridge',route:'gap',evolves:'form'}).ready,false);
+ const draft=propose({});assert.ok(draft.ready,JSON.stringify(draft));
+ const send=design=>{
+  const q={...req(a,design.intent,design.targetId),inputs:design.inputs},out=resolve(s,q,'gm');
+  assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,'gm'),out);
+ };
+ send(draft);assert.equal(s.mysticismRequests.a.status,'pending');
+ const responses=nativeProgressionOptions(s,g,'gm').filter(x=>[draft.answerId,draft.declineId].includes(x.targetId));
+ assert.equal(responses.length,2);assert.ok(responses.every(x=>x.expression.name==='River lanterns'&&x.mission===draft.missionId));
+ assert.equal(s.mysticismRequests.a.mission,draft.missionId);
+ assert.equal(resolve(s,req(a,draft.intent,draft.missionId),'gm').result.status,'rejected');
+ step(g,draft.intent,draft.declineId,'gm');
+ const alt=propose({name:'River stars'});assert.ok(alt.ready);send(alt);
+ assert.equal(resolve(s,req(g,draft.intent,draft.answerId),'gm').result.status,'rejected');
+ step(g,alt.intent,alt.answerId,'gm');
+ assert.equal(resolve(s,req(a,draft.intent,draft.missionId),'gm').result.status,'rejected');
+ const embodied=step(a,alt.intent,alt.missionId,'gm');assert.equal(embodied.mysticism.personalManifestation.name,'River stars');
+ s=original;
  const ask=step(a,'npc-turn',a);assert.equal(ask.mysticism.kind,'petition');assert.equal(s.mysticismRequests.a.mission,'form');
  assert.equal(s.mysticismRequests.a.status,'pending');assert.equal(resolve(s,req(g,'cultivate-mysticism','answer'),'player').result.reason,'unauthorized');
  step(g,'cultivate-mysticism','decline','gm');assert.equal(s.mysticismRequests.a.status,'declined');assert.equal(plan(s,s.targets.form).reason,'mysticism-capability');
@@ -190,10 +212,16 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  // Exercise ordinary and evolved expressions as the same independent owner.
  const x=s.actors.a;delete x.agency;x.controller='player';
  step(a,'move','return','player');step(a,'cultivate-mysticism','dismiss','player');
+ const {nativeProgressionReport}=await import('./engine.mjs');
+ const petals=nativeProgressionReport(s,a,'player').manifestations.find(x=>x.foundation.id==='form');
+ assert.equal(petals.traversed,true);
+ const extend=n=>inspectNativeManifestation(n,a,'player','mysticism',{kind:'petition-manifestation',from:petals.foundation,expression:{name:'Causeway',appearance:'A narrow arc of petals',route:'gap'}});
+ const bridgeDraft=extend(s);assert.ok(bridgeDraft.ready,JSON.stringify(bridgeDraft));
+ assert.equal(bridgeDraft.inputs.mysticExpression.expression.evolves,'form');
  s.targets.askBridge=t('petition',{purpose:'manifestation',mission:'evolved',dc:1});
  assert.equal(grade(s),6);assert.ok(!plan(s,s.targets.askBridge).reason);
  const unwitnessed=structuredClone(s);unwitnessed.history={};assert.equal(plan(unwitnessed,unwitnessed.targets.askBridge).reason,'mysticism-capability');
- const ordinary=structuredClone(s);ordinary.actors.a.living.development.constitutions=[];assert.equal(plan(ordinary,ordinary.targets.askBridge).reason,'mysticism-capability');
+ const ordinary=structuredClone(s);ordinary.actors.a.living.development.constitutions=[];assert.equal(plan(ordinary,ordinary.targets.askBridge).reason,'mysticism-capability');assert.equal(extend(ordinary).ready,false);
  step(a,'cultivate-mysticism','askBridge','player');step(g,'cultivate-mysticism','answer','gm');
  assert.ok(nativeProgressionOptions(s,a,'player').some(o=>o.targetId==='evolved'&&o.expression.capability==='bridge'));
  step(a,'cultivate-mysticism','evolved','player');const uses=m(s).manifestation.remaining;

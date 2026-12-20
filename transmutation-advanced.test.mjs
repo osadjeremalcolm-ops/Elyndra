@@ -484,6 +484,15 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
    assert.equal((await inspect(body)).ready,false);assert.equal((await inspect(method)).ready,false);
    const offered=await dispatchGateway(dir,'player',{...scope,intent:'gameplay-progression'});
    assert.ok(offered.options.some(x=>x.kind==='dismiss-personal-form'&&x.subject===expression.id));
+   const anatomy=offered.manifestations.find(x=>x.foundation.id===expression.id);
+   assert.deepEqual(anatomy.organs,expression.organs);assert.deepEqual(anatomy.witnessed,[]);
+   assert.equal((await inspect({kind:method.kind,from:anatomy.foundation,expression:method.expression})).ready,false);
+   await assert.rejects(dispatchGateway(dir,'outsider',{...scope,intent:'gameplay-progression'}),/unauthorized/);
+   const dormant=structuredClone(after);dormant.time=dormant.transmutation.a.form.until;
+   writeFileSync(path,JSON.stringify(dormant));
+   const renewed=await inspect({kind:body.kind,from:anatomy.foundation,expression:{}});
+   assert.ok(renewed.ready,JSON.stringify(renewed));assert.deepEqual(renewed.expenditure,plan.expenditure);
+   assert.deepEqual(renewed.inputs.genesisExpression.expression.organs,expression.organs);
   }finally{rmSync(dir,{recursive:true,force:true});}
  }
  personalOpening.targets['activate-personal']={...structuredClone(personalOpening.targets['activate-a']),progress:0,transmutation:{...personalOpening.targets['activate-a'].transmutation,expression:design}};

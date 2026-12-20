@@ -317,7 +317,13 @@ test('a personal spatial marker actually exchanges places with its owner through
  assert.equal(out.result.combat.spatialExchange,'silken-knot');assert.ok(out.result.combat.execution.expenditure.some(x=>x.resource==='spatial-marker-uses'&&x.owner===expression.id&&x.amount===1&&!x.onSuccess));assert.equal(out.state.actors.a.combatCoordinates.x,0);assert.deepEqual(m(out.state).spatialMark.point,{x:40,y:0});assert.equal(m(out.state).spatialMark.remaining,2);assert.equal(m(out.state).personalMarks['silken-knot'].exchanges,1);assert.equal(m(out.state).sru,m(s).sru+out.result.dimensional.sruDelta);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const expired=structuredClone(out.state);expired.time=m(expired).spatialMark.until;assert.equal(inspectCombatComposition(expired,'a','player',choice).ready,false);
  {
-  const upgrade=inspect(expired,adapted);assert.ok(upgrade.ready,JSON.stringify(upgrade));
+  const {nativeProgressionReport}=await import('./engine.mjs');
+  const mark=nativeProgressionReport(expired,'a','player').manifestations.find(x=>x.foundation.id===expression.id);
+  assert.equal(mark.exchanges,1);
+  const change={kind:adapted.kind,from:mark.foundation,expression:adapted.expression};
+  assert.equal(inspect(fresh.state,change).ready,false);
+  const upgrade=inspect(expired,change);assert.ok(upgrade.ready,JSON.stringify(upgrade));
+  assert.deepEqual(upgrade,inspect(expired,adapted));
   const improved=resolve(expired,req(expired,upgrade.targetId,upgrade.intent,upgrade.inputs),'player');
   assert.ok(improved.result.success,JSON.stringify(improved.result));
   assert.equal(m(improved.state).personalMarks[expression.id].applications['still-thread'].mode,'stability');
