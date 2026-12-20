@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,currentFixture,resolve,validate,view,worldView,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
+import {fixture,currentFixture,resolveWithinTime,resolve,validate,view,worldView,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectFormulaShare,inspectFormulaOffers} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {withMysticismProgressionDifficulty,candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,mysticismHeritage,withMysticismRefinement} from './mysticism.mjs';
@@ -11,7 +11,10 @@ const q=(s,intent,targetId,actorId='a')=>({requestId:actorId+'-'+s.revision+'-'+
 const gm=(s,intent,inputs)=>resolve(s,{requestId:'gm-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs},'gm');
 function commit(r){assert.equal(r.result.status,'committed',JSON.stringify(r.result));return r.state;}
 function setup(middle=false,current=false){
- let s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Mortal');s.actors.a.attribute=50;s.actors.a.mana=current==='live'?1000000:1000;
+ let s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Mortal');s.actors.a.attribute=50;
+ // The live domain-to-incarnation scenario spends over eleven million
+ // mana in ordinary lessons and rites before it can test both reserves.
+ s.actors.a.mana=current==='live'?(middle==='apex'?12_000_000:1_000_000):1000;
  const god={controller:'world',location:'firmament',mana:0,attribute:50,proficiency:0,knowledge:['fact-shrine'],living:{...ordinaryHuman('Patron'),origin:'divine'},agency:{personality:{ambition:50,diligence:50,caution:20,compassion:50,sociability:20},relationships:{},goals:[{id:'answer',targetId:'answer',intent:'cultivate-mysticism',motive:'duty',priority:50,repeat:true,done:false}],memory:[],consents:[],shareable:['fact-shrine'],carePolicy:'open'}};
  const b={...structuredClone(god),location:'yard',knowledge:[],living:ordinaryHuman('Recipient'),agency:{...structuredClone(god.agency),shareable:[],goals:[{id:'accept',targetId:'accept',intent:'cultivate-mysticism',motive:'aid',priority:50,repeat:true,done:false}]}};
  const identity=middle==='identity';
@@ -28,7 +31,24 @@ function setup(middle=false,current=false){
 const player=(s,target,intent='cultivate-mysticism')=>resolve(s,q(s,intent,target),'player');
 const step=(s,target)=>commit(player(s,target));
 const turn=(s,actorId='god')=>commit(resolve(s,q(s,'npc-turn',actorId,actorId),'world'));
-function studyLiturgy(s){const l=s.mysticismLaws.my,r=s.mysticism.a.proofs.length;if(!l.liturgyRequirements)return s;while((s.mysticism.a.liturgy?.[r]??0)<l.liturgyRequirements[r]){const before=s.mysticism.a.liturgy?.[r]??0;s=step(s,'liturgy');assert.ok(s.mysticism.a.liturgy[r]>before);}return s;}
+function studyLiturgy(s){
+ const l=s.mysticismLaws.my,r=s.mysticism.a.proofs.length;
+ if(!l.liturgyRequirements)return s;
+ // Let the native planner stop each paid interval at the next proof or
+ // clock boundary. Every petition, patron decision and rite stays separate.
+ while((s.mysticism.a.liturgy?.[r]??0)<l.liturgyRequirements[r]){
+  const before=s,lesson=s.targets.liturgy.mysticism;
+  const request={...q(s,'cultivate-mysticism','liturgy'),inputs:{sustainedSessions:10000}};
+  const out=resolveWithinTime(s,request,'player',s.time+30*86400,true);
+  s=commit(out);
+  const count=out.result.sustained.sessions;
+  assert.equal(before.actors.a.mana-s.actors.a.mana,2*lesson.amount*count);
+  assert.equal(s.time-before.time,lesson.seconds*count);
+  assert.ok(s.mysticism.a.liturgy[r]>(before.mysticism.a.liturgy?.[r]??0));
+  assert.deepEqual(s.mysticism.a.proofs,before.mysticism.a.proofs);
+ }
+ return s;
+}
 function ready(middle=false,current=false){let s=studyLiturgy(setup(middle,current));s=step(s,'petition');s=turn(s);s=step(s,'commune');s=studyLiturgy(s);return step(s,'consecrate');}
 function blessed(middle=false){let s=ready(middle);for(let i=0;i<4;i++)s=step(s,'prepare');s=step(s,'petitionBless');s=turn(s);return step(s,'bless');}
 test('GM registration and separately owned patron turn share revision, chronology, exact-once replay and persistence',()=>{

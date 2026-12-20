@@ -102,10 +102,37 @@ test('G01 earned remote Covenant projection drafts an exact separately funded sp
  const native=setup('SS',true,3600,true,true);harmonyReady(native);
  const s0=native,openOnce=k=>{if(!m(s0).open.includes(k))open(s0,k);};
  for(let j=1;j<=36;j++){openOnce('channel-'+j);openOnce('node-'+j);openOnce('link-'+j);}for(let j=9;j<=12;j++)openOnce('facet-'+j);
- refill(s0);refill(s0,b);act(s0,p('offer-pact','pact2'));act(s0,p('accept-pact','pact2'),b);act(s0,p('seal-pact','pact2'));act(s0,p('contribute-resonance','pact2'),b);act(s0,p('contribute-resonance','pact2'));act(s0,use2);for(let j=2;j<=5;j++)openOnce('chamber-'+j);learn(s0,'specificity');refill(s0);refill(s0,b);
- act(s0,p('propose-amendment','pact2'));act(s0,p('accept-amendment','pact2'),b);act(s0,p('seal-amendment','pact2'));learn(s0,'coordination');refill(s0);refill(s0,b);
- const source=mode=>({...use2,context:{...use2.context,description:'Native proof'},covenantUse:{...use2.covenantUse,mode}});s0.targets={cooperative:source('cooperative'),projection:source('projection')};act(s0,t('authorize-technique',{subject:'pact2',target:'cooperative'}),b);act(s0,s0.targets.cooperative);learn(s0,'projection');refill(s0);refill(s0,b);s0.actors.spirit.location='hill';
- act(s0,{...t('project-spirit',{subject:'pact2',target:'projection'}),location:'hill'},b);act(s0,s0.targets.projection);refill(s0);
+ // An hour-long agreement cannot last through the whole curriculum.
+ // Close each expired pact, then let both parties choose and fund the
+ // next one. Prove the required cooperation again on that exact pact.
+ const terms=structuredClone(s0.covenantPacts.pact2);
+ for(const id of ['pact3','pact4','pact5']){
+  const fact='fact-'+id;
+  s0.world.entities[id]={kind:'covenant'};s0.world.facts[fact]={entityId:id,kind:'fact'};
+  for(const who of [a,b])s0.actors[who].knowledge.push(fact);
+  registerCovenant(s0,{covenantPacts:{[id]:{...terms,fact}}});
+ }
+ const source=(pact,mode)=>({...use2,context:{...use2.context,description:'Native proof'},covenantUse:{law:'cv',pact,...(mode?{mode}:{})}});
+ const agree=id=>{
+  refill(s0);refill(s0,b);
+  for(const [kind,who] of [['offer-pact',a],['accept-pact',b],['seal-pact',a],['contribute-resonance',b],['contribute-resonance',a]])act(s0,p(kind,id),who);
+  act(s0,source(id));
+  if(id==='pact2')return;
+  act(s0,p('propose-amendment',id));act(s0,p('accept-amendment',id),b);act(s0,p('seal-amendment',id));
+  if(id==='pact3')return;
+  const target=id+'-cooperation';s0.targets[target]=source(id,'cooperative');
+  act(s0,t('authorize-technique',{subject:id,target}),b);act(s0,s0.targets[target]);
+ };
+ for(const [id,principle] of [['pact2','specificity'],['pact3','coordination'],['pact4','projection']]){
+  agree(id);
+  if(id==='pact2')for(let j=2;j<=5;j++)openOnce('chamber-'+j);
+  learn(s0,principle);
+  assert.ok(s0.time>=s0.covenantPacts[id].state.until);act(s0,p('settle-pact',id));
+  assert.equal(s0.covenantPacts[id].state.status,'closed');
+ }
+ agree('pact5');s0.targets.projection=source('pact5','projection');
+ refill(s0);refill(s0,b);s0.actors.spirit.location='hill';
+ act(s0,{...t('project-spirit',{subject:'pact5',target:'projection'}),location:'hill'},b);act(s0,s0.targets.projection);refill(s0);
  // Replenish the independent spirit at its own location through its native actions.
  while(m(s0,b).strain)act(s0,{...t('regulate',{amount:Math.min(4,Math.ceil(m(s0,b).strain/3))}),location:'hill'},b);
  while(m(s0,b).cru<v(s0,b).resonance.capacity)act(s0,{...t('resonate',{amount:4}),location:'hill'},b);
@@ -116,14 +143,32 @@ test('G01 earned remote Covenant projection drafts an exact separately funded sp
  for(const [id,f] of Object.entries(s.world.facts))s.world.facts[id]={...f,text:id,discovery:'narrative',revision:0};
  s.actors.opponent={controller:'defender',location:'grove',mana:0,attribute:10,proficiency:0,knowledge:[],living:ordinaryHuman('Rival')};s.world.entities.rival={kind:'person',name:'Rival',summary:'Known opponent',links:[{kind:'actor',id:'opponent'}],revision:0};s.world.facts['fact-rival']={entityId:'rival',kind:'fact',text:'Known opponent',discovery:'narrative',revision:0};s.actors.a.knowledge.push('fact-rival');
  s.actors.a.combatCoordinates={location:'grove',x:0,y:0};s.actors.opponent.combatCoordinates={location:'grove',x:1,y:0};validate(s);
- const spec={covenantCombat:{pact:'pact2',mode:'projection',opponent:'opponent',tempo:'quick',investment:1}},preview=inspectCombatComposition(s,'a','player',spec);assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.requiresIndependentPermission,true);
+ const spec={covenantCombat:{pact:'pact5',mode:'projection',opponent:'opponent',tempo:'quick',investment:1}},preview=inspectCombatComposition(s,'a','player',spec);assert.ok(preview.ready,JSON.stringify(preview));assert.equal(preview.requiresIndependentPermission,true);
  const rq=(n,who,id,intent='attempt',inputs)=>({requestId:'g01-cv-'+n.revision+'-'+who,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:who,targetId:id,intent,...(inputs?{inputs}:{})});
  const host=(n,action)=>{const batch={campaignId:n.campaignId,actorId:action.actorId,expectedRevision:n.revision,steps:[{principal:n.actors[action.actorId].controller,action,options:{worldTurns:0}}]},out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.steps[0].success,true);assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);assert.equal(runGmBatch(out.state,batch).state,out.state);validate(out.state);return {state:out.state,r:out.state.history[action.requestId].result};};
+ // A projected guardian and an attacking projection need separate
+ // decisions. A grant from the hill funds only the design it names.
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ const requestGuardian=(subject,mode)=>inspectNativeManifestation(s,a,'player','covenant',{kind:'propose-guardian',subject,expression:{name:'Wind at the pass',appearance:'A veil of silver grass',channel:'kinetic',mode}});
+ assert.equal(requestGuardian('pact4','projection').ready,false);
+ assert.equal(requestGuardian('pact5','cooperative').ready,false);
+ const guardian=requestGuardian('pact5','projection');assert.ok(guardian.ready,JSON.stringify(guardian));
+ const sent=host(s,rq(s,a,guardian.targetId,guardian.intent,guardian.inputs)).state;
+ assert.equal(sent.targets[guardian.authorizationId].location,'hill');
+ assert.equal(sent.targets[guardian.authorizationId].covenant.kind,'project-spirit');
+ const grant=host(sent,rq(sent,b,guardian.authorizationId,'cultivate-covenant')).state;
+ assert.equal(m(sent,b).cru-m(grant,b).cru,12);
+ const formed=host(grant,rq(grant,a,guardian.applicationId)).state;
+ assert.ok(m(formed).cru<m(grant).cru);
+ assert.equal(formed.covenantPacts.pact5.state.guardian.source,'hill');
+ assert.equal(formed.covenantPacts.pact5.state.guardian.target,guardian.applicationId);
+ assert.equal(formed.covenantPacts.pact5.state.permission,undefined);
+ assert.deepEqual(m(formed,b),m(grant,b));
  s=host(s,rq(s,'a',preview.targetId,'attempt',preview.inputs)).state;assert.equal(s.targets[preview.authorizationId].location,'hill');assert.equal(s.targets[preview.authorizationId].covenant.kind,'project-spirit');
  assert.equal(resolve(s,rq(s,'a',preview.applicationId),'player').result.reason,'covenant-capability');
  assert.equal(resolve(s,rq(s,'spirit',preview.authorizationId,'cultivate-covenant'),'player').result.reason,'unauthorized');
- const before=m(s,b).cru,granted=host(s,rq(s,b,preview.authorizationId,'cultivate-covenant'));s=granted.state;assert.equal(m(s,b).cru,before-8);assert.equal(s.covenantPacts.pact2.state.permission.target,preview.applicationId);
- const prior=m(s).cru,used=host(s,rq(s,'a',preview.applicationId));assert.ok(used.r.combat.damage>0);assert.equal(used.state.covenantPacts.pact2.state.permission,undefined);assert.deepEqual(used.state.covenant[b],s.covenant[b]);assert.deepEqual(used.state.covenant.a.proofs,s.covenant.a.proofs);
+ const before=m(s,b).cru,granted=host(s,rq(s,b,preview.authorizationId,'cultivate-covenant'));s=granted.state;assert.equal(m(s,b).cru,before-8);assert.equal(s.covenantPacts.pact5.state.permission.target,preview.applicationId);
+ const prior=m(s).cru,used=host(s,rq(s,'a',preview.applicationId));assert.ok(used.r.combat.damage>0);assert.equal(used.state.covenantPacts.pact5.state.permission,undefined);assert.deepEqual(used.state.covenant[b],s.covenant[b]);assert.deepEqual(used.state.covenant.a.proofs,s.covenant.a.proofs);
  ctx.diagnostic(JSON.stringify({output:used.r.combat.offense.potentialDamage,damage:used.r.combat.damage,cru:prior-m(used.state).cru,spiritCRU:before-m(s,b).cru}));
 });
 
