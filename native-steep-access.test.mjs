@@ -6,7 +6,7 @@ import {registerMartial,prepareMartial,martialView} from './martial.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark} from './martial-mc01.mjs';
 import {registerArcane,developHistoricalArcane,prepareArcane,spellPracticeRequired,arcaneView} from './arcane.mjs';
 import {conventionalGuildCurriculum} from './historical-eras.mjs';
-import {registerSoul,historicalSoul} from './soul.mjs';
+import {registerSoul,historicalSoul,developHistoricalSoul,prepareSoul} from './soul.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {nativeLesson} from './professions.mjs';
 const draft=prepareStartingWorld({campaignId:'steep-local',foundation:'authored'}).state;
@@ -121,6 +121,33 @@ test('advanced Soul refinement can continue in an isolated realm, pays SU, and g
  const m=s.souls.a,option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='study-refinement');assert.ok(option);assert.equal(option.source,'contextual');
  const o=action(s,option.targetId,'cultivate-soul');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.ok(o.state.souls.a.refinement>m.refinement);assert.equal(o.state.souls.a.su,m.su-1);assert.equal(o.state.souls.a.proofs.length,8);validate(o.state);
 });
+test('final Soul study charges the last partial session exactly once and cannot grant Primordial Soul',()=>{
+ const s=make();place(s);
+ registerSoul(s,{soulEnroll:{a:{law:'foundation-soul',talent:{group:'soul',disciplines:['soul'],profile:'SS'}}}});
+ const m=s.souls.a=historicalSoul(s,'a',{stage:8,su:20}),l=s.soulLaws[m.law];
+ developHistoricalSoul(s,'a',{stage:16,world:realm,manifestationAnchors:{projection:'anchor-1',incarnation:'anchor-2',split:'anchor-3'}});
+ const origin='astral-origin';
+ s.world.entities[origin]={kind:'realm',name:'Astral origin',summary:'A separate realm for the astral trial.',links:[],revision:s.revision};
+ s.world.facts['fact-astral']={entityId:realm,text:'The witnessed astral path',kind:'fact',discovery:'narrative',revision:s.revision};
+ s.actors.a.location=origin;s.actors.a.knowledge.push('fact-astral');
+ developHistoricalSoul(s,'a',{stage:17,astralFact:'fact-astral'});
+ const t=s.targets.study={location:origin,progress:0,soul:{law:m.law,kind:'study-refinement',seconds:120,cost:0,dc:1,su:1,effort:4}};
+ validate(s);
+ const lesson=prepareSoul(s,{actorId:'a'},t),goal=l.refinementRequirements.at(-1);
+ assert.ok(m.refinement>2**32&&lesson.gain>1);
+ // Begin one point beyond what a single funded session could finish.
+ m.refinement=goal-lesson.gain-1;validate(s);
+ const q={campaignId:s.campaignId,requestId:'two-final-studies',actorId:'a',intent:'cultivate-soul',targetId:'study',expectedRevision:s.revision,rulesVersion:s.rulesVersion,inputs:{sustainedSessions:1000}};
+ const out=resolveWithinTime(s,q,'player',s.time+12000,true);
+ assert.equal(out.result.status,'committed');assert.equal(out.result.sustained.sessions,2);
+ assert.equal(out.result.sustained.stop,'benchmark-ready');
+ const saved=JSON.parse(JSON.stringify(out.state));validate(saved);
+ assert.equal(saved.souls.a.refinement,goal);assert.equal(saved.souls.a.su,m.su-2);
+ assert.equal(saved.time-s.time,lesson.action.seconds*2);assert.deepEqual(saved.souls.a.proofs,m.proofs);
+ const replay=resolve(saved,q,'player');assert.equal(replay.state,saved);assert.deepEqual(replay.result,out.result);
+ saved.souls.a.refinement++;assert.throws(()=>validate(saved),/invalid soul state/);
+});
+
 test('applied Martial mastery requires escalating demonstrated experience, not two successful trials',()=>{
  let s=make();place(s);martial(s,'SS',16);
  const use={law:'foundation-martial',technique:'mc-external',application:'external'};

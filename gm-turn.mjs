@@ -136,19 +136,22 @@ export function reconcileGmBatch(s,batch,principal){
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
   commands.push({q,principal:direct?'gm':step.principal,direct,author,npcDecision,options:step.options});
   const receipt=s.history[q.requestId].result;
-  // The existing encounter resolver journals every independently paid
-  // response before the player's own receipt, including equal-time wards.
-  // Exact request reconciliation above still binds the opening revision.
-  const exchange=receipt.combat?.exchange??receipt.nativeExchange;
-  const responses=exchange?(exchange.reactions?.length??1):0;
-  if(receipt.revision!==revision+responses+1)throw Error('batch receipt revision mismatch');
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
   revision=direct?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;
  }
  if(single&&commands.length===1)throw Error('incomplete GM attempt');
  const confirmed=reconcileGmSteps(s,principal,commands);
- const steps=commands.map(({q,author,npcDecision},i)=>stepReport(q,author,npcDecision,confirmed[i],s.history[q.requestId].result));
+ // Verify the span of each confirmed exchange, including responses
+ // that landed before the original action. A wrong starting revision
+ // must fail the original request check above first.
+ const steps=commands.map(({q,author,npcDecision},i)=>{
+  const receipt=s.history[q.requestId].result;
+  const exchange=receipt.combat?.exchange??receipt.nativeExchange;
+  const responses=exchange?(exchange.reactions?.length??1):0;
+  if(receipt.revision!==q.expectedRevision+responses+1)throw Error('batch receipt revision mismatch');
+  return stepReport(q,author,npcDecision,confirmed[i],receipt);
+ });
  if(single&&steps.length)compactAuthoring(steps);
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};
 }

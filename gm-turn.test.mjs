@@ -100,6 +100,8 @@ test('exact GM batch reconciliation confirms the committed prefix, never execute
  const empty=reconcileGmBatch(s,b,'gm');assert.equal(empty.status,'unconfirmed');assert.equal(empty.committed,0);
  const r=reconcileGmBatch(out.state,b,'gm');assert.equal(r.status,'confirmed');assert.equal(r.committed,1);assert.equal(r.endRevision,1);assert.deepEqual(r.steps,out.result.steps.slice(0,1));assert.deepEqual(r.unconfirmedRequests,['two','three']);assert.equal(JSON.stringify(out.state),saved);
  assert.throws(()=>reconcileGmBatch(out.state,b,'player'),/unauthorized/);
+ assert.throws(()=>reconcileGmBatch(out.state,{...b,expectedRevision:out.state.revision},'gm'),/commit unconfirmed/);
+ assert.equal(JSON.stringify(out.state),saved);
  const changed=structuredClone(b);changed.steps[0].action.targetId='wait-120';assert.throws(()=>reconcileGmBatch(out.state,changed,'gm'));
  const options=structuredClone(b);options.steps[0].options.worldTurns=1;assert.throws(()=>reconcileGmBatch(out.state,options,'gm'));
  const later=runGmBatch(out.state,{...batch([step('other','wait-60')]),expectedRevision:1});assert.equal(later.state.revision,2);const old=reconcileGmBatch(later.state,b,'gm');assert.deepEqual(old.steps,r.steps);assert.equal(old.endRevision,1);assert.equal(old.currentRevision,2);
