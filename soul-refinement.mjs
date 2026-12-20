@@ -88,8 +88,30 @@ export function soulRefinementView(l,m,time,g,adaptationGrade=g){return l.refine
 // Applied insight advances existing study benchmarks, never identity integrity or a transformation.
 // Cumulative refinement is the existing native competency, never a second XP pool.
 export function soulRefinementRequired(l,stage){const v=l.refinementRequirements;return v?v[Math.max(0,Math.min(v.length-1,stage-8))]:l.refinement;}
-export function soulStudyRequired(l,m,study){return study==='refinement'?soulRefinementRequired(l,m.proofs.length+1):l[study];}
-const studies={resonance:3,refinement:7};
-export function validateSoulInsights(s){for(const t of Object.values(s.targets)){if(!own(t,'soulInsight'))continue;const f=t.soulInsight,c=t.context,r=t.soulAccess,m=s.souls?.[c?.actorId],l=s.soulLaws?.[m?.law];if(!only(f,['study','intensity'])||!own(studies,f.study)||!int(f.intensity,1,10)||!l?.refinementLaw||!r||r.law!==m.law||r.minimum<studies[f.study]||!int(c.uses,0,1)||t.physical?.onFailure?.damageKind!=='spiritual'||!int(t.physical.onFailure.damage,1,1000)||t.martialFeat||t.martialTrial||t.soul)throw Error('invalid Soul insight trial');}}
-export function prepareSoulInsight(s,q,t,learning){const f=t.soulInsight;if(!f)return null;const m=s.souls?.[q.actorId],l=s.soulLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||!l?.refinementLaw||t.soulAccess?.law!==m.law||rank(m)<studies[f.study]||m[f.study]>=soulStudyRequired(l,m,f.study)||!m.integrity||!m.consciousness||!m.coherence)return {reason:'soul-capability'};return {study:f.study,gain:Math.min(soulStudyRequired(l,m,f.study)-m[f.study],Math.floor(f.intensity*learning))};}
+// Each study is one cumulative competency. A later transformation
+// requires only the difference from what the practitioner already knows.
+export function soulStudyStart(l,subject){
+ if(subject==='perception')return 1;
+ if(subject==='resonance')return l.foundationStudy?2:3;
+ if(subject==='refinement')return l.foundationStudy?4:7;
+}
+export function soulStudyAt(l,subject,stage){
+ const start=soulStudyStart(l,subject);
+ if(stage<=start)return 0;
+ const partial=l.foundationStudy?.[subject]?.[stage-start-1];
+ return partial??(subject==='refinement'?soulRefinementRequired(l,stage):l[subject]);
+}
+export function soulStudyForStage(l,stage){
+ if(stage===2)return 'perception';
+ if(stage>soulStudyStart(l,'resonance')&&stage<=4)return 'resonance';
+ if(stage>soulStudyStart(l,'refinement'))return 'refinement';
+ return null;
+}
+export function soulStudyRequired(l,m,study){
+ // Show the first reachable benchmark even before the study unlocks.
+ return soulStudyAt(l,study,Math.max(m.proofs.length,soulStudyStart(l,study))+1);
+}
+const insightSubjects=['resonance','refinement'];
+export function validateSoulInsights(s){for(const t of Object.values(s.targets)){if(!own(t,'soulInsight'))continue;const f=t.soulInsight,c=t.context,r=t.soulAccess,m=s.souls?.[c?.actorId],l=s.soulLaws?.[m?.law];if(!only(f,['study','intensity'])||!insightSubjects.includes(f.study)||!int(f.intensity,1,10)||!l?.refinementLaw||!r||r.law!==m.law||r.minimum<soulStudyStart(l,f.study)||!int(c.uses,0,1)||t.physical?.onFailure?.damageKind!=='spiritual'||!int(t.physical.onFailure.damage,1,1000)||t.martialFeat||t.martialTrial||t.soul)throw Error('invalid Soul insight trial');}}
+export function prepareSoulInsight(s,q,t,learning){const f=t.soulInsight;if(!f)return null;const m=s.souls?.[q.actorId],l=s.soulLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||!l?.refinementLaw||t.soulAccess?.law!==m.law||rank(m)<soulStudyStart(l,f.study)||m[f.study]>=soulStudyRequired(l,m,f.study)||!m.integrity||!m.consciousness||!m.coherence)return {reason:'soul-capability'};return {study:f.study,gain:Math.min(soulStudyRequired(l,m,f.study)-m[f.study],Math.floor(f.intensity*learning))};}
 export function applySoulInsight(s,q,p,success){if(!p||!success||!(s.actors[q.actorId].living.health.hp>0)||s.lifecycles?.[q.actorId]?.death)return null;const m=s.souls[q.actorId],l=s.soulLaws[m.law],t=s.targets[q.targetId];if(!m.integrity||!m.consciousness||!m.coherence||t.context.uses!==0||t.progress!==1)return null;const gain=Math.min(p.gain,soulStudyRequired(l,m,p.study)-m[p.study]);if(gain<=0)return null;m[p.study]+=gain;return {study:p.study,gain,value:m[p.study],benchmark:soulStudyRequired(l,m,p.study)};}

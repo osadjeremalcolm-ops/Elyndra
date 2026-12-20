@@ -4,15 +4,19 @@ import {spatialLifeFoundation} from './world-native-spatial-life.mjs';
 import {faithFoundation} from './starting-world-faiths.mjs';
 import {heritageFoundation} from './starting-world-heritage.mjs';
 import {prepareStartingWorld} from './starting-world.mjs';
-import {dimensionalStudyThroughput,dimensionalPreparationLearning} from './dimensional.mjs';
-import {genesisStudyThroughput,genesisPreparationLearning} from './transmutation.mjs';
+import {dimensionalBaseLearning,dimensionalStudyThroughput,dimensionalPreparationLearning} from './dimensional.mjs';
+import {genesisBaseLearning,genesisStudyThroughput,genesisPreparationLearning} from './transmutation.mjs';
 import {covenantStudyThroughput,covenantPreparationLearning} from './covenant.mjs';
 import {covenantAscension} from './covenant-refinement.mjs';
 import {mysticismAscension} from './mysticism-refinement.mjs';
 import {mysticismStudyThroughput,mysticismPreparationLearning} from './mysticism.mjs';
 import {godhoodStudyThroughput,godhoodPreparationLearning} from './godhood.mjs';
-import {arcaneStudyThroughput,arcanePreparationLearning} from './arcane.mjs';
-import {runicStudyThroughput,runicPreparationLearning} from './runic-refinement.mjs';
+import {arcaneBaseLearning,arcaneStudyThroughput,arcanePreparationLearning,arcaneCirclePrinciple} from './arcane.mjs';
+import {runicBaseLearning,runicStudyThroughput,runicPreparationLearning,runicOrderStudy} from './runic-refinement.mjs';
+import {soulBaseLearning,soulPreparationLearning,soulStudyThroughput} from './soul.mjs';
+import {soulStudyAt} from './soul-refinement.mjs';
+import {nativePreparationSeconds} from './native-development.mjs';
+import {conventionalMartialPreparationHours,conventionalCovenantCurriculum,conventionalMysticismCurriculum} from './historical-eras.mjs';
 const s={embodiedAscension:true};
 const first=o=>Object.values(o)[0];
 function increasing(requirements, factor, offset=1, report){
@@ -45,6 +49,52 @@ test('comparable steep native study stays increasingly demanding at fixed aptitu
  increasing(Array.from({length:21},(_,i)=>Math.round(a.mastery*a.masteryGrowth**i)),n=>arcaneStudyThroughput(s,a,{circle:n,open:['core']}),0,report('Arcane reference mastery'));
  increasing(Array.from({length:16},(_,i)=>Math.round(r.mastery*r.masteryGrowth**i)),n=>runicStudyThroughput({...s,runic:{a:{order:n}}},'a',r),0,report('Runic reference mastery'));
 });
+test('late study alone remains substantial for an exceptional practitioner after earned throughput',ctx=>{
+ const world=prepareStartingWorld({campaignId:'late-study',foundation:'authored'}).state;
+ const a=first(world.arcaneLaws),r=first(world.runicLaws),soul=first(world.soulLaws);
+ const d=first(world.dimensionalLaws),g=first(world.transmutationLaws),v=first(world.divineFirmamentLaws);
+ // A scale check on the final five milestones only. Count successful work
+ // at the preceding rank. No inheritance, extra facilities, failures or
+ // waiting. Exclude optional work, spell practice and infrastructure here.
+ const hours=(system,l,kind,effort,units,rate)=>{
+  const seconds=nativePreparationSeconds(system,l,{kind,effort,amount:effort,seconds:1});
+  const gain=Math.floor(effort*rate);
+  assert.ok(Number.isSafeInteger(units)&&units>0&&gain>0,system);
+  return Math.ceil(units/gain)*seconds/3600;
+ };
+ const tail=(length,measure)=>Array.from({length:5},(_,i)=>measure(length-5+i));
+ const fromCumulative=values=>tail(values.length,i=>values[i]-values[i-1]);
+ const spatial=(id,l,root,aptitude,learning,flow)=>{
+  const costs=Object.values(l.studyRequirements);
+  return tail(costs.length,i=>hours(id,l,'study',4,costs[i],learning(l,aptitude,0,i+1)*flow(world,l,body(i+1,root))));
+ };
+ const arcane=arcaneBaseLearning('SS'),runic=runicBaseLearning('SS'),spirit=soulBaseLearning('SS');
+ const series={
+  martial:fromCumulative(conventionalMartialPreparationHours(first(world.martialLaws),'SS',undefined,world.martialTechniques)),
+  arcane:tail(20,i=>hours('arcane',a,'study-principle',6,a.principles[arcaneCirclePrinciple(a,i+1)].study,
+   arcanePreparationLearning(a,arcane,arcane,i)*arcaneStudyThroughput(world,a,{circle:i,open:['core']}))),
+  runic:tail(r.maxOrder,i=>hours('runic',r,'study-glyph',4,r.glyphs[runicOrderStudy(r,i+1)].study,
+   runicPreparationLearning(r,runic,1,0,i)*runicStudyThroughput({runic:{artisan:{order:i}}},'artisan',r))),
+  soul:tail(18,i=>hours('soul',soul,'study-refinement',6,soulStudyAt(soul,'refinement',i+1)-soulStudyAt(soul,'refinement',i),
+   soulPreparationLearning(soul,spirit,0,i)*soulStudyThroughput(world,soul,body(i,'core'),'refinement'))),
+  dimensional:spatial('dimensional',d,'nucleus-1',dimensionalBaseLearning('SS'),dimensionalPreparationLearning,dimensionalStudyThroughput),
+  genesis:spatial('transmutation',g,'genesis-core',genesisBaseLearning('SS'),genesisPreparationLearning,genesisStudyThroughput),
+  covenant:fromCumulative(conventionalCovenantCurriculum(world,'SS',undefined,1,false,true).map(x=>x.hours)),
+  mysticism:fromCumulative(conventionalMysticismCurriculum(world,'SS').map(x=>x.hours)),
+  godhood:tail(v.maxRank,i=>hours('godhood',v,'refine-firmament',4,v.alignmentRequirements[i],
+   godhoodPreparationLearning(v,8,i)*godhoodStudyThroughput(world,v,body(i,'spark'))))
+ };
+ for(const [system,steps] of Object.entries(series)){
+  assert.ok(steps.every((v,i)=>Number.isFinite(v)&&v>(steps[i-1]??0)),JSON.stringify({system,steps}));
+  const total=steps.reduce((a,b)=>a+b,0);
+  // Loose workload bounds detect a return to single-digit years or
+  // double compounding. They are never consulted when resolving play.
+  assert.ok(total>150_000&&total<750_000,JSON.stringify({system,total}));
+  assert.ok(total-steps.at(-1)>60_000,system);
+  ctx.diagnostic(JSON.stringify({system,lastFiveHours:steps.map(Math.round)}));
+ }
+});
+
 test('old high-law study retains its previous rounding while the new laws smooth it',()=>{
  const w=spatialLifeFoundation({progressionDifficulty:'high'}),d=first(w.dimensionalLaws),g=first(w.transmutationLaws),c=first(faithFoundation({progressionDifficulty:'high'}).covenantLaws);
  for(const [l,fn,root,oldFloor] of [[d,dimensionalStudyThroughput,'nucleus-1',21600],[g,genesisStudyThroughput,'genesis-core',28800],[c,covenantStudyThroughput,'core',14400]]){
@@ -60,10 +110,11 @@ import {prepareIdentity,applyIdentity} from './runic-identity.mjs';
 import {prepareRunicTrial,applyRunicTrial,refinedStudyGain} from './runic-refinement.mjs';
 function appliedRunicState(){
  const l=structuredClone(first(heritageFoundation({progressionDifficulty:'high'}).runicLaws));
+ const material='continental-inscription-plate',integrity=l.materials[material].durability;
  const codex='living-codex-of-creation',heritage='runic-heritage-glyph-comprehension-rare';
  const m={law:'ra',order:2,study:{},patterns:{}};
  const a={knowledge:['manual'],living:{health:{hp:100},development:{potential:[{disciplines:['runic-glyph-comprehension'],profile:'C'}],constitutions:[{id:codex,nativeLaw:'runic-v1',expression:'expressed'},{id:heritage,nativeLaw:'runic-v1',expression:'expressed'}]}}};
- return {runic:{a:m},runicLaws:{ra:l},actors:{a},runicPatterns:{lamp:{law:'ra',manual:'manual',glyphs:['light-illuminate','thermal-cool']}},runicSites:{artifact:{pattern:'lamp'}},runicArtifacts:{artifact:{owner:'a',creator:'a',proven:true}},goods:{stocks:{a:{}}},targets:{}};
+ return {runic:{a:m},runicLaws:{ra:l},actors:{a},runicPatterns:{lamp:{law:'ra',material,manual:'manual',glyphs:['light-illuminate','thermal-cool']}},runicSites:{artifact:{pattern:'lamp'}},runicArtifacts:{artifact:{owner:'a',creator:'a',proven:true,integrity}},goods:{stocks:{a:{}}},targets:{}};
 }
 test('non-congenital codex study retains earned order efficiency but commits whole glyph insight only',()=>{
  const s=appliedRunicState(),m=s.runic.a,l=s.runicLaws.ra,q={actorId:'a'},t={runic:{law:'ra',kind:'study-codex',subject:'lamp',seconds:120,dc:1}};
@@ -78,6 +129,9 @@ test('finite applied Runic research uses attained order and inherited comprehens
  const s=appliedRunicState(),m=s.runic.a,l=s.runicLaws.ra,q={actorId:'a',intent:'attempt',targetId:'trial'},t={context:{actorId:'a',uses:1},progress:0,runicUse:{site:'artifact'},runicTrial:{glyph:'precision-1',intensity:2}};
  s.targets.trial=t;const p=prepareRunicTrial(s,q,t),raw=2*refinedStudyGain(s,'a',l,'study-glyph',1,3);
  assert.equal(p.gain,Math.floor(raw));assert.ok(Number.isSafeInteger(p.gain));
+ const worn=structuredClone(s);worn.runicArtifacts.artifact.integrity/=2;
+ const reduced=prepareRunicTrial(worn,q,worn.targets.trial);
+ assert.ok(reduced.gain>0&&reduced.gain<p.gain);
  const old=structuredClone(s);delete old.runicLaws.ra.masteryGrowth;
  assert.equal(prepareRunicTrial(old,q,old.targets.trial).gain,16);
  assert.ok(p.gain>16);
@@ -107,7 +161,6 @@ test('mature resonance and sacred circulation reduce actual marginal study effor
  }
 });
 
-import {soulPreparationLearning,soulStudyThroughput} from './soul.mjs';
 test('earned native preparation helps ordinary specialists without flattening marginal difficulty or exceptional aptitude',ctx=>{
  const world=prepareStartingWorld({campaignId:'acquired-native-study',foundation:'authored'}).state;
  const a=world.arcaneLaws['foundation-arcane'],r=world.runicLaws['foundation-runic'],so=world.soulLaws['foundation-soul'],d=world.dimensionalLaws['foundation-dimensional'],g=world.transmutationLaws['foundation-transmutation'],c=world.covenantLaws['foundation-covenant'];

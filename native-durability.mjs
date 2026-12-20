@@ -108,8 +108,17 @@ function spatialStructure(s,a){
  const m=s.dimensional?.[a],l=s.dimensionalLaws?.[m?.law],scale=dimensionalBodyScale(s,l,m);
  if(scale===null||!m.integrity||!l.integrity)return 0;
  const formed=m.open.filter(k=>l.positions[k]?.group==='boundary').length;
- if(!formed)return 0;
- const resistance=Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*Math.min(m.integrity,l.integrity)*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity));
+ // A proven weave can spread magical contact through its own junctions,
+ // even before the first boundary. Cap that contribution at the original
+ // weave geometry. Actual boundary construction replaces it when stronger.
+ const required=l.latticeRequirements?.[3]?.junction;
+ const woven=l.studyRequirements?.orientation>=43200&&required&&m.proofs.includes('weave')?
+  Math.min(required,m.open.filter(k=>l.positions[k]?.group==='junction').length):0;
+ if(!formed&&!woven)return 0;
+ const integrity=Math.min(m.integrity,l.integrity);
+ const lattice=woven?Math.floor(4*woven*integrity*potential(s,a,'dimensional-lattice','dimensional')/(100*l.integrity)):0;
+ const boundary=formed?Math.floor(2*(scale-1)*Math.min(100,25+3*formed)*integrity*potential(s,a,'dimensional-boundary','dimensional')/(10000*l.integrity)):0;
+ const resistance=Math.max(lattice,boundary);
  return l.studyRequirements?.orientation>=43200&&m.proofs.length>=6?inheritedStructure(s,a,l,m,'dimensional-v1','absolute-boundary-body',resistance,75,25):resistance;
 }
 // The formed nexus resists spiritual disruption in its own right. Neither

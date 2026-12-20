@@ -1,4 +1,4 @@
-import {nativePreparationSeconds} from './native-development.mjs';
+import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
 import {innateGenesis,genesisCapacity,metabolicCapacity,genesisGain,genesisAscension,tissueYield,validateGenesisRefinement,validateGenesisBatch,prepareGenesisBatch,genesisRefinementView} from './transmutation-refinement.mjs';
@@ -40,11 +40,11 @@ export function genesisPreparationLearning(l,aptitude,extra=0,stage=1){
 export function withGenesisProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(57600*1.8**i)])),foundationMatrix:[4,8,12,8]};
+ return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(57600*1.8**i*compoundedStudy(i+2,6,10,2.5))])),foundationMatrix:[4,8,12,8]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxStage-1),v=l.studyRequirements;
- return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,1000000000)&&(i===0||v[k]>v[ks[i-1]]));
+ return v===undefined||!!l.refinementLaw&&only(v,ks)&&Object.keys(v).length===ks.length&&ks.every((k,i)=>int(v[k],1,nativeStudyLimit)&&(i===0||v[k]>v[ks[i-1]]));
 }
 const grade=(s,a)=>s.actors[a]?.living?.development?.potential?.find(g=>g.disciplines.includes('transmutation'))?.profile;
 const profiles={F:[1,0,400],E:[2,0,250],D:[3,1,150],C:[4,2,100],B:[6,3,60],A:[9,5,30],S:[14,8,9],SS:[20,12,1]};

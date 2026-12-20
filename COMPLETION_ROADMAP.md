@@ -6,6 +6,51 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 20 December 2026 — practical progression and combat balance
+
+The latest player direction sets the scale of exceptional attainment in centuries of sustained work. Age never grants or blocks a rank. Young prodigies can become formidable while experienced working practitioners often remain in the middle of their own discipline. Lifespan follows earned development. Survival, time to practise, opportunity, talent, assistants, inheritance and the outcome of each proof vary independently. The balance measurements here describe new high-difficulty worlds. Existing worlds keep their stored costs.
+
+Martial workloads compound across the muscular and peripheral meridians before integration. Each channel keeps its own price regardless of training order. Arcane study deepens through unfolding and continues to grow with the minimum Circle of each principle. Runic Orders VII–XI compound the work of coordinating whole patterns. Soul IX–XIII deepen cumulative refinement without charging twice for earlier work. Dimensional VII–XII, Genesis VI–X, Covenant VI–X and Mysticism VII–XI carry more of the climb in their middle attainments. Each native base continues to grow after that interval. Divine Firmament alignment deepens separately at VI–X.
+
+Each row below models a different broad SS specialist at four successful hours daily and 365 days per year. The figures compare work with the same access assumptions throughout. They assume prior proofs are available when needed, include earned learning efficiency, and exclude rare gifts, external multipliers, supply and recovery delays, failed attempts and the search for breakthroughs. They cannot predict whether any particular actor will reach the apex. No elapsed-time threshold enters play.
+
+| Path | Work covered in ten years | Apex | Approximate years of practice to apex |
+| --- | --- | --- | ---: |
+| Martial | XVI · External Force | XXIV | 300 |
+| Arcane | XIV · Transcendent Magus | XX | 300 |
+| Soul | XII · Soul Dominion | XVIII | 270 |
+| Runic | XI · Network Sovereign | XVI | 350 |
+| Dimensional | XII · Realmwalker Attainment | XIX | 300 |
+| Genesis | X · Hereditary Manipulation | XVII | 320 |
+| Covenant | X · Spiritual Transformation | XV | 190 |
+| Mysticism | XII · Sacred Ministry | XVIII | 340 |
+| Godhood, neutral alignment conditions | X · Divine King | XVI | 300 |
+
+The comparison counts Martial anatomy and required arts, academy principles and formula practice, cumulative Soul study, order glyphs and conventional patterns, spatial and Genesis studies, Covenant preparation, liturgy and Firmament alignment. Godhood starts with an eligible divine actor. A claimed domain can triple alignment gain. Mortal practice cannot establish a divine origin. A route with missing anchors, recognition, consent, materials or scope knowledge can stall indefinitely. Martial world annihilation still requires Primordial Physique and Arcane annihilation requires Absolute Magus, along with their native permissions and costs.
+
+New high-difficulty Arcane laws include each pair of components in the spell’s existing practice total. A fixed 30,000 practice per pair keeps the cost of integrating components separate from the exponential depth of the formula. This tuning choice applies equally to original spells, the academy, independent practice and historical training. Stored laws without this term keep their existing requirements. The conventional academy route now requires increasing successful work from Circle I through XV at every broad aptitude F–SS.
+
+New Martial laws distinguish local control of a tissue from full preparation for Vital Awakening. The original five full benchmarks still have to be earned. Paid excess carries forward, mentorship stops at the teacher’s own practice, and the meridian and later depth requirements account for improved circulation. Soul practitioners build resonance across III–IV and refinement across V–VIII. Both histories and independent actors use the same native requirements as players. Stored laws without the new fields retain their previous progression.
+
+The conventional routes now require progressively more successful work at each successive step across broad aptitudes F–SS in all eight personal disciplines. At broad B, moving from Soul IV to VII takes about 77 hours of successful work, up from 2.2. Martial V, VI and VII take about 69, 103 and 139 cumulative hours. These figures describe practice with prerequisites available. They exclude admission, failed attempts, travel outside the course, replenishment and procuring materials. They impose no time gate.
+
+| Broad B route | 100 hours | 400 hours | 3,000 hours |
+| --- | ---: | ---: | ---: |
+| Martial realm | V | VIII | XII |
+| Arcane circle | IV | VIII | XI |
+| Soul transformation | VI | VIII | X |
+| Runic order | VI | VII | VIII |
+| Dimensional attainment on a two-anchor route | IV | VII | VII |
+| Genesis stage | III | V | VII |
+| Covenant preparation with cooperation assumed | IV | VI | VII |
+| Mysticism preparation with recognition assumed | VI | VII | IX |
+
+Each column describes separate histories. No budget grants a live pact, divine favour, a charged artifact, a pocket or an active spell. The 100-hour Arcane result was previously Circle IX. Optional local openings require actual admission, supplies, and paid preparation.
+
+A proven spatial weave can now concentrate a second paid stream, and its intact junctions sustain limited magical defence before Boundary. Only the stronger structural resistance applies. In resolved encounters at the three budgets above, the spatial defender took 162 of 641, 322 of 4,837 and 18,045 of 21,381 incoming power after interception and native protection. At 400 hours the mage used Circuit VII because Circuit VIII required active sustain. At 3,000 hours the mage had reached Circle XI while the local surveyor still lacked a pocket. These encounters test funded responses and genuine disparities. They do not equate ranks or guarantee individual outcomes.
+
+Repeat estimates now account for attack recovery between contacts, the actual remaining lives of required effects and any time spent restoring reserves. The attacker’s preview keeps opposing counter strength private. The GM retains control of combat pacing. Godhood remains a separate patronage and divine progression system.
+
 ### 19 December 2026 — authored methods, reviewed works and machines
 
 [Free Creation](README.md#evaluating-and-using-a-work) now assesses included findings and demonstrated methods, binds game, drill and formation choices to real skill outcomes and derives workshop machinery from consumed components. Reprints preserve their assessment. Asteria’s fresh-world millwright supplies the press and resistance trainer route. The evidence weights, starter ratings and costs are provisional. The GM adjudicates meaning and participation. No automatic claim of truth, consent, combat advantage or world-first novelty.

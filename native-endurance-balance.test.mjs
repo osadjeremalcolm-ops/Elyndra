@@ -291,10 +291,11 @@ test('higher Covenant study budgets use all fifteen grades and the actual full n
    assert.ok(open.every((k,i)=>l.positions[k].minimum<e.grade&&l.positions[k].requires.every(dep=>open.indexOf(dep)<i)));
   }
   assert.equal(entries.at(-1).positions,538);
-  const previous={...s,covenantLaws:{...s.covenantLaws,'foundation-covenant':{...l,studyRequirements:Object.fromEntries(Object.keys(l.studyRequirements).map((k,i)=>[k,Math.round(28800*1.85**i)]))}}};
+  const previous={...s,covenantLaws:{...s.covenantLaws,'foundation-covenant':{...l,studyRequirements:Object.fromEntries(Object.keys(l.studyRequirements).map((k,i)=>[k,Math.round(28800*1.85**i*1.12**Math.max(0,i-7))]))}}};
   const prior=conventionalCovenantCurriculum(previous,profile,'communication',1,true,true);
-  assert.deepEqual(entries.slice(0,9),prior.slice(0,9));
-  assert.ok(entries.at(-1).hours>prior.at(-1).hours*1.45);
+  assert.deepEqual(entries.slice(0,5),prior.slice(0,5));
+  assert.ok(entries[5].hours>prior[5].hours);
+  assert.ok(entries.at(-1).hours>prior.at(-1).hours*100);
   ctx.diagnostic(JSON.stringify({profile,covenantPreparation:entries.map(x=>({grade:x.grade,hours:Math.round(x.hours),positions:x.positions}))}));
  }
  assert.ok(conventionalCovenantCurriculum(s,'F',undefined,1,true,true).at(-1).hours>conventionalCovenantCurriculum(s,'SS',undefined,1,true,true).at(-1).hours);

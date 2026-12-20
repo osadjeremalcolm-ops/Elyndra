@@ -3,7 +3,7 @@
 import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
 import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
-import {meridians,gates,meridianRefinementBenchmark,realms} from './martial-mc01.mjs';
+import {meridians,gates,meridianRefinementBenchmark,realms,tissueProofRequired} from './martial-mc01.mjs';
 import {anatomyBands,embodimentStages} from './martial-embodiment.mjs';
 import {apexAnatomyMinima,apexStages} from './martial-apex.mjs';
 import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
@@ -14,7 +14,7 @@ import {covenantBaseLearning,covenantPreparationLearning,covenantStudyThroughput
 import {currentAptitudeProfile as covenantAptitudes,covenantFamily} from './covenant-identity.mjs';
 import {mysticismBaseLearning,mysticismPreparationLearning,mysticismStudyThroughput,mysticismNames} from './mysticism.mjs';
 import {currentAptitudeProfile as mysticismAptitudes} from './mysticism-identity.mjs';
-import {soulRefinementRequired} from './soul-refinement.mjs';
+import {soulRefinementRequired,soulStudyAt,soulStudyForStage} from './soul-refinement.mjs';
 import {runicBaseLearning,patternPracticeRequired,runicPreparationLearning,runicOrderStudy,runicStudyThroughput} from './runic-refinement.mjs';
 import {dimensionalBaseLearning,dimensionalPreparationLearning,dimensionalStudyThroughput,dimensionalFoundationStructures} from './dimensional.mjs';
 import {genesisBaseLearning,genesisPreparationLearning,genesisStudyThroughput,genesisFoundationStructures} from './transmutation.mjs';
@@ -385,11 +385,16 @@ export function conventionalMartialPreparationHours(l,profile,focus,techniques={
  const conditioning=learning('physical-architecture'),internal=learning('vital-regulation');
  const result=[0],formed=new Set(),depth=new Map();let hours=0;
  const open=k=>{if(formed.has(k))return;for(const dep of l.pathways[k].requires)open(dep);formed.add(k);hours+=30/3600;};
+ const session=studySeconds('martial',l,'condition',12),yieldPerSession=Math.max(1,Math.floor(12*conditioning));
+ let integration=0;
  for(const k of ['flesh','tendon','bone','marrow','organ']){
-  hours+=(Math.ceil(l.benchmarks[k]/Math.max(1,Math.floor(12*conditioning)))*studySeconds('martial',l,'condition',12)+60)/3600;
+  const first=Math.ceil(tissueProofRequired(l,k)/yieldPerSession);
+  hours+=(first*session+60)/3600;
+  // A full final session can carry past the local proof threshold.
+  integration+=Math.ceil(l.benchmarks[k]/yieldPerSession)-first;
   result.push(hours);
  }
- hours+=120/3600;result.push(hours);
+ hours+=(integration*session+120)/3600;result.push(hours);
  // Successful preparation through the actual native anatomy, including every
  // higher refinement threshold and required chamber. An estimate cannot
  // grant a personal technique proof or adaptation to an unvisited world.
@@ -529,12 +534,12 @@ export function conventionalGuildCurriculum(s,system,profile,focus,spatialRoute=
     hours+=(lessons.get(structure)??120)/3600;learned.add(structure);
    }
    hours+=(lessons.get(soulTransformationKinds[stage-1])??3)/3600;
-   const subject={2:'perception',4:'resonance',8:'refinement'}[stage];
+   const subject=soulStudyForStage(l,stage);
    if(subject){
     const m={proofs:Array(stage-1).fill('attained')};
     const aptitude=soulBaseLearning(historicalAptitude(l,profile,focus,soulAptitudes,soulFamily({kind:'study-'+subject})));
     const rate=6*soulPreparationLearning(l,aptitude,0,stage-1,subject)*soulStudyThroughput(s,l,m,subject);
-    hours+=work(subject==='refinement'?soulRefinementRequired(l,stage):l[subject],rate,studySeconds('soul',l,'study-'+subject,6));
+    hours+=work(soulStudyAt(l,subject,stage)-soulStudyAt(l,subject,stage-1),rate,studySeconds('soul',l,'study-'+subject,6));
    }
    entries.push({hours,native:{stage,su:0,essence:0}});
   }

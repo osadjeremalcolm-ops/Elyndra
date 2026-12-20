@@ -3,12 +3,12 @@ import {deepenMartialLaw,deepenSupremeLaw,architectureTechniqueCost} from './mar
 import {martialHeritage} from './martial-heritage.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,currentRulesReason,resolve,resolveEncounter,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {fixture,currentRulesReason,resolve,resolveWithinTime,resolveEncounter,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {arcaneAscension,arcaneFocusPercent} from './arcane-refinement.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {realms,meridians,gates,meridianGroups,gateGroups,historicalMC01,meridianRefinementBenchmark} from './martial-mc01.mjs';
-import {initializeHistoricalMartialHealth} from './martial.mjs';
+import {initializeHistoricalMartialHealth,prepareMartial} from './martial.mjs';
 import {growEndurance,growEmbodiedHealth} from './physical-health.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -35,7 +35,28 @@ function liveMartialSeed(){
 const isLiveMartial=s=>s.martialLaws.mc.groupedAptitude===true;
 function liveFund(s,n){while(s.martial.a.vital<n){const before=s.martial.a.vital;s=step(s,'fill');assert.ok(s.martial.a.vital>before);}return s;}
 function liveOpen(s,k){if(s.martial.a.open.includes(k))return s;const l=s.martialLaws.mc;for(const p of l.pathways[k].requires)s=liveOpen(s,p);s=liveFund(s,2);s.targets['earned-opening']=t(gates.includes(k)?'open-gate':'open-pathway',{subject:k,vitalCost:gates.includes(k)?1:2});return step(s,'earned-opening');}
-function liveRefine(s,k){s=liveOpen(s,k);const l=s.martialLaws.mc;while((s.martial.a.depth?.refined[k]??0)<l.depth.refinement[k]){s=liveFund(s,3);s.targets['earned-refinement']=t('refine-pathway',{subject:k,effort:100,vitalCost:3});s=step(s,'earned-refinement');}return s;}
+function liveRefine(s,k){
+ s=liveOpen(s,k);
+ const id='earned-refinement',goal=s.martialLaws.mc.depth.refinement[k];
+ // Chambers require the foundational layer. Batch actual training only
+ // up to that layer, even when the current realm allows deeper practice.
+ while((s.martial.a.depth?.refined[k]??0)<goal){
+  const target=s.targets[id]=t('refine-pathway',{subject:k,effort:100,vitalCost:3});
+  const request=q(s,id),lesson=prepareMartial(s,request,target);
+  const paid=s.martial.a.depth?.refined[k]??0;
+  const sessions=lesson.gain?Math.ceil((goal-paid)/lesson.gain):1;
+  if(sessions===1){s=step(s,id);continue;}
+  const out=resolveWithinTime(s,{...request,inputs:{sustainedSessions:sessions}},'player',s.time+30*86400,true);
+  if(['stamina','vital-force','sustained-not-safe','period-boundary','period-not-quiet'].includes(out.result.reason)){s=step(s,id);continue;}
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
+  const n=out.result.sustained.sessions;
+  assert.ok(n>0&&n<=sessions);assert.equal(out.state.time-s.time,n*lesson.action.seconds);
+  assert.equal(s.martial.a.vital-out.state.martial.a.vital,n*lesson.p.vitalCost);
+  assert.ok(out.state.martial.a.depth.refined[k]>paid);
+  s=out.state;validate(s);
+ }
+ return s;
+}
 function liveNetwork(s){const l=s.martialLaws.mc;for(const [i,k] of ['opening','expansion','unification'].entries()){const b=l.mc01.network[i];for(const p of meridians.slice(0,b.meridians))s=liveOpen(s,p);for(const p of gates.slice(0,b.gates))s=liveOpen(s,p);for(const p of meridians.slice(0,b.refined))s=liveRefine(s,p);s=liveFund(s,b.cost);s=step(s,k);}return s;}
 function liveCore(s){const l=s.martialLaws.mc;for(const p of l.mc01.chambers.lower.requires)s=liveRefine(s,p);for(const p of l.depth.dantian.requires)s=liveRefine(s,p);s=liveFund(s,l.mc01.chambers.lower.cost);s=step(s,'lower');s=liveFund(s,l.depth.dantian.cost);s=step(s,'sea');for(const p of meridians.slice(0,l.mc01.refinementMinima[1]))s=liveOpen(s,p);s=liveFund(s,l.mc01.condensation.cost);s=step(s,'condense');s=liveFund(s,l.mc01.core.cost);s=step(s,'core');for(const k of ['middle','upper']){const c=l.mc01.chambers[k];for(const p of c.requires)s=liveRefine(s,p);s=liveFund(s,c.cost);s=step(s,k);}return s;}
 const q=(s,targetId,intent='cultivate-martial')=>({requestId:`act-${s.revision}`,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,targetId,actorId:'a'});
@@ -1142,6 +1163,9 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  // still come from actual actions under the rival's own controller.
  const rivalBefore=structuredClone(s);
  Object.assign(s.martial.b,historicalMC01(s,'b',{realm:5}));
+ // This biography also includes the conditioning beyond the five proofs.
+ assert.equal(resolve(s,{...q(s,'awake'),actorId:'b'},'defender').result.reason,'martial-capability');
+ Object.assign(s.martial.b.training,s.martialLaws.mc.benchmarks);
  initializeHistoricalMartialHealth(s,'b');growEndurance(rivalBefore,s,'b');growEmbodiedHealth(rivalBefore,s,'b');validate(s);
  assert.equal(s.martial.b.awake,false);assert.equal(s.martial.b.vital,0);
  s=trainRival(s,'awake');s=trainRival(s,'fill');assert.ok(s.martial.b.awake&&s.martial.b.vital>0);s.actors.b.attribute=10;s.actors.b.combatCoordinates.x=6;

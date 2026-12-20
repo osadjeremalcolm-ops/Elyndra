@@ -58,12 +58,22 @@ test('new authored worlds persist distinct steep curves in all nine native laws 
  assert.ok(previous>438000000);
  assert.equal(s.martialTechniques['mc-soul'].benchmark,281250);
  assert.equal(a.masteryGrowth,1.75);assert.equal(r.masteryGrowth,1.82);
- assert.equal(soul.refinementRequirements.length,11);assert.ok(soul.refinementRequirements.at(-1)>1000000000);
- for(const [registry,field,factor] of [['dimensionalLaws','studyRequirements',1.78],['transmutationLaws','studyRequirements',1.8],['covenantLaws','studyRequirements',1.85],['mysticismLaws','liturgyRequirements',1.85],['divineFirmamentLaws','alignmentRequirements',1.95]]){
-  const v=Object.values(Object.values(s[registry])[0][field]);assert.ok(v.length>10);
+ assert.equal(soul.refinementRequirements.length,11);assert.ok(soul.refinementRequirements.at(-1)>100_000_000_000);
+ // Each middle stretch compounds the native base. The later workload
+ // continues growing even after that extra compounding has levelled off.
+ for(const [registry,field,base,first,last] of [
+  ['dimensionalLaws','studyRequirements',1.78,5,10],
+  ['transmutationLaws','studyRequirements',1.8,4,8],
+  ['covenantLaws','studyRequirements',1.85,4,8],
+  ['mysticismLaws','liturgyRequirements',1.85,6,10],
+  ['divineFirmamentLaws','alignmentRequirements',1.95,5,9]
+ ]){
+  const v=Object.values(Object.values(s[registry])[0][field]);
+  assert.ok(v.at(-1)>10_000_000_000,registry);
   for(let i=1;i<v.length;i++){
    const late=registry==='covenantLaws'&&i>7?1.12:registry==='mysticismLaws'&&i>10?1.09:1;
-   assert.ok(Math.abs(v[i]/v[i-1]-factor*late)<0.001,JSON.stringify({registry,i,observed:v[i]/v[i-1],expected:factor*late}));
+   const relative=v[i]/v[i-1]/(base*late);
+   assert.ok(i>=first&&i<=last?relative>2&&relative<3.5:Math.abs(relative-1)<0.001,JSON.stringify({registry,i,relative}));
   }
  }
 });

@@ -35,8 +35,20 @@ test('new Soul player genuinely earns third transformation, reserves, and a fund
  const fund=n=>{while(h.state.souls.a.su<n)step('meditate');};
  const facets=n=>{for(let i=1;i<=n;i++)if(!h.state.souls.a.open.includes('facet-'+i)){fund(l.structureCost);step('facet-'+i);}};
  facets(l.foundationAnatomy[0]);
- while(h.state.souls.a.perception<l.perception){fund(1);step('study-perception');}
- fund(l.stageCosts[1]);step('perceive');facets(l.foundationAnatomy[1]);fund(l.stageCosts[2]);step('fortify');
+ const study=k=>{
+  const need=view(h.state,'a','player').soul.studyRequirements[k];
+  while(h.state.souls.a[k]<need){
+   fund(1);const before=h.state.souls.a[k],su=h.state.souls.a.su;
+   const r=h.train('cultivate-soul','elaris-soul-study-'+k);
+   assert.ok(h.state.souls.a[k]>before);assert.equal(su-h.state.souls.a.su,r.sustained?.sessions??1);
+  }
+  assert.equal(h.state.souls.a[k],need);
+ };
+ study('perception');
+ fund(l.stageCosts[1]);step('perceive');facets(l.foundationAnatomy[1]);fund(l.stageCosts[2]);
+ assert.equal(h.act('cultivate-soul','elaris-soul-fortify').status,'rejected');
+ study('resonance');assert.equal(h.state.souls.a.resonance,17280);
+ fund(l.stageCosts[2]);step('fortify');
  assert.equal(view(h.state,'a','player').soul.transformation.number,3);assert.ok(view(h.state,'a','player').soul.capacity>=50);
  while(h.state.souls.a.su<10)step('meditate');const before=h.state.souls.a.su;step('ward');assert.equal(h.state.souls.a.su,before-10);assert.ok(h.state.souls.a.ward.until>h.state.time);
 });
@@ -54,7 +66,11 @@ test('Runic player earns real Orders I and II through paid material and proven i
 
 test('Arcane player earns Circle II and a real mana barrier from the normal Academy curriculum',()=>{
  const s=fresh('arcane');s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
- const h=harness(s),step=k=>{if(k!=='ignite'&&k!=='circulate')while(h.state.actors.a.mana<24)h.step('cultivate-arcane','asteria-arcane-circulate');return h.step('cultivate-arcane','asteria-arcane-'+k);};
+ const h=harness(s),step=k=>{
+  const id='asteria-arcane-'+k,practice=['study-principle','practice-spell'].includes(h.state.targets[id].arcane.kind);
+  if(k!=='ignite'&&k!=='circulate')while(h.state.actors.a.mana<24)h.train('cultivate-arcane','asteria-arcane-deep-circulate');
+  return h[practice?'train':'step']('cultivate-arcane',id);
+ };
  h.step('move','road-asteria-academy');h.step('join','join-asteria-academy');step('ignite');
  assert.equal(h.act('cultivate-arcane','asteria-arcane-circle-1').status,'rejected');
  assert.equal(h.act('cultivate-arcane','asteria-arcane-barrier').status,'rejected');
@@ -115,9 +131,9 @@ test('Gifted Soul practitioner earns all eighteen transformations from public na
  const advance=(k,i)=>{refill(l.stageCosts[i]);step(k);assert.equal(m().proofs.length,i+1);};
  const essence=()=>{for(let i=0;m().essence<100&&i<10;i++)step('essence');assert.ok(m().essence>=100);};
  step('awaken');open('facet',l.foundationAnatomy[0]);study('perception',l.perception);advance('perceive',1);
- open('facet',l.foundationAnatomy[1]);advance('fortify',2);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
- essence();open('node',l.foundationAnatomy[3]);advance('condense',4);open('node',l.foundationAnatomy[4]);advance('core',5);
- open('anchor',l.foundationAnatomy[5]);advance('palace',6);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
+ open('facet',l.foundationAnatomy[1]);study('resonance',view(h.state,'a','player').soul.studyRequirements.resonance);advance('fortify',2);open('channel',l.foundationAnatomy[2]);study('resonance',l.resonance);advance('resonate',3);
+ essence();open('node',l.foundationAnatomy[3]);refineNext();advance('condense',4);open('node',l.foundationAnatomy[4]);refineNext();advance('core',5);
+ open('anchor',l.foundationAnatomy[5]);refineNext();advance('palace',6);open('anchor',l.foundationAnatomy[6]);open('veil',1);study('refinement',l.refinement);advance('refine',7);
  // All four presences must coexist on their own anchors and native clock.
  assert.equal(h.act('cultivate-soul',p+'dominion').status,'rejected');
  for(const [i,proof] of ['projection','incarnation','multiplicity','dominion'].entries()){
@@ -215,7 +231,10 @@ test('ordinary settlement mana rest is renewable, bounded, local and replay safe
 });
 function earnArcaneV(){
  const s=fresh('arcane');s.actors.a.career={scholarship:{cp:20,skills:['research'],qualifications:[],mastery:{research:45},reputation:0}};
- const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=(k,batch=false)=>{while(h.state.actors.a.mana<40)h.step('rest','mana-rest-asteria-academy');return h[batch?'train':'step']('cultivate-arcane','asteria-arcane-'+k);};
+ const h=harness(s),m=()=>h.state.arcane.a,l=s.arcaneLaws['foundation-arcane'],step=(k,batch=false)=>{
+  if(k!=='ignite')while(h.state.actors.a.mana<40)h.train('cultivate-arcane','asteria-arcane-deep-circulate');
+  return h[batch?'train':'step']('cultivate-arcane','asteria-arcane-'+k);
+ };
  h.step('move','road-asteria-academy');h.step('join','join-asteria-academy');step('ignite');
  const study=(key,subject)=>{while((m().study[subject]??0)<l.principles[subject].study)step(key,true);};
  study('essence','flame');study('form','lance');

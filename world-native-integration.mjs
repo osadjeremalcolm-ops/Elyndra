@@ -1,3 +1,4 @@
+import {compoundedStudy} from './native-development.mjs';
 // Fresh-world activation of existing native refinement laws. All learning,
  // proofs, health, resource and action ownership remain in the native engine.
 import {candidateSoulLaw,soulStructures} from './soul.mjs';
@@ -10,7 +11,10 @@ export function soulFoundation({progressionDifficulty='standard'}={}){
  // These are three distinct attained spiritual competencies, not an
  // interchangeable experience pool or a minimum age. Their native
  // transformations and architecture remain independently required.
- if(progressionDifficulty==='high')Object.assign(law,{groupedAptitude:true,perception:7200,resonance:43200,refinement:230400,refinementRequirements:Array.from({length:11},(_,i)=>Math.round(230400*2.35**i)),foundationAnatomy:[4,8,9,12,24,24,48]});
+ if(progressionDifficulty==='high')Object.assign(law,{groupedAptitude:true,perception:7200,resonance:43200,refinement:230400,refinementRequirements:Array.from({length:11},(_,i)=>Math.round(230400*2.35**i*compoundedStudy(i+8,9,13,3))),foundationAnatomy:[4,8,9,12,24,24,48],
+  // Cumulative shares of the same two subjects. Resonance completes at
+  // IV and refinement at VIII before the existing higher thresholds.
+  foundationStudy:{resonance:[17280],refinement:[34560,80640,144000]}});
  return [{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances},{soulLaws:{'foundation-soul':law}}];
 }
 export function advancedArcaneSpells(){

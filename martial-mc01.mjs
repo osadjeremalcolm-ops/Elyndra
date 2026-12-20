@@ -12,6 +12,18 @@ export const gateGroups=Object.freeze({foundation:48,distribution:72,organ:48,sk
 const slots=(type,groups)=>Object.keys(groups).flatMap(g=>Array.from({length:groups[g]},(_,i)=>`${type}-${g}-${i+1}`));
 export const meridians=Object.freeze(slots('meridian',meridianGroups)),gates=Object.freeze(slots('gate',gateGroups));
 const chambers=Object.freeze({lower:'Sea of Vitality',middle:'Furnace of Life',upper:'Palace of Intent'});
+// A local tissue proof shows usable control. Awakening still requires
+// complete conditioning throughout the body. Extra practice done before
+// the proof carries forward on the same five training records.
+export function tissueProofRequired(l,k){
+ return Math.ceil(l.benchmarks[k]*(l.mc01?.proofPercent?.[k]??100)/100);
+}
+export function nextConditioning(l,m){
+ const proof=tissues[m.proofs.length];
+ if(proof)return {tissue:proof,current:m.training[proof],required:tissueProofRequired(l,proof)};
+ const k=tissues.find(k=>m.training[k]<l.benchmarks[k]);
+ return k?{tissue:k,current:m.training[k],required:l.benchmarks[k],awakening:true}:null;
+}
 const network=['opening','expansion','unification'];
 export const mcKinds=['open-gate','prove-network','form-chamber','condense-vital','form-vital-core','advance-embodiment','advance-apex','raise-domain'];
 export const newMC01=()=>({network:0,chambers:[],condensed:false,core:false});
@@ -55,7 +67,8 @@ const satisfies=(l,m,b)=>{const c=counts(l,m);return c.meridians>=b.meridians&&c
 const refinementMinimum=(l,realm)=>realm===10||realm===11?(l.mc01.foundationRefinementMinima?.[realm-10]??0):(l.mc01.refinementMinima?.[realm-12]??0);
 const upgrade=b=>only(b,['cost','reserve'])&&int(b.cost,1)&&int(b.reserve,1);
 export function validateMC01Law(l){if(l.mc01===undefined)return;const d=l.mc01;
- if(!l.depth||!only(d,['network','chambers','condensation','core','embodiment','apex','refinementMinima','foundationRefinementMinima','refinementDepthPercent'])||!Array.isArray(d.network)||d.network.length!==3||!only(d.chambers,Object.keys(chambers))||!upgrade(d.condensation)||!upgrade(d.core))throw Error('invalid MC-01 law');
+ if(!l.depth||!only(d,['network','chambers','condensation','core','embodiment','apex','refinementMinima','foundationRefinementMinima','refinementDepthPercent','proofPercent'])||!Array.isArray(d.network)||d.network.length!==3||!only(d.chambers,Object.keys(chambers))||!upgrade(d.condensation)||!upgrade(d.core))throw Error('invalid MC-01 law');
+ if(own(d,'proofPercent')&&(!d.refinementDepthPercent||!only(d.proofPercent,tissues)||!tissues.every(k=>int(d.proofPercent[k],1,100))))throw Error('invalid MC-01 tissue thresholds');
  if(own(d,'refinementMinima')){
   const v=d.refinementMinima;
   if(!Array.isArray(v)||v.length!==13||!v.every((n,i)=>int(n,0,meridians.length)&&(i===0?n>=d.network[2].refined:n>=v[i-1]))||v[12]!==meridians.length)throw Error('invalid MC-01 refinement minima');
@@ -169,6 +182,6 @@ export function historicalMC01(s,a,choice){
   techniques[k]={practice:t.benchmark,proven:true};
  }
  if(rank<6&&open.length)throw Error('historical pathways require awakening');
- return {training:Object.fromEntries(tissues.map(k=>[k,proofs.includes(k)?l.benchmarks[k]:0])),proofs,awake:rank>=6,open,vital:choice.vital??0,mc01:body,...(rank>=6?{depth:{refined,sea:rank>=11,techniques}}:{})};
+ return {training:Object.fromEntries(tissues.map(k=>[k,proofs.includes(k)?(rank>=6?l.benchmarks[k]:tissueProofRequired(l,k)):0])),proofs,awake:rank>=6,open,vital:choice.vital??0,mc01:body,...(rank>=6?{depth:{refined,sea:rank>=11,techniques}}:{})};
 }
 export function mcView(l,m){if(!l.mc01)return {};const rank=mcRealm(m);return {realm:{number:rank,name:realms[rank-1]??'Uncultivated',next:realms[rank]??null},...((l.mc01.refinementDepthPercent?realmRefinementMinimum(l,rank+1):refinementMinimum(l,rank+1))?{nextRefinement:{required:l.mc01.refinementDepthPercent?realmRefinementMinimum(l,rank+1):refinementMinimum(l,rank+1),current:counts(l,m,l.mc01.refinementDepthPercent?rank+1:7).refined,...(l.mc01.refinementDepthPercent?{depthPercent:l.mc01.refinementDepthPercent[rank-6]}:{})}}:{}),anatomy:{...counts(l,m),totalMeridians:216,totalGates:360,dantians:Object.entries(chambers).map(([id,name])=>({id,name,formed:m.mc01.chambers.includes(id)}))}};}

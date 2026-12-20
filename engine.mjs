@@ -24,7 +24,7 @@ import {historicalMysticism,developHistoricalMysticism} from './mysticism.mjs';
 import {historicalGodhood,developEstablishedGodhood} from './godhood.mjs';
 import {developHistoricalEdict} from './godhood-advanced.mjs';
 import {divineMethodProven} from './godhood-apex.mjs';
-import {historicalMC01,mcCompletionCandidates,mcRealm,meridians,meridianPracticeCap} from './martial-mc01.mjs';
+import {historicalMC01,nextConditioning,mcCompletionCandidates,mcRealm,meridians,meridianPracticeCap} from './martial-mc01.mjs';
 import {historicalArcane,developHistoricalArcane,matureHistoricalArcane,developHistoricalArcaneExpression} from './arcane.mjs';
 import {historicalSoul,soulMethodProven,developHistoricalSoul,developHistoricalSoulVessel} from './soul.mjs';
 import {developHistoricalChorus} from './soul-manifestation.mjs';
@@ -106,7 +106,7 @@ import {cycleRenewalAllowed} from './soul-origin.mjs';
 import {engraveDiscovery} from './soul-architecture.mjs';
 import {retainSoul,disembodiedAction,remoteSoulAction} from './soul-apex.mjs';
 import {spatialMethodProven} from './dimensional-apex.mjs';
-import {applySpiritualWard,soulWardChannel,soulStudyRequired} from './soul-refinement.mjs';
+import {applySpiritualWard,soulWardChannel,soulStudyRequired,soulStudyForStage} from './soul-refinement.mjs';
 import {latticeBatchLimit} from './dimensional-refinement.mjs';
 import {genesisBatchLimit} from './transmutation-refinement.mjs';
 import {nexusBatchLimit} from './covenant-refinement.mjs';
@@ -260,6 +260,9 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  // these exceptions: the native planner supplies the bound on this state.
  const secondary=key==='transmutation'&&['generate-charge','regulate'].includes(native.p.kind)||key==='covenant'&&native.p.kind==='resonate';
  const extraBounds=[];
+ // Stop at the first opportunity to attempt a proof. Keep the full paid
+ // session, including any work that carries forward toward awakening.
+ if(native.proofRemaining>0)extraBounds.push(['proof-ready',Math.ceil(native.proofRemaining/unitGain)]);
  if(repeatableAid&&aid.amount){
   const available=(s.goods?.stocks[aid.owner]?.[aid.item]??0)-(a.agency?.livelihood?.stock?.[aid.item]??0);
   extraBounds.push(['cultivation-material',Math.floor(available/aid.amount)]);
@@ -513,7 +516,7 @@ function nativeGrammarSubjects(s,a,key){
 // offer the one needed for the next transformation, not arbitrary study.
 function pendingSoulStudy(l,m){
  if(!l?.refinementRequirements||!m)return null;
- const r=m.proofs.length,k=r===1?'perception':r===3?'resonance':r>=7&&r<18?'refinement':null;
+ const r=m.proofs.length,k=r<18?soulStudyForStage(l,r+1):null;
  return k&&m[k]<soulStudyRequired(l,m,k)?k:null;
 }
 function contextualTraining(s,actorId,includeUnfundedRecovery=false){
@@ -773,8 +776,8 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
   // neither a cultivation hall nor a teacher. Existing public exercises
   // take precedence; institutional tuition is a separate opportunity.
   if(martial&&!martial.awake&&martialLaw?.mc01?.refinementDepthPercent){
-   const subject=['flesh','tendon','bone','marrow','organ'][martial.proofs.length];
-   if(subject&&martial.training[subject]<martialLaw.benchmarks[subject])offer('martial','condition',{subject,cost:0,vitalCost:0,effort:12},120);
+   const step=nextConditioning(martialLaw,martial),subject=step?.tissue;
+   if(step&&step.current<step.required)offer('martial','condition',{subject,cost:0,vitalCost:0,effort:12},120);
    else if(subject)offer('martial','prove',{subject,cost:0,vitalCost:0},60);
    else offer('martial','awaken-vital',{cost:0,vitalCost:0},120);
   }
@@ -3136,7 +3139,7 @@ export function inspectCombatComposition(s,actorId,principal,composition){
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
  const funding=!p.reason&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
@@ -5931,8 +5934,8 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  {
  const body=s.martial?.[actorId],bodyLaw=s.martialLaws?.[body?.law];
  if(body&&!body.awake&&bodyLaw?.mc01?.refinementDepthPercent){
-  const subject=['flesh','tendon','bone','marrow','organ'][body.proofs.length];
-  const kind=subject?body.training[subject]<bodyLaw.benchmarks[subject]?'condition':'prove':'awaken-vital';
+  const step=nextConditioning(bodyLaw,body),subject=step?.tissue;
+  const kind=step?step.current<step.required?'condition':'prove':'awaken-vital';
   for(const [id,t] of [...localTargets,...Object.entries(portable).filter(([,x])=>x.key==='martial').map(([id,x])=>[id,x.target])]){
    if(authored.has(id)||!plainTraining(t,'martial')||t.martial.law!==body.law||t.martial.kind!==kind||t.martial.subject!==subject)continue;
    const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:t}};
