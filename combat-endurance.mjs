@@ -275,22 +275,26 @@ export function recoveryUrgency(s,a,d,p){
 // counts only current funding at the prepared price, not future availability,
 // successful hits, renewed consent, duration, damage or passive recovery.
 const headroom=(limit,used)=>Number.isSafeInteger(limit)&&Number.isSafeInteger(used)?Math.max(0,limit-used):undefined;
-// An established finite expression has both a use budget and a lifetime.
-// Bound sequential applications at the actual prepared duration. Legacy
-// untimed counters retain their existing stock-only bound.
-function timedStock(record,now,seconds,cost=1,field='remaining'){
- const stock=record?.[field];
- if(!Number.isSafeInteger(stock)||stock<0)return undefined;
- if(!Number.isSafeInteger(record.until)||!Number.isSafeInteger(now)||!positive(seconds)||!positive(cost))return stock;
- return Math.min(stock,Math.floor(Math.max(0,record.until-now)/seconds)*cost);
+// The first contact can finish exactly at expiry. Only a subsequent attack
+// needs to wait out the previous attack's actual exertion opening. A guard
+// and an untimed strike carry no implicit recovery cost.
+function contactsBeforeExpiry(s,p,until,delay){
+ const seconds=p.action.seconds,recovery=p.combat?.tempo?.recovery??0;
+ if(!Number.isSafeInteger(until)||!positive(seconds))return 0;
+ const remaining=until-s.time-delay-seconds;
+ return remaining<0?0:1+Math.floor(remaining/(seconds+recovery));
 }
 export function ownedCombatCosts(s,a,p){
- const pools=new Map(),actor=s.actors[a],seconds=p.action.seconds,finish=s.time+seconds,timed=(record,cost=1,field='remaining')=>timedStock(record,s.time,seconds,cost,field),add=(resource,cost,available,site)=>{
+ const pools=new Map(),actor=s.actors[a],finish=s.time+p.action.seconds;
+ const add=(resource,cost,available,site,until)=>{
   if(!positive(cost)||!Number.isSafeInteger(available)||available<0)return;
   const key=JSON.stringify([resource,site??null]),old=pools.get(key);
   if(old)old.cost+=BigInt(cost);
-  else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{})});
+  else pools.set(key,{resource,cost:BigInt(cost),available,...(site?{site}:{}),...(Number.isSafeInteger(until)?{until}:{})});
  };
+ // Keep real stock separate from expiry. A closing window does not turn
+ // an abundant reserve into a scarce one when choosing whether to act.
+ const timed=(resource,cost,record,site,field='remaining')=>add(resource,cost,record?.[field]??0,site,record?.until);
  add('mana',p.action.cost,actor.mana);add('stamina',p.exertion?.cost,actor.living?.health?.stamina);
  // The prepared patronage blessing is a mission-specific, single-use grant.
  // It cannot be renewed by the recipient's mana or the patron's wealth.
@@ -301,12 +305,12 @@ export function ownedCombatCosts(s,a,p){
  }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);
  const technique=p.technique,warrior=s.martial?.[a];
- if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){add('personal-blade-uses',technique.bladeUses,timed(b,technique.bladeUses),b.technique);if(technique.capturedForce)add('captured-force',technique.capturedForce,timed(b,technique.capturedForce,'captured'),b.technique);}}
+ if(technique?.personalBlade&&warrior){const b=bladeDeployment(s,warrior,technique.technique);if(b){timed('personal-blade-uses',technique.bladeUses,b,b.technique);if(technique.capturedForce)timed('captured-force',technique.capturedForce,b,b.technique,'captured');}}
  add('vital',p.martial?.p?.vitalCost,s.martial?.[a]?.vital);
  add('vital',p.transmutation?.vital,s.martial?.[a]?.vital);
  const soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a],covenant=s.covenant?.[a],sacred=s.mysticism?.[a],div=s.divineFirmaments?.[a];
  add('SU',p.soulAccess?.su,soul?.su);add('SU',p.soul?.p?.su,soul?.su);
- if(p.soulAccess?.consume)add('soul-origin-uses',1,timed(soul?.origins?.[p.soulAccess.consume]),p.soulAccess.consume);
+ if(p.soulAccess?.consume)timed('soul-origin-uses',1,soul?.origins?.[p.soulAccess.consume],p.soulAccess.consume);
  // A repeatable invested spiritual application requires strictly more
  // coherence than its expenditure; leave the final functional unit intact.
  add('soul-coherence',p.soulAccess?.coherence,Number.isSafeInteger(soul?.coherence)?Math.max(0,soul.coherence-1):undefined);
@@ -314,12 +318,12 @@ export function ownedCombatCosts(s,a,p){
  // A successful exchange spends the selected physical reference, not the
  // sum of all active inherited markers. Failed exchanges keep that contact.
  const mark=p.dimensional?.spatialExchange?.id;
- if(mark)add('spatial-marker-uses',1,timed(markAt(space,mark)),mark);
+ if(mark)timed('spatial-marker-uses',1,markAt(space,mark),mark);
  add('spatial-strain',p.dimensional?.strain,headroom(s.dimensionalLaws?.[space?.law]?.strain,space?.strain));
  add('GCU',p.transmutation?.gcu,genesis?.gcu);
  add('metabolic',p.transmutation?.metabolic,genesis?.metabolic);
  add('regulatory-strain',p.transmutation?.strain,headroom(s.transmutationLaws?.[genesis?.law]?.strain,genesis?.strain));
- if(p.transmutation?.metamorph)add('metamorphic-uses',p.transmutation.reinforcementUses??1,timed(genesis?.form));
+ if(p.transmutation?.metamorph)timed('metamorphic-uses',p.transmutation.reinforcementUses??1,genesis?.form);
  add('CRU',p.covenant?.cru,covenant?.cru);
  // Base harmony is a paid, independently fulfilled permission, not a
  // renewable resonance technique. A high reserve never makes it repeatable.
@@ -356,8 +360,8 @@ export function ownedCombatCosts(s,a,p){
  }
  if(rites&&(rites.source===undefined||rites.source===a)){
   const fields={'use-manifestation':['manifestation'],'use-legate':['manifestation'],'use-sanctified':['sanctification'],'use-domain':['domain'],'use-mandate':['domain'],'use-incarnation':['incarnation','domain'],'use-sovereign':['incarnation','domain'],'use-sanctum':['domain']};
-  for(const k of fields[rites.kind]??[]){if(k==='domain'&&rites.domainUses)continue;add('sacred-'+k+'-uses',rites.combatUses??1,timed(sacred?.[k],rites.combatUses??1));}
-  if(rites.domainUses)add('sacred-domain-uses',rites.domainUses,timed(sacred?.domain,rites.domainUses));
+  for(const k of fields[rites.kind]??[]){if(k==='domain'&&rites.domainUses)continue;timed('sacred-'+k+'-uses',rites.combatUses??1,sacred?.[k]);}
+  if(rites.domainUses)timed('sacred-domain-uses',rites.domainUses,sacred?.domain);
  }
  // A prepared delegated action already passed the native source-funding
  // check. Report the recipient's single accepted permission, never the
@@ -378,7 +382,7 @@ export function ownedCombatCosts(s,a,p){
  if(p.godhood&&(p.godhood.source===undefined||p.godhood.source===a)){
   if(['use-kingdom','use-personal-law'].includes(p.godhood.kind))add('divine-network-reserve',p.godhood.reserveSpent,div?.network?.balance);
   if(p.godhood.kind==='restore-continuity')add('divine-continuity-reserve',p.godhood.reserveSpent,div?.continuity?.balance);
-  if(p.godhood.kind==='use-manifestation'||p.godhood.kind==='use-delegated')add('divine-manifestation-uses',p.godhood.combatUses??1,timed(div?.manifestation,p.godhood.combatUses??1));
+  if(p.godhood.kind==='use-manifestation'||p.godhood.kind==='use-delegated')timed('divine-manifestation-uses',p.godhood.combatUses??1,div?.manifestation);
  }
  const artifact=(site,charge,wear)=>{
   const v=s.runicArtifacts?.[site];if(v?.owner!==a)return;
@@ -408,7 +412,7 @@ function applicationWindows(s,a,p,delay=0){
  const seconds=p.action.seconds,bounds=[];
  if(!positive(seconds))return bounds;
  const limit=(resource,until,site)=>{
-  const uses=Number.isSafeInteger(until)?Math.floor(Math.max(0,until-s.time-delay)/seconds):0;
+  const uses=contactsBeforeExpiry(s,p,until,delay);
   bounds.push({resource,...(site?{site}:{}),uses});
  };
  const arc=p.arcaneUse,m=s.arcane?.[a];
@@ -440,11 +444,21 @@ function applicationWindows(s,a,p,delay=0){
  if(rune?.apex&&rune.authorityUntil!==undefined&&s.runicArtifacts?.[rune.site]?.owner===a)limit('runic-authority-uses',rune.authorityUntil,rune.site);
  return bounds;
 }
+// Use the same wear, expiry and tempo rules for the present budget and
+// for the budget after a proposed recovery. Neither spends the resource.
+function fundedBounds(s,a,p,costs,delay=0,adjust=()=>0n){
+ const bounds=costs.map(x=>{
+  const stock=BigInt(x.available)+adjust(x);
+  // A weapon permits a final partial wear payment. Native costs do not.
+  const credit=x.resource==='equipment-integrity'?x.cost-1n:0n;
+  let uses=stock>0n?Number((stock+credit)/x.cost):0;
+  if(x.until!==undefined&&positive(p.action.seconds))uses=Math.min(uses,contactsBeforeExpiry(s,p,x.until,delay));
+  return {resource:x.resource,...(x.site?{site:x.site}:{}),uses};
+ });
+ return bounds.concat(applicationWindows(s,a,p,delay));
+}
 export function fundingCeiling(s,a,p){
- const costs=ownedCombatCosts(s,a,p);
- // Weapon delivery permits a final partial wear payment, unlike fixed reserve debits.
- const bounds=costs.map(x=>({resource:x.resource,...(x.site?{site:x.site}:{}),uses:Number((BigInt(x.available)+(x.resource==='equipment-integrity'?x.cost-1n:0n))/x.cost)}));
- bounds.push(...applicationWindows(s,a,p));
+ const bounds=fundedBounds(s,a,p,ownedCombatCosts(s,a,p));
  if(!bounds.length)return null;
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
@@ -474,17 +488,15 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
  })?1:0;
  for(const application of applications){
   const costs=ownedCombatCosts(s,a,application);
-  if(!costs.some(match)||costs.some(x=>/(-uses|-permissions)$/.test(x.resource)||x.resource==='accepted-patronage-blessing'||x.resource==='captured-force'))continue;
-  const before=fundingCeiling(s,a,application)?.uses??0;
+  if(!costs.some(match)||costs.some(x=>cooperativePermissions.has(x.resource)))continue;
+  const before=Math.min(...fundedBounds(s,a,application,costs).map(x=>x.uses));
   if(before<1||before>2)continue;
-  // The recovery action itself consumes part of any required window.
-  let after=Math.min(...applicationWindows(s,a,application,p.action.seconds).map(x=>x.uses));
-  for(const x of costs){
+  // Replenishing one pool cannot extend another pool's finite lifetime.
+  const adjust=x=>{
    const paid=debits.filter(y=>y.resource===x.resource&&y.site===x.site).reduce((n,y)=>n+y.cost,0n);
-   const balance=BigInt(x.available)-paid+(match(x)?BigInt(restored):0n);
-   const uses=Number((balance>0n?balance:0n)/x.cost);
-   after=Math.min(after,uses);
-  }
+   return (match(x)?BigInt(restored):0n)-paid;
+  };
+  const after=Math.min(...fundedBounds(s,a,application,costs,p.action.seconds,adjust).map(x=>x.uses));
   best=Math.max(best,Math.min(2,after-before));
  }
  return best;

@@ -35,10 +35,24 @@ function fill(s){if(s.embodiedAscension!==true)return sv(s).su===sv(s).capacity?
 function open(s,g,n){for(let i=1;i<=n;i++){const k=g+'-'+i;if(s.soulLaws.sc.groupedAptitude){if(s.souls.a.open.includes(k))continue;const prev={channel:'facet',node:'channel',anchor:'node'}[g];if(prev)s=open(s,prev,(i-1)%soulGroups[prev]+1);if(s.souls.a.su<1)s=fill(s);}s=step(s,k);}return s;}
 function liveStudy(s,k,actorId='a'){const l=s.soulLaws.sc,m=()=>s.souls[actorId];while(m()[k]<soulStudyRequired(l,m(),k)){const study=s.targets[k].soul,cost=study.su*(l.perception>=7200&&l.refinementRequirements?Math.ceil(study.effort/6):1);while(m().su<cost){const r=resolve(s,{...q(s,'fill'),actorId},'player');assert.ok(r.result.success,JSON.stringify(r.result));assert.ok(r.state.souls[actorId].su>m().su);s=r.state;}const req={...q(s,k),actorId,inputs:{sustainedSessions:1000}},r=resolveWithinTime(s,req,'player',s.time+86400,true);assert.ok(r.result.success,JSON.stringify(r.result));s=r.state;}return s;}
 function perception(s=setup()){s=fill(step(s,'awaken'));if(s.soulLaws.sc.groupedAptitude){s=open(s,'facet',s.soulLaws.sc.foundationAnatomy[0]);s=fill(liveStudy(s,'perception'));}else{s=open(s,'facet',2);s=step(s,'perception');}return step(s,'perceive');}
-function fortified(s=setup()){s=perception(s);if(s.soulLaws.sc.groupedAptitude)s=fill(open(s,'facet',s.soulLaws.sc.foundationAnatomy[1]));else s=step(step(s,'facet-3'),'facet-4');return step(s,'fortify');}
+function fortified(s=setup()){s=perception(s);if(s.soulLaws.sc.groupedAptitude){
+ s=open(s,'facet',s.soulLaws.sc.foundationAnatomy[1]);
+ if(s.soulLaws.sc.foundationStudy)s=liveStudy(s,'resonance');
+ s=fill(s);
+ }else s=step(step(s,'facet-3'),'facet-4');
+ return step(s,'fortify');
+}
 function resonance(s=setup()){s=fill(fortified(s));if(s.soulLaws.sc.groupedAptitude){s=open(s,'channel',s.soulLaws.sc.foundationAnatomy[2]);s=fill(liveStudy(s,'resonance'));}else{s=open(s,'channel',3);s=step(s,'resonance');}return step(s,'resonate');}
 // Channel 5 and 6 require facets 5 and 6; register those additional targets explicitly.
-function toPalace(initial=setup()){let s=fill(resonance(initial));s=step(s,'gather');if(s.soulLaws.sc.groupedAptitude){const a=s.soulLaws.sc.foundationAnatomy;s=fill(open(s,'node',a[3]));s=step(s,'condense');s=fill(open(s,'node',a[4]));s=step(s,'core');s=fill(open(s,'anchor',a[5]));return step(s,'palace');}s=open(s,'node',3);s=step(s,'condense');const r=gm(s,{targets:{'facet-5':t('open-structure',{subject:'facet-5',su:1}),'facet-6':t('open-structure',{subject:'facet-6',su:1})}});assert.equal(r.result.status,'committed',r.result.detail);s=fill(r.state);for(const k of ['channel-4','facet-5','channel-5','facet-6','channel-6','node-4','node-5','node-6','core','anchor-1','anchor-2','anchor-3','palace'])s=step(s,k);return s;}
+function toPalace(initial=setup()){let s=fill(resonance(initial));s=step(s,'gather');if(s.soulLaws.sc.groupedAptitude){
+ const a=s.soulLaws.sc.foundationAnatomy;
+ for(const [group,count,proof] of [['node',a[3],'condense'],['node',a[4],'core'],['anchor',a[5],'palace']]){
+  s=open(s,group,count);
+  if(s.soulLaws.sc.foundationStudy)s=liveStudy(s,'refinement');
+  s=step(fill(s),proof);
+ }
+ return s;
+}s=open(s,'node',3);s=step(s,'condense');const r=gm(s,{targets:{'facet-5':t('open-structure',{subject:'facet-5',su:1}),'facet-6':t('open-structure',{subject:'facet-6',su:1})}});assert.equal(r.result.status,'committed',r.result.detail);s=fill(r.state);for(const k of ['channel-4','facet-5','channel-5','facet-6','channel-6','node-4','node-5','node-6','core','anchor-1','anchor-2','anchor-3','palace'])s=step(s,k);return s;}
 test('recovered soul structure and all 18 names preserved, only first eight achievable',()=>{assert.equal(transformations.length,18);assert.equal(transformations[17],'Primordial Soul');assert.equal(soulStructures.length,268);assert.deepEqual(soulGroups,{seed:1,facet:12,channel:36,node:72,anchor:144,veil:3});let s=toPalace();s=fill(s);for(const k of ['anchor-4','anchor-5','anchor-6','refinement','refine'])s=step(s,k);assert.equal(rank(s),8);assert.equal(sv(s).transformation.next,'Soul Projection');assert.equal(sv(s).essence,0);assert.equal(sv(s).authority,0);});
 test('ordered capability proofs require actual anatomy and practice, not elapsed time',()=>{let s=setup();s.time=99999;reject(s,'perceive');reject(s,'facet-1');s=step(s,'awaken');assert.equal(rank(s),1);assert.equal(sv(s).su,0);reject(s,'facet-1','soul-units');s=fill(s);reject(s,'channel-1');s=open(s,'facet',2);reject(s,'perceive');s=step(s,'perception');s=step(s,'perceive');reject(s,'fortify');assert.equal(rank(s),2);assert.equal(s.actors.a.mana,100);});
 test('finite essence sources are separate from SU and condensation consumes both',()=>{let s=fill(resonance());s=open(s,'node',3);reject(s,'condense','soul-essence');s=step(s,'gather');assert.equal(s.targets.gather.soul.stock,0);reject(s,'gather');const su=sv(s).su,cap=sv(s).capacity;s=step(s,'condense');assert.equal(sv(s).su,su-5);assert.equal(sv(s).essence,24);assert.equal(sv(s).capacity,cap+10);assert.equal(rank(s),5);});
@@ -449,7 +463,8 @@ test('a shared Soul method requires an independently earned demonstration before
  assert.ok(s.actors.b.knowledge.includes(manual));assert.ok(!s.actors.b.knowledge.includes(proof));assert.equal(s.souls.b.proofs.length,0);
  const study=()=>inspectSoulLearning(snap(),s.campaignId,'player','b',{method:id,template:'b-observe'}),app=()=>inspectSoulApplication(snap(),s.campaignId,'player','b','b-apply',id);
  assert.equal(study().ready,false);assert.equal(app().ready,false);
- b('awaken');b('fill');for(let i=1;i<=s.soulLaws.sc.foundationAnatomy[0];i++)b('facet-'+i);s=liveStudy(s,'perception','b');if(s.souls.b.su<s.soulLaws.sc.stageCosts[1])b('fill');b('perceive');for(let i=1;i<=s.soulLaws.sc.foundationAnatomy[1];i++)if(!s.souls.b.open.includes('facet-'+i)){if(s.souls.b.su<1)b('fill');b('facet-'+i);}if(s.souls.b.su<s.soulLaws.sc.stageCosts[2])b('fill');b('fortify');b('fill');
+ b('awaken');b('fill');for(let i=1;i<=s.soulLaws.sc.foundationAnatomy[0];i++)b('facet-'+i);s=liveStudy(s,'perception','b');if(s.souls.b.su<s.soulLaws.sc.stageCosts[1])b('fill');b('perceive');for(let i=1;i<=s.soulLaws.sc.foundationAnatomy[1];i++)if(!s.souls.b.open.includes('facet-'+i)){if(s.souls.b.su<1)b('fill');b('facet-'+i);}
+ s=liveStudy(s,'resonance','b');if(s.souls.b.su<s.soulLaws.sc.stageCosts[2])b('fill');b('fortify');b('fill');
  reveal('b',['fact-echo']);b('b-observe','attempt');b('fill');assert.equal(app().ready,false);
  const lesson=study();assert.ok(lesson.ready);const before=s.souls.b.su;assert.equal(b(lesson.targetId,lesson.intent,lesson.inputs).soulUse.suDelta,-lesson.suCost);
  assert.equal(s.souls.b.su,before-lesson.suCost);assert.ok(s.actors.b.knowledge.includes(proof));assert.equal(study().ready,false);
@@ -1688,7 +1703,11 @@ test('current earned Soul Dominion pays amplified direct spiritual delivery, wit
  const strike=investment=>({location:'yard',progress:0,context:{actorId:'a',description:'Paid local domain contact',dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},soulAccess:{law:'sc',minimum:12,su:6,form:'domain'},combat:{kind:'strike',opponent:'b',damage:10,damageKind:'spiritual',scaling:'native',repeatable:true,...(investment?{investment}:{})}});
  s.targets.hitPeer=strike();s.targets.heavyPeer=strike(2);s.targets.wardPeer=t('raise-soul-ward',{su:10,seconds:2});validate(s);
  const quote=view(s,'a','player').combatOptions.find(x=>x.targetId==='hitPeer');
- assert.equal(quote.expenditure.find(x=>x.resource==='SU').amount,36);assert.equal(quote.funding.uses,Math.floor(s.souls.a.su/36));
+ assert.equal(quote.expenditure.find(x=>x.resource==='SU').amount,36);
+ const domainUses=Math.floor((s.souls.a.manifestations.domain.until-s.time)/quote.seconds);
+ assert.ok(domainUses>0&&domainUses<Math.floor(s.souls.a.su/36));
+ assert.equal(quote.funding.uses,domainUses);
+ assert.deepEqual(quote.funding.limitedBy,[{resource:'soul-domain-uses'}]);
  const hit=act(s,'hitPeer','attempt'),heavy=act(s,'heavyPeer','attempt');
  assert.equal(hit.result.status,'committed');assert.equal(heavy.result.status,'committed');
  assert.equal(hit.result.success,true);assert.equal(heavy.result.success,true);

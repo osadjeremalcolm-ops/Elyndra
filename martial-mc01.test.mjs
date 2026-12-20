@@ -1142,6 +1142,9 @@ test('a personal blade manifestation begins at earned Vital Awakening, with paid
  // still come from actual actions under the rival's own controller.
  const rivalBefore=structuredClone(s);
  Object.assign(s.martial.b,historicalMC01(s,'b',{realm:5}));
+ // This biography also includes the conditioning beyond the five proofs.
+ assert.equal(resolve(s,{...q(s,'awake'),actorId:'b'},'defender').result.reason,'martial-capability');
+ Object.assign(s.martial.b.training,s.martialLaws.mc.benchmarks);
  initializeHistoricalMartialHealth(s,'b');growEndurance(rivalBefore,s,'b');growEmbodiedHealth(rivalBefore,s,'b');validate(s);
  assert.equal(s.martial.b.awake,false);assert.equal(s.martial.b.vital,0);
  s=trainRival(s,'awake');s=trainRival(s,'fill');assert.ok(s.martial.b.awake&&s.martial.b.vital>0);s.actors.b.attribute=10;s.actors.b.combatCoordinates.x=6;

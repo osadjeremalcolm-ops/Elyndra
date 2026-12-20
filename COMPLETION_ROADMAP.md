@@ -10,9 +10,26 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 New high-difficulty Arcane laws include each pair of components in the spell’s existing practice total. A fixed 30,000 practice per pair keeps the cost of integrating components separate from the exponential depth of the formula. This tuning choice applies equally to original spells, the academy, independent practice and historical training. Stored laws without this term keep their existing requirements. The conventional academy route now requires increasing successful work from Circle I through XV at every broad aptitude F–SS.
 
-With a 100-hour successful preparation budget and broad B aptitude, the conventional Arcane history changed from Circle IX to IV, moving rested bodily force from 768 to 32. Martial reached 10, Genesis 16, Dimensional 24, Runic 28 and Soul 96. These are validated single-discipline histories with prerequisites available. The estimate excludes admission, failed attempts, replenishment and acquiring materials. It cannot award consent, measure a duel or equate ranks. Soul IV–VII still compresses into about 2.2 hours before about 122 hours for VIII. Martial V–VII also compresses after Organ Refinement. Keep both transitions open for work on earned progression and compare actual technique access and defence at multiple workloads.
+New Martial laws distinguish local control of a tissue from full preparation for Vital Awakening. The original five full benchmarks still have to be earned. Paid excess carries forward, mentorship stops at the teacher’s own practice, and the meridian and later depth requirements account for improved circulation. Soul practitioners build resonance across III–IV and refinement across V–VIII. Both histories and independent actors use the same native requirements as players. Stored laws without the new fields retain their previous progression.
 
-Optional local openings now use actual admission, paid supplies and native preparation. Combat estimates account for required Arcane, Soul, spatial and Runic effects expiring during actions and recovery. Permissions, actual expenditure and the GM’s control of the encounter remain intact.
+The conventional routes now require progressively more successful work at each successive step across broad aptitudes F–SS in all eight personal disciplines. At broad B, moving from Soul IV to VII takes about 77 hours of successful work, up from 2.2. Martial V, VI and VII take about 69, 103 and 139 cumulative hours. These figures describe practice with prerequisites available. They exclude admission, failed attempts, travel outside the course, replenishment and procuring materials. They impose no time gate.
+
+| Broad B route | 100 hours | 300 hours | 1,000 hours |
+| --- | ---: | ---: | ---: |
+| Martial realm | V | VIII | X |
+| Arcane circle | IV | VIII | XI |
+| Soul transformation | VI | IX | XI |
+| Runic order | VII | VIII | X |
+| Dimensional attainment on a two-anchor route | IV | VII | VII |
+| Genesis stage | III | V | VIII |
+| Covenant preparation with cooperation assumed | IV | VII | X |
+| Mysticism preparation with recognition assumed | VII | IX | XII |
+
+Each column describes separate histories. No budget grants a live pact, divine favour, a charged artifact, a pocket or an active spell. The 100-hour Arcane result was previously Circle IX. Optional local openings require actual admission, supplies, and paid preparation.
+
+A proven spatial weave can now concentrate a second paid stream, and its intact junctions sustain limited magical defence before Boundary. Only the stronger structural resistance applies. In resolved encounters at the three budgets above, the spatial defender took 162 of 641, 322 of 4,837 and 18,045 of 21,381 incoming power after interception and native protection. At 300 hours the mage used Circuit VII because Circuit VIII required active sustain. At 1,000 hours the mage had reached Circle XI while the local surveyor still lacked a pocket. These encounters test funded responses and genuine disparities. They do not equate ranks or guarantee individual outcomes.
+
+Repeat estimates now account for attack recovery between contacts, the actual remaining lives of required effects and any time spent restoring reserves. The attacker’s preview keeps opposing counter strength private. The GM retains control of combat pacing. Godhood remains a separate patronage and divine progression system.
 
 ### 19 December 2026 — authored methods, reviewed works and machines
 

@@ -105,7 +105,11 @@ export function prepareInvestment(s,q,t,plans){
   // Failed high-intensity folds stress the same lattice proportionately.
   // Wear is contingent on failure, not a guaranteed resource payment.
   const fields=['sru','strain',...(l.studyRequirements?.orientation>=43200&&p.wear?['wear']:[])];
-  return gate(p,fields,Math.min(4,1+Math.floor(m.proofs.length/5)),x=>m.sru<x.sru?'spatial-resonance':m.integrity<=0||x.strain>l.strain-m.strain?'dimensional-strain':true,'spatial-resonance');
+  // A completed steep weave can conduct a second paid stream through
+  // its junctions. The first proof and later focus limits stay unchanged.
+  const woven=l.studyRequirements?.orientation>=43200&&p.kind==='weave'&&m.proofs.includes('weave');
+  const limit=Math.min(4,Math.max(woven?2:1,1+Math.floor(m.proofs.length/5)));
+  return gate(p,fields,limit,x=>m.sru<x.sru?'spatial-resonance':m.integrity<=0||x.strain>l.strain-m.strain?'dimensional-strain':true,'spatial-resonance');
  }
  if(sys==='transmutation'){
   const m=s.transmutation[a],l=s.transmutationLaws[m.law],p=plans.transmutation;

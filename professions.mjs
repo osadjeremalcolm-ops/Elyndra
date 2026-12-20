@@ -1,7 +1,7 @@
 import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
 import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
-import {soulStudyRequired} from './soul-refinement.mjs';
+import {soulStudyRequired,soulStudyStart} from './soul-refinement.mjs';
 import {spellPracticeRequired} from './arcane.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {validateFunding} from './economic-funding.mjs';
@@ -309,14 +309,20 @@ export function nativeLesson(s,a,b,t){
   const p=t[key],m=s[owner]?.[a],n=s[owner]?.[b],l=s[registry]?.[p?.law];if(!p||!l?.groupedAptitude||m?.law!==p.law||n?.law!==p.law)continue;
   let proven=false,rank=0,manual,remaining;
   if(key==='martial'){
-   rank=n.mc01?mcRealm(n):n.proofs.length; if(p.kind==='condition'){proven=n.proofs.includes(p.subject);remaining=l.benchmarks?.[p.subject]-(m.training?.[p.subject]??0);}
+   rank=n.mc01?mcRealm(n):n.proofs.length;
+   if(p.kind==='condition'){
+    // A local proof need not cover the rest of the awakening work.
+    proven=n.proofs.includes(p.subject);
+    const taught=l.mc01?.proofPercent?n.training[p.subject]:l.benchmarks?.[p.subject];
+    remaining=taught-(m.training?.[p.subject]??0);
+   }
    if(p.kind==='refine-pathway'&&l.depth?.refinement[p.subject]){
     const required=l.mc01?.refinementDepthPercent&&m.mc01?meridianPracticeCap(l,m,p.subject):l.depth.refinement[p.subject];
     proven=(n.depth?.refined?.[p.subject]??0)>=required;remaining=required-(m.depth?.refined?.[p.subject]??0);
    }
    if(p.kind==='study-technique'){const technique=s.martialTechniques?.[p.subject];proven=n.depth?.techniques?.[p.subject]?.proven===true;manual=technique?.knowledge;remaining=technique?.benchmark-(m.depth?.techniques?.[p.subject]?.practice??0);}
   }else if(key==='soul'){
-   rank=n.proofs.length;const subject=p.kind.slice(6);proven=['perception','resonance','refinement'].includes(subject)&&p.kind.startsWith('study-')&&n[subject]>=soulStudyRequired(l,m,subject)&&rank>m.proofs.length;if(proven)remaining=soulStudyRequired(l,m,subject)-(m[subject]??0);
+   rank=n.proofs.length;const subject=p.kind.slice(6);proven=['perception','resonance','refinement'].includes(subject)&&p.kind.startsWith('study-')&&m.proofs.length>=soulStudyStart(l,subject)&&n[subject]>=soulStudyRequired(l,m,subject)&&rank>m.proofs.length;if(proven)remaining=soulStudyRequired(l,m,subject)-(m[subject]??0);
   }else if(key==='arcane'){
    rank=n.circle+1;if(p.kind==='study-principle'){const required=l.principles[p.subject]?.study;proven=n.circle>=0&&!!required&&n.study[p.subject]===required;remaining=required-(m.study[p.subject]??0);}
    if(p.kind==='practice-spell'){const spell=s.arcaneSpells?.[p.subject];proven=!!spell&&n.spells[p.subject]?.proven===true;manual=spell?.manual;if(proven)remaining=spellPracticeRequired(l,spell)-(m.spells[p.subject]?.practice??0);}
@@ -377,7 +383,7 @@ export function prepareNativeMentorship(s,q,t,plans){
  if(!lesson||!plan||s.time+Math.max(lesson.seconds,plan.action.seconds)>record.until)return {reason:'mentorship-unavailable'};
  // Do not batch teacher time or multiply already-completed evidence. The
  // native owner provides the exact remaining workload; retain its costs.
- const field=plan.sustainedGainField??(lesson.key==='transmutation'||lesson.key==='covenant'?'studyGain':'gain'),remaining=plan.sustainedRemaining??lesson.remaining;
+ const field=plan.sustainedGainField??(lesson.key==='transmutation'||lesson.key==='covenant'?'studyGain':'gain'),remaining=Math.min(lesson.remaining,plan.sustainedRemaining??lesson.remaining);
  if(!Number.isSafeInteger(remaining)||remaining<=0||!Number.isSafeInteger(plan[field])||plan[field]<=0)return {reason:'mentorship-capability'};
  const quality=plan.trainingEnvironment?.factor??1;
  const suppressed=quality<1;

@@ -1,12 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareStartingWorld,createStartingWorld} from './starting-world.mjs';
-import {validate,resolve,nativeProgressionOptions} from './engine.mjs';
-import {registerMartial,prepareMartial} from './martial.mjs';
+import {validate,resolve,resolveWithinTime,nativeProgressionOptions} from './engine.mjs';
+import {registerMartial,prepareMartial,martialView} from './martial.mjs';
 import {historicalMC01,meridians,meridianRefinementBenchmark} from './martial-mc01.mjs';
 import {registerArcane,developHistoricalArcane,prepareArcane,spellPracticeRequired,arcaneView} from './arcane.mjs';
 import {conventionalGuildCurriculum} from './historical-eras.mjs';
 import {registerSoul,historicalSoul} from './soul.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {nativeLesson} from './professions.mjs';
 const draft=prepareStartingWorld({campaignId:'steep-local',foundation:'authored'}).state;
 const make=()=>structuredClone(draft);
 const realm='trial-realm';
@@ -14,6 +16,84 @@ function place(s){s.world.entities[realm]={kind:'realm',name:'Trial Realm',summa
 function martial(s,profile,rank){registerMartial(s,{martialEnroll:{a:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile},focus:'vital-regulation'}}});s.martial.a={...s.martial.a,...historicalMC01(s,'a',{realm:rank,meridians:216,gates:360,refined:rank===23?212:undefined,vital:1000,...(rank===23?{adaptedRealm:realm}:{})})};}
 function action(s,id,intent){return resolve(s,{requestId:'training-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:'a',targetId:id,intent},'player');}
 const refTarget=subject=>({location:'training-hall',progress:0,martial:{law:'foundation-martial',kind:'refine-pathway',subject,seconds:30,dc:1,cost:0,effort:12,vitalCost:3}});
+test('local proofs retain paid conditioning and cannot substitute for whole-body awakening',()=>{
+ for(const legacy of [false,true]){
+  const s=make();place(s);
+  const law='foundation-martial',l=s.martialLaws[law];
+  if(legacy)delete l.mc01.proofPercent;
+  registerMartial(s,{martialEnroll:{a:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}}});
+  const m=s.martial.a;
+  Object.assign(m,historicalMC01(s,'a',{realm:5}));
+  s.targets.awaken={location:realm,progress:0,martial:{law,kind:'awaken-vital',seconds:120,dc:1,cost:0,vitalCost:0}};
+  validate(s);
+  const r=action(s,'awaken','cultivate-martial');
+  if(legacy){
+   assert.deepEqual(m.training,l.benchmarks);assert.equal(r.result.status,'committed');assert.equal(r.state.martial.a.awake,true);continue;
+  }
+  assert.equal(r.result.status,'rejected');assert.equal(r.result.reason,'martial-capability');
+  assert.deepEqual(martialView(s,'a').martial.conditioning,{tissue:'bone',current:97920,required:115200,awakening:true});
+  const step=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='condition');
+  assert.equal(step.subject,'bone');
+  const paid=action(s,step.targetId,'cultivate-martial');
+  assert.equal(paid.result.status,'committed');assert.ok(paid.state.martial.a.training.bone>m.training.bone);
+  assert.ok(paid.state.time>s.time);assert.deepEqual(paid.state.martial.a.proofs,m.proofs);assert.equal(paid.state.martial.a.awake,false);
+  validate(paid.state);
+  // A fully conditioned practitioner may awaken, but even a one-point deficit is invalid afterwards.
+  Object.assign(m.training,l.benchmarks);
+  const ready=action(s,'awaken','cultivate-martial');assert.equal(ready.result.status,'committed');assert.equal(ready.state.martial.a.awake,true);
+  validate(ready.state);ready.state.martial.a.training.organ--;assert.throws(()=>validate(ready.state),/invalid martial development/);
+ }
+});
+test('sustained conditioning stops at a local proof, carries the whole paid session, and permits further exercise',()=>{
+ const s=make();place(s);
+ const law='foundation-martial',subject='bone';
+ registerMartial(s,{martialEnroll:{a:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}}});
+ const m=s.martial.a;Object.assign(m,historicalMC01(s,'a',{realm:2}));
+ const drill=s.targets.drill={location:realm,progress:0,martial:{law,kind:'condition',subject,seconds:120,dc:1,cost:0,vitalCost:0,effort:12}};
+ s.targets.proof={location:realm,progress:0,martial:{law,kind:'prove',subject,seconds:60,dc:1,cost:0,vitalCost:0}};
+ const gain=prepareMartial(s,{actorId:'a'},drill).gain;
+ m.training.bone=97920-gain-1;
+ validate(s);assert.equal(action(s,'proof','cultivate-martial').result.status,'rejected');
+ const q={campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'condition-to-proof',actorId:'a',targetId:'drill',intent:'cultivate-martial',inputs:{sustainedSessions:10}};
+ const r=resolveWithinTime(s,q,'player',s.time+1800,true);assert.equal(r.result.status,'committed',JSON.stringify(r.result));
+ assert.equal(r.result.sustained.stop,'proof-ready');assert.equal(r.result.sustained.sessions,2);
+ assert.equal(r.state.time-s.time,240);assert.equal(r.state.martial.a.training.bone,m.training.bone+2*gain);
+ assert.deepEqual(resolve(r.state,q,'player').result,r.result);
+ const proof=action(r.state,'proof','cultivate-martial');assert.equal(proof.result.status,'committed');
+ const after=proof.state;assert.equal(after.martial.a.training.bone,r.state.martial.a.training.bone);
+ assert.equal(action(after,'proof','cultivate-martial').result.status,'rejected');
+ const more=action(after,'drill','cultivate-martial');assert.equal(more.result.status,'committed');
+ assert.ok(more.state.martial.a.training.bone>after.martial.a.training.bone);validate(more.state);
+ // An unpopulated authored foundation has no resident teacher.
+ const mentor='bone-instructor';
+ s.actors[mentor]={controller:'world',location:realm,attribute:10,proficiency:0,mana:0,knowledge:[],living:ordinaryHuman('Bone instructor'),
+  agency:{personality:{ambition:40,diligence:85,caution:60,compassion:70,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}};
+ registerMartial(s,{martialEnroll:{[mentor]:{law,talent:{group:'martial',disciplines:['martial'],profile:'B'}}}});
+ Object.assign(s.martial[mentor],historicalMC01(s,mentor,{realm:3}));validate(s);
+ assert.equal(nativeLesson(s,'a',mentor,drill).remaining,gain+1);
+ m.training.bone=97920;assert.equal(nativeLesson(s,'a',mentor,drill),null);
+});
+test('early Soul preparation funds only the next transformation and preserves earlier laws',()=>{
+ for(const legacy of [false,true]){
+  const s=make();place(s);
+  const law='foundation-soul',l=s.soulLaws[law];
+  if(legacy)delete l.foundationStudy;
+  registerSoul(s,{soulEnroll:{a:{law,talent:{group:'soul',disciplines:['soul'],profile:'B'}}}});
+  for(const [stage,k,prior] of [[2,'resonance',0],[3,'resonance',17280],[4,'refinement',0],[5,'refinement',34560],[6,'refinement',80640],[7,'refinement',144000]]){
+   const m=s.souls.a=historicalSoul(s,'a',{stage,su:20});validate(s);
+   assert.equal(m[k],legacy?0:prior);
+   const option=nativeProgressionOptions(s,'a','player').find(x=>x.kind==='study-'+k);
+   if(legacy&&stage!==3&&stage!==7){assert.equal(option,undefined);continue;}
+   assert.ok(option,JSON.stringify({stage,k,legacy}));
+   const r=action(s,option.targetId,'cultivate-soul');assert.equal(r.result.status,'committed');
+   assert.equal(r.state.souls.a.su,m.su-1);assert.ok(r.state.souls.a[k]>m[k]);assert.deepEqual(r.state.souls.a.proofs,m.proofs);
+   validate(r.state);
+   if(m[k]){m[k]--;assert.throws(()=>validate(s),/invalid soul state/);}
+  }
+  const eighth=s.souls.a=historicalSoul(s,'a',{stage:8,su:20});validate(s);
+  assert.equal(eighth.resonance,43200);assert.equal(eighth.refinement,230400);
+ }
+});
 test('attained Martial circulation improves later paid practice without flattening effective marginal difficulty',()=>{
  for(const grade of ['F','B','S','SS']){
   const s=make();place(s);martial(s,grade,6);const l=s.martialLaws['foundation-martial'];
@@ -60,7 +140,7 @@ test('applied Martial mastery requires escalating demonstrated experience, not t
 test('risky application trials use the new marginal costs and retain old-law behaviour',()=>{
  const makeTrial=(s,intensity=10)=>({location:realm,progress:0,context:{actorId:'a',description:'Demonstrate external force against a demanding obstacle.',dc:1,cost:0,seconds:120,uses:1,requiresKnowledge:[],successFacts:[]},martialUse:{law:'foundation-martial',technique:'mc-external',application:'external'},martialTrial:{intensity},physical:{onFailure:{damage:5}}});
  for(const current of [true,false]){
-  let s=make();place(s);if(!current)delete s.martialLaws['foundation-martial'].mc01.refinementDepthPercent;martial(s,'SS',16);
+  let s=make();place(s);if(!current){const {mc01}=s.martialLaws['foundation-martial'];delete mc01.refinementDepthPercent;delete mc01.proofPercent;}martial(s,'SS',16);
   s.targets.first=makeTrial(s);s.targets.second=makeTrial(s);validate(s);
   for(const id of ['first','second']){const o=action(s,id,'attempt');assert.equal(o.result.status,'committed',JSON.stringify(o.result));assert.equal(o.result.success,true);assert.equal(o.state.targets[id].context.uses,0);s=o.state;validate(s);}
   const v=s.martial.a.appliedMastery['mc-external'].external,points=Object.values(v.trials).reduce((n,x)=>n+x,0);

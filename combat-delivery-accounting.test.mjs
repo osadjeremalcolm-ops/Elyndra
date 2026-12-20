@@ -231,3 +231,45 @@ test('spatial authority only constrains an application using its own active anch
  s.dimensional.a.authority.anchor='road';assert.equal(fundingCeiling(s,'a',p).uses,0);
  delete p.dimensional.authorityUsed;assert.equal(fundingCeiling(s,'a',p).uses,20);
 });
+
+import {tempoProfile} from './combat-timing.mjs';
+test('sequential releases leave space for exertion between attacks, never after the last contact',()=>{
+ const a={mana:1000},s={time:10,actors:{a},arcane:{a:{advanced:{release:{until:42}}}},souls:{a:{su:400,manifestations:{domain:{until:24}}}},
+  dimensional:{a:{sru:200,authority:{anchor:'yard',until:42}}},runicArtifacts:{core:{owner:'a',charge:500,integrity:20}}};
+ const plan=(tempo,native)=>({action:{seconds:tempoProfile(tempo).seconds,cost:2},combat:{kind:'strike',tempo:tempoProfile(tempo)},...native});
+ const soul={t:{soulAccess:{form:'domain'}},soulAccess:{su:10}};
+ // Quick contacts land at 2, 6, 10 and 14. A second committed one would land at 15.
+ assert.equal(fundingCeiling(s,'a',plan('quick',soul)).uses,4);
+ assert.equal(fundingCeiling(s,'a',plan('committed',soul)).uses,1);
+ for(const native of [
+  {arcaneUse:{manifestation:'release'}},
+  {dimensional:{sru:10,authorityUsed:'yard'}},
+  {runicUse:{apex:true,authorityUntil:42,site:'core',costs:[{site:'core',charge:10,wear:2}]}}
+ ]){
+  const p=plan('committed',native);
+  assert.equal(fundingCeiling(s,'a',p).uses,3);
+  assert.equal(fundingCeiling(s,'a',{...p,combat:{kind:'guard'}}).uses,6);
+  assert.equal(fundingCeiling(s,'a',plan('heavy',native)).uses,2);
+ }
+ const area=plan('committed',{arcaneUse:{manifestation:'release'}});
+ area.combat.kind='area';area.action.seconds=7;
+ assert.equal(fundingCeiling(s,'a',area).uses,3); // 7, 19, 31
+ s.arcane.a.advanced.release.until=40;
+ assert.equal(fundingCeiling(s,'a',area).uses,2);
+});
+test('finite personal forms distinguish physical stock from expiry when considering a paid refill',()=>{
+ const s={time:10,actors:{a:{mana:100}},transmutation:{a:{gcu:10,form:{remaining:20,until:28}}},mysticism:{a:{manifestation:{remaining:20,until:28}}}};
+ const p={action:{seconds:5,cost:1},combat:{kind:'strike',tempo:tempoProfile('committed')},transmutation:{metamorph:true,reinforcementUses:2,gcu:10}};
+ const d={system:'transmutation',kind:'generate-charge',resource:'GCU',gainField:'chargeGain'};
+ const benefit=seconds=>recoveryFundingOpportunity(s,'a',d,{action:{cost:1,seconds},transmutation:{chargeGain:20}},[p]);
+ const before=structuredClone(s);
+ assert.equal(fundingCeiling(s,'a',p).uses,1);
+ assert.equal(benefit(3),1);assert.equal(benefit(4),0);assert.deepEqual(s,before);
+ s.transmutation.a.form.remaining=3;assert.equal(benefit(1),0);
+ const rite={action:p.action,combat:p.combat,mysticism:{kind:'use-manifestation',combatUses:2}};
+ const pressure=ownedCostPressure(s,'a',rite);
+ assert.equal(fundingCeiling(s,'a',rite).uses,2);
+ s.mysticism.a.manifestation.until=15;
+ assert.equal(fundingCeiling(s,'a',rite).uses,1);
+ assert.equal(ownedCostPressure(s,'a',rite),pressure);
+});

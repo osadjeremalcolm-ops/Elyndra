@@ -25,7 +25,7 @@ test('native specialised preparation responds nonlinearly to aptitude without ra
 import {comprehensionContribution,nativeOffense} from './combat-offense.mjs';
 import {createStartingWorld} from './starting-world.mjs';
 import {historicalDimensional,prepareDimensional} from './dimensional.mjs';
-import {validate,view} from './engine.mjs';
+import {validate,view,resolve,inspectCombatComposition} from './engine.mjs';
 test('increased preparation workloads do not multiply complete comprehension into raw combat output',()=>{
  const l=soulFoundation({progressionDifficulty:'high'}).find(x=>x.soulLaws).soulLaws['foundation-soul'];
  assert.equal(comprehensionContribution(l.resonance,l.resonance,30),30n);
@@ -90,6 +90,8 @@ test('Soul evasion follows actual comprehension and attained perception rather t
  assert.equal(s.souls[a].perception,l.perception);validate(s);
 });
 
+import {ordinaryHuman} from './living-actor.mjs';
+import {intrinsicDurability} from './native-durability.mjs';
 import {prepareTracking} from './combat-pursuit.mjs';
 test('Soul pursuit uses the same bounded learned perception as evasion',()=>{
  const s=createStartingWorld({campaignId:'soul-pursuit-calibration',playerName:'Mira',region:'elaris',creation:{origin:'commoner',discipline:'soul'},progressionDifficulty:'high'});
@@ -108,7 +110,7 @@ test('Soul pursuit uses the same bounded learned perception as evasion',()=>{
  assert.equal(prepareTracking(s,{actorId:a},target,{}).reason,'tracking-capability');
 });
 
-import {conventionalMartialPreparationHours,conventionalGuildCurriculum,conventionalCovenantCurriculum,conventionalMysticismCurriculum} from './historical-eras.mjs';
+import {historicalSpatialRoute,historicalGuildCurriculum,conventionalMartialPreparationHours,conventionalGuildCurriculum,conventionalCovenantCurriculum,conventionalMysticismCurriculum} from './historical-eras.mjs';
 import {martialRefinementProfiles} from './martial-refinement.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {arcaneBaseLearning} from './arcane.mjs';
@@ -126,13 +128,30 @@ test('historical workload uses native preparation grades, full proof duration an
  for(const grade of grades){
   const hours=conventionalMartialPreparationHours(l,grade,undefined,s.martialTechniques);
   const gain=12*martialPreparationLearning(l,martialRefinementProfiles[grade][3]);
-  let seconds=0;
+  const atProof=[28800,57600,97920,161280,253440];
+  let seconds=0,full=0;
   for(const [i,tissue] of ['flesh','tendon','bone','marrow','organ'].entries()){
    const t=s.targets['mc-condition-'+tissue].martial;
-   seconds+=Math.ceil(l.benchmarks[tissue]/gain)*nativePreparationSeconds('martial',l,t)+s.targets['mc-prove-'+tissue].martial.seconds;
+   const duration=nativePreparationSeconds('martial',l,t),proof=s.targets['mc-prove-'+tissue].martial.seconds;
+   seconds+=Math.ceil(atProof[i]/gain)*duration+proof;
+   full+=Math.ceil(l.benchmarks[tissue]/gain)*duration+proof;
    assert.ok(Math.abs(hours[i+1]*3600-seconds)<1e-6);
   }
-  assert.ok(Math.abs(hours[6]*3600-seconds-s.targets['mc-awaken'].martial.seconds)<1e-6);
+  assert.ok(Math.abs(hours[6]*3600-full-s.targets['mc-awaken'].martial.seconds)<1e-6);
+  const route=historicalSpatialRoute(s,s.dimensionalAnchors['continental-spatial-anchor-valedorn'].location);
+  assert.equal(route.anchors.length,2);
+  const curricula={martial:hours};
+  for(const system of ['soul','arcane','runic','dimensional','transmutation']){
+   curricula[system]=[0,...conventionalGuildCurriculum(s,system,grade,undefined,route).map(e=>e.hours)];
+  }
+  // These two estimates are conditional on independent permissions and
+  // rites. They describe personal preparation only, never a live grant.
+  curricula.covenant=[0,...conventionalCovenantCurriculum(s,grade,undefined,1,false,true).map(e=>e.hours)];
+  curricula.mysticism=[0,...conventionalMysticismCurriculum(s,grade).map(e=>e.hours)];
+  for(const [system,series] of Object.entries(curricula))for(let i=2;i<series.length;i++){
+   const step=series[i]-series[i-1],prior=series[i-1]-series[i-2];
+   assert.ok(step>prior,JSON.stringify({grade,system,stage:i,step,prior}));
+  }
   rows.push({grade,bodyFoundationHours:hours[6]});
  }
  const ml=s.mysticismLaws['foundation-mysticism'];
@@ -149,4 +168,94 @@ test('historical workload uses native preparation grades, full proof duration an
   assert.ok(ordinary.every((x,i)=>i===0||x.hours>ordinary[i-1].hours));
  }
  validate(s);ctx.diagnostic(JSON.stringify(rows));
+});
+
+test('funded spells and spatial defence follow actual training, access and disparity at three work budgets',ctx=>{
+ const exchanges=[];
+ for(const [hours,circle,attainment] of [[100,4,4],[300,8,7],[1000,11,7]]){
+  const base=createStartingWorld({campaignId:'weave-lance',region:'valedorn',playerName:'Witness',creation:{origin:'commoner',discipline:'soul'}});
+  const anchor='continental-spatial-anchor-valedorn',location=base.dimensionalAnchors[anchor].location,route=historicalSpatialRoute(base,location);
+  const mage='mage',weaver='weaver',facts=['fact-mage','fact-weaver'];
+  const inputs={actors:{},entities:{},facts:{},lifecycles:{},historicalAttainment:{}};
+  for(const [id,system] of [[mage,'arcane'],[weaver,'dimensional']]){
+   const fact='fact-'+id,native=historicalGuildCurriculum(base,system,'B',hours,Infinity,undefined,route);
+   const known=id===mage?native.learnedSpells.map(k=>base.arcaneSpells[k].manual):native.anchors.map(k=>base.dimensionalAnchors[k].fact);
+   inputs.actors[id]={controller:'world',location,attribute:75,proficiency:2,mana:100,knowledge:[...new Set([...facts,...known.filter(Boolean)])],living:ordinaryHuman(id),agency:{personality:{ambition:55,diligence:70,caution:55,compassion:60,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true}};
+   inputs.entities[id]={kind:'person',name:id,summary:'Local practitioner '+id,links:[{kind:'actor',id}]};
+   inputs.facts[fact]={entityId:id,text:'Trained in '+system,kind:'fact',discovery:'narrative'};
+   inputs.lifecycles[id]={ageSeconds:40*31536000};
+   inputs[system+'Enroll']={[id]:{law:'foundation-'+system,talent:{group:system,disciplines:[system],profile:'B'}}};
+   if(id===weaver)native.sru=40;
+   inputs.historicalAttainment[id]={fact,native:{[system]:native}};
+  }
+  const q={campaignId:base.campaignId,rulesVersion:base.rulesVersion,requestId:'history',expectedRevision:base.revision,intent:'gm-register',inputs};
+  const result=resolve(base,q,'gm');assert.equal(result.result.status,'committed',JSON.stringify(result.result));
+  const s=result.state;validate(s);
+  // A historical proof of sustained magic is not a present sustaining action.
+  const spells=inputs.historicalAttainment[mage].native.arcane.learnedSpells;
+  const spell=spells.findLast(k=>!s.arcaneSpells[k].sustained);
+  const weave={anchor,application:'weave',investment:2};
+  const guard={spatialCast:{...weave,against:'magical'}},cast={arcaneCast:{spell,application:'heat',investment:2,opponent:weaver,tempo:'committed'}};
+  const reply={spatialCast:{...weave,opponent:mage,tempo:'committed'}};
+  assert.equal(s.arcane[mage].circle,circle);assert.equal(s.dimensional[weaver].proofs.length,attainment);
+  assert.equal(s.dimensional[weaver].open.some(k=>k.startsWith('boundary-')),attainment===7);
+  if(circle===8){
+   assert.notEqual(spell,spells.at(-1));
+   const sustained={arcaneCast:{...cast.arcaneCast,spell:spells.at(-1),investment:1}};
+   assert.equal(inspectCombatComposition(s,mage,'gm',sustained).ready,false);
+  }
+  const resistance=intrinsicDurability(s,weaver).magical;
+  assert.ok(resistance>0);
+  const worn=structuredClone(s);worn.dimensional[weaver].integrity=Math.floor(s.dimensional[weaver].integrity/2);
+  assert.ok(intrinsicDurability(worn,weaver).magical<resistance);
+  if(attainment===4){
+   const prior=structuredClone(s);
+   Object.assign(prior.dimensional[weaver],historicalDimensional(prior,weaver,{attainment:3,anchors:[anchor]}));
+   assert.equal(intrinsicDurability(prior,weaver).magical,undefined);
+   assert.equal(inspectCombatComposition(prior,weaver,'gm',guard).ready,false);
+   assert.equal(inspectCombatComposition(s,weaver,'gm',{spatialCast:{...guard.spatialCast,investment:3}}).ready,false);
+   const spent=structuredClone(s);spent.dimensional[weaver].sru=9;
+   assert.equal(inspectCombatComposition(spent,weaver,'gm',guard).reason,'spatial-resonance');
+   const exhausted=structuredClone(s);exhausted.dimensional[weaver].strain=s.dimensionalLaws['foundation-dimensional'].strain-3;
+   assert.equal(inspectCombatComposition(exhausted,weaver,'gm',guard).reason,'dimensional-strain');
+  }
+  let state=s;
+  const act=(actorId,choice)=>{
+   const before=state,plan=inspectCombatComposition(before,actorId,'gm',choice);
+   assert.ok(plan.ready,JSON.stringify(plan));
+   if(choice===guard)assert.ok(plan.preparedCounter.capacity>0);
+   else assert.equal(plan.preparedCounter,undefined,'opposing counter is private until contact');
+   const request={campaignId:before.campaignId,rulesVersion:before.rulesVersion,expectedRevision:before.revision,
+    requestId:'engage-'+before.revision,actorId,intent:plan.intent,targetId:plan.targetId,inputs:plan.inputs};
+   const out=resolve(before,request,'gm');
+   assert.equal(out.result.status,'committed',JSON.stringify(out.result));state=out.state;
+   assert.deepEqual(resolve(state,request,'gm').result,out.result);
+   assert.equal(state.time-before.time,plan.seconds);
+   assert.equal(before.actors[actorId].mana-state.actors[actorId].mana,plan.expenditure.find(x=>x.resource==='mana').amount);
+   if(actorId===weaver){
+    assert.equal(before.dimensional[weaver].sru-state.dimensional[weaver].sru,10);
+    assert.equal(state.dimensional[weaver].strain-before.dimensional[weaver].strain,4);
+   }
+   validate(state);return out.result.combat;
+  };
+  const defence=act(weaver,guard),hit=act(mage,cast),answer=act(weaver,reply);
+  assert.ok(hit.counter.absorbed>0&&hit.counter.absorbed<=defence.counter.capacity);
+  assert.ok(hit.intrinsicProtection.absorbed>0&&hit.damage>0);
+  assert.equal(hit.counter.absorbed+hit.intrinsicProtection.absorbed+hit.damage,hit.impact.output);
+  if(attainment===4){
+   assert.ok(hit.intrinsicProtection.dispersed>0&&answer.opening&&answer.damage>0);
+   assert.equal(state.dimensional[weaver].proofs.includes('fold'),false);
+  }
+  const hp=s.actors[weaver].living.health.hp;
+  assert.equal(state.actors[weaver].living.health.hp,hp-hit.damage);
+  exchanges.push({hours,spell,hp,resistance,impact:hit.impact,reply:answer.impact??null});
+ }
+ // The two-anchor local course ends at Boundary. Additional hours alone
+ // cannot fabricate a pocket or keep pace with further earned Circles.
+ const [early,matched,outgrown]=exchanges;
+ assert.ok(early.impact.delivered<early.hp/2&&matched.impact.delivered<matched.hp/2);
+ assert.equal(matched.resistance,outgrown.resistance);
+ assert.equal(matched.impact.guardAndCover,outgrown.impact.guardAndCover);
+ assert.ok(outgrown.impact.delivered>outgrown.hp/2);
+ ctx.diagnostic(JSON.stringify(exchanges));
 });

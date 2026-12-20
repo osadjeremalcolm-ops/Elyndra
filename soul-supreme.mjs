@@ -1,6 +1,6 @@
 import {bornSupreme} from './inheritance.mjs';
 import {evolved} from './soul-architecture.mjs';
-import {soulStudyRequired} from './soul-refinement.mjs';
+import {soulStudyRequired,soulStudyStart} from './soul-refinement.mjs';
 // Additional SC-01 Supreme candidates. No original numerical specification is implied.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -13,8 +13,7 @@ export function validExtraGift(g){return extraGift(g)&&only(g,['kind','su','esse
 const expressed=(s,a,k)=>s.actors[a].living.development?.constitutions.some(c=>c.id===k&&c.nativeLaw==='soul-v1'&&c.expression==='expressed');
 const eligible=(s,a,l,m,k,kind)=>own(l.traits,k)&&l.traits[k].gift?.kind===kind&&m.proofs.length>=l.traits[k].minimum&&expressed(s,a,k);
 const congenital=(s,a,l,k,kind)=>s?.embodiedAscension===true&&l.aptitudes===true&&l.traits[k]?.gift?.kind===kind&&bornSupreme(s,a,'soul-v1',k);
-const studies={perception:1,resonance:3,refinement:7};
-const incomplete=(l,m)=>Object.keys(studies).filter(k=>m.proofs.length>=studies[k]&&m[k]<soulStudyRequired(l,m,k));
+const incomplete=(l,m)=>['perception','resonance','refinement'].filter(k=>m.proofs.length>=soulStudyStart(l,k)&&m[k]<soulStudyRequired(l,m,k));
 export function validateExtraSoulTarget(s,l,p){const g=l.traits[p.subject]?.gift;if(!g||g.kind!==(p.kind==='parallel-contemplation'?'minds':'archive')||p.su!==g.su||own(p,'effort')||own(p,'stock')||(g.kind==='archive'?!own(s.world?.facts,p.fact):own(p,'fact')))throw Error('invalid Supreme Soul target');}
 export function prepareExtraSoul(s,a,l,m,p,maxCoherence){const g=l.traits[p.subject].gift;const parallel=g.kind==='minds'&&m.proofs.length>=1&&congenital(s,a,l,p.subject,g.kind);if(!parallel&&!eligible(s,a,l,m,p.subject,g.kind))return {reason:'soul-capability'};if(m.essence<g.essence)return {reason:'soul-essence'};if(g.kind==='minds'){if(!incomplete(l,m).length||m.coherence>=maxCoherence&&!parallel&&!evolved(l,m,p.subject,'parallel-circulation'))return {reason:'soul-capability'};}else{const saved=m.archives?.[p.subject]??[];if(!s.actors[a].knowledge.includes(p.fact)||saved.includes(p.fact)||saved.length>=g.amount)return {reason:'soul-capability'};}return null;}
 export function applyExtraSoul(l,m,p,success,maxCoherence,capacity,s,a,studyLearning){const g=l.traits[p.subject].gift;m.essence-=g.essence;if(!success)return null;if(g.kind==='minds'){const changes={},threads=congenital(s,a,l,p.subject,'minds')?3:1,subjects=incomplete(l,m).slice(0,threads);
