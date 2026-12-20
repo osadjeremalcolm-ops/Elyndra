@@ -384,6 +384,7 @@ function scheduledNativeTraining(s,a,key,t){
 // Finite Soul sources and location-bound apex trials are discoverable
 // only as existing local registered actions, never copied to a new site.
 const soulPresenceKinds=['project-soul','incarnate-soul','split-soul','raise-soul-domain'];
+const earnedSoulPresence=(m,index)=>index>=0&&m?.proofs.length>=9+index&&!!m.manifestations?.trials[index];
 const soulApexTrialKinds=['integrate-identity','anchor-existence','prove-sovereignty','bind-world','trace-astral','unify-origin'];
 const registeredSoulKinds=new Set(['gather-essence','manifest-soul-chorus','develop-soul-chorus',...soulPresenceKinds,...soulApexTrialKinds,'mend-identity']);
 function registeredSoulTraining(s,a,t){
@@ -830,7 +831,7 @@ function contextualTraining(s,actorId,includeUnfundedRecovery=false){
    if(!actor.agency||actor.agency.combatTactics&&!actor.agency.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat)){
     const law=s.soulLaws[soul.law];
     for(const [i,kind] of soulPresenceKinds.entries()){
-     if(soul.proofs.length<9+i||!soul.manifestations?.trials[i])continue;
+     if(!earnedSoulPresence(soul,i))continue;
      const prior=soul.manifestations?.[['projection','incarnation','split','domain'][i]],subjects=i===3?[undefined]:[...new Set([prior?.anchor,...soul.open.filter(k=>k.startsWith('anchor-'))].filter(Boolean))];
      for(const subject of subjects){
       const fields={cost:0,su:law.manifestation.costs[i],...(subject?{subject}:{})},target={location:actor.location,progress:0,soul:{law:soul.law,kind,seconds:3,dc:8,...fields}};
@@ -3476,7 +3477,7 @@ function contestedNative(s,q,p){
  // chorus design still needs a quiet interval.
  if(q.intent===soulIntent&&p.soul&&Object.keys(t).every(k=>['location','progress','soul'].includes(k))){
   const m=s.souls[a],x=t.soul,i=soulPresenceKinds.indexOf(x.kind);
-  if(i>=0&&m.proofs.length>=9+i&&m.manifestations?.trials[i])return true;
+  if(earnedSoulPresence(m,i))return true;
   if(x.kind==='manifest-soul-chorus'&&Object.hasOwn(m.manifestations?.personalChoruses??{},x.expression.id))return true;
   if(['manifest-soul-vessel','restore-soul-vessel'].includes(x.kind)&&p.soul.vesselWork)return true;
  }
@@ -4966,6 +4967,12 @@ function planAction(s,q,principal,remaining){
  if([t.physical?.onSuccess,t.physical?.onFailure].some(e=>e?.fatal)&&!Object.hasOwn(s.lifecycles??{},q.actorId))return fail('lifecycle-required');
  if(!!t.martial!==martialAction)return fail('unsupported');
  if(!!t.soul!==soulAction)return fail('unsupported');
+ // Generated targets persist after a turn. Recheck earned presence on
+ // every use so a local renewal never becomes another actor's first trial.
+ if(soulAction&&q.targetId.startsWith('native-training-')){
+  const i=soulPresenceKinds.indexOf(t.soul.kind);
+  if(i>=0&&!earnedSoulPresence(s.souls?.[q.actorId],i))return fail('soul-capability');
+ }
  if(!!t.arcane!==arcaneAction)return fail('unsupported');
  if(!!t.runic!==runicAction||!!t.dimensional!==dimensionalAction)return fail('unsupported');
  if(!!t.patronage!==patronageAction)return fail('unsupported');

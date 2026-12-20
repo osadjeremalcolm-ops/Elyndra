@@ -1331,6 +1331,20 @@ test('a Soul practitioner authors a chorus and rebuilds its earned presences aft
   const out=resolve(s,q(s,found.targetId),'player');
   assert.ok(out.result.success,JSON.stringify(out.result));
   assert.equal(out.state.souls.a.su,s.souls.a.su-found.expenditure.find(x=>x.resource==='SU').amount);s=out.state;
+  if(kind==='project-soul'){
+   // Another practitioner has the open Veil and enough SU for the first
+   // trial. A neighbour's portable renewal must not create their trial.
+   const trainee=step(liveManifestationPreparation(higherReady(2,liveSoulSetup('SS')),0),'veil-1');
+   const shared=structuredClone(s);
+   shared.actors.b={...trainee.actors.a,controller:'student',location:'cliff'};
+   shared.souls.b=trainee.souls.a;validate(shared);
+   assert.equal(prepareSoul(shared,{actorId:'b'},shared.targets[found.targetId]).reason,undefined);
+   assert.ok(!nativeProgressionOptions(shared,'b','student').some(x=>x.targetId===found.targetId));
+   const adopted=resolve(shared,{...q(shared,found.targetId),actorId:'b'},'student');
+   assert.equal(adopted.result.status,'rejected');assert.equal(adopted.state,shared);
+   shared.actors.b.location='yard';
+   assert.ok(nativeProgressionOptions(shared,'b','student').some(x=>x.targetId==='project-soul'));
+  }
  }
  const m=s.souls.a.manifestations;
  assert.deepEqual(m.personalChoruses[key],prior);assert.deepEqual(m.chorus.links,[]);
