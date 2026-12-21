@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Phase VI, paying for sustained forms and concentrated releases
+
+All eight personal disciplines now price their own continuing work and high-investment attacks. Deployment and use have separate costs. Native term limits, consent and recovery remain in force. The private combat guide can compare repeated commitments by method and investment. The GM chooses how to narrate the exchange.
+
+A fresh Bellspan comparison matched the earlier 138 directed choices and 50 independent responses through incapacitation. Maera spent 68,823 of 120,000 mana. Joren spent 12,194 of 23,440 vital energy. Physical expenditure, contacts and the outcome matched. In a separate low-reserve exercise, two concentrated castings exhausted that option and a lighter release remained affordable. Exercises also covered Runic circuits, Soul domains, spatial folds, living forms, independent spirit grants and finite sacred workings. One comparison cannot establish an ideal expenditure percentage or the best tactical choice for every practitioner.
+
 ### 21 December 2026 — Phase VI, the GM directs the encounter
 
 NPCs can begin with personal practice in all eight disciplines and develop it during eligible absences. Generated specialists draw on curriculum, biography and native requirements. A former partner retains the right to decline. A private combat brief distinguishes undeveloped histories, missing equipment and preparations that can be paid for now.

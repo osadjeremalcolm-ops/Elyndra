@@ -998,8 +998,8 @@ test('concentrated releases and fast movement pay the quoted load once, without 
  const step=x=>({movement:{template:'close-bridge',to:{x,y:0}}});
  for(const [s,a,input,amounts,output] of [
   [close,'smith',cast('forge-1',1),{mana:5},2593],
-  [close,'smith',cast('forge-10',2),{mana:1237},20097],
-  [close,'warden',{martialStrike:{technique:'stone-kick',application:'kick',opponent:'smith',tempo:'quick',investment:3}},{vital:336,stamina:412},22880],
+  [close,'smith',cast('forge-10',2),{mana:2894},20097],
+  [close,'warden',{martialStrike:{technique:'stone-kick',application:'kick',opponent:'smith',tempo:'quick',investment:3}},{vital:498,stamina:412},22880],
   [road,'warden',step(1),{stamina:48}],
   [road,'warden',step(7),{stamina:1}]
  ]){
@@ -1020,4 +1020,40 @@ test('concentrated releases and fast movement pay the quoted load once, without 
    assert.deepEqual(refusal.state,before);
   }
  }
+});
+
+test('concentrated casts exhaust the quoted budget without a timer, and lighter formulae remain available',async()=>{
+ const {combatPassages}=await import('./combat-timing.mjs');
+ let s=scene(1,false,10,12,true);
+ const choice=(investment,more={})=>({arcaneCast:{spell:'forge-10',application:'heat',opponent:'warden',tempo:'quick',investment,...more}});
+ const inspect=(x,art)=>inspectCombatComposition(x,'smith','gm',art);
+ const mana=q=>q.expenditure.find(e=>e.resource==='mana').amount;
+ const light=inspect(s,choice(1)),heavy=inspect(s,choice(2)),unit=mana(heavy);
+ assert.ok(unit>2*mana(light));
+ assert.equal(mana(inspect(s,choice(2,{outputCap:5}))),unit);
+ assert.equal(mana(inspect(s,choice(2,{tempo:'heavy'}))),unit);
+ const before=s.revision;
+ s.actors.smith.mana=unit*2+mana(light);
+ for(const remaining of [2,1]){
+  const start=s.actors.smith.mana,p=inspect(s,choice(2));
+  assert.equal(p.funding.uses,remaining);assert.equal(mana(p),unit);
+  const q=request(s,'smith',p.intent,p.targetId,p.inputs),out=check(resolve(s,q,'gm'));
+  assert.equal(out.state.actors.smith.mana,start-unit);
+  assert.deepEqual(resolve(out.state,q,'gm'),out);
+  s=check(resolve(out.state,request(out.state,'a','wait','wait-2'),'player')).state;
+ }
+ assert.equal(inspect(s,choice(2)).ready,false);
+ const reduced=inspect(s,choice(1));assert.ok(reduced.ready);assert.equal(reduced.funding.uses,1);
+ s=check(resolve(s,request(s,'smith',reduced.intent,reduced.targetId,reduced.inputs),'gm')).state;
+ assert.equal(s.actors.smith.mana,0);
+ const snapshot=JSON.stringify(s);
+ const read=duration=>combatPassages(s,['smith'],{afterRevision:before,beats:[{throughRevision:s.revision,duration}]}).beats[0];
+ const short=read('A sudden flare'),long=read('Fire across a running battle');
+ assert.deepEqual(short.actions,long.actions);
+ assert.deepEqual(short.resources,long.resources);
+ assert.equal(short.resources.find(x=>x.resource==='mana').spent,2*unit+mana(light));
+ const first=short.actions.find(x=>x.investment===2);
+ assert.equal(first.attempts,2);assert.equal(first.spent.find(x=>x.resource==='mana').spent,unit*2);
+ assert.equal(short.actions.find(x=>x.kind==='strike'&&!x.investment).spent.find(x=>x.resource==='mana').spent,mana(light));
+ assert.equal(JSON.stringify(s),snapshot);
 });

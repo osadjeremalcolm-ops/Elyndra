@@ -1,5 +1,5 @@
 import {scopeContains,scopeLeaves,terrainCondition,changeTerrain,terrainImpact,worldAnnihilated,annihilateWorld} from './world-scope.mjs';
-import {applyManaBarrier} from './arcane-refinement.mjs';
+import {applyManaBarrier,personalCircuitUpkeep} from './arcane-refinement.mjs';
 import {interceptRegionalGuard} from './combat-defense.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectRunicTerrain} from './runic.mjs';
@@ -92,8 +92,12 @@ export function prepareApex(s,a,l,m,p,metrics){const d=m.apex??{},w=d.world,c=l.
   }
   const prior=d.personalWorlds?.[p.subject];
   if(prior&&(!local(s,a,m.advanced?.domain,p.seconds)||arcaneLayerSuppressed(s,a,'domain',m.advanced?.domain)||m.advanced.domain.signature!==prior.domain)&&!(m.circle>=18&&d.bond&&w?.location===location))return bad;
-  if(p.expression){const domain=p.expression.domain;if(s.embodiedAscension!==true||!worldDesign(s,p)||!worldLineage(s,a,l,m,p.subject,domain,metrics)||prior&&prior.domain!==domain||!prior&&(!local(s,a,m.advanced?.domain,p.seconds)||arcaneLayerSuppressed(s,a,'domain',m.advanced?.domain)||m.advanced.domain.signature!==domain))return bad;return {cost:arcaneManifestationActivationCost(m,'world',p.subject,c.worldCost+(!prior?metrics(l,sp).mu:0))};}
-  return {cost:arcaneManifestationActivationCost(m,'world',p.subject,c.worldCost)};
+  if(p.expression){const domain=p.expression.domain;if(s.embodiedAscension!==true||!worldDesign(s,p)||!worldLineage(s,a,l,m,p.subject,domain,metrics)||prior&&prior.domain!==domain||!prior&&(!local(s,a,m.advanced?.domain,p.seconds)||arcaneLayerSuppressed(s,a,'domain',m.advanced?.domain)||m.advanced.domain.signature!==domain))return bad;}
+  // A known signature is expressed automatically, even without repeating
+  // its design. Only the first inscription incurs the additional setup.
+  const load=prior||p.expression?metrics(l,sp).mu:0;
+  const cost=c.worldCost+(!prior?load:0)+personalCircuitUpkeep(s,l,m,load,c.worldDuration);
+  return {cost:arcaneManifestationActivationCost(m,'world',p.subject,cost)};
  }
  // An individually realised Domain can reconstruct existing local
  // physical terrain before the practitioner attains realm-wide authority.

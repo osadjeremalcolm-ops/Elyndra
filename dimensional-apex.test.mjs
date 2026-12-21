@@ -193,16 +193,47 @@ test('G01 earned Spatial authority enhances a local combat composition through t
  const req=(n,id,inputs)=>({requestId:'g01-space-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent:'attempt',targetId:id,...(inputs?{inputs}:{})});
  const registered=resolve(s,req(s,'registered'),'player');assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));assert.equal(registered.result.success,true);
  const spec={anchor:'west',application:'fold',opponent:'b',tempo:'quick',investment:1},inspect=(n,choice)=>inspectCombatComposition(n,'a','player',{spatialCast:choice});
- const cast=(choice,n=s)=>{const p=inspect(n,choice);assert.ok(p.ready,JSON.stringify(p));const action=req(n,p.targetId,p.inputs),batch={campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]},out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);const r=out.state.history[action.requestId].result;assert.ok(r.success);assert.equal(out.state.dimensional.a.sru,n.dimensional.a.sru+r.dimensional.sruDelta);assert.equal(out.state.dimensional.a.strain,n.dimensional.a.strain+r.dimensional.strainDelta);return {r,state:out.state};};
+ const cast=(choice,n=s)=>{const p=inspect(n,choice);assert.ok(p.ready,JSON.stringify(p));const action=req(n,p.targetId,p.inputs),batch={campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action,options:{worldTurns:0}}]},out=runGmBatch(n,batch);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.deepEqual(reconcileGmBatch(out.state,batch,'gm').steps,out.result.steps);validate(out.state);const r=out.state.history[action.requestId].result;assert.ok(r.success);assert.equal(r.dimensional.sruDelta,-p.expenditure.find(x=>x.resource==='SRU').amount);assert.equal(out.state.dimensional.a.sru,n.dimensional.a.sru+r.dimensional.sruDelta);assert.equal(out.state.dimensional.a.strain,n.dimensional.a.strain+r.dimensional.strainDelta);return {r,state:out.state};};
  const plain=cast(spec),boost=cast({...spec,authority:true}),invested=cast({...spec,investment:2});
  assert.deepEqual(boost.r.combat.offense,registered.result.combat.offense);assert.equal(boost.r.combat.damage,registered.result.combat.damage);
- assert.ok(boost.r.combat.offense.potentialDamage>plain.r.combat.offense.potentialDamage);assert.equal(boost.r.dimensional.sruDelta,plain.r.dimensional.sruDelta-2);assert.equal(boost.r.dimensional.strainDelta,plain.r.dimensional.strainDelta+1);assert.equal(boost.state.dimensional.a.authority.used,true);
- assert.equal(invested.r.dimensional.sruDelta,2*plain.r.dimensional.sruDelta);assert.ok(invested.r.combat.offense.potentialDamage>plain.r.combat.offense.potentialDamage);
+ assert.ok(boost.r.combat.offense.potentialDamage>plain.r.combat.offense.potentialDamage);assert.equal(plain.r.dimensional.sruDelta,-77);assert.equal(boost.r.dimensional.sruDelta,-99);assert.equal(boost.r.dimensional.strainDelta,plain.r.dimensional.strainDelta+1);assert.equal(boost.state.dimensional.a.authority.used,true);
+ assert.ok(invested.r.dimensional.sruDelta<2*plain.r.dimensional.sruDelta);assert.ok(invested.r.combat.offense.potentialDamage>plain.r.combat.offense.potentialDamage);
  const expired=structuredClone(s);expired.time=m(expired).authority.until;assert.equal(inspect(expired,{...spec,authority:true}).ready,false);assert.equal(inspect(s,{...spec,authority:true,investment:2}).ready,false);
  const absent=structuredClone(s);delete m(absent).authority;assert.equal(inspect(absent,{...spec,authority:true}).ready,false);
- const ward={anchor:'west',application:'fold',against:'magical',investment:1,authority:true},guard=cast(ward);assert.equal(guard.state.actors.a.combatGuard.counter.system,'dimensional');assert.equal(guard.state.actors.a.combatGuard.counter.against,'magical');assert.equal(guard.r.dimensional.sruDelta,-9);
+ const ward={anchor:'west',application:'fold',against:'magical',investment:1,authority:true},guard=cast(ward);assert.equal(guard.state.actors.a.combatGuard.counter.system,'dimensional');assert.equal(guard.state.actors.a.combatGuard.counter.against,'magical');assert.equal(guard.r.dimensional.sruDelta,boost.r.dimensional.sruDelta);
  // Repeat the same composition after its actual recovery interval.
- const wait=resolve(boost.state,req(boost.state,'breathe'),'player');assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));const again=cast({...spec,authority:true},wait.state);assert.equal(again.r.dimensional.sruDelta,-9);assert.equal(again.state.dimensional.a.authority.used,true);
+ const wait=resolve(boost.state,req(boost.state,'breathe'),'player');assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));const again=cast({...spec,authority:true},wait.state);assert.equal(again.r.dimensional.sruDelta,boost.r.dimensional.sruDelta);assert.equal(again.state.dimensional.a.authority.used,true);
+ // Pay for a personal reference on the same attained lattice, then
+ // discharge a fold and exchange positions without buying it again.
+ {
+  const {inspectNativeManifestation}=await import('./engine.mjs');
+  const design={kind:'manifest-spatial-mark',subject:'west',expression:{id:'horizon',name:'Horizon',appearance:'A line of suspended silt'}};
+  const mark=n=>inspectNativeManifestation(n,'a','player','dimensional',design);
+  const before=structuredClone(s),quoted=mark(s);assert.ok(quoted.ready,JSON.stringify(quoted));assert.deepEqual(s,before);
+  const cost=quoted.expenditure.find(x=>x.resource==='SRU').amount;
+  assert.equal(cost,18+5*3*43);
+  const dry=structuredClone(s);m(dry).sru=cost-1;assert.equal(mark(dry).ready,false);
+  const call={...req(s,quoted.targetId,quoted.inputs),intent:quoted.intent};
+  const blocked=resolve(dry,call,'player');assert.equal(blocked.state,dry);assert.equal(blocked.result.status,'rejected');
+  const made=resolve(s,call,'player');assert.ok(made.result.success,JSON.stringify(made.result));
+  assert.deepEqual(resolve(made.state,call,'player'),made);assert.equal(m(made.state).sru,m(s).sru-cost);
+  const active=m(made.state).spatialMark;assert.equal(active.remaining,3);
+  const contact=cast(spec,made.state);
+  assert.equal(contact.r.dimensional.manifestationPresence.foundation,'horizon');
+  assert.equal(contact.r.dimensional.strainDelta,plain.r.dimensional.strainDelta-1);
+  assert.deepEqual(m(contact.state).spatialMark,active);
+  const moved=structuredClone(made.state);
+  moved.targets.leave={location:'yard',progress:0,context:{...context,seconds:20},combat:{kind:'reposition',from:{x:0,y:0},to:{x:-40,y:0},requires:['movement'],repeatable:true}};
+  const away=resolve(moved,req(moved,'leave'),'player');assert.ok(away.result.success,JSON.stringify(away.result));
+  assert.equal(m(away.state).sru,m(made.state).sru);
+  const swap=inspectCombatComposition(away.state,'a','player',{spatialExchange:'horizon'});
+  assert.ok(swap.ready,JSON.stringify(swap));assert.equal(swap.expenditure.find(x=>x.resource==='SRU').amount,12+2*44);
+  const swapReq=req(away.state,swap.targetId,swap.inputs),returned=resolve(away.state,swapReq,'player');
+  assert.ok(returned.result.success,JSON.stringify(returned.result));assert.deepEqual(resolve(returned.state,swapReq,'player'),returned);
+  assert.equal(m(returned.state).sru,m(away.state).sru-100);
+  assert.equal(m(returned.state).spatialMark.remaining,2);assert.equal(m(returned.state).spatialMark.until,active.until);
+  ctx.diagnostic(JSON.stringify({opening:m(s).sru,capacity:v(s).resonance.capacity,mark:cost,markedFold:-contact.r.dimensional.sruDelta,foldDamage:contact.r.combat.damage,return:-returned.result.dimensional.sruDelta}));
+ }
  // An actual independent response can select the same locally prepared authority.
  let duel=structuredClone(s);delete duel.targets.registered;duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:60,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
  duel.targets.probe={location:'yard',progress:0,context:{...context,actorId:'b',seconds:1,requiresKnowledge:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',repeatable:true}};
@@ -517,11 +548,11 @@ test('Eternal Anchor Heart sustains two distinct paid spatial positions without 
 });
 
 
-test('a proven personal pocket becomes a portable aperture and later an independently paid Inner World opening',async()=>{
+for(const mode of [true,'live'])test('a proven personal pocket becomes a portable aperture and later an independently paid Inner World opening'+(mode==='live'?' under steep law':''),async()=>{
  const {currentFixture,resolve,validate,inspectSpatialMethod,nativeProgressionOptions,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  // Earn the ordinary pocket and later World Boundary using the current native law.
- const trained=reachApex(apex(true),16);act(trained,exit(trained));refill(trained);delete trained.actors.b;
+ const trained=reachApex(apex(mode),16);act(trained,exit(trained));refill(trained);delete trained.actors.b;
  let s={...currentFixture('personal-pocket-aperture'),...trained,revision:0,history:{},targets:{}};
  const a=s.actors.a;a.controller='player';a.attribute=100;a.proficiency=0;a.living={...ordinaryHuman('Pocket artisan'),...a.living};
  s.world.gm='gm';for(const [id,x] of Object.entries(s.world.entities))s.world.entities[id]={kind:'place',name:id,summary:'Known spatial location',links:[],revision:0,...x};
@@ -557,6 +588,9 @@ test('a proven personal pocket becomes a portable aperture and later an independ
   const opening={kind:'shape-pocket-aperture',subject:'vault',anchor:'west',expression:{...design,mode:'mobile'}};
   const inspect=x=>inspectNativeManifestation(s,'a','player','dimensional',x);
   const p=inspect(opening);assert.ok(p.ready,JSON.stringify(p));
+  const cost=p.expenditure.find(x=>x.resource==='SRU').amount;
+  assert.equal(cost,mode==='live'?16+3*4*67:16);
+  const dry=structuredClone(s);m(dry).sru=cost-1;assert.equal(plan(dry,shape).reason,'spatial-resonance');
   assert.equal(inspect({...opening,anchor:'east'}).ready,false);
   assert.equal(inspect({kind:opening.kind,subject:'vault',expression:{...design,mode:'interior'}}).ready,false);
   const made=resolve(s,{...req(s,p.targetId,p.intent),inputs:p.inputs},'player');
@@ -618,7 +652,7 @@ test('a proven personal pocket becomes a portable aperture and later an independ
   assert.equal(m(historical).sru,m(prior).sru);
   for(const k of ['time','rng','actors','goods','targets','history','revision'])assert.deepEqual(historical[k],prior[k]);
  }
- const ward=m(s).inner.boundary.remaining;step('inner');assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
+ const ward=m(s).inner.boundary.remaining,initial=m(s).sru;step('inner');assert.equal(initial-m(s).sru,mode==='live'?24+4*6*67:24);assert.equal(m(s).inner.boundary.remaining,ward-1);assert.equal(m(s).pocketForm.interior,true);assert.equal(m(s).pocketAperture.remaining,4);
  step('retrieveInside');assert.equal(s.goods.stocks.a.ore,stock-1);assert.equal(s.goods.stocks.vault.ore,1);assert.equal(m(s).pocketForm.transfers,2);assert.equal(m(s).pocketAperture.remaining,3);assert.equal(v(s).attainment.number,16);
  step('exit');assert.equal(v(s).pocket.personalForm.presence.active,false);assert.equal(Object.keys(s.goods.stocks).filter(k=>k==='vault').length,1);validate(s);
 });
@@ -654,16 +688,19 @@ test('earned Primordial Space and Absolute Magus exchange funded concentrated co
  const go=(n,id,k,intent='attempt')=>{const q=req(n,id,k,intent),out=resolve(n,q,n.actors[id].controller);assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify({k,result:out.result}));validate(out.state);assert.deepEqual(resolve(out.state,q,n.actors[id].controller),out);return out;};
  const reverse=structuredClone(s);reverse.actors.a.attribute=100;reverse.actors.b.attribute=1000;validate(reverse);
  const normal=go(s,'a','ordinary'),heavy=go(s,'a','fold'),reply=go(reverse,'b','reply');
- assert.equal(normal.result.dimensional.sruDelta,-168);assert.equal(heavy.result.dimensional.sruDelta,-504);assert.equal(heavy.result.dimensional.strainDelta,9);
+ const quote=k=>view(s,'a','player').combatOptions.find(x=>x.targetId===k).expenditure.find(x=>x.resource==='SRU').amount;
+ const funded=quote('fold');
+ assert.ok(funded>3*quote('ordinary'));assert.equal(quote('ordinary'),175);
+ assert.equal(normal.result.dimensional.sruDelta,-quote('ordinary'));assert.equal(heavy.result.dimensional.sruDelta,-funded);assert.equal(heavy.result.dimensional.strainDelta,9);
  assert.ok(normal.result.combat.damage>0&&heavy.result.combat.damage>normal.result.combat.damage);
  assert.ok(reply.result.combat.damage>0);
  const formed=go(reverse,'a','ward','cultivate-dimensional'),guarded=go(formed.state,'b','reply');
- assert.equal(formed.result.dimensional.sruDelta,-12);assert.equal(guarded.result.combat.dimensionalWard.absorbed,710400);assert.equal(guarded.result.combat.dimensionalWard.sruDelta,-9600);assert.equal(guarded.result.combat.dimensionalWard.strainDelta,2);
+ assert.equal(formed.result.dimensional.sruDelta,-507);assert.equal(guarded.result.combat.dimensionalWard.absorbed,710400);assert.equal(guarded.result.combat.dimensionalWard.sruDelta,-9600);assert.equal(guarded.result.combat.dimensionalWard.strainDelta,2);
  assert.equal(guarded.result.combat.damage,reply.result.combat.damage-710400);assert.ok(guarded.result.combat.damage>0);
- const scarce=structuredClone(s);m(scarce).sru=503;validate(scarce);assert.equal(resolve(scarce,req(scarce,'a','fold'),'player').result.reason,'spatial-resonance');
+ const scarce=structuredClone(s);m(scarce).sru=funded-1;validate(scarce);assert.equal(resolve(scarce,req(scarce,'a','fold'),'player').result.reason,'spatial-resonance');
  const strained=structuredClone(s);m(strained).strain=l(strained).strain-8;validate(strained);assert.equal(resolve(strained,req(strained,'a','fold'),'player').result.reason,'dimensional-strain');
  const repaired=go(heavy.state,'a','stabilize','cultivate-dimensional');assert.equal(repaired.result.dimensional.strainDelta,-9);assert.equal(repaired.result.dimensional.sruDelta,0);
- const recovered=go(repaired.state,'a','refill','cultivate-dimensional');assert.equal(recovered.result.dimensional.sruDelta,504);assert.equal(recovered.state.actors.a.living.health.hp,heavy.state.actors.a.living.health.hp);
+ const recovered=go(repaired.state,'a','refill','cultivate-dimensional');assert.equal(recovered.result.dimensional.sruDelta,funded);assert.equal(recovered.state.actors.a.living.health.hp,heavy.state.actors.a.living.health.hp);
  const utility=go(recovered.state,'a','utility');assert.equal(utility.result.dimensional.sruDelta,-7);
  ctx.diagnostic('Earned spatial and Arcane apex '+JSON.stringify({fold:heavy.result.combat.damage,reply:reply.result.combat.damage,guarded:guarded.result.combat.damage,resonance:heavy.result.dimensional.sruDelta,ward:guarded.result.combat.dimensionalWard}));
 });

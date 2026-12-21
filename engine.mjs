@@ -4242,9 +4242,14 @@ function registeredNpcRest(s,a,targetId){
 export function inspectNpcCombatPreparation(s,actorId,principal){
  validate(s);if(!gmNativePractitioner(s,actorId,principal))throw Error('unauthorized');
  const actor=s.actors[actorId],options=[],candidates=new Map();
- const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-|attune-field|release-|assert-spatial-authority|establish-sanctuary|establish-dominion|renew-spatial-authority|replenish-sanctuary|shape-pocket-aperture|shape-living-nursery|grow-renewal-form|replace-organ|regrow-organ|use-personal-form|renew-tissue|fortify-manifestation)/.test(t[key]?.kind??'');
+ const preparedForms=new Set(['guide-projection','divide-projection','coordinate-projection','develop-projection','temper-projection','develop-personal-lattice','evolve-personal-lattice','develop-lattice-reserve','inscribe-personal-threshold','arm-personal-formation','develop-soul-chorus','manifest','sanctify','incarnate','establish-domain','consecrate-votive','assert-spirit-domain']);
+ const relevant=(key,t)=>recoveryDefinition(s,actorId,t)||preparedForms.has(t[key]?.kind)||/^(raise-|project-|incarnate-|split-|sustain-|manifest-|activate-|dismiss-|lower-|restore-|attune-field|release-|assert-spatial-authority|establish-sanctuary|establish-dominion|renew-spatial-authority|replenish-sanctuary|shape-pocket-aperture|shape-living-nursery|grow-renewal-form|replace-organ|regrow-organ|use-personal-form|renew-tissue|fortify-manifestation)/.test(t[key]?.kind??'');
  for(const [targetId,t] of Object.entries(s.targets)){
   if(t.location!==actor.location||t.secret||t.opportunity)continue;
+  if(t.covenantUse?.guardian&&localNpcNativeApplication(s,actorId,t)&&s.covenantPacts[t.covenantUse.pact]?.state?.permission?.target===targetId){
+   const intent='attempt',plan=planAction(s,{actorId,targetId,intent},principal);
+   if(!plan.reason)options.push({targetId,intent,system:'covenant',kind:'form-guardian',subject:t.covenantUse.pact,seconds:plan.action.seconds,expenditure:combatExpenditure(plan)});
+  }
   for(const key of Object.keys(trainingOwners))if(t[key]&&relevant(key,t)&&registeredNpcNativeAction(s,actorId,'cultivate-'+key,t))candidates.set(targetId,{target:t,key});
  }
  for(const [targetId,{key,target}] of Object.entries(contextualTraining(s,actorId)))if(relevant(key,target))candidates.set(targetId,{target,key});
@@ -4253,9 +4258,9 @@ export function inspectNpcCombatPreparation(s,actorId,principal){
   const intent=key?'cultivate-'+key:'attempt',planning=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:target}};
   const p=planAction(planning,{actorId,targetId,intent},principal);
   if(p.reason)continue;
-  const expenditure=combatExpenditure(p),vital=p.martial?.p?.vitalCost,su=p.soul?.p?.su;
-  if(vital>0)expenditure.push({resource:'vital',amount:vital,owner:'actor'});
-  if(su>0)expenditure.push({resource:'SU',amount:su,owner:'actor'});
+  // A raised lattice may spend core charge and wear, a living form can
+  // consume tissue. Quote the same preparation the native owner will pay.
+  const expenditure=key?nativeTrainingExpenditure(key,target[key],p,s.soulLaws?.[s.souls?.[actorId]?.law]):combatExpenditure(p);
   options.push({targetId,intent,system:key??'physical',kind:key?target[key].kind:'recover',...(key&&target[key].subject!==undefined?{subject:target[key].subject}:{}),...(key?{parameters:Object.fromEntries(Object.entries(target[key]).filter(([k])=>['expression','signature','method','form','application','anchor','other','site','amount','target','route','mark'].includes(k)).map(([k,v])=>[k,structuredClone(v)]))}:{}),seconds:p.action.seconds,expenditure});
  }
  // The same catalogue now exposes deliberate registered combat choices,
@@ -4700,6 +4705,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  let maxStaminaDelta=!s.embodiedAscension&&bodilyAttainment?growEndurance(s,n,q.actorId):0;
  let maxHpDelta=!s.embodiedAscension&&bodilyAttainment?growEmbodiedHealth(s,n,q.actorId):0;
  const {health,formationEffect,divineProtection}=resolveIncomingDamage(n,q.actorId,t,physical,success,{grand,dimensionalWard,biologicalProtection,patronageEffect,care,targetId:q.targetId});
+ // Defensive adaptation belongs to the victim. Preserve its actual
+ // debit for the GM without publishing private reserves to the attacker.
+ const biologicalCosts=[];
+ const recordAdaptation=(actor,harm)=>{
+  const b=harm?.biologicalProtection;
+  if(b?.gcuDelta||b?.metabolicDelta||b?.strainDelta)
+   biologicalCosts.push({actor,gcuDelta:b.gcuDelta,metabolicDelta:b.metabolicDelta,strainDelta:b.strainDelta});
+ };
  let combatResult;
  if(interrupted&&combat)combatResult=combat.kind==='recover'?{kind:'recover',remaining:Math.max(0,(activeRecovery(n,q.actorId)?.until??n.time)-n.time),interrupted}:combat.kind==='control'?{...applyControl(n,q,combat,false),interrupted}:{kind:'strike',opponent:combat.opponent,hit:false,damage:0,interrupted};
  else if(combat?.kind==='control'){
@@ -4722,6 +4735,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  else if(combat?.kind==='battlefield')combatResult=applyBattlefield(n,q,combat,success);
  else if(combat?.kind==='strike'){
   const {report,harm}=resolveCombatImpact(n,q,t,combat,success);
+  recordAdaptation(report.opponent,harm);
   const timing=commitTempo(n,q,combat,harm);
   combatResult={...report,...(timing??{}),...(combat.offense?{offense:combat.offense}:{})};
  }else if(combat?.kind==='area'){
@@ -4730,6 +4744,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   // own protection/health/lifecycle. Apply all prepared impacts once.
   for(const p of combat.impacts){
    const hit=total>=p.dc,{report,harm}=resolveCombatImpact(n,q,t,p,hit);
+   recordAdaptation(report.opponent,harm);
    const timing=commitTempo(n,q,{...p,tempo:combat.tempo},harm);
    recovery.push(...(timing?.recovery??[]));
    const {kind,...impact}=report;impacts.push({...impact,...(timing?.staggered?{staggered:true}:{})});
@@ -4873,6 +4888,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Opposing details belong to the private transaction, never a player's receipt.
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
  const entry=n.history[q.requestId];
+ // Contextual and shared preparation targets may have no actor field.
+ // Keep the authenticated payer after NPC memories rotate and for PCs.
+ if(combat||t?.covenantUse?.guardian||q.intent.startsWith('cultivate-')&&Object.hasOwn(trainingOwners,q.intent.slice(10))){
+  entry.encounterAction={actorId:q.actorId,targetId:q.targetId,intent:q.intent};
+  if(biologicalCosts.length)entry.biologicalCosts=biologicalCosts;
+ }
  const backlash=(id,damage)=>applyPhysical(n.actors[id],{onSuccess:{damage,damageKind:'backlash'}},true);
  settleManifestations(n,entry,backlash);
  settleAnchors(n,entry,q.actorId,backlash);
@@ -5806,8 +5827,9 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(remaining!==undefined)action={...action,seconds:remaining};
  const patronageEffect=preparePatronageEffect(s,q,t,action.seconds);
  const carrierCost=action.cost-(arcaneUse?.cost??0)-(runicUse?.cost??0);
- const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,patronageEffect,...(remaining!==undefined?{preparationSeconds}:{})});if(combat?.reason)return fail(combat.reason);
- const discharge=priceCombatDischarge(s,q.actorId,t,combat,nativePlans);
+ let nativeOutput=0n;
+ const combat=prepareCombat(s,q,t,action.seconds,{...nativePlans,measureRelease:output=>{nativeOutput=output;},patronageEffect,...(remaining!==undefined?{preparationSeconds}:{})});if(combat?.reason)return fail(combat.reason);
+ const discharge=priceCombatDischarge(s,q.actorId,t,combat,nativePlans,nativeOutput);
  if(discharge.reason)return discharge.fundingNeed?discharge:fail(discharge.reason);
  if(combat&&(arcaneUse||runicUse)){
   const cost=carrierCost+(arcaneUse?.cost??0)+(runicUse?.cost??0);

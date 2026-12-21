@@ -53,6 +53,14 @@ export const combatDirection=Object.freeze({
 // reinforcement, execution and reaction views often describe the same
 // payment. The top-level actor delta already includes the spell and carrier.
 // Separate incoming wards belong to the target on the impact receipt.
+// A formation or threshold pays an ordinary rune use inside the cultivation
+// receipt. The outer site identifies the working, not a second discharge.
+function runePayment(r){
+ const work=r.runicCultivation;
+ return r.runeUse??work?.thresholdWork??work?.formationWork??work;
+}
+const formUses=new Set(['personal-blade-uses','soul-origin-uses','spatial-marker-uses','metamorphic-uses',
+ 'sacred-manifestation-uses','sacred-sanctification-uses','sacred-domain-uses','sacred-incarnation-uses']);
 function passageLedger(selected){
  const totals=new Map();
  function add(actor,resource,delta,owner){
@@ -65,7 +73,12 @@ function passageLedger(selected){
   if(!Number.isSafeInteger(line[side]))throw Error('combat resource overflow');
   line.net+=delta;
  }
- function record(a,r,impacts){
+ // Positive strain consumes available headroom. Keep that separate from
+ // native energy paid, and record only signed changes, never a snapshot.
+ function strain(a,kind,delta){
+  if(Number.isSafeInteger(delta))add(a,kind+'-strain-headroom',-delta);
+ }
+ function record(a,r,impacts,biologicalCosts=[]){
   add(a,'mana',r.manaDelta);
   add(a,'stamina',r.staminaDelta);
   add(a,'vital',r.techniqueUse?.vitalDelta);
@@ -73,14 +86,27 @@ function passageLedger(selected){
   add(a,'vital',r.transmutation?.vitalDelta);
   add(a,'SU',r.soulUse?.suDelta);
   add(a,'SU',r.soulCultivation?.suDelta);
+  add(a,'soul-essence',r.soulCultivation?.essenceDelta);
   add(a,'soul-coherence',r.soulUse?.coherenceDelta);
   add(a,'SRU',r.dimensional?.sruDelta);
+  strain(a,'spatial',r.dimensional?.strainDelta);
   add(a,'GCU',r.transmutation?.gcuDelta);
   add(a,'metabolic',r.transmutation?.metabolicDelta);
+  strain(a,'regulatory',r.transmutation?.strainDelta);
   add(a,'CRU',r.covenant?.cruDelta);
+  strain(a,'covenant',r.covenant?.strainDelta);
   add(r.covenant?.recipient,'CRU',r.covenant?.transferred);
   if(r.mysticism)add(a,'sacred-charge',r.mysticism.chargeDelta??-r.mysticism.chargeSpent);
-  const rune=r.runeUse??r.runicCultivation;
+  // Execution records finite uses separately from energy, even on a miss.
+  // Never infer them from a remaining balance or the mere presence of a form.
+  const paid=r.combat?.execution?.expenditure??[];
+  for(const x of paid)if(formUses.has(x.resource)){
+   const source=x.owner==='actor'?undefined:x.owner,shared=x.resource.startsWith('sacred-');
+   add(shared&&source?source:a,x.resource,-x.amount,shared?undefined:source);
+  }
+  if(!paid.some(x=>x.resource==='metamorphic-uses'))add(a,'metamorphic-uses',-r.transmutation?.formUses);
+  if(!paid.some(x=>x.resource==='sacred-manifestation-uses'))add(a,'sacred-manifestation-uses',-r.mysticism?.manifestationUses);
+  const rune=runePayment(r);
   if(rune){
    for(const x of rune.charges??[rune,rune.latticeSupply])if(x?.site){
     add(a,'runic-charge',x.chargeDelta,x.site);
@@ -96,10 +122,22 @@ function passageLedger(selected){
    add(a,'vital',transfer.absorbed);
    add(r.combat.opponent,'vital',-transfer.drained);
   }
+  for(const x of biologicalCosts){
+   add(x.actor,'GCU',x.gcuDelta);
+   add(x.actor,'metabolic',x.metabolicDelta);
+   strain(x.actor,'regulatory',x.strainDelta);
+  }
   for(const v of impacts){
+   for(const screen of v.domainRefraction??[])add(screen.owner,'mana',-screen.manaSpent);
    add(v.opponent,'mana',-v.manaBarrier?.manaSpent);
    add(v.opponent,'SU',-v.spiritualWard?.suSpent);
    add(v.opponent,'SRU',v.dimensionalWard?.sruDelta);
+   strain(v.opponent,'spatial',v.dimensionalWard?.strainDelta);
+   const ward=v.covenantProtection,owner=ward?.protector??v.opponent;
+   add(owner,'CRU',-ward?.cruSpent);
+   strain(owner,'covenant',ward?.strain);
+   const field=v.sacredProtection;
+   if(field?.absorbed>0&&int(field.remaining))add(field.owner,field.field==='sanctification'?'sacred-sanctification-uses':'sacred-domain-uses',-1);
   }
  }
  return {record,rows:()=>[...totals.values()]};
@@ -123,17 +161,21 @@ function passageManifestations(out,selected,r,a,t,impacts){
    form.drawn?{drawn:structuredClone(form.drawn)}:{});
  }
  if(r.cultivation?.kind==='raise-personal-blades')emit(a,'martial','raise',raised?.id??r.cultivation.subject,raised?.name);
+ else if(['refine-personal-blades','develop-personal-blades','mature-personal-blades'].includes(r.cultivation?.kind))
+  emit(a,'martial',r.cultivation.kind,raised?.id??r.cultivation.subject,raised?.name);
  if(blade)emit(a,'martial','use',blade.id??r.techniqueUse.technique,blade.name);
  if(['sustain-spell','raise-release','raise-domain','raise-world'].includes(arc?.kind)){
   const projection=arc.intermediate?.personalProjections?.[subject];
-  emit(a,'arcane',arc.kind,subject,projection?.name);
+  emit(a,'arcane',arc.kind,subject,projection?.name??t?.arcane?.expression?.name);
  }
  // A learned application, a change in firing position and an actual
  // shot are distinct. A divided projection can also expire without firing.
- if(arc?.kind==='develop-projection'){
+ if(['develop-projection','develop-application'].includes(arc?.kind)){
   const lesson=arc.developedApplication;
   emit(a,'arcane',arc.kind,lesson?.parent??t?.arcane?.expression?.parent,lesson?.name,r.success,{spell:lesson?.spell??subject});
  }
+ if(['evolve-release','evolve-domain','develop-domain-screen','sever-domain-screen','lower-domain-screen','mature-manifestation','guide-release-outlet','sever-release-outlet','restore-release-outlet','dismiss-release','dismiss-domain','dismiss-world'].includes(arc?.kind))
+  emit(a,'arcane',arc.kind,t?.arcane?.expression?.foundation??subject,arc.domainScreen?.name??arc.maturedManifestation?.name);
  if(['divide-projection','guide-projection','coordinate-projection','dismiss-sustained','restore-projection-outlet','sever-projection','temper-projection'].includes(arc?.kind)){
   const guide=t?.arcane?.expression;
   const moved=arc.kind==='guide-projection'&&r.success&&guide;
@@ -145,12 +187,36 @@ function passageManifestations(out,selected,r,a,t,impacts){
   emit(a,'arcane',spell.personalProjection?'projection':spell.manifestation??'sustained',spell.personalProjection??spell.spell,undefined,r.success,
    {spell:spell.spell,...(relay?.origin?{outlet:relay.index,origin:{...relay.origin}}:{})});
  }
- if(['project-soul','incarnate-soul','split-soul','raise-soul-domain'].includes(r.soulCultivation?.kind))
-  emit(a,'soul',r.soulCultivation.kind,t?.soul?.subject);
- if(r.soulUse&&t?.soulAccess?.form)emit(a,'soul',t.soulAccess.form,t.soulAccess.chorus);
- if(r.runeUse?.personalManifestation)emit(a,'runic','use',r.runeUse.personalManifestation.id,r.runeUse.personalManifestation.name);
- if(r.covenant?.manifestation)emit(a,'covenant',r.covenant.kind,r.covenant.pact);
- if(['manifest','use-manifestation'].includes(r.mysticism?.kind))emit(a,'mysticism',r.mysticism.kind,t?.mysticism?.site??t?.mysticismUse?.site);
+ const soul=r.soulCultivation,expression=t?.soul?.expression;
+ if(['project-soul','incarnate-soul','split-soul','raise-soul-domain','raise-soul-ward','lower-soul-ward','manifest-soul-vessel','restore-soul-vessel'].includes(soul?.kind))
+  emit(a,'soul',soul.kind,soul.identityVessel?.method??t?.soul?.subject,expression?.name);
+ if(['manifest-soul-chorus','develop-soul-chorus','release-soul-chorus'].includes(soul?.kind))
+  emit(a,'soul',soul.kind,soul.chorusRelease?.id??expression?.id,expression?.application?.name??expression?.name);
+ if(r.soulUse&&t?.soulAccess?.form)emit(a,'soul',t.soulAccess.form,t.soulAccess.chorus,undefined,r.success,
+  t.soulAccess.chorusApplication?{application:t.soulAccess.chorusApplication}:{});
+ const work=r.runicCultivation,pattern=runePayment(r)?.personalManifestation;
+ if(work?.thresholdWork||work?.formationWork||['develop-personal-lattice','evolve-personal-lattice','develop-lattice-reserve','raise-personal-lattice'].includes(work?.kind))
+  emit(a,'runic',work.kind,work.site,pattern?.name);
+ else if(r.runeUse&&pattern)emit(a,'runic','use',pattern.id,pattern.name);
+ const space=r.dimensional,mark=space?.spatialMark??space?.disruptedMark??space?.dismissedMark;
+ if(['manifest-spatial-mark','dismiss-spatial-mark','disrupt-spatial-mark','develop-spatial-mark'].includes(space?.kind))
+  emit(a,'dimensional',space.kind,mark?.id??space.developedApplication?.foundation??t?.dimensional?.mark??(space.kind==='manifest-spatial-mark'?t?.dimensional?.expression?.id:t?.dimensional?.subject),
+   space.developedApplication?.name??t?.dimensional?.expression?.name);
+ if(space?.spatialExchange)emit(a,'dimensional','exchange',space.spatialExchange.id,undefined,r.success,
+  {remaining:space.spatialExchange.remaining,...(space.spatialExchange.application?{application:space.spatialExchange.application}:{})});
+ if(space?.pocketManifestation)emit(a,'dimensional',space.kind,space.pocketManifestation.method,space.pocketManifestation.name);
+ const body=r.transmutation,design=body?.personalForm??body?.dismissedForm??body?.metamorphicRenewal,method=body?.formApplication??body?.developedApplication;
+ if(['activate-metamorphosis','grow-renewal-form','dismiss-personal-form','develop-personal-form','use-personal-form','replace-organ','regrow-organ','metamorphic'].includes(body?.kind))
+  emit(a,'transmutation',body.kind,design?.id??method?.foundation??t?.transmutation?.expression?.id??t?.transmutation?.subject,
+   design?.name??method?.name??t?.transmutation?.expression?.name);
+ const pact=r.covenant,guardian=pact?.guardian,passage=pact?.fieldEffect?.passage;
+ if(guardian||pact&&t?.covenantUse?.guardian)emit(a,'covenant','guardian',guardian?.pact??t?.covenantUse?.pact,guardian?.name??t?.covenantUse?.guardian?.name,r.success,guardian?{remaining:guardian.remaining}:{});
+ else if(pact?.dismissedGuardian)emit(a,'covenant',pact.kind,pact.dismissedGuardian);
+ else if(pact?.manifestation)emit(a,'covenant',pact.kind,pact.pact,undefined,r.success,{mode:pact.manifestation});
+ else if(passage)emit(a,'covenant',pact.kind,pact.fieldEffect.scope,passage.name);
+ const sacred=r.mysticism,rite=sacred?.personalManifestation??sacred?.radiance??sacred?.personalBenediction;
+ if(rite||['manifest','dismiss-manifestation','sanctify','establish-domain','incarnate','dismiss-incarnation','use-manifestation','use-sanctified','use-legate','use-domain','use-mandate','use-incarnation','use-sovereign','use-sanctum','use-concord','use-theophany'].includes(sacred?.kind))
+  emit(a,'mysticism',sacred.kind,rite?.mission??rite?.site??t?.mysticism?.site??t?.mysticismUse?.site,rite?.name);
  for(const [discipline,x] of [['martial',r.techniqueUse],['arcane',spell],['soul',r.soulUse],['runic',r.runeUse],['dimensional',r.dimensional],['transmutation',r.transmutation],['covenant',r.covenant],['mysticism',r.mysticism]]){
   const f=x?.manifestationPresence?.foundation;
   if(f)emit(a,discipline,'presence',f);
@@ -158,9 +224,15 @@ function passageManifestations(out,selected,r,a,t,impacts){
  const motion=r.combat?.manifestationMotion;
  if(motion)emit(a,motion.system,'motion',motion.foundation);
  for(const v of impacts){
+  for(const screen of v.domainRefraction??[])if(screen.absorbed>0)
+   emit(screen.owner,'arcane','defence',screen.foundation,screen.name,true,{absorbed:screen.absorbed});
   const p=v.intrinsicProtection,m=p?.manifestation;
   if(v.hit&&m&&p.absorbed>0)emit(v.opponent,p.system,'defence',m.foundation,undefined,true,
    m.extraAbsorbed===undefined?{}:{extraAbsorbed:m.extraAbsorbed});
+  const organ=v.metamorphicRenewal,ward=v.covenantProtection,field=v.sacredProtection;
+  if(organ)emit(v.opponent,'transmutation',organ.kind,organ.id,organ.name,true,{organ:organ.organ});
+  if(ward?.manifestation&&ward.absorbed>0)emit(ward.protector??v.opponent,'covenant','defence',ward.pact??ward.scope,ward.manifestation,true,{absorbed:ward.absorbed});
+  if(field?.absorbed>0)emit(field.owner,'mysticism','defence',field.site,undefined,true,{absorbed:field.absorbed,remaining:field.remaining});
  }
 }
 
@@ -191,8 +263,8 @@ export function combatPassages(s,actors,request){
  }
  rows.sort((a,b)=>a.result.revision-b.result.revision);
  if(rows.length!==cursor-request.afterRevision)return invalid();
- // Native preparations such as raising a projection can have a shared
- // target with no named actor. Use the NPC's own matching record only.
+ // Older native preparations may have a shared target and no private
+ // actor reference. Fall back to the NPC’s own matching memory only.
  const selected=new Set(actors),participants=new Map();
  for(const id of selected)for(const e of s.actors[id]?.agency?.memory??[])
   if(e.actorId===id&&e.revision>request.afterRevision&&e.revision<=cursor)participants.set(e.revision,e);
@@ -200,31 +272,40 @@ export function combatPassages(s,actors,request){
  cursor=request.afterRevision;
  const beats=request.beats.map(({throughRevision,duration})=>{
   const afterRevision=cursor,actions=[],turningPoints=[];
-  const byActor=new Map(),ledger=passageLedger(selected),manifestations=[],contacts=[];
+  const byActor=new Map(),byMethod=new Map(),ledger=passageLedger(selected),manifestations=[],contacts=[];
   while(cursor<throughRevision){
-   const {result:r,personalArt}=rows[index++],elapsed=r.concurrent?.worldElapsed??r.elapsed;
+   const {result:r,personalArt,encounterAction,biologicalCosts}=rows[index++],elapsed=r.concurrent?.worldElapsed??r.elapsed;
    cursor++;
    if(r.status!=='committed'||r.revision!==cursor||!int(elapsed)||!int(worldSeconds+elapsed))return invalid();
    worldSeconds+=elapsed;
-   const c=r.combat,npc=r.npcAction;
+   const c=r.combat,npc=encounterAction??r.npcAction;
    const native=npc?.intent?.startsWith('cultivate-')?npc.intent.slice(10):null;
    const form=['sustain','draw','release'].includes(r.manifestationForm?.kind)?r.manifestationForm:null;
-   if(!c&&!r.nativeExchange&&!native&&!r.personalExpression&&!form)continue;
    const t=s.targets[npc?.targetId??c?.targetId??r.personalExpression?.targetId??form?.targetId],memory=participants.get(cursor);
-   const actor=c?.actorId??personalArt?.owner??r.personalExpression?.actorId??r.spellUse?.actorId??t?.context?.actorId??(npc&&memory?.targetId===npc.targetId?memory.actorId:undefined);
+   const guardian=t?.covenantUse?.guardian||r.covenant?.guardian;
+   if(!c&&!r.nativeExchange&&!native&&!r.personalExpression&&!form&&!guardian)continue;
+   const actor=encounterAction?.actorId??c?.actorId??personalArt?.owner??r.personalExpression?.actorId??r.spellUse?.actorId??t?.context?.actorId??(npc&&memory?.targetId===npc.targetId?memory.actorId:undefined);
    const impacts=c?.impacts??(c?.opponent?[c]:[]);
-   if(!selected.has(actor)&&!impacts.some(x=>selected.has(x.opponent))&&!selected.has(r.nativeExchange?.reaction?.actorId))continue;
-   ledger.record(actor,r,impacts);
+   const involved=v=>selected.has(v.opponent)||selected.has(v.covenantProtection?.protector)||
+    selected.has(v.sacredProtection?.owner)||v.domainRefraction?.some(x=>selected.has(x.owner));
+   if(!selected.has(actor)&&!impacts.some(involved)&&!selected.has(r.nativeExchange?.reaction?.actorId))continue;
+   ledger.record(actor,r,impacts,biologicalCosts);
    passageManifestations(manifestations,selected,r,actor,t,impacts);
-   const kind=c?.kind??t?.[native]?.kind??form?.kind??'preparation';
+   const kind=c?.kind??t?.[native]?.kind??form?.kind??(guardian?'form-guardian':'preparation');
    const technique=r.techniqueUse?.technique,spell=r.spellUse?.spell??(native==='arcane'?t?.arcane?.subject:undefined);
    const method=r.personalExpression?.name??r.manifestationAccess?.name??s.martialTechniques?.[technique]?.name??s.arcaneSpells?.[spell]?.name??technique??spell??c?.mode??t?.context?.description??t?.[native]?.subject;
-   const key=JSON.stringify([actor,kind,method,c?.opponent]);
+   const investment=c?.execution?.investment??1;
+   const key=JSON.stringify([actor,kind,method,c?.opponent,investment]);
    if(!byActor.has(key)){
     const summary={...(actor?{actor}:{}),kind,...(method?{method}:{}),...(c?.opponent?{opponent:c.opponent}:{}),first:r.revision,attempts:0,successes:0};
+    if(investment>1)summary.investment=investment;
     byActor.set(key,summary);actions.push(summary);
+    if(selected.has(actor))byMethod.set(summary,passageLedger(new Set([actor])));
    }
    const summary=byActor.get(key);
+   // Own payments only. Incoming wards belong in the holder's total,
+   // never in the attack method's price (even in a multi-target area).
+   byMethod.get(summary)?.record(actor,r,[]);
    summary.attempts++;summary.successes+=r.success?1:0;summary.last=r.revision;
    const mark=(event,who)=>turningPoints.push({revision:r.revision,event,...(who?{actor:who}:{})});
    if(c?.exchange?.simultaneous)mark('simultaneous');
@@ -253,6 +334,10 @@ export function combatPassages(s,actors,request){
    }
   }
   if(!actions.length)return invalid();
+  for(const [action,book] of byMethod){
+   const costs=book.rows().filter(x=>x.spent>0).map(({resource,spent,owner})=>({resource,spent,...(owner?{owner}:{})}));
+   if(costs.length)action.spent=costs;
+  }
   return {afterRevision,throughRevision,narrativeDuration:duration.trim(),actions,turningPoints,resources:ledger.rows(),manifestations,contacts};
  });
  return {beats,mechanics:{worldSeconds,afterRevision:request.afterRevision,throughRevision:cursor}};

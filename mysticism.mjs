@@ -2,7 +2,7 @@ import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
-import {sacredCapacity,ritePreparation,repeatedRiteCost,validMysticismRefinement,sacredRefinementView,sacredBand,mysticismAscension} from './mysticism-refinement.mjs';
+import {sacredCapacity,ritePreparation,repeatedRiteCost,sacredFormationCost,validMysticismRefinement,sacredRefinementView,sacredBand,mysticismAscension} from './mysticism-refinement.mjs';
 export {withMysticismRefinement} from './mysticism-refinement.mjs';
 import {infrastructureKinds,infrastructurePurposes,validInfrastructureLaw,registerMysticismInfrastructure,validateMysticismInfrastructure,infrastructurePetition,validInfrastructureTarget,prepareInfrastructure,applyInfrastructure,infrastructureView} from './mysticism-infrastructure.mjs';
 export {withMysticismInfrastructure} from './mysticism-infrastructure.mjs';
@@ -194,7 +194,10 @@ function prepareNativeMysticism(s,q,t){
  if(!live(s,a)||s.actors[a].location!==t.location)return bad;
  const site=s.mysticismSites?.[p.site],k=p.kind??'use-blessing',plan={p,kind:k,charge:0,modifier:0,action:t.mysticismUse?{cost:t.context.cost,seconds:t.context.seconds,dc:t.context.dc}:{cost:0,seconds:l?nativePreparationSeconds('mysticism',l,p):p.seconds,dc:p.dc}};
  const cost=(n,extra={})=>({...plan,...extra,action:{...plan.action,cost:n}}),certain=extra=>({...plan,...extra,action:{...plan.action,dc:0}});
- const spend=(n,extra={})=>{const actual=repeatedRiteCost(s,a,l,m,k,n);return m.charge<actual?{reason:'mysticism-charge',...(s.embodiedAscension===true&&l?.liturgyRequirements?.[0]>=3600&&t.mysticismUse&&t.combat&&(!extra.source||extra.source===a)?{fundingNeed:{resource:'sacred-charge',amount:actual-m.charge}}:{})}:{...plan,charge:actual,...extra};};
+ const spend=(n,extra={})=>{
+  const work=sacredFormationCost(s,l,m,k,n,extra.votive),actual=repeatedRiteCost(s,a,l,m,k,work);
+  return m.charge<actual?{reason:'mysticism-charge',...(s.embodiedAscension===true&&l?.liturgyRequirements?.[0]>=3600&&t.mysticismUse&&t.combat&&(!extra.source||extra.source===a)?{fundingNeed:{resource:'sacred-charge',amount:actual-m.charge}}:{})}:{...plan,charge:actual,...extra};
+ };
  const req=s.mysticismRequests?.[a],approved=purpose=>req?.site===p.site&&req.purpose===purpose&&req.status==='approved'&&finishes(req,s,plan.action.seconds);
  if(infrastructureKinds.includes(k)){if(m&&own(profiles,potential(s,a)))plan.modifier=profiles[potential(s,a)][1];return prepareInfrastructure(s,q,t,m,l,plan,spend,certain,approved);}
  if(mysticIdentityKinds.includes(k))return prepareMysticIdentity(s,a,l,m,plan);

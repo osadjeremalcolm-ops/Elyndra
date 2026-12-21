@@ -200,6 +200,48 @@ test('authenticated GM can choose a patron petition response without taking over
  assert.equal(resolve(approved.state,q(approved.state,'cultivate-mysticism','commune'),'player').result.status,'committed');
 });
 
+test('approved personal radiance prepays the finite grant and spends only its discharge on contact',async ctx=>{
+ const {historicalMysticism}=await import('./mysticism.mjs');
+ const {inspectCombatComposition,nativeProgressionOptions}=await import('./engine.mjs');
+ let s=setup(true,'live');
+ Object.assign(s.mysticism.a,historicalMysticism(s,'a',{consecration:6,site:'shrine',charge:100}));
+ const expression={owner:'a',name:'Quiet noon',appearance:'A pale fan of light',capability:'radiance',channel:'spiritual'};
+ s=commit(gm(s,'gm-register',{
+  targets:{radiance:t('manifest',{expression}),petitionLight:t('petition',{purpose:'manifestation',mission:'radiance'})},
+  entities:{rival:{kind:'person',name:'Rival',summary:'Known opponent',links:[{kind:'actor',id:'b'}]}},
+  facts:{'fact-rival':{entityId:'rival',text:'Known opponent',kind:'fact',discovery:'narrative'}}
+ }));
+ s=commit(gm(s,'gm-reveal',{actorId:'a',facts:['fact-rival']}));
+ s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:6,y:0};
+ assert.equal(player(s,'radiance').result.reason,'mysticism-capability');
+ s=turn(step(s,'petitionLight'));
+ const option=n=>nativeProgressionOptions(n,'a','player').find(o=>o.targetId==='radiance');
+ const before=structuredClone(s),quoted=option(s).expenditure.find(x=>x.resource==='sacred-charge').amount;
+ assert.deepEqual(s,before);assert.ok(quoted>16);
+ const short=structuredClone(s);short.mysticism.a.charge=quoted-1;
+ assert.equal(option(short),undefined);
+ const denied=player(short,'radiance');assert.equal(denied.result.reason,'mysticism-charge');
+ assert.deepEqual(denied.state,short);assert.equal(denied.state.mysticismRequests.a.status,'approved');
+ const formed=player(s,'radiance');assert.equal(formed.result.mysticism.chargeSpent,quoted);
+ assert.equal(formed.state.mysticism.a.charge,s.mysticism.a.charge-quoted);
+ assert.equal(formed.state.mysticismRequests.a.status,'spent');assert.deepEqual(resolve(formed.state,q(s,'cultivate-mysticism','radiance'),'player'),formed);
+ s=formed.state;
+ const cast={sacredCast:{site:'shrine',embodiment:'radiance',opponent:'b',tempo:'quick',damageKind:'spiritual',investment:2}};
+ const preview=inspectCombatComposition(s,'a','player',cast);assert.ok(preview.ready,JSON.stringify(preview));
+ const debit=preview.expenditure.find(x=>x.resource==='sacred-charge').amount,grant=s.mysticism.a.manifestation;
+ const low=structuredClone(s);low.mysticism.a.charge=debit-1;
+ assert.equal(inspectCombatComposition(low,'a','player',cast).ready,false);
+ const expired=structuredClone(s);expired.time=grant.until;
+ assert.equal(inspectCombatComposition(expired,'a','player',cast).ready,false);
+ const request={...q(s,'attempt',preview.targetId),inputs:preview.inputs},strike=resolve(s,request,'player');
+ assert.equal(strike.result.status,'committed',JSON.stringify(strike.result));
+ assert.equal(strike.result.mysticism.chargeSpent,debit);assert.equal(strike.state.mysticism.a.charge,100-quoted-debit);
+ assert.equal(strike.state.mysticism.a.manifestation.remaining,grant.remaining-2);
+ assert.equal(strike.state.mysticism.a.manifestation.until,grant.until);assert.ok(strike.result.combat.damage>0);
+ assert.deepEqual(resolve(strike.state,request,'player'),strike);validate(strike.state);
+ ctx.diagnostic(JSON.stringify({formed:quoted,uses:grant.remaining,discharge:debit,remaining:strike.state.mysticism.a.charge,damage:strike.result.combat.damage}));
+});
+
 test('G01 earned sacred domain can deliver paid local combat independently of manifestation',async ctx=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
  const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
@@ -211,7 +253,9 @@ test('G01 earned sacred domain can deliver paid local combat independently of ma
  s.actors.patient2=patient2;s.targets.service.mysticism.patient='patient2';s.actors.b.agency.goals=s.actors.b.agency.goals.filter(g=>g.targetId!=='acceptService');validate(s);
  const charge=()=>{const v=view(s,'a','player').mysticism,need=Math.min(v.charge.capacity,Math.max(18,(v.breakthroughCharge?.minimum??0)+64));while(s.mysticism.a.charge<need)s=step(s,'prepare');};
  const prepare=()=>{s=studyLiturgy(s);charge();};
- const permit=target=>{s=step(s,target);s=turn(s);};
+ // Renewals can spend part of the next breakthrough's investment.
+ // Prepare the personal charge again before asking for the next grant.
+ const permit=target=>{charge();s=step(s,target);s=turn(s);};
  const use=(target,intent='cultivate-mysticism')=>{const r=player(s,target,intent);assert.equal(r.result.status,'committed',JSON.stringify({target,result:r.result}));assert.equal(r.result.success,true,JSON.stringify({target,result:r.result}));s=r.state;};
  const rite=(petition,target)=>{prepare();permit(petition);use(target);};
  // Liturgy takes real time. Renew the independently granted short-lived

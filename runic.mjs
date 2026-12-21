@@ -143,6 +143,10 @@ export function prepareRunic(s,q,t){
  const duration=nativePreparationSeconds('runic',l,p);
  if(duration!==p.seconds)t={...t,runic:{...p,seconds:duration}};
  const result=prepareRunicBase(s,q,t);if(!result.reason){const a=q.actorId,l=s.runicLaws[t.runic.law],k=t.runic.kind;result.modifier+=identityModifier(s,a,l,k);
+ if(result.latticeDebit&&s.embodiedAscension===true&&l.masteryGrowth){
+  const refusal=pricePersonalLattice(s,a,l,result);
+  if(refusal)return refusal;
+ }
  if(k==='advance-order')result.action.dc=runicBreakthroughDifficulty(l,{...t.runic,dc:result.action.dc});
  if(['charge-core','repair-artifact'].includes(k))result.action.seconds=unifiedMaintenanceSeconds(s,a,t,l,result.action.seconds);
  // Resonance specialists move the same mana through their own actual core
@@ -263,6 +267,36 @@ export function interceptRunicThreshold(s,a,from,to){
 export function personalLatticeAccess(s,a,l){const m=s.runic?.[a];return s.embodiedAscension===true&&!!l?.refinementLaw&&!!m&&(m.order>=7||m.order>=4&&innateRunicGift(s,a,l,'network'));}
 // One personal core coordinates separately learned, physical inscriptions.
 // Their own charge, wear, local permissions and grammar remain authoritative.
+// Prepay a standing circuit from the root and its operator. Member cores
+// only pay for actual work. During a live field, expanding the topology
+// prepays only new routing work and never extends the existing deadline.
+function pricePersonalLattice(s,a,l,plan){
+ const {p,action,latticeDebit}=plan,v=s.runicArtifacts[p.subject],f=v.personalLattice;
+ const pulse=site=>{
+  const pattern=s.runicPatterns[s.runicSites[site].pattern];
+  return calibratedMetrics(l,s.runicArtifacts[site],metrics(l,pattern)).mu;
+ };
+ const line=site=>Math.ceil(pulse(site)/2);
+ const raise=p.kind==='raise-personal-lattice';
+ if(raise){
+  // Leave a live carrier in the root. A completely drained core cannot
+  // exert presence or route charge, even when another site is full.
+  latticeDebit.charge=Math.max(latticeDebit.charge,pulse(p.subject));
+  if(v.charge<=latticeDebit.charge)return {reason:'runic-charge',fundingNeed:{resource:'runic-charge',site:p.subject,amount:latticeDebit.charge+1-v.charge}};
+ }else if(!f?.until||f.until<=s.time+action.seconds)return;
+ let routing=0;
+ for(const site of f?.members??[])routing+=line(site);
+ if(f?.conduit)routing+=line(p.subject);
+ if(f?.reserve)routing+=line(f.reserve);
+ // Apply resonance to the entire circuit, so connecting one member at a
+ // time cannot claim the same fixed discount repeatedly.
+ const price=innateRunicGift(s,a,l,'network')?n=>Math.ceil(n/2):hasGift(s,a,l,'network')?n=>Math.max(0,n-2):n=>n;
+ const prepaid=raise?0:price(routing);
+ if(p.kind==='develop-personal-lattice')routing+=line(p.other);
+ if(p.kind==='evolve-personal-lattice')routing+=line(p.subject);
+ if(p.kind==='develop-lattice-reserve')routing+=line(p.other)-(f.reserve?line(f.reserve):0);
+ action.cost+=Math.max(0,price(routing)-prepaid);
+}
 function validPersonalLattice(s,k,v,p,l){
  const f=v.personalLattice,z=s.runicSites[k];
  return personalLatticeAccess(s,v.owner,l)&&p.personal===v.owner&&!!p.core&&!z.portable&&!z.host&&v.proven&&only(f,['members','until','demonstrated','conduit','witnessedApplications','reserve'])&&(!own(f,'reserve')||f.conduit===true&&f.witnessedApplications?.[f.reserve]?.length>0&&f.members.includes(f.reserve))&&unique(f.members)&&(!own(f,'demonstrated')||unique(f.demonstrated)&&f.demonstrated.every(key=>f.members.includes(key)))&&(!own(f,'witnessedApplications')||rec(f.witnessedApplications)&&Object.keys(f.witnessedApplications).length>0&&Object.entries(f.witnessedApplications).every(([key,apps])=>f.demonstrated?.includes(key)&&unique(apps)&&apps.length>0&&!!s.runicSites[key]&&apps.every(x=>metrics(l,s.runicPatterns[s.runicSites[key].pattern]).applications.includes(x))))&&(!own(f,'conduit')||f.conduit===true&&!!v.calibration&&f.demonstrated?.length>0)&&f.members.every(key=>{const q=s.runicSites[key],sp=q&&s.runicPatterns[q.pattern];return key!==k&&!!sp?.core&&sp.law===p.law&&!q.portable&&!q.host&&q.location===z.location;})&&(!own(f,'until')||int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=120);
@@ -365,7 +399,7 @@ function prepareRunicBase(s,q,t){const a=q.actorId,m=s.runic?.[a],p=t.runic,bad=
  if(k==='evolve-personal-lattice'){const v=s.runicArtifacts?.[p.subject],f=v?.personalLattice;if(!personalLatticeAccess(s,a,l)||m.law!==p.law||signature!==a||v?.owner!==a||!v.calibration||!f?.demonstrated?.length||f.conduit||v.charge<6||v.integrity<=2||s.actors[a].location!==hostSite.location||!thresholdLive(s,a))return bad;return {p,consume:[],latticeDebit:{charge:6,wear:2},action:{cost:8,seconds:p.seconds,dc:p.dc},modifier:0};}
  if(['develop-personal-lattice','raise-personal-lattice'].includes(k)){
  const v=s.runicArtifacts?.[p.subject],sp=hostSite&&s.runicPatterns[hostSite.pattern],f=v?.personalLattice,develop=k==='develop-personal-lattice',other=s.runicArtifacts?.[p.other];
- if(!personalLatticeAccess(s,a,l)||m.law!==p.law||sp?.personal!==a||!v?.proven||v.owner!==a||!thresholdLive(s,a)||s.actors[a].location!==hostSite.location||v.integrity<=1||v.charge<(develop?2:4)||develop&&(!other?.proven||other.owner!==a||other.creator!==a||!other.integrity||f?.members.includes(p.other))||!develop&&(f?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-p.seconds-120))return bad;
+ if(!personalLatticeAccess(s,a,l)||m.law!==p.law||sp?.personal!==a||!v?.proven||v.owner!==a||!thresholdLive(s,a)||s.actors[a].location!==hostSite.location||v.integrity<=1||v.charge<(develop?2:l.masteryGrowth?0:4)||develop&&(!other?.proven||other.owner!==a||other.creator!==a||!other.integrity||f?.members.includes(p.other))||!develop&&(f?.until>s.time||s.time>Number.MAX_SAFE_INTEGER-p.seconds-120))return bad;
  return {p,consume:[],latticeDebit:{charge:develop?2:4,wear:1},action:{cost:develop?6:4,seconds:p.seconds,dc:p.dc},modifier:0};
  }if(k==='inscribe-personal-threshold'){const v=s.runicArtifacts?.[p.subject],sp=hostSite&&s.runicPatterns[hostSite.pattern],pos=s.actors[a].combatCoordinates,prior=v?.personalThreshold;if(s.embodiedAscension!==true||!l.refinementLaw||m?.law!==p.law||m.order<7||sp?.personal!==a||!v?.proven||!v.personalApplications?.includes('bind')||!thresholdLive(s,a)||pos?.location!==t.location||pos.x!==p.point.x||pos.y!==p.point.y||s.actors[a].location!==hostSite.location||prior&&(prior.appearance!==p.appearance||prior.until>s.time&&prior.remaining)||s.time>Number.MAX_SAFE_INTEGER-p.seconds-180)return bad;
  const use=prepareRunicUse(s,q,{location:t.location,context:{actorId:a,seconds:2,cost:0,requiresKnowledge:[]},runicUse:{site:p.subject,application:'bind'}});if(use.reason)return use;const charge=use.charge*p.amount,wear=use.wear*p.amount;if((p.direction||p.mode==='return')&&!prior?.contacts)return bad;if(p.relay&&(!prior?.contacts||!thresholdRelayPlan(s,p.subject,p.relay)||v.charge<charge+p.relay.amount))return bad;if(use.cost||use.donor||use.latticeSupply||!charge||v.charge<charge||v.integrity<=wear)return {reason:'runic-capability'};return {p,consume:[],thresholdUse:{...use,charge,wear},personalThreshold:{appearance:p.appearance,point:{...p.point},until:s.time+p.seconds+180,remaining:p.amount,contacts:prior?.contacts??0,...(p.relay?{relay:structuredClone(p.relay)}:{}),...(p.direction?{direction:{...p.direction}}:{}),...(p.mode?{mode:p.mode}:{})},action:{cost:p.relay||p.direction?6:4,seconds:p.seconds,dc:p.dc},modifier:use.modifier};}

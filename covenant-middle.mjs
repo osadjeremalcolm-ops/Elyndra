@@ -177,7 +177,13 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const focus=methodFocus(s,t,m);if(focus===null)return bad;
  if(p.guardian){if(!validGuardianUse(s,t)||!guardianEligible(s,a,l,m,c,t)||s.targets[q.targetId]!==t||guardianLive(s,pactId,b)||s.time>MAX-plan.action.seconds-60)return bad;
   const until=Math.min(c.until,s.time+plan.action.seconds+60);if(until<=s.time+plan.action.seconds)return bad;
-  return spend((remote?24:18)+(p.guardian.enduring?12:0),(remote?8:6)+(p.guardian.enduring?3:0),{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining:p.guardian.enduring?2:1,capacity:guardianLimit(s,a,l,m),...(remote?{source:x.source}:{})}});}
+  // Fund all promised interceptions when the guardian takes shape. The
+  // spirit has already paid for a separate, exact grant. A later impact
+  // spends a guardian use, never another payment from either participant.
+  const remaining=p.guardian.enduring?2:1,capacity=guardianLimit(s,a,l,m);
+  const protection=l.studyRequirements?.communication>=28800?Math.ceil(capacity*remaining/8):0;
+  const cost=Math.max(18+(p.guardian.enduring?12:0),protection)+(remote?6:0);
+  return spend(cost,(remote?8:6)+(p.guardian.enduring?3:0),{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining,capacity,...(remote?{source:x.source}:{})}});}
  return spend((mode==='cooperative'?10:mode==='projection'?14:18)+2*focus,(mode==='cooperative'?4:mode==='projection'?5:6)+focus,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+2*focus+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:conventional&&r===n-1?middleProofs[n-6]:null});}
  return bad;
 }

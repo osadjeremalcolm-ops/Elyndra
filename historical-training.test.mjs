@@ -1572,10 +1572,8 @@ test('historical Martial NPC deepens next-breakthrough preparation during an aut
  assert.equal(out.state.time,n.time);assert.equal(out.state.rng,n.rng);assert.ok(!out.state.actors.a.knowledge.includes('fact-prepared'));assert.deepEqual(resolve(out.state,q,'gm'),out);validate(out.state);
 });
 
-test('A new High Sage and Vital Condensation escort know their individual manifestations before combat and must fund activation',async()=>{
- const {nativeProgressionReport,inspectCombatComposition}=await import('./engine.mjs');
- const {bladeManifestationPresence}=await import('./martial-depth.mjs');
- const s=setup(true),b=arcane();delete b.historicalTraining;delete b.targets;
+function personalTrainingPair(){
+ const b=arcane();delete b.historicalTraining;delete b.targets;
  b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
  const components=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge'];
  for(let i=6;i<=10;i++)b.arcaneSpells['spell-'+i]={law:'ac',name:'Formation '+i,components:components.slice(0,i+1),seconds:2,...(i===8?{sustained:true}:{})};
@@ -1589,6 +1587,12 @@ test('A new High Sage and Vital Condensation escort know their individual manife
    manifestations:[{system:'arcane',stage:'Mastered',design:{name:'Firebird',components:['flame','lance','shape','persist'],sustained:true},projection}]},
   escort:{fact:'fact-escort',native:{martial:{realm:12,vital:120}},manifestations:[{system:'martial',stage:'Stabilised',design:{name:'Grey Current',manifestation:'body',application:'strike',pathways:[],bodyForm:{focus:'guard',appearance:'Grey ripples cover the bearer'}}}]}
  };
+ return b;
+}
+test('A new High Sage and Vital Condensation escort know their individual manifestations before combat and must fund activation',async()=>{
+ const {nativeProgressionReport,inspectCombatComposition}=await import('./engine.mjs');
+ const {bladeManifestationPresence}=await import('./martial-depth.mjs');
+ const s=setup(true),b=personalTrainingPair(),projection=b.historicalAttainment.elder.manifestations[0].projection;
  const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result).slice(0,450));
  const initial=JSON.parse(JSON.stringify(o.state));validate(initial);assert.equal(initial.time,s.time);const plain=structuredClone(b);for(const p of Object.values(plain.historicalAttainment))delete p.manifestations;assert.equal(initial.rng,author(s,plain).state.rng);
  assert.deepEqual(resolve(initial,request(s,b),'gm'),{state:initial,result:o.result});
@@ -1646,6 +1650,75 @@ test('A new High Sage and Vital Condensation escort know their individual manife
   const bad=structuredClone(b);change(bad.historicalAttainment);
   const rejected=author(s,bad);assert.equal(rejected.result.status,'rejected',change.toString());assert.equal(rejected.state,s);
  }
+});
+
+test('steep personal forms prepay the actual circuit or body, including the remaining window of a new outlet',async()=>{
+ const {nativeProgressionOptions,inspectArcaneManifestation,inspectCombatComposition}=await import('./engine.mjs');
+ const {martialView}=await import('./martial.mjs');
+ const {withArcaneIdentity}=await import('./arcane-identity.mjs');
+ const b=personalTrainingPair();
+ Object.assign(b,martialProductionFoundation({progressionDifficulty:'high'}));
+ b.arcaneLaws.ac={...withArcaneIdentity(b.arcaneLaws.ac),groupedAptitude:true,mastery:720};
+ b.historicalAttainment.escort.native.martial.vital=1000;
+ b.actors.escort.knowledge.push('fact-elder');
+ b.historicalAttainment.elder.mana=10000;
+ const registered=author(setup(true),b);
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result).slice(0,500));
+ let s=registered.state;
+ const forms=registered.result.world.historicalAttainment;
+ const body=forms.escort.manifestations[0].id,root=forms.elder.manifestations[0].id;
+ const quote=(state,actor,id)=>nativeProgressionOptions(state,actor,'gm').find(x=>x.subject===id&&x.kind===(actor==='elder'?'sustain-spell':'raise-personal-blades'));
+ const spend=(actor,plan,amount)=>{
+  assert.ok(plan&&plan.ready!==false,JSON.stringify(plan));
+  const resource=actor==='elder'?'mana':'vital';
+  const balance=n=>actor==='elder'?n.actors.elder.mana:n.martial.escort.vital;
+  const cost=plan.expenditure.find(x=>x.resource===resource).amount;
+  if(amount!==undefined)assert.equal(cost,amount);
+  const q={requestId:'call-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:plan.intent,targetId:plan.targetId,...(plan.inputs?{inputs:plan.inputs}:{})};
+  const poor=structuredClone(s);
+  if(actor==='elder')poor.actors.elder.mana=cost-1;else poor.martial.escort.vital=cost-1;
+  const denied=resolve(poor,q,'gm');
+  assert.equal(denied.result.status,'rejected');
+  assert.equal(denied.state,poor);
+  const paid=resolve(s,q,'gm');
+  assert.equal(paid.result.success,true,JSON.stringify(paid.result).slice(0,460));
+  assert.equal(balance(s)-balance(paid.state),cost);
+  assert.deepEqual(resolve(paid.state,q,'gm'),paid);
+  s=paid.state;validate(s);
+ };
+ const first=quote(s,'escort',body);
+ assert.equal(martialView(s,'escort').martial.personalManifestations[0].activationCost,190);
+ spend('escort',first,190);
+ const vital=s.martial.escort.vital,paidUntil=s.martial.escort.personalBlades.until;
+ spend('elder',quote(s,'elder',root),709);
+ const until=s.arcane.elder.middle.sustained.until;
+ const project=(kind,expression,subject=root)=>inspectArcaneManifestation(s,'elder','gm',{kind,subject,expression});
+ const guide=x=>project('guide-projection',{x,y:0});
+ assert.ok(guide(1).manaCost<guide(8).manaCost);
+ spend('elder',guide(2),11);
+ const fire=spell=>inspectCombatComposition(s,'elder','gm',{arcaneCast:{spell,application:'heat',opponent:'escort',projection:spell===root?true:root,tempo:'quick',investment:1}});
+ spend('elder',fire(root));
+ spend('elder',project('develop-projection',{parent:root},'spell-1'));
+ spend('elder',fire('spell-1'));
+ const division=project('divide-projection',{name:'The little wing',appearance:'A second bird of flame',offset:{x:-3,y:0}});
+ assert.ok(division.ready,JSON.stringify(division));
+ const remaining=until-s.time-division.seconds;
+ assert.ok(remaining>0);
+ spend('elder',division,40+Math.ceil(15*12*remaining/8));
+ assert.equal(s.arcane.elder.middle.sustained.until,until);
+ assert.equal(s.martial.escort.vital,vital);
+ assert.equal(s.martial.escort.personalBlades.until,paidUntil);
+ spend('elder',nativeProgressionOptions(s,'elder','gm').find(x=>x.kind==='dismiss-sustained'&&x.subject===root),2);
+ spend('elder',quote(s,'elder',root),1399);
+ assert.deepEqual(s.arcane.elder.middle.sustained.echo,{x:-3,y:0});
+ const strike=inspectCombatComposition(s,'escort','gm',{martialStrike:{technique:body,application:'strike',opponent:'elder',tempo:'quick',investment:1}});
+ assert.ok(strike.ready,JSON.stringify(strike));
+ const pulse=strike.expenditure.find(x=>x.resource==='vital').amount;
+ assert.ok(pulse>s.martialTechniques[body].vitalCost&&pulse<190);
+ const remainingPulses=s.martial.escort.personalBlades.remaining;
+ spend('escort',strike,pulse);
+ assert.equal(s.martial.escort.personalBlades.remaining,remainingPulses-1);
+ assert.equal(s.martial.escort.personalBlades.until,paidUntil);
 });
 
 async function bearer(discipline){

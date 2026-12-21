@@ -447,9 +447,28 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  while(s.actors.a.living.health.stamina<10000){const old=s.actors.a.living.health.stamina;s=host(s,combatReq(s,'a','breathe-a')).state;assert.ok(s.actors.a.living.health.stamina>old);}
  const personalOpening=structuredClone(s);
  s=host(s,combatReq(s,'a','activate-a','cultivate-transmutation')).state;
- const spec={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},cast=(n,f)=>{const p=inspectCombatComposition(n,'a','player',{genesisCombat:{...spec.genesisCombat,investment:f}});assert.ok(p.ready,JSON.stringify(p));const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});assert.equal(out.result.success,true,JSON.stringify(out.result));assert.equal(out.result.transmutation.gcuDelta,-6*f);assert.equal(out.result.transmutation.metabolicDelta,-2*f);assert.equal(out.state.transmutation.a.form.remaining,n.transmutation.a.form.remaining-1);assert.equal(out.state.actors.c.living.health.hp,n.actors.c.living.health.hp-out.result.combat.damage);assert.equal(out.state.actors.a.living.health.stamina,n.actors.a.living.health.stamina+out.result.staminaDelta);return out;};
+ const spec={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},cast=(n,f)=>{
+  const proposed={genesisCombat:{...spec.genesisCombat,investment:f}};
+  const p=inspectCombatComposition(n,'a','player',proposed);assert.ok(p.ready,JSON.stringify(p));
+  const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});assert.equal(out.result.success,true,JSON.stringify(out.result));
+  for(const [field,name,base] of [['gcu','GCU',6],['metabolic','metabolic',2]]){
+   const amount=p.expenditure.find(x=>x.resource===name).amount;
+   assert.ok(amount>base*f);assert.equal(out.result.transmutation[field+'Delta'],-amount);
+   assert.equal(n.transmutation.a[field]-out.state.transmutation.a[field],amount);
+   const poor=structuredClone(n);poor.transmutation.a[field]=amount-1;
+   assert.equal(inspectCombatComposition(poor,'a','player',proposed).ready,false);
+  }
+  assert.equal(out.state.transmutation.a.form.remaining,n.transmutation.a.form.remaining-1);
+  assert.equal(out.state.actors.c.living.health.hp,n.actors.c.living.health.hp-out.result.combat.damage);
+  assert.equal(out.state.actors.a.living.health.stamina,n.actors.a.living.health.stamina+out.result.staminaDelta);return out;
+ };
  const ordinaryPlan=inspectCombatComposition(s,'a','player',{unarmed:{opponent:'c',tempo:'quick'}});assert.ok(ordinaryPlan.ready);const ordinary=host(s,{...combatReq(s,'a',ordinaryPlan.targetId),inputs:ordinaryPlan.inputs});
  const plain=cast(s,1),doubled=cast(s,2),invested=cast(s,3);assert.ok(plain.result.combat.offense.potentialDamage>ordinary.result.combat.impact.output,JSON.stringify({ordinary:ordinary.result.combat.impact.output,metamorphic:plain.result.combat.offense.potentialDamage}));assert.ok(invested.result.combat.offense.potentialDamage>doubled.result.combat.offense.potentialDamage&&doubled.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);assert.ok(doubled.result.combat.damage>0&&invested.result.combat.damage>doubled.result.combat.damage);
+ for(const key of ['gcuDelta','metabolicDelta']){
+  const cost=action=>-action.result.transmutation[key];
+  assert.ok(cost(doubled)>2*cost(plain));
+  assert.ok(cost(invested)-cost(doubled)>cost(doubled)-cost(plain));
+ }
  assert.ok(invested.result.combat.intrinsicProtection.absorbed>0);assert.ok(invested.result.combat.biologicalProtection.absorbed>0);
  // An authored structural form is established and used through the same
  // authenticated gameplay action owner. No pre-existing form is replaced.
@@ -525,7 +544,18 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  }
  personalOpening.targets['activate-personal']={...structuredClone(personalOpening.targets['activate-a']),progress:0,transmutation:{...personalOpening.targets['activate-a'].transmutation,expression:design}};
  validate(personalOpening);
- const personal=host(personalOpening,combatReq(personalOpening,'a','activate-personal','cultivate-transmutation')).state;
+ const active=host(personalOpening,combatReq(personalOpening,'a','activate-personal','cultivate-transmutation')),personal=active.state;
+ // A living pair with one spare uses three sets of the 28 paired loci.
+ assert.equal(personal.transmutation.a.form.until,personal.time+120);
+ assert.equal(active.result.transmutation.gcuDelta,-(32+3*196));
+ assert.equal(active.result.transmutation.metabolicDelta,-(8+3*14));
+ for(const [resource,reason] of [['gcu','genesis-charge'],['metabolic','metabolic-reserve']]){
+  const poor=structuredClone(personalOpening);
+  poor.transmutation.a[resource]=-active.result.transmutation[resource+'Delta']-1;
+  const bytes=JSON.stringify(poor),attempt=combatAct(poor,'a','activate-personal','cultivate-transmutation');
+  assert.equal(attempt.result.reason,reason);assert.equal(attempt.state,poor);assert.equal(JSON.stringify(poor),bytes);
+ }
+ ctx.diagnostic(JSON.stringify({personalGrowth:active.result.transmutation,startingGCU:personalOpening.transmutation.a.gcu,startingMetabolism:personalOpening.transmutation.a.metabolic}));
  const conducted=cast(personal,1);
  assert.equal(conducted.result.transmutation.manifestationPresence.foundation,design.id);
  assert.equal(conducted.result.combat.domainContest?.attacking,'personal-genesis-form');
