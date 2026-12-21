@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — OPT-B, gateway and transactions
+
+The local gateway passes the parsed world to the existing validating inspectors. A linked perspective checks its direct link before building the destination record. Turns, dialogue and GM batches use the loaded engine under the existing Linux file guard. The parent holds the lock through publication and checks the host's actor scope on that locked state, including replay. Standalone workers remain compatible. Provider writes use one encoding for both the payload and its digest.
+
+Against OPT-A, five paired runs on the same generated Asteria fixture gave median local character reads of 471 to 236 ms and scoped turns of 1,449 to 607 ms. The turns included one independent NPC response. Compared replies and persisted JSON matched. These are local measurements. The next proposed optimisation is OPT-C, covering memory use and campaign history while preserving independent states and exact receipts.
+
 ### 21 December 2026 — OPT-A, shared validation
 
 The user requested this optimisation before integrated campaign testing. Each full validation now enumerates the target registry once. The native disciplines, combat, professions, world and social checks share ordered entries and the same target objects for that check alone. The local transaction and provider gameplay paths reuse their opening check for the first action. Later steps, NPC responses, changed state and fresh provider readback retain independent checks. No persisted index, history pruning, rules change or campaign migration.

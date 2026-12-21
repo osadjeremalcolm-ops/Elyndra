@@ -1,7 +1,14 @@
 import {createHash} from 'node:crypto';
 import {decode,decodeCurrent,resolveCurrent as resolve,currentRulesReason} from './engine.mjs';
 export {decode,decodeCurrent};
-export const digest=s=>createHash('sha256').update(JSON.stringify(s)).digest('hex');
+const digestText=text=>createHash('sha256').update(text).digest('hex');
+export const digest=s=>digestText(JSON.stringify(s));
+// Hash exactly the bytes offered to conditional replacement. Large worlds
+// need only one encoding, independent of which gameplay entry prepared them.
+export function prepareWrite(snapshot,state){
+ const after=JSON.stringify(state);
+ return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after,digest:digestText(after)};
+}
 // Provider read must return text and revision from the same snapshot.
 // Provider replace must enforce requiredRevisionId and exactly one replacement.
 export async function execute(provider,q,principal){

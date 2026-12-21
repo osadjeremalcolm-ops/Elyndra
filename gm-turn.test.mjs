@@ -37,6 +37,22 @@ test('durable GM batch uses one conditional publication and rejects replay',asyn
  const state=JSON.parse((await p.read()).text);validate(state);assert.equal(state.revision,2);assert.ok(state.history.one&&state.history.two);
  assert.equal((await executeGmBatch(p,b)).reason,'revision-or-replay');assert.equal(p.writes(),1);
 });
+test('GM readback accepts JSON formatting but rejects a different valid world at the same revision',async()=>{
+ for(const changed of [false,true]){
+  let text=JSON.stringify(world()),writes=0;
+  const provider={read:async()=>({revision:String(writes),text}),replace:async(rev,before,after)=>{
+   assert.equal(before,text);writes++;
+   const n=JSON.parse(after);
+   if(changed)n.actors.a.mana--;
+   text=JSON.stringify(n,null,2);
+  }};
+  const result=executeGmBatch(provider,batch([step('one','wait-60')]));
+  if(changed)await assert.rejects(result,/unconfirmed/);
+  else assert.equal((await result).status,'committed');
+  assert.equal(writes,1);
+ }
+});
+
 test('uncertain acknowledgement is reconciled without rerunning a durable batch',async()=>{
  const p=durable('after'),out=await executeGmBatch(p,batch([step('one','wait-60')]));
  assert.equal(out.status,'committed');assert.equal(p.writes(),1);assert.equal(JSON.parse((await p.read()).text).time,60);

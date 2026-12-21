@@ -8019,8 +8019,14 @@ export function createGameplayOperations(play,localResult){
    validate(s);
    return localResult(s,q,principal,opening(s,q,principal,options));
   },
-  locked(path,q,principal,options){
-   return lockedTransaction(path,q,principal,undefined,s=>localResult(s,q,principal,opening(s,q,principal,options)));
+  locked(path,q,principal,options,actorScope){
+   return lockedTransaction(path,q,principal,undefined,s=>{
+    // The host selects the root. Check its link on the same locked revision
+    // as the action, including a replay of an already committed request.
+    if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))
+     throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+    return localResult(s,q,principal,opening(s,q,principal,options));
+   });
   },
   snapshot(text,q,principal,options){
    const s=decodeCurrent(text,q.campaignId);
@@ -8029,7 +8035,21 @@ export function createGameplayOperations(play,localResult){
  };
 }
 
-// Linux local-filesystem lock: kernel releases it when the worker exits.
+// Linux flock locks an open file description. Descriptor 3 in the short
+// helper and fd here refer to the same description. The parent holds the
+// guard until the synchronous transaction (including directory sync) ends.
+// Competes with the same .guard used by standalone transaction workers.
+export function withTransactionLock(path,operation){
+ const fd=openSync(path+'.guard','a',0o600);
+ try{
+  const lock=spawnSync('flock',['-n','-E','75','3'],{stdio:['ignore','ignore','pipe',fd],encoding:'utf8'});
+  if(lock.error)throw lock.error;
+  if(lock.status===75)throw Object.assign(Error('transaction busy'),{code:'EEXIST'});
+  if(lock.status!==0)throw Object.assign(Error(lock.stderr||'lock failed'),{code:'TRANSACTION_FAILED'});
+  return operation();
+ }finally{closeSync(fd);}
+}
+// Compatibility entry for callers that explicitly run an isolated worker.
 export function transact(path,q,principal,options) {
  const worker=new URL('./transaction-worker.mjs',import.meta.url);
  const r=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,worker.pathname,path],{input:JSON.stringify({q,principal,options}),encoding:'utf8',maxBuffer:16*1024*1024});
@@ -8170,6 +8190,15 @@ function inspectLocalActionsPrepared(s,actorId,principal){
 // display undiscovered secret opportunities.
 export function continuityOptions(s,a,principal){
  validate(s);return continuityOptionsPrepared(s,a,principal);
+}
+// A perspective requires a direct link from the selected actor. Authorise
+// both identities against this one immutable read, then build only the
+// destination's options, facts and record. No clock or identity change.
+export function gameplayPerspectiveData(s,a,principal,destination){
+ validate(s);
+ if(!authorized(s,principal,a)||s.actors[a].agency)throw Error('unauthorized');
+ if(!continuityLinks(s,a,principal).some(link=>link.actorId===destination))throw Error('continuity-perspective');
+ return {data:gameplaySceneDataPrepared(s,destination,principal),continuity:continuityOptionsPrepared(s,destination,principal)};
 }
 function continuityOptionsPrepared(s,a,principal){
 

@@ -1,4 +1,4 @@
-import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
+import {decodeCurrent as decode,prepareWrite} from './cloud-adapter.mjs';
 import {statusWindows,actionWindows} from './system-windows.mjs';
 import {resolveCurrent as resolve,nextNpcTurn,worldView,view,currentRulesReason,inspectLocalActions,inspectNpcCombatPreparation} from './engine.mjs';
 import {gmContext} from './world-registry.mjs';
@@ -8,7 +8,7 @@ export function prepare(snapshot,q,principal){
  const s=decode(snapshot.text,q.campaignId),out=resolve(s,q,principal);
  const obsolete=currentRulesReason(out.state);if(obsolete)return {kind:'result',result:{status:'rejected',reason:obsolete}};
  if(out.state===s)return {kind:'result',result:out.result};
- return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};
+ return prepareWrite(snapshot,out.state);
 }
 export function reconcile(snapshot,q,principal){return reconcileState(decode(snapshot.text,q.campaignId),q,principal);}
 // Trusted caller already decoded the same state. The resolver checks its

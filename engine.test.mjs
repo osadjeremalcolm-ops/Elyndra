@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture as fixture,fixture as legacyFixture,validate,createGameplayOperations,lockedTransaction,resolve as rawResolve,resolveCurrent,transact as rawTransact,view as rawView} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,validate,createGameplayOperations,lockedTransaction,withTransactionLock,resolve as rawResolve,resolveCurrent,transact as rawTransact,view as rawView} from './engine.mjs';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -58,8 +58,25 @@ test('failed uncertain action still spends once',()=>{const s=fixture();s.actors
 test('authorization before replay and private projection',()=>{const s=fixture();s.actors.b={...structuredClone(s.actors.a),controller:'other',knowledge:['private']};assert.equal(rawResolve(s,{...q,actorId:'b'},'player').result.reason,'unauthorized');assert.equal(rawResolve(s,q).result.reason,'unauthorized');const o=resolve(s,q);assert.equal(rawResolve(o.state,q,'other').result.reason,'unauthorized');assert.throws(()=>rawView(s,'b','player'));assert.deepEqual(rawView(s,'b','other').knowledge,['private']);});
 test('old schema rejected without migration',()=>{const s=fixture();s.schema=1;assert.throws(()=>resolve(s,q),/invalid save/);});
 
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
+test('transaction guard excludes another process and nested writers, then releases on failure and success',()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-guard-')),path=join(root,'save.json');
+ // An exclusive lock must prevent even a shared reader from entering.
+ const probe=()=>spawnSync('flock',['-s','-n','-E','75',path+'.guard','true']).status;
+ try{
+  const failure=new Error('operation failed');
+  assert.throws(()=>withTransactionLock(path,()=>{
+   assert.equal(probe(),75);
+   assert.throws(()=>withTransactionLock(path,()=>assert.fail('nested writer entered')),{code:'EEXIST'});
+   assert.equal(probe(),75);
+   throw failure;
+  }),err=>err===failure);
+  assert.equal(probe(),0);
+  assert.equal(withTransactionLock(path,probe),75);
+  assert.equal(probe(),0);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
 test('concurrent workers commit at most once',async()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-'));try{const p=join(d,'save.json');writeFileSync(p,JSON.stringify(fixture()));const jobs=Array.from({length:8},()=>spawn('flock',['-n',p+'.guard',process.execPath,new URL('./transaction-worker.mjs',import.meta.url).pathname,p],{stdio:['pipe','ignore','ignore']}));const waits=jobs.map(j=>once(j,'exit'));jobs.forEach(j=>{j.stdin.on('error',e=>{if(e.code!=='EPIPE')throw e});j.stdin.end(JSON.stringify({q,principal:'player'}))});const results=await Promise.all(waits);assert.ok(results.some(([code])=>code===0));const s=JSON.parse(readFileSync(p));assert.equal(s.revision,1);assert.equal(s.actors.a.mana,90);assert.equal(s.time,6);}finally{rmSync(d,{recursive:true,force:true});}});
 test('kernel lock released after killed holder',async()=>{const d=mkdtempSync(join(tmpdir(),'elyndra-'));try{const p=join(d,'save.json');writeFileSync(p,JSON.stringify(fixture()));const j=spawn('flock',['-F',p+'.guard','node','-e',"console.log('ready');setInterval(()=>{},1000)"]);await once(j.stdout,'data');assert.throws(()=>transact(p,q),{code:'EEXIST'});const done=once(j,'exit');j.kill('SIGKILL');await done;assert.equal(transact(p,q).status,'committed');}finally{rmSync(d,{recursive:true,force:true});}});
 test('malformed containers and unknown request fields rejected',()=>{for(const key of ['actors','targets','history']){const s=fixture();s[key]=[];assert.throws(()=>resolve(s,q),/invalid save/);}assert.equal(resolve(fixture(),{...q,principal:'player'}).result.reason,'request');});
