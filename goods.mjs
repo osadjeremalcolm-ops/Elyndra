@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {protectedFreightStock,institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
 import {validateFacilityTitle} from './facility-title.mjs';
@@ -156,7 +157,7 @@ export function validateGoods(s){
   }
  }
  validateEquipment(s);
- for(const t of Object.values(s.targets))if(own(t,'goods')){
+ for(const t of targetValues(s))if(own(t,'goods')){
   const p=t.goods;
   if(p)validateHuntContract(s,t);
   if(!rec(p)||!kinds.includes(p.kind)||!uint(p.cost)||!positive(p.seconds)||!uint(p.uses)||!uint(p.dc)||['travel','social','healthCare','nativePractice','nativeChallenge','profession','context'].some(k=>own(t,k)))throw Error('invalid goods target');

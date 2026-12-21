@@ -1,3 +1,5 @@
+import {historyView,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
+import {validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,needsSkill,ordinarySkillView,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
@@ -288,19 +290,23 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  const paid=key==='martial'?{p:{...native.p,vitalCost:cost*sessions}}:key==='soul'?{p:{...native.p,su:cost*sessions}}:nativeCost?{[nativeCost[1]]:cost*sessions}:{};
  return {...p,action,...(repeatableAid?{cultivationAid:{...aid,...(aid.amount?{amount:aid.amount*sessions}:{}),sessions}}:{}),exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid,...weighted,...(secondary?{strain:(native.strain??0)*sessions,...(key==='transmutation'?{metabolic:(native.metabolic??0)*sessions}:{})}:{})}};
 }
-export function validate(s) {
+export function validate(s){checkState(s);}
+// A checked read can keep the small receipt groups from this same pass.
+// Ordinary validation returns no state or reusable validation token.
+function checkState(s,reading=false){
  if(!s || s.schema!==2 || s.rulesVersion!=='b02b' || !validId(s.campaignId) || !uint(s.revision) || !uint(s.time) || !uint(s.rng) || s.rng>4294967295 || !record(s.actors) || !record(s.targets) || !record(s.history)) throw Error('invalid save');
  if(Object.hasOwn(s,'embodiedAscension')&&s.embodiedAscension!==true)throw Error('invalid embodied rule');
  for(const [id,a] of Object.entries(s.actors)) if(!record(a)||!validId(id)||!validId(a.controller)||!validId(a.location)||!uint(a.mana)||!uint(a.attribute)||!uint(a.proficiency)||!Array.isArray(a.knowledge)||!a.knowledge.every(x=>typeof x==='string')) throw Error('invalid actor');
  validateMortalSpecies(s);
  for(const a of Object.values(s.actors)) if(Object.hasOwn(a,"living")){validateLiving(a.living,s);if(a.living.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');}
- for(const [id,t] of Object.entries(s.targets)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
- for(const t of Object.values(s.targets)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
+ s=validationView(s);
+ for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
+ for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
- for(const t of Object.values(s.targets))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
+ for(const t of targetValues(s))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
  let completedLinks=0,completedGrowth=0,spentParts=0,formActions=0;
- for(const t of Object.values(s.targets)){
+ for(const t of targetValues(s)){
   if(Object.hasOwn(t,'social'))validateSocial(s,t);
   if(absentSite(t.location)||absentSite(t.travel?.to))throw Error('invalid manifestation location');
   if(t.context?.manifestationLink&&t.progress)completedLinks++;
@@ -309,9 +315,15 @@ export function validate(s) {
   if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
- const arts=[];
- for(const [id,h] of Object.entries(s.history)){
+ const arts=[],checks=[],rows=historyView(s,arts,checks,reading);
+ let invalidSpan=false;
+ for(const id of historyIds(s)){
+  const h=s.history[id];
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
+  const r=h.result,p=r.gameplaySpan;
+  if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))invalidSpan=true;
+  if(Object.hasOwn(r,'check')||Object.hasOwn(h,'resistance'))checks.push(h);
+  if(rows)collectRelationships(rows,id,h);
   const decision=Object.hasOwn(h.result,'manifestationLink');
   if(decision)completedLinks--;
   const growth=Object.hasOwn(h.result,'manifestationGrowth');
@@ -338,7 +350,8 @@ export function validate(s) {
  }
  if(absent.size)throw Error('missing dismissed body');
  validateCheckHistory(s,usedChecks);
- for(const h of Object.values(s.history)){const r=h.result,p=r.gameplaySpan;if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))throw Error('invalid gameplay receipt span');}
+ if(invalidSpan)throw Error('invalid gameplay receipt span');
+ if(reading)return s;
 }
 const hash = x => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 export function fixture(id='disposable') {
@@ -513,7 +526,7 @@ function nativeStudyEnrollment(s,a,t,key){
   // the same first proof. Neither grants access beyond its real target.
   if(!genesis&&(!(institutional||plainTraining(t,key)||scheduledNativeTraining(s,a,key,t))||!(key==='martial'?p.kind==='condition':key==='soul'||key==='dimensional'?p.kind==='awaken':key==='covenant'?p.kind==='perceive-spirit':key==='mysticism'&&p.kind==='petition'&&p.purpose==='communion')))return null;
  }
- const n=structuredClone(s),enroll={law:p.law};
+ const n=planningDraft(s),enroll={law:p.law};
  if(key!=='runic'&&!actor.living.development?.potential.some(x=>x.disciplines.includes(key)))enroll.talent={group:key,disciplines:[key]};
  try{applyRegistration(n,{[key+'Enroll']:{[a]:enroll}});if(key==='covenant'||key==='mysticism')nativeResponseOpportunities(n,a,t,key);validate(n);return {state:n,receipt:{discipline:key,...(academic?{academy:t.affiliation.id}:{location:t.location})},source:academic?'academic-enrollment':'local-enrollment'};}catch{return null;}
 }
@@ -1319,7 +1332,7 @@ function nativeTrainingExpenditure(key,p,plan){
 // Use the exact same planner as execution. No hidden traits, approvals,
 // other actors' plans, raw definitions or speculative rolls are returned.
 export function nativeProgressionOptions(s,actorId,principal){
- validate(s);return nativeProgressionOptionsPrepared(s,actorId,principal);
+ return nativeProgressionOptionsPrepared(checkState(s,true),actorId,principal);
 }
 export function nativeProgressionReport(s,actorId,principal){
  const options=nativeProgressionOptions(s,actorId,principal);
@@ -1413,7 +1426,7 @@ function validDesignMaterials(x){
 function registerOriginalWorkshop(s,a,workshop,id,name,recipe,seconds,parent,excerpts={}){
  const actor=s.actors[a],portable=!!recipe.creation.manuscript?.stationery;
  const source=portable?{location:actor.location,progress:0,goods:{kind:'craft',cost:0,dc:1}}:s.targets[workshop];
- const p=source.goods,manual='fact-'+id,targetId=id+'-write',n=structuredClone(s);
+ const p=source.goods,manual='fact-'+id,targetId=id+'-write',n=planningDraft(s);
  const template=portable?{kind:'manuscript'}:s.goods.items[Object.keys(s.goods.recipes[p.recipe].outputs)[0]];
  if(!Object.hasOwn(n.goods.recipes,id)){
   const target={...structuredClone(source),progress:0,goods:{...p,recipe:id,seconds,uses:1,...(parent?{dc:Math.max(p.dc,parent.target.goods.dc),cost:Math.max(p.cost,parent.target.goods.cost),requiresKnowledge:[...new Set([...(p.requiresKnowledge??[]),...(parent.target.goods.requiresKnowledge??[]),'fact-'+parent.id])]}:{})}};
@@ -1685,7 +1698,7 @@ function reproductionPlan(s,a,x,preview=false){
  // Do not replace a physical restriction with a less demanding workshop.
  if(JSON.stringify(original.physical??null)!==JSON.stringify(source.physical??null))return null;
  const targetId='reproduce-'+hash([x.design,x.workshop]).slice(0,32);if(preview)return {id:x.design,targetId};
- const n=structuredClone(s),target={...structuredClone(source),progress:0,goods:{...p,recipe:x.design,uses:1,seconds:Math.max(p.seconds,original.goods.seconds),dc:Math.max(p.dc,original.goods.dc),cost:Math.max(p.cost,original.goods.cost),requiresKnowledge:[...new Set([manual,...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[])])]}};
+ const n=planningDraft(s),target={...structuredClone(source),progress:0,goods:{...p,recipe:x.design,uses:1,seconds:Math.max(p.seconds,original.goods.seconds),dc:Math.max(p.dc,original.goods.dc),cost:Math.max(p.cost,original.goods.cost),requiresKnowledge:[...new Set([manual,...(p.requiresKnowledge??[]),...(original.goods.requiresKnowledge??[])])]}};
  if(n.targets[targetId]){
   if(n.targets[targetId].goods.recipe!==x.design||n.targets[targetId].location!==source.location)return null;
   target.progress=n.targets[targetId].progress;n.targets[targetId]=target;
@@ -1719,7 +1732,7 @@ function originalFormulaPlan(s,actorId,x){
  // unknown formulation remains possible; already known grammar does not.
  const m=s.arcane[actorId],known=s.actors[actorId].knowledge;
  if(Object.entries(s.arcaneSpells??{}).some(([k,p])=>p.law===formula.law&&(m.spells[k]||p.manual&&known.includes(p.manual))&&!!p.sustained===!!formula.sustained&&JSON.stringify([...p.components].sort())===JSON.stringify(formula.components)))return null;
- const n=structuredClone(s),targets={};formula.manual=manual;
+ const n=planningDraft(s),targets={};formula.manual=manual;
  for(const kind of ['weave','practice','prove'])targets[id+'-'+kind]={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:kind+'-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8,...(kind==='practice'?{effort:6}:{})}};
  if(formula.sustained)targets[id+'-sustain']={location:s.actors[actorId].location,progress:0,arcane:{law:formula.law,kind:'sustain-spell',subject:id,seconds:Math.max(formula.seconds,8),dc:8}};
  try{applyRegistration(n,{entities:{[id]:{kind:'manual',name:formula.name,summary:'Original Arcane formula devised by '+s.actors[actorId].living.name+'.',links:[{kind:'actor',id:actorId},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:'Original formula '+formula.name+': '+formula.components.join(', ')+'.'}},arcaneSpells:{[id]:formula},targets});applyReveal(n,{actorId,facts:[manual]});validateArcane(n);validateRegistry(n);}catch{return null;}
@@ -1827,7 +1840,7 @@ function registerProposal(s,key,targets,targetId,proposal){
   if(!prior)additions[id]=t;
   else if(hash({...prior,progress:0})!==hash(t))return null;
  }
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   if(Object.keys(additions).length)applyRegistration(n,{targets:additions});
   nativeExpressions[key].validate(n);validateRegistry(n);
@@ -2127,7 +2140,7 @@ function originalTechniquePlan(s,a,x){
  const id='original-technique-'+hash([a,technique.law,technique.name,pathways,x.application,...(x.bodyForm?[x.bodyForm]:[]),...(x.form?[x.form]:[]),...(x.manifestation==='application'?['shared',x.template]:[])]).slice(0,32),manual='fact-'+id,targetId=id+'-study';
  if(s.martialTechniques?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]&&(!conceptual||JSON.stringify(s.martialTechniques[id].bladeConcept)===JSON.stringify(technique.bladeConcept))?{id,targetId,state:s}:null;
  if(Object.entries(s.martialTechniques??{}).some(([k,p])=>conceptual?p.personalBlade===a&&p.bladeConcept?.parent===x.template&&p.bladeConcept.effect===x.application&&!!p.bladeConcept.shared===(x.manifestation==='application')&&(x.application!=='concord'||JSON.stringify(p.bladeConcept.components)===JSON.stringify([...x.components].sort())&&p.bladeConcept.form?.kind===x.form?.kind):personal?p.personalBlade===a&&!p.bladeConcept&&p.bodyForm?.focus===x.bodyForm?.focus&&p.bodyForm?.evolves===x.bodyForm?.evolves:p.law===m.law&&(m.depth?.techniques[k]||p.knowledge&&actor.knowledge.includes(p.knowledge))&&p.applications.includes(x.application)&&JSON.stringify([...p.pathways].sort())===JSON.stringify(pathways)))return null;
- const n=structuredClone(s),targets={};technique.knowledge=manual;
+ const n=planningDraft(s),targets={};technique.knowledge=manual;
  for(const kind of ['study','prove'])targets[id+'-'+kind]={location:actor.location,progress:0,martial:{law:m.law,kind:kind+'-technique',subject:id,seconds:8,cost:0,dc:8,vitalCost:technique.vitalCost,...(kind==='study'?{effort:2}:{})}};
  try{
   applyRegistration(n,{entities:{[id]:{kind:'manual',name:technique.name,summary:(personal?'Personal Martial manifestation foundation developed by ':'Personal Martial routing developed by ')+actor.living.name+'.',links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,kind:'fact',discovery:'narrative',text:(personal?'Personal blade manifestation foundation ':'Personal technique ')+technique.name+': '+(conceptual?(x.manifestation==='application'?'developed application ':'conceptual ')+x.application+' of '+source.name:personal?'contact-bound Vital Force shaping':pathways.join(', '))+'; '+x.application+'.'}},martialTechniques:{[id]:technique},targets});
@@ -2172,7 +2185,7 @@ function originalSoulMethodPlan(s,a,x){
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
  const target=existing?{...structuredClone(existing),progress:0,context:{...existing.context,uses:1}}:{location:source.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through a focused spiritual observation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(x.personal?2:3,source.soulAccess.minimum,soulPresenceMinimum[x.form]??0),focus,...(x.personal?{personal:a}:{}),...(x.form?{form:x.form}:{})}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal Soul perception method devised by '+actor.living.name+'.',links:[{kind:'actor',id:a},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,text:'Focus spiritual perception through '+focus.join(' and ')+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The focused perception method has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
   else applyRegistration(n,{targets:{[targetId]:target}});
@@ -2197,7 +2210,7 @@ function soulStudyPlan(s,a,x){
  if(!actor?.living?.health.hp||!m||!method?.soulAccess?.focus||method.soulAccess.personal||!soulMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||soulMethodProven(s,a,id)||!ordinarySoulObservation(source)||source.context.actorId!==a||source.location!==actor.location||source.soulAccess.law!==m.law||method.soulAccess.law!==m.law||source.progress<1||source.context.uses!==0||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k))||m.proofs.length<method.soulAccess.minimum||method.soulAccess.focus.some(k=>!m.open.includes(k)))return null;
  const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received Soul method',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},soulAccess:{...source.soulAccess,minimum:Math.max(source.soulAccess.minimum,method.soulAccess.minimum),focus:[...method.soulAccess.focus]}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{applyRegistration(n,{targets:{[targetId]:target}});validateSoul(n);validateRegistry(n);}catch{return null;}
  return {id,targetId,state:n};
 }
@@ -2254,7 +2267,7 @@ function originalSpatialMethodPlan(s,a,x){
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through an attuned spatial anchor',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},dimensionalUse:{...source.dimensionalUse,routing,...(x.personal?{personal:a}:{})}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal spatial routing devised by '+actor.living.name+'.',links:[{kind:'actor',id:a},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,text:'Route '+application+' through '+routing.join(' and ')+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The spatial routing method has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
   else applyRegistration(n,{targets:{[targetId]:target}});
@@ -2276,7 +2289,7 @@ function spatialStudyPlan(s,a,x){
  if(!actor?.living?.health.hp||!m||!method?.dimensionalUse?.routing||method.dimensionalUse.personal||!spatialMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||spatialMethodProven(s,a,id)||!ordinarySpatialApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.dimensionalUse.law!==m.law||method.dimensionalUse.law!==m.law||source.dimensionalUse.application!==method.dimensionalUse.application||!m.proofs.includes(source.dimensionalUse.application)||method.dimensionalUse.routing.some(k=>!m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
  const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received spatial routing',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},dimensionalUse:{...source.dimensionalUse,routing:[...method.dimensionalUse.routing]}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{applyRegistration(n,{targets:{[targetId]:target}});validateDimensional(n);validateRegistry(n);}catch{return null;}
  return {id,targetId,state:n};
 }
@@ -2321,7 +2334,7 @@ function originalGenesisMethodPlan(s,a,x){
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+(source.transmutationUse.application==='perceive'?' through focused vital perception':source.transmutationUse.application==='metamorphic'?' through active metamorphic regulation':' through controlled cellular manipulation'),dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},transmutationUse:{...source.transmutationUse,coupling,...(x.personal?{personal:a}:{})}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal cellular method devised by '+actor.living.name+'.',links:[{kind:'actor',id:a},...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}},facts:{[manual]:{entityId:id,text:'Couple '+x.node+' with '+x.channel+'.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The cellular coupling has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
   else applyRegistration(n,{targets:{[targetId]:target}});
@@ -2343,7 +2356,7 @@ function genesisStudyPlan(s,a,x){
  if(!actor?.living?.health.hp||!m||!coupling||method.transmutationUse.personal||!genesisMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||genesisMethodProven(s,a,id)||!ordinaryGenesisApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.transmutationUse.law!==m.law||method.transmutationUse.law!==m.law||!m.proofs.includes('cellular')||![coupling.node,coupling.channel].every(k=>m.open.includes(k))||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
  const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received cellular coupling',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},transmutationUse:{...source.transmutationUse,coupling:{...coupling}}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{applyRegistration(n,{targets:{[targetId]:target}});validateTransmutation(n);validateRegistry(n);}catch{return null;}
  return {id,targetId,state:n};
 }
@@ -2385,7 +2398,7 @@ function originalMysticMethodPlan(s,a,x){
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' by concentrating an active sacred manifestation',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},mysticismUse:{...source.mysticismUse,focus:x.focus}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal sacred manifestation devised by '+actor.living.name+'.'+(early?' Evolved from the demonstrated benediction '+early.name+' under the same patron.':''),links:[{kind:'actor',id:a}]}},facts:{[manual]:{entityId:id,text:'Concentrate '+x.focus+' units of sacred charge into an independently granted manifestation.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The personal sacred manifestation has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
   else applyRegistration(n,{targets:{[targetId]:target}});
@@ -2410,7 +2423,7 @@ function mysticStudyPlan(s,a,x){
  if(!actor?.living?.health.hp||!m||!Number.isSafeInteger(focus)||!mysticMethodProven(s,method.context.actorId,id)||!actor.knowledge.includes(manual)||mysticMethodProven(s,a,id)||!ordinaryMysticApplication(source)||source.context.actorId!==a||source.location!==actor.location||source.progress<1||source.context.uses!==0||source.mysticismUse.law!==m.law||method.mysticismUse.law!==m.law||source.mysticismUse.site!==method.mysticismUse.site||!m.proofs.includes('Divine Manifestation')||[...source.context.requiresKnowledge,...source.context.successFacts].some(k=>!actor.knowledge.includes(k)))return null;
  const targetId=id+'-learn-'+hash([a,s.revision]).slice(0,20);
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Personally demonstrate the received sacred concentration',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual])],successFacts:[proof]},mysticismUse:{...source.mysticismUse,focus}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{applyRegistration(n,{targets:{[targetId]:target}});validateMysticism(n);validateRegistry(n);}catch{return null;}
  return {id,targetId,state:n};
 }
@@ -2472,7 +2485,7 @@ function originalCovenantMethodPlan(s,a,x){
   targets[prototypeId]={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' with independent spirit permission',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...requirements,manual],successFacts:[proof]},covenantUse:{...p,method:id,focus:x.focus}};
   targets[authorizationId]={location:s.actors[b.spirit].location,progress:0,covenant:{law:p.law,kind:p.mode==='projection'?'project-spirit':'authorize-technique',subject:p.pact,target:prototypeId,seconds:4,dc:8}};
  }
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   const additions={targets};
   if(!existing){additions.entities={[id]:{kind:'manual',name:x.name.trim(),summary:'Cooperative manifestation design by '+actor.living.name+'. Requires independent agreement from '+s.actors[b.spirit].living.name+'.',links:[{kind:'actor',id:a},{kind:'actor',id:b.spirit},...(x.source?[{kind:'entity',id:x.source}]:[]),...(x.evolves?[{kind:'entity',id:x.evolves}]:[])]}};additions.facts={[manual]:{entityId:id,text:'A cooperative concentration of '+x.focus+' investments; each use requires specific spirit consent.',kind:'fact',discovery:'resolved'},[proof]:{entityId:id,text:'The cooperative design has been successfully demonstrated.',kind:'fact',discovery:'resolved'}};}
@@ -2500,7 +2513,7 @@ function covenantReusePlan(s,a,x){
  const requirements=[...new Set([...source.context.requiresKnowledge,manual,proof])];
  const target={...structuredClone(source),context:{...source.context,requiresKnowledge:requirements},covenantUse:{...source.covenantUse,method:x.method,focus:p.focus,source:x.template}};
  const draft={location:actor.location,progress:0,context:{actorId:a,description:'Prepare '+s.world.entities[x.method].name+' for '+source.context.description,dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:requirements,successFacts:[]}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:s.actors[b.spirit].location,progress:0,covenant:{law:p.law,kind:p.mode==='projection'?'project-spirit':'authorize-technique',subject:p.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);}catch{return null;}
  return {state:n,targetId,applicationId,authorizationId};
 }
@@ -2531,7 +2544,7 @@ function originalDivineMethodPlan(s,a,x){
  const targetId=existing?(existing.context.uses?first:id+'-retry-'+s.revision):first;
  if(s.targets[targetId])return {id,targetId,state:s};
  const target={location:actor.location,progress:0,context:{actorId:a,description:'Demonstrate '+x.name.trim()+' through an attained existence anchor',dc:Math.max(8,source.context.dc),cost:source.context.cost,seconds:Math.max(8,source.context.seconds),uses:1,requiresKnowledge:[...new Set([...source.context.requiresKnowledge,...source.context.successFacts,manual,...(x.source?['fact-'+x.source]:[])])],successFacts:[proof]},godhoodUse:{...source.godhoodUse,shaping:x.shaping}};
- const n=structuredClone(s);
+ const n=planningDraft(s);
  try{
   if(!existing){applyRegistration(n,{entities:{[id]:{kind:'manual',name:x.name.trim(),summary:'Personal anchored divine expression devised by '+actor.living.name+'.'+(early?' Evolved from the demonstrated resonance '+early.name+' through an independently attained anchor.':''),links:[{kind:'actor',id:a},...(x.source?[{kind:'entity',id:x.source}]:[])]}},facts:{[manual]:{entityId:id,text:'Shape an owned existence anchor with investment '+x.shaping+'; extra divine essence is required.',kind:'fact',discovery:'narrative'},[proof]:{entityId:id,text:'The personal anchored divine expression has been demonstrated.',kind:'fact',discovery:'resolved'}},targets:{[targetId]:target}});applyReveal(n,{actorId:a,facts:[manual]});}
   else applyRegistration(n,{targets:{[targetId]:target}});
@@ -2581,7 +2594,7 @@ function originalRunicPlan(s,a,x){
  const id='original-pattern-'+hash([a,pattern.law,pattern.name,pattern.glyphs,pattern.material,pattern.core??null,...(x.host?['host',x.host.item,x.host.property,x.host.minimum]:x.portable?['portable']:[]),...materialIdentity,...(x.personal?['personal']:[]),...(x.adapted?['adapted',x.adapted]:[]),...(x.evolves?['evolves',x.evolves]:[])]).slice(0,32),site=id+'-site',manual='fact-'+id,targetId=id+'-draft';
  if(s.runicPatterns?.[id])return actor.knowledge.includes(manual)&&s.targets[targetId]?{id,site,targetId,state:s}:null;
  if(Object.entries(s.runicPatterns??{}).some(([k,p])=>p.law===m.law&&(Object.hasOwn(m.patterns,k)||p.manual&&actor.knowledge.includes(p.manual))&&p.material===pattern.material&&p.core===pattern.core&&p.personal===pattern.personal&&p.adapted===pattern.adapted&&JSON.stringify([...p.glyphs].sort())===JSON.stringify([...pattern.glyphs].sort())))return null;
- const n=structuredClone(s),targets={},location=actor.location;
+ const n=planningDraft(s),targets={},location=actor.location;
  pattern.manual=manual;
  const native=(kind,subject,extra={})=>({location,progress:0,runic:{law:m.law,kind,subject,seconds:8,dc:8,...extra}});
  targets[targetId]=native('draft-pattern',id);targets[id+'-practice']=native('practice-pattern',id);
@@ -2846,7 +2859,7 @@ function covenantNetworkCombatPlan(s,a,x){
   targets[id]={location:s.actors[z.actorId].location,progress:0,covenant:{law:m.law,kind:'authorize-network',subject:x.network,target:applicationId,seconds:4,dc:8}};
   return {actorId:z.actorId,targetId:id};
  });
- const next=structuredClone(s);
+ const next=planningDraft(s);
  try{applyRegistration(next,{targets});validateCovenant(next);validateRegistry(next);validateCombat(next);}catch{return null;}
  return {state:next,targetId,applicationId,authorizations};
 }
@@ -2861,7 +2874,7 @@ function covenantCombatPlan(s,a,x){
  if(Object.hasOwn(x,'outputCap'))target.combat.outputCap=x.outputCap;
  if(guard&&x.replace)target.combat.replace=true;
  if(!validInvestment(s,target))return null;
- const draft={location:actor.location,progress:0,context:{actorId:a,description:'Prepare a specific cooperative combat request',dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:[p.fact],successFacts:[]}},n=structuredClone(s);
+ const draft={location:actor.location,progress:0,context:{actorId:a,description:'Prepare a specific cooperative combat request',dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:[p.fact],successFacts:[]}},n=planningDraft(s);
  try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:spirit.location,progress:0,covenant:{law:m.law,kind:x.mode==='projection'?'project-spirit':'authorize-technique',subject:x.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);validateCombat(n);}catch{return null;}
  return {state:n,targetId,applicationId,authorizationId};
 }
@@ -3563,12 +3576,16 @@ function previewComposedAction(s,actorId,principal,composition,x){
 // All durable or live GM authoring enters the current-only resolver below.
 export function resolve(s,q,principal){return resolveAction(s,q,principal,false);}
 export function resolveCurrent(s,q,principal){
+ return currentAction(s,q,principal,false);
+}
+function currentAction(s,q,principal,validated){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};
- const out=resolveAction(s,q,principal,false,undefined,false,undefined,undefined,undefined,false,true);
+ const out=resolveAction(s,q,principal,false,undefined,validated,undefined,undefined,undefined,false,true);
  const invalid=currentRulesReason(out.state);
  return invalid?{state:s,result:{status:'rejected',reason:invalid}}:out;
 }
 export function resolveEncounter(s,q,principal){return resolveAction(s,q,principal,true);}
+
 // Use the ordinary resolver's actual prepared duration before any reaction,
 // RNG draw or payment. The gameplay owner has already restricted the request
 // to an explicitly authorised routine; the clock ceiling is not a new law.
@@ -4499,7 +4516,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
  }
  const {a,t,action,care,physical,native,social,travel,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion}=planned;
- const n=structuredClone(creationState??s);
+ const n=historical?planningDraft(s):actionDraft(creationState??s,q.requestId);
  // A voluntary surrender is revocable by the actor's next consequential
  // non-surrender action, not an irrevocable promise or automatic consent.
  if(!direction&&combat?.mode!=='surrender'&&!socialIntent&&q.intent!=='rest')delete n.actors[q.actorId].combatSurrender;
@@ -5306,7 +5323,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   return world;
  };
  try{
-  let n=unpublished?s:structuredClone(s);n.revision++;
+  let n=unpublished?s:actionDraft(s,q.requestId);n.revision++;
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
@@ -6412,7 +6429,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     if(!plainTraining(target,'dimensional')||target.secret||target.dimensional.kind!=='shape-pocket-aperture'||authored.has(id))return false;
     const planning=s.targets[id]?s:{...s,targets:{...s.targets,[id]:target}};
     const start=planAction(planning,{actorId,targetId:id,intent:'cultivate-dimensional'},principal);if(start.reason)return false;
-    const preview=structuredClone(s);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
+    const preview=planningDraft(s);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
     applyDimensional(preview,{actorId},start.dimensional,true);
     // Account for the ordinary routine's next due time after every
     // separate action. Follow the actual known route instead of assuming
@@ -6486,7 +6503,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
     // Feasibility only: the actual scheduler resolves growth and treatment
     // separately, with their real costs and outcomes. Include the next
     // routine interval and never treat an expired permission as usable.
-    const preview=structuredClone(planning);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
+    const preview=planningDraft(planning);preview.time+=start.action.seconds;preview.actors[actorId].mana-=start.action.cost;
     applyTransmutation(preview,{actorId},start.transmutation,true);
     preview.time+=n.routine?.interval??0;
     const treatment=planAction(preview,{actorId,targetId:goal.targetId,intent:goal.intent},principal);
@@ -7946,9 +7963,9 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
 // selection and resolution happen synchronously against the same state:
 // reuse the chosen plan, not a second full-world scan or validation. The
 // private resolver still checks the exact request, ownership and revision.
-export function nextNpcTurn(s,principal,options){validate(s);return scheduledNpc(s,principal,options)?.q??null;}
+export function nextNpcTurn(s,principal,options){return scheduledNpc(checkState(s,true),principal,options)?.q??null;}
 export function resolveScheduledNpcTurn(s,principal,options){
- validate(s);const next=scheduledNpc(s,principal,options);
+ const next=scheduledNpc(checkState(s,true),principal,options);
  if(!next)return null;
  // In explicitly coarse gameplay a chosen growth exercise may occupy one
  // ordinary routine interval as a sustained session. Do not select a new
@@ -7984,7 +8001,73 @@ export function resolveScheduledNpcTurn(s,principal,options){
  }
  return out;
 }
-// Linux local-filesystem lock: kernel releases it when the worker exits.
+function parseCampaign(text,id,current,reading=false){
+ const state=JSON.parse(text.replace(/^\uFEFF/,'')),read=checkState(state,reading);
+ if(state.campaignId!==id)throw Error('campaign mismatch');
+ const reason=current&&currentRulesReason(state);
+ if(reason)throw Error(reason);
+ return {state,read};
+}
+// Historical JSON remains inspectable for recovery only. Live transports
+// always use the current decoder. Neither operation rewrites the source.
+export function decode(text,id){return parseCampaign(text,id,false).state;}
+export function decodeCurrent(text,id){return parseCampaign(text,id,true).state;}
+
+export function eligibleGameplay(s,q,principal){
+ return q&&typeof q==='object'&&Object.hasOwn(s.actors,q.actorId)&&(q.inputs?.npcDecision!==undefined?contextualDialogue(s,q,principal):s.actors[q.actorId].controller===principal)&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
+}
+// Bind the trusted gameplay planner once. Only its first action can reuse the
+// check of the opening state. The resolver cannot be retained, redirected at
+// another actor or used for a second step. Subsequent states are checked anew.
+export function createGameplayOperations(play,localResult){
+ function opening(s,q,principal,options){
+  if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
+  let available=true;
+  function first(completeBy){
+   if(!available)throw Error('opening already closed');
+   available=false;
+   if(completeBy!==undefined&&!uint(completeBy))throw Error('invalid time ceiling');
+   return resolveAction(s,q,principal,true,undefined,true,completeBy);
+  }
+  try{return play(s,q,principal,options,first);}
+  finally{available=false;}
+ }
+ return {
+  inMemory(s,q,principal,options){
+   validate(s);
+   return localResult(s,q,principal,opening(s,q,principal,options));
+  },
+  locked(path,q,principal,options,actorScope){
+   return lockedTransaction(path,q,principal,undefined,s=>{
+    // The host selects the root. Check its link on the same locked revision
+    // as the action, including a replay of an already committed request.
+    if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))
+     throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
+    return localResult(s,q,principal,opening(s,q,principal,options));
+   });
+  },
+  snapshot(text,q,principal,options){
+   const s=decodeCurrent(text,q.campaignId);
+   return {before:s,out:opening(s,q,principal,options)};
+  }
+ };
+}
+
+// Linux flock locks an open file description. Descriptor 3 in the short
+// helper and fd here refer to the same description. The parent holds the
+// guard until the synchronous transaction (including directory sync) ends.
+// Competes with the same .guard used by standalone transaction workers.
+export function withTransactionLock(path,operation){
+ const fd=openSync(path+'.guard','a',0o600);
+ try{
+  const lock=spawnSync('flock',['-n','-E','75','3'],{stdio:['ignore','ignore','pipe',fd],encoding:'utf8'});
+  if(lock.error)throw lock.error;
+  if(lock.status===75)throw Object.assign(Error('transaction busy'),{code:'EEXIST'});
+  if(lock.status!==0)throw Object.assign(Error(lock.stderr||'lock failed'),{code:'TRANSACTION_FAILED'});
+  return operation();
+ }finally{closeSync(fd);}
+}
+// Compatibility entry for callers that explicitly run an isolated worker.
 export function transact(path,q,principal,options) {
  const worker=new URL('./transaction-worker.mjs',import.meta.url);
  const r=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,worker.pathname,path],{input:JSON.stringify({q,principal,options}),encoding:'utf8',maxBuffer:16*1024*1024});
@@ -8001,7 +8084,8 @@ export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=r
   // cannot choose a historical resolver or disable this restriction.
   const obsolete=currentRulesReason(s);
   if(obsolete)return {status:'rejected',reason:obsolete};
-  const out=operation(s,q,principal),invalid=currentRulesReason(out.state);
+  const out=operation===resolveCurrent?withParsedHistory(s,()=>currentAction(s,q,principal,true)):operation(s,q,principal);
+  const invalid=currentRulesReason(out.state);
   if(invalid)return {status:'rejected',reason:invalid};
   if(out.state!==s){
    const f=openSync(tmp,'w',0o600);
@@ -8021,7 +8105,7 @@ function authorized(s,principal,actorId) {
 // checks all costs, access, stock, credentials and knowledge; no roll or
 // reservations. Specialised actions retain their existing inspectors.
 export function inspectLocalActions(s,actorId,principal){
- validate(s);return inspectLocalActionsPrepared(s,actorId,principal);
+ return inspectLocalActionsPrepared(checkState(s,true),actorId,principal);
 }
 function inspectLocalActionsPrepared(s,actorId,principal){
 
@@ -8124,6 +8208,15 @@ function inspectLocalActionsPrepared(s,actorId,principal){
 // display undiscovered secret opportunities.
 export function continuityOptions(s,a,principal){
  validate(s);return continuityOptionsPrepared(s,a,principal);
+}
+// A perspective requires a direct link from the selected actor. Authorise
+// both identities against this one immutable read, then build only the
+// destination's options, facts and record. No clock or identity change.
+export function gameplayPerspectiveData(s,a,principal,destination){
+ s=checkState(s,true);
+ if(!authorized(s,principal,a)||s.actors[a].agency)throw Error('unauthorized');
+ if(!continuityLinks(s,a,principal).some(link=>link.actorId===destination))throw Error('continuity-perspective');
+ return {data:gameplaySceneDataPrepared(s,destination,principal),continuity:continuityOptionsPrepared(s,destination,principal)};
 }
 function continuityOptionsPrepared(s,a,principal){
 
@@ -8262,7 +8355,7 @@ function personalMethodView(s,a,system){
  return Object.entries(s.targets).filter(([id,t])=>id.startsWith(prefix)&&id.endsWith('-prove')&&t[field]?.personal===a).map(([id,t])=>{const method=id.slice(0,-6),proved=system==='soul'?soulMethodProven(s,a,method):system==='dimensional'?spatialMethodProven(s,a,method):genesisMethodProven(s,a,method),uses=new Set(Object.values(s.history).filter(x=>x.result?.success&&x.result.personalExpression?.actorId===a&&x.result.personalExpression.method===method&&x.result.personalExpression.practical).map(x=>x.result.personalExpression.targetId));const parent=s.world.entities[method].links.find(x=>x.kind==='entity'&&x.id.startsWith(prefix))?.id,evolved=!!parent&&(system==='soul'?soulSignatureEvolution(s,a,parent,t[field].focus,t[field].form):system==='dimensional'?spatialSignatureEvolution(s,a,parent,t[field].application,t[field].routing):signatureParent(s,a,parent,field,t[field].application==='cellular'?'perceive':t[field].application==='metamorphic'?'cellular':null));return {id:method,name:s.world.entities[method].name,stage:proved?(evolved?'Evolved':'Emerging'):'Foundation',...(evolved?{evolvesFrom:parent}:{}),...(system==='soul'?{facets:[...t[field].focus],...(t[field].form?{presence:t[field].form}:{})}:system==='dimensional'?{routing:[...t[field].routing],application:t[field].application}:{coupling:{...t[field].coupling},application:t[field].application}),practicalUses:uses.size};});
 }
 export function view(s,actorId,principal){
- validate(s);return viewPrepared(s,actorId,principal);
+ return viewPrepared(checkState(s,true),actorId,principal);
 }
 function viewPrepared(s,actorId,principal){
 
@@ -8294,7 +8387,7 @@ function viewPrepared(s,actorId,principal){
  // calls still validate independently. No state or planning result is cached
  // between reads, and no caller can request an unvalidated projection.
 export function gameplaySceneData(s,actorId,principal,options){
- validate(s);return gameplaySceneDataPrepared(s,actorId,principal,options);
+ return gameplaySceneDataPrepared(checkState(s,true),actorId,principal,options);
 }
 function gameplaySceneDataPrepared(s,actorId,principal,{local=false,scene}={}){
  if(local&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
@@ -8329,8 +8422,17 @@ function receiptContinuation(s,q,principal,receipt){
  if(destination&&continuityOptionsPrepared(s,q.actorId,principal).links.some(x=>x.actorId===destination))
   return {actorId:destination,kind:receipt.divine?'divine':'incarnation'};
 }
+// The provider's readback is a fresh snapshot. Its decoder has checked this
+// exact state. An independent in-memory receipt query still validates below.
+export function readGameplayReceipt(text,q,principal){
+ const {state,read}=parseCampaign(text,q.campaignId,true,true);
+ if(!eligibleGameplay(state,q,principal))throw Error('gameplay-scope');
+ return {state,confirmation:preparedReceiptData(read,q,principal)};
+}
 export function gameplayReceiptData(s,q,principal){
- validate(s);
+ return preparedReceiptData(checkState(s,true),q,principal);
+}
+function preparedReceiptData(s,q,principal){
  if(!q||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Error('commit unconfirmed');
  const receipt=confirmedReceipt(s,q,principal),actor=q.actorId;
  const data=gameplaySceneDataPrepared(s,actor,s.actors[actor].controller);

@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // MC-01 capability refinement: correlated aptitude, real pathway dependencies, and demonstrated physical practice.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),int=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const tissues=['flesh','tendon','bone','marrow','organ'];
@@ -17,7 +18,7 @@ export function linkedOpeningLimit(l,m,g,innateBatch=0){
  return Math.min(16,Math.max(profile(g)[0],innateBatch,learned));
 }
 export function prepareLinkedOpening(l,m,p,g,innateBatch=0){if(!l.refinementLaw||!m.awake||p.pathways.length>linkedOpeningLimit(l,m,g,innateBatch))return {reason:'martial-capability'};const seen=new Set(m.open);for(const k of p.pathways){const x=l.pathways[k];if(!x||x.trait||x.architecture||seen.has(k)||!x.requires.every(k=>seen.has(k)))return {reason:'martial-capability'};seen.add(k);}const vitalCost=linkedOpeningCost(l,p,g)*p.pathways.length;return m.vital>=vitalCost?{vitalCost,opened:[...p.pathways]}:{reason:'vital-force'};}
-export function validateMartialFeats(s){for(const t of Object.values(s.targets)){if(!own(t,'martialFeat'))continue;const f=t.martialFeat,c=t.context,l=s.martialLaws?.[f?.law];if(!only(f,['law','tissue','intensity'])||!l?.refinementLaw||!tissues.includes(f.tissue)||!int(f.intensity,1,100)||!c||!s.actors[c.actorId]?.living||s.martial?.[c.actorId]?.law!==f.law||!int(c.uses,0,1)||!t.physical||!int(t.physical.onFailure?.damage,1,1000)||t.martial)throw Error('invalid martial conditioning feat');}}
+export function validateMartialFeats(s){for(const t of targetValues(s)){if(!own(t,'martialFeat'))continue;const f=t.martialFeat,c=t.context,l=s.martialLaws?.[f?.law];if(!only(f,['law','tissue','intensity'])||!l?.refinementLaw||!tissues.includes(f.tissue)||!int(f.intensity,1,100)||!c||!s.actors[c.actorId]?.living||s.martial?.[c.actorId]?.law!==f.law||!int(c.uses,0,1)||!t.physical||!int(t.physical.onFailure?.damage,1,1000)||t.martial)throw Error('invalid martial conditioning feat');}}
 // Physical conditioning responds strongly to motor/structural aptitude and
 // expressed inherited learning. This is not a damage or HP multiplier.
 export function martialPreparationLearning(l,base,inherited=0){

@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // Exams reuse the profession action, actor mastery and lifecycle. A mark
 // measures demonstrated pre-exam mastery, not native combat strength.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -17,7 +18,7 @@ export function validateAssessmentTarget(s,t){
  const org=s.organisations?.[p.employer],d=s.economy.professions[p.profession];
  if(!only(x,['edition','fact','skill','maximumAge','opensAt','closesAt','track','cohort'])||own(x,'track')&&!id(x.track)||typeof x.edition!=='string'||!x.edition.length||!own(s.world?.facts,x.fact)||s.world.facts[x.fact].kind!=='fact'||!d.skills.includes(x.skill)||!p.requiresSkills.includes(x.skill)||!int(x.maximumAge,1,100)||!int(x.opensAt,0,Number.MAX_SAFE_INTEGER)||!int(x.closesAt,x.opensAt+1,Number.MAX_SAFE_INTEGER)||p.kind!=='qualify'||p.dc<1||p.development||p.wage!==0||!org||t.affiliation?.id!==p.employer||t.location!==p.employer||s.world.entities[p.employer]?.kind!=='academy')throw Error('invalid academy assessment');
  if(own(x,'cohort')&&(!x.track||!only(x.cohort,['name','joinedFrom','joinedThrough'])||!id(x.cohort.name)||!int(x.cohort.joinedFrom,0,Number.MAX_SAFE_INTEGER)||!int(x.cohort.joinedThrough,x.cohort.joinedFrom,Number.MAX_SAFE_INTEGER)))throw Error('invalid academic cohort');
- if(x.track&&Object.values(s.targets).some(y=>{const q=y.profession,z=q?.assessment;return z?.edition===x.edition&&z.track===x.track&&(q.profession!==p.profession||z.skill!==x.skill||z.fact!==x.fact||z.opensAt!==x.opensAt||z.closesAt!==x.closesAt||z.maximumAge!==x.maximumAge||z.cohort?.name!==x.cohort?.name||z.cohort?.joinedFrom!==x.cohort?.joinedFrom||z.cohort?.joinedThrough!==x.cohort?.joinedThrough);}))throw Error('inconsistent academic subject track');
+ if(x.track&&targetValues(s).some(y=>{const q=y.profession,z=q?.assessment;return z?.edition===x.edition&&z.track===x.track&&(q.profession!==p.profession||z.skill!==x.skill||z.fact!==x.fact||z.opensAt!==x.opensAt||z.closesAt!==x.closesAt||z.maximumAge!==x.maximumAge||z.cohort?.name!==x.cohort?.name||z.cohort?.joinedFrom!==x.cohort?.joinedFrom||z.cohort?.joinedThrough!==x.cohort?.joinedThrough);}))throw Error('inconsistent academic subject track');
 }
 export function prepareAssessment(s,a,t){
  const p=t.profession,x=p.assessment;if(!x)return null;

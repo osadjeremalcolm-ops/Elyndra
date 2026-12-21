@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
@@ -204,7 +205,7 @@ export function validateDimensional(s){
  for(const [a,m] of Object.entries(s.dimensional??{})){const l=s.dimensionalLaws?.[m?.law];
   if(!s.actors[a]?.living||!l||!own(profiles,grade(s,a))||!only(m,['law','proofs','open','study','anchors','sru','strain','integrity','assessed','boundary','pocket','riftHistory','sanctuary','authority','authorityUsed','inner','architecture','pocketForm','pocketAperture','personalMarks','spatialMark','parallelSpatialMark'])||!unique(m.proofs)||m.proofs.length>l.maxAttainment||!m.proofs.every((p,i)=>p===proofNames[i])||!unique(m.open)||!m.open.every(k=>own(l.positions,k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x)))||m.open.includes('nucleus-1')!==(rank(m)>0)||!only(m.study,principles)||Object.entries(m.study).some(([k,v])=>!int(v,1,studyRequired(l,k))||principles.indexOf(k)+1>rank(m))||!unique(m.anchors)||m.anchors.length>anchorCapacity(l,m)||!m.anchors.every(k=>!!anchorDef(s,k,m.law))||!int(m.sru,0,spatialCapacity(s,a,l,m))||!int(m.strain,0,l.strain)||!int(m.integrity,0,l.integrity)||typeof m.assessed!=='boolean'||m.proofs.some((_,i)=>!ready(l,m,i+1))||!validIntermediateActor(s,a,l,m)||!validAdvancedActor(s,a,l,m)||!validApexActor(s,a,l,m)||!validDimensionalIdentity(s,a,l,m)||!validPersonalMarks(s,a,l,m))throw Error('invalid dimensional actor');
  }
- for(const t of Object.values(s.targets))validateDimensionalTarget(s,t);
+ for(const t of targetValues(s))validateDimensionalTarget(s,t);
 }
 // Both historical attainment and its workload use the same native lattice.
 export function dimensionalFoundationStructures(l,n,anchorCount=0){

@@ -1,12 +1,12 @@
+import {withParsedHistory} from './campaign-history.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
+import {lockedTransaction,withTransactionLock, resolveCurrent as resolve, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
-import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
+import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
 import {actionWindows,missingFormCount} from './system-windows.mjs';
 import {gmAuthorized} from './world-registry.mjs';
 import {authoredArts,openDesign,stageReached} from './personal-manifestations.mjs';
@@ -227,12 +227,12 @@ export function reconcileGmBatch(s,batch,principal){
 export async function executeGmBatch(provider,batch){
  const snapshot=await provider.read();
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
- const s=decode(snapshot.text,batch.campaignId),out=runGmBatch(s,batch);
+ const s=decode(snapshot.text,batch.campaignId),out=withParsedHistory(s,()=>runGmBatch(s,batch));
  if(out.state===s)return out.result;
- const after=JSON.stringify(out.state),expected=digest(out.state);
- try{await provider.replace(snapshot.revision,snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after);}catch{/* reconcile the prepared state, never reroll */}
- const latest=decode((await provider.read()).text,batch.campaignId);
- if(digest(latest)!==expected)throw Error('batch publication unconfirmed; retain original requests and reconcile');
+ const {before,after,digest:expected}=prepareWrite(snapshot,out.state);
+ try{await provider.replace(snapshot.revision,before,after);}catch{/* reconcile the prepared state, never reroll */}
+ const {text}=await provider.read(),latest=decode(text,batch.campaignId);
+ if(text!==after&&digest(latest)!==expected)throw Error('batch publication unconfirmed; retain original requests and reconcile');
  return out.result;
 }
 // Reuse the existing kernel guard and lockedTransaction publication. A batch
@@ -241,11 +241,10 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const [root,campaignId,mode]=process.argv.slice(2);
  if(!id(campaignId))throw Error('invalid campaign');
  const path=join(realpathSync(root),campaignId+'.json');if(!lstatSync(path).isFile())throw Error('invalid campaign file');
- if(mode==='batch'){
-  const child=spawnSync('flock',['-n','-E','75',path+'.guard',process.execPath,process.argv[1],root,campaignId,'locked'],{input:readFileSync(0),encoding:'utf8',maxBuffer:16*1024*1024});
-  if(child.status!==0)throw Error(child.status===75?'transaction busy':child.stderr||'batch unconfirmed');process.stdout.write(child.stdout);
- }else if(mode==='locked'){
-  const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(lockedTransaction(path,batch,'gm',undefined,(s,q)=>runGmBatch(s,q))));
+ if(mode==='batch'||mode==='locked'){
+  const batch=JSON.parse(readFileSync(0,'utf8'));
+  const run=()=>lockedTransaction(path,batch,'gm',undefined,(s,q)=>withParsedHistory(s,()=>runGmBatch(s,q)));
+  console.log(JSON.stringify(mode==='batch'?withTransactionLock(path,run):run()));
  }else if(mode==='reconcile'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));
  }else if(mode==='context'){

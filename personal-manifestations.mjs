@@ -1,3 +1,4 @@
+import {artHistory} from './campaign-history.mjs';
 // Project the practitioner's own durable work. Native records and successful
 // receipts remain the only owners of identity and evidence. Never infer a
 // personal power from a registered target, a pending request or a rank.
@@ -1142,7 +1143,7 @@ export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='perso
 // Never infer an ability from a draft, an attempted cast, a foreign record
 // or the form's fictional description. Only the first success writes the
 // recipe, later contacts reference it and count their own demonstrations.
-export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
+export function authoredArts(s,actor,hash,history=artHistory(s)){
  const {found,offers,forms,archives}=artIndex(s,hash,history);
  for(const [k,books] of archives){
   const v=found.get(k);
@@ -1207,7 +1208,7 @@ function readFusion(s,found,h,used){
  }
  if(r.manaDelta!==-mana||(r.staminaDelta??0)!==-stamina||r.elapsed!==elapsed)throw Error('invalid fusion totals');
 }
-function artIndex(s,hash,history=Object.values(s.history??{})){
+function artIndex(s,hash,history=artHistory(s)){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers,forms:new Map(),archives:new Map(),formTime:0,seeds:new Map(),consumed:new Set()};
  const active=hash?new Map():null,ended=hash?new Map():null;
  const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h.result,'manifestationForm')||has(h,'manifestationChanges')||

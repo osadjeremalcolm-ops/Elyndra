@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {drawPopulation} from './population.mjs';
 import {racialAdultYears} from './species.mjs';
@@ -30,7 +31,7 @@ export function validateLifecycles(s){
   if(l.death!==undefined&&(!only(l.death,['time','revision','targetId'])||!uint(l.death.time)||l.death.time<l.registeredAt||l.death.time>s.time||!uint(l.death.revision)||!l.death.revision||l.death.revision>s.revision||!own(s.targets,l.death.targetId)||!(geographicDeath(s,a,l.death)||s.targets[l.death.targetId].transmutation?.kind==='unmake-biosphere'&&s.actors[a].wildlife&&scopeLeaves(s,s.targets[l.death.targetId].transmutation.subject).includes(s.actors[a].wildlife.region)||[s.targets[l.death.targetId].physical?.onSuccess,s.targets[l.death.targetId].physical?.onFailure].some(e=>e?.fatal)||s.targets[l.death.targetId].combat?.fatal===true&&(s.targets[l.death.targetId].combat.kind==='strike'&&s.targets[l.death.targetId].combat.opponent===a||s.targets[l.death.targetId].combat.kind==='area'&&s.targets[l.death.targetId].combat.opponents.includes(a)))||s.actors[a].living.health.hp!==0||l.will?.revision>l.death.revision))throw Error('invalid death');
   if(l.settlement!==undefined&&(!l.death||!l.will||!only(l.settlement,['beneficiary','revision'])||l.settlement.beneficiary!==l.will.beneficiary||!uint(l.settlement.revision)||l.settlement.revision<=l.death.revision||l.settlement.revision>s.revision||count(s.economy?.balances,a)!==0||Object.keys(s.goods?.stocks[a]??{}).length))throw Error('invalid estate settlement');
  }
- for(const t of Object.values(s.targets))if(own(t,'estate')){
+ for(const t of targetValues(s))if(own(t,'estate')){
   const p=t.estate;if(!only(p,['kind','owner','beneficiary','seconds','cost','uses','knowledge'])||!estateIntents.includes(p.kind)||!actor(s,p.owner)||!own(s.lifecycles,p.owner)||!actor(s,p.beneficiary)||p.owner===p.beneficiary||!uint(p.seconds)||!p.seconds||!uint(p.cost)||!uint(p.uses)||own(p,'knowledge')&&s.world?.facts?.[p.knowledge]?.kind!=='fact'||['physical','travel','social','healthCare','nativePractice','nativeChallenge','profession','context','goods','organisation','political','affiliation'].some(k=>own(t,k)))throw Error('invalid estate target');
  }
 }

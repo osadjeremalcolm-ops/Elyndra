@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
 import {archiveRights,validArchiveTask,validReference,distinctReferences} from './manifestation-archive.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -79,7 +80,7 @@ function validateSkillFact(s,k,f){
  if(own(f,'skillAttainment')){
   const x=f.skillAttainment,t=s.targets[x?.target],c=t?.context;
   const ordinary=own(x,'profession'),native=own(x,'technique');
-  if(f.kind!=='fact'||f.discovery!=='resolved'||own(f,'epithet')||!only(x,['actor','target','skill','profession','technique','application','witnesses'])||!id(x.actor)||!s.actors[x.actor]?.living||!id(x.target)||!id(x.skill)||ordinary===native||c?.actorId!==x.actor||!c.successFacts.includes(k)||c.sharedSurvey||c.sharedJustice||c.publicNotice||t.combat?.repeatable||Object.values(s.targets).some(v=>v!==t&&v.context?.successFacts.includes(k))||Object.keys(s.world.facts).some(id=>id!==k&&s.world.facts[id].skillAttainment?.target===x.target)||x.witnesses!==undefined&&(!list(x.witnesses,id)||x.witnesses.length>16||x.witnesses.some(a=>a===x.actor||!s.actors[a]?.agency)))throw Error('invalid exceptional skill feat');
+  if(f.kind!=='fact'||f.discovery!=='resolved'||own(f,'epithet')||!only(x,['actor','target','skill','profession','technique','application','witnesses'])||!id(x.actor)||!s.actors[x.actor]?.living||!id(x.target)||!id(x.skill)||ordinary===native||c?.actorId!==x.actor||!c.successFacts.includes(k)||c.sharedSurvey||c.sharedJustice||c.publicNotice||t.combat?.repeatable||targetValues(s).some(v=>v!==t&&v.context?.successFacts.includes(k))||Object.keys(s.world.facts).some(id=>id!==k&&s.world.facts[id].skillAttainment?.target===x.target)||x.witnesses!==undefined&&(!list(x.witnesses,id)||x.witnesses.length>16||x.witnesses.some(a=>a===x.actor||!s.actors[a]?.agency)))throw Error('invalid exceptional skill feat');
   if(ordinary?(!s.economy?.professions[x.profession]?.skills.includes(x.skill)||own(x,'application')):(!s.martialTechniques?.[x.technique]?.applications.includes(x.application)||t.martialUse?.technique!==x.technique||t.martialUse.application!==x.application||x.skill!==x.technique))throw Error('invalid exceptional skill discipline');
   if(t.progress>0&&!earnedSkill(s,k))throw Error('invalid exceptional skill evidence');
  }
@@ -102,7 +103,7 @@ export function skillRecognitionView(s,actorId){
 }
 export function validateRegistry(s){
  validateSupremeBirths(s);validateInheritance(s);validatePresentations(s);
- if(!own(s,'world')){if(own(s,'checkProfiles')||Object.values(s.targets).some(t=>own(t,'context')))throw Error('context requires GM world');return 0;}
+ if(!own(s,'world')){if(own(s,'checkProfiles')||targetValues(s).some(t=>own(t,'context')))throw Error('context requires GM world');return 0;}
  const w=s.world;
  if(!only(w,['gm','entities','facts'])||!id(w.gm)||!rec(w.entities)||!rec(w.facts)||Object.values(s.actors).some(a=>a.controller===w.gm))throw Error('invalid GM world authority');
  for(const [k,e] of Object.entries(w.entities)){
@@ -137,7 +138,7 @@ export function validateRegistry(s){
  validateCheckProfiles(s);
  validateEmergences(s);
  let used=0;
- for(const t of Object.values(s.targets))if(own(t,'context')){
+ for(const t of targetValues(s))if(own(t,'context')){
   validateContext(s,t);
   if(t.context.check&&!t.context.uses)used++;
  }
@@ -319,7 +320,7 @@ function validBirth(s,t,c,x){
  if(t.progress)return s.actors[x.to]?.controller==='world'&&s.actors[x.to].living?.origin==='manifestation'&&!!s.actors[x.to].agency;
  // A failed one-use invocation creates nothing and releases the name.
  if(!c.uses)return true;
- if(own(s.actors,x.to)||Object.values(s.targets).some(other=>other!==t&&other.context?.uses&&other.context.manifestationLink?.kind==='summon'&&other.context.manifestationLink.to===x.to))return false;
+ if(own(s.actors,x.to)||targetValues(s).some(other=>other!==t&&other.context?.uses&&other.context.manifestationLink?.kind==='summon'&&other.context.manifestationLink.to===x.to))return false;
  const actor=manifestationBody(t,s.time);
  validateAgency({...s,actors:{...s.actors,[x.to]:actor}},x.to);
  return true;

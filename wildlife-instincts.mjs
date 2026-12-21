@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {territorialCombatRecipients} from './creature-territory.mjs';
 // Opt-in animal survival policy. Uses shared time, health, population and
 // action receipts; no additional turn clock, inventory or hidden healing.
@@ -55,7 +56,7 @@ export function validateInstincts(s){
   if(!only(p,['range','refuge','retreat','return','feed','rest','mealInterval','mealSize','feedCost','feedSeconds','retreatBelow','returnAbove','warningSeconds'])||!id(p.range)||!id(p.refuge)||p.range===p.refuge||!home||!scopeContains(s,home,p.refuge)||!d||!int(p.mealInterval,600,86400)||!int(p.mealSize,1,10)||!int(p.feedCost,0,100)||!int(p.feedSeconds,60,3600)||!int(p.retreatBelow,1,75)||!int(p.returnAbove,p.retreatBelow+1,100)||!int(p.warningSeconds,0,3600)||!kinds.every(k=>validTarget(s,a,p,k)))throw Error('invalid wildlife instinct');
   if(own(w,'meal')&&!validMeal(s,a,w))throw Error('invalid wildlife meal receipt');
  }
- for(const [key,t] of Object.entries(s.targets))if(own(t,'wildlifeInstinct')){
+ for(const [key,t] of targetEntries(s))if(own(t,'wildlifeInstinct')){
   const z=t.wildlifeInstinct,p=s.actors[z?.actor]?.wildlife?.instinct;
   if(!only(z,['actor','kind'])||!kinds.includes(z.kind)||p?.[z.kind]!==key)throw Error('invalid wildlife instinct target');
  }

@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {refinedDivineCapacity,refinedDraw,refinedAuthorityCost,validGodhoodRefinement,validFirmamentBatch,prepareFirmamentBatch,divineRefinementView,firmamentOpeningInvestment,godhoodAscension,firmamentBatchLimit} from './godhood-refinement.mjs';
@@ -74,7 +75,7 @@ export function validateGodhood(s){
   if(m.satellite){if(held.has(m.satellite))throw Error('invalid divine domain proof');held.add(m.satellite);}
   if(r>=4?(!only(m.anchor,['domain','location'])||m.anchor.domain!==m.domain||m.anchor.location!==domain(s,m.domain)?.location):own(m,'anchor'))throw Error('invalid divine existence anchor');
  }
- for(const t of Object.values(s.targets))validateGodhoodTarget(s,t);
+ for(const t of targetValues(s))validateGodhoodTarget(s,t);
 }
 // Initialize a genuinely divine new person. Historical recognition of a
 // newly authored domain may be recorded, but never seize an existing domain

@@ -1,3 +1,4 @@
+import {receiptAtRevision} from './validation-targets.mjs';
 import {createHash} from 'node:crypto';
 import {deceased} from './lifecycle.mjs';
 // Prestige is recognition from a specific authority for demonstrated
@@ -137,7 +138,7 @@ export function validatePrestigeEditions(s,d){
  if(!rec(d.prestigeEditions))throw Error('invalid prestige editions');
  for(const [key,x] of Object.entries(d.prestigeEditions)){
   if(!only(x,['issuer','category','revision','time','location','publisher','fact','entries'])||!own(s.organisations,x.issuer)||!categories.includes(x.category)||!stamp(s,x.revision)||key!==editionKey(x.issuer,x.category,x.revision)||x.fact!==editionFact(key)||s.world.facts[x.fact]?.entityId!==x.issuer||s.world.facts[x.fact].revision!==x.revision||!own(s.actors,x.publisher)||!uint(x.time)||x.time>s.time||!Array.isArray(x.entries))throw Error('invalid prestige edition');
-  const receipt=Object.values(s.history??{}).find(h=>h.result?.revision===x.revision)?.result?.political;
+  const receipt=receiptAtRevision(s,x.revision)?.political;
   if(receipt?.kind!=='publish-prestige'||receipt.edition!==key||receipt.org!==x.issuer||receipt.category!==x.category||receipt.fact!==x.fact||JSON.stringify(receipt.entries)!==JSON.stringify(x.entries))throw Error('invalid prestige edition provenance');
   const notice=s.targets[key+'-read'];
   if(notice?.location!==x.location||notice.context?.publicNotice!==true||notice.context.successFacts.length!==1||notice.context.successFacts[0]!==x.fact)throw Error('invalid prestige notice');

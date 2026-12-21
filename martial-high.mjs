@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // Native manifestations extend the same martial reserve and shared health owner.
 import {advanceHealth} from './living-actor.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -21,7 +22,7 @@ export function validateHigh(s){
   const d=m.high,h=s.martialHigh?.[m.law];if(!h||!m.depth?.sea||!only(d,['aura','intent','physique','shield'])||!['aura','intent','physique'].every(k=>typeof d[k]==='boolean')||d.aura&&!proven(m,h.aura.technique)||d.intent&&(!d.aura||!proven(m,h.intent.technique))||d.physique&&(!d.intent||h.physique.trait&&!expressed(s,a,h.physique.trait)))throw Error('invalid martial manifestation state');
   if(d.shield!==undefined&&(!d.aura||!only(d.shield,['remaining','until'])||!int(d.shield.remaining,0,h.aura.shield)||!int(d.shield.until,1,Number.MAX_SAFE_INTEGER)||d.shield.until>s.time+h.aura.seconds))throw Error('invalid qi shield');
  }
- for(const t of Object.values(s.targets))if(own(t,'martialIntentUse')){const u=t.martialIntentUse,h=s.martialHigh?.[u?.law];if(!only(u,['law','domain'])||!h||u.domain!==h.intent.domain||!t.context||t.martialUse||t.martial)throw Error('invalid martial intent use');}
+ for(const t of targetValues(s))if(own(t,'martialIntentUse')){const u=t.martialIntentUse,h=s.martialHigh?.[u?.law];if(!only(u,['law','domain'])||!h||u.domain!==h.intent.domain||!t.context||t.martialUse||t.martial)throw Error('invalid martial intent use');}
 }
 export function validateHighTarget(s,p){const h=s.martialHigh?.[p.law];if(!h||own(p,'subject')||own(p,'effort')||p.vitalCost!==({'prove-aura':h.aura.proofCost,'raise-aura':h.aura.cost,'manifest-intent':h.intent.proofCost,'integrate-physique':h.physique.cost})[p.kind])throw Error('invalid martial manifestation target');}
 export function prepareHigh(s,a,m,p){const h=s.martialHigh[p.law],d=m.high??empty();if(!m.depth?.sea)return {reason:'martial-capability'};

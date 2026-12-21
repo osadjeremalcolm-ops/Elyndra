@@ -1,10 +1,14 @@
 import {createHash} from 'node:crypto';
-import {validate,resolveCurrent as resolve,currentRulesReason} from './engine.mjs';
-export function decode(text,id){const s=JSON.parse(text.replace(/^\uFEFF/,''));validate(s);if(s.campaignId!==id)throw Error('campaign mismatch');return s;}
-// Historical JSON remains inspectable for recovery only. Live transports
-// always use the current decoder; neither operation rewrites the source.
-export function decodeCurrent(text,id){const s=decode(text,id),reason=currentRulesReason(s);if(reason)throw Error(reason);return s;}
-export const digest=s=>createHash('sha256').update(JSON.stringify(s)).digest('hex');
+import {decode,decodeCurrent,resolveCurrent as resolve,currentRulesReason} from './engine.mjs';
+export {decode,decodeCurrent};
+const digestText=text=>createHash('sha256').update(text).digest('hex');
+export const digest=s=>digestText(JSON.stringify(s));
+// Hash exactly the bytes offered to conditional replacement. Large worlds
+// need only one encoding, independent of which gameplay entry prepared them.
+export function prepareWrite(snapshot,state){
+ const after=JSON.stringify(state);
+ return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after,digest:digestText(after)};
+}
 // Provider read must return text and revision from the same snapshot.
 // Provider replace must enforce requiredRevisionId and exactly one replacement.
 export async function execute(provider,q,principal){

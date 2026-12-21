@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // Narrative identity and civil calendars share the engine's existing state and clock.
 import {regionAt} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -38,7 +39,7 @@ export function validateImmersion(s){
    }
   }
  }
- for(const t of Object.values(s.targets))if(own(t,'calendarWindow')){const w=t.calendarWindow,c=own(s.calendars,w?.calendar)?s.calendars[w.calendar]:null;if(!only(w,['calendar','weekdays','months','start','end'])||!c||!uint(w.start)||!uint(w.end)||w.start>=w.end||w.end>daySeconds||w.weekdays!==undefined&&(!names(w.weekdays)||!w.weekdays.every(x=>c.weekdays.includes(x)))||w.months!==undefined&&(!names(w.months)||!w.months.every(x=>c.months.some(m=>m.name===x))))throw Error('invalid calendar window');}
+ for(const t of targetValues(s))if(own(t,'calendarWindow')){const w=t.calendarWindow,c=own(s.calendars,w?.calendar)?s.calendars[w.calendar]:null;if(!only(w,['calendar','weekdays','months','start','end'])||!c||!uint(w.start)||!uint(w.end)||w.start>=w.end||w.end>daySeconds||w.weekdays!==undefined&&(!names(w.weekdays)||!w.weekdays.every(x=>c.weekdays.includes(x)))||w.months!==undefined&&(!names(w.months)||!w.months.every(x=>c.months.some(m=>m.name===x))))throw Error('invalid calendar window');}
  if(s.personas!==undefined&&!rec(s.personas))throw Error('invalid personas');
  for(const [a,p] of Object.entries(s.personas??{})){
   if(!player(s,a)||!only(p,['initial','current','historyFacts','reflections','revision'])||!profile(p.initial)||!profile(p.current)||!Array.isArray(p.historyFacts)||!p.historyFacts.every(f=>own(s.world?.facts,f))||new Set(p.historyFacts).size!==p.historyFacts.length||!uint(p.revision)||p.revision>s.revision||!Array.isArray(p.reflections))throw Error('invalid player persona');

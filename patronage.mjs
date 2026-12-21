@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {patronageKinds} from './patronage-kinds.mjs';
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
 // DP accounting is attached to existing divine identities; never an alternative DEU balance.
@@ -63,7 +64,7 @@ export function validatePatronage(s){for(const k of ['patronages','patronageShri
  if(Object.keys(s.patronageAwards??{}).some(k=>!own(s.patronageAchievements,k))||Object.entries(s.patronages??{}).some(([a,p])=>p.events!==(sums[a]??0)))throw Error('invalid patronage award totals');
  for(const [k,w] of Object.entries(s.patronageWarnings??{})){const p=s.targets[k]?.patronage;if(!messageOffer(p?.kind)||!only(w,['status','until'])||!['offered','received','declined','revoked'].includes(w.status)||!int(w.until,1,MAX)||w.until-s.time>300)throw Error('invalid patronage warning');}
  validateBlessings(s);validateInvestments(s);validateKingdomServices(s);validateSea(s);validateDivinePolitics(s);validateDivineWorlds(s);for(const [a,p] of Object.entries(s.patronages??{})){const spent=500*Object.values(s.patronageShrines??{}).filter(z=>z.patron===a&&z.status!=='unfunded').length+Object.keys(s.patronageWarnings??{}).filter(k=>s.targets[k].patronage.patron===a).reduce((n,k)=>n+messageCost(s.targets[k].patronage),0)+Object.keys(s.patronageBlessings??{}).filter(k=>blessOffer(s,k).patron===a).reduce((n,k)=>n+blessingCosts[blessOffer(s,k).effect][0],0)+Object.values(s.patronageInvestments??{}).filter(z=>z.patron===a&&z.status!=='unfunded').reduce((n,z)=>n+investmentCosts[z.kind][0],0)+kingdomSpending(s,a)+seaSpending(s,a)+divineWorldSpending(s,a);if(p.spent!==spent)throw Error('invalid patronage expenditure totals');}
- for(const t of Object.values(s.targets))if(own(t,'patronage'))validatePatronageTarget(s,t);}
+ for(const t of targetValues(s))if(own(t,'patronage'))validatePatronageTarget(s,t);}
 export function validatePatronageTarget(s,t){const p=t.patronage,d=acct(s,p?.patron),fields=ks=>only(p,['kind','patron','seconds',...ks]);if(!d||!only(t,['location','progress','patronage','secret','opportunity'])||!patronageKinds.includes(p.kind)||!int(p.seconds,1,86400))throw Error('invalid patronage target');let ok;
  if(divineWorldKinds.includes(p.kind))ok=validDivineWorldTarget(s,t,p,fields);
  else if(divinePoliticsKinds.includes(p.kind))ok=validDivinePoliticsTarget(s,t,p,fields);

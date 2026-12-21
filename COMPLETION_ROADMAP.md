@@ -6,6 +6,24 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — OPT-C, campaign history and memory
+
+Character reads and NPC scheduling group relevant receipts during validation. Institutional checks look up earlier revisions on demand. Each inspection rebuilds its evidence, even at the same revision. Private file and provider transactions reuse their parsed opening receipts, cloning new entries alongside the changing world. Ordinary in-memory results stay independent. No history is removed and the save format is unchanged.
+
+Compared with OPT-B on Node 24, three alternating pairs of fresh local processes used the generated Asteria world with 10,000 synthetic wait receipts added to its 413 existing entries. For one player wait and five NPC responses, median gateway time fell from 3,242 to 2,013 ms and median peak process memory from 482 to 429 MiB. Replies and saved bytes matched, including replay. The original 413-entry case with one response showed little change. These instrumented measurements are specific to this workload. Full history remains in the save, so reading and publishing it still scale with campaign size.
+
+### 21 December 2026 — OPT-B, gateway and transactions
+
+The local gateway passes the parsed world to the existing validating inspectors. A linked perspective checks its direct link before building the destination record. Turns, dialogue and GM batches use the loaded engine under the existing Linux file guard. The parent holds the lock through publication and checks the host's actor scope on that locked state, including replay. Standalone workers remain compatible. Provider writes use one encoding for both the payload and its digest.
+
+Against OPT-A, five paired runs on the same generated Asteria fixture gave median local character reads of 471 to 236 ms and scoped turns of 1,449 to 607 ms. The turns included one independent NPC response. Compared replies and persisted JSON matched. These are local measurements. The next proposed optimisation is OPT-C, covering memory use and campaign history while preserving independent states and exact receipts.
+
+### 21 December 2026 — OPT-A, shared validation
+
+The user requested this optimisation before integrated campaign testing. Each full validation now enumerates the target registry once. The native disciplines, combat, professions, world and social checks share ordered entries and the same target objects for that check alone. The local transaction and provider gameplay paths reuse their opening check for the first action. Later steps, NPC responses, changed state and fresh provider readback retain independent checks. No persisted index, history pruning, rules change or campaign migration.
+
+A local comparison with merged PR #86 used a generated Cultivation-era world (seed 489137, Asteria, 253 actors and 7,897 targets). The same 60-second wait and independent NPC response produced identical saved bytes. Median full local gateway time fell from 1.91 to 1.33 seconds across seven timed pairs. These measurements describe this fixture and machine. The proposed next optimisation concerns gateway reads and transaction overhead. Keep the existing single writer, current rules, ownership checks and exact replay.
+
 ### 21 December 2026 — Package F, shared knowledge and custody
 
 [Shared works](README.md#sharing-knowledge-through-a-manifestation) use existing manuscript, inventory, knowledge and justice actions across the eight personal disciplines. Bearers and admitted visitors can contribute, consult, study, copy or remove a work. A registered theft can have local consequences. Removing the physical source ends the forms that depend on it. A reader keeps what they learned.

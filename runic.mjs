@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit} from './native-development.mjs';
 import {scopeContains,worldAnnihilated} from './world-scope.mjs';
 import {protectedCultivationLoss} from './native-trauma.mjs';
@@ -78,7 +79,7 @@ export function validateRunic(s){for(const k of ['runicLaws','runicPatterns','ru
   for(let n=(h?.order??0)+1;n<=m.order;n++)if(!evidence(s,a,lawFor(s,m),m,n))throw Error('unearned runic order');
  }
  validateRunicTrials(s);
- for(const t of Object.values(s.targets)){validateUtilityAccess(s,t);validateGrandAccess(s,t);if(own(t,'runic'))validTarget(s,t);if(own(t,'runicUse')){const r=t.runicUse,site=s.runicSites?.[r?.site],p=site&&s.runicPatterns[site.pattern];if(!p||site.host&&(!only(r,['site','application'])||t.combat&&(t.combat.kind!=='strike'||t.combat.weapon!==true))||!only(r,['site','application','network','array','construct','relay','authority'])||!validApexUse(s,t,p)||own(r,'network')&&(r.network!==true||s.runicLaws[p.law].maxOrder<10)||!metrics(s.runicLaws[p.law],p).applications.includes(r.application)||!site.portable&&site.location!==t.location&&!extension(s.runicLaws[p.law],p).range&&!r.relay||!t.context||t.context.cost!==0||conflicts.some(k=>k!=='physical'&&own(t,k))||own(t,'physical')&&(!only(t,['location','progress','context','runicUse','physical'])||!only(r,['site','application'])||site.host)||own(t,'runic'))throw Error('invalid runic use');}}}
+ for(const t of targetValues(s)){validateUtilityAccess(s,t);validateGrandAccess(s,t);if(own(t,'runic'))validTarget(s,t);if(own(t,'runicUse')){const r=t.runicUse,site=s.runicSites?.[r?.site],p=site&&s.runicPatterns[site.pattern];if(!p||site.host&&(!only(r,['site','application'])||t.combat&&(t.combat.kind!=='strike'||t.combat.weapon!==true))||!only(r,['site','application','network','array','construct','relay','authority'])||!validApexUse(s,t,p)||own(r,'network')&&(r.network!==true||s.runicLaws[p.law].maxOrder<10)||!metrics(s.runicLaws[p.law],p).applications.includes(r.application)||!site.portable&&site.location!==t.location&&!extension(s.runicLaws[p.law],p).range&&!r.relay||!t.context||t.context.cost!==0||conflicts.some(k=>k!=='physical'&&own(t,k))||own(t,'physical')&&(!only(t,['location','progress','context','runicUse','physical'])||!only(r,['site','application'])||site.host)||own(t,'runic'))throw Error('invalid runic use');}}}
 // Established designs and optional existing inscriptions of a new artisan.
 export function historicalRunic(s,a,choice,world,fact){
  const m=s.runic[a],l=lawFor(s,m);

@@ -3,11 +3,11 @@ import {readFileSync, realpathSync, lstatSync, existsSync, mkdtempSync, openSync
 import {join} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
-import {transact,view,validate,currentRulesReason,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
-import * as nativeGameplay from './gameplay.mjs';
+import {view,validate,currentRulesReason,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
+import {transactLocal} from './transaction-worker.mjs';
+import {stateReaders as readState,inspectSceneState,reconcileGameplayState,dialogueRequest} from './gameplay.mjs';
 import {gmContext,gmAuthorized} from './world-registry.mjs';
 import {compactScene,reconcileGmBatch} from './gm-turn.mjs';
-import {inspectGameplay,inspectLocalGameplay,inspectCombat,inspectComposition,inspectProgression,inspectFormula,inspectApplication,inspectApplications,inspectInstitutions,inspectWorkshop,inspectContinuity,selectContinuityPerspective,reconcileGameplay,dialogueRequest} from './gameplay.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
 export async function dispatchGateway(root,principal,q,{actorScope}={}){
 if(!root||!principal||!q||typeof q.campaignId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(q.campaignId)) throw Error('invalid gateway scope');
@@ -55,29 +55,24 @@ if(['gameplay-world-prepare','gameplay-world-fill','gameplay-world-view','gamepl
   let initial;
   try{initial=finishStartingWorld(value,opts);}
   catch(e){throw Object.assign(e,{code:'ORIGIN_INVALID'});}
-  const result=inspectGameplay({text:JSON.stringify(initial)},q.campaignId,'player','a');
+  const result=readState.inspectGameplay(initial,'a','player');
   publish(path,initial);rmSync(draftPath);return result;
  }finally{rmSync(lock,{recursive:true,force:true});}
 }
 if(!lstatSync(path).isFile()) throw Error('not a regular save');
-// The ordinary local write needs no outer full-world read: the transaction
-// worker validates the exact state under its existing file lock. A scoped
-// authenticated host still checks the selected continuity actor first.
+// Read and check the world under the same lock as publication, including
+// the host's selected continuity link. No preliminary world read for writes.
 if(q.intent==='gm-batch'){
- // The same transaction worker owns the lock, committed prefix and durable
- // publication. A transport request is not a second GM execution engine.
  const b=q.batch;
  if(principal!=='gm'||actorScope!==undefined||!b||b.campaignId!==q.campaignId||b.actorId!==q.actorId)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
- return transact(path,b,principal,{gmBatch:true});
+ return transactLocal(path,b,principal,{gmBatch:true});
 }
-if(q.intent==='gameplay-turn'||q.intent==='gameplay-say'){
- if(actorScope!==undefined){const s=JSON.parse(readFileSync(path,'utf8'));validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');const obsolete=currentRulesReason(s);if(obsolete)return {status:'rejected',reason:obsolete};if(!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});}
- if(q.intent==='gameplay-turn'){
-  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
-  return transact(path,action,principal,{gameplay:true,worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence});
- }
- return transact(path,dialogueRequest(q),principal,{gameplay:true,worldTurns:q.worldTurns??1});
+if(q.intent==='gameplay-turn'){
+ const action=q.action;
+ if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
+ return transactLocal(path,action,principal,{gameplay:true,worldTurns:q.worldTurns,repeat:q.repeat,maxSeconds:q.maxSeconds,sequence:q.sequence},actorScope);
 }
+if(q.intent==='gameplay-say')return transactLocal(path,dialogueRequest(q),principal,{gameplay:true,worldTurns:q.worldTurns},actorScope);
 const s=JSON.parse(readFileSync(path,'utf8'));
 if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
 const obsolete=currentRulesReason(s);if(obsolete)return {status:'rejected',reason:obsolete};
@@ -90,55 +85,52 @@ if(q.intent==='gm-batch-reconcile'){
  if(actorScope!==undefined||!gmAuthorized(s,principal)||typeof q.actorId!=='string'||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
  return compactScene(s,q.actorId,q.selection);
 }
-if(q.intent==='gameplay-scene'){
- if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
- return nativeGameplay.inspectSceneState(s,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
-}
-validate(s);
+// The selected reader validates this same state. Private GM context has
+// no engine inspector of its own, so keep its explicit validation here.
 if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
-if(q.intent==='gm-context')return gmContext(s,principal,q.actorId,q.selection);
-const snapshot={revision:String(s.revision),text:JSON.stringify(s)};
+if(q.intent==='gameplay-scene')return inspectSceneState(s,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
+if(q.intent==='gm-context'){validate(s);return gmContext(s,principal,q.actorId,q.selection);}
 let result;
 if(q.intent==='gameplay-reconcile'){
  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');
- result=reconcileGameplay(snapshot,action,principal,['repeat','maxSeconds','sequence','worldTurns'].some(k=>Object.hasOwn(q,k))?{worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence}:undefined);
+ result=reconcileGameplayState(s,action,principal,['repeat','maxSeconds','sequence','worldTurns'].some(k=>Object.hasOwn(q,k))?{worldTurns:q.worldTurns??1,repeat:q.repeat??1,maxSeconds:q.maxSeconds,sequence:q.sequence}:undefined);
 }
-else if(q.intent==='gameplay-patronage')result=nativeGameplay.inspectPatronage(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-continuity')result=inspectContinuity(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-perspective')result=selectContinuityPerspective(snapshot,q.campaignId,principal,q.actorId,q.destination);
-else if(q.intent==='gameplay-view')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-record')result=inspectGameplay(snapshot,q.campaignId,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
-else if(q.intent==='gameplay-options')result=inspectLocalGameplay(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-combat')result=inspectCombat(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-composition')result=inspectComposition(snapshot,q.campaignId,principal,q.actorId,q.composition);
-else if(q.intent==='gameplay-formula')result=inspectFormula(snapshot,q.campaignId,principal,q.actorId,q.formula);
-else if(q.intent==='gameplay-spell-application')result=inspectApplication(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.spell);
-else if(q.intent==='gameplay-spell-applications')result=inspectApplications(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-formula-share')result=nativeGameplay.inspectShareFormula(snapshot,q.campaignId,principal,q.actorId,q.share);
-else if(q.intent==='gameplay-formula-offers')result=nativeGameplay.inspectOfferedFormulas(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-native-applications')result=nativeGameplay.inspectNativeUses(snapshot,q.campaignId,principal,q.actorId);
+else if(q.intent==='gameplay-patronage')result=readState.inspectPatronage(s,q.actorId,principal);
+else if(q.intent==='gameplay-continuity')result=readState.inspectContinuity(s,q.actorId,principal);
+else if(q.intent==='gameplay-perspective')result=readState.selectContinuityPerspective(s,q.actorId,principal,q.destination);
+else if(q.intent==='gameplay-view')result=readState.inspectGameplay(s,q.actorId,principal);
+else if(q.intent==='gameplay-record')result=readState.inspectGameplay(s,q.actorId,principal,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
+else if(q.intent==='gameplay-options')result=readState.inspectLocalGameplay(s,q.actorId,principal);
+else if(q.intent==='gameplay-combat')result=readState.inspectCombat(s,q.actorId,principal);
+else if(q.intent==='gameplay-composition')result=readState.inspectComposition(s,q.actorId,principal,q.composition);
+else if(q.intent==='gameplay-formula')result=readState.inspectFormula(s,q.actorId,principal,q.formula);
+else if(q.intent==='gameplay-spell-application')result=readState.inspectApplication(s,q.actorId,principal,q.targetId,q.spell);
+else if(q.intent==='gameplay-spell-applications')result=readState.inspectApplications(s,q.actorId,principal);
+else if(q.intent==='gameplay-formula-share')result=readState.inspectShareFormula(s,q.actorId,principal,q.share);
+else if(q.intent==='gameplay-formula-offers')result=readState.inspectOfferedFormulas(s,q.actorId,principal);
+else if(q.intent==='gameplay-native-applications')result=readState.inspectNativeUses(s,q.actorId,principal);
 else if(q.intent==='gameplay-native-design'&&(q.design?.responses||q.design?.from?.form==='personal'||q.design?.kind&&q.design.expression)&&['arcane','soul','dimensional','transmutation','runic','mysticism','covenant','martial'].includes(q.discipline)){
- result=nativeGameplay.inspectManifestation(snapshot,q.campaignId,principal,q.actorId,q.design,q.discipline);
+ result=readState.inspectManifestation(s,q.actorId,principal,q.design,q.discipline);
 }
 else if(q.intent==='gameplay-native-design'||q.intent==='gameplay-native-study'||q.intent==='gameplay-native-application'){
- const designs={arcane:nativeGameplay.inspectFormula,martial:nativeGameplay.inspectTechniqueDesign,runic:nativeGameplay.inspectRunicDesign,soul:nativeGameplay.inspectSoulDesign,dimensional:nativeGameplay.inspectSpatialDesign,transmutation:nativeGameplay.inspectGenesisDesign,mysticism:nativeGameplay.inspectMysticDesign,godhood:nativeGameplay.inspectDivineDesign,covenant:nativeGameplay.inspectCovenantDesign};
- const studies={soul:nativeGameplay.inspectSoulLearning,dimensional:nativeGameplay.inspectSpatialLearning,transmutation:nativeGameplay.inspectGenesisLearning,mysticism:nativeGameplay.inspectMysticLearning};
- const applications={arcane:nativeGameplay.inspectApplication,martial:nativeGameplay.inspectMartialApplication,runic:nativeGameplay.inspectInscriptionApplication,soul:nativeGameplay.inspectSoulApplication,dimensional:nativeGameplay.inspectSpatialApplication,transmutation:nativeGameplay.inspectGenesisApplication,mysticism:nativeGameplay.inspectMysticApplication,godhood:nativeGameplay.inspectDivineApplication,covenant:nativeGameplay.inspectCovenantApplication};
+ const designs={arcane:readState.inspectFormula,martial:readState.inspectTechniqueDesign,runic:readState.inspectRunicDesign,soul:readState.inspectSoulDesign,dimensional:readState.inspectSpatialDesign,transmutation:readState.inspectGenesisDesign,mysticism:readState.inspectMysticDesign,godhood:readState.inspectDivineDesign,covenant:readState.inspectCovenantDesign};
+ const studies={soul:readState.inspectSoulLearning,dimensional:readState.inspectSpatialLearning,transmutation:readState.inspectGenesisLearning,mysticism:readState.inspectMysticLearning};
+ const applications={arcane:readState.inspectApplication,martial:readState.inspectMartialApplication,runic:readState.inspectInscriptionApplication,soul:readState.inspectSoulApplication,dimensional:readState.inspectSpatialApplication,transmutation:readState.inspectGenesisApplication,mysticism:readState.inspectMysticApplication,godhood:readState.inspectDivineApplication,covenant:readState.inspectCovenantApplication};
  const map=q.intent==='gameplay-native-design'?designs:q.intent==='gameplay-native-study'?studies:applications;
  if(!Object.hasOwn(map,q.discipline))throw Error('unsupported native inspection');
  const args=q.intent==='gameplay-native-design'||q.intent==='gameplay-native-application'&&q.discipline==='covenant'?[q.design]:q.intent==='gameplay-native-study'?[q.study]:[q.targetId,q.methodId];
- result=map[q.discipline](snapshot,q.campaignId,principal,q.actorId,...args);
+ result=map[q.discipline](s,q.actorId,principal,...args);
 }
-else if(q.intent==='gameplay-progression')result=inspectProgression(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-institutions')result=inspectInstitutions(snapshot,q.campaignId,principal,q.actorId);
-else if(q.intent==='gameplay-organisation')result=nativeGameplay.inspectOrganisation(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.operation,q.inputs);
-else if(q.intent==='gameplay-workshop')result=inspectWorkshop(snapshot,q.campaignId,principal,q.actorId,q.targetId,q.materials);
+else if(q.intent==='gameplay-progression')result=readState.inspectProgression(s,q.actorId,principal);
+else if(q.intent==='gameplay-institutions')result=readState.inspectCivic(s,q.actorId,principal);
+else if(q.intent==='gameplay-organisation')result=readState.inspectOrganisation(s,q.actorId,principal,q.targetId,q.operation,q.inputs);
+else if(q.intent==='gameplay-workshop')result=readState.inspectWorkshop(s,q.actorId,principal,q.targetId,q.materials);
 else if(q.intent==='gameplay-physical-design'||q.intent==='gameplay-manuscript-design'){
- const inspect=q.intent==='gameplay-physical-design'?nativeGameplay.inspectPhysicalDesign:nativeGameplay.inspectManuscriptDesign;
- result=inspect(snapshot,q.campaignId,principal,q.actorId,q.design,q.materials);
+ const inspect=q.intent==='gameplay-physical-design'?readState.inspectPhysicalDesign:readState.inspectManuscriptDesign;
+ result=inspect(s,q.actorId,principal,q.design,q.materials);
 }
 else if(typeof q.intent==='string'&&q.intent.startsWith('gameplay-'))throw Error('unknown gameplay command');
-else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transact(path,q,principal);
+else result=q.intent==='world-view'?worldView(s,principal,q.actorId):q.intent==='next-npc'?nextNpcTurn(s,principal):q.intent==='view'?view(s,q.actorId,principal):transactLocal(path,q,principal);
 return result;
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){

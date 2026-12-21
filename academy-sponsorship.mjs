@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // Explicit bilateral education grants. The economy owns all coin; neither
 // signing nor funding changes family, faction, relationships or membership.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -18,7 +19,7 @@ function funds(s,x,amount){const b=s.economy.balances;return own(b,x.sponsor)&&o
 // owner and the ordinary action journal, never through hidden aptitude.
 function validMilestone(s,x){
  const m=x.academicMilestone;
- return only(m,['edition','track','minimumScore'])&&typeof m.edition==='string'&&m.edition.length>0&&id(m.track)&&int(m.minimumScore,10,100)&&Object.values(s.targets).some(t=>t.profession?.employer===x.academy&&t.profession.assessment?.edition===m.edition&&t.profession.assessment.track===m.track);
+ return only(m,['edition','track','minimumScore'])&&typeof m.edition==='string'&&m.edition.length>0&&id(m.track)&&int(m.minimumScore,10,100)&&targetValues(s).some(t=>t.profession?.employer===x.academy&&t.profession.assessment?.edition===m.edition&&t.profession.assessment.track===m.track);
 }
 function academicMilestone(s,x,through=s.revision){
  const m=x.academicMilestone,accepted=s.history?.[x.receipts.accept]?.result;
@@ -87,7 +88,7 @@ export function applySponsorship(s,q,p,success){
  return {...p,amount,status:status(s,x),sponsor:x.sponsor,student:x.student};
 }
 export function validateSponsoredTraining(s){
- for(const t of Object.values(s.targets)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic&&!t.martial&&!t.soul&&t.dimensional?.kind!=='study'&&t.transmutation?.kind!=='study'&&t.covenant?.kind!=='study'&&t.mysticism?.kind!=='study-liturgy'&&t.profession?.kind!=='apprentice')throw Error('invalid sponsored training');}
+ for(const t of targetValues(s)){const x=t.sponsorshipAccess;if(x===undefined)continue;if(!only(x,['academy','sponsor'])||!s.organisations?.[x.academy]?.academy||!s.organisations?.[x.sponsor]||t.location!==x.academy||t.affiliation?.id!==x.academy||!t.arcane&&!t.runic&&!t.martial&&!t.soul&&t.dimensional?.kind!=='study'&&t.transmutation?.kind!=='study'&&t.covenant?.kind!=='study'&&t.mysticism?.kind!=='study-liturgy'&&t.profession?.kind!=='apprentice')throw Error('invalid sponsored training');}
 }
 // Use the same bilateral grant owner for single lessons, discovery and
 // sustained lessons. A fulfilled grant still expires at its actual end.

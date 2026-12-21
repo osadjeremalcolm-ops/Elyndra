@@ -4,13 +4,70 @@ import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {currentFixture as fixture,fixture as legacyFixture,resolve,validate,view,inspectLocalActions} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,resolve,validate,view,inspectLocalActions,withTransactionLock,transact} from './engine.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
-import {dialogueRequest} from './gameplay.mjs';
+import {dialogueRequest,inspectGameplay,inspectLocalGameplay,inspectCombat,inspectInstitutions,inspectContinuity,inspectPatronage,inspectProgression,inspectScene} from './gameplay.mjs';
 import {dispatchGateway} from './gateway.mjs';
 import {liveArcaneSetup as arcaneSetup} from './arcane-test-fixture.mjs';
 import {prepareArcane,spellPracticeRequired,arcaneView} from './arcane.mjs';
+
+test('gateway reads match snapshot inspectors and recheck scope and contents on every read',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-reads-')),path=join(root,'alpha.json');
+ try{
+  const s=fixture('alpha'),scope={campaignId:'alpha',actorId:'a'};
+  s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Traveller');
+  s.actors.b=structuredClone(s.actors.a);
+  s.targets.road={location:'yard',progress:0,travel:{to:'quay',cost:0,seconds:30,requires:['walk']}};
+  const snap={text:JSON.stringify(s)},record={records:['resources'],scene:'ordinary'};
+  writeFileSync(path,snap.text);
+  const read=(intent,extra={},principal='player')=>dispatchGateway(root,principal,{...scope,intent,...extra},{actorScope:'a'});
+  for(const [mode,inspect,selection] of [
+   ['view',inspectGameplay],['record',inspectGameplay,record],['options',inspectLocalGameplay],
+   ['combat',inspectCombat],['institutions',inspectInstitutions],['continuity',inspectContinuity],
+   ['patronage',inspectPatronage],['progression',inspectProgression],['scene',inspectScene,{scene:'training'}]
+  ]){
+   const intent='gameplay-'+mode;
+   assert.deepEqual(await read(intent,selection),inspect(snap,'alpha','player','a',selection),intent);
+   await assert.rejects(read(intent,{...selection,actorId:'b'}),{code:'HOST_SCOPE'});
+  }
+  await assert.rejects(read('gameplay-view',{},'other'),{code:'HOST_SCOPE'});
+  assert.equal(readFileSync(path,'utf8'),snap.text);
+  const moved=resolve(s,{...scope,intent:'move',targetId:'road',requestId:'walk',rulesVersion:s.rulesVersion,expectedRevision:0},'player');
+  assert.equal(moved.result.status,'committed');
+  writeFileSync(path,JSON.stringify(moved.state));
+  assert.equal((await read('gameplay-view')).location,'quay');
+  moved.state.targets.road.progress=-1;
+  const invalid=JSON.stringify(moved.state);writeFileSync(path,invalid);
+  await assert.rejects(read('gameplay-combat'),/invalid target/);
+  assert.equal(readFileSync(path,'utf8'),invalid);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test('the warm gateway shares the worker guard and checks the host identity before replay',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-lock-')),path=join(root,'alpha.json');
+ try{
+  const s=fixture('alpha');
+  s.actors.b=structuredClone(s.actors.a);
+  const original=JSON.stringify(s);
+  writeFileSync(path,original);
+  const scope={campaignId:'alpha',actorId:'b'};
+  const action={...scope,requestId:'one',expectedRevision:0,rulesVersion:s.rulesVersion,intent:'practice',targetId:'stone'};
+  const command={...scope,intent:'gameplay-turn',action,worldTurns:0,actorScope:'b'};
+  const turn=actorScope=>dispatchGateway(root,'player',command,{actorScope});
+  let blocked;
+  withTransactionLock(path,()=>{blocked=turn('b');});
+  await assert.rejects(blocked,{code:'EEXIST'});
+  await assert.rejects(turn('a'),{code:'HOST_SCOPE'});
+  assert.equal(readFileSync(path,'utf8'),original);
+  const reply=await turn('b'),saved=readFileSync(path,'utf8');
+  assert.equal(reply.status,'committed');
+  assert.equal(JSON.parse(saved).revision,1);
+  await assert.rejects(turn('a'),{code:'HOST_SCOPE'});
+  assert.deepEqual(transact(path,action,'player',{gameplay:true,worldTurns:0}),reply);
+  assert.equal(readFileSync(path,'utf8'),saved);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
 
 async function establishTown(call,campaignId,draft){
  const registration={campaignId,intent:'gm-register',requestId:'town-history',expectedRevision:draft.revision,rulesVersion:'b02b',

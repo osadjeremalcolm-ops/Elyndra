@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
@@ -73,7 +74,7 @@ export function validateMysticism(s){
  for(const [a,r] of Object.entries(s.mysticismRequests??{}))if(!validRequest(s,a,r))throw Error('invalid Mysticism petition');
  for(const [a,b] of Object.entries(s.mysticismBlessings??{}))if(!validBlessing(s,a,b))throw Error('invalid Mysticism blessing');
  validateMysticismInfrastructure(s);validateMiddleWorld(s);validateAdvancedWorld(s);validateApexWorld(s);
- for(const t of Object.values(s.targets))validateMysticismTarget(s,t);
+ for(const t of targetValues(s))validateMysticismTarget(s,t);
 }
 // Historical religious attainment is independent of a currently approved
 // petition or usable blessing. Patron and site are established identities.

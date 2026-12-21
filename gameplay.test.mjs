@@ -12,6 +12,30 @@ function provider(s=fixture('alpha'),mode='normal'){
  let state=s,revision=0,writes=0;
  return {read:async()=>({text:JSON.stringify(state),revision:String(revision)}),replace:async(r,b,a)=>{if(r!==String(revision)||b!==JSON.stringify(state)||mode==='before')throw Error('conflict');state=JSON.parse(a);validate(state);revision++;writes++;if(mode==='after')throw Error('lost acknowledgement');},writes:()=>writes};
 }
+test('a checked opening is used once and never carried to another request or provider readback',()=>{
+ const s=fixture('alpha');
+ let scans=0;
+ s.targets=new Proxy(s.targets,{ownKeys(t){scans++;return Reflect.ownKeys(t);}});
+ // A stale request reaches the resolver but never clones or changes the world.
+ const stale={...q,expectedRevision:1};
+ assert.equal(lockedGameplayOperation(s,stale,'player').result.reason,'revision');
+ assert.equal(scans,1);
+ s.targets.invalid={location:'yard',progress:0,arcane:{}};
+ assert.throws(()=>lockedGameplayOperation(s,stale,'player'),/invalid arcane target/);
+ assert.throws(()=>lockedGameplayOperation(s,q,'player',{worldTurns:0}),/invalid arcane target/);
+ delete s.targets.invalid;
+ const snap={revision:'0',text:JSON.stringify(s)};
+ const write=prepareGameplay(snap,q,'player',{worldTurns:0});
+ assert.equal(write.kind,'write');
+ const committed=JSON.parse(write.after);
+ assert.equal(reconcileGameplay({text:write.after},q,'player').receiptRevision,1);
+ committed.targets.stone.progress=-1;
+ const malformed={revision:'1',text:JSON.stringify(committed)};
+ assert.throws(()=>reconcileGameplay(malformed,q,'player'),/invalid target/);
+ assert.throws(()=>prepareGameplay(malformed,q,'player'),/invalid target/);
+ assert.throws(()=>lockedGameplayOperation(committed,q,'player'),/invalid target/);
+});
+
 test('gameplay resolves one action with atomic provider commit and never repeats a committed action',async()=>{
  const p=provider();const first=await executeGameplay(p,q,'player',{worldTurns:0});assert.equal(first.status,'committed');assert.equal(first.receiptRevision,1);assert.equal(first.action.windows[0].rows[0].value,'-10');assert.equal(first.current.revision,1);const after=await p.read();
  assert.deepEqual(await executeGameplay(p,q,'player',{worldTurns:5}),first);assert.deepEqual(await p.read(),after);assert.equal(p.writes(),1);
@@ -29,6 +53,26 @@ test('locked local gameplay and provider gameplay share exact state, receipt and
  assert.equal(stale.state,local.state);assert.equal(stale.result.reason,'revision');
  assert.throws(()=>lockedGameplayOperation(s,{...q,campaignId:'other'},'player'),/campaign mismatch/);
 });
+test('provider drafts retain old receipts and all activity steps in exact key order',async()=>{
+ const start=fixture('alpha');start.actors.a.living=ordinaryHuman('Traveller');
+ const wait={...q,intent:'wait',targetId:'wait-60'};
+ const earlier=lockedGameplayOperation(start,wait,'player',{worldTurns:0}).state;
+ const previous=JSON.stringify(earlier),p=provider(earlier,'after');
+ const request={...wait,expectedRevision:1,requestId:'7'},options={worldTurns:0,repeat:5};
+ const independent=lockedGameplayOperation(earlier,request,'player',options);
+ const reply=await executeGameplay(p,request,'player',options),saved=await p.read();
+ assert.equal(reply.activity.completed,5);
+ assert.equal(saved.text,JSON.stringify(independent.state));
+ assert.deepEqual(reply,independent.result);
+ assert.deepEqual(Object.keys(independent.state.history).slice(0,2),['7','one']);
+ assert.equal(independent.state.history['7'].result.gameplayActivity.endRevision,6);
+ assert.deepEqual(await executeGameplay(p,request,'player',options),reply);
+ assert.equal(p.writes(),1);
+ independent.state.history.one.result.waiting.seconds=999;
+ assert.equal(JSON.stringify(earlier),previous);
+ assert.equal((await p.read()).text,saved.text);
+});
+
 test('direct in-memory gameplay rejects retired rules before any action or replay',()=>{
  const s=fixture('alpha');delete s.embodiedAscension;const before=JSON.stringify(s);
  const out=lockedGameplayOperation(s,q,'player',{worldTurns:0});

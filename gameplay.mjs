@@ -1,21 +1,19 @@
+import {withParsedHistory} from './campaign-history.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
-import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
-import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
+import {currentRulesReason,createGameplayOperations,eligibleGameplay as eligible,readGameplayReceipt,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,view,gameplayPerspectiveData,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
-import {validDialogue,contextualDialogue} from './dialogue.mjs';
+import {validDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
 import {activeCombatGuard,activeControl} from './combat.mjs';
 import {activeRecovery} from './combat-timing.mjs';
 import {contextualWindows,actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
-function eligible(s,q,principal){
- return q&&typeof q==='object'&&own(s.actors,q.actorId)&&(q.inputs?.npcDecision!==undefined?contextualDialogue(s,q,principal):s.actors[q.actorId].controller===principal)&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
-}
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){
  const v=data.view,world=data.world;
@@ -30,25 +28,103 @@ function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,ac
  const academies=(v.memberships??[]).filter(x=>s.world?.entities?.[x.id]?.kind==='academy');
  return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location,...address,...(world.date?{date:world.date}:{}),status:contextualWindows(named?{...v,...address}:v,{...selection,noble,academies,actorId,localOptions:data.local?.options,administration:data.administration}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.socialParents?.length?{socialParents:v.socialParents}:{}),...(v.socialChildren?.length?{socialChildren:v.socialChildren}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
-export function inspectPhysicalDesign(snapshot,campaignId,principal,actorId,design,materials){return physicalOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
-export function inspectManuscriptDesign(snapshot,campaignId,principal,actorId,design,materials){return manuscriptOptions(decode(snapshot.text,campaignId),actorId,principal,design,materials);}
-export function inspectWorkshop(snapshot,campaignId,principal,actorId,targetId,materials){return workshopOptions(decode(snapshot.text,campaignId),actorId,principal,targetId,materials);}
-export function inspectCivic(snapshot,campaignId,principal,actorId){return inspectCivicOrders(decode(snapshot.text,campaignId),actorId,principal);}
-// Same read-only local record for civic and institutional responsibilities.
+// Local queries already have the parsed campaign. Use the same engine
+// inspectors as provider queries, without serialising the world to text.
+// Every entry calls a validating, actor-scoped engine read.
+export const stateReaders=Object.freeze({
+ inspectGameplay:(s,a,p,selection)=>projection(s,a,p,selection),
+ inspectCombat(s,a,p){
+  const v=view(s,a,p);
+  return {revision:s.revision,time:s.time,options:v.combatOptions??[],recovery:v.combatRecoveryOptions??[]};
+ },
+ inspectContinuity:(s,a,p)=>({revision:s.revision,time:s.time,...continuityOptions(s,a,p)}),
+ selectContinuityPerspective(s,a,p,destination){
+  const {data,continuity}=gameplayPerspectiveData(s,a,p,destination);
+  return {actorId:destination,...projection(s,destination,p,undefined,data),continuity};
+ },
+ inspectProgression:nativeProgressionReport,
+ inspectManifestation:(s,a,p,expression,discipline='arcane')=>inspectNativeManifestation(s,a,p,discipline,expression),
+ inspectPhysicalDesign:physicalOptions,
+ inspectManuscriptDesign:manuscriptOptions,
+ inspectWorkshop:workshopOptions,
+ inspectCivic:inspectCivicOrders,
+ inspectOrganisation:inspectOrganisationAction,
+ inspectPatronage:inspectPatronageActions,
+ inspectLocalGameplay:inspectLocalActions,
+ inspectRunicDesign:inspectOriginalRunic,
+ inspectTechniqueDesign:inspectOriginalTechnique,
+ inspectFormula:inspectOriginalFormula,
+ inspectShareFormula:inspectFormulaShare,
+ inspectOfferedFormulas:inspectFormulaOffers,
+ inspectMartialApplication:inspectTechniqueApplication,
+ inspectInscriptionApplication:inspectRunicApplication,
+ inspectNativeUses:inspectNativeApplications,
+ inspectApplications:inspectSpellApplications,
+ inspectApplication:inspectSpellApplication,
+ inspectComposition:inspectCombatComposition,
+ inspectSoulDesign:inspectSoulMethod,
+ inspectSoulApplication:inspectSoulMethodApplication,
+ inspectSoulLearning:inspectSoulStudy,
+ inspectSpatialDesign:inspectSpatialMethod,
+ inspectSpatialApplication:inspectSpatialMethodApplication,
+ inspectSpatialLearning:inspectSpatialStudy,
+ inspectGenesisDesign:inspectGenesisMethod,
+ inspectGenesisApplication:inspectGenesisMethodApplication,
+ inspectGenesisLearning:inspectGenesisStudy,
+ inspectMysticDesign:inspectMysticMethod,
+ inspectMysticApplication:inspectMysticMethodApplication,
+ inspectMysticLearning:inspectMysticStudy,
+ inspectDivineDesign:inspectDivineMethod,
+ inspectDivineApplication:inspectDivineMethodApplication,
+ inspectCovenantDesign:inspectCovenantMethod,
+ inspectCovenantApplication:inspectCovenantReuse
+});
+
+// Keep the existing snapshot API and strict current-rule decoder for
+// callers outside the gateway. No state is retained between reads.
+const fromSnapshot=read=>(snapshot,campaignId,principal,actorId,...args)=>
+ read(decode(snapshot.text,campaignId),actorId,principal,...args);
+export const inspectGameplay=fromSnapshot(stateReaders.inspectGameplay);
+export const inspectCombat=fromSnapshot(stateReaders.inspectCombat);
+export const inspectContinuity=fromSnapshot(stateReaders.inspectContinuity);
+export const selectContinuityPerspective=fromSnapshot(stateReaders.selectContinuityPerspective);
+export const inspectProgression=fromSnapshot(stateReaders.inspectProgression);
+export const inspectManifestation=fromSnapshot(stateReaders.inspectManifestation);
+export const inspectPhysicalDesign=fromSnapshot(stateReaders.inspectPhysicalDesign);
+export const inspectManuscriptDesign=fromSnapshot(stateReaders.inspectManuscriptDesign);
+export const inspectWorkshop=fromSnapshot(stateReaders.inspectWorkshop);
+export const inspectCivic=fromSnapshot(stateReaders.inspectCivic);
+export const inspectOrganisation=fromSnapshot(stateReaders.inspectOrganisation);
+export const inspectPatronage=fromSnapshot(stateReaders.inspectPatronage);
+export const inspectLocalGameplay=fromSnapshot(stateReaders.inspectLocalGameplay);
+export const inspectRunicDesign=fromSnapshot(stateReaders.inspectRunicDesign);
+export const inspectTechniqueDesign=fromSnapshot(stateReaders.inspectTechniqueDesign);
+export const inspectFormula=fromSnapshot(stateReaders.inspectFormula);
+export const inspectShareFormula=fromSnapshot(stateReaders.inspectShareFormula);
+export const inspectOfferedFormulas=fromSnapshot(stateReaders.inspectOfferedFormulas);
+export const inspectMartialApplication=fromSnapshot(stateReaders.inspectMartialApplication);
+export const inspectInscriptionApplication=fromSnapshot(stateReaders.inspectInscriptionApplication);
+export const inspectNativeUses=fromSnapshot(stateReaders.inspectNativeUses);
+export const inspectApplications=fromSnapshot(stateReaders.inspectApplications);
+export const inspectApplication=fromSnapshot(stateReaders.inspectApplication);
+export const inspectComposition=fromSnapshot(stateReaders.inspectComposition);
+export const inspectSoulDesign=fromSnapshot(stateReaders.inspectSoulDesign);
+export const inspectSoulApplication=fromSnapshot(stateReaders.inspectSoulApplication);
+export const inspectSoulLearning=fromSnapshot(stateReaders.inspectSoulLearning);
+export const inspectSpatialDesign=fromSnapshot(stateReaders.inspectSpatialDesign);
+export const inspectSpatialApplication=fromSnapshot(stateReaders.inspectSpatialApplication);
+export const inspectSpatialLearning=fromSnapshot(stateReaders.inspectSpatialLearning);
+export const inspectGenesisDesign=fromSnapshot(stateReaders.inspectGenesisDesign);
+export const inspectGenesisApplication=fromSnapshot(stateReaders.inspectGenesisApplication);
+export const inspectGenesisLearning=fromSnapshot(stateReaders.inspectGenesisLearning);
+export const inspectMysticDesign=fromSnapshot(stateReaders.inspectMysticDesign);
+export const inspectMysticApplication=fromSnapshot(stateReaders.inspectMysticApplication);
+export const inspectMysticLearning=fromSnapshot(stateReaders.inspectMysticLearning);
+export const inspectDivineDesign=fromSnapshot(stateReaders.inspectDivineDesign);
+export const inspectDivineApplication=fromSnapshot(stateReaders.inspectDivineApplication);
+export const inspectCovenantDesign=fromSnapshot(stateReaders.inspectCovenantDesign);
+export const inspectCovenantApplication=fromSnapshot(stateReaders.inspectCovenantApplication);
 export const inspectInstitutions=inspectCivic;
-export function inspectOrganisation(snapshot,campaignId,principal,actorId,targetId,intent,inputs){return inspectOrganisationAction(decode(snapshot.text,campaignId),actorId,principal,targetId,intent,inputs);}
-export function inspectPatronage(snapshot,campaignId,principal,actorId){return inspectPatronageActions(decode(snapshot.text,campaignId),actorId,principal);}
-export function inspectContinuity(snapshot,campaignId,principal,actorId){
- const s=decode(snapshot.text,campaignId);return {revision:s.revision,time:s.time,...continuityOptions(s,actorId,principal)};
-}
-// Selection is a view change, not an action, ownership transfer or clock
-// advance. Each perspective has its own current knowledge and status.
-export function selectContinuityPerspective(snapshot,campaignId,principal,actorId,destination){
- const s=decode(snapshot.text,campaignId),links=continuityOptions(s,actorId,principal).links;
- if(!links.some(x=>x.actorId===destination))throw Error('continuity-perspective');
- return {actorId:destination,...projection(s,destination,principal),continuity:continuityOptions(s,destination,principal)};
-}
-export function inspectLocalGameplay(snapshot,campaignId,principal,actorId){return inspectLocalActions(decode(snapshot.text,campaignId),actorId,principal);}
 // One coherent player-scoped snapshot for a freeform narrative turn.
 export function inspectScene(snapshot,campaignId,principal,actorId,selection){
  return inspectSceneState(decode(snapshot.text,campaignId),principal,actorId,selection);
@@ -110,36 +186,14 @@ export function inspectSceneState(s,principal,actorId,selection){
  }
  return {...current,options:local.options};
 }
-export function inspectGameplay(snapshot,campaignId,principal,actorId,selection){
- return projection(decode(snapshot.text,campaignId),actorId,principal,selection);
-}
-// Explicit inspection, not another always-visible HUD. Selected target IDs
-// use the ordinary prepare/replace/reconcile transaction below.
-export function inspectProgression(snapshot,campaignId,principal,actorId){
- const s=decode(snapshot.text,campaignId);
- return nativeProgressionReport(s,actorId,principal);
-}
-export function inspectCombat(snapshot,campaignId,principal,actorId){const s=decode(snapshot.text,campaignId),v=view(s,actorId,principal);return {revision:s.revision,time:s.time,options:v.combatOptions??[],recovery:v.combatRecoveryOptions??[]};}
-export function inspectRunicDesign(snapshot,campaignId,principal,actorId,design){return inspectOriginalRunic(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectTechniqueDesign(snapshot,campaignId,principal,actorId,design){return inspectOriginalTechnique(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectFormula(snapshot,campaignId,principal,actorId,formula){return inspectOriginalFormula(decode(snapshot.text,campaignId),actorId,principal,formula);}
-export function inspectManifestation(snapshot,campaignId,principal,actorId,expression,discipline='arcane'){return inspectNativeManifestation(decode(snapshot.text,campaignId),actorId,principal,discipline,expression);}
-export function inspectShareFormula(snapshot,campaignId,principal,actorId,share){return inspectFormulaShare(decode(snapshot.text,campaignId),actorId,principal,share);}
-export function inspectOfferedFormulas(snapshot,campaignId,principal,actorId){return inspectFormulaOffers(decode(snapshot.text,campaignId),actorId,principal);}
-export function inspectMartialApplication(snapshot,campaignId,principal,actorId,targetId,techniqueId){return inspectTechniqueApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,techniqueId);}
-export function inspectInscriptionApplication(snapshot,campaignId,principal,actorId,targetId,siteId){return inspectRunicApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,siteId);}
-export function inspectNativeUses(snapshot,campaignId,principal,actorId){return inspectNativeApplications(decode(snapshot.text,campaignId),actorId,principal);}
-export function inspectApplications(snapshot,campaignId,principal,actorId){return inspectSpellApplications(decode(snapshot.text,campaignId),actorId,principal);}
-export function inspectApplication(snapshot,campaignId,principal,actorId,targetId,spell){return inspectSpellApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,spell);}
-export function inspectComposition(snapshot,campaignId,principal,actorId,composition){return inspectCombatComposition(decode(snapshot.text,campaignId),actorId,principal,composition);}
-export function prepareGameplay(snapshot,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
- budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence),count=plan.count;sequence=plan.sequence;
+export function prepareGameplay(snapshot,q,principal,options){
+ const plan=turnOptions(q,options);
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
- const s=decode(snapshot.text,q.campaignId),out=applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence);
+ const {before:s,out}=parsedTurns.snapshot(snapshot.text,q,principal,plan);
  const obsolete=currentRulesReason(out.state);if(obsolete)return {kind:'result',result:{status:'rejected',reason:obsolete}};
  if(out.state===s)return {kind:'result',result:out.result};
  // Only the provider's atomic replacement can make the batch authoritative.
- return {kind:'write',revision:snapshot.revision,before:snapshot.text.replace(/^\uFEFF/,'').trimEnd(),after:JSON.stringify(out.state),digest:digest(out.state)};
+ return prepareWrite(snapshot,out.state);
 }
 // Both provider and locked local transports share the same mechanical batch.
 // No serialized provider snapshot or digest is required inside the local lock.
@@ -152,14 +206,14 @@ function lostPhysicalFreedom(before,after,a){
  const old=prior.combatHold,hold=current.combatHold;
  return !!hold&&hold.until>after.time&&(!old||old.until<=before.time||old.holder!==hold.holder||(old.phase??'grappled')!==(hold.phase??'grappled'));
 }
-function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false){
+function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening){
  if(!eligible(s,q,principal))return {state:s,result:{status:'rejected',reason:'gameplay-scope'}};
  // A player-authorised reflection is an existing zero-time identity
  // transaction, not an autonomous world turn or an extra opportunity.
  if(q.intent==='persona-reflect')worldTurns=0;
  // A budget of zero suppresses optional follow-ups only. An earlier
  // reaction belongs to this exchange, even in a manually sequenced batch.
- const first=completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,true):resolveEncounter(s,q,principal);
+ const first=opening?opening(completeBy):completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,true):resolveEncounter(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
  // An authorised skip ends at its first actual material interruption,
@@ -352,7 +406,7 @@ function activityMatches(r,count,worldTurns,maxSeconds,sequenceDigest){
  const activity=r.gameplayActivity;
  return activity?activity.requested===count&&activity.worldTurns===worldTurns&&activity.maxSeconds===maxSeconds&&activity.sequenceDigest===sequenceDigest:count===1&&maxSeconds===undefined&&sequenceDigest===undefined;
 }
-function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence){
+function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence,opening){
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  const obsolete=currentRulesReason(s);if(obsolete)return reject(obsolete);
  if(!eligible(s,q,principal))return reject('gameplay-scope');
@@ -360,14 +414,14 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
  const previous=own(s.history,q.requestId)?s.history[q.requestId].result:null;
  if(previous){
   if(!activityMatches(previous,repeat,worldTurns,maxSeconds,sequenceDigest))return reject('activity-conflict');
-  return applyGameplay(s,q,principal,worldTurns);
+  return applyGameplay(s,q,principal,worldTurns,undefined,false,opening);
  }
  // Calendar-scale waiting is only an explicitly budgeted, ordinary world
  // activity; the GM may not silently opt out of autonomous follow-ups.
  if([q,...(sequence??[])].some(x=>waitDuration(x)>3600)&&(maxSeconds===undefined||worldTurns===0))return reject('period-budget');
  if(validSustained(q)&&(repeat!==1||sequence!==undefined||maxSeconds===undefined||worldTurns===0))return reject('sustained-budget');
  if(repeat===1&&maxSeconds===undefined){
-  const out=applyGameplay(s,q,principal,worldTurns);
+  const out=applyGameplay(s,q,principal,worldTurns,undefined,false,opening);
   if(out.state!==s&&out.result.status==='committed')out.state.history[q.requestId].result.gameplaySpan={worldTurns,endRevision:out.state.revision};
   return out;
  }
@@ -383,7 +437,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
   const request={...routineRequest(q,i>0&&sequence?sequence[i-1]:undefined),requestId:ids[i],expectedRevision:i===0?q.expectedRevision:n.revision};
   if(!repeatableActivity(n,request)){stop='activity-unavailable';break;}
   if(completeBy!==undefined&&n.time>=completeBy){stop='time-limit';break;}
-  const out=applyGameplay(n,request,principal,worldTurns,completeBy,true);
+  const out=applyGameplay(n,request,principal,worldTurns,completeBy,true,i===0?opening:undefined);
   if(out.state===n){if(!steps.length)return out;stop=out.result.reason??'activity-unavailable';break;}
   const receipt=out.state.history[request.requestId].result;
   const reason=out.interruption??activityInterruption(n,out.state,request,receipt)??(receipt.sustained?.stop==='requested'?'sustained-complete':receipt.sustained?.stop);
@@ -440,7 +494,10 @@ export function dialogueRequest(q){
  if(!q||typeof q!=='object'||Object.keys(q).some(k=>!['campaignId','actorId','requestId','expectedRevision','rulesVersion','targetId','utterance','purpose','terms','worldTurns','intent'].includes(k))||q.terms!==undefined&&(!q.terms||typeof q.terms!=='object'||Array.isArray(q.terms)||Object.hasOwn(q.terms,'utterance')||Object.hasOwn(q.terms,'purpose')))throw Error('invalid dialogue request');
  return {campaignId:q.campaignId,actorId:q.actorId,requestId:q.requestId,expectedRevision:q.expectedRevision,rulesVersion:q.rulesVersion,intent:'interact',targetId:q.targetId,inputs:{...q.terms,utterance:q.utterance,purpose:q.purpose??'converse'}};
 }
-export function reconcileGameplay(snapshot,q,principal,options){return reconcileGameplayState(decode(snapshot.text,q.campaignId),q,principal,options);}
+export function reconcileGameplay(snapshot,q,principal,options){
+ const {state,confirmation}=readGameplayReceipt(snapshot.text,q,principal);
+ return reportConfirmed(state,q,options,confirmation);
+}
 function checkActivityOptions(q,receipt,options){
  if(options!==undefined){
   const {repeat=1,worldTurns=1,maxSeconds,sequence}=options;budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence);
@@ -450,9 +507,12 @@ function checkActivityOptions(q,receipt,options){
 function receiptReport(s,q,receipt,continuation){
  return {status:'committed',action:actionWindows(receipt),success:receipt.success,receiptRevision:receipt.revision,...activityReport(s,receipt,q.actorId),...(receipt.social?{social:{npcId:receipt.social.npcId,outcome:receipt.social.outcome,...(receipt.social.dialogue?{dialogue:structuredClone(receipt.social.dialogue)}:{}),...(receipt.social.topic?{topic:receipt.social.topic}:{})}}:{}),...(continuation?{continuation}:{})};
 }
-function reconcileGameplayState(s,q,principal,options){
+export function reconcileGameplayState(s,q,principal,options){
+ const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);
  if(!eligible(s,q,principal))throw Error('gameplay-scope');
- const {receipt,data,continuation}=gameplayReceiptData(s,q,principal);
+ return reportConfirmed(s,q,options,gameplayReceiptData(s,q,principal));
+}
+function reportConfirmed(s,q,options,{receipt,data,continuation}){
  checkActivityOptions(q,receipt,options);
  return {...receiptReport(s,q,receipt,continuation),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data)};
 }
@@ -488,9 +548,25 @@ export function gmPlayerStep(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,seq
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
 // provider protocol is needed. Return only after the owner persists state.
-export function lockedGameplayOperation(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
- budget(worldTurns);activityDuration(maxSeconds);const plan=activityPlan(q,repeat,maxSeconds,sequence),count=plan.count;sequence=plan.sequence;validate(s);if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
- const out=applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence);
+const play=(s,q,principal,{worldTurns,count,maxSeconds,sequence},first)=>
+ applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence,first);
+// Only the file and provider paths consume private parses. In-memory callers
+// can retain and edit both the opening and the result independently.
+const turns=createGameplayOperations(play,localResult);
+const parsedTurns=createGameplayOperations(
+ (s,...args)=>withParsedHistory(s,()=>play(s,...args)),localResult
+);
+function turnOptions(q,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
+ budget(worldTurns);activityDuration(maxSeconds);
+ return {worldTurns,maxSeconds,...activityPlan(q,repeat,maxSeconds,sequence)};
+}
+export function lockedGameplayOperation(s,q,principal,options){
+ return turns.inMemory(s,q,principal,turnOptions(q,options));
+}
+export function lockedGameplayTransaction(path,q,principal,options,actorScope){
+ return parsedTurns.locked(path,q,principal,turnOptions(q,options),actorScope);
+}
+function localResult(s,q,principal,out){
  const obsolete=currentRulesReason(out.state);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};
  return {state:out.state,result:out.result.status==='committed'?reconcileGameplayState(out.state,q,principal):out.result};
 }
@@ -503,30 +579,3 @@ export async function executeGameplay(provider,q,principal,options={}){
  try{await provider.replace(plan.revision,plan.before,plan.after);}catch{/* uncertain acknowledgement; reconcile only */}
  return reconcileGameplay(await provider.read(),q,principal,options);
 }
-
-export function inspectSoulDesign(snapshot,campaignId,principal,actorId,design){return inspectSoulMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectSoulApplication(snapshot,campaignId,principal,actorId,targetId,methodId){return inspectSoulMethodApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,methodId);}
-
-export function inspectSoulLearning(snapshot,campaignId,principal,actorId,study){return inspectSoulStudy(decode(snapshot.text,campaignId),actorId,principal,study);}
-
-export function inspectSpatialDesign(snapshot,campaignId,principal,actorId,design){return inspectSpatialMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectSpatialApplication(snapshot,campaignId,principal,actorId,targetId,methodId){return inspectSpatialMethodApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,methodId);}
-
-export function inspectSpatialLearning(snapshot,campaignId,principal,actorId,study){return inspectSpatialStudy(decode(snapshot.text,campaignId),actorId,principal,study);}
-
-export function inspectGenesisDesign(snapshot,campaignId,principal,actorId,design){return inspectGenesisMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectGenesisApplication(snapshot,campaignId,principal,actorId,targetId,methodId){return inspectGenesisMethodApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,methodId);}
-
-export function inspectGenesisLearning(snapshot,campaignId,principal,actorId,study){return inspectGenesisStudy(decode(snapshot.text,campaignId),actorId,principal,study);}
-
-export function inspectMysticDesign(snapshot,campaignId,principal,actorId,design){return inspectMysticMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectMysticApplication(snapshot,campaignId,principal,actorId,targetId,methodId){return inspectMysticMethodApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,methodId);}
-
-export function inspectMysticLearning(snapshot,campaignId,principal,actorId,study){return inspectMysticStudy(decode(snapshot.text,campaignId),actorId,principal,study);}
-
-export function inspectDivineDesign(snapshot,campaignId,principal,actorId,design){return inspectDivineMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
-export function inspectDivineApplication(snapshot,campaignId,principal,actorId,targetId,methodId){return inspectDivineMethodApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,methodId);}
-
-export function inspectCovenantDesign(snapshot,campaignId,principal,actorId,design){return inspectCovenantMethod(decode(snapshot.text,campaignId),actorId,principal,design);}
-
-export function inspectCovenantApplication(snapshot,campaignId,principal,actorId,design){return inspectCovenantReuse(decode(snapshot.text,campaignId),actorId,principal,design);}
