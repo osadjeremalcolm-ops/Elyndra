@@ -124,6 +124,21 @@ test('independent open combat funds two personal releases, keeps the GM preview 
  assert.ok(longest<5&&attacks.smith>2&&attacks.warden>2);
 });
 
+test('a disrupted recovery can give way to a cheaper response before trying again',ctx=>{
+ const s=scene(8,false,10,12,true,true);
+ s.rng=297853;s.actors.smith.mana=900;s.martial.warden.vital=10;
+ const {state}=run(s,ctx,'ember-net',true);
+ const own=Object.values(state.history).filter(h=>h.encounterAction?.actorId==='warden').map(h=>h.result);
+ const first=own.findIndex(r=>r.cultivation?.kind==='circulate'&&!r.success);
+ const restored=own.findIndex(r=>r.cultivation?.kind==='circulate'&&r.cultivation.vitalDelta>0);
+ const trace=own.map(r=>[r.revision,r.cultivation?.kind??r.combat?.kind,r.success,r.cultivation?.vitalDelta??r.techniqueUse?.vitalDelta]);
+ assert.ok(first>=0&&restored>first,JSON.stringify(trace));
+ assert.equal(own[first].cultivation.vitalDelta,0);
+ assert.equal(own[first+1].combat?.kind,'strike',JSON.stringify(trace));
+ assert.ok(own.slice(first+1,restored).some(r=>r.techniqueUse?.vitalDelta<0));
+ assert.ok(own.slice(restored+1).some(r=>r.techniqueUse?.vitalDelta< -10));
+});
+
 test('directly authored wardwright and escort encounter',ctx=>{
  assert.equal(isCombatFundingFailure('resource'),true);assert.equal(isCombatFundingFailure('combat-recovery'),false);assert.equal(isCombatFundingFailure('combat-range'),false);
  const a=run(scene(),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='reposition'));

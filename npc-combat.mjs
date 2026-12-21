@@ -282,15 +282,15 @@ export function preparedCombatAlternative(awareness,t,p){
  const output=p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??p.combat?.offense?.potentialDamage;
  return !Number.isSafeInteger(output)||output>obstruction.amount;
 }
-// Repeated interruptions teach an actor about the risk of establishing
-// this particular form under pressure. Match the working, not a transient
-// target identifier. A later success supersedes those failures.
+// A failed attempt to draw breath into the core or establish a form
+// makes a second attempt under pressure less appealing. Compare the
+// actual working across target IDs. A later success clears the penalty.
 function preparationRisk(s,a,g,p){
  if(g.source!=='combat'||p.combat||!s.embodiedAscension)return 0;
  const n=s.actors[a].agency;
  const key=g.intent.startsWith('cultivate-')?g.intent.slice(10):p.covenant?.guardian?'covenantUse':null;
  const work=key&&p.t[key];
- if(!work||key==='godhood'||recoveryDefinition(s,a,p.t))return 0;
+ if(!work||key==='godhood')return 0;
  let failures=0;
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];if(!recent(s,e))break;
