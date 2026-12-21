@@ -24,6 +24,37 @@ The sections below are chronological implementation notes, not a current list of
 
 These are current integration directions. Phase V has been merged with user approval; this is not a claim of exhaustive matchup coverage, live runtime deployment or an existing campaign migration.
 
+## Living cultures in play
+
+Read [Culture in daily life and power](NARRATIVE_STANDARD.md#culture-in-daily-life-and-power) for the GM approach, individual examples and research. The five continental kingdoms are a worked setting. An independently authored world can have entirely different peoples, politics, divinities and stories.
+
+**Find the voices in a place.** In a draft use `gameplay-world-view`. In a running campaign use `gm-context`. Select the location and any people whose travels or upbringing matter. The private `culture` index, when present, links local fact IDs to the full accounts in `facts`, lists what speakers remember and may share, and identifies unspent professional opportunities tied to those accounts. Check `knownToPlayer`, the fact kind and the actual response. A potential job still depends on skill, resources, location and the ordinary planner. Never print this private index to the player. The compact scene includes known accounts relevant to the current place. A traveller can recall another place through an explicit `factIds` selection.
+
+**Follow an ordinary thread.** In Ironwatch, a resident may tell a visitor about the smooth spoons. `ask-ironwatch-hearthward-practice` uses `interact` with Vara Flint. If she shares the working practice, a listener with the relief skill can attempt `assign-winter-beds` through `work`. One successful assignment transfers two coins from the pass keepers. Reading the neighbourhood notice alone never supplies the lesson. `ask-dravaryn-hymn` and `ask-dravaryn-other-telling` go to two different people. Neither establishes the truth of a legend. Use the actual player's intent for every action.
+
+**Follow a practice across a border.** Give a custom a traceable author or community. A compact example of the existing `gm-register` inputs for a hypothetical settlement whose entity already exists follows. In a world draft use the same registration through the ordinary fill operation.
+
+```json
+{
+  "facts": {
+    "fact-culture-east-bank-wedding": {
+      "entityId": "east-bank",
+      "kind": "fact",
+      "discovery": "narrative",
+      "text": "Potters on the east bank send a bowl with two thumbprints to a wedding. A second bowl goes to the person who introduced the couple."
+    },
+    "fact-culture-east-bank-origin": {
+      "entityId": "east-bank",
+      "kind": "belief",
+      "discovery": "narrative",
+      "text": "Kiln keepers tell children that the river married the clay and the first potter introduced them."
+    }
+  }
+}
+```
+
+The `fact-culture-` prefix indexes ordinary records. Assign actual knowledge and a credible way to learn each account. A present observation, a conversation with a willing speaker, a public notice or evidence-based research may be appropriate. Keep hidden evidence under its own discovery rule. A later account gets a new ID and its own audience. Never backfill the story into an old save on load. A newly authored regional culture can supply `customs` alongside `value`, `pressures` and `motives`. Annals preserve the recorded perspective. A world, locality and independent polity can disagree.
+
 ## Designing a personal manifestation in play
 
 Use `gameplay-native-design` with the acting character, their `discipline` and a `design`. Inspection leaves the world unchanged. For a ready design, pass its exact `intent`, `targetId` and `inputs` to the normal gameplay turn or authorised GM step. The engine rechecks the character, location, native requirements and available resources at execution. The expenditure is a quote for one attempt. Success and interruption are resolved during the turn.

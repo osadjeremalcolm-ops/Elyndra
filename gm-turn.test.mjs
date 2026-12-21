@@ -467,3 +467,27 @@ test('GM-led shrine encounter: independent patron refusal, recipient choice and 
  act('priest','cultivate-mysticism','petition');act('patron','cultivate-mysticism','answer');act('priest','cultivate-mysticism','offer');act('a','cultivate-mysticism','accept');assert.equal(s.mysticismBlessings.a.status,'ready');act('a','attempt','blessed-inspection');assert.equal(s.mysticismBlessings.a.status,'spent');assert.ok(s.actors.a.knowledge.includes(record));assert.equal(s.mysticism.priest.charge,initial-12);assert.equal(s.mysticism.a,undefined);assert.equal(s.divinities.patron.dp,0);assert.equal(s.mysticism.priest.proofs.length,4);act('a','attempt','blessed-inspection',false);assert.deepEqual(decodeCurrent(JSON.stringify(s),s.campaignId),s);
  ctx.diagnostic(JSON.stringify({scene:'Threshold shrine',trace,ending:{time:s.time,priestCharge:s.mysticism.priest.charge,blessing:s.mysticismBlessings.a,knowledge:s.actors.a.knowledge}}));
 });
+
+test('an older settlement can acquire conflicting local traditions without rewriting memory or granting private knowledge',()=>{
+ let s=world();s.world=emptyWorld('gm');
+ s.world.entities.yard={kind:'settlement',name:'Crossing',summary:'A ferry town',links:[],revision:0};
+ const custom='fact-culture-kiln-wedding',origin='fact-culture-kiln-origin',change='fact-culture-kiln-return';
+ const write=(intent,inputs)=>{
+  const r=resolve(s,{requestId:'culture-'+s.revision,campaignId:'alpha',expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs},'gm');
+  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
+ };
+ const local=(text,kind='fact')=>({entityId:'kiln',kind,discovery:'narrative',text});
+ assert.equal(gmContext(s,'gm','a').culture,undefined);
+ write('gm-register',{entities:{kiln:{kind:'community',name:'Bank Kilns',summary:'Potters',links:[{kind:'entity',id:'yard'}]}},
+  facts:{[custom]:local('At weddings, potters send a bowl to the matchmaker.'),[origin]:local('The river married the clay.','belief')}});
+ assert.ok(gmContext(s,'gm','a').culture.local.includes(origin));
+ assert.deepEqual(compactScene(s,'a',{factIds:[origin]}).facts,[]);
+ write('gm-reveal',{actorId:'a',facts:[custom]});
+ const now=compactScene(s,'a').facts;assert.deepEqual(now.map(x=>x.id),[custom]);
+ write('gm-register',{facts:{[change]:local('Apprentices have begun sending a bowl to each household.')}});
+ assert.deepEqual(compactScene(s,'a').facts,now);
+ write('gm-reveal',{actorId:'a',facts:[change]});
+ const remembered=compactScene(JSON.parse(JSON.stringify(s)),'a').facts;
+ assert.deepEqual(remembered.map(x=>x.id),[custom,change]);assert.ok(remembered[1].revision>remembered[0].revision);
+ assert.equal(s.time,0);
+});

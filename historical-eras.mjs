@@ -1,6 +1,7 @@
 // WG-02: fresh-world historical authorship. Existing native, calendar,
 // goods and civilian owners receive ordinary definitions, not global buffs.
 import {drawPopulation,drawPopulationPotential,populationName} from './population.mjs';
+import {regionalExpression} from './historical-expression.mjs';
 import {regionAt,scopeContains} from './world-scope.mjs';
 import {mortalBody,racialProfile,YEAR} from './species.mjs';
 import {meridians,gates,meridianRefinementBenchmark,realms,tissueProofRequired} from './martial-mc01.mjs';
@@ -44,7 +45,15 @@ export const eraCultures={
 export function eraCulture(era){return era?.customCulture??eraCultures[era?.culture]??eraCultures.concord;}
 const textValue=(v,max=400)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 const textList=(v,min=1,max=12)=>Array.isArray(v)&&v.length>=min&&v.length<=max&&v.every(x=>textValue(x));
-function validCustomCulture(c){return c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).length===4&&textValue(c.value)&&textList(c.customs)&&textList(c.pressures,2)&&Array.isArray(c.motives)&&c.motives.length>0&&c.motives.length<=12&&c.motives.every(m=>['growth','survival','duty','aid','social'].includes(m));}
+export function validCustomCulture(c,{polity=false}={}){
+ // Earlier polities recorded only values, pressures and motives. A missing
+ // local practice is no invitation to fill it from a different society.
+ const limit=polity?300:400;
+ return c&&typeof c==='object'&&!Array.isArray(c)&&Object.keys(c).every(k=>['value','customs','pressures','motives'].includes(k))&&
+  textValue(c.value,limit)&&(polity&&!own(c,'customs')||textList(c.customs))&&
+  Array.isArray(c.pressures)&&c.pressures.length>=2&&(polity||c.pressures.length<=12)&&c.pressures.every(x=>textValue(x,limit))&&
+  Array.isArray(c.motives)&&c.motives.length>0&&(polity||c.motives.length<=12)&&c.motives.every(m=>['growth','survival','duty','aid','social'].includes(m));
+}
 const profiles={
  concord:{name:'Concord Era',year:742,...defaults},
  cultivation:{name:'Golden Age of Cultivation',year:316,...defaults,aether:'abundant',spiritual:'abundant',provisions:'abundant',vitality:'abundant',spatial:'abundant',masters:'abundant',education:'abundant',culture:'cultivation'},
@@ -193,6 +202,13 @@ const ancient=[
  ['Age of the Old Beasts','Early accounts remember powerful native beasts and forgotten mortal communities; no single species is known to have ruled every world.'],
  ['Age of the Long Migration','Oral histories recount ancestral migrations, abandoned settlements and encounters with unfamiliar peoples; the earliest chronology remains incomplete.']
 ];
+function culturalAccount(name,culture){
+ // The fact establishes what the annals record. A myth's truth and a
+ // particular person's allegiance remain separate questions.
+ const list=lines=>new Intl.ListFormat('en').format(lines.map(line=>'“'+line+'”'));
+ const practices=culture.customs?' Among local practices the chroniclers record '+list(culture.customs)+'.':'';
+ return 'The annals of '+name+' emphasise “'+culture.value+'”.'+practices+' They describe tensions over '+list(culture.pressures)+'. Households may dispute whose customs these accounts represent.';
+}
 export function historicalWorldBatch(s,seed,main,{authoredOnly=false}={}){
  const b={entities:{},facts:{},calendars:{},targets:{}};
  if(!main)return b;
@@ -201,7 +217,7 @@ export function historicalWorldBatch(s,seed,main,{authoredOnly=false}={}){
  for(const key of Object.keys(main.localEras??{}))if(!['region','world'].includes(s.worldScopes?.[key]?.kind))throw Error('unknown local era scope '+key);
  // A polity's public founding history does not require an independent calendar.
  const polityAt=k=>{if(!k.startsWith('era-polity-')||!k.endsWith('-region'))return undefined;const p=k.slice(0,-7);return s.world.entities[p]?.kind==='kingdom'&&s.world.facts['fact-'+p]?p:undefined;};
- const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k);
+ const explicit=k=>Object.hasOwn(main.localEras??{},k)||Object.hasOwn(main.histories??{},k)||k==='elyndra-world'&&!!main.customCulture;
  for(const [world,w] of Object.entries(s.worldScopes??{}).filter(([k,w])=>(!authoredOnly&&w.kind==='world')||['world','region'].includes(w.kind)&&(explicit(k)||polityAt(k))).sort(([a],[b])=>a.localeCompare(b))){
   const authored=main.histories?.[world],era={...regionalEra(s,seed,main,world)},polity=polityAt(world),profile=main.civilisations?.find(c=>'era-polity-'+c.id===polity),culture=profile?.culture??eraCulture(era);
   const reckoning=authored??(w.kind==='region'&&!explicit(world)?main.histories?.[w.parent]:undefined);
@@ -212,7 +228,7 @@ export function historicalWorldBatch(s,seed,main,{authoredOnly=false}={}){
   b.entities[id]={kind:'archive',name:name+' Historical Annals',summary:'Local chronological traditions and the presently recognised period.',links:[{kind:'entity',id:world},...Object.entries(s.world.entities).filter(([k,x])=>k.startsWith('origin-')&&x.kind==='archive'&&x.links.some(l=>l.kind==='entity'&&l.id===world)).map(([id])=>({kind:'entity',id}))]};
   b.facts['fact-'+id]={entityId:id,kind:'fact',discovery:'narrative',text:name+(calendar?' at campaign opening uses the '+era.name+' calendar; its opening year is '+era.year+'. ':' records the opening period as '+era.name+', year '+era.year+'. ')+earlier};
   b.facts['fact-'+id+'-tradition']={entityId:id,kind:'belief',discovery:'narrative',text:authored?authored.traditions.join(' '):founding?'Local accounts differ about events preceding the recorded foundation. No complete earlier chronology is established.':past.length?past.map(x=>x[1]).join(' '):'No earlier tradition has been authored.'};
-  b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:'Influential local traditions emphasise '+culture.value+'. Individual households, institutions and dissenters have differing views.'};
+  b.facts['fact-'+id+'-culture']={entityId:id,kind:'fact',discovery:'narrative',text:culturalAccount(name,culture)};
   b.facts['fact-'+id+'-conditions']={entityId:id,kind:'fact',discovery:'narrative',text:'Current regional conditions: Arcane study and circulation '+era.aether+'; spiritual study and recovery '+era.spiritual+'; technical instruction '+era.technical+'; provisions '+era.provisions+'; embodied conditions '+era.vitality+'; spatial conditions '+era.spatial+'; ecological abundance '+era.ecology+'; divine resources '+era.devotion+'. These describe local material conditions and teaching, not universal native laws or guaranteed attainment.'};
   if(calendar&&world!=='elyndra-world'&&(w.kind==='world'||explicit(world)))b.calendars[id]={...structuredClone(calendar),name:name+' calendar',era:era.name,year:era.year};
   if(polity){
@@ -802,6 +818,7 @@ export function specialistBiography(s,b,id,fact,system,study,profile,focus){
   const design={name,principle,appearance,responses:[{id:'listen',name:'Recognise the returning echo',invoke}]};
   plan.personalArts=[{discipline:system,design,maturity:'developing',mastered:['listen']}];
  }
+ regionalExpression(s,b,id,plan,system);
  return plan;
 }
 

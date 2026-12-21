@@ -1162,3 +1162,69 @@ test('DA-11 academic sponsorship requires the earned subject result in addition 
  const before=s.economy.balances[a],paid=turn(a,'attempt',x.actions.claim);assert.equal(paid.sponsorship.amount,10);assert.equal(s.economy.balances[a],before+10);assert.ok(paid.sponsorship.academicReceipt);
  assertBlockedSponsorship(s,a,x.actions.claim,'sponsorship-unavailable');
 });
+
+test('living culture travels through local speakers, changes paid work and keeps competing beliefs distinct',async()=>{
+ const {gmContext}=await import('./world-registry.mjs'),{compactScene}=await import('./gm-turn.mjs');
+ let s=start('dravaryn');
+ const role='power-passkeepers',job='assign-winter-beds',lesson='fact-culture-ironwatch-hearthward-practice';
+ const hymn='fact-culture-power-ancestors-hymn',answer='fact-culture-power-ancestors-telling';
+ const see=()=>compactScene(s,'a').facts.map(f=>f.id);
+ const gm=gmContext(s,'gm','a');
+ assert.ok(gm.culture.work.some(x=>x.target===job&&x.requires.includes(lesson)));
+ const sitter=gm.people.find(x=>x.id==='resident-ironwatch-hearthward');
+ assert.match(sitter.appearance.dress,/bone scales/);
+ assert.ok(!s.actors.a.knowledge.includes('fact-culture-pantheon-hearth-objection'));
+ const heaven=gmContext(s,'gm','a',{location:'divine-heavens'});
+ for(const order of ['hearth','stars','tides']){
+  const proposal='fact-culture-pantheon-'+order+'-proposal',objection='fact-culture-pantheon-'+order+'-objection';
+  assert.ok(heaven.culture.voices.some(v=>v.actor==='deity-'+order&&v.remembered.includes(proposal)&&!v.remembered.includes(objection)));
+  assert.ok(heaven.culture.voices.some(v=>v.actor==='custodian-'+order&&v.remembered.includes(objection)));
+  assert.ok(!see().includes(proposal));
+ }
+ for(const id of ['thornefield','dravenhart']){
+  const claim='fact-culture-house-'+id+'-service',god=id+'-patron';
+  assert.ok(s.targets[id+'-legacy-service'].context.requiresKnowledge.includes(claim));
+  assert.ok(s.actors[god].knowledge.includes(claim)&&s.actors[id+'-heir'].knowledge.includes(claim));
+  assert.equal(s.divinities[god].dp,0);
+ }
+ assert.ok(gm.culture.voices.some(x=>x.actor==='resident-ironwatch-hearthward'&&x.shareable.includes(lesson)));
+ assert.ok(!gm.culture.local.includes('fact-culture-valedorn-street'));
+ assert.ok(see().includes('fact-culture-dravaryn-finery'));
+ assert.ok(!see().includes(hymn)&&!see().includes(lesson));
+ const act=(intent,target)=>{
+  const q=req(s,intent,target),o=resolve(s,q,'player');assert.equal(o.result.status,'committed',target+' '+JSON.stringify(o.result));
+  s=o.state;return o.result;
+ };
+ for(const {id} of regions){
+  const v=gmContext(s,'gm','a',{location:id+'-capital'});
+  assert.ok(v.culture.local.includes('fact-culture-'+id+'-court'));
+  assert.equal(s.world.facts[s.targets['ask-'+id+'-hymn'].social.topic].kind,'belief');
+  assert.equal(s.world.facts[s.targets['ask-'+id+'-other-telling'].social.topic].kind,'belief');
+  assert.ok(s.targets['ask-'+id+'-expression'].social.topic.endsWith('-art'));
+ }
+ const before=structuredClone(s.divinities);
+ assert.equal(act('interact','ask-dravaryn-hymn').social.outcome,'shared');
+ assert.ok(see().includes(hymn)&&!see().includes(answer));
+ assert.equal(act('interact','ask-dravaryn-other-telling').social.outcome,'shared');
+ assert.ok(see().includes(answer));assert.deepEqual(s.divinities,before);
+ if(!s.actors.a.knowledge.includes('fact-'+role))act('attempt','notice-'+role);
+ act('join','join-'+role);
+ act('apprentice',role+'-training');
+ assert.equal(resolve(s,req(s,'work',job),'player').result.reason,'professional-knowledge');
+ const reluctant=structuredClone(s),speaker=reluctant.actors['resident-ironwatch-hearthward'].agency;
+ speaker.shareable=speaker.shareable.filter(k=>k!==lesson);
+ const no=resolve(reluctant,req(reluctant,'interact','ask-ironwatch-hearthward-practice'),'player');
+ assert.equal(no.result.social.outcome,'declined');assert.ok(!no.state.actors.a.knowledge.includes(lesson));
+ assert.equal(act('interact','ask-ironwatch-hearthward-practice').social.outcome,'shared');
+ assert.ok(see().includes(lesson));
+ const q=req(s,'work',job),old=s.economy.balances[role],paid=s.economy.balances.a;
+ const r=act('work',job);assert.equal(r.success,true);
+ assert.equal(s.economy.balances[role],old-2);assert.equal(s.economy.balances.a,paid+2);
+ assert.equal(s.targets[job].profession.uses,0);assert.deepEqual(resolve(s,q,'player').result,r);
+ assert.equal(resolve(s,req(s,'work',job),'player').result.reason,'job-unavailable');
+ act('move','road-dravaryn-valedorn');
+ assert.ok(!see().includes(lesson)&&!see().includes('fact-culture-valedorn-finery'));
+ assert.ok(s.actors.a.knowledge.includes(lesson));
+ act('attempt','read-valedorn-life');assert.ok(see().includes('fact-culture-valedorn-finery'));
+ validate(s);
+});

@@ -1,14 +1,51 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,historicalSpatialRoute,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm} from './historical-eras.mjs';
+import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,historicalSpatialRoute,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm,specialistBiography} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
 import {personalManifestations} from './personal-manifestations.mjs';
 import {frontierEra} from './historical-societies.mjs';
+import {eraCivilisationPlans} from './historical-civilisations.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
 import {racialProfile,YEAR} from './species.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {nativeLesson,mentorshipGoals} from './professions.mjs';
+import {priorSacredPractice} from './historical-devotions.mjs';
+import {frontierPractice} from './frontier-customs.mjs';
+
+test('regional expressions respect arrival, local knowledge, personal choices and sacred permission',()=>{
+ const region='seeded-frontier-1',location=region+'-town',custom=frontierPractice(0,1,'river marsh'),bio='fact-study';
+ const s={embodiedAscension:true,worldScopes:{[region]:{kind:'region',locations:[location]}},world:{entities:{},facts:{
+  [custom.custom]:{kind:'fact',discovery:'narrative',entityId:region,text:custom.practice}
+ }}};
+ function develop(name,arrival,remaining=1){
+  const actor={location,knowledge:[bio],living:{name},agency:{personality:{ambition:50,caution:70,diligence:80}}};
+  const b={actors:{student:actor},facts:{[bio]:{text:'A year of study.'}},targets:{},backgrounds:{student:{events:[
+   {fact:'fact-student-arrival',ageSeconds:arrival*YEAR},{fact:bio,ageSeconds:23*YEAR}
+  ]}}};
+  const plan=specialistBiography(s,b,'student',bio,'soul',{native:{stage:2},remaining});
+  return {actor,b,plan};
+ }
+ const students=['Ria','Rin','Rio','Ril'].map(name=>develop(name,19));
+ const local=students.find(x=>x.actor.knowledge.includes(custom.custom));
+ assert.ok(local);assert.ok(students.some(x=>!x.actor.knowledge.includes(custom.custom)));
+ const name=local.actor.living.name,newcomer=develop(name,24),novice=develop(name,19,0);
+ assert.match(local.b.facts[bio].text,/Blue Seat/);
+ assert.match(local.plan.personalArts[0].design.appearance,/empty ferry seat/);
+ assert.equal(newcomer.actor.knowledge.includes(custom.custom),false);
+ assert.equal(novice.plan.personalArts,undefined);assert.deepEqual(novice.actor.knowledge,[bio]);
+ assert.deepEqual(local.plan.native,newcomer.plan.native);
+ assert.deepEqual(local.b.targets,newcomer.b.targets);
+ assert.deepEqual(local.b.targets['student-read-echo'].soulAccess,{law:'foundation-soul',minimum:2,su:1});
+ const temple={actors:{keeper:{location:'temple',knowledge:['fact-choir'],agency:{personality:{caution:70}}}},
+  organisations:{choir:{members:{keeper:{role:'member'}}}},entities:{choir:{name:'Ember Choir'}},targets:{},
+  historicalAttainment:{keeper:{fact:bio,native:{mysticism:{consecration:6,site:'vigil'}}}},
+  mysticismEnroll:{keeper:{law:'local'}}};
+ priorSacredPractice(s,temple,'keeper','fact-vigil');
+ assert.match(temple.historicalAttainment.keeper.personalArts[0].design.appearance,/Ember Choir/);
+ assert.deepEqual(temple.targets['keeper-echo'].mysticismUse,{law:'local',site:'vigil',mode:'manifestation'});
+ assert.ok(temple.targets['keeper-echo-petition']);
+});
 
 // Generated guild titles no longer guarantee a high supernatural rank.
 // Verify each actual generated biography against its native preparation
@@ -356,6 +393,40 @@ test('successor civilisations preserve distinct accounts of a shared origin and 
  assert.ok(s.world.entities['origin-later-survey'].links.some(l=>l.id===root));assert.ok(s.world.entities['era-history-elyndra-world'].links.some(l=>l.id===root));
  const n=finishStartingWorld(d,{playerName:'Ira',playerAge:24,location:west,creation:{race:'human',origin:'commoner',discipline:'none',family:'none'}});
  assert.ok(n.actors.a.knowledge.includes('fact-'+root+'-reception-2'));assert.ok(n.actors.a.knowledge.includes('fact-'+root));assert.ok(!n.actors.a.knowledge.includes('fact-'+root+'-reception-1'));assert.ok(!n.actors.a.knowledge.includes('fact-'+root+'-finding'));assert.equal(n.actors.a.knowledge.includes('fact-'+root+'-account'),false);validate(n);
+});
+
+test('cultural annals distinguish a world, regional custom and independent polity without granting beliefs',()=>{
+ const shared={value:'hospitality',customs:['feed a stranger first'],pressures:['lean winters','cost of grain'],motives:['aid']};
+ const shore={value:'rescue at sea',customs:['serve salt tea at launches','lend the first boat'],pressures:['loss of boats','winter crossings'],motives:['duty']};
+ const guild={value:'the makers of sails',customs:['sew a teacher’s name inside the hem'],pressures:['loom rents','rights to stormcloth','unpaid apprenticeships'],motives:['growth']};
+ const legacy={value:'dry land',pressures:['floods','new embankments'],motives:['survival']};
+ const era=chooseHistoricalEra(2,{name:'Tide Year',year:17,customCulture:shared,localEras:{shore:{name:'Tide Year',year:17,customCulture:shore}},
+  histories:{shore:{periods:['First Crossing'],traditions:['The tide remembers every drowned sailor.']}},
+  civilisations:[{id:'sails',base:'enlightenment',culture:guild},{id:'banks',base:'withering',culture:legacy}]});
+ const world='elyndra-world',s={world:{entities:{[world]:{name:'Elyndra'},shore:{name:'Salt Shore'}},facts:{}},
+  worldScopes:{[world]:{kind:'world'},shore:{kind:'region',parent:world,locations:['quay']}}};
+ for(const {prefix} of eraCivilisationPlans(era)){
+  const region=prefix+'-region';
+  s.worldScopes[region]={kind:'region',parent:world,locations:[prefix+'-capital']};
+  s.world.entities[prefix]={kind:'kingdom'};s.world.entities[region]={name:prefix};
+  s.world.facts['fact-'+prefix]={text:'A compact of navigators.'};
+ }
+ const b=historicalWorldBatch(s,2,era,{authoredOnly:true});
+ Object.assign(s.world.facts,b.facts);
+ const account=id=>b.facts['fact-era-history-'+id+'-culture'].text;
+ assert.match(account(world),/feed a stranger first/);
+ assert.match(account('shore'),/Salt Shore.*salt tea.*lend the first boat.*loss of boats.*winter crossings/);
+ assert.doesNotMatch(account('shore'),/hospitality|drowned sailor/);
+ assert.match(account('era-polity-sails-region'),/teacher’s name.*loom rents.*unpaid apprenticeships/);
+ assert.match(account('era-polity-banks-region'),/dry land.*embankments/);
+ assert.doesNotMatch(account('era-polity-banks-region'),/feed a stranger|teacher’s name/);
+ const local=localHistoricalFacts(s,'quay');
+ assert.ok(local.includes('fact-era-history-shore-culture')&&local.includes('fact-era-history-elyndra-world-culture'));
+ assert.equal(b.facts['fact-era-history-shore-tradition'].kind,'belief');
+ assert.ok(!local.includes('fact-era-history-shore-tradition')&&!local.includes('fact-era-history-era-polity-sails-region-culture'));
+ for(const customs of [[],[' '],Array(13).fill('a'),['x'.repeat(401)]]){
+  assert.throws(()=>eraCivilisationPlans({civilisations:[{id:'sails',base:'enlightenment',culture:{...guild,customs}}]}),/invalid authored civilisation profile/);
+ }
 });
 
 test('independently authored annals use supplied history without a continental calendar or invented ancient traditions',()=>{

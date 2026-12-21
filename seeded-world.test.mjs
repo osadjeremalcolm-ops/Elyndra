@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {generatedBeastDefinition} from './seeded-world.mjs';
+import {frontierPractice,frontierCustomId,frontierMotif} from './frontier-customs.mjs';
 import {drawPopulation} from './population.mjs';
 import {historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours} from './historical-eras.mjs';
 import {mcRealm} from './martial-mc01.mjs';
@@ -11,6 +12,18 @@ import {validSpeciesEvolution} from './biological-evolution.mjs';
 import {validSpeciesHeritages} from './beast-heritage.mjs';
 import {resolve,validate,worldView} from './engine.mjs';
 const options={campaignId:'seeded-world-test',playerName:'Mira',region:'valedorn',generatedWorld:true};
+test('frontier customs vary within a terrain and only the recorded public practice supplies a motif',()=>{
+ const region='seeded-frontier-1',facts={},s={world:{facts}};
+ const first=frontierPractice(0,1,'river marsh'),second=frontierPractice(1,1,'river marsh');
+ assert.deepEqual(first,frontierPractice(0,1,'river marsh'));
+ assert.notEqual(first.practice,second.practice);
+ facts['fact-culture-'+region+'-belief']={entityId:region,kind:'belief',discovery:'narrative',text:second.story};
+ assert.equal(frontierMotif(s,region),undefined);
+ facts[first.custom]={entityId:region,kind:'fact',discovery:'narrative',text:first.practice};
+ assert.equal(frontierCustomId(s,region),first.custom);
+ assert.equal(frontierMotif(s,region).name,'Blue Seat');
+ assert.equal(frontierMotif(s,'seeded-frontier-2'),undefined);
+});
 const ids=s=>Object.keys(s.worldScopes).filter(k=>k.startsWith('seeded-frontier-')).sort();
 const signature=s=>ids(s).map(id=>({id,name:s.world.entities[id].name,terrain:s.world.entities[id].summary,route:s.targets[id+'-road'].location,seconds:s.targets[id+'-road'].travel.seconds,biosphere:s.biospheres[id],species:s.wildSpecies['species-'+id+'-beast']}));
 test('seeded frontiers are reproducible, materially distinct and connected to actual playable owners',()=>{
@@ -141,6 +154,14 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
  assert.equal(s.actors[practitioner].controller,'world');
 
  act('attempt',id+'-notice-town');assert.ok(s.actors.a.knowledge.includes('fact-'+plant));
+ const custom=frontierCustomId(s,id),song='fact-culture-'+id+'-belief';
+ assert.ok(s.actors.a.knowledge.includes(custom));assert.ok(!s.actors.a.knowledge.includes(song));
+ for(const place of ['town','satellite'])assert.ok(s.world.facts[custom].text.includes(s.world.entities[id+'-'+place].name));
+ // Keep the longer expedition below on its original timetable.
+ const telling=resolve(s,{requestId:'local-story',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent:'interact',targetId:id+'-ask-story'},'player');
+ assert.equal(telling.result.social?.outcome,'shared');
+ assert.ok(telling.state.actors.a.knowledge.includes(song));
+ assert.equal(telling.state.world.facts[song].kind,'belief');
  const village=id+'-satellite',history='fact-'+village+'-history';
  assert.equal(s.actors.a.knowledge.includes(history),false);
  act('attempt',village+'-notice-approach');assert.ok(s.actors.a.knowledge.includes(history));

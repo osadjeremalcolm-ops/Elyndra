@@ -14,6 +14,7 @@ import {mortalBody,racialProfile} from './species.mjs';
 import {currentFixture,currentRulesReason,resolveCurrent as resolve,validate,resolveGenesisDefinition,initializeGenesisHistoricalAttainment} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {countryLife,academyLife,neighbourhoodLife,faithLife,homeCulture} from './cultural-life.mjs';
 import {regions,guilds,registerDefinitions,YEAR,WORLD_EDITION,mortalCommunities} from './starting-world-data.mjs';
 import {CIRCLE_CONTEST_FACT,regionalCircleContest} from './starting-world-circle-contests.mjs';
 import {circleData} from './starting-world-circles.mjs';
@@ -123,6 +124,7 @@ function politicalBatches(r,opening,generatedWorld=false,progressionDifficulty='
  b.kinship[king]={houses:[court],parents:[],birthOrder:1,legitimacy:'recognised',fact:kingBio};
  b.kinship[heir]={houses:[court],parents:[king],birthOrder:1,legitimacy:'recognised',fact:heirBio};
  relation(b,king,heir,55,60);
+ countryLife(b,id,king,heir);
  work(b,id+'-court-duty',capital,id,'governance','administration',['leader']);
  work(b,id+'-heir-duty',capital,id,'governance','administration',['heir']);
  for(const h of r.houses){
@@ -167,6 +169,7 @@ function academyBatch(r,progressionDifficulty='standard'){
  for(const topic of regFacts)b.targets['read-'+id+'-'+topic]={location:academy,progress:0,social:{npc:professor,kind:'request-knowledge',topic,seconds:300}};
  const students=r.students.map((name,i)=>{const sid=id+'-student-'+(i+1);person(b,{id:sid,name,location:academy,age:18+i,story:name+' is a scholarship student of '+r.academy+'; prior public examination mark '+r.scores[i]+'/100.',traits:[88-i*8,86-i*9,47+i*14,62-i*6,58+i*15],job:career('scholarship',['research'],4,2),org:academy,group:'academic',profile:i===0?'A':'B',goal:id+'-study-duty',share:[schoolFact]});return sid;});
  relation(b,students[0],students[1],12,35);
+ academyLife(b,id,professor,students);
  const extra=academyExpansion[id],assistant=id+'-faculty-2';
  person(b,{id:assistant,name:extra.faculty[0],location:academy,age:extra.faculty[2],story:extra.faculty[0]+' teaches '+extra.faculty[1]+'.',traits:[62,93,83,75,53],job:career('scholarship',['research','instruction'],24,28),org:academy,goal:id+'-lecture-duty',share:[schoolFact,EXAM_FACT]});
  for(const [i,[name,age,story,profile,traits]] of extra.students.entries()){const sid=id+'-student-'+(i+3);person(b,{id:sid,name,location:academy,age,story,traits,job:career('scholarship',['research'],2,1),org:academy,group:'academic',profile,goal:id+'-study-duty',share:[schoolFact,EXAM_FACT]});students.push(sid);relation(b,sid,students[0],8+i*5,32-i*5);}
@@ -250,6 +253,7 @@ function communityBatch(c){
  b.targets['read-'+c.id+'-customs']={location,progress:0,context:{publicNotice:true,description:'Read the local community’s account of its customs and institutions.',seconds:60,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[info]}};
  const bio=person(b,{id,...c.resident,location,story:c.resident.story+' A resident of '+c.name+'.',job:career(c.profession,[c.skill],4,2),org,share:[info,'fact-'+org,'fact-'+c.region+'-public']});
  b.backgrounds[id].memberships={[org]:{fact:bio,role:'member',standing:1}};
+ neighbourhoodLife(b,c,id,org);
  // Community-facing ordinary fieldwork, not a racial job or free credential.
  const duty=c.id+'-community-duty';
  b.targets[duty]={location,progress:0,profession:{kind:'work',profession:c.profession,minimumCP:0,cost:1,seconds:1800,dc:5,cp:1,uses:6,requiresSkills:[c.skill],requiresQualifications:[],requiresKnowledge:[info],wage:2,fee:0,employer:org,reputation:1,development:{skills:[c.skill],challenge:35}},affiliation:{id:org,roles:['member','leader'],standing:1}};
@@ -599,6 +603,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s=register(s,divineFoundation(helpers,{progressionDifficulty}),'divine-foundation');
  for(const f of faiths){
   const faith=attachDivineTradition(buildFaith(f,helpers),f,helpers,{progressionDifficulty}),publicActions={targets:{}};
+  faithLife(faith,f);
   // Actor agency requires its goal targets to exist during registration.
   // Keep those in the first atomic batch and register optional public actions
   // after their institutions, sites, actors and facts are established.
@@ -739,7 +744,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  const inheritedTraining=inheritanceTrainingTargets(s,Object.keys(s.actors));if(Object.keys(inheritedTraining).length)s=register(s,{targets:inheritedTraining},'inherited-training');
  }
  // Ordinary local knowledge only; no automatic access to the GM's facts.
- const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set([...(established?established.facts:['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...(region==='dravaryn'?[reliefInfo]:[])]),...(creation?opening.facts:[])].filter(k=>!s.actors.a.knowledge.includes(k)))]}};
+ const q={requestId:'foundation-local-knowledge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:[...new Set([...(established?established.facts:['fact-'+region+'-public','fact-'+region+'-academy',...mortalCommunities.filter(c=>c.region===region).map(c=>'fact-'+c.id),...homeCulture(s,region),...(region==='dravaryn'?[reliefInfo]:[])]),...(creation?opening.facts:[])].filter(k=>!s.actors.a.knowledge.includes(k)))]}};
  if(q.inputs.facts.length){const r=resolveGenesisDefinition(s,q,'gm');if(r.result.status!=='committed')throw Error(JSON.stringify(r.result));s=r.state;}
  // New campaigns always have permanent native bodily development.
  // The ordinary mortal stamina pilot remains independently opt-in;

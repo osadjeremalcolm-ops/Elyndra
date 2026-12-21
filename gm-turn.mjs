@@ -1,3 +1,4 @@
+import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
@@ -80,6 +81,7 @@ export function compactScene(s,actorId,selection={}){
  const v=inspectSceneState(s,s.actors[actorId]?.controller,actorId,selection);
  const {facts,status,...scene}=v;
  const requested=new Set(selection.factIds??[]);
+ const local=facts.some(f=>culturalRecord(f.id))?localTraditions(s,v.location):null;
  // Known local facts only by default. Explicitly request any other known fact,
  // or the entire disclosed record when the scene actually needs it.
  // Active restraints and decisions addressed to the player remain
@@ -90,7 +92,7 @@ export function compactScene(s,actorId,selection={}){
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
- return structuredClone({...scene,...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ return structuredClone({...scene,...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller
