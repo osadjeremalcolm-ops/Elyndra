@@ -26,6 +26,87 @@ test('authorised repeated spell practice preserves preparation, resource cost an
 });
 test('spell composition derives cost, complexity, application and native feasibility',()=>{let s=ready();assert.equal(av(s).spells['spell-1'].mu,6);assert.equal(av(s).spells['spell-1'].complexity,2);reject(s,'weave-2');const bad={...s.arcaneSpells['spell-1'],components:['flame','light']};assert.equal(gm(s,{arcaneSpells:{bad}}).result.reason,'world-definition');const access=structuredClone(s.targets.cast);access.arcaneUse.application='illuminate';assert.equal(gm(s,{targets:{bad:access}}).result.reason,'world-definition');});
 test('actual spell use charges shared mana, respects context and journals knowledge',()=>{let s=ready();const v=s.actors.a.mana,r=act(s,'cast','attempt');assert.equal(r.result.success,true);assert.equal(r.result.manaDelta,-6);assert.equal(r.result.spellUse.manaDelta,-6);assert.equal(r.state.actors.a.mana,v-6);assert.deepEqual(r.result.discovery.learned,['fact-opened']);reject(r.state,'cast','attempt-exhausted','attempt');const n=structuredClone(s);n.actors.a.mana=5;reject(n,'cast','resource','attempt');});
+test('a local manifestation supplies mana only for an earned response at the registered site',async()=>{
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ let s=fill(ready(liveArcaneSetup()));
+ const task=structuredClone(s.targets.cast);
+ const design={name:'Hearth of Ash',principle:'Bank the flame in a stone, then call it back.',
+  responses:[{id:'flame',name:'Bank the flame',invoke:'cast'},{id:'spark',name:'Recall a spark',invoke:'cast'}]};
+ const preview=inspectNativeManifestation(s,'a','player','arcane',design);
+ assert.ok(preview.ready&&preview.manaCost>0);
+ const first=resolve(s,{...q(s,preview.targetId,preview.intent),inputs:preview.inputs},'player');
+ assert.equal(first.result.success,true);assert.equal(first.result.manaDelta,-preview.manaCost);s=first.state;
+ const foundation=first.result.personalExpression.id;
+ const local=response=>({...task,context:{...task.context,successFacts:['fact-hearth'],
+  manifestation:{foundation,proven:[response],supplyMana:true}}});
+ const added=gm(s,{facts:{'fact-hearth':{entityId:'mechanism',kind:'fact',discovery:'resolved',text:'The second lock yields to the heat.'}},
+  targets:{hearth:local('flame'),unproven:local('spark'),ordinary:task}});
+ assert.equal(added.result.status,'committed',JSON.stringify(added.result));s=added.state;
+ // The untried response invokes exactly the same spell. Only its proof is missing.
+ const blocked=act(s,'unproven','attempt');
+ assert.equal(blocked.result.status,'rejected');assert.equal(blocked.state,s);
+ const away=structuredClone(s);away.actors.a.location='elsewhere';
+ reject(away,'hearth','access','attempt');
+ s.actors.a.mana=0;validate(s);
+ reject(s,'ordinary','resource','attempt');
+ const copy={...design,name:'A second hearth',targetId:'hearth',responses:[{id:'hot',name:'Open',method:'spell-1'}]};
+ assert.equal(inspectNativeManifestation(s,'a','player','arcane',copy).ready,false);
+ const req=q(s,'hearth','attempt'),use=resolve(s,req,'player');
+ assert.equal(use.result.success,true);assert.equal(use.result.manifestationAccess.suppliedMana,preview.manaCost);
+ assert.equal(use.result.manaDelta,0);assert.equal(use.result.spellUse.manaDelta,0);assert.equal(use.state.actors.a.mana,0);
+ assert.equal(use.state.time-s.time,task.context.seconds);assert.deepEqual(use.result.discovery.learned,['fact-hearth']);
+ assert.equal(use.state.targets.hearth.context.uses,0);validate(use.state);
+ assert.deepEqual(resolve(use.state,req,'player'),use);reject(use.state,'ordinary','resource','attempt');
+});
+test('a disclosed personal working follows its own foundation, time window, exertion and loss of access',async()=>{
+ const {inspectNativeManifestation,inspectNativeApplications}=await import('./engine.mjs');
+ const {actionWindows,contextualWindows}=await import('./system-windows.mjs');
+ const {compactScene}=await import('./gm-turn.mjs');
+ const opening=fill(ready(liveArcaneSetup())),ordinary=structuredClone(opening.targets.cast);
+ const inspect=(s,design)=>inspectNativeManifestation(s,'a','player','arcane',design);
+ const commit=(s,p)=>resolve(s,{...q(s,p.targetId,p.intent),inputs:p.inputs},'player');
+ const art={name:'Singing coals',principle:'Hear the shape of metal by its song in the fire.',
+  responses:[{id:'heat',name:'Listen',invoke:'cast'}]};
+ const first=commit(opening,inspect(opening,art)),foundation=first.result.personalExpression.id,from={form:'personal',id:foundation};
+ const task={location:'yard',progress:0,context:{actorId:'a',description:'Listen for the crack in the buried bell',
+  requiresKnowledge:['fact-mechanism'],successFacts:['fact-crack'],cost:9,dc:1,seconds:3,uses:1,research:{tools:{},samples:{}},
+  manifestation:{foundation,proven:['heat'],within:12,stamina:7,supplyMana:true}}};
+ const setup={facts:{'fact-crack':{entityId:'mechanism',kind:'fact',discovery:'resolved',text:'The bell is cracked.'}},targets:{listen:task,ordinary}};
+ for(const b of [{within:0},{supplyMana:1},{stamina:-1},{proven:[]},{proven:['heat','heat']},{supplyVital:true}]){
+  const invalid=structuredClone(setup);Object.assign(invalid.targets.listen.context.manifestation,b);
+  assert.equal(gm(first.state,invalid).result.status,'rejected');
+ }
+ const grant=gm(first.state,setup);assert.equal(grant.result.status,'committed');
+ const s=grant.state,old=JSON.stringify(s),develop={id:'sound',name:'Sound the bell',invoke:'listen'};
+ const atSite=n=>inspectNativeApplications(n,'a','player').options.find(x=>x.targetId==='listen');
+ const attempt={from,develop},p=inspect(s,attempt);
+ assert.equal(p.ready,true);assert.equal(p.manaCost,0);assert.equal(p.staminaCost,7);
+ assert.equal(atSite(s).manifestationAccess.suppliedMana,9);
+ assert.equal(view(s,'a','player').researchOptions.find(x=>x.targetId==='listen').cost,0);
+ assert.equal(inspect(s,{...art,name:'Another fire',responses:[develop]}).ready,false);
+ assert.equal(inspect(s,{from,response:'heat',targetId:'listen'}).ready,false);
+ assert.equal(JSON.stringify(s),old);
+ const tired=structuredClone(s);tired.actors.a.living.health.stamina=6;
+ assert.equal(atSite(tired),undefined);assert.equal(commit(tired,p).state,tired);
+ const late=structuredClone(s);late.time+=13;
+ assert.equal(atSite(late),undefined);assert.equal(commit(late,p).state,late);
+ assert.ok(!view(late,'a','player').researchOptions?.some(x=>x.targetId==='listen'));
+ const used=commit(s,p);assert.ok(used.result.success);validate(used.state);
+ assert.equal(used.result.staminaDelta,-7);assert.equal(used.result.manaDelta,0);
+ assert.deepEqual(used.result.discovery.learned,['fact-crack']);
+ assert.match(JSON.stringify(actionWindows(used.result)),/Mana supplied here/);
+ assert.equal(view(used.state,'a','player').personalArts[0].demonstrations.sound,1);
+ const replace={name:'The silent forge',principle:'Temper the metal without hearing it.',
+  evolves:foundation,evolution:'replace',responses:[{id:'temper',name:'Temper',invoke:'ordinary'}]};
+ const offer=inspect(s,replace);assert.equal(offer.personalExpression.replaces,art.name);
+ const done=commit(s,offer);assert.ok(done.result.success);validate(done.state);
+ assert.equal(done.result.personalExpression.replaced,art.name);
+ assert.equal(atSite(done.state),undefined);reject(done.state,'listen','manifestation-access','attempt');
+ assert.deepEqual(compactScene(done.state,'a',{scene:'combat'}).manifestationGuide.repertoire.map(x=>x.name),[replace.name]);
+ const panels=contextualWindows(view(done.state,'a','player'),{records:['arcane']});
+ assert.match(JSON.stringify(panels),/Surrendered for/);
+});
+
 test('independent arcanist can solve a known local problem using a proven alternative to an unlearned formula',()=>{
  let s=fill(ready());
  // The mechanism's authored heat application names a formula this actor

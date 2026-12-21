@@ -194,7 +194,15 @@ function recordDetails(all,v,actorId){
  attach('runic-patterns',[...(v.runic?.personalManifestations??[]).map(x=>section(x.name,[row('Personal manifestation',x.stage),row('Demonstrated',list(x.demonstrated)),row('Intended applications',list(x.applications)),row('Calibration',x.calibration),...(x.threshold?.mode==='return'?[row('Return threshold',x.threshold.active?(x.threshold.awaitingReturn?'Awaiting return':'Awaiting first crossing'):'Inactive'),row('Contacts left',x.threshold.remaining)]:[]),...(x.lattice?[row('Lattice',x.lattice.active?'Active':'Inactive'),row('Conduit',x.lattice.conduit?'Established':'Not established'),...(x.lattice.applications??[]).map(p=>row(p.name,p.demonstrated?.length?'Demonstrated: '+p.demonstrated.map(label).join(', '):'Coordinated; not yet demonstrated'))]:[])])),...Object.entries(v.runic?.patterns??{}).map(([k,x])=>section(label(k),[row('Applications',list(x.applications)),row('Glyph load',x.load),row('Nominal activation cost',x.mu,'MU'),row('Wear',x.wear)]))]);
  for(const art of v.personalArts??[]){
   const p=all.find(x=>x.kind===art.discipline);if(!p)continue;
-  (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),...art.responses.map(x=>row(x.name,Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]+' successful '+(art.demonstrations[x.id]===1?'use':'uses'):'Untried'))]));
+  const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
+  const growth=art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
+  const techniques=art.retiredBy?[]:art.responses.map(x=>{
+   const missing=x.when?.proven?.filter(k=>!Object.hasOwn(art.demonstrations,k)).map(k=>art.responses.find(r=>r.id===k).name);
+   const uses=Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]:0;
+   return row(x.name,missing?.length?'Requires '+missing.join(' · '):uses?uses+' successful '+(uses===1?'use':'uses'):'Untried');
+  });
+  (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
+   ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
  if(Object.keys(runes).length)all.push(panel('runic-artifacts','Owned Runic artifacts',Object.entries(runes).map(([k,x])=>row(label(k),x.proven?'Proven':'Unproven')),[],{sections:Object.entries(runes).map(([k,x])=>section(label(k),[row('Pattern',label(x.pattern)),row('Charge',x.charge),row('Charge capacity',x.capacity),row('Integrity',x.integrity),row('Grade',x.grade),row('Location',label(x.location))]))}));
@@ -302,7 +310,8 @@ function skillWindow(x,r){
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
- if(r.personalExpression){const x=r.personalExpression;rows.push(row('Personal manifestation',x.name),row('Application',x.application));}
+ if(r.personalExpression){const x=r.personalExpression;rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));}
+ if(r.manifestationAccess){const x=r.manifestationAccess;rows.push(row('Enabled by',x.name),row('Mana supplied here',x.suppliedMana,'MU'));}
  if(r.check)out.push(skillWindow(r.check,r));
  for(const x of r.gameplayResistance??[])out.push(skillWindow(x,x));
  if(r.combat?.intrinsicProtection?.manifestation){const x=r.combat.intrinsicProtection;rows.push(row('Manifested protection',label(x.manifestation.foundation)),row('Absorbed',x.absorbed));}

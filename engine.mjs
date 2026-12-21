@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -1838,20 +1838,29 @@ function expressionPlan(s,actorId,q){
 // Form is open to authorship. Each selected behaviour goes through a real
 // planner and the ordinary request, including hostile reactions and consent.
 const expressionUses={martial:'martialUse',arcane:'arcaneUse',soul:'soulAccess',runic:'runicUse',dimensional:'dimensionalUse',transmutation:'transmutationUse',covenant:'covenantUse',mysticism:'mysticismUse'};
-function registeredExpression(s,a,principal,key,id,targetId){
+// A plain local working may be a new use of one established art. Require
+// the GM's exact action and that same foundation even if renamed.
+const localArtTask=t=>!!t?.context?.manifestation&&Object.keys(t).every(k=>['location','progress','context'].includes(k));
+const accessQuote=p=>p.context?.manifestationAccess?
+ {manifestationAccess:p.context.manifestationAccess,staminaCost:p.exertion.cost,manaCost:p.action.cost}:{};
+function registeredExpression(s,a,principal,key,id,targetId,foundation){
  const t=s.targets[id],candidate=s.targets[targetId??id],use=expressionUses[key];
  // Bind later grants to the same working. A new target still needs its own
  // permission. Neither a petition nor a partner's answer is a demonstration.
  const sacred=key==='mysticism'&&t?.mysticism?.kind==='manifest';
  const field=sacred?key:key==='martial'&&t?.martialIntentUse?'martialIntentUse':use;
- if(!t?.[field]||!candidate?.[field]||Object.hasOwn(t,'secret')||Object.hasOwn(candidate,'secret')||
-    t.combat?.kind!==candidate.combat?.kind||t.combat?.mode!==candidate.combat?.mode||hash(t[field])!==hash(candidate[field])||
+ const local=localArtTask(t);
+ if(t?.context?.manifestation&&t.context.manifestation.foundation!==foundation)return null;
+ if((local?t!==candidate:!t?.[field]||!candidate?.[field])||Object.hasOwn(t,'secret')||Object.hasOwn(candidate,'secret')||
+    hash(t.context?.manifestation??null)!==hash(candidate.context?.manifestation??null)||
+    t.combat?.kind!==candidate.combat?.kind||t.combat?.mode!==candidate.combat?.mode||!local&&hash(t[field])!==hash(candidate[field])||
     (sacred?t[field].expression?.owner!==a:t.context?.actorId!==a||candidate.context?.actorId!==a))return null;
  const q={actorId:a,targetId:targetId??id,intent:sacred?mysticismIntent:'attempt'};
  if(gmNativePractitioner(s,a,principal)&&!contextualInstitution(s,q,principal))return null;
  const p=planAction(s,q,principal);
  if(p.reason)return {ready:false,reason:p.reason};
  return {ready:true,targetId:q.targetId,intent:q.intent,seconds:p.action.seconds,manaCost:p.action.cost,
+  ...accessQuote(p),
   expenditure:sacred?nativeTrainingExpenditure(key,candidate[key],p):combatExpenditure(p)};
 }
 function preparePersonalArt(s,a,principal,key,d){
@@ -1884,7 +1893,7 @@ function preparePersonalArt(s,a,principal,key,d){
   // A proposal or a newly written technique still needs a real use.
   if(action?.requires||action?.techniqueId)return null;
  }else if(x.invoke){
-  action=registeredExpression(s,a,principal,key,x.invoke,d.targetId);
+  action=registeredExpression(s,a,principal,key,x.invoke,d.targetId,art.id);
  }else{
   const inspect={arcane:inspectSpellApplication,martial:inspectTechniqueApplication,runic:inspectRunicApplication,soul:inspectSoulMethodApplication,
    dimensional:inspectSpatialMethodApplication,transmutation:inspectGenesisMethodApplication,mysticism:inspectMysticMethodApplication}[key];
@@ -1892,13 +1901,14 @@ function preparePersonalArt(s,a,principal,key,d){
   action=inspect(s,a,principal,d.targetId,x.method);
  }
  if(!action?.ready)return action;
+ if(action.manifestationAccess&&action.manifestationAccess.foundation!==art.id)return null;
  const opponent=s.targets[action.targetId]?.combat?.opponent;
  if(d.opponent&&opponent&&opponent!==d.opponent)return null;
  const expression={id:art.id,discipline:key,name:art.name,response:x.id,application:x.name};
  const inputs={personalExpression:{discipline:key,design:structuredClone(d)}};
  const targetId='personal-use-'+hash([a,inputs,action.targetId,action.intent,x.id]).slice(0,32);
  return {ready:true,action,art,expression,preview:{...action,targetId,inputs,
-  personalExpression:{...expression,...(art.appearance?{appearance:art.appearance}:{}),principle:art.principle},nativeTarget:action.targetId}};
+  personalExpression:{...expression,...(art.replaces?{replaces:art.replaces}:{}),...(art.appearance?{appearance:art.appearance}:{}),principle:art.principle},nativeTarget:action.targetId}};
 }
 // Keep the outer fingerprint for replay. No nested action can be supplied
 // by the caller. Rebuild the selected target from current character state.
@@ -1923,7 +1933,7 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
  h.fingerprint=fingerprint;
  // An unsuccessful first attempt earns nothing. An unsuccessful later
  // action breaks a sequence and never proves an unlearned response.
- h.result.personalExpression=expression;
+ h.result.personalExpression=art.replaces&&demonstrated(out.result)?{...expression,replaced:art.replaces}:expression;
  if(demonstrated(out.result)||!art.design){
   h.personalArt={owner:a,discipline:outer.discipline,id:art.id,response:art.response.id,at:out.state.time,
     ...(art.design?{design:structuredClone(art.design)}:{}),...(art.develop?{develop:structuredClone(art.develop)}:{})};
@@ -2113,7 +2123,7 @@ export function inspectSoulMethodApplication(s,actorId,principal,targetId,method
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'soul-method-capability'};
  const inputs={soulMethodApplication:methodId},p=planSoulMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,suCost:p.soulAccess.su};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,...accessQuote(p),suCost:p.soulAccess.su};
 }
 // An evolved signature must carry forward a personally demonstrated,
  // practically applied expression. Native proof and anatomy still gate the
@@ -2192,7 +2202,7 @@ export function inspectSpatialMethodApplication(s,actorId,principal,targetId,met
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'spatial-method-capability'};
  const inputs={spatialMethodApplication:methodId},p=planSpatialMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,sruCost:p.dimensional.sru,strain:p.dimensional.strain};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,...accessQuote(p),sruCost:p.dimensional.sru,strain:p.dimensional.strain};
 }
 // Genesis methods couple independently opened biological structures rather
 // than borrowing a spell grammar or spatial lattice.
@@ -2259,7 +2269,7 @@ export function inspectGenesisMethodApplication(s,actorId,principal,targetId,met
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'genesis-method-capability'};
  const inputs={genesisMethodApplication:methodId},p=planGenesisMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,...accessQuote(p),gcuCost:p.transmutation.gcu,metabolicCost:p.transmutation.metabolic,strain:p.transmutation.strain};
 }
 // A personal sacred manifestation shapes already granted authority. It never
 // manufactures a new patron grant, advances Consecration, or targets another actor.
@@ -2326,7 +2336,7 @@ export function inspectMysticMethodApplication(s,actorId,principal,targetId,meth
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(methodId))return {ready:false,reason:'mystic-method-capability'};
  const inputs={mysticMethodApplication:methodId},p=planMysticMethodApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,chargeCost:p.mysticism.charge};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,...accessQuote(p),chargeCost:p.mysticism.charge};
 }
 // Cooperative invention has a paid ordinary drafting action followed by a
 // separate spirit-owned authorization and native demonstration. No approval
@@ -2605,7 +2615,8 @@ export function inspectSpellApplication(s,actorId,principal,targetId,spell){
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validSpellApplication(spell))return {ready:false,reason:'spell-application-capability'};
  const inputs={spellApplication:spell},p=planSpellApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,
+  ...accessQuote(p)};
 }
 // Discover ordinary local applications only when the actor has the contextual
 // knowledge and the chosen spell is personally proven. Reuse the exact same
@@ -2641,7 +2652,7 @@ export function inspectTechniqueApplication(s,actorId,principal,targetId,techniq
  if(!npc&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(techniqueId))return {ready:false,reason:'technique-application-capability'};
  const inputs={techniqueApplication:techniqueId},p=planTechniqueApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,vitalCost:p.technique.cost};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,...accessQuote(p),manaCost:p.action.cost,vitalCost:p.technique.cost};
 }
 // A proven, actually held inscription may substitute for the original
 // direct application, not for its mission, site access, or required facts.
@@ -2658,7 +2669,7 @@ export function inspectRunicApplication(s,actorId,principal,targetId,siteId){
  validate(s);if(!gmNativePractitioner(s,actorId,principal)&&(!authorized(s,principal,actorId)||s.actors[actorId].agency))throw Error('unauthorized');
  if(!validId(targetId)||!validId(siteId))return {ready:false,reason:'runic-application-capability'};
  const inputs={runicApplication:siteId},p=planRunicApplication(s,{actorId,targetId,intent:'attempt',inputs},principal);
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear,...(p.runicUse.latticeSupply?{latticeSupply:{...p.runicUse.latticeSupply,wear:1}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId,intent:'attempt',inputs,seconds:p.action.seconds,...accessQuote(p),manaCost:p.action.cost,chargeCost:p.runicUse.charge,integrityCost:p.runicUse.wear,...(p.runicUse.latticeSupply?{latticeSupply:{...p.runicUse.latticeSupply,wear:1}}:{})};
 }
 // A practitioner can discover personally mastered local alternatives without
 // knowing a hidden target or guessing an internal method identifier. Every
@@ -2685,6 +2696,15 @@ export function inspectNativeApplications(s,actorId,principal){
   // Exclude undisclosed, unmarked opportunities. A plain context with no
   // prerequisite is discoverable only if it actually has a local observation.
   if(!t.context.requiresKnowledge.length&&!t.context.successFacts.length)continue;
+  if(localArtTask(t)){
+   const p=planAction(s,{actorId,targetId,intent:'attempt'},principal);
+   if(!p.reason){
+    const source=p.context.manifestationAccess;
+    options.push({discipline:source.discipline,targetId,intent:'attempt',name:source.name,description:t.context.description,
+     seconds:p.action.seconds,manaCost:p.action.cost,...accessQuote(p)});
+   }
+   continue;
+  }
   // Covenant alternatives are proposals, not immediately executable uses.
   // Reuse the paid preparation planner; the spirit still owns the grant.
   if(t.location===actor.location&&ordinaryCovenantApplication(t)){
@@ -2702,7 +2722,7 @@ export function inspectNativeApplications(s,actorId,principal){
     if(discipline==='arcane'&&typeof selection!=='string'&&selection.manifestation&&t.arcaneUse.manifestation===selection.manifestation&&selection.relay===undefined)continue;
     const inputs={[input]:selection},p=plan(s,{actorId,targetId,intent:'attempt',inputs},principal);
     if(p.reason)continue;
-    options.push({discipline,targetId,intent:'attempt',inputs,name:name(id)??id,description:t.context.description,seconds:p.action.seconds,...cost(p),...(discipline==='arcane'&&typeof selection!=='string'?{...(selection.manifestation?{manifestation:selection.manifestation}:{}),...(selection.projection?{projection:selection.projection}:{}),...(selection.relay!==undefined?{relay:selection.relay}:{}),...(selection.outlet!==undefined?{outlet:selection.outlet}:{})}:{})});
+    options.push({discipline,targetId,intent:'attempt',inputs,name:name(id)??id,description:t.context.description,seconds:p.action.seconds,...cost(p),...accessQuote(p),...(discipline==='arcane'&&typeof selection!=='string'?{...(selection.manifestation?{manifestation:selection.manifestation}:{}),...(selection.projection?{projection:selection.projection}:{}),...(selection.relay!==undefined?{relay:selection.relay}:{}),...(selection.outlet!==undefined?{outlet:selection.outlet}:{})}:{})});
    }
   }
  }
@@ -4525,6 +4545,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    if(resistance)recordPractice(s,resistance,result.check.outcome==='loss');
   }
  }
+ if(context?.manifestationAccess)result.manifestationAccess=context.manifestationAccess;
  // Historical sessions have actual personal costs and outcomes but are not
  // current actions, NPC turns, patron rewards, events or world time.
  if(t.soulAccess?.personal||t.dimensionalUse?.personal||t.transmutationUse?.personal){const native=t.soulAccess?'soul':t.dimensionalUse?'dimensional':'transmutation',composition=q.inputs?.composition,appliedMethod=q.inputs?.soulMethodApplication??q.inputs?.spatialMethodApplication??q.inputs?.genesisMethodApplication??composition?.reinforce?.method??composition?.movement?.method??composition?.soulCast?.method??composition?.spatialCast?.method??composition?.genesisCombat?.method,method=appliedMethod??Object.keys(n.targets).find(id=>id.endsWith('-prove')&&q.targetId.startsWith(id.slice(0,-6)+'-')&&n.targets[id].context?.actorId===q.actorId&&!!(n.targets[id].soulAccess?.personal||n.targets[id].dimensionalUse?.personal||n.targets[id].transmutationUse?.personal))?.slice(0,-6);if(method)result.personalExpression={system:native,method,actorId:q.actorId,targetId:q.targetId,practical:!!appliedMethod};}
@@ -5252,6 +5273,11 @@ function planAction(s,q,principal,remaining){
  if(!!t.context!==contextIntent)return fail('unsupported');
  const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);
+ if(t.context?.manifestation){
+  if(a.location!==t.location||restrictedTitle(s,q.actorId))return fail('access');
+  context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation);
+  if(!context.manifestationAccess)return fail('manifestation-access');
+ }
  if(context?.check){
   const rival=context.check.opponent?.actorId;
   if(activeRecovery(s,q.actorId))return fail('combat-recovery');
@@ -5333,8 +5359,22 @@ function planAction(s,q,principal,remaining){
  if(support?.arcaneCost!==undefined){arcaneUse.cost=support.arcaneCost;action={...action,cost:support.arcaneCost};}
  if(support?.techniqueCost!==undefined)technique.cost=support.techniqueCost;
  const grand=prepareRunicFormationAccess(s,q,t,action.seconds);if(grand?.reason)return fail(grand.reason);
+ // Local supply pays this task's mana only after the native preparation
+ // has checked its method and other costs. Nothing enters the actor's pool.
+ if(context?.manifestationAccess&&t.context.manifestation.supplyMana){
+  context.manifestationAccess.suppliedMana=action.cost;
+  action={...action,cost:0};
+  if(arcaneUse)arcaneUse.cost=0;
+  if(runicUse)runicUse.cost=0;
+ }
  if(combat?.weapon?.activation){const cost=action.cost+combat.weapon.activation.mana;if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
  const exertion=preparePhysicalExertion(a,t,combat,action,technique,s.martialLaws?.[t.martial?.law]);if(exertion.reason)return fail(exertion.reason);
+ if(context?.manifestationAccess&&t.context.manifestation.stamina){
+  const extra=t.context.manifestation.stamina;
+  if(!Number.isSafeInteger(exertion.cost+extra)||!(a.living?.health.stamina>=exertion.cost+extra))return fail('stamina');
+  context.manifestationAccess.stamina=extra;
+  exertion.cost+=extra;
+ }
  const resistance=martial&&trainingResistance(s,q.actorId,t,cultivationAid);
  if(resistance?.reason)return fail(resistance.reason);
  if(resistance){
@@ -5864,6 +5904,16 @@ function cooperativeAuthorizationRecovery(s,actorId,principal,goals){
  }
  return {targets,choices};
 }
+// The native menu, research menu and NPC opportunities use the same live
+// terms. An archived source or a spent opening cannot advertise a free task.
+function currentResearchOptions(s,actorId,principal){
+ return researchOptions(s,actorId).flatMap(option=>{
+  const {targetId,intent}=option,t=s.targets[targetId];
+  if(!t.context.manifestation)return [option];
+  const p=planAction(s,{actorId,targetId,intent},principal);
+  return p.reason?[]:[{...option,cost:p.action.cost,...accessQuote(p)}];
+ });
+}
 function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApplicationMethods(s,actorId)){
  const a=s.actors[actorId],n=a.agency,choices=[],targets={},shares={},applications={};
  if(!a.living?.health.hp)return {choices,targets,shares};
@@ -5871,7 +5921,7 @@ function npcDevelopmentChoices(s,actorId,principal,applicationMethods=()=>npcApp
  // Selection is read-only. Build local candidates once for this decision,
  // not a persistent index that could become stale after a world action.
  const localTargets=Object.entries(s.targets).filter(([,t])=>t.location===a.location);
- for(const option of researchOptions(s,actorId))if(!authored.has(option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
+ for(const option of currentResearchOptions(s,actorId,principal))if(!authored.has(option.targetId))choices.push({id:option.targetId,source:'research',targetId:option.targetId,intent:'attempt',motive:'growth',priority:30,repeat:false,done:false});
  // Teaching is a voluntary ordinary aid goal, not a forced transfer.
  // Limit to one locally known trusted compatible recipient per decision.
  if(n.personality.compassion>=50){
@@ -7939,7 +7989,7 @@ function viewPrepared(s,actorId,principal){
  const passages=localPassageOptions(s,actorId).map(x=>{const reason=x.reason??explorationReason(x.targetId,'move');return reason?{...x,available:false,reason}:x;});
  const frontier=frontierOptions(s,actorId).filter(x=>!explorationReason(x.targetId,x.intent));
  const personalArts=restrictedTitle(s,actorId)?[]:authoredArts(s,actorId);
- return {revision:s.revision,time:s.time,...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',researchOptions(s,actorId)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...combatView(s,actorId),...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
+ return {revision:s.revision,time:s.time,...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...combatView(s,actorId),...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
 }
 
  // One validated read for the gameplay host. The component inspectors keep

@@ -300,7 +300,19 @@ const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.cont
  // shared access to another actor's instrument or cooperative permission.
  export function validateContext(s,t){
  const c=t.context;
- if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion','manifestation'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ // Only a task registered in the world may draw on a personal source.
+ // Bind the actor, place and knowledge as tightly as a local experiment.
+ if(own(c,'manifestation')){
+  const b=c.manifestation;
+  if(!own(c,'actorId')||!c.requiresKnowledge.length||
+     !only(b,['foundation','proven','within','supplyMana','stamina'])||!id(b.foundation)||!/^personal-[0-9a-f]{32}$/.test(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||own(b,'within')&&(!uint(b.within)||!b.within)||
+     own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
+     !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse'])||
+     b.supplyMana&&(t.physical?.feat||!t.arcaneUse&&!t.runicUse&&!c.cost))
+   throw Error('invalid manifestation access');
+ }
  if(own(c,'check'))validateCheck(s,t);
  if(own(c,'method'))validateMethodCheck(s,t);
  const commission=commissionedNative(s,t);

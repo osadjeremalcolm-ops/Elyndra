@@ -387,6 +387,65 @@ test('an invisible Martial manifestation responds to real contact, changes behav
  assert.equal(missed.result.combat.hit,false);assert.equal(view(missed.state,'a','player').personalArts.length,1);
 });
 
+test('Martial refinements and successors can require several proven applications without prescribing a stage',async()=>{
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ const {s}=reinforcementOpening(),plan=(n,d)=>inspectNativeManifestation(n,'a','player','martial',d);
+ const use=(n,d)=>{
+  const p=plan(n,d);assert.ok(p.ready,JSON.stringify(p));
+  const out=resolve(n,{...q(n,p.targetId,p.intent),inputs:p.inputs},'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));validate(out.state);return out.state;
+ };
+ const echo={id:'echo',name:'Sound the bell',invoke:'reinforced'},drum={id:'drum',name:'Hold the note',invoke:'sustainA'};
+ const both=['echo','drum'],peal={id:'peal',name:'Cast the sound',invoke:'nativeRange',when:{proven:both}};
+ const root={name:'Bell tower',principle:'Every impact rings.',responses:[echo,drum,peal]};
+ const foundation=n=>view(n,'a','player').personalArts[0].foundation;
+ for(const need of ['peal','missing'])
+  assert.equal(plan(s,{...root,responses:[echo,{...drum,when:{proven:[need]}},peal]}).ready,false);
+ const one=use(s,root),from=foundation(one);
+ const child={name:'Thunderclap',principle:'Release the stored sound in one step.',evolves:from.id,requires:both,
+  responses:[{id:'rush',name:'Ride the storm',invoke:'dash'}]};
+ assert.equal(plan(one,{from,response:'peal'}).ready,false);
+ assert.equal(plan(one,child).ready,false);
+ const two=use(one,{from,response:'drum'});
+ two.time=two.actors.a.combatReinforcement.until;
+ assert.equal(plan(two,{from,response:'peal'}).ready,true);
+ assert.equal(plan(two,{...child,requires:['echo','peal']}).ready,false);
+ const evolved=use(two,child);
+ assert.equal(view(evolved,'a','player').personalArts[0].retiredBy,undefined);
+ assert.equal(plan(evolved,{from,response:'drum'}).ready,true);
+ const fixed=use(s,{...root,responses:[echo],refinementOnly:true});
+ const refined=use(fixed,{from:foundation(fixed),develop:drum});
+ refined.time=refined.actors.a.combatReinforcement.until;
+ assert.deepEqual(view(refined,'a','player').personalArts[0].demonstrations,{echo:1,drum:1});
+ assert.equal(plan(refined,{...child,evolves:foundation(fixed).id}).ready,false);
+});
+
+test('replacing a personal manifestation retires the parent only on success, including after reload and replay',async()=>{
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ const {s}=reinforcementOpening(),plan=(n,d)=>inspectNativeManifestation(n,'a','player','martial',d);
+ const request=(n,d)=>{
+  const p=plan(n,d);assert.ok(p.ready,JSON.stringify(p));return {...q(n,p.targetId,p.intent),inputs:p.inputs};
+ };
+ const root={name:'Quarry',principle:'My fist splits stone.',responses:[{id:'split',name:'Split',invoke:'reinforced'}]};
+ const n=resolve(s,request(s,root),'player').state,from=view(n,'a','player').personalArts[0].foundation;
+ const child={name:'Mountain',principle:'I become the stone.',evolves:from.id,evolution:'replace',
+  responses:[{id:'stand',name:'Stand',invoke:'sustainA'}]};
+ const miss=resolve(n,request(n,{...child,responses:[{id:'break',name:'Break',invoke:'nativeBlow'}]}),'player');
+ assert.equal(miss.result.combat.hit,false);validate(miss.state);
+ assert.equal(plan(miss.state,child).ready,true);
+ const req=request(n,child),out=resolve(n,req,'player');
+ assert.ok(out.result.success,JSON.stringify(out.result));
+ const restored=JSON.parse(JSON.stringify(out.state));validate(restored);
+ const [old,next]=view(restored,'a','player').personalArts;
+ assert.equal(old.retiredBy,next.foundation.id);
+ assert.deepEqual(resolve(restored,req,'player'),{state:restored,result:out.result});
+ restored.time=restored.actors.a.combatReinforcement.until;
+ const develop={id:'leap',name:'Scatter',invoke:'dash'};
+ for(const d of [{from},{from,develop},{...child,name:'Avalanche',responses:[develop]}]){
+  assert.equal(plan(n,d).ready,true);assert.equal(plan(restored,d).ready,false);
+ }
+});
+
 test('earned proven Martial reinforcement funds one contact or movement and existing native counter, without changing innate capacity',async()=>{
  const {embodiedCapability}=await import('./native-durability.mjs');
  const {s,make,blow}=reinforcementOpening();

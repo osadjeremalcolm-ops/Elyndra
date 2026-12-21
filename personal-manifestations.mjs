@@ -149,12 +149,24 @@ const word=(x,n)=>typeof x==='string'&&x.trim()===x&&!!x&&x.length<=n;
 const id=x=>word(x,80)&&/^[a-zA-Z0-9_-]+$/.test(x)&&!['constructor','prototype','__proto__'].includes(x);
 const disciplines=['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism'];
 const paths=['composition','method','shape','invoke'];
-const declaration=['name','appearance','principle','responses','evolves'];
+const declaration=['name','appearance','principle','responses','evolves','requires','evolution','refinementOnly'];
+const proofs=xs=>Array.isArray(xs)&&xs.length>0&&xs.every(id)&&new Set(xs).size===xs.length;
+const proven=(v,xs)=>!xs||xs.every(k=>has(v.demonstrations,k)&&v.demonstrations[k]>0);
+// A registered working can depend on successes from different scenes.
+// An entry in the archive alone is never enough.
+export function manifestationAccess(s,actor,binding){
+ const v=authoredArts(s,actor).find(x=>x.foundation.id===binding.foundation);
+ if(!v||v.retiredBy||!proven(v,binding.proven))return null;
+ // An optional short-lived opening follows the most recent qualifying
+ // success. A later miss closes the opportunity without erasing mastery.
+ if(binding.within&&(!v.last?.success||!binding.proven.includes(v.last.response)||s.time-v.last.at>binding.within))return null;
+ return {name:v.name,discipline:v.discipline,foundation:v.foundation.id};
+}
 const finite=x=>Number.isSafeInteger(x)&&x>=0;
 function validCondition(w){
- if(!onlyKeys(w,['known','after','within','sameOpponent','minDistance','maxDistance','healthAtMost','healthAtLeast','injured']))return false;
+ if(!onlyKeys(w,['known','proven','after','within','sameOpponent','minDistance','maxDistance','healthAtMost','healthAtLeast','injured']))return false;
  for(const k of ['minDistance','maxDistance','healthAtMost','healthAtLeast','within'])if(has(w,k)&&!finite(w[k]))return false;
- return (!has(w,'known')||id(w.known))&&(!has(w,'after')||id(w.after))&&(!has(w,'within')||!!w.after&&w.within>0)&&
+ return (!has(w,'proven')||proofs(w.proven))&&(!has(w,'known')||id(w.known))&&(!has(w,'after')||id(w.after))&&(!has(w,'within')||!!w.after&&w.within>0)&&
   (!has(w,'sameOpponent')||w.sameOpponent===true&&!!w.after)&&(!has(w,'injured')||typeof w.injured==='boolean')&&
   (w.healthAtLeast??0)<=(w.healthAtMost??100)&&(w.healthAtMost??100)<=100&&(w.minDistance??0)<=(w.maxDistance??Infinity);
 }
@@ -168,14 +180,17 @@ function validResponse(x){
 }
 function validArt(d){
  if(!onlyKeys(d,declaration)||!word(d.name,80)||has(d,'appearance')&&!word(d.appearance,500)||!word(d.principle,500)||
-    has(d,'evolves')&&!id(d.evolves)||!Array.isArray(d.responses)||!d.responses.length||!d.responses.every(validResponse))return false;
+    has(d,'evolves')&&!id(d.evolves)||has(d,'evolution')&&(!d.evolves||d.evolution!=='replace')||
+    has(d,'requires')&&(!d.evolves||!proofs(d.requires))||has(d,'refinementOnly')&&d.refinementOnly!==true||
+    !Array.isArray(d.responses)||!d.responses.length||!d.responses.every(validResponse))return false;
  const keys=new Set(d.responses.map(x=>x.id));
  // Every sequence needs an entry point. Cycles with no entry never fire.
  if(keys.size!==d.responses.length)return false;
- const reachable=new Set(d.responses.filter(x=>!x.when?.after).map(x=>x.id));
+ const reachable=new Set();
  for(let n=-1;n!==reachable.size;){
   n=reachable.size;
-  for(const x of d.responses)if(reachable.has(x.when?.after))reachable.add(x.id);
+  for(const {id,when:w} of d.responses)
+   if((!w?.after||reachable.has(w.after))&&(!w?.proven||w.proven.every(k=>reachable.has(k))))reachable.add(id);
  }
  return keys.size===reachable.size;
 }
@@ -190,6 +205,9 @@ function operation(x){
  return JSON.stringify(canonical(op));
 }
 const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
+function canEvolve(parent,d,response){
+ return parent&&!parent.retiredBy&&!parent.refinementOnly&&proven(parent,d.requires)&&different(parent,response);
+}
 export function demonstrated(r){
  const c=r.combat;
  return r.success===true&&c?.hit!==false&&c?.established!==false&&!c?.interrupted&&
@@ -213,18 +231,25 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
   if(has(u,'design')){
    const d=u.design,parent=d?.evolves&&found.get(d.evolves);
    if(v||!earned||has(u,'develop')||!validArt(d)||hash&&key!==artId(hash,owner,discipline,d)||
-      d.evolves&&(parent?.owner!==owner||parent.discipline!==discipline||!different(parent,d.responses.find(x=>x.id===u.response))))throw Error('invalid personal foundation');
+      d.evolves&&(parent?.owner!==owner||parent.discipline!==discipline||!canEvolve(parent,d,d.responses.find(x=>x.id===u.response))))throw Error('invalid personal foundation');
    v={owner,discipline,foundation:{form:'personal',id:key},...structuredClone(d),demonstrations:{}};
+   // Keep the original record and its name reserved. Only the successful
+   // descendant's receipt can close a foundation.
+   if(d.evolution==='replace'){
+    if(r.personalExpression.replaced!==parent.name)throw Error('invalid personal exchange');
+    parent.retiredBy=key;
+   }
    found.set(key,v);
   }
-  if(!v||v.owner!==owner||v.discipline!==discipline)throw Error('missing personal foundation');
+  if(!v||v.retiredBy||v.owner!==owner||v.discipline!==discipline||
+    has(r.personalExpression,'replaced')&&u.design?.evolution!=='replace')throw Error('missing personal foundation');
   if(has(u,'develop')){
    if(u.develop?.id!==u.response||!validResponse(u.develop)||v.responses.some(x=>x.id===u.response)||
       u.develop.when?.after&&!has(v.demonstrations,u.develop.when.after))throw Error('invalid personal development');
    if(earned)v.responses.push(structuredClone(u.develop));
   }
   const x=u.develop??v.responses.find(x=>x.id===u.response);
-  if(!x||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
+  if(!x||!proven(v,x.when?.proven)||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
   if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
   v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
  }
@@ -250,7 +275,7 @@ export function choosePersonalResponse(s,a,key,d,hash,distance){
  let v,identity,develop;
  if(has(d,'from')){
   if(!onlyKeys(d.from,['form','id'])||d.from.form!=='personal'||declaration.some(k=>has(d,k)))return null;
-  v=records.find(x=>x.foundation.id===d.from.id);if(!v)return null;
+  v=records.find(x=>x.foundation.id===d.from.id);if(!v||v.retiredBy)return null;
   if(has(d,'develop')){
    develop=d.develop;
    if(!validResponse(develop)||v.responses.some(x=>x.id===develop.id)||develop.when?.after&&!has(v.demonstrations,develop.when.after))return null;
@@ -260,14 +285,12 @@ export function choosePersonalResponse(s,a,key,d,hash,distance){
   if(has(d,'develop')||!validArt(identity))return null;
   const id=artId(hash,a,key,identity);
   if(records.some(x=>x.foundation.id===id))return null;
-  v={...identity,foundation:{form:'personal',id}};
+  v={...identity,foundation:{form:'personal',id},demonstrations:{}};
  }
- const response=(develop?[develop]:v.responses).find(x=>(!d.response||x.id===d.response)&&matches(s,a,x.when,v.last,d.opponent,distance));
+ const response=(develop?[develop]:v.responses).find(x=>(!d.response||x.id===d.response)&&proven(v,x.when?.proven)&&matches(s,a,x.when,v.last,d.opponent,distance));
  if(!response)return null;
- if(identity?.evolves){
-  const parent=records.find(x=>x.foundation.id===identity.evolves);
-  if(!parent||!different(parent,response))return null;
- }
+ const parent=identity?.evolves&&records.find(x=>x.foundation.id===identity.evolves);
+ if(identity?.evolves&&!canEvolve(parent,identity,response))return null;
  return {id:v.foundation.id,name:v.name,...fields(v,['appearance','principle']),response,
-  ...(identity?{design:identity}:{}),...(develop?{develop}:{})};
+  ...(identity?.evolution==='replace'?{replaces:parent.name}:{}),...(identity?{design:identity}:{}),...(develop?{develop}:{})};
 }

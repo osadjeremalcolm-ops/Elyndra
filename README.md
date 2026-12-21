@@ -84,7 +84,40 @@ Each response reuses one action that the practitioner can actually perform.
 
 An explicit `response` selects one response ID. Otherwise the first matching entry is quoted. A blocked attempt cannot silently spend on another choice. All supplied conditions must hold. `when.known` checks a fact in the character's own knowledge. `injured`, `healthAtMost` and `healthAtLeast` use real injuries and health percentages. `minDistance` and `maxDistance` require current positions and a disclosed opponent. `after` checks the last use of this manifestation, with optional `within` in seconds and `sameOpponent` for the previous contact.
 
-The first successful use establishes the design in `gameplay-progression`. Use its returned `foundation` as `from` with the current bindings on later turns. The record distinguishes proposed responses from successful demonstrations. To extend an existing manifestation, send `from` and a new response as `develop`. It joins the record only on success. To grow a separate descendant, send a new design with `evolves` set to the parent's foundation ID and demonstrate a changed behaviour. The parent remains available. These records confer no extra rank or independent source of power.
+The first successful use establishes the design in `gameplay-progression`. Use its returned `foundation` as `from` with the current bindings on later turns. The record distinguishes proposed responses from successful demonstrations. To extend an existing manifestation, send `from` and a new response as `develop`. It joins the record only on success. To grow a separate descendant, send a new design with `evolves` set to the parent's foundation ID and demonstrate a changed behaviour. By default the earlier art remains usable. Nothing about a name or picture grants a rank, an extra attack or free resources.
+
+### Refinement, combination and surrender
+
+Choose what fits this particular life. A character can add applications indefinitely without needing a successor. No common sequence of stages, number of years or compulsory sacrifice applies.
+
+| What the player intends | Open design |
+| --- | --- |
+| Discover a technique after using several others | Put `"when":{"proven":["echo","leave"]}` on that response. Each named response must have succeeded on this very form. Combine with `known` for actual study, or `after` for a particular sequence. |
+| Grow only by refinement | Put `"refinementOnly":true` in the original design. New applications can still be developed. The art cannot be a parent. |
+| Keep earlier powers while learning a new form | Give the successor `evolves` and optionally `"requires":["echo","leave"]`. These IDs refer to the **parent's** demonstrated applications. Both forms retain separate techniques and evidence. |
+| Surrender one form permanently | Add `"evolution":"replace"` to that successor. Show the player the name in `preview.personalExpression.replaces` before they commit. Only successful demonstration of the new behaviour closes the parent. |
+
+A miss or interruption can cost resources without proving the new behaviour. A successful exchange names the lost art in `personalExpression.replaced`. Its training record retains `retiredBy` for history. Combat omits it and later attempts to call, extend or evolve it fail. Unrelated powers, previously established siblings and separately learned native techniques survive. Place any exclusive privilege on the exact foundation below so a renamed technique cannot recover it.
+
+### A working available through one manifestation
+
+A GM can connect a known local task to a particular art through ordinary `gm-register`. For instance, a singer has already demonstrated two notes. The echo in a foundry lets her hear a fault in the casting while the second note still rings. On the actual target, use this field **inside** its actor-bound `context`, alongside the usual cost, seconds, uses, check and nonempty `requiresKnowledge`. Replace the sample ID with the character's returned foundation ID.
+
+```json
+{
+  "manifestation": {
+    "foundation": "personal-1234567890abcdef1234567890abcdef",
+    "proven": ["low", "high"],
+    "within": 12,
+    "supplyMana": true,
+    "stamina": 7
+  }
+}
+```
+
+The site, named practitioner and successful demonstrations are required. Everything after `proven` is optional. `within` lets the task start while the latest response on that art is one of the listed successes and still within the specified seconds. A subsequent miss breaks that opening. Leave it out for lasting access. `supplyMana` pays this task's mana at the site. The actor cannot carry the supply away. `stamina` adds exertion to each attempted use. An insufficient reserve blocks the action. Time, materials, native proof, permissions, other reserves and the task's normal use limit still apply.
+
+A disclosed plain task with that binding can be invoked through `develop` on the same art, or used directly. The living character's feasible applications appear in `gameplay-native-applications`. A compatible proven spell can still perform an authorised spell task. The quote and receipt identify the source in `manifestationAccess` and show any mana it supplied. This binding supports local work and experiments. Combat, remote casting, partner decisions and unregistered powers have no general override.
 
 ### Existing native designs
 

@@ -25,19 +25,21 @@ function manifestationGuide(s,a,selection,scene){
  const request=selection.manifestation,training=selection.scene==='training';
  if(request===false||!request&&!training&&selection.scene!=='combat')return;
  if(restrictedTitle(s,a))return;
- const arts=training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a);
+ const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a)).filter(x=>!x.retiredBy);
  if(!request&&!training&&!arts.length)return;
  const guide={
   reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
   play:'Show the sustained advantage separately from a chosen technique. Give the other side a real decision. Check current effects, costs and consent before narrating outcomes.',
-  growth:'Maturity refines the power. Mastery discovers uses. A true form may reveal what was missing. Evolution changes how it works. None is owed by rank.'
+  growth:'Maturity refines the power. Mastery discovers uses. A true form may reveal control or identity. A successor can add to the original or surrender it. Refinement can last a lifetime.',
+  choice:'Show the known cost before a permanent loss. Keep ownership, control and loyalty separate. Apply a proven exception only where it holds.'
  };
  // Training already carries full records. In combat keep only what helps
  // the GM recognise the art and ask for an exact, actor-scoped preview.
  if(!training&&arts.length)guide.repertoire=arts.map(x=>({
   discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
-  ...(x.appearance?{appearance:x.appearance}:{}),
+  ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
   techniques:x.responses.map(r=>({response:r.id,name:r.name,
+   ...(r.when?.proven?{unproven:r.when.proven.filter(k=>!Object.hasOwn(x.demonstrations,k))}:{}),
    demonstrations:Object.hasOwn(x.demonstrations,r.id)?x.demonstrations[r.id]:0}))
  }));
  if(request&&request!==true){
