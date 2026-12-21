@@ -1,3 +1,4 @@
+import {withParsedHistory} from './campaign-history.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
@@ -188,7 +189,7 @@ export function inspectSceneState(s,principal,actorId,selection){
 export function prepareGameplay(snapshot,q,principal,options){
  const plan=turnOptions(q,options);
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
- const {before:s,out}=turns.snapshot(snapshot.text,q,principal,plan);
+ const {before:s,out}=parsedTurns.snapshot(snapshot.text,q,principal,plan);
  const obsolete=currentRulesReason(out.state);if(obsolete)return {kind:'result',result:{status:'rejected',reason:obsolete}};
  if(out.state===s)return {kind:'result',result:out.result};
  // Only the provider's atomic replacement can make the batch authoritative.
@@ -547,10 +548,13 @@ export function gmPlayerStep(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,seq
 // Adapter for the existing locked local transaction owner. The caller
 // holds the same guard as ordinary transact, so no second file writer or
 // provider protocol is needed. Return only after the owner persists state.
-const turns=createGameplayOperations(
- (s,q,principal,{worldTurns,count,maxSeconds,sequence},first)=>
-  applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence,first),
- localResult
+const play=(s,q,principal,{worldTurns,count,maxSeconds,sequence},first)=>
+ applyRequestedGameplay(s,q,principal,worldTurns,count,maxSeconds,sequence,first);
+// Only the file and provider paths consume private parses. In-memory callers
+// can retain and edit both the opening and the result independently.
+const turns=createGameplayOperations(play,localResult);
+const parsedTurns=createGameplayOperations(
+ (s,...args)=>withParsedHistory(s,()=>play(s,...args)),localResult
 );
 function turnOptions(q,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
  budget(worldTurns);activityDuration(maxSeconds);
@@ -560,7 +564,7 @@ export function lockedGameplayOperation(s,q,principal,options){
  return turns.inMemory(s,q,principal,turnOptions(q,options));
 }
 export function lockedGameplayTransaction(path,q,principal,options,actorScope){
- return turns.locked(path,q,principal,turnOptions(q,options),actorScope);
+ return parsedTurns.locked(path,q,principal,turnOptions(q,options),actorScope);
 }
 function localResult(s,q,principal,out){
  const obsolete=currentRulesReason(out.state);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};

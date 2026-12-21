@@ -53,6 +53,26 @@ test('locked local gameplay and provider gameplay share exact state, receipt and
  assert.equal(stale.state,local.state);assert.equal(stale.result.reason,'revision');
  assert.throws(()=>lockedGameplayOperation(s,{...q,campaignId:'other'},'player'),/campaign mismatch/);
 });
+test('provider drafts retain old receipts and all activity steps in exact key order',async()=>{
+ const start=fixture('alpha');start.actors.a.living=ordinaryHuman('Traveller');
+ const wait={...q,intent:'wait',targetId:'wait-60'};
+ const earlier=lockedGameplayOperation(start,wait,'player',{worldTurns:0}).state;
+ const previous=JSON.stringify(earlier),p=provider(earlier,'after');
+ const request={...wait,expectedRevision:1,requestId:'7'},options={worldTurns:0,repeat:5};
+ const independent=lockedGameplayOperation(earlier,request,'player',options);
+ const reply=await executeGameplay(p,request,'player',options),saved=await p.read();
+ assert.equal(reply.activity.completed,5);
+ assert.equal(saved.text,JSON.stringify(independent.state));
+ assert.deepEqual(reply,independent.result);
+ assert.deepEqual(Object.keys(independent.state.history).slice(0,2),['7','one']);
+ assert.equal(independent.state.history['7'].result.gameplayActivity.endRevision,6);
+ assert.deepEqual(await executeGameplay(p,request,'player',options),reply);
+ assert.equal(p.writes(),1);
+ independent.state.history.one.result.waiting.seconds=999;
+ assert.equal(JSON.stringify(earlier),previous);
+ assert.equal((await p.read()).text,saved.text);
+});
+
 test('direct in-memory gameplay rejects retired rules before any action or replay',()=>{
  const s=fixture('alpha');delete s.embodiedAscension;const before=JSON.stringify(s);
  const out=lockedGameplayOperation(s,q,'player',{worldTurns:0});

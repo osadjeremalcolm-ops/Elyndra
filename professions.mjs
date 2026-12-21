@@ -1,3 +1,4 @@
+import {mentorshipHistory,socialHistory} from './campaign-history.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
@@ -273,10 +274,17 @@ export function validateProfessions(s){
 // A named mentor opens an existing apprenticeship opportunity through
 // voluntary, finite consent. No skill or native proof is awarded by dialogue.
 const mentorAlive=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
-function mentorshipRecords(s){return Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.mentorship?[h.result.social.mentorship]:[]);}
 export function mentorships(s,a){
- const rs=mentorshipRecords(s),closed=new Set(rs.filter(x=>x.kind==='withdrawn').map(x=>x.id));
- const used=new Set(Object.values(s.history??{}).flatMap(h=>[h.result.occupation?.mentorship,h.result.trainingMentorship?.id]).filter(Boolean));
+ const rs=[],closed=new Set(),used=new Set();
+ for(const {result:r} of mentorshipHistory(s)){
+  const x=r.social?.mentorship;
+  if(r.success===true&&x){
+   rs.push(x);
+   if(x.kind==='withdrawn')closed.add(x.id);
+  }
+  if(r.occupation?.mentorship)used.add(r.occupation.mentorship);
+  if(r.trainingMentorship?.id)used.add(r.trainingMentorship.id);
+ }
  return rs.filter(x=>x.kind==='accepted'&&(x.student===a||x.mentor===a)).map(x=>({...x,status:used.has(x.id)?'completed':closed.has(x.id)||!mentorAlive(s,x.mentor)||!mentorAlive(s,x.student)?'withdrawn':s.time>=x.until?'expired':'active'}));
 }
 // A native lesson is an existing registered practice action, not a new
@@ -477,7 +485,7 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
  // A refusal, withdrawal or expired unused offer is not a completed
  // lesson and continues to block repeated autonomous solicitation.
  const lastRequest=new Map(),recordById=new Map(records.map(x=>[x.id,x]));
- for(const h of Object.values(s.history??{})){
+ for(const h of socialHistory(s)){
   const d=h.result?.social?.dialogue;
   if(d?.speaker!==a||d.purpose!=='request-mentorship'||!d.lessonTarget)continue;
   const key=JSON.stringify([d.npc,d.lessonTarget]),previous=lastRequest.get(key),revision=h.result.revision??0;

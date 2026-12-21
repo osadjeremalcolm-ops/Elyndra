@@ -4,6 +4,7 @@ import {currentFixture as fixture,fixture as legacyFixture,validate,createGamepl
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {ordinaryHuman} from './living-actor.mjs';
 const resolve=(s,q)=>rawResolve(s,q,'player'),transact=(p,q)=>rawTransact(p,q,'player'),view=(s,a)=>rawView(s,a,'player');
 const q={requestId:'one',campaignId:'disposable',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 test('one ordered target enumeration per validation, fresh even after a failed check at the same revision',()=>{
@@ -24,6 +25,90 @@ test('one ordered target enumeration per validation, fresh even after a failed c
  assert.deepEqual(s,before);
  Object.defineProperty(s,'martialLaws',{value:[],enumerable:false});
  assert.throws(()=>validate(s),/invalid martial registry/);
+});
+
+test('one history enumeration per validation still catches edits to skill and span evidence',()=>{
+ const s=resolve(fixture(),q).state,h=s.history.one,before=structuredClone(s);
+ let scans=0;
+ s.history=new Proxy(s.history,{ownKeys(t){scans++;return Reflect.ownKeys(t);}});
+ validate(s);
+ assert.equal(scans,1);
+ for(const [record,key] of [[h.result,'check'],[h,'resistance']]){
+  record[key]={};
+  assert.throws(()=>validate(s),/invalid skill receipt/);
+  delete record[key];
+ }
+ h.result.gameplaySpan={worldTurns:1,endRevision:s.revision+1};
+ assert.throws(()=>validate(s),/invalid gameplay receipt span/);
+ delete h.result.gameplaySpan;
+ validate(s);
+ assert.equal(scans,5);
+ assert.deepEqual(Reflect.ownKeys(s),Reflect.ownKeys(before));
+ assert.deepEqual(Reflect.ownKeys(s.history),['one']);
+ assert.deepEqual(s,before);
+});
+
+test('character reads enumerate history once and see replaced dialogue at the same revision',()=>{
+ const start=fixture();
+ start.actors.a.living=ordinaryHuman('Reader');
+ start.actors.b={...structuredClone(start.actors.a),controller:'world',living:ordinaryHuman('Keeper'),
+  agency:{personality:{ambition:60,diligence:50,caution:80,compassion:40,sociability:50},
+   relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never'}};
+ start.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:2}};
+ const say=utterance=>resolve(start,{...q,intent:'interact',targetId:'greet',inputs:{purpose:'converse',utterance}}).state;
+ const s=say('Good morning.'),other=say('Good evening.');
+ let scans=0;
+ s.history=new Proxy(s.history,{ownKeys(t){scans++;return Reflect.ownKeys(t);}});
+ const first=view(s,'a');
+ assert.equal(scans,1);
+ assert.deepEqual(Reflect.ownKeys(first),Object.keys(first));
+ assert.equal(first.recentDialogue[0].utterance,'Good morning.');
+ s.history.one=other.history.one;
+ const second=view(s,'a');
+ assert.equal(scans,2);
+ assert.equal(second.recentDialogue[0].utterance,'Good evening.');
+ assert.equal(first.recentDialogue[0].utterance,'Good morning.');
+ assert.deepEqual(Reflect.ownKeys(s),Reflect.ownKeys(other));
+ assert.deepEqual(Reflect.ownKeys(s.history),['one']);
+});
+
+test('revision lookups keep first-match order and rebuild on the next validation',async()=>{
+ const {validationView,receiptAtRevision,historyIds}=await import('./validation-targets.mjs');
+ const s=resolve(fixture(),q).state;
+ s.history['12']=structuredClone(s.history.one);
+ s.history['2']=structuredClone(s.history.one);
+ let scans=0;
+ s.history=new Proxy(s.history,{ownKeys(t){scans++;return Reflect.ownKeys(t);}});
+ const initial=validationView(s);
+ assert.equal(receiptAtRevision(initial,1),s.history['2'].result);
+ assert.equal(receiptAtRevision(initial,2),undefined);
+ assert.deepEqual(historyIds(initial),['2','12','one']);
+ assert.equal(scans,1);
+ delete s.history['2'];
+ const fresh=validationView(s);
+ assert.equal(receiptAtRevision(fresh,1),s.history['12'].result);
+ assert.equal(scans,2);
+ assert.equal(receiptAtRevision(fresh,1),receiptAtRevision(s,1));
+});
+
+test('custom planners can retain both states without sharing old receipts',()=>{
+ const s=resolve(fixture(),q).state,next={...q,expectedRevision:1,requestId:'two'};
+ const ops=createGameplayOperations((state,request,principal,options,first)=>first(),()=>assert.fail());
+ const {before,out}=ops.snapshot(JSON.stringify(s),next,'player',{});
+ assert.equal(out.result.status,'committed');
+ out.state.history.one.result.success=!s.history.one.result.success;
+ assert.deepEqual(before,s);
+ const dir=mkdtempSync(join(tmpdir(),'elyndra-'));
+ try{
+  const file=join(dir,'test.json');
+  writeFileSync(file,JSON.stringify(s));
+  lockedTransaction(file,next,'player',undefined,(state,request)=>{
+   const action=resolve(state,request);
+   assert.notEqual(action.state.history.one.result,state.history.one.result);
+   return action;
+  });
+  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),resolve(s,next).state);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
 test('an opening cannot be reused by a later step or retained after a rejected plan',()=>{

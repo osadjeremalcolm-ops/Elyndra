@@ -13,3 +13,21 @@ export function validationView(state){
 
 export const targetEntries=s=>s[lists]?.entries??Object.entries(s.targets);
 export const targetValues=s=>s[lists]?.values??Object.values(s.targets);
+
+// Only campaigns with evidence addressed by revision need this lookup.
+// Preserve the original first match, including numeric request key order.
+// No index survives a validation or substitutes for a direct request ID.
+export const historyIds=s=>s[lists]?.historyIds??Object.keys(s.history);
+export function receiptAtRevision(s,revision){
+ const view=s[lists];
+ if(!view)return Object.values(s.history??{}).find(h=>h.result?.revision===revision)?.result;
+ if(!view.receipts){
+  view.historyIds=Object.keys(s.history);
+  view.receipts=new Map();
+  for(const id of view.historyIds){
+   const r=s.history[id].result;
+   if(!view.receipts.has(r?.revision))view.receipts.set(r?.revision,r);
+  }
+ }
+ return view.receipts.get(revision);
+}

@@ -1,3 +1,4 @@
+import {withParsedHistory} from './campaign-history.mjs';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {lockedTransaction,withTransactionLock} from './engine.mjs';
@@ -10,7 +11,7 @@ import {gmAuthorized} from './world-registry.mjs';
 function runLocked(path,{q,principal,options},actorScope){
  if(options?.gmBatch===true)return lockedTransaction(path,q,principal,undefined,(s,batch,p)=>{
   if(p!=='gm'||!gmAuthorized(s,p))throw Error('unauthorized GM batch');
-  return runGmBatch(s,batch);
+  return withParsedHistory(s,()=>runGmBatch(s,batch));
  });
  if(options?.gameplay)return lockedGameplayTransaction(path,q,principal,{
   worldTurns:options.worldTurns??1,repeat:options.repeat??1,maxSeconds:options.maxSeconds,sequence:options.sequence

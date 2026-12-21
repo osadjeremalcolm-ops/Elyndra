@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — OPT-C, campaign history and memory
+
+Character reads and NPC scheduling group relevant receipts during validation. Institutional checks look up earlier revisions on demand. Each inspection rebuilds its evidence, even at the same revision. Private file and provider transactions reuse their parsed opening receipts, cloning new entries alongside the changing world. Ordinary in-memory results stay independent. No history is removed and the save format is unchanged.
+
+Compared with OPT-B on Node 24, three alternating pairs of fresh local processes used the generated Asteria world with 10,000 synthetic wait receipts added to its 413 existing entries. For one player wait and five NPC responses, median gateway time fell from 3,242 to 2,013 ms and median peak process memory from 482 to 429 MiB. Replies and saved bytes matched, including replay. The original 413-entry case with one response showed little change. These instrumented measurements are specific to this workload. Full history remains in the save, so reading and publishing it still scale with campaign size.
+
 ### 21 December 2026 — OPT-B, gateway and transactions
 
 The local gateway passes the parsed world to the existing validating inspectors. A linked perspective checks its direct link before building the destination record. Turns, dialogue and GM batches use the loaded engine under the existing Linux file guard. The parent holds the lock through publication and checks the host's actor scope on that locked state, including replay. Standalone workers remain compatible. Provider writes use one encoding for both the payload and its digest.

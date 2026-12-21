@@ -1,3 +1,4 @@
+import {withParsedHistory} from './campaign-history.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
@@ -226,7 +227,7 @@ export function reconcileGmBatch(s,batch,principal){
 export async function executeGmBatch(provider,batch){
  const snapshot=await provider.read();
  if(typeof snapshot.revision!=='string'||!snapshot.revision)throw Error('missing provider revision');
- const s=decode(snapshot.text,batch.campaignId),out=runGmBatch(s,batch);
+ const s=decode(snapshot.text,batch.campaignId),out=withParsedHistory(s,()=>runGmBatch(s,batch));
  if(out.state===s)return out.result;
  const {before,after,digest:expected}=prepareWrite(snapshot,out.state);
  try{await provider.replace(snapshot.revision,before,after);}catch{/* reconcile the prepared state, never reroll */}
@@ -242,7 +243,7 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  const path=join(realpathSync(root),campaignId+'.json');if(!lstatSync(path).isFile())throw Error('invalid campaign file');
  if(mode==='batch'||mode==='locked'){
   const batch=JSON.parse(readFileSync(0,'utf8'));
-  const run=()=>lockedTransaction(path,batch,'gm',undefined,(s,q)=>runGmBatch(s,q));
+  const run=()=>lockedTransaction(path,batch,'gm',undefined,(s,q)=>withParsedHistory(s,()=>runGmBatch(s,q)));
   console.log(JSON.stringify(mode==='batch'?withTransactionLock(path,run):run()));
  }else if(mode==='reconcile'){
   const batch=JSON.parse(readFileSync(0,'utf8'));console.log(JSON.stringify(reconcileGmBatch(decode(readFileSync(path,'utf8'),campaignId),batch,'gm')));

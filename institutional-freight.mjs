@@ -1,3 +1,4 @@
+import {receiptAtRevision} from './validation-targets.mjs';
 import {createHash} from 'node:crypto';
 import {equipmentCondition} from './crafted-equipment.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
@@ -17,7 +18,7 @@ const alive=(s,a)=>!!s.actors[a]?.living?.health.hp&&!deceased(s,a);
 const usable=(s,o,office)=>!!o.offices?.[office]&&!annihilatedLocation(s,o.offices[office].location)&&(equipmentCondition(s,office)?.remaining??1)>0;
 const validItem=(s,k)=>id(k)&&!!s.goods?.items[k]&&!s.goods.items[k].creationRecord?.facility;
 const depotId=(org,office)=>'branch-depot-'+hash([org,office]);
-const receipt=(s,revision)=>Object.values(s.history??{}).find(h=>h.result?.revision===revision)?.result?.institution;
+const receipt=(s,revision)=>receiptAtRevision(s,revision)?.institution;
 const balance=(s,stock,item)=>s.goods?.stocks[stock]?.[item]??0;
 const available=(s,k)=>!own(s.world.entities,k)&&!own(s.goods.stocks,k)&&!own(s.actors,k)&&!own(s.economy.balances,k)&&!own(s.targets,k);
 function storage(s,org,o,office){

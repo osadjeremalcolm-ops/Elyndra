@@ -1,3 +1,4 @@
+import {socialHistory,commitmentHistory} from './campaign-history.mjs';
 import {disclosedPeople,disclosedName} from './character-presentation.mjs';
 import {createHash} from 'node:crypto';
 import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
@@ -47,7 +48,7 @@ export function validDialogue(p){
 // The already committed conversation receipts are the obligation record.
 // No separately mutable debt balance, currency or scheduler is introduced.
 function loans(s,a){
- const records=Object.values(s.history).filter(h=>h.result.success===true&&h.result.social?.loan);
+ const records=socialHistory(s).filter(h=>h.result.success===true&&h.result.social?.loan);
  const paid=new Set(records.filter(h=>h.result.social.loan.kind==='repaid').map(h=>h.result.social.loan.id));
  return records.flatMap(h=>{const l=h.result.social.loan;return l.kind==='issued'&&(l.borrower===a||l.lender===a)&&!paid.has(l.id)?[{...l,status:s.time>l.due?'overdue':'outstanding'}]:[];});
 }
@@ -80,7 +81,7 @@ export function prepareLoanDialogue(s,q,npcId,disposition,seconds){
  const late=s.time+seconds>l.due;
  // No repeatable trust farming: only the first on-time settlement earns
  // goodwill. Late payment has a bounded consequence on actual settlement.
- const previous=Object.values(s.history).some(h=>{const x=h.result.social?.loan;return x?.kind==='repaid'&&x.borrower===a&&x.lender===npcId&&!x.late;});
+ const previous=socialHistory(s).some(h=>{const x=h.result.social?.loan;return x?.kind==='repaid'&&x.borrower===a&&x.lender===npcId&&!x.late;});
  return dialogue('repaid',late?'The debt is settled, though you missed our agreed day.':'Thank you. Our agreement is settled.',{kind:'repaid',id:l.id,borrower:a,lender:npcId,amount:l.amount,due:l.due,late},late?{trust:-3,resentment:2}:previous?undefined:{trust:2,respect:2});
 }
 export function applyHouseholdSupport(s,x){if(x){s.economy.balances[x.from]-=x.amount;s.economy.balances[x.to]+=x.amount;}}
@@ -108,7 +109,7 @@ export function applyExchangeDialogue(s,x){if(x)applyPersonalTrade(s,x);}
 // A service promise commits a person to an existing disclosed opportunity.
 // It is neither an authorisation nor a substitute for the actual work.
 function promises(s,a){
- const receipts=Object.values(s.history).flatMap(h=>h.result.success===true?[h.result.commitment??h.result.social?.commitment].filter(Boolean):[]);
+ const receipts=commitmentHistory(s).flatMap(h=>h.result.success===true?[h.result.commitment??h.result.social?.commitment].filter(Boolean):[]);
  const ended=new Set(receipts.filter(x=>x.kind!=='promised').map(x=>x.id));
  return receipts.filter(x=>x.kind==='promised'&&(x.promisor===a||x.beneficiary===a)&&!ended.has(x.id)).map(x=>({...x,status:s.time>x.due?'overdue':'outstanding'}));
 }
@@ -191,7 +192,7 @@ export function fulfilledService(s,q,result){
  if(l.fee&&!canTransfer(s,l.beneficiary,l.promisor,l.fee,s.actors[l.beneficiary].agency?.livelihood?.coinReserve??0))return null;
  const {status,...record}=l;
  const late=s.time>l.due;
- const prior=Object.values(s.history).some(h=>{const x=h.result.commitment;return x?.kind==='fulfilled'&&x.promisor===l.promisor&&x.beneficiary===l.beneficiary&&x.target===l.target&&!x.late;});
+ const prior=commitmentHistory(s).some(h=>{const x=h.result.commitment;return x?.kind==='fulfilled'&&x.promisor===l.promisor&&x.beneficiary===l.beneficiary&&x.target===l.target&&!x.late;});
  return {record:{...record,kind:'fulfilled',late,...(l.fee?{payment:{from:l.beneficiary,to:l.promisor,amount:l.fee}}:{})},delta:late?{trust:-2,resentment:1}:prior?null:{trust:2,respect:1}};
 }
 export function obligationGoals(s,a){
@@ -215,7 +216,7 @@ function knownParent(s,child,parent){
 // a report on the actual learned fact, not general access to private knowledge.
 function promisedSpiritReport(s,spirit,recipient,topic,promise){
  if(!s.spirits?.[spirit]?.lineage||!topic&&!promise)return;
- for(const {result:r} of Object.values(s.history)){const l=r.commitment;if(r.success!==true||l?.kind!=='fulfilled'||l.promisor!==spirit||l.beneficiary!==recipient||l.intent!=='attempt'||promise&&l.id!==promise||s.targets[l.target]?.covenantUse?.mode!=='spirit-sense'||r.covenant?.kind!=='spirit-sense')continue;const fact=s.targets[l.target].context.successFacts[0];if((!topic||fact===topic)&&r.discovery?.learned.includes(fact)&&s.actors[spirit].knowledge.includes(fact))return fact;}
+ for(const {result:r} of commitmentHistory(s)){const l=r.commitment;if(r.success!==true||l?.kind!=='fulfilled'||l.promisor!==spirit||l.beneficiary!==recipient||l.intent!=='attempt'||promise&&l.id!==promise||s.targets[l.target]?.covenantUse?.mode!=='spirit-sense'||r.covenant?.kind!=='spirit-sense')continue;const fact=s.targets[l.target].context.successFacts[0];if((!topic||fact===topic)&&r.discovery?.learned.includes(fact)&&s.actors[spirit].knowledge.includes(fact))return fact;}
 }
 // The recipient asks about a cue they already know. Only a successful
 // personal spirit-sense receipt during the same active travelling agreement
@@ -288,7 +289,7 @@ export function contextualConversations(s,a,known=disclosedPeople(s,a)){
 }
 export function dialogueView(s,a){
  const known=disclosedPeople(s,a),nameOf=id=>disclosedName(s,a,id,known);
- const recent=Object.values(s.history).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
+ const recent=socialHistory(s).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:nameOf(t.social.npc)}));
  local.push(...contextualConversations(s,a,known).map(({targetId,npcId,name})=>({targetId,npcId,name})));
  const interpreters=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:nameOf(t.social.npc),interpreter:nameOf(t.social.interpreter.actor),seconds:t.social.seconds}));

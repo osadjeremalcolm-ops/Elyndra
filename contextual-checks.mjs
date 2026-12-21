@@ -1,3 +1,4 @@
+import {checkHistory} from './campaign-history.mjs';
 import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep,legacyLessonSources} from './authored-methods.mjs';
 // Ordinary, finite GM-authored actions share the main action transaction.
 // No player input supplies a score, die, opponent, evidence or consequence.
@@ -113,7 +114,7 @@ function progress(e){
 }
 function experience(s,actor){
  const bySkill=new Map();
- for(const h of Object.values(s.history)){
+ for(const h of checkHistory(s)){
   const r=h.result,c=r.check;
   if(!c||r.roll===null||!r.elapsed)continue;
   const defending=h.resistance?.actorId===actor;
@@ -290,8 +291,7 @@ function consistentSide(x,actor,def){
 const die=(roll,total,m)=>Number.isInteger(roll)&&roll>=1&&roll<=20&&roll+m===total;
 export function validateCheckHistory(s,used){
  const spent=new Set(),records=new Map(),methods=methodHistory();
- const receipts=Object.values(s.history).filter(h=>own(h.result,'check')||own(h,'resistance'));
- for(const h of receipts.sort((a,b)=>a.result.revision-b.result.revision)){
+ for(const h of checkHistory(s).toSorted((a,b)=>a.result.revision-b.result.revision)){
   const r=h.result,x=r.check,y=h.resistance;
   const t=s.targets[x?.targetId],c=t?.context,d=c?.check;
   if(!d||typeof r.success!=='boolean'||c.uses||spent.has(x.targetId)||!consistentSide(x,c.actorId,d)||x.opposed!==!!d.opponent||

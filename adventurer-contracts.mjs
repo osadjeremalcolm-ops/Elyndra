@@ -1,3 +1,4 @@
+import {partyHistory} from './campaign-history.mjs';
 import {targetEntries} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
@@ -240,7 +241,7 @@ export function partyEntry(s,id){
 }
 export function partyAgreements(s,a){
  const active=[],ended=new Set();
- for(const [id,h] of Object.entries(s.history??{})){
+ for(const [id,h] of partyHistory(s)){
   const p=h.result?.social?.party;if(h.result?.success!==true||!p||![p.leader,p.companion].includes(a))continue;
   if(p.kind==='accepted'&&p.id===id&&p.revision===h.result.revision){
    if(p.supersedes!==undefined){

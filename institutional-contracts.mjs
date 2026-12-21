@@ -1,3 +1,4 @@
+import {receiptAtRevision as receipt} from './validation-targets.mjs';
 import {willingIllicitService} from './illicit-service.mjs';
 import {createHash} from 'node:crypto';
 import {recognised} from './institutional-recognition.mjs';
@@ -17,7 +18,6 @@ const treasury=(s,org,a)=>role(s,org,a)?.permissions.includes('treasury')??false
 const live=(s,a)=>!!s.actors[a]?.living?.health.hp&&!deceased(s,a);
 const targetId=(key,org,kind)=>'contract-'+createHash('sha256').update(JSON.stringify([key,org,kind])).digest('hex').slice(0,32);
 const responses=['enter-institutional-contract','claim-institutional-contract'];
-const receipt=(s,r)=>Object.values(s.history??{}).find(h=>h.result?.revision===r)?.result;
 function definition(s,p){
  if(!id(p.contract)||!own(s.organisations,p.org)||!['commission','competition','clandestine'].includes(p.type)||typeof p.title!=='string'||!p.title.trim()||p.title.length>100||!positive(p.reward)||!uint(p.opensAt)||!positive(p.closesAt)||p.closesAt<=p.opensAt||s.world?.facts[p.knowledge]?.entityId!==p.org||s.world.facts[p.knowledge].kind!=='fact'||!rec(p.entries))return false;
  const entries=Object.entries(p.entries);if(p.type!=='competition'?entries.length!==1:entries.length<2||entries.length>12)return false;

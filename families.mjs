@@ -1,3 +1,4 @@
+import {socialHistory} from './campaign-history.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {racialAdultYears} from './species.mjs';
@@ -223,14 +224,14 @@ export function familyVacancyOrder(s,org,eligible){
 }
 // Voluntary household and friendship bonds are established by the existing
 // committed interaction receipts. They do not alter genealogy or house law.
-function bondRecords(s){return Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
+function bondRecords(s){return socialHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.bond?[h.result.social.bond]:[]);}
 const pairMatches=(x,a,b)=>x.parties.includes(a)&&x.parties.includes(b);
-const parentRecords=s=>Object.values(s.history??{}).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
+const parentRecords=s=>socialHistory(s).flatMap(h=>h.result.success===true&&h.result.social?.familyPlan?[h.result.social.familyPlan]:[]);
 export function personalBonds(s,a){
  // Index only for this query. Preserve journal ordering and the first
  // recorded marriage; never persist a second authoritative relationship state.
  const records=[],closed=new Set(),separated=new Set(),marriages=new Map();
- for(const h of Object.values(s.history??{})){
+ for(const h of socialHistory(s)){
   if(h.result.success!==true)continue;
   const x=h.result.social?.bond,m=h.result.social?.marriage;
   if(m&&!marriages.has(m.household))marriages.set(m.household,m);
@@ -381,7 +382,7 @@ export function familyBondGoals(s,a){
  // A willing parent may establish a small initial provision once per child.
  // Further gifts remain voluntary; no repeated compulsory upkeep tax.
  const support=n.personality.compassion+n.personality.diligence>=130?familyDependents(s,a).flatMap(l=>{
-  if(Object.values(s.history).some(h=>h.result.social?.support?.dependent&&h.result.social.support.from===a&&h.result.social.support.to===l.child))return [];
+  if(socialHistory(s).some(h=>h.result.social?.support?.dependent&&h.result.social.support.from===a&&h.result.social.support.to===l.child))return [];
   const amount=Math.min(5,Math.floor(((s.economy?.balances?.[a]??0)-(n.livelihood?.coinReserve??0))/4));
   if(childSupport(s,a,l.child,amount).reason)return [];
   return [{id:'provide-'+l.child,source:'social-obligation',intent:'interact',targetId,inputs:{purpose:'support-child',child:l.child,amount,utterance:'I am setting aside some provision for my child.'},motive:'aid',priority:88,repeat:false,done:false}];
