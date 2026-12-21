@@ -428,6 +428,7 @@ export function runicView(s,a){const m=s.runic?.[a];if(!m)return {...portableVie
 // Intermediate laws are opt-in. The creator's proofs survive ownership changes.
 const middleKinds=['repair-artifact','offer-artifact','accept-artifact','link-core','transfer-charge'];
 const extension=(l,p)=>{const mod=f=>p.glyphs.map(k=>l.glyphs[k]).find(g=>g.kind==='modifier'&&g.family===f)?.load??0;return l.maxOrder>=10?{range:mod('range')*10,duration:mod('duration')*10,capacity:mod('capacity')*10}:{range:0,duration:0,capacity:0};};
+export {coreCapacity as runicCoreCapacity};
 const coreCapacity=(l,p)=>p.core?l.cores[p.core].capacity+extension(l,p).capacity:0;
 // A carried core can receive the owner's mana without a fixed workshop.
 // Repair, construction, host access and transfers retain their own rules.

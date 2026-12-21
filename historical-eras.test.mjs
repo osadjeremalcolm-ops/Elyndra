@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chooseHistoricalEra,applyEraDefinitions,eraTalent,eraCulture,historicalWorldBatch,historicalOriginBatches,localHistoricalFacts,conventionalGuildCurriculum,historicalSpatialRoute,conventionalMartialPreparationHours,historicalPracticeHours,historicalGuildCurriculum,historicalGuildMartialRealm} from './historical-eras.mjs';
 import {prepareStartingWorld,finishStartingWorld} from './starting-world.mjs';
 import {validate,resolve} from './engine.mjs';
+import {personalManifestations} from './personal-manifestations.mjs';
 import {frontierEra} from './historical-societies.mjs';
 import {calendarDate,localCalendarDate} from './immersion.mjs';
 import {racialProfile,YEAR} from './species.mjs';
@@ -88,6 +89,20 @@ test('a real staged non-Concord world keeps its actual era, native curriculum an
  // introductory exercises. Test the actual current native studies, not
  // an assumption that at least one randomly generated pair is a novice.
  const s0=d.state;
+ // These are generated biographies, including the local worker and the
+ // school faculty. No demonstration, activation or free artifact at birth.
+ const arts=masters.flatMap(id=>personalManifestations(s0,id));
+ for(const [system,form] of [['martial','body'],['arcane','projection'],['soul','personal'],['dimensional','mark'],['transmutation','anatomy']])
+  assert.ok(arts.some(x=>x.discipline===system&&x.foundation.form===form),system);
+ for(const art of arts.filter(x=>x.discipline==='arcane'))assert.equal(art.uses,0);
+ assert.ok(arts.some(x=>x.discipline==='martial'&&x.stage==='Emerging · Stabilised'));
+ assert.ok(personalManifestations(s0,'seeded-frontier-1-school-faculty').length>0);
+ const listener='seeded-native-soul',exercise=s0.targets[listener+'-read-echo'];
+ assert.equal(s0.souls[listener].su,0);assert.equal(exercise.context.uses,1);
+ assert.ok(!s0.actors[listener].knowledge.includes(exercise.context.successFacts[0]));
+ const [pattern]=Object.entries(s0.runicPatterns).find(([,p])=>p.personal==='seeded-native-runic');
+ assert.ok(s0.runic['seeded-native-runic'].patterns[pattern]>0);assert.equal(s0.runicArtifacts?.[pattern+'-site'],undefined);
+ assert.ok(!s0.actors.a.knowledge.includes('fact-'+pattern));
  for(const id of masters){
   const actor=s0.actors[id],peer=actor.agency.goals.find(g=>g.intent==='work').targetId.slice(0,-'-livelihood'.length);
   const student=s0.actors[peer],goals=student.agency.goals.filter(g=>g.motive==='growth'&&g.intent.startsWith('cultivate-'));

@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {view,validate,currentRulesReason,nextNpcTurn,worldView,continuityActorAllowed} from './engine.mjs';
 import {transactLocal} from './transaction-worker.mjs';
 import {stateReaders as readState,inspectSceneState,reconcileGameplayState,dialogueRequest} from './gameplay.mjs';
+import {inspectGmContextState} from './bridge.mjs';
 import {gmContext,gmAuthorized} from './world-registry.mjs';
 import {compactScene,reconcileGmBatch} from './gm-turn.mjs';
 // Both the local CLI and the authenticated transport use this same dispatch.
@@ -89,7 +90,7 @@ if(q.intent==='gm-batch-reconcile'){
 // no engine inspector of its own, so keep its explicit validation here.
 if(actorScope!==undefined&&!continuityActorAllowed(s,actorScope,q.actorId,principal))throw Object.assign(Error('host-scope'),{code:'HOST_SCOPE'});
 if(q.intent==='gameplay-scene')return inspectSceneState(s,principal,q.actorId,{records:q.records,hidden:q.hidden,scene:q.scene??'ordinary'});
-if(q.intent==='gm-context'){validate(s);return gmContext(s,principal,q.actorId,q.selection);}
+if(q.intent==='gm-context'){validate(s);return inspectGmContextState(s,principal,q.actorId,q.selection);}
 let result;
 if(q.intent==='gameplay-reconcile'){
  const action=q.action;if(!action||action.campaignId!==q.campaignId||action.actorId!==q.actorId)throw Error('invalid gameplay action scope');

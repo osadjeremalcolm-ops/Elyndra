@@ -373,7 +373,14 @@ function prepareReposition(s,a,t,seconds,reinforcement,allowPresence=true){
  const base=travelTime(usable),candidates=(!usable||usable.prepaid)&&allowPresence?manifestationLocomotion(s,a).map(x=>({...x,seconds:travelTime(null,x)})).filter(x=>x.until-s.time>=x.seconds&&(x.seconds<base||x.seconds===base&&x.efficiency>0&&!(usable?.compression>1))):[];
  const presence=candidates.sort((x,y)=>x.seconds-y.seconds||y.efficiency-x.efficiency||x.system.localeCompare(y.system))[0];
  if(presence)usable=null;
- return {kind:'reposition',from:{...c.from},to:{...c.to},distance:d,seconds:presence?.seconds??base,staminaCost:Math.max(1,Math.ceil(d*(100-(presence?.efficiency??0))/(400*(usable?.compression??1)))),...(presence?{manifestationMotion:presence}:{}),...(usable?{reinforcement:usable}: {})};
+ const elapsed=presence?.seconds??base,travelled=d/(usable?.compression??1);
+ // A burst of supernatural acceleration taxes the moving body. Ordinary
+ // steps, paid spatial compression and a passenger's seat are not sprints.
+ const burst=body.system&&body.system!=='godhood'&&steepEmbodiedLaw(s,a,body.system)?Math.max(0,travelled/elapsed-3):0;
+ const effort=travelled/4+burst*Math.sqrt(body.force)/4;
+ const staminaCost=Math.max(1,Math.ceil(effort*(100-(presence?.efficiency??0))/100));
+ if(!Number.isSafeInteger(staminaCost))return {reason:'overflow'};
+ return {kind:'reposition',from:{...c.from},to:{...c.to},distance:d,seconds:elapsed,staminaCost,...(presence?{manifestationMotion:presence}:{}),...(usable?{reinforcement:usable}: {})};
 }
 export function applyReposition(s,q,p,success){
  if(!success)return {kind:'reposition',moved:false};

@@ -3,11 +3,12 @@ import {withParsedHistory} from './campaign-history.mjs';
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {lockedTransaction,withTransactionLock, resolveCurrent as resolve, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
+import {lockedTransaction,withTransactionLock, resolveCurrent as resolve,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,localInstitutionChanges,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
-import {actionWindows,missingFormCount} from './system-windows.mjs';
+import {combatDirection} from './combat-timing.mjs';
+import {gameplayActionWindows as actionWindows,missingFormCount} from './system-windows.mjs';
 import {personalJusticeChanges} from './justice.mjs';
 import {gmAuthorized} from './world-registry.mjs';
 import {authoredArts,openDesign,stageReached} from './personal-manifestations.mjs';
@@ -89,7 +90,7 @@ export function compactScene(s,actorId,selection={}){
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
- return structuredClone({...scene,...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ return structuredClone({...scene,...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller
@@ -132,7 +133,8 @@ function batchIds(s,batch){
  return ids;
 }
 function stepReport(q,author,npcDecision,r,receipt){
- const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision};
+ const contact=receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length;
+ const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(contact?{combatGuide:combatDirection}:{})};
  if(author)return {...step,world:r.world};
  if(npcDecision)return {...step,success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)};
  return {...step,success:r.success,action:r.action,...(r.social?{social:r.social}:{}),
@@ -151,7 +153,9 @@ export function runGmBatch(s,batch){
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(n,q,step.principal);
   const before=n;
   if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
-  const out=author||npcDecision?resolve(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options);
+  // A GM-directed NPC still exposes its preparation to independent
+  // reactions. Authoring keeps its current-law-only registration path.
+  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options);
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
   n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;

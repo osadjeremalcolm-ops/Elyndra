@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Phase VI, the GM directs the encounter
+
+NPCs can begin with personal practice in all eight disciplines and develop it during eligible absences. Generated specialists draw on curriculum, biography and native requirements. A former partner retains the right to decline. A private combat brief distinguishes undeveloped histories, missing equipment and preparations that can be paid for now.
+
+High-output combat uses the relevant discipline's resource law after output is established. Quoted costs, affordability and actual debits share the prepared action. Narrative duration belongs to the GM. Committed receipts can be grouped for narration without changing payment, reactions, recovery or the shared clock. The next practical exercise is a fresh GM-directed encounter with developed personal repertoires, a witness and consequences beyond the fight.
+
 ### 21 December 2026 — Phase VI, returning to a living world
 
 During a seven-day journey, the guild completed its objective, claimed the prize and nominated the absent player for office. On return after reload, the player could see the result and accept or decline the nomination. Local waits stop at disclosed competition boundaries. A job invitation also pauses queued play for a personal answer. A worker remembers a commission and can report unseen work once to the returning beneficiary. A second promise requires another available batch.

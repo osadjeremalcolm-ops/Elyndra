@@ -1,3 +1,5 @@
+import {authoredArts} from './personal-manifestations.mjs';
+import {prepareCovenant} from './covenant.mjs';
 import {patternPracticeRequired} from './runic-refinement.mjs';
 import {spellPracticeRequired,prepareArcane} from './arcane.mjs';
 import {test} from 'node:test';
@@ -507,6 +509,11 @@ test('historical native institutions preserve independent spatial anchors, finit
  ]}]};
  const d=prepareStartingWorld({...base,campaignId:'historical-native-legacies',era}),s=d.state,anchor=spatial+'-anchor-marker',source=soul+'-essence-well-gather',peer=covenant+'-spirit',pact=covenant+'-past-pact',healer=care+'-mentor';
  assert.equal(s.dimensionalAnchors[anchor].location,p+'-capital');assert.deepEqual(s.dimensional[spatial+'-mentor'].anchors,[anchor]);assert.equal(s.targets[source].soul.stock,12);
+ const owner=covenant+'-mentor',echo=owner+'-echo',next=echo+'-pact';
+ assert.equal(authoredArts(s,owner)[0].responses[0].invoke,echo);
+ assert.equal(s.covenantPacts[next].state,undefined);
+ assert.ok(prepareCovenant(s,{actorId:owner},s.targets[echo]).reason);
+ assert.equal(prepareCovenant(s,{actorId:owner},s.targets[next+'-offer-pact']).offer,true);
  assert.equal(s.spirits[peer].axis,3);assert.equal(s.actors[peer].living.origin,'spirit');assert.equal(s.covenant[covenant+'-mentor'].binding,pact);assert.equal(s.covenantPacts[pact].state.status,'closed');assert.equal(s.covenantPacts[pact].state.channeled,true);assert.equal(s.spiritMessages?.[covenant+'-mentor'],undefined);
  assert.equal(s.goods.stocks[healer][s.transmutationLaws['foundation-transmutation'].substrate],3);assert.equal(s.genesisCare?.[patient],undefined);assert.equal(s.targets[care+'-care-1'].transmutation.patient,patient);validate(s);
  const invalid=structuredClone(era);invalid.civilisations[0].traditions[0].anchors[0].attuned=true;invalid.civilisations[0].traditions[0].native.attainment=1;
@@ -611,6 +618,8 @@ test('historical sacred institutions retain qualified practitioners but require 
  assert.ok(s.actors[worker].career['ritual-service'].qualifications.includes('ritual-service-competency'));
  const turn=(actor,targetId,intent='cultivate-mysticism')=>{const a=s.actors[actor];a.agency.goals=[{id:'sacred-decision',targetId,intent,motive:'duty',priority:100,repeat:false,done:false}];a.agency.routine.nextAt=s.time;const r=resolve(s,{requestId:'mercy-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:actor,intent:'npc-turn',targetId:actor},'world');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
  const plan=(actor,id)=>prepareMysticism(s,{actorId:actor,targetId:id},s.targets[id]);
+ assert.equal(authoredArts(s,worker)[0].responses[0].invoke,worker+'-echo');
+ assert.ok(plan(worker,worker+'-echo').reason);
  assert.ok(plan(worker,slug+'-commission-temple').reason);
  turn(worker,slug+'-petition-temple');turn(god,slug+'-decline-request');assert.equal(s.mysticismRequests[worker].status,'declined');assert.ok(plan(worker,slug+'-commission-temple').reason);
  turn(worker,slug+'-petition-temple');turn(god,slug+'-answer-communion');turn(worker,slug+'-commission-temple');assert.equal(s.mysticismTemples[site].charter.active,true);assert.equal(s.mysticismTemples[site].charter.reserve,0);

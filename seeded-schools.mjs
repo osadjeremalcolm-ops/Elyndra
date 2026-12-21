@@ -1,4 +1,4 @@
-import {eraTalent,regionalEra,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalMartialSpecialist} from './historical-eras.mjs';
+import {eraTalent,regionalEra,historicalGuildMartialRealm,historicalPracticeHours,specialistStudy,specialistBiography} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 // Regional educational institutions use the established academy, profession,
 // cultivation, mentorship and sponsorship owners. No attained spell, rank,
@@ -20,14 +20,15 @@ function establishedTeacher(s,b,id,system,seed,age,fact,era){
  const rng={rng:hash>>>0},d=n=>drawPopulation(rng,n),law='foundation-'+system,profile=eraTalent(rng,era),focus={arcane:'comprehension',runic:'glyph-comprehension',martial:'physical-architecture',soul:'spiritual-perception'}[system];
  const actor=b.actors[id],key='fact-'+id+'-native-history';
  const steep=system==='martial'?!!s.martialLaws[law]?.mc01?.refinementDepthPercent:system==='arcane'?!!s.arcaneLaws[law]?.masteryGrowth:system==='soul'?!!s.soulLaws[law]?.refinementRequirements:!!s.runicLaws[law]?.masteryGrowth;
- let native,description;
+ let native,description,practice;
  if(steep){
   // A school or sect office does not confer cultivation. Prior work and
   // study are priced through the same native curriculum as local workers.
   const years=Math.max(0,age-3-racialAdultYears(actor.living,s));
   const hours=historicalPracticeHours(years,era,actor.agency.personality.diligence);
   const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
-  native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+  practice=specialistStudy(s,system,profile,hours,focus);
+  native=practice?.native;
   const attained=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
   description=attained?'attained '+attained+' during earlier independent study and professional practice':'pursued foundational '+system+' study while developing their professional teaching skills';
   const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
@@ -48,7 +49,7 @@ function establishedTeacher(s,b,id,system,seed,age,fact,era){
  b.facts[key]=fact('person-'+id,actor.living.name+' '+description+'. This was established before the current story.');
  actor.knowledge.push(key);actor.agency.shareable.push(key);
  b.backgrounds[id].events.push({fact:key,ageSeconds:(age-3)*YEAR});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
- if(native)(b.historicalAttainment??={})[id]={fact:key,native:{[system]:native}};
+ if(native)(b.historicalAttainment??={})[id]=practice?specialistBiography(s,b,id,key,system,practice,profile,focus):{fact:key,native:{[system]:native}};
 }
 export function seededSchools(s,seed,h,mainEra){
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation,route}=h;

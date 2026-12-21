@@ -14,7 +14,7 @@ import {validDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
 import {activeCombatGuard,activeControl} from './combat.mjs';
 import {activeRecovery} from './combat-timing.mjs';
-import {contextualWindows,actionWindows} from './system-windows.mjs';
+import {contextualWindows,gameplayActionWindows as actionWindows} from './system-windows.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 function budget(value){if(!Number.isSafeInteger(value)||value<0||value>5)throw Error('invalid world turn budget');return value;}
 function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,actorId,principal)){

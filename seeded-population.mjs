@@ -1,9 +1,10 @@
+import {priorHarmony} from './historical-devotions.mjs';
 import {installSpiritLineage} from './spirit-lineage-authoring.mjs';
 // WGEN-01: generation into existing native, history, population and faith owners.
 // Established personal attainment is authored from biography; contracts,
 // permissions and divine favour still require their independent owners.
 import {drawPopulation,populationName} from './population.mjs';
-import {eraTalent,eraCulture,eraAt,historicalGuildCurriculum,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,conventionalMysticismCurriculum,historicalMartialSpecialist} from './historical-eras.mjs';
+import {eraTalent,eraCulture,eraAt,historicalGuildMartialRealm,historicalPracticeHours,historicalSpatialRoute,conventionalCovenantCurriculum,conventionalMysticismCurriculum,specialistStudy,specialistBiography} from './historical-eras.mjs';
 import {racialAdultYears} from './species.mjs';
 import {attachDivineTradition} from './starting-world-divine.mjs';
 import {nativePool} from './world-inheritance.mjs';
@@ -97,14 +98,14 @@ export function seededPopulationBatches(s,seed,h,era){
    // This is a biography budget, not a requirement on live advancement.
    const hours=historicalPracticeHours(recordAge-apprenticeship,conditions,actor.agency.personality.diligence);
    const realm=system==='martial'?historicalGuildMartialRealm(s.martialLaws[law],profile,hours,13,focus,s.martialTechniques):0;
-   const native=system==='martial'?historicalMartialSpecialist(s,profile,hours,focus):historicalGuildCurriculum(s,system,profile,hours,Infinity,focus);
+   const practice=specialistStudy(s,system,profile,hours,focus),native=practice?.native;
    const attainment=native?(system==='martial'?'Martial Realm '+realm:system==='arcane'?'Arcane Circle '+native.circle:system==='soul'?'Soul Stage '+native.stage:'Runic Order '+native.order):null;
    b.facts[key]=fact('person-'+id,name+(attainment?' attained '+attainment+' through independent practice during their earlier working life.':' began foundational '+system+' study during their earlier working life.')+' They continue to pursue their own development alongside their livelihood.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);
    b.backgrounds[id].events.push({fact:key,ageSeconds:recordAge*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
    const manuals=(system==='arcane'?(native?.learnedSpells??[]).map(k=>s.arcaneSpells[k]?.manual):system==='runic'?(native?.learnedPatterns??[]).map(k=>s.runicPatterns[k]?.manual):[]).filter(Boolean);
    actor.knowledge=[...new Set([...actor.knowledge,...manuals])];
-   if(native)b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
+   if(native)b.historicalAttainment={[id]:specialistBiography(s,b,id,key,system,practice,profile,focus)};
   }
   if(system==='dimensional'||system==='transmutation'){
    const key='fact-'+id+'-native-history',actor=b.actors[id],years=age-racialAdultYears(actor.living,s);
@@ -126,14 +127,15 @@ export function seededPopulationBatches(s,seed,h,era){
     }
     route=historicalSpatialRoute({...s,dimensionalAnchors:{...s.dimensionalAnchors,...b.dimensionalAnchors}},loc);
    }
-   const native=steep?historicalGuildCurriculum(s,system,profile,hours,Infinity,focus,route):spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
+   const practice=steep?specialistStudy(s,system,profile,hours,focus,false,route):null;
+   const native=steep?practice?.native:spatial?{attainment:2,sru:0}:{stage:years>=15?3:2,gcu:0,metabolic:0};
    const landmarks=native?.anchors??[];
    actor.knowledge.push(...landmarks.map(k=>(b.dimensionalAnchors?.[k]??s.dimensionalAnchors[k]).fact));
    const experience=!native?'began ordinary personal study alongside their apprenticeship':spatial?(native.attainment>=3?'attained Spatial Attainment '+native.attainment+' through earlier survey, personal lattice work and attunement to '+landmarks.map(k=>(b.entities[k]??s.world.entities[k]).name).join(' and '):native.attainment===2?'developed spatial orientation during earlier survey work, learning to sense and orient their own lattice':'awakened personal spatial perception during earlier survey work'):native.stage>=5?'attained Genesis Stage '+native.stage+' through earlier personal organ and biological architecture work':native.stage===4?'integrated personal tissue control through earlier Genesis work':native.stage===3?'developed cellular control through earlier personal Genesis practice':native.stage===2?'established personal Genesis attunement through earlier biological practice':'awakened personal Genesis perception through earlier biological practice';
    b.facts[key]=fact('person-'+id,name+' '+experience+'. They continue to develop their own capabilities; no authority over other people follows from this history.');
    actor.knowledge.push(key);actor.agency.shareable.push(key);
    b.backgrounds[id].events.push({fact:key,ageSeconds:(steep?recordAge:age-2)*year});b.backgrounds[id].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
-   if(native)b.historicalAttainment={[id]:{fact:key,native:{[system]:native}}};
+   if(native)b.historicalAttainment={[id]:practice?specialistBiography(s,b,id,key,system,practice,profile,focus):{fact:key,native:{[system]:native}}};
   }
   if(system==='martial'){
    fromExisting(b,id,system,loc,'assess','assess',()=>true,99);
@@ -217,6 +219,7 @@ export function seededPopulationBatches(s,seed,h,era){
       other.knowledge.push(spiritBio);other.agency.shareable.push(spiritBio);
       b.backgrounds[spirit].events.push({fact:spiritBio,ageSeconds:46*year});b.backgrounds[spirit].events.sort((a,b)=>a.ageSeconds-b.ageSeconds);
       b.historicalAttainment[spirit]={fact:spiritBio,native:{covenant:{grade:1,spirit,cru:0,strain:0}}};
+      priorHarmony(s,b,id);
      }
     }
    }

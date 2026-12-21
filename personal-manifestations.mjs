@@ -1,6 +1,6 @@
 import {artHistory} from './campaign-history.mjs';
-// Project the practitioner's own durable work. Native records and successful
-// receipts remain the only owners of identity and evidence. Never infer a
+// Project the practitioner's own durable work. Native records, NPC biographies
+// and successful receipts own identity and evidence. Never infer a
 // personal power from a registered target, a pending request or a rank.
 import {availableSoulFlow} from './soul-refinement.mjs';
 import {bladeProfile} from './martial-depth.mjs';
@@ -1141,8 +1141,8 @@ export function demonstrated(r){
 export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='personal');
 
 // Never infer an ability from a draft, an attempted cast, a foreign record
-// or the form's fictional description. Only the first success writes the
-// recipe, later contacts reference it and count their own demonstrations.
+// or the form's fictional description. Only the first success or an NPC
+// biography writes a recipe. Count live demonstrations independently.
 export function authoredArts(s,actor,hash,history=artHistory(s)){
  const {found,offers,forms,archives}=artIndex(s,hash,history);
  for(const [k,books] of archives){
@@ -1208,15 +1208,60 @@ function readFusion(s,found,h,used){
  }
  if(r.manaDelta!==-mana||(r.staminaDelta??0)!==-stamina||r.elapsed!==elapsed)throw Error('invalid fusion totals');
 }
+// A biography describes the NPC's prior practice. It can establish a
+// personally developed repertoire, never a live success, witness, active
+// form, reserve, permission, inheritance or predecessor sacrifice.
+export function historicalArt(owner,x,hash){
+ if(!onlyKeys(x,['discipline','design','from','maturity','mastered'])||!disciplines.includes(x.discipline)||
+    has(x,'design')===has(x,'from')||has(x,'maturity')&&!validStage(x.maturity)||
+    has(x,'mastered')&&!proofs(x.mastered)||JSON.stringify(x).length>16384)
+  throw Error('invalid personal practice');
+ if(has(x,'design')){
+  if(!validArt(x.design)||x.design.origins||x.design.evolves||x.design.responses.some(r=>r.combine))throw Error('invalid historical art');
+ }else if(!id(x.from)||!x.maturity&&!x.mastered)throw Error('invalid historical development');
+ return {owner,...structuredClone(x),id:x.from??artId(hash,owner,x.discipline,x.design)};
+}
+function readBiography(s,index,h,hash){
+ const r=h.result,entries=r.world.personalArts,seen=new Set();
+ if(!Array.isArray(entries)||!entries.length||!s.embodiedAscension||r.elapsed!==0||has(h,'personalArt')||
+    has(r,'personalExpression')||has(r,'roll')||has(r,'manifestationGrowth'))throw Error('invalid art biography');
+ for(const row of entries){
+  const {owner,discipline,id:key,design,maturity,mastered}=row;
+  const opening=r.world.historicalAttainment?.[owner],later=r.world.npcDevelopment?.[owner];
+  const origin=opening??later,actor=s.actors[owner];
+  if(!id(owner)||!id(key)||seen.has(key)||actor?.controller!=='world'||!actor.agency||!origin||
+     !(opening?r.world.registered?.actors.includes(owner)&&opening.systems.includes(discipline)&&!row.from:later.kind==='authored'&&later.seconds>0)||
+     !s.world.facts[origin.fact]||!actor.knowledge.includes(origin.fact))
+   throw Error('invalid personal biography owner');
+  seen.add(key);
+  if(hash){
+   const {owner:a,id:k,...fields}=row;
+   if(historicalArt(a,fields,hash).id!==k)throw Error('invalid personal biography identity');
+  }
+  let v=index.found.get(key);
+  if(design){
+   if(v)throw Error('duplicate historical manifestation');
+   v={owner,discipline,foundation:{form:'personal',id:key},...structuredClone(design),demonstrations:{}};
+   index.found.set(key,v);index.seeds.set(key,design);
+  }
+  if(!liveArt(v)||v.owner!==owner||v.discipline!==discipline||v.bound||v.legacy||
+     maturity&&stageReached(v.maturity,maturity)||mastered?.some(k=>v.mastered?.includes(k)||!v.responses.some(x=>x.id===k)))
+   throw Error('invalid personal biography progression');
+  if(maturity)v.maturity=maturity;
+  if(mastered)v.mastered=[...(v.mastered??[]),...mastered];
+  (v.biography??=[]).push({fact:origin.fact,revision:r.revision,...fields(row,['maturity','mastered'])});
+ }
+}
 function artIndex(s,hash,history=artHistory(s)){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers,forms:new Map(),archives:new Map(),formTime:0,seeds:new Map(),consumed:new Set()};
  const active=hash?new Map():null,ended=hash?new Map():null;
- const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h.result,'manifestationForm')||has(h,'manifestationChanges')||
+ const uses=history.filter(h=>h.result.world?.personalArts||has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h.result,'manifestationForm')||has(h,'manifestationChanges')||
   has(h,'manifestationBacklash')||has(h,'manifestationFractures')||has(h,'manifestationReturns')||
   active&&(has(h.result,'fusion')||has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
  for(const [i,h] of uses.entries()){
   const {personalArt:u,result:r}=h;
+  if(r.world?.personalArts)readBiography(s,index,h,hash);
   if(active&&has(r,'fusion'))readFusion(s,found,h,used);
   if(has(r,'manifestationForm')&&!u)readForm(s,index,h,used);
   if(has(r,'manifestationGrowth'))readGrowth(s,index,h,used);

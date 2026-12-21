@@ -1117,6 +1117,10 @@ test('WG-03 Runic order and original personal pattern mastery retain actual insc
  const plan={native:{runic:{order:2,learnedPatterns:['warm'],learnedGlyphs:['light-illuminate']}},manifestations:[{system:'runic',stage:'Mastered',design:{name:'Lantern seal',glyphs:['light-illuminate'],material,personal:true}}]};
  const o=apply(plan),after=assertRetrospective(n,o,'runic',1,2),id=o.result.world.npcDevelopment.elder.manifestations[0].id;
  assert.equal(after.runicPatterns[id].personal,'elder');assert.ok(after.runic.elder.patterns[id]>0);assert.deepEqual(after.runicArtifacts,n.runicArtifacts);
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const brief=inspectNpcCombatPreparation(after,'elder','gm');
+ assert.equal(brief.manifestationReview,undefined);assert.equal(brief.manifestations,undefined);
+ assert.deepEqual(brief.dormantManifestations,[{discipline:'runic',pattern:id,name:'Lantern seal',requires:'proven inscription'}]);
  assert.equal(after.runic.elder.historicalOrder.fact,'fact-runic-life-growth');assert.equal(after.runic.elder.patterns.warm,n.runic.elder.patterns.warm);
  const bad=apply({native:{runic:{order:3,learnedPatterns:[],inscriptions:{fake:{charge:100}}}}},'fabrication');assert.equal(bad.result.status,'rejected');assert.equal(bad.state,n);
 });
@@ -1566,4 +1570,207 @@ test('historical Martial NPC deepens next-breakthrough preparation during an aut
  assert.equal(out.state.martial.elder.vital,n.martial.elder.vital);assert.deepEqual(out.state.actors.elder.living.health,n.actors.elder.living.health);
  assert.deepEqual(out.result.world.npcDevelopment.elder.systems.martial,{before:9,after:9,preparedRefined:56});
  assert.equal(out.state.time,n.time);assert.equal(out.state.rng,n.rng);assert.ok(!out.state.actors.a.knowledge.includes('fact-prepared'));assert.deepEqual(resolve(out.state,q,'gm'),out);validate(out.state);
+});
+
+test('A new High Sage and Vital Condensation escort know their individual manifestations before combat and must fund activation',async()=>{
+ const {nativeProgressionReport,inspectCombatComposition}=await import('./engine.mjs');
+ const {bladeManifestationPresence}=await import('./martial-depth.mjs');
+ const s=setup(true),b=arcane();delete b.historicalTraining;delete b.targets;
+ b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+ const components=['flame','lance','focus','extend','shape','stabilize','align','light','persist','harmonize','converge'];
+ for(let i=6;i<=10;i++)b.arcaneSpells['spell-'+i]={law:'ac',name:'Formation '+i,components:components.slice(0,i+1),seconds:2,...(i===8?{sustained:true}:{})};
+ const escort=historyPeer(b,'escort');escort.combatCoordinates={location:'yard',x:1,y:0};
+ b.actors.elder.combatCoordinates={location:'yard',x:0,y:0};b.actors.elder.knowledge.push('fact-escort');
+ Object.assign(b,martialProductionFoundation());
+ b.martialEnroll={escort:{law:'foundation-martial',talent:{group:'martial',disciplines:['martial'],profile:'B'}}};
+ const projection={mode:'projection',name:'West Wind',appearance:'A bird of fire with four wings'};
+ b.historicalAttainment={
+  elder:{fact:'fact-elder',mana:600,native:{arcane:{circle:10,learnedSpells:Object.keys(b.arcaneSpells),milestones:Object.fromEntries([6,8,9,10].map(i=>[i,'spell-'+i]))}},
+   manifestations:[{system:'arcane',stage:'Mastered',design:{name:'Firebird',components:['flame','lance','shape','persist'],sustained:true},projection}]},
+  escort:{fact:'fact-escort',native:{martial:{realm:12,vital:120}},manifestations:[{system:'martial',stage:'Stabilised',design:{name:'Grey Current',manifestation:'body',application:'strike',pathways:[],bodyForm:{focus:'guard',appearance:'Grey ripples cover the bearer'}}}]}
+ };
+ const o=author(s,b);assert.equal(o.result.status,'committed',JSON.stringify(o.result).slice(0,450));
+ const initial=JSON.parse(JSON.stringify(o.state));validate(initial);assert.equal(initial.time,s.time);const plain=structuredClone(b);for(const p of Object.values(plain.historicalAttainment))delete p.manifestations;assert.equal(initial.rng,author(s,plain).state.rng);
+ assert.deepEqual(resolve(initial,request(s,b),'gm'),{state:initial,result:o.result});
+ const aid=o.result.world.historicalAttainment.elder.manifestations[0].id,mid=o.result.world.historicalAttainment.escort.manifestations[0].id;
+ assert.equal(initial.arcane.elder.middle.sustained,undefined);assert.equal(initial.martial.escort.personalBlades,undefined);
+ assert.equal(initial.actors.elder.mana,600);assert.equal(initial.martial.escort.vital,120);
+ assert.deepEqual(initial.arcane.elder.middle.personalProjections[aid],{...projection,uses:0});
+ assert.equal(initial.targets[aid+'-prove'].progress,0);assert.equal(initial.targets[mid+'-prove'].progress,0);
+ assert.equal(initial.actors.a.knowledge.includes('fact-'+aid),false);
+ const cast=(s,actorId,targetId,intent,inputs)=>resolve(s,{requestId:'practitioner-'+s.revision,actorId,campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,targetId,intent,...(inputs?{inputs}:{})},'gm');
+ const activate=(s,actorId,subject,kind)=>{
+  const report=nativeProgressionReport(s,actorId,'gm');
+  assert.ok(report.manifestations.some(x=>x.foundation.id===subject));
+  const p=report.options.find(x=>x.subject===subject&&x.kind===kind);
+  assert.ok(p,kind);
+  const done=cast(s,actorId,p.targetId,p.intent,p.inputs);assert.ok(done.result.success,JSON.stringify(done.result).slice(0,500));validate(done.state);return done.state;
+ };
+ const raised=activate(initial,'escort',mid,'raise-personal-blades');assert.ok(raised.martial.escort.vital<120);
+ assert.ok(bladeManifestationPresence(raised,'escort',0,'defense',mid).structuralPercent>0);
+ const live=activate(raised,'elder',aid,'sustain-spell');assert.ok(live.actors.elder.mana<600);
+ const p=inspectCombatComposition(live,'elder','gm',{arcaneCast:{spell:aid,application:'heat',opponent:'escort',projection:true,tempo:'quick',investment:1}});
+ assert.ok(p.ready,JSON.stringify(p));
+ const hit=cast(live,'elder',p.targetId,p.intent,p.inputs);assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));validate(hit.state);
+ assert.ok(hit.state.actors.elder.mana<live.actors.elder.mana);
+ assert.equal(hit.state.arcane.elder.middle.personalProjections[aid].uses,hit.result.success?1:0);
+ for(const change of [
+  p=>p.elder.manifestations[0].projection.uses=2,
+  p=>p.elder.manifestations[0]={system:'arcane',stage:'Emerging',spell:'spell-8',projection},
+  p=>p.elder.manifestations[0].design.components=['flame','lance','persist'],
+  p=>p.escort.manifestations[0].stage='Mature',
+  p=>p.escort.manifestations[0].system='godhood',
+  p=>p.escort.native.martial.realm=5
+ ]){
+  const bad=structuredClone(b);change(bad.historicalAttainment);
+  const rejected=author(s,bad);assert.equal(rejected.result.status,'rejected',change.toString());assert.equal(rejected.state,s);
+ }
+});
+
+async function bearer(discipline){
+ const b=discipline==='mysticism'?sacredHistory():discipline==='arcane'?arcane():person();
+ delete b.historicalTraining;delete b.targets;
+ const law='foundation-'+discipline,attained={fact:'fact-elder'};
+ const enroll=(system,key=law)=>({law:key,talent:{group:system,disciplines:[system],profile:'B'}});
+ let use;
+ switch(discipline){
+  case 'martial':
+   Object.assign(b,martialProductionFoundation());
+   b.martialEnroll={elder:enroll('martial')};
+   attained.native={martial:{realm:12,learnedTechniques:['mc-vital-mantle'],vital:120}};
+   use={composition:{reinforce:{technique:'mc-vital-mantle',focus:'defense',output:1,seconds:12}}};break;
+  case 'arcane':
+   b.arcaneLaws.ac=withArcaneRefinement(candidateArcaneLaw(3));
+   attained.native={arcane:{circle:5,learnedSpells:Object.keys(b.arcaneSpells)}};
+   use={arcaneUse:{spell:'spell-5',application:'heat'}};break;
+  case 'soul':
+   Object.assign(b,...soulFoundation());b.soulEnroll={elder:enroll('soul')};
+   attained.native={soul:{stage:8,su:20,essence:8}};
+   use={soulAccess:{law,minimum:2,su:3}};break;
+  case 'runic':{
+   const {candidateRunicLaw}=await import('./runic.mjs'),{withRunicIdentity}=await import('./runic-identity.mjs'),{withRunicRefinement}=await import('./runic-refinement.mjs');
+   const l=withRunicRefinement(withRunicIdentity(candidateRunicLaw(2)));
+   l.materials.slate={tolerance:40,durability:100,families:['thermal']};l.cores.crystal={capacity:100,throughput:40};
+   b.items={slate:{name:'Slate',kind:'material'},crystal:{name:'Crystal',kind:'core'}};
+   b.entities.hearth={kind:'site',name:'Hearth',summary:'A portable hearth',links:[{kind:'actor',id:'elder'}]};
+   Object.assign(b,{runicLaws:{[law]:l},runicPatterns:{warm:{law,name:'Hearth',glyphs:['thermal-warm'],material:'slate',core:'crystal'}},runicSites:{hearth:{location:'yard',pattern:'warm',portable:true}},runicEnroll:{elder:{law,talent:'B'}}});
+   attained.native={runic:{order:6,learnedPatterns:['warm'],inscriptions:{hearth:{integrity:100,charge:100}}}};
+   use={runicUse:{site:'hearth',application:'warm'}};break;
+  }
+  case 'dimensional':
+   Object.assign(b,spatialLifeFoundation());b.dimensionalEnroll={elder:enroll('dimensional')};
+   b.entities.anchor={kind:'site',name:'Pier',summary:'Surveyed pier',links:[]};b.facts['fact-anchor']={entityId:'anchor',text:'Known pier.',kind:'fact',discovery:'narrative'};b.actors.elder.knowledge.push('fact-anchor');
+   b.dimensionalAnchors={anchor:{law,location:'yard',fact:'fact-anchor'}};
+   attained.native={dimensional:{attainment:5,anchors:['anchor'],sru:12}};
+   use={dimensionalUse:{law,application:'fold',anchor:'anchor'}};break;
+  case 'transmutation':
+   Object.assign(b,spatialLifeFoundation());b.transmutationEnroll={elder:enroll('transmutation')};
+   attained.native={transmutation:{stage:9,organ:'bone',modifications:['bone','muscle'],integrated:['bone','muscle'],adaptationProof:'kinetic',refinement:'resilience',gcu:12,metabolic:12}};
+   use={transmutationUse:{law,application:'perceive'}};break;
+  case 'mysticism':
+   b.actors.patron.agency.goals=[];b.mysticismLaws=(await sacredAndDivineLaws()).mysticismLaws;b.mysticismSites.shrine.law=law;b.mysticismEnroll.elder.law=law;
+   attained.native={mysticism:{consecration:6,site:'shrine',charge:0}};
+   use={mysticismUse:{law,site:'shrine',mode:'manifestation'}};break;
+  case 'covenant':{
+   const {faithFoundation}=await import('./starting-world-faiths.mjs'),peer=historyPeer(b,'spirit');
+   peer.knowledge.push('fact-pact','fact-song');b.actors.elder.knowledge.push('fact-spirit','fact-song','fact-pact');
+   b.facts['fact-song']={entityId:'person-spirit',text:'A shared historical teaching.',kind:'fact',discovery:'narrative'};
+   b.entities.pact={kind:'site',name:'Old pact',summary:'Completed prior agreement',links:[]};b.facts['fact-pact']={entityId:'pact',text:'Both fulfilled their pact.',kind:'fact',discovery:'narrative'};
+   Object.assign(b,{spirits:{spirit:{fact:'fact-spirit',axis:3,nature:'wind'}},covenantLaws:faithFoundation().covenantLaws,covenantEnroll:{elder:enroll('covenant'),spirit:enroll('covenant')},covenantPacts:{pact:{law,initiator:'elder',spirit:'spirit',fact:'fact-pact',duration:120,terms:{initiator:2,spirit:2}}}});
+   attained.native={covenant:{grade:5,spirit:'spirit',communionFact:'fact-song',completedPact:'pact',cru:10}};
+   use={covenantUse:{law,pact:'pact'}};break;
+  }
+ }
+ if(!use.composition)b.targets={lesson:{location:'yard',progress:0,context:{actorId:'elder',description:'Repeat the personal exercise.',dc:1,cost:0,seconds:discipline==='runic'?2:4,uses:1,requiresKnowledge:['fact-elder'],successFacts:[]},...use}};
+ const response={id:'thread',name:'Reel in the thread',...(use.composition?use:{invoke:'lesson'})};
+ attained.personalArts=[{discipline,design:{name:'Myriad Threads',principle:'A thread of silver follows a single chosen motion.',responses:[response]},maturity:'developing',mastered:['thread']}];
+ b.historicalAttainment={elder:attained};
+ return b;
+}
+
+for(const key of ['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']){
+ test('Opening personal art and live release requirements · '+key,async()=>{
+  const {inspectNpcCombatPreparation,inspectNativeManifestation}=await import('./engine.mjs');
+  const b=await bearer(key),s=setup(true),without=structuredClone(b);delete without.historicalAttainment.elder.personalArts;
+  const plain=author(s,without);assert.equal(plain.result.status,'committed',plain.result.detail);
+  const brief=x=>inspectNpcCombatPreparation(x,'elder','gm');
+  assert.ok(brief(plain.state).manifestationReview.some(x=>x.discipline===key));
+  const o=author(s,b);assert.equal(o.result.status,'committed',o.result.detail);
+  const n=JSON.parse(JSON.stringify(o.state));validate(n);
+  assert.equal(n.time,s.time);assert.equal(n.rng,plain.state.rng);assert.deepEqual(n.actors,plain.state.actors);
+  const art=brief(n).manifestations.find(x=>x.discipline===key&&x.foundation.form==='personal');
+  assert.equal(art.maturity,'developing');assert.deepEqual(art.mastered,['thread']);assert.deepEqual(art.demonstrations,{});
+  assert.equal(brief(n).manifestationReview,undefined);assert.throws(()=>inspectNpcCombatPreparation(n,'elder','player'),/unauthorized/);
+  const v=inspectNativeManifestation(n,'elder','gm',key,{from:art.foundation,response:'thread'});
+  const option=brief(n).manifestationOptions[0];assert.equal(option.ready,v.ready);
+  assert.equal(option.targetId,v.targetId);assert.deepEqual(option.inputs,v.inputs);
+  if(key==='covenant'||key==='mysticism'){assert.equal(v.ready,false);return;}
+  assert.ok(v.ready,JSON.stringify(v));
+  const q={actorId:'elder',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,requestId:'lesson',targetId:v.targetId,intent:v.intent,inputs:v.inputs};
+  const out=resolve(n,q,'gm');assert.ok(out.result.success,JSON.stringify(out.result).slice(0,250));validate(out.state);
+  assert.deepEqual(resolve(out.state,q,'gm'),out);
+  assert.deepEqual(brief(out.state).manifestations.find(x=>x.name===art.name).demonstrations,{thread:1});
+ });
+}
+
+test('Absent NPCs can develop personal responses, never insert demonstrations or spend an anchor twice',async()=>{
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const b=await bearer('soul');
+ b.targets.lesson.location='distant-hall';
+ delete b.historicalAttainment.elder.personalArts[0].mastered;
+ const {n,apply}=retrospectiveFixture(b,'thread');
+ const art=s=>inspectNpcCombatPreparation(s,'elder','gm').manifestations.find(x=>x.name==='Myriad Threads');
+ const from=art(n).foundation.id;
+ const valid={discipline:'soul',from,maturity:'mature',mastered:['thread']};
+ for(const edit of [{discipline:'arcane'},{from:'missing'},{maturity:'developing'},{mastered:['unknown']},{demonstrations:{thread:10}}]){
+  const bad=apply({personalArts:[{...valid,...edit}]});assert.equal(bad.result.status,'rejected',JSON.stringify(edit));assert.equal(bad.state,n);
+ }
+ const out=apply({personalArts:[valid]});assert.equal(out.result.status,'committed',out.result.detail);validate(out.state);
+ const next=art(out.state);
+ assert.equal(next.maturity,'mature');assert.deepEqual(next.mastered,['thread']);assert.deepEqual(next.demonstrations,{});
+ assert.equal(next.biography.length,2);assert.equal(out.state.time,n.time);assert.equal(out.state.rng,n.rng);
+ assert.deepEqual(out.state.souls,n.souls);assert.deepEqual(out.state.actors.elder.living,n.actors.elder.living);
+ const forged=structuredClone(out.state);forged.history['thread-growth'].result.world.personalArts[0].discipline='martial';
+ assert.throws(()=>validate(forged),/biography/);
+ const repeat=resolve(out.state,request(out.state,{facts:{again:{entityId:'person-elder',text:'Study.',kind:'fact',discovery:'narrative'}},npcDevelopment:{elder:{fact:'again',from:'thread-away',personalArts:[{...valid,maturity:'true'}]}}},'duplicate'),'gm');
+ assert.equal(repeat.result.status,'rejected');assert.equal(repeat.state,out.state);
+});
+
+test('Historical practice checks the real Soul ceiling and exact sacred and Covenant owner',async()=>{
+ const {inspectNpcCombatPreparation,inspectNativeManifestation}=await import('./engine.mjs');
+ const s=setup(true),b=await bearer('soul');
+ b.historicalAttainment.elder.native.soul.su=0;
+ const out=author(s,b);assert.equal(out.result.status,'committed',out.result.detail);validate(out.state);assert.equal(out.state.souls.elder.su,0);
+ const art=inspectNpcCombatPreparation(out.state,'elder','gm').manifestations[0];
+ assert.equal(inspectNativeManifestation(out.state,'elder','gm','soul',{from:art.foundation,response:'thread'}).ready,false);
+ b.targets.lesson.soulAccess.minimum=9;
+ assert.equal(author(s,b).result.status,'rejected');
+ for(const key of ['covenant','mysticism']){
+  const c=await bearer(key);
+  delete c.targets.lesson[key+'Use'];
+  const rejected=author(s,c);assert.equal(rejected.result.status,'rejected');assert.equal(rejected.state,s);
+  assert.match(rejected.result.detail,/unavailable historical manifestation/);
+ }
+});
+
+test('A real personal demonstration unlocks an independent paid growth decision',async()=>{
+ const {inspectNpcCombatPreparation,inspectNativeManifestation}=await import('./engine.mjs');
+ const b=await bearer('soul');b.actors.elder.agency.routine={interval:60,nextAt:0};
+ const {state:n}=author(setup(true),b);
+ const art=s=>inspectNpcCombatPreparation(s,'elder','gm').manifestations.find(x=>x.name==='Myriad Threads');
+ const from=art(n).foundation;
+ const v=inspectNativeManifestation(n,'elder','gm','soul',{from,response:'thread'});
+ const live=resolve(n,{actorId:'elder',campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,requestId:'lesson',targetId:v.targetId,intent:v.intent,inputs:v.inputs},'gm');
+ assert.ok(live.result.success,JSON.stringify(live.result));
+ const trial={location:'yard',progress:0,context:{actorId:'elder',description:'Keep the silver thread steady.',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:['fact-elder'],successFacts:[],manifestation:{foundation:from.id,proven:['thread'],stage:'developing',growth:{stage:'mature'}}}};
+ const o=resolve(live.state,request(live.state,{targets:{trial}},'thread-trial'),'gm');assert.equal(o.result.status,'committed',o.result.detail);
+ let s=o.state;
+ if(s.actors.elder.agency.routine.nextAt>s.time){
+  const wait=resolve(s,{actorId:'a',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'patient',targetId:'wait-60',intent:'wait'},'player');
+  assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));s=wait.state;
+ }
+ const turn=resolveScheduledNpcTurn(s,'world',{completeBy:s.time+60});assert.ok(turn);
+ assert.equal(turn.result.manifestationGrowth?.stage,'mature',JSON.stringify(turn.result).slice(0,300));validate(turn.state);
+ assert.equal(art(turn.state).maturity,'mature');assert.equal(turn.state.actors.elder.mana,s.actors.elder.mana-1);
+ assert.deepEqual(art(turn.state).demonstrations,{thread:1});
 });

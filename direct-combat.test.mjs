@@ -991,3 +991,33 @@ test('attuned Arcane field supports ordinary GM-led attacks and typed counters w
  const expired=structuredClone(s);expired.time=end;assert.equal(inspectCombatComposition(expired,a,'gm',attack).ready,false);
  assert.throws(()=>inspectCombatComposition(s,a,'gm',{arcaneCast:{...attack.arcaneCast,investment:2}}),/unauthorized/);
 });
+
+test('concentrated releases and fast movement pay the quoted load once, without buying extra attack output',()=>{
+ const close=scene(1,false,10,12,true),road=scene(8,false,10,12,true);
+ const cast=(spell,investment)=>({arcaneCast:{spell,investment,application:'heat',opponent:'warden',tempo:'quick'}});
+ const step=x=>({movement:{template:'close-bridge',to:{x,y:0}}});
+ for(const [s,a,input,amounts,output] of [
+  [close,'smith',cast('forge-1',1),{mana:5},2593],
+  [close,'smith',cast('forge-10',2),{mana:1237},20097],
+  [close,'warden',{martialStrike:{technique:'stone-kick',application:'kick',opponent:'smith',tempo:'quick',investment:3}},{vital:336,stamina:412},22880],
+  [road,'warden',step(1),{stamina:48}],
+  [road,'warden',step(7),{stamina:1}]
+ ]){
+  const p=inspectCombatComposition(s,a,'gm',input);
+  assert.ok(p.ready,JSON.stringify(p));
+  assert.deepEqual(Object.fromEntries(p.expenditure.map(x=>[x.resource,x.amount])),amounts);
+  assert.equal(p.preparedDelivery?.output,output);
+  const q=request(s,a,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  const pools=(state,k)=>k==='mana'?state.actors[a]:k==='stamina'?state.actors[a].living.health:state.martial[a];
+  for(const [key,amount] of Object.entries(amounts)){
+   assert.equal(pools(s,key)[key]-pools(o.state,key)[key],amount);
+   const short=structuredClone(s);
+   pools(short,key)[key]=amount-1;
+   const before=structuredClone(short);
+   assert.equal(inspectCombatComposition(short,a,'gm',input).ready,false);
+   const refusal=resolve(short,q,'gm');
+   assert.equal(refusal.result.status,'rejected');
+   assert.deepEqual(refusal.state,before);
+  }
+ }
+});

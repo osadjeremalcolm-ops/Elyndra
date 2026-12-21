@@ -34,6 +34,16 @@ const eligibleProjection=(s,a,l,m,k,x)=>{
  const parent=m.middle?.personalProjections?.[x.evolves];
  return p.evolves===x.evolves&&parent?.mode==='seed'&&parent.uses>0;
 };
+// A historical practitioner can know the shape of a personal formula.
+// A first actual use, extra outlets and tempering still require play.
+export function historicalProjection(s,a,k,x){
+ const m=s.arcane?.[a],l=s.arcaneLaws?.[m?.law];
+ if(!l?.middle||!eligibleProjection(s,a,l,m,k,x)||m.middle?.personalProjections?.[k]||
+    slots.some(slot=>m.middle?.[slot]?.spell===k&&m.middle[slot].until>s.time))
+  throw Error('invalid retrospective Arcane projection');
+ const middle=m.middle??={};
+ (middle.personalProjections??={})[k]={...structuredClone(x),uses:0};
+}
 const projectionDesign=x=>({mode:x.mode,name:x.name,appearance:x.appearance,...(own(x,'evolves')?{evolves:x.evolves}:{})});
 const projectionMember=(s,l,m,root,key)=>{const a=spell(s,m,root),b=spell(s,m,key);return root!==key&&!!a?.sustained&&!!b&&!b.sustained&&a.components.some(k=>l.principles[k].kind==='essence'&&b.components.includes(k));};
 const memberDesign=(s,p)=>only(p.expression,['parent'])&&typeof p.expression.parent==='string'&&p.expression.parent!==p.subject&&s.arcaneSpells[p.expression.parent]?.law===p.law&&s.arcaneSpells[p.subject]?.law===p.law;

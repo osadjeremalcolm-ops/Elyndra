@@ -1,3 +1,4 @@
+import {priorHarmony,priorSacredPractice} from './historical-devotions.mjs';
 // WG-02: distinct inhabited polities authored into the existing world.
 // Profiles are examples for genesis, not a new sovereignty or race engine.
 import {routeToward} from './world-routines.mjs';
@@ -406,6 +407,7 @@ export function eraSacredBatches(s,seed,era,land,h){
    b.targets[leg]={location:loc,progress:0,context:{actorId:worker,description:'Exercise an individually authorized legate capability.',dc:8,cost:0,seconds:4,uses:1,requiresKnowledge:[siteFact],successFacts:[]},mysticismUse:{law,site,mode:'legate'}};
    rite('past-miracle','perform-miracle',{subject:worker,patient:leader,purpose:'miracle'});
    b.historicalAttainment[worker]={fact:biography,native:{mysticism:{consecration:9,site,charge:t.temple.charge,legateMission:leg,miracleMission:miracle}}};
+   priorSacredPractice(s,b,worker,siteFact);
    // Actual qualifications and membership are separate from native proof.
    const credential={profession:'ritual-service',qualification:'ritual-service-competency'};
    if(!s.economy.professions[credential.profession]?.qualifications.includes(credential.qualification))throw Error('unknown temple professional qualification');
@@ -437,7 +439,7 @@ export function eraSacredBatches(s,seed,era,land,h){
   // live rites and other non-goal actions need not share that registration.
   if(t.temple){
    const required=new Set(Object.values(b.actors).flatMap(a=>a.agency.goals.map(g=>g.targetId)));
-   required.add(slug+'-past-legate');required.add(slug+'-past-miracle');
+   required.add(worker+'-echo');required.add(slug+'-past-legate');required.add(slug+'-past-miracle');
    for(const [key,target] of Object.entries(b.targets))if(!required.has(key)){publicTargets[key]=target;delete b.targets[key];}
   }
   out.push(b,{targets:publicTargets});
@@ -656,6 +658,10 @@ export function eraTraditionBatches(s,seed,era,land,h){
     b.facts[f]=fact(pact,x.pastPact.history);b.actors[mentor].knowledge.push(f);b.actors[peer].knowledge.push(f);
     b.covenantPacts={[pact]:{law,initiator:mentor,spirit:peer,fact:f,duration:x.pastPact.duration,terms:{initiator:x.pastPact.initiator,spirit:x.pastPact.spirit}}};
     native.completedPact=pact;
+    if(s.embodiedAscension&&native.grade>=5){
+     b.historicalAttainment[peer]={fact:sf,native:{covenant:{grade:1,spirit:peer,cru:0,strain:0}}};
+     priorHarmony(s,b,mentor);
+    }
    }
    b.targets[org+'-perceive']={location:loc,progress:0,covenant:{law,kind:'perceive-spirit',subject:peer,seconds:60,dc:8},opportunity:{knowledge:info,intent:'cultivate-covenant',motive:'growth',priority:60,opensAt:0,closesAt:Number.MAX_SAFE_INTEGER,uses:Number.MAX_SAFE_INTEGER}};
   }
@@ -687,6 +693,7 @@ export function eraTraditionBatches(s,seed,era,land,h){
    if(!site||site.law!==law||site.location!==loc||native.site!==undefined&&native.site!==t.sacredSite)throw Error('historical sacred site must be local');
    native.site=t.sacredSite;
    if(!b.actors[mentor].knowledge.includes(site.fact))b.actors[mentor].knowledge.push(site.fact);
+   priorSacredPractice(s,b,mentor,site.fact);
    for(const [kind,extra] of [['petition',{purpose:'benediction'}],['prepare-rite',{amount:1}],['benediction',{}]])b.targets[org+'-'+kind]={location:loc,progress:0,mysticism:{law,site:t.sacredSite,kind,seconds:8,dc:8,...extra}};
    for(const kind of ['answer','decline'])b.targets[org+'-'+kind]={location:s.actors[site.patron].location,progress:0,mysticism:{law,site:t.sacredSite,kind,subject:mentor,seconds:30,dc:1}};
   }

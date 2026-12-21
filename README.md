@@ -32,6 +32,30 @@ Start with what actually changes on release and why someone in the scene would c
 
 ### GM scene support
 
+**Before a fight**, request trusted `gm-context` with `selection: {combat:true, actorIds:['smith','warden']}`. Read each fighter's `combatPreparation`. Check `manifestations`, `manifestationOptions`, any `dormantManifestations` and `manifestationReview` alongside their ordinary repertoire. An unanswered choice of opponent belongs to the GM. A missing foundation on an experienced NPC warrants a look at their biography. A closed pact, exhausted rite or absent workpiece is a different problem and needs a real remedy in play.
+
+For a new NPC, put supported native `manifestations` or open `personalArts` in that person's `historicalAttainment` alongside the fact and native training. Each open entry names its `discipline` and uses the same design with responses described below. Historical `maturity` and `mastered` response IDs can establish earlier practice. For later development use `npcDevelopment` with the existing elapsed anchor and a new fact. Use `from` with the personal foundation ID when advancing an existing design. The history creates no live uses, demonstrations, active guard or consent. A funded activation or growth trial still goes through ordinary play.
+
+**Choose how much of the fight to show.** A GM can narrate one decisive exchange in detail or summarise a longer contest. The optional private `selection.pacing` on `gm-context` groups already committed exchanges. For example, a GM reading revisions 13–19 could use this selection if each boundary falls between complete exchanges.
+
+```json
+{
+  "combat": true,
+  "actorIds": ["smith", "warden"],
+  "pacing": {
+    "afterRevision": 12,
+    "beats": [
+      {"throughRevision": 16, "duration": "A long pursuit along the parapet"},
+      {"throughRevision": 19, "duration": "The instant the footing gives way"}
+    ]
+  }
+}
+```
+
+`combatGuide.beats` retains the GM's wording, actions and turning points. A reaction stays with its initiating action. `mechanics.worldSeconds` accounts for simultaneous activity once. The read changes no state. Narrative coverage never refreshes a technique, authorises another blow or advances a deadline. Use ordinary world actions for a consequential passage of time. A GM-directed NPC move through `gm-batch` uses encounter resolution, so read the responses and interruption before choosing another action.
+
+For current high-progression laws, use the quoted expenditure of a strike, area release or counter. A basic technique's catalogue cost alone can understate the cost of delivering it at high power. Martial circulation, Arcane throughput, Soul form, Runic circuit losses, Dimensional work, Genesis metabolism, Covenant cooperation and the Mystic's own charge have separate calculations. The engine prices the release once after calculating its output. A miss still spends the committed resources. Splitting a release among several targets keeps one price. Real movement can tax stamina. Never multiply the costs by the duration chosen for a passage.
+
 The trusted `gm-scene` and local GM scene command include `manifestationGuide` in training, including before the first successful design. The normal training record contains owned foundations. Combat scenes recall the acting character's open designs with names, principles, appearances when supplied and demonstration counts for their techniques. A count of zero means untried. Even a successful application can be exhausted, interrupted or unavailable here. Use `selection.manifestation` set to `true` to bring the guide into another scene or `false` to omit it. The guide stays out of player responses and system windows.
 
 To check a single proposed open design or a follow-up while reading the scene, pass `{discipline, design}` as `selection.manifestation`. Use the same design as below. For an existing form, take `from` and a technique's `response` from the repertoire and supply any needed opponent or task. The preview uses only the selected character's perspective. For example, after the touch in the example below, a GM could use the following selection, replacing the sample foundation ID with the one returned for that character.

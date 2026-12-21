@@ -523,3 +523,62 @@ test('one authenticated skill attempt publishes its paired receipts once, suppor
   assert.equal(readFileSync(path,'utf8'),saved);
  }finally{await host?.close();rmSync(root,{recursive:true,force:true});}
 });
+
+test('GM frames a witnessed fight from actual exchanges without a second clock or an unopposed NPC shortcut',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-contest-')),path=join(root,'alpha.json');
+ let host;
+ try{
+  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
+  for(const [actor,other,x] of [['b','c',1],['c','b',2]]){
+   s.actors[actor]={...structuredClone(s.actors.a),controller:'world',attribute:actor==='c'?100:30,living:ordinaryHuman(actor),combatCoordinates:{location:'yard',x,y:0},agency:{personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+   Object.assign(s.actors[actor].living.health,{stamina:80,maxStamina:100});
+   s.targets[actor+'-probe']={location:'yard',progress:0,context:{actorId:actor,description:'Engage opponent',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:other,damage:2,damageKind:'kinetic',repeatable:true}};
+  }
+  s.actors.c.agency.goals=[{id:'grasp',targetId:'grasp',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];
+  s.targets.grasp={location:'yard',progress:0,context:{actorId:'c',description:'Get a hold',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'grapple',opponent:'b',requires:['grip','movement'],repeatable:true}};
+  validate(s);writeFileSync(path,JSON.stringify(s));host=await open(root);
+  const gm=async q=>(await host.call(q,gmToken)).result;
+  const selection={actorIds:['b','c'],combat:true},query={intent:'gm-context',actorId:'a',selection};
+  const opening=await gm(query);
+  assert.ok(opening.people.find(x=>x.id==='b').combatPreparation.combatOptions.some(x=>x.targetId==='b-probe'));
+  assert.ok(opening.combatGuide.pacing);
+  assert.ok((await gm({intent:'gm-scene',actorId:'a',selection:{scene:'combat'}})).combatGuide.chronology);
+  const batch=(revision,id,move)=>({intent:'gm-batch',actorId:'a',batch:{...scope,expectedRevision:revision,steps:[
+   {principal:'gm',action:{...scope,actorId:'b',requestId:id,rulesVersion:s.rulesVersion,intent:'attempt',targetId:move.targetId,...(move.inputs?{inputs:move.inputs}:{})}},
+   {principal:'player',action:{...scope,requestId:id+'-wait',rulesVersion:s.rulesVersion,intent:'wait',targetId:'wait-60'}}
+  ]}});
+  const first=await gm(batch(0,'probe',{targetId:'b-probe'}));
+  assert.equal(first.stop,'interruption');assert.equal(first.steps.length,1);
+  const quote=await gm({intent:'gameplay-composition',actorId:'b',composition:{unarmed:{opponent:'c',tempo:'heavy'}}});
+  assert.equal(quote.ready,true);assert.equal(quote.seconds,8);
+  const second=batch(first.revision,'heavy',quote),out=await gm(second);
+  assert.equal(out.stop,'interruption');assert.equal(out.steps.length,1);assert.ok(out.steps[0].combatGuide.pacing);
+  const saved=readFileSync(path,'utf8'),after=JSON.parse(saved);validate(after);
+  assert.equal(after.revision,3);assert.equal(after.time,6);assert.equal(after.history.heavy.result.elapsed,0);
+  assert.equal(after.history.heavy.result.combat.interrupted,'combat-held');assert.equal(after.actors.b.combatHold.holder,'c');
+  assert.ok(after.actors.c.living.health.stamina<80);assert.ok(after.actors.b.living.health.stamina<80);
+  assert.equal(after.history['heavy-wait'],undefined);
+  const record=out.steps[0].action;assert.equal(record.elapsed,5);
+  const rows=record.windows.find(x=>x.kind==='combat-exchange').rows;
+  assert.ok(rows.some(x=>x.value==='Response during preparation'));assert.ok(!rows.some(x=>x.unit==='s'));
+  const read=await gm({...second,intent:'gm-batch-reconcile'});assert.deepEqual(read.steps,out.steps);
+  const frame=beats=>({...query,selection:{...selection,pacing:{afterRevision:0,beats}}});
+  const one=frame([{throughRevision:3,duration:'A long struggle for position'}]);
+  assert.equal((await host.call(one)).code,403);
+  const combined=(await gm(one)).combatGuide;
+  assert.equal(combined.mechanics.worldSeconds,6);assert.equal(combined.beats.length,1);
+  assert.equal(combined.beats[0].narrativeDuration,'A long struggle for position');
+  assert.deepEqual(combined.beats[0].turningPoints.map(t=>t.event),['grapple','interrupted']);
+  const two=frame([{throughRevision:1,duration:'An opening feint'},{throughRevision:3,duration:'A heartbeat'}]);
+  const split=(await gm(two)).combatGuide;
+  assert.deepEqual(split.mechanics,combined.mechanics);assert.equal(split.beats.length,2);
+  assert.deepEqual(split.beats[1].turningPoints,combined.beats[0].turningPoints);
+  // Do not separate a response from the attack, ask for future data,
+  // pass a clock override, or return the private direction to players.
+  for(const beat of [{throughRevision:2},{throughRevision:4},{throughRevision:3,worldSeconds:800}])
+   assert.equal((await host.call(frame([{...beat,duration:'Long'}]),gmToken)).code,400);
+  const player=await host.call({intent:'gameplay-scene',scene:'combat'});
+  assert.equal(player.result.combatGuide,undefined);assert.equal(player.result.people,undefined);
+  assert.equal(readFileSync(path,'utf8'),saved);
+ }finally{if(host)await host.close();rmSync(root,{recursive:true,force:true});}
+});

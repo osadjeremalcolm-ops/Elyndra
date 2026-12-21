@@ -295,7 +295,7 @@ function prepareDimensionalBase(s,q,t){
   if(prepared.reason||prepared.proof||prepared.travel||!m.inner||r<15||t.combat?.scaling!=='native'||!['strike','area','guard'].includes(t.combat.kind)||!['weave','fold'].includes(k0))return prepared;
   const flow=dimensionalAscension(s,l,m),factor=1+Math.floor(Math.max(0,flow-52)**2/100),sru=prepared.sru*factor;
   if(!Number.isSafeInteger(sru))return {reason:'overflow'};
-  return m.sru<sru?{reason:'spatial-resonance'}:{...prepared,sru};
+  return m.sru<sru?{reason:'spatial-resonance'}:{...prepared,sru,...(factor>1?{baseSRU:prepared.sru}:{})};
  };
  if(use){const d=applications[p.application];if(!d||r<d.minimum||r===d.minimum&&!ready(l,m,d.proof)||d.load>loadCapacity(l,m)||p.application!=='orient'&&!localAnchor(s,a,m,p.anchor,t.location))return bad;
   if(own(p,'returnMark')){const exchange=spatialMarkDestination(s,a,p.returnMark,action.seconds,p.markApplication),record=m.personalMarks?.[p.returnMark];if(!exchange||p.anchor!==exchange.anchor||!t.combat||!sameSpatialPoint(t.combat.from,exchange.from)||!sameSpatialPoint(t.combat.to,exchange.to)||record.exchanges===Number.MAX_SAFE_INTEGER)return bad;const end=exchange.reference??exchange.to;return spend(12+Math.ceil(Math.hypot(end.x-exchange.from.x,end.y-exchange.from.y)/20)+(exchange.mode==='distance'?6:exchange.mode==='stability'?3:0),exchange.mode==='stability'?1:exchange.mode==='distance'?6:4,{spatialExchange:exchange,wear:exchange.mode==='stability'?0:1});}
