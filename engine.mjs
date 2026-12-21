@@ -1387,11 +1387,22 @@ const npc=gmNativePractitioner(s,actorId,principal);
    const p=t[key+'Use'],expenditure=combatExpenditure(plan);
    options.push({targetId:id,intent:'attempt',discipline:key,kind:plan[key].kind,source:'registered',...(key==='mysticism'?{site:p.site}:{subject:p.source??p.domain,deuCost:plan.godhood.deu}),...(p.personal?{label:p.personal.name}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
   }
-  if(!npc&&!t.secret&&!s.transmutation?.[actorId]&&t.location===actor.location&&genesisIntroduction(t,actorId)){
-   const enrollment=nativeStudyEnrollment(s,actorId,t,'transmutation');
-   if(!enrollment)continue;
-   const plan=planAction(enrollment.state,{actorId,targetId:id,intent:'attempt'},principal);
-   if(!plan.reason)options.push({targetId:id,intent:'attempt',kind:'perceive',discipline:'transmutation',source:enrollment.source,seconds:plan.action.seconds,manaCost:plan.action.cost});
+  // Some native milestones are actor-bound demonstrations resolved as
+  // attempts. Show only the next proof that the ordinary planner can fund.
+  if(!npc&&t.context?.actorId===actorId&&t.context.uses&&t.location===actor.location&&
+     (t.transmutationUse||t.dimensionalUse)&&!Object.hasOwn(t,'secret')){
+   const key=t.transmutationUse?'transmutation':'dimensional',use=t[key+'Use'];
+   if(!(key==='transmutation'?ordinaryGenesisApplication(t,true):ordinarySpatialApplication(t,true)))continue;
+   // Research and compound work have separate costs and disclosure rules.
+   if(!Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'].includes(k)))continue;
+   const practitioner=s[key]?.[actorId];
+   const enrollment=!practitioner&&genesisIntroduction(t,actorId)?nativeStudyEnrollment(s,actorId,t,key):null;
+   if(!enrollment&&practitioner?.law!==use.law)continue;
+   const plan=planAction(enrollment?.state??s,{actorId,targetId:id,intent:'attempt'},principal);
+   if(plan.reason||!plan[key]?.proof)continue;
+   const expenditure=combatExpenditure(plan);
+   options.push({targetId:id,intent:'attempt',kind:use.application,discipline:key,uses:t.context.uses,source:enrollment?.source??'registered',
+    seconds:plan.action.seconds,manaCost:plan.action.cost,...(expenditure.length?{expenditure}:{})});
   }
  }
  for(const [id,{key,target}] of Object.entries(generated))inspect(id,key,target,'contextual');

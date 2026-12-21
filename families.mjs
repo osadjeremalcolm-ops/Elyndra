@@ -30,6 +30,15 @@ function disclosedParents(s,a,knowledge){
  const k=s.kinship?.[a];
  return (k?.parents??[]).filter(p=>!k.parentFacts?.[p]||knowledge.includes(k.parentFacts[p]));
 }
+// Knowing the child's biography may predate a separately established
+// parent. A conversation can rely only on a link both speakers know.
+export function sharedParentage(s,child,parent,other=child){
+ const k=s.kinship?.[child];
+ return own(s.kinship,child)&&[parent,other].every(id=>{
+  const knowledge=s.actors[id].knowledge;
+  return knowledge.includes(k.fact)&&disclosedParents(s,child,knowledge).includes(parent);
+ });
+}
 function disclosedAncestry(s,a,ancestor,knowledge){
  const todo=disclosedParents(s,a,knowledge),seen=new Set();
  while(todo.length){const p=todo.pop();if(p===ancestor)return true;if(!seen.has(p)){seen.add(p);todo.push(...disclosedParents(s,p,knowledge));}}
@@ -298,9 +307,10 @@ export function prepareFamilyDialogue(s,q,b,disposition,seconds){
  if(!['offer-friendship','propose-household','confirm-household','cancel-household','leave-household','end-friendship','marry','plan-family','withdraw-family-plan','support-child'].includes(p.purpose))return null;
  const reply=(outcome,text,bond)=>({outcome,dialogue:{speaker:a,npc:b,utterance:p.utterance,purpose:p.purpose,reply:text},...(bond?{bond}:{})});
  if(p.purpose==='support-child'){
-  if(!s.kinship?.[p.child]?.parents.includes(b)||!s.actors[b].knowledge.includes(s.kinship[p.child].fact))return {reason:'family-dependent'};
+  if(!sharedParentage(s,p.child,b,a))return {reason:'family-dependent'};
   const support=childSupport(s,a,p.child,p.amount);if(support.reason)return support;
-  return {...reply('accepted','That contribution is for our child.'),support};
+  const text=sharedParentage(s,p.child,a,b)?'That contribution is for our child.':'Thank you for helping with the child’s care.';
+  return {...reply('accepted',text),support};
  }
  const current=personalBonds(s,a).filter(x=>x.partner===b),friend=current.find(x=>x.kind==='friendship'&&x.status==='active');
  const household=current.find(x=>x.kind==='confirmed'&&x.status==='active');

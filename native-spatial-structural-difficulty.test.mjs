@@ -1,12 +1,45 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
 import {historicalDimensional,prepareDimensional} from './dimensional.mjs';
 import {historicalGenesis,prepareTransmutation} from './transmutation.mjs';
 import {prepareCovenant,historicalCovenant} from './covenant.mjs';
 const make=(discipline,region)=>createStartingWorld({campaignId:'structural-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
 function step(s,intent,targetId){const r=resolve(s,{requestId:'structural-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));return r.state;}
+const demonstrations=(s,discipline)=>nativeProgressionOptions(s,'a','player').filter(x=>x.intent==='attempt'&&x.discipline===discipline);
+test('local Genesis enrolment offers only an affordable, known, personal exercise without registering the reader',()=>{
+ let s=make('none','elaris');
+ const before=JSON.stringify(s),[intro]=demonstrations(s,'transmutation');
+ assert.equal(intro.source,'local-enrollment');assert.equal(intro.kind,'perceive');
+ assert.equal(s.transmutation?.a,undefined);assert.ok(JSON.stringify(s)===before);
+ assert.deepEqual(intro.expenditure,[{resource:'mana',amount:2,owner:'actor'}]);
+ for(const field of ['dc','roll','success','successFacts','requiresKnowledge'])assert.ok(!Object.hasOwn(intro,field));
+ const a=s.actors.a,mana=a.mana,t=s.targets[intro.targetId];
+ a.mana=intro.manaCost-1;assert.deepEqual(demonstrations(s,'transmutation'),[]);a.mana=mana;
+ const fact=Object.keys(s.world.facts).find(k=>!a.knowledge.includes(k));assert.ok(fact);
+ t.context.requiresKnowledge.push(fact);assert.deepEqual(demonstrations(s,'transmutation'),[]);t.context.requiresKnowledge.pop();
+ a.attribute=100;
+ s=step(s,intro.intent,intro.targetId);
+ assert.deepEqual(s.transmutation.a.proofs,['perception']);assert.deepEqual(demonstrations(s,'transmutation'),[]);
+ validate(s);
+});
+test('an unsuccessful Genesis exercise spends its opportunity and only a fresh one can offer another proof',()=>{
+ let s=make('transmutation','elaris');
+ const targetId='genesis-perceive',lesson=structuredClone(s.targets[targetId]);
+ s.targets[targetId].context.dc=22;
+ const [offer]=demonstrations(s,'transmutation');assert.equal(offer.uses,1);
+ const scope={campaignId:s.campaignId,rulesVersion:s.rulesVersion},request={...scope,requestId:'missed-perception',expectedRevision:s.revision,actorId:'a',intent:offer.intent,targetId};
+ const failed=resolve(s,request,'player');
+ assert.equal(failed.result.status,'committed');assert.equal(failed.result.success,false);
+ assert.equal(failed.state.actors.a.mana,s.actors.a.mana-offer.manaCost);assert.equal(failed.state.time,s.time+offer.seconds);
+ s=failed.state;assert.deepEqual(s.transmutation.a.proofs,[]);assert.deepEqual(demonstrations(s,'transmutation'),[]);
+ assert.deepEqual(resolve(s,request,'player'),failed);
+ const next=resolve(s,{...scope,requestId:'later-exercise',expectedRevision:s.revision,intent:'gm-register',inputs:{targets:{'garden-practice':lesson}}},'gm');
+ assert.equal(next.result.status,'committed',next.result.detail);
+ assert.deepEqual(demonstrations(next.state,'transmutation').map(x=>x.targetId),['garden-practice']);
+ assert.equal(next.state.targets[targetId].context.uses,0);
+});
 test('high spatial orientation requires every facet as well as comprehension',()=>{
  let s=make('dimensional','asteria');s.actors.a.attribute=100;s=step(s,'cultivate-dimensional','spatial-awaken');
  let m=s.dimensional.a,l=s.dimensionalLaws[m.law];
@@ -16,12 +49,18 @@ test('high spatial orientation requires every facet as well as comprehension',()
  m.open=h.open.filter(k=>!/^facet-(?:[7-9]|1[012])$/.test(k));m.study=h.study;
  m.sru=view(s,'a','player').dimensional.resonance.capacity;validate(s);
  assert.equal(prepareDimensional(s,{actorId:'a'},s.targets['spatial-orient']).reason,'dimensional-capability');
+ assert.deepEqual(demonstrations(s,'dimensional'),[]);
  for(let i=7;i<=12;i++){
   const id=Object.keys(s.targets).find(id=>s.targets[id].location===s.actors.a.location&&s.targets[id].dimensional?.kind==='open-position'&&s.targets[id].dimensional.subject==='facet-'+i);
   assert.ok(id);s=step(s,'cultivate-dimensional',id);
  }
  assert.equal(s.dimensional.a.proofs.length,1);
- s=step(s,'attempt','spatial-orient');assert.equal(s.dimensional.a.proofs.length,2);validate(s);
+ const options=demonstrations(s,'dimensional');assert.equal(options.length,1);
+ const [orient]=options;assert.equal(orient.kind,'orient');assert.equal(orient.source,'registered');
+ const before=s.dimensional.a.sru;
+ s=step(s,orient.intent,orient.targetId);assert.equal(s.dimensional.a.proofs.length,2);
+ assert.equal(s.dimensional.a.sru,before-orient.expenditure.find(x=>x.resource==='SRU').amount);
+ assert.deepEqual(demonstrations(s,'dimensional'),[]);validate(s);
 });
 test('Genesis attunement requires both complete channel sets and historical foundations obey the same law',()=>{
  let s=make('transmutation','elaris');s.actors.a.attribute=100;s=step(s,'attempt','genesis-perceive');
@@ -33,6 +72,24 @@ test('Genesis attunement requires both complete channel sets and historical foun
   assert.ok(id);s=step(s,'cultivate-transmutation',id);
  }
  s=step(s,'cultivate-transmutation','genesis-attune');assert.equal(s.transmutation.a.proofs.length,2);validate(s);
+ assert.deepEqual(demonstrations(s,'transmutation'),[]);
+ // Supply study and structure for the next gate, leaving its proof unearned.
+ const ready=historicalGenesis(s,'a',{stage:3}),student=s.transmutation.a;
+ student.open=ready.open;student.study=ready.study;student.gcu=0;student.metabolic=4;
+ assert.deepEqual(demonstrations(s,'transmutation'),[]);
+ student.gcu=10;
+ const [cellular]=demonstrations(s,'transmutation');assert.equal(cellular.kind,'cellular');
+ // An otherwise identical research target belongs to the research view.
+ const exercise=s.targets[cellular.targetId],plain=exercise.context;
+ const known=s.actors.a.knowledge.find(k=>Object.hasOwn(s.world.facts,k));
+ const discovery=Object.keys(s.world.facts).find(k=>s.world.facts[k].discovery==='resolved'&&!s.actors.a.knowledge.includes(k));
+ assert.ok(known&&discovery);
+ exercise.context={...plain,requiresKnowledge:[known],successFacts:[discovery],research:{tools:{},samples:{}}};
+ assert.deepEqual(demonstrations(s,'transmutation'),[]);exercise.context=plain;
+ const cost=cellular.expenditure.find(x=>x.resource==='GCU').amount;
+ s=step(s,cellular.intent,cellular.targetId);
+ assert.equal(s.transmutation.a.gcu,10-cost);assert.equal(s.transmutation.a.proofs.at(-1),'cellular');
+ assert.deepEqual(demonstrations(s,'transmutation'),[]);
  for(let stage=2;stage<=5;stage++){const state=historicalGenesis(s,'a',{stage,...(stage===5?{organ:'heart'}:{})});assert.equal(state.proofs.length,stage);assert.ok(state.open.length>=h.open.length);}
 });
 test('Covenant preparation exposes higher nexus needs without granting a spirit response or pact',()=>{
@@ -66,13 +123,17 @@ test('attained high-law spatial, Genesis and Covenant study uses paid native cir
  for(const x of scenarios){
   let s=make(x.discipline,x.region);const a='a',m=s[x.owner][a],l=s[x.laws][m.law];
   s.actors[a].attribute=100;Object.assign(m,x.historical(s));m[x.resource]=10;
-  validate(s);
   const id=Object.keys(s.targets).find(k=>s.targets[k].location===s.actors[a].location&&s.targets[k][x.owner]?.kind==='study'&&s.targets[k][x.owner].subject===x.subject);
   assert.ok(id,x.discipline+' local curriculum');
-  const target=s.targets[id],q={actorId:a},p=x.prepare(s,q,target),old=structuredClone(s);delete old.embodiedAscension;
-  const ordinary=x.prepare(old,q,target),factor=Math.floor(Math.sqrt(x.flow(s,l,m)));
+  // At fourth attainment the unrounded preparation bonus is 3/8 per
+  // effort for Genesis and 3/10 for Spatial and Covenant. Use whole
+  // units before applying the steep law so the final floor is exact.
+  const target=s.targets[id],exercise=target[x.owner];
+  exercise.effort=x.owner==='transmutation'?8:10;exercise.seconds=Math.max(exercise.seconds,exercise.effort);validate(s);
+  const q={actorId:a},p=x.prepare(s,q,target),old=structuredClone(s);delete old.embodiedAscension;
+  const ordinary=x.prepare(old,q,target),factor=x.flow(s,l,m)**(x.owner==='dimensional'?0.75:0.7);
   assert.ok(factor>1,x.discipline);assert.equal(p.reason,undefined,JSON.stringify(p));assert.equal(ordinary.reason,undefined);
-  assert.equal(p[x.gain],ordinary[x.gain]*factor);
+  assert.equal(p[x.gain],Math.floor(ordinary[x.gain]*factor),x.discipline);
   assert.equal(p[x.resource],ordinary[x.resource]);assert.equal(p.action.seconds,ordinary.action.seconds);assert.equal(p.action.cost,ordinary.action.cost);
   const before=m[x.resource],proofs=[...m.proofs],study=m.study[x.subject]??0;
   s=step(s,'cultivate-'+x.discipline,id);

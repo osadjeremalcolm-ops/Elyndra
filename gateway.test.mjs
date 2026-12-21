@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:fs';
+import {existsSync,mkdtempSync,writeFileSync,readFileSync,copyFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -69,9 +69,9 @@ test('the warm gateway shares the worker guard and checks the host identity befo
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 
-async function establishTown(call,campaignId,draft){
+async function establishTown(call,campaignId,draft,capital='valedorn-capital'){
  const registration={campaignId,intent:'gm-register',requestId:'town-history',expectedRevision:draft.revision,rulesVersion:'b02b',
-  inputs:{entities:{'archive-river':{kind:'institution',name:'The River Archive',summary:'Town clerks preserve flood records and the crossings closed by past winters.',links:[{kind:'entity',id:'valedorn-capital'}]}}}};
+  inputs:{entities:{'archive-river':{kind:'institution',name:'The River Archive',summary:'Town clerks preserve flood records and the crossings closed by past winters.',links:[{kind:'entity',id:capital}]}}}};
  const out=await call('gameplay-world-fill',{registration},'gm');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));
  return out.revision;
@@ -189,6 +189,74 @@ test('H local gateway supports original physical and written creation with no in
  for(const intent of ['gameplay-native-design','gameplay-native-application'])assert.equal(query(intent,{discipline:'covenant',design:{}}).ready,false);
  assert.equal(readFileSync(path,'utf8'),last);
  }finally{rmSync(d,{recursive:true,force:true});}
+});
+
+test('a new Genesis student can discover and fund the first axis through play, with exactly-once world replies',async()=>{
+ const root=mkdtempSync(join(tmpdir(),'elyndra-opening-')),campaignId='journey',path=join(root,campaignId+'.json'),scope={campaignId,actorId:'a'};
+ const call=(intent,extra={},principal='player')=>dispatchGateway(root,principal,{...scope,intent,...extra},principal==='player'?{actorScope:'a'}:{});
+ const read=()=>JSON.parse(readFileSync(path,'utf8'));
+ try{
+  const draft=await call('gameplay-world-prepare',{worldOptions:{seed:82560,era:'cultivation',worldRegion:'elaris'}},'gm');
+  const expectedRevision=await establishTown(call,campaignId,draft,'elaris-capital');
+  const creationOptions={playerName:'Nelis Vale',playerAge:21,region:'elaris',creation:{origin:'commoner',race:'human',
+   discipline:'transmutation',family:'local',parentNames:['Dian Vale','Kirr Vale'],possessions:'none'}};
+  await assert.rejects(call('gameplay-world-finalize',{expectedRevision:draft.revision,creationOptions},'gm'),{code:'DRAFT_CHANGED'});
+  assert.equal(existsSync(path),false);
+  let v=await call('gameplay-world-finalize',{expectedRevision,creationOptions},'gm');
+  const before=readFileSync(path,'utf8'),initial=JSON.parse(before);
+  assert.equal(v.location,'elaris-capital');assert.deepEqual(initial.transmutation.a.proofs,[]);
+  const progression=async()=> (await call('gameplay-progression')).options;
+  const first=(await progression()).filter(x=>x.discipline==='transmutation'&&x.kind==='perceive');
+  assert.equal(first.length,1);
+  const [exercise]=first;
+  assert.equal(exercise.source,'registered');assert.equal(exercise.manaCost,2);assert.equal(exercise.seconds,4);
+  const training=await call('gm-scene',{selection:{scene:'training'}},'gm');
+  assert.equal(training.options.filter(x=>x.targetId===exercise.targetId).length,1);
+  assert.ok(readFileSync(path,'utf8')===before);
+  async function play(option,requestId){
+   assert.ok(option,requestId);
+   const {intent,targetId}=option,env={action:{...scope,requestId,expectedRevision:v.revision,rulesVersion:v.rulesVersion,intent,targetId},worldTurns:1};
+   const out=await call('gameplay-turn',env);
+   assert.equal(out.status,'committed',out.reason);assert.equal(out.success,true,requestId);
+   assert.equal(out.receiptRevision,v.revision+1);v=out.current;
+   return {out,env};
+  }
+  const proof=await play(exercise,'proof'),earned=read(),receipt=earned.history.proof.result;
+  assert.equal(receipt.elapsed,exercise.seconds);assert.equal(receipt.manaDelta,-exercise.manaCost);
+  assert.equal(receipt.nativeEnrollment,undefined);assert.equal(receipt.transmutation.proof,'perception');
+  assert.equal(earned.targets[exercise.targetId].context.uses,0);
+  assert.equal((await progression()).some(x=>x.targetId===exercise.targetId),false);
+
+  const parent=v.conversation.find(x=>x.name==='Dian Vale'),utterance='Have you been to the garden today?';
+  const reply=await call('gameplay-say',{targetId:parent.targetId,utterance,requestId:'family',rulesVersion:v.rulesVersion,expectedRevision:v.revision,worldTurns:1});
+  assert.equal(reply.social.npcId,parent.npcId);assert.equal(reply.social.dialogue.utterance,utterance);
+  assert.match(reply.social.dialogue.reply,/Nelis Vale/);assert.equal(reply.social.agency,undefined);v=reply.current;
+  const trade=(await call('gameplay-options')).options.find(x=>x.intent==='buy'&&x.name==='Cultivated nutrient fruit');
+  await play(trade,'fruit');
+  const bought=read();
+  assert.equal(bought.economy.balances.a,earned.economy.balances.a-trade.price);
+  assert.equal(bought.goods.stocks.a['genesis-nutrient-fruit'],trade.quantity);
+  const next=async(kind,subject)=>(await progression()).find(x=>x.intent==='cultivate-transmutation'&&x.kind===kind&&(!subject||x.subject===subject));
+  await play(await next('nourish'),'nourish');
+  assert.equal(read().goods.stocks.a['genesis-nutrient-fruit'],undefined);
+  await play(await next('generate-charge'),'charge');
+  const axis=await play(await next('open-position','cellular-axis'),'axis');
+  const saved=readFileSync(path,'utf8'),s=JSON.parse(saved);validate(s);
+  assert.deepEqual(s.transmutation.a.proofs,['perception']);assert.deepEqual(s.transmutation.a.open,['genesis-core','cellular-axis']);
+  assert.equal(s.transmutation.a.strain,2);assert.equal(s.actors[parent.npcId].controller,'world');
+  assert.equal(s.history.family.result.social.dialogue.utterance,utterance);
+  const turns=Object.values(s.history).map(h=>h.result).filter(r=>r.revision>initial.revision);
+  assert.equal(turns.filter(r=>r.npcAction).length,6);
+  for(const id of ['proof','family','fruit','nourish','charge','axis']){
+   const r=s.history[id].result;assert.deepEqual(r.gameplaySpan,{worldTurns:1,endRevision:r.revision+1});
+   assert.ok(turns.some(x=>x.revision===r.gameplaySpan.endRevision&&x.npcAction));
+  }
+  for(const {out,env} of [axis,proof]){
+   const replay=await call('gameplay-turn',env);
+   assert.equal(replay.receiptRevision,out.receiptRevision);assert.equal(replay.current.revision,s.revision);
+   assert.ok(readFileSync(path,'utf8')===saved);
+  }
+ }finally{rmSync(root,{recursive:true,force:true});}
 });
 
 test('WGEN seeded campaign: ordinary character creation, discovered opportunities, beast relationship and native practice persist through actual gameplay gateway',async()=>{

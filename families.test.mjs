@@ -469,6 +469,49 @@ test('historical missing parentage is additive and disclosed separately without 
  const young=npc('Young parent');const wrong=author(setup(d),{actors:{young},facts:{'fact-young':fact('young')},lifecycles:{young:{ageSeconds:16*31536000}},kinship:{young:kin('young')},kinshipParents:{a:{young:'fact-young'}}});assert.equal(wrong.result.reason,'world-definition');
 });
 
+test('ordinary greetings recognise a later parent only after both participants know the link',()=>{
+ const d=definition();d.lifecycles={a:{ageSeconds:12*31536000},b:{ageSeconds:44*31536000}};
+ const m=npc('Mireya');m.knowledge=['fact-a','fact-m'];m.agency.personality.sociability=65;
+ const opened=author(setup(d),{actors:{m},facts:{'fact-m':fact('m'),'fact-maternity':fact('maternity')},
+  lifecycles:{m:{ageSeconds:41*31536000}},kinship:{m:kin('m')},kinshipParents:{a:{m:'fact-maternity'}},
+  targets:{greetM:{location:'yard',progress:0,social:{npc:'m',kind:'greet',seconds:10}}}});
+ assert.equal(opened.result.status,'committed',opened.result.detail);
+ const start=reveal(opened.state,['fact-a','fact-b','fact-m']).state;
+ const disclose=(s,actorId)=>resolve(s,gm(s,{actorId,facts:['fact-maternity']},'gm-reveal'),'gm').state;
+ const parentOnly=disclose(start,'m'),childOnly=disclose(start,'a'),both=disclose(parentOnly,'a');
+ for(const s of [start,parentOnly,childOnly,both]){
+  const request={...req(s,'interact','greetM'),inputs:{purpose:'converse',utterance:'Good day.'}};
+  const talk=lockedGameplayOperation(s,request,'player',{worldTurns:0});
+  assert.equal(talk.result.social.outcome,'welcomed');
+  assert.equal(talk.result.social.dialogue.reply.includes('my child'),s===both);
+  assert.equal(view(s,'a','player').kinship.parents.includes('m'),s===childOnly||s===both);
+  const replay=lockedGameplayOperation(talk.state,request,'player',{worldTurns:0});
+  assert.equal(replay.state,talk.state);assert.deepEqual(replay.result,talk.result);
+ }
+});
+
+test('a support conversation cannot disclose an unknown co-parent or debit the speaker',()=>{
+ const d=definition();d.kinship.a.parents=[];d.actors.c=npc('Child');d.facts['fact-c']=fact('c');
+ d.kinship.c=kin('c',[]);d.lifecycles={a:{ageSeconds:40*31536000},b:{ageSeconds:43*31536000},c:{ageSeconds:8*31536000}};
+ d.actors.b.knowledge=['fact-c'];d.accounts=['a','c'];
+ d.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:5}};
+ const start=setup(d);start.economy.balances.a=3;
+ const parent=author(start,{facts:{'fact-first':fact('first'),'fact-link':fact('link')},kinshipParents:{c:{a:'fact-first',b:'fact-link'}}});
+ assert.equal(parent.result.status,'committed',parent.result.detail);
+ const initial=reveal(parent.state,['fact-c','fact-first']).state;
+ const gift=s=>resolve(s,{...req(s,'interact','greet'),inputs:{purpose:'support-child',child:'c',amount:1,utterance:'For the child.'}},'player');
+ const speaker=reveal(initial,['fact-link']).state;
+ const other=s=>resolve(s,gm(s,{actorId:'b',facts:['fact-link']},'gm-reveal'),'gm').state;
+ for(const s of [initial,speaker,other(initial)]){
+  const out=gift(s);assert.equal(out.result.reason,'family-dependent');assert.equal(out.state,s);assert.equal(s.economy.balances.a,3);
+ }
+ const partial=other(speaker),paid=gift(partial);
+ assert.equal(paid.result.status,'committed');assert.equal(paid.state.economy.balances.a,2);assert.equal(paid.state.economy.balances.c,1);
+ assert.doesNotMatch(paid.result.social.dialogue.reply,/our child/);
+ const known=resolve(partial,gm(partial,{actorId:'b',facts:['fact-first']},'gm-reveal'),'gm').state;
+ assert.match(gift(known).result.social.dialogue.reply,/our child/);
+});
+
 test('historical household supports parent-first racial descent and forward private biography knowledge',()=>{
  const d=definition();d.entities.yard={kind:'settlement',name:'Ash Crossing',summary:'Mixed ancestry settlement',links:[]};const s=setup(d),q=gm(s,{household:{family:'ashhouse',location:'yard',context:['fact-b'],members:[
  {id:'child',age:9,parents:['parent1','parent2'],story:'A child of two local residents.',knowledge:['fact-parent2-biography']},

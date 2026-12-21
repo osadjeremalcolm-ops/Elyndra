@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
 import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
-import {householdPartners} from './families.mjs';
+import {householdPartners,sharedParentage} from './families.mjs';
 import {spiritEvolutionView,validSpiritSense,validSpiritWork,validSpiritWard,validSpiritRestoration} from './spirit-evolution.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
 import {localExpeditionOptions,partyView,partyExpenseOptions,partyAgreements,ordinaryPartyPerson} from './adventurer-contracts.mjs';
@@ -207,11 +207,6 @@ export function obligationGoals(s,a){
   return targetId?[{id:'repay-'+l.id,source:'social-obligation',targetId,intent:'interact',inputs:{purpose:'repay-loan',loan:l.id,utterance:'I have come to settle our agreement.'},motive:'duty',priority:90,repeat:false,done:false}]:[];
  })];
 }
-// Kinship is established fact, not inferred from a surname or an NPC's
-// hidden ancestry. Both participants must actually know the relationship.
-function knownParent(s,child,parent){
- const k=s.kinship?.[child];return k?.parents.includes(parent)&&[child,parent].every(a=>s.actors[a].knowledge.includes(k.fact));
-}
 // An accepted and fulfilled investigation grants only its own beneficiary
 // a report on the actual learned fact, not general access to private knowledge.
 function promisedSpiritReport(s,spirit,recipient,topic,promise){
@@ -257,11 +252,11 @@ export function dialogueDecision(s,q,npcId,disposition){
  }else{
   outcome=(p.npcDecision??(disposition+person.sociability>=25))?'welcomed':'reserved';
   if(outcome==='reserved')reply='I would rather keep to myself.';
-  else if(knownParent(s,q.actorId,npcId)){
+  else if(sharedParentage(s,q.actorId,npcId)){
    const child=disclosedPeople(s,npcId).get(q.actorId)??'my child';
    reply=person.compassion>=55?'Come, '+child+'. Tell me how you have been.':'What is on your mind, '+child+'?';
   }
-  else if(knownParent(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
+  else if(sharedParentage(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
   else if(familiar)reply=person.sociability>=55?'Good to see you again. What is on your mind?':'We have met before. What brings you here?';
   else if(career.includes('scholarship'))reply='Good day. What subject brings you here?';
   else if(career.includes('commerce'))reply='Good day. Are you here on business?';
