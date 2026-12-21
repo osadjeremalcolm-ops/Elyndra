@@ -253,11 +253,14 @@ export function prepareCheck(s,t){
 
 // Draw from the same campaign generator. Consecutive low bits of the
 // generator alternate parity, so use equal-width buckets for contests.
-export function drawD20(s,contest=false){
+export function drawIndex(s,count,buckets=true){
+ if(!Number.isSafeInteger(count)||count<1||count>4294967296)throw Error('invalid draw size');
+ const width=Math.floor(4294967296/count);
  let x;
- do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=4294967280);
- return (contest?Math.floor(x/214748364):x%20)+1;
+ do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=width*count);
+ return buckets?Math.floor(x/width):x%count;
 }
+export function drawD20(s,contest=false){return drawIndex(s,20,contest)+1;}
 
 export function checkReceipt(plan,q,modifier,roll,total,dc,resistance,success){
  const {actor,opponent}=plan,parts={...actor.parts};

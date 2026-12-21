@@ -18,6 +18,20 @@ const maturityName={partial:'Partial',developing:'Developing',mature:'Mature',tr
 // since have been passed on or surrendered for a different successor.
 const originRows=origins=>origins.map(x=>row(x.surrender?'Surrendered':'Retained at evolution',
  [x.name,...x.applications].join(' · ')));
+// The view already excludes expired forms. A technique may require
+// several at once. Internal slot and form identifiers stay out of the prose.
+export const missingFormCount=(art,response)=>response.when?.active?.filter(required=>
+ !art.activeForms?.some(x=>x.slot===required.slot&&x.form===required.form)).length??0;
+function formRows(x,at,draw=false){
+ const rows=[row(draw?'Drawn from':'Active form',x.name)];
+ if(x.appearance)rows.push(row('Form appearance',x.appearance));
+ if(x.local)rows.push(row('Range','This location only'));
+ if(num(x.spent))rows.push(row('Uses spent',x.spent));
+ if(num(x.remaining))rows.push(row('Uses remaining',x.remaining));
+ if(num(x.until)&&num(at))rows.push(row('Time remaining',Math.max(0,x.until-at),'s'));
+ if(num(x.decay))rows.push(row('Time per use lost',x.decay,'s'));
+ return rows;
+}
 // The same authorised effect/receipt supplies all eight native displays.
 // Current effects are already paid; only initial receipts report spending.
 function reinforcementRows(x){
@@ -216,6 +230,8 @@ function recordDetails(all,v,actorId,noble){
   const techniques=art.retiredBy||art.passedOn||art.dismissed||art.suppressed||art.usurped?[]:art.responses.map(x=>{
    const w=x.when,missing=[];
    if(w?.stage&&!stageReached(art.maturity,w.stage))missing.push(maturityName[w.stage]);
+   const inactive=missingFormCount(art,x);
+   if(inactive)missing.push(inactive===1?'a specific active form':inactive+' additional active forms');
    for(const k of w?.mastered??[])if(!art.mastered?.includes(k))missing.push('mastery of '+applicationName(k));
    for(const k of w?.proven??[])if(!Object.hasOwn(art.demonstrations,k)&&!w.mastered?.includes(k))missing.push(applicationName(k));
    const uses=Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]:0;
@@ -224,6 +240,7 @@ function recordDetails(all,v,actorId,noble){
   });
   (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
    row('Manifestation maturity',maturityName[art.maturity]),row('Latest milestone',art.milestones?.at(-1)?.name),
+   ...(art.activeForms??[]).flatMap(x=>formRows(x,v.time)),
    ...(art.legacy?[row('Generation',art.generation),row(art.generation?'Inherited applications':'Shared applications',list(art.legacy.map(x=>x.name)))]:[]),
    ...(art.usurped?[row('Status','Control lost')]:[]),
    ...(art.independent?[row('Form','Independent')]:[]),
@@ -353,6 +370,14 @@ export function actionWindows(r){
   const x=r.manifestationAccess;
   if(!r.manifestationGrowth)rows.push(row('Enabled by',x.name));
   rows.push(row('Mana supplied here',x.suppliedMana,'MU'),row('Stamina saved',x.savedStamina));
+ }
+ if(r.manifestationForm){
+  const x=r.manifestationForm;
+  if(r.success&&x.active)rows.push(...formRows(x.active,x.at));
+  if(r.success&&x.replaced)rows.push(row('Replaced form',x.replaced));
+  if(r.success&&x.ended)rows.push(row('Released form',x.ended));
+  // An unsuccessful contact can still spend a finite use.
+  for(const form of x.drawn??[])rows.push(...formRows(form,x.at,true));
  }
  if(r.manifestationLink){
   const x=r.manifestationLink;

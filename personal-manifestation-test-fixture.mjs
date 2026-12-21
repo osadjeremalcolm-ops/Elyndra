@@ -118,6 +118,69 @@ function tryGrowth(s,art,principal){
  assert.deepEqual(final.mastered,['fall']);assert.deepEqual(final.demonstrations,{fall:1,sky:1});
  assert.equal(final.responses.length,2);
  tryFusion(s,final,task,principal);
+ tryForms(s,final,task,principal);
+}
+
+// A maintained sky can enable several independent uses. A glimpse of
+// the reflected horizon needs the rain, but spends none of its drops.
+function tryForms(s,art,task,principal){
+ const common=()=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'sky-'+s.revision});
+ const sustain=(id,name)=>task(name,{stage:'true',mastered:['fall'],sustain:{slot:'sky',forms:[{id,name}],seconds:30,uses:3}},
+  {requiresKnowledge:['fact-rain-sky']});
+ const rain={slot:'sky',form:'rain'};
+ const setup=resolve(s,{...common(),intent:'gm-register',inputs:{targets:{
+  hangRain:sustain('rain','Hanging rain'),freezeRain:sustain('frost','Frozen rain'),
+  seeHorizon:task('Study a horizon reflected in the rain',{proven:['sky']}),
+  castPair:task('Drop twin beads',{draw:[{...rain,units:2}]}),
+  castLast:task('Drop a lone bead',{draw:[rain]}),
+  clearSky:task('Clear the sky',{release:'sky'}),
+  countClouds:task('Watch the clouds drift past',{proven:['sky']},{seconds:30})
+ }}},s.world.gm);
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result).slice(0,250));s=setup.state;
+ const active=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===art.foundation.id).activeForms??[];
+ const glimpse=()=>inspectNativeManifestation(s,'a',principal,art.discipline,{from:art.foundation,
+  develop:{id:'glimpse',name:'Find the horizon',when:{active:[rain]},invoke:'seeHorizon'}});
+ const request=(targetId,inputs)=>({...common(),actorId:'a',intent:'attempt',targetId,...(inputs?{inputs}:{})});
+ const blocked=k=>{
+  const out=resolve(s,request(k),principal);assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,s);
+ };
+ const use=(k,inputs)=>{
+  const {state,result}=resolve(s,request(k,inputs),principal);
+  assert.ok(result.success,k+' '+JSON.stringify(result).slice(0,200));s=state;return result;
+ };
+ blocked('castPair');assert.equal(glimpse().ready,false);
+ if(art.discipline==='martial'){
+  const batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[
+   {principal,action:request('hangRain'),options:{worldTurns:0}},
+   {principal,action:{...request('castPair'),requestId:'after-the-rain'},options:{worldTurns:0}}
+  ]};
+  const turn=runGmBatch(s,batch);
+  assert.equal(turn.result.stop,'interruption');assert.equal(turn.state.targets.castPair.context.uses,1);
+  const guide=compactScene(turn.state,'a',{scene:'combat'}).manifestationGuide.repertoire.find(x=>x.from.id===art.foundation.id);
+  assert.equal(guide.activeForms[0].name,'Hanging rain');assert.equal(guide.activeForms[0].remaining,3);
+  assert.deepEqual(reconcileGmBatch(turn.state,batch,'gm').steps,turn.result.steps);
+ }
+ const raised=use('hangRain').manifestationForm,opening=s;
+ assert.equal(raised.kind,'sustain');assert.equal(raised.active.until,s.time+30);
+ assert.equal(raised.active.remaining,3);assert.equal(active()[0].form,'rain');
+ const p=glimpse();assert.ok(p.ready,JSON.stringify(p));
+ assert.equal(use(p.targetId,p.inputs).personalExpression.response,'glimpse');
+ assert.equal(active()[0].remaining,3);
+ const pair=request('castPair'),result=use('castPair'),draw=result.manifestationForm;
+ assert.equal(draw.kind,'draw');assert.equal(draw.drawn[0].spent,2);assert.equal(draw.drawn[0].remaining,1);
+ const rows=actionWindows(result).windows.flatMap(x=>x.rows);
+ assert.equal(rows.find(x=>x.label==='Drawn from').value,'Hanging rain');
+ assert.equal(rows.find(x=>x.label==='Uses remaining').value,1);
+ s=JSON.parse(JSON.stringify(s));validate(s);
+ const replay=resolve(s,pair,principal);assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,result);
+ assert.equal(active()[0].remaining,1);assert.equal(active()[0].until,raised.active.until);
+ assert.equal(use('castLast').manifestationForm.drawn[0].spent,1);assert.deepEqual(active(),[]);validate(s);
+ s=opening;
+ assert.equal(use('freezeRain').manifestationForm.replaced,'Hanging rain');assert.equal(active()[0].form,'frost');
+ blocked('castLast');assert.equal(glimpse().ready,false);
+ assert.equal(use('clearSky').manifestationForm.kind,'release');assert.deepEqual(active(),[]);validate(s);
+ s=opening;use('countClouds');assert.equal(s.time,raised.active.until);
+ assert.deepEqual(active(),[]);blocked('castPair');assert.equal(glimpse().ready,false);validate(s);
 }
 
 // The same earned form can become a second art or be surrendered. The

@@ -1,4 +1,4 @@
-import {validStage,stageReached} from './personal-manifestations.mjs';
+import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateAgency} from './npc-agency.mjs';
 import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
@@ -383,6 +383,36 @@ function validGrowth(t,c,b){
  return only(x,['master','uses'])&&id(x.master)&&b.proven.includes(x.master)&&
   !b.mastered?.includes(x.master)&&(!own(x,'uses')||uint(x.uses)&&x.uses>0);
 }
+// A registered choice can change one part of a manifestation. No player
+// declaration sets the pool, supply or duration of a maintained effect.
+function validFormBinding(t,c,b){
+ const keys=['sustain','draw','release'].filter(k=>own(b,k));
+ if(!keys.length)return true;
+ if(keys.length!==1||b.fusion||b.growth||c.uses+t.progress>1||t.covenantUse?.guardian||
+    !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
+     'successFacts','requirements','requiresCompletion','manifestation']))return false;
+ if(keys[0]==='draw'){
+  if(!validFormList(b.draw,true))return false;
+  if(!own(t,'combat'))return true;
+  // Keep one-shot physical contacts under the ordinary combat planner.
+  const p=t.combat;
+  return only(t,['location','progress','context','combat'])&&!b.grant&&!b.supplyMana&&!c.successFacts.length&&
+   Array.isArray(p?.requires)&&p.requires.includes('movement')&&(
+    p.kind==='reposition'&&only(p,['kind','from','to','requires'])||
+    p.kind==='guard'&&['brace','evade'].includes(p.mode)&&only(p,['kind','mode','requires'])||
+    p.kind==='strike'&&p.damageKind==='kinetic'&&p.requires.includes('grip')&&
+     only(p,['kind','opponent','damage','damageKind','requires','reach','tempo']));
+ }
+ if(b.grant||b.supplyMana||c.successFacts.length||!only(t,['location','progress','context']))return false;
+ if(keys[0]==='release')return id(b.release);
+ const p=b.sustain;
+ return only(p,['slot','forms','seconds','uses','local','decay'])&&id(p.slot)&&
+  ['seconds','uses','decay'].every(k=>!own(p,k)||uint(p[k])&&p[k]>0)&&(!p.decay||!!p.uses)&&
+  (!own(p,'local')||p.local===true)&&Array.isArray(p.forms)&&p.forms.length>0&&
+  p.forms.every(x=>only(x,['id','name','appearance'])&&id(x.id)&&text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&
+    (!own(x,'appearance')||text(x.appearance)&&x.appearance.length<=500))&&
+  new Set(p.forms.map(x=>x.id)).size===p.forms.length;
+}
 // Fusion parts are one-use workings. Their one shared check can open
 // several discoveries and dependencies, never chain a second reward,
 // attack, permission, proof of a skill or independent actor's decision.
@@ -461,11 +491,11 @@ function validArtGrant(s,t,b){
  if(own(c,'manifestation')){
   const b=c.manifestation;
   if(!own(c,'actorId')||!c.requiresKnowledge.length||
-     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease','fusion'])||!foundationId(b.foundation)||
-     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease','fusion','sustain','draw','release'])||!foundationId(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(t,c,b)||
      own(b,'fusion')&&!validFusionPart(s,t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
      own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
-     !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse',...(b.fusion?['combat']:[])])||
+     !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse',...(b.fusion||b.draw?['combat']:[])])||
      b.supplyMana&&(t.physical?.feat||!t.arcaneUse&&!t.runicUse&&!c.cost))
    throw Error('invalid manifestation access');
  }

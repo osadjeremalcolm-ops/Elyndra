@@ -1748,6 +1748,200 @@ test('a manifestation trial earns only its own milestone and cannot substitute f
  }
 });
 
+test('sustained forms draw once, decay on the shared clock and fund one action from several sources',async()=>{
+ const {state,source,plan}=await martialSuccessionOpening();
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const actor=state.actors.a,from=source.foundation;
+ actor.mana=100;Object.assign(actor.living.health,{stamina:100,maxStamina:100});
+ const hard=Math.floor((actor.attribute-10)/2)+actor.proficiency+20;
+ const task=(description,b,seconds=1,dc=1)=>({location:'yard',progress:0,context:{
+  actorId:'a',description,dc,cost:1,seconds,uses:1,requiresKnowledge:['fact-bell'],successFacts:[],
+  manifestation:{foundation:from.id,proven:['echo'],...b}
+ }});
+ const sustain=(slot,forms,terms={})=>({sustain:{slot,forms,...terms}});
+ const ember={id:'ember',name:'Ember'},frost={id:'frost',name:'Frost'},stone={id:'stone',name:'Stone'};
+ const root={slot:'skin',form:'stone'},wild=sustain('hand',[ember,frost],{uses:2,seconds:40});
+ const start=sustain('skin',[stone],{uses:4,decay:5,local:true});
+ const tile=id=>({slot:'hand',form:id});
+ const use=(s,k)=>act(s,k,'attempt');
+ const forms=s=>view(s,'a','player').personalArts[0].activeForms??[];
+ const targets={
+  blind:task('Reach into the dark',wild),hold:task('Turn to stone',start),
+  switchBad:task('Melt the stone',sustain('skin',[ember]),1,hard),
+  fading:task('Shatter the shell',{draw:[{...root,units:4}]},4),
+  linger:task('Study the bell',{},5),
+  last:task('Spend the last echo',{draw:[root]},1,hard),
+  hand:task('Hold a coal',sustain('hand',[ember],{seconds:2})),
+  near:task('Catch the spark',{draw:[tile('ember')]},2),
+  far:task('Carry it too far',{draw:[tile('ember')]},3),
+  alone:task('Open a kiln',{},3),
+  fast:task('Turn the latch',{},2),
+  ...Object.fromEntries([ember,frost].map(({id})=>[id,task('Touch the wall',{draw:[root,tile(id)]})]))
+ };
+ const setup=gm(state,{targets});assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const s=setup.state;
+ for(const invalid of [sustain('hand',[ember,ember]),sustain('skin',[],{uses:1}),sustain('skin',[stone],{decay:3}),
+   {...wild,release:'hand'},{...wild,growth:{stage:'mature'}},{draw:[]},{draw:[root,{...root,units:1}]},{draw:[{...root,units:0}]}])
+  assert.equal(gm(s,{targets:{bad:task('Invalid choice',invalid)}}).result.status,'rejected');
+ const preview=()=>inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='blind');
+ const before=JSON.stringify(s);
+ assert.equal(preview().form.choices,2);assert.doesNotMatch(JSON.stringify(preview()),/Ember|Frost/);
+ assert.equal(JSON.stringify(s),before);
+ const req=q(s,'blind','attempt');
+ assert.strictEqual(resolveWithinTime(s,req,'player',s.time).state,s);
+ const roll=use(s,'blind'),held=roll.state,selected=roll.result.manifestationForm.active.form;
+ assert.ok(['ember','frost'].includes(selected));assert.notEqual(held.rng,s.rng);
+ assert.deepEqual(resolve(held,req,'player'),roll);
+ assert.strictEqual(use(held,selected).state,held);
+ const first=use(held,'hold').state;
+ assert.equal(forms(first).length,2);
+ const other=selected==='ember'?'frost':'ember';
+ assert.strictEqual(use(first,other).state,first);
+ const pair=use(first,selected);
+ assert.deepEqual(pair.result.manifestationForm.drawn.map(x=>x.remaining),[3,1]);
+ validate(JSON.parse(JSON.stringify(pair.state)));
+ assert.strictEqual(use(pair.state,'fading').state,pair.state);
+ const moved=structuredClone(first);moved.actors.a.location='elsewhere';delete moved.actors.a.combatCoordinates;
+ assert.deepEqual(forms(moved).map(x=>x.slot),['hand']);
+ const cold=use(s,'hold').state;
+ const failed=use(cold,'switchBad');assert.equal(failed.result.success,false);
+ assert.equal(failed.result.manifestationForm.active,undefined);assert.deepEqual(forms(failed.state),forms(cold));
+ const late=use(cold,'linger').state;
+ assert.equal(forms(late)[0].remaining,3);
+ const last=use(late,'last');assert.equal(last.result.success,false);
+ assert.equal(last.result.manifestationForm.drawn[0].remaining,2);
+ assert.equal(forms(last.state)[0].remaining,2);validate(last.state);
+ const short=use(s,'hand').state,condition={active:[tile('ember')]};
+ const check=invoke=>plan(short,'a',{from,develop:{id:'kiln',name:'Light the kiln',when:condition,invoke}});
+ assert.equal(check('alone').ready,false);assert.equal(check('fast').ready,true);
+ assert.strictEqual(use(short,'far').state,short);
+ const done=use(short,'near');
+ assert.ok(done.result.success);assert.deepEqual(forms(done.state),[]);validate(done.state);
+ const saved=JSON.parse(JSON.stringify(pair.state)),id=q(first,selected,'attempt').requestId;
+ for(const mutate of [r=>delete r.manifestationForm,r=>r.manifestationForm.drawn[0].remaining++,r=>r.manifestationForm.at+=20,
+  r=>r.manifestationForm.targetId=other,r=>r.manaDelta=0]){
+  const forged=structuredClone(saved);mutate(forged.history[id].result);assert.throws(()=>validate(forged));
+ }
+});
+
+test('a held form uses the real cost and duration of movement and guard, and ends on succession',async()=>{
+ const {state,source,plan,accept}=await martialSuccessionOpening();
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const from=source.foundation,active=[{slot:'wheel',form:'stone'}];
+ const task=(name,b,combat)=>({location:'yard',progress:0,context:{actorId:'a',description:name,dc:1,cost:2,
+  seconds:1,uses:1,requiresKnowledge:['fact-bell'],successFacts:[],manifestation:{foundation:from.id,proven:['echo'],...b}},
+  ...(combat?{combat}:{})});
+ Object.assign(state.actors.a.living.health,{stamina:100,maxStamina:100});
+ const stone=seconds=>task('Hold the stone point',{sustain:{slot:'wheel',forms:[{id:'stone',name:'Stone'}],seconds,uses:1}});
+ const setup=gm(state,{targets:{
+  wheel:stone(100),fleeting:stone(1),
+  pulse:task('Send a shock through the stone',{draw:active},{kind:'strike',opponent:'b',damage:1,
+   damageKind:'kinetic',requires:['movement','grip']}),
+  cross:task('Cross under cover',{draw:active},{kind:'reposition',from:{x:0,y:0},to:{x:60,y:0},requires:['movement']}),
+  brace:task('Root the body',{draw:active},{kind:'guard',mode:'brace',requires:['movement']})
+ }});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const use=(s,k)=>act(s,k,'attempt');
+ const s=setup.state,short=use(s,'fleeting').state;
+ assert.strictEqual(use(s,'brace').state,s);assert.strictEqual(use(short,'cross').state,short);
+ const ready=use(s,'wheel').state;
+ const option=inspectLocalActions(ready,'a','player').options.find(x=>x.targetId==='cross');
+ assert.ok(option.seconds>1);assert.ok(option.staminaCost>0);
+ const moved=use(ready,'cross');
+ assert.equal(moved.result.combat.moved,true);assert.equal(moved.state.actors.a.combatCoordinates.x,60);
+ assert.equal(moved.state.actors.a.living.health.stamina,100-option.staminaCost);
+ assert.strictEqual(use(moved.state,'brace').state,moved.state);validate(moved.state);
+ const p=plan(ready,'a',{from,develop:{id:'root',name:'Stone stance',invoke:'brace',when:{active}}});
+ assert.ok(p.ready,JSON.stringify(p));
+ const q1={...q(ready,p.targetId,p.intent),inputs:p.inputs},out=resolve(ready,q1,'player');
+ assert.ok(out.result.combat.established);
+ assert.equal(out.state.actors.a.combatGuard.targetId,'brace');
+ assert.equal(out.result.manifestationForm.drawn[0].remaining,0);
+ assert.deepEqual(view(out.state,'a','player').personalArts[0].demonstrations,{echo:1,root:1});
+ validate(JSON.parse(JSON.stringify(out.state)));assert.deepEqual(resolve(out.state,q1,'player'),out);
+ // A charged strike is an ordinary contested contact. Allow the opponent
+ // to respond on the same clock without a second draw from the wheel.
+ let duel=structuredClone(ready);
+ duel.actors.b.controller='world';
+ duel.targets.reply=structuredClone(duel.targets.normal);
+ duel.targets.reply.context.actorId='b';duel.targets.reply.context.seconds=1;
+ Object.assign(duel.targets.reply.combat,{opponent:'a',damage:1});
+ duel.actors.b.agency={personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},
+  goals:[{id:'reply',intent:'attempt',targetId:'reply',motive:'survival',priority:100,repeat:true,done:false}],
+  memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+ duel.targets.probe=structuredClone(duel.targets.normal);
+ duel.targets.probe.context.seconds=1;duel.targets.probe.combat.damage=1;
+ duel=use(duel,'probe').state;
+ const strike=q(duel,'pulse','attempt'),clash=resolveEncounter(duel,strike,'player');
+ assert.ok(clash.result.combat?.exchange?.simultaneous,JSON.stringify(clash.result).slice(0,550));
+ assert.equal(clash.result.manifestationForm.drawn[0].remaining,0);
+ assert.equal(clash.state.time,duel.time+1);assert.equal(clash.state.revision,duel.revision+2);
+ validate(clash.state);assert.strictEqual(resolveEncounter(clash.state,strike,'player').state,clash.state);
+ const offered=use(ready,'offerBell').state,passed=resolve(offered,accept(offered),'defender');
+ assert.ok(passed.result.success);assert.strictEqual(use(passed.state,'brace').state,passed.state);
+ for(const [a,role] of [['a','player'],['b','defender']])assert.equal(view(passed.state,a,role).personalArts[0].activeForms,undefined);
+});
+
+test('a guest shares a finite active form with its bearer and cannot spend a different application',async()=>{
+ const {state,source,plan,sees,task}=await martialSuccessionOpening();
+ state.actors.a.mana=80;state.actors.b.mana=0;
+ const foundation=source.foundation.id,drum=plan(state,'a',{from:source.foundation,response:'drum'});
+ assert.ok(drum.ready,JSON.stringify(drum));
+ const played=resolve(state,{...q(state,drum.targetId,drum.intent),inputs:drum.inputs},'player');
+ assert.ok(played.result.combat?.established,JSON.stringify(played.result));
+ const art=s=>view(s,'a','player').personalArts.find(x=>x.foundation.id===foundation);
+ assert.deepEqual(art(played.state).demonstrations,{echo:1,drum:1});
+ const sustain={slot:'bell',forms:[{id:'rain',name:'Hanging rain'}],uses:2,seconds:120,local:true};
+ const draw=[{slot:'bell',form:'rain'}];
+ const working=(actorId,terms,proof='echo')=>({location:'yard',progress:0,context:{actorId,
+  description:'Ring the rain bell',dc:1,cost:4,seconds:2,uses:1,requiresKnowledge:['fact-bell'],successFacts:[],
+  manifestation:{foundation,proven:[proof],...terms}}});
+ const grant='lendBell',guest={grant,draw,supplyMana:true};
+ const setup=gm(played.state,{targets:{
+  lendBell:task('a','Offer the echo of the bell',{kind:'share',to:'b',foundation,proven:['echo']}),
+  borrowBell:task('b','Accept the invitation',{kind:'accept',offer:grant}),
+  closeBell:task('a','Withdraw the invitation',{kind:'withdraw',offer:grant}),
+  raiseRain:working('a',{sustain}),privateRain:working('a',{sustain},'drum'),
+  ownDrop:working('a',{draw}),guestDrop:working('b',guest),nextDrop:working('b',guest),
+  uninvited:working('b',{draw,supplyMana:true})
+ }});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const request=(s,k,actorId='b')=>({...q(s,k,'attempt'),actorId});
+ const use=(s,k,a='a')=>{
+  const out=resolve(s,request(s,k,a),s.actors[a].controller);
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result));validate(out.state);return out.state;
+ };
+ const blocked=(s,k)=>{
+  assert.ok(!sees(s,'b',k));const out=resolve(s,request(s,k),'defender');
+  assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,s);
+ };
+ const pending=use(setup.state,'lendBell');
+ blocked(use(pending,'raiseRain'),'guestDrop');
+ const accepted=use(pending,'borrowBell','b');blocked(accepted,'guestDrop');
+ // Even the identical slot and form cannot turn a private drum into a public echo.
+ blocked(use(accepted,'privateRain'),'guestDrop');
+ const raised=use(accepted,'raiseRain');blocked(raised,'uninvited');
+ for(const invalid of [working('b',guest,'drum'),working('b',{grant,sustain}),working('b',{grant,release:'bell'})]){
+  const funded=structuredClone(invalid.context.manifestation.sustain?accepted:raised);funded.actors.b.mana=20;
+  const attempt=gm(funded,{targets:{invalid}});
+  if(attempt.result.status==='committed')blocked(attempt.state,'invalid');
+  else assert.equal(attempt.result.status,'rejected');
+ }
+ assert.ok(sees(raised,'b','guestDrop'));assert.equal(art(raised).activeForms[0].remaining,2);
+ const first=request(raised,'guestDrop'),spent=use(raised,'guestDrop','b'),receipt=spent.history[first.requestId].result;
+ const [entry]=receipt.manifestationForm.drawn;
+ assert.equal(entry.name,'Hanging rain');assert.equal(entry.spent,1);assert.equal(entry.remaining,1);
+ assert.equal(entry.until,raised.time+120);assert.ok(!JSON.stringify(receipt).includes(foundation));
+ assert.equal(receipt.manifestationAccess.suppliedMana,4);assert.equal(spent.actors.b.mana,0);
+ assert.equal(view(spent,'b','defender').personalArts,undefined);
+ const saved=JSON.parse(JSON.stringify(spent));validate(saved);
+ const replay=resolve(saved,first,'defender');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,receipt);
+ assert.equal(art(saved).activeForms[0].remaining,1);assert.ok(sees(saved,'b','nextDrop'));
+ const withdrawn=use(saved,'closeBell');blocked(withdrawn,'nextDrop');
+ assert.equal(art(withdrawn).activeForms[0].remaining,1);
+ const dry=use(saved,'ownDrop');assert.deepEqual(art(dry).activeForms??[],[]);blocked(dry,'nextDrop');
+});
+
 test('passing a Martial manifestation requires both choices and carries proven memories without transferring native actions',async()=>{
  const {state,source,plan,sees,accept}=await martialSuccessionOpening();
  assert.ok(sees(state,'a','offerBell'));assert.ok(!sees(state,'b','acceptBell'));

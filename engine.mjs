@@ -1,5 +1,5 @@
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
-import {checkPreview,checkReceipt,drawD20,needsSkill,ordinarySkillView,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
+import {checkPreview,checkReceipt,drawD20,drawIndex,needsSkill,ordinarySkillView,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
 import {currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
 import {currentAptitudeProfile as soulCurrentAptitude} from './soul-identity.mjs';
@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -298,13 +298,14 @@ export function validate(s) {
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of Object.values(s.targets))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
- let completedLinks=0,completedGrowth=0,spentParts=0;
+ let completedLinks=0,completedGrowth=0,spentParts=0,formActions=0;
  for(const t of Object.values(s.targets)){
   if(Object.hasOwn(t,'social'))validateSocial(s,t);
   if(absentSite(t.location)||absentSite(t.travel?.to))throw Error('invalid manifestation location');
   if(t.context?.manifestationLink&&t.progress)completedLinks++;
   if(t.context?.manifestation?.growth&&t.progress)completedGrowth++;
   if(t.context?.manifestation?.fusion&&!t.context.uses)spentParts++;
+  if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
  const arts=[];
@@ -317,11 +318,14 @@ export function validate(s) {
   const fusion=Object.hasOwn(h.result,'fusion');
   if(fusion)spentParts-=h.result.fusion?.parts?.length;
   if(h.result.personalExpression?.origins&&!h.personalArt?.design?.origins)throw Error('missing manifestation origins');
-  if(fusion||growth||decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
+  const form=Object.hasOwn(h.result,'manifestationForm');
+  if(form)formActions--;
+  if(form||fusion||growth||decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
      Object.hasOwn(h.result,'bodyControl')||Object.hasOwn(h.result,'possessedAction')||Object.hasOwn(h,'possessionEnds'))arts.push(h);
  }
  if(completedLinks!==0)throw Error('missing manifestation link');
  if(completedGrowth!==0)throw Error('missing manifestation growth');
+ if(formActions!==0)throw Error('missing sustained working');
  if(spentParts!==0)throw Error('missing fusion components');
  const absent=new Set(Object.keys(s.actors).filter(k=>absentBody(s.actors[k])));
  if(arts.length||Object.values(s.actors).some(a=>Object.hasOwn(a,'possession')))for(const v of authoredArts(s,undefined,hash,arts)){
@@ -1872,13 +1876,15 @@ function expressionPlan(s,actorId,q){
 const expressionUses={martial:'martialUse',arcane:'arcaneUse',soul:'soulAccess',runic:'runicUse',dimensional:'dimensionalUse',transmutation:'transmutationUse',covenant:'covenantUse',mysticism:'mysticismUse'};
 // A plain local working may be a new use of one established art. Require
 // the GM's exact action and that same foundation even if renamed.
-const localArtTask=t=>!!t?.context?.manifestation&&Object.keys(t).every(k=>['location','progress','context'].includes(k));
+const localArtTask=t=>!!t?.context?.manifestation&&Object.keys(t).every(k=>['location','progress','context'].includes(k)||
+ k==='combat'&&!!t.context.manifestation.draw);
 function accessQuote(p){
  if(!p.context?.manifestationAccess)return {};
  // Reveal a changed appearance only on success. The attempt quotes its
  // requirements and cost without spoiling a discovery.
  const {appearance,...trial}=p.t.context.manifestation.growth??{};
  return {manifestationAccess:p.context.manifestationAccess,staminaCost:p.exertion.cost,manaCost:p.action.cost,
+  ...(p.context.form?{form:p.context.form.quote,dc:p.action.dc}:{}),
   ...(trial.stage||trial.master?{growth:trial}:{})};
 }
 function registeredExpression(s,a,principal,key,id,targetId,foundation){
@@ -1888,7 +1894,7 @@ function registeredExpression(s,a,principal,key,id,targetId,foundation){
  const sacred=key==='mysticism'&&t?.mysticism?.kind==='manifest';
  const field=sacred?key:key==='martial'&&t?.martialIntentUse?'martialIntentUse':use;
  // A dedicated trial cannot also demonstrate a new response.
- if(t?.context?.manifestation?.growth||candidate?.context?.manifestation?.growth)return null;
+ if([t,candidate].some(y=>{const b=y?.context?.manifestation;return b?.growth||b?.sustain||b?.release;}))return null;
  const local=localArtTask(t);
  if(t?.context?.manifestation&&!t.context.manifestation.grant&&t.context.manifestation.foundation!==foundation)return null;
  if((local?t!==candidate:!t?.[field]||!candidate?.[field])||Object.hasOwn(t,'secret')||Object.hasOwn(candidate,'secret')||
@@ -1983,6 +1989,7 @@ function preparePersonalArt(s,a,principal,key,d){
  }
  if(!action?.ready)return action;
  if(action.manifestationAccess&&action.manifestationAccess.foundation!==art.id)return null;
+ if(!coversResponse(s,art,action.seconds))return {ready:false,reason:'manifestation-expiring'};
  const opponent=s.targets[action.targetId]?.combat?.opponent;
  if(d.opponent&&opponent&&opponent!==d.opponent)return null;
  const expression={id:art.id,discipline:key,name:art.name,response:x.id,application:x.name};
@@ -2019,6 +2026,7 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
   ...(art.origins&&earned?{origins:art.origins}:{})};
  if(earned||!art.design){
   h.personalArt={owner:a,discipline:outer.discipline,id:art.id,response:art.response.id,at:out.state.time,
+    ...(art.response.when?.active?{site:s.actors[a].location}:{}),
     ...(art.design?{design:structuredClone(art.design)}:{}),...(art.develop?{develop:structuredClone(art.develop)}:{})};
   if(earned&&(art.replaces||art.origins?.some(x=>x.surrender)))returnReleasedBodies(out.state);
  }
@@ -2939,9 +2947,11 @@ function knownArcaneReinforcement(s,a,id){
  const m=s.arcane?.[a],p=s.arcaneSpells?.[id],law=s.arcaneLaws?.[m?.law];
  return m?.spells?.[id]?.proven&&p?.law===m.law&&law&&p.components.some(k=>law.principles[k]?.kind==='essence'&&law.principles[k].applications.includes('bodily-enchantment'))&&(!p.manual||s.actors[a].knowledge.includes(p.manual))?p:null;
 }
+// A manifestation-bound task cannot teach a free-standing combat
+// template. The new contact would otherwise lose its access conditions.
 function knownBodilyNative(s,a,id){
  const source=s.targets[id],actor=s.actors[a],sc=source?.context;
- if(id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||source.combat&&(!['strike','reposition'].includes(source.combat.kind)||!source.combat.reinforcement||source.combat.fatal||source.combat.injury))return null;
+ if(id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.manifestation||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k))||source.combat&&(!['strike','reposition'].includes(source.combat.kind)||!source.combat.reinforcement||source.combat.fatal||source.combat.injury))return null;
  const key=source.transmutationUse?'transmutationUse':source.soulAccess?'soulAccess':null,use=source[key];
  if(!key||!Object.keys(source).every(k=>['location','progress','context','combat',key].includes(k)))return null;
  if(key==='transmutationUse'){
@@ -3252,7 +3262,7 @@ function composeCombat(s,a,x,awareness){
    // The route supplies geometry; the native example supplies only the
    // application, minimum action duration and access requirements.
    const id=x.movement.nativeApplication,source=s.targets[id],sc=source?.context;
-   if(native.length||id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return null;
+   if(native.length||id.startsWith('composed-combat-')||source?.secret||source?.location!==actor.location||sc?.manifestation||sc?.actorId!==a||sc.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))return null;
    const key=source.dimensionalUse?'dimensionalUse':source.transmutationUse?'transmutationUse':null;
    if(!key||!Object.keys(source).every(k=>['location','progress','context','combat',key].includes(k))||source.combat&&(source.combat.kind!=='reposition'||!source.combat.reinforcement))return null;
    const use=source[key],valid=key==='dimensionalUse'?Object.keys(use).every(k=>['law','application','anchor'].includes(k))&&['weave','fold'].includes(use.application)&&s.dimensional?.[a]?.law===use.law&&s.dimensional[a].proofs.includes(use.application):Object.keys(use).every(k=>['law','application'].includes(k))&&use.application==='metamorphic'&&s.transmutation?.[a]?.law===use.law&&s.transmutation[a].proofs.length>=12;
@@ -3575,7 +3585,9 @@ function localExchange(p){
  // Linked core applications are also valid single-use registered
  // contacts; do not override the native prohibition on repeatability.
  const linkedContact=c?.kind==='strike'&&c.scaling==='native'&&t.runicUse?.network===true&&!!p.runicUse?.donor&&!p.runicUse.apex&&t.context?.uses===1&&t.context.successFacts.length===0;
- return (c?.repeatable===true||grantedContact||linkedContact)&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
+ // Spending a last use doesn't remove the opponent's chance to react.
+ const drawnContact=c?.kind==='strike'&&t.context?.manifestation?.draw&&t.context.uses===1;
+ return (c?.repeatable===true||grantedContact||linkedContact||drawnContact)&&(['strike','guard','reposition','reinforce'].includes(c.kind)||c.kind==='control'&&['grapple','disarm','escape','maintain','pin','capture'].includes(c.mode))&&Object.keys(t).every(k=>['location','progress','context','combat',...exchangeNative].includes(k))&&
   !p.arena&&!p.sponsorship&&!p.circlePrize&&!p.patronageEffect&&!p.utility&&!p.grand&&!p.support&&!p.travel;
 }
 // Close native bodily delivery has an observable physical carrier. A
@@ -4397,6 +4409,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   const planning=creationState??(contextualTarget?{...s,targets:{...s.targets,[q.targetId]:contextualTarget}}:s);
   planned=q.inputs?.techniqueApplication?planTechniqueApplication(s,q,principal):nativeApplicationPlanner(q)?nativeApplicationPlanner(q)(s,q,principal):planAction(planning,q,principal);if(planned.reason)return reject(planned.reason);
  }
+ if(planned.context?.form&&(historical||parallelStart!==undefined||validSustained(q)))return reject('manifestation-access');
  if(validSustained(q)){planned=sustainPrepared(s,q,planned,completeBy,allowReaction);if(planned.reason)return reject(planned.reason);}
  if(completeBy!==undefined&&planned.action.seconds>completeBy-s.time)return reject('time-limit');
  // A committed combat preparation has its own paid response window below.
@@ -4412,6 +4425,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(!waiting||!allowReaction||planned.action.seconds!==1||activeSurrender(s,q.actorId)||surrenderOffers(s,q.actorId).length)return reject('period-not-quiet');
   requiresEncounter=true;
  }
+ const formStart=planned.context?.form?s:undefined;
  let exchange,interrupted;
  // Local NPC-initiated encounters use the same paid response window as
  // player-initiated encounters. A selected reaction cannot recurse, and
@@ -4668,6 +4682,14 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(joint)result.fusion={parts:joint.parts};
  else if(context?.manifestationAccess){
   result.manifestationAccess=context.manifestationAccess;
+  if(context.form){
+   const choices=t.context.manifestation.sustain?.forms.length;
+   const selection=success&&choices>1?drawIndex(n,choices):0;
+   // An earlier interruption shortens the time available for passive
+   // decay. The commitment itself still spends the declared amount.
+   const form=interrupted?prepareForm(formStart,t,n.time-formStart.time):context.form;
+   result.manifestationForm=formReceipt(t,q.targetId,form,n.time,success,selection);
+  }
   if(t.context.manifestation.growth&&success)
    result.manifestationGrowth=growthReceipt(context.manifestationAccess,q.targetId,t.context.manifestation.growth);
  }
@@ -5476,7 +5498,9 @@ function planAction(s,q,principal,remaining,direction,combining=false){
   }else{
    if(!eligible(q.actorId))return fail('access');
    if(!!t.context.manifestation.fusion!==combining)return fail('manifestation-access');
-   if(t.context.manifestation.growth&&q.inputs!=null)return fail('request');
+   const b=t.context.manifestation;
+   if((b.growth||b.sustain||b.release)&&q.inputs!=null)return fail('request');
+   if(formWorking(b)&&a.agency&&!gmAuthorized(s,principal))return fail('access');
    context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation,eligible);
    if(!context.manifestationAccess)return fail('manifestation-access');
   }
@@ -5595,6 +5619,10 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(travel?.journey?.fatigue){if(a.living.health.stamina-exertion.cost<travel.journey.fatigue)return fail('stamina');exertion.cost+=travel.journey.fatigue;}
  if(exertion.mana!==action.cost)action={...action,cost:exertion.mana};
  if(direction&&(remaining??action.seconds)>a.possession.until-s.time)return fail('possession-expiring');
+ if(formWorking(t.context?.manifestation)){
+  context.form=prepareForm(s,t,action.seconds);
+  if(!context.form)return fail('manifestation-inactive');
+ }
  if(!calendarAllows(s,t,action.seconds))return fail('calendar-closed');
  if(!contractContributionAllowed(s,affiliation,action.seconds,q.actorId,q.targetId))return fail('contract-window');
  if(a.mana<action.cost) return fail('resource');
@@ -7399,7 +7427,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
   const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget;
   // A standing goal cannot offer, accept or give away a personal power.
-  if(!t||t.context?.manifestationLink)continue;
+  if(!t||t.context?.manifestationLink||formWorking(t.context?.manifestation))continue;
   if(tactical&&!tacticalAllowed(invention?.state??(contextualTarget?{...s,targets:{...s.targets,[goal.targetId]:contextualTarget}}:s),q.actorId,goal,awareness))continue;
   const destination=portableFieldAction(t)?a.location:targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.
@@ -7982,7 +8010,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
  }
  const disclosedSurveys=new Set(localSurveyOptions(s,actorId).map(x=>x.targetId));
  for(const [targetId,t] of Object.entries(s.targets)){
-  if(Object.hasOwn(t,'secret')||t.location!==a.location||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
+  if(Object.hasOwn(t,'secret')||t.location!==a.location||t.combat&&!t.context?.manifestation?.draw||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
   if(t.context?.manifestationLink||localArtTask(t)){
    if(t.context.actorId!==actorId)continue;
    const plan=planAction(s,{actorId,targetId,intent:'attempt'},principal);

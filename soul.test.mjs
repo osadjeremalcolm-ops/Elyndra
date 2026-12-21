@@ -514,6 +514,11 @@ test('earned incarnated consciousness funds physical precision without increasin
  const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
  const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
  assert.equal(inspect(s,{unarmed:{...composition.unarmed,nativeApplication:'plain'}}).ready,false);
+ const locked=observeEcho(s),c=locked.targets['use-incarnation'].context;
+ c.requiresKnowledge=['fact-echo'];
+ assert.equal(inspect(locked).ready,true);
+ c.manifestation={foundation:'personal-'+'a'.repeat(32),proven:['pulse'],draw:[{slot:'body',form:'mirror'}]};
+ assert.equal(inspect(locked).ready,false);
  assert.equal(inspect(s,{unarmed:{...composition.unarmed,forceCap:1}}).ready,false);
  const composedRequest={...q(s,preview.targetId,'attempt'),inputs:preview.inputs},composed=resolve(s,composedRequest,'player');
  assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));assert.equal(composed.result.combat.reinforcement.system,'soul');

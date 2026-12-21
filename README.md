@@ -210,6 +210,57 @@ The site, named practitioner and successful demonstrations are required. Everyth
 
 A disclosed plain task with that binding can be invoked through `develop` on the same art, or used directly. The living character's feasible applications appear in `gameplay-native-applications`. A compatible proven spell can still perform an authorised spell task. The quote and receipt identify the source in `manifestationAccess` and show any mana it supplied. This binding supports local work and experiments. Combat, remote casting, partner decisions and unregistered powers have no general override.
 
+### Active forms and limited uses
+
+A bearer can turn one Dharma point into a full-body stance. Talking, crossing the courtyard or using another technique leaves that choice in place. A successful switch replaces the stance. A failed switch costs the attempt and leaves the original stance to run its ordinary course.
+
+Use a GM-registered, actor-specific working as above. Inside `context.manifestation`, give the choice a `slot` on that particular foundation. One slot holds one selection. Separate slots can coexist. The GM decides which slots the bearer can support and when the character earns them. Neither the discipline nor a common level table fixes their number.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["stillness"],
+  "stage":"true",
+  "stamina":5,
+  "sustain":{
+    "slot":"wheel",
+    "forms":[{"id":"stone","name":"Standing Mountain","appearance":"The six hands close into a ring around the heart."}],
+    "seconds":45,
+    "uses":3
+  }
+}
+```
+
+The numbers illustrate one working. Each activation, release or spending opportunity has its own target with one attempt, known prerequisites and actual costs. No character request supplies the size or availability of a reserve.
+
+| What the bearer can do | How the GM represents it |
+| --- | --- |
+| Choose a form | Offer a separate working for each available choice with one entry in `forms`. Place discovery, demonstration, mastery or material requirements on each choice. |
+| Reach into an uncertain source | Include several unique entries in one working. A preview shows the number of alternatives. Only a successful activation draws one from the campaign generator. Replaying it keeps the same result. |
+| Keep a benefit available | Omit `uses` for ongoing availability. Omit `seconds` for no time limit. A timed form starts on successful completion. A delivery may finish exactly at expiry. |
+| Confine a privilege to a place | Add `"local":true` inside `sustain`. The form remains at that site. Its clock runs while the bearer is away. |
+| Let a reserve fade | With finite `uses`, `"decay":60` loses one additional use each elapsed minute. Repeated actions never restart the interval. The learned application survives depletion. |
+| Release a form | Put `"release":"wheel"` alongside `foundation` and `proven` on another working. Successful release ends that slot alone. |
+| Require a stance for a technique | Put `"when":{"active":[{"slot":"wheel","form":"stone"}]}` on a response. The condition must cover the entire action. It spends no charges by itself. |
+| Spend a limited use | Put `"draw":[{"slot":"wheel","form":"stone","units":2}]` alongside `foundation` and `proven` on the actual target. This protects direct attempts as well. A finite source defaults to one use. Omit `units` for ongoing forms. |
+
+A draw may name several different slots. Every required form must still be available through delivery, including passive losses, before any of them can pay. A rejected order spends nothing. A committed miss still uses the charges. Resolve the selected action once. Movement uses the body's actual travel time, a guard has its normal window and a strike gives an eligible opponent their normal reaction. A restricted working cannot become an unrestricted movement or combat template.
+
+An accepted guest can draw through the original `share` grant at the registered site. The offered proofs must cover the working that opened the form. A visitor can spend the same finite reserve as the owner or use a continuing privilege, such as tower mana. They cannot switch or release the owner's form. Withdrawal stops further use. Succession carries the existing legacy rules and leaves temporary active selections behind.
+
+**Examples for the GM.** These illustrate combinations of existing actions. They supply no automatic abilities or additional effects.
+
+| Example | What the shared actions can express | What needs separate resolution |
+| --- | --- | --- |
+| Martial · Dharma wheel | Select one understood point, change stance, gate techniques and pay strain. | Each point's benefit and countereffect. |
+| Dimensional · Heavenly Arsenal | Draw an uncertain temporary selection, later choose deliberately, or sustain several openings. | Real item custody, return and permanent fusion of equipment. |
+| Arcane · Mage's Tower | Enable local mana for a registered working and authorised visitors. | Copying, theft and destruction of the archive. |
+| Runic · Fafnir's Legacy | Pass on accumulated learning and require fresh access to a living source. | A predecessor's judgement and the creature's next incarnation. |
+| Soul · Spectrum of Life | Spend several distinct reserves in one action and allow them to fade. | Which emotions were experienced, transferred or eroded. |
+| Living Transmutation · World Genome | Switch one trait or require several together. A fading use can leave the underlying technique known. | Biological capacity, beast consent, consumption and death backlash. |
+| Spirit Covenant · Spiritual Insignia | Tie limited access to a particular source and change the working it supports. | Exclusion of rival covenants, compulsion and lifespan expenditure. |
+| Divine Mysticism · Embody Samsara | Switch between embodied forms and require earned mastery or control. | Which divine connections and karmic consequences actually apply. |
+
 ### Sharing and passing on a manifestation
 
 A visitor can work in a mage’s tower without learning the mage’s spells. A successor can take up an inherited art before learning to practise it. Both use the same recorded decisions across the eight disciplines.
