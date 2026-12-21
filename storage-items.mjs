@@ -18,6 +18,11 @@ function within(s,p,stock){const u=usage(s,stock);return (!p.units||u.units<=Big
 // carried fraction. Unknown mass is disclosed as a lower bound.
 export function carriedLoad(s,a){
  let kg=0n,unknown=0n;
+ // Called equipment is physically carried but excluded from trade stock.
+ for(const item of Object.values(s.goods?.equipment?.[a]??{}))if(!s.goods.stocks[a]?.[item]){
+  const mass=itemMass(s.goods.items[item],item);
+  if(mass===undefined)unknown++;else kg+=BigInt(mass);
+ }
  for(const [key,n] of Object.entries(s.goods?.stocks?.[a]??{})){
   const mass=itemMass(s.goods.items[key],key);if(mass===undefined)unknown+=BigInt(n);else kg+=BigInt(mass)*BigInt(n);
   const p=storageProfile(s,key);if(!p||!p.contentPercent)continue;

@@ -5,6 +5,7 @@ import {validateMaterial,validRecipeInputs,validateCreation,validateCreatedItem,
 import {validateCommissions,prepareCommission,prepareCommissionSale,applyCommissionAction,settleCommission,commissionView} from './workshop-commissions.mjs';
 import {validCertification,validateDistinctions,prepareCertification,applyCertification,distinctionView} from './artisan-distinction.mjs';
 import {hostInventoryView} from './runic-host.mjs';
+import {reservedEquipment} from './personal-manifestations.mjs';
 import {validateEquipment,validEquipmentTarget,prepareEquipment,applyEquipment,equipmentView,equipmentCondition,validRepair,prepareRepair,restoreEquipment,spendEquipmentWear,itemMass,validateItemPhysical} from './crafted-equipment.mjs';
 import {ordinaryIntegrity,functionalProperties} from './item-functions.mjs';
 import {storageProfile,validateStorage,validStorageTarget,prepareStorage,applyStorage,storageView,carriedLoad} from './storage-items.mjs';
@@ -277,6 +278,9 @@ export function prepareGoods(s,a,t,q){
   const wage=institution?.wage??0,b=s.economy?.balances;if(wage&&(!own(b,q.actorId)||b[owner]<wage||b[q.actorId]>Number.MAX_SAFE_INTEGER-wage))return {reason:'funds'};
   return {action,...batch,...(creation?{creation}:{}),...(institution?{owner,stockOwner,wage}:{}),...(sale?{commissionSale:sale}:{})};
  }
+ // A unique, durable object cannot be minted again by a harvest.
+ if((p.harvest||p.carcass)&&ordinaryIntegrity(s,p.item)&&
+    (p.quantity!==1||Object.values(g.stocks).some(stock=>own(stock,p.item))||reservedEquipment(s,p.item)))return {reason:'stock'};
  if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}
  if(p.harvest){const region=regionAt(s,t.location),h=p.harvest,b=s.biospheres[region],delta={[p.item]:p.quantity};if(b.abstract?!untrackedPopulation(s,region,h.species):untrackedPopulation(s,region,h.species)<h.individuals)return {reason:'wild-population'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,harvest:{region,species:h.species,individuals:h.individuals}};}
  const hunt=prepareHuntContract(s,q,t);if(hunt?.reason)return hunt;

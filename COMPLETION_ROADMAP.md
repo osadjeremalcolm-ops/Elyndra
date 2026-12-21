@@ -6,11 +6,15 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Package D, called equipment and linked consequences
+
+[Called weapons and armour](README.md#calling-and-returning-equipment) retain individual custody, wear, activation costs and cooldowns across selection, combat, return and permanent loss of the art. [Death backlash](README.md#death-backlash-between-linked-beings) can connect the health of participating bearers without exposing private identities or duplicating harm. Both work through the existing actions for the eight personal disciplines. The GM can see the terms and pause when the situation changes.
+
+The next gameplay work should use the [eight examples](README.md#active-forms-and-limited-uses) to exercise those choices in scenes. Address shared gaps where an existing owner cannot resolve a real consequence. Keep the examples open to GM interpretation.
+
 ### 21 December 2026 — Package C, active forms and shared reserves
 
 [Active forms](README.md#active-forms-and-limited-uses) connect the eight disciplines to timed selections, random or deliberate choice, concurrent effects and limited uses. Authorised guests draw on the same available supply. Real working costs, physical movement, guards, opposing reactions, elapsed time and permanent losses still apply. The eight examples in the guide identify both supported combinations and consequences that still require their own mechanical owner.
-
-Continue with gameplay integration. Prioritise shared gaps that affect real scenes, including the custody and return of temporary items and consequences for linked bearers. Keep the individual manifestations as examples.
 
 ### 21 December 2026 — Package B, evolution and permanent choices
 

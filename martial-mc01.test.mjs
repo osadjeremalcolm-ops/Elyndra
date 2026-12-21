@@ -1643,12 +1643,12 @@ test('historical next-depth preparation remains bounded by current anatomy and d
  s=step(s,'lower');assert.equal(rank(s),10);
 });
 
-async function martialSuccessionOpening(){
+async function martialSuccessionOpening(refinementOnly=true){
  const {inspectNativeManifestation,inspectLocalActions}=await import('./engine.mjs');
  const {s}=reinforcementOpening();
  const echo={id:'echo',name:'Sound the bronze bell',invoke:'reinforced'};
  const drum={id:'drum',name:'Hold the note',invoke:'sustainA'};
- const design={name:'The heirloom bell',principle:'Every blow rings through the next bearer.',responses:[echo,drum],refinementOnly:true};
+ const design={name:'The heirloom bell',principle:'Every blow rings through the next bearer.',responses:[echo,drum],...(refinementOnly?{refinementOnly}:{})};
  const plan=(n,actorId,d)=>inspectNativeManifestation(n,actorId,n.actors[actorId].controller,'martial',d);
  const first=plan(s,'a',design);assert.ok(first.ready,JSON.stringify(first));
  const cast=resolve(s,{...q(s,first.targetId,first.intent),inputs:first.inputs},'player');
@@ -2085,6 +2085,68 @@ test('an inherited working opens for its new bearer and the next generation keep
  assert.equal(resolve(end,{...q(end,'studyAgain','attempt'),actorId:'b'},'defender').result.status,'rejected');
 });
 
+test('a summoned Martial body shares death backlash only with living participants in the same bond',async()=>{
+ const {state,source,task}=await martialSuccessionOpening();
+ const {inspectLocalActions,nativeProgressionReport}=await import('./engine.mjs');
+ state.actors.a.mana=100;
+ const danger={damage:1000000,fatal:true};
+ const summon=(to,terms)=>task('a','Ring the bell for '+to,{kind:'summon',to,foundation:source.foundation.id,
+  proven:['echo'],...terms,body:{name:to,attribute:35,proficiency:2,interval:1,mana:0,
+   personality:{ambition:60,diligence:70,caution:20,compassion:45,sociability:50},goals:[]}});
+ const call=summon('ember',{backlash:7,bodily:true,possession:{seconds:60,actions:['braceEcho']}});
+ call.context.cost=call.context.manifestationLink.body.mana=20;
+ call.context.manifestationLink.body.goals.push({id:'learn',intent:'practice',targetId:'ledge',motive:'growth',priority:100,repeat:false,done:false});
+ const risk=task('a','Yield to the echo',{kind:'channel',offer:'callEmber',takeover:true});
+ risk.context.dc=Math.floor((state.actors.a.attribute-10)/2)+state.actors.a.proficiency+20;
+ const setup=gm(state,{lifecycles:{a:{ageSeconds:500}},targets:{
+  ledge:{location:'yard',progress:0,physical:{onSuccess:danger,onFailure:danger}},
+  braceEcho:{location:'yard',progress:0,context:{actorId:'a',description:'Raise both arms',dc:1,cost:1,seconds:2,
+   uses:1,requiresKnowledge:['fact-bell'],successFacts:[]},combat:{kind:'guard',mode:'brace',requires:['movement'],repeatable:true}},
+  callEmber:call,callCinder:summon('cinder',{backlash:7}),callMist:summon('mist',{}),risk,
+  dismissCinder:task('a','Let Cinder sleep',{kind:'dismiss',offer:'callCinder'}),
+  releaseCinder:task('a','Free Cinder',{kind:'liberate',offer:'callCinder'})
+ }});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const preview=inspectLocalActions(setup.state,'a','player').options.find(x=>x.targetId==='callEmber');
+ assert.equal(preview.manifestationLink.backlash,7);
+ const use=(s,k)=>{const out=act(s,k,'attempt');assert.ok(out.result.success,JSON.stringify(out.result));return out.state;};
+ const summoned=use(use(use(setup.state,'callEmber'),'callCinder'),'callMist');
+ const voice=nativeProgressionReport(summoned,'ember','gm').manifestations.find(x=>x.name===source.name);
+ assert.equal(voice.tie.backlash,7);
+ const hp=(s,a)=>s.actors[a].living.health.hp;
+ const lose=(s,actorId,affected)=>{
+  const owner=actorId==='a',principal=owner?'player':'world';
+  const request=owner?q(s,'ledge','practice'):{...q(s,actorId,'npc-turn'),actorId};
+  const {state:n,result}=resolve(s,request,principal);
+  assert.ok(result.death,JSON.stringify(result));assert.equal(n.lifecycles[actorId].death.revision,n.revision);
+  const blows=n.history[request.requestId].manifestationBacklash;
+  assert.deepEqual(blows.map(x=>x.actorId).sort(),affected);
+  for(const x of blows){
+   assert.equal(x.damage,7);assert.equal(x.hpDelta,-7);assert.equal(x.incapacitated,false);
+   assert.equal(x.hp,hp(n,x.actorId));assert.equal(x.hp,hp(s,x.actorId)-7);
+  }
+  for(const id of Object.keys(s.actors))if(id!==actorId&&!affected.includes(id))assert.equal(hp(n,id),hp(s,id));
+  assert.doesNotMatch(JSON.stringify(result),/cinder|mist|manifestationBacklash/i);
+  const saved=JSON.parse(JSON.stringify(n));validate(saved);
+  const replay=resolve(saved,request,principal);assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,result);
+  return saved;
+ };
+ const bereaved=lose(summoned,'a',['cinder','ember']);
+ const key=q(summoned,'ledge','practice').requestId;
+ for(const change of [xs=>xs[0].damage++,xs=>xs.push({...xs[0]}),xs=>xs[0].actorId='mist']){
+  const forged=structuredClone(bereaved);change(forged.history[key].manifestationBacklash);
+  assert.throws(()=>validate(forged),/backlash/);
+ }
+ lose(use(summoned,'releaseCinder'),'a',['ember']);
+ const returned=lose(use(summoned,'dismissCinder'),'a',['ember']);
+ assert.equal(returned.actors.cinder.location,'yard');
+ const controlled=act(summoned,'risk','attempt').state;
+ assert.equal(controlled.actors.a.possession?.director,'ember');
+ const survivor=lose(controlled,'ember',['a','cinder']);
+ assert.ok(!survivor.actors.a.possession);
+ assert.equal(hp(use(survivor,'releaseCinder'),'a'),hp(survivor,'a'));
+});
+
 test('a summoned Martial body acts independently and returns with its own wounds, reserves and memory',async()=>{
  const {nextNpcTurn,nativeProgressionReport}=await import('./engine.mjs');
  const {state,source,task,sees}=await martialSuccessionOpening();
@@ -2212,4 +2274,135 @@ test('a summoned Martial body acts independently and returns with its own wounds
  const independent=nativeProgressionReport(released,'ember','gm').manifestations.find(x=>x.name===source.name);
  assert.ok(independent?.independent);
  assert.equal(resolve(released,routine(released),'world').result.npcAction?.targetId,'stone');
+});
+
+async function reserveOpening(){
+ const {state,source,accept,plan}=await martialSuccessionOpening(false);
+ const foundation=source.foundation.id;
+ const task=extra=>({location:'yard',progress:0,context:{actorId:'a',description:'Ring the guard bell',dc:1,cost:0,seconds:2,uses:1,
+  requiresKnowledge:['fact-bell'],successFacts:[],manifestation:{foundation,proven:['echo'],...extra}}});
+ const fitting=seconds=>task({sustain:{slot:'mantle',seconds,forms:[{id:'shell',name:'Bronze shell',item:'mail'}]}});
+ state.goods??={items:{},recipes:{},stocks:{}};
+ Object.assign(state.goods.items,{
+  mail:{name:'Bell mail',kind:'armor',functionalProperties:{'armor-kinetic':6,'durability-wear':1,'durability-max':2,'mass-kg':12}},
+  mace:{name:'Clapper',kind:'weapon',functionalProperties:{'weapon-kinetic':8,'durability-wear':1,'durability-max':6,'mass-kg':2}}
+ });
+ state.goods.stocks.a={mail:1,mace:1};
+ state.actors.b.attribute=170;
+ const strike=structuredClone(state.targets.normal);strike.context.actorId='b';strike.combat.opponent='a';
+ const ringing=seconds=>{
+  const t=task({draw:[{slot:'mantle',form:'shell'}]});t.context.seconds=seconds;
+  t.combat={kind:'strike',opponent:'b',damage:1,damageKind:'kinetic',requires:['movement','grip']};return t;
+ };
+ const reg=gm(state,{targets:{
+  chance:task({sustain:{slot:'mantle',seconds:12,forms:[
+   {id:'bell',name:'Brass bell',item:'mail'},{id:'tongue',name:'Striker',item:'mace'}]}}),
+  strikeBell:strike,ring:ringing(1),slowRing:ringing(3),flicker:fitting(2),
+  storeMail:task({store:'mail'}),storeMace:task({store:'mace'}),
+  donMail:fitting(60),lastSecond:fitting(5),tooLate:fitting(4),retrieve:task({reclaim:'mail'})}});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+ const use=(s,k)=>{
+  const out=act(s,k,'attempt');assert.ok(out.result.success,JSON.stringify(out.result));validate(out.state);return out.state;
+ };
+ const hit=s=>{
+  const out=resolve(s,{...q(s,'strikeBell','attempt'),actorId:'b'},'defender');
+  assert.ok(out.result.combat?.hit,JSON.stringify(out.result));validate(out.state);return out;
+ };
+ const partial=use(reg.state,'storeMail'),bank=use(partial,'storeMace');
+ return {partial,bank,use,hit,accept,foundation,plan};
+}
+
+test('called armour can be drawn at random and returns with every unused item when the bearer dies',async()=>{
+ const {partial,bank}=await reserveOpening();
+ assert.strictEqual(act(partial,'chance','attempt').state,partial);
+ const {prepareGoods}=await import('./goods.mjs');
+ for(const source of [{harvest:{species:'stag',individuals:1}},{carcass:{actor:'doe',species:'stag'}}]){
+  const t={location:'yard',goods:{kind:'gather',item:'mail',quantity:1,seconds:3,cost:0,dc:1,uses:1,...source}};
+  assert.equal(prepareGoods(bank,bank.actors.a,t,q(bank,'gatherMail','gather')).reason,'stock');
+ }
+ const request=q(bank,'chance','attempt'),draw=resolve(bank,request,'player');
+ const {item,equipmentName}=draw.result.manifestationForm.active;
+ const slot=bank.goods.items[item].kind;
+ assert.equal(draw.state.goods.equipment.a[slot],item);
+ const saved=JSON.parse(JSON.stringify(draw.state));validate(saved);
+ assert.deepEqual(resolve(saved,request,'player'),{state:saved,result:draw.result});
+ const {contextualWindows,actionWindows}=await import('./system-windows.mjs');
+ const record=contextualWindows(view(saved,'a','player'),{records:['martial']}).windows[0].sections;
+ const rows=record.flatMap(p=>p.rows);
+ assert.deepEqual(rows.filter(x=>x.label==='Manifested equipment').map(x=>x.value),[equipmentName]);
+ assert.equal(rows.filter(x=>x.label==='Held in reserve').length,1);
+ const danger={damage:1000000,fatal:true};
+ const scene=gm(saved,{lifecycles:{a:{ageSeconds:500}},targets:{
+  ledge:{location:'yard',progress:0,physical:{onSuccess:danger,onFailure:danger}}}});
+ assert.equal(scene.result.status,'committed');
+ const fall=act(scene.state,'ledge','practice');assert.ok(fall.result.death);validate(fall.state);
+ assert.deepEqual(fall.state.goods.stocks.a,{mail:1,mace:1});assert.equal(fall.state.goods.equipment.a,undefined);
+ assert.deepEqual(fall.result.manifestationReturns.map(x=>x.reason),['loss','loss']);
+ assert.match(JSON.stringify(actionWindows(fall.result)),/Loss of access/);
+});
+
+test('called armour absorbs the final impact and breakage interrupts an earlier preparation exactly once',async()=>{
+ const {bank,use,hit}=await reserveOpening(),{carriedLoad}=await import('./storage-items.mjs');
+ assert.equal(carriedLoad(bank,'a').knownKg,'0');
+ const forged=structuredClone(bank);forged.goods.stocks.a.mail=1;
+ assert.throws(()=>validate(forged),/reserved equipment/);
+ const boundary=hit(use(bank,'lastSecond'));
+ assert.equal(boundary.result.combat.armor.absorbed,6);assert.equal(boundary.state.goods.equipment.a,undefined);
+ assert.equal(boundary.result.manifestationReturns,undefined);
+ assert.equal(Object.values(boundary.state.history).at(-1).manifestationReturns[0].reason,'expiry');
+ assert.equal(hit(use(bank,'tooLate')).result.combat.armor,undefined);
+ const ready=use(bank,'donMail');assert.equal(carriedLoad(ready,'a').knownKg,'12');
+ const worn=hit(ready);assert.equal(worn.result.combat.armor.absorbed,6);
+ // A different actor's surrender cannot dismiss the wearer's gear.
+ const {controlProfile}=await import('./combat.mjs'),profile=controlProfile('surrender');
+ const offer=structuredClone(ready);offer.targets.submit={location:'yard',progress:0,
+  context:{actorId:'b',description:'Lower hands',dc:1,cost:profile.cost,seconds:profile.seconds,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'control',mode:'surrender',opponent:'a',requires:profile.requires,repeatable:true}};
+ const yielded=resolve(offer,{...q(offer,'submit','attempt'),actorId:'b'},'defender');
+ assert.ok(yielded.result.combat.established);assert.equal(yielded.state.goods.equipment.a.armor,'mail');validate(yielded.state);
+ const clash=(n,key)=>{
+  let duel=structuredClone(n);duel.actors.b.controller='world';
+  duel.targets.strikeBell.context.seconds=1;
+  duel.actors.b.agency={personality:{ambition:80,diligence:60,caution:20,compassion:20,sociability:10},relationships:{},
+   goals:[{id:'reply',intent:'attempt',targetId:'strikeBell',motive:'survival',priority:100,repeat:true,done:false}],
+   memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  duel.targets.probe=structuredClone(duel.targets.normal);duel.targets.probe.context.seconds=1;duel.targets.probe.combat.damage=1;
+  duel=act(duel,'probe','attempt').state;
+  const req=q(duel,key,'attempt'),out=resolveEncounter(duel,req,'player');
+  assert.ok(out.result.combat?.exchange,JSON.stringify(out.result));validate(out.state);
+  assert.equal(out.state.goods.equipment.a,undefined);assert.strictEqual(resolveEncounter(out.state,req,'player').state,out.state);
+  return out.result.combat;
+ };
+ assert.equal(clash(use(bank,'flicker'),'ring').exchange.simultaneous,true);
+ assert.ok(clash(worn.state,'slowRing').interrupted);
+ const broken=hit(worn.state);assert.equal(broken.result.combat.armor.absorbed,3);
+ assert.equal(broken.state.goods.equipment.a,undefined);assert.equal(broken.state.goods.wear.mail,2);
+ assert.equal(Object.values(broken.state.history).at(-1).manifestationReturns[0].reason,'breakage');
+ assert.equal(act(broken.state,'lastSecond','attempt').result.status,'rejected');
+ assert.equal(use(broken.state,'retrieve').goods.stocks.a.mail,1);
+});
+
+test('called armour and stored gear stay with the original bearer after replacement or succession',async()=>{
+ const {bank,use,hit,foundation,plan,accept}=await reserveOpening();
+ const worn=hit(use(bank,'donMail'));
+ // Replacement and expiry on the same tick must only release one copy.
+ const flash=use(bank,'flicker'),child={name:'The silent bell',principle:'The ring moves into my chest.',
+  evolves:foundation,evolution:'replace',responses:[{id:'hush',name:'Hush',invoke:'self'}]};
+ flash.targets.self=structuredClone(flash.targets.sustainA);
+ const p=plan(flash,'a',child);assert.ok(p.ready,JSON.stringify(p));
+ const evolved=resolve(flash,{...q(flash,p.targetId,p.intent),inputs:p.inputs},'player');
+ assert.ok(evolved.result.success,JSON.stringify(evolved.result));validate(evolved.state);
+ assert.deepEqual(evolved.state.goods.stocks.a,{mail:1,mace:1});
+ assert.deepEqual(evolved.result.manifestationReturns,[{name:'Bell mail',reason:'loss'},{name:'Clapper',reason:'loss'}]);
+ const offered=use(worn.state,'offerBell'),request=accept(offered),passed=resolve(offered,request,'defender');
+ assert.ok(passed.result.success,JSON.stringify(passed.result));
+ const saved=JSON.parse(JSON.stringify(passed.state));validate(saved);
+ assert.deepEqual(saved.goods.stocks.a,{mail:1,mace:1});assert.equal(saved.goods.wear.mail,1);
+ assert.equal(saved.goods.equipment.a,undefined);assert.equal(saved.goods.stocks.b?.mail,undefined);
+ assert.equal(view(saved,'b','defender').personalArts[0].reserve,undefined);
+ assert.equal(passed.result.manifestationReturns,undefined);
+ const events=saved.history[request.requestId].manifestationReturns;
+ assert.deepEqual(events.map(x=>x.reason),['loss','loss']);
+ assert.deepEqual(resolve(saved,request,'defender'),{state:saved,result:passed.result});
+ events.pop();assert.throws(()=>validate(saved),/reserved equipment/);
 });

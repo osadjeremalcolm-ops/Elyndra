@@ -385,8 +385,8 @@ function validGrowth(t,c,b){
 }
 // A registered choice can change one part of a manifestation. No player
 // declaration sets the pool, supply or duration of a maintained effect.
-function validFormBinding(t,c,b){
- const keys=['sustain','draw','release'].filter(k=>own(b,k));
+function validFormBinding(s,t,c,b){
+ const keys=['sustain','draw','release','store','reclaim'].filter(k=>own(b,k));
  if(!keys.length)return true;
  if(keys.length!==1||b.fusion||b.growth||c.uses+t.progress>1||t.covenantUse?.guardian||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
@@ -405,13 +405,19 @@ function validFormBinding(t,c,b){
  }
  if(b.grant||b.supplyMana||c.successFacts.length||!only(t,['location','progress','context']))return false;
  if(keys[0]==='release')return id(b.release);
+ if(keys[0]==='store'||keys[0]==='reclaim'){
+  const item=b[keys[0]];
+  return !c.requirements&&id(item)&&own(s.goods?.items,item);
+ }
  const p=b.sustain;
  return only(p,['slot','forms','seconds','uses','local','decay'])&&id(p.slot)&&
   ['seconds','uses','decay'].every(k=>!own(p,k)||uint(p[k])&&p[k]>0)&&(!p.decay||!!p.uses)&&
   (!own(p,'local')||p.local===true)&&Array.isArray(p.forms)&&p.forms.length>0&&
-  p.forms.every(x=>only(x,['id','name','appearance'])&&id(x.id)&&text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&
+  p.forms.every(x=>only(x,['id','name','appearance','item'])&&
+    (!own(x,'item')||id(x.item)&&own(s.goods?.items,x.item)&&!!p.seconds&&!c.requirements)&&id(x.id)&&text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&
     (!own(x,'appearance')||text(x.appearance)&&x.appearance.length<=500))&&
-  new Set(p.forms.map(x=>x.id)).size===p.forms.length;
+  new Set(p.forms.map(x=>x.id)).size===p.forms.length&&
+  list(p.forms.filter(x=>x.item).map(x=>x.item),id);
 }
 // Fusion parts are one-use workings. Their one shared check can open
 // several discoveries and dependencies, never chain a second reward,
@@ -442,7 +448,8 @@ function validArtDecision(s,t,c,x){
       !p.actions.every(k=>possessionTarget(s.targets[k],c.actorId,t.location,x.to)))return false;
   }
   if(own(x,'control')&&!validControl(x))return false;
-  fields.push('contest','reach','bodily','possession','control');
+  if(own(x,'backlash')&&(!uint(x.backlash)||!x.backlash))return false;
+  fields.push('contest','reach','bodily','possession','control','backlash');
   if(x.kind==='summon')return only(x,[...fields,'body'])&&validBirth(s,t,c,x);
   const actor=s.actors[x.to];
   return actor?.controller==='world'&&!!actor.living&&!!actor.agency&&only(x,fields);
@@ -491,8 +498,8 @@ function validArtGrant(s,t,b){
  if(own(c,'manifestation')){
   const b=c.manifestation;
   if(!own(c,'actorId')||!c.requiresKnowledge.length||
-     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease','fusion','sustain','draw','release'])||!foundationId(b.foundation)||
-     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(t,c,b)||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease','fusion','sustain','draw','release','store','reclaim'])||!foundationId(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(s,t,c,b)||
      own(b,'fusion')&&!validFusionPart(s,t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
      own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
      !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse',...(b.fusion||b.draw?['combat']:[])])||

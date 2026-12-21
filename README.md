@@ -253,13 +253,45 @@ An accepted guest can draw through the original `share` grant at the registered 
 | Example | What the shared actions can express | What needs separate resolution |
 | --- | --- | --- |
 | Martial · Dharma wheel | Select one understood point, change stance, gate techniques and pay strain. | Each point's benefit and countereffect. |
-| Dimensional · Heavenly Arsenal | Draw an uncertain temporary selection, later choose deliberately, or sustain several openings. | Real item custody, return and permanent fusion of equipment. |
+| Dimensional · Heavenly Arsenal | Draw a real weapon or armour piece from a reserve, later choose deliberately, use it in combat and return it with its wear. | What lives in the other realm and whether several artefacts can fuse permanently. |
 | Arcane · Mage's Tower | Enable local mana for a registered working and authorised visitors. | Copying, theft and destruction of the archive. |
 | Runic · Fafnir's Legacy | Pass on accumulated learning and require fresh access to a living source. | A predecessor's judgement and the creature's next incarnation. |
 | Soul · Spectrum of Life | Spend several distinct reserves in one action and allow them to fade. | Which emotions were experienced, transferred or eroded. |
-| Living Transmutation · World Genome | Switch one trait or require several together. A fading use can leave the underlying technique known. | Biological capacity, beast consent, consumption and death backlash. |
+| Living Transmutation · World Genome | Switch traits, require several together and share a death backlash across living links. | Beast consent, biological capacity and what consuming a particular beast confers. |
 | Spirit Covenant · Spiritual Insignia | Tie limited access to a particular source and change the working it supports. | Exclusion of rival covenants, compulsion and lifespan expenditure. |
 | Divine Mysticism · Embody Samsara | Switch between embodied forms and require earned mastery or control. | Which divine connections and karmic consequences actually apply. |
+
+### Calling and returning equipment
+
+A keeper strikes a bell and one of two heirlooms appears. The mail might save her from a spear. The mace leaves her exposed. If she learns to choose, the same two heirlooms can answer separate calls. Her next visitor cannot buy either from her pack while the bell holds them.
+
+Use the existing one-attempt workings. The keeper must own each individual object, have the art and have demonstrated the named application. For example, these are four separate `context.manifestation` values. Substitute actual foundation, response and item identifiers. The surrounding tasks set their own known requirements, duration, difficulty and mana or stamina costs.
+
+```json
+[
+  {"foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],"store":"mail"},
+  {"foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],"store":"mace"},
+  {
+    "foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],
+    "sustain":{
+      "slot":"bell","seconds":30,
+      "forms":[
+        {"id":"shell","name":"The hollow bell","item":"mail"},
+        {"id":"striker","name":"The bell's tongue","item":"mace"}
+      ]
+    }
+  },
+  {"foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],"reclaim":"mail"}
+]
+```
+
+1. **Store.** A successful deposit removes one sound, unequipped weapon or armour piece from ordinary stock. Use a single crafted object or an individually tracked durable item. An inscribed Runic host keeps its existing custody. The reserve cannot supply a trade, recipe, loan to a visitor or second deposit.
+2. **Call.** Give an equipment form a positive duration. Every possible item must be available and usable before commitment. Each needs a free physical slot or the one being replaced by this selection. A single entry gives a deliberate choice. Several give one campaign draw on success. A response can require the selected form in the usual way.
+3. **Use.** A called item counts towards carried weight. Existing damage channels, wear, activation costs, knowledge and cooldowns apply. A strike may finish exactly at expiry. Armour can absorb an impact arriving at that instant. An earlier disarm or break can interrupt preparation. A simultaneous reply cannot undo a committed contact.
+4. **Return.** The object returns to the reserve on expiry, release, a switch, exhaustion, disarm, breakage or departure from a local call. To end the example call early use `"release":"bell"`. Once the object is back, `reclaim` restores it to ordinary stock with its actual condition. Broken equipment needs repair before another call.
+5. **Lose access.** Permanent replacement, surrender of an art, succession, usurpation or the end of the bearer’s life releases the whole reserve to the original bearer’s inventory. Possessions can then follow ordinary estate or trade rules. Inheriting the art alone conveys no equipment.
+
+The same operations work across all eight disciplines. The GM can describe any number of portals or appearances. A call that delivers an actual item needs an existing object. It cannot create an artefact, merge its properties or grant extra attacks through narration.
 
 ### Sharing and passing on a manifestation
 
@@ -348,6 +380,14 @@ Each follow-up is a new actor-bound decision referencing the original offer. The
 A strict lead lets the original suppress the form. A tie lifts suppression and bars either side from taking control. A lead for the reflection lets it attempt usurpation or escape. Once it is stronger and beyond reach, the tie breaks permanently. A change of location puts the pair beyond reach. Within a site, use measured combat distance when both positions are known. At exactly the limit, contact still holds. Damage, recovery and travel use the same history, so returning later cannot undo a break.
 
 Passing on, replacing or losing the source art releases linked forms. A recorded death ends the tie. A survivor keeps their own learned applications. No role, living body, pact or soul is duplicated.
+
+### Death backlash between linked beings
+
+Where the bond carries that danger, give an `embody` offer or `summon` decision a positive whole-number `backlash` inside `context.manifestationLink`. For example, `"backlash":7` exposes that participant to seven HP of harm and puts the source at risk if that participant dies. The risk appears before commitment and stays visible on the bond. An existing participant still has to accept the link. Omission leaves that link outside the shared risk.
+
+A recorded death triggers the consequence once, before the ties end. The group consists of the source and the currently bound participants with that risk on the same art. Each surviving participant takes its own agreed amount. The source takes the largest amount attached to any participant lost in that event, even if several die together. If the source dies, the remaining participants take their own amounts.
+
+A dismissed being is absent. An independent one has left the group. Suppression alone keeps the connection. Distance matters if it actually breaks the tie. Losing control, transferring an art or falling unconscious cannot trigger a death. This damage can incapacitate a survivor at zero HP. It cannot by itself kill them and set off another wave. Describe only the consequences each character can know.
 
 ### Calling a body into the world
 

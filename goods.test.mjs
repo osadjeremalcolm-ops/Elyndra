@@ -383,6 +383,86 @@ test('crafted armor reduces matching direct impact without duplicating native he
 
 import {candidateArcaneLaw,registerArcane,arcaneView} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
+function studyEquipmentFlame(s){
+ s.actors.a.mana=Math.min(s.actors.a.mana,heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'].baseCapacity);const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ train('ignite');const al=s.arcaneLaws.ac;
+ const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};
+ for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<al.principles[subject].study){fund();train('study-principle',{subject,effort:8});}
+ fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(al,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();
+ delete s.targets.train;
+ return s;
+}
+test('a personal armory lends the same crafted weapon and returns it with its wear and cooldown',async()=>{
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ let {s,blade}=equipmentFixture(true);s.actors.a.attribute=220;
+ const lesson=author(s,{facts:{'fact-edge':{entityId:'deposit',kind:'fact',discovery:'narrative',text:'Wake the blade by heating the mark.'}}});
+ assert.equal(lesson.result.status,'committed');s=lesson.state;
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ s.goods.recipes.design.creation.equipment.activation={name:'Resonant Edge',fact:'fact-edge',mana:7,property:'spatial',divisor:10,maximum:20,cooldown:30};
+ s.targets.strike.combat.weaponPower=true;s.targets.nextStrike=structuredClone(s.targets.strike);
+ s=studyEquipmentFlame(s);
+ const learn=resolve(s,{requestId:'learn-edge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,
+  intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-edge']}},'gm');
+ assert.equal(learn.result.status,'committed');s=learn.state;
+ const task=(description,extra)=>({location:'yard',progress:0,context:{actorId:'a',description,cost:0,seconds:2,dc:1,uses:1,
+  requiresKnowledge:['fact-edge'],successFacts:[]},...extra});
+ const light=author(s,{targets:{lightMark:task('Heat the mark',{arcaneUse:{spell:'flame',application:'heat'}})}});
+ assert.equal(light.result.status,'committed',JSON.stringify(light.result));s=light.state;
+ const plan=inspectNativeManifestation(s,'a','player','arcane',{name:'The Hidden Forge',principle:'Heated metal passes through my palm.',
+  responses:[{id:'echo',name:'Light the forge',invoke:'lightMark'}]});
+ assert.ok(plan.ready,JSON.stringify(plan));
+ const cast=resolve(s,{...req(s,plan.intent,plan.targetId),inputs:plan.inputs},'player');
+ assert.ok(cast.result.success,JSON.stringify(cast.result));s=cast.state;
+ const foundation=cast.result.personalExpression.id;
+ const working=(name,binding)=>{
+  const t=task(name);t.context.manifestation={foundation,proven:['echo'],...binding};return t;
+ };
+ const draw=()=>working('Draw the stored sword',{sustain:{slot:'hand',seconds:20,forms:[{id:'edge',name:'Resonant sword',item:blade}]}});
+ const registered=author(s,{targets:{bankBlade:working('Bank the sword',{store:blade}),takeBlade:working('Recover the sword',{reclaim:blade}),
+  drawBlade:draw(),drawAgain:draw(),dropBlade:working('Release the weapon',{release:'hand'}),
+  emptyHand:working('Trade steel for flame',{sustain:{slot:'hand',seconds:20,forms:[{id:'fire',name:'Burning palm'}]}})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const use=(n,k)=>{
+  const q=req(n,'attempt',k),out=resolve(n,q,'player');
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result));const saved=JSON.parse(JSON.stringify(out.state));validate(saved);
+  const replay=resolve(saved,q,'player');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,out.result);
+  return saved;
+ };
+ const blocked=(n,k,intent='attempt')=>{
+  const out=act(n,intent,k);assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,n);
+ };
+ const inventory=n=>view(n,'a','player').personalArts.find(x=>x.foundation.id===foundation).reserve??[];
+ blocked(s,'drawBlade');blocked(s,'takeBlade');blocked(step(s,'equip','readyBlade'),'bankBlade');
+ const bank=use(s,'bankBlade');
+ const reserve=[{item:blade,name:bank.goods.items[blade].name,slot:'weapon'}];
+ assert.deepEqual(inventory(bank),reserve);assert.equal(bank.goods.stocks.a[blade],undefined);
+ blocked(bank,'readyBlade','equip');blocked(bank,'sellBlade','sell');blocked(bank,'strike');
+ const ready=use(bank,'drawBlade'),weapon=view(ready,'a','player').equipment.weapon;
+ assert.equal(weapon.item,blade);assert.equal(ready.goods.equipment.a.weapon,blade);assert.equal(ready.goods.stocks.a[blade],undefined);
+ blocked(ready,'takeBlade');blocked(ready,'sellBlade','sell');
+ const dry=structuredClone(ready);dry.actors.a.mana=9;reject(dry,'attempt','strike','resource');
+ reject(step(ready,'wait','wait-16'),'attempt','strike','equipment-capability');
+ const duel=structuredClone(ready);duel.actors.a.attribute=50;
+ const disarmed=await disarmEquippedWeapon(duel,blade);
+ assert.equal(disarmed.goods.stocks.a[blade],undefined);assert.deepEqual(inventory(disarmed),reserve);
+ assert.equal(use(disarmed,'takeBlade').goods.stocks.a[blade],1);
+ const hit=use(ready,'strike'),wear=hit.goods.wear[blade];
+ assert.equal(ready.actors.a.mana-hit.actors.a.mana,10);assert.ok(wear>0);
+ assert.equal(hit.goods.activationUntil[blade],hit.time+30);
+ assert.equal(view(hit,'a','player').equipment.weapon.integrity.remaining,weapon.integrity.maximum-wear);
+ assert.ok(hit.actors.b.living.health.hp<ready.actors.b.living.health.hp);
+ const expired=step(hit,'wait','wait-15');assert.equal(expired.time,ready.time+20);
+ for(const returned of [expired,use(hit,'dropBlade'),use(hit,'emptyHand')]){
+  validate(returned);assert.equal(returned.goods.equipment?.a?.weapon,undefined);
+  assert.equal(returned.goods.stocks.a[blade],undefined);assert.deepEqual(inventory(returned),reserve);
+  const again=use(returned,'drawAgain');reject(again,'attempt','nextStrike','equipment-cooldown');
+  const reclaimed=use(returned,'takeBlade');assert.equal(reclaimed.goods.stocks.a[blade],1);assert.deepEqual(inventory(reclaimed),[]);
+  assert.equal(reclaimed.goods.wear[blade],wear);assert.equal(reclaimed.goods.activationUntil[blade],hit.time+30);
+  blocked(reclaimed,'drawAgain');
+ }
+});
 test('native compatible crafted focus augments an earned spell but cannot replace spell knowledge or mana',()=>{
  let {s,blade}=equipmentFixture();s.actors.a.attribute=220;
  s.goods.recipes.design.creation.equipment.channel='magical';s.goods.recipes.design.creation.equipment.system='arcane';
@@ -583,14 +663,7 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const fake=structuredClone(done.state);fake.goods.items[record.item].creationRecord.nativeWork.wear++;assert.throws(()=>validate(fake),/crafted item provenance/);
  // The same actual inscription and independently learned spell can now
  // converge in one manufacturing operation without duplicate resources.
- s=done.state;s.actors.a.mana=Math.min(s.actors.a.mana,heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'].baseCapacity);const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
- registerArcane(s,{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
- const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
- train('ignite');const al=s.arcaneLaws.ac;
- const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};
- for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<al.principles[subject].study){fund();train('study-principle',{subject,effort:8});}
- fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(al,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();
- delete s.targets.train;
+ s=studyEquipmentFlame(done.state);
  const combined=author(s,{recipes:{combined:{inputs:{[lot]:5},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}]}}},targets:{bothForge:target('craft',{recipe:'combined',cost:2,seconds:2,dc:10})}});
  assert.equal(combined.result.status,'committed',JSON.stringify(combined.result));s=combined.state;
  const quote=inspectWorkshop({text:JSON.stringify(s)},s.campaignId,'player','a','bothForge');
@@ -833,17 +906,21 @@ test('local rift industry uses site knowledge, reusable tools, finite stock and 
 });
 
 
-test('contextual disarm removes actual equipped readiness without transferring the unique crafted weapon',async()=>{
+async function disarmEquippedWeapon(s,blade){
  const {inspectComposition}=await import('./gameplay.mjs');
- let {s,blade}=equipmentFixture(true);s=step(s,'equip','readyBlade');
  s.actors.b.attribute=200;s.actors.b.combatCoordinates={location:'yard',x:1,y:0};s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  Object.assign(s.actors.b.living.health,{stamina:30,maxStamina:100});
  s.world.entities['known-fighter']={kind:'person',name:'Fighter',summary:'A recognised fighter',links:[{kind:'actor',id:'a'}],revision:s.revision};
  s.world.facts['fact-known-fighter']={entityId:'known-fighter',text:'Recognised fighter',kind:'fact',discovery:'narrative',revision:s.revision};s.actors.b.knowledge.push('fact-known-fighter');
  const p=inspectComposition({text:JSON.stringify(s)},s.campaignId,'defender','b',{control:{mode:'disarm',opponent:'a'}});assert.ok(p.ready,JSON.stringify(p));
  const q={...req(s,'attempt',p.targetId,'b'),inputs:p.inputs},out=resolve(s,q,'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);
- assert.equal(out.result.combat.disarmed,blade);assert.equal(s.goods.stocks.a[blade],1);assert.equal(s.goods.stocks.b[blade],undefined);assert.equal(s.goods.equipment.a,undefined);assert.equal(out.result.staminaDelta,-5);
+ assert.equal(out.result.combat.disarmed,blade);assert.equal(s.goods.stocks.b[blade],undefined);assert.equal(s.goods.equipment.a,undefined);assert.equal(out.result.staminaDelta,-5);
  reject(s,'attempt','strike','equipment-capability');assert.deepEqual(resolve(s,q,'defender'),{state:s,result:out.result});
+ return s;
+}
+test('contextual disarm removes actual equipped readiness without transferring the unique crafted weapon',async()=>{
+ let {s,blade}=equipmentFixture(true);s=await disarmEquippedWeapon(step(s,'equip','readyBlade'),blade);
+ assert.equal(s.goods.stocks.a[blade],1);
  s=step(s,'equip','readyBlade');assert.equal(s.goods.equipment.a.weapon,blade);
 });
 

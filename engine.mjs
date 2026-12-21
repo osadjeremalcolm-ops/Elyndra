@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,settleEquipmentCalls,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -320,7 +320,7 @@ export function validate(s) {
   if(h.result.personalExpression?.origins&&!h.personalArt?.design?.origins)throw Error('missing manifestation origins');
   const form=Object.hasOwn(h.result,'manifestationForm');
   if(form)formActions--;
-  if(form||fusion||growth||decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
+  if(form||fusion||growth||decision||Object.hasOwn(h,'manifestationBacklash')||Object.hasOwn(h,'manifestationReturns')||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
      Object.hasOwn(h.result,'bodyControl')||Object.hasOwn(h.result,'possessedAction')||Object.hasOwn(h,'possessionEnds'))arts.push(h);
  }
  if(completedLinks!==0)throw Error('missing manifestation link');
@@ -1894,7 +1894,7 @@ function registeredExpression(s,a,principal,key,id,targetId,foundation){
  const sacred=key==='mysticism'&&t?.mysticism?.kind==='manifest';
  const field=sacred?key:key==='martial'&&t?.martialIntentUse?'martialIntentUse':use;
  // A dedicated trial cannot also demonstrate a new response.
- if([t,candidate].some(y=>{const b=y?.context?.manifestation;return b?.growth||b?.sustain||b?.release;}))return null;
+ if([t,candidate].some(y=>{const b=y?.context?.manifestation;return b?.growth||b?.sustain||b?.release||b?.store||b?.reclaim;}))return null;
  const local=localArtTask(t);
  if(t?.context?.manifestation&&!t.context.manifestation.grant&&t.context.manifestation.foundation!==foundation)return null;
  if((local?t!==candidate:!t?.[field]||!candidate?.[field])||Object.hasOwn(t,'secret')||Object.hasOwn(candidate,'secret')||
@@ -2015,7 +2015,7 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
  const {art,expression,action}=plan;
  const native={...q,targetId:action.targetId};
  if(action.inputs)native.inputs=action.inputs;else delete native.inputs;
- const out=resolveAction(s,native,principal,allowReaction,undefined,true,completeBy,undefined,undefined,false,currentOnly,plan.joint);
+ const out=resolveAction(s,native,principal,allowReaction,undefined,true,completeBy,undefined,undefined,false,currentOnly,plan.joint,art);
  if(out.result.status!=='committed')return out;
  const h=out.state.history[q.requestId];
  h.fingerprint=fingerprint;
@@ -2028,7 +2028,10 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
   h.personalArt={owner:a,discipline:outer.discipline,id:art.id,response:art.response.id,at:out.state.time,
     ...(art.response.when?.active?{site:s.actors[a].location}:{}),
     ...(art.design?{design:structuredClone(art.design)}:{}),...(art.develop?{develop:structuredClone(art.develop)}:{})};
-  if(earned&&(art.replaces||art.origins?.some(x=>x.surrender)))returnReleasedBodies(out.state);
+  if(earned&&(art.replaces||art.origins?.some(x=>x.surrender))){
+   settleEquipmentCalls(s,out.state,h,a,true);
+   returnReleasedBodies(out.state);
+  }
  }
  return out;
 }
@@ -4238,7 +4241,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent===godhoodIntent&&contextualFirmamentResponses.has(t?.godhood?.kind))return 'native-development';
  return null;
 }
-function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false,currentOnly=false,joint) {
+function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false,currentOnly=false,joint,personalArt) {
  if(!validated)validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
@@ -4447,7 +4450,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    // fully absorbed contact leaves only the unspent interval to recover.
    // The previous response has already paid and advanced the world clock.
    const nativeRest=contestedNative(contactState,q,planned);
-   const rechecked=(planned.combat?.kind==='recover'||nativeRest)&&reaction.report.damage>0?{reason:nativeRest?'native-preparation-interrupted':'combat-recovery-interrupted'}:planAction(contactState,q,principal,remaining,direction);
+   const rechecked=personalArt&&!coversResponse(contactState,personalArt,remaining)?{reason:'manifestation-expiring'}:
+    (planned.combat?.kind==='recover'||nativeRest)&&reaction.report.damage>0?{reason:nativeRest?'native-preparation-interrupted':'combat-recovery-interrupted'}:
+    planAction(contactState,q,principal,remaining,direction);
    if(rechecked.reason){
     // Committed preparation uses each native owner's existing failure
     // expenditure, bounded by reserves/condition after the earlier impact.
@@ -4736,7 +4741,18 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(n.economy?.currencyUnit)result.currencyUnit=n.economy.currencyUnit;
  // Opposing details belong to the private transaction, never a player's receipt.
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
- settleManifestations(n,n.history[q.requestId]);
+ const entry=n.history[q.requestId];
+ settleManifestations(n,entry,(id,damage)=>applyPhysical(n.actors[id],{onSuccess:{damage,damageKind:'backlash'}},true));
+ if(entry.manifestationBacklash){
+  reconcileControl(n);
+  // Only report the acting character's own harm on their public turn.
+  const own=entry.manifestationBacklash.filter(x=>x.actorId===q.actorId);
+  if(own.length){
+   const {hp,incapacitated}=own.at(-1);
+   result.manifestationBacklash={hp,incapacitated,damage:own.reduce((n,x)=>n+x.damage,0),hpDelta:own.reduce((n,x)=>n+x.hpDelta,0)};
+  }
+ }
+ settleEquipmentCalls(s,n,entry,q.actorId);
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs
@@ -5499,7 +5515,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
    if(!eligible(q.actorId))return fail('access');
    if(!!t.context.manifestation.fusion!==combining)return fail('manifestation-access');
    const b=t.context.manifestation;
-   if((b.growth||b.sustain||b.release)&&q.inputs!=null)return fail('request');
+   if((b.growth||b.sustain||b.release||b.store||b.reclaim)&&q.inputs!=null)return fail('request');
    if(formWorking(b)&&a.agency&&!gmAuthorized(s,principal))return fail('access');
    context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation,eligible);
    if(!context.manifestationAccess)return fail('manifestation-access');

@@ -3,6 +3,7 @@
 // personal power from a registered target, a pending request or a rank.
 import {availableSoulFlow} from './soul-refinement.mjs';
 import {bladeProfile} from './martial-depth.mjs';
+import {reservableEquipment,equipmentCondition,applyEquipment} from './crafted-equipment.mjs';
 
 const entries=x=>Object.entries(x??{});
 const fields=(x,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(x,k)).map(k=>[k,x[k]]));
@@ -347,6 +348,7 @@ function decideLink(s,index,targetId,hash,receipt){
  if((kind==='accept'||kind==='decline')&&dead(terms.actorId)!==(offer.kind==='bequeath'))return null;
  const aspect=aspectOf(offer);
  const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline,
+  ...fields(offer,['backlash']),
   ...(offer.possession?{controlSeconds:offer.possession.seconds}:{}),...(x.takeover?{takeover:true}:{}),
   ...(offer.bodily?{bodily:true}:{}),...(aspect&&offer.contest?{contest:offer.contest,reach:offer.reach}:{})};
  if(!x.offer){
@@ -473,9 +475,56 @@ export function planManifestationLink(s,targetId,hash,eligible,knownOpponent){
 // side of the action that caused it, including travel by a third party.
 // This preserves an escape through return travel, recovery and replay.
 const bodyEnded=(s,a,revision)=>s.lifecycles?.[a]?.death?.revision===revision||s.reincarnations?.[a]?.revision===revision;
-export function settleManifestations(s,h){
+// Snapshot the network before any loss frees a survivor or returns a
+// dismissed body. Only death transmits harm. Suppression leaves a tie intact.
+function backlashTargets(s,{found,offers},revision){
+ const groups=new Map(),targets=[];
+ const died=id=>s.lifecycles?.[id]?.death?.revision===revision;
+ const absent=new Set();
+ for(const v of found.values())if(v.dismissed)absent.add(v.owner);
+ for(const {source,offer,received} of offers.values()){
+  if(!offer.backlash||!aspectOf(offer)||!found.get(received)?.bound||
+     absent.has(source.owner)||absent.has(offer.to))continue;
+  let peers=groups.get(source);
+  if(!peers)groups.set(source,peers=new Map());
+  peers.set(offer.to,offer.backlash);
+ }
+ for(const [{owner},peers] of groups){
+  // Multiple deaths in one contact produce one shock per source. The
+  // original bears the strongest loss, each peer only its agreed risk.
+  let peak=0;
+  for(const [id,damage] of peers)if(died(id))peak=Math.max(peak,damage);
+  if(!peak&&!died(owner))continue;
+  if(!died(owner))targets.push({actorId:owner,damage:peak});
+  for(const [actorId,damage] of peers)if(!died(actorId))targets.push({actorId,damage});
+ }
+ return targets;
+}
+function checkBacklash(s,index,h){
+ const impacts=h.manifestationBacklash;
+ if(!Array.isArray(impacts)||!impacts.length||!Array.isArray(h.manifestationChanges)||!h.manifestationChanges.some(x=>x?.change==='loss'))
+  throw Error('invalid manifestation backlash');
+ const targets=backlashTargets(s,index,h.result.revision);
+ // An already unconscious body is skipped. Its present HP cannot tell us
+ // when it recovered. Match each paid loss to one original exposure only.
+ let i=0;
+ for(const x of impacts){
+  while(i<targets.length&&targets[i].actorId!==x?.actorId)i++;
+  if(!onlyKeys(x,['actorId','damage','hpDelta','hp','incapacitated'])||i===targets.length||targets[i++].damage!==x.damage||
+     !finite(x.hp)||!Number.isSafeInteger(x.hpDelta)||x.hpDelta>=0||!finite(x.hp-x.hpDelta)||
+     x.incapacitated!==(x.hp===0)||-x.hpDelta!==Math.min(x.damage,x.hp-x.hpDelta))
+   throw Error('invalid manifestation backlash');
+ }
+}
+export function settleManifestations(s,h,harm){
  if(!Object.values(s.targets).some(t=>t.progress&&aspectOf(t.context?.manifestationLink)))return;
- const {found,offers}=artIndex(s);
+ const index=artIndex(s),{found,offers}=index;
+ for(const {actorId,damage} of backlashTargets(s,index,h.result.revision)){
+  const actor=s.actors[actorId];
+  if(!actor.living?.health.hp||absentBody(actor))continue;
+  const {hpDelta,hp,incapacitated}=harm(actorId,damage);
+  (h.manifestationBacklash??=[]).push({actorId,damage,hpDelta,hp,incapacitated});
+ }
  for(const [key,{offer,source,received}] of offers){
   if(!aspectOf(offer))continue;
   const v=found.get(received);
@@ -558,7 +607,7 @@ export function validFormList(xs,spend=false){
  return Array.isArray(xs)&&xs.length>0&&xs.every(x=>onlyKeys(x,spend?['slot','form','units']:['slot','form'])&&
   id(x.slot)&&id(x.form)&&(!has(x,'units')||finite(x.units)&&x.units>0))&&new Set(xs.map(x=>x.slot)).size===xs.length;
 }
-export const formWorking=b=>!!(b?.sustain||b?.release||b?.draw);
+export const formWorking=b=>!!(b?.sustain||b?.release||b?.draw||b?.store||b?.reclaim);
 function remaining(x,at){
  return x.uses===undefined?undefined:x.uses-x.spent-(x.decay?Math.floor((at-x.since)/x.decay):0);
 }
@@ -566,7 +615,7 @@ function available(x,start,end,site){
  return !!x&&start>=x.since&&(!x.local||site===x.site)&&
   (x.until===undefined||start<x.until&&end<=x.until)&&!(remaining(x,end)<=0);
 }
-const formView=(x,at)=>({...fields(x,['slot','form','name','appearance','until','decay','local']),
+const formView=(x,at)=>({...fields(x,['slot','form','name','appearance','until','decay','local','item','equipmentName']),
  ...(x.uses===undefined?{}:{remaining:remaining(x,at)})});
 function activeAt(index,v,refs,start,end,site){
  const slots=index.forms.get(v.foundation.id);
@@ -581,17 +630,164 @@ export function coversResponse(s,art,seconds){
  const index=artIndex(s),v=index.found.get(art.id);
  return liveArt(v)&&finite(seconds)&&activeAt(index,v,refs,s.time,s.time+seconds,s.actors[v.owner].location);
 }
-function formPlan(index,t,start,at){
+// Only a deposited object can leave the reserve. History owns the
+// association, while the existing goods record owns condition and power.
+export function reservedEquipment(s,item,index=artIndex(s)){
+ return [...index.found.values()].some(v=>v.reserve?.some(x=>x.item===item));
+}
+function reservePlan(s,index,t,start,replay){
+ const c=t.context,b=c.manifestation,a=c.actorId,key=b.foundation;
+ const v=index.found.get(key),slots=index.forms.get(key);
+ const item=b.store??b.reclaim,gear=reservableEquipment(s,item);
+ if(!gear||v?.owner!==a)return null;
+ if(b.store){
+  if(reservedEquipment(s,item,index))return null;
+  if(!replay&&(s.goods.stocks[a]?.[item]!==1||Object.values(s.goods.stocks).filter(m=>has(m,item)).length!==1||
+      Object.values(s.goods.equipment?.[a]??{}).includes(item)||
+      equipmentCondition(s,item)?.remaining===0||Object.values(s.runicSites??{}).some(x=>x.host?.item===item)))return null;
+ }else if(!v.reserve?.some(x=>x.item===item)||[...slots?.values()??[]].some(x=>
+   x.item===item&&available(x,start,start,x.site)))return null;
+ return {gear,quote:{kind:b.store?'store':'reclaim',name:gear.name}};
+}
+function canCall(s,index,v,old,item,replay){
+ const gear=v?.reserve?.find(x=>x.item===item);
+ if(!gear)return false;
+ const current=calledSlot(index,v,item);
+ if(current&&current!==old)return false;
+ if(replay)return true;
+ const equipped=s.goods.equipment?.[v.owner]?.[gear.slot];
+ return (!equipped||old?.item===equipped)&&equipmentCondition(s,item)?.remaining!==0;
+}
+function removeReserve(v,item){
+ const pos=v.reserve?.findIndex(x=>x.item===item);
+ if(!(pos>=0))throw Error('missing reserved equipment');
+ v.reserve.splice(pos,1);
+ if(!v.reserve.length)delete v.reserve;
+}
+function calledSlot(index,v,item){
+ return [...index.forms.get(v.foundation.id)?.values()??[]].find(x=>x.item===item);
+}
+export function calledEquipment(s,a,item,seconds=0,impact=false){
+ const index=artIndex(s);
+ for(const v of index.found.values()){
+  if(v.owner!==a||!liveArt(v)||!v.reserve?.some(x=>x.item===item))continue;
+  const x=calledSlot(index,v,item);
+  // An impact ending at the boundary lands before removal. A new
+  // action starting at that same instant cannot use the object.
+  const start=impact&&x?.until===s.time?s.time-1:s.time;
+  return available(x,start,s.time+seconds,s.actors[a].location);
+ }
+ return false;
+}
+const lostReserve=(s,v,revision)=>!!(v.retiredBy||v.usurped||v.passedOn||bodyEnded(s,v.owner,revision));
+function readReturns(s,index,h,next){
+ // An NPC reply is journalled first. Reconstruct the committed attempt
+ // against the selection that was held when preparation actually began.
+ // The return still belongs to the reply, even at a simultaneous impact.
+ if(index.pendingReturn){
+  applyReturns(s,index,index.pendingReturn);
+  delete index.pendingReturn;
+ }
+ if(!has(h,'manifestationReturns'))return;
+ const e=next?.combat?.exchange??next?.nativeExchange;
+ if(e&&next.revision===h.result.revision+1&&e.reaction?.at===e.endedAt&&
+    (e.simultaneous||next.combat?.interrupted||e.interrupted))index.pendingReturn=h;
+ else applyReturns(s,index,h);
+}
+function applyReturns(s,index,h){
+ const returns=h.manifestationReturns,seen=new Set();
+ if(!Array.isArray(returns)||!returns.length)throw Error('invalid equipment return');
+ for(const event of returns){
+  const {foundation,item,reason}=event,v=index.found.get(foundation);
+  if(!onlyKeys(event,['foundation','item','reason'])||!v?.reserve?.some(x=>x.item===item)||seen.has(item)||
+     !['loss','expiry','exhaustion','disarm','release','switch','return','breakage'].includes(reason)||
+     (reason==='loss')!==lostReserve(s,v,h.result.revision)||
+     reason==='disarm'&&h.result.combat?.disarmed!==item&&!(h.result.success&&h.result.combat?.mode==='surrender'&&
+      v.reserve.some(x=>x.item===item&&x.slot==='weapon'))||
+     reason==='release'&&!h.result.manifestationForm?.ended||reason==='switch'&&!h.result.manifestationForm?.active)throw Error('invalid equipment return');
+  seen.add(item);
+  const x=calledSlot(index,v,item);
+  if(!x&&liveArt(v)&&!['switch','release','loss'].includes(reason))throw Error('invalid equipment return');
+  if(x)index.forms.get(foundation).delete(x.slot);
+  if(reason==='loss')removeReserve(v,item);
+ }
+}
+function checkCustody(s,index){
+ const items=new Set();
+ for(const v of index.found.values())for(const {item,slot} of v.reserve??[]){
+  if(items.has(item)||lostReserve(s,v,s.revision)||s.lifecycles?.[v.owner]?.death||
+     Object.values(s.goods.stocks).some(m=>has(m,item)))throw Error('invalid reserved equipment');
+  items.add(item);
+  const active=calledSlot(index,v,item);
+  if(active&&(!liveArt(v)||!available(active,s.time,s.time,s.actors[v.owner].location)||
+    s.goods.equipment?.[v.owner]?.[slot]!==item||equipmentCondition(s,item)?.remaining===0))
+   throw Error('invalid summoned equipment');
+ }
+}
+// Settle after wear, combat, travel and changes to living ties. A permanent
+// loss also releases unused objects to their original owner's ordinary stock.
+export function settleEquipmentCalls(before,s,h,actor,lossOnly=false){
+ if(!s.goods||!Object.values(s.targets).some(t=>t.context?.manifestation?.store&&t.progress))return;
+ const r=h.result,f=r.manifestationForm,b=s.targets[f?.targetId]?.context?.manifestation;
+ // The underlying contact can end a call in the same instant that
+ // a successful evolution permanently surrenders its source. Settle
+ // that item once as a loss, including any unused items alongside it.
+ if(lossOnly&&h.manifestationReturns){
+  const d=h.personalArt.design;
+  const retiring=new Set(d.evolution==='replace'?[d.evolves]:d.origins.filter(x=>x.surrender).map(x=>x.foundation));
+  h.manifestationReturns=h.manifestationReturns.filter(x=>!retiring.has(x.foundation)||x.reason==='loss');
+  if(!h.manifestationReturns.length)delete h.manifestationReturns;
+ }
+ const index=artIndex(s);
+ if(!lossOnly){
+  if(f?.stored)delete s.goods.stocks[actor][b.store];
+  if(f?.reclaimed)s.goods.stocks[actor][b.reclaim]=1;
+ }
+ for(const [foundation,v] of index.found)for(const gear of v.reserve??[]){
+  const {item,slot}=gear,a=v.owner,old=before.goods?.equipment?.[a]?.[slot]===item&&!before.goods.stocks[a]?.[item];
+  const x=calledSlot(index,v,item),eq=s.goods.equipment?.[a]?.[slot];
+  const lost=lostReserve(s,v,r.revision);
+  if(!lost&&(lossOnly||!old))continue;
+  let reason;
+  if(lost)reason='loss';
+  else if(f?.active?.item===item)continue;
+  else if(equipmentCondition(s,item)?.remaining===0)reason='breakage';
+  else if(x?.until<=s.time)reason='expiry';
+  else if(x&&remaining(x,s.time)<=0)reason='exhaustion';
+  else if(!x)reason=f?.ended?'release':f?.active?'switch':'return';
+  else if(r.combat?.disarmed===item||r.success&&r.combat?.mode==='surrender'&&actor===a&&slot==='weapon'&&eq!==item)reason='disarm';
+  else if(eq!==item||!liveArt(v)||!available(x,s.time,s.time,s.actors[a].location))reason='return';
+  else continue;
+  if(eq===item)applyEquipment(s,a,{kind:'unequip',slot,item});
+  if(lost)s.goods.stocks[a][item]=1;
+  (h.manifestationReturns??=[]).push({foundation,item,reason});
+ }
+ if(h.manifestationReturns){
+  const own=h.manifestationReturns.filter(x=>index.found.get(x.foundation).owner===actor);
+  if(own.length)r.manifestationReturns=own.map(x=>({name:s.goods.items[x.item].name,reason:x.reason}));
+ }
+ if(!lossOnly&&f?.active?.item){
+  const item=f.active.item,{slot}=reservableEquipment(s,item);
+  applyEquipment(s,actor,{kind:'equip',slot,item});
+ }
+}
+function formPlan(s,index,t,start,at,replay=false){
  const b=t.context.manifestation,slots=index.forms.get(b.foundation),p=b.sustain;
+ if(b.store||b.reclaim)return reservePlan(s,index,t,start,replay);
  const old=slots?.get(p?.slot??b.release),site=t.location;
  if(p){
   if(p.seconds&&!finite(at+p.seconds))return null;
+  // Check every candidate before taking a random draw. No free rerolls
+  // for a missing, broken or disallowed object.
+  for(const x of p.forms)if(x.item&&!canCall(s,index,index.found.get(b.foundation),old,x.item,replay))return null;
   const quote={kind:'sustain',...fields(p,['seconds','uses','local','decay']),
    ...(p.forms.length===1?{name:p.forms[0].name}:{choices:p.forms.length})};
   // A site-bound privilege can be replaced from elsewhere, but never
   // silently. The bearer sees the old form in the quote.
   if(available(old,start,start,old?.site))quote.replaces=old.name;
-  return {quote};
+  const names=p.forms.map(x=>x.item?s.goods.items[x.item].name:undefined);
+  if(names.length===1&&names[0])quote.equipmentName=names[0];
+  return {quote,names};
  }
  if(b.release)return available(old,start,start,site)?{quote:{kind:'release',name:old.name}}:null;
  const drawn=[];
@@ -608,7 +804,7 @@ function formPlan(index,t,start,at){
  return {quote:{kind:'draw',drawn}};
 }
 export function prepareForm(s,t,seconds){
- return formPlan(artIndex(s),t,s.time,s.time+seconds);
+ return formPlan(s,artIndex(s),t,s.time,s.time+seconds);
 }
 export function formReceipt(t,targetId,plan,at,success,choice){
  const p=t.context.manifestation.sustain,{kind,drawn,name,replaces}=plan.quote;
@@ -617,9 +813,11 @@ export function formReceipt(t,targetId,plan,at,success,choice){
  // empowered action spends its uses even on a miss.
  if(drawn)return {...receipt,drawn};
  if(!success)return receipt;
+ if(plan.gear)return {...receipt,[kind==='store'?'stored':'reclaimed']:name};
  if(!p)return {...receipt,ended:name};
  const x=p.forms[choice];
- return {...receipt,active:{slot:p.slot,form:x.id,...fields(x,['name','appearance']),...fields(p,['local','decay']),
+ return {...receipt,active:{slot:p.slot,form:x.id,...fields(x,['name','appearance']),
+  ...(x.item?{item:x.item,equipmentName:plan.names[choice]}:{}),...fields(p,['local','decay']),
   ...(p.seconds?{until:at+p.seconds}:{}),...(p.uses?{remaining:p.uses}:{})},...(replaces?{replaced:replaces}:{})};
 }
 // A simultaneous reaction can account for the entire elapsed interval in
@@ -638,7 +836,7 @@ function readForm(s,index,h,used){
  if(!right||!liveArt(v)||right.name!==r.manifestationAccess.name||right.foundation!==r.manifestationAccess.foundation||
     right.discipline!==r.manifestationAccess.discipline||b.grant&&index.offers.get(b.grant)?.offer.kind!=='share'||
     h.personalArt&&(!b.draw||h.personalArt.id!==b.foundation||h.personalArt.at!==f.at))throw Error('invalid sustained authority');
- const plan=formPlan(index,t,start,f.at);
+ const plan=formPlan(s,index,t,start,f.at,true);
  const choice=b.sustain&&r.success?b.sustain.forms.findIndex(x=>x.id===f.active?.form):0;
  if(!plan||choice<0||JSON.stringify(canonical(f))!==JSON.stringify(canonical(formReceipt(t,k,plan,f.at,r.success,choice))))
   throw Error('invalid sustained effect');
@@ -647,9 +845,11 @@ function readForm(s,index,h,used){
      (r.staminaDelta??0)!==-((b.stamina??0)-(right.savedStamina??0))))throw Error('invalid sustained cost');
  index.formTime=f.at;used.add(k);
  const slots=index.forms.get(b.foundation)??new Map();
- if(f.active){
+ if(f.stored)(v.reserve??=[]).push(plan.gear);
+ else if(f.reclaimed)removeReserve(v,b.reclaim);
+ else if(f.active){
   const x=f.active;
-  slots.set(x.slot,{...fields(x,['slot','form','name','appearance','until','local','decay']),
+  slots.set(x.slot,{...fields(x,['slot','form','name','appearance','until','local','decay','item','equipmentName']),
    since:f.at,site:t.location,proven:b.proven,uses:b.sustain.uses,spent:0});
   index.forms.set(b.foundation,slots);
  }else if(f.ended)slots.delete(b.release);
@@ -779,7 +979,7 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
   const v=found.get(received);
   if(!v?.bound)continue;
   const control=authority(s,source.owner,offer);
-  const tie={control,...fields(offer,['contest','reach','bodily']),...(v.summoned?{summoned:true,dismissed:!!v.dismissed}:{})};
+  const tie={control,...fields(offer,['contest','reach','bodily','backlash']),...(v.summoned?{summoned:true,dismissed:!!v.dismissed}:{})};
   if(actor===source.owner&&offer.control){
    const terms=controlTerms(source,offer);
    tie.controlState=terms.steady?'steady':terms.protectedActions.size?'partial':'contested';
@@ -829,9 +1029,10 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers,forms:new Map(),formTime:0};
  const active=hash?new Map():null,ended=hash?new Map():null;
  const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h.result,'manifestationForm')||has(h,'manifestationChanges')||
+  has(h,'manifestationBacklash')||has(h,'manifestationReturns')||
   active&&(has(h.result,'fusion')||has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
- for(const h of uses){
+ for(const [i,h] of uses.entries()){
   const {personalArt:u,result:r}=h;
   if(active&&has(r,'fusion'))readFusion(s,found,h,used);
   if(has(r,'manifestationForm')&&!u)readForm(s,index,h,used);
@@ -846,8 +1047,9 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
   // A native action settles its links before an optional personal
   // expression is recorded by the outer request.
   if(active)readControl(s,index,h,active,ended);
+  if(has(h,'manifestationBacklash'))checkBacklash(s,index,h);
   if(has(h,'manifestationChanges'))applyChanges(s,index,h);
-  if(linkDecision||!has(h,'personalArt'))continue;
+  if(linkDecision||!has(h,'personalArt')){readReturns(s,index,h,uses[i+1]?.result);continue;}
   if(!onlyKeys(u,['owner','discipline','id','response','at','design','develop','site'])||!id(u.owner)||!has(s.actors,u.owner)||
      !disciplines.includes(u.discipline)||!id(u.id)||!id(u.response)||!finite(u.at)||u.at>s.time||s.embodiedAscension!==true||
      r.personalExpression?.id!==u.id||r.personalExpression.response!==u.response||r.personalExpression.discipline!==u.discipline)throw Error('invalid personal expression');
@@ -900,8 +1102,9 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
   }else if(has(r,'fusion'))throw Error('invalid fusion receipt');
   if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
   v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
+  readReturns(s,index,h,uses[i+1]?.result);
  }
- if(active)checkHolds(s,active);
+ if(active){checkHolds(s,active);checkCustody(s,index);}
  return index;
 }
 
