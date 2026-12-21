@@ -1,3 +1,4 @@
+import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
@@ -275,15 +276,20 @@ export function gmContext(s,principal,actorId,selection={}){
   return d&&actorSet.has(d.speaker)&&actorSet.has(d.npc)?[{revision:r.revision,...d,outcome:r.social.outcome}]:[];
  }).sort((x,y)=>x.revision-y.revision).slice(-24);
  if(tasks)for(const t of tasks)for(const k of [...t.context.requiresKnowledge,...t.context.successFacts])factIds.add(k);
- const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
+ // Memories travel with their holders. An archive or a neighbourhood need
+ // not be a selectable actor or the current physical location.
+ const local=localTraditions(s,location);
+ for(const a of actors)for(const k of s.actors[a].knowledge)if(culturalRecord(k))factIds.add(k);
+ const facts=Object.entries(s.world.facts).filter(([k,f])=>entities.has(f.entityId)||factIds.has(k)||culturalRecord(k)&&local.has(f.entityId)).map(([id,f])=>({id,...f,knownToPlayer:known.has(id)}));
  const people=actors.map(id=>{
   const a=s.actors[id],n=a.agency;
   return {id,...(tasks?{...ordinarySkillView(s,id),...(s.checkProfiles?.[id]?{checkProfile:s.checkProfiles[id]}:{})}:{}),name:a.living?.name,...presentationView(a.living),...(a.living?.presentation?{presentationBasis:a.living.presentation.profile.basis}:{}),location:a.location,gender:a.living?.gender,race:raceOf(a.living),ageSeconds:s.lifecycles?.[id]?s.lifecycles[id].ageSeconds+((s.lifecycles[id].death?.time??s.time)-s.lifecycles[id].registeredAt):undefined,birthDate:birthDate(s,id)??undefined,deceased:deceased(s,id),knowledge:a.knowledge,career:a.career,background:s.backgrounds?.[id],kinship:s.kinship?.[id],native:gmNativeAttainments(s,id,selection.combat===true&&(selection.actorIds??[]).includes(id)),...(selection.combat===true&&(selection.actorIds??[]).includes(id)?{combat:{style:n?.combatStyle,coordinates:a.combatCoordinates,health:a.living?.health,mana:a.mana,...equipmentView(s,id),...inheritanceView(s,id),...(a.living?{naturalCapabilities:naturalCapabilities(a.living,s)}:{})}}:{}),...(a.living?.development?{development:a.living.development}:{}),...(s.divinities?.[id]?{divinity:s.divinities[id]}:{}),...(s.economy?.balances&&own(s.economy.balances,id)?{coins:s.economy.balances[id]}:{}),...(n?{personality:n.personality,relationships:n.relationships,goals:n.goals,shareable:n.shareable,carePolicy:n.carePolicy,recentMemory:n.memory.filter(m=>actorSet.has(m.actorId)).slice(-12)}:{}),memberships:Object.entries(organisations).filter(([,o])=>own(o.members,id)).map(([org,o])=>({org,...o.members[id]}))};
  });
+ const culture=culturalVoices(s,local,facts,people);
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
  const relatedPolitics={treaties:Object.fromEntries(Object.entries(s.politics?.treaties??{}).filter(([,t])=>own(organisations,t.from)||own(organisations,t.to))),rivalries:(s.politics?.rivalries??[]).filter(t=>own(organisations,t.from)||own(organisations,t.to))};
- return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,politics:relatedPolitics,routes,recentDialogue:dialogue,...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
+ return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,politics:relatedPolitics,routes,recentDialogue:dialogue,...(culture?{culture}:{}),...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
 }
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 // Finite contextual work uses the ordinary opportunity capacity rather than

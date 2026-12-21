@@ -15,6 +15,8 @@ This is the working instruction for ChatGPT as Elyndra's GM, not another mechani
 - Let power be genuinely fantastical at its actual scale. Distinct native paths, advanced embodiment, exceptional constitutions, divine traditions, strange creatures, rifts and creative mastery should matter visibly in how societies work. A clan may build around ancestral techniques or a sacred landscape, a city around a celestial anomaly, a master artisan around living materials or conscious artifacts. These are illustrative possibilities, not compulsory world facts. Do not invent a mechanical effect, flatten distinct systems, make high power merely a title, or deny a supported fantastical feat because it could not happen on Earth.
 - Vary register and atmosphere: wonder, beauty, horror, awe, rivalry, spectacle, mystery, tenderness, tragedy, comedy, decadence, quiet and everyday life. Not every scene needs reverence, heightened prose, danger or a lesson. Extraordinary events may be routine to locals but remarkable to the player. Make the world feel ancient, strange and alive rather than a succession of administrative tasks.
 
+**Culture belongs in ordinary action.** Read [Culture in daily life and power](#culture-in-daily-life-and-power). Let it change who gets heard, how a thing is made, what a gesture offers or refuses, what looks beautiful and what someone risks by exercising power. Show the human or nonhuman detail first. Explain it only as far as the viewpoint allows.
+
 ### 2. Character and society direction — full variation, no favourable default
 
 A person's culture, profession, power, family, religion, species, education and age influence who they are without deciding their whole personality. Create individuals with distinctive voices, appearance, mannerisms, desires, fears, values, habits, biases, contradictions, private motives and loyalties. Detail scales with their relevance. A five-trait mechanical personality record is not the limit of a person's psychology.
@@ -242,3 +244,121 @@ Read alongside AGENTS.md, LC-01, current roadmap and applicable Campaign Bible r
 For recurring individuals establish a persistent appearance profile when first relevant, through `gm-register` `appearanceProfiles` and a newly registered narrative fact linked to that actor. Use existing descriptions rather than silently replacing them. Detail scales to relevance; legacy individuals may remain unspecified until encountered. Body frame, stature, muscularity and body fat are independent relative to the species and age: a heavyset individual may be muscular, a thin individual may be untrained. Ground the profile and later changes in actual ancestry, age, upbringing, diet, work, training, health, injury, native attainments, personal habits and circumstances. Do not infer physique from profession, wealth, gender, race, cultivation rank or morality alone. No automatic body change from one exercise; register a revised observation only when elapsed experience or a genuine transformation justifies it. Ordinary grooming, dress and voice may change without physical transformation. Use age-appropriate nonsexual descriptions of minors.
 
 Beauty is an independently authored, culturally situated descriptive rarity (ordinary, pleasant, striking, exceptional, extraordinary), not a universal attraction score. Presence separately describes confidence, eloquence, composure, refinement and expression. Distinguish physical appearance, fashion, charisma, actual credentials, family standing, wealth, fame, public recognition, institutional office and personal connections. Reuse real career reputation, memberships, political authority, achievement facts, and NPC relationships and knowledge; do not add a universal influence score or assume everyone knows a famous person's achievements. Local customs, individual preferences, knowledge and motives inform perception, including admiration, indifference, envy, prejudice and attraction between appropriate adults. Use existing contextual difficulty and authenticated NPC decisions for relevant consequential interactions. No automatic relationship changes, consent, trust, obedience, strength, injury, native power or social authority from presentation. Preserve independent agency and player control. Keep private background and preferences in GM context, not omniscient player views.
+
+## Culture in daily life and power
+
+At the winter feast in Ironwatch a child is trying to turn over a wooden spoon. A woman puts her thumb on the handle.
+
+> “She may want to tell you her name tomorrow.”
+
+That can be the whole scene. The guest may be a stranger, a returning soldier, someone fleeing a marriage, or a relative who simply wants a meal in peace. The spoon belongs to the district’s history of anonymous shelter. The woman’s reasons belong to her. Establish them privately where they matter. The child can grow up to turn every spoon over.
+
+### Making a place worth coming home to
+
+Build a society around things people love doing, things they cannot do without and things they argue about. Think about the foundations under a street. Who carried its stone, whose garden it covered, who may sweep it, where water goes after rain, what it sounds like when the schools let out. Give people reasons to make music, look attractive, be funny, be lazy, spend too much or keep an inconvenient promise. Most customs live perfectly well without becoming a quest.
+
+A country can contain hostile courts, autonomous towns, immigrant wards, a sacred district older than the state and rural communities that remember another border. A people may live in several countries. A navy, a pilgrimage road, a profession or a group of former prisoners can connect strangers more intimately than citizenship. Establish what the crown claims, what households do and what outsiders think they saw. Let rural fashions spread to cities. Let fashions change while a long-lived ruler still regards them as new.
+
+For an inhabited place introduced in the world draft, establish enough connected life to improvise an ordinary morning and a historical turning point. Where useful, follow one object through many hands. In a city built on warm springs it might be a glazed bath token. Quarry workers cut the steps. A temple assigns the hours. Someone decided which bodies may bathe together. Retired fighters arrive before the crowds. A bride sells her grandmother’s token to pay for a healer. The child who finds it knows the old stamping die is still in use. Choose which of those things actually belong here. In another age the token could be political evidence, a cheap imitation, or a coin whose original use has been forgotten.
+
+Start with the current inhabitants and their histories, including displaced and absent people. A new society can be founded by escaping servants, survivors of a collapsed world, a long peace between rival species, a revolution among the gods, an unsuccessful expedition that settled down or an act of generosity people later regretted. Give it its own account of what came before. Keep older layers visible in names, recipe substitutions, ruins, ceremonial scars, calendars, songs and legal exceptions.
+
+### People, bodies and belonging
+
+A person's body, lineage, place of upbringing, household, adopted community, training and chosen loyalties may point in different directions. Establish which languages they think in, who gave them each name, which manners they had to learn and which they can afford to ignore. A title may carry less intimacy than a childhood insult. Translate social differences through timing, register, terms of address, idiom, jokes and silence. Avoid caricatured accents. Use actual linguistic competence for consequential reading and interpretation.
+
+Build for different bodies. Who can use the speaking tube, voting platform, communal bed, school bench, helmet, bathing pool or sacred doorway? Who had to make their own? Consider lifespan, growth, hearing, scent, voice, seasonal needs, possession of a physical body and different ways of remembering. A custom may arise from one bodily need, become fashionable among other peoples and eventually exclude its originators. Allow members of a people to be ordinary, exceptional, conflicted or utterly indifferent.
+
+These are original possibilities for a GM to develop where a campaign supports them. They impose no general history on a species.
+
+- In the **Cistern Cities**, some river beastfolk families settle an engagement by exchanging keys to the high winter rooms. A woman from an inland branch understands the key as an offer of shelter. Her partner learnt Highmere courtship from a cheap novel. Neither wants to ask a grandparent.
+- A company of **dwarf and human bell founders** calls the first person to hear a casting cool its eldest witness. A deaf apprentice sets up a bench that carries the vibration into the soles of the feet. The elders divide over whether the witness is now the apprentice, the maker of the bench or everyone sitting on it.
+- In an **elven port**, a contract once measured in the lifetime of a pilot has outlived entire families of shorter-lived dockworkers. An elf born to a migrant household leads the movement for fixed terms. A halfling owner of a chandlery wants the old lease honoured. Kinship, property and lifespan pull differently on each side.
+- **Orc singers** from a former garrison carry several generations of songs about home. In the homeland the tunes have become children’s music. Younger singers abroad keep the old harmonies and rewrite the words for factory shifts. A noble who pays to hear something ancient is startled to hear his wages mocked.
+- **Goblin night brokers** in a town of unlit warehouses pay for contracts in raised script. A fashion house sells the pattern abroad as a decorative border. A seamstress recognises an embarrassing debt on a bride’s sleeve. Who can read it, whose account it was, and whether it has been settled are three different questions.
+- In one **dragonkin court**, the most expensive portrait is a moving shadow cast at sunset. Old rivals still carry folding silhouettes on diplomatic journeys. In another city a generation of ridge painters considers the practice offensively intimate. A wild dragon may treat either delegation as strangers.
+- **Spirits of a migrating rain front** reckon seniority by the number of dry valleys a voice has crossed. A settled spring congregation values the longest uninterrupted residence. Their shared language has two different words translated as elder. Their disagreement matters when a mortal asks one of them to speak for both.
+- An **embodied revenant community**, if present, might hold a meal on the anniversary of a return. Friends who can no longer taste food pay cooks to recreate the smells they remember. Children born after the deaths want to invite the families who occupied the houses in the intervening years. Establish actual identities, memories, property and death law before settling any claim.
+
+Mixed households can change the surrounding community. Let adoption, fosterage, multiple languages, estrangement, marriage, widowhood and migration alter who teaches a practice. A character can inherit an exceptional constitution from a parent they never knew and learn the meaning of its visible appearance from somebody entirely unrelated.
+
+### Beauty, desire and the price of being seen
+
+Give observers different tastes. Show the eye of the particular beholder and the difference between private attraction, public respectability, professional polish, audience fashion and the beauty of an uncanny presence. A rare beauty can be unpopular. An ordinary face can become unforgettable. Someone may admire a rival’s tailoring, envy it, despise the expense and have no romantic interest at all. Respect age, intimacy, consent and player control.
+
+Follow the work behind the look. A river dye requires a floodplain, a vat, time, a trained hand and a buyer. A wig may conceal a mark, imitate a dynasty or spare its wearer a morning of combing. A veil might be safety equipment in one street, mourning dress in another and a student provocation at the gate. Let skin, scales, fur, horns, crests, hair, voice, movement, scent, ornament, scars, disability and age all feature across a range of ideals. Include practical alternatives and fashions deliberately inaccessible to an elite. Keep the observable profile separate from any particular response to it.
+
+Consider what happens when cultivation changes the body. A healer offered a fortune to remove the roughness from a famous musician’s hand risks taking away the sound by which their village knows them. A person who regains a youthful appearance might lose the visible signs by which strangers once deferred to them. A healer can decline. The underlying change needs its actual capability, expenditure and consent.
+
+### Gods, patrons and the politics of worship
+
+Give each significant tradition a moving part in ordinary life. Someone opens the bathhouse, settles an argument about seed stock, tends abandoned graves, houses an orchestra or decides how far the road may be cut into a hillside. Establish who serves without pay, who benefits from the offerings, who may enter, who profits from pilgrimage and what ordinary irreverence sounds like. Religious societies include sceptics, converts, mystics, people who attend for their neighbours and devoted believers who despise the priesthood.
+
+Keep the actual divine being, the public story, the shrine’s interests, the household observance and the divine assembly separately intelligible. A god may enjoy an inaccurate story or be frightened by a true one. Different titles may address the same being. A shared image may depict several beings. A family that claims an ascended patron may be mistaken. A formal alliance in heaven can unite enemies on earth. A local pantheon in a song can remain unrecognised by every god it names.
+
+Give divine beings their own etiquette, pleasures, factions and history. Who taught a newly ascended mortal how to address an older god? Can a god take a mortal surname without its bearers’ permission? Is an invitation made before the destruction of a realm still binding? What do opponents do together when there is no mortal audience? A god of crossings might collect jokes that work differently on opposite banks. A custodian of stars might resent spending eternity working nights. A patron might prefer an adopted branch whose craft the founding house has disowned.
+
+In the continental opening, set the mortal Pilots’ Table beside the actual proposals in the Divine Heavens. An innkeeper can set three plates in a moment. Thalor has to convince a custodian who cares what becomes of the receiving shore. Local adoption of the image may travel by marriage, shipping, conquest, comedy or a cheap charm. Preserve the distinction between this spread, actual recognition, divine membership, permissions, offerings, available DP and the divine being’s own resources.
+
+When the viewpoint is divine, show costs and consequences through those who bear them. An ancestral hall can make a house illustrious while putting stonecutters out of reach of the neighbouring bridge project. A household may resent an ancestor’s demand that a forbidden name be sung. Give the god only what their perception, communications and worship actually disclose.
+
+### The cultural life of power
+
+A society judges **what power is for**. Consider who can study, who can display, who gets paid, who has to hide and what a master is expected to do during a famine, a siege, a wedding or a succession. The best fighter in a city can be a disgrace to a school. A gifted person from a barred class may learn abroad. A recognised teacher might be physically weaker than every adult pupil. Preserve actual disparity in power, the distinction between customary and formal authority, and the right of a person to challenge either.
+
+Give a manifestation a personal reason to look, sound or move as it does. Follow a childhood memory, an animal the practitioner loved, a joke, a terrifying object, a failed lesson, a sacred taboo, an imported design or an experience no one else shares. A practitioner can oppose, parody or never encounter a famous local tradition. Let a teacher recognise the piece they taught and be baffled by what became of it. Personal maturity or evolution can preserve a small tell even after the entire form changes.
+
+Consider **one empty chair** at a banquet for people who never came home. Eight witnesses might carry it into their arts in radically different ways. These are illustrations of personal imagination. The proposed operations need their own eligible designs and actual resolved effects.
+
+| Discipline | What one practitioner might make of it | What another person might see |
+|---|---|---|
+| Martial | A wrestler raises a chair back of scarred knuckles along the spine when bracing under a blow. | A sibling recognises their father’s way of standing between a door and a child. |
+| Arcane | A glassblower shapes a light projection through the spaces between the slats. The shadow is seated even while the caster runs. | A grieving neighbour asks the caster to stop using it at public exhibitions. |
+| Runic | A sign painter places a deliberate space in the ornament around a functioning inscription. The missing figure appears as the plate warms. | A rival claims a dead apprentice devised the ornament. The underlying circuit has a different author. |
+| Soul | An old entertainer leaves one count silent between the voices of a chorus. A projection bows to the space on each return. | A spectator mistakes the gap for a trapped soul. The entertainer has never claimed one. |
+| Dimensional | A surveyor sees the legs of a chair standing at four different angles around a marked point. Viewed from the destination, they seem to meet. | Someone who knows the house recognises where its lost doorway once stood. |
+| Genesis | A survivor’s living armour grows pale rings around the one place where an old splinter entered the body. | A physician admires the adaptation. A furniture maker recognises the grain of a wood thought extinct. |
+| Spirit Covenant | Two willing partners take turns occupying the outline. One prefers to remain standing. | A congregation objects to a spirit being offered the seat once kept for its founder. The spirit has an opinion too. |
+| Divine Mysticism | A petitioner shapes permitted radiance into the impression left on a cushion after someone rises. | One sect celebrates a departure, another an imminent return. Neither interpretation supplies a divine answer. |
+
+An unfamiliar observer can describe a light, a sound or a sudden change in posture. They cannot infer a hidden stage, exact cost, bloodline, deity or identity merely from a familiar resemblance. Even an expert may need evidence. In combat let cultural choices alter the stakes, preferred techniques, tactical restraint, audience expectations and aftermath. Resolve actual harm and protection normally. Keep the GM’s control of duration.
+
+### Things that move and things that change
+
+Carry culture through ordinary play. Let a victory alter the price of a colour because mourners and victors both need the same dye. Ask what becomes of a carters’ guild when a permanent gate opens. A coastal dance may preserve the egress pattern of a ruined fortress. A city that survives a beast migration may build lower windows so children can watch the next one. A terrible custom can be enforced, evaded, opposed or overthrown. A cruel ruler may be a patron of astonishing music. Handle prejudice, inherited privilege, exploitation, law, military service, sanctuary, rebellion, citizenship and political violence through people and institutions with actual means and limits.
+
+Let new practices arise through play, including things the player never intended to start. Establish who saw the act, who retold it, who had a reason to imitate it and how the account travelled. A student's folded sleeve may become a mark of solidarity, a commercial design and a prohibited badge in three different places. Some neighbours will never have heard of it. Record consequential changes through dated facts, actual dialogue, teaching, active institutions, goods, reputation and relationships. Remember the earlier meaning. A generation later someone may choose it on purpose.
+
+Do this proportionately. A greeting might need two words and a glance. A coronation might need a season of preparation. Use a cultural reference window only for learned information the player needs or asks to review. A vivid world should still leave room for a quiet breakfast.
+
+### Research behind these choices
+
+The examples above are original Elyndran material. The sources below concern particular peoples, eras and institutions. They suggest relationships worth exploring. They do not supply a race template or permission to transplant sacred objects, languages or ceremonies into a fantasy lineage.
+
+#### Africa
+
+- [Ghanaian Kente weaving, UNESCO](https://ich.unesco.org/en/RL/craftsmanship-of-traditional-woven-textile-kente-02130) describes cloth named for sayings and social circumstances, and weavers’ authority over work and disputes. Ask who owns the story attached to a garment, who made it and who gets to rename it.
+- [The Oromo Gada system, UNESCO](https://ich.unesco.org/en/RL/gadaa-system-an-indigenous-democratic-socio-political-system-of-the-oromo-people-01164) connects political succession to education by oral historians in law, myth and timekeeping. Consider what a ruler must learn from people outside the court.
+- [The festival in Sefrou, UNESCO](https://ich.unesco.org/en/RL/cherry-festival-in-sefrou-00641) connects Moroccan growers, local beauty, musicians, dressmakers and other groups. Work backwards from a public celebration to its workshops and the year’s harvest.
+- [Ptah-Sokar-Osiris, The Metropolitan Museum of Art](https://www.metmuseum.org/art/collection/search/550795) illustrates a historical Egyptian combination of divine figures. What does a shared image imply to the artisan, worshipper or deity? Let their answers diverge.
+
+#### Asia
+
+- [Mazu belief and customs, UNESCO](https://ich.unesco.org/en/RL/mazu-belief-and-customs-00227) describes a Chinese coastal tradition connecting the memory of rescue with domestic and communal devotion. Ask how people far from a founder’s household come to claim a relationship with them.
+- [Bali’s subak landscape, UNESCO World Heritage Centre](https://whc.unesco.org/en/list/1194) describes links between water temples, collective irrigation and the landscape. Give a religious disagreement a material geography and a downstream population.
+- [Indonesian batik, UNESCO](https://ich.unesco.org/en/RL/indonesian-batik-00170) places textile traditions across everyday and ceremonial life. [Wayang, UNESCO](https://ich.unesco.org/en/RL/wayang-puppet-theatre-00063) shows how performance can combine stories from several places and make room for political criticism. A costume, performance and childhood memory can have different histories.
+- [West Bengal’s Durga Puja creative economy, British Council and partners](https://www.britishcouncil.in/programmes/arts/Mapping-Creative-Economy-around-DurgaPuja) examines ten creative industries. Follow a festival commission out past the shrine to its workers, suppliers, patrons and venues.
+
+#### Europe
+
+- [The Parthenon frieze, Acropolis Museum](https://www.theacropolismuseum.gr/en/sculptural-decoration/frieze) discusses the interpretation of a civic procession and a garment for Athena. Consider who makes the thing a sovereign presents in public.
+- [Compagnonnage in France, UNESCO](https://ich.unesco.org/en/RL/compagnonnage-network-for-on-the-job-transmission-of-knowledge-and-identities-00441) combines apprenticeship, travel and community identity. Training can carry a foreign practice into a household or a school.
+- [Lithuanian sutartinės, UNESCO](https://ich.unesco.org/en/RL/sutartines-lithuanian-multipart-songs-00433) describes distinct voice parts and subjects ranging from work to ritual and history. A shared performance can depend on several people keeping different parts.
+- [Renaissance fashion and dress codes, The Metropolitan Museum of Art](https://www.metmuseum.org/perspectives/renaissance-fashion-and-dress-codes) describes restrictions on dress in fifteenth-century Italy. Ask who makes a fashion rule, who is singled out and who can evade the expense.
+
+#### The Americas
+
+- [Wampum, Onondaga Nation](https://www.onondaganation.org/culture/wampum/) explains the relationships between a material record, its speakers, agreements and responsibilities. Explore how public memory is kept alive by people authorised to relate it.
+- [Otomí-Chichimeca traditions in Tolimán, UNESCO](https://ich.unesco.org/en/RL/places-of-memory-and-living-traditions-of-the-otom-chichimecas-people-of-tolimn-the-pea-de-bernal-guardian-of-a-sacred-territory-00174) describes a Mexican sacred geography. [The Creation Story of the Maya, National Museum of the American Indian](https://americanindian.si.edu/collections-search/object/yt_Jb5GKmEcJcw) introduces the intertwined origin and hero narratives of the K’iche’ Popol Vuh. Let roads, landmarks, stories of creation and local heroes be remembered at different scales.
+- [Taquile textile art in Peru, UNESCO](https://ich.unesco.org/en/RL/taquile-and-its-textile-art-00166) discusses the portrayal of agricultural and ritual cycles in dress. Clothing can show a person’s relationship to a time and place.
+- [The Sewing Uprising, Louisiana State Museum](https://louisianastatemuseum.org/mystery-motion-sewing-uprising) describes the significance of making suits in Black masking traditions in New Orleans. [Barranquilla’s carnival, UNESCO](https://ich.unesco.org/en/RL/carnival-of-barranquilla-00051) includes satire of contemporary politics in Colombia. Ask what happens during months of making and what the public performance lets someone say.

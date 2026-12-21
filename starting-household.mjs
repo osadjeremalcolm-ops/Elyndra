@@ -1,3 +1,4 @@
+import {homeCulture} from './cultural-life.mjs';
 // Fresh generated campaigns only. Use the contextual registration input,
  // not a second genealogy, profession, or life-history owner.
 import {drawPopulation,populationName} from './population.mjs';
@@ -122,14 +123,14 @@ export function openingHousehold(s,creation,region,age,seed,batch){
  batch.facts[familyFact]={entityId:'person-player',text,kind:'fact',discovery:'narrative'};facts.push(familyFact);
  const all=[...existing,...members.map(m=>m.id)],known=[bio,familyFact,...facts,...existing.map(id=>s.kinship[id].fact)];
  for(const m of members){
-  m.knowledge=[...new Set([...(m.knowledge??[]),publicFact,...known])];
+  m.knowledge=[...new Set([...(m.knowledge??[]),publicFact,...homeCulture(s,homeRegion),...known])];
   for(const other of all)if(other!==m.id&&!m.relationships[other])m.relationships[other]=dimensions(rng,true);
  }
  if(members.length)batch.household={family,location:place,context:[publicFact,...(noble?['fact-'+house]:[])],surname,members};
  return {facts:[...new Set([...facts,...existing.map(id=>s.kinship[id].fact)])],existing,all,known,relationships:Object.fromEntries(existing.map(id=>[id,Object.fromEntries(['a',...members.map(m=>m.id)].map(other=>[other,dimensions(rng,true)]))]))};
 }
 export function openingCommunity(s,region,seed,creation={}){
- const location=s.actors.a.location,r=stream(seed,'opening-community-'+region+'-'+location),d=n=>drawPopulation(r,n),culture=setting[region],context=['fact-'+region+'-public'],members=[],targets={},facts=[],noble=s.world.entities[location]?.kind==='estate';
+ const location=s.actors.a.location,r=stream(seed,'opening-community-'+region+'-'+location),d=n=>drawPopulation(r,n),culture=setting[region],context=['fact-'+region+'-public',...homeCulture(s,region)],members=[],targets={},facts=[],noble=s.world.entities[location]?.kind==='estate';
  const house=noble?s.kinship.a?.houses[0]:null;
  if(house)context.push('fact-'+house);
  // An arriving scholar is a stranger unless an earlier relationship was

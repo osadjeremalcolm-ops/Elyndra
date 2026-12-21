@@ -1,5 +1,6 @@
 // A remembered expression can survive an ended relationship. Author new
 // opportunities under the ordinary owners, never their agreement or payment.
+import {regionalExpression} from './historical-expression.mjs';
 function remember(b,id,discipline,name,principle,action,requiresKnowledge,native){
  const invoke=id+'-echo',actor=b.actors[id],past=b.historicalAttainment[id];
  b.targets[invoke]={location:actor.location,progress:0,context:{actorId:id,description:action,dc:1,cost:0,seconds:4,uses:1,requiresKnowledge:[requiresKnowledge],successFacts:[]},...native};
@@ -22,6 +23,7 @@ export function priorHarmony(s,b,id){
  remember(b,id,'covenant',quiet?'Between Two Breaths':'The Returning Call',
   quiet?'Hold the silence until a familiar spirit freely completes the interval.':'Pass a single note between two voices until each can hear the other’s memory.',
   quiet?'Catch the answering breath':'Sound the returning note',fact,{covenantUse:{law,pact}});
+ regionalExpression(s,b,id,b.historicalAttainment[id],'covenant');
 }
 export function priorSacredPractice(s,b,id,siteFact){
  const {consecration,site}=b.historicalAttainment[id].native.mysticism;
@@ -34,4 +36,5 @@ export function priorSacredPractice(s,b,id,siteFact){
  remember(b,id,'mysticism',watch?'The Vigil Lamp':'Open Palms',
   watch?'A thread of consecrated light traces the edge of the sanctuary.':'Let the granted light pool in cupped hands before it falls upon the shrine.',
   watch?'Trace the threshold':'Pour light upon the shrine',siteFact,{mysticismUse:{law,site,mode:'manifestation'}});
+ regionalExpression(s,b,id,b.historicalAttainment[id],'mysticism');
 }

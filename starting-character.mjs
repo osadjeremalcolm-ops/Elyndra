@@ -1,3 +1,4 @@
+import {homeCulture} from './cultural-life.mjs';
 import {localHistoricalFacts,initialEraPotential} from './historical-eras.mjs';
 import {ancestryOptions,racialProfile,validSubtype,validMixedHeritage,mortalBody,mortalDescent,raceOf,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
 import {regionAt,annihilatedLocation} from './world-scope.mjs';
@@ -460,7 +461,7 @@ export function initializeCharacter(s,creation,region,age,register,worldSeed,est
  // the shared draw records even an ordinary outcome and cannot retry it.
  if(discipline!=='none'&&s.inheritancePools?.[nativePool(discipline)])generateInitialInheritance(s,'a',[nativePool(discipline)]);
  s.actors.a.location=place;
- const facts=[bio,...historyFacts,...(creation.upbringing?['fact-'+creation.upbringing+'-public'].filter(k=>narrative(s,k)):[]),...(parent&&!established?[s.kinship[parent].fact,'fact-'+house]:[])];
+ const facts=[bio,...historyFacts,...(creation.upbringing?['fact-'+creation.upbringing+'-public',...homeCulture(s,creation.upbringing)].filter(k=>narrative(s,k)):[]),...(parent&&!established?[s.kinship[parent].fact,'fact-'+house]:[])];
  return {state:s,facts};
 }
 

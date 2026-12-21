@@ -1,3 +1,4 @@
+import {legacyPractice} from './cultural-life.mjs';
 import {middlePositions} from './godhood-middle.mjs';
 // Fresh-world prelude only. Historical family identities are actual separate
 // actors, with native demonstration, death and ascension resolved by the engine.
@@ -50,12 +51,17 @@ export function legacyBatch(slug,s,h,z=ancestralLegacies[slug]){
  divine('withdraw','withdraw-domain',{subject:domain,amount:20000});
  divine('manifest','manifest-authority',{subject:domain});
  b.targets[slug+'-legacy-prove-authority']={location:realm,progress:0,context:{actorId:g,description:'Demonstrate actual authority in the earned ancestral jurisdiction.',dc:1,cost:0,seconds:30,uses:1,requiresKnowledge:[domainFact],successFacts:[]},godhoodUse:{law,domain,mode:'authority'}};
+ // Only the continental families carry these customs. A new dynasty
+ // brings its own history, even if its profession is similar.
+ const rite=z===ancestralLegacies[slug]?legacyPractice(slug):undefined;
+ if(rite)b.facts[rite.id]=rite.record;
  const feat=slug+'-legacy-service';
- b.targets[feat]={location,progress:0,context:{actorId:heir,description:'Demonstrate a new family stewardship achievement.',dc:1,cost:2,seconds:3600,uses:1,requiresKnowledge:[charter],successFacts:[]}};
+ b.targets[feat]={location,progress:0,context:{actorId:heir,description:rite?.service??'Demonstrate a new family stewardship achievement.',dc:1,cost:2,seconds:3600,uses:1,requiresKnowledge:rite?[charter,rite.id]:[charter],successFacts:[]}};
  b.patronageAchievements={[feat]:{actor:heir,shares:{[g]:500}}};
  // These are authored initial knowledge records for actual independent actors;
  // no private memories or arbitrary powers are copied from the deceased.
- return {b,knowledge:{[g]:[sourceFact,domainFact,siteFact,'fact-essence-heavens-deep'],[z.custodian]:[domainFact],[head]:[siteFact],[heir]:[siteFact]},material,house,goals:{
+ const household=rite?[siteFact,rite.id]:[siteFact];
+ return {b,knowledge:{[g]:[sourceFact,domainFact,...household,'fact-essence-heavens-deep'],[z.custodian]:[domainFact],[head]:[...household],[heir]:[...household]},material,house,goals:{
  [g]:[['offer','patronage',100],['fund','patronage',99],['fund-hall','patronage',98],['prove-domain','attempt',97],['anchor','cultivate-godhood',97],['petition','cultivate-godhood',96,true],['align','cultivate-godhood',96,true],['ignite','cultivate-godhood',95],['stabilise','cultivate-godhood',94],['reservoir','cultivate-godhood',93],['deposit','cultivate-godhood',93],['withdraw','cultivate-godhood',93],['prove-authority','attempt',93],['manifest','cultivate-godhood',93],...positions.map((p,i)=>['open-'+p,'cultivate-godhood',90-i]),['draw','cultivate-godhood',50,true],['assess','cultivate-godhood',49],['deep-draw','cultivate-godhood',40,true,'draw-essence-heavens-deep']],
  [z.custodian]:[['acknowledge','cultivate-godhood',101,true]],[head]:[['recognise','patronage',100],['build','patronage',99],['build-hall','patronage',98]],[heir]:[['faith','patronage',100],['service','attempt',99]]
  }};

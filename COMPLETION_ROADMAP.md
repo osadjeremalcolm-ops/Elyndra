@@ -4,6 +4,12 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 21 December 2026 — Culture across everyday life and power
+
+The user requested a specific expansion to [living cultures](README.md#living-cultures-in-play). Fresh continental worlds carry distinct public customs, local fashions, competing tellings, professional knowledge and divine proposals. Regional and independently authored traditions can differ from the wider world. Practitioners can carry a local image into personal expression. The [GM guidance and research](NARRATIVE_STANDARD.md#culture-in-daily-life-and-power) applies across every campaign, with existing continuity and knowledge boundaries preserved.
+
+PR #89 was merged at `b0fafc5`. The saved runtime was updated to that revision before this culture work. This addition leaves the proposed second aftermath package on hold.
+
 ### 21 December 2026 — Current scope after the GM freedom review
 
 **The proposed second aftermath package is on hold.** Keep the surrender, care, withdrawal and witness mechanics in `200c251`. Use ordinary recovery, duties, relationships and local institutions when survivors return to daily life. A witness may keep silent. Under the existing formal justice rules, a case needs a qualifying act registered under local law and actual evidence. Memory alone cannot retroactively open a case.

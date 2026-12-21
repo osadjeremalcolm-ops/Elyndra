@@ -2,6 +2,7 @@
 // The fixed founding kingdoms and native laws remain intact. A private
 // independent genesis RNG avoids changing character/native inheritance draws.
 import {drawPopulation,populationName} from './population.mjs';
+import {frontierPractice} from './frontier-customs.mjs';
 import {fieldProfile} from './wildlife-field-guide.mjs';
 import {installBeastPowers} from './beast-power-authoring.mjs';
 import {installBeastUtility} from './beast-utility.mjs';
@@ -68,9 +69,12 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   const rural={rng:(seed^Math.imul(i,0x27d4eb2d))>>>0},rd=n=>drawPopulation(rural,n),village=id+'-satellite';
   const names={'river marsh':['Ford','Mill','Banks'],'upland woodland':['Grove','Glade','Orchard'],'windswept plateau':['Post','Pass','Rest'],'coastal heath':['Landing','Cove','Haven']}[a.terrain];
   const villageName=populationName(rural).split(' ').at(-1)+' '+names[rd(names.length)];
+  const {custom,practice,reply,story}=frontierPractice(seed,i,a.terrain),belief='fact-culture-'+id+'-belief';
+  b.facts[custom]=fact(id,townName+' — '+practice+' '+villageName+' — '+reply);
+  b.facts[belief]={entityId:id,kind:'belief',discovery:'narrative',text:story};
   b.entities[village]=entity('settlement',villageName,'A smaller settlement connected to '+townName+' through '+a.culture+'.',[link('entity',id),link('entity',town),link('entity',origin)]);
   b.entities[id].links.push(link('entity',village));
-  b.facts['fact-'+village]=fact(village,villageName+' is connected by a local road to '+townName+'. Residents share the region’s customs, but maintain their own households and institutions.');
+  b.facts['fact-'+village]=fact(village,villageName+' is connected by a local road to '+townName+'. '+reply);
   const ruralRoad=900*(2+rd(7));
   b.targets[id+'-satellite-road']=route(town,village,ruralRoad);b.targets[id+'-satellite-return']=route(village,town,ruralRoad);
   b.worldScopes[id]={kind:'region',parent:'elyndra-world',locations:[town,range,village,id+'-school'],fact:regionalFact,resistance:1+draw(3)};
@@ -89,8 +93,9 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   draw(2);draw(5);
   const surname=populationName(rng).split(' ').at(-1),adult=populationName(rng).split(' ')[0]+' '+surname,younger=populationName(rng).split(' ')[0]+' '+surname;
   const traits=()=>Array.from({length:5},()=>25+draw(51));
-  const bio=person(b,{id:guide,name:adult,location:town,age:43+draw(12),story:adult+' coordinates local supplies and responds to '+a.issue+'.',traits:traits(),job:career('governance',['administration'],10,8),org:council,goal:id+'-council-work',share:[regionalFact,councilFact,plantFact,beastFact]});
-  const childBio=person(b,{id:heir,name:younger,location:town,age:19+draw(6),story:younger+' assists with the local harvest register.',traits:traits(),job:career('governance',['administration'],3,2),org:council,goal:id+'-council-work',share:[regionalFact,plantFact]});
+  const bio=person(b,{id:guide,name:adult,location:town,age:43+draw(12),story:adult+' coordinates local supplies and responds to '+a.issue+'.',traits:traits(),job:career('governance',['administration'],10,8),org:council,goal:id+'-council-work',share:[regionalFact,councilFact,plantFact,beastFact,custom]});
+  const childBio=person(b,{id:heir,name:younger,location:town,age:19+draw(6),story:younger+' assists with the local harvest register and collects different tellings of local stories.',traits:traits(),job:career('governance',['administration'],3,2),org:council,goal:id+'-council-work',share:[regionalFact,plantFact,custom,belief]});
+  b.targets[id+'-ask-story']={location:town,progress:0,social:{npc:heir,kind:'request-knowledge',topic:belief,seconds:180}};
   b.families[house]={law:[]};b.kinship[guide]={houses:[house],parents:[],birthOrder:1,legitimacy:'recognised',fact:bio};b.kinship[heir]={houses:[house],parents:[guide],birthOrder:1,legitimacy:'recognised',fact:childBio};relation(b,guide,heir,45,45);
   b.accounts.push(council,market);b.stocks[council]={};b.stocks[market]={[food]:4+draw(9)};
   // Different government forms operate through the same office and
@@ -112,7 +117,7 @@ export function seededFrontierBatches(seed,origin,h,{detailedWildlife=false}={})
   // founding capitals. No wilderness sanctuary or native reserve grant.
   b.targets['mana-rest-'+town]={location:town,progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:1800,uses:1,manaRecovery:{amount:25,ceiling:100}}};
   for(const [suffix,location] of [['approach',parent],['town',town]]){
-   b.targets[id+'-notice-'+suffix]={location,progress:0,context:{publicNotice:true,description:'Read the local frontier notice',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[regionalFact,...(suffix==='town'?[plantFact,beastFact,councilFact,predFact]:[])]}};
+   b.targets[id+'-notice-'+suffix]={location,progress:0,context:{publicNotice:true,description:suffix==='town'?'Read the frontier notice and local customs':'Read the local frontier notice',dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[regionalFact,...(suffix==='town'?[plantFact,beastFact,councilFact,predFact,custom]:[])]}};
   }
   b.targets[id+'-forage']={location:range,progress:0,goods:{kind:'gather',cost:1,seconds:600,dc:6,uses:40,item:food,quantity:1,harvest:{species:plant,individuals:1,...(b.biospheres[id].abstract?{}:{reserve:3})},requiresKnowledge:[plantFact]}};
   for(const [kind,price] of [['buy',3],['sell',1]])b.targets[id+'-'+kind]={location:town,progress:0,goods:{kind,cost:0,seconds:60,dc:0,uses:30,item:food,quantity:1,vendor:market,price,requiresKnowledge:[plantFact]}};
