@@ -248,18 +248,37 @@ A draw may name several different slots. Every required form must still be avail
 
 An accepted guest can draw through the original `share` grant at the registered site. The offered proofs must cover the working that opened the form. A visitor can spend the same finite reserve as the owner or use a continuing privilege, such as tower mana. They cannot switch or release the owner's form. Withdrawal stops further use. Succession carries the existing legacy rules and leaves temporary active selections behind.
 
-**Examples for the GM.** These illustrate combinations of existing actions. They supply no automatic abilities or additional effects.
+### Spending and replenishing a finite reserve
 
-| Example | What the shared actions can express | What needs separate resolution |
+A raindrop held in the air can be hurled at an enemy or caught in a basin. The same drop cannot pay for both. Add `"refillable":true` to a finite `sustain` when that particular form should remain available to refill even after it runs dry. An empty reserve appears separately from active forms. It cannot power a technique until it has at least one use again.
+
+The following `context.manifestation` assumes that the bearer has already established both selections. The GM decides whether they can exchange power and registers the opportunity. The bearer chooses whether to attempt it.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["fall"],
+  "draw":[{"slot":"sky","form":"rain","units":2}],
+  "refill":{"slot":"well","form":"water"}
+}
+```
+
+The destination must have room at delivery. Each use spent restores one use on success. A committed failure spends the inputs. The check rejects a self-transfer, overflow, indefinite source, equipment call, visitor grant or expired destination before charging. Only the bearer can move uses within the same art. This does not convert a character’s mana, vitality, Soul or other native resource. Refilling preserves the original expiry and decay schedule. Time spent empty creates no debt. A released or replaced selection must be established anew.
+
+### Eight decisions in play
+
+These scenes illustrate GM choices. The mechanics below are available across the eight disciplines. The examples grant no automatic effects and impose no limits on appearance.
+
+| Example | A decision the GM can resolve | Where another mechanic is needed |
 | --- | --- | --- |
-| Martial · Dharma wheel | Select one understood point, change stance, gate techniques and pay strain. | Each point's benefit and countereffect. |
-| Dimensional · Heavenly Arsenal | Draw a real weapon or armour piece from a reserve, later choose deliberately, use it in combat and return it with its wear. | What lives in the other realm and whether several artefacts can fuse permanently. |
-| Arcane · Mage's Tower | Enable local mana for a registered working and authorised visitors. | Copying, theft and destruction of the archive. |
-| Runic · Fafnir's Legacy | Pass on accumulated learning and require fresh access to a living source. | A predecessor's judgement and the creature's next incarnation. |
-| Soul · Spectrum of Life | Spend several distinct reserves in one action and allow them to fade. | Which emotions were experienced, transferred or eroded. |
-| Living Transmutation · World Genome | Switch traits, require several together and share a death backlash across living links. | Beast consent, biological capacity and what consuming a particular beast confers. |
-| Spirit Covenant · Spiritual Insignia | Tie limited access to a particular source and change the working it supports. | Exclusion of rival covenants, compulsion and lifespan expenditure. |
-| Divine Mysticism · Embody Samsara | Switch between embodied forms and require earned mastery or control. | Which divine connections and karmic consequences actually apply. |
+| Martial · Ren’s Dharma wheel | The six hands are busy. Does Ren embody one understood point for its particular response, or pay the strain of a combined release? Check each required proof and active point. | Give each point its actual effect and countereffect. Describing six hands grants no additional turns. |
+| Dimensional · Heavenly Arsenal | A portal has just returned the last weapon. Call again at random, choose a known weapon if that control was earned, or [give up the arsenal](#permanent-equipment-fusion) to keep three treasures as one. | Generating a realm’s entire stock and resolving a mass barrage need their own sources and delivery. |
+| Arcane · Mage’s Tower | Admit a visitor to a mana-funded working while the building is standing. A visitor can wear out its last support while the mage is away. [Destruction resets the art](#making-a-manifestation-physical). | Use actual manuscripts for copies. Learning a spell, removing its only original and inheriting a visitor’s discovery are separate events. |
+| Runic · Fafnir’s Legacy | A keeper accepts a bearer, then withdraws its help before a final inscription. End [the dependent working](#working-with-a-willing-partner) and keep earned understanding. Use refinement-only inheritance for the next bearer. | The keeper’s return as a new creature and the judgement of several predecessors require more than transferring an application. |
+| Soul · Spectrum of Life | Two voices draw from separate stores of feeling. Spend both to shape an object or move their finite uses into an existing reserve. A stronger reflection can escape during the very step it helped the original take. | Actual emotion, erosion of identity and changes to another mind need their own consequences. |
+| Living Transmutation · World Genome | A willing partner can withdraw a linked trait. Let a practised base response remain when its stronger version fades. A death can transmit the declared backlash to surviving links. | Which beast traits can cross species, consumption, and the bearer’s biological limits come from the living participants. |
+| Spirit Covenant · Spiritual Insignia | Spend a captive source’s remaining uses on one action or replenish an already opened reserve where the fiction supports it. Honour the spirit’s independent choices outside the scope of actual control. | Barring a rival covenant, draining the spirit’s own resources and burning lifespan require effects on those actual records. |
+| Divine Mysticism · Embody Samsara | A failed channel can cost bodily control. Practise a particular response until it becomes safe, or switch to another earned form. | Determine karmic consequences and divine access independently. Existing patron-bound rites still need their native authority. |
 
 ### Calling and returning equipment
 
@@ -292,6 +311,45 @@ Use the existing one-attempt workings. The keeper must own each individual objec
 5. **Lose access.** Permanent replacement, surrender of an art, succession, usurpation or the end of the bearer’s life releases the whole reserve to the original bearer’s inventory. Possessions can then follow ordinary estate or trade rules. Inheriting the art alone conveys no equipment.
 
 The same operations work across all eight disciplines. The GM can describe any number of portals or appearances. A call that delivers an actual item needs an existing object. It cannot create an artefact, merge its properties or grant extra attacks through narration.
+
+### Permanent equipment fusion
+
+For a voluntary exchange, give a one-attempt working this kind of `context.manifestation`. Name all the objects and the entire art that will be lost before committing. The example assumes that the bearer has already demonstrated `open`, discovered the True form and stored the three identified weapons.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["open"],
+  "stage":"true",
+  "forge":{
+    "name":"Winter Thunder",
+    "items":["crafted-82","maul","rod"],
+    "surrender":true
+  }
+}
+```
+
+The GM can require a different milestone or number of objects. Use at least two distinct weapons or at least two distinct armour pieces in the same reserve. Each must be sound, returned and individually tracked. A bound aspect, refinement-only legacy, existing fusion or Runic host cannot fund this exchange.
+
+On a failed check the bearer pays the attempted working and keeps the art and objects. On success the named components leave circulation, the art closes permanently, dependants are released and unused possessions return. The result enters ordinary stock once. It can be equipped, used, damaged and traded. No portal or continuing expenditure is required to keep it.
+
+- Matching channel and discipline ratings combine. A magical implement and a kinetic hammer can serve different attacks through one object. A strike uses its own compatible delivery and the existing precision and native output limits.
+- Matching activated effects require their instructions and total mana. A live cooldown carries through fusion. Techniques of the same delivery share the longest applicable cooldown.
+- Effective ratings and remaining durability at the exchange set the new starting condition. One impact wears the combined object. Repairs cannot recover damage already present in the inputs. Equipment fusion conveys the supported equipment effects, without copying a spirit, inscription or independent native technique.
+
+### Making a manifestation physical
+
+A mage can stake an entire library on a constructed tower. Give the bearer a working with `"anchor":{"item":"crafted-105","backlash":5}` alongside the foundation and proofs. The named facility must belong to the bearer, be standing at the site and have real durability. The backlash amount is an optional example. There can be one current anchor per art.
+
+While anchored, a registered `supplyMana` benefit works at that location alone. Other spell requirements still apply. Authorised guests keep their own knowledge. Public access to a building and an invitation into the art are separate permissions.
+
+When the building loses its last integrity or its world ceases to exist, resolve the following consequences once, regardless of who caused the damage.
+
+1. Release dependent forms, close old offers and invitations, and return stored possessions. A bound being becomes independent.
+2. Remove later applications, demonstrations, mastery, maturity, the developed appearance and active selections. Keep the original identity and starting possibilities. Native progression, separate manuscripts and personal memories remain with their owners.
+3. Apply any declared HP backlash to the living bearer. It can incapacitate. A visitor who caused the break sees their own action, without the owner’s private health record.
+
+Repairing the structure restores its ordinary function. The bearer must demonstrate the art again, rebuild its progress, renew invitations and bind a sound facility through new actions.
 
 ### Sharing and passing on a manifestation
 
@@ -374,6 +432,12 @@ Both bearers keep their own foundations. The reflection sees only the shared app
 | `usurp` | Stronger linked bearer within reach, under a Soul contest | Permanently removes the original bearer’s access to this art. The linked forms become independent. The original body and its decisions stay with their character. |
 
 Each follow-up is a new actor-bound decision referencing the original offer. The registered site still matters. These actions confer no control over another actor’s dialogue or unrelated actions. Already paid effects keep their own expiry rules.
+
+### Working with a willing partner
+
+When an existing world actor can end an embodiment, put `"voluntary":true` on its `embody` offer. The partner’s acceptance is a separate decision. To depend on their participation, add `"support":"offerRain"` to the original bearer’s `context.manifestation`, using the real offer target. The offer must cover the same art and all required proofs. A grant to a guest is a different permission.
+
+The partner can withdraw through its own `{"kind":"release","offer":"offerRain"}` decision. The bearer cannot make that decision for them. On withdrawal the partner becomes independent, the associated permission closes, and forms sustained by that support end. Independent selections remain available. Releasing a duet cannot take back a skill the other singer already learned. A suppression, escape or death that cuts off support also ends the dependent selection. A completed action that caused the separation remains paid and recorded.
 
 **Contested control is optional.** Omit both `contest` and `reach` for an ordinary link. The Soul contest can be part of a design from any discipline when both bearers actually have awakened, refined Soul foundations. The engine compares each bearer’s current Soul circulation, capped by available Soul units and scaled by current spiritual condition. This is a sustained control comparison. It never creates a strike or spends an extra reserve.
 

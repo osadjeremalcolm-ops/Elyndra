@@ -127,12 +127,16 @@ function tryForms(s,art,task,principal){
  const common=()=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'sky-'+s.revision});
  const sustain=(id,name)=>task(name,{stage:'true',mastered:['fall'],sustain:{slot:'sky',forms:[{id,name}],seconds:30,uses:3}},
   {requiresKnowledge:['fact-rain-sky']});
- const rain={slot:'sky',form:'rain'};
+ const rain={slot:'sky',form:'rain'},water={slot:'well',form:'water'};
  const setup=resolve(s,{...common(),intent:'gm-register',inputs:{targets:{
   hangRain:sustain('rain','Hanging rain'),freezeRain:sustain('frost','Frozen rain'),
   seeHorizon:task('Study a horizon reflected in the rain',{proven:['sky']}),
   castPair:task('Drop twin beads',{draw:[{...rain,units:2}]}),
   castLast:task('Drop a lone bead',{draw:[rain]}),
+  openWell:task('Open the well',{sustain:{slot:'well',forms:[{id:'water',name:'Moon well'}],uses:2,refillable:true,seconds:60}}),
+  emptyWell:task('Drain the well',{draw:[{...water,units:2}]}),
+  catchDrops:task('Catch two drops in the well',{draw:[{...rain,units:2}],refill:water}),
+  drinkWater:task('Drink from the well',{draw:[water]}),
   clearSky:task('Clear the sky',{release:'sky'}),
   countClouds:task('Watch the clouds drift past',{proven:['sky']},{seconds:30})
  }}},s.world.gm);
@@ -175,6 +179,16 @@ function tryForms(s,art,task,principal){
  const replay=resolve(s,pair,principal);assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,result);
  assert.equal(active()[0].remaining,1);assert.equal(active()[0].until,raised.active.until);
  assert.equal(use('castLast').manifestationForm.drawn[0].spent,1);assert.deepEqual(active(),[]);validate(s);
+ s=opening;
+ const until=use('openWell').manifestationForm.active.until;
+ blocked('catchDrops');use('emptyWell');blocked('drinkWater');
+ const before=s.time,catching=request('catchDrops'),caught=use('catchDrops');
+ assert.equal(s.time,before+2);assert.equal(s.revision,catching.expectedRevision+1);
+ assert.deepEqual(caught.manifestationForm.refilled,{name:'Moon well',added:2,remaining:2,until});
+ s=JSON.parse(JSON.stringify(s));validate(s);
+ const again=resolve(s,catching,principal);assert.strictEqual(again.state,s);assert.deepEqual(again.result,caught);
+ assert.equal(active().find(x=>x.slot==='sky').remaining,1);blocked('castPair');
+ assert.equal(use('drinkWater').manifestationForm.drawn[0].remaining,1);validate(s);
  s=opening;
  assert.equal(use('freezeRain').manifestationForm.replaced,'Hanging rain');assert.equal(active()[0].form,'frost');
  blocked('castLast');assert.equal(glimpse().ready,false);
@@ -262,6 +276,55 @@ function tryFusion(s,art,task,principal){
  }
 }
 
+// A second singer can end the duet. The bearer keeps what they learned
+// together and can still play their solo part.
+function trySupport(s,art,principal,link){
+ const gm=s.world.gm,foundation=art.foundation.id,support='inviteSinger',cost=s.actors.a.mana?1:0;
+ const request=()=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'duet-'+s.revision});
+ const work=(description,terms,mana=0)=>({location:s.actors.a.location,progress:0,context:{actorId:'a',description,
+  dc:1,cost:mana,seconds:2,uses:1,requiresKnowledge:['fact-rain'],successFacts:[],manifestation:{foundation,proven:['fall'],...terms}}});
+ const sustain=(slot,name)=>({slot,forms:[{id:'song',name}],uses:2});
+ const setup=resolve(s,{...request(),intent:'gm-register',inputs:{targets:{
+  inviteSinger:link('a',{kind:'embody',to:'heir',foundation,proven:['fall'],voluntary:true}),
+  joinSong:link('heir',{kind:'accept',offer:support}),leaveSong:link('heir',{kind:'release',offer:support}),
+  learnSong:work('Cut a falling note short',{support,growth:{master:'fall'}},cost),
+  holdDuet:work('Sing together',{support,sustain:sustain('duet','Two voices')}),
+  holdSolo:work('Hum the first note',{sustain:sustain('solo','One voice')}),
+  harmonise:work('Find a second harmony',{support}),
+  spendDuet:work('Release both voices',{draw:[{slot:'duet',form:'song'}]}),
+  spendSolo:work('Release a single voice',{draw:[{slot:'solo',form:'song'}]})
+ }}},gm);
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result).slice(0,250));s=setup.state;
+ const action=(targetId,actorId)=>({...request(),intent:'attempt',actorId,targetId});
+ const use=(k,actor='a',who=principal)=>{
+  const q=action(k,actor),out=resolve(s,q,who);
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result).slice(0,200));s=out.state;
+  return {q,result:out.result};
+ };
+ const blocked=(k,actor='a',who=principal)=>{
+  const out=resolve(s,action(k,actor),who);
+  assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,s);
+ };
+ const record=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation);
+ const slots=()=>record().activeForms.map(x=>x.slot).sort();
+ const available=()=>inspectLocalActions(s,'a',principal).options.some(x=>x.targetId==='harmonise');
+ use('inviteSinger');blocked('learnSong');blocked('holdDuet');assert.ok(!available());
+ blocked('joinSong','heir','world');use('joinSong','heir',gm);assert.ok(available());
+ const mana=s.actors.a.mana;
+ use('learnSong');use('holdSolo');const together=use('holdDuet');
+ assert.deepEqual(slots(),['duet','solo']);
+ blocked('leaveSong');blocked('leaveSong','heir','player');
+ const withdrawal=use('leaveSong','heir',gm);
+ s=JSON.parse(JSON.stringify(s));validate(s);
+ for(const [{q,result},who] of [[withdrawal,gm],[together,principal]]){
+  const replay=resolve(s,q,who);assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,result);
+ }
+ assert.ok(nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name).independent);
+ assert.equal(s.actors.a.mana,mana-cost);assert.deepEqual(record().mastered,['fall']);
+ assert.deepEqual(slots(),['solo']);assert.ok(!available());blocked('harmonise');blocked('spendDuet');
+ assert.equal(use('spendSolo').result.manifestationForm.drawn[0].remaining,1);validate(s);
+}
+
 // Take a separate branch off each actual release. The successor has no
 // discipline of their own. No native power or live pact should change hands.
 function tryTransfer(s,art,principal){
@@ -296,6 +359,7 @@ function tryTransfer(s,art,principal){
  }});
  step(gm,'gm-reveal',{inputs:{actorId:'a',facts:['fact-rain']}});
  const opening=s;
+ trySupport(opening,art,principal,task);
  tryGrowth(opening,art,principal);
  step(principal,'attempt',{actorId:'a',targetId:'callRain'});
  const projected=()=>nativeProgressionReport(s,'drop',gm).manifestations.find(x=>x.name===art.name);

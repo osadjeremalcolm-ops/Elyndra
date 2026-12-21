@@ -6,11 +6,15 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Package E, permanent exchanges and dependent powers
+
+[Eight decisions in play](README.md#eight-decisions-in-play) connect the original examples to the shared actions and identify their remaining limits. A bearer can permanently trade an art and reserved possessions for equipment with several compatible effects. A physical anchor can break, costing the owner earned development and closing guest access. A partner can withdraw from a voluntary link. Finite uses can replenish an existing selection while retaining its expiry and decay.
+
+The next scene to develop is the shared archive. Start with existing manuscript and knowledge rules. Distinguish a visitor contributing an original, copying it, removing it and retaining what they have genuinely learned. Apply the same distinction wherever people entrust knowledge to another bearer or a shared place.
+
 ### 21 December 2026 — Package D, called equipment and linked consequences
 
 [Called weapons and armour](README.md#calling-and-returning-equipment) retain individual custody, wear, activation costs and cooldowns across selection, combat, return and permanent loss of the art. [Death backlash](README.md#death-backlash-between-linked-beings) can connect the health of participating bearers without exposing private identities or duplicating harm. Both work through the existing actions for the eight personal disciplines. The GM can see the terms and pause when the situation changes.
-
-The next gameplay work should use the [eight examples](README.md#active-forms-and-limited-uses) to exercise those choices in scenes. Address shared gaps where an existing owner cannot resolve a real consequence. Keep the examples open to GM interpretation.
 
 ### 21 December 2026 — Package C, active forms and shared reserves
 

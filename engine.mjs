@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,settleEquipmentCalls,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleEquipmentCalls,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -320,7 +320,7 @@ export function validate(s) {
   if(h.result.personalExpression?.origins&&!h.personalArt?.design?.origins)throw Error('missing manifestation origins');
   const form=Object.hasOwn(h.result,'manifestationForm');
   if(form)formActions--;
-  if(form||fusion||growth||decision||Object.hasOwn(h,'manifestationBacklash')||Object.hasOwn(h,'manifestationReturns')||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
+  if(form||fusion||growth||decision||Object.hasOwn(h,'manifestationBacklash')||Object.hasOwn(h,'manifestationFractures')||Object.hasOwn(h,'manifestationReturns')||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
      Object.hasOwn(h.result,'bodyControl')||Object.hasOwn(h.result,'possessedAction')||Object.hasOwn(h,'possessionEnds'))arts.push(h);
  }
  if(completedLinks!==0)throw Error('missing manifestation link');
@@ -1894,7 +1894,7 @@ function registeredExpression(s,a,principal,key,id,targetId,foundation){
  const sacred=key==='mysticism'&&t?.mysticism?.kind==='manifest';
  const field=sacred?key:key==='martial'&&t?.martialIntentUse?'martialIntentUse':use;
  // A dedicated trial cannot also demonstrate a new response.
- if([t,candidate].some(y=>{const b=y?.context?.manifestation;return b?.growth||b?.sustain||b?.release||b?.store||b?.reclaim;}))return null;
+ if([t,candidate].some(y=>{const b=y?.context?.manifestation;return b?.growth||b?.refill||formWorking(b)&&!b.draw;}))return null;
  const local=localArtTask(t);
  if(t?.context?.manifestation&&!t.context.manifestation.grant&&t.context.manifestation.foundation!==foundation)return null;
  if((local?t!==candidate:!t?.[field]||!candidate?.[field])||Object.hasOwn(t,'secret')||Object.hasOwn(candidate,'secret')||
@@ -4693,7 +4693,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    // An earlier interruption shortens the time available for passive
    // decay. The commitment itself still spends the declared amount.
    const form=interrupted?prepareForm(formStart,t,n.time-formStart.time):context.form;
-   result.manifestationForm=formReceipt(t,q.targetId,form,n.time,success,selection);
+   result.manifestationForm=formReceipt(t,q.targetId,form,n.time,success,selection,n.revision);
+   if(result.manifestationForm.forged)installForging(n,q.actorId,form.output,result.manifestationForm.forged.item);
   }
   if(t.context.manifestation.growth&&success)
    result.manifestationGrowth=growthReceipt(context.manifestationAccess,q.targetId,t.context.manifestation.growth);
@@ -4742,9 +4743,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Opposing details belong to the private transaction, never a player's receipt.
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
  const entry=n.history[q.requestId];
- settleManifestations(n,entry,(id,damage)=>applyPhysical(n.actors[id],{onSuccess:{damage,damageKind:'backlash'}},true));
+ const backlash=(id,damage)=>applyPhysical(n.actors[id],{onSuccess:{damage,damageKind:'backlash'}},true);
+ settleManifestations(n,entry,backlash);
+ settleAnchors(n,entry,q.actorId,backlash);
+ if(entry.manifestationBacklash||entry.manifestationFractures)reconcileControl(n);
  if(entry.manifestationBacklash){
-  reconcileControl(n);
   // Only report the acting character's own harm on their public turn.
   const own=entry.manifestationBacklash.filter(x=>x.actorId===q.actorId);
   if(own.length){
@@ -5515,7 +5518,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
    if(!eligible(q.actorId))return fail('access');
    if(!!t.context.manifestation.fusion!==combining)return fail('manifestation-access');
    const b=t.context.manifestation;
-   if((b.growth||b.sustain||b.release||b.store||b.reclaim)&&q.inputs!=null)return fail('request');
+   if((b.growth||b.refill||formWorking(b)&&!b.draw)&&q.inputs!=null)return fail('request');
    if(formWorking(b)&&a.agency&&!gmAuthorized(s,principal))return fail('access');
    context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation,eligible);
    if(!context.manifestationAccess)return fail('manifestation-access');

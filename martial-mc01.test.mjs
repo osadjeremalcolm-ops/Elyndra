@@ -2406,3 +2406,54 @@ test('called armour and stored gear stay with the original bearer after replacem
  assert.deepEqual(resolve(saved,request,'defender'),{state:saved,result:passed.result});
  events.pop();assert.throws(()=>validate(saved),/reserved equipment/);
 });
+
+test('a finite transfer respects passive losses, a missed check and the original expiration',async()=>{
+ const {state,source}=await martialSuccessionOpening(),actor=state.actors.a;
+ actor.mana=100;
+ const hard=Math.floor((actor.attribute-10)/2)+actor.proficiency+20;
+ const task=(extra,seconds=1,dc=1)=>({location:'yard',progress:0,context:{
+  actorId:'a',description:'Temper the fading bronze',dc,seconds,cost:1,uses:1,requiresKnowledge:['fact-bell'],successFacts:[],
+  manifestation:{foundation:source.foundation.id,proven:['echo'],...extra}
+ }});
+ const brass={slot:'shell',form:'brass'},heat={slot:'fire',form:'heat'};
+ const fill={draw:[{...heat,units:2}],refill:brass};
+ const glow={slot:'fire',forms:[{id:'heat',name:'Heat'}]};
+ const targets={
+  castShell:task({sustain:{slot:'shell',forms:[{id:'brass',name:'Brass'}],uses:2,refillable:true,seconds:22,decay:4}}),
+  fire:task({sustain:{...glow,uses:6}}),endless:task({sustain:glow}),
+  cool:task({},11),waitTwo:task({},2),waitSix:task({},6),
+  temper:task(fill,2),mistime:task(fill,2,hard),temperAgain:task(fill),tap:task({draw:[brass]}),
+  spill:task({release:'shell'})
+ };
+ for(const extra of [{draw:[brass],refill:brass},{refill:brass},{sustain:{...glow,refillable:true}}]){
+  const bad=gm(state,{targets:{badTransfer:task(extra)}});
+  assert.equal(bad.result.status,'rejected');assert.strictEqual(bad.state,state);
+ }
+ const setup=gm(state,{targets});assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const use=(s,k)=>{
+  const out=act(s,k,'attempt');assert.ok(out.result.success,k+' '+JSON.stringify(out.result));validate(out.state);return out.state;
+ };
+ const art=s=>view(s,'a','player').personalArts.find(x=>x.name===source.name);
+ const left=(s,key)=>art(s).activeForms?.find(x=>x.slot===key)?.remaining;
+ const blocked=(s,k)=>assert.strictEqual(act(s,k,'attempt').state,s);
+ const raised=use(setup.state,'castShell'),supply=use(raised,'fire');
+ blocked(supply,'temper');
+ blocked(use(use(raised,'endless'),'cool'),'temper');
+ const empty=use(supply,'cool');assert.equal(empty.time,raised.time+12);blocked(empty,'tap');
+ assert.equal(art(empty).emptyForms[0].remaining,0);
+ blocked(use(empty,'spill'),'temper');
+ const missed=act(empty,'mistime','attempt');
+ assert.equal(missed.result.success,false);assert.equal(left(missed.state,'fire'),4);
+ assert.equal(missed.result.manifestationForm.refilled,undefined);
+ assert.equal(art(missed.state).emptyForms.length,1);validate(missed.state);
+ const full=use(empty,'temper');assert.equal(full.time,raised.time+14);
+ assert.equal(left(full,'shell'),2);assert.equal(left(full,'fire'),4);
+ const atTick=use(full,'waitTwo');assert.equal(left(atTick,'shell'),1);blocked(atTick,'temperAgain');
+ const faded=use(full,'waitSix');assert.equal(faded.time,raised.time+20);blocked(faded,'tap');
+ blocked(faded,'temper');
+ const late=use(faded,'temperAgain');assert.equal(left(late,'shell'),2);assert.equal(left(late,'fire'),2);
+ assert.equal(art(late).activeForms.find(x=>x.slot==='shell').until,raised.time+22);
+ const elapsed=use(late,'waitTwo');assert.equal(left(elapsed,'shell'),undefined);assert.equal(art(elapsed).emptyForms,undefined);
+ const forged=structuredClone(full);forged.history[q(empty,'temper','attempt').requestId].result.manifestationForm.refilled.added++;
+ assert.throws(()=>validate(forged),/sustained effect/);
+});

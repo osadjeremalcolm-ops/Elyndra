@@ -386,13 +386,15 @@ function validGrowth(t,c,b){
 // A registered choice can change one part of a manifestation. No player
 // declaration sets the pool, supply or duration of a maintained effect.
 function validFormBinding(s,t,c,b){
- const keys=['sustain','draw','release','store','reclaim'].filter(k=>own(b,k));
+ const keys=['sustain','draw','release','store','reclaim','forge','anchor'].filter(k=>own(b,k));
+ if(own(b,'refill')&&(!validFormList([b.refill])||!b.draw||b.grant||b.supplyMana||c.successFacts.length||
+    !only(t,['location','progress','context'])))return false;
  if(!keys.length)return true;
  if(keys.length!==1||b.fusion||b.growth||c.uses+t.progress>1||t.covenantUse?.guardian||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
      'successFacts','requirements','requiresCompletion','manifestation']))return false;
  if(keys[0]==='draw'){
-  if(!validFormList(b.draw,true))return false;
+  if(!validFormList(b.draw,true)||b.refill&&b.draw.some(d=>d.slot===b.refill.slot))return false;
   if(!own(t,'combat'))return true;
   // Keep one-shot physical contacts under the ordinary combat planner.
   const p=t.combat;
@@ -405,16 +407,29 @@ function validFormBinding(s,t,c,b){
  }
  if(b.grant||b.supplyMana||c.successFacts.length||!only(t,['location','progress','context']))return false;
  if(keys[0]==='release')return id(b.release);
+ if(keys[0]==='forge'){
+  const x=b.forge;
+  return !c.requirements&&only(x,['name','items','surrender'])&&x.surrender===true&&
+   text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&list(x.items,id)&&x.items.length>1&&
+   x.items.every(k=>own(s.goods?.items,k));
+ }
+ if(keys[0]==='anchor'){
+  const x=b.anchor;
+  return !c.requirements&&only(x,['item','backlash'])&&id(x.item)&&
+   s.goods?.items[x.item]?.creationRecord?.facility?.location===t.location&&
+   (!own(x,'backlash')||uint(x.backlash)&&x.backlash>0);
+ }
  if(keys[0]==='store'||keys[0]==='reclaim'){
   const item=b[keys[0]];
   return !c.requirements&&id(item)&&own(s.goods?.items,item);
  }
  const p=b.sustain;
- return only(p,['slot','forms','seconds','uses','local','decay'])&&id(p.slot)&&
+ return only(p,['slot','forms','seconds','uses','local','decay','refillable'])&&id(p.slot)&&
+  (!own(p,'refillable')||p.refillable===true&&!!p.uses)&&
   ['seconds','uses','decay'].every(k=>!own(p,k)||uint(p[k])&&p[k]>0)&&(!p.decay||!!p.uses)&&
   (!own(p,'local')||p.local===true)&&Array.isArray(p.forms)&&p.forms.length>0&&
   p.forms.every(x=>only(x,['id','name','appearance','item'])&&
-    (!own(x,'item')||id(x.item)&&own(s.goods?.items,x.item)&&!!p.seconds&&!c.requirements)&&id(x.id)&&text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&
+    (!own(x,'item')||!p.refillable&&id(x.item)&&own(s.goods?.items,x.item)&&!!p.seconds&&!c.requirements)&&id(x.id)&&text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&
     (!own(x,'appearance')||text(x.appearance)&&x.appearance.length<=500))&&
   new Set(p.forms.map(x=>x.id)).size===p.forms.length&&
   list(p.forms.filter(x=>x.item).map(x=>x.item),id);
@@ -449,7 +464,8 @@ function validArtDecision(s,t,c,x){
   }
   if(own(x,'control')&&!validControl(x))return false;
   if(own(x,'backlash')&&(!uint(x.backlash)||!x.backlash))return false;
-  fields.push('contest','reach','bodily','possession','control','backlash');
+  if(own(x,'voluntary')&&(x.kind!=='embody'||x.voluntary!==true))return false;
+  fields.push('contest','reach','bodily','possession','control','backlash','voluntary');
   if(x.kind==='summon')return only(x,[...fields,'body'])&&validBirth(s,t,c,x);
   const actor=s.actors[x.to];
   return actor?.controller==='world'&&!!actor.living&&!!actor.agency&&only(x,fields);
@@ -472,12 +488,21 @@ function validArtDecision(s,t,c,x){
  }
  if(!only(x,['kind','offer']))return false;
  if(x.kind==='dismiss'||x.kind==='recall')return terms.kind==='summon'&&source.actorId===c.actorId&&target.location===t.location;
+ if(x.kind==='release'&&terms.voluntary)return terms.kind==='embody'&&c.actorId===terms.to;
  if(['suppress','restore','liberate','usurp'].includes(x.kind)){
   if(!aspect)return false;
   return x.kind==='usurp'?terms.contest==='soul'&&c.actorId===terms.to:c.actorId===source.actorId;
  }
  return terms.kind!=='summon'&&['accept','decline','withdraw','release'].includes(x.kind)&&target.location===t.location&&
   (x.kind!=='release'||terms.kind==='share')&&c.actorId===(x.kind==='withdraw'?source.actorId:terms.to);
+}
+// The partner authorises only the disclosed applications of the same
+// foundation. A supporter never grants power to a different borrower.
+function validSupport(s,c,b){
+ const terms=s.targets[b.support]?.context,x=terms?.manifestationLink;
+ return id(b.support)&&!b.grant&&!b.fusion&&!b.store&&!b.reclaim&&!b.forge&&!b.anchor&&!b.release&&
+  terms?.actorId===c.actorId&&x?.kind==='embody'&&x.voluntary===true&&x.foundation===b.foundation&&
+  Array.isArray(x.proven)&&b.proven.every(k=>x.proven.includes(k));
 }
 function validArtGrant(s,t,b){
  const origin=s.targets[b.grant],terms=origin?.context?.manifestationLink;
@@ -498,8 +523,8 @@ function validArtGrant(s,t,b){
  if(own(c,'manifestation')){
   const b=c.manifestation;
   if(!own(c,'actorId')||!c.requiresKnowledge.length||
-     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease','fusion','sustain','draw','release','store','reclaim'])||!foundationId(b.foundation)||
-     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(s,t,c,b)||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','support','growth','stage','mastered','ease','fusion','sustain','draw','refill','release','store','reclaim','forge','anchor'])||!foundationId(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(s,t,c,b)||own(b,'support')&&!validSupport(s,c,b)||
      own(b,'fusion')&&!validFusionPart(s,t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
      own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
      !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse',...(b.fusion||b.draw?['combat']:[])])||

@@ -394,7 +394,7 @@ function studyEquipmentFlame(s){
  delete s.targets.train;
  return s;
 }
-test('a personal armory lends the same crafted weapon and returns it with its wear and cooldown',async()=>{
+async function personalArmoryFixture(){
  const {inspectNativeManifestation}=await import('./engine.mjs');
  let {s,blade}=equipmentFixture(true);s.actors.a.attribute=220;
  const lesson=author(s,{facts:{'fact-edge':{entityId:'deposit',kind:'fact',discovery:'narrative',text:'Wake the blade by heating the mark.'}}});
@@ -434,6 +434,10 @@ test('a personal armory lends the same crafted weapon and returns it with its we
   const out=act(n,intent,k);assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,n);
  };
  const inventory=n=>view(n,'a','player').personalArts.find(x=>x.foundation.id===foundation).reserve??[];
+ return {s,blade,foundation,working,use,blocked,inventory};
+}
+test('a personal armory lends the same crafted weapon and returns it with its wear and cooldown',async()=>{
+ const {s,blade,use,blocked,inventory}=await personalArmoryFixture();
  blocked(s,'drawBlade');blocked(s,'takeBlade');blocked(step(s,'equip','readyBlade'),'bankBlade');
  const bank=use(s,'bankBlade');
  const reserve=[{item:blade,name:bank.goods.items[blade].name,slot:'weapon'}];
@@ -462,6 +466,83 @@ test('a personal armory lends the same crafted weapon and returns it with its we
   assert.equal(reclaimed.goods.wear[blade],wear);assert.equal(reclaimed.goods.activationUntil[blade],hit.time+30);
   blocked(reclaimed,'drawAgain');
  }
+});
+
+test('a personal armory can surrender three reserved weapons for one permanent weapon with both channels',async()=>{
+ const {s,blade,foundation,working,use,blocked,inventory}=await personalArmoryFixture();
+ const weapon=(name,channel,value)=>({name,kind:'weapon',functionalProperties:{
+  ['weapon-'+channel]:value,'durability-max':20,'durability-wear':1}});
+ const items={maul:weapon('Forge hammer','kinetic',5),rod:weapon('Winter rod','magical',8),
+  plate:{name:'Spare plate',kind:'armor',functionalProperties:{'armor-kinetic':3,'durability-max':8,'durability-wear':1}}};
+ const targets={},stock={};
+ for(const item of Object.keys(items)){
+  stock[item]=1;targets[item]=target('gather',{item,vendor:'cache',quantity:1,price:0});
+  targets['store-'+item]=working('Bank the '+item,{store:item});
+ }
+ const cache=author(s,{entities:{cache:{kind:'site',name:'The abandoned forge',summary:'Lost implements.',links:[]}},
+  items,stocks:{cache:stock},targets});
+ assert.equal(cache.result.status,'committed',JSON.stringify(cache.result));
+ let stockroom=cache.state;
+ for(const item of Object.keys(items))stockroom=use(step(stockroom,'gather',item),'store-'+item);
+ const components=[blade,'maul','rod'],name='Winter thunder';
+ const forge=(ids=components,dc=1)=>{
+  const t=working('Quench the three metals',{forge:{name,items:ids,surrender:true}});
+  Object.assign(t.context,{cost:3,seconds:4,dc});return t;
+ };
+ const high=Math.floor((stockroom.actors.a.attribute-10)/2)+stockroom.actors.a.proficiency+20;
+ const proposed=author(stockroom,{targets:{meld:forge(),misfire:forge(components,high)}});
+ assert.equal(proposed.result.status,'committed',JSON.stringify(proposed.result));
+ blocked(proposed.state,'meld');
+ const bank=use(proposed.state,'bankBlade'),called=use(bank,'drawBlade');
+ assert.equal(inventory(bank).length,4);blocked(called,'meld');
+ const noSurrender=forge();delete noSurrender.context.manifestation.forge.surrender;
+ for(const invalid of [noSurrender,forge([blade]),forge([blade,'maul','maul'])])
+  assert.equal(author(bank,{targets:{invalid}}).result.status,'rejected');
+ const mixed=author(bank,{targets:{mixed:forge([blade,'maul','plate'])}});
+ assert.equal(mixed.result.status,'committed');blocked(mixed.state,'mixed');
+ const failed=act(bank,'attempt','misfire');assert.equal(failed.result.success,false,JSON.stringify(failed.result));
+ assert.equal(failed.result.status,'committed');assert.ok(failed.result.roll);
+ assert.equal(failed.state.time-bank.time,4);assert.equal(bank.actors.a.mana-failed.state.actors.a.mana,3);
+ assert.deepEqual(inventory(failed.state),inventory(bank));assert.deepEqual(failed.state.goods,bank.goods);
+ assert.equal(use(failed.state,'drawBlade').goods.equipment.a.weapon,blade);
+ const forged=use(bank,'meld'),result=forged.history[req(bank,'attempt','meld').requestId].result;
+ const item='fused-'+result.revision;
+ assert.deepEqual(result.manifestationForm.forged,{item,name,components:components.map(k=>bank.goods.items[k].name),surrendered:'The Hidden Forge'});
+ assert.deepEqual(forged.goods.items[item].fusedFrom,components);
+ assert.equal(forged.time-bank.time,4);assert.equal(bank.actors.a.mana-forged.actors.a.mana,3);
+ assert.equal(forged.goods.stocks.a[item],1);assert.equal(forged.goods.stocks.a.plate,1);
+ assert.deepEqual(inventory(forged),[]);
+ assert.equal(view(forged,'a','player').personalArts.find(x=>x.foundation.id===foundation).sacrificedFor,name);
+ for(const k of components){
+  assert.ok(forged.goods.items[k]);assert.ok(!Object.values(forged.goods.stocks).some(m=>Object.hasOwn(m,k)));
+ }
+ blocked(forged,'drawBlade');blocked(forged,'takeBlade');blocked(forged,'misfire');blocked(forged,'readyBlade','equip');
+ const duplicate=structuredClone(forged);duplicate.goods.stocks.a[blade]=1;assert.throws(()=>validate(duplicate));
+ const falsified=structuredClone(forged);falsified.goods.items[item].fusedFrom.pop();assert.throws(()=>validate(falsified));
+ const ready=n=>{
+  const magic=structuredClone(n.targets.nextStrike);magic.combat.damageKind='magical';delete magic.combat.weaponPower;
+  const reg=author(n,{targets:{equipFused:target('equip',{item:'fused-'+n.revision}),magic}});
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+  return step(reg.state,'equip','equipFused');
+ };
+ const equipped=ready(forged),profile=view(equipped,'a','player').equipment.weapon;
+ const original=view(called,'a','player').equipment.weapon;
+ assert.equal(profile.integrity.maximum,original.integrity.remaining+40);
+ assert.equal(profile.routes.find(x=>x.channel==='kinetic').capacity,original.capacity+5);
+ assert.equal(profile.routes.find(x=>x.channel==='magical').capacity,8);
+ const magic=act(equipped,'attempt','magic');assert.equal(magic.result.combat?.weapon?.bonus,8);validate(magic.state);
+ const dry=structuredClone(equipped);dry.actors.a.mana=9;reject(dry,'attempt','strike','resource');
+ const hit=use(equipped,'strike'),weaponUsed=hit.history[req(equipped,'attempt','strike').requestId].result.combat.weapon;
+ assert.equal(weaponUsed.item,item);assert.equal(weaponUsed.bonus,original.capacity+5+weaponUsed.activation.bonus);
+ assert.equal(equipped.actors.a.mana-hit.actors.a.mana,10);assert.equal(hit.goods.wear[item],3*(weaponUsed.bodilyForce??1));
+ assert.equal(hit.goods.activationUntil[item],hit.time+30);reject(hit,'attempt','nextStrike','equipment-cooldown');
+ // Fusing a recently fired component must carry its missing integrity
+ // and its remaining cooldown, even after the old call has ended.
+ const fired=use(called,'strike'),stillHot=use(use(fired,'dropBlade'),'meld');
+ const hot=ready(stillHot),out=view(hot,'a','player').equipment.weapon;
+ assert.equal(out.integrity.maximum,profile.integrity.maximum-fired.goods.wear[blade]);
+ assert.equal(hot.goods.activationUntil[out.item],fired.goods.activationUntil[blade]);
+ reject(hot,'attempt','nextStrike','equipment-cooldown');
 });
 test('native compatible crafted focus augments an earned spell but cannot replace spell knowledge or mana',()=>{
  let {s,blade}=equipmentFixture();s.actors.a.attribute=220;
@@ -2179,4 +2260,143 @@ test('a writer can originate an executable drill in ordinary notes without a cat
  assert.equal(altered.result.success,true);s=decode(JSON.stringify(altered.state),s.campaignId);
  assert.equal(inspect({item:altered.result.inventory.creation.item}).sections[0].passages[0].method.parent,passage.id);
  assert.equal(inspect({item:written.result.inventory.creation.item}).sections[0].passages[0].method.limit,2);
+});
+
+test('breaking a physical manifestation anchor resets the art once, even after repairing the tower',async()=>{
+ const {inspectNativeManifestation,inspectLocalActions}=await import('./engine.mjs');
+ let {s}=equipmentFixture(true);
+ s.actors.a.attribute=220;
+ s=studyEquipmentFlame(s);
+ const tower='Glassfire Tower',name='The Library of Cinders',fact='fact-glassfire';
+ const register=inputs=>{
+  const out=author(s,inputs);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  s=out.state;
+ };
+ const page=(description,actorId='a')=>({actorId,description,cost:0,seconds:2,dc:1,uses:1,
+  requiresKnowledge:[fact],successFacts:[]});
+ const heat=()=>({location:'yard',progress:0,context:page('Heat the first page'),arcaneUse:{spell:'flame',application:'heat'}});
+ const design={profession:'smith',skills:['forging'],challenge:30};
+ register({
+  facts:{[fact]:{entityId:'deposit',kind:'fact',discovery:'narrative',text:'The writing appears over a hot flame.'}},
+  items:{tower:{name:tower,kind:'building'},tablet:{name:'Fired tablet',kind:'goods'}},
+  recipes:{
+   buildTower:{inputs:{riftMetal:1},tools:{hammer:1},outputs:{tower:1},failure:{scrap:1},
+    creation:{...design,properties:{hardness:['riftMetal']},facility:{access:'public',durability:{property:'hardness',divisor:1000,wear:1}}}},
+   fireTablet:{inputs:{channel:1},tools:{hammer:1},outputs:{tablet:1},failure:{scrap:1},
+    creation:{...design,properties:{spatial:['channel']},capabilities:{hardness:1}}}
+  },
+  targets:{construct:target('craft',{recipe:'buildTower',dc:10,seconds:600}),fire:target('craft',{recipe:'fireTablet',dc:10}),
+   igniteArchive:heat(),rekindleArchive:heat()}
+ });
+ for(const actorId of ['a','b']){
+  const reveal=resolve(s,{requestId:'teach-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,
+   rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[fact]}},'gm');
+  assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ }
+ s=step(step(s,'gather','metal'),'gather','channel');
+ const built=act(s,'craft','construct');
+ assert.ok(built.result.success,JSON.stringify(built.result));s=built.state;
+ const item=built.result.inventory.creation.item;
+ assert.equal(view(s,'a','player').facilities.find(x=>x.item===item).integrity.remaining,1);
+ const invoke=expression=>{
+  const p=inspectNativeManifestation(s,'a','player','arcane',expression);
+  assert.ok(p.ready,JSON.stringify(p));
+  const out=resolve(s,{...req(s,p.intent,p.targetId),inputs:p.inputs},'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;
+  return out.result.personalExpression.id;
+ };
+ const seed={id:'echo',name:'Reveal a line of fire',invoke:'igniteArchive'};
+ const foundation=invoke({name,principle:'Each flame reveals a line of the lost library.',responses:[seed]});
+ const art=()=>view(s,'a','player').personalArts.find(x=>x.foundation.id===foundation);
+ const from=art().foundation;
+ const working=(text,terms={},actor='a')=>({location:'yard',progress:0,
+  context:{...page(text,actor),manifestation:{foundation,proven:['echo'],...terms}}});
+ const choice=(actor,terms)=>({location:'yard',progress:0,context:{...page('Share the reading room',actor),manifestationLink:terms}});
+ register({targets:{
+  studyText:working('Learn the script',{growth:{master:'echo'}}),
+  expand:working('Open the upper floor',{growth:{stage:'mature'}}),
+  copy:working('Copy the inscription'),read:working('Read an inscription'),
+  brighten:working('Light the reading room',{sustain:{slot:'lamp',forms:[{id:'fire',name:'Blue flame'}],uses:3}}),
+  lend:choice('a',{kind:'share',to:'b',foundation,proven:['echo']}),enter:choice('b',{kind:'accept',offer:'lend'}),
+  guest:working('Consult a volume',{grant:'lend'},'b'),
+  mendTower:target('repair',{item,dc:10,seconds:300,repair:{profession:'smith',skill:'forging',minimumMastery:10,
+   challenge:30,material:'riftMetal',quantity:1,restore:1,tool:'hammer'}})
+ }});
+ const use=(k,actor='a')=>{
+  const out=act(s,'attempt',k,actor,actor==='a'?'player':'defender');
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result));s=out.state;
+  return out.result;
+ };
+ const guestReady=()=>inspectLocalActions(s,'b','defender').options.some(x=>x.targetId==='guest');
+ use('studyText');use('expand');
+ invoke({from,develop:{id:'duplicate',name:'Copy the burning page',invoke:'copy'}});
+ use('brighten');use('lend');use('enter','b');
+ assert.ok(guestReady());
+ assert.deepEqual(art().demonstrations,{echo:1,duplicate:1});
+ assert.deepEqual(art().mastered,['echo']);assert.equal(art().maturity,'mature');
+ assert.equal(art().activeForms[0].remaining,3);
+ const bind=()=>working('Raise the library inside the tower',{anchor:{item,backlash:5}});
+ const illuminated=working('Read by the light of the tower',{supplyMana:true});
+ illuminated.context.cost=500;
+ const wrongSite={...bind(),location:'field'};
+ const unbuilt=working('Bind the building design',{anchor:{item:'tower'}});
+ for(const invalid of [wrongSite,unbuilt]){
+  const denied=author(s,{targets:{invalid}});
+  assert.equal(denied.result.status,'rejected');assert.strictEqual(denied.state,s);
+ }
+ register({targets:{bindTower:bind(),bindAgain:bind(),illuminated,remote:{...structuredClone(illuminated),location:'field'},
+  leaveTower:{location:'yard',progress:0,travel:{to:'field',seconds:5,cost:0}},
+  returnTower:{location:'field',progress:0,travel:{to:'yard',seconds:5,cost:0}}}});
+ assert.deepEqual(use('bindTower').manifestationForm.anchored,{name:tower,backlash:5});
+ assert.deepEqual(art().anchor,{item,name:tower,location:'yard',backlash:5});
+ const duplicate=act(s,'attempt','bindAgain');
+ assert.equal(duplicate.result.status,'rejected');assert.strictEqual(duplicate.state,s);
+ const light=use('illuminated');
+ assert.equal(light.manaDelta,0);assert.equal(light.manifestationAccess.suppliedMana,500);
+ s=step(s,'move','leaveTower');
+ reject(s,'attempt','remote','manifestation-access');
+ // The owner is away. An authorised visitor uses the last of the
+ // public workshop's strength without learning the owner's private loss.
+ const visitor=structuredClone(s);
+ visitor.actors.b.career=structuredClone(visitor.actors.a.career);
+ visitor.actors.b.attribute=100;visitor.goods.stocks.b={hammer:1,channel:1};
+ const outside=act(visitor,'craft','fire','b','defender');
+ assert.ok(outside.result.inventory?.facilityWear[0].broken,JSON.stringify(outside.result));
+ assert.equal(outside.result.manifestationFractures,undefined);
+ assert.equal(view(outside.state,'a','player').personalArts.find(x=>x.name===name).resets,1);
+ assert.equal(outside.state.actors.a.living.health.hp,s.actors.a.living.health.hp-5);
+ assert.equal(outside.state.actors.b.living.health.hp,s.actors.b.living.health.hp);
+ validate(outside.state);
+ s=step(s,'move','returnTower');
+ const hp=s.actors.a.living.health.hp,q=req(s,'craft','fire'),fired=resolve(s,q,'player');
+ assert.ok(fired.result.success,JSON.stringify(fired.result));
+ assert.equal(fired.result.inventory.workshop.hardness.item,item);
+ assert.equal(fired.result.inventory.facilityWear[0].broken,true);
+ assert.deepEqual(fired.result.manifestationFractures,[{name,anchor:tower,damage:5,hpDelta:-5,hp:hp-5,incapacitated:false}]);
+ s=decode(JSON.stringify(fired.state),s.campaignId);
+ assert.equal(s.actors.a.living.health.hp,hp-5);
+ const replay=resolve(s,q,'player');assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,fired.result);
+ const missing=structuredClone(s);delete missing.history[q.requestId].manifestationFractures;
+ assert.throws(()=>validate(missing),/anchor destruction/);
+ const forged=structuredClone(s);forged.history[q.requestId].manifestationFractures[0].damage++;
+ assert.throws(()=>validate(forged),/anchor backlash/);
+ const checkReset=()=>{
+  const x=art();
+  assert.equal(x.anchor,undefined);assert.equal(x.resets,1);assert.deepEqual(x.demonstrations,{});
+  assert.equal(x.maturity,undefined);assert.deepEqual(x.mastered??[],[]);assert.deepEqual(x.activeForms??[],[]);
+  assert.deepEqual(x.responses,[seed]);assert.equal(guestReady(),false);
+  reject(s,'attempt','read','manifestation-access');
+ };
+ checkReset();
+ const repaired=act(s,'repair','mendTower');
+ assert.equal(repaired.result.inventory.repair.restored,1);s=repaired.state;
+ assert.equal(s.actors.a.living.health.hp,hp-5);checkReset();
+ assert.equal(invoke({from,response:'echo',targetId:'rekindleArchive'}),foundation);
+ assert.deepEqual(art().demonstrations,{echo:1});assert.equal(guestReady(),false);
+ const closed=act(s,'attempt','guest','b','defender');
+ assert.equal(closed.result.status,'rejected');assert.strictEqual(closed.state,s);
+ use('read');use('bindAgain');
+ assert.equal(art().anchor.item,item);assert.equal(art().resets,1);
+ validate(s);
 });

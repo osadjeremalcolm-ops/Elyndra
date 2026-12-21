@@ -1573,7 +1573,7 @@ async function checkSoulEmbodiment(released){
  const combat=(description,action)=>({location:'yard',progress:0,context:{...here('a',description),cost:1,seconds:3},
   combat:{...action,repeatable:true}});
  const decision=(actorId,kind)=>({location:'yard',progress:0,context:{...here(actorId,kind+' the second reflection'),
-  manifestationLink:kind==='embody'?{kind,foundation:source.foundation.id,proven:['fall'],to:'b',contest:'soul',reach:4,bodily:true,
+  manifestationLink:kind==='embody'?{kind,foundation:source.foundation.id,proven:['fall'],to:'b',contest:'soul',reach:4,bodily:true,voluntary:true,
    control:[{stage:'developing',bonus:2},{stage:'mature',protect:['rainStrike']},{mastered:['fall'],bonus:3},{stage:'true',steady:true}],
    possession:{seconds:60,actions:['rainStrike','rainGuard','toEdge']}}:{kind,offer:'offerRain'}}});
  const bodily=(kind,dc,route='toEdge')=>({location:'yard',progress:0,context:{
@@ -1674,6 +1674,28 @@ async function checkSoulEmbodiment(released){
  await checkLearnedControl(stronger,source.foundation.id,use,denied);
  denied(stronger,'silenceRain');
  const edge=use(stronger,'toEdge');assert.ok(form(edge).bound);
+ // One last shared step can take the partners beyond the range at which
+ // the stronger reflection can be recalled. The same step stays earned.
+ const joint={foundation:source.foundation.id,proven:['fall'],support:'offerRain'};
+ const active=[{slot:'bridge',form:'joined'}],last=retreat(-3,-4);
+ last.context.manifestation={...joint,draw:active};
+ const moves=gm(edge,{targets:{
+  joinSteps:{location:'yard',progress:0,context:{...here('a','Match the reflection'),
+   manifestation:{...joint,sustain:{slot:'bridge',forms:[{id:'joined',name:'Shared step'}],uses:2}}}},
+  splitSteps:last
+ }});
+ assert.equal(moves.result.status,'committed',JSON.stringify(moves.result));
+ const walking=use(moves.state,'joinSteps');
+ const apart=inspectNativeManifestation(walking,'a','player','soul',{from:source.foundation,
+  develop:{id:'part',name:'Let the reflection go',invoke:'splitSteps',when:{active}}});
+ assert.ok(apart.ready,JSON.stringify(apart));
+ const stepOut={...request(walking,apart.targetId,'a',apart.intent),inputs:apart.inputs};
+ const parted=resolve(walking,stepOut,'player');
+ assert.ok(parted.result.success,JSON.stringify(parted.result));validate(parted.state);
+ assert.ok(form(parted.state).independent);
+ const afterStep=view(parted.state,'a','player').personalArts[0];
+ assert.equal(afterStep.demonstrations.part,1);assert.equal(afterStep.activeForms,undefined);
+ assert.deepEqual(resolve(JSON.parse(JSON.stringify(parted.state)),stepOut,'player').result,parted.result);
  // One registered bodily movement uses the ordinary route and the original's
  // physical costs. Neither a new player action nor a second roll is implied.
  denied(stronger,'compelRain','b','player');denied(stronger,'compelRain','b','world');

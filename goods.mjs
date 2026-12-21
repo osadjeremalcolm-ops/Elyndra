@@ -121,12 +121,18 @@ export function validateGoods(s){
    if(!id(k)||!rec(r)||!validRecipeInputs(s,r)||!quantities(g,r.outputs)||!Object.keys(r.outputs).length||!quantities(g,r.failure)||!quantities(g,r.tools))throw Error('invalid recipe');
    if(r.credential!==undefined)validateCredential(s,r.credential);
    if(r.manual!==undefined&&(!id(r.manual)||s.world?.facts[r.manual]?.kind!=='fact'))throw Error('invalid recipe manual');
-   if([...Object.keys(r.outputs),...Object.keys(r.failure)].some(k=>g.items[k].creationRecord||ordinaryIntegrity(s,k)||storageProfile(s,k)))throw Error('individual item identity cannot be reproduced');
+   if([...Object.keys(r.outputs),...Object.keys(r.failure)].some(k=>g.items[k].creationRecord||g.items[k].fusedFrom||ordinaryIntegrity(s,k)||storageProfile(s,k)))throw Error('individual item identity cannot be reproduced');
    validateCreation(s,r);
   }
   for(const [k,m] of Object.entries(g.stocks))if(!id(k)||!quantities(g,m)||!own(s.actors,k)&&!own(s.world?.entities,k)&&!storageProfile(s,k))throw Error('invalid stock');
+  // A fused item can only originate in a completed, recorded exchange.
+  const forged=Object.keys(g.items).filter(k=>own(g.items[k],'fusedFrom'));
+  if(forged.length){
+   const minted=new Set(Object.values(s.history).map(h=>h.result?.manifestationForm?.forged?.item));
+   if(forged.some(k=>!minted.has(k)))throw Error('unrecorded fused equipment');
+  }
   validateStorage(s);
-  const counts=new Set();for(const stock of Object.values(g.stocks))for(const [key,n] of Object.entries(stock))if(ordinaryIntegrity(s,key)){if(n!==1||counts.has(key))throw Error('duplicate durable item');counts.add(key);}
+  const counts=new Set();for(const stock of Object.values(g.stocks))for(const [key,n] of Object.entries(stock))if(ordinaryIntegrity(s,key)||g.items[key].fusedFrom){if(n!==1||counts.has(key))throw Error('duplicate durable item');counts.add(key);}
  }
  validateEquipment(s);
  for(const t of Object.values(s.targets))if(own(t,'goods')){
@@ -279,6 +285,7 @@ export function prepareGoods(s,a,t,q){
   return {action,...batch,...(creation?{creation}:{}),...(institution?{owner,stockOwner,wage}:{}),...(sale?{commissionSale:sale}:{})};
  }
  // A unique, durable object cannot be minted again by a harvest.
+ if((p.harvest||p.carcass)&&g.items[p.item].fusedFrom)return {reason:'stock'};
  if((p.harvest||p.carcass)&&ordinaryIntegrity(s,p.item)&&
     (p.quantity!==1||Object.values(g.stocks).some(stock=>own(stock,p.item))||reservedEquipment(s,p.item)))return {reason:'stock'};
  if(p.carcass){const c=p.carcass,death=s.lifecycles[c.actor]?.death,animal=s.actors[c.actor],strike=s.targets[death?.targetId],delta={[p.item]:1};if(!death||animal.location!==t.location||animal.wildlife.species!==c.species||strike?.combat?.fatal!==true)return {reason:'carcass-access'};const cooperative=strike.context?.actorId!==q.actorId?cooperativeHunt(s,q.actorId,c.actor):undefined;if(strike.context?.actorId!==q.actorId&&!cooperative)return {reason:'carcass-access'};if(!fits(m,delta))return {reason:'stock'};return {action,success:delta,failure:{},...toolReport,carcass:c.actor,...(cooperative?{cooperativeHunt:cooperative}:{})};}

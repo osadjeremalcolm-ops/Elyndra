@@ -25,12 +25,14 @@ function manifestationGuide(s,a,selection,scene){
  const request=selection.manifestation,training=selection.scene==='training';
  if(request===false||!request&&!training&&selection.scene!=='combat')return;
  if(restrictedTitle(s,a))return;
- const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a)).filter(x=>!x.retiredBy&&!x.passedOn&&!x.dismissed&&!x.suppressed&&!x.usurped);
+ const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a))
+  .filter(x=>!x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.suppressed&&!x.usurped);
  if(!request&&!training&&!arts.length)return;
  const guide={
   reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
   play:'Show the sustained advantage separately from a chosen technique. An active form grants only its stated benefit. Check the bearer’s authority, costs and consent on each action. Give the other side a real decision.',
-  links:'Distinguish equipment held in reserve from equipment in use. Explain any backlash before a bearer accepts a link. Reveal only consequences the character can observe.',
+  links:'Distinguish equipment held in reserve from equipment in use. Explain withdrawal rights and any backlash before a bearer accepts a link. Refill only from a declared finite source. Reveal only consequences the character can observe.',
+  stakes:'Before forging, name the components consumed and the art permanently surrendered on success. Before anchoring, explain what resets if the anchor is destroyed and any backlash the bearer risks.',
   growth:'Maturity refines the power. Mastery belongs to a particular application. Check the bearer’s discoveries and demonstrated uses before a trial. A true form is optional. A successor can add to the original or surrender it. Refinement can last a lifetime.',
   choice:'Show the cost of the combined action and what the bearer will keep or permanently surrender if it succeeds. Leave that choice to the bearer. Resolve one changed effect through the chosen action. Keep ownership, control and loyalty separate.'
  };
@@ -40,7 +42,10 @@ function manifestationGuide(s,a,selection,scene){
   discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
   ...(x.maturity?{maturity:x.maturity}:{}),...(x.origins?{origins:x.origins}:{}),
   ...(x.activeForms?.length?{activeForms:x.activeForms}:{}),
+  ...(x.emptyForms?.length?{emptyForms:x.emptyForms}:{}),
   ...(x.reserve?.length?{reserve:x.reserve}:{}),
+  ...(x.anchor?{anchor:{name:x.anchor.name,...(x.anchor.backlash?{backlash:x.anchor.backlash}:{})}}:{}),
+  ...(x.resets?{resets:x.resets}:{}),
   ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
   ...(x.legacy?{...(x.generation?{generation:x.generation}:{}),legacy:x.legacy}:{}),
   ...(x.tie?{tie:x.tie}:{}),...(x.aspects?{aspects:x.aspects}:{}),...(x.independent?{independent:true}:{}),
@@ -151,12 +156,12 @@ export function runGmBatch(s,batch){
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
   const evolved=receipt.personalExpression?.origins||receipt.personalExpression?.replaced;
   const form=receipt.manifestationForm;
-  const formChanged=form&&(form.stored||form.reclaimed||form.kind==='sustain'||form.kind==='release'||
+  const formChanged=form&&(form.stored||form.reclaimed||form.forged||form.anchored||form.refilled||form.kind==='sustain'||form.kind==='release'||
    form.drawn?.some(x=>x.remaining===0||x.until<=form.at));
   // A consequence elsewhere may stop the batch. Keep private recipients
   // and their affected possessions out of the acting bearer’s report.
-  const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||
-   entry.manifestationReturns?.length||entry.manifestationBacklash;
+  const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
+   entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
   if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single new check,

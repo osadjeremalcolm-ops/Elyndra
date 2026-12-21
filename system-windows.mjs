@@ -25,15 +25,35 @@ export const missingFormCount=(art,response)=>response.when?.active?.filter(requ
 function formRows(x,at,draw=false){
  const rows=[row(draw?'Drawn from':'Active form',x.name)];
  if(x.appearance)rows.push(row('Form appearance',x.appearance));
+ if(x.supported)rows.push(row('Maintained by','A willing partner'));
  if(x.equipmentName)rows.push(row('Manifested equipment',x.equipmentName));
  if(x.local)rows.push(row('Range','This location only'));
+ if(num(x.capacity))rows.push(row('Refill capacity',x.capacity));
  if(num(x.spent))rows.push(row('Uses spent',x.spent));
  if(num(x.remaining))rows.push(row('Uses remaining',x.remaining));
  if(num(x.until)&&num(at))rows.push(row('Time remaining',Math.max(0,x.until-at),'s'));
  if(num(x.decay))rows.push(row('Time per use lost',x.decay,'s'));
  return rows;
 }
+const voluntaryRow=x=>row('Cooperation',x.voluntary?'Partner may withdraw':undefined);
 const backlashRisk=x=>row(x.dismissed?'Death backlash when present':'Backlash if a linked bearer dies',x.backlash,'HP');
+const anchorRows=(x,preview=false)=>[
+ row(preview?'Proposed anchor':'Anchor',x.name),row('If destroyed','Manifestation resets'),
+ ...(x.backlash?[row('Backlash on destruction',x.backlash,'HP')]:[])
+];
+const forgeRows=(x,preview=false)=>[
+ row(preview?'Proposed creation':'Forged equipment',x.name),
+ row(preview?'Components consumed on success':'Components consumed',x.components.join(' · ')),
+ row(preview?'Permanent sacrifice on success':'Permanently surrendered',x.surrendered)
+];
+function backlashRows(x,cause){
+ if(!num(x.damage))return [];
+ const rows=[row(cause,x.damage,'HP')];
+ if(num(x.hpDelta)&&x.hpDelta!==-x.damage)rows.push(row('Health change',signed(x.hpDelta),'HP'));
+ if(num(x.hp))rows.push(row('Health after backlash',x.hp,'HP'));
+ if(x.incapacitated)rows.push(row('Condition','Incapacitated'));
+ return rows;
+}
 const returnReason={expiry:'Form expired',release:'Form released',switch:'Form changed',disarm:'Disarmed',
  loss:'Loss of access',breakage:'Equipment broken',exhaustion:'Uses exhausted',return:'Recalled'};
 // The same authorised effect/receipt supplies all eight native displays.
@@ -229,9 +249,10 @@ function recordDetails(all,v,actorId,noble){
   const risk=x=>x.controlState==='steady'?' · Full bodily control':x.controlState==='partial'?' · Partial bodily control':
    x.bodily?' · Movement at risk':'';
   const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
-  const growth=art.passedOn?row('Status','Passed on'):art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
+  const growth=art.passedOn?row('Status','Passed on'):art.sacrificedFor?row('Permanently sacrificed for',art.sacrificedFor):
+   art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
   const applicationName=k=>art.responses.find(r=>r.id===k)?.name;
-  const techniques=art.retiredBy||art.passedOn||art.dismissed||art.suppressed||art.usurped?[]:art.responses.map(x=>{
+  const techniques=art.retiredBy||art.sacrificedFor||art.passedOn||art.dismissed||art.suppressed||art.usurped?[]:art.responses.map(x=>{
    const w=x.when,missing=[];
    if(w?.stage&&!stageReached(art.maturity,w.stage))missing.push(maturityName[w.stage]);
    const inactive=missingFormCount(art,x);
@@ -244,14 +265,16 @@ function recordDetails(all,v,actorId,noble){
   });
   (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
    row('Manifestation maturity',maturityName[art.maturity]),row('Latest milestone',art.milestones?.at(-1)?.name),
+   ...(art.anchor?anchorRows(art.anchor):[]),...(art.resets?[row('Manifestation resets',art.resets)]:[]),
    ...(art.activeForms??[]).flatMap(x=>formRows(x,v.time)),
+   ...(art.emptyForms??[]).map(x=>row('Empty reserve',x.name+' · 0 / '+x.capacity)),
    ...(art.reserve??[]).filter(x=>!art.activeForms?.some(y=>x.item===y.item)).map(x=>row('Held in reserve',x.name)),
    ...(art.legacy?[row('Generation',art.generation),row(art.generation?'Inherited applications':'Shared applications',list(art.legacy.map(x=>x.name)))]:[]),
    ...(art.usurped?[row('Status','Control lost')]:[]),
    ...(art.independent?[row('Form','Independent')]:[]),
    ...(art.origins?originRows(art.origins):[]),
-   ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach),backlashRisk(art.tie)]:[]),
-   ...(art.aspects??[]).flatMap(x=>[row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+risk(x)),backlashRisk(x)]),
+   ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach),backlashRisk(art.tie),voluntaryRow(art.tie)]:[]),
+   ...(art.aspects??[]).flatMap(x=>[row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+risk(x)),backlashRisk(x),voluntaryRow(x)]),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
@@ -262,7 +285,21 @@ function recordDetails(all,v,actorId,noble){
  const gear=Object.entries(v.equipment??{});
  const gearName=item=>v.inventory?.find(i=>i.item===item)?.name??
   v.personalArts?.flatMap(x=>x.activeForms??[]).find(x=>x.item===item)?.equipmentName??label(item);
- if(gear.length)all.push(panel('equipment','Equipped possessions',gear.map(([k,x])=>row(label(k),gearName(x.item))),[],{sections:gear.map(([k,x])=>section(label(k),[row('Delivery channel',label(x.channel)),row('Training load',x.massKg,'kg'),row('Capacity',x.capacity),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),row('Known technique',x.technique?.name),row('Activation mana',x.technique?.mana,'MU'),row('Remaining cooldown',x.technique?.remainingCooldown,'s')]))}));
+ const techniqueRows=x=>[row('Known technique',x.technique?.name),row('Activation mana',x.technique?.mana,'MU'),
+  row('Remaining cooldown',x.technique?.remainingCooldown,'s')];
+ const equipmentRows=x=>{
+  const integrity=row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined);
+  if(!x.routes?.length)return [row('Delivery channel',label(x.channel)),row('Training load',x.massKg,'kg'),
+   row('Capacity',x.capacity),integrity,...techniqueRows(x)];
+  // Each route is an alternative delivery through the same object.
+  // Present its own capacity and technique against one shared condition.
+  return [integrity,...x.routes.flatMap(r=>[
+   row('Delivery channel',label(r.channel)),row('Discipline',r.system==='martial'?'Martial':systems.find(([id])=>id===r.system)?.[1]),
+   row('Capacity',r.capacity),row('Accuracy',r.accuracy),...techniqueRows(r)
+  ])];
+ };
+ if(gear.length)all.push(panel('equipment','Equipped possessions',gear.map(([k,x])=>row(label(k),gearName(x.item))),[],
+  {sections:gear.map(([k,x])=>section(label(k),equipmentRows(x)))}));
  attach('career',(v.career??[]).map(c=>section(c.title,[row('Profession',label(c.profession)),row('Progress',c.cp,'CP'),row('Next progress requirement',c.nextCP,'CP'),row('Reputation',c.reputation),row('Required qualifications',list(c.nextRecognition?.qualifications)),row('Required reputation',c.nextRecognition?.reputation),row('Required distinctions',c.nextRecognition?.distinctions),...Object.entries(c.nextRecognition?.mastery??{}).map(([k,n])=>row('Required '+label(k)+' mastery',n))])));
  attach('affiliations',(v.memberships??[]).map(x=>section(x.name,[row('Position',x.title),row('Role',label(x.role)),row('Standing',x.standing)])));
 }
@@ -273,10 +310,13 @@ function contextualActivityRecords(all,v,localOptions,administration){
  const point=p=>p&&num(p.x)&&num(p.y)?p.x+', '+p.y:undefined;
  // Only publicly available choices already checked for this bearer.
  for(const option of localOptions??[]){
-  const link=option.manifestationLink;
-  if(!link?.backlash||!['summon','embody','accept'].includes(link.kind))continue;
-  const record=all.find(x=>x.kind===link.discipline);
-  if(record)(record.sections??=[]).push({title:option.name,rows:[row('Proposed link',link.name),backlashRisk(link)]});
+  const link=option.manifestationLink,form=option.form??option.manifestationForm;
+  const rows=(link?.backlash||link?.voluntary)&&['summon','embody','accept'].includes(link.kind)?
+   [row('Proposed link',link.name),...(link.backlash?[backlashRisk(link)]:[]),...(link.voluntary?[voluntaryRow(link)]:[])]:
+   form?.kind==='forge'?forgeRows(form,true):form?.kind==='anchor'?anchorRows(form,true):null;
+  if(!rows)continue;
+  const record=all.find(x=>x.kind===(link??option.manifestationAccess)?.discipline);
+  if(record)(record.sections??=[]).push({title:option.name,rows});
  }
  const guard=v.combatGuard,pos=v.combatCoordinates;
  if(pos||guard||v.combatPosition||v.combatTeam)add('combat-position','Tactical position',[row('Position',point(pos)),row('Stance',label(guard?.mode)),row('Defence remaining',guard?Math.max(0,guard.until-v.time):undefined,'s'),row('Interception channel',label(guard?.counter?.against)),row('Interception scope',label(guard?.scope)),row('Interception capacity',guard?.counter?.capacity),row('Positioning',label(v.combatPosition?.mode)),row('Coordination',label(v.combatTeam?.mode))]);
@@ -385,10 +425,13 @@ export function actionWindows(r){
  if(r.manifestationAccess){
   const x=r.manifestationAccess;
   if(!r.manifestationGrowth)rows.push(row('Enabled by',x.name));
+  if(x.supported)rows.push(row('Cooperation','Partner present in the bond'));
   rows.push(row('Mana supplied here',x.suppliedMana,'MU'),row('Stamina saved',x.savedStamina));
  }
  if(r.manifestationForm){
   const x=r.manifestationForm;
+  if(r.success&&x.forged)rows.push(...forgeRows(x.forged));
+  if(r.success&&x.anchored)rows.push(...anchorRows(x.anchored));
   if(r.success&&x.stored)rows.push(row('Stored in reserve',x.stored));
   if(r.success&&x.reclaimed)rows.push(row('Reclaimed from reserve',x.reclaimed));
   if(r.success&&x.active)rows.push(...formRows(x.active,x.at));
@@ -396,16 +439,14 @@ export function actionWindows(r){
   if(r.success&&x.ended)rows.push(row('Released form',x.ended));
   // An unsuccessful contact can still spend a finite use.
   for(const form of x.drawn??[])rows.push(...formRows(form,x.at,true));
+  if(x.refilled)rows.push(row('Replenished',x.refilled.name),row('Uses restored',x.refilled.added),row('Uses remaining',x.refilled.remaining));
  }
  for(const x of r.manifestationReturns??[]){
   rows.push(row('Equipment returned',x.name),row('Reason',returnReason[x.reason]));
  }
- if(r.manifestationBacklash){
-  const x=r.manifestationBacklash;
-  rows.push(row('Death backlash',x.damage,'HP'));
-  if(x.hpDelta!==-x.damage)rows.push(row('Health change',signed(x.hpDelta),'HP'));
-  rows.push(row('Health after backlash',x.hp,'HP'));
-  if(x.incapacitated)rows.push(row('Condition','Incapacitated'));
+ if(r.manifestationBacklash)rows.push(...backlashRows(r.manifestationBacklash,'Death backlash'));
+ for(const x of r.manifestationFractures??[]){
+  rows.push(row('Anchor destroyed',x.anchor),row('Manifestation reset',x.name),...backlashRows(x,'Anchor backlash'));
  }
  if(r.manifestationLink){
   const x=r.manifestationLink;
@@ -414,11 +455,12 @@ export function actionWindows(r){
    summon:'Body summoned',dismiss:'Body dismissed',recall:'Body recalled',compel:'Movement compelled',channel:'Control retained',
    embody:'Embodiment offered',suppress:'Form suppressed',restore:'Form restored',liberate:'Form granted independence',usurp:'Control of the art seized',
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
-   decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
+   decline:'Offer declined',withdraw:'Permission withdrawn',release:x.voluntary?'Partner withdrew':'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
   if(x.controlState)rows.push(row('Control',({steady:'Full control',partial:'Partial control',contested:'Contested'})[x.controlState]));
   if(x.controlBonus)rows.push(row('Control bonus',signed(x.controlBonus)));
   if(x.bodyName)rows.push(row('Body',x.bodyName));
+  if(x.voluntary&&['embody','accept'].includes(x.kind))rows.push(voluntaryRow(x));
   if(x.backlash&&['summon','embody','accept'].includes(x.kind))rows.push(backlashRisk(x));
   if(x.bodily&&['summon','embody','accept'].includes(x.kind)){
    rows.push(row('Risk',x.controlSeconds?'Temporary possession':'Involuntary movement'));
