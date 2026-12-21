@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Phase VI, courts and reputation in play
+
+A generated Tidehaven buyer and seller face separate customs proceedings. The player's sentence, review, collection, custody and release interrupt queued play and remain attached to the original action. Ordinary waits and calendar passage stop at personal deadlines. The buyer's record offers eligible payment and petition actions. A lawful grant reduced the six-copper assessment to three. On the independent denial path the inspector collected six once, after the renewed deadline. The seller's hearing remained private.
+
+Published judgments preserve what the court decided at the time. An independently disclosed belief changed the magistrate's greeting while preserving trust and prior memories. Reputation reports respect known aliases for both parties. Injured officers cannot collect their own case's fine. A guard can complete a lawful handover during the encounter. Convoys and other registered travel use the same custody restrictions and permitted escape routes as walking.
+
 ### 21 December 2026 — Phase VI, combat and its consequences
 
 An assault on a companion the player can observe now interrupts queued activity. A witness sees the companion’s disclosed name and the outcome. Incapacitation no longer reads as a voluntary departure. The companion’s later decision to withdraw remains independent. Quiet intervals respect pending local danger, while a separated party can continue to act elsewhere.

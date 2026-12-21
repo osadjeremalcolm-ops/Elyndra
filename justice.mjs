@@ -79,6 +79,14 @@ export function activeJudicialCustody(s,a){
  }
  return null;
 }
+// Ordinary and calendar waits share the defendant's next live deadline.
+// An appeal suspends enforcement. A paid fine keeps only its historical date.
+export function nextJudicialDeadline(s,who){
+ let next=activeJudicialCustody(s,who)?.until??Infinity;
+ for(const c of Object.values(s.justiceCases??{}))
+  if(c.suspect===who&&c.status==='assessed'&&c.dueAt>s.time)next=Math.min(next,c.dueAt);
+ return next;
+}
 // A real local escape route (for example a damaged wall or concealed
 // passage) is established by the GM. Knowledge and travel feasibility
 // are still enforced by the existing route owner.
@@ -203,7 +211,7 @@ export function validateJustice(s){
    if(!int(c.dueAt,l.enforcement.graceSeconds,Number.MAX_SAFE_INTEGER)||c.dueAt-l.enforcement.graceSeconds<c.time||c.dueAt-l.enforcement.graceSeconds>s.time||!id(c.assessmentReceipt)||a?.success!==true||a.revision!==(c.reviewedAt??c.judgedAt)||a.justice?.caseId!==i||a.justice.kind!==expected||a.justice.dueAt!==c.dueAt)throw Error('invalid fine deadline');
    if(own(c,'collection')){
     const v=c.collection,z=s.history?.[v?.receipt]?.result;
-    if(c.status!=='paid'||!only(v,['actor','receipt','time'])||!own(s.actors,v.actor)||[c.suspect,c.judge,c.reviewer,archiveBearer(s,s.targets[target])].includes(v.actor)||!int(v.time,c.dueAt,s.time)||!id(v.receipt)||z?.success!==true||z.revision!==c.paidAt||z.justice?.kind!=='collect-fine'||z.justice.caseId!==i||z.justice.collector!==v.actor||z.justice.collectedFrom!==c.suspect||z.justice.fine!==fineDue(l,c)||z.justice.collectedAt!==v.time)throw Error('invalid fine collection receipt');
+    if(c.status!=='paid'||!only(v,['actor','receipt','time'])||!own(s.actors,v.actor)||[c.suspect,c.judge,c.reviewer,caseVictim(s,i)].includes(v.actor)||!int(v.time,c.dueAt,s.time)||!id(v.receipt)||z?.success!==true||z.revision!==c.paidAt||z.justice?.kind!=='collect-fine'||z.justice.caseId!==i||z.justice.collector!==v.actor||z.justice.collectedFrom!==c.suspect||z.justice.fine!==fineDue(l,c)||z.justice.collectedAt!==v.time)throw Error('invalid fine collection receipt');
    }
   }else if(['dueAt','assessmentReceipt','collection'].some(k=>own(c,k)))throw Error('invalid fine enforcement state');
  }
@@ -214,6 +222,7 @@ export function prepareJustice(s,q){
  if(q.inputs?.justiceCase!==undefined&&!shared)return bad;
  if(!a)return shared?bad:null;
  if(a.kind==='offense')return shared||q.intent!==offenseIntent(s.targets[q.targetId])||!s.targets[q.targetId].goods?.harvest&&own(s.justiceCases,q.targetId)?bad:null;
+ if(!shared&&s.targets[q.targetId].context.actorId!==q.actorId)return bad;
  const key=caseKey(s,q,a),target=offenseTarget(s,key),offense=s.justiceActions?.[target],l=s.justiceLaws[a.law],c=s.justiceCases?.[key],who=q.actorId;
  if(!id(key)||offense?.kind!=='offense'||offense.law!==a.law||!c||!s.actors[who].knowledge.includes(l.fact)||q.intent!=='attempt')return bad;
  if(a.kind==='report-crime'){
@@ -236,7 +245,7 @@ export function prepareJustice(s,q){
   return h?.role==='holder'&&h.phase==='captured'&&h.victim===c.suspect&&h.until>end&&Number.isSafeInteger(end+custodyDue(l,c))?null:bad;
  }
  if(a.kind==='collect-fine'){
-  if(!enforceable(s,l,c)||[c.suspect,c.judge,c.reviewer,archiveBearer(s,s.targets[target])].includes(who)||!officer(s,who,l.jurisdiction,'command')||!live(s,c.suspect)||s.actors[c.suspect].location!==l.location||s.actors[who].location!==l.location)return bad;
+  if(!enforceable(s,l,c)||[c.suspect,c.judge,c.reviewer,caseVictim(s,key)].includes(who)||!officer(s,who,l.jurisdiction,'command')||!live(s,c.suspect)||s.actors[c.suspect].location!==l.location||s.actors[who].location!==l.location)return bad;
   const fine=fineDue(l,c);return collectible(s,l,c)>=fine&&Number.isSafeInteger(s.economy.balances[l.jurisdiction]+fine)?null:{reason:'justice-funds'};
  }
  if(c.status!=='assessed'||who!==c.suspect||l.fine===0)return bad;
@@ -311,18 +320,48 @@ export function justiceView(s,who){
  return {...(cases.length?{justiceCases:cases}:{}),...(notices.length?{judicialNotices:notices}:{}),...(bounties.length?{judicialBounties:bounties}:{})};
 }
 
-// Shared local court procedures are reusable across disclosed cases under the
-// same law. Readiness is rechecked by the ordinary action planner at execution.
+// A defendant's own sentence is already disclosed by justiceView. Preserve
+// only its operative changes at the revision they happened. Never forward
+// a witness report, investigative lead, official's identity or bounty.
+export function personalJusticeChanges(before,after,who,decision){
+ const updates=[];
+ if(!after.justiceCases)return updates;
+ if(decision&&['adjudicate','pardon','grant-relief','deny-relief','collect-fine','admit-custody'].includes(decision.kind)){
+  const {caseId,kind,status}=decision,c=after.justiceCases[caseId];
+  if(c?.suspect===who){
+   const change={caseId,kind,status,revision:after.revision};
+   for(const field of ['fine','custodySeconds','custodyUntil'])if(own(decision,field))change[field]=decision[field];
+   if(status==='assessed'&&own(decision,'dueAt'))change.dueAt=decision.dueAt;
+   if(decision.restitutionRequired&&!c.restitution)change.restitutionRequired=true;
+   updates.push(change);
+  }
+ }
+ if(after.time<=before.time)return updates;
+ const crossed=t=>before.time<t&&t<=after.time;
+ for(const [caseId,c] of Object.entries(before.justiceCases??{})){
+  if(c.suspect!==who)continue;
+  const current=after.justiceCases[caseId];
+  if(c.status==='assessed'&&crossed(c.dueAt)&&current.status==='assessed'&&current.dueAt===c.dueAt)
+   updates.push({caseId,kind:'fine-due',revision:after.revision,fine:fineDue(after.justiceLaws[caseLaw(after,caseId)],current),dueAt:c.dueAt});
+  if(c.custody&&crossed(c.custody.until)&&!current.custody.departure)
+   updates.push({caseId,kind:'custody-served',revision:after.revision,custodyUntil:c.custody.until});
+ }
+ return updates;
+}
+
+// Shared procedures take a case selection. A personal procedure already
+// names the offense and must be submitted without a case override.
 export function justiceOptions(s,who,ready=()=>true){
- const actor=s.actors[who];if(!actor?.living?.health.hp)return [];
+ const actor=s.actors[who];if(!live(s,who))return [];
  const options=[];
  for(const [targetId,p] of Object.entries(s.justiceActions??{})){
   const t=s.targets[targetId],ctx=t.context;
-  if(!ctx?.sharedJustice||t.location!==actor.location||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
-  for(const caseId of Object.keys(s.justiceCases??{})){
-   const q={actorId:who,targetId,intent:'attempt',inputs:{justiceCase:caseId}};
+  if(p.kind==='offense'||!ctx?.uses||own(t,'secret')||t.location!==actor.location||!ctx.requiresKnowledge.every(k=>actor.knowledge.includes(k)))continue;
+  for(const caseId of ctx.sharedJustice?Object.keys(s.justiceCases??{}):[p.offense]){
+   const selection=ctx.sharedJustice?{inputs:{justiceCase:caseId}}:{};
+   const q={actorId:who,targetId,intent:'attempt',...selection};
    if(prepareJustice(s,q)||!ready(q))continue;
-   options.push({targetId,intent:q.intent,inputs:q.inputs,kind:p.kind,description:ctx.description,seconds:ctx.seconds});
+   options.push({targetId,intent:q.intent,...selection,kind:p.kind,description:ctx.description,seconds:ctx.seconds});
   }
  }
  return options;
@@ -377,7 +416,9 @@ export function justiceGoals(s,who){
  // Voluntary debt settlement competes with the offender's own livelihood
  // plans as a personal interest, not an institutional duty. Preserve the
  // disposition gate and the existing planner's actual affordability check.
- const options=justiceOptions(s,who);
+ // A one-use personal procedure may be an authored NPC goal. Only
+ // reusable court duties create additional autonomous choices.
+ const options=justiceOptions(s,who).filter(x=>x.inputs);
  const pardonCases=new Set(options.filter(x=>x.kind==='pardon').map(x=>x.inputs.justiceCase));
  return options.filter(x=>{
   const c=s.justiceCases[x.inputs.justiceCase],l=s.justiceLaws[caseLaw(s,x.inputs.justiceCase)],balance=s.economy.balances[c.suspect]??0;

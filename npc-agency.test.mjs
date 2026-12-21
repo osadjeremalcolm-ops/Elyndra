@@ -751,3 +751,30 @@ test('DA-08 disclosed audience reputation changes greetings without global fame 
  const reveal=resolve(cold.state,{requestId:'reputation-reveal',campaignId:s.campaignId,expectedRevision:cold.state.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:Object.keys(facts)}},'gm');assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));
  assert.equal(view(reveal.state,'a','player').audienceReputation.length,2);assert.equal(act(reveal.state,'request-care','clinic').result.social.outcome,'declined');assert.deepEqual(decode(JSON.stringify(reveal.state),s.campaignId),reveal.state);
 });
+
+test('reputation reports respect disclosed names for the subject and a personal audience',()=>{
+ const s=setup();s.actors.b.living.name='Mara Vale';
+ const person=(id,name)=>({kind:'person',name,summary:'A visitor to the yard.',links:[{kind:'actor',id}],revision:0});
+ s.world={gm:'gm',entities:{
+  guest:person('b','Masked guest'),resident:person('b','Mara Vale'),player:person('a','Player'),
+  yard:{kind:'settlement',name:'Yard',summary:'A local settlement.',links:[],revision:0}
+ },facts:{}};
+ const facts={
+  'fact-distrust':{entityId:'guest',kind:'rumour',discovery:'narrative',text:'Locals distrust the visitor.',audienceReputation:{actor:'b',audience:'yard',attitude:'distrusted'}},
+  'fact-approval':{entityId:'player',kind:'belief',discovery:'narrative',text:'The visitor trusts you.',audienceReputation:{actor:'a',audience:'resident',attitude:'trusted'}},
+  'fact-mask':{entityId:'guest',kind:'fact',discovery:'narrative',text:'The visitor wears a mask.'},
+  'fact-introduction':{entityId:'resident',kind:'fact',discovery:'narrative',text:'The visitor introduces herself.'}
+ };
+ const gm=(state,intent,inputs)=>{
+  const out=resolve(state,{requestId:'report-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent,inputs},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));return out.state;
+ };
+ const reveal=(state,...facts)=>gm(state,'gm-reveal',{actorId:'a',facts});
+ const names=state=>view(state,'a','player').audienceReputation.map(x=>[x.subject,x.audienceName]);
+ const reports=reveal(gm(s,'gm-register',{facts}),'fact-distrust','fact-approval');
+ assert.deepEqual(names(reports),[['Unidentified person','Yard'],['Player','Unidentified person']]);
+ const introduced=reveal(reports,'fact-mask');
+ assert.deepEqual(names(introduced),[['Masked guest','Yard'],['Player','Masked guest']]);
+ const identified=reveal(introduced,'fact-introduction');
+ assert.deepEqual(names(identified),[['Mara Vale','Yard'],['Player','Mara Vale']]);
+});

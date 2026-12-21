@@ -8,6 +8,7 @@ import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,pe
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
 import {actionWindows,missingFormCount} from './system-windows.mjs';
+import {personalJusticeChanges} from './justice.mjs';
 import {gmAuthorized} from './world-registry.mjs';
 import {authoredArts,openDesign,stageReached} from './personal-manifestations.mjs';
 import {restrictedTitle} from './families.mjs';
@@ -82,7 +83,7 @@ export function compactScene(s,actorId,selection={}){
  // or the entire disclosed record when the scene actually needs it.
  // Ordinary scene reads stay compact, but an active physical condition
  // is material even without a request to open the full character record.
- const conditions=status.windows.filter(w=>w.kind==='combat-condition');
+ const conditions=status.windows.filter(w=>w.kind==='combat-condition'||w.kind==='justice-condition');
  // An explicit panel or scene selection is itself a request to inspect
  // those authorised records. Do not silently discard the engine's result
  // merely because the caller omitted the redundant status flag.
@@ -164,9 +165,10 @@ export function runGmBatch(s,batch){
    form.drawn?.some(x=>x.remaining===0||x.until<=form.at));
   // A consequence elsewhere may stop the batch. Keep private recipients
   // and their affected possessions out of the acting bearer’s report.
+  const judicial=receipt.gameplayJustice?.length||npcDecision&&personalJusticeChanges(before,n,batch.actorId,receipt.justice).length;
   const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
    entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
-  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single new check,
  // discard provisional authoring only when the attempt never committed.

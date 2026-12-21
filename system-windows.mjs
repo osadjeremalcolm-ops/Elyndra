@@ -165,7 +165,19 @@ export function statusWindows(v){
  if(v.storage?.length)out.push(panel('storage','Storage equipment',v.storage.map(x=>row(x.name,x.kg?x.usedKg+' / '+x.kg+' kg':x.usedUnits+' / '+x.units)),[],{sections:v.storage.map(x=>section(x.name,x.contents.map(i=>row(i.name,i.quantity))))}));
  if(v.portableItems?.length)out.push(panel('portable-items','Carried item actions',v.portableItems.map(x=>row(x.name,label(x.intent)+(x.injury?' · '+x.injury:x.hp?' · '+x.hp+' HP':x.stamina?' · '+x.stamina+' stamina':'')))));
  if(v.worldEvents?.length)out.push(panel('events','Known world events',v.worldEvents.flatMap(x=>[row(x.name,x.status),...(x.survey?[row('Survey window closes',x.closesAt)]:[]),...(x.decision?[row('Diplomatic outcome',label(x.decision))]:[]),...(x.service?[row('Requested service',label(x.service)),row('Service wage',x.wage,'coins')]:[]),...(x.recovery?[row('Requested recovery',label(x.recovery)),row('Condition at opening',x.opening),row('Current condition',x.current)]:[])])));
- if(v.justiceCases?.length||v.justiceOptions?.length||v.judicialNotices?.length||v.judicialBounties?.length)out.push(panel('justice','Judicial record',[...(v.judicialBounties??[]).flatMap(x=>[row('Known bounty · '+label(x.suspect),x.reward,'coins'),row('Funding',x.funded?'Available':'Unavailable')]),...(v.judicialNotices??[]).flatMap(x=>[row('Published decision · '+label(x.jurisdiction),label(x.procedure)+' · '+x.status),row('Subject',label(x.suspect)),row('Judgment revision',x.revision),row('Published fine',x.fine,'coins')]),...(v.justiceCases??[]).flatMap(x=>[row(label(x.law),x.overdue?'Overdue':x.status),row('Injured party',label(x.victim)),row('Attempted offense',x.attempted?'Yes':undefined),row('Custody',label(x.custodyStatus)),row('Custody term',x.custodySeconds,'seconds'),row('Custody ends',x.custodyUntil),row('Property returned',x.propertyReturned?'Yes':undefined),row('Restitution required',x.restitutionRequired?'Yes':undefined),...(x.dueAt!==undefined&&x.status==='assessed'?[row('Payment deadline',x.dueAt)]:[])]),...(v.justiceOptions??[]).map(x=>row(x.description,x.seconds+'s'))],[],{options:(v.justiceOptions??[]).map(x=>({targetId:x.targetId,intent:x.intent,inputs:x.inputs}))}));
+ if(v.justiceCases?.length||v.justiceOptions?.length||v.judicialNotices?.length||v.judicialBounties?.length)out.push(panel('justice','Judicial record',[
+  ...(v.judicialBounties??[]).flatMap(x=>[row('Known bounty · '+label(x.suspect),x.reward,'coins'),row('Funding',x.funded?'Available':'Unavailable')]),
+  ...(v.judicialNotices??[]).flatMap(x=>[row('Published decision · '+label(x.jurisdiction),label(x.procedure)+' · '+x.status),row('Subject',label(x.suspect)),row('Judgment revision',x.revision),row('Published fine',x.fine,'coins')]),
+  ...(v.justiceCases??[]).flatMap(x=>[
+   row(label(x.law),x.overdue?'Overdue':x.status),row('Case',label(x.id)),
+   row(x.collected?'Fine collected':x.status==='paid'?'Fine paid':'Fine',x.fine,'coins'),row('Relief',x.relief===undefined?undefined:x.relief?'Granted':'Denied'),
+   row('Injured party',label(x.victim)),row('Attempted offense',x.attempted?'Yes':undefined),
+   row('Custody',label(x.custodyStatus)),row('Custody term',x.custodySeconds,'seconds'),row('Custody ends',x.custodyUntil),
+   row('Property returned',x.propertyReturned?'Yes':undefined),row('Restitution required',x.restitutionRequired?'Yes':undefined),
+   ...(x.dueAt!==undefined&&x.status==='assessed'?[row('Payment deadline',x.dueAt)]:[])
+  ]),
+  ...(v.justiceOptions??[]).map(x=>row(x.description,x.seconds+'s'))
+ ],[],{options:(v.justiceOptions??[]).map(x=>({targetId:x.targetId,intent:x.intent,...(x.inputs?{inputs:x.inputs}:{})}))}));
  return {revision:v.revision,time:v.time,...(v.date?{date:structuredClone(v.date)}:{}),windows:monetaryRows(out,v.currencyUnit)};
 }
 // LC-01 presentation selection. The older complete projection remains
@@ -375,7 +387,7 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
 }
 export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,administration}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
- const selected=records??[...sceneRecords[scene],'combat-condition'],personal=selected.includes('personal');
+ const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
  if(base){
   const rows=base.rows.filter(x=>!['Mana','Coins','Injuries','Attained lifespan expectancy'].includes(x.label));
@@ -405,6 +417,10 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   martial.meters=[...(conditioning?[meter(label(conditioning.tissue)+' conditioning',conditioning.current,conditioning.required)]:[]),meter('Vital Force',v.martial.vital,v.martial.capacity)].filter(Boolean);
  }
  if(v.memberships?.length)all.push(panel('affiliations','Institutional affiliations',v.memberships.flatMap(m=>[row(m.name,m.title),row('Standing',m.standing)])));
+ // Keep a live confinement visible even when the judicial record is
+ // closed. An official inspecting someone else's case is not confined.
+ const custody=actorId&&v.justiceCases?.find(x=>x.suspect===actorId&&x.custodyStatus==='confined');
+ if(custody)all.push(panel('justice-condition','In custody',[row('Case',label(custody.id)),row('Custody ends',custody.custodyUntil)],[],{tone:'warning'}));
  const lineage=knownLineage(v,actorId);
  if(v.families?.length||v.relatives?.length||v.socialParents?.length||v.socialChildren?.length||lineage?.edges.length)all.push(panel('family','Family record',[...(v.families??[]).flatMap(f=>[row('Family',f.name),...(f.title?[row('Legal standing',label(f.title))]:[]),...(f.cultivationCustom?[row('Cultivation custom',label(f.cultivationCustom))]:[])]),...(v.relatives??[]).map(r=>row(r.name,r.legitimacy)),...(v.socialParents??[]).map(r=>row(r.name,label(r.kind))),...(v.socialChildren??[]).map(r=>row(r.name,'Raised under your care'))],[],lineage?{lineage}:{}));
  if(v.background?.events?.length)all.push(panel('history','Personal chronicle',v.background.events.map(e=>row('Age '+Math.floor(e.ageSeconds/31536000),e.text))));
@@ -747,6 +763,14 @@ export function actionWindows(r){
  if(r.political){const x=r.political;out.push(panel('political-update','Political record',[row('Institution',label(x.org)),row('Decision',label(x.kind)),row('Treaty',label(x.treaty)),row('Status',label(x.status)),row('Successor',label(x.successor)),row('Declined by',label(x.declined)),row('Reward',x.reward,'coins'),row('Project funds remaining',x.projectFunds,'coins')]));}
  if(r.justiceCustody?.kind==='departed-custody')out.push(panel('justice-custody','Custody departure',[row('Case',label(r.justiceCustody.caseId)),row('Status','Escaped custody'),row('Location',label(r.justiceCustody.location))]));
  if(r.justice)out.push(panel('justice','Judicial update',[row('Case',label(r.justice.caseId)),row('Procedure',label(r.justice.kind)),row('Status',r.justice.status),row('Injured party',label(r.justice.victim)),row('Attempted offense',r.justice.attempted?'Yes':undefined),row('Custody term',r.justice.custodySeconds,'seconds'),row('Custody ends',r.justice.custodyUntil),row('Fine',r.justice.fine,'coins'),row('Bounty paid',r.justice.bounty,'coins'),row('Restitution required',r.justice.restitutionRequired?'Yes':undefined),row('Returned property',label(r.justice.item)),row('Quantity returned',r.justice.quantity),row('Public confidence change',r.justice.civic?.confidenceDelta),row('Public grievances change',r.justice.civic?.grievanceDelta),row('Reporter',label(r.justice.reporter)),row('Recipient',label(r.justice.recipient)),...(r.justice.kind==='collect-fine'?[row('Collected from',label(r.justice.collectedFrom))]:[]),...(r.justice.dueAt!==undefined&&r.justice.status==='assessed'?[row('Payment deadline',r.justice.dueAt)]:[])]));
+ if(r.gameplayJustice?.length){
+  const titles={adjudicate:'Sentence assessed',pardon:'Pardon granted','grant-relief':'Relief granted','deny-relief':'Relief denied','collect-fine':'Fine collected','admit-custody':'Taken into custody','fine-due':'Fine due','custody-served':'Custody served'};
+  for(const x of r.gameplayJustice)out.push(panel('personal-justice',titles[x.kind],[
+   row('Case',label(x.caseId)),row(x.kind==='collect-fine'?'Coins taken':'Fine',x.fine,'coins'),
+   row('Payment deadline',x.dueAt),row('Restitution required',x.restitutionRequired?'Yes':undefined),
+   row('Custody term',x.custodySeconds,'seconds'),row('Custody ends',x.custodyUntil)
+  ]));
+ }
  for(const x of r.worldEvents??[])out.push(panel('event','World event',[row('Event',label(x.id)),row('Status',x.status)]));
  // The receipt's elapsed value is its own clock increment. The host
  // presents the whole committed exchange, including the earlier action.

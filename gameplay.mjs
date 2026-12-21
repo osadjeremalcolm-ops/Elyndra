@@ -1,6 +1,7 @@
 import {withParsedHistory} from './campaign-history.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
+import {personalJusticeChanges} from './justice.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
@@ -220,10 +221,15 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  const first=opening?opening(completeBy):completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,true):resolveEncounter(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
+ const justice=personalJusticeChanges(s,n,q.actorId);
  // An authorised skip ends at its first actual material interruption,
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  let interruption=lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
+ if(justice.length&&!first.requiresEncounter){
+  n.history[q.requestId].result.gameplayJustice=justice;
+  interruption??='changed-circumstances';
+ }
  // A one-second interactive pause is provisional until the same scheduler
  // actually commits the due response. No second goal selection or roll.
  const unsafePause=()=>({state:s,result:{status:'rejected',reason:'period-not-quiet'}});
@@ -268,7 +274,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
    if(ownSide)opposed.push(ownSide);
   }
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
-  interruption=lostPhysicalFreedom(n,out.state,q.actorId)||partyDanger(partyChanges)?'danger':yielded||opposed.length?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  justice.push(...personalJusticeChanges(n,out.state,q.actorId,out.result.justice));
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)||partyDanger(partyChanges)?'danger':yielded||opposed.length||justice.length?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -286,6 +293,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(opposed.length)n.history[q.requestId].result.gameplayResistance=opposed;
  if(partyChanges.length)n.history[q.requestId].result.gameplayParty=partyChanges;
  if(services.length)n.history[q.requestId].result.gameplayService=services;
+ if(justice.length)n.history[q.requestId].result.gameplayJustice=justice;
  // Carry the first material interruption to the enclosing activity. A
  // comparison of the final state with the step's opening state may hide
  // a change (for example, healing followed by a separate injury).
@@ -418,6 +426,7 @@ function activityInterruption(before,after,q,r){
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||partyDanger(r.gameplayParty)||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
+ if(r.gameplayJustice?.length)return 'changed-circumstances';
  if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
  if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';
@@ -484,6 +493,7 @@ function activityTotals(receipts,actorId){
   if(r.occupation){const p=r.occupation;add('Coins',p.coinDelta);add(p.profession+' · professional progress',p.cpDelta);
    for(const [skill,x] of Object.entries(p.mastery??{}))add(p.profession+' · '+skill+' mastery',x.after-x.before);
   }
+  for(const x of r.gameplayJustice??[])if(x.kind==='collect-fine')add('Coins',-x.fine);
   const gift=r.social?.support;if(gift?.dependent&&gift.from===actorId){add('Coins',-gift.amount);add('Child provision',gift.amount);}
   const m=r.cultivation;if(m){add('Martial · '+m.subject+' conditioning',m.trainingDelta);add('Martial · '+m.subject+' refinement',m.refinementDelta);add('Martial · '+m.subject+' practice',m.practiceDelta);add('Vital Force',m.vitalDelta);}
   const arcane=r.arcaneCultivation;if(arcane){add('Arcane · '+arcane.subject+' study',arcane.studyDelta);add('Arcane · '+arcane.subject+' practice',arcane.practiceDelta);}
