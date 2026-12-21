@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {restrictedMilitary,militaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 // Formation-level warfare owns anonymous personnel only. Named actors retain
 // their original health, lifecycle, agency, inventory and action ownership.
@@ -56,7 +57,7 @@ export function validateWarfare(s){
   if(!id(k)||!only(f,['campaign','location','terrain','owner','revision','fortification','occupations','supersedes'])||!own(wars,f.campaign)||!id(f.location)||!terrains.includes(f.terrain)||f.fortification!==undefined&&(f.terrain!=='fortified'||!int(f.fortification,0,100))||!wars[f.campaign].sides.includes(f.owner)||!stamp(f.revision))throw Error('invalid military front');validateOccupation(s,f);
  }
  validateTerritorialContinuity(s);
- for(const t of Object.values(s.targets)){
+ for(const t of targetValues(s)){
   if(!own(t,'warfare'))continue;
   const p=t.warfare,c=t.context;
   if(!only(t,['location','progress','context','warfare','militaryRoutine'])||!c||!int(c.seconds,1)||!int(c.cost)||!int(c.dc,1)||!Array.isArray(c.successFacts)||c.successFacts.length||(!own(s.actors,c.actorId)&&!sharedCivicOrder(t))||!rec(p)||(!civilianKinds.includes(p.kind)&&!own(wars,p.campaign)))throw Error('invalid military action');

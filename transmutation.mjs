@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
@@ -110,7 +111,7 @@ export function validateTransmutation(s){
  validateWorldScopes(s);validateLifeDominions(s);validateGenesisSites(s);validateGenesisInfrastructure(s);
  for(const [a,m] of Object.entries(s.transmutation??{})){const l=s.transmutationLaws?.[m?.law];
  if(!s.actors[a]?.living||!l||!own(profiles,grade(s,a))||!only(m,['law','proofs','open','study','gcu','metabolic','strain','assessed','modifications','integrated','adaptation','parallelAdaptation','adaptationProof','refinement','hereditary','bond','symbioticProof','form','personalForms','metamorphicProof','architectureProof','speciesProof','dominionProof','genesisProof','primordialProof','evolutions'])||!unique(m.proofs)||rank(m)>l.maxStage||!m.proofs.every((p,i)=>p===proofs[i])||!unique(m.open)||!m.open.every(k=>own(l.positions,k)&&l.positions[k].minimum<=rank(m)&&l.positions[k].requires.every(x=>m.open.includes(x)))||m.open.includes('genesis-core')!==(rank(m)>0)||!only(m.study,principles)||Object.entries(m.study).some(([k,v])=>!int(v,1,studyRequired(l,k))||principles.indexOf(k)+1>rank(m))||!int(m.gcu,0,genesisCapacity(s,a,l,m))||!int(m.metabolic,0,metabolicCapacity(s,a,l,m))||!int(m.strain,0,l.strain)||typeof m.assessed!=='boolean'||m.proofs.some((_,i)=>!ready(l,m,i+1))||!validIntermediateTransmutation(s,a,l,m)||!validAdvancedTransmutation(s,a,l,m)||!validApexTransmutation(s,a,l,m)||!validGenesisIdentity(s,a,l,m))throw Error('invalid Genesis actor');}
- for(const t of Object.values(s.targets))validateTransmutationTarget(s,t);
+ for(const t of targetValues(s))validateTransmutationTarget(s,t);
 }
 // The foundational matrix is shared with historical workload calculation.
 // No organs, adaptation, materials or external proofs are granted here.

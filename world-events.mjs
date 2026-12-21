@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted,riftWindow} from './rift-window.mjs';
 import {dailyCivilian} from './civilian-economy.mjs';
@@ -47,7 +48,7 @@ function validTrigger(s,x){
   x.kind==='discovery'&&s.targets[x.subject]?.context?.sharedSurvey===true||
   x.kind==='arena-result'&&own(s.arenaMatches,x.subject)||
   x.kind==='circle-result'&&own(s.circleContests,x.subject)||
-  x.kind==='treaty'&&Object.values(s.targets).some(t=>t.political?.kind==='propose-treaty'&&t.political.treaty===x.subject));
+  x.kind==='treaty'&&targetValues(s).some(t=>t.political?.kind==='propose-treaty'&&t.political.treaty===x.subject));
 }
 function triggerMatches(x,r){
  if(r?.success!==true||!int(r.revision,x.afterRevision+1,MAX))return false;
@@ -109,7 +110,7 @@ export function validateEvents(s){
  const targets=new Set(),treaties=new Set();
  for(const [key,l] of Object.entries(s.worldEventLaws??{})){
   if(diplomatic(l)){
-   if(!id(key)||!only(l,['name','location','fact','duration','treaty'])||typeof l.name!=='string'||!l.name.trim()||!id(l.location)||!id(l.treaty)||!own(s.world?.facts,l.fact)||!int(l.duration,60,30*86400)||treaties.has(l.treaty)||!Object.values(s.targets).some(t=>t.political?.kind==='propose-treaty'&&t.political.treaty===l.treaty)||!Object.values(s.targets).some(t=>t.location===l.location&&t.political?.treaty===l.treaty&&['ratify-treaty','reject-treaty'].includes(t.political.kind)))throw Error('invalid diplomatic event law');
+   if(!id(key)||!only(l,['name','location','fact','duration','treaty'])||typeof l.name!=='string'||!l.name.trim()||!id(l.location)||!id(l.treaty)||!own(s.world?.facts,l.fact)||!int(l.duration,60,30*86400)||treaties.has(l.treaty)||!targetValues(s).some(t=>t.political?.kind==='propose-treaty'&&t.political.treaty===l.treaty)||!targetValues(s).some(t=>t.location===l.location&&t.political?.treaty===l.treaty&&['ratify-treaty','reject-treaty'].includes(t.political.kind)))throw Error('invalid diplomatic event law');
    treaties.add(l.treaty);continue;
   }
   const t=s.targets[l?.response],g=t?.goods;

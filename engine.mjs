@@ -1,3 +1,4 @@
+import {validationView,targetEntries,targetValues} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
 import {checkPreview,checkReceipt,drawD20,drawIndex,needsSkill,ordinarySkillView,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
@@ -294,13 +295,14 @@ export function validate(s) {
  for(const [id,a] of Object.entries(s.actors)) if(!record(a)||!validId(id)||!validId(a.controller)||!validId(a.location)||!uint(a.mana)||!uint(a.attribute)||!uint(a.proficiency)||!Array.isArray(a.knowledge)||!a.knowledge.every(x=>typeof x==='string')) throw Error('invalid actor');
  validateMortalSpecies(s);
  for(const a of Object.values(s.actors)) if(Object.hasOwn(a,"living")){validateLiving(a.living,s);if(a.living.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');}
- for(const [id,t] of Object.entries(s.targets)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
- for(const t of Object.values(s.targets)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
+ s=validationView(s);
+ for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
+ for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
- for(const t of Object.values(s.targets))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
+ for(const t of targetValues(s))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
  let completedLinks=0,completedGrowth=0,spentParts=0,formActions=0;
- for(const t of Object.values(s.targets)){
+ for(const t of targetValues(s)){
   if(Object.hasOwn(t,'social'))validateSocial(s,t);
   if(absentSite(t.location)||absentSite(t.travel?.to))throw Error('invalid manifestation location');
   if(t.context?.manifestationLink&&t.progress)completedLinks++;
@@ -3563,12 +3565,16 @@ function previewComposedAction(s,actorId,principal,composition,x){
 // All durable or live GM authoring enters the current-only resolver below.
 export function resolve(s,q,principal){return resolveAction(s,q,principal,false);}
 export function resolveCurrent(s,q,principal){
+ return currentAction(s,q,principal,false);
+}
+function currentAction(s,q,principal,validated){
  const obsolete=currentRulesReason(s);if(obsolete)return {state:s,result:{status:'rejected',reason:obsolete}};
- const out=resolveAction(s,q,principal,false,undefined,false,undefined,undefined,undefined,false,true);
+ const out=resolveAction(s,q,principal,false,undefined,validated,undefined,undefined,undefined,false,true);
  const invalid=currentRulesReason(out.state);
  return invalid?{state:s,result:{status:'rejected',reason:invalid}}:out;
 }
 export function resolveEncounter(s,q,principal){return resolveAction(s,q,principal,true);}
+
 // Use the ordinary resolver's actual prepared duration before any reaction,
 // RNG draw or payment. The gameplay owner has already restricted the request
 // to an explicitly authorised routine; the clock ceiling is not a new law.
@@ -7984,6 +7990,45 @@ export function resolveScheduledNpcTurn(s,principal,options){
  }
  return out;
 }
+export function decode(text,id){const s=JSON.parse(text.replace(/^\uFEFF/,''));validate(s);if(s.campaignId!==id)throw Error('campaign mismatch');return s;}
+// Historical JSON remains inspectable for recovery only. Live transports
+// always use the current decoder; neither operation rewrites the source.
+export function decodeCurrent(text,id){const s=decode(text,id),reason=currentRulesReason(s);if(reason)throw Error(reason);return s;}
+
+export function eligibleGameplay(s,q,principal){
+ return q&&typeof q==='object'&&Object.hasOwn(s.actors,q.actorId)&&(q.inputs?.npcDecision!==undefined?contextualDialogue(s,q,principal):s.actors[q.actorId].controller===principal)&&!s.actors[q.actorId].agency&&!['gm-register','gm-reveal','gm-populate','gm-expand','npc-turn'].includes(q.intent);
+}
+// Bind the trusted gameplay planner once. Only its first action can reuse the
+// check of the opening state. The resolver cannot be retained, redirected at
+// another actor or used for a second step. Subsequent states are checked anew.
+export function createGameplayOperations(play,localResult){
+ function opening(s,q,principal,options){
+  if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
+  let available=true;
+  function first(completeBy){
+   if(!available)throw Error('opening already closed');
+   available=false;
+   if(completeBy!==undefined&&!uint(completeBy))throw Error('invalid time ceiling');
+   return resolveAction(s,q,principal,true,undefined,true,completeBy);
+  }
+  try{return play(s,q,principal,options,first);}
+  finally{available=false;}
+ }
+ return {
+  inMemory(s,q,principal,options){
+   validate(s);
+   return localResult(s,q,principal,opening(s,q,principal,options));
+  },
+  locked(path,q,principal,options){
+   return lockedTransaction(path,q,principal,undefined,s=>localResult(s,q,principal,opening(s,q,principal,options)));
+  },
+  snapshot(text,q,principal,options){
+   const s=decodeCurrent(text,q.campaignId);
+   return {before:s,out:opening(s,q,principal,options)};
+  }
+ };
+}
+
 // Linux local-filesystem lock: kernel releases it when the worker exits.
 export function transact(path,q,principal,options) {
  const worker=new URL('./transaction-worker.mjs',import.meta.url);
@@ -8001,7 +8046,8 @@ export function lockedTransaction(path,q,principal,checkpoint=()=>{},operation=r
   // cannot choose a historical resolver or disable this restriction.
   const obsolete=currentRulesReason(s);
   if(obsolete)return {status:'rejected',reason:obsolete};
-  const out=operation(s,q,principal),invalid=currentRulesReason(out.state);
+  const out=operation===resolveCurrent?currentAction(s,q,principal,true):operation(s,q,principal);
+  const invalid=currentRulesReason(out.state);
   if(invalid)return {status:'rejected',reason:invalid};
   if(out.state!==s){
    const f=openSync(tmp,'w',0o600);
@@ -8329,8 +8375,18 @@ function receiptContinuation(s,q,principal,receipt){
  if(destination&&continuityOptionsPrepared(s,q.actorId,principal).links.some(x=>x.actorId===destination))
   return {actorId:destination,kind:receipt.divine?'divine':'incarnation'};
 }
+// The provider's readback is a fresh snapshot. Its decoder has checked this
+// exact state. An independent in-memory receipt query still validates below.
+export function readGameplayReceipt(text,q,principal){
+ const state=decodeCurrent(text,q.campaignId);
+ if(!eligibleGameplay(state,q,principal))throw Error('gameplay-scope');
+ return {state,confirmation:preparedReceiptData(state,q,principal)};
+}
 export function gameplayReceiptData(s,q,principal){
  validate(s);
+ return preparedReceiptData(s,q,principal);
+}
+function preparedReceiptData(s,q,principal){
  if(!q||!Object.hasOwn(s.actors,q.actorId)||s.actors[q.actorId].agency)throw Error('commit unconfirmed');
  const receipt=confirmedReceipt(s,q,principal),actor=q.actorId;
  const data=gameplaySceneDataPrepared(s,actor,s.actors[actor].controller);

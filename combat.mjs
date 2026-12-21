@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {scopeContains,terrainImpact,annihilateWorld} from './world-scope.mjs';
 import {protectTerrainDominion} from './dimensional-advanced.mjs';
 import {protectPersonalTerrain} from './arcane-apex.mjs';
@@ -574,7 +575,7 @@ export function applyControl(s,q,p,success){
  return {...base,disarmed:p.weaponItem};
 }
 export function validateCombat(s){
- for(const [id,t] of Object.entries(s.targets)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
+ for(const [id,t] of targetEntries(s)){if(!own(t,'combat'))continue;const c=t.combat,a=t.context?.actorId;
   if(!rec(c)||!t.context||!s.actors[a]?.living||!only(t,[...basic,...native,...(c.kind==='battlefield'?['affiliation']:[])])||native.filter(k=>own(t,k)).length>1||!validCombatRoutine(s,t)||!validInvestment(s,t))throw Error('invalid combat target');
   if(c.kind==='control'){
    if(!only(c,['kind','mode','opponent','requires','repeatable',...(c.mode==='displace-intent'?['route','direction']:[])])||c.mode==='displace-intent'&&(!displacementRoute(s,a,c.route,t.location)||!['push','pull'].includes(c.direction)||!s.targets[c.route].context.requiresKnowledge.every(k=>t.context.requiresKnowledge.includes(k)))||!controlModes.includes(c.mode)||a===c.opponent||!s.actors[c.opponent]?.living||(['sever-guard','devour-vital','bind-intent','displace-intent'].includes(c.mode)?!(native.filter(k=>own(t,k)).length===1&&t.martialUse?.application==='intent'&&s.martialTechniques?.[t.martialUse.technique]?.personalBlade===a&&bladeConceptAllows(s,s.martialTechniques[t.martialUse.technique],c.mode==='sever-guard'?'sever':c.mode==='bind-intent'?'binding':c.mode==='displace-intent'?'displacement':'hunger')):native.some(k=>own(t,k)))||c.repeatable!==true||t.context.successFacts.length||t.context.dc!==1||t.context.cost!==controlProfile(c.mode).cost||t.context.seconds!==controlProfile(c.mode).seconds||JSON.stringify(c.requires??[])!==JSON.stringify(controlProfile(c.mode).requires))throw Error('invalid combat control');

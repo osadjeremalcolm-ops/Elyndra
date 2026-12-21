@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {spiritResistance} from './spirit-evolution.mjs';
 import {wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 // Distinct biological morphs, not a shared cultivation ladder. Wildlife
@@ -164,7 +165,7 @@ export const biologicalForm=(id,s)=>formSpec(id,s)?structuredClone(formSpec(id,s
 const matches=(s,a,f)=>s.actors[a]?.wildlife?.species===f?.species&&!!f&&s.actors[a]?.living?.origin==='wildlife';
 const proved=(s,a,key,cap)=>s.actors[a].living.evidence?.some(x=>x.kind==='demonstrate'&&x.law==='guided-practice-v1'&&x.discipline==='biology-'+key&&x.capability===cap&&s.targets[x.targetId]?.biologicalTrial?.actor===a&&s.targets[x.targetId]?.biologicalTrial?.form===key);
 export function validateEvolution(s){
- for(const [target,t] of Object.entries(s.targets)){
+ for(const [target,t] of targetEntries(s)){
   validateBeastUtility(s,t);
   if(own(t.combat,'naturalForm')){const key=t.combat.naturalForm,f=naturalSpec(key,s),x=f?.ability,a=t.context?.actorId;if(!f||!x||!matches(s,a,f)||inheritedSpec(key,s)&&inheritedKey(s.actors[a].wildlife)!==key||!s.actors[a].wildlife.anatomy.includes(x.part)||t.combat.kind!=='strike'||t.combat.damage!==x.damage||t.combat.damageKind!==x.channel||JSON.stringify(t.combat.injury??null)!==JSON.stringify(x.injury??null)||t.context.cost!==x.cost||t.context.seconds!==5||!t.combat.repeatable||t.combat.scaling||t.combat.weapon||!t.combat.requires?.includes(x.part))throw Error('invalid evolved ability');}
   if(!own(t,'biologicalTrial')&&!own(t,'biologicalEvolution'))continue;

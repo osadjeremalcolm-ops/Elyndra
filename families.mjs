@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {racialAdultYears} from './species.mjs';
 import {heritageDefinition} from './beast-heritage.mjs';
@@ -67,7 +68,7 @@ export function validateFamilies(s,inputs={}){
   if(ancestry(s,a,a))throw Error('cyclic genealogy');
   if(own(v,'breedingConsents')&&(!s.actors[a].wildlife||!list(v.breedingConsents)||v.breedingConsents.length!==2||v.parents.length!==2||!managedBirthReceipts(s,a,v)))throw Error('invalid managed wildlife birth');
  }
- for(const t of Object.values(s.targets))if(own(t,'kinshipAccess')){const r=t.kinshipAccess;if(!only(r,['family'])||!own(f,r.family))throw Error('invalid kinship access');}
+ for(const t of targetValues(s))if(own(t,'kinshipAccess')){const r=t.kinshipAccess;if(!only(r,['family'])||!own(f,r.family))throw Error('invalid kinship access');}
 }
 // Existing actors may receive additive biographical records, never new power or
 // assets through registration. New NPCs inherit only explicitly configured laws.

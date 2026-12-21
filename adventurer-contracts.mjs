@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 // Guild fieldwork uses existing careers, inventory, payment, knowledge and
 // combat. No separate quest ledger, experience pool or encounter simulator.
@@ -115,7 +116,7 @@ export function validateSurveyReport(s,t){
   if(source?.location!==survey.location||g?.kind!=='gather'||g.item!==r.sample||!g.harvest||s.wildSpecies?.[g.harvest.species]?.family!=='plant'||!survey.context.successFacts.includes(s.wildSpecies[g.harvest.species].fact)||p.employer!==guild||!p.requiresQualifications.includes('field-license')||t.affiliation?.id!==guild)throw Error('invalid survey collection');
  }else if(!aperture&&item.material?.origin!==survey.location)throw Error('invalid survey report');
  const joint=['companion','agreement','wageShare','feeShare'].some(k=>Object.hasOwn(r,k));
- if(joint){const a=s.targets[r.agreement]?.social,report=Object.keys(s.targets).find(k=>s.targets[k]===t);
+ if(joint){const a=s.targets[r.agreement]?.social,report=targetEntries(s).find(([,candidate])=>candidate===t)?.[0];
   if(!a||a.kind!=='expedition-agreement'||a.report!==report||a.npc!==r.companion||!s.actors[a.leader]?.living||a.leader===a.npc||!Object.hasOwn(s.economy.balances,r.companion)||!Number.isSafeInteger(r.wageShare)||r.wageShare<=0||r.wageShare>=p.wage||!Number.isSafeInteger(r.feeShare)||r.feeShare<0||r.feeShare>p.fee)throw Error('invalid cooperative survey terms');
  }
 }

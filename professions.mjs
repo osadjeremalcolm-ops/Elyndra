@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
 import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
@@ -236,7 +237,7 @@ export function validateProfessions(s){
  }
  // Gather-source checks need the same local snapshot, not a fresh scan of
  // every world target for each beast training definition. No persistent cache.
- const targets=Object.values(s.targets);
+ const targets=targetValues(s);
  let gathering;
  const gathers=()=>gathering??=targets.filter(t=>t.goods?.kind==='gather');
  for(const t of targets)if(own(t,'profession')){

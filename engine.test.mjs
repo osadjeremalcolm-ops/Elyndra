@@ -1,11 +1,49 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture as fixture,fixture as legacyFixture,lockedTransaction,resolve as rawResolve,resolveCurrent,transact as rawTransact,view as rawView} from './engine.mjs';
+import {currentFixture as fixture,fixture as legacyFixture,validate,createGameplayOperations,lockedTransaction,resolve as rawResolve,resolveCurrent,transact as rawTransact,view as rawView} from './engine.mjs';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const resolve=(s,q)=>rawResolve(s,q,'player'),transact=(p,q)=>rawTransact(p,q,'player'),view=(s,a)=>rawView(s,a,'player');
 const q={requestId:'one',campaignId:'disposable',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
+test('one ordered target enumeration per validation, fresh even after a failed check at the same revision',()=>{
+ const s=fixture(),before=structuredClone(s);
+ let scans=0;
+ s.targets=new Proxy(s.targets,{ownKeys(t){scans++;return Reflect.ownKeys(t);}});
+ validate(s);
+ assert.equal(scans,1);
+ assert.deepEqual(Reflect.ownKeys(s),Reflect.ownKeys(before));
+ const systems=['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism','godhood','combat','profession'];
+ for(const system of systems){
+  s.targets.late={location:'yard',progress:0,[system]:{}};
+  assert.throws(()=>validate(s),/invalid .*target/i,system);
+  delete s.targets.late;
+  validate(s);
+ }
+ assert.equal(scans,1+2*systems.length);
+ assert.deepEqual(s,before);
+ Object.defineProperty(s,'martialLaws',{value:[],enumerable:false});
+ assert.throws(()=>validate(s),/invalid martial registry/);
+});
+
+test('an opening cannot be reused by a later step or retained after a rejected plan',()=>{
+ const s=fixture();
+ let retained;
+ const ops=createGameplayOperations((state,request,principal,options,first)=>{
+  retained=first;
+  if(options.cancel)return {state,result:{status:'rejected'}};
+  const out=first();
+  assert.throws(()=>first(),/opening already closed/);
+  return out;
+ },(state,request,principal,out)=>out);
+ assert.equal(ops.inMemory(s,q,'player',{cancel:true}).state,s);
+ assert.throws(()=>retained(),/opening already closed/);
+ const played=ops.inMemory(s,q,'player',{});
+ assert.deepEqual(played,resolve(s,q));
+ assert.throws(()=>retained(),/opening already closed/);
+ assert.equal(s.revision,0);
+});
+
 test('commit costs time and mana once',()=>{const s=fixture(),o=resolve(s,q);assert.equal(o.result.status,'committed');assert.equal(o.state.revision,1);assert.equal(o.state.time,6);assert.equal(o.state.actors.a.mana,90);assert.equal(s.revision,0);assert.equal(o.state.targets.stone.progress,Number(o.result.success));});
 test('replay and conflict',()=>{const o=resolve(fixture(),q);assert.deepEqual(resolve(o.state,q),o);assert.equal(resolve(o.state,{...q,targetId:'other'}).result.reason,'conflict');});
 test('stale revision',()=>{const o=resolve(fixture(),q);assert.equal(resolve(o.state,{...q,requestId:'two'}).result.reason,'revision');});

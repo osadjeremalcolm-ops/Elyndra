@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {allocateMilitary,canAllocate,militaryFunds} from './economic-funding.mjs';
 import {contractIntents,contractVisible} from './institutional-contracts.mjs';
 import {recognitionIntents,recognitionVisible} from './institutional-recognition.mjs';
@@ -146,7 +147,7 @@ export function validateOrganisations(s){
   }
  }
  validateCircleMemberships(s);
- for(const t of Object.values(s.targets)){
+ for(const t of targetValues(s)){
   if(own(t,'organisation')){
    const p=t.organisation,o=orgs?.[p?.id];
    if(!keys(p,['id','kind','seconds','cost','uses','subject','role','amount','founding','variable','offer','office','shipment'])||!own(orgs,p.id)||!kinds.includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['travel','social','healthCare','nativePractice','nativeChallenge','profession','context','goods'].some(k=>own(t,k)))throw Error('invalid organisation target');

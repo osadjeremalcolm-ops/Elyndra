@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {constructServicePermission} from './dialogue.mjs';
 import {covenantCalibrationTarget} from './creation-convergence.mjs';
 import {bornSupreme} from './inheritance.mjs';
@@ -98,7 +99,7 @@ export function refinedStudyGain(s,a,l,kind,base,inherited=0){
  return runicPreparationLearning(l,l.refinementLaw?profile(s,a,glyphStudy?'glyph-comprehension':'inscription-control')[0]:base,base,inherited,s.runic?.[a]?.order??0)*runicStudyThroughput(s,a,l)*factor;
 }
 // Trials extend learned glyph knowledge from a demonstrated ordinary artifact, not from generic XP.
-export function validateRunicTrials(s){for(const t of Object.values(s.targets)){if(!own(t,'runicTrial'))continue;const f=t.runicTrial,u=t.runicUse,z=s.runicSites?.[u?.site],sp=z&&s.runicPatterns[z.pattern],l=s.runicLaws?.[sp?.law],m=s.runic?.[t.context?.actorId],g=l?.glyphs[f?.glyph];if(!only(f,['glyph','intensity'])||!l?.refinementLaw||!g||g.kind!=='modifier'||sp.glyphs.includes(f.glyph)||!m||m.law!==sp.law||!int(f.intensity,1,4)||!int(t.context?.uses,0,1)||u.network||u.array||u.construct||u.relay||u.authority||t.martialFeat||t.martialTrial||t.soulInsight||t.arcaneExperiment)throw Error('invalid Runic applied trial');}}
+export function validateRunicTrials(s){for(const t of targetValues(s)){if(!own(t,'runicTrial'))continue;const f=t.runicTrial,u=t.runicUse,z=s.runicSites?.[u?.site],sp=z&&s.runicPatterns[z.pattern],l=s.runicLaws?.[sp?.law],m=s.runic?.[t.context?.actorId],g=l?.glyphs[f?.glyph];if(!only(f,['glyph','intensity'])||!l?.refinementLaw||!g||g.kind!=='modifier'||sp.glyphs.includes(f.glyph)||!m||m.law!==sp.law||!int(f.intensity,1,4)||!int(t.context?.uses,0,1)||u.network||u.array||u.construct||u.relay||u.authority||t.martialFeat||t.martialTrial||t.soulInsight||t.arcaneExperiment)throw Error('invalid Runic applied trial');}}
 export function prepareRunicTrial(s,q,t){if(!t.runicTrial)return null;const a=q.actorId,f=t.runicTrial,z=s.runicSites[t.runicUse.site],v=s.runicArtifacts?.[t.runicUse.site],m=s.runic?.[a],l=s.runicLaws?.[m?.law],g=l?.glyphs[f.glyph];if(q.intent!=='attempt'||t.context?.actorId!==a||t.context.uses!==1||!l?.refinementLaw||!v?.proven||v.creator!==a||v.owner!==a||!g||g.minimum>m.order||(m.study[f.glyph]??0)>=g.study||!z)return {reason:'runic-capability'};// An actual worn inscription can still be studied, including on a near
  // failure. Only the observable integrity of this particular instrument
  // limits the added benefit of its applied trial; desk study and the

@@ -1,3 +1,4 @@
+import {targetValues} from './validation-targets.mjs';
 import {contractIntents,validContractTarget,validateInstitutionalContracts,prepareContract,applyContract,contractView,institutionalContractGoals} from './institutional-contracts.mjs';
 export {institutionalContractGoals};
 import {recognitionIntents,validRecognitionTarget,validateRecognitions,recognised,prepareRecognition,applyRecognition,recognitionView,recognitionGoals,validatePrestigeEditions,recognitionPetitionReady} from './institutional-recognition.mjs';
@@ -41,7 +42,7 @@ export function validatePolitics(s){
   const seen=new Set();for(const r of d.rivalries){if(!only(r,['from','to','revision'])||!org(s,r.from)||!org(s,r.to)||r.from===r.to||!stamp(s,r.revision)||seen.has(pair(r.from,r.to)))throw Error('invalid rivalry');seen.add(pair(r.from,r.to));}
   for(const [k,n] of Object.entries(d.nominations)){const o=s.organisations?.[k];if(!org(s,k)||!only(n,['outgoing','incoming','leadRole','oldRole','fallback','revision'])||!own(s.actors,n.outgoing)||!own(s.actors,n.incoming)||n.outgoing===n.incoming||![n.leadRole,n.oldRole,n.fallback].every(r=>own(o.roles,r))||!stamp(s,n.revision))throw Error('invalid nomination');}
  }
- for(const t of Object.values(s.targets)){
+ for(const t of targetValues(s)){
   if(own(t,'political')){
    const p=t.political;if(!rec(p)||!org(s,p.org)||!politicalIntents().includes(p.kind)||!positive(p.seconds)||!uint(p.cost)||!uint(p.uses)||['organisation','goods','context','profession','travel','social','healthCare','nativePractice','nativeChallenge','affiliation','treatyAccess'].some(k=>own(t,k)))throw Error('invalid political target');
    let fields=[];

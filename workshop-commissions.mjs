@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 // A local commission authorises a fixed price, not a withdrawal or a loan.
 // Settlement and delivery occur atomically on successful individual manufacture.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -9,7 +10,7 @@ const local=(s,a,loc)=>alive(s,a)&&s.actors[a].location===loc;
 function definition(s,id){const t=s.targets[id],p=t?.goods;return p?.kind==='commission'?{t,p,work:s.targets[p.commission?.work]}:null;}
 function invalid(){throw Error('invalid workshop commission');}
 export function validateCommissions(s){
- for(const [id,t] of Object.entries(s.targets)){
+ for(const [id,t] of targetEntries(s)){
   const p=t.goods;if(!p)continue;
   if(p.kind==='commission'){
    const c=p.commission,w=s.targets[c?.work],g=w?.goods,r=s.goods?.recipes[g?.recipe];

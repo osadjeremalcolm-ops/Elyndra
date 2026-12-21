@@ -1,9 +1,6 @@
 import {createHash} from 'node:crypto';
-import {validate,resolveCurrent as resolve,currentRulesReason} from './engine.mjs';
-export function decode(text,id){const s=JSON.parse(text.replace(/^\uFEFF/,''));validate(s);if(s.campaignId!==id)throw Error('campaign mismatch');return s;}
-// Historical JSON remains inspectable for recovery only. Live transports
-// always use the current decoder; neither operation rewrites the source.
-export function decodeCurrent(text,id){const s=decode(text,id),reason=currentRulesReason(s);if(reason)throw Error(reason);return s;}
+import {decode,decodeCurrent,resolveCurrent as resolve,currentRulesReason} from './engine.mjs';
+export {decode,decodeCurrent};
 export const digest=s=>createHash('sha256').update(JSON.stringify(s)).digest('hex');
 // Provider read must return text and revision from the same snapshot.
 // Provider replace must enforce requiredRevisionId and exactly one replacement.
