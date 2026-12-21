@@ -2,6 +2,10 @@
 
 Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered packages in [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md) before development. The roadmap is the single current implementation sequence; its historical logs are evidence, not an alternative plan. The Campaign Bible and later explicit user-approved decisions govern Elyndra canon. User-approved decisions supersede older drafts; recovered Beastbound plans and the transfer master are setting-independent design references only, not canon, imported balance tables, or mandatory recovery protocols. Do not guess unrecovered requirements or claim candidate numerical values are approved.
 
+## Scene continuity
+
+Apply [Continuing a scene](NARRATIVE_STANDARD.md#continuing-a-scene) in ordinary dialogue too. On resuming play read the compact scene's recent memory. For a returning cast, a change of subject or uncertainty about who knows what, use [focused recall](README.md#scene-memory-and-recall). Carry the last exchange and temporary details in the conversation. Refresh when the situation changes. Keep private context off the player surface.
+
 ## 21 December — Completing the cast
 
 Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the-person-before-the-encounter) in world preparation, authorised updates and play. Complete experienced NPCs' native repertoires in the engine while establishing their histories. Check the private brief for usable responses and real limitations. Resolve omissions before declaring the cast ready. Keep discoveries private and let the GM judge individual exceptions.

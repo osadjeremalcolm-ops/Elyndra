@@ -50,6 +50,16 @@ test('G01 actual HTTP scene, natural dialogue, atomic action, persistence and sc
   assert.deepEqual((await host.call(say)).result,first);assert.equal(readFileSync(path,'utf8'),after);
   await host.close();host=await open(root);
   assert.deepEqual((await host.call({intent:'gameplay-reconcile',action:dialogueRequest(say)})).result,first);
+  const recall={intent:'gm-context',actorId:'a',selection:{recall:{actorIds:['b'],topics:['morning']}}};
+  assert.equal((await host.call(recall)).code,403);
+  const memory=(await host.call(recall,gmToken)).result.recall;
+  assert.equal(memory.recent[0].utterance,say.utterance);
+  assert.deepEqual(memory.earlierDialogue,[]);
+  recall.selection.recall.since=1;
+  const later=(await host.call(recall,gmToken)).result.recall;
+  assert.deepEqual(later.recent,[]);
+  assert.deepEqual(later.earlierDialogue,memory.recent);
+  assert.equal(readFileSync(path,'utf8'),after);
   const current=(await host.call()).result;
   const action={...scope,requestId:'practice-one',expectedRevision:current.revision,rulesVersion:current.rulesVersion,intent:'practice',targetId:'stone'};
   const envelope={intent:'gameplay-turn',action,worldTurns:0};
