@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — manifestation direction in actual scenes
+
+[GM direction](NARRATIVE_STANDARD.md#personal-manifestations-in-play) and the [compact scene](README.md#gm-scene-support) now support concrete, varied reveals and the character's own applications. The GM can see a player's designs in combat and preview one in context without taking a turn. Maturity, mastery, optional discovery of a true form and qualitative evolution remain distinct. Use future references to refine creative judgement and preserve original authorship. No new catalogue or progression gate.
+
 ### 21 December 2026 — freedom of manifestation across all eight disciplines
 
 The identity and behaviour of a manifestation start with the practitioner. Any discipline can express any concept. The [shared design route](README.md#authoring-behaviour) connects GM choices, actual story discoveries, personal condition and prior uses to existing actions. Each consequence retains its own discipline's requirements. A successful new response can extend a manifestation or establish a descendant. Existing specialised designs remain examples of reusable capabilities. Further work should address a demonstrated gap in the shared mechanics and avoid expanding catalogues of forms.

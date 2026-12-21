@@ -3,12 +3,14 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,validate} from './engine.mjs';
+import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
 import {actionWindows} from './system-windows.mjs';
 import {gmAuthorized} from './world-registry.mjs';
+import {authoredArts,openDesign} from './personal-manifestations.mjs';
+import {restrictedTitle} from './families.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
@@ -17,6 +19,36 @@ const scope=s=>({revision:s.revision,time:s.time});
 // Scope alone does not authorise an action: resolve retains the native,
 // institutional, research and composed-combat decision gates.
 const directNpc=(s,q,principal)=>gmAuthorized(s,principal)&&s.actors[q.actorId]?.controller==='world'&&!!s.actors[q.actorId].agency;
+// Keep direction with the GM. A technique name or a previous success says
+// nothing about current funding, active benefits or a partner's decision.
+function manifestationGuide(s,a,selection,scene){
+ const request=selection.manifestation,training=selection.scene==='training';
+ if(request===false||!request&&!training&&selection.scene!=='combat')return;
+ if(restrictedTitle(s,a))return;
+ const arts=training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a);
+ if(!request&&!training&&!arts.length)return;
+ const guide={
+  reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
+  play:'Show the sustained advantage separately from a chosen technique. Give the other side a real decision. Check current effects, costs and consent before narrating outcomes.',
+  growth:'Maturity refines the power. Mastery discovers uses. A true form may reveal what was missing. Evolution changes how it works. None is owed by rank.'
+ };
+ // Training already carries full records. In combat keep only what helps
+ // the GM recognise the art and ask for an exact, actor-scoped preview.
+ if(!training&&arts.length)guide.repertoire=arts.map(x=>({
+  discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
+  ...(x.appearance?{appearance:x.appearance}:{}),
+  techniques:x.responses.map(r=>({response:r.id,name:r.name,
+   demonstrations:Object.hasOwn(x.demonstrations,r.id)?x.demonstrations[r.id]:0}))
+ }));
+ if(request&&request!==true){
+  // Same perspective as the enclosing compact scene. No caller-supplied
+  // principal, alternate actor, executable step, or private NPC inspection.
+  if(!object(request)||Object.keys(request).length!==2||!id(request.discipline)||!openDesign(request.design))
+   throw Error('invalid manifestation preview');
+  guide.preview=inspectNativeManifestation(s,a,s.actors[a].controller,request.discipline,request.design);
+ }
+ return guide;
+}
 export function compactScene(s,actorId,selection={}){
  const v=inspectSceneState(s,s.actors[actorId]?.controller,actorId,selection);
  const {facts,status,...scene}=v;
@@ -30,7 +62,8 @@ export function compactScene(s,actorId,selection={}){
  // those authorised records. Do not silently discard the engine's result
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
- return structuredClone({...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ const guide=manifestationGuide(s,actorId,selection,scene);
+ return structuredClone({...scene,...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller

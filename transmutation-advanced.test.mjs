@@ -469,9 +469,17 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
    for(const other of [method,{...body,cost:0},{...body,expression:{...design,owner:'c'}},{...body,expression:{...design,organs:['brain']}}])assert.equal((await inspect(other)).ready,false);
    const seed=await inspect({kind:'grow-renewal-form',subject:'renewal-seed',expression});
    assert.ok(seed.ready,JSON.stringify(seed));assert.equal(seed.expenditure.find(x=>x.resource==='material').amount,4);
-   const personal={name:'Nine missing winters',appearance:'A trail of small wet footprints',principle:'Each wound borrows a little of a childhood that never happened.',
-    responses:[{id:'borrow',name:'The first winter',shape:body}]};
+   const personal={name:'Ivory Titan',appearance:'Overlapping plates of living bone lock into a white mantle.',
+    principle:'The mantle takes an impact before it reaches the body.',
+    responses:[{id:'brace',name:'Close the ribs',shape:body}]};
+   const brief=async(design,actorId='a')=>{
+    const selection={scene:'combat',...(design?{manifestation:{discipline:'transmutation',design}}:{})};
+    return (await dispatchGateway(dir,'gm',{...scope,actorId,intent:'gm-scene',selection})).manifestationGuide;
+   };
    const plan=await inspect(personal);assert.ok(plan.ready,JSON.stringify(plan));
+   assert.deepEqual((await brief(personal)).preview,plan);
+   assert.equal((await brief({...personal,damage:999})).preview.ready,false);
+   assert.equal(await brief(),undefined);
    assert.deepEqual(plan.expenditure,(await inspect(body)).expenditure);
    assert.equal(readFileSync(path,'utf8'),initial);
    const action={...combatReq(personalOpening,'a',plan.targetId,plan.intent),inputs:plan.inputs};
@@ -488,7 +496,15 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
    const offered=await dispatchGateway(dir,'player',{...scope,intent:'gameplay-progression'});
    assert.ok(offered.options.some(x=>x.kind==='dismiss-personal-form'&&x.subject===expression.id));
    const memory=offered.manifestations.find(x=>x.foundation.form==='personal');
-   assert.equal(memory.name,personal.name);assert.deepEqual(memory.demonstrations,{borrow:1});
+   assert.equal(memory.name,personal.name);assert.deepEqual(memory.demonstrations,{brace:1});
+   const known=await brief();
+   assert.deepEqual(known.repertoire,[{name:personal.name,appearance:personal.appearance,principle:personal.principle,
+    discipline:'transmutation',from:memory.foundation,techniques:[{response:'brace',name:'Close the ribs',demonstrations:1}]}]);
+   const use={from:known.repertoire[0].from,response:known.repertoire[0].techniques[0].response};
+   assert.equal((await brief(use)).preview.ready,false);
+   assert.equal(await brief(undefined,'c'),undefined);
+   assert.equal((await brief(use,'c')).preview.ready,false);
+   assert.equal(readFileSync(path,'utf8'),saved);
    assert.equal((await inspect({from:memory.foundation})).ready,false);
    const anatomy=offered.manifestations.find(x=>x.foundation.id===expression.id);
    assert.deepEqual(anatomy.organs,expression.organs);assert.deepEqual(anatomy.witnessed,[]);
@@ -497,6 +513,10 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
    const dormant=structuredClone(after);dormant.time=dormant.transmutation.a.form.until;
    writeFileSync(path,JSON.stringify(dormant));
    const again=await inspect({from:memory.foundation});
+   const dormantBytes=readFileSync(path,'utf8');
+   const restored=await brief(use);
+   assert.ok(restored.preview.ready);assert.deepEqual(restored.preview,await inspect(use));
+   assert.equal(readFileSync(path,'utf8'),dormantBytes);
    assert.ok(again.ready,JSON.stringify(again));assert.deepEqual(again.expenditure,plan.expenditure);
    const renewed=await inspect({kind:body.kind,from:anatomy.foundation,expression:{}});
    assert.ok(renewed.ready,JSON.stringify(renewed));assert.deepEqual(renewed.expenditure,plan.expenditure);

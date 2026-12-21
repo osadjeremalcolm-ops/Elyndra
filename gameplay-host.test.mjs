@@ -151,6 +151,10 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   const before=readFileSync(path,'utf8');
   const sceneCommand={intent:'gm-scene',actorId:'a'};
   assert.equal((await host.call(sceneCommand)).code,403);
+  const training={...sceneCommand,selection:{scene:'training'}};
+  assert.equal((await host.call(training)).code,403);
+  assert.ok((await host.call(training,gmToken)).result.manifestationGuide.reveal);
+  assert.equal((await host.call({intent:'gameplay-scene',scene:'training'})).result.manifestationGuide,undefined);
   assert.equal((await host.call({...sceneCommand,campaignId:'beta'},gmToken)).code,403);
   assert.equal((await host.call({...sceneCommand,actorId:'missing'},gmToken)).code,403);
   const compact=await host.call(sceneCommand,gmToken);assert.equal(compact.code,200,JSON.stringify(compact));

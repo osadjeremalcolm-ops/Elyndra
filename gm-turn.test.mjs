@@ -83,6 +83,24 @@ test('compact GM scenes honour requested panels and scene context without a redu
  assert.equal(JSON.stringify(s),opening);
 });
 
+test('the GM can explore a manifestation before the first success without prescribing a form or spending a turn',()=>{
+ const s=world(),before=JSON.stringify(s),training={scene:'training'};
+ const guide=compactScene(s,'a',training).manifestationGuide;
+ assert.ok(guide.reveal&&guide.play&&guide.growth);assert.equal(guide.repertoire,undefined);
+ assert.equal(compactScene(s,'a',{manifestation:true}).manifestationGuide.reveal,guide.reveal);
+ for(const selection of [{},{scene:'combat'},{...training,manifestation:false}])
+  assert.equal(compactScene(s,'a',selection).manifestationGuide,undefined);
+ assert.equal(inspectScene({text:before},'alpha','player','a',training).manifestationGuide,undefined);
+ const design={name:'Thunderhead',principle:'A clap drives a shockwave from both palms.',responses:[{id:'clap',name:'Stormbreak',invoke:'missing'}]};
+ const query=manifestation=>compactScene(s,'a',{manifestation}).manifestationGuide.preview;
+ const request={discipline:'martial',design};
+ assert.equal(query(request).ready,false);
+ assert.equal(query({...request,discipline:'godhood'}).ready,false);
+ assert.throws(()=>query({...request,actorId:'other'}),/invalid manifestation preview/);
+ assert.throws(()=>query({...request,principal:'gm'}),/invalid manifestation preview/);
+ assert.equal(JSON.stringify(s),before);
+});
+
 test('contextual GM authoring, disclosure and greeting share the ordinary batch and knowledge boundary',()=>{
  const s=world();s.world=emptyWorld('gm');s.world.entities.yard={kind:'settlement',name:'Crossing',summary:'A river trade settlement',links:[],revision:0};s.world.facts['fact-crossing']={entityId:'yard',text:'Households maintain the ferry.',kind:'fact',discovery:'narrative',revision:0};
  const author={principal:'gm',action:{requestId:'new-household',campaignId:'alpha',rulesVersion:s.rulesVersion,intent:'gm-register',inputs:{entities:{reed:{kind:'family',name:'Reed family',summary:'Ferry household',links:[{kind:'entity',id:'yard'}]}},families:{reed:{law:[]}},household:{family:'reed',location:'yard',context:['fact-crossing'],members:[{id:'reed-parent',name:'Ila Reed',age:40,gender:'woman',story:'A ferry worker who supports her family.',history:[{key:'private',age:25,text:'A private disagreement about the crossing.'}],knowledge:['fact-crossing']},{id:'reed-child',age:19,parents:['reed-parent'],story:'An adult child interested in trade.'}]}}}};
