@@ -356,8 +356,16 @@ export function preparePartyDialogue(s,q,npcId,disposition,seconds){
 }
 // Only companions actually present at a leader's movement or combat contact
 // can receive the existing NPC memory observation. No remote tracking.
+export function canWitnessParty(s,a){
+ const health=s.actors[a]?.living?.health;
+ return !!health?.hp&&!health.injuries.some(i=>i.blocks?.includes('perception'));
+}
 export function partyWitnesses(s,leader){
- return partyAgreements(s,leader).filter(p=>p.leader===leader&&s.actors[p.companion].location===s.actors[leader].location&&!s.actors[p.companion].living.health.injuries.some(i=>i.blocks?.includes('perception'))).map(p=>p.companion);
+ return partyAgreements(s,leader).filter(p=>p.leader===leader&&s.actors[p.companion].location===s.actors[leader].location&&canWitnessParty(s,p.companion)).map(p=>p.companion);
+}
+// Cover, voluntary release and surrender are separate decisions.
+export function partyAttack(c){
+ return c?.kind==='strike'||c?.kind==='area'||c?.kind==='control'&&!['release','escape','surrender'].includes(c.mode);
 }
 function partyGoals(s,a,allowTravel){
  const actor=s.actors[a],n=actor.agency,out=[];

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture as fixture,resolve,validate,view} from './engine.mjs';
+import {currentFixture as fixture,resolve,validate,view,inspectLocalActions} from './engine.mjs';
+import {inspectSceneState,lockedGameplayOperation} from './gameplay.mjs';
 import {ordinaryHuman,advanceHealth} from './living-actor.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
@@ -22,6 +23,58 @@ test('localized injury denies required functions but permits unaffected activiti
 });
 test('HP recovery does not repair structural injury; treatment separately restores function',()=>{
  let s=hurt();const id=s.actors.a.living.health.injuries[0].id;care(s,'bed',{hp:100});const r=act(s,'rest','bed');assert.equal(r.result.roll,null);assert.equal(r.state.rng,s.rng);assert.equal(r.result.health.hpDelta,30);s=r.state;assert.equal(s.actors.a.living.health.injuries.length,1);target(s,'grip',{physical:{requires:['grip']}});reject(s,'practice','grip','physical-capability');care(s,'splint',{kind:'treat',hp:0,injuryId:id,cost:3});const t=act(s,'treat','splint');assert.equal(t.result.health.treatedInjury,id);assert.equal(t.state.actors.a.living.health.injuries.length,0);assert.equal(t.state.actors.a.mana,s.actors.a.mana-3);assert.equal(act(t.state,'practice','grip').result.status,'committed');
+});
+test('aftermath keeps a fracture visible at full HP and offers its exact local treatment through replay',()=>{
+ let s=hurt();const injuryId=s.actors.a.living.health.injuries[0].id;
+ care(s,'bed',{hp:100});care(s,'splint',{kind:'treat',hp:0,cost:3,injuryId});
+ target(s,'grip',{physical:{requires:['grip']}});
+ s=act(s,'rest','bed').state;assert.equal(s.actors.a.living.health.hp,100);
+ const before=JSON.stringify(s),scene=inspectSceneState(s,'player','a',{scene:'aftermath'});
+ const injuries=scene.status.windows.find(x=>x.kind==='injuries');
+ assert.deepEqual(injuries.rows,[{label:'arm',value:'fracture · Blocks grip'}]);
+ assert.ok(inspectSceneState(s,'player','a',{scene:'combat'}).status.windows.some(x=>x.kind==='injuries'));
+ for(const selection of [{scene:'dialogue'},{scene:'aftermath',hidden:['injuries']},{records:['resources']}]){
+  assert.ok(!inspectSceneState(s,'player','a',selection).status.windows.some(x=>x.kind==='injuries'));
+ }
+ const choices=scene.options.filter(x=>x.intent==='treat');
+ assert.deepEqual(choices,[{targetId:'splint',intent:'treat',kind:'self-treatment',name:'Treat fracture',site:'arm',seconds:30,mana:3,hpGain:0,uses:1}]);
+ assert.equal(JSON.stringify(s),before);reject(s,'practice','grip','physical-capability');
+ const [option]=choices,q=req(s,option.intent,option.targetId),out=lockedGameplayOperation(s,q,'player',{worldTurns:0});
+ assert.equal(out.result.status,'committed');
+ assert.ok(out.result.action.windows.some(w=>w.rows.some(r=>r.label==='Injury treated'&&r.value==='arm')));
+ assert.ok(!JSON.stringify([choices,out.result.action]).includes(injuryId));
+ const healed=decode(JSON.stringify(out.state),s.campaignId);
+ assert.equal(healed.time,s.time+option.seconds);assert.equal(healed.actors.a.mana,s.actors.a.mana-option.mana);
+ assert.equal(healed.targets.splint.healthCare.uses,0);assert.equal(healed.actors.a.living.health.injuries.length,0);
+ const after=inspectSceneState(healed,'player','a',{scene:'aftermath'});
+ assert.ok(!after.status.windows.some(x=>x.kind==='injuries'));assert.ok(!after.options.some(x=>x.intent==='treat'));
+ const replay=lockedGameplayOperation(healed,q,'player',{worldTurns:0});
+ assert.equal(replay.state,healed);assert.deepEqual(replay.result,out.result);
+ assert.equal(act(healed,'practice','grip').result.status,'committed');
+});
+test('available self-care quotes only a usable personal dose and keeps portable remedies separate',()=>{
+ const s=setup();s.actors.a.living.health.hp=95;s.actors.b=structuredClone(s.actors.a);
+ s.goods={items:{salve:{name:'Restorative salve',kind:'medicine'},'moonleaf-draught':{name:'Moonleaf draught',kind:'medicine'}},recipes:{},stocks:{a:{salve:2,'moonleaf-draught':1}}};
+ const remedy={kind:'treat',patient:'a',hp:10,cost:2,seconds:4,uses:3,medicine:{item:'salve',amount:2},knowledge:'salve-method'};
+ care(s,'care',remedy);care(s,'private',{...remedy,patient:'b'});care(s,'spent',{...remedy,uses:0});
+ care(s,'distant',remedy);s.targets.distant.location='elsewhere';
+ care(s,'concealed',remedy);s.targets.concealed.secret=true;
+ care(s,'unknown',{...remedy,knowledge:'other-method'});
+ care(s,'costly',{...remedy,cost:s.actors.a.mana+1});
+ target(s,'use-moonleaf-draught',{portableItem:true,healthCare:{kind:'treat',hp:20,cost:0,seconds:30,uses:2,medicine:{item:'moonleaf-draught',amount:1}}});
+ const local=()=>inspectLocalActions(s,'a','player').options.filter(x=>x.intent==='treat');
+ assert.deepEqual(local().map(x=>x.targetId),['use-moonleaf-draught']);
+ s.actors.a.knowledge.push('salve-method');s.goods.stocks.a.salve=1;
+ assert.deepEqual(local().map(x=>x.targetId),['use-moonleaf-draught']);
+ s.goods.stocks.a.salve=2;
+ const choices=local();assert.deepEqual(choices.map(x=>x.targetId),['care','use-moonleaf-draught']);
+ const [choice,portable]=choices;assert.equal(portable.kind,'portable-item');assert.equal(choice.hpGain,5);
+ assert.deepEqual(choice.medicine,{item:'salve',amount:2});assert.equal(choice.name,'Restorative salve');
+ const {state,result}=act(s,choice.intent,choice.targetId);assert.equal(result.status,'committed');
+ assert.deepEqual(result.health.medicineConsumed,choice.medicine);assert.equal(result.health.hpDelta,choice.hpGain);
+ assert.equal(state.goods.stocks.a.salve,undefined);assert.equal(state.goods.stocks.a['moonleaf-draught'],1);
+ assert.equal(state.actors.b.living.health.hp,95);assert.equal(state.targets.care.healthCare.uses,2);
+ validate(state);
 });
 test('zero HP prevents actions, trusted co-controlled treatment can restore HP without erasing wounds',()=>{
  let s=act(hazard(setup(),999),'practice','stone').state;assert.equal(s.actors.a.living.health.hp,0);care(s,'bed',{});reject(s,'rest','bed','incapacitated');reject(s,'practice','stone','incapacitated');s.actors.b={...structuredClone(setup().actors.a),controller:'player'};care(s,'aid',{kind:'treat',patient:'a',hp:10});const o=act(s,'treat','aid','b');assert.equal(o.result.health.patientId,'a');assert.equal(o.state.actors.a.living.health.hp,10);assert.equal(o.state.actors.a.living.health.injuries.length,1);assert.equal(o.state.actors.b.living.health.hp,100);

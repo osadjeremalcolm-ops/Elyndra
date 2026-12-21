@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture,currentRulesReason,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,view} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {actionWindows} from './system-windows.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {candidateArcaneLaw,registerArcane,arcaneView,spellPracticeRequired} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
@@ -1058,6 +1059,11 @@ test('restrained independent NPC pays for its own contested escape and cannot be
 });
 
 
+function exchangeRows(receipt){
+ const panel=actionWindows(receipt).windows.find(x=>x.kind==='combat-exchange');
+ return Object.fromEntries(panel.rows.map(x=>[x.label,x.value]));
+}
+
 test('earned local Arcane perception permits paid first-contact defence without disclosing private sensory state',()=>{
  let s=setup();s.embodiedAscension=true;s.actors.a.attribute=220;s.actors.b.attribute=220;
  const l=withArcaneRefinement(candidateArcaneLaw(3)),spells={};
@@ -1112,6 +1118,10 @@ test('earned local Arcane perception permits paid first-contact defence without 
   const before=n.actors.b.living.health.stamina,mana=n.actors.b.mana,q=req(n,'native-cast'),out=resolveEncounter(n,q,'player'),after=commit(out);
   const exchange=out.result.combat.exchange;assert.ok(exchange,JSON.stringify(out.result));assert.equal(exchange.reaction.kind,'guard');
   assert.equal(exchange.reaction.actorId,'b');assert.equal(exchange.reaction.awareness,undefined);
+  const rows=exchangeRows(out.result);
+  assert.equal(rows['Opponent response'],'brace');assert.equal(rows['Response outcome'],exchange.reaction.established?'Succeeded':'Failed');
+  assert.equal(rows['Your action'],out.result.combat.hit?'Contact made':'Missed');
+  assert.equal(rows['Outgoing damage'],out.result.combat.damage);assert.equal(rows['Stamina during response'],undefined);
   assert.ok(exchange.reaction.at<exchange.scheduledAt);const braceCost=Math.ceil(5*(actualBody(n,'b').force+9)/10);assert.ok(braceCost>5);assert.equal(after.actors.b.living.health.stamina,before-braceCost);assert.equal(after.actors.b.mana,mana);
   assert.equal(after.time,n.time+seconds);
   const replay=resolveEncounter(after,q,'player');assert.deepEqual(replay,{state:after,result:out.result});
@@ -1148,6 +1158,8 @@ test('earned local Arcane perception permits paid first-contact defence without 
   else{assert.equal(out.result.combat.interrupted,'combat-native-function-blocked');assert.equal(out.result.combat.damage,0);assert.ok(after.actors.a.living.health.injuries.some(i=>i.blocks?.includes('arcane-casting')));assert.ok(after.actors.a.living.health.hp>0);}
   if(mode==='funded-tie'){
    assert.equal(exchange.reaction.hit,true);assert.equal(exchange.reaction.ownManaDelta,-2);
+   const rows=exchangeRows(out.result);assert.equal(rows['Mana during response'],'-2');assert.equal(rows['Response outcome'],'Contact made');
+   assert.equal(rows['Simultaneous contact'],5);assert.equal(rows['Incoming damage'],exchange.reaction.damage);
    assert.equal(out.result.spellUse.manaDelta,-5);assert.equal(after.actors.a.mana,0);
    assert.equal(after.arcane.a.barrier.remaining,n.arcane.a.barrier.remaining-1);
   }
@@ -1168,6 +1180,8 @@ test('an earlier autonomous grapple interrupts a committed strike using the exis
  const request=req(s,'slow-strike'),out=resolveEncounter(s,request,'player'),after=commit(out);
  assert.equal(out.result.combat.exchange?.reaction.kind,'control',JSON.stringify(out.result));
  assert.equal(out.result.combat.exchange.reaction.mode,'grapple');assert.equal(out.result.combat.exchange.reaction.established,true);
+ const rows=exchangeRows(out.result);assert.equal(rows['Opponent response'],'grapple');assert.equal(rows['Response outcome'],'Succeeded');
+ assert.match(rows['Your action'],/^Interrupted/);assert.equal(rows['Incoming damage'],undefined);
  assert.equal(out.result.combat.interrupted,'combat-held');assert.equal(after.time,s.time+5);
  assert.equal(after.actors.a.combatHold.holder,'b');assert.equal(after.actors.b.living.health.stamina,s.actors.b.living.health.stamina-5);
  assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
@@ -1176,7 +1190,7 @@ test('an earlier autonomous grapple interrupts a committed strike using the exis
 
 
 test('a restrained autonomous opponent may complete a paid escape before an attempted pin',()=>{
- let s=setup();s.actors.a.attribute=100;s.actors.b.attribute=20;
+ let s=currentSetup();s.actors.a.attribute=100;s.actors.b.attribute=20;
  for(const [id,x] of [['a',0],['b',1]]){s.actors[id].combatCoordinates={location:'yard',x,y:0};Object.assign(s.actors[id].living.health,{stamina:50,maxStamina:100});}
  for(const mode of ['grapple','pin']){
   target(s,mode,'a',{kind:'control',mode,opponent:'b',requires:['grip','movement'],repeatable:true});
@@ -1186,19 +1200,24 @@ test('a restrained autonomous opponent may complete a paid escape before an atte
  s.actors.b.agency={personality:{ambition:90,diligence:60,caution:10,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
  s=commit(act(s,'grapple'));assert.equal(s.actors.b.combatHold.holder,'a');
  s.actors.a.attribute=80;s.actors.b.attribute=80;
- let escaped,failed;
- for(let seed=1;seed<100&&(!escaped||!failed);seed++){
+ let escaped,failed,pinned;
+ for(let seed=1;seed<100&&(!escaped||!failed||!pinned);seed++){
   const n=structuredClone(s);n.rng=seed;
   const request=req(n,'pin'),out=resolveEncounter(n,request,'player'),after=commit(out),reaction=out.result.combat.exchange?.reaction;
   assert.equal(reaction?.mode,'escape',JSON.stringify(out.result));assert.equal(after.actors.b.living.health.stamina,45);assert.equal(after.actors.a.living.health.stamina,40);
+  const rows=exchangeRows(out.result);
+  assert.equal(rows['Opponent response'],'escape');assert.equal(rows['Response outcome'],reaction.established?'Succeeded':'Failed');
   if(reaction.established){
+   assert.match(rows['Your action'],/^Interrupted/);
    assert.equal(out.result.combat.interrupted,'combat-hold-unavailable');assert.equal(out.result.combat.established,false);assert.equal(after.time,n.time+3);assert.equal(after.actors.b.combatHold,undefined);escaped=out;
   }else{
+   assert.equal(rows['Your action'],out.result.combat.established?'Succeeded':'Failed');
+   if(out.result.combat.established)pinned=out;
    assert.equal(out.result.combat.interrupted,undefined);assert.equal(after.time,n.time+5);assert.equal(after.actors.b.combatHold.phase??'grappled',out.result.success?'pinned':'grappled');failed=out;
   }
   assert.deepEqual(resolveEncounter(after,request,'player'),{state:after,result:out.result});
  }
- assert.ok(escaped&&failed);
+ assert.ok(escaped&&failed&&pinned);
 });
 
 function congenitalDelivery(s,heritage,id){
@@ -1528,6 +1547,10 @@ test('an observed opponent can interrupt deliberate breathing with a separately 
  const evasive=structuredClone(before);evasive.actors.a.attribute=1000;
  const missed=resolveEncounter(evasive,req(evasive,'deliberate-breath'),'player'),after=commit(missed);
  assert.equal(missed.result.combat.exchange.reaction.hit,false);
+ const interrupted=exchangeRows(out.result),completed=exchangeRows(missed.result);
+ assert.equal(interrupted['Response outcome'],'Contact made');assert.match(interrupted['Your action'],/^Interrupted/);
+ assert.equal(completed['Response outcome'],'Missed');assert.equal(completed['Your action'],'Succeeded');
+ assert.equal(completed['Exchange duration'],10);assert.equal(completed['Incoming damage'],0);
  assert.equal(missed.result.combat.interrupted,undefined);
  assert.equal(after.time,evasive.time+10);
  assert.equal(after.actors.a.living.health.stamina,evasive.actors.a.living.health.stamina+4);

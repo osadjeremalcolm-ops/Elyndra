@@ -141,7 +141,11 @@ export function applyHealthRecovery(h,{hp=0,stamina=0,injuryId}){
  return {hpDelta,hp:h.hp,...(staminaDelta?{staminaDelta,stamina:h.stamina}:{}),...(treated?{treatedInjury:injuryId}:{}),incapacitated:h.hp===0};
 }
 export function applyCare(s,targetId,p){
- const h=s.actors[p.patientId].living.health;applyHealthRecovery(h,{hp:p.hp,injuryId:p.injuryId});
+ const h=s.actors[p.patientId].living.health;
+ // The wound ID can contain the original target. Preserve the actual
+ // treatment site for the patient's report before removing the wound.
+ const treatedSite=p.injuryId&&h.injuries.find(i=>i.id===p.injuryId)?.site;
+ const recovery=applyHealthRecovery(h,{hp:p.hp,injuryId:p.injuryId});
  if(p.food){const stock=s.goods.stocks[p.actorId],{item,amount}=p.food;stock[item]-=amount;if(!stock[item])delete stock[item];if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:0,hp:h.hp,foodConsumed:{...p.food},staminaDelta:p.staminaGain,...(Object.hasOwn(h,'stamina')?{stamina:h.stamina}:{}),incapacitated:false};}
  if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),incapacitated:h.hp===0};}
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
@@ -149,7 +153,7 @@ export function applyCare(s,targetId,p){
  completeCare(s,p.patientId,p.actorId,targetId);
  const c=s.targets[targetId].healthCare,a=s.actors[p.actorId],study=c.study;
  const mastery=study?advanceMastery(a.career[c.credential.profession],[study.skill],study.challenge,a,s.economy.professions[c.credential.profession],s,{seconds:c.seconds,application:'work:clinical-'+(c.medicine.design??c.medicine.item)}):null;
- return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(p.injuryId?{treatedInjury:p.injuryId}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
+ return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,...(mastery&&Object.keys(mastery).length?{mastery}:{}),...(recovery.treatedInjury?{treatedInjury:recovery.treatedInjury,treatedSite}:{}),...(p.medicine?{medicineConsumed:{...p.medicine}}:{}),incapacitated:h.hp===0};
 }
 
 // Physical endurance belongs to living health. Existing snapshots without

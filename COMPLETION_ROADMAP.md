@@ -6,13 +6,17 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Phase VI, combat and its consequences
+
+An assault on a companion the player can observe now interrupts queued activity. A witness sees the companion’s disclosed name and the outcome. Incapacitation no longer reads as a voluntary departure. The companion’s later decision to withdraw remains independent. Quiet intervals respect pending local danger, while a separated party can continue to act elsewhere.
+
+Combat scenes offer the responses the actor can actually perform during a live hold or surrender. Control and recovery use their own outcomes in the exchange record. Combat and aftermath show unresolved wounds, blocked functions and available personal treatment. In a generated Elaris journey a strike caused 16 HP loss and an arm fracture. Splinting cost 2 mana and 30 seconds, cleared the fracture and left HP and earned Genesis progression unchanged.
+
 ### 21 December 2026 — Phase VI, first days of play
 
 A generated Elaris campaign now exercises the opening through the gameplay gateway. A new Genesis student finds the perception exercise, speaks with a known parent, buys and consumes nutrient fruit, generates charge and opens the cellular axis. The test follows each independent world response and replays the first and last requests against the saved state. A separate generated Asteria run covered Runic study interrupted by failure, a failed Soul awakening and a scholarship apprenticeship.
 
 The progression and GM training views offer eligible Genesis and Spatial demonstrations through the same planner that charges for the attempt. An exhausted opportunity stays spent. Compound research keeps its own discovery and material rules. Family greetings and contributions respect the specific parentage facts each speaker knows.
-
-These opening journeys cover early progression and social play. The next integrated scenes should carry established characters into contested decisions, combat and the consequences of using their abilities.
 
 ### 21 December 2026 — OPT-C, campaign history and memory
 

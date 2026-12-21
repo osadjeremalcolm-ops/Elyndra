@@ -105,6 +105,10 @@ const systems=[
 export function statusWindows(v){
  const out=[],h=v.living?.health;
  if(v.living)out.push(panel('character',v.living.name,[row('Origin',label(v.living.origin)),row('Race',v.living.race?.name),row('Gender',v.living.gender),row('Subtype',v.living.race?.subtypeName),row('Secondary ancestry',v.living.race?.mixedHeritage?.name),row('Inherited anatomy',anatomyName(v.living.race?.mixedHeritage?.expression)),row('Location',v.locationName??label(v.location)),row('Status',v.lifecycle?.status),row('Age',num(v.lifecycle?.ageSeconds)?Math.floor(v.lifecycle.ageSeconds/31536000):undefined,'years'),row('Birthday',v.lifecycle?.birthDate?`${v.lifecycle.birthDate.day} ${v.lifecycle.birthDate.month}, ${v.lifecycle.birthDate.year} (${v.lifecycle.birthDate.era})`:undefined),row('Attained lifespan expectancy',v.lifecycle?.longevity?.typicalLifespanYears,'years'),row('Mana',v.mana),row('Coins',v.coins),row('Injuries',h?.injuries?.length),...(v.genesisImplant?[row('Cultivated reserve',label(v.genesisImplant.organ)),row('Reserve condition',label(v.genesisImplant.status))]:[])],[meter('Health',h?.hp,h?.maxHp,'HP')]));
+ // Full HP does not imply a healed injury. Report only the current
+ // bearer's recorded site and limitations, never the source target ID.
+ if(h?.injuries?.length)out.push(panel('injuries','Current injuries',h.injuries.map(x=>
+  row(label(x.site),x.description+(x.blocks?.length?' · Blocks '+list(x.blocks):''))),[],{tone:'warning'}));
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
@@ -206,7 +210,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['native-recovery','ordinary-recovery'],combat:['resources','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -356,7 +360,7 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  const guard=v.combatGuard,pos=v.combatCoordinates;
  if(pos||guard||v.combatPosition||v.combatTeam)add('combat-position','Tactical position',[row('Position',point(pos)),row('Stance',label(guard?.mode)),row('Defence remaining',guard?Math.max(0,guard.until-v.time):undefined,'s'),row('Interception channel',label(guard?.counter?.against)),row('Interception scope',label(guard?.scope)),row('Interception capacity',guard?.counter?.capacity),row('Positioning',label(v.combatPosition?.mode)),row('Coordination',label(v.combatTeam?.mode))]);
  const ready=(v.combatOptions??[]).filter(x=>x.ready&&!x.system&&x.kind!=='recover');
- add('combat-actions','Available combat actions',ready.map(x=>row(x.description,x.seconds,'s')),ready.map(x=>({targetId:x.targetId,intent:'attempt'})));
+ add('combat-actions','Available combat actions',ready.map(x=>row(x.description,x.seconds,'s')),ready.map(x=>({targetId:x.targetId,intent:'attempt',...(x.inputs?{inputs:x.inputs}:{})})));
  const native=all.find(x=>x.kind==='native-combat');
  if(native)native.sections=(v.combatOptions??[]).filter(x=>x.system&&x.ready).map(x=>({title:x.description,rows:[row('Before-defence output',x.delivery?.kind==='output'||x.delivery?.kind==='aggregate-output'?x.delivery.amount:undefined),row('Counter capacity',x.delivery?.kind==='counter-capacity'?x.delivery.amount:undefined),row('Current funding ceiling',x.funding?.uses),row('Renewal required',x.renewalRequired?.map(label).join(' · ')),...(x.expenditure??[]).map(e=>row(label(e.resource),e.amount))].filter(r=>r.value!==undefined&&r.value!=='')}));
  const routes=(localOptions??[]).filter(x=>x.intent==='move'||['observation','survey','contextual-task'].includes(x.kind)||x.intent==='gather');
@@ -379,7 +383,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   for(const m of v.memberships??[])rows.push(row('Affiliation',m.name+' · '+m.title));
   for(const f of v.families??[])rows.push(row('Family',f.name));
   if(v.persona?.traits?.length)rows.push(row('Temperament',v.persona.traits.join(' · ')));
-  if(h?.injuries?.length)rows.push(row('Condition',h.injuries.length+' recorded injuries'));
+  if(h?.injuries?.length)rows.push(row('Condition',h.injuries.length===1?'1 recorded injury':h.injuries.length+' recorded injuries'));
   const portrait=[];
   if(personal&&!hidden?.includes('personal')){
    const {appearance:p,race}=v.living;
@@ -441,6 +445,30 @@ function skillWindow(x,r){
   ...(x.method?[row(x.method.name,x.method.step),row('Role',label(x.method.role)),row('Round',x.method.round),row('Method',label(x.method.status))]:[]),
   row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
   ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus):''))]:[])
+ ]);
+}
+// A contested recovery, hold or escape has no hit flag. Report each
+// participant's own outcome using only the projected exchange receipt.
+function exchangeOutcome(x,success){
+ if(x.interrupted)return 'Interrupted · '+label(x.interrupted);
+ if(typeof x.hit==='boolean')return x.hit?'Contact made':'Missed';
+ const completed=x.established??x.moved??success;
+ if(typeof completed==='boolean')return completed?'Succeeded':'Failed';
+}
+function exchangeWindow(r){
+ const c=r.combat,x=c.exchange,y=x.reaction;
+ const responses=x.reactions?.length>1?
+  x.reactions.map(z=>row(label(z.actorId),[label(z.mode??z.kind),exchangeOutcome(z)].filter(Boolean).join(' · '))):
+  [row('Opponent response',label(y.mode??y.kind)),row('Response outcome',exchangeOutcome(y))];
+ return panel('combat-exchange','Combat exchange',[
+  ...responses,row(x.simultaneous?'Simultaneous contact':'Response after',y.at-x.startedAt,'s'),
+  row('Your action',exchangeOutcome(c,r.success)),row('Exchange duration',x.endedAt-x.startedAt,'s'),
+  row('Incoming damage',y.kind==='strike'?y.damage:undefined,'HP'),row('Outgoing damage',c.damage,'HP'),
+  row('Reflected damage received',c.reflection?.damage,'HP'),row('Injury',c.injury?'Inflicted':undefined),
+  row('Opponent condition',c.fatal?'Fatal':c.incapacitated?'Incapacitated':undefined),
+  row('Mana during response',y.ownManaDelta?signed(y.ownManaDelta):undefined),
+  row('Stamina during response',y.ownStaminaDelta?signed(y.ownStaminaDelta):undefined),
+  row('Soul during response',y.ownSoulDelta?signed(y.ownSoulDelta):undefined,'SU')
  ]);
 }
 export function actionWindows(r){
@@ -527,6 +555,7 @@ export function actionWindows(r){
  if(num(r.maxStaminaDelta)&&r.maxStaminaDelta)rows.push(row('Stamina capacity',signed(r.maxStaminaDelta)));
  if(num(r.maxHpDelta)&&r.maxHpDelta)rows.push(row('Health capacity',signed(r.maxHpDelta),'HP'));
  if(num(r.health?.hpDelta)&&r.health.hpDelta&&!r.health.medicineConsumed)rows.push(row('Health',signed(r.health.hpDelta),'HP'));
+ if(r.health?.treatedInjury&&!r.health.medicineConsumed)rows.push(row('Injury treated',label(r.health.treatedSite)??'Yes'));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
  if(num(r.occupation?.cpDelta)&&r.occupation.cpDelta)rows.push(row('Professional progress',signed(r.occupation.cpDelta),'CP'));
  if(r.occupation?.materials)for(const [item,n] of Object.entries(r.occupation.materials))rows.push(row(label(item),signed(n)));
@@ -583,7 +612,7 @@ export function actionWindows(r){
  if(r.social?.dialogue)out.push(panel('dialogue','Conversation',[],[],{dialogue:structuredClone(r.social.dialogue)}));
  else if(r.social?.topic)out.push(panel('knowledge','Information shared',[row('Fact',r.social.topic)]));
  if(r.health?.foodConsumed)out.push(panel('food-consumed','Food consumed',[row('Item',label(r.health.foodConsumed.item)),row('Portions',r.health.foodConsumed.amount),row('Stamina recovered',r.health.staminaDelta,'stamina')]));
- if(r.health?.medicineConsumed)out.push(panel('field-medicine','Medicine used',[row('Patient',label(r.health.patientId)),row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta,'HP'),row('Injury treated',r.health.treatedInjury)]));
+ if(r.health?.medicineConsumed)out.push(panel('field-medicine','Medicine used',[row('Patient',label(r.health.patientId)),row('Item',label(r.health.medicineConsumed.item)),row('HP recovered',r.health.hpDelta,'HP'),row('Injury treated',r.health.treatedInjury?label(r.health.treatedSite)??'Yes':undefined)]));
  if(r.inventory?.storage){const x=r.inventory.storage;out.push(panel('stored-item',x.store?'Item stored':'Item retrieved',[row('Container',label(x.container)),row('Item',label(x.item)),row('Quantity',x.quantity),...(x.integrity?[row('Container integrity',x.integrity.remaining+'/'+x.integrity.maximum)]:[])]));}
  if(r.inventory?.huntContract)out.push(panel('hunt-contract','Verified hunt completed',[row('Creature',label(r.inventory.huntContract.creature)),row('Guild reward',r.inventory.coinDelta,'coins')]));
  if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));
@@ -596,7 +625,7 @@ export function actionWindows(r){
  const terrain=r.techniqueUse?.terrainEffect??r.arcaneCultivation?.terrainEffect;
  if(terrain){const x=terrain;out.push(panel('terrain-consequence','Geographical consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('World destroyed',typeof x.annihilated==='boolean'?(x.annihilated?'Yes':'No'):undefined),row('Interceptions',x.defences?.length),row('Terrain change',x.changes?.length===0?'No recorded change':undefined),...(x.changes??[]).map(v=>row(label(v.region)+' integrity',v.before+' → '+v.after,'%')),...(x.habitat??[]).map(v=>row(label(v.region)+' habitat capacity',v.before+' → '+v.after))],(x.changes??[]).map(v=>meter(label(v.region)+' terrain',v.after,100,'%')),{tone:x.annihilated||x.changes?.some(v=>v.change<0)?'warning':'neutral'}));}
  if(r.combat?.kind==='control')out.push(panel('combat-control',['sever-guard','devour-vital','bind-intent','displace-intent'].includes(r.combat.mode)?'Conceptual manifestation':'Physical control',[row('Action',label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed),row('Guard severed',r.combat.severedGuard?label(r.combat.severedGuard):undefined),row('Vital Force consumed',r.combat.vitalTransfer?.drained),row('Vital Force absorbed',r.combat.vitalTransfer?.absorbed),row('Vital Force dissipated',r.combat.vitalTransfer?.dissipated),row('Displacement',r.combat.displacement?.distance,'m'),row('Direction',r.combat.displacement?.direction)]));
- if(r.combat?.exchange){const x=r.combat.exchange,y=x.reaction;out.push(panel('combat-exchange','Combat exchange',[row('Opponent response',label(y.kind)),...(x.reactions?.length>1?x.reactions.map(z=>row(label(z.actorId),label(z.kind)+(z.established===true?' established':z.established===false?' unsuccessful':''))):[]),row(x.simultaneous?'Simultaneous contact':'Response after',y.at-x.startedAt,'s'),row('Your action',r.combat.interrupted?'Interrupted: '+label(r.combat.interrupted):r.combat.hit?'Contact made':'Missed'),row('Exchange duration',x.endedAt-x.startedAt,'s'),row('Incoming damage',y.kind==='strike'?y.damage:undefined,'HP'),row('Outgoing damage',r.combat.damage,'HP'),row('Mana during response',y.ownManaDelta?signed(y.ownManaDelta):undefined),row('Stamina during response',y.ownStaminaDelta?signed(y.ownStaminaDelta):undefined)]));}
+ if(r.combat?.exchange)out.push(exchangeWindow(r));
  // Plain strikes and area impacts have real receipts even without an
  // opponent reaction. Only report contact outcomes, not hidden defences.
  if(r.combat?.kind==='battlefield'){
@@ -613,7 +642,13 @@ export function actionWindows(r){
   const x=r.combat;out.push(panel('combat-area','Area combat result',x.impacts.flatMap(v=>[row(label(v.opponent),v.hit?'Contact made':'Missed'),row('Damage',v.damage,'HP'),row('Reflected damage received',v.reflection?.damage,'HP'),row('Injury',v.injury?'Inflicted':undefined),row('Condition',v.fatal?'Fatal':v.incapacitated?'Incapacitated':undefined)])));
  }
  if(r.gameplayService?.length)out.push(panel('service-fulfilled','Service completed',r.gameplayService.flatMap(x=>[row('Provider',x.name),row('Service',label(x.target)),row('Settlement',x.late?'Completed late':'Completed on time')]),[],{tone:'neutral'}));
- if(r.gameplayParty?.length)out.push(panel('party-change','Companion update',r.gameplayParty.map(x=>row(x.name,({'agreement-ended':'Travelling agreement ended','agreement-established':'Travelling agreement established',arrived:'Arrived',departed:'Departed'})[x.status])),[],{tone:'neutral'}));
+ if(r.gameplayParty?.length){
+  const change={'agreement-ended':'Travelling agreement ended','agreement-established':'Travelling agreement established',arrived:'Arrived',departed:'Departed'};
+  const danger={struck:'Struck',wounded:'Wounded',incapacitated:'Incapacitated',killed:'Killed',protected:'Hit without harm',missed:'Attack missed',interrupted:'Attack interrupted',
+   grappled:'Grappled',pinned:'Pinned',bound:'Bound',captured:'Captured',restrained:'Restrained',disarmed:'Disarmed',displaced:'Displaced','guard-broken':'Guard broken',drained:'Vital Force drained',resisted:'Resisted control'};
+  const alert=r.gameplayParty.some(x=>x.status==='combat');
+  out.push(panel('party-change',alert?'Companion in danger':'Companion update',r.gameplayParty.map(x=>row(x.name,x.status==='combat'?danger[x.outcome]:change[x.status])),[],{tone:alert?'warning':'neutral'}));
+ }
  if(r.gameplayControl?.length)out.push(panel('incoming-control','Physical encounter',r.gameplayControl.flatMap(x=>[row('Action',label(x.mode)),row('Result',x.established?'Succeeded':'Failed'),row('Condition',x.phase?label(x.phase):undefined),row('Until',x.until),row('Surrender accepted',x.acceptedSurrender?'Yes':undefined),row('Weapon unready',x.disarmed),row('Guard severed',x.severedGuard?label(x.severedGuard):undefined),row('Vital Force lost',x.vitalTransfer?.drained),row('Displaced',x.displacement?.distance,'m'),row('Direction',x.displacement?.direction)]),[],{tone:'warning'}));
  if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Returned damage',x.reflection?.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));

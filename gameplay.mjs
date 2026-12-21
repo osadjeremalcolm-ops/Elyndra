@@ -6,7 +6,7 @@ import {disclosedName} from './character-presentation.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
 import {currentRulesReason,createGameplayOperations,eligibleGameplay as eligible,readGameplayReceipt,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,view,gameplayPerspectiveData,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
-import {partyView} from './adventurer-contracts.mjs';
+import {partyView,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
 import {validDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
@@ -184,7 +184,11 @@ export function inspectSceneState(s,principal,actorId,selection){
   }));
   return {...current,options,continuity:{links:continuity.links}};
  }
- return {...current,options:local.options};
+ // The compact scene can show a live restraint or surrender even when
+ // the full combat record is closed. Keep the response inputs with it.
+ const responses=(data.view.combatOptions??[]).filter(x=>x.ready&&x.kind==='control'&&x.inputs?.composition?.control)
+  .map(x=>({...x,name:x.description}));
+ return {...current,options:responses.length?mergeOptions(responses):local.options};
 }
 export function prepareGameplay(snapshot,q,principal,options){
  const plan=turnOptions(q,options);
@@ -250,7 +254,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
   // the player's intended activity without changing their own location.
   // Report only established agreements and locally observable transitions.
   if(out.result.movement||out.result.social?.party||out.result.death||combat)
-   partyChanges.push(...localPartyChanges(n,out.state,q.actorId,out.result.revision));
+   partyChanges.push(...localPartyChanges(n,out.state,q.actorId,out.result.revision,combat));
   // An actual completed personal commitment can be observed by its local
   // beneficiary. Never announce a remote service or another person's promise.
   const service=out.result.commitment;
@@ -264,7 +268,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
    if(ownSide)opposed.push(ownSide);
   }
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
-  interruption=lostPhysicalFreedom(n,out.state,q.actorId)?'danger':yielded||opposed.length?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)||partyDanger(partyChanges)?'danger':yielded||opposed.length?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -380,11 +384,30 @@ function personalMilestones(s,a){
  return JSON.stringify({dependents:familyDependents(s,a).map(x=>x.child),bonds:personalBonds(s,a).map(x=>[x.id,x.status]),plans:familyPlans(s,a).map(x=>[x.id,x.status])});
 }
 export function personalMilestoneChanged(before,after,a){return personalMilestones(before,a)!==personalMilestones(after,a);}
-function localPartyChanges(before,after,a,revision){
+const partyDanger=changes=>changes?.some(x=>x.status==='combat');
+// The observer knows which companion was attacked. Keep identities,
+// private resources and the underlying opposed rolls out of the record.
+function witnessedImpact(c,id){
+ if(!partyAttack(c))return;
+ const hit=c.kind==='area'?c.impacts.find(x=>x.opponent===id):c.opponent===id?c:null;
+ if(!hit)return;
+ if(hit.interrupted)return 'interrupted';
+ if(c.kind==='control'){
+  if(!c.established)return 'resisted';
+  return c.phase??({'disarm':'disarmed','displace-intent':'displaced','sever-guard':'guard-broken','devour-vital':'drained'})[c.mode]??'restrained';
+ }
+ return hit.fatal?'killed':hit.incapacitated?'incapacitated':hit.injury||hit.architectureTrauma?'wounded':!hit.hit?'missed':hit.damage?'struck':'protected';
+}
+function localPartyChanges(before,after,a,revision,combat){
  const prior=partyView(before,a),current=partyView(after,a),changes=[];
  for(const p of prior){
   const x=current.find(x=>x.agreement===p.agreement);
-  const status=!x&&p.together?'agreement-ended':x&&p.together!==x.together?(x.together?'arrived':'departed'):null;
+  // Read the agreement before impact. At zero HP it is no longer in
+  // the active view, which is different from a voluntary withdrawal.
+  const outcome=p.together&&canWitnessParty(before,a)&&witnessedImpact(combat,p.other);
+  if(outcome)changes.push({revision,name:p.name,status:'combat',outcome});
+  const ended=!x&&p.together&&after.actors[a].living.health.hp&&after.actors[p.other].living.health.hp;
+  const status=ended?'agreement-ended':x&&p.together!==x.together?(x.together?'arrived':'departed'):null;
   if(status)changes.push({revision,name:p.name,status});
  }
  for(const x of current)if(x.together&&!prior.some(p=>p.agreement===x.agreement))changes.push({revision,name:x.name,status:'agreement-established'});
@@ -393,7 +416,7 @@ function localPartyChanges(before,after,a,revision){
 function activityInterruption(before,after,q,r){
  const a=before.actors[q.actorId],b=after.actors[q.actorId];
  if(r.success===false)return 'failed-action';
- if(r.gameplayIncoming?.length||r.gameplayControl?.length||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
+ if(r.gameplayIncoming?.length||r.gameplayControl?.length||partyDanger(r.gameplayParty)||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
  if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
  if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
@@ -514,7 +537,11 @@ export function reconcileGameplayState(s,q,principal,options){
 }
 function reportConfirmed(s,q,options,{receipt,data,continuation}){
  checkActivityOptions(q,receipt,options);
- return {...receiptReport(s,q,receipt,continuation),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length?'combat':'aftermath'},data)};
+ // A later step can be the first contact in a bounded activity.
+ const last=receipt.gameplayActivity?.steps.at(-1);
+ const end=last?s.history[last].result:receipt;
+ const contact=end.combat||end.nativeExchange||end.gameplayIncoming?.length||end.gameplayControl?.length||partyDanger(end.gameplayParty);
+ return {...receiptReport(s,q,receipt,continuation),current:projection(s,q.actorId,s.actors[q.actorId].controller,{scene:contact?'combat':'aftermath'},data)};
 }
 
 // Compact GM readback never constructs a current character sheet for an

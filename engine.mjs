@@ -74,7 +74,7 @@ import {commitTempo,activeRecovery} from './combat-timing.mjs';
 import {applyGroup,clearGroupMovement,withdrawalSupport,interceptionSupport,expeditionCoverTargets} from './combat-team.mjs';
 import {observeDeparture,observePursuitArrival,applyTracking} from './combat-pursuit.mjs';
 import {observeCombat,observePartyDeparture} from './npc-agency.mjs';
-import {prepareMountedTravel,prepareBondedRelocation,partyAgreements} from './adventurer-contracts.mjs';
+import {prepareMountedTravel,prepareBondedRelocation,partyAgreements,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
 import {firmamentTrainingOptions,godhoodIntent,validateGodhood,prepareGodhood,applyGodhood,godhoodView} from './godhood.mjs';
 import {retainCovenantSpirit,disembodiedCovenantAction} from './covenant-infrastructure.mjs';
 import {mysticismIntent,validateMysticism,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
@@ -218,16 +218,25 @@ function exposedInterval(s,a,end,inclusive=false){
  const actor=s.actors[a],inside=t=>inclusive?t<=end:t<end;
  if(end<=s.time)return false;
  if(activeSurrender(s,a)||surrenderOffers(s,a).length)return true;
+ // Only an observer with a present companion can be interrupted on
+ // their behalf. Keep ordinary solo checks independent of party history.
+ let present;
+ const companions=()=>present??=new Set(!actor.agency&&canWitnessParty(s,a)?partyAgreements(s,a)
+  .filter(p=>p.leader===a&&s.actors[p.companion].location===actor.location).map(p=>p.companion):[]);
  for(const [id,n] of Object.entries(s.actors)){
   if(id===a||!n.agency||n.possession||!n.living?.health.hp||n.location!==actor.location||!populationAdult(s,id))continue;
-  if(n.agency.combatTactics&&combatAwareness(s,id).threats.has(a))return true;
+  if(n.agency.combatTactics){
+   const threats=combatAwareness(s,id).threats;
+   if(threats.has(a)||threats.size&&[...companions()].some(b=>threats.has(b)))return true;
+  }
   if(!inside(n.agency.routine?.nextAt??s.time))continue;
   for(const g of n.agency.goals){
    const t=s.targets[g.targetId],c=t?.combat;
    if(g.done||!inside(g.nextAt??s.time)||t?.location!==actor.location||!c||t.context?.uses===0&&!c.repeatable)continue;
-   if(c.opponent!==a&&!c.opponents?.includes(a)||g.requiresKnowledge&&!n.knowledge.includes(g.requiresKnowledge))continue;
-   if(n.wildlife&&c.kind==='strike'&&!wildlifeWillStrike(s,id,a))continue;
-   return true;
+   if(g.requiresKnowledge&&!n.knowledge.includes(g.requiresKnowledge))continue;
+   const threatened=b=>b===a||partyAttack(c)&&companions().has(b);
+   if(c.opponents?.some(threatened)||c.opponent&&threatened(c.opponent)&&
+      (!n.wildlife||c.kind!=='strike'||wildlifeWillStrike(s,id,c.opponent)))return true;
   }
  }
  return false;
@@ -8164,11 +8173,23 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   else if(t.goods&&(['buy','sell','appraise'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
   else if(t.organisation?.kind==='relinquish-title'){intent='relinquish-title';name='Relinquish title · '+s.world.entities[t.organisation.id].name;}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}
+  // The patient's own local care only. Carried remedies are listed below,
+  // and a clinician's target must not disclose another person's condition.
+  else if(t.healthCare?.kind==='treat'&&(t.healthCare.patient??actorId)===actorId&&
+    Object.keys(t).every(k=>['location','progress','healthCare','affiliation','opportunity'].includes(k)))intent='treat';
   else continue;
   if(npc&&!templeAction&&!registeredNpcLivelihood(s,actorId,intent,t))continue;
   let plan=planAction(s,{actorId,targetId,intent},principal),inputs;
   if(npc&&plan.reason&&intent==='attempt'&&t.context?.actorId===actorId){const alternative=npcApplicationAlternative(s,actorId,targetId,principal);if(alternative){plan=alternative.planned;inputs=alternative.inputs;}}
   if(plan.reason)continue;
+  if(intent==='treat'){
+   const {hp,injuryId,medicine}=plan.care;
+   const injury=injuryId&&a.living.health.injuries.find(x=>x.id===injuryId);
+   options.push({targetId,intent,kind:'self-treatment',name:injury?'Treat '+injury.description:medicine?s.goods.items[medicine.item].name:'Treat wounds',
+    seconds:plan.action.seconds,mana:plan.action.cost,hpGain:hp,uses:t.healthCare.uses,
+    ...(injury?{site:injury.site}:{}),...(medicine?{medicine:{...medicine}}:{})});
+   continue;
+  }
   // The disclosed local offer is the one the ordinary trade planner can
   // actually fulfil. Never quote a template lot or the undiscounted base price.
   const offeredItem=t.goods?.creationSupply||t.goods?.medicineSupply?Object.keys(plan.goods.success)[0]:undefined;
@@ -8365,6 +8386,33 @@ function personalMethodView(s,a,system){
  const field=system==='soul'?'soulAccess':system==='dimensional'?'dimensionalUse':'transmutationUse',prefix=system==='soul'?'original-soul-':system==='dimensional'?'original-spatial-':'original-genesis-';
  return Object.entries(s.targets).filter(([id,t])=>id.startsWith(prefix)&&id.endsWith('-prove')&&t[field]?.personal===a).map(([id,t])=>{const method=id.slice(0,-6),proved=system==='soul'?soulMethodProven(s,a,method):system==='dimensional'?spatialMethodProven(s,a,method):genesisMethodProven(s,a,method),uses=new Set(Object.values(s.history).filter(x=>x.result?.success&&x.result.personalExpression?.actorId===a&&x.result.personalExpression.method===method&&x.result.personalExpression.practical).map(x=>x.result.personalExpression.targetId));const parent=s.world.entities[method].links.find(x=>x.kind==='entity'&&x.id.startsWith(prefix))?.id,evolved=!!parent&&(system==='soul'?soulSignatureEvolution(s,a,parent,t[field].focus,t[field].form):system==='dimensional'?spatialSignatureEvolution(s,a,parent,t[field].application,t[field].routing):signatureParent(s,a,parent,field,t[field].application==='cellular'?'perceive':t[field].application==='metamorphic'?'cellular':null));return {id:method,name:s.world.entities[method].name,stage:proved?(evolved?'Evolved':'Emerging'):'Foundation',...(evolved?{evolvesFrom:parent}:{}),...(system==='soul'?{facets:[...t[field].focus],...(t[field].form?{presence:t[field].form}:{})}:system==='dimensional'?{routing:[...t[field].routing],application:t[field].application}:{coupling:{...t[field].coupling},application:t[field].application}),practicalUses:uses.size};});
 }
+// A hold or a direct surrender identifies the other participant even
+// when no ordinary combat target has been disclosed. Offer choices only
+// for this live contact, using the same composition and paid action as play.
+function controlResponses(s,a,principal,encounter,options){
+ const hold=encounter.combatHold,offers=encounter.combatSurrenderOffers??[];
+ const offer=(opponent,mode,description)=>{
+  if(options.some(x=>x.ready&&x.kind==='control'&&x.mode===mode&&
+   (x.inputs?.composition?.control?.opponent??s.targets[x.targetId]?.combat?.opponent)===opponent))return;
+  const composition={control:{opponent,mode}},x=composeCombat(s,a,composition);
+  if(!x)return;
+  const quote=previewComposedAction(s,a,principal,composition,x);
+  if(quote.ready)options.push({...quote,kind:'control',mode,description});
+ };
+ if(hold?.role==='held'){
+  offer(hold.opponent,'escape','Try to break free');
+  offer(hold.opponent,'surrender','Offer surrender');
+ }
+ for(const {opponent,until} of offers)if(until>=s.time+controlProfile('capture').seconds)
+  offer(opponent,'capture','Accept surrender and restrain');
+ if(hold?.role==='holder'){
+  offer(hold.opponent,'release','Release the hold');
+  if(hold.phase==='bound')return;
+  offer(hold.opponent,'maintain','Maintain the hold');
+  if(hold.phase==='pinned')offer(hold.opponent,'capture','Attempt capture');
+  else if(!hold.phase||hold.phase==='grappled')offer(hold.opponent,'pin','Try to pin');
+ }
+}
 export function view(s,actorId,principal){
  return viewPrepared(checkState(s,true),actorId,principal);
 }
@@ -8375,6 +8423,8 @@ function viewPrepared(s,actorId,principal){
  const breath=!a.agency?contextualBreathing(s,actorId):null;
  const combatState=breath&&!s.targets[breath.id]?{...s,targets:{...s.targets,[breath.id]:breath.target}}:s;
  const options=combatCatalogue(combatState,actorId,targetId=>planAction(combatState,{actorId,targetId,intent:'attempt'},principal));
+ const encounter=a.living?combatView(s,actorId):{};
+ if(!a.agency&&(encounter.combatHold||encounter.combatSurrenderOffers))controlResponses(s,actorId,principal,encounter,options);
  const personalRecovery=!a.agency?Object.fromEntries(Object.entries(contextualTraining(s,actorId)).filter(([,x])=>recoveryDefinition(s,actorId,x.target)).map(([id,x])=>[id,x.target])):{};
  const recoveryState=Object.keys(personalRecovery).length?{...s,targets:{...s.targets,...personalRecovery}}:s;
  const recoveryOptions=recoveryCatalogue(recoveryState,actorId,(targetId,intent)=>planAction(recoveryState,{actorId,targetId,intent},principal));
@@ -8390,7 +8440,7 @@ function viewPrepared(s,actorId,principal){
  const frontier=frontierOptions(s,actorId).filter(x=>!explorationReason(x.targetId,x.intent));
  const personalArts=restrictedTitle(s,actorId)?[]:authoredArts(s,actorId);
  const control=a.possession;
- return {revision:s.revision,time:s.time,...(control?{bodyControl:{name:s.targets[control.offer].context.description,remaining:control.until-s.time}}:{}),...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...combatView(s,actorId),...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
+ return {revision:s.revision,time:s.time,...(control?{bodyControl:{name:s.targets[control.offer].context.description,remaining:control.until-s.time}}:{}),...(personalArts.length?{personalArts}:{}),...(body.system?{embodiedCapability:body}:{}),...(genesisRestoration.length?{genesisRestoration}:{}),...(inheritanceTraining.length?{inheritanceTraining}:{}),...(options.length?{combatOptions:options}:{}),...(recoveryOptions.length?{combatRecoveryOptions:recoveryOptions}:{}),...(durability.kinetic||durability.spiritual||durability.magical?{intrinsicDurability:durability}:{}),mana:a.mana,knowledge:[...a.knowledge],...(Object.hasOwn(a,"living")?{living:livingView(a.living,s),location:a.location,...careerView(s,actorId),...ordinarySkillView(s,actorId),...skillRecognitionView(s,actorId),...audienceReputationView(s,actorId),...publishedRegisters(s,actorId),...assessmentView(s,actorId),...arenaView(s,actorId,targetId=>!planAction(s,{actorId,targetId,intent:'attempt'},principal).reason),...sponsorshipView(s,actorId),...circleView(s,actorId),...circleContestView(s,actorId),...goodsView(s,actorId),...fieldItemView(s,actorId),...organisationView(s,actorId),...politicsView(s,actorId),...justiceView(s,actorId),justiceOptions:justiceOptions(s,actorId,q=>!planAction(s,q,principal).reason),...eventView(s,actorId),...settlementView(s,actorId),...evolutionView(s,actorId),...instinctView(s,actorId),...fieldGuideView(s,actorId),...creatureTerritoryView(s,actorId),...dialogueView(s,actorId),...warfareView(s,actorId),...familyView(s,actorId),...lifecycleView(s,actorId),...divineView(s,actorId),...backgroundView(s,actorId),...immersionView(s,actorId),...martialView(s,actorId),...inheritanceView(s,actorId),...soulView(s,actorId),...nonemptyView('personalSoulExpressions',personalMethodView(s,actorId,'soul')),...arcaneView(s,actorId),...runicView(s,actorId),...dimensionalView(s,actorId),...nonemptyView('personalSpatialExpressions',personalMethodView(s,actorId,'dimensional')),...gateView(s,actorId),...transmutationView(s,actorId),...nonemptyView('personalGenesisExpressions',personalMethodView(s,actorId,'transmutation')),knownRealms:realmAtlasView(s,actorId),...nonemptyView('knownRifts',riftAtlasView(s,actorId)),...nonemptyView('researchOptions',currentResearchOptions(s,actorId,principal)),...nonemptyView('localSurveys',localSurveys),...nonemptyView('localPassages',passages),...nonemptyView('journeyOptions',journeyOptions(s,actorId,targetId=>explorationReason(targetId,'move'))),...nonemptyView('localNaturalRoutes',localNaturalRoutes(s,actorId,q=>!planAction(s,q,principal).reason)),...nonemptyView('frontierOptions',frontier),...nonemptyView('frontierEncounters',frontierEncounters(s,actorId)),...covenantView(s,actorId),...mysticismView(s,actorId),...godhoodView(s,actorId),...patronageView(s,actorId),...encounter,...nonemptyView('architectureWounds',architectureWoundView(s,actorId))}:{})};
 }
 
  // One validated read for the gameplay host. The component inspectors keep
