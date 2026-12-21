@@ -153,6 +153,41 @@ const paths=['composition','method','shape','invoke'];
 const declaration=['name','appearance','principle','responses','evolves','requires','evolution','refinementOnly'];
 const proofs=xs=>Array.isArray(xs)&&xs.length>0&&xs.every(id)&&new Set(xs).size===xs.length;
 const proven=(v,xs)=>!xs||xs.every(k=>has(v.demonstrations,k)&&v.demonstrations[k]>0);
+// Optional descriptions of one power's development. Neither age nor a
+// native rank grants these. A design can start complete or omit stages.
+const stages=['partial','developing','mature','true'];
+export const validStage=x=>stages.includes(x);
+export const stageReached=(current,required)=>validStage(required)&&stages.indexOf(current)>=stages.indexOf(required);
+const accomplished=(v,w)=>!w||(!w.stage||stageReached(v.maturity,w.stage))&&
+ (!w.mastered||w.mastered.every(k=>v.mastered?.includes(k)));
+const growthReady=(v,b)=>{
+ if(!accomplished(v,b))return false;
+ const x=b.growth;
+ if(!x)return true;
+ if(x.stage)return !stageReached(v.maturity,x.stage);
+ return !v.mastered?.includes(x.master)&&has(v.demonstrations,x.master)&&v.demonstrations[x.master]>=(x.uses??1);
+};
+export function growthReceipt(access,targetId,growth){
+ return {...fields(access,['foundation','discipline','name']),targetId,
+  ...(growth.stage?fields(growth,['stage','appearance']):{master:growth.master,application:access.application})};
+}
+function readGrowth(s,index,h,used){
+ const r=h.result,g=r.manifestationGrowth,k=g?.targetId,t=s.targets[k],c=t?.context,b=c?.manifestation;
+ const v=index.found.get(b?.foundation),x=b?.growth;
+ if(!id(k)||used.has(k)||!x||b.grant||!liveArt(v)||c.actorId!==v.owner||t.progress!==1||c.uses!==0||
+    has(h,'personalArt')||has(r,'personalExpression')||has(r,'manifestationLink')||!demonstrated(r)||!proven(v,b.proven)||!growthReady(v,b))throw Error('invalid manifestation growth');
+ const application=x.master?v.responses.find(y=>y.id===x.master)?.name:undefined;
+ const expected=growthReceipt({foundation:v.foundation.id,discipline:v.discipline,name:v.name,application},k,x);
+ if(r.manifestationAccess?.foundation!==b.foundation||JSON.stringify(canonical(expected))!==JSON.stringify(canonical(g)))
+  throw Error('invalid growth receipt');
+ used.add(k);
+ if(x.stage){
+  v.maturity=x.stage;
+  if(x.appearance)v.appearance=x.appearance;
+ }
+ else (v.mastered??=[]).push(x.master);
+ (v.milestones??=[]).push({...fields(x,['stage','master']),name:c.description,revision:r.revision});
+}
 // A link is an ordinary pair of recorded decisions. Replay the exact
 // registered terms in revision order alongside demonstrations and losses.
 // Never inspect today's location, health or title to rewrite a past choice.
@@ -201,10 +236,27 @@ function holdBroken(s,body,p){
  if(beyondReach(s,body,offer))return 'separated';
  if(offer.contest&&authority(s,body,offer)!=='aspect')return 'outmatched';
 }
+// Terms are authored once on a specific bond. Recompute the bearer's
+// earned protection at the decision, including during chronological replay.
+function controlTerms(source,offer){
+ let bonus=0,steady=false;
+ const protectedActions=new Set();
+ for(const rule of offer.control??[]){
+  if(!accomplished(source,rule))continue;
+  bonus+=rule.bonus??0;
+  if(rule.steady)steady=true;
+  for(const key of rule.protect??[])protectedActions.add(key);
+ }
+ const allowed=offer.possession?.actions.filter(k=>!steady&&!protectedActions.has(k))??[];
+ return {bonus,steady,protectedActions,allowed};
+}
 export function possessionAllows(s,body,director,offer,targetId){
  const p=s.actors[body]?.possession;
- return !!p&&p.director===director&&p.offer===offer&&!holdBroken(s,body,p)&&
-  s.targets[offer].context.manifestationLink.possession.actions.includes(targetId);
+ if(!p||p.director!==director||p.offer!==offer||holdBroken(s,body,p))return false;
+ const terms=s.targets[offer].context.manifestationLink;
+ if(!terms.control)return terms.possession.actions.includes(targetId);
+ const grant=artIndex(s).offers.get(offer);
+ return !!grant&&controlTerms(grant.source,terms).allowed.includes(targetId);
 }
 export function startPossession(s,q,x,result){
  const terms=s.targets[x.offer].context,body=terms.actorId,director=terms.manifestationLink.to;
@@ -231,7 +283,8 @@ function readControl(s,index,h,active,ended){
  if(has(r,'bodyControl')){
   const target=s.targets[p?.targetId],x=target?.context?.manifestationLink;
   const grant=index.offers.get(x?.offer),v=index.found.get(grant?.received);
-  if(!v?.bound||!grant.offer.possession||x.offer!==p.offer||p.director!==v.owner||p.body!==grant.source.owner||
+  if(!v?.bound||!grant.offer.possession||!controlTerms(grant.source,grant.offer).allowed.length||
+     x.offer!==p.offer||p.director!==v.owner||p.body!==grant.source.owner||
      p.revision!==r.revision||!finite(p.startedAt)||p.startedAt>s.time||!finite(p.until)||p.until-p.startedAt!==grant.offer.possession.seconds||
      active.has(p.body)||target.context.uses!==0||!(x.kind==='possess'&&r.manifestationLink?.targetId===p.targetId||
        x.kind==='channel'&&x.takeover&&r.success===false))throw Error('invalid possession start');
@@ -247,7 +300,7 @@ function readControl(s,index,h,active,ended){
   if(!hold&&prior?.revision===r.revision-1&&exchange&&exchange.startedAt<prior.hold.until&&
      exchange.scheduledAt<=prior.hold.until&&(exchange.simultaneous||r.combat.interrupted&&!r.success))hold=prior.hold;
   if(!hold||order.offer!==hold.offer||order.director!==hold.director||!r.combat||
-     !s.targets[hold.offer].context.manifestationLink.possession.actions.includes(target))throw Error('invalid possessed action');
+     !controlTerms(index.offers.get(hold.offer).source,s.targets[hold.offer].context.manifestationLink).allowed.includes(target))throw Error('invalid possessed action');
  }
  for(const event of h.possessionEnds??[]){
   if(!active.has(event?.body)||active.get(event.body).offer!==event.offer)throw Error('invalid possession end');
@@ -320,11 +373,21 @@ function decideLink(s,index,targetId,hash,receipt){
    return {...answer,bodyName:offer.body.name};
   }
   if(v.dismissed&&kind!=='liberate')return null;
+  if(offer.control&&['channel','compel','possess','resist'].includes(kind)){
+   const rule=controlTerms(source,offer);
+   const steady=rule.steady||(x.takeover||kind==='possess'?rule.allowed.length===0:rule.protectedActions.has(x.route));
+   if(steady&&(kind==='compel'||kind==='possess'))return null;
+   if(kind==='channel'||kind==='resist'){
+    answer.controlState=steady?'steady':rule.protectedActions.size?'partial':'contested';
+    if(rule.bonus&&!steady)answer.controlBonus=rule.bonus;
+   }
+  }
   if(['resist','relinquish'].includes(kind)){
    if(!offer.possession||!receipt&&s.actors[source.owner].possession?.offer!==key)return null;
    return answer;
   }
   if(!receipt&&s.actors[source.owner].possession)return null;
+  if(kind==='channel'&&answer.controlState==='steady')return v.suppressed?null:answer;
   if(kind==='possess'||x.takeover){
    if(!offer.possession||v.suppressed||!receipt&&(involved(s,source.owner)||involved(s,v.owner)||
       offer.contest&&authority(s,source.owner,offer)!=='aspect'||offer.possession.seconds>Number.MAX_SAFE_INTEGER-s.time-c.seconds))return null;
@@ -385,10 +448,14 @@ export function planManifestationLink(s,targetId,hash,eligible,knownOpponent){
   if(x.kind==='recall'&&!absentBody(s.actors[recipient]))return null;
   if(offer.kind==='share'&&!eligible(owner))return null;
  }
+ const index=artIndex(s),result=decideLink(s,index,targetId,hash);
+ if(!result)return null;
+ const source=index.found.get(offer.foundation);
  let control;
  if(offer.possession&&(!x.offer||['accept','possess'].includes(x.kind)||x.takeover)){
   const permitted=[];
-  for(const targetId of offer.possession.actions){
+  const actions=x.takeover||x.kind==='possess'?controlTerms(source,offer).allowed:offer.possession.actions;
+  for(const targetId of actions){
    const {context,combat}=s.targets[targetId];
    if(!context.requiresKnowledge.every(f=>s.actors[c.actorId].knowledge.includes(f))||
       combat.opponent&&!knownOpponent(s,c.actorId,combat.opponent))return null;
@@ -398,9 +465,6 @@ export function planManifestationLink(s,targetId,hash,eligible,knownOpponent){
   }
   control={permitted};
  }
- const index=artIndex(s),result=decideLink(s,index,targetId,hash);
- if(!result)return null;
- const source=index.found.get(offer.foundation);
  const applications=(offer.kind==='share'||aspect?offeredUses(source,offer):inheritanceOf(source)).map(x=>x.name);
  return {result,applications,control,...(x.kind==='dismiss'?{bodyId:index.offers.get(x.offer).received}:{})};
 }
@@ -472,16 +536,24 @@ export function manifestationAccess(s,actor,binding,eligible){
    if(!liveArt(holder)||holder.owner!==actor)return null;
   }
  }else if(!liveArt(v)||v.owner!==actor)return null;
+ // A visitor may use a mature working with permission, but cannot
+ // borrow the owner's personal skill or establish a milestone for them.
+ if(holder.owner!==actor&&(binding.growth||binding.mastered))return null;
+ if(!growthReady(holder,binding))return null;
+ const ease=binding.ease,master=binding.growth?.master;
+ const savedStamina=ease&&holder.owner===actor&&accomplished(holder,ease)?ease.stamina:0;
  // A temporary privilege still needs a fresh success by the active source.
  if(binding.within&&(!holder.last?.success||!binding.proven.includes(holder.last.response)||s.time-holder.last.at>binding.within))return null;
  return {name:holder.name,discipline:holder.discipline,...(holder.owner===actor?{foundation:holder.foundation.id}:{}),
-  ...(binding.grant?{grant:binding.grant}:{})};
+  ...(master?{application:holder.responses.find(x=>x.id===master).name}:{}),
+  ...(savedStamina?{savedStamina}:{}),...(binding.grant?{grant:binding.grant}:{})};
 }
 const finite=x=>Number.isSafeInteger(x)&&x>=0;
 function validCondition(w){
- if(!onlyKeys(w,['known','proven','after','within','sameOpponent','minDistance','maxDistance','healthAtMost','healthAtLeast','injured']))return false;
+ if(!onlyKeys(w,['known','proven','stage','mastered','after','within','sameOpponent','minDistance','maxDistance','healthAtMost','healthAtLeast','injured']))return false;
  for(const k of ['minDistance','maxDistance','healthAtMost','healthAtLeast','within'])if(has(w,k)&&!finite(w[k]))return false;
- return (!has(w,'proven')||proofs(w.proven))&&(!has(w,'known')||id(w.known))&&(!has(w,'after')||id(w.after))&&(!has(w,'within')||!!w.after&&w.within>0)&&
+ return (!has(w,'stage')||validStage(w.stage))&&(!has(w,'mastered')||proofs(w.mastered))&&
+  (!has(w,'proven')||proofs(w.proven))&&(!has(w,'known')||id(w.known))&&(!has(w,'after')||id(w.after))&&(!has(w,'within')||!!w.after&&w.within>0)&&
   (!has(w,'sameOpponent')||w.sameOpponent===true&&!!w.after)&&(!has(w,'injured')||typeof w.injured==='boolean')&&
   (w.healthAtLeast??0)<=(w.healthAtMost??100)&&(w.healthAtMost??100)<=100&&(w.minDistance??0)<=(w.maxDistance??Infinity);
 }
@@ -505,7 +577,8 @@ function validArt(d){
  for(let n=-1;n!==reachable.size;){
   n=reachable.size;
   for(const {id,when:w} of d.responses)
-   if((!w?.after||reachable.has(w.after))&&(!w?.proven||w.proven.every(k=>reachable.has(k))))reachable.add(id);
+   if((!w?.after||reachable.has(w.after))&&(!w?.stage||reachable.size>0)&&
+      (!w?.mastered||w.mastered.every(k=>reachable.has(k)))&&(!w?.proven||w.proven.every(k=>reachable.has(k))))reachable.add(id);
  }
  return keys.size===reachable.size;
 }
@@ -516,7 +589,11 @@ const canonical=x=>Array.isArray(x)?x.map(canonical):object(x)?
 function operation(x){
  const op=structuredClone(fields(x,paths));
  if(op.shape?.expression){delete op.shape.expression.name;delete op.shape.expression.appearance;}
- if(x.when&&Object.keys(x.when).length)op.when=x.when;
+ // A higher entrance requirement alone cannot justify a successor.
+ if(x.when){
+  const {stage,mastered,...conditions}=x.when;
+  if(Object.keys(conditions).length)op.when=conditions;
+ }
  return JSON.stringify(canonical(op));
 }
 const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
@@ -541,6 +618,11 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
   if(!v?.bound)continue;
   const control=authority(s,source.owner,offer);
   const tie={control,...fields(offer,['contest','reach','bodily']),...(v.summoned?{summoned:true,dismissed:!!v.dismissed}:{})};
+  if(actor===source.owner&&offer.control){
+   const terms=controlTerms(source,offer);
+   tie.controlState=terms.steady?'steady':terms.protectedActions.size?'partial':'contested';
+   if(!terms.steady&&terms.bonus)tie.controlBonus=terms.bonus;
+  }
   if(actor===source.owner)(source.aspects??=[]).push({...tie,name:offer.body?.name??s.targets[key].context.description,suppressed:!!v.suppressed});
   else v.tie=tie;
  }
@@ -549,11 +631,12 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
 function artIndex(s,hash,history=Object.values(s.history??{})){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers};
  const active=hash?new Map():null,ended=hash?new Map():null;
- const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h,'manifestationChanges')||
+ const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h,'manifestationChanges')||
   active&&(has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
  for(const h of uses){
   const {personalArt:u,result:r}=h;
+  if(has(r,'manifestationGrowth'))readGrowth(s,index,h,used);
   const linkDecision=has(r,'manifestationLink');
   if(linkDecision){
    const link=r.manifestationLink,k=link?.targetId,t=s.targets[k];
@@ -592,7 +675,7 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
    if(earned)v.responses.push(structuredClone(u.develop));
   }
   const x=u.develop??v.responses.find(x=>x.id===u.response);
-  if(!x||!proven(v,x.when?.proven)||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
+  if(!x||!proven(v,x.when?.proven)||!accomplished(v,x.when)||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
   if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
   v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
  }
@@ -631,7 +714,7 @@ export function choosePersonalResponse(s,a,key,d,hash,distance){
   if(records.some(x=>x.foundation.id===id))return null;
   v={...identity,foundation:{form:'personal',id},demonstrations:{}};
  }
- const response=(develop?[develop]:v.responses).find(x=>(!d.response||x.id===d.response)&&proven(v,x.when?.proven)&&matches(s,a,x.when,v.last,d.opponent,distance));
+ const response=(develop?[develop]:v.responses).find(x=>(!d.response||x.id===d.response)&&proven(v,x.when?.proven)&&accomplished(v,x.when)&&matches(s,a,x.when,v.last,d.opponent,distance));
  if(!response)return null;
  const parent=identity?.evolves&&records.find(x=>x.foundation.id===identity.evolves);
  if(identity?.evolves&&!canEvolve(parent,identity,response))return null;

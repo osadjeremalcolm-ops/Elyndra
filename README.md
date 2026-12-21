@@ -86,6 +86,63 @@ An explicit `response` selects one response ID. Otherwise the first matching ent
 
 The first successful use establishes the design in `gameplay-progression`. Use its returned `foundation` as `from` with the current bindings on later turns. The record distinguishes proposed responses from successful demonstrations. To extend an existing manifestation, send `from` and a new response as `develop`. It joins the record only on success. To grow a separate descendant, send a new design with `evolves` set to the parent's foundation ID and demonstrate a changed behaviour. By default the earlier art remains usable. Nothing about a name or picture grants a rank, an extra attack or free resources.
 
+### Maturity and mastery in play
+
+Maturity describes how a particular manifestation works. Mastery belongs to the bearer and to **one application**. A singer might learn to split glass with a note while their great bell is still a faint outline. When the bell finally takes shape, it can ring in two places at once. That change does not teach the singer to aim the second note.
+
+Choose the actual evidence for this character. A trial might depend on handling a difficult contact, finding a lost inscription, keeping a promise or completing work at a forge. There is no automatic promotion, common number of uses, age requirement or extra cultivation rank. The optional labels are `partial`, `developing`, `mature` and `true`. A character can skip labels, stay at any one of them or have no named stages. A stage requirement is a minimum. A True Manifestation is a discovery on the same foundation. Evolution has its own decision.
+
+After the first successful expression, use its foundation ID and demonstrated response IDs. The GM can register an ordinary one-use local trial for its owner. For instance, this singer has already used `echo` and heard the second note.
+
+```json
+{
+  "location": "belfry",
+  "progress": 0,
+  "context": {
+    "actorId": "singer",
+    "description": "Keep one bell silent as its twin sounds across the river",
+    "dc": 17, "cost": 3, "seconds": 14, "uses": 1,
+    "requiresKnowledge": ["fact-second-note"],
+    "successFacts": [],
+    "manifestation": {
+      "foundation": "personal-1234567890abcdef1234567890abcdef",
+      "proven": ["echo"],
+      "growth": {"master": "echo", "uses": 3}
+    }
+  }
+}
+```
+
+Here three actual demonstrations make the trial available. They grant nothing automatically. For a different trial, one successful demonstration may suffice. A missed strike, an interrupted technique or a preview earns no evidence. Use the ordinary knowledge, completion, materials, credential or attribute requirements to reflect what solving this problem actually takes.
+
+| Desired change | Terms on the existing manifestation |
+| --- | --- |
+| Prove mastery of a single application | `"growth":{"master":"echo","uses":3}` requires that application in `proven`. The optional count defaults to one. |
+| Realise a full form | `"growth":{"stage":"mature","appearance":"Two bronze rings turn in opposite directions."}` replaces the visible appearance on success. Appearance is optional. |
+| Discover a True form | `"stage":"mature","mastered":["echo"],"growth":{"stage":"true"}` with knowledge of the discovery on the task. Only demand earlier stages and mastery if this design calls for them. |
+| Unlock a new response | Set `"when":{"stage":"developing","mastered":["echo"]}` on that response. Its actual delivery still needs the character's training, resources and permissions. |
+| Require the same progress on a working | Put `"stage":"developing","mastered":["echo"]` alongside `proven` on the working itself. This protects direct attempts too. |
+| Reduce a working's strain | Use `"stamina":3,"ease":{"mastered":["echo"],"stamina":2}` to pay one extra stamina after mastery. Savings can only remove the declared surcharge. |
+
+Ready trials appear in local actions and the progression report. Commit the selected `attempt` once. The usual resolution pays the time, effort and costs. A failed trial consumes that opportunity. Later attempts need a fresh opportunity. Success updates the same art, records a milestone and stops the GM batch for a decision. Neither a guest nor an heir can claim another person's mastery. A trial cannot serve as a new response, generate a free demonstration or replace an existing native proof.
+
+#### Learning to retain control
+
+On an individual `bodily` offer, the GM can define how experience changes the risk. This example assumes an authorised `strikeAtGate` in the possession terms.
+
+```json
+{
+  "control": [
+    {"stage": "developing", "bonus": 2},
+    {"mastered": ["echo"], "bonus": 3},
+    {"stage": "mature", "protect": ["strikeAtGate"]},
+    {"stage": "true", "steady": true}
+  ]
+}
+```
+
+Matching bonuses add together and reduce the difficulty of the ordinary channel or resistance check, down to one. A protected action cannot be ordered by the other will. Remaining risks still require the usual check. With steady control the bearer keeps control without rolling, and an opposing will cannot compel movement or start possession through this bond. The channel still takes time and spends its cost. The other will remains a person with its own motives. These terms change only the declared bond. Other risks and powers retain their own rules.
+
 ### Refinement, combination and surrender
 
 Choose what fits this particular life. A character can add applications indefinitely without needing a successor. No common sequence of stages, number of years or compulsory sacrifice applies.

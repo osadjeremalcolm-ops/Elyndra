@@ -1,3 +1,4 @@
+import {validStage,stageReached} from './personal-manifestations.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateAgency} from './npc-agency.mjs';
 import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
@@ -344,6 +345,44 @@ function possessionTarget(t,owner,site,director){
   p.opponent!==director&&p.opponent!==owner&&Array.isArray(p.requires)&&p.requires.includes('movement')&&p.requires.includes('grip')&&
   only(p,['kind','opponent','damage','damageKind','requires','tempo','reach','repeatable','fatal']);
 }
+const growthGate=x=>(!own(x,'stage')||validStage(x.stage))&&
+ (!own(x,'mastered')||list(x.mastered,id)&&x.mastered.length>0);
+function validControl(x){
+ if(!x.bodily||!Array.isArray(x.control)||!x.control.length)return false;
+ let total=0;
+ for(const rule of x.control){
+  if(!only(rule,['stage','mastered','bonus','protect','steady'])||!growthGate(rule)||!rule.stage&&!rule.mastered||
+     !['bonus','protect','steady'].some(k=>own(rule,k)))return false;
+  if(own(rule,'bonus')){
+   if(!uint(rule.bonus)||!rule.bonus||!uint(total+rule.bonus))return false;
+   total+=rule.bonus;
+  }
+  if(own(rule,'steady')&&rule.steady!==true)return false;
+  if(own(rule,'protect')&&(!list(rule.protect,id)||!rule.protect.length||
+     !rule.protect.every(k=>x.possession?.actions.includes(k))))return false;
+ }
+ return true;
+}
+function validGrowth(t,c,b){
+ if(!growthGate(b))return false;
+ if(own(b,'ease')){
+  const x=b.ease;
+  if(!only(x,['stage','mastered','stamina'])||!growthGate(x)||!x.stage&&!x.mastered||
+     !uint(x.stamina)||!x.stamina||!b.stamina||x.stamina>b.stamina||b.grant)return false;
+ }
+ if(!own(b,'growth'))return true;
+ // A trial consumes one ordinary opportunity. Neither a shared privilege,
+ // a native activation nor an item purchase can award the owner's mastery.
+ if(b.grant||b.supplyMana||b.ease||!only(t,['location','progress','context'])||
+    !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
+     'successFacts','requirements','requiresCompletion','manifestation'])||
+    c.successFacts.length||c.uses+t.progress>1)return false;
+ const x=b.growth;
+ if(only(x,['stage','appearance']))return validStage(x.stage)&&!stageReached(b.stage,x.stage)&&
+  (!own(x,'appearance')||text(x.appearance)&&x.appearance===x.appearance.trim()&&x.appearance.length<=500);
+ return only(x,['master','uses'])&&id(x.master)&&b.proven.includes(x.master)&&
+  !b.mastered?.includes(x.master)&&(!own(x,'uses')||uint(x.uses)&&x.uses>0);
+}
 function validArtDecision(s,t,c,x){
  if(s.embodiedAscension!==true||!only(t,['location','progress','context'])||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts','manifestationLink'])||
@@ -358,7 +397,8 @@ function validArtDecision(s,t,c,x){
    if(!x.bodily||!only(p,['seconds','actions'])||!uint(p.seconds)||!p.seconds||!list(p.actions,id)||!p.actions.length||
       !p.actions.every(k=>possessionTarget(s.targets[k],c.actorId,t.location,x.to)))return false;
   }
-  fields.push('contest','reach','bodily','possession');
+  if(own(x,'control')&&!validControl(x))return false;
+  fields.push('contest','reach','bodily','possession','control');
   if(x.kind==='summon')return only(x,[...fields,'body'])&&validBirth(s,t,c,x);
   const actor=s.actors[x.to];
   return actor?.controller==='world'&&!!actor.living&&!!actor.agency&&only(x,fields);
@@ -407,8 +447,8 @@ function validArtGrant(s,t,b){
  if(own(c,'manifestation')){
   const b=c.manifestation;
   if(!own(c,'actorId')||!c.requiresKnowledge.length||
-     !only(b,['foundation','proven','within','supplyMana','stamina','grant'])||!foundationId(b.foundation)||
-     !list(b.proven,id)||!b.proven.length||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease'])||!foundationId(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
      own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
      !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse'])||
      b.supplyMana&&(t.physical?.feat||!t.arcaneUse&&!t.runicUse&&!c.cost))

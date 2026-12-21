@@ -1492,6 +1492,64 @@ async function checkSustainedPossession(stronger,use,denied){
  assert.strictEqual(replay.state,released);assert.deepEqual(replay.result,hit.result);
 }
 
+// The other voice still has higher Soul output. What changes here is the
+// bearer's command of this one manifestation, earned on the original bond.
+async function checkLearnedControl(stronger,foundation,use,denied){
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const {drawD20}=await import('./contextual-checks.mjs');
+ const trial=(description,growth)=>({location:'yard',progress:0,context:{actorId:'a',description,
+  dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-rain'],successFacts:[],
+  manifestation:{foundation,proven:['fall'],growth}}});
+ const registered=gm(stronger,{targets:{
+  hearVoice:trial('Hear my own voice through the rain',{stage:'developing'}),
+  guideDrop:trial('Guide a single drop',{master:'fall',uses:1}),
+  stillFist:trial('Stay my hand when the reflection strikes',{stage:'mature'}),
+  nameVoice:trial('Speak the true name of the reflection',{stage:'true'})
+ }});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ const preview=s=>inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='riskRain').manifestationLink;
+ const developing=use(registered.state,'hearVoice'),practised=use(developing,'guideDrop');
+ for(const [s,bonus] of [[stronger,0],[developing,2],[practised,5]]){
+  assert.equal(preview(s).controlBonus??0,bonus);
+  const rng={rng:s.rng},roll=drawD20(rng);
+  const out=resolve(s,q(s,'riskRain','attempt'),'player');
+  assert.equal(out.result.dc,s.targets.riskRain.context.dc-bonus);
+  assert.equal(out.result.roll,roll);assert.equal(out.state.rng,rng.rng);
+  assert.equal(out.result.success,out.result.total>=out.result.dc);validate(out.state);
+ }
+ const mature=use(practised,'stillFist');
+ assert.equal(preview(mature).controlState,'partial');
+ const held=use(mature,'possessRain','b');
+ const commands=inspectLocalActions(held,'b','gm').options.filter(x=>x.kind==='possessed-action');
+ assert.deepEqual(commands.map(x=>x.targetId).sort(),['rainGuard','toEdge']);
+ const direct=k=>resolve(held,{...q(held,k,'attempt'),actorId:'b',inputs:{possession:'offerRain'}},'gm');
+ const blocked=direct('rainStrike');
+ assert.equal(blocked.result.status,'rejected');assert.strictEqual(blocked.state,held);
+ // Historical actions remain valid under the terms that applied then,
+ // even after the bearer outgrows all further risk.
+ const ordered=direct('rainGuard');assert.ok(ordered.result.combat?.established);
+ const freed=use(ordered.state,'resistHold');
+ const nowSteady=use(freed,'nameVoice');
+ validate(JSON.parse(JSON.stringify(nowSteady)));
+ const historical={...q(held,'rainGuard','attempt'),actorId:'b',inputs:{possession:'offerRain'}};
+ assert.deepEqual(resolve(nowSteady,historical,'gm').result,ordered.result);
+ assert.match(JSON.stringify(view(nowSteady,'a','player').personalArts),/steady/);
+ const steady=JSON.parse(JSON.stringify(use(mature,'nameVoice')));
+ assert.equal(preview(steady).controlState,'steady');
+ denied(steady,'possessRain','b');denied(steady,'compelRain','b');
+ for(const k of ['riskRain','resistRain']){
+  const action=q(steady,k,'attempt'),{state,result}=resolve(steady,action,'player');
+  assert.ok(result.success,JSON.stringify(result));assert.equal(result.manifestationLink.controlState,'steady');
+  assert.equal(result.roll,null);assert.equal(state.rng,steady.rng);
+  assert.equal(state.time-steady.time,steady.targets[k].context.seconds);
+  assert.equal(steady.actors.a.mana-state.actors.a.mana,steady.targets[k].context.cost);
+  assert.ok(!state.actors.a.possession);assert.equal(state.targets.toEdge.context.uses,1);
+  assert.deepEqual(state.actors.a.combatCoordinates,steady.actors.a.combatCoordinates);
+  const saved=JSON.parse(JSON.stringify(state));validate(saved);
+  const replay=resolve(saved,action,'player');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,result);
+ }
+}
+
 async function checkSoulEmbodiment(released){
  const {nativeProgressionReport,inspectLocalActions}=await import('./engine.mjs');
  const {contextualWindows,actionWindows}=await import('./system-windows.mjs');
@@ -1511,6 +1569,7 @@ async function checkSoulEmbodiment(released){
   combat:{...action,repeatable:true}});
  const decision=(actorId,kind)=>({location:'yard',progress:0,context:{...here(actorId,kind+' the second reflection'),
   manifestationLink:kind==='embody'?{kind,foundation:source.foundation.id,proven:['fall'],to:'b',contest:'soul',reach:4,bodily:true,
+   control:[{stage:'developing',bonus:2},{stage:'mature',protect:['rainStrike']},{mastered:['fall'],bonus:3},{stage:'true',steady:true}],
    possession:{seconds:60,actions:['rainStrike','rainGuard','toEdge']}}:{kind,offer:'offerRain'}}});
  const bodily=(kind,dc,route='toEdge')=>({location:'yard',progress:0,context:{
   ...here(kind==='compel'?'b':'a','Let the second voice guide one step'),seconds:10,dc,
@@ -1530,7 +1589,7 @@ async function checkSoulEmbodiment(released){
    toEdge:retreat(0,-3),overEdge:retreat(-3,-4),
    rainStrike:combat('Throw a punch',{kind:'strike',opponent:'c',damage:10,damageKind:'kinetic',reach:2,requires:['movement','grip']}),
    rainGuard:combat('Brace for impact',{kind:'guard',mode:'brace',requires:['movement']}),
-   riskRain:{location:'yard',progress:0,context:{...here('a','Entrust my body to the second voice'),dc:modifier+20,
+   riskRain:{location:'yard',progress:0,context:{...here('a','Entrust my body to the second voice'),dc:modifier+20,cost:1,
     manifestationLink:{kind:'channel',offer:'offerRain',takeover:true}}},
    possessRain:decision('b','possess'),resistHold:decision('a','resist'),releaseHold:decision('b','relinquish'),
    compelRain:bodily('compel',1),resistRain:bodily('channel',modifier+20),steadyRain:bodily('channel',1),
@@ -1607,6 +1666,7 @@ async function checkSoulEmbodiment(released){
  denied(even,'silenceRain');denied(even,'usurpRain','b');denied(even,'compelRain','b');denied(even,'possessRain','b');
  const stronger=use(even,'crossEcho');assert.ok(stronger.souls.a.coherence<stronger.souls.b.coherence);
  await checkSustainedPossession(stronger,use,denied);
+ await checkLearnedControl(stronger,source.foundation.id,use,denied);
  denied(stronger,'silenceRain');
  const edge=use(stronger,'toEdge');assert.ok(form(edge).bound);
  // One registered bodily movement uses the ordinary route and the original's

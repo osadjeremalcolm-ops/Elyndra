@@ -1,4 +1,5 @@
 import {monetaryRows} from './currency.mjs';
+import {stageReached} from './personal-manifestations.mjs';
 // Presentation consumes only authorised views and confirmed action receipts.
 // No rolls, resource changes, inferred ranks or undisclosed talent.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),num=Number.isFinite;
@@ -12,6 +13,7 @@ function row(label,value,unit){return {label,value,...(unit?{unit}:{})};}
 function meter(label,current,maximum,unit){return num(current)&&num(maximum)?{label,current,maximum,...(unit?{unit}:{})}:null;}
 const panel=(kind,title,rows=[],meters=[],extra={})=>({kind,title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null),meters:meters.filter(Boolean),...extra});
 const rank=(x)=>x?.name??(num(x?.number)?'Unawakened / not attained':undefined);
+const maturityName={partial:'Partial',developing:'Developing',mature:'Mature',true:'True Manifestation'};
 // The same authorised effect/receipt supplies all eight native displays.
 // Current effects are already paid; only initial receipts report spending.
 function reinforcementRows(x){
@@ -202,19 +204,27 @@ function recordDetails(all,v,actorId,noble){
    p=panel(art.discipline,title,[row('Native training','Not begun')]);all.push(p);
   }
   if(!p)continue;
+  const risk=x=>x.controlState==='steady'?' · Full bodily control':x.controlState==='partial'?' · Partial bodily control':
+   x.bodily?' · Movement at risk':'';
   const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
   const growth=art.passedOn?row('Status','Passed on'):art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
+  const applicationName=k=>art.responses.find(r=>r.id===k)?.name;
   const techniques=art.retiredBy||art.passedOn||art.dismissed||art.suppressed||art.usurped?[]:art.responses.map(x=>{
-   const missing=x.when?.proven?.filter(k=>!Object.hasOwn(art.demonstrations,k)).map(k=>art.responses.find(r=>r.id===k).name);
+   const w=x.when,missing=[];
+   if(w?.stage&&!stageReached(art.maturity,w.stage))missing.push(maturityName[w.stage]);
+   for(const k of w?.mastered??[])if(!art.mastered?.includes(k))missing.push('mastery of '+applicationName(k));
+   for(const k of w?.proven??[])if(!Object.hasOwn(art.demonstrations,k)&&!w.mastered?.includes(k))missing.push(applicationName(k));
    const uses=Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]:0;
-   return row(x.name,missing?.length?'Requires '+missing.join(' · '):uses?uses+' successful '+(uses===1?'use':'uses'):'Untried');
+   const evidence=uses?uses+' successful '+(uses===1?'use':'uses'):'Untried';
+   return row(x.name,missing.length?'Requires '+missing.join(' · '):art.mastered?.includes(x.id)?'Mastered · '+evidence:evidence);
   });
   (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
+   row('Manifestation maturity',maturityName[art.maturity]),row('Latest milestone',art.milestones?.at(-1)?.name),
    ...(art.legacy?[row('Generation',art.generation),row(art.generation?'Inherited applications':'Shared applications',list(art.legacy.map(x=>x.name)))]:[]),
    ...(art.usurped?[row('Status','Control lost')]:[]),
    ...(art.independent?[row('Form','Independent')]:[]),
    ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach)]:[]),
-   ...(art.aspects??[]).map(x=>row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+(x.bodily?' · Movement at risk':''))),
+   ...(art.aspects??[]).map(x=>row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+risk(x))),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
@@ -324,7 +334,16 @@ export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
  if(r.personalExpression){const x=r.personalExpression;rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));}
- if(r.manifestationAccess){const x=r.manifestationAccess;rows.push(row('Enabled by',x.name),row('Mana supplied here',x.suppliedMana,'MU'));}
+ if(r.manifestationGrowth){
+  const x=r.manifestationGrowth;
+  rows.push(row('Personal manifestation',x.name),x.stage?row('Manifestation maturity',maturityName[x.stage]):row('Application mastered',x.application));
+  if(x.appearance)rows.push(row('Appearance',x.appearance));
+ }
+ if(r.manifestationAccess){
+  const x=r.manifestationAccess;
+  if(!r.manifestationGrowth)rows.push(row('Enabled by',x.name));
+  rows.push(row('Mana supplied here',x.suppliedMana,'MU'),row('Stamina saved',x.savedStamina));
+ }
  if(r.manifestationLink){
   const x=r.manifestationLink;
   const decision={share:'Access offered',pass:'Succession offered',bequeath:'Bequest recorded',
@@ -334,6 +353,8 @@ export function actionWindows(r){
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
    decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
+  if(x.controlState)rows.push(row('Control',({steady:'Full control',partial:'Partial control',contested:'Contested'})[x.controlState]));
+  if(x.controlBonus)rows.push(row('Control bonus',signed(x.controlBonus)));
   if(x.bodyName)rows.push(row('Body',x.bodyName));
   if(x.bodily&&['summon','embody','accept'].includes(x.kind)){
    rows.push(row('Risk',x.controlSeconds?'Temporary possession':'Involuntary movement'));

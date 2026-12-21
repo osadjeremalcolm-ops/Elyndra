@@ -1586,6 +1586,76 @@ async function martialSuccessionOpening(){
  return {state:n,source,plan,sees,accept,task};
 }
 
+test('a manifestation trial earns only its own milestone and cannot substitute for native training or a demonstration',async()=>{
+ const {state,source,plan,sees,accept}=await martialSuccessionOpening();
+ const {contextualWindows}=await import('./system-windows.mjs');
+ const from=source.foundation,foundation=from.id;
+ state.actors.a.mana=80;
+ const trial=(growth,extra={},context={})=>({location:'yard',progress:0,context:{actorId:'a',
+  description:'Still one note while the other rings',dc:1,seconds:3,cost:2,uses:1,
+  requiresKnowledge:['fact-bell'],successFacts:[],manifestation:{foundation,proven:['echo'],growth,...extra},...context}});
+ const mature={stage:'mature',appearance:'Two bronze rings revolve in opposite directions.'},master={master:'echo'};
+ const guarded={id:'rush',name:'Rush through the peal',invoke:'dash',when:{stage:'mature',mastered:['echo']}};
+ const use=(n,k)=>act(n,k,'attempt');
+ const modifier=Math.floor((state.actors.a.attribute-10)/2)+state.actors.a.proficiency;
+ const reg=gm(state,{targets:{
+  tuneBell:trial(mature),lateBell:trial({stage:'partial'}),twiceBell:trial(mature),
+  badNote:trial(master,{},{dc:modifier+20}),masterBell:trial(master),duplicate:trial(master),
+  stranger:trial(master,{},{actorId:'b'}),learnDrum:trial({master:'drum'},{proven:['drum']}),
+  meaning:trial({stage:'true'},{stage:'mature',mastered:['echo']},{requiresCompletion:'masterBell'})
+ }});
+ assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+ const s=reg.state,record=n=>view(n,'a','player').personalArts.find(x=>x.foundation.id===foundation);
+ const rush=n=>plan(n,'a',{from,develop:guarded});
+ assert.equal(rush(s).ready,false);assert.equal(record(s).maturity,undefined);
+ assert.equal(sees(s,'b','stranger'),false);assert.equal(sees(s,'a','learnDrum'),false);
+ assert.equal(plan(s,'a',{from,develop:{id:'cheat',name:'Instant mastery',invoke:'masterBell'}}).ready,false);
+ const circular={name:'Closed circle',principle:'An unearned echo.',responses:[
+  {id:'initial',name:'First step',invoke:'dash',when:{mastered:['initial']}}]};
+ assert.equal(plan(s,'a',circular).ready,false);
+ for(const invalid of [
+  trial({stage:'apex'}),trial({master:'drum'}),trial({...master,uses:0}),trial({...master,stage:'true'}),
+  trial(mature,{stage:'true'}),trial(mature,{grant:'offerBell'}),trial(mature,{},{successFacts:['fact-bell']}),
+  trial(master,{stamina:1,ease:{mastered:['echo'],stamina:2}})
+ ])assert.equal(gm(s,{targets:{invalid}}).result.status,'rejected');
+ const failed=use(s,'badNote');
+ assert.equal(failed.result.success,false,JSON.stringify(failed.result));
+ assert.equal(failed.result.manifestationGrowth,undefined);assert.equal(failed.state.time,s.time+3);
+ assert.equal(failed.state.actors.a.mana,s.actors.a.mana-2);assert.equal(record(failed.state).mastered,undefined);
+ assert.deepEqual(record(failed.state).demonstrations,{echo:1});assert.equal(sees(failed.state,'a','badNote'),false);
+ const options=n=>nativeProgressionOptions(n,'a','player').filter(x=>x.kind==='manifestation-growth');
+ assert.ok(options(s).some(x=>x.targetId==='tuneBell'&&x.growth.stage==='mature'));
+ assert.ok(!options(s).some(x=>x.targetId==='meaning'));
+ assert.doesNotMatch(JSON.stringify(options(s)),/Two bronze rings/);
+ const n=use(s,'tuneBell').state;
+ assert.equal(record(n).maturity,'mature');assert.equal(record(n).appearance,mature.appearance);
+ assert.equal(rush(n).ready,false);
+ for(const k of ['twiceBell','lateBell','meaning'])assert.equal(use(n,k).result.status,'rejected');
+ const earned=use(n,'masterBell'),m=JSON.parse(JSON.stringify(earned.state));validate(m);
+ assert.equal(use(m,'duplicate').result.status,'rejected');assert.ok(sees(m,'a','meaning'));
+ assert.deepEqual(record(m).mastered,['echo']);assert.deepEqual(record(m).demonstrations,{echo:1});
+ const status=JSON.stringify(contextualWindows(view(m,'a','player'),{records:['martial']}));
+ assert.match(status,/Mastered/);assert.match(status,/Two bronze rings/);
+ const empty=structuredClone(m);empty.martial.a.vital=0;
+ assert.equal(rush(empty).ready,false);
+ const p=rush(m);assert.ok(p.ready,JSON.stringify(p));
+ const move=resolve(m,{...q(m,p.targetId,p.intent),inputs:p.inputs},'player');
+ assert.ok(move.result.success,JSON.stringify(move.result));assert.ok(move.state.martial.a.vital<m.martial.a.vital);
+ assert.equal(move.state.actors.a.combatCoordinates.x,60);validate(move.state);
+ assert.deepEqual(record(move.state).demonstrations,{echo:1,rush:1});
+ assert.deepEqual(record(move.state).mastered,['echo']);
+ const actual=use(m,'meaning');assert.equal(record(actual.state).maturity,'true');validate(actual.state);
+ const offered=use(m,'offerBell'),heir=resolve(offered.state,accept(offered.state),'defender');
+ assert.ok(heir.result.success);assert.equal(use(heir.state,'meaning').result.status,'rejected');
+ const inherited=view(heir.state,'b','defender').personalArts[0];
+ assert.ok(!inherited.mastered&&!inherited.maturity);validate(heir.state);
+ const key=q(n,'masterBell','attempt').requestId;
+ for(const change of [r=>delete r.manifestationGrowth,r=>r.manifestationGrowth.master='drum',r=>r.success=false]){
+  const forged=structuredClone(m);change(forged.history[key].result);
+  assert.throws(()=>validate(forged),/growth/);
+ }
+});
+
 test('passing a Martial manifestation requires both choices and carries proven memories without transferring native actions',async()=>{
  const {state,source,plan,sees,accept}=await martialSuccessionOpening();
  assert.ok(sees(state,'a','offerBell'));assert.ok(!sees(state,'b','acceptBell'));
