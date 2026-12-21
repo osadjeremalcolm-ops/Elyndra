@@ -6,6 +6,30 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Phase VI, returning to a living world
+
+During a seven-day journey, the guild completed its objective, claimed the prize and nominated the absent player for office. On return after reload, the player could see the result and accept or decline the nomination. Local waits stop at disclosed competition boundaries. A job invitation also pauses queued play for a personal answer. A worker remembers a commission and can report unseen work once to the returning beneficiary. A second promise requires another available batch.
+
+The training view shows the next requirements of each of the eight personal disciplines. Player and GM choices distinguish the available routes and quote their actual costs. A remote practitioner can fund repeated exercises within time already passing. Four ten-minute exercises used twelve mana in one session without advancing the world clock twice. Martial timing tests now use the existing effort minimum.
+
+### 21 December 2026 — Phase VI, courts and reputation in play
+
+A generated Tidehaven buyer and seller face separate customs proceedings. The player's sentence, review, collection, custody and release interrupt queued play and remain attached to the original action. Ordinary waits and calendar passage stop at personal deadlines. The buyer's record offers eligible payment and petition actions. A lawful grant reduced the six-copper assessment to three. On the independent denial path the inspector collected six once, after the renewed deadline. The seller's hearing remained private.
+
+Published judgments preserve what the court decided at the time. An independently disclosed belief changed the magistrate's greeting while preserving trust and prior memories. Reputation reports respect known aliases for both parties. Injured officers cannot collect their own case's fine. A guard can complete a lawful handover during the encounter. Convoys and other registered travel use the same custody restrictions and permitted escape routes as walking.
+
+### 21 December 2026 — Phase VI, combat and its consequences
+
+An assault on a companion the player can observe now interrupts queued activity. A witness sees the companion’s disclosed name and the outcome. Incapacitation no longer reads as a voluntary departure. The companion’s later decision to withdraw remains independent. Quiet intervals respect pending local danger, while a separated party can continue to act elsewhere.
+
+Combat scenes offer the responses the actor can actually perform during a live hold or surrender. Control and recovery use their own outcomes in the exchange record. Combat and aftermath show unresolved wounds, blocked functions and available personal treatment. In a generated Elaris journey a strike caused 16 HP loss and an arm fracture. Splinting cost 2 mana and 30 seconds, cleared the fracture and left HP and earned Genesis progression unchanged.
+
+### 21 December 2026 — Phase VI, first days of play
+
+A generated Elaris campaign now exercises the opening through the gameplay gateway. A new Genesis student finds the perception exercise, speaks with a known parent, buys and consumes nutrient fruit, generates charge and opens the cellular axis. The test follows each independent world response and replays the first and last requests against the saved state. A separate generated Asteria run covered Runic study interrupted by failure, a failed Soul awakening and a scholarship apprenticeship.
+
+The progression and GM training views offer eligible Genesis and Spatial demonstrations through the same planner that charges for the attempt. An exhausted opportunity stays spent. Compound research keeps its own discovery and material rules. Family greetings and contributions respect the specific parentage facts each speaker knows.
+
 ### 21 December 2026 — OPT-C, campaign history and memory
 
 Character reads and NPC scheduling group relevant receipts during validation. Institutional checks look up earlier revisions on demand. Each inspection rebuilds its evidence, even at the same revision. Private file and provider transactions reuse their parsed opening receipts, cloning new entries alongside the changing world. Ordinary in-memory results stay independent. No history is removed and the save format is unchanged.

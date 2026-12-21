@@ -16,7 +16,7 @@ export function collectRelationships(rows,id,h){
  if(x)rows.social.push(h);
  if(x?.party)rows.parties.push([id,h]);
  if(x?.mentorship||r.occupation?.mentorship||r.trainingMentorship?.id)rows.mentorships.push(h);
- if(r.commitment||x?.commitment)rows.commitments.push(h);
+ if(r.commitment||x?.commitment||r.gameplayService?.length||x?.dialogue?.completedServices?.length)rows.commitments.push(h);
 }
 
 // Standalone planners still operate directly on their supplied history.

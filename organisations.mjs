@@ -403,13 +403,14 @@ export function organisationView(s,actorId){
 // An explicit local institutional record. Disclosed opportunities, current
 // memberships and known institutional facts establish visibility; the ordinary
 // planner decides feasibility. This catalogue grants no permission or outcome.
-export function institutionalOptions(s,actorId,plan){
+export function institutionalOptions(s,actorId,plan,onlyTarget){
  const a=s.actors[actorId],knowledge=new Set(a.knowledge),known=new Set();
  for(const k of knowledge){const f=s.world?.facts[k];if(f?.kind==='fact')known.add(f.entityId);}
  const belongs=id=>own(s.organisations?.[id]?.members,actorId);
  const out=[];
- for(const [targetId,t] of Object.entries(s.targets)){
-  if(t.location!==a.location||own(t,'secret'))continue;
+ for(const targetId of onlyTarget?[onlyTarget]:Object.keys(s.targets)){
+  const t=s.targets[targetId];
+  if(!t||t.location!==a.location||own(t,'secret'))continue;
   const p=t.political,o=t.organisation,f=t.profession,g=t.goods,access=t.treatyAccess;
   const disclosed=t.opportunity&&knowledge.has(t.opportunity.knowledge);
   let org,intent,details={};

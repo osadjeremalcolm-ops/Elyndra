@@ -1,3 +1,4 @@
+import {disclosedName,disclosedPeople} from './character-presentation.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 // Disclosed contextual opinion, not a universal actor score.
 export const attitudes={esteemed:20,trusted:12,neutral:0,disputed:0,distrusted:-20,feared:-12};
@@ -12,8 +13,21 @@ function knownReputation(s,observer,subject){
  return [...latest.values()];
 }
 export function audienceReputationView(s,a){
- const rows=knownReputation(s,a).map(x=>({...x,audienceName:s.world.entities[x.audience].name,subject:s.actors[x.actor].living?.name??x.actor}));
- return rows.length?{audienceReputation:rows}:{};
+ const rows=knownReputation(s,a);
+ if(!rows.length)return {};
+ // A report can describe someone before the observer learns their identity.
+ const known=disclosedPeople(s,a);
+ const nameOf=id=>id===a?s.actors[a].living?.name??a:disclosedName(s,a,id,known);
+ return {audienceReputation:rows.map(x=>{
+  const audience=s.world.entities[x.audience];
+  let audienceName=audience.name;
+  if(['person','spirit'].includes(audience.kind)){
+   const links=audience.links.filter(l=>l.kind==='actor');
+   if(links.length===1)audienceName=nameOf(links[0].id);
+   else if(!s.actors[a].knowledge.some(k=>s.world.facts[k]?.kind==='fact'&&s.world.facts[k].entityId===x.audience))audienceName='Unidentified person';
+  }
+  return {...x,audienceName,subject:nameOf(x.actor)};
+ })};
 }
 export function audienceImpression(s,observer,subject){
  const a=s.actors[observer];if(!a?.agency||a.wildlife)return 0;

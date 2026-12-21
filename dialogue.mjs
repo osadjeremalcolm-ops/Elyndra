@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {preparePersonalTrade,applyPersonalTrade} from './goods.mjs';
 import {mobileArtifact,artifactSpiritActive} from './runic-host.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
-import {householdPartners} from './families.mjs';
+import {householdPartners,sharedParentage} from './families.mjs';
 import {spiritEvolutionView,validSpiritSense,validSpiritWork,validSpiritWard,validSpiritRestoration} from './spirit-evolution.mjs';
 // Natural-language utterances are recorded verbatim, never executed as instructions.
 import {localExpeditionOptions,partyView,partyExpenseOptions,partyAgreements,ordinaryPartyPerson} from './adventurer-contracts.mjs';
@@ -151,9 +151,8 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
  const p=q.inputs,a=q.actorId,n=s.actors[npcId].agency,person=n.personality;
  if(!['promise-service','request-service','withdraw-promise','release-promise'].includes(p.purpose))return null;
  const reply=(outcome,text,commitment,delta)=>({outcome,dialogue:{speaker:a,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply:text},...(commitment?{commitment}:{}),...(delta?{delta}:{})});
- const open=promises(s,a);
  if(['withdraw-promise','release-promise'].includes(p.purpose)){
-  const withdrawing=p.purpose==='withdraw-promise',l=open.find(x=>x.id===p.promise&&(withdrawing?x.promisor===a&&x.beneficiary===npcId:x.beneficiary===a&&x.promisor===npcId));
+  const withdrawing=p.purpose==='withdraw-promise',l=promises(s,a).find(x=>x.id===p.promise&&(withdrawing?x.promisor===a&&x.beneficiary===npcId:x.beneficiary===a&&x.promisor===npcId));
   if(!l)return {reason:'promise-unavailable'};
   const {status,...record}=l;
   return reply(withdrawing?'withdrawn':'released',withdrawing?'I understand. I will make other arrangements.':'Then I am released from that commitment.',{...record,kind:withdrawing?'withdrawn':'released'},withdrawing?{trust:-2,resentment:1}:undefined);
@@ -161,7 +160,14 @@ export function prepareServiceDialogue(s,q,npcId,disposition,seconds){
  const requesting=p.purpose==='request-service',promisor=requesting?npcId:a,beneficiary=requesting?a:npcId;
  const terms=serviceTerms(s,p,promisor,beneficiary);
  if(!terms||!living(s,promisor)||!living(s,beneficiary))return {reason:'promise-capability'};
- if(open.some(x=>x.promisor===promisor&&x.target===p.target))return reply('declined','There is already a commitment for that work.');
+ // The worker remembers their own commitments even when the other party
+ // is away. A new requester is not entitled to hear about a private deal.
+ const existing=promises(s,promisor).filter(x=>x.promisor===promisor&&x.target===p.target);
+ if(existing.some(x=>x.beneficiary===beneficiary))return reply('declined','There is already a commitment for that work.');
+ // Separate batches of a repeatable guild job can still be promised.
+ // No stock or wages change hands until the work actually succeeds.
+ const task=s.targets[p.target],uses=task.profession?.uses??task.goods?.uses??1;
+ if(existing.length>=Math.min(uses,task.opportunity?.uses??uses))return reply('declined','I cannot agree to that commitment.');
  if(!(p.npcDecision??(disposition>=15+Math.floor(person.caution/4)&&(!requesting||person.compassion+person.diligence>=80))))return reply('declined','I cannot agree to that commitment.');
  const fee=p.fee??0;
  if(fee&&(!['spirit-sense','spirit-work','spirit-ward','spirit-restoration'].includes(s.targets[p.target]?.covenantUse?.mode)||terms.intent!=='attempt'))return {reason:'service-fee-capability'};
@@ -207,11 +213,6 @@ export function obligationGoals(s,a){
   return targetId?[{id:'repay-'+l.id,source:'social-obligation',targetId,intent:'interact',inputs:{purpose:'repay-loan',loan:l.id,utterance:'I have come to settle our agreement.'},motive:'duty',priority:90,repeat:false,done:false}]:[];
  })];
 }
-// Kinship is established fact, not inferred from a surname or an NPC's
-// hidden ancestry. Both participants must actually know the relationship.
-function knownParent(s,child,parent){
- const k=s.kinship?.[child];return k?.parents.includes(parent)&&[child,parent].every(a=>s.actors[a].knowledge.includes(k.fact));
-}
 // An accepted and fulfilled investigation grants only its own beneficiary
 // a report on the actual learned fact, not general access to private knowledge.
 function promisedSpiritReport(s,spirit,recipient,topic,promise){
@@ -234,9 +235,25 @@ function partySpiritReport(s,spirit,recipient,topic){
   if(Object.values(s.history).some(h=>{const r=h.result;return r?.success===true&&r.covenant?.kind==='spirit-sense'&&r.discovery?.learned.includes(fact)&&r.npcAction?.targetId===targetId&&agreements.some(p=>r.revision>p.revision);}))return fact;
  }
 }
+// Work done while the beneficiary was away can be reported in person.
+// A local notification or earlier conversation has already delivered the
+// news. The work receipt stays private, including any discoveries.
+function unreportedServices(s,worker,beneficiary){
+ const completed=[],heard=new Set();
+ for(const {result:r} of commitmentHistory(s)){
+  const c=r.commitment,d=r.social?.dialogue;
+  if(r.success&&c?.kind==='fulfilled'&&c.promisor===worker&&c.beneficiary===beneficiary)
+   completed.push({revision:r.revision,id:c.id,target:c.target,intent:c.intent,late:c.late});
+  for(const x of r.gameplayService??[])heard.add(x.revision);
+  if(d?.npc===worker&&d.speaker===beneficiary)for(const x of d.completedServices??[])heard.add(x.revision);
+ }
+ return completed.filter(x=>!heard.has(x.revision)).sort((a,b)=>a.revision-b.revision);
+}
 export function dialogueDecision(s,q,npcId,disposition){
- const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{}),familiar=mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
- let outcome,reply,topic,delta;
+ const p=q.inputs,npc=s.actors[npcId],n=npc.agency,person=n.personality,mem=n.memory.filter(m=>m.actorId===q.actorId),career=Object.keys(npc.career??{});
+ const agreed=mem.some(m=>m.intent==='interact'&&m.outcome==='accepted');
+ const familiar=agreed||mem.some(m=>['welcomed','shared','acknowledged','accepted-apology'].includes(m.outcome));
+ let outcome,reply,topic,delta,completedServices;
  // Ordinary wildlife has no authored speech. Registered intelligent
  // territorial creatures retain their independent conversation capability.
  if(npc.wildlife&&!s.creatureTerritories?.[npcId])return {outcome:p.purpose==='converse'?(disposition+person.sociability>=25?'welcomed':'reserved'):'declined',dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose}};
@@ -256,19 +273,25 @@ export function dialogueDecision(s,q,npcId,disposition){
   else{outcome='declined';reply='I have nothing more to say about that.';}
  }else{
   outcome=(p.npcDecision??(disposition+person.sociability>=25))?'welcomed':'reserved';
+  if(outcome==='welcomed'&&p.purpose==='converse'&&agreed)completedServices=unreportedServices(s,npcId,q.actorId);
   if(outcome==='reserved')reply='I would rather keep to myself.';
-  else if(knownParent(s,q.actorId,npcId)){
+  else if(completedServices?.length){
+   reply=completedServices.length===1?'I finished the work you asked me to do.':'I finished the jobs we agreed on.';
+   const late=completedServices.filter(x=>x.late).length;
+   if(late)reply+=completedServices.length===1?' I missed the deadline.':late===1?' One was late.':' I missed '+late+' deadlines.';
+  }
+  else if(sharedParentage(s,q.actorId,npcId)){
    const child=disclosedPeople(s,npcId).get(q.actorId)??'my child';
    reply=person.compassion>=55?'Come, '+child+'. Tell me how you have been.':'What is on your mind, '+child+'?';
   }
-  else if(knownParent(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
+  else if(sharedParentage(s,npcId,q.actorId))reply=person.sociability>=55?'I am glad to see you. How have you been?':'I am listening.';
   else if(familiar)reply=person.sociability>=55?'Good to see you again. What is on your mind?':'We have met before. What brings you here?';
   else if(career.includes('scholarship'))reply='Good day. What subject brings you here?';
   else if(career.includes('commerce'))reply='Good day. Are you here on business?';
   else if(career.includes('governance'))reply='Good day. What matter brings you before me?';
   else reply=person.sociability>=55?'Hello there. What brings you here?':'Greetings. What do you need?';
  }
- return {outcome,topic,delta,dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply}};
+ return {outcome,topic,delta,dialogue:{speaker:q.actorId,npc:npcId,utterance:p.utterance,purpose:p.purpose,reply,...(completedServices?.length?{completedServices}:{})}};
 }
 // Ordinary conversation is available with a disclosed local person, not
 // dependent on a bespoke greeting definition for every GM-authored actor.
@@ -290,10 +313,15 @@ export function contextualConversations(s,a,known=disclosedPeople(s,a)){
 export function dialogueView(s,a){
  const known=disclosedPeople(s,a),nameOf=id=>disclosedName(s,a,id,known);
  const recent=socialHistory(s).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
+ for(const d of recent)if(d.completedServices)d.completedServices=structuredClone(d.completedServices);
  const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:nameOf(t.social.npc)}));
  local.push(...contextualConversations(s,a,known).map(({targetId,npcId,name})=>({targetId,npcId,name})));
  const interpreters=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:nameOf(t.social.npc),interpreter:nameOf(t.social.interpreter.actor),seconds:t.social.seconds}));
- const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a),obligations=[...loans(s,a),...promises(s,a)];
+ const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a);
+ const obligations=[...loans(s,a),...promises(s,a)].map(x=>{
+  const from=x.promisor??x.lender,to=x.beneficiary??x.borrower;
+  return {...x,counterpartyName:nameOf(from===a?to:from)};
+ });
  // A conversation opportunity is not a prediction of private willingness.
  const invitations=ordinaryPartyPerson(s,a)&&populationAdult(s,a)&&!party.some(x=>x.role==='companion')?local.filter(x=>populationAdult(s,x.npcId)&&(ordinaryPartyPerson(s,x.npcId)||s.actors[x.npcId].wildlife)).flatMap(x=>{const current=party.find(p=>p.other===x.npcId),bondable=s.actors[x.npcId].wildlife&&s.actors[a].career?.['beast-training']?.skills.includes('handling')&&(!current||current.role==='leader'&&!current.beastBond);return [...(!current?[{...x,intent:'interact',purpose:'invite-party'}]:[]),...(bondable?[{...x,intent:'interact',purpose:'bond-beast'}]:[])];}):[];
  return {...(interpreters.length?{interpreterOptions:interpreters}:{}),...(recent.length?{recentDialogue:recent}:{}),...(local.length?{localConversation:local}:{}),...(invitations.length?{partyInvitations:invitations}:{}),...(expeditions.length?{localExpeditions:expeditions}:{}),...(party.length?{party}:{}),...(expenses.length?{partyExpenses:expenses}:{}),...(obligations.length?{socialObligations:obligations}:{})};

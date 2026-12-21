@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture as fixture,validate,resolve,nextNpcTurn,resolveScheduledNpcTurn,resolveWithinTime} from './engine.mjs';
-import {lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
+import {inspectSceneState,lockedGameplayOperation,executeGameplay,prepareGameplay,reconcileGameplay,inspectGameplay,inspectComposition,inspectLocalGameplay} from './gameplay.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {adventurerProfession} from './adventurer-contracts.mjs';
-import {runGmBatch} from './gm-turn.mjs';
+import {runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
 const q={requestId:'one',campaignId:'alpha',expectedRevision:0,actorId:'a',intent:'practice',targetId:'stone',rulesVersion:'b02b'};
 function provider(s=fixture('alpha'),mode='normal'){
  let state=s,revision=0,writes=0;
@@ -228,7 +228,7 @@ test('G03 local exploration discovers ordinary evidence, opens a surveyed passag
 });
 
 
-test('G03 independent travelling companion follows a witnessed known passage, not an undiscovered one',async()=>{
+function travellingGuide(){
  const s=fixture('alpha');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Explorer');
  s.actors.b={controller:'world',location:'yard',mana:100,attribute:14,proficiency:2,knowledge:['fact-passage'],living:ordinaryHuman('Guide'),agency:{personality:{ambition:80,diligence:80,caution:40,compassion:70,sociability:70},relationships:{a:{trust:90,respect:0,affection:0,fear:0,resentment:0,loyalty:0,dependence:0,compatibility:0}},goals:[],memory:[],consents:[],shareable:[],carePolicy:'trusted',routine:{interval:1,nextAt:0}}};
  s.world.entities.guide={kind:'person',name:'Guide',summary:'Survey guide',links:[{kind:'actor',id:'b'}],revision:0};
@@ -237,6 +237,88 @@ test('G03 independent travelling companion follows a witnessed known passage, no
  s.world.facts['fact-passage']={entityId:'chamber',text:'The concealed entrance has been surveyed.',kind:'fact',discovery:'resolved',revision:0};s.actors.a.knowledge.push('fact-passage');
  Object.assign(s.targets,{greet:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}},enter:{location:'yard',progress:0,travel:{to:'chamber',cost:2,seconds:60,requires:['walk'],concealed:true,knowledge:'fact-passage'}},exit:{location:'chamber',progress:0,travel:{to:'yard',cost:2,seconds:60,requires:['walk']}}});
  validate(s);
+ return s;
+}
+
+test('a witnessed assault interrupts play while the injured companion keeps their own decisions and memory',async()=>{
+ const s=travellingGuide();
+ s.actors.c={...structuredClone(s.actors.b),living:ordinaryHuman('Private raider name'),attribute:70,knowledge:[]};
+ const raider=s.actors.c.agency;
+ raider.relationships={};raider.routine={interval:30,nextAt:61};
+ raider.goals=[{id:'ambush',targetId:'hidden-blow',intent:'attempt',motive:'survival',priority:100,repeat:false,done:false}];
+ s.targets['hidden-blow']={location:'yard',progress:0,context:{actorId:'c',description:'Private ambush target',cost:1,seconds:4,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},
+  combat:{kind:'strike',opponent:'b',damage:60,damageKind:'kinetic',repeatable:true,fatal:false}};
+ const invite={...q,intent:'interact',targetId:'greet',inputs:{purpose:'invite-party',utterance:'Will you come down to the river with me?'}};
+ const joined=lockedGameplayOperation(s,invite,'player',{worldTurns:0});assert.equal(joined.result.social.outcome,'accepted');
+ const before=joined.state,wait={...q,requestId:'watch',intent:'wait',targetId:'wait-1',expectedRevision:before.revision};
+ const opts={worldTurns:2,repeat:4,maxSeconds:120};
+ for(const [targetId,options] of [['wait-60',{worldTurns:0}],['wait-period-86400',{worldTurns:1,maxSeconds:86400}]]){
+  const blocked=lockedGameplayOperation(before,{...wait,targetId},'player',options);
+  assert.equal(blocked.state,before);assert.equal(blocked.result.reason,'period-not-quiet');
+ }
+ const host=provider(before,'after'),out=await executeGameplay(host,wait,'player',opts);
+ const saved=await host.read(),n=JSON.parse(saved.text);validate(n);
+ assert.equal(out.activity.completed,1);assert.equal(out.activity.stop,'danger');assert.equal(n.time,before.time+5);
+ assert.equal(n.actors.a.living.health.hp,100);assert.equal(n.actors.b.living.health.hp,40);
+ assert.equal(n.actors.b.controller,'world');assert.equal(n.actors.c.mana,before.actors.c.mana-1);
+ assert.ok(n.actors.b.agency.relationships.c.resentment>0);
+ assert.ok(n.actors.b.agency.memory.some(x=>x.actorId==='c'&&x.outcome==='attacked-hit'));
+ assert.deepEqual(n.history.watch.result.gameplayParty,[{revision:n.revision,name:'Guide',status:'combat',outcome:'struck'}]);
+ const alert=out.action.windows.find(x=>x.kind==='party-change');
+ assert.deepEqual(alert.rows,[{label:'Guide',value:'Struck'}]);assert.equal(alert.tone,'warning');
+ assert.doesNotMatch(JSON.stringify(out),/hidden-blow|Private raider name|Private ambush|attacked-hit|ambush/);
+ assert.equal(out.current.party[0].together,true);
+ assert.deepEqual(await executeGameplay(host,wait,'player',opts),out);assert.equal(host.writes(),1);
+ // The next decision belongs to the companion. A later withdrawal does
+ // not replace the original observation or make it happen a second time.
+ const later=await executeGameplay(host,{...wait,requestId:'listen',expectedRevision:n.revision},'player',{worldTurns:1});
+ assert.equal(later.current.party,undefined);
+ assert.equal(later.action.windows.find(x=>x.kind==='party-change').rows[0].value,'Travelling agreement ended');
+ const after=await host.read();assert.deepEqual(reconcileGameplay(after,wait,'player',opts).action,out.action);
+ assert.equal(host.writes(),2);
+
+ const batch={campaignId:'alpha',actorId:'a',expectedRevision:before.revision,steps:[
+  {principal:'player',action:wait,options:{worldTurns:1}},
+  {principal:'player',action:{...wait,requestId:'unspent',targetId:'wait-60'},options:{worldTurns:0}}]};
+ const played=runGmBatch(before,batch);assert.equal(played.result.stop,'interruption');
+ assert.equal(played.state.history.unspent,undefined);assert.deepEqual(played.result.steps[0].action,out.action);
+ assert.deepEqual(reconcileGmBatch(played.state,batch,'gm').steps,played.result.steps);
+ // No omniscient party notifications for an encounter in another room
+ // or one that the observer cannot perceive.
+ for(const scenario of ['separated','perception']){
+  const other=structuredClone(before);
+  if(scenario==='separated')other.actors.c.location=other.actors.b.location=other.targets['hidden-blow'].location='chamber';
+  else other.actors.a.living.health.injuries.push({id:'sight',site:'head',description:'Sight obscured',blocks:['perception']});
+  const unseen=lockedGameplayOperation(other,{...wait,targetId:'wait-60'},'player',{worldTurns:1});
+  assert.equal(unseen.state.actors.b.living.health.hp,40,scenario);assert.equal(unseen.state.history.watch.result.gameplayParty,undefined);
+  assert.equal(unseen.result.action.windows.some(x=>x.kind==='party-change'),false);
+  assert.equal(lockedGameplayOperation(other,{...wait,targetId:'wait-60'},'player',{worldTurns:0}).result.status,'committed');
+ }
+ const delayed=structuredClone(before);delayed.actors.c.agency.routine.nextAt=before.time+2;
+ const second=lockedGameplayOperation(delayed,wait,'player',opts);
+ assert.equal(second.result.activity.completed,2);assert.equal(second.result.activity.stop,'danger');
+ assert.deepEqual(second.result.activity.actions[1].action.windows.find(x=>x.kind==='party-change'),alert);
+ assert.ok(second.result.current.status.windows.some(x=>x.kind==='resources'));
+ const immediate=structuredClone(before);immediate.actors.c.agency.routine.nextAt=before.time;
+ immediate.targets['hidden-blow'].combat.damage=100;
+ const down=lockedGameplayOperation(immediate,wait,'player',{worldTurns:0});
+ assert.equal(down.state.actors.b.living.health.hp,0);
+ assert.deepEqual(down.result.action.windows.find(x=>x.kind==='party-change').rows,[{label:'Guide',value:'Incapacitated'}]);
+ assert.equal(down.state.revision,before.revision+2);
+ const grapple=structuredClone(before),t=grapple.targets['hidden-blow'];
+ for(const [id,x] of [['b',0],['c',1]]){
+  grapple.actors[id].combatCoordinates={location:'yard',x,y:0};
+  Object.assign(grapple.actors[id].living.health,{stamina:40,maxStamina:100});
+ }
+ t.context.seconds=5;t.combat={kind:'control',mode:'grapple',opponent:'b',requires:['grip','movement'],repeatable:true};
+ const held=lockedGameplayOperation(grapple,wait,'player',opts);
+ assert.equal(held.state.actors.b.combatHold.holder,'c');assert.equal(held.result.activity.stop,'danger');
+ assert.deepEqual(held.result.action.windows.find(x=>x.kind==='party-change').rows,[{label:'Guide',value:'Grappled'}]);
+ assert.equal(held.result.current.status.windows.some(w=>w.kind==='combat-condition'),false);
+});
+
+test('G03 independent travelling companion follows a witnessed known passage, not an undiscovered one',async()=>{
+ const s=travellingGuide();
  const p=provider(s),state=async host=>JSON.parse((await host.read()).text);
  const act=async(host,intent,targetId,inputs,worldTurns=0)=>{const n=await state(host),request={...q,requestId:'journey-'+n.revision,expectedRevision:n.revision,intent,targetId,...(inputs?{inputs}:{})};const out=await executeGameplay(host,request,'player',{worldTurns});assert.equal(out.status,'committed',JSON.stringify(out));return {out,request};};
  const accepted=await act(p,'interact','greet',{purpose:'invite-party',utterance:'Shall we explore the chamber together?'});
@@ -651,6 +733,28 @@ test('an NPC physical restraint interrupts bounded player activity and is report
  const released=resolveScheduledNpcTurn(releasing,'world');assert.equal(released.result.combat.mode,'release');assert.equal(released.result.combat.established,true);assert.equal(released.state.actors.a.combatHold,undefined);validate(released.state);
  assert.ok(!inspectGameplay({text:JSON.stringify(released.state)},'alpha','player','a').status.windows.some(x=>x.kind==='combat-condition'));
  assert.equal(out.state.actors.a.combatHold.holder,'b');
+ // The holder has no disclosed biography or authored player target.
+ // Use the response carried by the scene, without guessing an NPC ID.
+ const live=structuredClone(s);live.actors.b.attribute=30;
+ const grappled=lockedGameplayOperation(live,request,'player',{worldTurns:1}).state;
+ const before=JSON.stringify(grappled),scene=inspectSceneState(grappled,'player','a',{scene:'combat'});
+ const choices=scene.options.filter(x=>x.kind==='control');
+ assert.deepEqual(choices.map(x=>x.mode),['escape','surrender']);
+ const [escape,yielding]=choices;
+ assert.equal(escape.seconds,3);assert.deepEqual(escape.expenditure,[{resource:'stamina',amount:5,owner:'actor'}]);
+ const button=scene.status.windows.find(x=>x.kind==='combat-actions').options.find(x=>x.targetId===escape.targetId);
+ assert.deepEqual(button.inputs,escape.inputs);assert.equal(JSON.stringify(grappled),before);
+ const attempt={...q,...button,requestId:'escape',expectedRevision:grappled.revision};
+ const escaped=lockedGameplayOperation(grappled,attempt,'player',{worldTurns:0});
+ assert.equal(escaped.result.status,'committed');assert.equal(escaped.state.time,grappled.time+escape.seconds);
+ assert.equal(escaped.state.actors.a.living.health.stamina,grappled.actors.a.living.health.stamina-5);
+ assert.equal(!escaped.state.actors.a.combatHold,escaped.result.success);
+ assert.equal(lockedGameplayOperation(escaped.state,attempt,'player',{worldTurns:0}).state,escaped.state);
+ const tired=structuredClone(grappled);tired.actors.a.living.health.stamina=0;
+ assert.deepEqual(inspectSceneState(tired,'player','a',{}).options.filter(x=>x.kind==='control').map(x=>x.targetId),[yielding.targetId]);
+ assert.equal(inspectSceneState(released.state,'player','a',{scene:'combat'}).options.some(x=>x.mode==='escape'),false);
+ const stale=lockedGameplayOperation(released.state,{...attempt,expectedRevision:released.state.revision},'player',{worldTurns:0});
+ assert.equal(stale.result.status,'rejected');assert.equal(stale.state,released.state);
 
  validate(out.state);assert.deepEqual(lockedGameplayOperation(out.state,request,'player',opts),out);
  const p=provider(s);assert.deepEqual(await executeGameplay(p,request,'player',opts),out.result);assert.equal(p.writes(),1);
@@ -672,8 +776,23 @@ test('an independent surrender returns a live decision to its recipient without 
  const skip={...request,requestId:'skip-yield',expectedRevision:n.revision,targetId:'wait-period-86400'};
  const blocked=lockedGameplayOperation(n,skip,'player',{worldTurns:1,maxSeconds:86400});assert.equal(blocked.state,n);assert.equal(blocked.result.reason,'period-not-quiet');
  const plan=inspectComposition({text:JSON.stringify(n)},'alpha','player','a',{control:{mode:'capture',opponent:'b'}});assert.ok(plan.ready,JSON.stringify(plan));
- const accept={...request,requestId:'accept-yield',expectedRevision:n.revision,targetId:plan.targetId,intent:plan.intent,inputs:plan.inputs};
+ const scene=inspectSceneState(n,'player','a',{scene:'combat'});
+ const [choice]=scene.options.filter(x=>x.mode==='capture');
+ assert.equal(choice.targetId,plan.targetId);assert.deepEqual(choice.inputs,plan.inputs);
+ assert.deepEqual(choice.expenditure,plan.expenditure);
+ const late=structuredClone(n);late.time=n.actors.b.combatSurrender.until-choice.seconds+1;
+ assert.equal(inspectSceneState(late,'player','a',{scene:'combat'}).options.some(x=>x.mode==='capture'),false);
+ const accept={...request,requestId:'accept-yield',expectedRevision:n.revision,targetId:choice.targetId,intent:choice.intent,inputs:choice.inputs};
  const captured=lockedGameplayOperation(n,accept,'player',{worldTurns:0});assert.equal(captured.result.status,'committed');assert.equal(captured.state.history[accept.requestId].result.combat.acceptedSurrender,true);assert.equal(captured.state.actors.b.combatHold.phase,'captured');assert.equal(captured.state.actors.b.combatSurrender,undefined);validate(captured.state);
+ const freed=JSON.parse(JSON.stringify(captured.state));validate(freed);
+ const release=inspectSceneState(freed,'player','a',{}).options.find(x=>x.mode==='release');
+ assert.ok(release);assert.deepEqual(release.expenditure,[]);
+ const free={...request,requestId:'release',expectedRevision:freed.revision,intent:release.intent,targetId:release.targetId,inputs:release.inputs};
+ const result=lockedGameplayOperation(freed,free,'player',{worldTurns:0});
+ assert.equal(result.result.status,'committed');assert.equal(result.state.actors.b.combatHold,undefined);
+ assert.equal(result.state.actors.b.controller,'world');assert.equal(result.state.time,freed.time+release.seconds);
+ assert.equal(inspectSceneState(result.state,'player','a',{scene:'combat'}).options.some(x=>x.kind==='control'),false);
+ assert.equal(lockedGameplayOperation(result.state,free,'player',{worldTurns:0}).state,result.state);validate(result.state);
  assert.equal(lockedGameplayOperation(n,request,'player',{worldTurns:5}).state,n);validate(n);
 });
 

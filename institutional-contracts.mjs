@@ -144,8 +144,39 @@ export function contractVisible(s,a,p){
  if(p.kind==='open-institutional-contract')return authority(s,p.org,a)&&s.actors[a].knowledge.includes(p.knowledge);
  const c=s.politics?.contracts?.[p.contract];return !!c&&authority(s,p.org,a)&&s.actors[a].knowledge.includes(c.knowledge);
 }
+const visibleHere=(actor,c)=>actor.location===c.location&&actor.knowledge.includes(c.knowledge);
+const interested=(s,a,c)=>!!role(s,c.issuer,a)||Object.keys(c.entries).some(org=>role(s,org,a));
+// A disclosed project may have a work window even when its response is
+// shared or has no personal opportunity target. Other sites keep their
+// own business, and a completed project has no remaining work deadline.
+export function nextContractBoundary(s,a){
+ let next=Infinity;
+ for(const c of Object.values(s.politics?.contracts??{})){
+  if(c.finish||c.closesAt<=s.time||!visibleHere(s.actors[a],c)||!interested(s,a,c))continue;
+  next=Math.min(next,s.time<c.opensAt?c.opensAt:c.closesAt);
+ }
+ return next;
+}
+// Freeze the published outcome as seen on that turn. Returning to a
+// noticeboard shows the current record, without backdating a notification.
+export function localContractChanges(before,after,a,ownAction){
+ const changes=[];
+ if(!after.politics?.contracts||before.actors[a].location!==after.actors[a].location)return changes;
+ for(const [id,c] of Object.entries(after.politics.contracts)){
+  if(ownAction?.political?.contract===id||ownAction?.institutionalContract?.id===id||
+     !visibleHere(before.actors[a],c)||!interested(before,a,c))continue;
+  const old=before.politics?.contracts?.[id],state=status(after,c);
+  if(old&&status(before,old)===state)continue;
+  changes.push({revision:after.revision,title:c.title,status:state,reward:c.reward,
+   ...(state==='scheduled'?{opensAt:c.opensAt}:{}),
+   ...(['scheduled','open'].includes(state)?{closesAt:c.closesAt}:{}),
+   ...(c.finish?{winner:after.world.entities[c.finish.institution].name}:{})});
+ }
+ return changes;
+}
+
 export function contractView(s,a){
- const actor=s.actors[a],rows=Object.entries(s.politics?.contracts??{}).filter(([,c])=>actor.location===c.location&&actor.knowledge.includes(c.knowledge)).map(([id,c])=>({id,title:c.title,issuer:c.issuer,type:c.type,reward:c.reward,opensAt:c.opensAt,closesAt:c.closesAt,status:status(s,c),...(treasury(s,c.issuer,a)&&own(c,'escrow')?{projectFunds:c.escrow}:{}),winner:c.finish?.institution??null,entries:Object.entries(c.entries).map(([institution,x])=>({institution,name:s.world.entities[institution].name,entered:own(c.enrolled,institution),description:s.organisations[institution].objectives[x.objective].description,required:s.organisations[institution].objectives[x.objective].required,...(own(s.organisations[institution].members,a)?{progress:s.organisations[institution].objectives[x.objective].progress}:{}),...(x.recognition?{recognition:x.recognition}:{})}))}));
+ const actor=s.actors[a],rows=Object.entries(s.politics?.contracts??{}).filter(([,c])=>visibleHere(actor,c)).map(([id,c])=>({id,title:c.title,issuer:c.issuer,type:c.type,reward:c.reward,opensAt:c.opensAt,closesAt:c.closesAt,status:status(s,c),...(treasury(s,c.issuer,a)&&own(c,'escrow')?{projectFunds:c.escrow}:{}),winner:c.finish?.institution??null,entries:Object.entries(c.entries).map(([institution,x])=>({institution,name:s.world.entities[institution].name,entered:own(c.enrolled,institution),description:s.organisations[institution].objectives[x.objective].description,required:s.organisations[institution].objectives[x.objective].required,...(own(s.organisations[institution].members,a)?{progress:s.organisations[institution].objectives[x.objective].progress}:{}),...(x.recognition?{recognition:x.recognition}:{})}))}));
  return rows.length?{institutionalContracts:rows}:{};
 }
 export function institutionalContractGoals(s,a){

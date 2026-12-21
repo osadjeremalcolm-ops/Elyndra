@@ -177,10 +177,52 @@ test('a player charters their own guild with earned funds, recruits through ordi
 });
 
 
-test('closed guild recruitment preserves independent consent, negotiated role and paid ordinary employment',()=>{
+function recruitingGuild(){
  let s=setup();s.organisations.guild.open=false;
  const d={actors:{c:{...npc(),living:ordinaryHuman('Applicant'),knowledge:[]}},accounts:['c'],professions:{scribe:{skills:[],qualifications:[],levels:[{cp:0,title:'Scribe'}]}},targets:{invite:{...target('invite-member'),organisation:{...target('invite-member').organisation,variable:true}},job:{location:'yard',progress:0,profession:{kind:'work',profession:'scribe',minimumCP:0,cost:1,seconds:5,dc:1,cp:2,uses:2,requiresSkills:[],requiresQualifications:[],wage:2,fee:0,employer:'guild',reputation:1},affiliation:{id:'guild',roles:['officer'],standing:3}}}};
  const registered=author(s,d);assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ return s;
+}
+test('an independent job invitation interrupts the applicant, then a personal reply controls membership and pay',async()=>{
+ const {compactScene}=await import('./gm-turn.mjs');
+ const spec={subject:'a',role:'officer',bonus:3,work:'job'};
+ const disclosure=author(recruitingGuild(),{stocks:{guild:{}},
+  entities:{applicant:{kind:'person',name:'Player',summary:'A prospective scribe.',links:[{kind:'actor',id:'a'}]}},
+  facts:{'fact-applicant':{kind:'fact',discovery:'narrative',entityId:'applicant',text:'The scribe has applied to the guild.'}}});
+ assert.equal(disclosure.result.status,'committed');
+ const s=disclosure.state;
+ s.actors.b.knowledge.push('fact-applicant');s.economy.balances.guild=7;
+ s.organisations.guild.livelihood={coinReserve:1,stock:{},opportunities:{},staffing:[{control:'invite',fact:'fact-applicant',...spec}]};
+ validate(s);
+ const wait=req(s,'wait','wait-60'),opts={repeat:4,worldTurns:1};
+ const offer=lockedGameplayOperation(s,wait,'player',opts);
+ assert.equal(offer.result.activity.completed,1);assert.equal(offer.result.activity.stop,'changed-circumstances');
+ assert.equal(offer.result.action.windows.find(x=>x.kind==='institution-decision').title,'Membership offered');
+ assert.equal(offer.state.organisations.guild.members.a,undefined);assert.equal(offer.state.economy.balances.guild,7);
+ const pending=decode(JSON.stringify(offer.state),s.campaignId),scene=compactScene(pending,'a');
+ const panel=scene.status.windows.find(w=>w.kind==='institution-offers');
+ assert.equal(panel.sections[0].rows.find(x=>x.label==='Joining bonus').value,3);
+ assert.equal(panel.sections[0].rows.find(x=>x.label==='Wage').value,2);
+ const response=(state,intent)=>{
+  const option=panel.options.find(x=>x.intent===intent);
+  return lockedGameplayOperation(state,req(state,intent,option.targetId),'player',{worldTurns:0});
+ };
+ const poor=structuredClone(pending);poor.economy.balances.guild=2;
+ assert.deepEqual(compactScene(poor,'a').options.filter(x=>x.kind==='institution-response').map(x=>x.intent),['decline-recruitment']);
+ assert.equal(response(poor,'accept-recruitment').result.reason,'funds');
+ const declined=response(pending,'decline-recruitment');
+ assert.equal(declined.state.organisations.guild.members.a,undefined);assert.equal(declined.state.economy.balances.guild,7);
+ const accepted=response(pending,'accept-recruitment');
+ assert.equal(accepted.state.organisations.guild.members.a.role,'officer');assert.equal(accepted.state.economy.balances.guild,4);
+ assert.ok(!compactScene(accepted.state,'a').options.some(x=>x.kind==='institution-response'));
+ const worked=step(accepted.state,'work','job');
+ assert.equal(worked.economy.balances.a,s.economy.balances.a+5);assert.equal(worked.economy.balances.guild,2);
+ const again=lockedGameplayOperation(worked,wait,'player',opts);
+ assert.equal(again.state,worked);assert.deepEqual(again.result.action,offer.result.action);
+});
+
+test('closed guild recruitment preserves independent consent, negotiated role and paid ordinary employment',()=>{
+ let s=recruitingGuild();
  // Existing founder is controlled independently by the player for this
  // disposable fixture; no gameplay registration grants the office.
  s.actors.b.controller='manager';delete s.actors.b.agency;s.economy.balances.guild=7;

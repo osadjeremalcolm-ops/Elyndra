@@ -28,6 +28,28 @@ test('judgment requires independent officials and unpaid fines persist without f
 });
 
 import {justiceOptions,justiceGoals} from './justice.mjs';
+test('personal procedures use the named actor, original offense and ordinary action gates',()=>{
+ const s=sold();
+ for(const a of Object.values(s.actors))a.location='port';
+ s.organisations.court.members.outsider={role:'inspect'};
+ assert.deepEqual(justiceOptions(s,'outsider'),[]);
+ assert.equal(prepareJustice(s,q('outsider','investigate')).reason,'justice-capability');
+ for(const [who,targetId] of [['inspector','investigate'],['judge','adjudicate'],['seller','pay']]){
+  const t=s.targets[targetId],a=s.actors[who];
+  assert.deepEqual(justiceOptions(s,who,()=>false),[]);
+  t.secret=true;assert.deepEqual(justiceOptions(s,who),[]);delete t.secret;
+  t.context.uses=0;assert.deepEqual(justiceOptions(s,who),[]);t.context.uses=1;
+  a.location='away';assert.deepEqual(justiceOptions(s,who),[]);a.location='port';
+  const options=justiceOptions(s,who,r=>{assert.deepEqual(r,{actorId:who,targetId,intent:'attempt'});return true;});
+  assert.deepEqual(options.map(x=>x.targetId),[targetId]);
+  assert.ok(!Object.hasOwn(options[0],'inputs'));
+  assert.equal(prepareJustice(s,{...q(who,targetId),inputs:{justiceCase:'sale'}}).reason,'justice-capability');
+  act(s,who,targetId);
+  assert.deepEqual(justiceOptions(s,who),[]);
+ }
+ assert.equal(s.justiceCases.sale.status,'paid');
+});
+
 test('one local shared court procedure can handle separate cases without revealing unknown audit leads',()=>{
  const s=setup();
  s.world.facts['audit-lead']={entityId:'court'};s.actors.inspector.location=s.actors.judge.location=s.actors.seller.location='port';
@@ -157,7 +179,7 @@ test('optional overdue collection requires real judgment, local independent auth
 });
 
 
-import {fixture,resolve,validate,view} from './engine.mjs';
+import {fixture,resolve,validate,view,gameplaySceneData} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -173,6 +195,7 @@ test('real protected-site extraction and contextual trespass use the same local 
  const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,seconds:3,cost:0,dc:1,uses:1,requiresKnowledge:['fact-law'],successFacts:[]}});
  gm('gm-register',{entities:{court:entity('guild','Local court'),quarry:entity('site','Protected quarry'),archive:entity('site','Closed archive')},facts:{'fact-law':fact('court','Taking protected ore or entering the closed archive may incur a fine; the magistrate can pardon.'),'fact-lead':fact('court','The protected site access and extraction records warrant inspection.'),'fact-inscription':fact('archive','An old inscription lies inside.','resolved')},actors:{inspector:npc('Inspector'),judge:npc('Magistrate')},accounts:['a','court'],organisations:{court:{entryRole:'member',open:false,roles:{member:{title:'Clerk',rank:0,permissions:[]},inspector:{title:'Inspector',rank:1,permissions:['command']},judge:{title:'Magistrate',rank:2,permissions:['appoint','treasury']}},members:{inspector:{role:'inspector'},judge:{role:'judge'}},objectives:{}}},items:{ore:{name:'Protected ore',kind:'material'}},stocks:{a:{},quarry:{ore:2}},targets:{extract:{location:'yard',progress:0,goods:{kind:'gather',item:'ore',vendor:'quarry',quantity:1,price:0,cost:0,dc:0,seconds:5,uses:1,requiresKnowledge:['fact-law']}},enter:contextual('Enter a restricted archive',{successFacts:['fact-inscription']}),blocked:contextual('Attempt a blocked entrance',{minimumAttribute:1000}),investigate:procedure('Inspect the actual offense record'),adjudicate:procedure('Review the independent investigation'),pardon:procedure('Issue a discretionary pardon'),pay:procedure('Settle the assessed fine')},justiceLaws:{law:{jurisdiction:'court',location:'yard',fact:'fact-law',fine:6,discretionaryPardon:true}},justiceActions:{extract:{law:'law',kind:'offense',lead:'fact-lead'},enter:{law:'law',kind:'offense',lead:'fact-lead'},blocked:{law:'law',kind:'offense',lead:'fact-lead'},investigate:{law:'law',kind:'investigate'},adjudicate:{law:'law',kind:'adjudicate'},pardon:{law:'law',kind:'pardon'},pay:{law:'law',kind:'pay'}}});
  s.economy.balances.a=20; // ordinary disposable opening purse
+ gm('gm-register',{targets:{settle:contextual('Pay the quarry fine')},justiceActions:{settle:{law:'law',kind:'pay',offense:'extract'}}});
  gm('gm-reveal',{actorId:'a',facts:['fact-law']});
  const act=(q,principal='player')=>{const r=resolve(s,q,principal);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;};
  assert.equal(resolve(s,request('attempt','blocked'),'player').result.status,'rejected');assert.equal(s.justiceCases,undefined);
@@ -197,6 +220,17 @@ test('real protected-site extraction and contextual trespass use the same local 
   assert.equal(branch.state.time,s.time+3);assert.equal(branch.state.economy.balances.a,s.economy.balances.a);assert.equal(branch.state.justiceCases[investigated].receipt,s.justiceCases[investigated].receipt);
   assert.deepEqual(resolve(branch.state,pardon,'gm'),branch);validate(branch.state);
   const judgment=act(request('npc-turn','judge','judge'),'world');assert.equal(judgment.justice.caseId,investigated);assert.equal(judgment.justice.kind,'adjudicate');
+  const scene=gameplaySceneData(s,'a','player',{local:true,scene:'administration'});
+  const fixed=scene.administration.judicialOptions.find(x=>x.targetId==='settle');
+  assert.deepEqual(fixed,scene.view.justiceOptions.find(x=>x.targetId==='settle'));
+  assert.equal(!!fixed,investigated==='extract');
+  if(fixed){
+   const settlement=request(fixed.intent,fixed.targetId,'a',fixed.inputs),paid=resolve(s,settlement,'player');
+   assert.equal(paid.result.justice.status,'paid');assert.equal(paid.result.justice.caseId,'extract');
+   assert.equal(paid.state.economy.balances.a,s.economy.balances.a-6);
+   assert.deepEqual(resolve(paid.state,settlement,'player'),paid);
+   assert.deepEqual(view(paid.state,'a','player').justiceOptions,[]);
+  }
   const payment=request('attempt','pay','a',{justiceCase:investigated});const paid=act(payment);assert.equal(paid.justice.status,'paid');assert.deepEqual(resolve(s,payment,'player'),{state:s,result:paid});
  }
  assert.equal(s.economy.balances.a,8);assert.equal(s.economy.balances.court,12);assert.equal(s.goods.stocks.a.ore,1);
@@ -227,6 +261,33 @@ test('a designated injury offense requires actual harmful contact, not a missed 
  assert.equal(justice.victim,'outsider');assert.equal(applyJustice(s,request,result),undefined);validateJustice(s);
 });
 
+
+test('injured officers cannot collect a fine on their own case, including through a matching collection receipt',()=>{
+ const s=setup();
+ for(const a of Object.values(s.actors))a.location='port';
+ s.organisations.court.members.outsider={role:'inspect'};
+ s.justiceLaws.law.enforcement={graceSeconds:60,reserveCoins:3};
+ s.world.facts['injury-lead']={entityId:'court'};
+ s.targets.assault={...context('seller'),combat:{kind:'strike',opponent:'outsider',damage:12,damageKind:'kinetic'}};
+ s.targets.collect={location:'port',progress:0,context:{sharedJustice:true,seconds:1,uses:1,requiresKnowledge:['law-fact']}};
+ s.targets.adjudicate.context.seconds=1;
+ registerJustice(s,{justiceActions:{assault:{law:'law',kind:'offense',lead:'injury-lead',witnesses:['inspector']},collect:{law:'law',kind:'collect-fine'}}});
+ for(const target of ['investigate','adjudicate','pay'])s.justiceActions[target].offense='assault';
+ validateJustice(s);
+ s.targets.assault.context.uses=0;s.targets.assault.progress=1;
+ act(s,'seller','assault',{success:true,combat:{kind:'strike',opponent:'outsider',hit:true,damage:12}});
+ act(s,'inspector','investigate');s.time=act(s,'judge','adjudicate').dueAt;
+ const request=who=>({...q(who,'collect'),inputs:{justiceCase:'assault'}});
+ assert.equal(prepareJustice(s,request('outsider')).reason,'justice-capability');
+ assert.deepEqual(justiceOptions(s,'outsider'),[]);
+ const req=request('inspector');assert.equal(prepareJustice(s,req),null);
+ s.revision++;s.time++;
+ const result={success:true,revision:s.revision};result.justice=applyJustice(s,req,result);s.history.collect={result};
+ validateJustice(s);assert.equal(s.economy.balances.seller,4);
+ const forged=structuredClone(s);
+ forged.justiceCases.assault.collection.actor=forged.history.collect.result.justice.collector='outsider';
+ assert.throws(()=>validateJustice(forged),/collection receipt/);
+});
 
 test('explicit attempted-injury statute uses a real committed miss without inventing damage or punishing interruption',()=>{
  const s=setup();s.world.facts['injury-lead']={entityId:'court'};

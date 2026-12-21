@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -304,12 +305,17 @@ test('earned institutional recognition is issued by an independent authority and
  const q=req(s,'npc-turn','c','c'),out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.political.kind,'grant-recognition');s=out.state;validate(s);assert.deepEqual(resolve(s,q,'world'),out);
  assert.equal(x().status,'granted');assert.ok(s.actors.b.knowledge.includes(x().fact));assert.ok(s.actors.c.knowledge.includes(x().fact));
  assert.equal(view(s,'a','player').recognitions[0].title,'Recognised Research Partner');
+ const records=state=>contextualWindows(view(state,'a','player'),{scene:'administration',actorId:'a'}).windows.find(w=>w.kind==='politics').rows;
+ const rank=state=>records(state).find(r=>String(r.value).startsWith('Rank '));
+ assert.ok(records(s).some(r=>r.label==='Recognised Research Partner'&&r.value==='granted'));
  const revoke=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='revoke-recognition');
  const rules=resolve(s,{requestId:'publisher-rules',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'c',facts:['fact-west-recognition']}},'gm');assert.equal(rules.result.status,'committed');s=rules.state;
  assert.equal(view(s,'a','player').institutionalPrestige,undefined);
  s=npcStep(s,'c','publish-prestige','publish');
  const edition=Object.keys(s.politics.prestigeEditions)[0];assert.equal(view(s,'a','player').institutionalPrestige,undefined);
+ assert.equal(rank(s),undefined);
  s=step(s,'attempt',edition+'-read');
+ assert.match(rank(s).value,/^Rank 1 · 1 recognised objective$/);
  assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].rank,1);assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].institution,'east');
  assert.equal(turn(s,'c','publish-prestige','publish').result.reason,'no-feasible-goal');
  let revoked=npcStep(s,'c','revoke-recognition',revoke);assert.equal(revoked.politics.recognitions[key].status,'revoked');assert.equal(turn(revoked,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
@@ -317,13 +323,16 @@ test('earned institutional recognition is issued by an independent authority and
  revoked=npcStep(revoked,'c','publish-prestige','publish');
  const second=Object.keys(revoked.politics.prestigeEditions).find(k=>k!==edition);
  assert.equal(view(revoked,'a','player').institutionalPrestige[0].id,edition);
+ assert.ok(records(revoked).some(r=>r.label==='Recognised Research Partner'&&r.value==='revoked'));
+ assert.deepEqual(rank(revoked),rank(s));
  revoked=step(revoked,'attempt',second+'-read');assert.deepEqual(view(revoked,'a','player').institutionalPrestige[0].entries,[]);assert.deepEqual(decode(JSON.stringify(revoked),revoked.campaignId),revoked);
+ assert.equal(rank(revoked),undefined);
  s=npcStep(s,'b','propose-treaty','qualifiedOffer');assert.equal(s.politics.treaties['qualified-accord'].status,'offered');assert.equal(s.politics.recognitions[key].status,'granted');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
 
-for(const copper of [false,true])test('public institutional competition requires voluntary entry and actual completed objectives; winner receives one treasury prize'+(copper?' (funded copper escrow)':''),()=>{
- let s=joined();if(copper)s.economy.currencyUnit='copper';
+function enrolledContest(copper,current=false){
+ let s=joined(current);if(copper)s.economy.currencyUnit='copper';
  const reg=author(s,{entities:{crown:{kind:'kingdom',name:'Local Crown',summary:'Public commission authority',links:[]}},actors:{regent:npc('Crown Regent')},accounts:['crown'],organisations:{crown:institution('regent')},facts:{'fact-crown-contest':{entityId:'crown',text:'Public research competition terms.',kind:'fact',discovery:'narrative'}},targets:{westObjective:target('west','set-objective',{objective:'research',description:'Complete research',required:2})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.economy.balances.crown=20;
  s=npcStep(s,'b','set-objective','objective');s=npcStep(s,'c','set-objective','westObjective');
@@ -337,6 +346,10 @@ for(const copper of [false,true])test('public institutional competition requires
  const eastEnter=control('east','enter-institutional-contract'),westEnter=control('west','enter-institutional-contract'),claim=control('east','claim-institutional-contract');
  assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');
  s=npcStep(s,'b','enter-institutional-contract',eastEnter);s=npcStep(s,'c','enter-institutional-contract',westEnter);
+ return {s,key,claim,control};
+}
+for(const copper of [false,true])test('public institutional competition requires voluntary entry and actual completed objectives; winner receives one treasury prize'+(copper?' (funded copper escrow)':''),()=>{
+ let {s,key,claim,control}=enrolledContest(copper);
  const early=turn(s,'b','practice','eastWork');assert.equal(early.result.reason,'no-feasible-goal');assert.equal(s.organisations.east.objectives.research.progress,0);
  s=step(s,'attempt','waitContest');assert.equal(view(s,'a','player').institutionalContracts[0].status,'open');
  let late=structuredClone(s);const lateSetup=author(late,{targets:{waitClose:{location:'yard',progress:0,context:{actorId:'a',description:'Wait until just before closing',dc:1,cost:0,seconds:late.politics.contracts[key].closesAt-late.time-1,uses:1,requiresKnowledge:[],successFacts:[]}}}});assert.equal(lateSetup.result.status,'committed',JSON.stringify(lateSetup.result));late=step(lateSetup.state,'attempt','waitClose');assert.equal(turn(late,'b','practice','eastWork').result.reason,'no-feasible-goal');assert.equal(late.organisations.east.objectives.research.progress,0);
@@ -349,6 +362,80 @@ for(const copper of [false,true])test('public institutional competition requires
  const paid=turn(s,'b','claim-institutional-contract',claim);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;validate(s);
  assert.equal(s.economy.balances.crown,15);if(copper)assert.equal(s.politics.contracts[key].escrow,0);assert.equal(s.economy.balances.east,prior+5);assert.equal(view(s,'a','player').institutionalContracts[0].status,'paid');assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('the local guild calendar stops on real decisions and keeps a seven-day absence private until the return',async()=>{
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ const {compactScene,runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {s:initial,key,claim}=enrolledContest(true,true);
+ const route=(location,to)=>({location,progress:0,travel:{to,seconds:30,cost:1,knowledge:'fact-crown-contest'}});
+ const places=author(initial,{targets:{leave:route('yard','hills'),return:route('hills','yard'),refuseSeat:target('east','reject-succession')}});
+ assert.equal(places.result.status,'committed');
+ const base=places.state,contract=base.politics.contracts[key],budget={worldTurns:1,maxSeconds:86400};
+ const board=state=>compactScene(state,'a',{scene:'administration'}).status.windows.find(x=>x.kind==='politics')?.rows??[];
+ const play=(state,intent,target,options={worldTurns:1})=>{
+  const out=lockedGameplayOperation(state,req(state,intent,target),'player',options);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));return out;
+ };
+ const opened=play(base,'wait','wait-period-86400',budget);
+ assert.equal(opened.state.time,contract.opensAt);assert.equal(opened.result.activity.stop,'period-boundary');
+ assert.equal(opened.result.action.windows.find(w=>w.kind==='contract-change').title,contract.title);
+ const expired=play(opened.state,'wait','wait-3600',{repeat:3,worldTurns:0});
+ assert.equal(expired.state.time,contract.closesAt);assert.equal(expired.result.activity.completed,1);
+ assert.equal(expired.result.action.windows[0].rows[0].value,'expired');
+ // A known date is not a generic world stop. An uninformed member's
+ // calendar and record cannot disclose this event.
+ const unaware=structuredClone(base);
+ unaware.actors.a.knowledge=unaware.actors.a.knowledge.filter(k=>k!==contract.knowledge);
+ const quiet=play(unaware,'wait','wait-period-86400',budget);
+ assert.equal(quiet.state.time,base.time+86400);assert.deepEqual(board(quiet.state),[]);
+ const atHome=opened.state;setGoal(atHome,'b','practice','eastWork');
+ const wait=req(atHome,'wait','wait-10'),routine={worldTurns:1,repeat:4};
+ const completed=play(atHome,'wait','wait-10',routine);
+ assert.equal(completed.result.activity.completed,1);assert.equal(completed.result.activity.stop,'changed-circumstances');
+ assert.equal(completed.result.action.windows[0].rows.find(x=>x.label==='Winner').value,'Eastern Guild');
+ assert.equal(completed.state.economy.balances.east,0);
+ setGoal(completed.state,'b','claim-institutional-contract',claim);
+ const paid=play(completed.state,'wait','wait-10',routine);
+ assert.equal(paid.result.action.windows[0].rows[0].value,'paid');assert.equal(paid.state.economy.balances.east,5);
+ assert.deepEqual(lockedGameplayOperation(paid.state,wait,'player',routine).result.action,completed.result.action);
+ // The very same work and award take place while the player is in the
+ // hills. No remote progress, authority, winner or NPC task is broadcast.
+ let s=play(base,'move','leave',{worldTurns:0}).state;
+ for(const [intent,task,pause] of [['practice','eastWork','wait-120'],['claim-institutional-contract',claim,'wait-600'],['nominate-successor','nominate','wait-period-604800']]){
+  setGoal(s,'b',intent,task);
+  const away=play(s,'wait',pause,{maxSeconds:605000,worldTurns:1});
+  assert.deepEqual(away.result.action.windows,[]);assert.doesNotMatch(JSON.stringify(board(away.state)),/Royal research prize/);
+  assert.ok(!compactScene(away.state,'a').options.some(x=>x.kind==='institution-response'));s=away.state;
+ }
+ assert.equal(s.actors.a.location,'hills');assert.ok(s.time-base.time>=604800);
+ assert.equal(s.politics.contracts[key].claim.institution,'east');assert.equal(s.organisations.east.members.a.role,'member');
+ s=decode(JSON.stringify(s),s.campaignId);
+ const returned=play(s,'move','return',{worldTurns:0});s=returned.state;
+ const record=board(s),ordinary=compactScene(s,'a');
+ assert.ok(record.some(x=>x.label===contract.title&&x.value==='paid'));
+ assert.ok(record.some(x=>x.label==='Research ruins'&&x.value==='2 / 2'));
+ assert.ok(!record.some(x=>['Complete research','Project funds remaining'].includes(x.label)));
+ assert.equal(view(s,'a','player').institutionalTreasuries,undefined);
+ const choices=ordinary.options.filter(x=>x.kind==='institution-response');
+ assert.deepEqual(choices.map(x=>x.intent).sort(),['accept-succession','reject-succession']);
+ assert.equal(ordinary.status.windows.find(x=>x.kind==='institution-offers').options.length,2);
+ const decline=play(s,'reject-succession','refuseSeat',{worldTurns:0}).state;
+ assert.equal(decline.organisations.east.members.a.role,'member');assert.equal(decline.politics.nominations.east,undefined);
+ const accept=play(s,'accept-succession','accept',{worldTurns:0}).state;
+ assert.equal(view(accept,'a','player').institutionalTreasuries[0].coins,5);
+ assert.ok(!compactScene(accept,'a').options.some(x=>x.kind==='institution-response'));
+ // A present nominee gets to answer before the next queued command.
+ const local=paid.state;setGoal(local,'b','nominate-successor','nominate');
+ const batch={campaignId:local.campaignId,actorId:'a',expectedRevision:local.revision,steps:[
+  {principal:'player',action:req(local,'wait','wait-10'),options:{worldTurns:1}},
+  {principal:'player',action:req(local,'move','leave'),options:{worldTurns:0}}]};
+ const offer=runGmBatch(local,batch);
+ assert.equal(offer.result.stop,'interruption');assert.equal(offer.state.actors.a.location,'yard');
+ assert.equal(offer.result.steps[0].action.windows.find(x=>x.kind==='institution-decision').title,'Office offered');
+ const later=play(offer.state,'accept-succession','accept',{worldTurns:0});
+ assert.deepEqual(reconcileGmBatch(later.state,batch,'gm').steps,offer.result.steps);
+});
+
 
 
 // The entire officeholder journey uses real existing transactions. Initial
@@ -662,10 +749,10 @@ test('paid prewar readiness and reconnaissance deter war without initiating host
 
 
 test('unlawful personal combat creates a real injury case with independent investigation and judgment',async()=>{
- let s=setup();s.actors.a.attribute=100;s.economy.balances.a=20;
+ let s=setup(true);s.actors.a.attribute=100;s.economy.balances.a=20;
  const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,requiresKnowledge:['fact-assault-law'],successFacts:[]}});
  const attack=opponent=>({location:'yard',progress:0,context:{actorId:'a',description:'Personal attack',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage:12,damageKind:'kinetic',reach:2}});
- const reg=author(s,{actors:{d:npc('Independent Magistrate')},facts:{'fact-assault-law':{entityId:'east',text:'Unlawful personal injury carries a six-coin fine and a sixty-second custodial term after investigation and judgment.',kind:'fact',discovery:'narrative'},'fact-assault-lead':{entityId:'east',text:'Witnesses can identify the injury incident.',kind:'fact',discovery:'narrative'},'fact-escape-route':{entityId:'east',text:'A damaged section of the enclosure leads to the field.',kind:'fact',discovery:'narrative'}},targets:{assault:attack('c'),lawful:attack('b'),assaultAudit:procedure('Investigate the injury incident'),assaultVerdict:procedure('Judge the injury case'),assaultPay:procedure('Pay the injury fine'),admit:procedure('Admit a captured offender to local custody'),depart:{location:'yard',progress:0,travel:{to:'field',seconds:5,cost:0,knowledge:'fact-assault-law'}},escape:{location:'yard',progress:0,travel:{to:'field',seconds:8,cost:2,knowledge:'fact-escape-route',requires:['walk']}},surrender:{location:'yard',progress:0,context:{actorId:'a',description:'Voluntary surrender',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'surrender',opponent:'b',requires:[],repeatable:true}},capture:{location:'yard',progress:0,context:{actorId:'b',description:'Accept surrender',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'capture',opponent:'a',requires:['grip','movement'],repeatable:true}}},justiceLaws:{assaultLaw:{jurisdiction:'east',location:'yard',fact:'fact-assault-law',fine:6,custody:{seconds:60,escapeRoutes:['escape']}}},justiceActions:{assault:{law:'assaultLaw',kind:'offense',lead:'fact-assault-lead'},assaultAudit:{law:'assaultLaw',kind:'investigate'},assaultVerdict:{law:'assaultLaw',kind:'adjudicate'},assaultPay:{law:'assaultLaw',kind:'pay'},admit:{law:'assaultLaw',kind:'admit-custody'}}});
+ const reg=author(s,{actors:{d:npc('Independent Magistrate')},facts:{'fact-assault-law':{entityId:'east',text:'Unlawful personal injury carries a six-coin fine and a sixty-second custodial term after investigation and judgment.',kind:'fact',discovery:'narrative'},'fact-assault-lead':{entityId:'east',text:'Witnesses can identify the injury incident.',kind:'fact',discovery:'narrative'},'fact-escape-route':{entityId:'east',text:'A damaged section of the enclosure leads to the field.',kind:'fact',discovery:'narrative'}},targets:{assault:attack('c'),lawful:attack('b'),assaultAudit:procedure('Investigate the injury incident'),assaultVerdict:procedure('Judge the injury case'),assaultPay:procedure('Pay the injury fine'),admit:procedure('Admit a captured offender to local custody'),depart:{location:'yard',progress:0,travel:{to:'field',seconds:5,cost:0,knowledge:'fact-assault-law'}},escape:{location:'yard',progress:0,travel:{to:'field',seconds:8,cost:2,knowledge:'fact-escape-route',requires:['walk']}},surrender:{location:'yard',progress:0,context:{actorId:'a',description:'Voluntary surrender',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'surrender',opponent:'b',requires:[],repeatable:true}},capture:{location:'yard',progress:0,context:{actorId:'b',description:'Accept surrender',dc:1,cost:1,seconds:5,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'control',mode:'capture',opponent:'a',requires:['grip','movement'],repeatable:true}}},justiceLaws:{assaultLaw:{jurisdiction:'east',location:'yard',fact:'fact-assault-law',fine:6,enforcement:{graceSeconds:90,reserveCoins:3},custody:{seconds:60,escapeRoutes:['escape']}}},justiceActions:{assault:{law:'assaultLaw',kind:'offense',lead:'fact-assault-lead'},assaultAudit:{law:'assaultLaw',kind:'investigate'},assaultVerdict:{law:'assaultLaw',kind:'adjudicate'},assaultPay:{law:'assaultLaw',kind:'pay'},admit:{law:'assaultLaw',kind:'admit-custody'}}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
  s.organisations.east.roles.leader.permissions.push('command');
  s.organisations.east.members.d={role:'leader',joinedAt:s.time,standing:0};
@@ -694,8 +781,25 @@ test('unlawful personal combat creates a real injury case with independent inves
  s.actors.d.agency.goals=[];s.actors.d.agency.routine.nextAt=s.time;
  const verdict=resolve(s,req(s,'npc-turn','d','d'),'world');assert.equal(verdict.result.status,'committed',JSON.stringify(verdict.result));s=verdict.state;
  assert.equal(s.justiceCases.assault.judge,'d');assert.equal(verdict.result.justice.fine,6);assert.equal(verdict.result.justice.custodySeconds,60);
+ // An assessed fine interrupts quiet passage once, without collecting it.
+ const skip=req(s,'wait','wait-period-86400'),due=resolve(s,skip,'player');
+ assert.equal(due.result.elapsed,90);assert.equal(due.result.waiting.period.boundary,true);
+ assert.equal(due.state.time,verdict.result.justice.dueAt);assert.equal(view(due.state,'a','player').justiceCases[0].overdue,true);
+ // Splitting the same time into ordinary waits cannot skip past the
+ // deadline. The notice belongs to the second step and survives replay.
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ const {compactScene}=await import('./gm-turn.mjs');
+ const short=req(s,'wait','wait-60'),options={repeat:4,worldTurns:0};
+ const repeated=lockedGameplayOperation(s,short,'player',options);
+ assert.equal(repeated.state.time,due.state.time);assert.equal(repeated.result.activity.completed,2);
+ assert.equal(repeated.result.activity.actions[1].action.elapsed,30);
+ assert.equal(repeated.result.activity.actions[1].action.windows.find(w=>w.kind==='personal-justice').title,'Fine due');
+ assert.deepEqual(lockedGameplayOperation(repeated.state,short,'player',options).result.activity,repeated.result.activity);
+ assert.equal(due.state.economy.balances.a,20);assert.deepEqual(resolve(due.state,skip,'player'),due);
+ assert.equal(act(due.state,'wait','wait-period-86400').result.elapsed,86400);
  const before=s.economy.balances.east,pay=resolve(s,procedureRequest(s,'a','assaultPay'),'player');assert.equal(pay.result.status,'committed',JSON.stringify(pay.result));s=pay.state;
  assert.equal(s.economy.balances.a,14);assert.equal(s.economy.balances.east,before+6);assert.equal(s.justiceCases.assault.status,'paid');
+ assert.equal(act(s,'wait','wait-period-86400').result.elapsed,86400); // Paid before the deadline.
  const lawful=act(s,'attempt','lawful');assert.equal(lawful.result.status,'committed',JSON.stringify(lawful.result));assert.equal(lawful.result.justice,undefined);s=lawful.state;validate(s);
  const {activeJudicialCustody}=await import('./justice.mjs');
  assert.equal(prepareJustice(s,procedureRequest(s,'b','admit')).reason,'justice-capability');
@@ -710,14 +814,45 @@ test('unlawful personal combat creates a real injury case with independent inves
  const surrendered=act(s,'attempt','surrender');assert.equal(surrendered.result.status,'committed',JSON.stringify(surrendered.result));s=surrendered.state;
  const captured=turn(s,'b','attempt','capture');assert.equal(captured.result.status,'committed',JSON.stringify(captured.result));assert.equal(captured.result.combat.phase,'captured');s=captured.state;
  s.actors.b.agency.goals=[];s.actors.b.agency.routine.nextAt=s.time;
+ // A scheduled handover replaces the live hold with a real sentence.
+ const conversation=author(s,{targets:{addressGuard:{location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:1}}}});
+ assert.equal(conversation.result.status,'committed');
+ const handover=lockedGameplayOperation(conversation.state,req(conversation.state,'interact','addressGuard'),'player',{worldTurns:2});
+ assert.equal(handover.result.status,'committed',JSON.stringify(handover.result));
+ assert.equal(handover.result.action.windows.find(w=>w.kind==='personal-justice')?.title,'Taken into custody');
  const admissionRequest=req(s,'npc-turn','b','b'),admission=resolve(s,admissionRequest,'world');assert.equal(admission.result.status,'committed',JSON.stringify(admission.result));s=admission.state;
  assert.equal(admission.result.justice.kind,'admit-custody');assert.equal(s.actors.a.combatHold,undefined);assert.equal(s.justiceCases.assault.custody.capture,captured.state.actors.a.combatHold.receipt);
+ const confined=compactScene(s,'a').status.windows.find(w=>w.kind==='justice-condition');
+ assert.equal(confined.rows.find(x=>x.label==='Custody ends').value,s.time+60);
+ const served=lockedGameplayOperation(s,req(s,'wait','wait-3600'),'player',{worldTurns:1});
+ assert.equal(served.state.time,s.time+60);assert.equal(served.result.action.windows.find(w=>w.kind==='personal-justice').title,'Custody served');
+ assert.equal(compactScene(served.state,'a').status?.windows.some(x=>x.kind==='justice-condition')??false,false);
  assert.equal(activeJudicialCustody(s,'a').until,s.time+60);assert.equal(s.actors.a.location,'yard');assert.equal(view(s,'a','player').justiceCases[0].custodyStatus,'confined');
  assert.equal(act(s,'move','depart').result.reason,'judicial-custody');assert.deepEqual(resolve(s,admissionRequest,'world'),admission);
  const absent=act(s,'move','escape');assert.equal(absent.result.reason,'route-unknown');
  const revealEscape=resolve(s,{requestId:'discover-escape',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-escape-route']}},'gm');assert.equal(revealEscape.result.status,'committed');
  const branch=revealEscape.state,escapeRequest=req(branch,'move','escape'),escaped=resolve(branch,escapeRequest,'player');
  assert.equal(escaped.result.status,'committed',JSON.stringify(escaped.result));assert.equal(escaped.result.elapsed,8);assert.equal(escaped.result.manaDelta,-2);assert.equal(escaped.result.justiceCustody.kind,'departed-custody');assert.equal(escaped.state.actors.a.location,'field');assert.equal(activeJudicialCustody(escaped.state,'a'),null);assert.equal(view(escaped.state,'a','player').justiceCases[0].custodyStatus,'departed');assert.deepEqual(resolve(escaped.state,escapeRequest,'player'),escaped);validate(escaped.state);
+ // Orders move the carrier as well as the stock. Command cannot open a
+ // closed road, but a known escape route still works for a real convoy.
+ const carrier=structuredClone(branch);
+ carrier.organisations.east.members.a={role:'leader',joinedAt:carrier.revision,standing:0};
+ const convoy=route=>({location:'yard',progress:0,
+  context:{actorId:'a',description:'Carry supplies to the field',dc:1,cost:2,seconds:30,uses:1,requiresKnowledge:[],successFacts:[]},
+  warfare:{kind:'convoy',campaign:'war',source:'homeDepot',destination:'fieldDepot',route,item:'rations',amount:6}});
+ const supplies=author(carrier,{
+  entities:{homeDepot:entity('Home depot'),fieldDepot:entity('Field depot')},
+  items:{rations:{name:'Rations',kind:'food'}},stocks:{homeDepot:{rations:10},fieldDepot:{}},
+  militaryCampaigns:{war:{name:'Supply campaign',sides:['east','west']}},
+  militaryDepots:{homeDepot:{org:'east',location:'yard',capacity:20},fieldDepot:{org:'east',location:'field',capacity:20}},
+  targets:{roadConvoy:convoy('depart'),escapeConvoy:convoy('escape')}});
+ assert.equal(supplies.result.status,'committed',JSON.stringify(supplies.result));
+ const blocked=act(supplies.state,'attempt','roadConvoy');
+ assert.equal(blocked.result.reason,'judicial-custody');assert.deepEqual(blocked.state,supplies.state);
+ const viaEscape=req(supplies.state,'attempt','escapeConvoy'),carried=resolve(supplies.state,viaEscape,'player');
+ assert.equal(carried.result.status,'committed',JSON.stringify(carried.result));assert.equal(carried.result.justiceCustody.kind,'departed-custody');
+ assert.equal(carried.state.actors.a.location,'field');assert.equal(carried.state.goods.stocks.homeDepot.rations,4);assert.equal(carried.state.goods.stocks.fieldDepot.rations,6);
+ assert.deepEqual(resolve(carried.state,viaEscape,'player'),carried);validate(carried.state);
  const wait=resolve(s,req(s,'wait','wait-period-86400'),'player');
  assert.equal(wait.result.status,'committed',JSON.stringify(wait.result));assert.equal(wait.result.elapsed,60);s=wait.state;
  assert.equal(activeJudicialCustody(s,'a'),null);assert.equal(view(s,'a','player').justiceCases[0].custodyStatus,'served');
@@ -906,4 +1041,105 @@ test('DA-09 clandestine commission requires actual unlawful service, informed vo
  const work=resolve(s,req(s,'npc-turn','b','b'),'world');assert.equal(work.result.status,'committed',JSON.stringify(work.result));assert.equal(work.result.npcAction.targetId,'illicitWork');s=work.state;
  assert.equal(s.goods.stocks.b.token,1);assert.equal(s.goods.stocks.west.token??0,0);assert.equal(s.justiceCases.illicitWork.status,'uninvestigated');assert.ok(s.actors.c.knowledge.includes(lead));assert.equal(s.politics.contracts['covert-relic'].finish.institution,'east');
  const before=s.economy.balances.east;s=npcStep(s,'b','claim-institutional-contract',control('claim-institutional-contract'));assert.equal(s.economy.balances.east,before+5);assert.equal(s.politics.contracts['covert-relic'].escrow,0);assert.equal(s.justiceCases.illicitWork.status,'uninvestigated');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
+});
+
+test('Tidehaven customs interrupts the buyer only for personal decisions and preserves each observer’s record',async()=>{
+ const {createStartingWorld}=await import('./starting-world.mjs');
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ const {compactScene,runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const campaignId='tidecase',court='lythria-customs',worker='power-quietledger-worker',inspector='customs-inspector',judge='customs-magistrate';
+ const sale='quietledger-cargo-sale',purchase='quietledger-cargo-purchase',item='sealed-cargo-token';
+ let s=createStartingWorld({campaignId,playerName:'Mira',region:'lythria',creation:{origin:'commoner',race:'human',discipline:'none',family:'local',possessions:'none'}});
+ // Give the buyer enough for a purchase and a collectible fine. Isolate
+ // due routines and the worker's existing sale goal, never a ruling.
+ s.economy.balances.a=25;
+ const treasury=s.economy.balances[court];
+ for(const g of s.actors[worker].agency.goals)if(g.targetId!==sale)g.priority=0;
+ const schedule=(...ids)=>{
+  for(const [id,a] of Object.entries(s.actors))if(a.agency?.routine)a.agency.routine.nextAt=ids.includes(id)?s.time:s.time+86400;
+ };
+ const commit=(q,principal='player')=>{
+  const r=resolve(s,q,principal);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;
+ };
+ const play=(q,options)=>{
+  const r=lockedGameplayOperation(s,q,'player',options);assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;return r.result;
+ };
+ const notice=r=>r.action.windows.find(w=>w.kind==='personal-justice');
+ assert.equal(commit(req(s,'interact','read-power-quietledger')).social.outcome,'shared');
+ assert.equal(commit(req(s,'interact','read-customs-law')).social.outcome,'shared');
+ commit(req(s,'wait','wait-3600'));
+ assert.equal(commit(req(s,'npc-turn',worker,worker),'world').justice.caseId,sale);
+ assert.equal(commit(req(s,'buy',purchase)).justice.caseId,purchase);
+ assert.equal(s.goods.stocks.a[item],1);assert.equal(s.economy.balances.a,15);
+ schedule(inspector,judge);
+ const wait=req(s,'wait','wait-60');
+ const batch={campaignId,actorId:'a',expectedRevision:s.revision,steps:[
+  {action:wait,principal:'player',options:{worldTurns:3}},
+  {action:{...wait,requestId:'after-sentence'},principal:'player'}]};
+ const trial=runGmBatch(s,batch);s=trial.state;
+ assert.equal(trial.result.stop,'interruption');assert.equal(s.history['after-sentence'],undefined);
+ const judgment=notice(trial.result.steps[0]),c=s.justiceCases[purchase];
+ assert.equal(c.investigator,inspector);assert.equal(c.judge,judge);assert.equal(c.status,'assessed');
+ assert.equal(judgment.title,'Sentence assessed');assert.equal(judgment.rows.find(x=>x.label==='Fine').value,'6 copper');
+ assert.equal(judgment.rows.find(x=>x.label==='Payment deadline').value,c.dueAt);
+ assert.doesNotMatch(JSON.stringify(trial.result.steps),/customs-inspector|customs-magistrate|fact-lythria-cargo-audit|quietledger cargo sale/);
+ // The same officials independently handle another case in the same room.
+ schedule(inspector,judge);
+ const unrelated=play(req(s,'wait','wait-60'),{worldTurns:2});
+ assert.equal(s.justiceCases[sale].status,'assessed');assert.equal(notice(unrelated),undefined);
+ const desk=compactScene(s,'a',{scene:'administration'}),petition=desk.options.find(x=>x.targetId==='customs-petition-relief');
+ assert.deepEqual(petition.inputs,{justiceCase:purchase});assert.ok(desk.options.some(x=>x.targetId==='customs-pay'));
+ assert.doesNotMatch(JSON.stringify(desk.status.windows.find(x=>x.kind==='justice')),/quietledger cargo sale/);
+ schedule('lythria-ruler');
+ const appealRequest={...req(s,petition.intent,petition.targetId),inputs:petition.inputs};
+ // The GM may instead portray a lawful grant. The new amount invalidates
+ // the queued decision even when the ruling is favourable.
+ const hearing={campaignId,actorId:'a',expectedRevision:s.revision,steps:[
+  {action:appealRequest,principal:'player',options:{worldTurns:0}},
+  {action:{...req(s,'attempt','customs-grant-relief','lythria-ruler'),inputs:petition.inputs},principal:'gm'},
+  {action:{...wait,requestId:'unspent-after-review'},principal:'player'}]};
+ const granted=runGmBatch(s,hearing);
+ assert.equal(granted.result.stop,'interruption');assert.equal(granted.result.steps.length,2);
+ assert.equal(granted.state.justiceCases[purchase].relief,true);assert.equal(granted.state.history['unspent-after-review'],undefined);
+ const pay={...req(granted.state,'attempt','customs-pay'),inputs:petition.inputs};
+ const settled=lockedGameplayOperation(granted.state,pay,'player',{worldTurns:0});
+ assert.equal(settled.state.economy.balances.a,12);assert.equal(settled.state.economy.balances[court],treasury+3);
+ assert.deepEqual(reconcileGmBatch(settled.state,hearing,'gm').steps,granted.result.steps);
+ const appeal=play(appealRequest,{worldTurns:2});
+ assert.equal(notice(appeal).title,'Relief denied');assert.equal(s.justiceCases[purchase].relief,false);
+ const dueAt=s.justiceCases[purchase].dueAt;assert.ok(dueAt>c.dueAt);
+ assert.equal(notice(appeal).rows.find(x=>x.label==='Payment deadline').value,dueAt);
+ schedule(inspector);
+ const deadline=play(req(s,'wait','wait-period-604800'),{maxSeconds:604800,worldTurns:2});
+ assert.equal(s.time,dueAt);assert.equal(deadline.activity.stop,'period-boundary');assert.equal(notice(deadline).title,'Fine due');
+ assert.equal(s.economy.balances.a,15);assert.equal(s.economy.balances[court],treasury);
+ schedule(inspector);
+ const collect=req(s,'wait','wait-60'),budget={repeat:4,worldTurns:2},paid=play(collect,budget);
+ assert.equal(paid.activity.completed,1);assert.equal(paid.activity.stop,'changed-circumstances');
+ assert.equal(notice(paid).title,'Fine collected');assert.deepEqual(paid.activity.totals.rows,[{label:'Coins',value:'-6'}]);
+ assert.equal(s.economy.balances.a,9);assert.equal(s.economy.balances[court],treasury+6);
+ assert.equal(s.justiceCases[purchase].status,'paid');assert.equal(s.justiceCases[sale].status,'assessed');
+ assert.equal(view(s,'a','player').justiceCases.length,1);
+ // A published judgment is dated. The court's opinion is an independent
+ // authored belief shared only with the magistrate. It cannot rewrite
+ // the original relationship, another observer's case or a past action.
+ const gm=(intent,inputs)=>commit({campaignId,requestId:'publish-'+s.revision,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent,inputs},'gm');
+ gm('gm-register',{facts:{
+  'fact-customs-decision':{kind:'fact',discovery:'narrative',entityId:court,judicialNotice:{receipt:c.assessmentReceipt},text:'The court assessed a fine for the prohibited purchase.'},
+  'fact-court-reaction':{kind:'belief',discovery:'narrative',entityId:'person-player',audienceReputation:{actor:'a',audience:court,attitude:'distrusted'},text:'Customs staff distrust the buyer.'}
+ }});
+ gm('gm-reveal',{actorId:worker,facts:['fact-customs-decision']});
+ const report=view(s,worker,'world');
+ assert.equal(report.judicialNotices[0].status,'assessed');assert.equal(report.justiceCases.some(x=>x.id===purchase),false);
+ const greet=()=>play({...req(s,'interact','greet-'+judge),inputs:{purpose:'converse',utterance:'Good evening, Magistrate.'}},{worldTurns:0}).social.outcome;
+ assert.equal(greet(),'welcomed');assert.equal(s.actors[judge].agency.relationships.a.trust,1);
+ gm('gm-reveal',{actorId:judge,facts:['fact-court-reaction']});
+ assert.equal(greet(),'reserved');assert.equal(view(s,'a','player').audienceReputation,undefined);
+ s=decode(JSON.stringify(s),campaignId);
+ assert.equal(s.actors[judge].agency.relationships.a.trust,1);
+ assert.deepEqual(s.actors[judge].agency.memory.filter(x=>x.actorId==='a').slice(-2).map(x=>x.outcome),['welcomed','reserved']);
+ assert.deepEqual(reconcileGmBatch(s,batch,'gm').steps,trial.result.steps);
+ const again=lockedGameplayOperation(s,collect,'player',budget);assert.equal(again.state,s);
+ assert.deepEqual(again.result.action,paid.action);assert.deepEqual(again.result.activity,paid.activity);
+ assert.equal(s.economy.balances.a,9);assert.equal(s.economy.balances[court],treasury+6);
 });
