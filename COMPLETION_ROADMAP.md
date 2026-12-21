@@ -6,6 +6,12 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Phase VI, combat aftermath
+
+A surrender now has a recipient who can grant quarter, take temporary custody or decline to act. Independent decisions draw on personality, relationships, injuries and local obligations. A willing prisoner can stay in custody without immediately trying to escape. In the river road exercise a scout granted quarter took a known route, paid once and left the guard behind. An unrelated assault remained live and a fresh attack reopened hostilities.
+
+Witnesses retain their own observations. A wounded traveller can use a remedy or receive an offer from a companion. In the treatment exercise refusal preserved the dose. Accepted treatment restored 20 HP, consumed the dose and left the injury in place. The GM can group these decisions with the preceding exchange while the engine records each consequence once.
+
 ### 21 December 2026 — Phase VI, independent combat choices
 
 Independent practitioners now weigh what they can still do after preparing a form. Tests cover an Arcane projection, Martial body, Runic lattice, Soul chorus and vessel, spatial mark, living anatomy, Covenant guardian and sacred radiance. The existing turn selector compares the cost of concentrated releases with the ordinary applications still available afterwards. It can decline a pointless reaction and close along a known corridor without running past an opponent. The private GM combat brief separates active deployments from historical designs and previews choices without consuming a turn.

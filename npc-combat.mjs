@@ -8,7 +8,7 @@ import {recurringCombat,availableTacticalApplication} from './combat-routine.mjs
 import {seedFormula} from './arcane-middle.mjs';
 import {bladeConceptAllows} from './martial-depth.mjs';
 import {knownNativeAchievementPressure} from './military-strategy.mjs';
-import {pursuitTrails,pursuitContacts} from './combat-pursuit.mjs';
+import {pursuitTrails,pursuitContacts,settledOpponent} from './combat-pursuit.mjs';
 import {recoveryDefinition,relevantRecovery,recoveryUrgency,ownedCostPressure,recoveryAddressesFailure,isCombatConditionFailure,recoveryFundingOpportunity} from './combat-endurance.mjs';
 import {tempoProfile,activeRecovery} from './combat-timing.mjs';
 import {embodiedCapability,steepEmbodiedLaw} from './native-durability.mjs';
@@ -63,6 +63,7 @@ function recognizedArcaneLayer(s,a,t){
  return form&&s.arcaneSpells[spell]?.manual&&s.actors[a].knowledge.includes(s.arcaneSpells[spell].manual)?{form,spell}:null;
 }
 export function combatAwareness(s,a){
+ const settled=new Set();let released=false,moved=false;
  const n=s.actors[a].agency,threats=new Map(),history=[],defences=[],experience=n.combatStyle?new Map():null;
  for(let i=n.memory.length-1;i>=0;i--){
   const e=n.memory[i];
@@ -83,8 +84,17 @@ export function combatAwareness(s,a){
    }
    continue;
   }
+  if(e.actorId===a&&e.intent==='move'&&e.outcome==='success')moved=true;
+  const partner=settledOpponent(s,a,e);
+  if(partner){
+   if(!moved&&e.actorId!==a&&e.outcome==='quarter-granted'&&s.targets[e.targetId].location===s.actors[a].location)released=true;
+   settled.add(partner);continue;
+  }
   const t=s.targets[e.targetId],c=t?.combat;
   if(!['strike','area','control'].includes(c?.kind)&&!(c?.kind==='guard'&&c.redirect===true))continue;
+  // Newer aggression has already been read in reverse revision order.
+  // Only retire earlier contacts with the specific person who stood down.
+  if(settled.has(e.actorId===a?c.opponent:e.actorId))continue;
   if(observed.has(e.outcome)&&(c.kind==='guard'&&c.redirect===true||(c.kind==='area'?c.opponents.includes(a):c.opponent===a))&&t.context.actorId===e.actorId&&present(s,a,e.actorId)&&t.location===s.actors[a].location&&!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,kind:c.kind==='control'||c.kind==='guard'?'kinetic':c.damageKind,tempo:c.tempo,time:e.time,hit:e.outcome==='attacked-hit',...(t.martialUse||t.martialIntentUse?{martial:true}:{}),...(e.projectionContact?{projectionContact:e.projectionContact}:{}),...(recognizedArcaneLayer(s,a,t)?{arcaneLayerContact:recognizedArcaneLayer(s,a,t)}:{})});
   if(e.defence&&observed.has(e.outcome)&&present(s,a,e.actorId)&&t.location===s.actors[a].location)defences.push({opponent:e.actorId,kind:c.damageKind,...e.defence});
   if(c.kind==='strike'&&outgoing.has(e.outcome)&&e.actorId===a&&t.context.actorId===a&&t.location===s.actors[a].location)history.push({opponent:c.opponent,kind:c.damageKind,outcome:e.outcome,time:e.time,method:strikeMethod(t),targetId:e.targetId,investment:c.investment??1,...(e.strikeContact?{strikeContact:{...e.strikeContact}}:{})});
@@ -109,13 +119,52 @@ export function combatAwareness(s,a){
  // A locally observed defeat ends that remembered threat until a later assault.
  for(const [id,t] of threats)if(history.some(e=>e.opponent===id&&e.outcome==='combat-defeated'&&e.time>=t.time))threats.delete(id);
  for(const e of pursuitContacts(s,a))if(!threats.has(e.actorId))threats.set(e.actorId,{actorId:e.actorId,time:e.time,hit:false});
- return {threats,history,defences,trails:pursuitTrails(s,a),...(experience?{experience}:{})};
+ return {threats,history,defences,trails:pursuitTrails(s,a),...(released?{released:true}:{}),...(experience?{experience}:{})};
+}
+// A response is an intention, not consent to treatment, a sentence or
+// a guaranteed capture. The ordinary contact planner checks each option.
+export function surrenderResponses(s,a,opponent,wanted){
+ if(wanted)return ['capture'];
+ const n=s.actors[a].agency,r=n.relationships[opponent],p=n.personality;
+ const goodwill=p.compassion+(r?.trust??0)-(r?.resentment??0);
+ // A hostile recipient can ignore the offer. An active assault, if any,
+ // must still compete normally and actually resolve.
+ if(goodwill+p.caution<Math.floor(p.ambition/2))return [];
+ if(goodwill>=p.ambition||goodwill>=p.caution+(r?.fear??0))return ['spare'];
+ return ['capture','spare'];
+}
+export function holdResponses(s,a,held,wanted){
+ const actor=s.actors[a],n=actor.agency,p=n.personality,h=actor.living.health;
+ const injury=Math.floor(100*(h.maxHp-h.hp)/h.maxHp);
+ const fatigue=Number.isSafeInteger(h.stamina)?Math.floor(100*(h.maxStamina-h.stamina)/h.maxStamina):0;
+ if(held.role==='held'){
+  const r=n.relationships[held.holder],fear=r?.fear??0;
+  // A person who voluntarily yielded can remain still. A hostile captive
+  // may reconsider. Neither a passive turn nor a new promise is charged.
+  if(held.acceptedSurrender){
+   const defiance=p.ambition+(r?.resentment??0)-(r?.trust??0);
+   return defiance>p.caution+Math.floor((injury+fatigue+fear+p.diligence)/2)?['escape']:[];
+  }
+  const concede=p.caution+Math.floor(injury/2)+Math.floor(fatigue/2)+Math.floor(fear/2)+(held.phase==='captured'?15:0)>p.ambition+Math.floor(p.diligence/3)+45;
+  return concede?['surrender','escape']:['escape','surrender'];
+ }
+ if(held.phase==='bound')return p.compassion>=p.ambition?['release']:[];
+ if(wanted)return held.phase==='captured'?['maintain']:held.phase==='pinned'?['capture','maintain']:['pin','maintain'];
+ if(held.acceptedSurrender){
+  // Preserve an actual custody objective. Without one, the holder can
+  // release the prisoner or let temporary restraint lapse without endless
+  // renewals treating the same agreement as a fresh physical assault.
+  if(n.goals.some(g=>!g.done&&s.targets[g.targetId]?.combat?.mode==='maintain'&&s.targets[g.targetId].combat.opponent===held.victim))return ['maintain'];
+  const r=n.relationships[held.victim];
+  return p.compassion+injury+fatigue+(r?.trust??0)>=p.caution+(r?.resentment??0)?['release']:[];
+ }
+ return p.compassion>=p.ambition?['release']:['capture','pin','disarm','maintain'];
 }
 export function tacticalAllowed(s,a,g,awareness){
  const t=s.targets[g.targetId];
  if(!t)return false;
  if(g.source==='combat'&&!disclosedChorus(s,a,t,awareness))return false;
- if(g.tactic==='retreat')return awareness.threats.size>0&&t.location===s.actors[a].location;
+ if(g.tactic==='retreat')return (awareness.threats.size>0||awareness.released===true)&&t.location===s.actors[a].location;
  if(g.tactic==='pursuit')return awareness.trails.some(x=>x.targetId===g.targetId)&&!awareness.threats.size;
  // No remote pursuit based on hidden enemy coordinates.
  if(t.combat&&t.location!==s.actors[a].location)return false;
@@ -805,7 +854,7 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  const actor=s.actors[a],n=actor.agency;
  if(!n.combatTactics)return [];
  const observed=contactAwareness??combatAwareness(s,a),recovering=!!activeRecovery(s,a);
- if(!observed.threats.size&&!recovering&&!observed.trails.length)return [];
+ if(!observed.threats.size&&!recovering&&!observed.trails.length&&!observed.released)return [];
  const actions=Object.entries(s.targets).filter(([id,t])=>{
   // Committed contextual targets are historical receipts, not authored
   // preferences. Recompose them in the fallback so an earlier guard cannot
@@ -830,11 +879,14 @@ export function reactiveCombatGoals(s,a,contactAwareness){
  // combatant may consider an already known local route, not an invented safe
  // destination. The shared movement planner still determines feasibility.
  const h=actor.living.health;
- if(observed.threats.size&&(h.hp<=Math.floor(h.maxHp*0.4)||Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10)||failedResistance(observed)>=2)){
+ // A freed participant can leave even after both have stood down. A
+ // wounded or cautious person still needs a known, affordable way out.
+ const withdraw=observed.released&&!observed.threats.size&&(n.personality.caution>=n.personality.ambition||h.hp<=Math.floor(h.maxHp*0.4));
+ if(withdraw||observed.threats.size&&(h.hp<=Math.floor(h.maxHp*0.4)||Number.isSafeInteger(h.stamina)&&h.stamina<=Math.floor(h.maxStamina/10)||failedResistance(observed)>=2)){
   for(const [targetId,t] of Object.entries(s.targets)){
    const route=t.travel;
    if(!route||t.secret||t.location!==actor.location||route.to===actor.location||!route.knowledge||!actor.knowledge.includes(route.knowledge)||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='move'))continue;
-   actions.push({id:targetId,source:'combat',targetId,intent:'move',tactic:'retreat',motive:'survival',priority:20,repeat:true,done:false});
+   actions.push({id:targetId,source:'combat',targetId,intent:'move',tactic:'retreat',motive:'survival',priority:withdraw?45:20,repeat:true,done:false});
   }
  }
  // Pursuit is a choice, never a compelled response to flight.

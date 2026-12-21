@@ -283,21 +283,26 @@ export function combatPassages(s,actors,request){
    const form=['sustain','draw','release'].includes(r.manifestationForm?.kind)?r.manifestationForm:null;
    const t=s.targets[npc?.targetId??c?.targetId??r.personalExpression?.targetId??form?.targetId],memory=participants.get(cursor);
    const guardian=t?.covenantUse?.guardian||r.covenant?.guardian;
-   if(!c&&!r.nativeExchange&&!native&&!r.personalExpression&&!form&&!guardian)continue;
+   const withdrawal=encounterAction?.retreat&&r.movement;
+   const care=encounterAction?.intent==='treat'&&r.health,request=encounterAction?.intent==='request-care'&&r.social;
+   if(!c&&!r.nativeExchange&&!native&&!r.personalExpression&&!form&&!guardian&&!withdrawal&&!care&&!request)continue;
    const actor=encounterAction?.actorId??c?.actorId??personalArt?.owner??r.personalExpression?.actorId??r.spellUse?.actorId??t?.context?.actorId??(npc&&memory?.targetId===npc.targetId?memory.actorId:undefined);
    const impacts=c?.impacts??(c?.opponent?[c]:[]);
    const involved=v=>selected.has(v.opponent)||selected.has(v.covenantProtection?.protector)||
     selected.has(v.sacredProtection?.owner)||v.domainRefraction?.some(x=>selected.has(x.owner));
-   if(!selected.has(actor)&&!impacts.some(involved)&&!selected.has(r.nativeExchange?.reaction?.actorId))continue;
+   if(!selected.has(actor)&&!selected.has(care?.patientId??request?.npcId)&&!impacts.some(involved)&&!selected.has(r.nativeExchange?.reaction?.actorId))continue;
    ledger.record(actor,r,impacts,biologicalCosts);
    passageManifestations(manifestations,selected,r,actor,t,impacts);
-   const kind=c?.kind??t?.[native]?.kind??form?.kind??(guardian?'form-guardian':'preparation');
+   const kind=withdrawal?'withdrawal':care?'treat':request?'request-care':c?.kind??t?.[native]?.kind??form?.kind??(guardian?'form-guardian':'preparation');
    const technique=r.techniqueUse?.technique,spell=r.spellUse?.spell??(native==='arcane'?t?.arcane?.subject:undefined);
    const method=r.personalExpression?.name??r.manifestationAccess?.name??s.martialTechniques?.[technique]?.name??s.arcaneSpells?.[spell]?.name??technique??spell??c?.mode??t?.context?.description??t?.[native]?.subject;
    const investment=c?.execution?.investment??1;
-   const key=JSON.stringify([actor,kind,method,c?.opponent,investment]);
+   const patient=care?.patientId??request?.npcId;
+   const key=JSON.stringify([actor,kind,method,c?.opponent,investment,patient,withdrawal?.to]);
    if(!byActor.has(key)){
     const summary={...(actor?{actor}:{}),kind,...(method?{method}:{}),...(c?.opponent?{opponent:c.opponent}:{}),first:r.revision,attempts:0,successes:0};
+    if(patient)summary.patient=patient;
+    if(withdrawal)summary.to=withdrawal.to;
     if(investment>1)summary.investment=investment;
     byActor.set(key,summary);actions.push(summary);
     if(selected.has(actor))byMethod.set(summary,passageLedger(new Set([actor])));
@@ -310,7 +315,10 @@ export function combatPassages(s,actors,request){
    const mark=(event,who)=>turningPoints.push({revision:r.revision,event,...(who?{actor:who}:{})});
    if(c?.exchange?.simultaneous)mark('simultaneous');
    if(c?.interrupted||r.nativeExchange?.interrupted)mark('interrupted',actor);
-   if(c?.kind==='control'&&c.established)mark(c.mode,actor);
+   if(c?.kind==='control'&&c.established)turningPoints.push({revision:r.revision,event:c.mode,actor,opponent:c.opponent,...(c.acceptedSurrender?{acceptedSurrender:true}:{})});
+   if(withdrawal&&r.success)mark('withdrawal',actor);
+   if(request)mark('care-'+request.outcome,patient);
+   if(care&&r.success)turningPoints.push({revision:r.revision,event:'treated',actor,patient,hpDelta:care.hpDelta,...(care.treatedInjury?{treatedInjury:care.treatedInjury}:{})});
    if(c?.kind==='reinforce'&&c.established)mark('reinforced',actor);
    if(c?.manifestationClash)mark('manifestation-clash');
    for(const v of impacts){

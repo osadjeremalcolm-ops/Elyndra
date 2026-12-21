@@ -171,7 +171,7 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
   return h.stamina>=cost?{cost,mana:action.cost,repeatablePractice:['condition','study-technique'].includes(practice.kind)}:{reason:'stamina'};
  }
  if(!h||!Object.hasOwn(h,'stamina')||!combat||!c)return {cost:0,mana:action.cost};
- if(c.kind==='control'&&['release','surrender'].includes(c.mode))return {cost:0,mana:0};
+ if(c.kind==='control'&&['release','surrender','spare'].includes(c.mode))return {cost:0,mana:0};
  // Kinetic area delivery is one bodily action, not free exertion or a
  // separate stamina debit for each recipient. Native kinetic counters
  // expressed through Martial or Genesis anatomy also require bodily effort.

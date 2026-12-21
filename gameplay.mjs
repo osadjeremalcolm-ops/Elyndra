@@ -8,7 +8,7 @@ import {localContractChanges} from './institutional-contracts.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
 import {currentRulesReason,createGameplayOperations,eligibleGameplay as eligible,readGameplayReceipt,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,view,gameplayPerspectiveData,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
-import {partyView,canWitnessParty,partyAttack} from './adventurer-contracts.mjs';
+import {partyView,canWitnessParty,partyAttack,partyAftermath} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
 import {validDialogue} from './dialogue.mjs';
 import {eventView} from './world-events.mjs';
@@ -146,13 +146,22 @@ export function inspectSceneState(s,principal,actorId,selection){
   for(const x of extra){const k=key(x);if(seen.has(k))continue;seen.add(k);options.push(x);}
   return options;
  };
+ // A registered response may already cover a live offer, in which
+ // case the engine does not need to generate a second composition.
+ const responds=x=>{
+  if(x.kind!=='control'||!['spare','capture','pin','maintain','escape','surrender','release'].includes(x.mode))return false;
+  const other=x.inputs?.composition?.control?.opponent??s.targets[x.targetId]?.combat?.opponent;
+  return !!other&&(data.view.combatHold?.opponent===other||data.view.combatSurrenderOffers?.some(y=>y.opponent===other));
+ };
  if(selection?.scene==='combat'||selection?.scene==='aftermath'){
   // The scene already contains the authorised, planner-checked view.
   // Expose its ready personal actions without a second inspection or
   // a bespoke combat target. The ordinary transaction still rechecks
   // the selected action against the current revision and condition.
   const recovery=(data.view.combatRecoveryOptions??[]).filter(x=>x.ready).map(x=>({...x,name:x.kind.replaceAll('-',' ')+(x.site?' · '+x.site:'')}));
-  const combat=selection.scene==='combat'?(data.view.combatOptions??[]).filter(x=>x.ready).map(x=>({...x,intent:'attempt',name:x.description})):[];
+  const combat=(data.view.combatOptions??[]).filter(x=>x.ready&&
+   (selection.scene==='combat'||responds(x)))
+   .map(x=>({...x,intent:'attempt',name:x.description}));
   const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
   const options=new Map(local.options.map(x=>[key(x),x]));
   for(const x of [...combat,...recovery]){
@@ -188,8 +197,8 @@ export function inspectSceneState(s,principal,actorId,selection){
  }
  // The compact scene can show a live restraint or surrender even when
  // the full combat record is closed. Keep the response inputs with it.
- const responses=(data.view.combatOptions??[]).filter(x=>x.ready&&x.kind==='control'&&x.inputs?.composition?.control)
-  .map(x=>({...x,name:x.description}));
+ const responses=(data.view.combatOptions??[]).filter(x=>x.ready&&responds(x))
+  .map(x=>({...x,intent:'attempt',name:x.description}));
  return {...current,options:responses.length?mergeOptions(responses):local.options};
 }
 export function prepareGameplay(snapshot,q,principal,options){
@@ -292,8 +301,8 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
   // A witnessed companion departure, arrival or withdrawal can change
   // the player's intended activity without changing their own location.
   // Report only established agreements and locally observable transitions.
-  if(out.result.movement||out.result.social?.party||out.result.death||combat)
-   partyChanges.push(...localPartyChanges(n,out.state,q.actorId,out.result.revision,combat));
+  if(out.result.movement||out.result.social?.party||out.result.death||combat||out.result.npcAction?.intent==='treat')
+   partyChanges.push(...localPartyChanges(n,out.state,q.actorId,out.result));
   // An actual completed personal commitment can be observed by its local
   // beneficiary. Never announce a remote service or another person's promise.
   const service=out.result.commitment;
@@ -306,11 +315,12 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
    const ownSide=h&&resistanceView(h,q.actorId);
    if(ownSide)opposed.push(ownSide);
   }
-  const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
+  const decision=combat?.kind==='control'&&combat.established&&combat.opponent===q.actorId&&
+   ['surrender','spare','release','escape'].includes(combat.mode);
   justice.push(...personalJusticeChanges(n,out.state,q.actorId,out.result.justice));
   institutions.push(...localInstitutionChanges(n,out.state,q.actorId,out.result));
   interruption=lostPhysicalFreedom(n,out.state,q.actorId)||partyDanger(partyChanges)?'danger':
-   yielded||opposed.length||justice.length||institutions.length?'changed-circumstances':
+   decision||partyChanges.some(x=>x.status==='aftermath')||opposed.length||justice.length||institutions.length?'changed-circumstances':
    (bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
@@ -443,19 +453,29 @@ function witnessedImpact(c,id){
  }
  return hit.fatal?'killed':hit.incapacitated?'incapacitated':hit.injury||hit.architectureTrauma?'wounded':!hit.hit?'missed':hit.damage?'struck':'protected';
 }
-function localPartyChanges(before,after,a,revision,combat){
+function localPartyChanges(before,after,a,result){
+ const {revision,combat,npcAction}=result;
  const prior=partyView(before,a),current=partyView(after,a),changes=[];
+ const visible=canWitnessParty(before,a);
+ const aftermath=visible&&combat?.opponent!==a&&!after.targets[npcAction?.targetId]?.secret?
+  new Map(partyAftermath(result,npcAction?.intent)):null;
  for(const p of prior){
   const x=current.find(x=>x.agreement===p.agreement);
   // Read the agreement before impact. At zero HP it is no longer in
   // the active view, which is different from a voluntary withdrawal.
-  const outcome=p.together&&canWitnessParty(before,a)&&witnessedImpact(combat,p.other);
+  const outcome=p.together&&visible&&witnessedImpact(combat,p.other);
   if(outcome)changes.push({revision,name:p.name,status:'combat',outcome});
+  else if(p.together&&aftermath?.has(p.other))changes.push({revision,name:p.name,status:'aftermath',outcome:aftermath.get(p.other)});
   const ended=!x&&p.together&&after.actors[a].living.health.hp&&after.actors[p.other].living.health.hp;
-  const status=ended?'agreement-ended':x&&p.together!==x.together?(x.together?'arrived':'departed'):null;
+  const status=ended?'agreement-ended':visible&&x&&p.together!==x.together?(x.together?'arrived':'departed'):null;
   if(status)changes.push({revision,name:p.name,status});
  }
- for(const x of current)if(x.together&&!prior.some(p=>p.agreement===x.agreement))changes.push({revision,name:x.name,status:'agreement-established'});
+ for(const x of current)if(x.together&&!prior.some(p=>p.agreement===x.agreement)){
+  // Recovery from incapacitation makes an existing companion active
+  // again. It does not establish a new travelling agreement.
+  if(aftermath?.get(x.other)==='treated')changes.push({revision,name:x.name,status:'aftermath',outcome:'treated'});
+  else if(result.social?.party?.kind==='accepted')changes.push({revision,name:x.name,status:'agreement-established'});
+ }
  return changes;
 }
 function activityInterruption(before,after,q,r){

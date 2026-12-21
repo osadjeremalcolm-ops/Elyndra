@@ -42,6 +42,10 @@ For an independently acting practitioner with a witnessed threat, `combatPrepara
 
 The preview does not schedule a turn. A reaction has its own opportunity and may be much shorter. Select the next material exchange in context, respecting each person's motives and knowledge. Use the ordinary NPC turn or an authorised GM action once, then read the receipt. A changed situation can change the choice. A restrained demonstration alone does not make the initiator pursue an unrestricted attack. The other participant can still respond to what they experienced.
 
+**When someone yields**, inspect the aftermath scene for the addressed person's options. In a combat composition, `{"control":{"mode":"spare","opponent":"scout"}}` grants the scout quarter without taking custody. Use `capture` to accept a live surrender into temporary custody and `release` to let the captive go. A willing captive can stay still. Resistance and lawful custody remain possible. Acceptance settles pursuit between those two people until fresh hostility gives them a reason to act. Other threats still matter.
+
+**After the exchange**, follow each person's actual choices. Withdrawal uses a known route and pays the usual travel cost. A companion may offer a remedy after danger passes. Check the response before describing treatment. An incapacitated person can only receive previously authorised care while that exact permission covers completion. Distinguish the offer, the treatment and any remaining wound. Use the GM's pacing for the passage and show the player only what they witnessed or learned.
+
 **Choose how much of the fight to show.** A GM can narrate one decisive exchange in detail or summarise a longer contest. The optional private `selection.pacing` on `gm-context` groups already committed exchanges. For example, a GM reading revisions 13–19 could use this selection if each boundary falls between complete exchanges.
 
 ```json
