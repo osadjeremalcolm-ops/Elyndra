@@ -1,3 +1,4 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {withDimensionalIdentity} from './dimensional-identity.mjs';
@@ -345,6 +346,7 @@ test('a personal spatial marker actually exchanges places with its owner through
   assert.ok(trained.result.success,JSON.stringify(trained.result));
   const n=trained.state,partial={spatialExchange:{mark:expression.id,application:'partway'}};
   const option=inspectCombatComposition(n,'a','player',partial);assert.ok(option.ready,JSON.stringify(option));
+  tryRain(n,'dimensional',{composition:partial},option);
   const action=req(n,option.targetId,option.intent,option.inputs),travel=resolve(n,action,'player');
   assert.ok(travel.result.success,JSON.stringify(travel.result));
   const {actionWindows}=await import('./system-windows.mjs');

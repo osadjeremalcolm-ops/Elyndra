@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — freedom of manifestation across all eight disciplines
+
+The identity and behaviour of a manifestation start with the practitioner. Any discipline can express any concept. The [shared design route](README.md#authoring-behaviour) connects GM choices, actual story discoveries, personal condition and prior uses to existing actions. Each consequence retains its own discipline's requirements. A successful new response can extend a manifestation or establish a descendant. Existing specialised designs remain examples of reusable capabilities. Further work should address a demonstrated gap in the shared mechanics and avoid expanding catalogues of forms.
+
 ### 20 December 2026 — personal manifestation design in play
 
 Practitioners can now develop different responses from the same foundation. A Martial guard can wait for a demonstrated amount of absorbed force, a Soul chorus can relay to one adjacent link, and a spatial mark can carry its owner partway. A witnessed Arcane array can turn as a unit. An independent caster can use this to reach an observed threat when moving one outlet is insufficient. The actual cast still takes its own action.

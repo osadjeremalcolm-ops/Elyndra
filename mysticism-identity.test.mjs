@@ -1,3 +1,4 @@
+import {tryRain,rain} from './personal-manifestation-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateMysticismLaw,withMiddleMysticism,withAdvancedMysticism,withApexMysticism,withTranscendentMysticism,withMysticismIdentity,mysticismHeritage,mysticismTotal,registerMysticism,validateMysticism,validateMysticismTarget,prepareMysticism,applyMysticism,mysticismView} from './mysticism.mjs';
@@ -190,6 +191,7 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
   assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;validate(s);assert.deepEqual(resolve(s,q,'gm'),out);
  };
  send(draft);assert.equal(s.mysticismRequests.a.status,'pending');
+ assert.equal(inspectNativeManifestation(s,a,'gm','mysticism',rain({invoke:draft.missionId})).ready,false);
  const responses=nativeProgressionOptions(s,g,'gm').filter(x=>[draft.answerId,draft.declineId].includes(x.targetId));
  assert.equal(responses.length,2);assert.ok(responses.every(x=>x.expression.name==='River lanterns'&&x.mission===draft.missionId));
  assert.equal(s.mysticismRequests.a.mission,draft.missionId);
@@ -198,6 +200,7 @@ test('independent sacred petitioner and patron manifest, cross and evolve a witn
  const alt=propose({name:'River stars'});assert.ok(alt.ready);send(alt);
  assert.equal(resolve(s,req(g,draft.intent,draft.answerId),'gm').result.status,'rejected');
  step(g,alt.intent,alt.answerId,'gm');
+ tryRain(s,'mysticism',{invoke:alt.missionId},{targetId:alt.missionId,intent:alt.intent},'gm');
  assert.equal(resolve(s,req(a,draft.intent,draft.missionId),'gm').result.status,'rejected');
  const embodied=step(a,alt.intent,alt.missionId,'gm');assert.equal(embodied.mysticism.personalManifestation.name,'River stars');
  s=original;

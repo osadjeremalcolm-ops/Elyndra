@@ -1,3 +1,4 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {t,gm,q,act,once,step,reject,av,setup,know,fill,ready,middleSetup,firstFive,midReady,midProof,advancedSetup,advancedReady,advancedProof,apexSetup,currentArcaneSetup,currentApexSetup,liveArcaneSetup,liveApexSetup,renewWorld,apexProof,apexReady} from './arcane-test-fixture.mjs';
 import {arcaneAptitudes,arcaneHeritage,withArcaneIdentity,deepenArcaneLaw} from './arcane-identity.mjs';
 import {populationWeights} from './inheritance.mjs';
@@ -2851,6 +2852,7 @@ test('a furnace-architect evolves a demonstrated Release into differentiated cel
  s=cast(s,'star-west',member,1);
  {
   const preview=inspectArcaneManifestation(s,'a','player',turn);assert.ok(preview.ready,JSON.stringify(preview));
+  tryRain(s,'arcane',{shape:turn},preview);
   assert.equal(preview.manaCost,3*Math.ceil(av(s).spells[root].mu/3));
   const {actionWindows,contextualWindows}=await import('./system-windows.mjs');
   const turns=nativeProgressionOptions(s,'a','player').filter(x=>x.kind==='guide-release-outlet'&&x.expression?.turn);

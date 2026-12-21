@@ -8,7 +8,7 @@ const fields=(x,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(x,k)).map
 
 export function personalManifestations(s,a){
  if(!s.embodiedAscension)return [];
- const records=[];
+ const records=authoredArts(s,a);
  const add=(discipline,form,id,name,details)=>records.push({discipline,foundation:{form,id},name,...structuredClone(details)});
  const martial=s.martial?.[a],arcane=s.arcane?.[a],soul=s.souls?.[a]?.manifestations,space=s.dimensional?.[a];
  const guards=new Map(),traversals=new Set(),missions=new Set(),guardians=new Set();
@@ -136,4 +136,138 @@ export function deriveManifestation(s,a,key,x){
    }
  }
  return null;
+}
+
+
+// A practitioner supplies the identity and behaviour. The response is a
+// recipe for ONE ordinary action. Descriptions cannot supply effects, costs,
+// extra actors or permissions. Evidence lives with the original transaction.
+const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const has=(x,k)=>Object.hasOwn(x,k);
+const onlyKeys=(x,keys)=>object(x)&&Object.keys(x).every(k=>keys.includes(k));
+const word=(x,n)=>typeof x==='string'&&x.trim()===x&&!!x&&x.length<=n;
+const id=x=>word(x,80)&&/^[a-zA-Z0-9_-]+$/.test(x)&&!['constructor','prototype','__proto__'].includes(x);
+const disciplines=['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism'];
+const paths=['composition','method','shape','invoke'];
+const declaration=['name','appearance','principle','responses','evolves'];
+const finite=x=>Number.isSafeInteger(x)&&x>=0;
+function validCondition(w){
+ if(!onlyKeys(w,['known','after','within','sameOpponent','minDistance','maxDistance','healthAtMost','healthAtLeast','injured']))return false;
+ for(const k of ['minDistance','maxDistance','healthAtMost','healthAtLeast','within'])if(has(w,k)&&!finite(w[k]))return false;
+ return (!has(w,'known')||id(w.known))&&(!has(w,'after')||id(w.after))&&(!has(w,'within')||!!w.after&&w.within>0)&&
+  (!has(w,'sameOpponent')||w.sameOpponent===true&&!!w.after)&&(!has(w,'injured')||typeof w.injured==='boolean')&&
+  (w.healthAtLeast??0)<=(w.healthAtMost??100)&&(w.healthAtMost??100)<=100&&(w.minDistance??0)<=(w.maxDistance??Infinity);
+}
+function validResponse(x){
+ if(!onlyKeys(x,['id','name','when',...paths])||!id(x.id)||!word(x.name,100)||has(x,'when')&&!validCondition(x.when)||
+    paths.filter(k=>has(x,k)).length!==1)return false;
+ if(has(x,'composition'))return object(x.composition)&&(has(x.composition,'template')||Object.keys(x.composition).length===1);
+ if(has(x,'shape'))return object(x.shape)&&id(x.shape.kind)&&object(x.shape.expression)&&!has(x.shape,'responses');
+ if(has(x,'invoke'))return id(x.invoke);
+ return id(x.method)||object(x.method)&&id(x.method.spell);
+}
+function validArt(d){
+ if(!onlyKeys(d,declaration)||!word(d.name,80)||has(d,'appearance')&&!word(d.appearance,500)||!word(d.principle,500)||
+    has(d,'evolves')&&!id(d.evolves)||!Array.isArray(d.responses)||!d.responses.length||!d.responses.every(validResponse))return false;
+ const keys=new Set(d.responses.map(x=>x.id));
+ // Every sequence needs an entry point. Cycles with no entry never fire.
+ if(keys.size!==d.responses.length)return false;
+ const reachable=new Set(d.responses.filter(x=>!x.when?.after).map(x=>x.id));
+ for(let n=-1;n!==reachable.size;){
+  n=reachable.size;
+  for(const x of d.responses)if(reachable.has(x.when?.after))reachable.add(x.id);
+ }
+ return keys.size===reachable.size;
+}
+const artId=(hash,a,key,d)=>'personal-'+hash([a,key,d.name.toLowerCase()]).slice(0,32);
+// A changed presentation alone does not establish a new behaviour.
+const canonical=x=>Array.isArray(x)?x.map(canonical):object(x)?
+ Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+function operation(x){
+ const op=structuredClone(fields(x,paths));
+ if(op.shape?.expression){delete op.shape.expression.name;delete op.shape.expression.appearance;}
+ if(x.when&&Object.keys(x.when).length)op.when=x.when;
+ return JSON.stringify(canonical(op));
+}
+const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
+export function demonstrated(r){
+ const c=r.combat;
+ return r.success===true&&c?.hit!==false&&c?.established!==false&&!c?.interrupted&&
+  (c?.kind!=='area'||!!c.impacts?.some(x=>x.hit));
+}
+export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='personal');
+
+// Never infer an ability from a draft, an attempted cast, a foreign record
+// or the form's fictional description. Only the first success writes the
+// recipe, later contacts reference it and count their own demonstrations.
+export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
+ const found=new Map(),uses=[];
+ for(const h of history)if(has(h,'personalArt')&&(actor===undefined||h.personalArt?.owner===actor))uses.push(h);
+ uses.sort((x,y)=>x.result.revision-y.result.revision);
+ for(const {personalArt:u,result:r} of uses){
+  if(!onlyKeys(u,['owner','discipline','id','response','at','design','develop'])||!id(u.owner)||!has(s.actors,u.owner)||
+     !disciplines.includes(u.discipline)||!id(u.id)||!id(u.response)||!finite(u.at)||u.at>s.time||s.embodiedAscension!==true||
+     r.personalExpression?.id!==u.id||r.personalExpression.response!==u.response||r.personalExpression.discipline!==u.discipline)throw Error('invalid personal expression');
+  const {owner,discipline,id:key}=u,earned=demonstrated(r);
+  let v=found.get(key);
+  if(has(u,'design')){
+   const d=u.design,parent=d?.evolves&&found.get(d.evolves);
+   if(v||!earned||has(u,'develop')||!validArt(d)||hash&&key!==artId(hash,owner,discipline,d)||
+      d.evolves&&(parent?.owner!==owner||parent.discipline!==discipline||!different(parent,d.responses.find(x=>x.id===u.response))))throw Error('invalid personal foundation');
+   v={owner,discipline,foundation:{form:'personal',id:key},...structuredClone(d),demonstrations:{}};
+   found.set(key,v);
+  }
+  if(!v||v.owner!==owner||v.discipline!==discipline)throw Error('missing personal foundation');
+  if(has(u,'develop')){
+   if(u.develop?.id!==u.response||!validResponse(u.develop)||v.responses.some(x=>x.id===u.response)||
+      u.develop.when?.after&&!has(v.demonstrations,u.develop.when.after))throw Error('invalid personal development');
+   if(earned)v.responses.push(structuredClone(u.develop));
+  }
+  const x=u.develop??v.responses.find(x=>x.id===u.response);
+  if(!x||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
+  if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
+  v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
+ }
+ return [...found.values()];
+}
+
+function matches(s,a,w,last,opponent,distance){
+ if(!w)return true;
+ if(w.known&&!s.actors[a].knowledge.includes(w.known))return false;
+ const health=s.actors[a].living?.health;
+ if(!health?.hp||health.hp*100<(w.healthAtLeast??0)*health.maxHp||health.hp*100>(w.healthAtMost??100)*health.maxHp)return false;
+ if(has(w,'injured')&&w.injured!==!!health.injuries?.length)return false;
+ if(w.after&&(!last?.success||last.response!==w.after||w.within&&s.time-last.at>w.within||
+    w.sameOpponent&&(!opponent||opponent!==last.opponent)))return false;
+ return !(has(w,'minDistance')||has(w,'maxDistance'))||
+   distance!==undefined&&distance>=(w.minDistance??0)&&distance<=(w.maxDistance??Infinity);
+}
+
+export function choosePersonalResponse(s,a,key,d,hash,distance){
+ if(!disciplines.includes(key)||!onlyKeys(d,[...declaration,'from','response','develop','opponent','targetId'])||
+    ['opponent','targetId','response'].some(k=>has(d,k)&&!id(d[k]))||JSON.stringify(d).length>16384)return null;
+ const records=authoredArts(s,a).filter(x=>x.discipline===key);
+ let v,identity,develop;
+ if(has(d,'from')){
+  if(!onlyKeys(d.from,['form','id'])||d.from.form!=='personal'||declaration.some(k=>has(d,k)))return null;
+  v=records.find(x=>x.foundation.id===d.from.id);if(!v)return null;
+  if(has(d,'develop')){
+   develop=d.develop;
+   if(!validResponse(develop)||v.responses.some(x=>x.id===develop.id)||develop.when?.after&&!has(v.demonstrations,develop.when.after))return null;
+  }
+ }else{
+  identity=fields(d,declaration);
+  if(has(d,'develop')||!validArt(identity))return null;
+  const id=artId(hash,a,key,identity);
+  if(records.some(x=>x.foundation.id===id))return null;
+  v={...identity,foundation:{form:'personal',id}};
+ }
+ const response=(develop?[develop]:v.responses).find(x=>(!d.response||x.id===d.response)&&matches(s,a,x.when,v.last,d.opponent,distance));
+ if(!response)return null;
+ if(identity?.evolves){
+  const parent=records.find(x=>x.foundation.id===identity.evolves);
+  if(!parent||!different(parent,response))return null;
+ }
+ return {id:v.foundation.id,name:v.name,...fields(v,['appearance','principle']),response,
+  ...(identity?{design:identity}:{}),...(develop?{develop}:{})};
 }

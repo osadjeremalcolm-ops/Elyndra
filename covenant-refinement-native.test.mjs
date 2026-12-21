@@ -1,3 +1,4 @@
+import {tryRain,rain} from './personal-manifestation-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {growEmbodiedHealth,growEndurance} from './physical-health.mjs';
@@ -218,6 +219,8 @@ test('current earned harmonic coordination guardian preserves prepaid protection
  assert.ok(!nativeProgressionReport(declined.state,b,'spirit-controller').options.some(x=>x.applicationId===draft.applicationId));
  assert.equal(declined.state.covenantPacts.pact2.state.status,'fulfilled');
  const approved=run(sent,b,draft.authorizationId,'cultivate-covenant').state;
+ assert.equal(inspectNativeManifestation(sent,a,'player','covenant',rain({invoke:draft.applicationId})).ready,false);
+ tryRain(approved,'covenant',{invoke:draft.applicationId},{targetId:draft.applicationId});
  assert.ok(nativeProgressionReport(approved,a,'player').options.some(x=>x.targetId===draft.applicationId));
  assert.equal(approved.covenantPacts.pact2.state.permission.target,draft.applicationId);
  const voiced=run(approved,a,draft.applicationId).state;

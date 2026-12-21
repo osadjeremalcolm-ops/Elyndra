@@ -28,7 +28,47 @@ These are current integration directions. Phase V has been merged with user appr
 
 Use `gameplay-native-design` with the acting character, their `discipline` and a `design`. Inspection leaves the world unchanged. For a ready design, pass its exact `intent`, `targetId` and `inputs` to the normal gameplay turn or authorised GM step. The engine rechecks the character, location, native requirements and available resources at execution. The expenditure is a quote for one attempt. Success and interruption are resolved during the turn.
 
-| Discipline | What the character can design | What has to be earned or supplied |
+Start with what the manifestation **is**, how someone experiences it and what changes when it acts. Any of the eight disciplines can express the same idea. A road that remembers footsteps, the smell of a childhood home or a disagreement between two shadows could belong to any practitioner. An appearance is optional. The discipline governs how the character produces each consequence, including the limits, evidence, risks and costs.
+
+### Authoring behaviour
+
+Supply a name, a principle in the character's own terms and one or more possible responses. A single response with no condition works for a voluntary use. For a more elaborate design the GM can choose a response in context or let the actual situation select one. A principle can cover circumstances that have no numerical representation. The GM judges those circumstances and the engine resolves each consequential action.
+
+For example, a Martial practitioner hears the sound of a room long after leaving it. At close quarters a touch sends the echo away. For five seconds after a successful touch, they can follow the echo out of reach. Further away they can let the echo settle and reinforce their stance. This example assumes the practitioner knows opponent `b` and the scene already has the three indicated actions backed by their proven reinforcement technique.
+
+```json
+{
+  "name": "The sound of an empty room",
+  "principle": "The echo of a touch leaves before the body does.",
+  "opponent": "b",
+  "responses": [
+    { "id": "leave", "name": "Follow the departing sound", "when": { "after": "echo", "sameOpponent": true, "within": 5 }, "invoke": "dash" },
+    { "id": "echo", "name": "Give the impact away", "when": { "maxDistance": 2 }, "invoke": "reinforced" },
+    { "id": "root", "name": "Fall as a single weight", "when": { "minDistance": 3 }, "invoke": "sustainA" }
+  ]
+}
+```
+
+In this scene the first successful touch and the later movement are separate choices with separate costs. Missing the touch breaks the sequence. Another practitioner could express the very same echo by using a spatial exchange, or by releasing a spell from a previously prepared outlet. Neither needs to imitate the Martial practitioner's behaviour.
+
+Each response reuses one action that the practitioner can actually perform.
+
+| Field | How to supply the action |
+| --- | --- |
+| `invoke` | Give a disclosed, registered native action ID. For a joint or sacred working, use the actual authorised application or mission. A fresh equivalent target can be supplied as `targetId` and needs its own permission. |
+| `method` | Give a proven method, technique, formula or inscription accepted by the native application inspector. Supply the real task as `targetId` on each use. This supports research, work and other local tasks. |
+| `composition` | Supply a valid combat composition for this practitioner. An opponent field can use `"$opponent"` to bind the actor selected on this use. Existing restrictions on range, control and targets apply. |
+| `shape` | Supply an existing native expression for formation, development or activation. An unsigned proposal or an unpractised technique still needs its ordinary approval or proof. |
+
+An explicit `response` selects one response ID. Otherwise the first matching entry is quoted. A blocked attempt cannot silently spend on another choice. All supplied conditions must hold. `when.known` checks a fact in the character's own knowledge. `injured`, `healthAtMost` and `healthAtLeast` use real injuries and health percentages. `minDistance` and `maxDistance` require current positions and a disclosed opponent. `after` checks the last use of this manifestation, with optional `within` in seconds and `sameOpponent` for the previous contact.
+
+The first successful use establishes the design in `gameplay-progression`. Use its returned `foundation` as `from` with the current bindings on later turns. The record distinguishes proposed responses from successful demonstrations. To extend an existing manifestation, send `from` and a new response as `develop`. It joins the record only on success. To grow a separate descendant, send a new design with `evolves` set to the parent's foundation ID and demonstrate a changed behaviour. The parent remains available. These records confer no extra rank or independent source of power.
+
+### Existing native designs
+
+These more specialised actions are available when the character's idea needs them. The list describes available mechanics and their prerequisites. It places no restriction on what a manifestation can be.
+
+| Discipline | Existing native actions | What has to be earned or supplied |
 | --- | --- | --- |
 | Martial | `manifest-body`, `manifest-blade`, `evolve-body` and `develop-blade-application` | A personal technique has to be practised and proven. A guard must actually have absorbed a hit before it can develop a stride response. Blade applications require a mature foundation and a demonstrated Intent strike |
 | Runic | `inscribe-personal-threshold` and `arm-personal-formation` | A proven personal inscription, a demonstrated application, charge and integrity. A threshold is drawn at the user's real position. A regional defence also needs a known region and a functioning linked donor |

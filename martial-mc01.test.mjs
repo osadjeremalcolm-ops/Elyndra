@@ -1,3 +1,4 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {martialProductionFoundation,martialWorldLaw} from './world-martial-law.mjs';
 import {deepenMartialLaw,deepenSupremeLaw,architectureTechniqueCost} from './martial-architecture.mjs';
 import {martialHeritage} from './martial-heritage.mjs';
@@ -301,8 +302,7 @@ test('earned Martial core funds a bounded extraordinary load through native rein
 });
 
 
-test('earned proven Martial reinforcement funds one contact or movement and existing native counter, without changing innate capacity',async()=>{
- const {embodiedCapability}=await import('./native-durability.mjs');
+function reinforcementOpening(){
  let s=coreReady(true,true);s.embodiedAscension=true;s.actors.a.attribute=80;s=step(s,'fill');
  const def={law:'mc',name:'Circulating reinforcement',pathways:[root],sea:true,benchmark:2,vitalCost:4,modifier:1,applications:['reinforcement']};
  const targets={studyBody:t('study-technique',{subject:'body-flow',effort:2,vitalCost:4}),proveBody:t('prove-technique',{subject:'body-flow',vitalCost:4})};
@@ -310,7 +310,6 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  s=step(s,'studyBody');s=step(s,'proveBody');s=step(s,'fill');
  s.actors.b={...structuredClone(s.actors.a),controller:'defender'};s.actors.b.living.name='Peer';s.martial.b=structuredClone(s.martial.a);
  s.actors.a.combatCoordinates={location:'yard',x:0,y:0};s.actors.b.combatCoordinates={location:'yard',x:1,y:0};
- const body=embodiedCapability(s,'a'),vital=s.martial.a.vital;
  const use={law:'mc',technique:'body-flow',application:'reinforcement'};
  const make=(actorId,combat,paid=false,seconds=5)=>({location:'yard',progress:0,context:{actorId,description:'Local physical action',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{...combat,repeatable:true},...(paid?{martialUse:use}:{})});
  const blow={kind:'strike',opponent:'b',damage:12,damageKind:'kinetic',requires:['grip','movement']};
@@ -322,6 +321,76 @@ test('earned proven Martial reinforcement funds one contact or movement and exis
  s.targets.counter=make('b',{kind:'guard',mode:'counter',against:'kinetic',scaling:'native'},true,2);
  s.targets.sustainA=make('a',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},true,2);
  s.targets.sustainB=make('b',{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement']},true,2);
+ validate(s);return {s,make,blow};
+}
+
+test('an invisible Martial manifestation responds to real contact, changes behaviour and evolves without a weapon',async()=>{
+ const {s}=reinforcementOpening(),empty=structuredClone(s);empty.martial.a.vital=0;
+ const {inspectNativeManifestation:inspect}=await import('./engine.mjs');
+ const {contextualWindows}=await import('./system-windows.mjs');
+ const plan=(n,d)=>inspect(n,'a','player','martial',d);
+ const attempt=(n,p)=>resolve(n,{...q(n,p.targetId,p.intent),inputs:p.inputs},'player');
+ const close={id:'echo',name:'Give the impact away',invoke:'reinforced',when:{maxDistance:2,healthAtLeast:50,injured:false}};
+ const leave={id:'leave',name:'Follow the departing sound',invoke:'dash',when:{after:'echo',sameOpponent:true,within:5}};
+ const plant={id:'root',name:'Fall as a single weight',invoke:'sustainA',when:{minDistance:3}};
+ const design={name:'The sound of an empty room',principle:'The echo of a touch leaves before the body does.',responses:[leave,close,plant],opponent:'b'};
+ // The manifestation can be entirely invisible. No body, weapon, or discipline-specific form argument.
+ const first=plan(s,design);assert.ok(first.ready,JSON.stringify(first));assert.equal(first.nativeTarget,'reinforced');
+ assert.equal(plan(s,{...design,response:'leave'}).ready,false);
+ assert.equal(plan(s,{...design,opponent:'unknown'}).ready,false);
+ assert.equal(plan(s,{...design,responses:[leave]}).ready,false);
+ assert.equal(plan(s,{...design,responses:[{...close,damage:900}]}).ready,false);
+ assert.equal(plan(s,{...design,responses:[{...close,invoke:'normal'}]}).ready,false);
+ assert.equal(plan(s,{...design,responses:[close,close]}).ready,false);
+ assert.equal(plan(empty,design).ready,false);
+ assert.throws(()=>inspect(s,'a','defender','martial',design),/unauthorized/);
+ const far=structuredClone(s);far.actors.b.combatCoordinates.x=4;
+ assert.equal(plan(far,design).nativeTarget,'sustainA');
+ // Re-evaluation cannot silently spend on a different response.
+ assert.equal(attempt(far,first).result.status,'rejected');
+ const cast=attempt(s,first);assert.ok(cast.result.success,JSON.stringify(cast.result));
+ const n=cast.state,record=view(n,'a','player').personalArts[0],from=record.foundation;
+ assert.deepEqual(record.demonstrations,{echo:1});assert.equal(record.last.opponent,'b');
+ assert.match(JSON.stringify(contextualWindows(view(n,'a','player'),{records:['martial']})),/Follow the departing sound/);
+ assert.equal(view(n,'b','defender').personalArts,undefined);
+ assert.equal(inspect(n,'b','defender','martial',{from}).ready,false);
+ assert.equal(plan(n,design).ready,false);
+ assert.equal(plan(n,{from,response:'leave'}).ready,false);
+ const late=structuredClone(n);late.time+=6;
+ assert.equal(plan(late,{from,opponent:'b',response:'leave'}).ready,false);
+ const follow=plan(n,{from,opponent:'b'});assert.ok(follow.ready,JSON.stringify(follow));assert.equal(follow.nativeTarget,'dash');
+ const moved=attempt(n,follow);assert.ok(moved.result.combat.moved);
+ assert.equal(moved.state.actors.a.combatCoordinates.x,60);
+ assert.deepEqual(view(moved.state,'a','player').personalArts[0].demonstrations,{echo:1,leave:1});
+ const develop={id:'drum',name:'Let the walls take up the rhythm',invoke:'sustainA',when:{after:'echo'}};
+ const trained=attempt(n,plan(n,{from,develop}));
+ assert.ok(trained.result.success,JSON.stringify(trained.result));
+ assert.deepEqual(view(trained.state,'a','player').personalArts[0].demonstrations,{echo:1,drum:1});
+ assert.equal(plan(trained.state,{from,develop}).ready,false);
+ const child={name:'No walls at all',principle:'With no wall to reflect it, the sound keeps travelling.',evolves:from.id,opponent:'b'};
+ assert.equal(plan(n,{...child,responses:[{...close,name:'A new name',when:{injured:false,healthAtLeast:50,maxDistance:2}}]}).ready,false);
+ assert.equal(plan(s,{...child,responses:[{...close,invoke:'sustainA'}]}).ready,false);
+ const descendant=attempt(n,plan(n,{...child,responses:[{...close,invoke:'sustainA'}]}));
+ assert.ok(descendant.result.success,JSON.stringify(descendant.result));
+ assert.equal(view(descendant.state,'a','player').personalArts[1].evolves,from.id);
+ const forged=structuredClone(n);
+ forged.history[q(s).requestId].personalArt.owner='b';assert.throws(()=>validate(forged),/personal foundation/);
+ const strike={...develop,invoke:'nativeBlow'};
+ const failed=attempt(n,plan(n,{from,develop:strike}));
+ assert.equal(failed.result.status,'committed');assert.equal(failed.result.combat.hit,false);
+ const remaining=view(failed.state,'a','player').personalArts[0];
+ assert.deepEqual(remaining.demonstrations,{echo:1});
+ assert.equal(remaining.responses.some(x=>x.id===strike.id),false);
+ assert.equal(plan(failed.state,{from,opponent:'b',response:'leave'}).ready,false);
+ const trial={...design,name:'An unheard echo',responses:[{...close,invoke:'nativeBlow'}]};
+ const missed=attempt(n,plan(n,trial));
+ assert.equal(missed.result.combat.hit,false);assert.equal(view(missed.state,'a','player').personalArts.length,1);
+});
+
+test('earned proven Martial reinforcement funds one contact or movement and existing native counter, without changing innate capacity',async()=>{
+ const {embodiedCapability}=await import('./native-durability.mjs');
+ const {s,make,blow}=reinforcementOpening();
+ const body=embodiedCapability(s,'a'),vital=s.martial.a.vital;
  validate(s);const bad=structuredClone(s);delete bad.targets.reinforced.martialUse;assert.throws(()=>validate(bad),/invalid combat strike/);
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(act(empty,'reinforced','attempt').result.reason,'vital-force');
  const known=view(s,'a','player').combatOptions,ordinary=known.find(x=>x.targetId==='normal'),paid=known.find(x=>x.targetId==='reinforced');
@@ -791,6 +860,31 @@ test('earned External Force can test a material using a learned technique withou
  const r=gm(s,{entities:{lab:{kind:'site',name:'Force testing bench',summary:'A local material experiment.',links:[]}},facts:{'fact-force-method':{entityId:'lab',kind:'fact',text:'Apply controlled force to the sample.',discovery:'narrative'},'fact-force-result':{entityId:'lab',kind:'fact',text:'The sample resists the tested force.',discovery:'resolved'}},items:{sample:{name:'Test mineral',kind:'material'}},stocks:{"a":{},lab:{sample:2}},targets:{sampleGather:{location:'yard',progress:0,goods:{kind:'gather',item:'sample',vendor:'lab',quantity:2,price:0,cost:0,seconds:1,dc:0,uses:1}},assay:{location:'yard',progress:0,context:{actorId:'a',description:'Test a mineral using External Force',dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-force-method'],successFacts:['fact-force-result'],research:{tools:{},samples:{sample:1}}},martialUse:{law:'mc',technique:'external',application:'external'}}}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;s=step(s,'sampleGather','gather');
  const reveal=resolve(s,{requestId:'read-force-method',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-force-method']}},'gm');assert.equal(reveal.result.status,'committed');s=reveal.state;
+ {
+  const {inspectNativeManifestation}=await import('./engine.mjs');
+  const live=structuredClone(s);live.embodiedAscension=true;
+  const design={name:'In the Grain',principle:'A mineral remembers the last force it resisted.',targetId:'assay',
+   responses:[{id:'read',name:'Hear the fracture',method:'external',when:{known:'fact-force-result'}},
+    {id:'mark',name:'Set the first vibration',method:'external',when:{known:'fact-force-method'}}]};
+  const check=(n,d)=>inspectNativeManifestation(n,'a','player','martial',d);
+  const p=check(live,design);assert.ok(p.ready,JSON.stringify(p));assert.equal(p.personalExpression.response,'mark');
+  assert.equal(check(live,{...design,response:'read'}).ready,false);
+  const first=resolve(live,{...q(live,p.targetId,p.intent),inputs:p.inputs},'player');
+  assert.ok(first.result.success,JSON.stringify(first.result));assert.equal(first.state.goods.stocks.a.sample,1);
+  assert.ok(first.state.actors.a.knowledge.includes('fact-force-result'));
+  const from=view(first.state,'a','player').personalArts[0].foundation;
+  assert.equal(check(first.state,{from,targetId:'assay'}).ready,false);
+  const anotherSample=structuredClone(live.targets.assay);
+  anotherSample.context.description='Measure the fracture under a second impulse';
+  anotherSample.context.successFacts=['fact-fracture'];anotherSample.context.requiresKnowledge.push('fact-force-result');
+  const second=gm(first.state,{facts:{'fact-fracture':{entityId:'lab',kind:'fact',text:'A second impulse splits the grain.',discovery:'resolved'}},targets:{anotherSample}}).state;
+  const read=check(second,{from,targetId:'anotherSample'});assert.ok(read.ready,JSON.stringify(read));
+  assert.equal(read.personalExpression.response,'read');
+  const last=resolve(second,{...q(second,read.targetId,read.intent),inputs:read.inputs},'player');
+  assert.ok(last.result.success,JSON.stringify(last.result));assert.equal(last.state.goods.stocks.a.sample,undefined);
+  assert.ok(last.state.actors.a.knowledge.includes('fact-fracture'));
+  assert.deepEqual(view(last.state,'a','player').personalArts[0].demonstrations,{mark:1,read:1});
+ }
  const inspect=n=>inspectTechniqueApplication(n,'a','player','assay','external'),p=inspect(s);assert.ok(p.ready,JSON.stringify(p));assert.ok(p.vitalCost>0);
  const empty=structuredClone(s);empty.martial.a.vital=0;assert.equal(inspect(empty).ready,false);
  const req={...q(s,'assay','attempt'),inputs:p.inputs},out=resolve(s,req,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);assert.equal(out.state.goods.stocks.a.sample,1);assert.equal(out.state.martial.a.vital,s.martial.a.vital-p.vitalCost);assert.equal(rank(out.state),rank(s));assert.ok(out.state.actors.a.knowledge.includes('fact-force-result'));validate(out.state);assert.deepEqual(resolve(out.state,req,'player'),out);
@@ -913,6 +1007,13 @@ test('current original Martial projection uses earned External Force and scales 
   assert.equal(receipt.combat.bodilyForce,undefined);return {output:receipt.combat.offense.potentialDamage,damage:receipt.combat.damage,vital:-receipt.techniqueUse.vitalDelta,stamina:-receipt.staminaDelta};
  };
  const normal=cast(s,1,'external'),original=cast(s),invested=cast(s,2);
+ tryRain(s,'martial',{composition:inspect(s).inputs.composition},inspect(s));
+ const {inspectNativeManifestation:personal}=await import('./engine.mjs');
+ const expressed={name:'Wake of the ferryman',principle:'The river leaves a wake in the air behind a gesture.',opponent:'b',
+  responses:[{id:'wake',name:'Return the current',composition:{martialStrike:{...inspect(s).inputs.composition.martialStrike,opponent:'$opponent'}}}]};
+ const wake=personal(s,'a','player','martial',expressed);
+ assert.ok(wake.ready);assert.equal(wake.nativeTarget,inspect(s).targetId);
+ assert.equal(personal(s,'a','player','martial',{...expressed,opponent:'hidden'}).ready,false);
  assert.ok(normal.vital>0&&original.vital>0);assert.ok(original.output>=Math.floor(method.vitalCost*(martialBodyScale(s,s.martial.a)-martialAscensionMultiplier(s,s.martial.a))/12),JSON.stringify({normal,original}));
  assert.ok(original.damage>0);assert.ok(normal.output>original.output); 
  assert.equal(invested.vital,original.vital*2);assert.ok(invested.output>original.output);assert.ok(invested.damage>original.damage);

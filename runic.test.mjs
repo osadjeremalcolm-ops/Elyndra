@@ -1,3 +1,4 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {withGrandFormations} from './runic-grand.mjs';
 import {withRunicInfrastructure} from './runic-infrastructure.mjs';
 import {withRunicEnterprise} from './runic-enterprise.mjs';
@@ -1346,6 +1347,7 @@ test('a personal Runic threshold consumes real inscription charge and interrupts
   const select=amount=>inspectNativeManifestation(s,'a','player','runic',{kind:'inscribe-personal-threshold',from:gate.foundation,expression:{amount,mode:'return'}});
   assert.equal(select(1).ready,false);
   const draft=select(2);assert.ok(draft.ready,JSON.stringify(draft));
+  tryRain(s,'runic',{shape:{kind:'inscribe-personal-threshold',from:gate.foundation,expression:{amount:2,mode:'return'}}},draft);
   const armed=resolve(s,{...q(s,draft.targetId),inputs:draft.inputs},'player');assert.ok(armed.result.success);
   const leaving=move(armed.state,'walkBack');assert.ok(leaving.result.combat.threshold.outbound);
   assert.equal(leaving.state.actors.b.combatCoordinates.x,0);

@@ -1,3 +1,4 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {candidateTransmutationLaw,genesisStages,genesisAxes,registerTransmutation,validateTransmutation,validateTransmutationTarget,prepareTransmutation,applyTransmutation,transmutationView} from './transmutation.mjs';
@@ -323,6 +324,7 @@ test('inherited adaptive anatomy can originate a distinctive protective manifest
   const inspect=reserve=>inspectNativeManifestation(n,'a','gm','transmutation',{kind:'grow-renewal-form',from:{form:'anatomy',id},expression:{reserve}});
   assert.equal(inspect('invulnerable').ready,false);
   const prepared=inspect('critical');assert.ok(prepared.ready,JSON.stringify(prepared));
+  tryRain(n,'transmutation',{shape:{kind:'grow-renewal-form',from:{form:'anatomy',id},expression:{reserve:'critical'}}},prepared,'gm');
   const request={requestId:'last-plate',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,intent:prepared.intent,targetId:prepared.targetId,actorId:'a',inputs:prepared.inputs};
   const reserved=resolve(n,request,'gm');assert.ok(reserved.result.success,JSON.stringify(reserved.result));
   assert.match(JSON.stringify(actionWindows(reserved.result)),/Only on a disabling hit/);

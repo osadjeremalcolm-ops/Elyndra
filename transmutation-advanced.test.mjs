@@ -469,7 +469,10 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
    for(const other of [method,{...body,cost:0},{...body,expression:{...design,owner:'c'}},{...body,expression:{...design,organs:['brain']}}])assert.equal((await inspect(other)).ready,false);
    const seed=await inspect({kind:'grow-renewal-form',subject:'renewal-seed',expression});
    assert.ok(seed.ready,JSON.stringify(seed));assert.equal(seed.expenditure.find(x=>x.resource==='material').amount,4);
-   const plan=await inspect(body);assert.ok(plan.ready,JSON.stringify(plan));
+   const personal={name:'Nine missing winters',appearance:'A trail of small wet footprints',principle:'Each wound borrows a little of a childhood that never happened.',
+    responses:[{id:'borrow',name:'The first winter',shape:body}]};
+   const plan=await inspect(personal);assert.ok(plan.ready,JSON.stringify(plan));
+   assert.deepEqual(plan.expenditure,(await inspect(body)).expenditure);
    assert.equal(readFileSync(path,'utf8'),initial);
    const action={...combatReq(personalOpening,'a',plan.targetId,plan.intent),inputs:plan.inputs};
    const envelope={...scope,intent:'gameplay-turn',action,worldTurns:0};
@@ -484,12 +487,17 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
    assert.equal((await inspect(body)).ready,false);assert.equal((await inspect(method)).ready,false);
    const offered=await dispatchGateway(dir,'player',{...scope,intent:'gameplay-progression'});
    assert.ok(offered.options.some(x=>x.kind==='dismiss-personal-form'&&x.subject===expression.id));
+   const memory=offered.manifestations.find(x=>x.foundation.form==='personal');
+   assert.equal(memory.name,personal.name);assert.deepEqual(memory.demonstrations,{borrow:1});
+   assert.equal((await inspect({from:memory.foundation})).ready,false);
    const anatomy=offered.manifestations.find(x=>x.foundation.id===expression.id);
    assert.deepEqual(anatomy.organs,expression.organs);assert.deepEqual(anatomy.witnessed,[]);
    assert.equal((await inspect({kind:method.kind,from:anatomy.foundation,expression:method.expression})).ready,false);
    await assert.rejects(dispatchGateway(dir,'outsider',{...scope,intent:'gameplay-progression'}),/unauthorized/);
    const dormant=structuredClone(after);dormant.time=dormant.transmutation.a.form.until;
    writeFileSync(path,JSON.stringify(dormant));
+   const again=await inspect({from:memory.foundation});
+   assert.ok(again.ready,JSON.stringify(again));assert.deepEqual(again.expenditure,plan.expenditure);
    const renewed=await inspect({kind:body.kind,from:anatomy.foundation,expression:{}});
    assert.ok(renewed.ready,JSON.stringify(renewed));assert.deepEqual(renewed.expenditure,plan.expenditure);
    assert.deepEqual(renewed.inputs.genesisExpression.expression.organs,expression.organs);
