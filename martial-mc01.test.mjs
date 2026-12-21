@@ -1550,3 +1550,181 @@ test('historical next-depth preparation remains bounded by current anatomy and d
  assert.equal(rank(s),9);assert.equal(view(s,'a','player').martial.nextRefinement.current,need);
  s=step(s,'lower');assert.equal(rank(s),10);
 });
+
+async function martialSuccessionOpening(){
+ const {inspectNativeManifestation,inspectLocalActions}=await import('./engine.mjs');
+ const {s}=reinforcementOpening();
+ const echo={id:'echo',name:'Sound the bronze bell',invoke:'reinforced'};
+ const drum={id:'drum',name:'Hold the note',invoke:'sustainA'};
+ const design={name:'The heirloom bell',principle:'Every blow rings through the next bearer.',responses:[echo,drum],refinementOnly:true};
+ const plan=(n,actorId,d)=>inspectNativeManifestation(n,actorId,n.actors[actorId].controller,'martial',d);
+ const first=plan(s,'a',design);assert.ok(first.ready,JSON.stringify(first));
+ const cast=resolve(s,{...q(s,first.targetId,first.intent),inputs:first.inputs},'player');
+ assert.ok(cast.result.combat?.hit,JSON.stringify(cast.result));
+ const [source]=view(cast.state,'a','player').personalArts;
+ assert.deepEqual(source.demonstrations,{echo:1});
+ const task=(actorId,description,manifestationLink)=>({location:'yard',progress:0,context:{
+  actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-bell'],successFacts:[],manifestationLink
+ }});
+ const registration=gm(cast.state,{
+  facts:{'fact-bell':{entityId:'manual',kind:'fact',discovery:'narrative',text:'The bell passes by mutual agreement.'}},
+  targets:{
+   offerBell:task('a','Offer the bell to the next bearer',{kind:'pass',to:'b',foundation:source.foundation.id,proven:['echo']}),
+   acceptBell:task('b','Accept the bell',{kind:'accept',offer:'offerBell'})
+  }
+ });
+ assert.equal(registration.result.status,'committed',JSON.stringify(registration.result));
+ let n=registration.state;
+ for(const actorId of ['a','b']){
+  const learned=resolve(n,{requestId:'bell-'+actorId,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,
+   intent:'gm-reveal',inputs:{actorId,facts:['fact-bell']}},'gm');
+  assert.equal(learned.result.status,'committed',JSON.stringify(learned.result));n=learned.state;
+ }
+ const sees=(state,actorId,targetId,principal=state.actors[actorId].controller)=>
+  inspectLocalActions(state,actorId,principal).options.some(x=>x.intent==='attempt'&&x.targetId===targetId);
+ const accept=state=>({...q(state,'acceptBell','attempt'),actorId:'b'});
+ return {state:n,source,plan,sees,accept,task};
+}
+
+test('passing a Martial manifestation requires both choices and carries proven memories without transferring native actions',async()=>{
+ const {state,source,plan,sees,accept}=await martialSuccessionOpening();
+ assert.ok(sees(state,'a','offerBell'));assert.ok(!sees(state,'b','acceptBell'));
+ assert.equal(resolve(state,accept(state),'defender').result.status,'rejected');
+ const offer=q(state,'offerBell','attempt'),offered=resolve(state,offer,'player');
+ assert.ok(offered.result.success,JSON.stringify(offered.result));
+ assert.deepEqual(resolve(offered.state,offer,'player'),offered);
+ const pending=offered.state,from=source.foundation;
+ assert.equal(view(pending,'b','defender').personalArts,undefined);
+ assert.ok(sees(pending,'b','acceptBell'));assert.ok(!sees(pending,'a','acceptBell'));
+ const retained=plan(pending,'a',{from,response:'drum'});assert.ok(retained.ready,JSON.stringify(retained));
+ const request=accept(pending);
+ assert.equal(resolve(pending,request,'player').result.status,'rejected');
+ assert.equal(resolve(pending,q(pending,'acceptBell','attempt'),'player').result.status,'rejected');
+ assert.equal(resolve(pending,{...request,inputs:{manifestationLink:{kind:'accept',offer:'offerBell'}}},'defender').result.status,'rejected');
+ const unaware=structuredClone(pending);unaware.actors.b.knowledge=[];
+ assert.ok(!sees(unaware,'b','acceptBell'));assert.equal(resolve(unaware,request,'defender').result.status,'rejected');
+ const accepted=resolve(pending,request,'defender');assert.ok(accepted.result.success,JSON.stringify(accepted.result));
+ const n=JSON.parse(JSON.stringify(accepted.state));validate(n);
+ assert.deepEqual(resolve(n,request,'defender'),{state:n,result:accepted.result});
+ assert.equal(resolve(n,accept(n),'defender').result.status,'rejected');
+ assert.ok(!sees(n,'b','acceptBell'));
+ const {contextualWindows,actionWindows}=await import('./system-windows.mjs');
+ const panel=id=>contextualWindows(view(n,id,n.actors[id].controller),{records:['martial']}).windows
+  .find(w=>w.kind==='martial').sections.find(x=>x.title===source.name).rows;
+ assert.ok(panel('a').some(row=>row.value==='Passed on'));
+ assert.ok(panel('b').some(row=>row.label==='Inherited applications'&&row.value==='Sound the bronze bell'));
+ assert.ok(actionWindows(accepted.result).windows.some(w=>w.rows?.some(row=>row.value==='Inheritance accepted')));
+ const [archive]=view(n,'a','player').personalArts;
+ assert.equal(archive.passedOn,true);assert.deepEqual(archive.demonstrations,{echo:1});
+ assert.equal(plan(n,'a',{from,response:'drum'}).ready,false);
+ assert.equal(resolve(n,{...q(n,retained.targetId,retained.intent),inputs:retained.inputs},'player').result.status,'rejected');
+ const [heir]=view(n,'b','defender').personalArts;
+ assert.equal(heir.name,source.name);assert.equal(heir.refinementOnly,true);
+ assert.deepEqual(heir.legacy,[{id:'echo',name:'Sound the bronze bell'}]);
+ assert.deepEqual(heir.responses,[]);assert.deepEqual(heir.demonstrations,{});
+ const inherit=d=>plan(n,'b',{from:heir.foundation,...d});
+ assert.equal(inherit({response:'echo'}).ready,false);
+ assert.equal(inherit({develop:source.responses[1]}).ready,false);
+ const develop={id:'quiet',name:'Still the ringing',invoke:'sustainB'};
+ const own=inherit({develop});assert.ok(own.ready,JSON.stringify(own));
+ const trained=resolve(n,{...q(n,own.targetId,own.intent),actorId:'b',inputs:own.inputs},'defender');
+ assert.ok(trained.result.success,JSON.stringify(trained.result));validate(trained.state);
+ const [refined]=view(trained.state,'b','defender').personalArts;
+ assert.deepEqual(refined.demonstrations,{quiet:1});assert.deepEqual(refined.legacy,heir.legacy);
+ assert.ok(trained.state.martial.b.vital<n.martial.b.vital);assert.equal(trained.state.martial.a.vital,n.martial.a.vital);
+});
+
+test('an NPC can accept a Martial manifestation in a GM scene but a scheduled goal cannot decide succession',async()=>{
+ const {state,sees,accept}=await martialSuccessionOpening();
+ state.actors.b.controller='world';
+ state.actors.b.agency={personality:{ambition:80,diligence:70,caution:10,compassion:50,sociability:50},relationships:{},
+  goals:[{id:'inherit',intent:'attempt',targetId:'acceptBell',motive:'duty',priority:100,repeat:false,done:false}],
+  memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}};
+ const offered=resolve(state,q(state,'offerBell','attempt'),'player');assert.ok(offered.result.success,JSON.stringify(offered.result));
+ const pending=offered.state;assert.ok(sees(pending,'b','acceptBell','gm'));
+ const routine=resolve(pending,{...q(pending,'b','npc-turn'),actorId:'b'},'world');
+ assert.notEqual(routine.result.npcAction?.targetId,'acceptBell');
+ assert.ok(!view(routine.state,'a','player').personalArts[0].passedOn);
+ const request=accept(pending);
+ assert.equal(resolve(pending,request,'world').result.status,'rejected');
+ const accepted=resolve(pending,request,'gm');assert.ok(accepted.result.success,JSON.stringify(accepted.result));validate(accepted.state);
+ assert.equal(accepted.result.npcAction.targetId,'acceptBell');
+ assert.equal(view(accepted.state,'a','player').personalArts[0].passedOn,true);
+ assert.deepEqual(resolve(accepted.state,request,'gm'),accepted);
+});
+
+test('a bequest stays sealed until recorded death and survives the reloading of prior decisions',async()=>{
+ const {state,source,task,sees}=await martialSuccessionOpening();
+ const fall={damage:1000000,fatal:true};
+ const setup=gm(state,{lifecycles:{a:{ageSeconds:500}},targets:{
+  leaveBell:task('a','Leave the bell to the apprentice',{kind:'bequeath',to:'b',foundation:source.foundation.id,proven:['echo']}),
+  refuseBell:task('b','Refuse the bequest',{kind:'decline',offer:'leaveBell'}),
+  claimBell:task('b','Take up the bequest',{kind:'accept',offer:'leaveBell'}),
+  ledge:{location:'yard',progress:0,physical:{onSuccess:fall,onFailure:fall}}
+ }});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const will=resolve(setup.state,q(setup.state,'leaveBell','attempt'),'player');
+ assert.ok(will.result.success);const alive=will.state;
+ const claim=s=>({...q(s,'claimBell','attempt'),actorId:'b'});
+ assert.ok(!sees(alive,'b','claimBell'));assert.ok(!sees(alive,'b','refuseBell'));
+ const refuse=s=>resolve(s,{...claim(s),targetId:'refuseBell'},'defender');
+ assert.equal(refuse(alive).result.status,'rejected');
+ assert.equal(resolve(alive,claim(alive),'defender').result.status,'rejected');
+ const fallFrom=n=>resolve(n,q(n,'ledge','practice'),'player');
+ const unsigned=fallFrom(setup.state);assert.ok(unsigned.result.death,JSON.stringify(unsigned.result));
+ assert.equal(resolve(unsigned.state,claim(unsigned.state),'defender').result.status,'rejected');
+ const last=fallFrom(alive);assert.ok(last.result.death,JSON.stringify(last.result));
+ const n=JSON.parse(JSON.stringify(last.state));validate(n);
+ assert.ok(sees(n,'b','claimBell'));assert.ok(!sees(n,'b','acceptBell'));
+ assert.ok(sees(n,'b','refuseBell'));assert.ok(!sees(refuse(n).state,'b','claimBell'));
+ const accepted=resolve(n,claim(n),'defender');assert.ok(accepted.result.success);
+ const restored=JSON.parse(JSON.stringify(accepted.state));validate(restored);
+ assert.equal(view(restored,'b','defender').personalArts[0].generation,2);
+ assert.equal(resolve(restored,claim(restored),'defender').result.status,'rejected');
+ const missing=structuredClone(restored);delete missing.history[claim(n).requestId].result.manifestationLink;
+ assert.throws(()=>validate(missing),/manifestation link/);
+ const early=structuredClone(restored);early.history[claim(n).requestId].result.revision=n.lifecycles.a.death.revision;
+ assert.throws(()=>validate(early),/manifestation link/);
+});
+
+test('an inherited working opens for its new bearer and the next generation keeps both contributions',async()=>{
+ const {state,source,task,sees,plan,accept}=await martialSuccessionOpening();
+ const study={location:'yard',progress:0,context:{actorId:'b',description:'Learn to read a crack by sound',dc:1,cost:0,
+  seconds:3,uses:1,requiresKnowledge:['fact-bell'],successFacts:[],
+  manifestation:{foundation:source.foundation.id,proven:['echo'],grant:'offerBell',stamina:3}}};
+ Object.assign(state.actors.b.living.health,{stamina:30,maxStamina:30});
+ const seed=gm(state,{targets:{studyBell:study,studyAgain:structuredClone(study)}});
+ assert.equal(seed.result.status,'committed',JSON.stringify(seed.result));
+ const offered=resolve(seed.state,q(seed.state,'offerBell','attempt'),'player').state;
+ assert.ok(!sees(offered,'b','studyBell'));
+ const n=resolve(offered,accept(offered),'defender').state;
+ assert.ok(sees(n,'b','studyBell'));
+ const from=view(n,'b','defender').personalArts[0].foundation;
+ const add=plan(n,'b',{from,develop:{id:'listen',name:'Hear a hidden crack',invoke:'studyBell'}});
+ assert.ok(add.ready,JSON.stringify(add));
+ const learned=resolve(n,{...q(n,add.targetId,add.intent),actorId:'b',inputs:add.inputs},'defender');
+ assert.ok(learned.result.success,JSON.stringify(learned.result));
+ assert.equal(learned.result.manifestationAccess.foundation,from.id);
+ assert.equal(learned.result.manifestationAccess.stamina,3);
+ const m=learned.state;
+ m.actors.c={controller:'third',location:'yard',mana:30,attribute:50,proficiency:2,knowledge:['fact-bell'],living:ordinaryHuman('Bellfounder')};
+ const next=gm(m,{targets:{
+  passAgain:task('b','Pass the bell to the founder',{kind:'pass',to:'c',foundation:from.id,proven:['listen']}),
+  inheritAgain:task('c','Receive the old bell',{kind:'accept',offer:'passAgain'})
+ }});
+ assert.equal(next.result.status,'committed',JSON.stringify(next.result));
+ const pending=resolve(next.state,{...q(next.state,'passAgain','attempt'),actorId:'b'},'defender').state;
+ assert.ok(sees(pending,'b','studyAgain'));
+ const heir=resolve(pending,{...q(pending,'inheritAgain','attempt'),actorId:'c'},'third');
+ assert.ok(heir.result.success,JSON.stringify(heir.result));
+ const end=JSON.parse(JSON.stringify(heir.state));validate(end);
+ const finalView=view(end,'c','third'),[third]=finalView.personalArts;
+ const {contextualWindows}=await import('./system-windows.mjs');
+ const windows=options=>contextualWindows(finalView,{records:['martial'],...options}).windows;
+ assert.ok(windows()[0].sections[0].rows.some(r=>r.label==='Generation'&&r.value===3));
+ assert.deepEqual(windows({noble:true}),[]);
+ assert.equal(third.generation,3);assert.equal(third.refinementOnly,true);
+ assert.deepEqual(third.legacy.map(x=>x.name),['Sound the bronze bell','Hear a hidden crack']);
+ assert.deepEqual(third.demonstrations,{});assert.ok(!sees(end,'b','studyAgain'));
+ assert.equal(resolve(end,{...q(end,'studyAgain','attempt'),actorId:'b'},'defender').result.status,'rejected');
+});

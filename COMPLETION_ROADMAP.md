@@ -6,9 +6,13 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — visitors and successors
+
+[Shared use and inheritance](README.md#sharing-and-passing-on-a-manifestation) use ordinary registered tasks and the original history. A named guest can accept and relinquish a local privilege. A bearer can pass on an art in person or leave a bequest that opens after recorded death. Each generation preserves the earlier contributions and earns its own applications. The same handoff has been exercised on one actual personal release from each of the eight disciplines. The GM directs voluntary choices. An inherited record alone grants no spirit authority, personality or transferred mastery.
+
 ### 21 December 2026 — choices across the eight personal disciplines
 
-[Personal development](README.md#refinement-combination-and-surrender) now checks real demonstrations across techniques, keeps refinement open, and lets a successful successor retain or permanently retire its parent. [Local workings](README.md#a-working-available-through-one-manifestation) bind a GM-authored task to the practitioner’s exact earned art and may supply its mana or charge extra stamina. Preview, training, combat and replay distinguish the archive from currently usable forms. The eight creative references illustrate possibilities. Their individual powers, including cross-owner succession, independent copies and compulsory spirit actions, do not follow from these shared capabilities.
+[Personal development](README.md#refinement-combination-and-surrender) now checks real demonstrations across techniques, keeps refinement open, and lets a successful successor retain or permanently retire its parent. [Local workings](README.md#a-working-available-through-one-manifestation) bind a GM-authored task to the practitioner’s exact earned art and may supply its mana or charge extra stamina. Preview, training, combat and replay distinguish the archive from currently usable forms. The eight creative references illustrate possibilities. Their individual powers, including independent copies and compulsory spirit actions, do not follow from these shared capabilities.
 
 ### 21 December 2026 — manifestation direction in actual scenes
 

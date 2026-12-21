@@ -3231,3 +3231,69 @@ test('steep Heavenly Learning Current uses relevant earned essence learning whil
  const near=structuredClone(s);near.arcane.a.study.water=benchmark-1;near.actors.a.mana=cap-1;
  const done=act(near,'flowCurrent');assert.equal(done.result.success,true);assert.equal(done.state.arcane.a.study.water,benchmark);assert.equal(done.result.arcaneCultivation.studyDelta,1);assert.equal(done.state.actors.a.mana,cap);reject(done.state,'flowCurrent');validate(done.state);
 });
+
+test('a guest shares only the offered use of a manifestation until withdrawal or succession',async()=>{
+ const {inspectNativeManifestation,inspectNativeApplications}=await import('./engine.mjs');
+ const opening=fill(ready(liveArcaneSetup())),task=structuredClone(opening.targets.cast);
+ opening.actors.b={controller:'guest',location:'yard',mana:0,attribute:30,proficiency:2,knowledge:['fact-mechanism'],living:ordinaryHuman('Glassworker')};
+ Object.assign(opening.actors.b.living.health,{stamina:30,maxStamina:30});
+ const cast=(s,d)=>{
+  const p=inspectNativeManifestation(s,'a','player','arcane',d);assert.ok(p.ready,JSON.stringify(p));
+  const r=resolve(s,{...q(s,p.targetId,p.intent),inputs:p.inputs},'player');assert.equal(r.result.success,true);return r.state;
+ };
+ const first=cast(opening,{name:'Glass House',principle:'Heat stored in glass can be called back.',
+  responses:[{id:'flame',name:'Feed the fire',invoke:'cast'},{id:'secret',name:'Private mirror',invoke:'cast'}]});
+ const from=view(first,'a','player').personalArts[0].foundation,foundation=from.id;
+ const context=(actorId,description)=>({actorId,description,dc:1,cost:0,seconds:2,uses:1,requiresKnowledge:['fact-mechanism'],successFacts:[]});
+ const link=(actorId,manifestationLink)=>({location:'yard',progress:0,context:{...context(actorId,manifestationLink.kind+' use of the furnace'),manifestationLink}});
+ const guestTask=proof=>({location:'yard',progress:0,context:{...context('b','Use the furnace'),cost:9,
+  manifestation:{foundation,proven:[proof],grant:'invite',supplyMana:true,stamina:3}}});
+ const grant=gm(first,{targets:{warm:task,temper:structuredClone(task),
+  invite:link('a',{kind:'share',to:'b',foundation,proven:['flame']}),
+  accept:link('b',{kind:'accept',offer:'invite'}),decline:link('b',{kind:'decline',offer:'invite'}),
+  withdraw:link('a',{kind:'withdraw',offer:'invite'}),release:link('b',{kind:'release',offer:'invite'}),useGlass:guestTask('flame')}});
+ assert.equal(grant.result.status,'committed',JSON.stringify(grant.result));
+ // The original can demonstrate both uses. The visitor only has permission for one.
+ const s=cast(grant.state,{from,response:'secret',targetId:'warm'});
+ const request=(n,k,actorId)=>({...q(n,k,'attempt'),actorId});
+ const use=(n,k,who='b')=>{
+  const out=resolve(n,request(n,k,who),n.actors[who].controller);
+  assert.ok(out.result.success,JSON.stringify(out.result));validate(out.state);return out.state;
+ };
+ const denied=(n,k,who='b')=>{
+  const out=resolve(n,request(n,k,who),n.actors[who].controller);
+  assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,n);
+ };
+ const available=n=>inspectNativeApplications(n,'b','guest').options.find(x=>x.targetId==='useGlass');
+ denied(s,'accept');denied(s,'useGlass');denied(s,'invite');
+ const pending=use(s,'invite','a');denied(pending,'useGlass');denied(pending,'accept','a');
+ assert.equal(available(pending),undefined);
+ denied(pending,'release');
+ const refused=use(pending,'decline');denied(refused,'accept');denied(refused,'useGlass');
+ // A GM batch must give control back before spending a newly accepted grant.
+ const {runGmBatch}=await import('./gm-turn.mjs');
+ const steps=['accept','useGlass'].map(targetId=>({principal:'guest',options:{worldTurns:0},
+  action:{...request(pending,targetId,'b'),requestId:'guest-'+targetId}}));
+ const batch=runGmBatch(pending,{actorId:'b',campaignId:pending.campaignId,expectedRevision:pending.revision,steps});
+ assert.equal(batch.result.stop,'interruption',JSON.stringify(batch.result).slice(0,480));
+ assert.equal(batch.result.steps.length,1);assert.ok(available(batch.state));
+ assert.equal(batch.state.history['guest-useGlass'],undefined);
+ const accepted=JSON.parse(JSON.stringify(use(pending,'accept')));validate(accepted);
+ denied(accepted,'withdraw');denied(accepted,'decline');denied(accepted,'accept');denied(accepted,'useGlass','a');
+ assert.equal(available(accepted).manaCost,0);assert.equal(available(accepted).staminaCost,3);
+ assert.equal(view(accepted,'b','guest').personalArts,undefined);
+ assert.doesNotMatch(JSON.stringify(inspectNativeApplications(accepted,'b','guest')),/Private mirror/);
+ const broader=gm(accepted,{targets:{privateGlass:guestTask('secret')}});
+ if(broader.result.status==='committed')denied(broader.state,'privateGlass');
+ const spent=use(accepted,'useGlass');
+ assert.equal(spent.actors.b.mana,0);assert.equal(spent.actors.b.living.health.stamina,27);
+ assert.deepEqual(spent.actors.a,accepted.actors.a);denied(spent,'useGlass');
+ assert.strictEqual(resolve(spent,request(accepted,'useGlass','b'),'guest').state,spent);
+ const left=use(accepted,'release');denied(left,'useGlass');denied(left,'accept');denied(left,'withdraw','a');
+ const withdrawn=use(accepted,'withdraw','a');denied(withdrawn,'useGlass');assert.equal(available(withdrawn),undefined);
+ const replay=resolve(withdrawn,request(pending,'accept','b'),'guest');
+ assert.ok(replay.result.success);assert.strictEqual(replay.state,withdrawn);denied(replay.state,'useGlass');
+ const replaced=cast(accepted,{name:'Cold glass',principle:'Work the glass after cooling.',evolves:foundation,evolution:'replace',
+  responses:[{id:'temper',name:'Temper',invoke:'temper'}]});
+ denied(replaced,'useGlass');assert.equal(available(replaced),undefined);
+});

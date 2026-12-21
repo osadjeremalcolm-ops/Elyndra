@@ -25,7 +25,7 @@ function manifestationGuide(s,a,selection,scene){
  const request=selection.manifestation,training=selection.scene==='training';
  if(request===false||!request&&!training&&selection.scene!=='combat')return;
  if(restrictedTitle(s,a))return;
- const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a)).filter(x=>!x.retiredBy);
+ const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a)).filter(x=>!x.retiredBy&&!x.passedOn);
  if(!request&&!training&&!arts.length)return;
  const guide={
   reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
@@ -38,6 +38,7 @@ function manifestationGuide(s,a,selection,scene){
  if(!training&&arts.length)guide.repertoire=arts.map(x=>({
   discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
   ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
+  ...(x.legacy?{generation:x.generation,legacy:x.legacy}:{}),
   techniques:x.responses.map(r=>({response:r.id,name:r.name,
    ...(r.when?.proven?{unproven:r.when.proven.filter(k=>!Object.hasOwn(x.demonstrations,k))}:{}),
    demonstrations:Object.hasOwn(x.demonstrations,r.id)?x.demonstrations[r.id]:0}))
@@ -135,7 +136,7 @@ export function runGmBatch(s,batch){
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||receipt.manifestationLink||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single new check,
  // discard provisional authoring only when the attempt never committed.

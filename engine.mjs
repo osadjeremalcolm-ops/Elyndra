@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,planManifestationLink,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -298,13 +298,20 @@ export function validate(s) {
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of Object.values(s.targets))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
- for(const t of Object.values(s.targets))if(Object.hasOwn(t,"social"))validateSocial(s,t);
+ let completedLinks=0;
+ for(const t of Object.values(s.targets)){
+  if(Object.hasOwn(t,'social'))validateSocial(s,t);
+  if(t.context?.manifestationLink&&t.progress)completedLinks++;
+ }
  const usedChecks=validateRegistry(s);
  const arts=[];
  for(const [id,h] of Object.entries(s.history)){
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
-  if(Object.hasOwn(h,'personalArt'))arts.push(h);
+  const decision=Object.hasOwn(h.result,'manifestationLink');
+  if(decision)completedLinks--;
+  if(decision||Object.hasOwn(h,'personalArt'))arts.push(h);
  }
+ if(completedLinks!==0)throw Error('missing manifestation link');
  if(arts.length)authoredArts(s,undefined,hash,arts);
  validateCheckHistory(s,usedChecks);
  for(const h of Object.values(s.history)){const r=h.result,p=r.gameplaySpan;if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))throw Error('invalid gameplay receipt span');}
@@ -1850,7 +1857,7 @@ function registeredExpression(s,a,principal,key,id,targetId,foundation){
  const sacred=key==='mysticism'&&t?.mysticism?.kind==='manifest';
  const field=sacred?key:key==='martial'&&t?.martialIntentUse?'martialIntentUse':use;
  const local=localArtTask(t);
- if(t?.context?.manifestation&&t.context.manifestation.foundation!==foundation)return null;
+ if(t?.context?.manifestation&&!t.context.manifestation.grant&&t.context.manifestation.foundation!==foundation)return null;
  if((local?t!==candidate:!t?.[field]||!candidate?.[field])||Object.hasOwn(t,'secret')||Object.hasOwn(candidate,'secret')||
     hash(t.context?.manifestation??null)!==hash(candidate.context?.manifestation??null)||
     t.combat?.kind!==candidate.combat?.kind||t.combat?.mode!==candidate.combat?.mode||!local&&hash(t[field])!==hash(candidate[field])||
@@ -4111,6 +4118,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
+  if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&(t.context.manifestationLink||localArtTask(t)))return 'native-development';
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(registeredNpcLivelihood(s,q.actorId,q.intent,t))return ['buy','sell'].includes(q.intent)?'commerce':'livelihood';
@@ -4546,6 +4554,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
  }
  if(context?.manifestationAccess)result.manifestationAccess=context.manifestationAccess;
+ if(context?.manifestationLink&&success)result.manifestationLink=context.manifestationLink.result;
  // Historical sessions have actual personal costs and outcomes but are not
  // current actions, NPC turns, patron rewards, events or world time.
  if(t.soulAccess?.personal||t.dimensionalUse?.personal||t.transmutationUse?.personal){const native=t.soulAccess?'soul':t.dimensionalUse?'dimensional':'transmutation',composition=q.inputs?.composition,appliedMethod=q.inputs?.soulMethodApplication??q.inputs?.spatialMethodApplication??q.inputs?.genesisMethodApplication??composition?.reinforce?.method??composition?.movement?.method??composition?.soulCast?.method??composition?.spatialCast?.method??composition?.genesisCombat?.method,method=appliedMethod??Object.keys(n.targets).find(id=>id.endsWith('-prove')&&q.targetId.startsWith(id.slice(0,-6)+'-')&&n.targets[id].context?.actorId===q.actorId&&!!(n.targets[id].soulAccess?.personal||n.targets[id].dimensionalUse?.personal||n.targets[id].transmutationUse?.personal))?.slice(0,-6);if(method)result.personalExpression={system:native,method,actorId:q.actorId,targetId:q.targetId,practical:!!appliedMethod};}
@@ -5273,10 +5282,20 @@ function planAction(s,q,principal,remaining){
  if(!!t.context!==contextIntent)return fail('unsupported');
  const context=contextIntent?prepareContext(a,t,q,s):null;
  if(context?.reason)return fail(context.reason);
- if(t.context?.manifestation){
-  if(a.location!==t.location||restrictedTitle(s,q.actorId))return fail('access');
-  context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation);
-  if(!context.manifestationAccess)return fail('manifestation-access');
+ if(t.context?.manifestationLink||t.context?.manifestation){
+  if(a.location!==t.location)return fail('access');
+  const eligible=k=>s.actors[k]?.living?.health.hp>0&&!deceased(s,k)&&!s.reincarnations?.[k]&&!restrictedTitle(s,k);
+  if(t.context.manifestationLink){
+   // Generated activities and routines cannot make a voluntary decision.
+   if(a.agency&&!gmAuthorized(s,principal))return fail('access');
+   if(q.inputs!=null)return fail('request');
+   context.manifestationLink=planManifestationLink(s,q.targetId,hash,eligible);
+   if(!context.manifestationLink)return fail('manifestation-access');
+  }else{
+   if(!eligible(q.actorId))return fail('access');
+   context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation,eligible);
+   if(!context.manifestationAccess)return fail('manifestation-access');
+  }
  }
  if(context?.check){
   const rival=context.check.opponent?.actorId;
@@ -7193,7 +7212,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
   if(!runicRoutineRelevant(s,goal))continue;
   const invention=growth.invention?.targetId===goal.targetId?growth.invention:null;
   const contextualTarget=growth.targets[goal.targetId],t=s.targets[goal.targetId]??invention?.state.targets[goal.targetId]??contextualTarget;
-  if(!t)continue;
+  // A standing goal cannot offer, accept or give away a personal power.
+  if(!t||t.context?.manifestationLink)continue;
   if(tactical&&!tacticalAllowed(invention?.state??(contextualTarget?{...s,targets:{...s.targets,[goal.targetId]:contextualTarget}}:s),q.actorId,goal,awareness))continue;
   const destination=portableFieldAction(t)?a.location:targetLocation(s,t);
   // A survival goal may not invent a remote starting position to qualify.
@@ -7768,6 +7788,16 @@ function inspectLocalActionsPrepared(s,actorId,principal){
  const disclosedSurveys=new Set(localSurveyOptions(s,actorId).map(x=>x.targetId));
  for(const [targetId,t] of Object.entries(s.targets)){
   if(Object.hasOwn(t,'secret')||t.location!==a.location||t.combat||t.opportunity&&!a.knowledge.includes(t.opportunity.knowledge))continue;
+  if(t.context?.manifestationLink||localArtTask(t)){
+   if(t.context.actorId!==actorId)continue;
+   const plan=planAction(s,{actorId,targetId,intent:'attempt'},principal);
+   if(plan.reason)continue;
+   const link=plan.context.manifestationLink;
+   options.push({targetId,intent:'attempt',name:t.context.description,seconds:plan.action.seconds,mana:plan.action.cost,
+    ...(link?{kind:'manifestation-choice',manifestationLink:{...link.result,applications:link.applications}}:
+     {kind:'manifestation-working',...accessQuote(plan)})});
+   continue;
+  }
   // Local observations with an ordinary personal context are discoverable
   // without announcing their success facts or revealing native applications.
   const observation=(t.context?.actorId===actorId||t.context?.sharedSurvey===true&&!t.context.riftSurvey&&!t.context.siteSurvey)&&Object.keys(t).every(k=>['location','progress','context','physical','opportunity'].includes(k))&&Object.keys(t.context).every(k=>['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','sharedSurvey','requiresCompletion'].includes(k))&&t.context.successFacts.length>0&&t.context.successFacts.some(k=>!a.knowledge.includes(k));

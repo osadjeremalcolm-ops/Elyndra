@@ -119,6 +119,54 @@ The site, named practitioner and successful demonstrations are required. Everyth
 
 A disclosed plain task with that binding can be invoked through `develop` on the same art, or used directly. The living character's feasible applications appear in `gameplay-native-applications`. A compatible proven spell can still perform an authorised spell task. The quote and receipt identify the source in `manifestationAccess` and show any mana it supplied. This binding supports local work and experiments. Combat, remote casting, partner decisions and unregistered powers have no general override.
 
+### Sharing and passing on a manifestation
+
+A visitor can work in a mage’s tower without learning the mage’s spells. A successor can take up an inherited art before learning to practise it. Both use the same recorded decisions across the eight disciplines.
+
+Use ordinary `gm-register` to place each decision at the site. Give it a separate one-use target with `progress: 0`, a known fact, an actor, a description, a difficulty, a cost, a duration and success facts. The following example assumes that the owner demonstrated `flame`, that both characters know the invitation fact, and that the GM has substituted the real foundation ID.
+
+```json
+{
+  "targets": {
+    "invite": {
+      "location": "tower", "progress": 0,
+      "context": {
+        "actorId": "mage", "description": "Invite the glassworker to use the furnace",
+        "dc": 1, "cost": 0, "seconds": 2, "uses": 1,
+        "requiresKnowledge": ["fact-invitation"], "successFacts": [],
+        "manifestationLink": {
+          "kind": "share", "to": "glassworker",
+          "foundation": "personal-1234567890abcdef1234567890abcdef", "proven": ["flame"]
+        }
+      }
+    },
+    "enter": {
+      "location": "tower", "progress": 0,
+      "context": {
+        "actorId": "glassworker", "description": "Accept the furnace invitation",
+        "dc": 1, "cost": 0, "seconds": 2, "uses": 1,
+        "requiresKnowledge": ["fact-invitation"], "successFacts": [],
+        "manifestationLink": {"kind": "accept", "offer": "invite"}
+      }
+    }
+  }
+}
+```
+
+Use the disclosed local `attempt` for each choice. Registration alone changes no rights. The recipient can `decline` a pending offer, and the owner can `withdraw` it. Each uses its own target with the original offer ID. Make both choices available when staging the scene. A successful decision ends the GM batch. The GM can play a present NPC’s decision in character. Routine goals cannot make this choice.
+
+| Offer | When acceptance is possible | Consequence |
+| --- | --- | --- |
+| `share` | The named guest acts at the site while the source remains available. | Only the named applications can power registered tasks. The owner can withdraw access and the guest can `release` it. |
+| `pass` | Both living characters are present for the offer and for acceptance. | Acceptance permanently transfers the art. Its former bearer keeps a record of past achievements. |
+| `bequeath` | The named heir can answer only after the existing lifecycle records the owner’s death. | The same transfer occurs on acceptance. No automatic claim, estate settlement or award on death occurs. |
+
+For the guest’s actual task, put `"grant": "invite"` inside the working’s `context.manifestation`. Keep the site, original foundation and recipient fixed. List only offered demonstrations. The guest uses their own resources, with any local supply applied to that task. Releasing, withdrawing, replacing or passing on the source closes guest access. A spent task remains spent.
+
+For succession, `proven` specifies the required demonstrations and bounds any working tied to that offer. The inheritance carries the art’s name, appearance, principle, refinement rule and accumulated names of demonstrated applications. It excludes untried ideas, private action targets, personal mastery, reserves, ongoing effects and partner consent. Later bearers can add their own contributions. The next generation sees both earlier and recent work.
+
+An heir can use a working explicitly bound to the accepted offer. To develop it as a personal technique, use the heir’s new `foundation` from `gameplay-progression` as `from` and the registered task as `develop.invoke`. Native practice still requires the heir’s own discipline. A timed opening follows the current bearer’s latest demonstration. A guest cannot claim the host’s working as a personal technique.
+
 ### Existing native designs
 
 These more specialised actions are available when the character's idea needs them. The list describes available mechanics and their prerequisites. It places no restriction on what a manifestation can be.

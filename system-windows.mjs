@@ -168,7 +168,7 @@ function knownLineage(v,actorId){
 }
 // Expand only already authorised records, with separate native anatomy,
 // possessions and professional requirements. No generic rank conversion.
-function recordDetails(all,v,actorId){
+function recordDetails(all,v,actorId,noble){
  const section=(title,rows)=>({title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null&&x.value!=='')});
  const attach=(kind,sections)=>{const p=all.find(x=>x.kind===kind),shown=sections.filter(x=>x.rows.length);if(p&&shown.length)p.sections=shown;};
  const groups=(o,formed='open')=>Object.entries(o??{}).map(([k,x])=>row(label(k),num(x)?x:num(x[formed])&&num(x.total)?x[formed]+' / '+x.total:undefined));
@@ -193,15 +193,21 @@ function recordDetails(all,v,actorId){
  attach('arcane-spells',Object.values(v.arcane?.spells??{}).map(x=>section(x.name,[row('Formula status',x.proven?'Proven':'Unproven'),row('Minimum circle',x.minimum),row('Effective minimum',x.effectiveMinimum),row('Applications',list(x.applications)),row('Sustained circuit required',x.sustained?'Yes':undefined)])));
  attach('runic-patterns',[...(v.runic?.personalManifestations??[]).map(x=>section(x.name,[row('Personal manifestation',x.stage),row('Demonstrated',list(x.demonstrated)),row('Intended applications',list(x.applications)),row('Calibration',x.calibration),...(x.threshold?.mode==='return'?[row('Return threshold',x.threshold.active?(x.threshold.awaitingReturn?'Awaiting return':'Awaiting first crossing'):'Inactive'),row('Contacts left',x.threshold.remaining)]:[]),...(x.lattice?[row('Lattice',x.lattice.active?'Active':'Inactive'),row('Conduit',x.lattice.conduit?'Established':'Not established'),...(x.lattice.applications??[]).map(p=>row(p.name,p.demonstrated?.length?'Demonstrated: '+p.demonstrated.map(label).join(', '):'Coordinated; not yet demonstrated'))]:[])])),...Object.entries(v.runic?.patterns??{}).map(([k,x])=>section(label(k),[row('Applications',list(x.applications)),row('Glyph load',x.load),row('Nominal activation cost',x.mu,'MU'),row('Wear',x.wear)]))]);
  for(const art of v.personalArts??[]){
-  const p=all.find(x=>x.kind===art.discipline);if(!p)continue;
+  let p=all.find(x=>x.kind===art.discipline);
+  if(!p&&!noble&&art.legacy){
+   const title=systems.find(x=>x[0]===art.discipline)?.[1]??'Martial';
+   p=panel(art.discipline,title,[row('Native training','Not begun')]);all.push(p);
+  }
+  if(!p)continue;
   const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
-  const growth=art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
-  const techniques=art.retiredBy?[]:art.responses.map(x=>{
+  const growth=art.passedOn?row('Status','Passed on'):art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
+  const techniques=art.retiredBy||art.passedOn?[]:art.responses.map(x=>{
    const missing=x.when?.proven?.filter(k=>!Object.hasOwn(art.demonstrations,k)).map(k=>art.responses.find(r=>r.id===k).name);
    const uses=Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]:0;
    return row(x.name,missing?.length?'Requires '+missing.join(' · '):uses?uses+' successful '+(uses===1?'use':'uses'):'Untried');
   });
   (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
+   ...(art.legacy?[row('Generation',art.generation),row('Inherited applications',list(art.legacy.map(x=>x.name)))]:[]),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
@@ -275,7 +281,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!noble&&Object.keys(v.runic?.study??{}).length)all.push(panel('runic-glyphs','Glyph comprehension',Object.entries(v.runic.study).map(([k,n])=>row(label(k),v.runic.studyRequirements?.[k]===undefined?n:n+' / '+v.runic.studyRequirements[k]))));
  if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
- recordDetails(all,v,actorId);
+ recordDetails(all,v,actorId,noble);
  contextualActivityRecords(all,v,localOptions,administration);
  const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
@@ -312,6 +318,12 @@ export function actionWindows(r){
  const out=[],rows=[];
  if(r.personalExpression){const x=r.personalExpression;rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));}
  if(r.manifestationAccess){const x=r.manifestationAccess;rows.push(row('Enabled by',x.name),row('Mana supplied here',x.suppliedMana,'MU'));}
+ if(r.manifestationLink){
+  const x=r.manifestationLink;
+  const decision={share:'Access offered',pass:'Succession offered',bequeath:'Bequest recorded',
+   accept:x.mode==='share'?'Access accepted':'Inheritance accepted',decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
+  rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
+ }
  if(r.check)out.push(skillWindow(r.check,r));
  for(const x of r.gameplayResistance??[])out.push(skillWindow(x,x));
  if(r.combat?.intrinsicProtection?.manifestation){const x=r.combat.intrinsicProtection;rows.push(row('Manifested protection',label(x.manifestation.foundation)),row('Absorbed',x.absorbed));}

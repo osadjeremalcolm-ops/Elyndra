@@ -152,15 +152,94 @@ const paths=['composition','method','shape','invoke'];
 const declaration=['name','appearance','principle','responses','evolves','requires','evolution','refinementOnly'];
 const proofs=xs=>Array.isArray(xs)&&xs.length>0&&xs.every(id)&&new Set(xs).size===xs.length;
 const proven=(v,xs)=>!xs||xs.every(k=>has(v.demonstrations,k)&&v.demonstrations[k]>0);
-// A registered working can depend on successes from different scenes.
-// An entry in the archive alone is never enough.
-export function manifestationAccess(s,actor,binding){
- const v=authoredArts(s,actor).find(x=>x.foundation.id===binding.foundation);
- if(!v||v.retiredBy||!proven(v,binding.proven))return null;
- // An optional short-lived opening follows the most recent qualifying
- // success. A later miss closes the opportunity without erasing mastery.
- if(binding.within&&(!v.last?.success||!binding.proven.includes(v.last.response)||s.time-v.last.at>binding.within))return null;
- return {name:v.name,discipline:v.discipline,foundation:v.foundation.id};
+// A link is an ordinary pair of recorded decisions. Replay the exact
+// registered terms in revision order alongside demonstrations and losses.
+// Never inspect today's location, health or title to rewrite a past choice.
+const liveArt=v=>v&&!v.retiredBy&&!v.passedOn;
+const handover=m=>m==='pass'||m==='bequeath';
+const inheritanceOf=v=>{
+ const records=[...(v.legacy??[])];
+ for(const {id,name} of v.responses)if(has(v.demonstrations,id)&&!records.some(x=>x.id===id&&x.name===name))records.push({id,name});
+ return records;
+};
+function decideLink(s,index,targetId,hash,receipt){
+ const t=s.targets[targetId],c=t?.context,x=c?.manifestationLink;
+ if(!x)return null;
+ const {found,offers}=index,key=x.offer??targetId;
+ const terms=s.targets[key].context,offer=terms.manifestationLink;
+ const source=found.get(offer.foundation),before=offers.get(key),kind=x.kind;
+ if(!liveArt(source)||source.owner!==terms.actorId||!proven(source,offer.proven))return null;
+ // The death is a dated event. A future death cannot validate an early
+ // claim or invalidate a transfer already completed during life.
+ const at=receipt?.revision??s.revision+1;
+ const dead=a=>s.lifecycles?.[a]?.death?.revision<at;
+ if(dead(c.actorId)||!x.offer&&dead(offer.to))return null;
+ if((kind==='accept'||kind==='decline')&&dead(terms.actorId)!==(offer.kind==='bequeath'))return null;
+ const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline};
+ if(!x.offer){
+  if(before)return null;
+  offers.set(key,{source,offer,state:'pending'});
+  return {...answer,to:offer.to};
+ }
+ if(!before||before.source!==source)return null;
+ const open=before.state==='pending',sharing=before.state==='accepted'&&offer.kind==='share';
+ if(!(open&&['accept','decline','withdraw'].includes(kind)||sharing&&['withdraw','release'].includes(kind)))return null;
+ if(kind==='accept'&&handover(offer.kind)){
+  const {to}=offer;
+  const next=hash?artId(hash,to,source.discipline,source):receipt?.manifestationLink.received;
+  if(!id(next)||found.has(next))return null;
+  // Only the identity, accumulated catalogue and growth law pass on.
+  // Private methods, exact targets, active effects and mastery stay behind.
+  found.set(next,{owner:to,discipline:source.discipline,foundation:{form:'personal',id:next},
+   ...fields(source,['name','appearance','principle','refinementOnly']),responses:[],demonstrations:{},
+   generation:(source.generation??1)+1,legacy:inheritanceOf(source)});
+  source.passedOn=true;
+  before.received=next;
+  answer.received=next;
+ }
+ before.state=kind==='accept'?'accepted':'closed';
+ return answer;
+}
+
+export function planManifestationLink(s,targetId,hash,eligible){
+ const {context:c,location}=s.targets[targetId],x=c.manifestationLink;
+ const terms=x.offer?s.targets[x.offer].context:c,offer=terms.manifestationLink;
+ const owner=terms.actorId,recipient=offer.to;
+ // Either party can terminate live access. A bequest can only be
+ // exercised after the original bearer's recorded death.
+ if(x.kind!=='withdraw'&&x.kind!=='release'&&x.kind!=='decline'){
+  if(!eligible(c.actorId))return null;
+  if(offer.kind==='pass'&&(!eligible(owner)||!eligible(recipient)||
+     s.actors[owner].location!==location||s.actors[recipient].location!==location))return null;
+  if(offer.kind==='share'&&!eligible(owner))return null;
+ }
+ const index=artIndex(s),result=decideLink(s,index,targetId,hash);
+ if(!result)return null;
+ const source=index.found.get(offer.foundation);
+ const applications=offer.kind==='share'?source.responses.filter(x=>offer.proven.includes(x.id)).map(x=>x.name):
+  inheritanceOf(source).map(x=>x.name);
+ return {result,applications};
+}
+
+export function manifestationAccess(s,actor,binding,eligible){
+ const {found,offers}=artIndex(s);
+ let v=found.get(binding.foundation),holder=v;
+ if(!v||!proven(v,binding.proven))return null;
+ if(binding.grant){
+  const right=offers.get(binding.grant);
+  if(right?.state!=='accepted'||right.source!==v||right.offer.to!==actor||
+     !binding.proven.every(k=>right.offer.proven.includes(k)))return null;
+  if(right.offer.kind==='share'){
+   if(!liveArt(v)||!eligible(v.owner))return null;
+  }else{
+   holder=found.get(right.received);
+   if(!liveArt(holder)||holder.owner!==actor)return null;
+  }
+ }else if(!liveArt(v)||v.owner!==actor)return null;
+ // A temporary privilege still needs a fresh success by the active source.
+ if(binding.within&&(!holder.last?.success||!binding.proven.includes(holder.last.response)||s.time-holder.last.at>binding.within))return null;
+ return {name:holder.name,discipline:holder.discipline,...(holder.owner===actor?{foundation:holder.foundation.id}:{}),
+  ...(binding.grant?{grant:binding.grant}:{})};
 }
 const finite=x=>Number.isSafeInteger(x)&&x>=0;
 function validCondition(w){
@@ -206,7 +285,7 @@ function operation(x){
 }
 const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
 function canEvolve(parent,d,response){
- return parent&&!parent.retiredBy&&!parent.refinementOnly&&proven(parent,d.requires)&&different(parent,response);
+ return liveArt(parent)&&!parent.refinementOnly&&Object.keys(parent.demonstrations).length>0&&proven(parent,d.requires)&&different(parent,response);
 }
 export function demonstrated(r){
  const c=r.combat;
@@ -219,10 +298,21 @@ export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='perso
 // or the form's fictional description. Only the first success writes the
 // recipe, later contacts reference it and count their own demonstrations.
 export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
- const found=new Map(),uses=[];
- for(const h of history)if(has(h,'personalArt')&&(actor===undefined||h.personalArt?.owner===actor))uses.push(h);
+ const {found}=artIndex(s,hash,history);
+ return [...found.values()].filter(v=>actor===undefined||v.owner===actor);
+}
+function artIndex(s,hash,history=Object.values(s.history??{})){
+ const found=new Map(),offers=new Map(),used=new Set(),index={found,offers};
+ const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink'));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
  for(const {personalArt:u,result:r} of uses){
+  if(has(r,'manifestationLink')){
+   const link=r.manifestationLink,k=link?.targetId,t=s.targets[k];
+   if(u||!demonstrated(r)||!id(k)||!t?.context?.manifestationLink||t.context.uses||t.progress!==1||used.has(k)||
+      JSON.stringify(canonical(decideLink(s,index,k,hash,r)))!==JSON.stringify(canonical(link)))throw Error('invalid manifestation link');
+   used.add(k);
+   continue;
+  }
   if(!onlyKeys(u,['owner','discipline','id','response','at','design','develop'])||!id(u.owner)||!has(s.actors,u.owner)||
      !disciplines.includes(u.discipline)||!id(u.id)||!id(u.response)||!finite(u.at)||u.at>s.time||s.embodiedAscension!==true||
      r.personalExpression?.id!==u.id||r.personalExpression.response!==u.response||r.personalExpression.discipline!==u.discipline)throw Error('invalid personal expression');
@@ -241,7 +331,7 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
    }
    found.set(key,v);
   }
-  if(!v||v.retiredBy||v.owner!==owner||v.discipline!==discipline||
+  if(!liveArt(v)||v.owner!==owner||v.discipline!==discipline||
     has(r.personalExpression,'replaced')&&u.design?.evolution!=='replace')throw Error('missing personal foundation');
   if(has(u,'develop')){
    if(u.develop?.id!==u.response||!validResponse(u.develop)||v.responses.some(x=>x.id===u.response)||
@@ -253,7 +343,7 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
   if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
   v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
  }
- return [...found.values()];
+ return index;
 }
 
 function matches(s,a,w,last,opponent,distance){
@@ -275,7 +365,7 @@ export function choosePersonalResponse(s,a,key,d,hash,distance){
  let v,identity,develop;
  if(has(d,'from')){
   if(!onlyKeys(d.from,['form','id'])||d.from.form!=='personal'||declaration.some(k=>has(d,k)))return null;
-  v=records.find(x=>x.foundation.id===d.from.id);if(!v||v.retiredBy)return null;
+  v=records.find(x=>x.foundation.id===d.from.id);if(!liveArt(v))return null;
   if(has(d,'develop')){
    develop=d.develop;
    if(!validResponse(develop)||v.responses.some(x=>x.id===develop.id)||develop.when?.after&&!has(v.demonstrations,develop.when.after))return null;
