@@ -26,6 +26,7 @@ function formRows(x,at,draw=false){
  const rows=[row(draw?'Drawn from':'Active form',x.name)];
  if(x.appearance)rows.push(row('Form appearance',x.appearance));
  if(x.supported)rows.push(row('Maintained by','A willing partner'));
+ if(x.referenceTitle)rows.push(row('Requires archived work',x.referenceTitle));
  if(x.equipmentName)rows.push(row('Manifested equipment',x.equipmentName));
  if(x.local)rows.push(row('Range','This location only'));
  if(num(x.capacity))rows.push(row('Refill capacity',x.capacity));
@@ -46,6 +47,27 @@ const forgeRows=(x,preview=false)=>[
  row(preview?'Components consumed on success':'Components consumed',x.components.join(' · ')),
  row(preview?'Permanent sacrifice on success':'Permanently surrendered',x.surrendered)
 ];
+// The catalogue names works, never their contents. A copy and its
+// source are separate objects, and neither proves the reader learned it.
+const archiveActions={
+ contribute:['Contribute original','Original contributed','Contribution failed'],
+ copy:['Copy original','Copy made','Copy failed'],
+ take:['Remove original','Original removed','Removal failed'],
+ steal:['Steal original','Original stolen','Theft failed'],
+ study:['Study contents','Manuscript studied','Study failed'],
+ consult:['Consult for insight','Manuscript consulted','Consultation failed']
+};
+const archiveRights=(x,granted=false)=>row(granted?'Archive rights granted':'Proposed archive rights',
+ x.archive.map(k=>archiveActions[k][0]).join(' · '));
+function archiveRows(x,success){
+ const preview=success===undefined,rows=[row(archiveActions[x.kind][preview?0:success?1:2],x.title)];
+ if(num(x.passages))rows.push(row('Passages',x.passages));
+ if(num(x.bundles))rows.push(row(preview?'Paper bundles required':'Paper bundles spent',x.bundles));
+ if(x.kind==='copy')rows.push(row('Original','Remains in the archive'));
+ if(x.kind==='consult'&&(preview||success))rows.push(row('Scope','Contextual insight only'));
+ if(x.kind==='study'&&success&&num(x.learned))rows.push(row('Passages learned',x.learned));
+ return rows;
+}
 function backlashRows(x,cause){
  if(!num(x.damage))return [];
  const rows=[row(cause,x.damage,'HP')];
@@ -179,7 +201,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['native-recovery','ordinary-recovery'],combat:['resources','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['native-recovery','ordinary-recovery'],combat:['resources','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -266,6 +288,7 @@ function recordDetails(all,v,actorId,noble){
   (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
    row('Manifestation maturity',maturityName[art.maturity]),row('Latest milestone',art.milestones?.at(-1)?.name),
    ...(art.anchor?anchorRows(art.anchor):[]),...(art.resets?[row('Manifestation resets',art.resets)]:[]),
+   ...(art.archive??[]).map(x=>row('Archived manuscript',x.title+' · '+x.passages+(x.passages===1?' passage':' passages'))),
    ...(art.activeForms??[]).flatMap(x=>formRows(x,v.time)),
    ...(art.emptyForms??[]).map(x=>row('Empty reserve',x.name+' · 0 / '+x.capacity)),
    ...(art.reserve??[]).filter(x=>!art.activeForms?.some(y=>x.item===y.item)).map(x=>row('Held in reserve',x.name)),
@@ -305,19 +328,26 @@ function recordDetails(all,v,actorId,noble){
 }
 // Use the same planner-filtered choices already supplied to the scene. The
 // presentation is read-only and does not resolve or create actions.
-function contextualActivityRecords(all,v,localOptions,administration){
+function contextualActivityRecords(all,v,localOptions,administration,noble){
  const add=(kind,title,rows,options=[],sections=[])=>{if(rows.some(x=>x.value!==undefined&&x.value!==null)||options.length)all.push(panel(kind,title,rows,[],{options,sections:sections.filter(x=>x.rows.length)}));};
  const point=p=>p&&num(p.x)&&num(p.y)?p.x+', '+p.y:undefined;
+ const visits=[];
  // Only publicly available choices already checked for this bearer.
  for(const option of localOptions??[]){
   const link=option.manifestationLink,form=option.form??option.manifestationForm;
-  const rows=(link?.backlash||link?.voluntary)&&['summon','embody','accept'].includes(link.kind)?
+  const archive=link?.archive?.length&&['share','accept'].includes(link.kind)?[row('Archive',link.name),archiveRights(link)]:
+   form?.kind==='archive'?archiveRows(form.archive):form?.referenceTitle?[row('Requires archived work',form.referenceTitle)]:null;
+  const rows=archive??((link?.backlash||link?.voluntary)&&['summon','embody','accept'].includes(link.kind)?
    [row('Proposed link',link.name),...(link.backlash?[backlashRisk(link)]:[]),...(link.voluntary?[voluntaryRow(link)]:[])]:
-   form?.kind==='forge'?forgeRows(form,true):form?.kind==='anchor'?anchorRows(form,true):null;
+   form?.kind==='forge'?forgeRows(form,true):form?.kind==='anchor'?anchorRows(form,true):null);
   if(!rows)continue;
   const record=all.find(x=>x.kind===(link??option.manifestationAccess)?.discipline);
   if(record)(record.sections??=[]).push({title:option.name,rows});
+  else if(archive&&!noble)visits.push({title:option.name,rows});
  }
+ // A visitor without the owner's discipline can still see their own
+ // invitation and eligible actions, without the owner's catalogue.
+ if(visits.length)add('archive-access','Archive access',visits.map(x=>x.rows[0]),[],visits);
  const guard=v.combatGuard,pos=v.combatCoordinates;
  if(pos||guard||v.combatPosition||v.combatTeam)add('combat-position','Tactical position',[row('Position',point(pos)),row('Stance',label(guard?.mode)),row('Defence remaining',guard?Math.max(0,guard.until-v.time):undefined,'s'),row('Interception channel',label(guard?.counter?.against)),row('Interception scope',label(guard?.scope)),row('Interception capacity',guard?.counter?.capacity),row('Positioning',label(v.combatPosition?.mode)),row('Coordination',label(v.combatTeam?.mode))]);
  const ready=(v.combatOptions??[]).filter(x=>x.ready&&!x.system&&x.kind!=='recover');
@@ -377,7 +407,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  if(!noble&&Object.keys(v.runic?.patterns??{}).length)all.push(panel('runic-patterns','Inscription practice',Object.entries(v.runic.patterns).flatMap(([k,x])=>[row(label(k),x.requiredPractice===undefined?x.practice:x.practice+' / '+x.requiredPractice),row('Minimum order',x.minimum)])));
  all.push(...specialisedRecords(v,academies));
  recordDetails(all,v,actorId,noble);
- contextualActivityRecords(all,v,localOptions,administration);
+ contextualActivityRecords(all,v,localOptions,administration,noble);
  const usable=all.filter(x=>x.rows.length||x.meters.length||x.options?.length||x.dialogue||x.lineage?.edges.length);
  const available=usable.map(x=>({kind:x.kind,title:x.title}));
  // Show a live condition by default even during dialogue or aftermath.
@@ -430,6 +460,7 @@ export function actionWindows(r){
  }
  if(r.manifestationForm){
   const x=r.manifestationForm;
+  if(x.archive)rows.push(...archiveRows(x.archive,r.success));
   if(r.success&&x.forged)rows.push(...forgeRows(x.forged));
   if(r.success&&x.anchored)rows.push(...anchorRows(x.anchored));
   if(r.success&&x.stored)rows.push(row('Stored in reserve',x.stored));
@@ -442,7 +473,8 @@ export function actionWindows(r){
   if(x.refilled)rows.push(row('Replenished',x.refilled.name),row('Uses restored',x.refilled.added),row('Uses remaining',x.refilled.remaining));
  }
  for(const x of r.manifestationReturns??[]){
-  rows.push(row('Equipment returned',x.name),row('Reason',returnReason[x.reason]));
+  if(x.reason==='archive')rows.push(row('Manuscript returned',x.name));
+  else rows.push(row('Equipment returned',x.name),row('Reason',returnReason[x.reason]));
  }
  if(r.manifestationBacklash)rows.push(...backlashRows(r.manifestationBacklash,'Death backlash'));
  for(const x of r.manifestationFractures??[]){
@@ -457,6 +489,7 @@ export function actionWindows(r){
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
    decline:'Offer declined',withdraw:'Permission withdrawn',release:x.voluntary?'Partner withdrew':'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
+  if(x.archive?.length&&['share','accept'].includes(x.kind))rows.push(archiveRights(x,x.kind==='accept'));
   if(x.controlState)rows.push(row('Control',({steady:'Full control',partial:'Partial control',contested:'Contested'})[x.controlState]));
   if(x.controlBonus)rows.push(row('Control bonus',signed(x.controlBonus)));
   if(x.bodyName)rows.push(row('Body',x.bodyName));
@@ -579,7 +612,7 @@ export function actionWindows(r){
  if(r.gameplayControl?.length)out.push(panel('incoming-control','Physical encounter',r.gameplayControl.flatMap(x=>[row('Action',label(x.mode)),row('Result',x.established?'Succeeded':'Failed'),row('Condition',x.phase?label(x.phase):undefined),row('Until',x.until),row('Surrender accepted',x.acceptedSurrender?'Yes':undefined),row('Weapon unready',x.disarmed),row('Guard severed',x.severedGuard?label(x.severedGuard):undefined),row('Vital Force lost',x.vitalTransfer?.drained),row('Displaced',x.displacement?.distance,'m'),row('Direction',x.displacement?.direction)]),[],{tone:'warning'}));
  if(r.gameplayIncoming?.length)out.push(panel('incoming-combat','Incoming attacks',r.gameplayIncoming.flatMap((x,i)=>[row('Attack '+(i+1),x.hit?'Contact made':'Missed'),row('Damage received',x.damage,'HP'),row('Returned damage',x.reflection?.damage,'HP'),row('Injury',x.injury?'Sustained':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)]),[],{tone:'warning'}));
  if(r.combat?.hunterKit)out.push(panel('hunter-kit',r.combat.hunterKit.name,[row('Channel',r.combat.hunterKit.channel),row('Consumed',r.combat.hunterKit.consumed)]));
- if(r.inventory){
+ if(r.inventory&&r.manifestationForm?.archive?.kind!=='study'){
   const x=r.inventory,c=x.creation,m=x.appraisal?.material,title=c?.work?.title??c?.serving?.name??c?.mechanism?.name;
   const review=c?.work?.assessment??x.reading?.assessment;
   out.push(panel('inventory-change',c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction',[

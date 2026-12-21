@@ -273,7 +273,7 @@ These scenes illustrate GM choices. The mechanics below are available across the
 | --- | --- | --- |
 | Martial · Ren’s Dharma wheel | The six hands are busy. Does Ren embody one understood point for its particular response, or pay the strain of a combined release? Check each required proof and active point. | Give each point its actual effect and countereffect. Describing six hands grants no additional turns. |
 | Dimensional · Heavenly Arsenal | A portal has just returned the last weapon. Call again at random, choose a known weapon if that control was earned, or [give up the arsenal](#permanent-equipment-fusion) to keep three treasures as one. | Generating a realm’s entire stock and resolving a mass barrage need their own sources and delivery. |
-| Arcane · Mage’s Tower | Admit a visitor to a mana-funded working while the building is standing. A visitor can wear out its last support while the mage is away. [Destruction resets the art](#making-a-manifestation-physical). | Use actual manuscripts for copies. Learning a spell, removing its only original and inheriting a visitor’s discovery are separate events. |
+| Arcane · Mage’s Tower | A visitor can [contribute a formula, copy it or steal the original](#sharing-knowledge-through-a-manifestation). A spell tied to the volume ends if it leaves. [Destruction resets the art](#making-a-manifestation-physical). | Decoding fragments and casting a spell still require the relevant evidence and native ability. |
 | Runic · Fafnir’s Legacy | A keeper accepts a bearer, then withdraws its help before a final inscription. End [the dependent working](#working-with-a-willing-partner) and keep earned understanding. Use refinement-only inheritance for the next bearer. | The keeper’s return as a new creature and the judgement of several predecessors require more than transferring an application. |
 | Soul · Spectrum of Life | Two voices draw from separate stores of feeling. Spend both to shape an object or move their finite uses into an existing reserve. A stronger reflection can escape during the very step it helped the original take. | Actual emotion, erosion of identity and changes to another mind need their own consequences. |
 | Living Transmutation · World Genome | A willing partner can withdraw a linked trait. Let a practised base response remain when its stronger version fades. A death can transmit the declared backlash to surviving links. | Which beast traits can cross species, consumption, and the bearer’s biological limits come from the living participants. |
@@ -350,6 +350,66 @@ When the building loses its last integrity or its world ceases to exist, resolve
 3. Apply any declared HP backlash to the living bearer. It can incapacitate. A visitor who caused the break sees their own action, without the owner’s private health record.
 
 Repairing the structure restores its ordinary function. The bearer must demonstrate the art again, rebuild its progress, renew invitations and bind a sound facility through new actions.
+
+### Sharing knowledge through a manifestation
+
+A ferryman lends a tide almanac to a woman whose ink flows uphill. She can use it to animate a route across her map. A visitor uses a local chart to work out when the ford opens. A second visitor slips the almanac into his coat. The ink stops moving. The first visitor still knows when to cross.
+
+Any of the eight personal disciplines can support this scene. The GM chooses the fiction, which works matter, and what they enable. Use an ordinary, crafted or previously copied manuscript with real passages. A work can contain a method, a diagram described in a passage, an observation or a collection of existing world facts. Ownership of the text never grants the author's achievements, native resources, skills, editing rights or authority to act for someone else.
+
+#### Giving a visitor access
+
+Use a separate [share offer and reply](#sharing-and-passing-on-a-manifestation) at the agreed place. The example below is the owner's `context.manifestationLink`. Substitute the actual foundation, demonstrated application and visitor.
+
+```json
+{
+  "kind":"share", "to":"ferryman",
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["fall"], "archive":["contribute","consult","study","copy"]
+}
+```
+
+Each invitation grants only the listed permissions. It grants no access to the bearer’s other powers. An ordinary invitation to use a power grants no archive rights. The recipient must accept before using any privilege. Withdrawal by either side closes access. An independent actor makes their own decision.
+
+Register each opportunity as a one-use `attempt` with its own actor, site, required knowledge, difficulty, time, cost and optional stage gate. Here is a visitor's `context.manifestation` for a copy. The visitor's `grant` points to the accepted offer target. Omit `grant` for the bearer.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["fall"], "grant":"inviteFerryman",
+  "archive":{"kind":"copy","item":"tideAlmanac","stationery":"paperAndInk"}
+}
+```
+
+For the other operations omit `stationery`. Leave `successFacts` empty except for consultation. A guest must have access to the application under which the work was contributed. Multiple manuscripts can coexist. Each item ID occupies one place in an art. Identical market stock can still have additional copies in circulation.
+
+| Operation | What the action actually does |
+| --- | --- |
+| `contribute` | Moves one physical volume from the contributor's inventory into the art. The bearer gains access immediately. A contribution remains with the bearer when the contributor leaves. |
+| `consult` | Uses the available work with the reader's own knowledge to reach a specific conclusion. Put the distinct, resolved finding in `successFacts`. A crossing time can be learned without learning the almanac. |
+| `study` | Requires the work's full reading time, language and prerequisites. The reader keeps newly learned passages. Reading a claim gives no credit for independently proving it. |
+| `copy` | Charges real stationery and writing time under the ordinary hand-copy rules. A committed failure spends the paper. Success creates a separately held transcript and leaves the source in place. |
+| `take` | Moves the held volume into the authorised actor's stock. The bearer or a visitor with explicit removal rights may take it. |
+| `steal` | Requires a separately registered opportunity for an admitted visitor with study, consultation or copying access and no removal right. Success transfers the volume. Failure leaves it in place. The owner cannot grant a theft permission. |
+
+For example, a text of three short passages needs three leaves and 900 seconds of copying. A bundle with capacity for two leaves makes that two bundles. Someone can trace unfamiliar writing. They must still satisfy the original comprehension requirements to read it. The transcript preserves the edition, sections and language. Reading it later uses the ordinary portable `read` action, including when the GM selects an independent NPC's decision to study their own copy.
+
+#### What disappears when a work leaves
+
+An effect may rely on the physical presence of a particular work. For example, the following `sustain` belongs to the bearer and uses the same demonstrated application as the deposit.
+
+```json
+{
+  "slot":"tide", "reference":"tideAlmanac", "uses":2,
+  "forms":[{"id":"map","name":"Ink tide"}]
+}
+```
+
+The bearer must be able to understand the text. Activating this form does not teach the passages. Removing that volume ends the dependent form, even if the bearer remembers every word. It leaves independent forms, completed discoveries and separate copies alone. Returning the book makes a new activation possible. If only the information is needed, use ordinary knowledge requirements after study.
+
+When the art has a physical anchor, visitors and physical transactions require that site. The bearer can still consult or study the inner collection elsewhere. Destruction, surrender, succession or death releases held volumes to the original bearer's stock. Existing copies remain wherever they were. A witness sees only consequences available to them.
+
+Where local law applies, attach an ordinary `offense` to the specific `steal` opportunity with an investigative lead. A successful theft opens an uninvestigated case. Only named, living witnesses present at the site can receive the lead immediately. A failed attempt cannot establish a completed theft. Use the existing justice process for investigation and judgement.
 
 ### Sharing and passing on a manifestation
 

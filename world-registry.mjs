@@ -1,4 +1,5 @@
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
+import {archiveRights,validArchiveTask,validReference} from './manifestation-archive.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateAgency} from './npc-agency.mjs';
 import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
@@ -386,13 +387,14 @@ function validGrowth(t,c,b){
 // A registered choice can change one part of a manifestation. No player
 // declaration sets the pool, supply or duration of a maintained effect.
 function validFormBinding(s,t,c,b){
- const keys=['sustain','draw','release','store','reclaim','forge','anchor'].filter(k=>own(b,k));
+ const keys=['sustain','draw','release','store','reclaim','forge','anchor','archive'].filter(k=>own(b,k));
  if(own(b,'refill')&&(!validFormList([b.refill])||!b.draw||b.grant||b.supplyMana||c.successFacts.length||
     !only(t,['location','progress','context'])))return false;
  if(!keys.length)return true;
  if(keys.length!==1||b.fusion||b.growth||c.uses+t.progress>1||t.covenantUse?.guardian||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
      'successFacts','requirements','requiresCompletion','manifestation']))return false;
+ if(keys[0]==='archive')return only(t,['location','progress','context'])&&validArchiveTask(s,c,b);
  if(keys[0]==='draw'){
   if(!validFormList(b.draw,true)||b.refill&&b.draw.some(d=>d.slot===b.refill.slot))return false;
   if(!own(t,'combat'))return true;
@@ -424,7 +426,8 @@ function validFormBinding(s,t,c,b){
   return !c.requirements&&id(item)&&own(s.goods?.items,item);
  }
  const p=b.sustain;
- return only(p,['slot','forms','seconds','uses','local','decay','refillable'])&&id(p.slot)&&
+ return only(p,['slot','forms','seconds','uses','local','decay','refillable','reference'])&&id(p.slot)&&
+  (!own(p,'reference')||validReference(s,p.reference))&&
   (!own(p,'refillable')||p.refillable===true&&!!p.uses)&&
   ['seconds','uses','decay'].every(k=>!own(p,k)||uint(p[k])&&p[k]>0)&&(!p.decay||!!p.uses)&&
   (!own(p,'local')||p.local===true)&&Array.isArray(p.forms)&&p.forms.length>0&&
@@ -455,6 +458,10 @@ function validArtDecision(s,t,c,x){
  if(offering(x)){
   if(!foundationId(x.foundation)||!list(x.proven,id)||!x.proven.length||!id(x.to)||x.to===c.actorId)return false;
   const fields=['kind','to','foundation','proven'];
+  if(x.kind==='share'&&own(x,'archive')){
+   if(!list(x.archive,k=>archiveRights.includes(k))||!x.archive.length)return false;
+   fields.push('archive');
+  }
   if(x.kind!=='embody'&&x.kind!=='summon')return !!s.actors[x.to]?.living&&only(x,fields);
   if(own(x,'bodily')&&x.bodily!==true||!(!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0))return false;
   if(own(x,'possession')){
@@ -507,7 +514,7 @@ function validSupport(s,c,b){
 function validArtGrant(s,t,b){
  const origin=s.targets[b.grant],terms=origin?.context?.manifestationLink;
  return id(b.grant)&&offering(terms)&&origin.location===t.location&&terms.to===t.context.actorId&&
-  b.foundation===terms.foundation&&Array.isArray(terms.proven)&&b.proven.every(k=>terms.proven.includes(k));
+  !!terms.archive===!!b.archive&&b.foundation===terms.foundation&&Array.isArray(terms.proven)&&b.proven.every(k=>terms.proven.includes(k));
 }
 // A named, finite commission can require one ordinary native delivery.
  // The native owner still validates and pays its own application; contextual
@@ -523,7 +530,7 @@ function validArtGrant(s,t,b){
  if(own(c,'manifestation')){
   const b=c.manifestation;
   if(!own(c,'actorId')||!c.requiresKnowledge.length||
-     !only(b,['foundation','proven','within','supplyMana','stamina','grant','support','growth','stage','mastered','ease','fusion','sustain','draw','refill','release','store','reclaim','forge','anchor'])||!foundationId(b.foundation)||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','support','growth','stage','mastered','ease','fusion','sustain','draw','refill','release','store','reclaim','forge','anchor','archive'])||!foundationId(b.foundation)||
      !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(s,t,c,b)||own(b,'support')&&!validSupport(s,c,b)||
      own(b,'fusion')&&!validFusionPart(s,t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
      own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||

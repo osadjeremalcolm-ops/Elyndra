@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleEquipmentCalls,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,formWorking,prepareForm,formReceipt,installForging,settleAnchors,settleHeldItems,coversResponse,growthReceipt,planManifestationLink,settleManifestations,startPossession,possessionAllows,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -138,7 +138,8 @@ import {expandSettlement,validateSettlements,settlementView} from './settlement-
 import {populationInputs,validatePopulation,populationAdult} from './population.mjs';
 import {validateEvents,prepareEvent,advanceEvents,eventView,localEventBoundary} from './world-events.mjs';
 import {validateJustice,prepareJustice,applyJustice,justiceView,justiceOptions,activeJudicialCustody,recordCustodyDeparture,custodyRouteAllowed,judicialApprehension,judicialPursuitGoals} from './justice.mjs';
-import {validateGoods,prepareGoods,applyGoods,goodsView} from './goods.mjs';
+import {deliverArchive} from './manifestation-archive.mjs';
+import {validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel} from './storage-items.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
@@ -2029,7 +2030,7 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
     ...(art.response.when?.active?{site:s.actors[a].location}:{}),
     ...(art.design?{design:structuredClone(art.design)}:{}),...(art.develop?{develop:structuredClone(art.develop)}:{})};
   if(earned&&(art.replaces||art.origins?.some(x=>x.surrender))){
-   settleEquipmentCalls(s,out.state,h,a,true);
+   settleHeldItems(s,out.state,h,a,true);
    returnReleasedBodies(out.state);
   }
  }
@@ -4119,6 +4120,12 @@ function npcWorkshopDesign(q){
 // A preview carries no new target or success into the persistent state.
 function npcPortablePreparation(s,q){
  if(q.inputs!=null)return null;
+ if(q.intent==='read'&&q.targetId.startsWith('read-')){
+  const item=q.targetId.slice(5),t=s.targets[q.targetId];
+  if(!(s.goods?.stocks[q.actorId]?.[item]>0))return null;
+  if(t)return t.portableItem&&t.goods?.kind==='read'&&t.goods.item===item?t:null;
+  return contextualReading(s,q.actorId,item)?.target??null;
+ }
  if(q.targetId.startsWith('combat-breath-')&&q.intent==='attempt'){
   const x=contextualBreathing(s,q.actorId);return x?.id===q.targetId?x.target:null;
  }
@@ -4197,7 +4204,7 @@ function registeredNpcLivelihood(s,a,intent,t){
 function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
- if(portable)return q.intent==='attempt'?'combat':'native-development';
+ if(portable)return q.intent==='attempt'?'combat':q.intent==='read'?'research':'native-development';
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
  if(q.intent==='cultivate-martial'&&record(q.inputs)&&Object.keys(q.inputs).length===1&&gmMartialDesign(s,q.actorId,principal,q.inputs.techniqueDesign))return 'native-development';
@@ -4642,7 +4649,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(creationApplications.some(x=>x.system==='runic')&&runeUse)runeUse.manaDelta=runicUse.cost?-runicUse.cost:0;
  const works=creationApplications.map(x=>x.system==='martial'&&techniqueUse?{receipt:q.requestId,application:x.application,technique:techniqueUse.technique,vital:-techniqueUse.vitalDelta}:x.system==='soul'&&soulUse?{receipt:q.requestId,application:x.application,su:-soulUse.suDelta}:x.system==='dimensional'&&dimensionalResult?{receipt:q.requestId,application:x.application,sru:-dimensionalResult.sruDelta,strain:dimensionalResult.strainDelta}:x.system==='transmutation'&&transmutationResult?{receipt:q.requestId,application:x.application,gcu:-transmutationResult.gcuDelta,metabolic:-transmutationResult.metabolicDelta,strain:transmutationResult.strainDelta}:x.system==='covenant'&&covenantResult?(x.application==='spirit-refine'?{receipt:q.requestId,application:x.application,law:x.subject,form:covenantResult.spiritRefinement?.form,cru:-covenantResult.cruDelta}:{receipt:q.requestId,application:x.application,pact:x.subject,cru:-covenantResult.cruDelta}):x.system==='mysticism'&&mysticismResult?{receipt:q.requestId,application:x.application,site:x.subject,charge:mysticismResult.chargeSpent}:x.system==='godhood'&&godhoodResult?{receipt:q.requestId,application:x.application,domain:x.subject,deu:godhoodResult.deuSpent}:x.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:x.application,mana:-spellUse.manaDelta,...(x.manifestation?{manifestation:spellUse.manifestation}:{})}:x.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:x.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta),...(x.manifestation==='network'?{donor:runeUse.donor,donorCharge:-runeUse.donorChargeDelta,donorWear:-runeUse.donorIntegrityDelta}:{})}:undefined);
  const nativeWork=works.length===1?works[0]:works.length?works:undefined;
- const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork,interrupted}):null;
+ const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork,interrupted}):
+  context?.form?.study?applyReading(n,q.actorId,t.context.manifestation.archive.item,success,true):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
  const institution=organisation?applyOrganisation(n,q,organisation):null;
  const political=politics?applyPolitics(n,q,politics):null;
@@ -4693,7 +4701,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    // An earlier interruption shortens the time available for passive
    // decay. The commitment itself still spends the declared amount.
    const form=interrupted?prepareForm(formStart,t,n.time-formStart.time):context.form;
-   result.manifestationForm=formReceipt(t,q.targetId,form,n.time,success,selection,n.revision);
+   result.manifestationForm=formReceipt(t,q.targetId,form,n.time,success,selection,n.revision,inventory);
+   if(success&&result.manifestationForm.archive)deliverArchive(n,t.context,form,result.manifestationForm.archive);
    if(result.manifestationForm.forged)installForging(n,q.actorId,form.output,result.manifestationForm.forged.item);
   }
   if(t.context.manifestation.growth&&success)
@@ -4755,7 +4764,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    result.manifestationBacklash={hp,incapacitated,damage:own.reduce((n,x)=>n+x.damage,0),hpDelta:own.reduce((n,x)=>n+x.hpDelta,0)};
   }
  }
- settleEquipmentCalls(s,n,entry,q.actorId);
+ settleHeldItems(s,n,entry,q.actorId);
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs
@@ -5004,7 +5013,7 @@ function applyHistoricalAttainment(s,plans,world,existingActors,genesisPlayer=fa
   if(p.mana!==undefined){if(!uint(p.mana)||!s.arcane?.[id]||!Object.hasOwn(p.native,'arcane'))throw Error('invalid historical mana');actor.mana=p.mana;}
   // No opening stock grants to existing actors, no fabricated crafted item.
   if(p.stock!==undefined){
-   if(!record(p.stock)||!s.goods?.stocks[id]||Object.keys(s.goods.stocks[id]).length||Object.entries(p.stock).some(([k,v])=>!validId(k)||!Object.hasOwn(s.goods.items,k)||k.startsWith('crafted-')||!uint(v)||v<1))throw Error('invalid historical possessions');
+   if(!record(p.stock)||!s.goods?.stocks[id]||Object.keys(s.goods.stocks[id]).length||Object.entries(p.stock).some(([k,v])=>!validId(k)||!Object.hasOwn(s.goods.items,k)||k.startsWith('crafted-')||s.goods.items[k].transcriptOf||!uint(v)||v<1))throw Error('invalid historical possessions');
    s.goods.stocks[id]=structuredClone(p.stock);
   }
   if(p.coins!==undefined){
@@ -5641,6 +5650,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(formWorking(t.context?.manifestation)){
   context.form=prepareForm(s,t,action.seconds);
   if(!context.form)return fail('manifestation-inactive');
+  if(context.form.paper)context.supplies=context.form.paper;
  }
  if(!calendarAllows(s,t,action.seconds))return fail('calendar-closed');
  if(!contractContributionAllowed(s,affiliation,action.seconds,q.actorId,q.targetId))return fail('contract-window');

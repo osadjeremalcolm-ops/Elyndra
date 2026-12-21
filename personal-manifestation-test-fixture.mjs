@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {inspectLocalActions,inspectNativeManifestation,nativeProgressionReport,resolve,validate} from './engine.mjs';
+import {inspectLocalActions,inspectNativeManifestation,inspectOriginalManuscript,nativeProgressionReport,resolve,validate} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {compactScene,runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
 import {actionWindows} from './system-windows.mjs';
@@ -325,6 +325,150 @@ function trySupport(s,art,principal,link){
  assert.equal(use('spendSolo').result.manifestationForm.drawn[0].remaining,1);validate(s);
 }
 
+// A visitor can leave a book they have never read. Custody, a paid
+// transcript and each reader's knowledge have independent lifetimes.
+function tryArchive(s,art,principal,link){
+ const gm=s.world.gm,foundation=art.foundation.id,grant='guestOffer',title='The Rain Almanac';
+ const secret='fact-rain-almanac',text='The tide turns at the ninth bell.';
+ const chart='fact-rain-chart',crossing='fact-rain-crossing',ferry='fact-rain-ferry';
+ const fact=(text,discovery='resolved')=>({entityId:'rain',kind:'fact',discovery,text});
+ const common=()=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'library-'+s.revision});
+ const work=(kind,seconds=2,actorId='heir',outcome)=>({location:s.actors.a.location,progress:0,context:{actorId,
+  description:kind+' the almanac',dc:1,cost:0,seconds,uses:1,
+  requiresKnowledge:outcome?['fact-rain',chart]:['fact-rain'],successFacts:outcome?[outcome]:[],
+  manifestation:{foundation,proven:['fall'],...(actorId==='heir'?{grant}:{}),
+   archive:{kind,item:'rainBook',...(kind==='copy'?{stationery:'rainPaper'}:{})}}}});
+ const effect=(description,term)=>{
+  const t=work('study',2,'a');t.context.description=description;
+  t.context.manifestation={foundation,proven:['fall'],...term};
+  return t;
+ };
+ const setup=resolve(s,{...common(),intent:'gm-register',inputs:{
+  facts:{[secret]:fact(text),[chart]:fact('At low tide the ferry grounds and the stepping stones emerge.','narrative'),
+   [crossing]:fact('The stepping stones will be safe after the ninth bell.'),[ferry]:fact('The last ferry must leave before the ninth bell.')},
+  items:{rainBook:{kind:'book',name:title,manuscript:{facts:[secret],requiresKnowledge:[],seconds:60}},
+   rainPaper:{kind:'material',name:'Paper and ink',functionalProperties:{'writing-capacity':1}}},
+  targets:{
+   guestOffer:link('a',{kind:'share',to:'heir',foundation,proven:['fall'],archive:['contribute','study','copy','take','consult']}),
+   enterLibrary:link('heir',{kind:'accept',offer:grant}),closeLibrary:link('a',{kind:'withdraw',offer:grant}),
+   donateBook:work('contribute'),copyBook:work('copy',300),studyBook:work('study',60,'a'),
+   takeBook:work('take'),recoverBook:work('take',2,'a'),
+   archiveTides:effect('Turn the ink into a tide clock',{sustain:{slot:'tide',forms:[{id:'map',name:'Ink tide'}],reference:'rainBook',uses:2}}),
+   archiveWind:effect('Catch the west wind',{sustain:{slot:'wind',forms:[{id:'sail',name:'West wind'}],uses:2}}),
+   archiveTrace:effect('Trace the route at low tide',{draw:[{slot:'tide',form:'map'}]}),
+   archiveBlow:effect('Fill a sail',{draw:[{slot:'wind',form:'sail'}]}),
+   replaceBook:work('contribute',2,'a'),
+   findCrossing:work('consult',60,'heir',crossing),checkFerry:work('consult',60,'heir',ferry)
+  }
+ }},gm);
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result).slice(0,250));s=structuredClone(setup.state);
+ s.goods.stocks.a??={};s.goods.stocks.heir={...s.goods.stocks.heir,rainBook:1,rainPaper:1};validate(s);
+ const shelves=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation).archive??[];
+ const knows=id=>s.actors[id].knowledge.includes(secret);
+ const request=(targetId,actorId,intent='attempt')=>({...common(),intent,actorId,targetId});
+ const use=(target,actor='heir',intent)=>{
+  const q=request(target,actor,intent),who=actor==='a'?principal:gm,out=resolve(s,q,who);
+  assert.ok(out.result.success,target+' '+JSON.stringify(out.result).slice(0,220));s=out.state;
+  const kind=s.targets[target]?.context?.manifestation?.archive?.kind;
+  if(kind){
+   assert.equal(out.result.manifestationForm.archive.kind,kind);
+   assert.equal(out.result.manifestationForm.archive.title,title);
+  }
+  return {q,who,result:out.result};
+ };
+ const blocked=(target,actor='heir')=>{
+  const out=resolve(s,request(target,actor),actor==='a'?principal:gm);
+  assert.equal(out.result.status,'rejected',target);assert.strictEqual(out.state,s);
+ };
+ use(grant,'a');blocked('donateBook');blocked('archiveTides','a');use('enterLibrary');
+ const donation=use('donateBook'),stocked=s;
+ assert.equal(s.goods.stocks.heir.rainBook,undefined);
+ assert.deepEqual(shelves().map(x=>[x.title,x.passages]),[[title,1]]);
+ // A chart makes new deductions possible. Neither consulting the book nor
+ // seeing the action preview teaches its text or another reader's finding.
+ blocked('findCrossing');
+ const reveal=resolve(s,{...common(),intent:'gm-reveal',inputs:{actorId:'heir',facts:[chart]}},gm);
+ assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const options=()=>inspectLocalActions(s,'heir',gm).options.filter(x=>['findCrossing','checkFerry'].includes(x.targetId));
+ const preview=options();assert.equal(preview.length,2);
+ for(const hidden of [text,secret,crossing,ferry])assert.ok(!JSON.stringify(preview).includes(hidden));
+ const finding=use('findCrossing');assert.deepEqual(finding.result.discovery.learned,[crossing]);
+ assert.ok(!knows('heir')&&!s.actors.a.knowledge.includes(crossing));
+ assert.deepEqual(options().map(x=>x.targetId),['checkFerry']);
+ use('recoverBook','a');assert.deepEqual(options(),[]);blocked('checkFerry');
+ assert.ok(s.actors.heir.knowledge.includes(crossing)&&!s.actors.heir.knowledge.includes(ferry));
+ assert.deepEqual(resolve(s,finding.q,gm).result,finding.result);
+ s=stocked;
+ const tide=use('archiveTides','a');assert.equal(tide.result.manifestationForm.active.referenceTitle,title);
+ assert.ok(!knows('a'));use('archiveWind','a');
+ assert.equal(use('archiveTrace','a').result.manifestationForm.drawn[0].remaining,1);
+ s=stocked;
+ use('closeLibrary','a');blocked('copyBook');blocked('takeBook');assert.equal(shelves().length,1);
+ // Lending the art and passing on the art are different things. Real
+ // possessions do not travel to the successor with a demonstrated response.
+ if(art.discipline==='martial'){
+  use('offerRain','a');use('acceptRain');
+  assert.equal(s.goods.stocks.a.rainBook,1);assert.deepEqual(shelves(),[]);
+  assert.ok(!knows('heir'));validate(s);
+  const batch={campaignId:stocked.campaignId,actorId:'a',expectedRevision:stocked.revision,steps:[
+   {principal:gm,action:{...donation.q,targetId:'copyBook',requestId:'make-transcript'}},
+   {principal:gm,action:{...donation.q,targetId:'takeBook',requestId:'take-original'}}
+  ]};
+  const run=runGmBatch(stocked,batch);
+  assert.equal(run.result.stop,'interruption');assert.equal(run.state.revision,stocked.revision+1);
+  assert.equal(run.state.targets.takeBook.context.uses,1);
+  assert.equal(run.state.goods.stocks.heir.rainBook,undefined);
+  assert.deepEqual(reconcileGmBatch(run.state,batch,gm).steps,run.result.steps);
+  assert.match(JSON.stringify(run.result.steps),/Copy made/);
+  assert.ok(!JSON.stringify(run.result.steps).includes(secret));
+ }
+ s=stocked;
+ const copy=use('copyBook'),transcript='transcript-'+s.revision,copied=s;
+ assert.equal(s.time-stocked.time,300);assert.equal(s.goods.stocks.heir.rainPaper,undefined);
+ assert.equal(s.goods.stocks.heir[transcript],1);assert.equal(shelves().length,1);
+ assert.ok(!knows('a')&&!knows('heir'));
+ const publicData=JSON.stringify([shelves(),donation.result,copy.result]);
+ assert.ok(!publicData.includes(secret)&&!publicData.includes(text));
+ if(art.discipline==='arcane'){
+  const donateCopy=work('contribute'),transcribe=work('copy',300,'a');
+  for(const t of [donateCopy,transcribe])t.context.manifestation.archive.item=transcript;
+  const next=resolve(s,{...common(),intent:'gm-register',inputs:{targets:{donateCopy,transcribe}}},gm);
+  assert.equal(next.result.status,'committed');s=next.state;
+  s.goods.stocks.a.rainPaper=1;
+  use('donateCopy');assert.equal(shelves().length,2);
+  use('takeBook');assert.equal(shelves().length,1);
+  const second=use('transcribe','a').result.manifestationForm.archive.copy;
+  assert.notEqual(second,transcript);assert.equal(s.goods.stocks.a[second],1);
+  assert.deepEqual(s.goods.items[second],{kind:'manuscript',name:title,transcriptOf:'rainBook'});
+  assert.ok(!knows('a'));validate(s);s=copied;
+ }
+ use('takeBook');assert.equal(s.goods.stocks.heir.rainBook,1);blocked('studyBook','a');
+ s=copied;
+ use('archiveTides','a');use('archiveWind','a');
+ const study=use('studyBook','a');assert.ok(knows('a')&&!knows('heir'));
+ assert.deepEqual(study.result.discovery.learned,[]);
+ assert.deepEqual(study.result.inventory.learned,[secret]);
+ assert.equal(study.result.manifestationForm.archive.learned,1);
+ const taken=use('recoverBook','a');use('closeLibrary','a');
+ s=JSON.parse(JSON.stringify(s));validate(s);
+ blocked('archiveTrace','a');assert.equal(use('archiveBlow','a').result.manifestationForm.drawn[0].remaining,1);
+ const afterRemoval=s;
+ use('replaceBook','a');blocked('archiveTrace','a');validate(s);
+ s=afterRemoval;
+ assert.deepEqual(shelves(),[]);assert.equal(s.goods.stocks.a.rainBook,1);assert.equal(s.goods.stocks.heir.rainBook,undefined);
+ assert.ok(knows('a')&&!knows('heir'));
+ for(const {q,who,result} of [donation,copy,study,taken]){
+  const replay=resolve(s,q,who);assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,result);
+ }
+ assert.deepEqual(inspectOriginalManuscript(s,'heir',gm,{item:transcript}),
+  {ready:false,reason:'study-required',intent:'read',targetId:'read-'+transcript,seconds:60});
+ const denied=resolve(s,request('read-'+transcript,'heir','read'),'player');
+ assert.equal(denied.result.reason,'unauthorized');assert.strictEqual(denied.state,s);
+ const reading=use('read-'+transcript,'heir','read');
+ assert.ok(knows('heir'));validate(s);
+ assert.deepEqual(resolve(s,reading.q,gm).result,reading.result);
+}
+
 // Take a separate branch off each actual release. The successor has no
 // discipline of their own. No native power or live pact should change hands.
 function tryTransfer(s,art,principal){
@@ -360,6 +504,7 @@ function tryTransfer(s,art,principal){
  step(gm,'gm-reveal',{inputs:{actorId:'a',facts:['fact-rain']}});
  const opening=s;
  trySupport(opening,art,principal,task);
+ tryArchive(opening,art,principal,task);
  tryGrowth(opening,art,principal);
  step(principal,'attempt',{actorId:'a',targetId:'callRain'});
  const projected=()=>nativeProgressionReport(s,'drop',gm).manifestations.find(x=>x.name===art.name);

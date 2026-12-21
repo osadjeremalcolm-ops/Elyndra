@@ -6,11 +6,15 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Package F, shared knowledge and custody
+
+[Shared works](README.md#sharing-knowledge-through-a-manifestation) use existing manuscript, inventory, knowledge and justice actions across the eight personal disciplines. Bearers and admitted visitors can contribute, consult, study, copy or remove a work. A registered theft can have local consequences. Removing the physical source ends the forms that depend on it. A reader keeps what they learned.
+
+For the next gameplay pass, exercise existing powers in unfamiliar scenes before adding capabilities. One useful case is a succession dispute where an independent keeper can withhold access to part of an inheritance. Preserve decisions, contributions and the new bearer’s own training separately.
+
 ### 21 December 2026 — Package E, permanent exchanges and dependent powers
 
 [Eight decisions in play](README.md#eight-decisions-in-play) connect the original examples to the shared actions and identify their remaining limits. A bearer can permanently trade an art and reserved possessions for equipment with several compatible effects. A physical anchor can break, costing the owner earned development and closing guest access. A partner can withdraw from a voluntary link. Finite uses can replenish an existing selection while retaining its expiry and decay.
-
-The next scene to develop is the shared archive. Start with existing manuscript and knowledge rules. Distinguish a visitor contributing an original, copying it, removing it and retaining what they have genuinely learned. Apply the same distinction wherever people entrust knowledge to another bearer or a shared place.
 
 ### 21 December 2026 — Package D, called equipment and linked consequences
 

@@ -88,26 +88,45 @@ export function validateOrdinaryManuscript(s,item){
  if(item.creationRecord||item.material||!['book','manuscript','manual'].includes(item.kind)||!only(b,['facts','requiresKnowledge','seconds','language'])||!facts(b.facts)||!b.facts.length||!facts(b.requiresKnowledge)||b.facts.some(k=>b.requiresKnowledge.includes(k))||!Number.isSafeInteger(b.seconds)||b.seconds<1||b.seconds>86400||b.language!==undefined&&!validLanguageRequirement(s,b.language))throw Error('invalid ordinary manuscript');
 }
 export function readableManuscript(s,key){
- const item=s.goods?.items?.[key];return item?.creationRecord?craftedManuscript(s,key):item?.manuscript??legacyManuscript(s,key);
+ const items=s.goods?.items,item=items?.[key];
+ if(!item)return null;
+ // A copy points straight to one original edition. Never follow a chain
+ // or import a maker's private design rights into the copied object.
+ if(own(item,'transcriptOf')){
+  key=item.transcriptOf;
+  if(!only(item,['name','kind','transcriptOf'])||item.kind!=='manuscript'||typeof key!=='string'||
+     !own(items,key)||own(items[key],'transcriptOf')||items[key]?.name!==item.name)return null;
+ }
+ return items[key].creationRecord?craftedManuscript(s,key):items[key].manuscript??legacyManuscript(s,key);
+}
+export function transcriptItem(s,item){
+ if(typeof item!=='string'||!readableManuscript(s,item))return null;
+ const source=s.goods.items[item];
+ return {name:source.name,kind:'manuscript',transcriptOf:source.transcriptOf??item};
+}
+export function understandsManuscript(actor,book){
+ return !!actor&&!!book&&languageReady(actor,book.language)&&book.requiresKnowledge.every(k=>actor.knowledge.includes(k));
 }
 // Inventory and transaction windows expose bibliographic data only.
 // Even a section heading might disclose an unknown observation.
 export function workSummary(s,key,assessed=false){
- const book=craftedManuscript(s,key);
+ const copy=s.goods?.items[key]?.transcriptOf,book=copy?readableManuscript(s,key):craftedManuscript(s,key);
  if(!book)return;
- return {title:s.goods.items[key].name,edition:book.edition??1,passages:book.facts.length,
+ return {title:s.goods.items[key].name,...(copy?{transcript:true}:{}),edition:book.edition??1,passages:book.facts.length,
   sections:book.sections?.length??1,readingSeconds:book.seconds,
   ...(assessed&&book.review?{assessment:workAssessment(s,book)}:{})};
 }
 export function inspectWrittenWork(s,a,key){
  const actor=s.actors[a],book=readableManuscript(s,key);
  if(!actor?.living?.health.hp||!book||!(s.goods?.stocks[a]?.[key]>0))return {ready:false,reason:'manuscript-unavailable'};
- if(!languageReady(actor,book.language)||book.requiresKnowledge.some(k=>!actor.knowledge.includes(k)))
-  return {ready:false,reason:'manuscript-comprehension'};
+ if(!understandsManuscript(actor,book))return {ready:false,reason:'manuscript-comprehension'};
  if(!book.facts.every(k=>actor.knowledge.includes(k)))return {ready:false,reason:'study-required',intent:'read',targetId:'read-'+key,seconds:book.seconds};
- const item=s.goods.items[key],author=item.creationRecord?.maker===a;
+ const item=s.goods.items[key],author=item.creationRecord?.maker===a,source=item.transcriptOf;
+ const knownSource=source&&(s.goods.stocks[a][source]>0||s.goods.items[source].creationRecord?.maker===a);
  const sections=book.sections??[{title:item.name,kind:'record',facts:book.facts}];
  return {ready:true,item:key,title:item.name,edition:book.edition??1,
+  ...(source?{transcript:true,...(knownSource?{transcriptOf:source}:{})}:{}),
+  ...(source&&book.language?{language:structuredClone(book.language)}:{}),
   ...(author?{designId:item.creationRecord.design,...(book.parent?{parent:book.parent}:{})}:{}),
   ...(book.review?{assessment:workAssessment(s,book)}:{}),
   sections:sections.map(({kind,title,facts,buildsOn})=>({kind,title,...(buildsOn?{buildsOn:[...buildsOn]}:{}),passages:facts.map(id=>{

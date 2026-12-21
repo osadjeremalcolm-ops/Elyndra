@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectOriginalPhysical,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {validateJustice} from './justice.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {inspectWorkshop,executeGameplay,inspectManuscriptDesign,inspectPhysicalDesign,inspectLocalGameplay} from './gameplay.mjs';
@@ -2262,7 +2263,7 @@ test('a writer can originate an executable drill in ordinary notes without a cat
  assert.equal(inspect({item:written.result.inventory.creation.item}).sections[0].passages[0].method.limit,2);
 });
 
-test('breaking a physical manifestation anchor resets the art once, even after repairing the tower',async()=>{
+test('breaking a physical manifestation anchor resets the art once, even after repairing the tower',async t=>{
  const {inspectNativeManifestation,inspectLocalActions}=await import('./engine.mjs');
  let {s}=equipmentFixture(true);
  s.actors.a.attribute=220;
@@ -2350,6 +2351,9 @@ test('breaking a physical manifestation anchor resets the art once, even after r
   returnTower:{location:'field',progress:0,travel:{to:'yard',seconds:5,cost:0}}}});
  assert.deepEqual(use('bindTower').manifestationForm.anchored,{name:tower,backlash:5});
  assert.deepEqual(art().anchor,{item,name:tower,location:'yard',backlash:5});
+ await t.test('the archive closes on fracture while learned facts and independent copies survive',()=>{
+  checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalActions});
+ });
  const duplicate=act(s,'attempt','bindAgain');
  assert.equal(duplicate.result.status,'rejected');assert.strictEqual(duplicate.state,s);
  const light=use('illuminated');
@@ -2400,3 +2404,159 @@ test('breaking a physical manifestation anchor resets the art once, even after r
  assert.equal(art().anchor.item,item);assert.equal(art().resets,1);
  validate(s);
 });
+
+function checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalActions}){
+ const register=inputs=>{
+  const out=author(s,inputs);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ };
+ const secret='fact-hidden-quench',script='fact-quench-script',title='Winter tempering';
+ const passage='The second quench preserves the blue flame.';
+ const discovery=text=>({entityId:'deposit',kind:'fact',discovery:'resolved',text});
+ const learn=(actorId,successFacts)=>({location:'yard',progress:0,context:{actorId,description:'Decipher the inscription',
+  seconds:30,cost:0,dc:1,uses:1,requiresKnowledge:[fact],successFacts}});
+ register({
+  facts:{[secret]:discovery(passage),[script]:discovery('The old forge alphabet.')},
+  entities:{stationer:{kind:'site',name:'Writing desk',summary:'Blank leaves.',links:[]}},
+  items:{paper:{name:'Paper and ink',kind:'material',functionalProperties:{'writing-capacity':1}},codex:{name:title,kind:'book'}},
+  stocks:{stationer:{paper:2}},
+  recipes:{etch:{inputs:{riftMetal:1},tools:{hammer:1},outputs:{codex:1},failure:{scrap:1},
+   creation:{profession:'smith',skills:['forging'],challenge:20,properties:{},
+    manuscript:{facts:[secret],requiresKnowledge:[script],subjectGrade:5,seconds:90}}}},
+  targets:{decipher:learn('a',[script,secret]),alphabet:learn('b',[script]),engrave:target('craft',{recipe:'etch',dc:1}),
+   getPaper:target('gather',{vendor:'stationer',item:'paper',quantity:2,price:0})}
+ });
+ s=step(s,'attempt','decipher');
+ const written=act(s,'craft','engrave');
+ assert.ok(written.result.success,JSON.stringify(written.result));s=written.state;
+ const item=written.result.inventory.creation.item,grant='admitReader';
+ const task=(kind,seconds,dc=1,actor='b')=>{
+  const archive={kind,item,...(kind==='copy'?{stationery:'paper'}:{})};
+  const action=working('Work at the reading desk',{archive,...(actor==='b'?{grant}:{})},actor);
+  Object.assign(action.context,{seconds,dc});return action;
+ };
+ const modifier=Math.floor((s.actors.b.attribute-10)/2)+s.actors.b.proficiency;
+ register({targets:{
+  endVisit:choice('a',{kind:'withdraw',offer:'lend'}),
+  [grant]:choice('a',{kind:'share',to:'b',foundation,proven:['echo'],archive:['study','copy']}),
+  enterArchive:choice('b',{kind:'accept',offer:grant}),closeArchive:choice('a',{kind:'withdraw',offer:grant}),
+  shelve:task('contribute',5,1,'a'),studyBook:task('study',90),skim:task('study',89),
+  copyBook:task('copy',300),smudge:task('copy',300,modifier+20),rush:task('copy',299),
+  takeBook:task('take',15),stealBook:task('steal',15,modifier+2),caught:task('steal',15,modifier+20)
+ }});
+ for(const invalid of [{...task('study',90),location:'field'},working('Borrow a spell',{grant},'b')])
+  assert.equal(author(s,{targets:{invalid}}).result.status,'rejected');
+ const art=n=>view(n,'a','player').personalArts.find(x=>x.foundation.id===foundation);
+ const guest=(n,k,intent='attempt')=>act(n,intent,k,'b','defender');
+ const blocked=(n,...keys)=>{
+  for(const k of keys){
+   const out=guest(n,k);assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,n);
+  }
+ };
+ const visit=(n,k,success=true)=>{
+  const q=req(n,'attempt',k,'b'),out=resolve(n,q,'defender');
+  assert.equal(out.result.success,success,k+' '+JSON.stringify(out.result));
+  const saved=decode(JSON.stringify(out.state),n.campaignId);
+  const replay=resolve(saved,q,'defender');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,out.result);
+  return {state:saved,result:out.result};
+ };
+ s=step(step(s,'attempt','endVisit'),'attempt','shelve');
+ assert.deepEqual(art(s).archive,[{title,passages:1}]);assert.equal(s.goods.stocks.a[item],undefined);
+ s=step(s,'attempt',grant);blocked(s,'stealBook','studyBook');
+ s=visit(s,'enterArchive').state;
+ blocked(s,'studyBook');
+ s=guest(s,'getPaper','gather').state;
+ assert.equal(s.goods.stocks.b.paper,2);
+ // A visitor can transcribe unfamiliar signs without learning the script.
+ const failed=visit(s,'smudge',false);
+ assert.equal(failed.state.time,s.time+300);assert.equal(failed.state.goods.stocks.b.paper,1);
+ assert.equal(failed.state.goods.items['transcript-'+failed.result.revision],undefined);
+ const copied=visit(failed.state,'copyBook'),copy='transcript-'+copied.result.revision;
+ assert.deepEqual(copied.result.manifestationForm.archive,{kind:'copy',title,passages:1,bundles:1,copy});
+ assert.equal(copied.state.goods.stocks.b.paper,undefined);assert.equal(copied.state.goods.stocks.b[copy],1);
+ assert.equal(guest(copied.state,'read-'+copy,'read').result.reason,'manuscript-comprehension');
+ assert.ok(!copied.state.actors.b.knowledge.includes(secret));assert.deepEqual(art(copied.state).archive,art(s).archive);
+ s=visit(s,'alphabet').state;
+ blocked(s,'skim','rush','takeBook');
+ blocked(step(s,'attempt','closeArchive'),'studyBook','copyBook','stealBook');
+ const options=inspectLocalActions(s,'b','defender').options;
+ for(const k of ['studyBook','copyBook','stealBook']){
+  const entry=options.find(x=>x.targetId===k);assert.ok(entry,k);
+  for(const privateValue of [secret,passage,item,foundation])assert.ok(!JSON.stringify(entry).includes(privateValue));
+ }
+ const caught=visit(s,'caught',false);assert.ok(caught.result.roll);assert.equal(caught.state.time,s.time+15);
+ assert.deepEqual(art(caught.state).archive,art(s).archive);assert.equal(caught.state.goods.stocks.b[item],undefined);
+ const stolen=visit(s,'stealBook');assert.ok(stolen.result.roll);assert.equal(stolen.state.goods.stocks.b[item],1);
+ assert.deepEqual(stolen.result.manifestationForm.archive,{kind:'steal',title,passages:1});
+ assert.deepEqual(art(stolen.state).archive??[],[]);blocked(stolen.state,'studyBook','copyBook');
+ assert.ok(!stolen.state.actors.b.knowledge.includes(secret));
+ assert.equal(stolen.result.justice,undefined);
+ // The same physical theft in a jurisdiction that protects this collection.
+ const lead='fact-missing-volume',offense={kind:'offense',law:'stacks',lead,witnesses:['a']};
+ const notice=text=>({entityId:'court',kind:'fact',discovery:'narrative',text});
+ const court=author(s,{
+  entities:{court:{kind:'guild',name:'Cinder Court',summary:'Local court.',links:[]}},accounts:['court'],
+  actors:{judge:{controller:'world',location:'yard',mana:100,attribute:15,proficiency:2,knowledge:['fact-stacks'],living:ordinaryHuman('Magistrate'),
+   agency:{personality:{ambition:40,diligence:90,caution:60,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],
+    shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}}},
+  organisations:{court:{entryRole:'clerk',open:false,roles:{clerk:{title:'Clerk',rank:0,permissions:[]},
+   judge:{title:'Magistrate',rank:1,permissions:['appoint','treasury']}},members:{judge:{role:'judge'}},objectives:{}}},
+  facts:{'fact-stacks':notice('Removal without leave is punishable by a fine.'),[lead]:notice('A visitor left carrying a restricted volume.')},
+  justiceLaws:{stacks:{jurisdiction:'court',location:'yard',fact:'fact-stacks',fine:6}},
+  justiceActions:{caught:offense,stealBook:offense}
+ });
+ assert.equal(court.result.status,'committed',JSON.stringify(court.result));
+ for(const k of ['takeBook','copyBook','studyBook'])
+  assert.equal(author(court.state,{justiceActions:{[k]:offense}}).result.status,'rejected');
+ const missed=visit(court.state,'caught',false);
+ assert.equal(missed.result.justice,undefined);assert.equal(missed.state.justiceCases?.caught,undefined);
+ assert.ok(!missed.state.actors.a.knowledge.includes(lead));
+ const witnessed=visit(court.state,'stealBook'),record=witnessed.state.justiceCases.stealBook;
+ assert.deepEqual(witnessed.result.justice,{kind:'offense',law:'stacks',caseId:'stealBook',suspect:'b',status:'uninvestigated'});
+ assert.equal(record.receipt,req(court.state,'attempt','stealBook','b').requestId);
+ assert.equal(witnessed.state.goods.stocks.b[item],1);assert.ok(witnessed.state.actors.a.knowledge.includes(lead));
+ assert.ok(!witnessed.state.actors.b.knowledge.includes(lead));assert.ok(!JSON.stringify(witnessed.result).includes(lead));
+ assert.equal(view(witnessed.state,'a','player').justiceCases,undefined);
+ assert.equal(view(witnessed.state,'judge','world').justiceCases,undefined);
+ assert.ok(!witnessed.state.actors.judge.knowledge.includes(lead));
+ const unseen=visit(step(court.state,'move','leaveTower'),'stealBook');
+ assert.equal(unseen.result.justice.status,'uninvestigated');assert.ok(!unseen.state.actors.a.knowledge.includes(lead));
+ const substituted=structuredClone(witnessed.state);
+ substituted.history[record.receipt].result.manifestationForm.targetId='caught';
+ assert.throws(()=>validateJustice(substituted),/invalid offense receipt/);
+ s=visit(copied.state,'alphabet').state;
+ const studied=visit(s,'studyBook');assert.equal(studied.state.time,s.time+90);
+ assert.ok(studied.state.actors.b.knowledge.includes(secret));assert.equal(studied.state.actors.b.career,undefined);
+ const breakTower=n=>{
+  const visitor=structuredClone(n);
+  visitor.actors.b.career=structuredClone(n.actors.a.career);visitor.actors.b.attribute=100;
+  Object.assign(visitor.goods.stocks.b,{hammer:1,channel:1});
+  const out=guest(visitor,'fire','craft');assert.ok(out.result.inventory?.facilityWear[0].broken);
+  assert.equal(out.result.manifestationFractures,undefined);assert.equal(out.result.manifestationReturns,undefined);
+  assert.ok(!JSON.stringify(out.result).includes(title));
+  const broken=decode(JSON.stringify(out.state),n.campaignId);
+  const lost=structuredClone(broken);
+  delete lost.history[req(visitor,'craft','fire','b').requestId].manifestationReturns;
+  assert.throws(()=>validate(lost),/unreturned archive/);
+  assert.equal(art(broken).resets,1);assert.deepEqual(art(broken).archive??[],[]);
+  assert.equal(broken.goods.stocks.a[item],1);assert.equal(broken.goods.stocks.b[item],undefined);
+  assert.equal(broken.goods.stocks.b[copy],1);blocked(broken,'stealBook');
+  return broken;
+ };
+ const learned=breakTower(studied.state);assert.ok(learned.actors.b.knowledge.includes(secret));
+ const unread=breakTower(s);assert.ok(!unread.actors.b.knowledge.includes(secret));blocked(unread,'studyBook');
+ const read=guest(unread,'read-'+copy,'read');assert.ok(read.result.success,JSON.stringify(read.result));
+ assert.ok(read.state.actors.b.knowledge.includes(secret));validate(read.state);
+ const missingReturn=structuredClone(read.state);
+ const event=Object.values(missingReturn.history).find(h=>h.manifestationFractures);
+ delete event.manifestationReturns;
+ delete missingReturn.goods.stocks.a[item];
+ assert.throws(()=>validate(missingReturn),/unreturned archive/);
+ const falseDiscovery=structuredClone(studied.state);
+ falseDiscovery.history[req(s,'attempt','studyBook','b').requestId].result.discovery.learned=[secret];
+ assert.throws(()=>validate(falseDiscovery),/invalid archive study/);
+ const recursive=structuredClone(s);recursive.goods.items[copy].transcriptOf=copy;
+ assert.throws(()=>validate(recursive),/transcript/);
+ const duplicate=structuredClone(s);duplicate.goods.stocks.b[item]=1;assert.throws(()=>validate(duplicate),/duplicate archived manuscript/);
+ const counterfeit=structuredClone(s);counterfeit.goods.stocks.a[copy]=1;assert.throws(()=>validate(counterfeit),/duplicate manuscript/);
+}

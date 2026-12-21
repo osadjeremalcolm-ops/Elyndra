@@ -36,6 +36,9 @@ function manifestationGuide(s,a,selection,scene){
   growth:'Maturity refines the power. Mastery belongs to a particular application. Check the bearer’s discoveries and demonstrated uses before a trial. A true form is optional. A successor can add to the original or surrender it. Refinement can last a lifetime.',
   choice:'Show the cost of the combined action and what the bearer will keep or permanently surrender if it succeeds. Leave that choice to the bearer. Resolve one changed effect through the chosen action. Keep ownership, control and loyalty separate.'
  };
+ if(arts.some(x=>x.archive?.length)||scene.options?.some(x=>x.form?.archive||x.manifestationLink?.archive)){
+  guide.archive='Name the visitor’s permissions. Copying spends paper and leaves the original in place. Taking or stealing removes it. Consultation offers a specific insight. Only a successful study records learning from the text.';
+ }
  // Training already carries full records. In combat keep only what helps
  // the GM recognise the art and ask for an exact, actor-scoped preview.
  if(!training&&arts.length)guide.repertoire=arts.map(x=>({
@@ -44,6 +47,7 @@ function manifestationGuide(s,a,selection,scene){
   ...(x.activeForms?.length?{activeForms:x.activeForms}:{}),
   ...(x.emptyForms?.length?{emptyForms:x.emptyForms}:{}),
   ...(x.reserve?.length?{reserve:x.reserve}:{}),
+  ...(x.archive?.length?{archive:x.archive.map(({title,passages})=>({title,passages}))}:{}),
   ...(x.anchor?{anchor:{name:x.anchor.name,...(x.anchor.backlash?{backlash:x.anchor.backlash}:{})}}:{}),
   ...(x.resets?{resets:x.resets}:{}),
   ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
@@ -156,7 +160,7 @@ export function runGmBatch(s,batch){
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
   const evolved=receipt.personalExpression?.origins||receipt.personalExpression?.replaced;
   const form=receipt.manifestationForm;
-  const formChanged=form&&(form.stored||form.reclaimed||form.forged||form.anchored||form.refilled||form.kind==='sustain'||form.kind==='release'||
+  const formChanged=form&&(form.stored||form.reclaimed||form.forged||form.anchored||form.refilled||form.kind==='archive'||form.kind==='sustain'||form.kind==='release'||
    form.drawn?.some(x=>x.remaining===0||x.until<=form.at));
   // A consequence elsewhere may stop the batch. Keep private recipients
   // and their affected possessions out of the acting bearer’s report.
