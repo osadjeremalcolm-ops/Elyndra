@@ -378,7 +378,7 @@ function prepareReposition(s,a,t,seconds,reinforcement,allowPresence=true){
  // steps, paid spatial compression and a passenger's seat are not sprints.
  const burst=body.system&&body.system!=='godhood'&&steepEmbodiedLaw(s,a,body.system)?Math.max(0,travelled/elapsed-3):0;
  const effort=travelled/4+burst*Math.sqrt(body.force)/4;
- const staminaCost=Math.max(1,Math.ceil(effort*(100-(presence?.efficiency??0))/100));
+ const staminaCost=Math.max(c.routeEffort??1,Math.ceil(effort*(100-(presence?.efficiency??0))/100));
  if(!Number.isSafeInteger(staminaCost))return {reason:'overflow'};
  return {kind:'reposition',from:{...c.from},to:{...c.to},distance:d,seconds:elapsed,staminaCost,...(presence?{manifestationMotion:presence}:{}),...(usable?{reinforcement:usable}: {})};
 }
@@ -597,11 +597,11 @@ export function validateCombat(s){
    if(!trackingDefinition(s,t)||native.filter(k=>own(t,k)).length!==1)throw Error('invalid native tracking action');continue;
   }
   if(c.kind==='reinforce'){
-   if(!only(c,['kind','reinforcement','requires','repeatable','allocation','replace'])||own(c,'replace')&&(c.replace!==true||!c.allocation)||t.runicUse&&c.allocation?.focus!=='defense'||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||t.context.cost!==1):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse||t.soulAccess||t.runicUse?0:1)||(t.arcaneUse||t.runicUse)&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
+   if(!only(c,['kind','reinforcement','requires','repeatable','allocation','replace'])||own(c,'replace')&&(c.replace!==true||!c.allocation)||t.runicUse&&c.allocation?.focus!=='defense'||own(c,'allocation')&&!validAllocation(c.allocation)||!reinforcementDefinition(t)||c.repeatable!==true||t.context.successFacts.length||(t.martialUse?(t.context.seconds!==2||!int(t.context.cost,0,1)):(!c.allocation||!int(t.context.seconds,2)||!int(t.context.cost,t.arcaneUse||t.soulAccess||t.runicUse||t.transmutationUse?0:1)||(t.arcaneUse||t.runicUse)&&t.context.cost!==0))||t.context.dc!==1||JSON.stringify(c.requires)!==JSON.stringify(['movement','reinforcement']))throw Error('invalid sustained reinforcement target');
    continue;
   }
   if(c.kind==='reposition'){
-   if(!only(c,['kind','from','to','requires','repeatable','reinforcement'])||!coordinate(c.from)||!coordinate(c.to)||samePoint(c.from,c.to)||(own(t.dimensionalUse,'returnMark')?own(c,'reinforcement')||native.filter(k=>own(t,k)).length!==1:own(c,'reinforcement')?!reinforcementDefinition(t):native.some(k=>own(t,k)))||!int(t.context.cost,t.arcaneUse?0:1)||t.context.dc!==1||t.context.successFacts.length)throw Error('invalid combat reposition');
+   if(!only(c,['kind','from','to','requires','repeatable','reinforcement','routeEffort'])||own(c,'routeEffort')&&(!c.reinforcement||!int(c.routeEffort,2))||!coordinate(c.from)||!coordinate(c.to)||samePoint(c.from,c.to)||(own(t.dimensionalUse,'returnMark')?own(c,'reinforcement')||native.filter(k=>own(t,k)).length!==1:own(c,'reinforcement')?!reinforcementDefinition(t):native.some(k=>own(t,k)))||!int(t.context.cost,c.reinforcement?0:1)||t.context.dc!==1||t.context.successFacts.length)throw Error('invalid combat reposition');
    validatePhysical({physical:{requires:c.requires}});continue;
   }
   if(c.kind==='recover'){

@@ -214,9 +214,11 @@ test('an independent Soul adept restores an attained presence during a real enco
    }
    assert.equal(inspectSoulMethodApplication(state,a,'player','adept-projected',method.methodId).ready,false);
   }
+  n.actors[a].mana=0;
   const composition={reinforce:{soul:'incarnation',method:method.methodId,focus:'defense',output:1,seconds:12}},plan=inspectCombatComposition(n,a,'player',composition);
   assert.ok(plan.ready,JSON.stringify(plan));const q=request(n,a,plan.intent,plan.targetId,plan.inputs),o=check(resolve(n,q,'player'));
   assert.equal(o.result.success,true);const effect=o.result.combat.reinforcement;
+  assert.equal(o.result.manaDelta,0);assert.ok(effect.suCost>0);
   assert.equal(effect.system,'soul');assert.equal(effect.channel,'spiritual');assert.equal(n.souls[a].su-o.state.souls[a].su,effect.suCost);
   assert.deepEqual(o.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:plan.targetId,practical:true});
   assert.ok(combatView(o.state,a).combatReinforcement?.prepaid);assert.ok(manifestationResistance(o.state,a,'spiritual')?.reinforcement);
@@ -468,6 +470,37 @@ test('GM-led Martial repertoire includes an original routing and an activated pe
  ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.cultivation,release:opened.arcaneCultivation,reinforcement:reinforced.combat,arcaneContact:spell.combat,spell:spell.spellUse,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
 });
 
+
+test('Wind Through Reeds funds a strike, a sustained stance and movement at zero mana',()=>{
+ const a='warden',technique='reed-step',near=scene(1,false,10,12,true),road=scene(8,false,10,12,true,true);
+ for(const s of [near,road])s.actors[a].mana=0;
+ // A strenuous ordinary route retains its minimum physical effort.
+ const climb=structuredClone(road);
+ climb.targets['close-bridge'].context.cost=73;
+ for(const [s,composition,vital,stamina] of [
+  [near,{unarmed:{technique,opponent:'smith',tempo:'quick'}},5,413],
+  [near,{reinforce:{technique,focus:'balanced',output:1,seconds:24}},30,5],
+  [road,{movement:{template:'close-bridge',to:{x:1,y:0},technique}},5,48],
+  [climb,{movement:{template:'close-bridge',to:{x:1,y:0},technique}},5,73]
+ ]){
+  const p=inspectCombatComposition(s,a,'gm',composition);
+  assert.ok(p.ready,JSON.stringify({composition,p}));
+  const costs=Object.fromEntries(p.expenditure.map(x=>[x.resource,x.amount]));
+  assert.deepEqual(costs,{stamina,vital});
+  const q=request(s,a,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  assert.equal(o.result.manaDelta,0);assert.equal(o.state.actors[a].mana,0);
+  assert.equal(o.result.techniqueUse.technique,technique);
+  assert.equal(o.result.techniqueUse.vitalDelta,-vital);
+  assert.equal(s.martial[a].vital-o.state.martial[a].vital,vital);
+  assert.equal(s.actors[a].living.health.stamina-o.state.actors[a].living.health.stamina,costs.stamina);
+  if(composition.reinforce)assert.deepEqual(o.result.combat.reinforcement.allocation,{focus:'balanced',output:1,seconds:24});
+  if(composition.movement)assert.equal(o.state.actors[a].combatCoordinates.x,1);
+  const short=structuredClone(s);short.martial[a].vital=vital-1;
+  assert.equal(inspectCombatComposition(short,a,'gm',composition).ready,false);
+  const retry=resolve(o.state,q,'gm');
+  assert.deepEqual(retry.result,o.result);assert.deepEqual(retry.state,o.state);
+ }
+});
 
 test('paid Martial allocation changes the bodily delivery of a named technique without paying it again',async()=>{
  const {combatView}=await import('./combat.mjs');

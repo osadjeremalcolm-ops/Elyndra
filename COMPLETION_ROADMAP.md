@@ -10,6 +10,8 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 Independent practitioners now weigh what they can still do after preparing a form. Tests cover an Arcane projection, Martial body, Runic lattice, Soul chorus and vessel, spatial mark, living anatomy, Covenant guardian and sacred radiance. The existing turn selector compares the cost of concentrated releases with the ordinary applications still available afterwards. It can decline a pointless reaction and close along a known corridor without running past an opponent. The private GM combat brief separates active deployments from historical designs and previews choices without consuming a turn.
 
+A low-reserve exercise exposed a one-mana charge on a Martial strike reinforced with Wind Through Reeds. Direct Martial reinforcement, a paid Genesis body's strikes and counters, and direct Genesis or Soul reinforcement now draw on their own reserves and applicable stamina. An ordinary corridor retains its physical effort when reinforced. Registered native prices, Arcane and Runic activation, and established contextual charges such as Dimensional weave or fold remain in force.
+
 At Bellspan, Maera and Joren independently raised their own forms and used them after a single directed opening. A separate resource boundary left Maera able to pay for The Red Span but one mana short of its shot. Autonomous planning declined that opening while a deliberate GM deployment remained available. The GM still decides how much fiction an exchange covers. The next practical scene can follow the defeated and victorious crews through independent treatment, surrender or withdrawal, and witness knowledge.
 
 ### 21 December 2026 — Phase VI, paying for sustained forms and concentrated releases

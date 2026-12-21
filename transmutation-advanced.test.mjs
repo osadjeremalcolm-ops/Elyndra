@@ -184,6 +184,16 @@ test('earned Genesis endurance can enhance an ordinary known route through freef
  const req={...combatReq(s,'a',preview.targetId),inputs:preview.inputs},out=resolve(s,req,'player');
  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);
  assert.equal(out.result.combat.reinforcement.form,'endurance');assert.equal(out.result.transmutation.gcuDelta,-6);assert.equal(out.result.transmutation.metabolicDelta,-2);
+ assert.equal(out.result.manaDelta,-1);assert.equal(out.state.actors.a.mana,s.actors.a.mana-1);
+ // Partial travel along a costly ordinary route still pays its physical
+ // effort floor even when the attached application has no mana cost.
+ const free=structuredClone(s);free.actors.a.mana=0;free.targets.formUse.context.cost=0;
+ free.targets.walk.context.cost=60;free.actors.a.living.health.stamina=free.actors.a.living.health.maxStamina;
+ const zero=inspect(free);assert.ok(zero.ready,JSON.stringify(zero));
+ const request={...combatReq(free,'a',zero.targetId),inputs:zero.inputs},moved=resolve(free,request,'player');
+ assert.equal(moved.result.manaDelta,0);assert.equal(moved.state.actors.a.mana,0);
+ assert.equal(moved.result.staminaDelta,-30);assert.equal(moved.result.transmutation.gcuDelta,-6);
+ assert.equal(moved.state.actors.a.combatCoordinates.x,30);assert.deepEqual(resolve(moved.state,request,'player'),moved);
  assert.equal(out.state.transmutation.a.form.remaining,s.transmutation.a.form.remaining-1);
  assert.equal(out.state.actors.a.combatCoordinates.x,30);assert.equal(out.state.transmutation.a.proofs.length,12);
  assert.deepEqual(out.state.targets.walk,s.targets.walk);assert.deepEqual(out.state.targets.formUse,s.targets.formUse);
@@ -469,6 +479,8 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
   const proposed={genesisCombat:{...spec.genesisCombat,investment:f}};
   const p=inspectCombatComposition(n,'a','player',proposed);assert.ok(p.ready,JSON.stringify(p));
   const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});assert.equal(out.result.success,true,JSON.stringify(out.result));
+  assert.ok(!p.expenditure.some(x=>x.resource==='mana'));
+  assert.equal(out.result.manaDelta,0);assert.equal(out.state.actors.a.mana,n.actors.a.mana);
   for(const [field,name,base] of [['gcu','GCU',6],['metabolic','metabolic',2]]){
    const amount=p.expenditure.find(x=>x.resource===name).amount;
    assert.ok(amount>base*f);assert.equal(out.result.transmutation[field+'Delta'],-amount);
@@ -480,6 +492,33 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
   assert.equal(out.state.actors.c.living.health.hp,n.actors.c.living.health.hp-out.result.combat.damage);
   assert.equal(out.state.actors.a.living.health.stamina,n.actors.a.living.health.stamina+out.result.staminaDelta);return out;
  };
+ // Once paid for, the body can still strike, intercept and reinforce at
+ // zero mana. Each use pays the native quote and spends finite contacts.
+ {
+  const empty=structuredClone(s);empty.actors.a.mana=0;
+  cast(empty,1);
+  const allocation={focus:'defense',output:1,seconds:24};
+  for(const choice of [{genesisCombat:{investment:1}},{reinforce:{genesis:true,...allocation}}]){
+   const p=inspectCombatComposition(empty,'a','player',choice);assert.ok(p.ready,JSON.stringify({choice,p}));
+   assert.ok(!p.expenditure.some(x=>x.resource==='mana'));
+   const out=host(empty,{...combatReq(empty,'a',p.targetId),inputs:p.inputs});
+   assert.ok(out.result.success,JSON.stringify(out.result));
+   assert.equal(out.result.manaDelta,0);assert.equal(out.state.actors.a.mana,0);
+   assert.ok(m(out.state).gcu<m(empty).gcu&&m(out.state).metabolic<m(empty).metabolic);
+   assert.equal(m(empty).gcu-m(out.state).gcu,p.expenditure.find(x=>x.resource==='GCU').amount);
+   assert.equal(m(empty).form.remaining-m(out.state).form.remaining,choice.reinforce?2:1);
+  }
+  // A deliberately priced registered application retains its actual price.
+  const template={reinforce:{nativeApplication:'powered-a',...allocation}};
+  assert.equal(inspectCombatComposition(empty,'a','player',template).ready,false);
+  for(const cost of [0,1]){
+   const n=structuredClone(empty);n.actors.a.mana=cost;n.targets['powered-a'].context.cost=cost;
+   const p=inspectCombatComposition(n,'a','player',template);assert.ok(p.ready,JSON.stringify(p));
+   const out=host(n,{...combatReq(n,'a',p.targetId),inputs:p.inputs});
+   assert.equal(out.result.manaDelta,0-cost);assert.equal(out.state.actors.a.mana,0);
+   assert.equal(n.actors.a.mana,cost);
+  }
+ }
  const ordinaryPlan=inspectCombatComposition(s,'a','player',{unarmed:{opponent:'c',tempo:'quick'}});assert.ok(ordinaryPlan.ready);const ordinary=host(s,{...combatReq(s,'a',ordinaryPlan.targetId),inputs:ordinaryPlan.inputs});
  const plain=cast(s,1),doubled=cast(s,2),invested=cast(s,3);assert.ok(plain.result.combat.offense.potentialDamage>ordinary.result.combat.impact.output,JSON.stringify({ordinary:ordinary.result.combat.impact.output,metamorphic:plain.result.combat.offense.potentialDamage}));assert.ok(invested.result.combat.offense.potentialDamage>doubled.result.combat.offense.potentialDamage&&doubled.result.combat.offense.potentialDamage>plain.result.combat.offense.potentialDamage);assert.ok(doubled.result.combat.damage>0&&invested.result.combat.damage>doubled.result.combat.damage);
  for(const key of ['gcuDelta','metabolicDelta']){
@@ -649,6 +688,7 @@ test('an actually applied cellular signature evolves into a regulated personal m
  // Branch from the same earned form: one personal release, two contacts.
  {
   const state=structuredClone(s),choice={genesisCombat:{opponents:['c','d'],tempo:'committed',investment:1,method:next.methodId}};
+  state.actors.a.mana=0;
   const full=inspectCombatComposition(state,'a','player',choice);
   const limitedChoice={genesisCombat:{...choice.genesisCombat,outputCap:5}};
   const limited=inspectCombatComposition(state,'a','player',limitedChoice);
@@ -658,6 +698,9 @@ test('an actually applied cellular signature evolves into a regulated personal m
   assert.equal(limited.preparedArea.contacts.reduce((sum,x)=>sum+x.output,0),5);
   const cast=p=>{const q={...combatReq(state,'a',p.targetId),inputs:p.inputs},out=resolve(state,q,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);validate(out.state);assert.deepEqual(resolve(out.state,q,'player'),out);return out;};
   const ordinary=cast(full),controlled=cast(limited);
+  for(const out of [ordinary,controlled]){
+   assert.equal(out.result.manaDelta,0);assert.equal(out.state.actors.a.mana,0);
+  }
   assert.equal(controlled.result.combat.impacts.length,2);
   assert.ok(controlled.result.combat.impacts.reduce((sum,x)=>sum+x.damage,0)<=5);
   assert.equal(controlled.result.transmutation.gcuDelta,ordinary.result.transmutation.gcuDelta);

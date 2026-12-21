@@ -3109,7 +3109,7 @@ function composeCombat(s,a,x,awareness){
   if(technique){
    const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
    target.context.description=s.martialTechniques[technique].name+' · '+tempo+' strike';
-   target.martialUse=use;
+   target.martialUse=use;target.context.cost=0;
    target.combat.reinforcement=true;
   }
   if(spell){
@@ -3120,7 +3120,7 @@ function composeCombat(s,a,x,awareness){
   if(nativeApplication){
    const native=knownBodilyNative(s,a,nativeApplication);if(!native)return null;
    const {source,key}=native;target[key]=structuredClone(source[key]);target.combat.reinforcement=true;
-   target.context.cost=Math.max(target.context.cost,source.context.cost);
+   target.context.cost=source.context.cost;
    target.context.seconds=Math.max(target.context.seconds,source.context.seconds);
    target.context.requiresKnowledge=[...source.context.requiresKnowledge];
   }
@@ -3158,7 +3158,7 @@ function composeCombat(s,a,x,awareness){
   const guard=opponent===undefined;if(!guard&&!disclosedCombatOpponent(s,a,opponent,awareness))return null;
   // Only the practitioner's existing active body form is applied. No
   // alterations of the opponent's biology, free transformation or proof.
-  const target={location:actor.location,progress:0,context:{actorId:a,description:m.form.kind+' · '+(guard?'kinetic interception':tempo+' metamorphic strike'),dc:1,cost:1,seconds:guard?2:Math.max(2,tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:m.law,application:'metamorphic'},combat:{...(guard?{kind:'guard',mode:'counter',against:'kinetic'}:{kind:'strike',opponent,damage:bodilyImpact(tempo),damageKind:'kinetic',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
+  const target={location:actor.location,progress:0,context:{actorId:a,description:m.form.kind+' · '+(guard?'kinetic interception':tempo+' metamorphic strike'),dc:1,cost:0,seconds:guard?2:Math.max(2,tempoProfile(tempo).seconds),uses:1,requiresKnowledge:[],successFacts:[]},transmutationUse:{law:m.law,application:'metamorphic'},combat:{...(guard?{kind:'guard',mode:'counter',against:'kinetic'}:{kind:'strike',opponent,damage:bodilyImpact(tempo),damageKind:'kinetic',tempo}),scaling:'native',repeatable:true,...(investment>1?{investment}:{})}};
   if(!combatMethod(s,a,target,x.genesisCombat.method)||!validInvestment(s,target))return null;const composed=composedTarget(s,a,'direct-genesis-combat',target);if(composed)try{validateTransmutation({...s,targets:{...s.targets,[composed.id]:composed.target}});}catch{return null;}return composed;
  }
  if(x.spatialCast){
@@ -3266,7 +3266,7 @@ function composeCombat(s,a,x,awareness){
   const target={location:actor.location,progress:0,context:{actorId:a,description:'Sustain native reinforcement',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,...(typeof v==='string'?{}:{allocation:{focus:v.focus,output:v.output,seconds:v.seconds},...(v.replace?{replace:true}:{})})}};
   if(technique){
    const use=knownMartialReinforcement(s,a,technique);if(!use)return null;
-   target.martialUse=use;target.context.description='Sustain '+s.martialTechniques[technique].name;
+   target.martialUse=use;target.context.cost=0;target.context.description='Sustain '+s.martialTechniques[technique].name;
   }else if(v.spell){
    const p=knownArcaneReinforcement(s,a,v.spell);if(!p?.sustained)return null;
    target.arcaneUse={spell:v.spell,application:'bodily-enchantment'};target.context.description='Sustain '+p.name;target.context.cost=0;target.context.seconds=Math.max(2,p.seconds);
@@ -3274,11 +3274,11 @@ function composeCombat(s,a,x,awareness){
    const m=s.souls?.[a],l=s.soulLaws?.[m?.law],cost=l?.manifestation?.costs[1];
    if(!m?.proofs.includes('incarnation')||!Number.isSafeInteger(cost)||cost<=0)return null;
    target.soulAccess={law:m.law,minimum:10,su:Math.ceil(cost/2),form:'incarnation'};
-   target.context.description='Concentrate incarnated consciousness';
+   target.context.cost=0;target.context.description='Concentrate incarnated consciousness';
   }else if(v.genesis){
    const m=s.transmutation?.[a];if(!m?.proofs.includes('metamorphosis'))return null;
    target.transmutationUse={law:m.law,application:'metamorphic'};
-   target.context.description='Sustain metamorphic reinforcement';
+   target.context.cost=0;target.context.description='Sustain metamorphic reinforcement';
   }else if(v.runic){
    const site=s.runicSites?.[v.runic],artifact=s.runicArtifacts?.[v.runic],p=s.runicPatterns?.[site?.pattern],l=s.runicLaws?.[p?.law];
    if(!site?.portable||site.host||artifact?.owner!==a||!artifact.proven||!p?.core||!runicCombatApplication(p,l,'brace',true,'kinetic')||p.manual&&!actor.knowledge.includes(p.manual))return null;
@@ -3294,7 +3294,7 @@ function composeCombat(s,a,x,awareness){
    target.context.description='Concentrate '+application+' within an anchored boundary';
   }else{
    const known=knownBodilyNative(s,a,v.nativeApplication);if(!known)return null;
-   const {source,key}=known;target[key]=structuredClone(source[key]);target.context.cost=Math.max(1,source.context.cost);target.context.seconds=Math.max(2,source.context.seconds);target.context.requiresKnowledge=[...source.context.requiresKnowledge];
+   const {source,key}=known;target[key]=structuredClone(source[key]);target.context.cost=source.context.cost;target.context.seconds=Math.max(2,source.context.seconds);target.context.requiresKnowledge=[...source.context.requiresKnowledge];
    target.context.description=key==='soulAccess'?'Concentrate incarnated consciousness':'Sustain metamorphic reinforcement';
   }
   if(!combatMethod(s,a,target,v.method))return null;
@@ -3330,6 +3330,13 @@ function composeCombat(s,a,x,awareness){
   // A shortened powered route still activates the original technique in
   // full. A native-only corridor cannot become a free ordinary route.
   if(native.length){target[native[0]]=structuredClone(t[native[0]]);target.combat.reinforcement=true;}
+  // On an ordinary corridor the context amount is a physical effort
+  // floor. Adding a technique must not also bill that effort as mana.
+  // A route already bound to a native application keeps its own price.
+  if(!native.length&&(x.movement.technique||x.movement.spell||x.movement.nativeApplication)){
+   if(target.context.cost>1)target.combat.routeEffort=target.context.cost;
+   target.context.cost=0;
+  }
   if(x.movement.technique){
    const use=knownMartialReinforcement(s,a,x.movement.technique);
    if(!use||exchangeNative.some(k=>Object.hasOwn(t,k)))return null;
@@ -3341,7 +3348,7 @@ function composeCombat(s,a,x,awareness){
    target.arcaneUse={spell:id,application:'bodily-enchantment'};target.combat.reinforcement=true;
    // Arcane owns the activation expenditure. Preserve the route's
    // geometrical travel time and the spell's minimum casting duration.
-   target.context.cost=0;target.context.seconds=Math.max(target.context.seconds,p.seconds);
+   target.context.seconds=Math.max(target.context.seconds,p.seconds);
   }
   if(x.movement.nativeApplication){
    // Reuse a known local application of the practitioner's own discipline.
@@ -3355,7 +3362,7 @@ function composeCombat(s,a,x,awareness){
    if(!valid)return null;
    target[key]=structuredClone(use);target.combat.reinforcement=true;
    target.context.seconds=Math.max(target.context.seconds,sc.seconds);
-   target.context.cost=Math.max(target.context.cost,sc.cost);
+   target.context.cost=sc.cost;
    target.context.requiresKnowledge=[...new Set([...target.context.requiresKnowledge,...sc.requiresKnowledge])];
    // A named locomotor expression shapes this already known native application.
    // The corridor still owns geometry, and the native planner owns every cost.
