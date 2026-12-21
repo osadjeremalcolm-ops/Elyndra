@@ -491,3 +491,53 @@ test('an older settlement can acquire conflicting local traditions without rewri
  assert.deepEqual(remembered.map(x=>x.id),[custom,change]);assert.ok(remembered[1].revision>remembered[0].revision);
  assert.equal(s.time,0);
 });
+
+test('scene memory follows actual listeners across a long gap without turning a rumour into fact',()=>{
+ const start=world();start.world=emptyWorld('gm');
+ const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,
+  knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:50,caution:50,
+   compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+ const fact=(text,kind='fact')=>({entityId:'club',kind,discovery:'narrative',text});
+ const fillers=Array.from({length:30},(_,i)=>'fact-meeting-'+i);
+ const facts={'fact-pairs':fact('Mira partnered Tomas at the lantern race.'),
+  'fact-invite':fact('The potter might attend the lantern race.','rumour'),
+  'fact-secret':fact('A private lantern design.'),'fact-unheard':fact('An undisclosed lantern design.'),
+  ...Object.fromEntries(fillers.map(id=>[id,fact('Another practice on the river.')]))};
+ const gm=(requestId,intent,inputs)=>({principal:'gm',action:{campaignId:'alpha',rulesVersion:'b02b',requestId,intent,inputs}});
+ const tell=(actorId,...facts)=>gm('tell-'+actorId,'gm-reveal',{actorId,facts});
+ const errands=Array.from({length:8},(_,i)=>'fact-errand-'+i);
+ Object.assign(facts,Object.fromEntries(errands.map(id=>[id,fact('A solitary errand.')])));
+ const setup=runGmBatch(start,batch([
+  gm('meeting','gm-register',{entities:{club:{kind:'institution',name:'Club',summary:'Boat club',links:[]}},
+   actors:{b:npc('Mira'),c:npc('Pat')},facts}),
+  tell('a','fact-pairs','fact-invite',...fillers),tell('b','fact-secret','fact-invite','fact-pairs',...errands),
+  tell('c','fact-invite',...fillers)
+ ]));
+ assert.equal(setup.result.stop,'complete',JSON.stringify(setup.result));
+ const s=setup.state,before=JSON.stringify(s),scene=compactScene(s,'a');
+ assert.equal(scene.memory.length,12);
+ assert.equal(scene.memory[0].id,fillers.at(-1));
+ const focused=compactScene(s,'a',{topics:['river','LANTERN race']});
+ assert.equal(focused.memory.length,18);
+ assert.ok(focused.memory.some(f=>f.id==='fact-pairs'));
+ assert.ok(!JSON.stringify(focused).includes('fact-secret'));
+ const reunion=gmContext(s,'gm','a',{recall:{actorIds:['b']}}).recall;
+ assert.ok(reunion.facts.some(f=>f.id==='fact-pairs'));
+ assert.ok(!reunion.facts.some(f=>f.id==='fact-secret'));
+ const selection={recall:{actorIds:['b','c'],topics:['lantern'],since:2}};
+ const read=inspectGmContext({text:before},'alpha','gm','a',selection).recall;
+ assert.deepEqual(read,JSON.parse(JSON.stringify(gmContext(s,'gm','a',selection).recall)));
+ const find=id=>read.facts.find(f=>f.id===id);
+ assert.deepEqual(find('fact-pairs').knownBy,['a','b']);
+ assert.deepEqual(find('fact-invite').knownBy,['a','b','c']);
+ assert.equal(find('fact-invite').kind,'rumour');
+ assert.deepEqual(find('fact-secret').knownBy,['b']);
+ assert.equal(find('fact-unheard'),undefined);
+ assert.deepEqual(read.recent.map(e=>e.actorId),['b','c']);
+ assert.ok(!gmContext(s,'gm','a',{recall:{topics:['lantern']}}).recall.facts.some(f=>f.id==='fact-secret'));
+ assert.throws(()=>gmContext(s,'player','a',selection),/unauthorized/);
+ for(const recall of [{actorIds:['missing']},{topics:['']},{topics:'race'},{since:s.revision+1},{invent:true}])
+  assert.throws(()=>gmContext(s,'gm','a',{recall}),/invalid/);
+ read.facts[0].text='changed';focused.memory[0].text='changed';
+ assert.equal(JSON.stringify(s),before);
+});

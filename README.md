@@ -24,6 +24,24 @@ The sections below are chronological implementation notes, not a current list of
 
 These are current integration directions. Phase V has been merged with user approval; this is not a claim of exhaustive matchup coverage, live runtime deployment or an existing campaign migration.
 
+## Scene memory and recall
+
+The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.
+
+For a private cast view use `gm-context` or pass the following to `node gm-turn.mjs DIRECTORY CAMPAIGN context`, substituting real actor IDs and the revision where the scene opened.
+
+```json
+{"actorId":"a","selection":{"recall":{"actorIds":["guide","apprentice"],"topics":["lantern race","river"],"since":42}}}
+```
+
+All three fields inside `recall` are optional. Select up to twenty others, including absent people when useful. Each contributes four recent facts, up to three shared with the viewpoint character and up to six older matches. Topics are up to six literal phrases of at most 100 characters each, matched without regard to case. Try a distinctive name or shorter phrase for older events. A fact's revision dates its registration. A newly learned old account can appear first.
+
+- `facts` lists each selected account once. `knownBy` identifies holders **within this cast** even if their recent lists differ. Compare the actual account before deciding how it was learned. Check disclosure separately.
+- `people` includes locations and available personal memories and relationships with the viewpoint character. A shared memory does not establish current presence.
+- `recent` presents up to twelve recorded exchanges between selected people, revelations of listed facts and contextual checks, including misses, after the optional revision. The default starts at zero. `earlierDialogue` can recover four older matching exchanges outside that window. These are private leads for the GM. The engine's fallback reply can differ from the actual narrated line.
+
+Reads rebuild the picture from existing knowledge and receipts without advancing time or changing saves. Keep transient details in the live conversation. For lasting narrative changes, use `gm-register` once and `gm-reveal` for the people who actually learned them in the same ordinary GM batch. An unrecorded line cannot be reconstructed from a save alone. See [Continuing a scene](NARRATIVE_STANDARD.md#continuing-a-scene).
+
 ## Living cultures in play
 
 Read [Culture in daily life and power](NARRATIVE_STANDARD.md#culture-in-daily-life-and-power) for the GM approach, individual examples and research. The five continental kingdoms are a worked setting. An independently authored world can have entirely different peoples, politics, divinities and stories.
