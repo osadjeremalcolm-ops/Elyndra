@@ -31,7 +31,8 @@ import {archaeologyBatches} from './starting-world-archaeology.mjs';
 import {wildernessBatches} from './starting-world-wilderness.mjs';
 import {faiths,independentOrders,faithProfessions,faithFoundation,buildFaith,buildIndependentOrder,clandestineBatches} from './starting-world-faiths.mjs';
 import {regionalMarketBatch,regionalTradeCharters,regionalTradeCharterBatch} from './starting-world-markets.mjs';
-import {regionalPowers,regionalPowerProfessions,buildRegionalPower} from './starting-world-powers.mjs';
+import {individualiseRole,addPersonalOutlook} from './population.mjs';
+import {regionalPowers,regionalPowerProfessions,buildRegionalPower,regionalCareerGoals} from './starting-world-powers.mjs';
 import {martialProductionFoundation,martialTrainingBatches} from './world-martial-law.mjs';
 import {spatialLifeFoundation,spatialTraining,spatialAdvancedTraining,spatialRiftFoundation,spatialPlayerPocket,genesisTraining,genesisAdvancedTraining,genesisPartnerTraining,playerGenesisGarden,genesisConservationGrounds} from './world-native-spatial-life.mjs';
 import {settlementManaRest} from './world-native-recovery.mjs';
@@ -92,7 +93,8 @@ const charterRoles=(leader,officer,member)=>({...leaderRoles(leader,member),offi
 function localCharter(region,kind,terms,roles,recognition){
  return {location:region+'-capital',progress:0,organisation:{id:region,kind:'found',seconds:3600,cost:0,uses:100,founding:{kind,knowledge:'fact-'+region+'-public',minimumCapital:terms[0],fee:terms[1],roles,entryRole:'member',leaderRole:'leader',...(recognition?{recognition}:{})}}};
 }
-function politicalBatches(r,opening,generatedWorld=false,progressionDifficulty='standard'){
+function politicalBatches(r,opening,roleSeed,progressionDifficulty='standard'){
+ const generatedWorld=roleSeed!==undefined;
  let b=batch();const batches=[b];const id=r.id,capital=id+'-capital',court=id+'-royal-house',king=id+'-ruler',heir=id+'-heir',ruin=id+'-ruin';
  b.entities[id]=entity('kingdom',r.name,r.summary,[link('entity',capital),link('entity',court)]);
  b.entities[capital]=entity('city',r.capital,'Royal capital of '+r.name+'; '+r.terrain+'.',[link('entity',id)]);
@@ -150,6 +152,7 @@ function politicalBatches(r,opening,generatedWorld=false,progressionDifficulty='
   b.kinship[descendant]={houses:[house],parents:[leader],birthOrder:variant?.heirBirthOrder??1,legitimacy:'recognised',fact:cb};
   if(variant&&ancestry.mixedHeritage)b.actors[descendant].living=mortalBody(child,ancestry.race,ancestry.subtype,ancestry.mixedHeritage);
   if(variant){b.actors[leader].living.gender=variant.headGender;b.actors[descendant].living.gender=variant.heirGender;b.facts['fact-'+house].text+=' '+head+' heads the house; '+child+' is the recognised successor under its current agreement.';}
+  if(!variant)for(const actor of [leader,descendant])individualiseRole(b,actor,roleSeed);
   relation(b,leader,descendant,48,45);
   addHouseHeritage(b,slug,house,place,leader,descendant,progressionDifficulty);
   const legacy=ancestralLegacies[slug];
@@ -160,7 +163,7 @@ function politicalBatches(r,opening,generatedWorld=false,progressionDifficulty='
  }
  return batches;
 }
-function academyBatch(r,progressionDifficulty='standard'){
+function academyBatch(r,progressionDifficulty='standard',roleSeed){
  const b=batch(),id=r.id,capital=id+'-capital',academy=id+'-academy',professor=id+'-professor';
  b.entities[academy]=entity('academy',r.academy,academyPaths[id].summary+' Admissions and inter-academy assessment are institutionally administered.',[link('entity',id),link('entity',capital),link('actor',professor),...r.students.map((_,i)=>link('actor',id+'-student-'+(i+1)))]);
  b.facts['fact-'+academy]=fact(academy,r.academy+': '+academyPaths[id].summary+' '+r.professor+' leads the initial faculty.');
@@ -190,6 +193,8 @@ function academyBatch(r,progressionDifficulty='standard'){
  addAcademyPaths(b,id,academy,students,progressionDifficulty);
  addFoundationArena(b,id,academy,students,professor);
  const circles=circleBatch(r);for(const k of ['entities','facts','actors','targets','stocks','organisations','lifecycles','backgrounds'])Object.assign(b[k],circles[k]);b.accounts.push(...circles.accounts);for(const a of Object.keys(circles.actors))b.organisations[academy].members[a]={role:'member'};
+ // Only repeated roles. The additional students have individual authored profiles.
+ for(const actor of [professor,assistant,...students.slice(0,r.students.length),...Object.keys(circles.actors)])individualiseRole(b,actor,roleSeed);
  // Returning students are acquainted with the two publicly active societies;
  // new arrivals can discover them through actual local interactions.
  for(const sid of students)b.actors[sid].knowledge.push(CIRCLE_CONTEST_FACT,'fact-'+id+'-circle-patron','fact-'+id+'-circle-free');
@@ -222,11 +227,12 @@ function circleBatch(r){
  }
  return b;
 }
-function guildBatch(g){
+function guildBatch(g,roleSeed){
  const [slug,name,region,leader,summary,duty]=g,b=batch(),id='guild-'+slug,actor=id+'-leader',loc=region+'-capital';
  b.entities[id]=entity('guild',name,summary,[link('entity',region),link('entity',loc),link('actor',actor)]);
  const info='fact-'+id;b.facts[info]=fact(id,summary);
  person(b,{id:actor,name:leader,location:loc,age:39,story:leader+' administers the '+name+' headquarters and oversees '+duty+'.',traits:[72,83,60,67,73],job:career('guild-service',['administration','assessment'],26,24),org:id,goal:id+'-duty',share:[info]});
+ individualiseRole(b,actor,roleSeed);
  b.accounts.push(id);b.stocks[id]={};
  b.organisations[id]=institution({...leaderRoles('Guild master'),...(slug==='artificers'?{quartermaster:role('Expedition quartermaster',1,['treasury'])}:{})},[[actor,'leader']]);b.organisations[id].open=true;
  work(b,id+'-duty',loc,id,'guild-service','administration',['leader']);
@@ -244,7 +250,7 @@ function guildBatch(g){
 // Opening residents are genuine actors with existing ordinary careers and
 // historically established unprivileged membership. They compete for the
 // same training and assignments as all other members.
-function communityBatch(c){
+function communityBatch(c,roleSeed){
  const b=batch(),location=c.region+'-capital',org='power-'+c.institution,id='resident-'+c.id,info='fact-'+c.id;
  b.entities[c.id]=entity('community',c.name,c.summary,[link('entity',location),link('actor',id),link('entity',org)]);
  b.facts[info]=fact(c.id,c.summary);
@@ -265,7 +271,8 @@ function communityBatch(c){
   b.targets['ask-'+c.id+'-passage']={location,progress:0,social:{npc:id,kind:'request-knowledge',topic,seconds:120}};
   for(const [key,from,to] of [[out,location,destination],[back,destination,location]])b.targets[key]={...route(from,to,lore.seconds),travel:{...route(from,to,lore.seconds).travel,natural:[...lore.natural],knowledge:topic}};
  }
- for(const [key,intent,priority,repeat] of [['assignment','work',99,true],['exam','qualify',90,false],['training','apprentice',75,true]])b.actors[id].agency.goals.push({id:key,intent,targetId:org+'-'+key,motive:'growth',priority,repeat,done:false,requiresKnowledge:'fact-'+org,...(repeat?{cooldown:3600}:{})});
+ const outlook=roleSeed===undefined?undefined:addPersonalOutlook(b,id,roleSeed);
+ b.actors[id].agency.goals.push(...regionalCareerGoals(org,outlook));
  return b;
 }
 function register(s,inputs,tag){
@@ -520,7 +527,13 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  s=register(s,continentalPools(s),'continental-inheritance-pools');
  s=register(s,{arcaneSpells:{'academy-focused-lance':{law:'foundation-arcane',name:'Focused Flame Lance',components:['flame','lance','focus'],seconds:3}}},'refined-arcane-spell');
  s=register(s,{arcaneSpells:advancedArcaneSpells()},'advanced-arcane-spells');
- for(const r of regions){for(const politics of politicalBatches(r,generatedWorld&&creation?.house?{house:creation.house,age:playerAge,seed:worldSeed,ancestry:{race:creation.race??'human',subtype:creation.subtype,mixedHeritage:creation.mixedHeritage}}:undefined,generatedWorld,progressionDifficulty))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);const academy=applyEraDefinitions(academyBatch(r,progressionDifficulty),era),extra={targets:{}};for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')===false&&key.endsWith('-public-preparation')){extra.targets[key]=t;delete academy.targets[key];}s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');}
+ const roleSeed=generatedWorld?worldSeed:undefined;
+ for(const r of regions){
+  for(const politics of politicalBatches(r,generatedWorld&&creation?.house?{house:creation.house,age:playerAge,seed:worldSeed,ancestry:{race:creation.race??'human',subtype:creation.subtype,mixedHeritage:creation.mixedHeritage}}:undefined,roleSeed,progressionDifficulty))s=register(s,politics,r.id+'-politics-'+Object.keys(politics.families)[0]);
+  const academy=applyEraDefinitions(academyBatch(r,progressionDifficulty,roleSeed),era),extra={targets:{}};
+  for(const [key,t] of Object.entries(academy.targets))if(t.travel||t.social||key.startsWith('join-')||key.startsWith('leave-')||key.includes('-arcane-alternate-')||key.includes('-honours-')||key.endsWith('-public-preparation')||key.endsWith('-research-apprentice')||key.endsWith('-research-exam')===false&&key.endsWith('-public-preparation')){extra.targets[key]=t;delete academy.targets[key];}
+  s=register(s,academy,r.id+'-academy');s=register(s,extra,r.id+'-academy-facilities');
+ }
  // Local public instruction and an actual decipherable historical source.
  {
  const languages=batch(),archive='valedorn-academy',location='valedorn-capital',notice='fact-old-imperial-inscription',translation='fact-old-imperial-translation';
@@ -537,7 +550,7 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  for(const [i,b] of martialTrainingBatches(martial.martialLaws['foundation-martial'],martial.martialTechniques,{entity,link,fact,route}).entries())s=register(s,b,'mc01-training-'+i);
  for(const r of regions){s=register(s,nativeAcademyExtension(r,progressionDifficulty),r.id+'-arcane-refinement');s=register(s,soulTraining(r,s.soulLaws['foundation-soul']),r.id+'-soul-training');}
  for(const [i,b] of arcaneHigherCurriculum(s).entries())s=register(s,b,'arcane-higher-curriculum-'+i);
- for(const g of guilds)s=register(s,guildBatch(g),'guild-'+g[0]);
+ for(const g of guilds)s=register(s,guildBatch(g,roleSeed),'guild-'+g[0]);
  const nobleCharters={};for(const r of regions){const terms=charterTerms[r.id];nobleCharters['charter-'+r.id+'-noble-house']=localCharter(r.id,'noble-house',terms.noble,charterRoles('Head of House','House steward','House member'),{source:'guild-'+terms.source,objective:'public-service-review',minimumStanding:10,legitimacy:['recognised']});}
  s=register(s,{targets:nobleCharters},'regional-noble-charters');
  s=register(s,runicWorkshop({batch,entity,link},!!s.runicLaws['foundation-runic'].masteryGrowth),'continental-runic-workshop');
@@ -551,8 +564,8 @@ function buildFoundation({campaignId,playerName,region,playerAge,seed=123456789,
  const soulFacetGoals=Array.from({length:s.soulLaws['foundation-soul'].foundationAnatomy?.[0]??2},(_,i)=>['facet-'+(i+1),89-i,false]);
  for(const [key,priority,repeat] of [['awaken',92,false],...soulFacetGoals,['study-perception',85,true],['perceive',84,false],['meditate',80,true]])s.actors[soulStudent].agency.goals.push({id:'soul-'+key,intent:'cultivate-soul',targetId:'elaris-soul-'+key,motive:'growth',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})});
  s=register(s,adventurerFoundation({batch,entity,link}),'adventurer-fieldwork');
- for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}),'power-'+p[0]);
- for(const c of mortalCommunities)s=register(s,communityBatch(c),'community-'+c.id);
+ for(const p of regionalPowers)s=register(s,buildRegionalPower(p,{batch,entity,link,fact,person,career,institution,leaderRoles,work,relation},roleSeed),'power-'+p[0]);
+ for(const c of mortalCommunities)s=register(s,communityBatch(c,roleSeed),'community-'+c.id);
  for(const r of regions)s=register(s,regionalCircleContest(r),r.id+'-circle-contest');
  if(progressionDifficulty==='high')for(const r of regions){const curriculum=nativeAcademyCurricula(s,r);if(Object.keys(curriculum.targets).length)s=register(s,curriculum,r.id+'-native-curricula');}
  for(const r of regions){const grants=regionalSponsorships(r),id=r.id,academy=id+'-academy',house='house-'+r.houses[0][0],source=s.targets[id+'-arcane-alternate-essence'];grants.targets[id+'-patron-training']={...structuredClone(source),arcane:{...source.arcane,effort:progressionDifficulty==='high'?12:4,...(progressionDifficulty==='high'?{seconds:240}:{})},sponsorshipAccess:{academy,sponsor:house}};if(progressionDifficulty==='high'){const run=s.targets[id+'-honours-runic'];grants.targets[id+'-patron-runic-training']={...structuredClone(run),runic:{...run.runic,effort:8,seconds:Math.max(240,run.runic.seconds)},sponsorshipAccess:{academy,sponsor:house}};}s=register(s,grants,id+'-sponsorships');}

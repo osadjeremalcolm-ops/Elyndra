@@ -38,8 +38,43 @@ test('generated commoner preserves explicit parent names and racial ancestry, va
  for(const id of ids.filter(id=>id.startsWith('opening-neighbour-'))){const t=s.targets[id+'-private-lesson'];assert.equal(t.profession.mentor.actor,id);assert.ok(!t.affiliation);}
  assert.equal(s.economy.balances.a,12);assert.equal(s.actors.a.career,undefined);assert.ok(s.actors.a.knowledge.includes('fact-player-family'));
 });
-test('explicit absence of a local family remains respected in generated worlds',()=>{
+function nextShift(state,actorId){
+ state.time=Math.max(state.time,state.actors[actorId].agency.routine.nextAt);
+ const r=resolve(state,{requestId:'shift-'+state.revision,campaignId:state.campaignId,expectedRevision:state.revision,rulesVersion:state.rulesVersion,intent:'npc-turn',actorId,targetId:actorId},'world');
+ assert.equal(r.result.status,'committed',JSON.stringify(r.result));return r;
+}
+test('an opening without relatives still has independent neighbours who can prepare before qualifying',()=>{
  const s=createStartingWorld({campaignId:'contextual-alone',playerName:'Mira',region:'asteria',generatedWorld:true,seed:41,creation:{origin:'commoner',family:'none',discipline:'none'}});validate(s);assert.equal(s.kinship.a,undefined);assert.ok(!Object.keys(s.actors).some(id=>id.startsWith('player-parent-')));assert.ok(s.actors['opening-neighbour-1']);
+ const id='opening-neighbour-1',lesson=nextShift(s,id);
+ assert.match(lesson.result.npcAction.targetId,/-training$/);
+ const exam=nextShift(lesson.state,id);
+ assert.match(exam.result.npcAction.targetId,/-exam$/);
+ validate(exam.state);
+});
+
+test('neighbours with different priorities may agree on the next step and new arrivals have private motives',()=>{
+ const s=createStartingWorld({campaignId:'individual-lives',playerName:'Mira',region:'dravaryn',generatedWorld:true,seed:41,creation:{origin:'commoner',family:'none',discipline:'none'}});
+ const neighbours=['opening-neighbour-1','opening-neighbour-2'],workers=['power-winterwatch-worker','power-passkeepers-worker'];
+ const [first,second]=neighbours.map(id=>s.actors[id]);
+ assert.deepEqual([first.living.name,second.living.name],['Ameliane Pontault','Rayara Ferozish']);
+ assert.notDeepEqual(first.agency.goals.map(g=>[g.motive,g.priority]),second.agency.goals.map(g=>[g.motive,g.priority]));
+ for(const [a,b] of [workers,['dravaryn-professor','asteria-professor'],['kestrel-head','ardent-head']]){
+  assert.notDeepEqual(s.actors[a].agency.personality,s.actors[b].agency.personality);
+ }
+ const inputs={location:s.actors.a.location,count:3},q={requestId:'new-faces',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-populate',inputs};
+ const added=resolve(s,q,'gm');assert.equal(added.result.status,'committed');
+ const n=added.state,ctx=gmContext(n,'gm','a'),details=new Set();
+ for(const id of [...neighbours,...workers,...added.result.world.population]){
+  const a=n.actors[id],key=a.knowledge.find(k=>k.endsWith('-outlook')),f=ctx.facts.find(x=>x.id===key);
+  assert.equal(f.knownToPlayer,false);assert.ok(!a.agency.shareable.includes(key));
+  assert.ok(!n.world.entities[f.entityId].summary.includes(f.text));
+  details.add(f.text.slice(a.living.name.length));
+ }
+ assert.ok(details.size>=5);
+ const a=nextShift(s,neighbours[0]),b=nextShift(a.state,neighbours[1]);
+ assert.match(a.result.npcAction.targetId,/-exam$/);
+ assert.match(b.result.npcAction.targetId,/-exam$/);
+ validate(b.state);
 });
 
 test('generated elven noble lineage uses racial chronology, real descent and ordinary office restrictions',()=>{

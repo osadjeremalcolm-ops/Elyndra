@@ -54,6 +54,56 @@ const nameTraditions=[
 ].map(([given,roots,ends,family,familyRoots,familyEnds])=>({given:[...new Set([...words(given),...combine(roots,ends)])],family:[...new Set([...words(family),...combine(familyRoots,familyEnds)])]}));
 const givenNames=[...new Map(nameTraditions.flatMap(t=>t.given.map(name=>[name,{name,tradition:t}]))).values()];
 export function drawPopulation(s,n){const limit=Math.floor(4294967296/n)*n;let x;do{x=s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;}while(x>=limit);return x%n;}
+// Keep personal details independent of identity, ancestry and subsequent rolls.
+export function populationStream(seed,key){let x=seed^0x819aec75;for(const c of key)x=Math.imul(x^c.charCodeAt(0),16777619);return {rng:x>>>0};}
+const interests=[
+ ['survival','wants to put enough aside to be able to refuse work'],
+ ['duty','likes finishing early enough to have a long, unhurried evening'],
+ ['social','looks forward to the company more than the work'],
+ ['growth','would love to be the person others consult on a difficult job'],
+ ['duty','takes pride in keeping promises even when nobody checks'],
+ ['aid','wants newcomers to have an easier time finding their feet'],
+ ['survival','worries about having to rely on anyone else for a meal'],
+ ['social','likes being owed small favours and keeping count'],
+ ['aid','would gladly give up an afternoon to spare a stranger embarrassment'],
+ ['growth','wants enough standing to take credit for other people’s good ideas'],
+ ['social','longs to be invited along without having to ask'],
+ ['duty','cares most about leaving no unfinished work for the next person'],
+ ['growth','wants authority for the pleasure of making people beg'],
+ ['aid','would risk disapproval to give a struggling friend first pick'],
+ ['social','enjoys seeing a confident person made ridiculous in company'],
+ ['growth','would like to master a craft in private before showing anyone'],
+ ['survival','would let someone else take the blame to keep a secure place']
+];
+const habits=[
+ 'Tells stories out of order.','Gets very formal when hurt.','Would happily argue about food for hours.',
+ 'Likes quiet company.','Makes up little tunes during dull tasks.','Hates being interrupted but often interrupts.',
+ 'Enjoys bad puns most when nobody laughs.','Tends to answer for friends.','Has an eye for fine stitching.',
+ 'Speaks softly even in a quarrel.','Is hopeless at remembering names.','Laughs easily with strangers.',
+ 'Lingers to hear the end of an argument.','Likes an audience for even the smallest bit of news.',
+ 'Often lets a question hang before answering.','Remembers the exact words of a slight.','Loses track of time over a good puzzle.',
+ 'Loves games of chance but hates losing.','Rehearses difficult conversations alone.'
+];
+export function personalOutlook(seed,id,name){
+ const r=populationStream(seed,'outlook-'+id),[motive,wish]=interests[drawPopulation(r,interests.length)];
+ return {motive,priority:60+drawPopulation(r,36),text:name+' '+wish+'. '+habits[drawPopulation(r,habits.length)]};
+}
+// Private narrative facts are available in gm-context, never in the shared biography.
+export function addPersonalOutlook(b,id,seed){
+ const actor=b.actors[id],key='fact-'+id+'-outlook',detail=personalOutlook(seed,id,actor.living.name);
+ b.facts[key]={entityId:'person-'+id,text:detail.text,kind:'fact',discovery:'narrative'};
+ actor.knowledge.push(key);
+ return detail;
+}
+// Opt in only for stock roles in a fresh generated world. A role may influence
+// temperament without giving every worker or student the same personality.
+export function individualiseRole(b,id,seed){
+ if(seed===undefined)return;
+ const r=populationStream(seed,'temperament-'+id),n=b.actors[id].agency;
+ for(const [key,value] of Object.entries(n.personality))n.personality[key]=Math.round((value+3*drawPopulation(r,101))/4);
+ const duty=n.goals.find(g=>g.id==='daily-duty');
+ if(duty)duty.priority=45+drawPopulation(r,41);
+}
 // Preserve the established RNG consumption (including rejection) of the old name draws;
 // use the full unsigned result rather than the low-bit modulo to select the larger vocabulary.
 const nameRoll=(s,legacyBound)=>{drawPopulation(s,legacyBound);return s.rng;};
@@ -112,6 +162,7 @@ export function populationInputs(s,p){
   b.entities[entity]={kind:'person',name,summary:story,links:[{kind:'actor',id:a},{kind:'entity',id:p.location}]};
   b.facts[bio]={entityId:entity,text:story,kind:'fact',discovery:'narrative'};
   b.actors[a]={controller:'world',location:p.location,mana:p.birth?0:30+drawPopulation(s,41),attribute:p.birth?10:10+drawPopulation(s,13),proficiency:0,knowledge:[...new Set([bio,...(s.mortalSpecies?.[race]?.fact?[s.mortalSpecies[race].fact]:[]),...(p.knownFacts??[])])],living:race==='human'&&p.race===undefined&&!mixedHeritage?ordinaryHuman(name):mortalBody(name,race,subtype,mixedHeritage,s),agency:{personality:Object.fromEntries(['ambition','diligence','caution','compassion','sociability'].map(k=>[k,20+drawPopulation(s,61)])),relationships:{},goals:structuredClone(goals),...(p.livelihood?{livelihood:structuredClone(p.livelihood)}:{}),memory:[],consents:[],shareable:[bio],carePolicy:'trusted',routine:{interval:3600,nextAt:s.time+3600}}};
+  if(!p.birth)addPersonalOutlook(b,a,s.rng);
   // Preserve the fresh-campaign endurance choice for subsequent residents
   // and recorded births; no retrofit to existing actors.
   if(Object.hasOwn(s.actors.a?.living?.health??{},'stamina'))Object.assign(b.actors[a].living.health,{stamina:100,maxStamina:100});
