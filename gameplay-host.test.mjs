@@ -573,6 +573,21 @@ test('GM frames a witnessed fight from actual exchanges without a second clock o
   const split=(await gm(two)).combatGuide;
   assert.deepEqual(split.mechanics,combined.mechanics);assert.equal(split.beats.length,2);
   assert.deepEqual(split.beats[1].turningPoints,combined.beats[0].turningPoints);
+  assert.deepEqual(split.beats.flatMap(b=>b.contacts),combined.beats[0].contacts);
+  const failed=combined.beats[0].contacts.find(v=>v.revision===after.history.heavy.result.revision);
+  assert.equal(failed.interrupted,'combat-held');assert.equal(failed.hit,false);
+  assert.equal(failed.damage,0);
+  // The reaction already owns a separate receipt. Do not bill its summary
+  // to the initiator or charge it a second time when grouping both beats.
+  for(const actor of ['b','c'])for(const resource of ['mana','stamina']){
+   const pool=state=>resource==='mana'?state.actors[actor].mana:state.actors[actor].living.health.stamina;
+   const diff=pool(s)-pool(after);
+   const total=guide=>guide.beats.flatMap(x=>x.resources).filter(x=>x.actor===actor&&x.resource===resource).reduce((n,x)=>n+x.spent,0);
+   assert.equal(total(combined),diff);
+   assert.equal(total(split),diff);
+  }
+  const privateB=await gm({...one,selection:{...one.selection,actorIds:['b']}});
+  assert.ok(privateB.combatGuide.beats[0].resources.every(x=>x.actor==='b'));
   // Do not separate a response from the attack, ask for future data,
   // pass a clock override, or return the private direction to players.
   for(const beat of [{throughRevision:2},{throughRevision:4},{throughRevision:3,worldSeconds:800}])

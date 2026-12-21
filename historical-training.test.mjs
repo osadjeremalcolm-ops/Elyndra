@@ -1614,6 +1614,27 @@ test('A new High Sage and Vital Condensation escort know their individual manife
  const hit=cast(live,'elder',p.targetId,p.intent,p.inputs);assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));validate(hit.state);
  assert.ok(hit.state.actors.elder.mana<live.actors.elder.mana);
  assert.equal(hit.state.arcane.elder.middle.personalProjections[aid].uses,hit.result.success?1:0);
+ // One private read includes the two independent preparations and the paid release.
+ const history=JSON.parse(JSON.stringify(hit.state));
+ const frame=gmContext(history,'gm','a',{combat:true,actorIds:['escort','elder'],pacing:{afterRevision:initial.revision,
+  beats:[{throughRevision:raised.revision,duration:'The guard rises'},{throughRevision:history.revision,duration:'A firebird strikes'}]}}).combatGuide;
+ const [guard,flight]=frame.beats;
+ assert.deepEqual(guard.resources.find(x=>x.resource==='vital'),{actor:'escort',resource:'vital',spent:120-raised.martial.escort.vital,recovered:0,net:raised.martial.escort.vital-120});
+ assert.equal(guard.manifestations[0].name,'Grey Current');
+ assert.equal(guard.manifestations[0].subject,mid);
+ assert.deepEqual(flight.manifestations.filter(x=>x.actor==='elder'&&x.kind!=='presence').map(x=>[x.kind,x.subject,x.success]),[['sustain-spell',aid,true],['projection',aid,hit.result.success]]);
+ assert.equal(flight.manifestations[0].name,projection.name);
+ assert.equal(flight.contacts.length,1);
+ const [contact]=flight.contacts,shot=flight.manifestations.find(x=>x.kind==='projection');
+ assert.equal(shot.spell,aid);
+ assert.equal(shot.outlet,hit.result.spellUse.relay.index);
+ assert.deepEqual(shot.origin,hit.result.spellUse.relay.origin);
+ assert.equal(contact.actor,'elder');assert.equal(contact.opponent,'escort');
+ assert.equal(contact.revision,shot.revision);assert.equal(contact.damage,hit.result.combat.damage);
+ assert.equal(contact.distance,hit.result.combat.contact.distance);
+ assert.equal(contact.hit,hit.result.combat.hit);
+ assert.equal(flight.resources.find(x=>x.actor==='elder'&&x.resource==='mana').spent,initial.actors.elder.mana-history.actors.elder.mana);
+ assert.deepEqual(history,JSON.parse(JSON.stringify(hit.state)));
  for(const change of [
   p=>p.elder.manifestations[0].projection.uses=2,
   p=>p.elder.manifestations[0]={system:'arcane',stage:'Emerging',spell:'spell-8',projection},
@@ -1710,6 +1731,18 @@ for(const key of ['martial','arcane','soul','runic','dimensional','transmutation
   const out=resolve(n,q,'gm');assert.ok(out.result.success,JSON.stringify(out.result).slice(0,250));validate(out.state);
   assert.deepEqual(resolve(out.state,q,'gm'),out);
   assert.deepEqual(brief(out.state).manifestations.find(x=>x.name===art.name).demonstrations,{thread:1});
+  const [beat]=gmContext(out.state,'gm','a',{combat:true,actorIds:['elder'],pacing:{afterRevision:n.revision,
+   beats:[{throughRevision:out.state.revision,duration:'The thread tightens'}]}}).combatGuide.beats;
+  assert.ok(beat.manifestations.some(x=>x.actor==='elder'&&x.name===art.name&&x.discipline===key&&x.response==='thread'&&x.success));
+  const [resource,read]={
+   martial:['vital',x=>x.martial.elder.vital],arcane:['mana',x=>x.actors.elder.mana],soul:['SU',x=>x.souls.elder.su],
+   runic:['runic-charge',x=>x.runicArtifacts.hearth.charge],dimensional:['SRU',x=>x.dimensional.elder.sru],
+   transmutation:['mana',x=>x.actors.elder.mana]
+  }[key];
+  const line=beat.resources.find(x=>x.actor==='elder'&&x.resource===resource);
+  assert.equal(line.spent,read(n)-read(out.state));
+  if(key==='runic')assert.equal(line.owner,'hearth');
+  if(key==='transmutation')assert.ok(!beat.resources.some(x=>x.resource==='GCU'));
  });
 }
 

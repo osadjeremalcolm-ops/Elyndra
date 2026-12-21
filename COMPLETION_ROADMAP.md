@@ -10,7 +10,9 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 NPCs can begin with personal practice in all eight disciplines and develop it during eligible absences. Generated specialists draw on curriculum, biography and native requirements. A former partner retains the right to decline. A private combat brief distinguishes undeveloped histories, missing equipment and preparations that can be paid for now.
 
-High-output combat uses the relevant discipline's resource law after output is established. Quoted costs, affordability and actual debits share the prepared action. Narrative duration belongs to the GM. Committed receipts can be grouped for narration without changing payment, reactions, recovery or the shared clock. The next practical exercise is a fresh GM-directed encounter with developed personal repertoires, a witness and consequences beyond the fight.
+High-output combat uses the relevant discipline's resource law after output is established. Quoted costs, affordability and actual debits share the prepared action. Narrative duration belongs to the GM. Committed receipts can be grouped for narration without changing payment, reactions, recovery or the shared clock. The private GM view now groups paid actions, individual contacts and manifestations within each passage. It distinguishes a developed application from its release and records the outlet actually used.
+
+In a separate Bellspan exercise the GM directed two practitioners through incapacitation. Ten passages preserved all 188 committed actions, including 50 independent responses. The five resource accounts reconciled to opening and closing reserves. Rivet Fire landed from two different outlets. A different application was developed but never fired through the projection. The witness learned the decision about the inaugural crossing. The next practical scene can follow the crews after the ruling, including independent care decisions and who can learn what happened.
 
 ### 21 December 2026 — Phase VI, returning to a living world
 
