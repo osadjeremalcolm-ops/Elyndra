@@ -4,7 +4,26 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
-Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
+### 21 December 2026 — Current scope after the GM freedom review
+
+**The proposed second aftermath package is on hold.** Keep the surrender, care, withdrawal and witness mechanics in `200c251`. Use ordinary recovery, duties, relationships and local institutions when survivors return to daily life. A witness may keep silent. Under the existing formal justice rules, a case needs a qualifying act registered under local law and actual evidence. Memory alone cannot retroactively open a case.
+
+**The remaining work for GM-led play is release integration.** The review found no missing core system that blocks this mode of play. The older plans and dated entries below record the history of the work. Apply later rulings to their open items, including the retirement of whole-engine regression and fixed-duration combat demonstrations.
+
+| Roadmap area | What the engine already handles | What the GM brings to play |
+|---|---|---|
+| A01–05 · Personal development and combat | Eight disciplines, inheritance, earned manifestations, costs, resistance, injury and recovery | Individual styles, tactics, choreography and the duration of a passage |
+| B · R01–04 · Exploration | Persistent sites, discovery, travel, party access, extraction and delivery | New realms, hazards, clues and expedition aims |
+| C · E01–04 · Professions and creation | Learning, research, paid work, finite supplies, original designs and trade | Local trades, inventions, commissions and negotiations |
+| D01–03 · Divine life | Distinct Godhood progression, worship, patron investment, identity and succession | Beliefs, divine motives and rivalries |
+| E · W01–06 · Living world | World-first creation, autonomous routines, family, institutions, law, war and persistent knowledge | History, cultures, characters and the politics of a particular place |
+| F01–03 · Creatures and adventure | Creature abilities, voluntary bonds, contracts, party decisions and rewards | Species, encounters and reasons to cooperate or refuse |
+| G01–03 · Campaign play | Saved turns, scoped scenes, consequential actions and contextual records | Natural conversation, narration and LC-01 panels drawn from authorised records |
+| H01–03 · Integration | Shared rules and representative journeys through the gameplay gateway | Apply the current operating guidance and flag concrete failures during play |
+
+Use the [GM operating guide](NARRATIVE_STANDARD.md#3-who-owns-what). A new scene can use existing rules and newly authored facts. Extend the relevant mechanic only if an intended action or consequence cannot be resolved or retained faithfully. Preserve player choices, independent agency and consent. Narrative time never grants free recovery or changes a deadline. Use the shared clock for consequential elapsed time.
+
+At review, [PR #89](https://github.com/osadjeremalcolm-ops/Elyndra/pull/89) contained the latest combat changes at `200c251`. The saved runtime identified `55e6c99`, the PR base. The remaining release steps are an approved merge and an authorised refresh of the existing runtime from the merged revision. Keep campaign data untouched. Automatic panel rendering, exhaustive scenario coverage and additional simulations are outside the requirements for GM-led play.
 
 ### 21 December 2026 — Phase VI, combat aftermath
 
