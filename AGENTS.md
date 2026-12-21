@@ -2,6 +2,10 @@
 
 Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered packages in [COMPLETION_ROADMAP.md](COMPLETION_ROADMAP.md) before development. The roadmap is the single current implementation sequence; its historical logs are evidence, not an alternative plan. The Campaign Bible and later explicit user-approved decisions govern Elyndra canon. User-approved decisions supersede older drafts; recovered Beastbound plans and the transfer master are setting-independent design references only, not canon, imported balance tables, or mandatory recovery protocols. Do not guess unrecovered requirements or claim candidate numerical values are approved.
 
+## 21 December — Completing the cast
+
+Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the-person-before-the-encounter) in world preparation, authorised updates and play. Complete experienced NPCs' native repertoires in the engine while establishing their histories. Check the private brief for usable responses and real limitations. Resolve omissions before declaring the cast ready. Keep discoveries private and let the GM judge individual exceptions.
+
 ## 21 December — Culture in all play
 
 Apply [Culture in daily life and power](NARRATIVE_STANDARD.md#culture-in-daily-life-and-power) in world creation, GM filling and continued play. Cultures shape bodies in public, language, tastes, authority, daily work, beauty, kinship, spiritual life and even the imagination of extraordinary practitioners. Give gods and spirits cultures of their own. Read local and remembered accounts, portray disagreement and preserve the consequences of what people choose. Respect the distinction between what a group teaches, what an individual believes and what has happened. Preserve established worlds and the freedom to author new ones.

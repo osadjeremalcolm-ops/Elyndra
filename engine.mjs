@@ -5517,6 +5517,32 @@ function historicalManifestations(s,id,p,world,opening=false){
   return manifestations;
 }
 
+// An older campaign can have a complete native record and no personal
+// repertoire. Fill only gaps reported by the same private brief the GM sees.
+function recordPriorPractice(s,plans,world,principal){
+ if(!record(plans)||!Object.keys(plans).length)throw Error('missing prior practice');
+ world.priorPractice={};
+ for(const [id,p] of Object.entries(plans)){
+  const a=s.actors[id],f=s.world.facts[p?.fact];
+  if(!validId(id)||!gmNativePractitioner(s,id,principal)||!a.living?.health.hp||s.lifecycles?.[id]?.death||
+     a.combatCoordinates||a.combatHold?.until>s.time||a.possession||absentBody(a)||
+     !record(p)||Object.keys(p).some(k=>!['fact','personalArts','manifestations'].includes(k))||
+     !world.registered.facts.includes(p.fact)||f?.kind!=='fact'||f.discovery!=='narrative'||
+     !s.world.entities[f.entityId]?.links.some(l=>l.kind==='actor'&&l.id===id))throw Error('invalid prior practice owner');
+  const review=npcManifestationContext(s,id,principal).manifestationReview??[];
+  const systems=[...new Set([...(p.personalArts??[]).map(x=>x.discipline),...(p.manifestations??[]).map(x=>x.system??'martial')])];
+  if(!systems.length||systems.some(k=>!review.some(x=>x.discipline===k))||
+     Object.values(s.history).some(h=>h.result.world?.priorPractice?.[id]?.systems.some(k=>systems.includes(k)))||
+     personalManifestations(s,id).some(x=>systems.includes(x.discipline))||
+     p.manifestations?.some(x=>x.technique||x.foundation||x.stage==='Evolved'))throw Error('prior practice requires an undocumented discipline');
+  const prior={...p,native:Object.fromEntries(systems.map(k=>[k,true]))};
+  a.knowledge.push(p.fact);
+  const manifestations=historicalManifestations(s,id,prior,world,true);
+  world.priorPractice[id]={fact:p.fact,systems,...(manifestations.length?{manifestations}:{})};
+  if(p.personalArts!==undefined)(world.personalArts??=[]).push(...prepareHistoricalArts(s,id,prior,principal));
+ }
+}
+
 // Only an actual biography or anchored absence can carry prior practice.
 // Check the underlying native operation, without throwing dice or spending
 // anything. The first live use still needs a new quote at the point of use.
@@ -5539,20 +5565,34 @@ function prepareHistoricalArts(s,a,p,principal){
   for(const {when,...response} of x.design.responses){
    if(response.invoke&&s.targets[response.invoke]?.context?.manifestation)throw Error('historical art cannot borrow another foundation');
    const design={name:x.design.name,principle:x.design.principle,responses:[response],...(requiresOpponent(response)?{opponent}:{})};
-   const plan=preparePersonalArt(s,a,principal,key,design);
+   // Check a partner-dependent motion at arm's reach if the scene has no
+   // positions. This is a preview only. Never relocate a live participant.
+   const actor=s.actors[a],partner=s.actors[design.opponent];
+   let preview=s;
+   if(design.opponent&&partner?.agency&&partner.location===actor.location&&!actor.combatCoordinates&&!partner.combatCoordinates){
+    const at=(v,x)=>({...v,combatCoordinates:{location:v.location,x,y:0}});
+    preview={...s,actors:{...s.actors,[a]:at(actor,0),[design.opponent]:at(partner,1)}};
+   }
+   const plan=preparePersonalArt(preview,a,principal,key,design);
    if(plan?.ready)continue;
    // Prior practice may predate today's depleted reserve. Re-quote against
    // the actual practitioner's ceiling on a read-only copy. A technique
    // that still fails any native gate cannot enter their biography.
-   if(key==='soul'&&plan?.reason==='soul-units'){
-    const su=soulView(s,a).soul.capacity;
-    const rested={...s,souls:{...s.souls,[a]:{...s.souls[a],su}}};
+   let reserve;
+   if(key==='soul'&&plan?.reason==='soul-units')reserve={su:soulView(s,a).soul.capacity};
+   if(key==='martial'&&plan?.reason==='vital-force')reserve={vital:martialCapacity(s,a)};
+   if(key==='dimensional'&&plan?.reason==='spatial-resonance')reserve={sru:dimensionalView(s,a).dimensional.resonance.capacity};
+   if(key==='transmutation'&&['genesis-charge','metabolic-reserve'].includes(plan?.reason)){
+    const v=transmutationView(s,a).transmutation;
+    reserve={gcu:v.charge.capacity,metabolic:v.metabolic.capacity};
+   }
+   if(reserve){
+    const field=trainingOwners[key],rested={...preview,[field]:{...s[field],[a]:{...s[field][a],...reserve}}};
     if(preparePersonalArt(rested,a,principal,key,design)?.ready)continue;
    }
    // Earlier shared practice is not a present grant. Keep only an exact
    // actor-bound working under an established pact or sacred relationship.
    const t=s.targets[response.invoke];
-   const actor=s.actors[a];
    if(t&&t.location===actor.location&&registeredNpcNativeAction(s,a,'attempt',t)&&
       t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k))){
     const pact=s.covenantPacts?.[t.covenantUse?.pact],m=s.covenant?.[a],rite=s.mysticism?.[a];
@@ -5598,7 +5638,11 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
   let world;
   if(q.intent==='gm-populate'){const p=populationInputs(n,q.inputs);world=applyRegistration(n,p.batch);Object.assign(n.populationOrigins??={},p.records);world.population=Object.keys(p.records);for(const [child,origin] of Object.entries(p.records))if(origin.plan){const k=n.kinship[child];for(const parent of k.parents)if(!n.actors[parent].knowledge.includes(k.fact))n.actors[parent].knowledge.push(k.fact);}}
   else if(q.intent==='gm-expand')world=expandSettlement(n,q.inputs,applyRegistration);
-  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
+  else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'priorPractice')){
+   const {priorPractice,facts,...extra}=q.inputs;
+   if(unpublished||Object.keys(extra).length)throw Error('prior practice only accepts private facts');
+   world=register(n,{facts});recordPriorPractice(n,priorPractice,world,principal);
+  }else if(q.intent==='gm-register'&&Object.hasOwn(q.inputs,'npcDevelopment')){
    const {npcDevelopment,...inputs}=q.inputs;
    if(unpublished||Object.keys(inputs).some(k=>!['facts','entities'].includes(k)))throw Error('invalid NPC development registration');
    world=register(n,inputs);world.npcDevelopment=applyNpcDevelopment(s,n,npcDevelopment,world);

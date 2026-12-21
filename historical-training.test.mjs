@@ -1841,6 +1841,36 @@ for(const key of ['martial','arcane','soul','runic','dimensional','transmutation
  });
 }
 
+test('Prior practice fills an existing NPC’s missing art once without playing a turn or issuing a grant',async()=>{
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ for(const key of ['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']){
+  const b=await bearer(key),p=b.historicalAttainment.elder,{personalArts}=p;
+  delete p.personalArts;
+  if(key==='martial')p.native.martial.vital=0;
+  if(key==='dimensional')p.native.dimensional.sru=0;
+  const s=author(setup(true),b).state;
+  const plan=(state,tag,edit={})=>request(state,{facts:{['fact-'+tag]:{entityId:'person-elder',text:'A privately practised motion.',kind:'fact',discovery:'narrative'}},
+   priorPractice:{elder:{fact:'fact-'+tag,personalArts,...edit}}},tag);
+  const q=plan(s,'earlier'),deny=(r,who='gm')=>{
+   const bad=resolve(s,r,who);assert.equal(bad.result.status,'rejected');assert.equal(bad.state,s);
+  };
+  deny(q,'player');deny(plan(s,'grant',{native:p.native}));deny(plan(s,'old',{fact:'fact-elder'}));
+  const out=resolve(s,q,'gm');assert.equal(out.result.status,'committed',key+' '+out.result.detail);
+  const n=JSON.parse(JSON.stringify(out.state));validate(n);
+  assert.equal(n.time,s.time);assert.equal(n.rng,s.rng);assert.deepEqual(n.actors.a,s.actors.a);
+  assert.deepEqual(n.actors.elder.agency,s.actors.elder.agency);
+  assert.deepEqual(n[key==='soul'?'souls':key],s[key==='soul'?'souls':key]);
+  const view=inspectNpcCombatPreparation(n,'elder','gm');
+  assert.equal(view.manifestationReview,undefined);assert.deepEqual(view.manifestations[0].demonstrations,{});
+  assert.equal(view.manifestations[0].biography[0].fact,'fact-earlier');
+  if(['martial','dimensional','covenant','mysticism'].includes(key))assert.equal(view.manifestationOptions[0].ready,false);
+  assert.deepEqual(resolve(n,q,'gm').result,out.result);
+  assert.equal(resolve(n,plan(n,'twice'),'gm').result.status,'rejected');
+  n.history.earlier.result.world.priorPractice.elder.systems=[];
+  assert.throws(()=>validate(n),/biography/);
+ }
+});
+
 test('Absent NPCs can develop personal responses, never insert demonstrations or spend an anchor twice',async()=>{
  const {inspectNpcCombatPreparation}=await import('./engine.mjs');
  const b=await bearer('soul');
