@@ -43,6 +43,38 @@ export function guardianEligible(s,a,l,m,c,t){
  return (p.mode==='projection'?rank(m)>=8&&c.projected||naturalProjection(s,a,l,m):rank(m)>=7&&c.coordinated)&&(!p.guardian.enduring||enduringGuardian(s,a,l,m));
 }
 export function repeatableGuardian(s,t){return !!t?.covenantUse?.guardian&&validGuardianUse(s,t);}
+// A recurring preference can motivate another independent decision for
+// this same working. A counter, an offensive projection, a new design or
+// a change of beneficiary needs a different policy.
+export function sameGuardianPolicy(previous,use){
+ const old=previous?.covenantUse,x=use?.covenantUse;
+ return !!old?.guardian&&!!x?.guardian&&old.pact===x.pact&&old.mode===x.mode&&old.law===x.law&&
+  ['name','appearance','channel','enduring','protect'].every(k=>old.guardian[k]===x.guardian[k]);
+}
+const matchingDanger=(t,threats)=>!!t?.covenantUse?.guardian&&!t.covenantUse.guardian.protect&&
+ [...threats.values()].some(e=>e.kind===t.covenantUse.guardian.channel);
+// Only the practitioner's own approved defence enters this reaction.
+// Neither a pending request nor protection promised to the spirit is a
+// defence against an attack on the practitioner.
+export function reactiveGuardian(s,a,t,threats){
+ if(!matchingDanger(t,threats)||t.secret||t.opportunity||t.context?.uses!==1||t.location!==s.actors[a].location)return false;
+ const u=t.covenantUse,b=s.covenantPacts?.[u.pact],p=b?.state?.permission;
+ return b?.initiator===a&&p?.mode===u.mode&&s.targets[p.target]===t&&p.until>=s.time+t.context.seconds&&
+  known(s,a,b.fact)&&t.context.requiresKnowledge.every(k=>known(s,a,k))&&validGuardianUse(s,t)&&!personalGuardian(s,a,u.guardian.channel);
+}
+// Only repeat a form actually established and spent by these two
+// partners. Use their own record of the design, never a default guard.
+// Outstanding, declined and revoked drafts must not trigger a new ask.
+export function guardianRenewals(s,a,pact,awareness){
+ const b=s.covenantPacts?.[pact],g=b?.state?.guardian,t=s.targets[g?.target];
+ if(!g||g.remaining||b.initiator!==a||!known(s,a,b.fact)||!matchingDanger(t,awareness.threats)||
+    !t.progress||!t.context.uses||!validGuardianUse(s,t)||personalGuardian(s,a,t.covenantUse.guardian.channel))return null;
+ for(const [id,other] of Object.entries(s.targets)){
+  if(other.covenantUse?.pact!==pact||other===t||!s.targets[id+'-prepare']?.progress)continue;
+  if(!other.progress&&other.context.uses||sameGuardianPolicy(t,other)&&s.targets[id+'-decline']?.progress)return null;
+ }
+ return {kind:'propose-guardian',subject:pact,expression:{mode:t.covenantUse.mode,...t.covenantUse.guardian}};
+}
 function guardianLive(s,k,b){
  const c=b.state,g=c?.guardian,t=s.targets[g?.target];
  return !!g&&g.remaining>0&&g.until>s.time&&c.status==='fulfilled'&&c.channeled&&c.until>s.time&&(t?.covenantUse?.mode==='projection'?live(s,b.initiator)&&live(s,b.spirit)&&s.actors[b.initiator].location===t.location&&s.actors[b.spirit].location===g.source&&g.source!==t.location:local(s,b.initiator,b.spirit))&&known(s,b.initiator,b.fact)&&known(s,b.spirit,b.fact)&&t?.covenantUse?.pact===k&&validGuardianUse(s,t);
@@ -177,7 +209,13 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const focus=methodFocus(s,t,m);if(focus===null)return bad;
  if(p.guardian){if(!validGuardianUse(s,t)||!guardianEligible(s,a,l,m,c,t)||s.targets[q.targetId]!==t||guardianLive(s,pactId,b)||s.time>MAX-plan.action.seconds-60)return bad;
   const until=Math.min(c.until,s.time+plan.action.seconds+60);if(until<=s.time+plan.action.seconds)return bad;
-  return spend((remote?24:18)+(p.guardian.enduring?12:0),(remote?8:6)+(p.guardian.enduring?3:0),{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining:p.guardian.enduring?2:1,capacity:guardianLimit(s,a,l,m),...(remote?{source:x.source}:{})}});}
+  // Fund all promised interceptions when the guardian takes shape. The
+  // spirit has already paid for a separate, exact grant. A later impact
+  // spends a guardian use, never another payment from either participant.
+  const remaining=p.guardian.enduring?2:1,capacity=guardianLimit(s,a,l,m);
+  const protection=l.studyRequirements?.communication>=28800?Math.ceil(capacity*remaining/8):0;
+  const cost=Math.max(18+(p.guardian.enduring?12:0),protection)+(remote?6:0);
+  return spend(cost,(remote?8:6)+(p.guardian.enduring?3:0),{pactId,consumePermission:true,guardian:{target:q.targetId,until,remaining,capacity,...(remote?{source:x.source}:{})}});}
  return spend((mode==='cooperative'?10:mode==='projection'?14:18)+2*focus,(mode==='cooperative'?4:mode==='projection'?5:6)+focus,{pactId,consumePermission:true,manifestation:mode,modifier:plan.modifier+2*focus+(mode==='cooperative'?6:mode==='projection'?8:10)+(m.transformation===pactId&&mFor(s,spirit)?.aspect?.pact===pactId?3:0),proof:conventional&&r===n-1?middleProofs[n-6]:null});}
  return bad;
 }

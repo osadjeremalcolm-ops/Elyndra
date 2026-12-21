@@ -14,6 +14,20 @@ const arcaneBody=[2,4,8,16,32,64,128,256,384,768,1280,1920,2688,3584,4608,5760,7
 const arcaneFlow=[1,2,3,4,5,6,8,10,12,14,16,20,24,32,40,48,56,64,72,80,96];
 export function arcaneBodyScale(s,l,m){return s?.embodiedAscension===true&&l?.refinementLaw&&m?.open?.includes('core')&&m.circle>=0?arcaneBody[m.circle]??null:null;}
 export function arcaneAscension(s,l,m){return arcaneBodyScale(s,l,m)!==null?arcaneFlow[m.circle]??1:1;}
+// A deployed personal circuit prepays its own finite maintenance.
+// Price only the formulae actually held open, never the whole repertoire.
+// Duration is the native paid window, not elapsed narration. Repositioning
+// moves existing circuits and purchases no extension of that window.
+function personalCircuitFlow(s,l,m){
+ return l.masteryGrowth||l.groupedAptitude&&l.mastery>=720?Math.max(0,arcaneAscension(s,l,m)-4):0;
+}
+export function personalCircuitUpkeep(s,l,m,load,duration){
+ return Math.ceil(load*personalCircuitFlow(s,l,m)*duration/8);
+}
+export function guidedCircuitCost(s,l,m,mu,distance,reach){
+ const unit=Math.ceil(mu/3);
+ return unit+Math.ceil(unit*personalCircuitFlow(s,l,m)*distance/reach);
+}
 export function withArcaneRefinement(l){if(!l.apex||own(l,'refinementLaw'))throw Error('Arcane refinement requires a fresh complete law');return {...structuredClone(l),refinementLaw:{version:1}};}
 export function validateArcaneRefinementLaw(l){if(own(l,'refinementLaw')&&(!l.apex||!only(l.refinementLaw,['version'])||l.refinementLaw.version!==1))throw Error('invalid Arcane refinement law');}
 export const refinedManaCapacity=(l,m,n,g)=>l.refinementLaw&&m.circle>=0?Math.floor(n*band(m.circle)*profile(g)[0]/100):n;

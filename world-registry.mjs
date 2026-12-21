@@ -1,3 +1,4 @@
+import {combatDirection,combatPassages} from './combat-timing.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
 import {archiveRights,validArchiveTask,validReference,distinctReferences} from './manifestation-archive.mjs';
@@ -251,7 +252,8 @@ export function gmContext(s,principal,actorId,selection={}){
   const checks=skillContext(s,actorId,selection.checks);
   return structuredClone({campaignId:s.campaignId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,actorId,location:s.actors[actorId].location,checks});
  }
- if(!only(selection,['location','actorIds','entityIds','contextual','combat'])||selection.combat!==undefined&&typeof selection.combat!=='boolean'||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
+ if(!only(selection,['location','actorIds','entityIds','contextual','combat','pacing'])||own(selection,'pacing')&&selection.combat!==true||selection.combat!==undefined&&typeof selection.combat!=='boolean'||selection.contextual!==undefined&&typeof selection.contextual!=='boolean'||selection.location!==undefined&&(!id(selection.location)||!own(s.world.entities,selection.location))||!list(selection.actorIds??[],k=>id(k)&&own(s.actors,k))||!list(selection.entityIds??[],k=>id(k)&&own(s.world.entities,k))||(selection.actorIds??[]).length>20||(selection.entityIds??[]).length>20)throw Error('invalid GM context selection');
+ const combatGuide=selection.combat?{...combatDirection,...(own(selection,'pacing')?combatPassages(s,[actorId,...(selection.actorIds??[])],selection.pacing):{})}:undefined;
  const player=s.actors[actorId],location=selection.location??player.location,region=regionAt(s,location),known=new Set(player.knowledge);
  const localIds=Object.keys(s.actors).filter(k=>s.actors[k].location===location&&!deceased(s,k));
  const actors=[...new Set([actorId,...localIds,...(selection.actorIds??[])])],actorSet=new Set(actors),entities=new Set([location,...(selection.entityIds??[])]);
@@ -281,7 +283,7 @@ export function gmContext(s,principal,actorId,selection={}){
  const routes=Object.entries(s.targets).filter(([,t])=>t.travel&&(t.location===location||t.travel.to===location)).map(([id,t])=>({id,from:t.location,...t.travel}));
  const civic=Object.fromEntries(Object.entries(s.civilianSettlements??{}).filter(([,c])=>c.location===location));
  const relatedPolitics={treaties:Object.fromEntries(Object.entries(s.politics?.treaties??{}).filter(([,t])=>own(organisations,t.from)||own(organisations,t.to))),rivalries:(s.politics?.rivalries??[]).filter(t=>own(organisations,t.from)||own(organisations,t.to))};
- return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,politics:relatedPolitics,routes,recentDialogue:dialogue,...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
+ return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,location,region,entities:Object.fromEntries([...entities].filter(k=>own(s.world.entities,k)).map(k=>[k,s.world.entities[k]])),facts,people,organisations,treasuries:Object.fromEntries(Object.keys(organisations).filter(k=>own(s.economy?.balances,k)).map(k=>[k,s.economy.balances[k]])),families:Object.fromEntries([...familyIds].filter(k=>own(s.families,k)).map(k=>[k,s.families[k]])),civic,politics:relatedPolitics,routes,recentDialogue:dialogue,...(combatGuide?{combatGuide}:{}),...(tasks?{contextualTasks:tasks}:{}),...(s.calendars?{date:localCalendarDate(s,location)}:{})});
 }
 // Context-specific attempts use the original hybrid d20 owner, not a generic power law.
 // Finite contextual work uses the ordinary opportunity capacity rather than

@@ -333,3 +333,87 @@ test('inherited adaptive anatomy can originate a distinctive protective manifest
  }
  const material=s.goods.stocks.a.biomass,regrown=step();assert.equal(regrown.transmutation.metamorphicRenewal.kind,'regrow',JSON.stringify(regrown));assert.equal(s.goods.stocks.a.biomass,material-regrown.transmutation.consumed.amount);assert.deepEqual(m(s).form.spares,['bone']);assert.equal(m(s).proofs.length,8);
 });
+
+test('a threatened Genesis practitioner independently primes the earned second channel and restores a spent personal carapace',async ctx=>{
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const {currentFixture,validate,resolve,nextNpcTurn,nativeProgressionOptions,inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {ordinaryHuman}=await import('./living-actor.mjs');
+ const trained=heritage(setup(),'primordial-adaptive-bloodline');
+ trained.transmutationLaws.lt=withGenesisRefinement(l(trained));trained.embodiedAscension=true;
+ prepareVIII(trained);act(trained,adapt('environment'));hazard(trained,'environment');
+ for(const organ of ['bone','muscle']){deepen(trained,axes[organ],8);refill(trained);act(trained,mod(organ));}
+ refill(trained);act(trained,adapt('environment'));
+ const combatant=(body,kind='kinetic')=>{
+  const s={...currentFixture('adaptive-genesis'),...structuredClone(body),revision:0,history:{},targets:{},world:{gm:'gm',entities:{},facts:{}}};
+  const a=s.actors.a;a.controller='world';a.attribute=30;a.proficiency=0;a.living={...ordinaryHuman('Bone artisan'),...a.living};
+  a.living.health.hp=a.living.health.maxHp;
+  a.agency={personality:{ambition:25,diligence:95,caution:95,compassion:20,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  s.actors.b={controller:'player',location:'garden',mana:100,attribute:100,proficiency:30,knowledge:[],living:ordinaryHuman('Attacker')};
+  s.goods.stocks.b={};
+  s.targets.strike={location:'garden',progress:0,context:{actorId:'b',description:'Strike at the bone artisan',dc:1,cost:1,seconds:2,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:(intrinsicDurability(s,'a')[kind]??0)+26,damageKind:kind,repeatable:true}};
+  s.targets.brace={location:'garden',progress:0,context:{...s.targets.strike.context,actorId:'a',description:'Brace against contact'},combat:{kind:'guard',mode:'brace',repeatable:true}};
+  validate(s);return s;
+ };
+ const step=(s,actor)=>{
+  const req=actor==='a'?nextNpcTurn(s,'world'):{requestId:'hit-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'attempt',targetId:'strike',actorId:'b'};
+  assert.ok(req);const p=s.actors[actor].controller,out=resolve(s,req,p);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true,JSON.stringify(out.result));
+  validate(out.state);assert.deepEqual(resolve(out.state,req,p),out);return out;
+ };
+ const s=combatant(trained),channels=n=>nativeProgressionOptions(n,'a','gm').filter(x=>x.kind==='activate-adaptation').map(x=>x.subject);
+ assert.deepEqual(channels(s),['kinetic']);
+ const injured=structuredClone(s);injured.actors.a.living.health.injuries.push({id:'broken-bone',site:'bone',description:'Damaged bone'});assert.deepEqual(channels(injured),[]);
+ const before=step(s,'b').state,primary={...m(before).adaptation},p=plan(before,adapt('kinetic'));
+ // Formation itself remains lawful. With no reserve for a single contact,
+ // a personal guard or attainable recovery should win the automatic choice.
+ const depleted=structuredClone(before);m(depleted).gcu=p.gcu+1;
+ assert.deepEqual(channels(depleted),['kinetic']);
+ const reaction=step(depleted,'a');
+ assert.equal(reaction.result.combat?.mode,'brace');assert.equal(m(reaction.state).gcu,p.gcu+1);
+ const narrow=structuredClone(depleted);delete narrow.targets.brace;
+ const recovery=step(narrow,'a');
+ assert.equal(recovery.result.transmutation?.kind,'generate-charge');assert.ok(m(recovery.state).gcu>m(narrow).gcu);
+ assert.equal(m(recovery.state).parallelAdaptation,undefined);
+ for(const [key,value] of [['metabolic',p.metabolic],['strain',l(before).strain-p.strain]]){
+  const limited=structuredClone(before);m(limited)[key]=value;
+  assert.deepEqual(channels(limited),['kinetic']);assert.equal(m(step(limited,'a').state).parallelAdaptation,undefined);
+ }
+ const prepared=step(before,'a'),ready=prepared.state;
+ assert.equal(m(ready).parallelAdaptation?.mode,'kinetic',JSON.stringify(prepared.result));
+ assert.deepEqual(m(ready).adaptation,primary);assert.equal(m(ready).adaptationProof,'environment');
+ assert.equal(m(ready).gcu,m(before).gcu-p.gcu);assert.equal(m(ready).metabolic,m(before).metabolic-p.metabolic);
+ const defended=step(ready,'b');
+ assert.equal(m(defended.state).parallelAdaptation.uses,2);assert.deepEqual(m(defended.state).adaptation,primary);
+ assert.equal(m(defended.state).gcu,m(ready).gcu-2);
+ // A second practitioner cultivated a personal carapace. Replacing a
+ // spent plate needs fresh substrate and keeps the original expiry.
+ const armoured=heritage(setup(),'primordial-adaptive-bloodline');
+ armoured.transmutationLaws.lt=withGenesisRefinement(l(armoured));armoured.embodiedAscension=true;
+ prepareVIII(armoured,'kinetic');act(armoured,adapt('kinetic'));hazard(armoured,'kinetic');refill(armoured);
+ const design={id:'ivory',owner:'a',name:'Carapace of Ivory',appearance:'Pale overlapping plates',organs:['bone'],response:'ablative'};
+ act(armoured,t('grow-renewal-form',{subject:'renewal-seed',expression:design}));
+ armoured.time=m(armoured).form.until;refill(armoured);
+ const first=step(combatant(armoured),'b').state,raised=step(first,'a'),body=raised.state;
+ const deployed=n=>inspectNpcCombatPreparation(n,'a','gm').deployments?.find(x=>x.discipline==='transmutation');
+ assert.equal(deployed(first),undefined);assert.deepEqual(deployed(body)?.spares,['bone']);
+ assert.equal(deployed(body).mode,'renewal-seed');assert.equal(deployed(body).remaining,undefined);
+ deployed(body).spares.pop();
+ assert.equal(m(body).form.signature,design.id,JSON.stringify(raised.result));
+ assert.deepEqual(m(body).form.spares,['bone']);assert.equal(body.goods.stocks.a.biomass,first.goods.stocks.a.biomass-4);
+ const blow=step(body,'b'),struck=blow.state;assert.deepEqual(m(struck).form.spares,[]);
+ assert.equal(deployed(struck),undefined);
+ const understocked=structuredClone(struck);understocked.goods.stocks.a.biomass=3;
+ assert.deepEqual(m(step(understocked,'a').state).form.spares,[]);
+ const mismatch=step(combatant(armoured,'magical'),'b').state;
+ assert.equal(m(step(mismatch,'a').state).form.until,m(mismatch).form.until);
+ const glancing=combatant(armoured);glancing.targets.strike.combat.damage=1;
+ const unhurt=step(glancing,'b').state;
+ assert.equal(m(step(unhurt,'a').state).form.until,m(unhurt).form.until);
+ const expiring=structuredClone(struck);m(expiring).form.until=expiring.time+6;assert.deepEqual(m(step(expiring,'a').state).form.spares,[]);
+ const regrown=step(struck,'a');
+ assert.deepEqual(deployed(regrown.state)?.spares,['bone']);
+ assert.deepEqual(m(regrown.state).form.spares,['bone'],JSON.stringify(regrown.result));assert.equal(m(regrown.state).form.until,m(body).form.until);
+ assert.equal(regrown.state.goods.stocks.a.biomass,body.goods.stocks.a.biomass-4);
+ assert.equal(m(regrown.state).proofs.length,8);
+ ctx.diagnostic(JSON.stringify({primary:primary.mode,parallel:m(ready).parallelAdaptation.mode,activation:p.gcu,contact:m(ready).gcu-m(defended.state).gcu,stock:first.goods.stocks.a.biomass-regrown.state.goods.stocks.a.biomass}));
+});

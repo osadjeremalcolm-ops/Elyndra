@@ -10,7 +10,7 @@ import {fieldAuthority,validateCycleRenewal,prepareCycleRenewal,applyCycleRenewa
 import {extraSoulKinds,validateExtraSoulTarget,prepareExtraSoul,applyExtraSoul,validateSoulArchives,validateExtraSoulAccess,extraSoulAccess,heartProtection} from './soul-supreme.mjs';
 import {identityKinds,validateSoulIdentityLaw,validateSoulAptitudes,enrollSoulAptitudes,aptitudeGrade,soulAptitudeView,soulSpecialty,soulInheritedStudy,inheritedSoulRecovery,soulReconstructionCost,soulHeritageCapacity,innateSoulGift,supremeSoulCapacity,supremeEssenceCapacity,supremeEssenceIntake,innateLotus,validateSoulGiftTarget,prepareSoulGift,applySoulGift,protectSoulIdentity} from './soul-identity.mjs';
 import {apexStages,apexKinds,apexConfig,soulLimit,apexAuthority,validateApexLaw,validateApexState,apexEvidence,validateApexTarget,prepareApex,applyApex,validateApexAccess,apexAccess,resistSoulLoss,apexView,prepareWorldSoulRelease,soulRealmAt} from './soul-apex.mjs';
-import {chorusKinds,chorusReleaseKind,chorusApplication,soulManifestationPresence,validateChorusTarget,prepareChorus,applyChorus,activeSoulChorus,severChorusLinks,planChorusContact,witnessChorusContact,manifestationStages,manifestationKinds,manifestationConfig,validateManifestationLaw,validateManifestationState,manifestationEvidence,validateManifestationTarget,prepareManifestation,applyManifestation,manifestationAccess,validateManifestationAccess,manifestationView} from './soul-manifestation.mjs';
+import {chorusKind,chorusKinds,chorusReleaseKind,chorusApplication,soulManifestationPresence,validateChorusTarget,prepareChorus,applyChorus,activeSoulChorus,severChorusLinks,planChorusContact,witnessChorusContact,manifestationStages,manifestationKinds,manifestationConfig,validateManifestationLaw,validateManifestationState,manifestationEvidence,validateManifestationTarget,prepareManifestation,applyManifestation,manifestationAccess,validateManifestationAccess,manifestationView} from './soul-manifestation.mjs';
 // SC-01: recovered structure identities and ladder; provisional early capability requirements.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -100,6 +100,7 @@ const vesselLabel=(x,n)=>typeof x==='string'&&x.trim().length>0&&x.length<=n;
 const vesselDesign=x=>only(x,['name','appearance','mode'])&&vesselLabel(x.name,80)&&vesselLabel(x.appearance,240)&&(!own(x,'mode')||x.mode==='embodied');
 const embodiedVesselAccess=(s,a,l,m)=>rank(m)>=10||innateSoulGift(s,a,l,'myriad-incarnation','myriad-incarnation');
 function vesselMethod(s,a,key){const method=s.targets[key+'-prove']?.soulAccess,m=s.souls[a];return method?.personal===a&&method.law===m.law&&['projection','incarnation'].includes(method.form)&&soulMethodProven(s,a,key)&&method.focus.every(k=>m.open.includes(k))?method:null;}
+export const vesselRestorationSU=method=>6+method.focus.length;
 const vesselSlots=['vessel','parallelVessel'];
 const liveVessel=(s,v)=>!!v?.remaining&&v.until>s.time;
 const parallelVessels=(s,a,l,m)=>rank(m)>=10&&innateSoulGift(s,a,l,'myriad-incarnation','myriad-incarnation');
@@ -260,9 +261,25 @@ export function soulBreakthroughDifficulty(s,a,l,m,p){
  const fragmentation=Math.min(3,Math.floor(4*(maximum-m.coherence)/maximum));
  return Math.max(p.dc,floor)+fragmentation;
 }
+// Pay once for the spiritual current held in a presence. An identity
+// imprint lasts two native windows. A chorus borrows only what remains
+// of its host after formation. No debit is triggered by observation,
+// elapsed narration, an echo or the number of other souls in the scene.
+function presenceSU(s,l,m,p){
+ if(!l.refinementRequirements||l.perception<7200)return p.su;
+ const span=l.manifestation.duration;
+ const held=p.kind===chorusKind?m.manifestations.domain.until-s.time-p.seconds:
+  p.kind===vesselKinds[0]?2*span:span;
+ const flow=soulAscension(s,l,m);
+ return p.su+Math.ceil(p.su*(flow-1)*held/span);
+}
 export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p={...t.soul};if(!m||m.law!==p.law)return {reason:'soul-law'};const l=lawFor(s,a),r=rank(m),i=stages.indexOf(p.kind),b=bonuses(s,a,l),[learning,control]=profiles[aptitudeGrade(s,a,l,p)??grade(s,a)],specialty=soulSpecialty(s,a,l,p),fail={reason:'soul-capability'};let gain=0;
  if(p.kind!=='awaken'&&!r)return fail;if(!m.integrity||!m.consciousness)return fail;if(!m.coherence&&p.kind!=='stabilize'&&p.kind!=='meditate'&&!(p.kind==='lotus-renewal'&&(evolved(l,m,p.subject,'lotus-renewal')||innateLotus(s,a,l,m))))return fail;
- if(chorusKinds.includes(p.kind)){const unavailable=prepareChorus(s,a,l,m,p);return unavailable??(m.su<p.su?{reason:'soul-units'}:{p,gain:0,modifier:control+Math.ceil(specialty/3),action:{cost:p.cost,seconds:p.seconds,dc:p.kind===chorusReleaseKind?0:p.dc}});}
+ if(chorusKinds.includes(p.kind)){
+  const unavailable=prepareChorus(s,a,l,m,p);if(unavailable)return unavailable;
+  if(p.kind===chorusKind)p.su=presenceSU(s,l,m,p);
+  return m.su<p.su?{reason:'soul-units'}:{p,gain:0,modifier:control+Math.ceil(specialty/3),action:{cost:p.cost,seconds:p.seconds,dc:p.kind===chorusReleaseKind?0:p.dc}};
+ }
  if(vesselKinds.includes(p.kind)){
   const d=m.manifestations,method=vesselMethod(s,a,p.subject),prior=d?.personalVessels?.[p.subject],forming=p.kind===vesselKinds[0];
   if(s.embodiedAscension!==true||!l.refinementLaw||r<9||!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||!method||!m.coherence)return fail;
@@ -274,12 +291,13 @@ export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p={...t.soul
    if(embodied&&(!prior?.restorations||!embodiedVesselAccess(s,a,l,m)))return fail;
    const presence=d[embodied&&!natural?'incarnation':method.form],essence=embodied?7:5,slots=parallelVessels(s,a,l,m)?vesselSlots:['vessel'],active=slots.filter(k=>liveVessel(s,d[k])),slot=slots.find(k=>!liveVessel(s,d[k]));
    if(!slot||active.some(k=>d[k].anchor===presence?.anchor||d[k].method===p.subject)||presence?.location!==s.actors[a].location||presence.until-s.time<p.seconds||prior&&(prior.name!==p.expression.name||prior.appearance!==p.expression.appearance)||m.consciousness>m.integrity||s.time>Number.MAX_SAFE_INTEGER-p.seconds-2*l.manifestation.duration)return fail;
+   p.su=presenceSU(s,l,m,p);
    if(m.essence<essence)return {reason:'soul-essence'};if(m.su<p.su)return {reason:'soul-units'};
    return {p,gain:0,modifier,action,vesselWork:{forming:true,slot,essence,anchor:presence.anchor,integrity:m.integrity,consciousness:m.consciousness,...(embodied?{embodied:true}:{})}};
   }
   const slot=vesselSlots.find(k=>liveVessel(s,d[k])&&d[k].method===p.subject),v=d[slot];
   if(!v?.remaining||!v.embodied&&v.location!==s.actors[a].location||v.until-s.time<p.seconds||prior.restorations===Number.MAX_SAFE_INTEGER||m.integrity>=v.integrity&&m.consciousness>=v.consciousness)return fail;
-  const su=p.su+method.focus.length;if(m.su<su)return {reason:'soul-units'};
+  const su=vesselRestorationSU(method);if(m.su<su)return {reason:'soul-units'};
   return {p:{...p,su},gain:0,modifier,action,vesselWork:{forming:false,slot},restoration:{method:p.subject,essence:0,amount:5*method.focus.length,integrityLimit:v.integrity,consciousnessLimit:v.consciousness}};
  }
  if(p.kind==='restore-personal-identity'){
@@ -299,7 +317,7 @@ export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p={...t.soul
  else if(extraSoulKinds.includes(p.kind)){const result=prepareExtraSoul(s,a,l,m,p,maxCoherence(s,a,l,m));if(result)return result;}
  else if(identityKinds.includes(p.kind)){const result=prepareSoulGift(s,a,l,m,p,capacity(s,a,l,m),maxCoherence(s,a,l,m));if(result)return result;}
  else if(apexKinds.includes(p.kind)){const result=prepareApex(s,a,l,m,p);if(result)return result;}
- else if(manifestationKinds.includes(p.kind)){const result=prepareManifestation(s,a,l,m,p);if(result)return result;}
+ else if(manifestationKinds.includes(p.kind)){const result=prepareManifestation(s,a,l,m,p);if(result)return result;p.su=presenceSU(s,l,m,p);}
  else if(p.kind==='open-structure'){const d=anatomy[p.subject];if(r<d.minimum||m.open.includes(p.subject)||!d.requires.every(k=>m.open.includes(k)))return fail;}
  else if(p.kind==='assess'){if(m.assessed)return fail;}
  else if(p.kind==='awaken-trait'){if(trait(s,a,p.subject)?.expression!=='dormant'||r<l.traits[p.subject].minimum)return fail;}
@@ -333,12 +351,12 @@ export function prepareSoulAccess(s,q,t){const r=t.soulAccess;if(!r)return null;
  // even concentrated peer attacks failed to penetrate permanent protection.
  // Unlike Arcane conduction overhead, these extra units ARE delivered energy.
  // Noncombat perception, inherited origin uses and early laws retain prices.
- // An earned Chorus retains its original Dominion price at formation.
+ // Forming the chorus and using its delivery are separate operations.
  // Later integrated identities can conduct a greater paid contact through
  // the same deployed domain. Echoes still divide that single pressure.
  const native=t.combat?.scaling==='native'&&['strike','area','guard'].includes(t.combat.kind),direct=native&&!r.trait&&(!r.chorus||rank(m)>12)&&!access.consume&&['projection','incarnation','split','domain','world','primordial'].includes(r.form);
  const flow=soulAscension(s,l,m),factor=direct?1+Math.floor(Math.max(0,flow-16)**2/(['world','primordial'].includes(r.form)?80:20)):1,su=baseSU*factor;
- if(!Number.isSafeInteger(su))return {reason:'overflow'};const perception={kind:'study-perception'},precision=!r.form&&l.aptitudes?profiles[aptitudeGrade(s,q.actorId,l,perception)][1]+Math.ceil(soulSpecialty(s,q.actorId,l,perception)/3):0;const presence=(!native||r.chorus)?soulManifestationPresence(s,q.actorId,t.context.seconds,r.chorus?r.chorusApplication:undefined):null;return m.su<su?{reason:'soul-units'}:{su,...(presence?{presence}:{}),modifier:Math.max(access.modifier,fieldAuthority(s,q.actorId,lawFor(s,q.actorId),m,t),presence?.control??0)+(r.focus?2*r.focus.length:0)+precision,consume:access.consume,coherence:access.coherence??0};}
+ if(!Number.isSafeInteger(su))return {reason:'overflow'};const perception={kind:'study-perception'},precision=!r.form&&l.aptitudes?profiles[aptitudeGrade(s,q.actorId,l,perception)][1]+Math.ceil(soulSpecialty(s,q.actorId,l,perception)/3):0;const presence=(!native||r.chorus)?soulManifestationPresence(s,q.actorId,t.context.seconds,r.chorus?r.chorusApplication:undefined):null;return m.su<su?{reason:'soul-units'}:{su,...(factor>1?{baseSU}:{}),...(presence?{presence}:{}),modifier:Math.max(access.modifier,fieldAuthority(s,q.actorId,lawFor(s,q.actorId),m,t),presence?.control??0)+(r.focus?2*r.focus.length:0)+precision,consume:access.consume,coherence:access.coherence??0};}
 export function applySoulAccess(s,q,p){const m=s.souls[q.actorId];m.su-=p.su;if(p.coherence)m.coherence-=p.coherence;if(p.consume){const v=m.origins[p.consume];if(v.remaining>1)v.remaining--;else delete m.origins[p.consume];}return {suDelta:p.su?-p.su:0,...(p.presence?{manifestationPresence:p.presence}:{}),...(p.coherence?{coherenceDelta:-p.coherence}:{})};}
 export function soulAfter(s,a,t,plan,success,health){const m=s.souls?.[a],e=success?plan?.onSuccess:plan?.onFailure;if(!m||!rank(m)||e?.damageKind!=='spiritual'||!health||health.hpDelta>=0)return null;
  const l=lawFor(s,a),pressure=t.combatImpact===true?soulContactPressure(s,l,m,-health.hpDelta):-health.hpDelta;

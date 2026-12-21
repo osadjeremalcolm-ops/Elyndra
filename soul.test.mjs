@@ -20,6 +20,13 @@ const act=(s,k,intent)=>resolve(s,q(s,k,intent),'player');
 const step=(s,k,intent)=>{const r=act(s,k,intent);assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true);validate(r.state);return r.state;};
 const reject=(s,k,why='soul-capability',intent)=>{const r=act(s,k,intent);assert.equal(r.result.reason,why);assert.equal(r.state,s);};
 const sv=s=>view(s,'a','player').soul;
+function quotedSU(s,id,target){
+ const option=view(s,id,s.actors[id].controller).combatOptions.find(x=>x.targetId===target);
+ assert.ok(option?.ready,target);
+ const costs=option.expenditure.filter(x=>x.resource==='SU');
+ assert.equal(costs.length,1);
+ return costs[0].amount;
+}
 const rank=s=>sv(s).transformation.number;
 function setup(profile='F',inherited=false,advanced=false,identity=null,current=false,omitTarget){let s=current?currentFixture():fixture();s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Disciple');s.actors.a.attribute=50;let l=candidateSoulLaw(current?2:advanced);l.traits.clear={learning:2,reserve:9,minimum:2};if(inherited)s.actors.a.living.development={ancestry:{lineages:['clear-line']},constitutions:[{id:'clear',nativeLaw:'soul-v1',origin:'inherited',lineage:'clear-line',expression:'dormant'}],potential:[]};
  const heritage=identity?soulHeritage(identity.advanced??false):null;if(identity){l.aptitudes=true;Object.assign(l.traits,heritage.traits);s.actors.a.living.development={ancestry:{lineages:identity.traits.map(k=>heritage.inheritanceCatalog[k].lineage)},constitutions:identity.traits.map(id=>({id,nativeLaw:'soul-v1',origin:'inherited',lineage:heritage.inheritanceCatalog[id].lineage,expression:'dormant'})),potential:[]};}
@@ -1120,13 +1127,14 @@ test('earned Soul Projection peers sustain spiritual contact, restore actual coh
  // HP is still fully lost. Only the native condition consequence scales.
  for(const [id,target,other] of Array.from({length:8},(_,i)=>i%2?['b','peerB','a']:['a','peerA','b'])){
   const before=s.souls[other],out=transact(s,id,target),loss=out.result.combat.damage;
-  assert.equal(out.state.souls[id].su,s.souls[id].su-20);
+  const paid=quotedSU(s,id,target);assert.ok(paid>=40);
+  assert.equal(out.state.souls[id].su,s.souls[id].su-paid);
   if(!loss){assert.equal(out.state.souls[other].coherence,before.coherence);records.push({id,loss:0,hit:out.result.combat.hit});s=out.state;continue;}assert.equal(out.state.actors[other].living.health.hp,s.actors[other].living.health.hp-loss);
   const pressure=soulContactPressure(s,s.soulLaws.sc,before,loss);
   assert.equal(pressure,Math.ceil(loss/Math.floor(Math.sqrt(soulBodyScale(s,s.soulLaws.sc,before)))));
   assert.ok(pressure<loss);assert.ok(out.state.souls[other].coherence>0);assert.equal(out.state.souls[other].coherence,before.coherence-pressure);
   assert.equal(out.state.souls[other].integrity,before.integrity);assert.equal(out.state.souls[other].consciousness,before.consciousness);
-  assert.equal(out.result.soulUse.suDelta,-20);
+  assert.equal(out.result.soulUse.suDelta,-paid);
   records.push({id,loss,pressure,remainingCoherence:out.state.souls[other].coherence,oldRuleWouldOverflow:loss>before.coherence});
   s=out.state;
  }
@@ -1278,7 +1286,7 @@ function threatenSoulPreparation(base,intrinsicDurability){
  n.actors.b.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);return n;
 }
 
-test('a Soul practitioner authors a chorus and rebuilds its earned presences after travel without inheriting links',async()=>{
+test('a Soul practitioner authors a chorus and rebuilds its earned presences after travel without inheriting links',async ctx=>{
  const {intrinsicDurability}=await import('./native-durability.mjs');
  let s=fill(domain(2,liveSoulSetup('SS')));
  for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
@@ -1291,9 +1299,18 @@ test('a Soul practitioner authors a chorus and rebuilds its earned presences aft
  assert.ok(plan.ready,JSON.stringify(plan));assert.deepEqual(s,before);
  assert.throws(()=>inspectNativeManifestation(s,'a','elsewhere','soul',design),/unauthorized/);
  for(const x of [{...design,su:0},{...design,expression:{...expression,owner:'b'}},{...design,expression:{...expression,links:['b']}},advancement])assert.equal(inspect(s,x).ready,false);
- assert.equal(plan.expenditure.find(x=>x.resource==='SU').amount,18);
- const dry=structuredClone(s);dry.souls.a.su=17;assert.equal(inspect(dry).ready,false);
+ // Stage XII conducts 26 units of current. Only the unused portion
+ // of the existing 30-unit window is held beyond the initial 18 SU.
+ const cost=plan.expenditure.find(x=>x.resource==='SU').amount;
+ const until=s.souls.a.manifestations.domain.until;
+ assert.equal(cost,18+15*(until-s.time-plan.seconds));assert.ok(cost>18);
+ const dry=structuredClone(s);dry.souls.a.su=cost-1;assert.equal(inspect(dry).ready,false);
+ const late=structuredClone(s);late.time=until-plan.seconds-1;
+ assert.equal(inspect(late).expenditure.find(x=>x.resource==='SU').amount,33);
+ late.time++;assert.equal(inspect(late).ready,false);
+ ctx.diagnostic(JSON.stringify({opening:s.souls.a.su,capacity:sv(s).capacity,chorus:cost,held:until-s.time-plan.seconds}));
  const request={...q(s,plan.targetId),inputs:plan.inputs};
+ const refused=resolve(dry,request,'player');assert.equal(refused.state,dry);assert.equal(refused.result.status,'rejected');
  const npc=structuredClone(s);
  npc.actors.a.controller='world';
  npc.actors.a.agency={personality:{ambition:80,diligence:90,caution:50,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:10,nextAt:0}};
@@ -1302,11 +1319,39 @@ test('a Soul practitioner authors a chorus and rebuilds its earned presences aft
  assert.ok(decision.ready);assert.equal(resolve(npc,request,'player').state,npc);
  const chosen=resolve(npc,{...q(npc,decision.targetId),inputs:decision.inputs},'gm');
  assert.ok(chosen.result.success,JSON.stringify(chosen.result));
- assert.equal(chosen.state.souls.a.su,npc.souls.a.su-18);assert.equal(chosen.state.souls.a.manifestations.chorus.id,expression.id);
+ assert.equal(chosen.state.souls.a.su,npc.souls.a.su-cost);assert.equal(chosen.state.souls.a.manifestations.chorus.id,expression.id);
+ {
+  const {developHistoricalChorus}=await import('./soul-manifestation.mjs');
+  const n=structuredClone(npc);
+  developHistoricalChorus(n,'a',{...expression,owner:'a'});
+  const agency=n.actors.a.agency;
+  Object.assign(agency,{combatTactics:true,combatStyle:{name:'Frost choir',methods:{'soul:domain:winter-bells:':25},actions:{'prepare:soul:manifest-soul-chorus':40}}});
+  agency.routine.interval=1;agency.personality.ambition=100;agency.personality.caution=0;
+  n.actors.b={...structuredClone(n.actors.a),controller:'rival',attribute:20};delete n.actors.b.agency;
+  n.souls.b=structuredClone(n.souls.a);delete n.souls.b.manifestations.personalChoruses;
+  for(const id of ['a','b']){const h=n.actors[id].living.health;h.stamina=h.maxStamina;n.actors[id].combatCoordinates={location:'yard',x:id==='a'?0:15,y:0};}
+  n.targets.probe={location:'yard',progress:0,context:{actorId:'b',description:'A rival strikes',dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',reach:20,repeatable:true}};
+  validate(n);
+  const first=resolve(n,{...q(n,'probe','attempt'),actorId:'b'},'rival');assert.equal(first.result.status,'committed',JSON.stringify(first.result));
+  const reply=x=>resolve(x,q(x,'a','npc-turn'),'world');
+  const snapshot=structuredClone(first.state);
+  const raised=reply(first.state);assert.deepEqual(first.state,snapshot);
+  assert.equal(raised.result.soulCultivation?.kind,'manifest-soul-chorus',JSON.stringify(raised.result));
+  const paid=first.state.souls.a.su-raised.state.souls.a.su;
+  assert.ok(paid>0);assert.equal(raised.state.souls.a.manifestations.chorus.until,until);
+  assert.deepEqual(resolve(raised.state,q(first.state,'a','npc-turn'),'world'),raised);
+  const challenge=resolve(raised.state,{...q(raised.state,'probe','attempt'),actorId:'b'},'rival');assert.equal(challenge.result.status,'committed');
+  const used=reply(challenge.state);assert.equal(used.result.status,'committed',JSON.stringify(used.result));
+  assert.equal(used.state.targets[used.result.npcAction.targetId].soulAccess?.chorus,expression.id,JSON.stringify(used.result));
+  assert.equal(used.state.souls.a.su,challenge.state.souls.a.su+used.result.soulUse.suDelta);validate(used.state);
+  const dry=structuredClone(first.state);dry.souls.a.su=paid-used.result.soulUse.suDelta-1;
+  assert.notEqual(reply(dry).result.soulCultivation?.kind,'manifest-soul-chorus');
+  ctx.diagnostic(JSON.stringify({deployed:raised.result.soulCultivation.kind,su:paid,release:-used.result.soulUse.suDelta}));
+ }
  const altered=structuredClone(request);altered.inputs.soulExpression.expression.name='Other';
  assert.equal(resolve(s,altered,'player').state,s);
  const made=resolve(s,request,'player');assert.ok(made.result.success,JSON.stringify(made.result));assert.deepEqual(resolve(made.state,request,'player'),made);
- assert.equal(made.state.souls.a.su,s.souls.a.su-18);s=made.state;
+ assert.equal(made.state.souls.a.su,s.souls.a.su-cost);assert.equal(made.state.souls.a.manifestations.chorus.until,until);s=made.state;
  assert.equal(inspect(s,advancement).ready,false);
  const key=expression.id,prior=structuredClone(s.souls.a.manifestations.personalChoruses[key]);
  assert.equal(prior.name,expression.name);
@@ -1324,7 +1369,10 @@ test('a Soul practitioner authors a chorus and rebuilds its earned presences aft
    const interrupted=resolveEncounter(exposed,q(exposed,found.targetId),'player');
    assert.equal(interrupted.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(interrupted.result));
    assert.equal(interrupted.state.time,exposed.time+2);
-   assert.equal(interrupted.state.souls.a.su,exposed.souls.a.su-found.expenditure.find(x=>x.resource==='SU').amount);
+   // The initiating probe already occupied part of the domain. Requote
+   // at commitment, not after the hostile response has cut it short.
+   const onCommit=nativeProgressionOptions(exposed,'a','player').find(x=>x.targetId===found.targetId);
+   assert.equal(interrupted.state.souls.a.su,exposed.souls.a.su-onCommit.expenditure.find(x=>x.resource==='SU').amount);
    assert.deepEqual(interrupted.state.souls.a.manifestations,exposed.souls.a.manifestations);
    if(kind==='manifest-soul-chorus'){
     const other={...design,expression:{...expression,id:'another-bell'}};
@@ -1782,7 +1830,7 @@ async function checkSoulEmbodiment(released){
  assert.equal(form(recovered).independent,true);denied(recovered,'silenceRain');
 }
 
-test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async()=>{
+test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async ctx=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
  // The Projection peers above cover F aptitude. These matched specialists
  // earn all twelve transformations at SS, including each paid renewal.
@@ -1811,6 +1859,22 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  reject(s,'develop-focus');s=step(s,'three-bells');reject(s,'develop-focus');const choice={soulCast:{form:'domain',opponent:'b',tempo:'quick',investment:1,chorus:expression.id}};assert.ok(inspectCombatComposition(s,'a','player',choice).ready);
  const chorusOpening=structuredClone(s);
  {
+  const price=quotedSU(s,'a','bell-b');assert.equal(price,224);
+  const insufficient=structuredClone(s);insufficient.souls.a.su=price-1;
+  const blocked=act(insufficient,'bell-b','attempt');assert.equal(blocked.result.reason,'soul-units');assert.equal(blocked.state,insufficient);
+  // The chorus is not an amplification target. Compare direct domain
+  // applications while that independently funded presence is active.
+  const direct=structuredClone(s);delete direct.targets['bell-b'].soulAccess.chorus;validate(direct);
+  const base=quotedSU(direct,'a','bell-b');
+  const concentrated=structuredClone(direct);concentrated.targets['bell-b'].combat.investment=2;validate(concentrated);
+  const high=quotedSU(concentrated,'a','bell-b');assert.ok(high>2*base);
+  const spent=act(concentrated,'bell-b','attempt');assert.ok(spent.result.success,JSON.stringify(spent.result));
+  assert.equal(spent.state.souls.a.su,concentrated.souls.a.su-high);assert.equal(spent.result.soulUse.suDelta,-high);
+  assert.deepEqual(resolve(spent.state,q(concentrated,'bell-b','attempt'),'player'),spent);
+  ctx.diagnostic(JSON.stringify({reserve:s.souls.a.su,chorusUse:price,direct:base,invested:high,damage:spent.result.combat.damage}));
+ }
+
+ {
   const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
   const fields=localAuthorities(s,'a','yard',2,'spiritual'),base=fields.find(x=>x.form==='soul-domain'),chorus=fields.find(x=>x.form==='personal-soul-chorus');
   assert.ok(chorus.strength>base.strength);
@@ -1834,7 +1898,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
 
  const rain=tryRain(s,'soul',{invoke:'bell-b'},{targetId:'bell-b'});
  await checkSoulEmbodiment(rain.state);
- for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
+ for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-quotedSU(before,'a',target));assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.ok(echo.echoes.length,JSON.stringify({echo,damage:out.result.combat.damage,peer:out.state.souls.c.coherence,integrity:out.state.souls.c.integrity}));assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
   if(i===1){
@@ -1848,6 +1912,13 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     assert.ok(custom.ready,JSON.stringify(custom));
     const developed=resolve(s,{...q(s,custom.targetId),inputs:custom.inputs},'player');
     assert.ok(developed.result.success,JSON.stringify(developed.result));assert.equal(developed.state.souls.a.su,s.souls.a.su-8);
+    // A reactive echo must not strike a previously linked bystander.
+    // A learned focus can still isolate the current, observed threat.
+    const {tacticalAllowed}=await import('./npc-combat.mjs');
+    const cue={threats:new Map([['b',{}]])},allowed=(id,source='combat')=>tacticalAllowed(developed.state,'a',{targetId:id,source},cue);
+    assert.equal(allowed('bell-b'),false);assert.equal(allowed('bell-focus'),true);
+    assert.equal(allowed('bell-b','duty'),true);
+    cue.threats.set('c',{});assert.equal(allowed('bell-b'),true);
     const dormant=structuredClone(s);dormant.time=dormant.souls.a.manifestations.chorus.until;const prior=structuredClone(dormant);
     assert.throws(()=>developHistoricalChorus(structuredClone(s),'a',focus,true),/Soul chorus/);
     developHistoricalChorus(dormant,'a',focus,true);validate(dormant);
@@ -1904,7 +1975,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     assert.deepEqual(protectedPeer.state.souls.a.manifestations.chorus.links,['b']);
     assert.deepEqual(protectedPeer.result.combat.soulChorus?.echoes??[],[]);
     assert.deepEqual(protectedPeer.state.souls.d,secondary.souls.d);
-    assert.equal(protectedPeer.state.souls.a.su,secondary.souls.a.su-24);
+    assert.equal(protectedPeer.state.souls.a.su,secondary.souls.a.su-quotedSU(secondary,'a','bell-b'));
     assert.equal(protectedPeer.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,secondary.souls.a.manifestations.personalChoruses[expression.id].transmissions);
     const echoReplay=resolveEncounter(protectedPeer.state,echoRequest,'player');
     assert.deepEqual(echoReplay.state,protectedPeer.state);assert.deepEqual(echoReplay.result,protectedPeer.result);validate(protectedPeer.state);
@@ -1951,7 +2022,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
      assert.deepEqual(settled.result.combat.soulChorus?.echoes??[],[]);
      assert.ok(!settled.state.souls.a.manifestations.chorus.links.includes('c'));
      assert.deepEqual(settled.state.souls.d,both.souls.d);
-     assert.equal(settled.state.souls.a.su,both.souls.a.su-24);
+     assert.equal(settled.state.souls.a.su,both.souls.a.su-quotedSU(both,'a','bell-b'));
      assert.equal(settled.worldTurnsUsed,2);assert.deepEqual(resolveEncounter(settled.state,request,'player'),{state:settled.state,result:settled.result});validate(settled.state);
      // Run the actual same committed exchange through both gameplay
      // transports. Its two defensive turns exhaust the ordinary one-turn
@@ -1990,7 +2061,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
     const response=out.result.combat.exchange?.reaction;assert.equal(response?.kind,'soul-ward',JSON.stringify(out.result));assert.equal(response.established,true);assert.equal(response.at,duel.time+ward.action.seconds);
     assert.equal(out.state.time,duel.time+2);assert.equal(out.state.revision,duel.revision+2);
     assert.ok(out.state.souls.c.su<=duel.souls.c.su-ward.p.su);assert.equal(out.state.souls.c.ward.until,response.at+300);
-    assert.equal(out.state.souls.a.su,duel.souls.a.su-24);
+    assert.equal(out.state.souls.a.su,duel.souls.a.su-quotedSU(duel,'a','bell-c'));
     assert.deepEqual(out.result.combat.soulChorus?.echoes??[],[]);assert.deepEqual(out.state.souls.b,duel.souls.b);assert.deepEqual(out.state.souls.d,duel.souls.d);
     assert.equal(out.state.souls.a.manifestations.personalChoruses[expression.id].transmissions,duel.souls.a.manifestations.personalChoruses[expression.id].transmissions);
     const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
@@ -2043,7 +2114,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
   assert.equal(ended.result.soulCultivation.chorusRelease.dismissed,true);assert.equal(ended.state.souls.a.manifestations.chorus,undefined);
   assert.deepEqual(ended.state.souls.a.manifestations.personalChoruses,prior);assert.equal(ended.state.souls.a.manifestations.domain.until,until);
   const raised=act(ended.state,'three-bells');assert.ok(raised.result.success,JSON.stringify(raised.result));
-  assert.equal(raised.state.souls.a.su,ended.state.souls.a.su-18);assert.equal(raised.state.souls.a.manifestations.chorus.until,until);
+  assert.equal(raised.state.souls.a.su,ended.state.souls.a.su-18-15*(until-raised.state.time));assert.equal(raised.state.souls.a.manifestations.chorus.until,until);
   assert.deepEqual(raised.state.souls.a.manifestations.chorus.links,[]);assert.deepEqual(raised.state.souls.a.manifestations.personalChoruses,prior);validate(raised.state);
   const latent=structuredClone(branch);latent.actors.c.location='elsewhere';assert.equal(severChorusLinks(latent,'c'),1);latent.actors.c.location='yard';
   assert.deepEqual(planChorusContact(latent,'a','b',expression.id,100).others,[]);assert.deepEqual(latent.souls.a.manifestations.personalChoruses,prior);
@@ -2061,7 +2132,7 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  const {chorusEchoRecipients}=await import('./soul-manifestation.mjs');assert.deepEqual(chorusEchoRecipients(s,'a','b',expression.id,'single-bell'),[]);assert.deepEqual(chorusEchoRecipients(s,'a','b',expression.id,'scattered-bells'),['c']);
  const active=soulManifestationPresence(s,'a');assert.equal(active.foundation,expression.id);const {manifestationResistance}=await import('./combat.mjs'),{intrinsicDurability}=await import('./native-durability.mjs');const soulWard=manifestationResistance(s,'a','spiritual');assert.ok(soulWard?.resistance>intrinsicDurability(s,'a').spiritual);assert.equal(manifestationResistance(s,'a','kinetic'),null);const noChorus=structuredClone(s);noChorus.time=noChorus.souls.a.manifestations.chorus.until;assert.equal(manifestationResistance(noChorus,'a','spiritual'),null);
  const focusedChoice={soulCast:{...choice.soulCast,chorusApplication:'single-bell'}};assert.ok(inspectCombatComposition(s,'a','player',focusedChoice).ready);
- const beforeFocus=s,focusedRequest=q(s,'bell-focus','attempt'),focused=resolve(s,focusedRequest,'player');assert.ok(focused.result.success,JSON.stringify(focused.result));assert.equal(focused.result.soulUse.suDelta,-26);assert.equal(focused.result.combat.soulChorus.application,'single-bell');assert.deepEqual(focused.result.combat.soulChorus.echoes,[]);assert.deepEqual(focused.state.souls.c,beforeFocus.souls.c);assert.equal(focused.state.souls.a.manifestations.personalChoruses[expression.id].applications['single-bell'].contacts,1);assert.deepEqual(resolve(focused.state,focusedRequest,'player'),focused);validate(focused.state);
+ const beforeFocus=s,focusedRequest=q(s,'bell-focus','attempt'),focused=resolve(s,focusedRequest,'player');assert.ok(focused.result.success,JSON.stringify(focused.result));assert.equal(focused.result.soulUse.suDelta,-quotedSU(beforeFocus,'a','bell-focus'));assert.equal(focused.result.combat.soulChorus.application,'single-bell');assert.deepEqual(focused.result.combat.soulChorus.echoes,[]);assert.deepEqual(focused.state.souls.c,beforeFocus.souls.c);assert.equal(focused.state.souls.a.manifestations.personalChoruses[expression.id].applications['single-bell'].contacts,1);assert.deepEqual(resolve(focused.state,focusedRequest,'player'),focused);validate(focused.state);
  // The real witnessed focus may improve its selected paid conductor,
  // but neither ordinary perception nor a dispersion cast inherits it.
  {
@@ -2084,6 +2155,25 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
 
 });
 
+
+test('a witnessed Soul vessel prepays both imprint windows without changing the underlying method cost',async()=>{
+ const {inspectSoulMethod}=await import('./engine.mjs');
+ let s=fill(step(observeEcho(projected(2,liveSoulSetup('SS'))),'analyse','attempt'));
+ if(!sv(s).manifestations.projection.active)s=step(s,'project-soul');
+ const p=inspectSoulMethod(s,'a','player',{name:'Cloister Mirror',template:'analyse',facets:['facet-1','facet-2'],personal:true,form:'projection'});
+ assert.ok(p.ready,JSON.stringify(p));const proof=resolve(s,{...q(s,p.targetId,'attempt'),inputs:p.inputs},'player');assert.ok(proof.result.success);s=proof.state;
+ const expression={name:'Silver Echo',appearance:'A silver mirror catches a reflection of the owner.'};
+ const registered=gm(s,{targets:{imprint:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const call=q(s,'imprint'),cost=16+2*11*16;
+ assert.equal(prepareSoul(s,call,s.targets.imprint).p.su,cost);
+ const dry=structuredClone(s);dry.souls.a.su=cost-1;reject(dry,'imprint','soul-units');
+ const made=resolve(s,call,'player');assert.ok(made.result.success,JSON.stringify(made.result));
+ assert.equal(made.state.souls.a.su,s.souls.a.su-cost);assert.equal(made.state.souls.a.essence,s.souls.a.essence-5);
+ assert.equal(made.state.souls.a.manifestations.vessel.until,made.state.time+60);
+ assert.equal(made.state.targets.imprint.soul.su,16);
+ assert.deepEqual(resolve(made.state,call,'player'),made);validate(made.state);
+});
 
 test('an individually authored Soul vessel preserves a finite living identity imprint beyond its originating projection',async()=>{
  const {inspectSoulMethod}=await import('./engine.mjs');
@@ -2240,6 +2330,23 @@ test('earned personal Soul identity vessels share the same observed hostile prep
  // In a peaceful interval the very same paid design forms normally.
  const made=resolveEncounter(s,q(s,'vessel'),'player');assert.ok(made.result.success,JSON.stringify(made.result));assert.equal(made.state.souls.a.manifestations.vessel.remaining,1);
  const hurt=fill(made.state);hurt.souls.a.integrity=80;hurt.souls.a.consciousness=70;
+ // Against a spiritual threat, an independent owner may recover actual
+ // lost identity using the remaining paid vessel. The decision is theirs.
+ {
+  const n=structuredClone(hurt);
+  const a=n.actors.a;a.controller='world';
+  a.agency={personality:{ambition:20,diligence:90,caution:90,compassion:40,sociability:30},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',combatTactics:true,combatStyle:{name:'Preserve the mirror',methods:{},actions:{'prepare:soul:restore-soul-vessel':40}}};
+  n.actors.b=combatDummy();
+  n.targets.probe={location:'yard',progress:0,context:{actorId:'b',description:'A spiritual challenge',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'spiritual',repeatable:true}};
+  validate(n);
+  const first=resolve(n,{...q(n,'probe','attempt'),actorId:'b'},'defender');assert.equal(first.result.status,'committed',JSON.stringify(first.result));
+  const request=q(first.state,'a','npc-turn'),reply=resolve(first.state,request,'world');
+  assert.equal(reply.result.soulCultivation?.kind,'restore-soul-vessel',JSON.stringify(reply.result));
+  assert.equal(reply.state.souls.a.su,first.state.souls.a.su-8);
+  assert.equal(reply.state.souls.a.manifestations.vessel.remaining,0);
+  assert.ok(reply.state.souls.a.integrity>first.state.souls.a.integrity);
+  assert.deepEqual(resolve(reply.state,request,'world'),reply);validate(reply.state);
+ }
  const ready=threatened(hurt),restore=q(ready,'restoreVessel'),stopped=resolveEncounter(ready,restore,'player');
  assert.equal(stopped.result.status,'committed',JSON.stringify(stopped.result));assert.equal(stopped.result.success,false);assert.equal(stopped.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(stopped.result));
  assert.equal(stopped.state.time,ready.time+2);assert.equal(stopped.state.souls.a.su,ready.souls.a.su-8);assert.equal(stopped.state.souls.a.essence,ready.souls.a.essence);

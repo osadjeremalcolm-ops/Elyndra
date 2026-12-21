@@ -32,6 +32,66 @@ Start with what actually changes on release and why someone in the scene would c
 
 ### GM scene support
 
+**Before a fight**, request trusted `gm-context` with `selection: {combat:true, actorIds:['smith','warden']}`. Read each fighter's `combatPreparation`. Check `manifestations`, `manifestationOptions`, any `dormantManifestations` and `manifestationReview` alongside their ordinary repertoire. An unanswered choice of opponent belongs to the GM. A missing foundation on an experienced NPC warrants a look at their biography. A closed pact, exhausted rite or absent workpiece is a different problem and needs a real remedy in play.
+
+For a new NPC, put supported native `manifestations` or open `personalArts` in that person's `historicalAttainment` alongside the fact and native training. Each open entry names its `discipline` and uses the same design with responses described below. Historical `maturity` and `mastered` response IDs can establish earlier practice. For later development use `npcDevelopment` with the existing elapsed anchor and a new fact. Use `from` with the personal foundation ID when advancing an existing design. The history creates no live uses, demonstrations, active guard or consent. A funded activation or growth trial still goes through ordinary play.
+
+**During contact**, `combatPreparation.deployments` lists current personal forms separately from the designs the person knows. A lifetime use count can be zero while the projection stands open. Look for current outlets, expiry and remaining uses on the deployment. These records describe existing forms. Check the native application before spending one.
+
+For an independently acting practitioner with a witnessed threat, `combatPreparation.tactics` can show their preferred ordinary turn and up to three alternatives of other kinds. Read the method, investment, target, cost and available uses together. When `ordinaryReleasesRemaining` appears, it compares how many ordinary releases this person could still fund after the selected investment or after an ordinary one. These estimates respect finite stock and expiry. They assume no new permission, successful hit or recovery.
+
+The preview does not schedule a turn. A reaction has its own opportunity and may be much shorter. Select the next material exchange in context, respecting each person's motives and knowledge. Use the ordinary NPC turn or an authorised GM action once, then read the receipt. A changed situation can change the choice. A restrained demonstration alone does not make the initiator pursue an unrestricted attack. The other participant can still respond to what they experienced.
+
+**When someone yields**, inspect the aftermath scene for the addressed person's options. In a combat composition, `{"control":{"mode":"spare","opponent":"scout"}}` grants the scout quarter without taking custody. Use `capture` to accept a live surrender into temporary custody and `release` to let the captive go. A willing captive can stay still. Resistance and lawful custody remain possible. Acceptance settles pursuit between those two people until fresh hostility gives them a reason to act. Other threats still matter.
+
+**After the exchange**, follow each person's actual choices. Withdrawal uses a known route and pays the usual travel cost. A companion may offer a remedy after danger passes. Check the response before describing treatment. An incapacitated person can only receive previously authorised care while that exact permission covers completion. Distinguish the offer, the treatment and any remaining wound. Use the GM's pacing for the passage and show the player only what they witnessed or learned.
+
+**Choose how much of the fight to show.** A GM can narrate one decisive exchange in detail or summarise a longer contest. The optional private `selection.pacing` on `gm-context` groups already committed exchanges. For example, a GM reading revisions 13–19 could use this selection if each boundary falls between complete exchanges.
+
+```json
+{
+  "combat": true,
+  "actorIds": ["smith", "warden"],
+  "pacing": {
+    "afterRevision": 12,
+    "beats": [
+      {"throughRevision": 16, "duration": "A long pursuit along the parapet"},
+      {"throughRevision": 19, "duration": "The instant the footing gives way"}
+    ]
+  }
+}
+```
+
+`combatGuide.beats` retains the GM's wording, actions and turning points. A reaction stays with its initiating action. `mechanics.worldSeconds` accounts for simultaneous activity once. The read changes no state. Narrative coverage never refreshes a technique, authorises another blow or advances a deadline. Use ordinary world actions for a consequential passage of time. A GM-directed NPC move through `gm-batch` uses encounter resolution, so read the responses and interruption before choosing another action.
+
+**Check a witnessed exchange.** Each private passage includes the following evidence from committed receipts.
+
+- `actions` separates uses of the same method at different investments. Each entry's `spent` gives the actor's combined debits for those attempts, including missed and interrupted attacks. This is a breakdown of the passage total. Never add it to that total.
+- `resources` groups spending and recovery by participant, resource and any distinct equipment owner. `net` is recovery minus spending. An incoming ward belongs to its payer. A reaction has its own entry in history, so the parent summary adds no second charge.
+- `contacts` gives the actual hit, damage, interruption and recorded reach for each direct attack or area contact. A spent technique can miss. Collateral effects, movement and repeated damage summaries do not count as additional hits.
+- `manifestations` distinguishes raising, guiding, developing, dividing, using and dismissing a projection. When available, the firing outlet and its origin are recorded on the shot. A successful adaptation alone does not prove that anyone fired it. A passive presence can share a revision with a paid use.
+
+Keep these details in GM context. If a receipt does not identify a payer or record a change, leave it unassigned. Use the actual character record for current reserves. For an observer, describe visible effects and disclosed information only. A separately requested out-of-character accounting can use the private totals.
+
+For current high-progression laws, use the quoted expenditure of a strike, area release or counter. A basic technique's catalogue cost alone can understate the cost of delivering it at high power. Martial circulation, Arcane throughput, Soul form, Runic circuit losses, Dimensional work, Genesis metabolism, Covenant cooperation and the Mystic's own charge have separate calculations. The engine prices the release once after calculating its output. A miss still spends the committed resources. Splitting a release among several targets keeps one price. Real movement can tax stamina. Never multiply the costs by the duration chosen for a passage.
+
+**Funding a manifestation in a fight.** Check the cost to establish or expand the actual form, then the cost of each chosen application. Current native laws prepay the sustained work at formation. A technique can still require a finite use and fresh energy. Moving an outlet, striking from it and developing another application are distinct actions. A narrated pause or a GM inspection cannot spend a use or recharge the form.
+
+| Discipline | What the practitioner funds |
+|---|---|
+| Martial | Deployment of the personal body or weapons, then circulation for a committed pulse. Stamina pays for the physical delivery. |
+| Arcane | The active formula and outlets held open, the distance an outlet moves and the spell actually routed. A new outlet during a release draws upkeep for its remaining window. |
+| Runic | The root inscription and its active links. Each conducting core retains its own charge and wear. |
+| Soul | The held presence or identity vessel. A chorus draws on the remaining host window. An application still requires its own SU and coherence. |
+| Dimensional | Holding marks, boundaries and apertures, then conducting folds and any distance covered by an exchange. |
+| Living Transmutation | Coordination of the tissues and spare organs actually grown, then the energy, metabolism and remaining uses of an active form. |
+| Spirit Covenant | Protection promised by a guardian or crossings supported by a Procession. Separate authorisation and its cost belong to the spirit. |
+| Mysticism | Finite workings of an approved rite and any empowered votive. A borrowed or prepaid working cannot create another charge against the patron. |
+
+Concentrating several streams in a single release requires extra work at each use. The calculation takes the native output before a prepaid presence, weapon, physical carrier, target defence or voluntary restraint. It preserves the original output and leaves the physical cost separate. A caster who cannot afford another concentrated release can try a lighter one if the ordinary requirements are met. The funded-use estimate assumes identical conditions. A change of position, permission, injury, charge or equipment can change the next quote. No time multiplier or consecutive-turn penalty applies.
+
+For an out-of-character audit, compare `spent` and `recovered` for each resource. A gain in strain consumes the available headroom. An established form's presence, an actual defensive intervention and a new expenditure are different facts. Where a protector pays on contact, the charge belongs to that protector. Newly recorded preparations retain their actor in private history even for shared targets. Older receipts rely on their original evidence.
+
 The trusted `gm-scene` and local GM scene command include `manifestationGuide` in training, including before the first successful design. The normal training record contains owned foundations. Combat scenes recall the acting character's open designs with names, principles, appearances when supplied and demonstration counts for their techniques. A count of zero means untried. Even a successful application can be exhausted, interrupted or unavailable here. Use `selection.manifestation` set to `true` to bring the guide into another scene or `false` to omit it. The guide stays out of player responses and system windows.
 
 To check a single proposed open design or a follow-up while reading the scene, pass `{discipline, design}` as `selection.manifestation`. Use the same design as below. For an existing form, take `from` and a technique's `response` from the repertoire and supply any needed opponent or task. The preview uses only the selected character's perspective. For example, after the touch in the example below, a GM could use the following selection, replacing the sample foundation ID with the one returned for that character.

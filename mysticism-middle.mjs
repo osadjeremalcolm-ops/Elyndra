@@ -52,6 +52,19 @@ export function sacredRadiance(s,a,mission,seconds=0){
  if(!v||v.mission!==mission||x?.capability!=='radiance'||grade(m)<6||!active(v,s,seconds)||!live(s,a)||!live(s,m.patron)||!personalSacredMission(s,a,v.site,mission))return null;
  return {mission,name:x.name,channel:x.channel,reach:60,site:v.site};
 }
+// A combatant can ask to repeat the radiance they actually used, never
+// substitute a different personal design, a passage or an unearned rite.
+// A refusal, pending petition or live grant remains authoritative.
+export function personalRadianceRenewal(s,a,t,observed){
+ const p=t.mysticism,m=mFor(s,a),v=m?.manifestation,r=s.mysticismRequests?.[a];
+ if(p?.kind!=='petition'||p.purpose!=='manifestation'||!p.mission||!observed.threats.size||
+    r?.status!=='spent'||r.purpose!==p.purpose||r.site!==p.site||r.mission!==p.mission||
+    v?.mission!==p.mission||v.site!==p.site||active(v,s))return false;
+ const l=s.mysticismLaws?.[p.law],site=siteFor(s,p.site),mission=s.targets[p.mission];
+ return grade(m)>=6&&l?.liturgyRequirements?.[0]>=3600&&m.law===p.law&&m.patron===site?.patron&&
+  live(s,m.patron)&&site.location===s.actors[a].location&&known(s,a,site.fact)&&vesselAt(s,a,l,m,p.site)&&
+  mission?.progress>0&&mission.mysticism?.expression?.capability==='radiance'&&personalSacredMission(s,a,p.site,p.mission);
+}
 export function validSacredRadianceUse(s,p,t){
  const x=s.targets[p.embodiment]?.mysticism?.expression,c=t.combat,a=t.context?.actorId;
  return s.embodiedAscension===true&&p.mode==='manifestation'&&typeof p.embodiment==='string'&&x?.capability==='radiance'&&personalSacredMission(s,a,p.site,p.embodiment)&&mFor(s,a)?.law===p.law&&c?.kind==='strike'&&c.damageKind===x.channel&&c.reach===60&&c.scaling==='native'&&!c.weapon&&!own(p,'focus')&&!t.secret&&!t.physical&&t.context.successFacts.length===0;

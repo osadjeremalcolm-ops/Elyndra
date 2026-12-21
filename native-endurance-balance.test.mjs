@@ -151,7 +151,14 @@ test('mature Martial peers exchange actual funded techniques, interceptions and 
   if(['release','advanced','full','concentrate','intercept'].includes(suffix))assert.ok(vital<0);
   if(suffix==='full'){
    const target=before.targets[id+'-full'],plan=prepareTechniqueUse(before,{actorId:id},target);
-   assert.equal(-vital,4*plan.cost);
+   // Four funded streams, with the same conduction overhead as the
+   // equivalent composed release. The latter must not buy extra force.
+   const quote=inspectCombatComposition(before,id,before.actors[id].controller,
+    {martialStrike:{...composition.martialStrike,investment:4,opponent:target.combat.opponent}});
+   assert.equal(quote.ready,true,JSON.stringify(quote));
+   assert.ok(-vital>4*plan.cost);
+   assert.equal(-vital,quote.expenditure.find(x=>x.resource==='vital').amount);
+   assert.equal(-vital,r.combat.execution.expenditure.find(x=>x.resource==='vital').amount);
   }
   if(suffix==='circulate'&&r.success)assert.ok(vital>0);
   if(suffix==='breath')assert.equal(vital,0);

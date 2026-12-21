@@ -16,7 +16,7 @@ import {isCombatFundingFailure} from './combat-endurance.mjs';
 // histories. No training replay, copied progression or live campaign edits.
 const request=(s,a,intent,targetId,inputs)=>({requestId:'scene-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent,targetId,...(inputs?{inputs}:{})});
 const check=o=>{assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);return o;};
-function scene(distance=8,prepared=false,circle=10,realm=11,current=false){
+function scene(distance=8,prepared=false,circle=10,realm=11,current=false,personal=false){
  let s=currentFixture('stonebridge');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
  const actor=(name,attribute,proficiency,personality,x,knowledge)=>({controller:'world',location:'yard',attribute,proficiency,mana:100,knowledge,living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality,relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
  let al=withArcaneRefinement(candidateArcaneLaw(3));const m=martialProductionFoundation({progressionDifficulty:current?'high':'standard'});
@@ -33,6 +33,15 @@ function scene(distance=8,prepared=false,circle=10,realm=11,current=false){
  const targets=distance>1&&realm<16?{'close-bridge':{location:'yard',progress:0,context:{actorId:'warden',description:'Advance along the open bridge deck',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:distance,y:0},to:{x:1,y:0},requires:['movement'],repeatable:true}}}:{};
  const inputs={actors,entities,facts,targets,lifecycles:{smith:{ageSeconds:46*31536000},warden:{ageSeconds:39*31536000}},martialEnroll:{warden:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}}},arcaneEnroll:{smith:{law:'bridge-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},historicalAttainment:{smith:{fact:'fact-smith',mana:circle>=10?12000:100,native:{arcane:circle>=10?{circle,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30},sustainProofs:['forge-8'],refined:Array.from({length:circle-8},(_,i)=>'forge-'+(i+9)),fieldProofs:['forge-10'],...(prepared?{sustained:{spell:'forge-8',location:'yard',until:30}}:{})},...(circle===13?{advanced:{integrated:['forge-11','forge-12','forge-13'],release:{spell:'forge-13',location:'yard',until:1},releaseProofs:['forge-13']}}:{})}:{circle,learnedSpells:Array.from({length:circle},(_,i)=>'forge-'+(i+1))}}},warden:{fact:'fact-warden',native:{martial:{realm,learnedTechniques:['river-fist','reed-step','stone-kick'],vital:1000}}}}};
  if(current){inputs.accounts=['a','smith','warden'];inputs.professions={smithing:{skills:['fittings'],qualifications:['master'],levels:[{cp:0,title:'Apprentice'},{cp:30,title:'Master fittingsmith'}]}};inputs.historicalAttainment.smith.coins=12;inputs.historicalAttainment.smith.career={smithing:{cp:40,skills:['fittings'],qualifications:['master'],reputation:20,mastery:{fittings:65}}};inputs.historicalAttainment.warden.coins=10;}
+ if(personal){
+  inputs.historicalAttainment.smith.manifestations=[{system:'arcane',stage:'Mastered',design:{name:'Rivet Fire',components:['flame','lance','shape','persist'],sustained:true},projection:{mode:'projection',name:'The Red Span',appearance:'Iron rivets of light hang on a glowing arch over the forge.'}}];
+  inputs.historicalAttainment.warden.manifestations=[{system:'martial',stage:'Stabilised',design:{name:'Mountain Road',manifestation:'body',application:'strike',pathways:[],bodyForm:{focus:'guard',appearance:'Layered shelves of stone move over the ribs.'}}}];
+  for(const a of ['smith','warden'])for(const [dir,start,end] of [['east',-10,18],['west',18,-10]]){
+   const route=structuredClone(targets['close-bridge']);
+   route.context.actorId=a;route.context.description='Move '+dir+' along the open bridge deck';
+   route.combat.from.x=start;route.combat.to.x=end;targets['road-'+a+'-'+dir]=route;
+  }
+ }
  s=check(resolve(s,{requestId:'create',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
  // Authored opening reserves, not recovery during play.
  s.actors.smith.mana=arcaneView(s,'smith').arcane.capacity;
@@ -53,6 +62,83 @@ function run(s,ctx,openingSpell='ember-net',captureState=false){
  ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,smith:s.actors.smith.living.health.hp,warden:s.actors.warden.living.health.hp,mana:s.actors.smith.mana,vital:s.martial.warden.vital}}));
  return captureState?{actions,state:s}:actions;
 }
+test('independent open combat funds two personal releases, keeps the GM preview private and breaks repeated pursuit',async ctx=>{
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {inspectGmContextState}=await import('./bridge.mjs');
+ const base=scene(8,false,10,12,true,true);base.rng=2479103;
+ const open=(s,cap)=>{
+  const shot=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1,...(cap?{outputCap:cap}:{})}});
+  assert.ok(shot.ready);
+  return check(resolveEncounter(s,request(s,'smith',shot.intent,shot.targetId,shot.inputs),'gm')).state;
+ };
+ // A controlled opening alone never licenses an autonomous full-power
+ // follow-up. The party actually targeted still remembers the attack.
+ const demonstration=open(base,12);
+ assert.equal(combatAwareness(demonstration,'smith').threats.size,0);
+ assert.equal(combatAwareness(demonstration,'warden').threats.has('smith'),true);
+ const decisions={focusActor:'smith',encounterOnly:true};
+ const next=s=>check(resolveScheduledNpcTurn(s,'world',decisions)).state;
+ const before=next(open(base)),saved=structuredClone(before);
+ const brief=s=>inspectGmContextState(s,'gm','a',{combat:true,actorIds:['smith']}).people.find(x=>x.id==='smith').combatPreparation;
+ const report=brief(before),preferred=report.tactics.preferred;
+ assert.deepEqual(before,saved);assert.deepEqual(brief(JSON.parse(JSON.stringify(before))),report);
+ assert.equal(preferred.kind,'sustain-spell');assert.equal(report.deployments,undefined);
+ assert.throws(()=>inspectNpcCombatPreparation(before,'smith','player'),/unauthorized/);
+ assert.doesNotMatch(JSON.stringify(report.tactics),/"(dc|rng|roll|health|vital|mana|defence)":/);
+ const raised=next(before),cost=before.actors.smith.mana-raised.actors.smith.mana;
+ assert.equal(preferred.expenditure.find(x=>x.resource==='mana').amount,cost);
+ assert.equal(brief(raised).deployments[0].name,'The Red Span');
+ const warrior=next(raised),shot=brief(warrior).tactics.preferred;
+ assert.match(shot.method,/Rivet Fire.*projected/);
+ const fired=next(warrior),release=warrior.actors.smith.mana-fired.actors.smith.mana;
+ assert.equal(shot.expenditure.find(x=>x.resource==='mana').amount,release);
+ assert.ok(release>0&&cost>0);
+ const pulse=next(fired);
+ assert.equal(fired.martial.warden.personalBlades.remaining-pulse.martial.warden.personalBlades.remaining,1);
+ assert.ok(pulse.martial.warden.vital<fired.martial.warden.vital);
+ // One unit short of the shot: a GM may deliberately establish the
+ // arch, but independent offensive planning rejects an empty opening.
+ const short=structuredClone(before);short.actors.smith.mana=cost+release-1;
+ const low=brief(short);assert.ok(low.options.some(x=>x.kind==='sustain-spell'&&x.subject===preferred.subject));
+ assert.ok([low.tactics.preferred,...low.tactics.alternatives].every(x=>x.kind!=='sustain-spell'||x.subject!==preferred.subject));
+ assert.equal(brief(next(short)).deployments,undefined);
+ const exact=structuredClone(before);exact.actors.smith.mana=cost+release;
+ const available=brief(exact).tactics;
+ assert.ok([available.preferred,...available.alternatives].some(x=>x.kind==='sustain-spell'&&x.subject===preferred.subject));
+ // Both directions on this bridge are legal. The nearest point and
+ // withdrawal must be chosen by the actor, even during earlier reactions.
+ let s=pulse;
+ for(let i=0;i<49;i++){
+  const out=resolveScheduledNpcTurn(s,'world',decisions);
+  s=check(out??resolve(s,request(s,'a','wait','wait-1'),'player')).state;
+  if(!s.actors.smith.living.health.hp||!s.actors.warden.living.health.hp)break;
+ }
+ const runs={smith:0,warden:0},attacks={smith:0,warden:0};let longest=0;
+ for(const h of Object.values(s.history)){
+  const r=h.result,id=h.encounterAction?.actorId,c=r.combat;
+  if(!Object.hasOwn(runs,id))continue;
+  if(c?.kind==='strike')attacks[id]++;
+  runs[id]=c?.kind==='reposition'?runs[id]+1:0;longest=Math.max(longest,runs[id]);
+ }
+ ctx.diagnostic(JSON.stringify({cost,release,attacks,longest}));
+ assert.ok(longest<5&&attacks.smith>2&&attacks.warden>2);
+});
+
+test('a disrupted recovery can give way to a cheaper response before trying again',ctx=>{
+ const s=scene(8,false,10,12,true,true);
+ s.rng=297853;s.actors.smith.mana=900;s.martial.warden.vital=10;
+ const {state}=run(s,ctx,'ember-net',true);
+ const own=Object.values(state.history).filter(h=>h.encounterAction?.actorId==='warden').map(h=>h.result);
+ const first=own.findIndex(r=>r.cultivation?.kind==='circulate'&&!r.success);
+ const restored=own.findIndex(r=>r.cultivation?.kind==='circulate'&&r.cultivation.vitalDelta>0);
+ const trace=own.map(r=>[r.revision,r.cultivation?.kind??r.combat?.kind,r.success,r.cultivation?.vitalDelta??r.techniqueUse?.vitalDelta]);
+ assert.ok(first>=0&&restored>first,JSON.stringify(trace));
+ assert.equal(own[first].cultivation.vitalDelta,0);
+ assert.equal(own[first+1].combat?.kind,'strike',JSON.stringify(trace));
+ assert.ok(own.slice(first+1,restored).some(r=>r.techniqueUse?.vitalDelta<0));
+ assert.ok(own.slice(restored+1).some(r=>r.techniqueUse?.vitalDelta< -10));
+});
+
 test('directly authored wardwright and escort encounter',ctx=>{
  assert.equal(isCombatFundingFailure('resource'),true);assert.equal(isCombatFundingFailure('combat-recovery'),false);assert.equal(isCombatFundingFailure('combat-range'),false);
  const a=run(scene(),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='reposition'));
@@ -143,9 +229,11 @@ test('an independent Soul adept restores an attained presence during a real enco
    }
    assert.equal(inspectSoulMethodApplication(state,a,'player','adept-projected',method.methodId).ready,false);
   }
+  n.actors[a].mana=0;
   const composition={reinforce:{soul:'incarnation',method:method.methodId,focus:'defense',output:1,seconds:12}},plan=inspectCombatComposition(n,a,'player',composition);
   assert.ok(plan.ready,JSON.stringify(plan));const q=request(n,a,plan.intent,plan.targetId,plan.inputs),o=check(resolve(n,q,'player'));
   assert.equal(o.result.success,true);const effect=o.result.combat.reinforcement;
+  assert.equal(o.result.manaDelta,0);assert.ok(effect.suCost>0);
   assert.equal(effect.system,'soul');assert.equal(effect.channel,'spiritual');assert.equal(n.souls[a].su-o.state.souls[a].su,effect.suCost);
   assert.deepEqual(o.result.personalExpression,{system:'soul',method:method.methodId,actorId:a,targetId:plan.targetId,practical:true});
   assert.ok(combatView(o.state,a).combatReinforcement?.prepaid);assert.ok(manifestationResistance(o.state,a,'spiritual')?.reinforcement);
@@ -397,6 +485,37 @@ test('GM-led Martial repertoire includes an original routing and an activated pe
  ctx.diagnostic(JSON.stringify({style:s.actors[a].agency.combatStyle.name,activation:raised.cultivation,release:opened.arcaneCultivation,reinforcement:reinforced.combat,arcaneContact:spell.combat,spell:spell.spellUse,contact:hit.combat,technique:hit.techniqueUse,time:s.time}));
 });
 
+
+test('Wind Through Reeds funds a strike, a sustained stance and movement at zero mana',()=>{
+ const a='warden',technique='reed-step',near=scene(1,false,10,12,true),road=scene(8,false,10,12,true,true);
+ for(const s of [near,road])s.actors[a].mana=0;
+ // A strenuous ordinary route retains its minimum physical effort.
+ const climb=structuredClone(road);
+ climb.targets['close-bridge'].context.cost=73;
+ for(const [s,composition,vital,stamina] of [
+  [near,{unarmed:{technique,opponent:'smith',tempo:'quick'}},5,413],
+  [near,{reinforce:{technique,focus:'balanced',output:1,seconds:24}},30,5],
+  [road,{movement:{template:'close-bridge',to:{x:1,y:0},technique}},5,48],
+  [climb,{movement:{template:'close-bridge',to:{x:1,y:0},technique}},5,73]
+ ]){
+  const p=inspectCombatComposition(s,a,'gm',composition);
+  assert.ok(p.ready,JSON.stringify({composition,p}));
+  const costs=Object.fromEntries(p.expenditure.map(x=>[x.resource,x.amount]));
+  assert.deepEqual(costs,{stamina,vital});
+  const q=request(s,a,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  assert.equal(o.result.manaDelta,0);assert.equal(o.state.actors[a].mana,0);
+  assert.equal(o.result.techniqueUse.technique,technique);
+  assert.equal(o.result.techniqueUse.vitalDelta,-vital);
+  assert.equal(s.martial[a].vital-o.state.martial[a].vital,vital);
+  assert.equal(s.actors[a].living.health.stamina-o.state.actors[a].living.health.stamina,costs.stamina);
+  if(composition.reinforce)assert.deepEqual(o.result.combat.reinforcement.allocation,{focus:'balanced',output:1,seconds:24});
+  if(composition.movement)assert.equal(o.state.actors[a].combatCoordinates.x,1);
+  const short=structuredClone(s);short.martial[a].vital=vital-1;
+  assert.equal(inspectCombatComposition(short,a,'gm',composition).ready,false);
+  const retry=resolve(o.state,q,'gm');
+  assert.deepEqual(retry.result,o.result);assert.deepEqual(retry.state,o.state);
+ }
+});
 
 test('paid Martial allocation changes the bodily delivery of a named technique without paying it again',async()=>{
  const {combatView}=await import('./combat.mjs');
@@ -990,4 +1109,70 @@ test('attuned Arcane field supports ordinary GM-led attacks and typed counters w
  }
  const expired=structuredClone(s);expired.time=end;assert.equal(inspectCombatComposition(expired,a,'gm',attack).ready,false);
  assert.throws(()=>inspectCombatComposition(s,a,'gm',{arcaneCast:{...attack.arcaneCast,investment:2}}),/unauthorized/);
+});
+
+test('concentrated releases and fast movement pay the quoted load once, without buying extra attack output',()=>{
+ const close=scene(1,false,10,12,true),road=scene(8,false,10,12,true);
+ const cast=(spell,investment)=>({arcaneCast:{spell,investment,application:'heat',opponent:'warden',tempo:'quick'}});
+ const step=x=>({movement:{template:'close-bridge',to:{x,y:0}}});
+ for(const [s,a,input,amounts,output] of [
+  [close,'smith',cast('forge-1',1),{mana:5},2593],
+  [close,'smith',cast('forge-10',2),{mana:2894},20097],
+  [close,'warden',{martialStrike:{technique:'stone-kick',application:'kick',opponent:'smith',tempo:'quick',investment:3}},{vital:498,stamina:412},22880],
+  [road,'warden',step(1),{stamina:48}],
+  [road,'warden',step(7),{stamina:1}]
+ ]){
+  const p=inspectCombatComposition(s,a,'gm',input);
+  assert.ok(p.ready,JSON.stringify(p));
+  assert.deepEqual(Object.fromEntries(p.expenditure.map(x=>[x.resource,x.amount])),amounts);
+  assert.equal(p.preparedDelivery?.output,output);
+  const q=request(s,a,p.intent,p.targetId,p.inputs),o=check(resolve(s,q,'gm'));
+  const pools=(state,k)=>k==='mana'?state.actors[a]:k==='stamina'?state.actors[a].living.health:state.martial[a];
+  for(const [key,amount] of Object.entries(amounts)){
+   assert.equal(pools(s,key)[key]-pools(o.state,key)[key],amount);
+   const short=structuredClone(s);
+   pools(short,key)[key]=amount-1;
+   const before=structuredClone(short);
+   assert.equal(inspectCombatComposition(short,a,'gm',input).ready,false);
+   const refusal=resolve(short,q,'gm');
+   assert.equal(refusal.result.status,'rejected');
+   assert.deepEqual(refusal.state,before);
+  }
+ }
+});
+
+test('concentrated casts exhaust the quoted budget without a timer, and lighter formulae remain available',async()=>{
+ const {combatPassages}=await import('./combat-timing.mjs');
+ let s=scene(1,false,10,12,true);
+ const choice=(investment,more={})=>({arcaneCast:{spell:'forge-10',application:'heat',opponent:'warden',tempo:'quick',investment,...more}});
+ const inspect=(x,art)=>inspectCombatComposition(x,'smith','gm',art);
+ const mana=q=>q.expenditure.find(e=>e.resource==='mana').amount;
+ const light=inspect(s,choice(1)),heavy=inspect(s,choice(2)),unit=mana(heavy);
+ assert.ok(unit>2*mana(light));
+ assert.equal(mana(inspect(s,choice(2,{outputCap:5}))),unit);
+ assert.equal(mana(inspect(s,choice(2,{tempo:'heavy'}))),unit);
+ const before=s.revision;
+ s.actors.smith.mana=unit*2+mana(light);
+ for(const remaining of [2,1]){
+  const start=s.actors.smith.mana,p=inspect(s,choice(2));
+  assert.equal(p.funding.uses,remaining);assert.equal(mana(p),unit);
+  const q=request(s,'smith',p.intent,p.targetId,p.inputs),out=check(resolve(s,q,'gm'));
+  assert.equal(out.state.actors.smith.mana,start-unit);
+  assert.deepEqual(resolve(out.state,q,'gm'),out);
+  s=check(resolve(out.state,request(out.state,'a','wait','wait-2'),'player')).state;
+ }
+ assert.equal(inspect(s,choice(2)).ready,false);
+ const reduced=inspect(s,choice(1));assert.ok(reduced.ready);assert.equal(reduced.funding.uses,1);
+ s=check(resolve(s,request(s,'smith',reduced.intent,reduced.targetId,reduced.inputs),'gm')).state;
+ assert.equal(s.actors.smith.mana,0);
+ const snapshot=JSON.stringify(s);
+ const read=duration=>combatPassages(s,['smith'],{afterRevision:before,beats:[{throughRevision:s.revision,duration}]}).beats[0];
+ const short=read('A sudden flare'),long=read('Fire across a running battle');
+ assert.deepEqual(short.actions,long.actions);
+ assert.deepEqual(short.resources,long.resources);
+ assert.equal(short.resources.find(x=>x.resource==='mana').spent,2*unit+mana(light));
+ const first=short.actions.find(x=>x.investment===2);
+ assert.equal(first.attempts,2);assert.equal(first.spent.find(x=>x.resource==='mana').spent,unit*2);
+ assert.equal(short.actions.find(x=>x.kind==='strike'&&!x.investment).spent.find(x=>x.resource==='mana').spent,mana(light));
+ assert.equal(JSON.stringify(s),snapshot);
 });

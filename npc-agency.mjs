@@ -7,7 +7,7 @@ import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
 import {ordinaryDialogue,speechOnly,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
-import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses} from './adventurer-contracts.mjs';
+import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses,partyAgreements,partyAftermath,canWitnessParty} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {arenaGoals} from './academy-arena.mjs';
 import {sponsorshipGoals} from './academy-sponsorship.mjs';
@@ -24,7 +24,8 @@ import {academicGoals} from './academy-assessments.mjs';
 import {surveyGoals,frontierProvisionGoals} from './rift-emergence.mjs';
 import {validateRoutine,opportunityGoals,achieved,advanceRoutine} from './world-routines.mjs';
 import {validateMilitaryStrategy,militaryGoals} from './military-strategy.mjs';
-import {tacticalOutcome,observedStrikeContact,reactiveCombatGoals} from './npc-combat.mjs';
+import {activeControl,activeSurrender,surrenderOffers} from './combat.mjs';
+import {combatAwareness,tacticalOutcome,observedStrikeContact,reactiveCombatGoals} from './npc-combat.mjs';
 // Private NPC state. Trusted campaign setup defines motives, goals and boundaries.
 // Scoring and thresholds are provisional; they are not setting-wide personality laws.
 const rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -145,31 +146,103 @@ export function pactRecoveryPriority(s,a,g){
  if(g.intent==='rest'&&c?.manaRecovery&&c.seconds===360&&c.manaRecovery.amount===5&&s.time+c.seconds+32<deadline&&(needMana||needResonance&&actor.mana<2||needRelief&&actor.mana<1))return 120;
  return 0;
 }
-// Self-care uses known, local authored treatments. This does not invent a
-// physician's consent, prescriptions, stock, or remote safety.
+// Personal contact and actual party observations are evidence of a wound.
+// A shared room by itself gives no knowledge of another person's injuries.
+function careContact(s,a,patient,focus){
+ const actor=s.actors[a],events=actor.agency.memory;
+ for(let i=events.length-1;i>=0;i--){
+  const e=events[i];
+  if(s.time-e.time>90)break;
+  if(e.outcome!==(a===patient?'attacked-hit':'party-witness-hit'))continue;
+  const t=s.targets[e.targetId],c=t?.combat;
+  if(t?.location!==actor.location||t.context?.actorId!==e.actorId)continue;
+  if(c?.kind==='area'?!c.opponents.includes(patient):c?.kind!=='strike'||c.opponent!==patient)continue;
+  if(!focus||[a,patient,e.actorId].includes(focus))return e;
+ }
+}
+function freeToTend(s,a){
+ if(activeControl(s,a)||activeSurrender(s,a)||surrenderOffers(s,a).length)return false;
+ return ![...combatAwareness(s,a).threats.keys()].some(id=>s.actors[id].living?.health.hp&&activeControl(s,id)?.role!=='held');
+}
+// A party's memories can establish a local stand-down. A new hit is a
+// separate observation and overrides an older release involving that pair.
+function safeBesideCompanion(s,a,patient,e){
+ const attacker=s.actors[e.actorId];
+ if(!freeToTend(s,a))return false;
+ if(!attacker?.living?.health.hp||attacker.location!==s.actors[a].location||activeControl(s,e.actorId)?.role==='held')return true;
+ return s.actors[a].agency.memory.some(x=>{
+  if(x.revision<=e.revision||x.actorId!==patient||!['party-released','party-spared','party-accepted-yield','party-freed-captive'].includes(x.outcome))return false;
+  const t=s.targets[x.targetId];
+  return t?.combat?.kind==='control'&&[t.context.actorId,t.combat.opponent].includes(e.actorId);
+ });
+}
+// A focused encounter may include the independently selected treatment or
+// its real consent request. No replacement goal or generic downtime task.
+export function aftermathCare(s,a,selected,focus){
+ const {q,planned}=selected;
+ if(!['request-care','treat'].includes(q.intent))return false;
+ const patient=q.intent==='request-care'?planned.social?.npcId:planned.care?.patientId;
+ const target=planned.t,who=s.actors[patient];
+ if(!who?.agency||!focus||target?.healthCare?.kind!=='treat'||target.secret||target.opportunity||
+    who.location!==s.actors[a].location||s.actors[focus]?.location!==who.location)return false;
+ // A named clinician need not have witnessed the attack personally. Only
+ // the scheduler uses patient memory to bound this scene. The provider
+ // already selected this action from their own knowledge and obligations.
+ if(![a,patient].includes(focus)&&!careContact(s,patient,patient,focus))return false;
+ if(!careContact(s,patient,patient)||!freeToTend(s,a))return false;
+ return a===patient||freeToTend(s,patient);
+}
+function affordableMedicine(s,a,t){
+ if(!t.healthCare.medicine)return true;
+ const dose=careMedicine(s,a,t);
+ if(!dose)return false;
+ const reserve=s.actors[a].agency.livelihood?.stock?.[dose.item]??0;
+ return !!(dose.owner&&dose.owner!==a)||s.goods.stocks[a][dose.item]-dose.amount>=reserve;
+}
+// A visible wound can change a person's priorities even if they would
+// usually postpone routine care. No new stock or treatment is generated.
 function rehabilitationGoals(s,a){
  const actor=s.actors[a],h=actor.living.health,n=actor.agency;
- if(!h.hp||h.hp===h.maxHp&&!h.injuries.length||n.personality.caution<40)return [];
+ if(!h.hp||h.hp===h.maxHp&&!h.injuries.length)return [];
+ const recent=careContact(s,a,a);
+ if(recent&&!freeToTend(s,a))return [];
+ if(n.personality.caution<40&&(!recent||h.hp>h.maxHp/2&&!h.injuries.some(i=>i.blocks?.length)))return [];
  return Object.entries(s.targets).filter(([id,t])=>{
   const c=t.healthCare;
-  return c&&!t.secret&&!t.opportunity&&t.location===actor.location&&c.knowledge&&actor.knowledge.includes(c.knowledge)&&c.uses>0&&(!c.patient||c.patient===a)&&(!c.injuryId||h.injuries.some(i=>i.id===c.injuryId))&&(c.injuryId||c.hp>0&&h.hp<h.maxHp)&&!n.goals.some(g=>!g.done&&g.targetId===id&&g.intent===c.kind);
- }).map(([targetId,t])=>({id:targetId,source:'rehabilitation',targetId,intent:t.healthCare.kind,motive:'survival',priority:t.healthCare.injuryId?35:15,repeat:true,done:false}));
+  return c&&!t.secret&&!t.opportunity&&t.location===actor.location&&c.knowledge&&actor.knowledge.includes(c.knowledge)&&c.uses>0&&(!c.patient||c.patient===a)&&(!c.injuryId||h.injuries.some(i=>i.id===c.injuryId))&&(c.injuryId||c.hp>0&&h.hp<h.maxHp)&&affordableMedicine(s,a,t)&&!n.goals.some(g=>!g.done&&g.targetId===id&&g.intent===c.kind);
+ }).map(([targetId,t])=>{
+  const c=t.healthCare,wound=c.injuryId&&h.injuries.find(i=>i.id===c.injuryId);
+  const priority=recent&&c.kind==='treat'?(wound?.blocks?.length?85:wound?65:50):wound?35:15;
+  return {id:targetId,source:'rehabilitation',targetId,intent:c.kind,motive:'survival',priority,repeat:true,done:false};
+ });
 }
-// A known patient-specific care target represents an established clinical
-// opportunity. No private patient condition is queried for goal generation.
-// Independent consent and the normal care planner remain authoritative.
+// Patient-specific clinical opportunities remain available in ordinary
+// life. A companion who saw a hit may also offer a known field treatment
+// with their own supplies, subject to any required qualification.
 function healerGoals(s,a){
  const actor=s.actors[a],n=actor.agency;
- if(!actor.living.health.hp||n.personality.compassion<60)return [];
- return Object.entries(s.targets).filter(([id,t])=>{
-  const c=t.healthCare,p=s.actors[c?.patient];
-  if(!c||c.kind!=='treat'||!c.patient||c.patient===a||!p?.agency||t.secret||t.opportunity||t.location!==actor.location||p.location!==actor.location||!c.knowledge||!actor.knowledge.includes(c.knowledge)||!c.credential||!hasCredential(actor,c.credential)||!c.uses||!c.consentWindow||n.goals.some(g=>!g.done&&g.targetId===id&&g.intent==='treat'))return false;
-  if(c.medicine&&!careMedicine(s,a,t))return false;
-  if(actor.mana<c.cost)return false;
-  // Do not badger a patient who refused, or repeat a completed one-shot
-  // clinical offer. A new authored care opportunity can be considered.
-  return !n.memory.some(e=>e.actorId===a&&e.targetId===id&&(e.intent==='treat'&&e.outcome==='success'||e.intent==='request-care'&&e.outcome==='declined'));
- }).map(([targetId])=>({id:targetId,source:'rehabilitation',targetId,intent:'treat',motive:'aid',priority:30,repeat:false,done:false}));
+ if(!actor.living.health.hp)return [];
+ const goals=[];
+ for(const [targetId,t] of Object.entries(s.targets)){
+  const c=t.healthCare;
+  if(c?.kind!=='treat'||!c.patient||c.patient===a||t.secret||t.opportunity||t.location!==actor.location||
+     !c.knowledge||!actor.knowledge.includes(c.knowledge)||!c.uses||!c.consentWindow||
+     n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent==='treat'))continue;
+  const patient=s.actors[c.patient];
+  if(!patient?.agency||patient.location!==actor.location||actor.mana<c.cost||!affordableMedicine(s,a,t))continue;
+  const observed=careContact(s,a,c.patient),r=relation(n,c.patient);
+  if(c.credential?!hasCredential(actor,c.credential):!observed||!c.medicine)continue;
+  const bond=observed?Math.trunc((r.trust+r.affection+r.loyalty-r.resentment)/6):0;
+  if(n.personality.compassion+bond<60)continue;
+  if(observed&&!safeBesideCompanion(s,a,c.patient,observed))continue;
+  // Never badger a patient about a refused procedure. A subsequent
+  // witnessed injury can motivate another use after a completed course.
+  if(n.memory.some(e=>e.actorId===a&&e.targetId===targetId&&(e.intent==='treat'&&e.outcome==='success'&&(!observed||e.revision>=observed.revision)||e.intent==='request-care'&&e.outcome==='declined')))continue;
+  const accepted=hasCareConsent(s,c.patient,a,targetId);
+  const priority=accepted?90:observed?Math.min(85,60+Math.max(0,bond)):30;
+  goals.push({id:targetId,source:'rehabilitation',targetId,intent:'treat',motive:'aid',priority,repeat:false,done:false});
+ }
+ return goals;
 }
 // Reuse the ordinary clinical care preference for real incoming sacred
 // treatments. Native planners still own exact consent, funding and costs.
@@ -255,6 +328,21 @@ export function rankedGoals(s,actorId,awareness,development=[],developmentTarget
  const surveys=frontier.some(g=>g.intent==='move'&&g.motive==='survival')?[]:surveyGoals(s,actorId);
  return [...n.goals.filter(g=>!g.done&&(g.nextAt??0)<=s.time&&(!g.requiresKnowledge||a.knowledge.includes(g.requiresKnowledge))&&nativeGoalRelevant(s,actorId,g)),...opportunityGoals(s,a),...eventGoals(s,a),...academicGoals(s,actorId),...justiceGoals(s,actorId),...obligationGoals(s,actorId),...familyBondGoals(s,actorId),...mentorshipGoals(s,actorId,development,developmentTargets),...expeditionGoals(s,actorId,!frontier.some(g=>g.intent==='move'&&g.motive==='survival')),...surveys,...frontier,...militaryGoals(s,actorId),...reactiveCombatGoals(s,actorId,awareness),...rehabilitationGoals(s,actorId),...healerGoals(s,actorId),...sacredResponseGoals(s,actorId),...livelihoodGoals(s,actorId),...civilianGoals(s,actorId),...sponsorshipGoals(s,actorId),...circleCompetitionGoals(s,actorId),...arenaGoals(s,actorId)].map(g=>({g,score:goalScore(s,actorId,g)})).sort((a,b)=>b.score-a.score||(a.g.id<b.g.id?-1:a.g.id>b.g.id?1:0)).map(x=>x.g);
 }
+// The two principals know the disposition even without a party or a
+// formal introduction. An ordinary forced hold or an escape is not peace.
+export function rememberQuarter(before,s,q,c){
+ if(c?.kind!=='control'||!c.established)return;
+ const release=c.mode==='release'&&(activeControl(before,q.actorId)?.acceptedSurrender||
+  activeSurrender(before,c.opponent)?.recipient===q.actorId);
+ if(!release&&!c.acceptedSurrender)return;
+ const outcome=c.mode==='capture'?'yield-accepted':'quarter-granted';
+ for(const id of [q.actorId,c.opponent]){
+  const n=s.actors[id]?.agency;if(!n)continue;
+  const last=n.memory.at(-1);
+  if(last?.revision===s.revision&&last.actorId===q.actorId&&last.targetId===q.targetId)last.outcome=outcome;
+  else remember(s,n,q.actorId,q.targetId,'attempt',outcome);
+ }
+}
 export function finishGoal(s,actorId,goal,targetId,intent,result,traveling=false){
  const a=s.actors[actorId],n=a.agency,g=['opportunity','military','voluntary-aid','combat','rehabilitation','livelihood','commerce','civilian','sponsorship','circle-competition','arena-competition','event','native-development','research','rift-survey','frontier-provision','patronage-strategy','estate-continuity','sea-continuity','justice','expedition','social-obligation','recruitment','employment','house-succession','institutional-succession','freight','recognition','institutional-contract','institutional-duty','academic-assessment'].includes(goal.source)?goal:n.goals.find(g=>g.id===goal.id);
  if(!traveling&&achieved(result)&&!g.repeat)g.done=true;
@@ -271,7 +359,14 @@ function willingCare(patient,actorId){
  return disposition>=(n.carePolicy==='trusted'?20+Math.floor(n.personality.caution/4):-20);
 }
 export function hasCareConsent(s,patientId,actorId,targetId){
- const p=s.actors[patientId];return carePossible(p)&&p.agency.consents.some(c=>c.actorId===actorId&&c.targetId===targetId&&c.expiresAt>=s.time);
+ const p=s.actors[patientId],c=s.targets[targetId]?.healthCare;
+ const grant=p.agency.consents.find(x=>x.actorId===actorId&&x.targetId===targetId&&x.expiresAt>=s.time);
+ if(!grant)return false;
+ if(p.living.health.hp)return carePossible(p);
+ // An incapacitated person cannot issue a new grant. A previously accepted,
+ // still-funded intervention can finish only under that exact live grant.
+ return p.agency.carePolicy!=='never'&&c?.patient===patientId&&c.hp>0&&grant.expiresAt-s.time>=c.seconds&&
+  p.agency.memory.some(e=>e.revision===grant.revision&&e.actorId===actorId&&e.targetId===targetId&&e.intent==='request-care'&&e.outcome==='accepted');
 }
 export function completeCare(s,patientId,actorId,targetId){
  if(patientId===actorId)return;
@@ -357,7 +452,30 @@ export function applyInteraction(s,q,p){
 
 // An observed assault changes the defender's own disposition, not its decisions.
 export function observePartyDeparture(s,n,leader,targetId){for(const a of partyWitnesses(s,leader))remember(n,n.actors[a].agency,leader,targetId,'move','party-departure');}
-export function observeCombat(s,defender,attacker,targetId,hit,health,guard,projectionContact){for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',n.combatTactics&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,n.combatTactics?projectionContact:undefined);for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
+export function observeCombat(s,defender,attacker,targetId,hit,health,guard,projectionContact){
+ // A recipient who attacks has declined the offer. A third party cannot
+ // reject it on the recipient's behalf, and a failed blow still counts.
+ if(s.actors[defender]?.combatSurrender?.recipient===attacker)delete s.actors[defender].combatSurrender;
+ for(const a of partyWitnesses(s,defender))if(a!==attacker)remember(s,s.actors[a].agency,attacker,targetId,'attempt',hit?'party-witness-hit':'party-witness-miss');const n=s.actors[defender]?.agency;if(!n)return;n.consents=n.consents.filter(c=>c.actorId!==attacker);adjust(n,attacker,{trust:-5,resentment:hit?8:3,...(health?.hpDelta<0?{fear:3}:{})});remember(s,n,attacker,targetId,'attempt',hit?'attacked-hit':'attacked-miss',n.combatTactics&&['brace','evade','counter'].includes(guard)?{mode:guard,damage:Math.max(0,-(health?.hpDelta??0))}:undefined,n.combatTactics?projectionContact:undefined);for(const witness of wildlifeWitnesses(s,defender,attacker))remember(s,s.actors[witness].agency,attacker,targetId,'attempt',hit?'wildlife-witness-hit':'wildlife-witness-miss');}
+
+// Read the agreement and perception at the time of the action. A later
+// reunion, or learning a name afterwards, cannot grant a past observation.
+export function observePartyAftermath(s,n,q,result){
+ const observations=partyAftermath(result,q.intent);
+ if(!observations.length||s.targets[q.targetId]?.secret)return;
+ for(const [subject,outcome] of observations){
+  // The previous agreement can become active again when an
+  // incapacitated companion actually receives aid.
+  const membership=outcome==='treated'&&!s.actors[subject].living.health.hp?n:s;
+  for(const p of partyAgreements(membership,subject)){
+   const witness=p.leader===subject?p.companion:p.leader;
+   const agency=n.actors[witness]?.agency;
+   if(!agency||witness===q.actorId||witness===result.combat?.opponent||witness===result.health?.patientId||
+      s.actors[witness].location!==s.actors[subject].location||!canWitnessParty(s,witness))continue;
+   remember(n,agency,subject,q.targetId,q.intent,'party-'+outcome);
+  }
+ }
+}
 
 // Observable service outcomes affect only the beneficiary's own relationship.
 export function completeSocialCommitment(s,q,result){

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
-import {fundingCeiling,recoveryFundingOpportunity,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {remainingReleases,fundingCeiling,recoveryFundingOpportunity,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {scaleNativeBonus,scaleConcentratedRelease} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
@@ -272,4 +272,85 @@ test('finite personal forms distinguish physical stock from expiry when consider
  s.mysticism.a.manifestation.until=15;
  assert.equal(fundingCeiling(s,'a',rite).uses,1);
  assert.equal(ownedCostPressure(s,'a',rite),pressure);
+});
+
+import {combatPassages} from './combat-timing.mjs';
+import {applyRunic} from './runic.mjs';
+test('passages account for nested threshold and formation payments even if activation failed',()=>{
+ const s={revision:0,actors:{a:{}},targets:{},history:{},runic:{a:{order:7}},runicArtifacts:{near:{charge:100,integrity:40},far:{charge:50,integrity:20}}};
+ const opening=structuredClone(s.runicArtifacts);
+ for(const [kind,work,success] of [
+  ['inscribe-personal-threshold',{thresholdUse:{site:'near',charge:12,wear:3},personalThreshold:{remaining:2}},true],
+  ['arm-personal-formation',{formationUse:{site:'near',charge:2,wear:1,donor:'far',donorCharge:6}},false]
+ ]){
+  const p={kind,subject:'near'};
+  const receipt=applyRunic(s,{actorId:'a'},{p,...work},success);
+  s.targets[kind]={runic:p};
+  s.history[kind]={encounterAction:{intent:'cultivate-runic',actorId:'a',targetId:kind},
+   result:{status:'committed',revision:++s.revision,elapsed:4,success,runicCultivation:receipt}};
+ }
+ const before=structuredClone(s),[beat]=combatPassages(s,['a'],{afterRevision:0,beats:[{throughRevision:2,duration:'The threshold brightens'}]}).beats;
+ assert.deepEqual(s,before);
+ assert.deepEqual(beat.manifestations.map(x=>[x.kind,x.success]),[['inscribe-personal-threshold',true],['arm-personal-formation',false]]);
+ assert.equal(beat.resources.length,4);
+ for(const owner of ['near','far'])for(const key of ['charge','integrity']){
+  const line=beat.resources.find(x=>x.owner===owner&&x.resource==='runic-'+key);
+  assert.equal(line.spent,opening[owner][key]-s.runicArtifacts[owner][key]);
+ }
+});
+test('native uses stay separate from reserve spending, adverse strain and personal protection',()=>{
+ const s={revision:0,actors:{a:{},b:{},c:{}},targets:{},history:{}};
+ function append(intent,target,result,extra={}){
+  const id='act'+(++s.revision);
+  s.targets[id]=target;
+  s.history[id]={encounterAction:{intent,actorId:'a',targetId:id},result:{status:'committed',revision:s.revision,elapsed:5,success:true,...result},...extra};
+ }
+ append('cultivate-soul',{soul:{expression:{id:'hymn',name:'Song of Rain'}}},{soulCultivation:{kind:'manifest-soul-chorus',suDelta:-11}});
+ append('cultivate-dimensional',{dimensional:{expression:{id:'home',name:'North'}}},{dimensional:{kind:'manifest-spatial-mark',spatialMark:{id:'home'},sruDelta:-19,strainDelta:3}});
+ append('cultivate-transmutation',{}, {transmutation:{kind:'activate-metamorphosis',personalForm:{id:'shell',name:'Shell'},gcuDelta:-17,metabolicDelta:-7,strainDelta:2}});
+ append('cultivate-covenant',{}, {covenant:{kind:'regulate',strain:6,strainDelta:-3}});
+ append('attempt',{covenantUse:{pact:'wind',guardian:{name:'Gale'}}},{covenant:{kind:'channel-harmony',cruDelta:-19,guardian:{pact:'wind',name:'Gale',remaining:1}}});
+ append('attempt',{}, {combat:{kind:'strike',opponent:'b',hit:true,damage:1,covenantProtection:{protector:'c',cruSpent:4,strain:1,absorbed:8},
+  domainRefraction:[{owner:'c',foundation:'veil',name:'Moon',absorbed:3,manaSpent:6}],
+  sacredProtection:{owner:'c',site:'hill',remaining:1,absorbed:4},metamorphicRenewal:{id:'bone',name:'Spine',kind:'ablation',organ:'bone'},
+  execution:{investment:2,expenditure:[{resource:'sacred-charge',owner:'actor',amount:8},{resource:'sacred-manifestation-uses',owner:'actor',amount:2}]}},
+  mysticism:{kind:'use-manifestation',chargeSpent:8,radiance:{mission:'dawn',name:'First Light',remaining:3}}},
+  {biologicalCosts:[{actor:'b',gcuDelta:-7,metabolicDelta:-2,strainDelta:3}]});
+ const [beat]=combatPassages(s,['a','b','c'],{afterRevision:0,beats:[{throughRevision:s.revision,duration:'The outer wards hold'}]}).beats;
+ const net=(actor,key)=>beat.resources.find(x=>x.actor===actor&&x.resource===key)?.net;
+ assert.equal(net('a','SU'),-11);
+ assert.equal(net('a','SRU'),-19);
+ assert.equal(net('a','GCU'),-17);
+ assert.equal(net('a','CRU'),-19);
+ assert.equal(net('a','covenant-strain-headroom'),3);
+ assert.equal(net('a','sacred-charge'),-8);
+ assert.equal(net('a','sacred-manifestation-uses'),-2);
+ assert.equal(net('b','GCU'),-7);
+ assert.equal(net('b','regulatory-strain-headroom'),-3);
+ assert.equal(net('b','CRU'),undefined);
+ assert.equal(net('c','CRU'),-4);
+ assert.equal(net('c','mana'),-6);
+ assert.equal(net('c','covenant-strain-headroom'),-1);
+ assert.equal(net('c','sacred-domain-uses'),-1);
+ assert.deepEqual(beat.manifestations.map(x=>x.subject),['hymn','home','shell','wind','dawn','veil','bone','hill']);
+ assert.ok(beat.actions.at(-1).spent.every(x=>['sacred-charge','sacred-manifestation-uses'].includes(x.resource)));
+});
+
+test('a cheaper release preserves an option only while stock, time and consent allow it',()=>{
+ const s={time:0,actors:{a:{mana:21}},mysticism:{a:{charge:12,manifestation:{until:7,remaining:4}}}};
+ const small={action:{seconds:3,cost:1},combat:{tempo:{recovery:1}},mysticism:{kind:'use-manifestation',charge:4}};
+ const large={...small,mysticism:{...small.mysticism,charge:10}};
+ const original=structuredClone(s);
+ assert.equal(remainingReleases(s,'a',small,large),0);
+ assert.equal(remainingReleases(s,'a',small,small),1);
+ assert.deepEqual(s,original);
+ s.mysticism.a.manifestation.until=6;
+ assert.equal(remainingReleases(s,'a',small,small),0);
+ s.mysticism.a.manifestation.until=60;
+ assert.equal(remainingReleases(s,'a',small,small),2);
+ s.mysticism.a.manifestation.remaining=1;
+ assert.equal(remainingReleases(s,'a',small,small),0);
+ s.mysticismBlessings={a:{status:'ready',until:60}};
+ const single={...small,mysticism:{kind:'use-blessing',charge:0}};
+ assert.equal(remainingReleases(s,'a',single,single),0);
 });

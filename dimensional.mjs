@@ -98,7 +98,7 @@ export const markAt=(m,key)=>markSlots.map(slot=>m?.[slot]).find(v=>v?.id===key)
 const reservedMark=(s,v)=>!!v?.remaining&&v.until>s.time;
 // The marker is fixed in space. A temporarily absent owner loses active
 // reinforcement, but the remaining spatial reference can still be contested.
-function liveSpatialMark(s,a,seconds=0,key){
+export function liveSpatialMark(s,a,seconds=0,key){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=markAt(m,key);
  return l&&markReady(s,a,l,m)&&live(s,a)&&reservedMark(s,v)&&v.until-s.time>=seconds&&localAnchor(s,a,m,v.anchor,v.location)&&operational(m,l,0)?v:null;
 }
@@ -279,6 +279,18 @@ export function prepareDimensional(s,q,t){
  }
  return plan;
 }
+// Holding a point, boundary or aperture open prepays its lattice load.
+// Limit the charge to the ordinary three conduits for a marker. Extra
+// range, duration and exchanges from Eternal Anchor Heart remain gifts.
+// A shared field holds one geometry across its prepaid contacts.
+// Physical interception and travel still incur their own native costs.
+function spatialUpkeep(s,l,m,extra,load){
+ if(!(l.studyRequirements?.orientation>=43200))return 0;
+ const paths=extra.spatialMark?3:extra.pocketAperture?.remaining??
+  (extra.sanctuary||extra.boundary||extra.authority?1:0);
+ if(!paths)return 0;
+ return load*paths*(dimensionalAscension(s,l,m)-1);
+}
 function prepareDimensionalBase(s,q,t){
  const a=q.actorId,m=s.dimensional?.[a],p=t.dimensional??t.dimensionalUse,l=m&&s.dimensionalLaws[m.law];
  if(!p)return null;if(!l||m.law!==p.law||!live(s,a)||s.actors[a].location!==t.location)return bad;
@@ -287,7 +299,7 @@ function prepareDimensionalBase(s,q,t){
  const k0=use?p.application:p.kind,effects=dimensionalIdentityEffects(s,a,l,m,k0,p);
  const presence=use&&!p.returnMark&&!p.authority&&p.application!=='orient'?spatialManifestationPresence(s,a,action.seconds,p.anchor):null;
  const plan={p,kind:k0,sru:0,strain:0,gain:0,modifier:modifier+effects.modifier+(presence?.control??0),action,...(presence?{presence}:{})};
- const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
+ const spend=(sru,strain,extra={})=>{const nativeCost=Math.max(sru?1:0,sru+spatialUpkeep(s,l,m,extra,strain)-effects.sru),cost=refinedPassage(s,a,l,m,k0,nativeCost,extra.proof),stress=Math.max(0,strain-effects.strain-(presence?.strainRelief??0));return m.sru<cost?{reason:'spatial-resonance'}:!operational(m,l,stress)?{reason:'dimensional-strain'}:{...plan,...extra,sru:cost,strain:stress,...(extra.wear?{wear:Math.max(0,extra.wear-effects.wear)}:{})};};
  // Mature inner-world lattices can conduct a substantially larger paid
  // local spatial contact. Strain continues to count the geometry being
  // maintained; no extra energy is created by a passage, proof or movement.
@@ -295,10 +307,14 @@ function prepareDimensionalBase(s,q,t){
   if(prepared.reason||prepared.proof||prepared.travel||!m.inner||r<15||t.combat?.scaling!=='native'||!['strike','area','guard'].includes(t.combat.kind)||!['weave','fold'].includes(k0))return prepared;
   const flow=dimensionalAscension(s,l,m),factor=1+Math.floor(Math.max(0,flow-52)**2/100),sru=prepared.sru*factor;
   if(!Number.isSafeInteger(sru))return {reason:'overflow'};
-  return m.sru<sru?{reason:'spatial-resonance'}:{...prepared,sru};
+  return m.sru<sru?{reason:'spatial-resonance'}:{...prepared,sru,...(factor>1?{baseSRU:prepared.sru}:{})};
  };
  if(use){const d=applications[p.application];if(!d||r<d.minimum||r===d.minimum&&!ready(l,m,d.proof)||d.load>loadCapacity(l,m)||p.application!=='orient'&&!localAnchor(s,a,m,p.anchor,t.location))return bad;
-  if(own(p,'returnMark')){const exchange=spatialMarkDestination(s,a,p.returnMark,action.seconds,p.markApplication),record=m.personalMarks?.[p.returnMark];if(!exchange||p.anchor!==exchange.anchor||!t.combat||!sameSpatialPoint(t.combat.from,exchange.from)||!sameSpatialPoint(t.combat.to,exchange.to)||record.exchanges===Number.MAX_SAFE_INTEGER)return bad;const end=exchange.reference??exchange.to;return spend(12+Math.ceil(Math.hypot(end.x-exchange.from.x,end.y-exchange.from.y)/20)+(exchange.mode==='distance'?6:exchange.mode==='stability'?3:0),exchange.mode==='stability'?1:exchange.mode==='distance'?6:4,{spatialExchange:exchange,wear:exchange.mode==='stability'?0:1});}
+  if(own(p,'returnMark')){const exchange=spatialMarkDestination(s,a,p.returnMark,action.seconds,p.markApplication),record=m.personalMarks?.[p.returnMark];if(!exchange||p.anchor!==exchange.anchor||!t.combat||!sameSpatialPoint(t.combat.from,exchange.from)||!sameSpatialPoint(t.combat.to,exchange.to)||record.exchanges===Number.MAX_SAFE_INTEGER)return bad;
+   // A partial exchange still couples to the complete stored reference.
+   const end=exchange.reference??exchange.to,segments=Math.ceil(Math.hypot(end.x-exchange.from.x,end.y-exchange.from.y)/20);
+   const current=l.studyRequirements?.orientation>=43200?dimensionalAscension(s,l,m):1;
+   return spend(12+segments*current+(exchange.mode==='distance'?6:exchange.mode==='stability'?3:0),exchange.mode==='stability'?1:exchange.mode==='distance'?6:4,{spatialExchange:exchange,wear:exchange.mode==='stability'?0:1});}
   if(p.routing){
    // A mastered application distributes stress through opened positions.
    // A third personal route buffers fold collapse without granting proof.

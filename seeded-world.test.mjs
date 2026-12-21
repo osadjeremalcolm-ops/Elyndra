@@ -1,3 +1,4 @@
+import {authoredArts} from './personal-manifestations.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
@@ -46,6 +47,10 @@ test('seeded frontiers are reproducible, materially distinct and connected to ac
     assert.ok(actor.knowledge.includes(bio));assert.ok(!s.actors.a.knowledge.includes(bio));assert.ok(m.proofs.length<=7);assert.equal(m.cru,0);
     if(m.proofs.length>=2){assert.equal(m.communion.spirit,'seeded-local-spirit');assert.ok(s.actors[m.communion.spirit].knowledge.includes(m.communion.fact));}
     if(m.binding){const pact=s.covenantPacts[m.binding];assert.equal(pact.state.status,'closed');assert.deepEqual(pact.state.paid,pact.terms);assert.equal(pact.state.permission,undefined);assert.equal(pact.state.channeled,m.proofs.length>=5);
+     if(s.embodiedAscension&&m.proofs.length>=5){
+      const art=authoredArts(s,id).find(x=>x.discipline==='covenant'),next=s.targets[art.responses[0].invoke].covenantUse.pact;
+      assert.notEqual(next,m.binding);assert.equal(s.covenantPacts[next].spirit,pact.spirit);assert.equal(s.covenantPacts[next].state,undefined);
+     }
      if(m.proofs.length>=6){assert.equal(m.refinement,m.binding);assert.equal(pact.state.extended,120);assert.ok(actor.knowledge.includes(pact.fact+'-refinement'));assert.ok(s.actors[pact.spirit].knowledge.includes(pact.fact+'-refinement'));}
      if(m.proofs.length>=7){assert.equal(m.coordination,m.binding);assert.equal(pact.state.coordinated,true);assert.ok(actor.knowledge.includes(pact.fact+'-coordination'));assert.ok(s.actors[pact.spirit].knowledge.includes(pact.fact+'-coordination'));}
      assert.equal(pact.state.guardian,undefined);

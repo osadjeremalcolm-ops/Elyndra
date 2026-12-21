@@ -5,11 +5,21 @@ import {arcaneSight,soulSight,soulPerceptionContribution} from './native-combat-
 const live=(s,a)=>!!s.actors[a]?.living?.health.hp&&!s.lifecycles?.[a]?.death&&!s.reincarnations?.[a];
 const hostile=new Set(['attacked-hit','attacked-miss','combat-hit','combat-miss','combat-countered','combat-suppressed','combat-staggered']);
 const WINDOW=60;
+// Only the principals can settle their contact. Party observations carry
+// different outcomes, and cannot stand down a third person's opponent.
+export function settledOpponent(s,a,e){
+ if(e.outcome!=='quarter-granted'&&e.outcome!=='yield-accepted')return;
+ const t=s.targets[e.targetId],c=t?.combat;
+ if(c?.kind!=='control'||t.context.actorId!==e.actorId||
+    (e.outcome==='yield-accepted'?c.mode!=='capture':!['release','spare'].includes(c.mode)))return;
+ return e.actorId===a?c.opponent:c.opponent===a?e.actorId:undefined;
+}
 export function knownHostility(s,a,b){
  const memory=s.actors[a]?.agency?.memory??[];
  for(let i=memory.length-1;i>=0;i--){
   const e=memory[i],t=s.targets[e.targetId],c=t?.combat;
   if(s.time-e.time>90)continue;
+  if(settledOpponent(s,a,e)===b)return false;
   const outgoing=e.actorId===a&&t?.context?.actorId===a&&c?.kind==='strike'&&c.opponent===b;
   const incoming=e.actorId===b&&t?.context?.actorId===b&&(c?.kind==='strike'&&c.opponent===a||c?.kind==='area'&&c.opponents.includes(a));
   if(outgoing&&e.outcome==='combat-defeated')return false;
@@ -33,6 +43,7 @@ export function pursuitTrails(s,a){
  const actor=s.actors[a],memory=actor.agency?.memory??[],seen=new Set(),trails=[];
  for(let i=memory.length-1;i>=0;i--){
   const e=memory[i],t=s.targets[e.targetId];
+  const settled=settledOpponent(s,a,e);if(settled){seen.add(settled);continue;}
   if(e.intent!=='move'||!['combat-trail','native-trail'].includes(e.outcome)||seen.has(e.actorId))continue;
   seen.add(e.actorId);
   if(s.time-e.time>WINDOW||!t?.travel||t.secret||t.travel.concealed&&e.outcome!=='native-trail'||

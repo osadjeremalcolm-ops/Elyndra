@@ -1,3 +1,4 @@
+import {personalCircuitUpkeep,guidedCircuitCost} from './arcane-refinement.mjs';
 import {arcaneLayerSuppressed,arcaneLayerOverwriter,arcaneLayer,arcaneLayers} from './arcane-world-layer.mjs';
 // Candidate advanced Arcane laws: reusable spell circuits and local Sovereign Manifestations.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -136,15 +137,16 @@ function prepareOutlet(s,a,l,m,p,sp,metrics){
   if(x.turn){
    if(points.length<2||disabled.length||!sp.components.includes('motion')||!pos||pos.location!==actor.location)return bad;
    const next=rotatedOutlets(v,design,x.turn);
-   let steps=0;
+   let cost=0;
    for(const [i,dest] of next.entries()){
     if(!design.relayWitnesses.includes(i)||!point(dest,1000000)||span(pos,points[i])>reach||span(pos,dest)>reach||span(v.origin,dest)>reach)return bad;
-    steps+=Math.ceil(span(points[i],dest)/reach);
+    const distance=span(points[i],dest),steps=Math.ceil(distance/reach);
+    if(steps)cost+=steps*guidedCircuitCost(s,l,m,metrics(l,sp).mu,distance,reach*steps);
    }
-   return {cost:steps*Math.ceil(metrics(l,sp).mu/3)};
+   return {cost};
   }
   if(!sp.components.includes('motion')||!design.relayWitnesses.includes(x.index)||disabled.includes(x.index)||!pos||pos.location!==actor.location||span(pos,from)>reach||span(pos,x.point)>reach||span(v.origin,x.point)>reach||span(from,x.point)>reach||span(from,x.point)===0||span(v.origin,x.point)===0||points.some((p,i)=>i!==x.index&&span(p,x.point)===0))return bad;
-  return {cost:Math.ceil(metrics(l,sp).mu/3)};
+  return {cost:guidedCircuitCost(s,l,m,metrics(l,sp).mu,span(from,x.point),reach)};
  }
  return disabled.includes(x.index)?{cost:metrics(l,sp).mu}:bad;
 }
@@ -260,7 +262,12 @@ export function prepareAdvanced(s,a,l,m,p,metrics){const d=m.advanced??{},c=l.ad
   }else if(!prior&&own(x,'outletSpells')||prior&&(prior.mode!==x.mode||prior.secondary!==x.secondary||prior.evolves!==x.evolves||prior.precursor!==x.precursor||x.mode==='relay'&&!sameRelay(prior,x)))return bad;
  const transforming=release&&!prior&&x.precursor;
  if(transforming){const v=arcaneLayer(s,a,'sustained',x.precursor,p.seconds);if(!v?.projection||arcaneLayerSuppressed(s,a,'sustained',v))return bad;}
- if(x.mode==='relay'){const pos=s.actors[a].combatCoordinates;if(!pos||pos.location!==s.actors[a].location||!relayPoints(pos,x).every(p=>point(p,1000000)))return bad;}return {cost:arcaneManifestationActivationCost(m,k,p.subject,c[k+'Cost']+(x.outletSpells?x.outletSpells.reduce((sum,id)=>sum+metrics(l,s.arcaneSpells[id]).mu,0):metrics(l,sp).mu*(x.mode==='relay'?x.anchors.length:1))+(x.secondary?metrics(l,s.arcaneSpells[x.secondary]).mu:0))+(evolving||transforming?c.integrationCost:0)};}return {cost:c[k+'Cost']};}
+ if(x.mode==='relay'){const pos=s.actors[a].combatCoordinates;if(!pos||pos.location!==s.actors[a].location||!relayPoints(pos,x).every(p=>point(p,1000000)))return bad;}
+ // Endurance extends the paid duration and efficiency reduces the
+ // complete activation. Re-expression pays integration separately.
+ const load=(x.outletSpells?x.outletSpells.reduce((sum,id)=>sum+metrics(l,s.arcaneSpells[id]).mu,0):metrics(l,sp).mu*(x.mode==='relay'?x.anchors.length:1))+(x.secondary?metrics(l,s.arcaneSpells[x.secondary]).mu:0);
+ const cost=c[k+'Cost']+load+personalCircuitUpkeep(s,l,m,load,c[k+'Duration']);
+ return {cost:arcaneManifestationActivationCost(m,k,p.subject,cost)+(evolving||transforming?c.integrationCost:0)};}return {cost:c[k+'Cost']};}
 export function applyAdvanced(s,a,l,m,p){const d=m.advanced??={};if(p.kind==='lower-domain-screen'){delete d.domain.screenOrigin;return;}if(p.kind==='mature-manifestation'){const x=manifestationRecord(m,p.expression.form,p.subject);(x.maturation??=[]).push(p.expression.focus);return;}if(['dismiss-release','dismiss-domain'].includes(p.kind)){d[p.kind.slice(8)].until=s.time;return;}if(p.kind==='sever-release-outlet'){const v=s.arcane[p.expression.owner].advanced.release;(v.disabledOutlets??=[]).push(p.expression.index);return;}if(p.kind==='guide-release-outlet'){const v=d.release,x=d.personalReleases[p.subject];if(p.expression.turn)v.outletPositions=rotatedOutlets(v,x,p.expression.turn);
  else{v.outletPositions=structuredClone(deployedRelayPoints(v,x));v.outletPositions[p.expression.index]=structuredClone(p.expression.point);}return;}if(p.kind==='restore-release-outlet'){const v=d.release;v.disabledOutlets=v.disabledOutlets.filter(i=>i!==p.expression.index);if(!v.disabledOutlets.length)delete v.disabledOutlets;return;}if(p.kind==='resist-world-layer'){delete s.arcane[p.expression.owner].apex.world.overwritten;return;}if(p.kind==='sever-domain-screen'){delete s.arcane[p.expression.owner].advanced.domain.screenOrigin;return;}if(p.kind==='develop-domain-screen'){const x=d.personalDomains[p.subject],pos=s.actors[a].combatCoordinates;if(!x.screen||p.expression.enclosure&&!x.screen.enclosure)x.screen={...structuredClone(p.expression),contacts:x.screen?.contacts??0};d.domain.screenOrigin={x:pos.x,y:pos.y};return;}if(p.kind==='develop-application'){const x=p.expression,root=signatures(d,x.form)[x.parent];(root.applications??=[]).push(p.subject);return;}if(p.kind==='integrate-circuit'){(d.integrated??=[]).push(p.subject);return;}const k=['raise-release','evolve-release'].includes(p.kind)?'release':'domain',expression=expressionFor(d,k,p);if(expression){const x=expression,signatures=k==='release'?(d.personalReleases??={}):(d.personalDomains??={});if(['evolve-release','evolve-domain'].includes(p.kind)){
  recordEvolution(d,k,p.subject,x);

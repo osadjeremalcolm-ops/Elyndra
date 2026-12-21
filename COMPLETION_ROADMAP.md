@@ -4,7 +4,54 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
-Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
+### 21 December 2026 — Current scope after the GM freedom review
+
+**The proposed second aftermath package is on hold.** Keep the surrender, care, withdrawal and witness mechanics in `200c251`. Use ordinary recovery, duties, relationships and local institutions when survivors return to daily life. A witness may keep silent. Under the existing formal justice rules, a case needs a qualifying act registered under local law and actual evidence. Memory alone cannot retroactively open a case.
+
+**The remaining work for GM-led play is release integration.** The review found no missing core system that blocks this mode of play. The older plans and dated entries below record the history of the work. Apply later rulings to their open items, including the retirement of whole-engine regression and fixed-duration combat demonstrations.
+
+| Roadmap area | What the engine already handles | What the GM brings to play |
+|---|---|---|
+| A01–05 · Personal development and combat | Eight disciplines, inheritance, earned manifestations, costs, resistance, injury and recovery | Individual styles, tactics, choreography and the duration of a passage |
+| B · R01–04 · Exploration | Persistent sites, discovery, travel, party access, extraction and delivery | New realms, hazards, clues and expedition aims |
+| C · E01–04 · Professions and creation | Learning, research, paid work, finite supplies, original designs and trade | Local trades, inventions, commissions and negotiations |
+| D01–03 · Divine life | Distinct Godhood progression, worship, patron investment, identity and succession | Beliefs, divine motives and rivalries |
+| E · W01–06 · Living world | World-first creation, autonomous routines, family, institutions, law, war and persistent knowledge | History, cultures, characters and the politics of a particular place |
+| F01–03 · Creatures and adventure | Creature abilities, voluntary bonds, contracts, party decisions and rewards | Species, encounters and reasons to cooperate or refuse |
+| G01–03 · Campaign play | Saved turns, scoped scenes, consequential actions and contextual records | Natural conversation, narration and LC-01 panels drawn from authorised records |
+| H01–03 · Integration | Shared rules and representative journeys through the gameplay gateway | Apply the current operating guidance and flag concrete failures during play |
+
+Use the [GM operating guide](NARRATIVE_STANDARD.md#3-who-owns-what). A new scene can use existing rules and newly authored facts. Extend the relevant mechanic only if an intended action or consequence cannot be resolved or retained faithfully. Preserve player choices, independent agency and consent. Narrative time never grants free recovery or changes a deadline. Use the shared clock for consequential elapsed time.
+
+At review, [PR #89](https://github.com/osadjeremalcolm-ops/Elyndra/pull/89) contained the latest combat changes at `200c251`. The saved runtime identified `55e6c99`, the PR base. The remaining release steps are an approved merge and an authorised refresh of the existing runtime from the merged revision. Keep campaign data untouched. Automatic panel rendering, exhaustive scenario coverage and additional simulations are outside the requirements for GM-led play.
+
+### 21 December 2026 — Phase VI, combat aftermath
+
+A surrender now has a recipient who can grant quarter, take temporary custody or decline to act. Independent decisions draw on personality, relationships, injuries and local obligations. A willing prisoner can stay in custody without immediately trying to escape. In the river road exercise a scout granted quarter took a known route, paid once and left the guard behind. An unrelated assault remained live and a fresh attack reopened hostilities.
+
+Witnesses retain their own observations. A wounded traveller can use a remedy or receive an offer from a companion. In the treatment exercise refusal preserved the dose. Accepted treatment restored 20 HP, consumed the dose and left the injury in place. The GM can group these decisions with the preceding exchange while the engine records each consequence once.
+
+### 21 December 2026 — Phase VI, independent combat choices
+
+Independent practitioners now weigh what they can still do after preparing a form. Tests cover an Arcane projection, Martial body, Runic lattice, Soul chorus and vessel, spatial mark, living anatomy, Covenant guardian and sacred radiance. The existing turn selector compares the cost of concentrated releases with the ordinary applications still available afterwards. It can decline a pointless reaction and close along a known corridor without running past an opponent. The private GM combat brief separates active deployments from historical designs and previews choices without consuming a turn.
+
+A low-reserve exercise exposed a one-mana charge on a Martial strike reinforced with Wind Through Reeds. Direct Martial reinforcement, a paid Genesis body's strikes and counters, and direct Genesis or Soul reinforcement now draw on their own reserves and applicable stamina. An ordinary corridor retains its physical effort when reinforced. Registered native prices, Arcane and Runic activation, and established contextual charges such as Dimensional weave or fold remain in force.
+
+At Bellspan, Maera and Joren independently raised their own forms and used them after a single directed opening. A separate resource boundary left Maera able to pay for The Red Span but one mana short of its shot. Autonomous planning declined that opening while a deliberate GM deployment remained available. The GM still decides how much fiction an exchange covers. The next practical scene can follow the defeated and victorious crews through independent treatment, surrender or withdrawal, and witness knowledge.
+
+### 21 December 2026 — Phase VI, paying for sustained forms and concentrated releases
+
+All eight personal disciplines now price their own continuing work and high-investment attacks. Deployment and use have separate costs. Native term limits, consent and recovery remain in force. The private combat guide can compare repeated commitments by method and investment. The GM chooses how to narrate the exchange.
+
+A fresh Bellspan comparison matched the earlier 138 directed choices and 50 independent responses through incapacitation. Maera spent 68,823 of 120,000 mana. Joren spent 12,194 of 23,440 vital energy. Physical expenditure, contacts and the outcome matched. In a separate low-reserve exercise, two concentrated castings exhausted that option and a lighter release remained affordable. Exercises also covered Runic circuits, Soul domains, spatial folds, living forms, independent spirit grants and finite sacred workings. One comparison cannot establish an ideal expenditure percentage or the best tactical choice for every practitioner.
+
+### 21 December 2026 — Phase VI, the GM directs the encounter
+
+NPCs can begin with personal practice in all eight disciplines and develop it during eligible absences. Generated specialists draw on curriculum, biography and native requirements. A former partner retains the right to decline. A private combat brief distinguishes undeveloped histories, missing equipment and preparations that can be paid for now.
+
+High-output combat uses the relevant discipline's resource law after output is established. Quoted costs, affordability and actual debits share the prepared action. Narrative duration belongs to the GM. Committed receipts can be grouped for narration without changing payment, reactions, recovery or the shared clock. The private GM view now groups paid actions, individual contacts and manifestations within each passage. It distinguishes a developed application from its release and records the outlet actually used.
+
+In a separate Bellspan exercise the GM directed two practitioners through incapacitation. Ten passages preserved all 188 committed actions, including 50 independent responses. The five resource accounts reconciled to opening and closing reserves. Rivet Fire landed from two different outlets. A different application was developed but never fired through the projection. The witness learned the decision about the inaugural crossing. The next practical scene can follow the crews after the ruling, including independent care decisions and who can learn what happened.
 
 ### 21 December 2026 — Phase VI, returning to a living world
 

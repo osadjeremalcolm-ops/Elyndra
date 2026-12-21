@@ -363,9 +363,25 @@ export function canWitnessParty(s,a){
 export function partyWitnesses(s,leader){
  return partyAgreements(s,leader).filter(p=>p.leader===leader&&s.actors[p.companion].location===s.actors[leader].location&&canWitnessParty(s,p.companion)).map(p=>p.companion);
 }
-// Cover, voluntary release and surrender are separate decisions.
+// These outcomes concern only the named companion. The observer cannot
+// infer another person's identity, motives or medical details from them.
+export function partyAftermath(r,intent){
+ const c=r.combat;
+ if(!r.success)return [];
+ if(intent==='treat'&&r.health?.patientId)return [[r.health.patientId,'treated']];
+ if(c?.kind!=='control'||!c.established)return [];
+ const a=c.actorId,b=c.opponent;
+ switch(c.mode){
+  case 'surrender':return [[a,'offered-surrender'],[b,'received-offer']];
+  case 'spare':return [[a,'accepted-yield'],[b,'spared']];
+  case 'capture':return c.acceptedSurrender?[[a,'accepted-custody'],[b,'yielded-custody']]:[[a,'took-captive']];
+  case 'release':return [[a,'freed-captive'],[b,'released']];
+  case 'escape':return [[a,'escaped'],[b,'lost-hold']];
+  default:return [];
+ }
+}
 export function partyAttack(c){
- return c?.kind==='strike'||c?.kind==='area'||c?.kind==='control'&&!['release','escape','surrender'].includes(c.mode);
+ return c?.kind==='strike'||c?.kind==='area'||c?.kind==='control'&&!c.acceptedSurrender&&!['release','escape','surrender','spare'].includes(c.mode);
 }
 function partyGoals(s,a,allowTravel){
  const actor=s.actors[a],n=actor.agency,out=[];

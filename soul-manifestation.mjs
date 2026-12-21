@@ -75,16 +75,18 @@ export function applyChorus(s,a,m,p){const d=m.manifestations,x=p.expression;if(
 const linked=(s,a,b,c)=>b!==a&&living(s,b)&&s.actors[b].location===c.location&&s.souls[b]?.integrity>0&&s.souls[b]?.consciousness>0&&(()=>{const x=s.actors[a].combatCoordinates,y=s.actors[b].combatCoordinates;return !x&&!y||!!x&&!!y&&Math.hypot(x.x-y.x,x.y-y.y)<=30;})();
 // The same native link geometry governs potential secondary exposure and
 // actual transmission. This query never establishes a link or deals damage.
-function echoRecipients(s,a,b,c,method){
+// The owner knows the links it established and their ordering. A tactical
+// choice can avoid collateral echoes without probing distant peer state.
+export function chorusRoutes(c,b,method){
  const i=c.links.indexOf(b),n=c.links.length;
  if(i<0||n<2||method?.mode==='focus')return [];
- // An earned relay follows the order of actual contacts. If the next
- // voice is absent or out of reach the pressure stays on the primary.
- if(method?.mode==='relay'){
-  const peer=c.links[(i+(method.direction==='forward'?1:n-1))%n];
-  return linked(s,a,peer,c)?[peer]:[];
- }
- return c.links.filter(v=>v!==b&&linked(s,a,v,c)).sort();
+ if(method?.mode==='relay')return [c.links[(i+(method.direction==='forward'?1:n-1))%n]];
+ return c.links.filter(v=>v!==b).sort();
+}
+function echoRecipients(s,a,b,c,method){
+ // Actual contact still checks life, range, locality and resonance. A
+ // relay that lost its destination never jumps to another recipient.
+ return chorusRoutes(c,b,method).filter(v=>linked(s,a,v,c));
 }
 export function chorusEchoRecipients(s,a,b,key,application,seconds=0){
  const c=activeSoulChorus(s,a,key,seconds);

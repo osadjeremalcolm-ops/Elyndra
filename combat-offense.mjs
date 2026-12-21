@@ -291,6 +291,10 @@ export function nativeOffense(s,a,t,plans={},reinforcement=null){
  if(system==='mysticism'&&refined){const source=plans.mysticism?.source??((t.mysticismUse.mode??'blessing')==='blessing'?s.mysticismBlessings?.[a]?.source:a),m=s.mysticism?.[source];bonus*=BigInt(mysticismAscension(s,s.mysticismLaws?.[m?.law],m));}
  if(system==='godhood'&&refined){const source=plans.godhood?.source??a,m=s.divineFirmaments?.[source];bonus*=BigInt(godhoodAscension(s,s.divineFirmamentLaws?.[m?.law],m));}
  if(release)bonus+=scaleConcentratedRelease(release,refined,currentDeliveryLaw(s,a,t,system,plans));
+ // Meter the single native release, including when prepared as a counter.
+ // Exclude prepaid support, the physical carrier and any later additions.
+ // This is local to the preparation. Never store BigInt in an action receipt.
+ plans.measureRelease?.(bonus);
  // Prepaid presence reinforces native output, not the permanent carrier.
  const presence=system==='arcane'?plans.arcaneUse?.presence:system==='martial'?plans.technique?.presence:system==='soul'?plans.soulAccess?.presence:system==='runic'?plans.runicUse?.presence:system==='dimensional'?plans.dimensional?.presence:system==='transmutation'?plans.transmutation?.presence:system==='covenant'?plans.covenant?.presence:system==='mysticism'?plans.mysticism?.presence:system==='godhood'?plans.godhood?.presence:null;
  if(refined&&presence)bonus=bonus*BigInt(100+presence.outputPercent)/100n;

@@ -66,7 +66,8 @@ function validProcessions(s,a,l,m){
 function passageHistory(s,f){const p=f.passage,mission=processionMission(s,f.owner,p.mission),root=mission&&processionRoot(s,f.owner,p.mission),record=s.covenant[f.owner]?.personalProcessions?.[root];return record&&(!mission.foundation||record.designs?.includes(p.mission))?record:null;}
 // Broader Processions share one finite passage ledger at the conducting network's region.
 // Worldbound souls can sustain one additional crossing, never additional spirit consent.
-function passageLimit(s,a,scope){const g=level[s.worldScopes[scope]?.kind]??13,m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];return 2+g-13+(g>=14&&innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty')?1:0);}
+const ordinaryCrossings=g=>2+g-13;
+function passageLimit(s,a,scope){const g=level[s.worldScopes[scope]?.kind]??13,m=s.covenant?.[a],l=s.covenantLaws?.[m?.law];return ordinaryCrossings(g)+(g>=14&&innateCovenant(s,a,l,'worldbound-covenant-soul','sovereignty')?1:0);}
 function validPassage(s,f){const p=f.passage;return f.mode==='resonant'&&s.embodiedAscension===true&&!!s.covenantLaws[network(s,f.network)?.law]?.refinementLaw&&only(p,['name','appearance','route','applications','ward','until','remaining','crossings','mission'])&&(!own(p,'mission')||!!processionMission(s,f.owner,p.mission)&&processionMission(s,f.owner,p.mission).network===f.network&&processionMission(s,f.owner,p.mission).subject===f.scope&&samePassage(p,processionMission(s,f.owner,p.mission).expression)&&passageHistory(s,f)?.crossings===p.crossings)&&passageDesign(s,{name:p.name,appearance:p.appearance,route:p.route,...(p.ward?{ward:p.ward}:{}),...(p.applications?{applications:p.applications}:{})},f.scope)&&int(p.until,1,MAX)&&p.until-s.time<=180&&int(p.remaining,0,passageLimit(s,f.owner,f.scope))&&int(p.crossings,0,MAX);}
 // A local field conducts the same ledger only while its owner, scope and network
 // still match the anchor. Rival replacement or silence cuts that route off.
@@ -146,7 +147,12 @@ export function prepareApexCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const previous=s.covenantFields?.[regionAt(s,n.location)],root=p.foundation??q.targetId,remembered=m.personalProcessions?.[root],legacy=previous?.owner===a&&previous.network===p.network&&!previous.passage?.mission&&samePassage(previous.passage,p.expression)?previous.passage:null;
  const crossings=remembered?.crossings??legacy?.crossings??0;
  if(p.expression&&(crossings===MAX||p.foundation&&(!processionRevision(s,p)||!remembered?.crossings)))return bad;
- return spend((silent?cost+4:cost)+(p.expression?12+4*(p.expression.applications?.length??0)+(p.expression.ward?8:0):0),(x.kind==='region'?10:x.kind==='world'?14:18)+(p.expression?2:0),{sovereignNetwork:p.network,consumeSovereign:true,fieldEffect:{scope,mode:silent?'silent':'resonant',regions:leaves,rivals:c.rivals,...(p.shelter?{shelter:true}:{}),...(p.expression?{passage:{...p.expression,until:Math.min(end+180,...n.pacts.map(k=>pact(s,k).state.until)),remaining:passageLimit(s,a,scope),crossings,mission:q.targetId}}:{})},proof:!silent&&r===nGrade-1?proofs[nGrade-13]:null,modifier:plan.modifier+12+2*(r-12),action:{...plan.action,cost:x.kind==='region'?18:x.kind==='world'?28:40,dc:Math.max(plan.action.dc,c.dc)}});
+ // All routes share one stock of crossings across the whole field. Fund
+ // it once at this scope's output, retaining any inherited extra crossing.
+ const design=p.expression?12+4*(p.expression.applications?.length??0)+(p.expression.ward?8:0):0;
+ const passageCost=design&&l.studyRequirements?.communication>=28800
+  ?Math.max(design,Math.ceil(design*covenantAscension(s,l,m,nGrade)*ordinaryCrossings(nGrade)/4)):design;
+ return spend((silent?cost+4:cost)+passageCost,(x.kind==='region'?10:x.kind==='world'?14:18)+(p.expression?2:0),{sovereignNetwork:p.network,consumeSovereign:true,fieldEffect:{scope,mode:silent?'silent':'resonant',regions:leaves,rivals:c.rivals,...(p.shelter?{shelter:true}:{}),...(p.expression?{passage:{...p.expression,until:Math.min(end+180,...n.pacts.map(k=>pact(s,k).state.until)),remaining:passageLimit(s,a,scope),crossings,mission:q.targetId}}:{})},proof:!silent&&r===nGrade-1?proofs[nGrade-13]:null,modifier:plan.modifier+12+2*(r-12),action:{...plan.action,cost:x.kind==='region'?18:x.kind==='world'?28:40,dc:Math.max(plan.action.dc,c.dc)}});
 }
 export function consumeSovereignPermission(s,p){if(p.consumeSovereign)delete s.covenantSovereignPermissions[p.sovereignNetwork];}
 export function applyApexCovenant(s,a,m,p){

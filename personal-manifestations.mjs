@@ -1,9 +1,18 @@
 import {artHistory} from './campaign-history.mjs';
-// Project the practitioner's own durable work. Native records and successful
-// receipts remain the only owners of identity and evidence. Never infer a
+// Project the practitioner's own durable work. Native records, NPC biographies
+// and successful receipts own identity and evidence. Never infer a
 // personal power from a registered target, a pending request or a rank.
 import {availableSoulFlow} from './soul-refinement.mjs';
-import {bladeProfile} from './martial-depth.mjs';
+import {bladeProfile,bladeExpressions,bladeOccupied} from './martial-depth.mjs';
+import {middleView as arcaneCircuits,activeSustainedCircuits} from './arcane-middle.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {manifestationView as soulForms} from './soul-manifestation.mjs';
+import {liveSpatialMark} from './dimensional.mjs';
+import {intermediateView as spatialForms} from './dimensional-middle.mjs';
+import {deployedGenesisAnatomy} from './transmutation-advanced.mjs';
+import {activePersonalLattice} from './runic.mjs';
+import {middleView as sacredForms} from './mysticism-middle.mjs';
+import {guardianView} from './covenant-middle.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {archivePlan,archiveReceipt,readArchive,checkArchives,heldReference} from './manifestation-archive.mjs';
@@ -66,6 +75,71 @@ export function personalManifestations(s,a){
    add('covenant','guardian',id,p.guardian.name,{pact:p.pact,mode:p.mode,...p.guardian});
  }
  return records;
+}
+
+// Private combat brief. Historical uses count demonstrations, never live
+// charges. Only show a known design when its own native owner reports it
+// deployed. A deployment does not promise a funded or permitted next use.
+export function npcDeployments(s,a,records=personalManifestations(s,a)){
+ const actor=s.actors[a],result=[];
+ if(!records.length||!actor?.living?.health.hp||s.lifecycles?.[a]?.death||absentBody(actor))return result;
+ const add=(discipline,form,id,v,details={})=>{
+  const design=records.find(x=>x.discipline===discipline&&x.foundation.form===form&&x.foundation.id===id);
+  if(!design||v.until<=s.time)return;
+  result.push({discipline,foundation:{form,id},name:design.name,...fields(v,['until','remaining']),...structuredClone(details)});
+ };
+ for(const art of records)for(const slot of art.activeForms??[]){
+  if(art.owner===a&&liveArt(art))add(art.discipline,'personal',art.foundation.id,slot,{slot:slot.slot,expression:slot.name});
+ }
+ for(const v of bladeExpressions(s.martial?.[a])){
+  const t=s.martialTechniques[v.technique];
+  if(bladeOccupied(s,a,v))add('martial',t.bodyForm?'body':t.bladeConcept?'concept':'blade',v.technique,v,fields(v,['captured']));
+ }
+ const arc=s.arcane?.[a];
+ if(arc?.middle?.personalProjections){
+  const {projections}=arcaneCircuits(s,a,arc).intermediate;
+  for(const v of activeSustainedCircuits(s,a,arc)){
+   const x=projections.find(x=>x.spell===v.spell&&x.active);
+   if(x)add('arcane','projection',v.spell,v,fields(x,['point','echo']));
+  }
+ }
+ if(arc?.advanced)for(const form of ['release','domain','world']){
+  const v=arcaneManifestationPresence(s,a,arc,0,null,false,form);
+  if(v)add('arcane',form,v.foundation,v);
+ }
+ const soul=s.souls?.[a];
+ if(soul?.manifestations){
+  const v=soulForms(s,a,soul);
+  for(const x of v.personalChoruses??[])if(x.presence?.active)add('soul','chorus',x.id,x.presence);
+  for(const x of v.personalVessels??[])if(x.presence?.active)add('soul','vessel',x.method,x.presence);
+ }
+ const space=s.dimensional?.[a];
+ for(const key of ['spatialMark','parallelSpatialMark']){
+  const v=space?.[key]&&liveSpatialMark(s,a,0,space[key].id);
+  if(v&&v.location===actor.location)add('dimensional','mark',v.id,v,{point:v.point,anchor:v.anchor});
+ }
+ if(space?.pocketAperture){
+  const v=spatialForms(s,a,s.dimensionalLaws[space.law],space).pocket?.personalForm?.presence;
+  if(v?.active)add('dimensional','aperture',space.pocket,v,{mode:v.mode});
+ }
+ const anatomy=deployedGenesisAnatomy(s,a);
+ // A renewal seed grows spare organs without any attack charges.
+ if(anatomy)add('transmutation','anatomy',anatomy.signature,anatomy.kind==='renewal-seed'?{until:anatomy.until}:anatomy,{mode:anatomy.kind,spares:anatomy.spares});
+ for(const x of records)if(x.discipline==='runic'&&x.foundation.form==='inscription'){
+  const site=x.foundation.id,v=s.runicArtifacts[site],threshold=v.personalThreshold;
+  if(activePersonalLattice(s,a,site,v))add('runic','inscription',site,v.personalLattice,{mode:'lattice'});
+  if(threshold?.remaining&&v.integrity>0&&s.runicSites[site].location===actor.location)add('runic','inscription',site,threshold,{mode:'threshold',point:threshold.point});
+  if(v.personalFormation)add('runic','inscription',site,v.personalFormation,{mode:'formation',region:v.personalFormation.region});
+ }
+ const sacred=s.mysticism?.[a];
+ if(sacred?.manifestation?.mission){
+  const v=sacredForms(s,sacred).manifestation;
+  if(v.active)add('mysticism','sacred',v.mission,v);
+ }
+ if(s.covenant?.[a])for(const v of guardianView(s,a)){
+  if(v.owner===a&&v.active)add('covenant','guardian',v.target,v,{channel:v.channel,bearer:v.protect==='spirit'?v.spirit:a});
+ }
+ return result;
 }
 
 // Resolve shorthand in an authorized preview. The request that is committed
@@ -1141,8 +1215,8 @@ export function demonstrated(r){
 export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='personal');
 
 // Never infer an ability from a draft, an attempted cast, a foreign record
-// or the form's fictional description. Only the first success writes the
-// recipe, later contacts reference it and count their own demonstrations.
+// or the form's fictional description. Only the first success or an NPC
+// biography writes a recipe. Count live demonstrations independently.
 export function authoredArts(s,actor,hash,history=artHistory(s)){
  const {found,offers,forms,archives}=artIndex(s,hash,history);
  for(const [k,books] of archives){
@@ -1208,15 +1282,60 @@ function readFusion(s,found,h,used){
  }
  if(r.manaDelta!==-mana||(r.staminaDelta??0)!==-stamina||r.elapsed!==elapsed)throw Error('invalid fusion totals');
 }
+// A biography describes the NPC's prior practice. It can establish a
+// personally developed repertoire, never a live success, witness, active
+// form, reserve, permission, inheritance or predecessor sacrifice.
+export function historicalArt(owner,x,hash){
+ if(!onlyKeys(x,['discipline','design','from','maturity','mastered'])||!disciplines.includes(x.discipline)||
+    has(x,'design')===has(x,'from')||has(x,'maturity')&&!validStage(x.maturity)||
+    has(x,'mastered')&&!proofs(x.mastered)||JSON.stringify(x).length>16384)
+  throw Error('invalid personal practice');
+ if(has(x,'design')){
+  if(!validArt(x.design)||x.design.origins||x.design.evolves||x.design.responses.some(r=>r.combine))throw Error('invalid historical art');
+ }else if(!id(x.from)||!x.maturity&&!x.mastered)throw Error('invalid historical development');
+ return {owner,...structuredClone(x),id:x.from??artId(hash,owner,x.discipline,x.design)};
+}
+function readBiography(s,index,h,hash){
+ const r=h.result,entries=r.world.personalArts,seen=new Set();
+ if(!Array.isArray(entries)||!entries.length||!s.embodiedAscension||r.elapsed!==0||has(h,'personalArt')||
+    has(r,'personalExpression')||has(r,'roll')||has(r,'manifestationGrowth'))throw Error('invalid art biography');
+ for(const row of entries){
+  const {owner,discipline,id:key,design,maturity,mastered}=row;
+  const opening=r.world.historicalAttainment?.[owner],later=r.world.npcDevelopment?.[owner];
+  const origin=opening??later,actor=s.actors[owner];
+  if(!id(owner)||!id(key)||seen.has(key)||actor?.controller!=='world'||!actor.agency||!origin||
+     !(opening?r.world.registered?.actors.includes(owner)&&opening.systems.includes(discipline)&&!row.from:later.kind==='authored'&&later.seconds>0)||
+     !s.world.facts[origin.fact]||!actor.knowledge.includes(origin.fact))
+   throw Error('invalid personal biography owner');
+  seen.add(key);
+  if(hash){
+   const {owner:a,id:k,...fields}=row;
+   if(historicalArt(a,fields,hash).id!==k)throw Error('invalid personal biography identity');
+  }
+  let v=index.found.get(key);
+  if(design){
+   if(v)throw Error('duplicate historical manifestation');
+   v={owner,discipline,foundation:{form:'personal',id:key},...structuredClone(design),demonstrations:{}};
+   index.found.set(key,v);index.seeds.set(key,design);
+  }
+  if(!liveArt(v)||v.owner!==owner||v.discipline!==discipline||v.bound||v.legacy||
+     maturity&&stageReached(v.maturity,maturity)||mastered?.some(k=>v.mastered?.includes(k)||!v.responses.some(x=>x.id===k)))
+   throw Error('invalid personal biography progression');
+  if(maturity)v.maturity=maturity;
+  if(mastered)v.mastered=[...(v.mastered??[]),...mastered];
+  (v.biography??=[]).push({fact:origin.fact,revision:r.revision,...fields(row,['maturity','mastered'])});
+ }
+}
 function artIndex(s,hash,history=artHistory(s)){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers,forms:new Map(),archives:new Map(),formTime:0,seeds:new Map(),consumed:new Set()};
  const active=hash?new Map():null,ended=hash?new Map():null;
- const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h.result,'manifestationForm')||has(h,'manifestationChanges')||
+ const uses=history.filter(h=>h.result.world?.personalArts||has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h.result,'manifestationForm')||has(h,'manifestationChanges')||
   has(h,'manifestationBacklash')||has(h,'manifestationFractures')||has(h,'manifestationReturns')||
   active&&(has(h.result,'fusion')||has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
  for(const [i,h] of uses.entries()){
   const {personalArt:u,result:r}=h;
+  if(r.world?.personalArts)readBiography(s,index,h,hash);
   if(active&&has(r,'fusion'))readFusion(s,found,h,used);
   if(has(r,'manifestationForm')&&!u)readForm(s,index,h,used);
   if(has(r,'manifestationGrowth'))readGrowth(s,index,h,used);

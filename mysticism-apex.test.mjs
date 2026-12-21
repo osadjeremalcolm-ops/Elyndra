@@ -129,6 +129,24 @@ test('a personal votive manifestation requires exact patron approval and willing
  assert.equal(plan(s,gift).reason,'mysticism-capability');
  const warded=structuredClone(s),ward={name:'Mantle of Mercy',mode:'ward'};warded.targets['porcelain-saint'].mysticism.expression.applications.push(ward);approveMission(warded,'votive','porcelain-saint');act(warded,warded.targets['porcelain-saint']);act(warded,accept,b);warded.actors.b.location='road';
  approveMission(s,'votive','porcelain-saint');
+ // The donor pays for one shared capacity up front. Either application
+ // can draw on it without a further withdrawal at the point of use.
+ {
+  const {withMysticismProgressionDifficulty}=await import('./mysticism.mjs');
+  const donor=structuredClone(s),law=donor.mysticismLaws.my=withMysticismProgressionDifficulty(donor.mysticismLaws.my,'high');
+  const d=donor.actors.a.living.development;d.potential=d.potential.filter(x=>!x.group.startsWith('mysticism-'));
+  enrollMysticismIdentity(donor,a,law,{focus:'mercy'});
+  m(donor).liturgy=law.liturgyRequirements.slice(0,grade(donor));validateMysticism(donor);
+  const mission=donor.targets['porcelain-saint'];
+  m(donor).charge=500;const cost=plan(donor,mission).charge;assert.ok(cost>20);
+  m(donor).charge=cost-1;assert.equal(plan(donor,mission).reason,'mysticism-charge');
+  assert.equal(donor.mysticismRequests.a.status,'approved');
+  m(donor).charge=cost;const r=act(donor,mission);assert.equal(m(donor).charge,0);
+  assert.equal(cost,Math.ceil(r.votive.capacity/6)+8);act(donor,accept,b);
+  donor.actors.b.living.health.hp=4;
+  act(donor,t('invoke-votive',{mission:'porcelain-saint',application:'succor'}),b);
+  assert.equal(m(donor).charge,0);assert.equal(m(donor).votive.status,'spent');
+ }
  const uses=m(s).domain.remaining,charge=m(s).charge,result=act(s,gift);assert.equal(result.votive.status,'offered');assert.equal(m(s).domain.remaining,uses-1);assert.equal(m(s).charge,charge-20);assert.equal(s.mysticismRequests.a.status,'spent');
  const scene={location:'road',combatImpact:true},hit={id:'votive-hit',onSuccess:{damage:12,damageKind:'kinetic',fatal:true,injury:{site:'arm',description:'A fractured arm',blocks:['grip']}}};
  const offered=structuredClone(s);offered.actors.b.location='road';assert.equal(protectVotiveContact(offered,b,scene,hit,true).report,undefined);

@@ -30,7 +30,36 @@ export function ritePreparation(s,a,l,m,base,capacity){
 // grants are not refilled; the ceiling is used only when a rite is established.
 export function sacredDomainGrantFactor(s,l,m){return 1+Math.ceil(Math.max(0,mysticismAscension(s,l,m)-84)/18);}
 export function sacredMercyThroughput(s,l,m){return 1+Math.floor(Math.max(0,mysticismAscension(s,l,m)-60)**2/96);}
-export function sacredUses(s,a,l,m,kind,base,inherited=0){if(!l.refinementLaw)return base+inherited;const threshold={manifestation:6,sanctification:8,domain:10,incarnation:14}[kind],family=['manifestation','incarnation'].includes(kind)?'manifestation':'sanctuary';const uses=base+inherited+profile(s,a,family)[1]+Math.floor(Math.max(0,rank(m)-threshold)/3);return kind==='domain'?uses*sacredDomainGrantFactor(s,l,m):uses;}
+function ordinaryUses(m,kind,base){
+ const threshold={manifestation:6,sanctification:8,domain:10,incarnation:14}[kind];
+ return base+Math.floor(Math.max(0,rank(m)-threshold)/3);
+}
+export function sacredUses(s,a,l,m,kind,base,inherited=0){
+ if(!l.refinementLaw)return base+inherited;
+ const family=['manifestation','incarnation'].includes(kind)?'manifestation':'sanctuary';
+ const uses=ordinaryUses(m,kind,base)+inherited+profile(s,a,family)[1];
+ return kind==='domain'?uses*sacredDomainGrantFactor(s,l,m):uses;
+}
+// Prepay the ordinary finite grant at formation. Inherited and aptitude
+// contacts remain benefits. Approval, individual uses, and any separate
+// discharge are still checked and consumed by their respective owners.
+export function sacredFormationCost(s,l,m,k,base,votive){
+ if(!m||!l?.refinementLaw||s.embodiedAscension!==true||!(l.liturgyRequirements?.[0]>=3600))return base;
+ if(k==='consecrate-votive'&&votive){
+  // Ward and rescue share the same paid capacity, even on a mixed design.
+  return Math.max(base,Math.ceil(votive.capacity/6)+4*(votive.applications?.length??0));
+ }
+ let uses,weight=base;
+ if(k==='manifest')uses=ordinaryUses(m,'manifestation',l.middle.manifestUses);
+ else if(k==='sanctify')uses=ordinaryUses(m,'sanctification',l.middle.sanctifyUses);
+ else if(k==='incarnate')uses=ordinaryUses(m,'incarnation',l.apex.incarnationUses);
+ else if(k==='establish-domain'){
+  uses=ordinaryUses(m,'domain',l.advanced.domainUses)*sacredDomainGrantFactor(s,l,m);
+  // The existing domain price already covers its own mercy throughput.
+  weight=16;
+ }else return base;
+ return Math.max(base,Math.ceil(mysticismAscension(s,l,m)*weight*uses/16));
+}
 export function repeatedRiteCost(s,a,l,m,k,n){if(!m)return n;const d={manifest:[6,'manifestation'],sanctify:[8,'sanctuary'],incarnate:[14,'manifestation']}[k];if(!d||rank(m)<d[0])return n;
  const id=d[1]==='manifestation'?'seraphic-incarnation-bloodline':'crown-of-the-boundless-sanctuary';
  const innate=innateMystic(s,a,l,id,d[1]);

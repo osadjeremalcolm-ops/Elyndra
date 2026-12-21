@@ -14,6 +14,20 @@ const integrated=(m,pair)=>pair.every(k=>m.integrated?.includes(k));
 const parallelEligible=(s,a,l,m,mode)=>m.proofs.length>=8&&own(modes,mode)&&!integrated(m,modes[mode])&&modes[mode].every(k=>m.modifications?.includes(k))&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation');
 const adaptationLive=(s,x,seconds=0)=>!!x&&x.uses>0&&x.until>s.time&&x.until-s.time>=seconds;
 const functional=(s,a,mode)=>modes[mode].every(k=>!s.actors[a].living.health.injuries.some(i=>i.site===k));
+// Keep the practiced adaptation alongside a second modified pair
+// coordinated by the active bloodline. Live slots and funding remain
+// native checks. Injured organs cannot motivate defensive replenishment.
+export function earnedAdaptationChannels(s,a){
+ const m=s.transmutation?.[a];
+ if(!m?.proofs.includes('adaptation'))return [];
+ const l=s.transmutationLaws[m.law];
+ return [m.adaptationProof,...Object.keys(modes).filter(mode=>parallelEligible(s,a,l,m,mode))].filter(mode=>functional(s,a,mode));
+}
+// Even the smallest active interception requires all three resources.
+// A prospective preparation may have earned discounts on its actual plan.
+export function fundedAdaptation(m,l,plan){
+ return m.gcu-(plan?.gcu??0)>=2&&m.metabolic-(plan?.metabolic??0)>=1&&m.strain+(plan?.strain??0)<l.strain;
+}
 export function withIntermediateTransmutation(l){if(l.maxStage!==5)throw Error('invalid intermediate Genesis builder');return {...structuredClone(l),maxStage:9};}
 export function intermediateReady(l,m,n){
  if(n===6)return Object.keys(organAxes).some(k=>complete(m,organAxes[k],8));
@@ -83,7 +97,7 @@ export function biologicalEffects(s,a,m){const h=s.actors[a].living.health,has=k
 // The actual contact owner still charges its reserves and consumes its uses.
 export function adaptiveAuthority(s,a,kind,seconds=0){
  const m=s.transmutation?.[a],l=s.transmutationLaws?.[m?.law];
- if(s.embodiedAscension!==true||!l?.refinementLaw||m.proofs.length<8||!['kinetic','magical'].includes(kind)||!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||!functional(s,a,kind)||m.gcu<2||m.metabolic<1||m.strain>=l.strain)return 0;
+ if(s.embodiedAscension!==true||!l?.refinementLaw||m.proofs.length<8||!['kinetic','magical'].includes(kind)||!s.actors[a]?.living?.health.hp||s.lifecycles?.[a]?.death||!functional(s,a,kind)||!fundedAdaptation(m,l))return 0;
  const active=[m.adaptation,m.parallelAdaptation].some(x=>x?.mode===kind&&adaptationLive(s,x,seconds));
  if(!active)return 0;
  const inherited=innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')?(m.evolutions?.['primordial-adaptive-bloodline']?.length??0):0;
@@ -91,7 +105,7 @@ export function adaptiveAuthority(s,a,kind,seconds=0){
 }
 export function prepareBiologicalProtection(s,a,t,seconds){const m=s.transmutation?.[a],l=m&&s.transmutationLaws[m.law];
  if(!l||l.maxStage<9||!s.actors[a]?.living||s.actors[a].living.health.hp===0||s.actors[a].location!==t.location)return null;
- const usable=x=>adaptationLive(s,x,seconds)&&functional(s,a,x.mode)&&m.gcu>=2&&m.metabolic>=1&&m.strain<l.strain?x.mode:null;
+ const usable=x=>adaptationLive(s,x,seconds)&&functional(s,a,x.mode)&&fundedAdaptation(m,l)?x.mode:null;
  const adapt=usable(m.adaptation),parallel=usable(m.parallelAdaptation);
  const b=biologicalEffects(s,a,m),natural=m.proofs.length>=3&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation');return adapt||parallel||b.kinetic||b.resilience||natural?{adapt,...(parallel?{parallelAdapt:parallel}:{}),kinetic:b.kinetic,resilience:b.resilience,...(natural?{natural:true}:{})}:null;
 }
@@ -102,7 +116,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={},contac
  const available={...m,gcu:m.gcu-(p.committedGcu??0),metabolic:m.metabolic-(p.committedMetabolic??0),strain:m.strain+(p.committedStrain??0)};
  let absorb=e.damageKind==='kinetic'?Math.min(e.damage,Math.min(p.kinetic,current.kinetic)+Math.min(p.resilience,current.resilience)):0,adapted=false,cost={gcu:2,metabolic:1,strain:1};
  const selected=p.adapt===e.damageKind?m.adaptation:p.parallelAdapt===e.damageKind?m.parallelAdaptation:null;
- if(selected?.mode===e.damageKind&&e.damage>absorb&&selected.uses>0&&selected.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&functional(s,a,selected.mode)&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
+ if(selected?.mode===e.damageKind&&e.damage>absorb&&selected.uses>0&&selected.until>=s.time&&h.hp>0&&!s.lifecycles?.[a]?.death&&functional(s,a,selected.mode)&&fundedAdaptation(available,l)){
  const combat=s.embodiedAscension===true&&scene.combatImpact===true;
  const remaining=e.damage-absorb,base=8+genesisAdaptationBonus(s,a,l,m);
  const residual=combat?applyIntrinsicDurability(s,a,scene,{...physical,[k]:{...e,damage:remaining}},success,contactStructure?.(),false).plan[k].damage:remaining;
@@ -118,7 +132,7 @@ export function applyBiologicalProtection(s,a,p,physical,success,scene={},contac
  // environmental adaptation retains its original cellular response.
  let naturalReport;
  const channel=e.damageKind,congenitalChannel=channel==='environment'||(['kinetic','magical'].includes(channel)&&modes[channel].every(k=>!h.injuries.some(i=>i.site===k)));
- if(!adapted&&p.natural&&congenitalChannel&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&available.gcu>=2&&available.metabolic>=1&&available.strain<l.strain){
+ if(!adapted&&p.natural&&congenitalChannel&&h.hp>0&&!s.lifecycles?.[a]?.death&&innateGenesis(s,a,l,'primordial-adaptive-bloodline','adaptation')&&m.proofs.length>=3&&fundedAdaptation(available,l)){
   const remaining=e.damage-absorb,base=8+Math.floor(m.proofs.length/3);
   // A supreme congenital adaptation is not a fixed eight-point shield
   // forever. At mature steep-law stages it can use the existing biological

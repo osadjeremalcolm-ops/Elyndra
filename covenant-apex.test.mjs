@@ -185,6 +185,28 @@ test('a jointly authorised personal spirit procession opens a finite temporary c
  s.targets.procession={...region,covenant:{...region.covenant,expression}};validateCovenant(s);
  assert.equal(prepareTravel(s.actors.a,s.targets.ford,s).reason,'route-obstructed');assert.equal(prepareCovenantPassage(s,a,'ford',s.targets.ford),null);
  refill(s);refill(s,b);refill(s,'fire');act(s,permitA('procession'),b);assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');act(s,permitA('procession'),'fire');act(s,t('revoke-sovereignty',{network:'chorus'}),'fire');assert.equal(getPlan(s,s.targets.procession,a,'procession').reason,'covenant-capability');refill(s,'fire');act(s,permitA('procession'),'fire');
+ // Hold the two approvals and the routes fixed while comparing the
+ // same earned nexus under the current sovereign field law.
+ {
+  const {withCovenantProgressionDifficulty}=await import('./covenant.mjs');
+  const active=structuredClone(s),law=active.covenantLaws.cv=withCovenantProgressionDifficulty(active.covenantLaws.cv,'high');
+  for(const [id,owner] of Object.entries(active.covenant)){
+   const d=active.actors[id].living.development;
+   d.potential=d.potential.filter(x=>!x.group.startsWith('covenant-'));
+   enrollCovenantIdentity(active,id,law,{focus:'architecture'});
+   for(const key of Object.keys(owner.study))owner.study[key]=law.studyRequirements[key];
+   owner.cru=Math.min(owner.cru,v(active,id).resonance.capacity);
+  }
+  validateCovenant(active);
+  const quote=()=>getPlan(active,active.targets.procession,a,'procession');
+  const cost=quote().cru;assert.ok(cost>getPlan(s,s.targets.procession,a,'procession').cru);
+  const partners=[m(active,b).cru,m(active,'fire').cru],grants=structuredClone(active.covenantSovereignPermissions);
+  m(active).cru=cost-1;assert.equal(quote().reason,'covenant-resonance');
+  assert.deepEqual(active.covenantSovereignPermissions,grants);
+  m(active).cru=cost;act(active,active.targets.procession);assert.equal(m(active).cru,0);
+  assert.deepEqual([m(active,b).cru,m(active,'fire').cru],partners);assert.equal(active.covenantSovereignPermissions.chorus,undefined);
+  assert.equal(covenantField(active,'grove').passage.remaining,2);
+ }
  const before=m(s).cru,result=act(s,s.targets.procession);assert.ok(result.fieldEffect.passage);assert.ok(m(s).cru<before);assert.equal(covenantField(s,'grove').passage.remaining,2);assert.equal(covenantManifestationPresence(s,a).control,2);assert.equal(covenantManifestationPresence(s,a).ward,'magical');const {covenantProtectionCapacity,protectCovenantExposure}=await import('./covenant-apex.mjs');assert.ok(covenantProtectionCapacity(s,a,'magical')>0);assert.equal(covenantProtectionCapacity(s,a,'kinetic'),0);const defended=structuredClone(s),incoming={location:'grove',combatImpact:true},harm={onSuccess:{damage:1,damageKind:'magical'}};const reserve=m(defended).cru,shield=protectCovenantExposure(defended,a,incoming,harm,true);assert.equal(shield.report.absorbed,1);assert.ok(m(defended).cru<reserve);assert.equal(defended.covenantFields.r1.passage.remaining,2);assert.equal(s.covenantSovereignPermissions.chorus,undefined);
  const {localAuthorities,domainContest}=await import('./combat-domains.mjs');
  const pressure=x=>localAuthorities(x,a,'grove',1,'magical').find(y=>y.system==='covenant');

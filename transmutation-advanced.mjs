@@ -32,6 +32,34 @@ export function metamorphicReinforcementSource(s,a,seconds=0){
 }
 const graftDesign=(m,x)=>!own(x,'evolves')||m.proofs.length>=13&&!!m.personalForms?.[x.evolves]&&!m.personalForms[x.evolves].evolves&&!m.personalForms[x.evolves].response&&m.personalForms[x.evolves].witnessed.length>0&&x.organs.some(k=>m.personalForms[x.evolves].witnessed.includes(k));
 const renewalLive=(s,a,m,seconds=0)=>!!m.form?.signature&&!!m.personalForms?.[m.form.signature]&&live(s,a)&&m.form.until>s.time&&m.form.until-s.time>=seconds;
+// Exhausting the body's offensive uses does not spend retained anatomy.
+// A graft nursery can even begin with no personal attacks at all.
+export function deployedGenesisAnatomy(s,a){
+ const m=s.transmutation?.[a],f=m?.form;
+ return f?.signature&&renewalLive(s,a,m)&&healthyForm(s,a,m)&&(f.remaining||f.spares.length)?f:null;
+}
+// Only a practitioner's own established ablative design is a defensive
+// preparation. An observed kinetic hit can motivate expressing it again.
+// The existing plan still owns every debit, the active slot and its expiry.
+export function protectiveCarapace(s,a,t,observed){
+ const p=t?.transmutation,m=s.transmutation?.[a];
+ if(!m?.personalForms||p?.law!==m.law||s.embodiedAscension!==true||t.location!==s.actors[a].location)return false;
+ const replace=p.kind==='regrow-organ';
+ if(!replace&&p.kind!=='grow-renewal-form'&&p.kind!=='activate-metamorphosis')return false;
+ const design=m.personalForms[replace?p.subject:p.expression?.id];
+ if(design?.owner!==a||design.response!=='ablative')return false;
+ // Automatic regrowth should leave a useful window after the work and
+ // cannot be used to extend the original form or top up an intact plate.
+ if(replace){
+  if(p.organ!=='bone'||m.form?.signature!==design.id||!renewalLive(s,a,m,p.seconds)||!healthyForm(s,a,m))return false;
+  if(observed&&(m.form.spares.length||m.form.until-s.time<=p.seconds))return false;
+ }else if(!p.expression||!sameDesign(design,p.expression)||p.kind==='activate-metamorphosis'&&!m.proofs.includes('metamorphosis'))return false;
+ // Do not silently opt into withholding a plate until a disabling blow.
+ // The practitioner can still make that explicit choice under GM direction.
+ if(!observed)return true;
+ const h=s.actors[a].living.health;
+ return !p.reserve&&(replace||h.hp<h.maxHp)&&[...observed.threats.values()].some(x=>x.kind==='kinetic'&&x.hit);
+}
 // Actual reserve anatomy supports ordinary biological work while expressed.
 // A graft nursery is a distinct outward-facing form, not a self-buff.
 const formApplication=x=>only(x,['id','name','mode','organ'])&&id(x.id)&&label(x.name,80)&&['circulation','renewal'].includes(x.mode)&&['heart','lung','immune','brain','bone','muscle'].includes(x.organ);
@@ -150,6 +178,21 @@ export function validateAdvancedTarget(s,l,t){const p=t.transmutation,k=p.kind,b
  else{const x=s.genesisSites?.[p.subject];ok=x?.law===p.law&&x.location===t.location&&(k==='harvest-architecture'?only(p,[...base,'amount'])&&int(p.amount,1,8)&&p.seconds>=2:only(p,base)&&p.seconds>=8);}
  if(!ok)throw Error('invalid advanced Genesis target');
 }
+// Pay to keep the expressed tissues viable when they are grown. The active
+// cellular and regenerative loci must coordinate with one another. A seed
+// or a regrown spare carries one tissue, a complete body carries its pair
+// plus each distinct copy. Contacts, ablation and expiry do not grow them
+// again. Feed the gross work through the usual inherited discounts.
+function growTissue(s,l,m,spend,count,gcu,metabolic,strain,extra){
+ if(s.embodiedAscension===true&&l.refinementLaw&&l.studyRequirements?.vital>=57600){
+  const open=new Set(m.open);
+  let paired=0;
+  for(let i=1;i<=32;i++)if(open.has('cellular-locus-'+i)&&open.has('regenerative-locus-'+i))paired++;
+  gcu+=count*Math.ceil(paired*paired/4);
+  metabolic+=count*Math.ceil(paired/2);
+ }
+ return spend(gcu,metabolic,strain,extra);
+}
 export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume){
  const a=q.actorId,p=t.transmutation,k=p.kind,r=m.proofs.length,gate=n=>r>=n-1&&(r>=n||ready(l,m,n)),bad={reason:'genesis-capability'};
  if(l.maxStage<13)return bad;
@@ -175,14 +218,16 @@ export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume)
   const x=p.expression,prior=m.personalForms?.[x?.id];
   if(s.embodiedAscension!==true||!l.refinementLaw||x?.owner!==a||!seedAllowed(s,a,l,m,x)||!healthySeed(s,a,m)||prior&&!sameDesign(prior,x)||m.form?.until>s.time&&(m.form.remaining||m.form.signature)||s.time>MAX-p.seconds-90)return bad;
   const item=consume(l.substrate,4);if(!item)return {reason:'substrate'};
-  return spend(16,5,5,{consume:item,personalDesign:x,form:{kind:'renewal-seed',until:s.time+p.seconds+90,remaining:0,signature:x.id,spares:[...x.organs],...(p.reserve?{reserve:p.reserve}:{})},action:{...plan.action,cost:6}});
+  return growTissue(s,l,m,spend,1,16,5,5,{consume:item,personalDesign:x,form:{kind:'renewal-seed',until:s.time+p.seconds+90,remaining:0,signature:x.id,spares:[...x.organs],...(p.reserve?{reserve:p.reserve}:{})},action:{...plan.action,cost:6}});
  }
  if(k==='activate-metamorphosis'){
  if(!gate(12)||p.subject!==m.refinement||!healthy(s,a,m)||m.form?.until>s.time&&(m.form.remaining||m.form.signature)||s.time>MAX-p.seconds-120)return bad;
  if(p.expression){const x=p.expression,prior=m.personalForms?.[x.id];if(s.embodiedAscension!==true||!l.refinementLaw||x.owner!==a||r<12||!reserveAllowed(s,a,l,m,x)||!graftDesign(m,x)||x.evolves&&!l.infrastructure||prior&&!sameDesign(prior,x))return bad;
  const n=x.organs.length,item=consume(l.substrate,4*n);if(!item)return {reason:'substrate'};
- return spend(24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:x.evolves?0:3,signature:x.id,spares:[...x.organs],...(p.reserve?{reserve:p.reserve}:{})},action:{...plan.action,cost:10}});}
- return spend(24,6,8,{form:{kind:p.subject,until:s.time+p.seconds+120,remaining:3},action:{...plan.action,cost:10}});}
+ return growTissue(s,l,m,spend,forms[p.subject].length+n,24+8*n,6+2*n,8+2*n,{consume:item,personalDesign:x,form:{kind:p.subject,until:s.time+p.seconds+120,remaining:x.evolves?0:3,signature:x.id,spares:[...x.organs],...(p.reserve?{reserve:p.reserve}:{})},action:{...plan.action,cost:10}});}
+ // Keep the initial proof at its native price. Later full renewals power
+ // the already demonstrated structural, motion or regulation benefits.
+ return growTissue(s,l,m,spend,r>=12?forms[p.subject].length:0,24,6,8,{form:{kind:p.subject,until:s.time+p.seconds+120,remaining:3},action:{...plan.action,cost:10}});}
  if(k==='dismiss-personal-form'){
  if(!renewalLive(s,a,m,p.seconds)||m.form.signature!==p.subject)return bad;
  return {...plan,dismissedForm:{id:p.subject,name:m.personalForms[p.subject].name,discarded:[...m.form.spares]},action:{...plan.action,dc:0}};
@@ -203,7 +248,7 @@ export function prepareAdvancedTransmutation(s,q,t,l,m,plan,spend,ready,consume)
  const organ=p.organ,spares=m.form.spares,design=m.personalForms[p.subject];
  if(k==='replace-organ'){if(design.evolves||design.response)return bad;const injury=s.actors[a].living.health.injuries.find(i=>i.site===organ);if(!injury||!spares.includes(organ))return bad;return spend(4,2,2,{injury:injury.id,renewal:{organ,kind:'exchange'}});}
  if(!design.organs.includes(organ)||count(spares,organ)>=count(design.organs,organ))return bad;
- const item=consume(l.substrate,4);return !item?{reason:'substrate'}:spend(8,2,3,{consume:item,renewal:{organ,kind:'regrow'}});}
+ const item=consume(l.substrate,4);return !item?{reason:'substrate'}:growTissue(s,l,m,spend,1,8,2,3,{consume:item,renewal:{organ,kind:'regrow'}});}
 
  const x=site(s,p.subject,a,m),stored=x&&stock(s,p.subject);if(!x||!stored||x.location!==t.location||!s.actors[a].knowledge.includes(x.fact))return bad;
  if(k==='grow-architecture'){
