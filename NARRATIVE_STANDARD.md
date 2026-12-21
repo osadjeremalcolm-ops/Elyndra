@@ -51,6 +51,8 @@ Any concept can arise in any of the eight personal disciplines. A person may sim
 
 **Separate access from understanding.** A [shared work](README.md#sharing-knowledge-through-a-manifestation) can help someone act before they remember it. Give a visitor a reason to contribute a discovery, hide it, copy it or take the only volume. Show the cost and the visible risks before a decision. If the ink on a sailor’s map suddenly stops moving, the sailor may know the chart is missing while the thief remains unknown. Let the GM decide what the fiction looks like. Keep actual access, knowledge and witnesses grounded in the recorded events.
 
+**Let fragments matter.** A keeper may open one volume and withhold another. A visitor can leave with a single copied passage and still need someone to translate it. When the reader [compares sources](README.md#studying-a-fragment-or-comparing-works), reveal the conclusion the evidence supports. Preserve the rest of the mystery. Distinguish a missing volume from a secretly copied one when deciding what a witness can notice.
+
 **Show whose help matters.** When [a partner can withdraw](README.md#working-with-a-willing-partner), make that choice theirs. If a harmony breaks, let the solo line remain audible. When a bearer [moves a finite supply](README.md#spending-and-replenishing-a-finite-reserve), show where it went and what can still be spent.
 
 **Make permanent losses clear before the choice.** Name the ability and individual possessions at stake in [a fusion](README.md#permanent-equipment-fusion). A character who [anchors a manifestation](README.md#making-a-manifestation-physical) should understand what damage to the building can cost them. A person who sees the tower fall may have no idea whose library was inside.

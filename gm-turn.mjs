@@ -37,7 +37,7 @@ function manifestationGuide(s,a,selection,scene){
   choice:'Show the cost of the combined action and what the bearer will keep or permanently surrender if it succeeds. Leave that choice to the bearer. Resolve one changed effect through the chosen action. Keep ownership, control and loyalty separate.'
  };
  if(arts.some(x=>x.archive?.length)||scene.options?.some(x=>x.form?.archive||x.manifestationLink?.archive)){
-  guide.archive='Name the visitor’s permissions. Copying spends paper and leaves the original in place. Taking or stealing removes it. Consultation offers a specific insight. Only a successful study records learning from the text.';
+  guide.archive='Name the visitor’s permissions and any limits on titles. A copy uses paper and leaves the original in place, even if unauthorised. Theft removes the original. Comparing works can reveal a new finding. Study teaches only the passages actually read.';
  }
  // Training already carries full records. In combat keep only what helps
  // the GM recognise the art and ask for an exact, actor-scoped preview.

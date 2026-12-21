@@ -395,6 +395,7 @@ function tryArchive(s,art,principal,link){
  const finding=use('findCrossing');assert.deepEqual(finding.result.discovery.learned,[crossing]);
  assert.ok(!knows('heir')&&!s.actors.a.knowledge.includes(crossing));
  assert.deepEqual(options().map(x=>x.targetId),['checkFerry']);
+ tryCollectedFindings(s,principal,foundation,link,{chart,crossing,secret});
  use('recoverBook','a');assert.deepEqual(options(),[]);blocked('checkFerry');
  assert.ok(s.actors.heir.knowledge.includes(crossing)&&!s.actors.heir.knowledge.includes(ferry));
  assert.deepEqual(resolve(s,finding.q,gm).result,finding.result);
@@ -467,6 +468,147 @@ function tryArchive(s,art,principal,link){
  const reading=use('read-'+transcript,'heir','read');
  assert.ok(knows('heir'));validate(s);
  assert.deepEqual(resolve(s,reading.q,gm).result,reading.result);
+}
+
+// A visitor publishes a deduction from an earlier consultation. The keeper
+// can combine it with a second source, learn just one passage, or lose it.
+function tryCollectedFindings(open,principal,foundation,link,{chart,crossing,secret}){
+ const scribe='heir',gm=open.world.gm,location=open.actors.a.location;
+ let s=structuredClone(open);
+ s.goods.stocks[scribe].rainPaper=3;
+ s.goods.stocks.a.rainPaper=2;
+ const q=()=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'folio-'+s.revision});
+ const act=(fields,principal)=>{
+  const request={...q(),...fields},out=resolve(s,request,principal);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result).slice(0,300));
+  assert.notEqual(out.result.success,false);s=out.state;
+  return {request,result:out.result};
+ };
+ const attempt=(targetId,actorId='a')=>act({intent:'attempt',actorId,targetId},actorId==='a'?principal:gm);
+ const blocked=(targetId,actorId='a')=>{
+  const out=resolve(s,{...q(),intent:'attempt',actorId,targetId},actorId==='a'?principal:gm);
+  assert.equal(out.result.status,'rejected',targetId);assert.strictEqual(out.state,s);
+ };
+ const outline={name:'The Pilot’s Notes',sections:[{kind:'observation',title:'First approach',facts:[crossing,chart]}]};
+ const proposal=inspectOriginalManuscript(s,scribe,gm,{...outline,stationery:'rainPaper'});
+ assert.ok(proposal.ready,JSON.stringify(proposal));
+ const written=act({actorId:scribe,intent:proposal.intent,targetId:proposal.targetId,inputs:proposal.inputs},gm);
+ const notes=written.result.inventory.creation.item;
+ assert.equal(s.goods.stocks[scribe].rainPaper,1);
+ assert.equal(s.goods.items[notes].creationRecord.maker,scribe);
+ const clue='fact-rain-ford';
+ const work=(archive,seconds,grant)=>({location,progress:0,context:{actorId:grant?scribe:'a',description:'Examine the route',
+  dc:1,cost:0,seconds,uses:1,requiresKnowledge:['fact-rain'],successFacts:archive.kind==='consult'?[clue]:[],
+  manifestation:{foundation,proven:['fall'],...(grant?{grant}:{}),archive}}});
+ const compare={kind:'consult',item:'rainBook',compare:[notes]},one={kind:'study',item:notes,passages:[1]};
+ const together=work(one,2);
+ together.context.manifestation={foundation,proven:['fall'],sustain:{slot:'guide',forms:[{id:'path',name:'Path of lights'}],
+  reference:['rainBook',notes],uses:2}};
+ const limited=link('a',{kind:'share',to:scribe,foundation,proven:['fall'],archive:['consult','study'],works:['rainBook']});
+ const targets={
+  fileNotes:work({kind:'contribute',item:notes},2,'guestOffer'),readFirst:work(one,60),rushed:work(one,59),
+  traceChart:work({kind:'copy',item:notes,passages:[2],stationery:'rainPaper'},300),
+  traceAll:work({kind:'copy',item:notes,stationery:'rainPaper'},300),
+  readRest:work({kind:'study',item:notes,passages:[2]},60),compareNotes:work(compare,180),rushComparison:work(compare,179),
+  compareAsGuest:work(compare,180,'limited'),withholdNotes:work({kind:'take',item:notes},2,'guestOffer'),
+  together,limited,enterLimited:link(scribe,{kind:'accept',offer:'limited'}),endLimited:link(scribe,{kind:'release',offer:'limited'}),
+  illicitCopy:work({kind:'pirate',item:'rainBook',stationery:'rainPaper'},300,'limited'),
+  illicitRemoval:work({kind:'steal',item:'rainBook'},2,'limited'),
+  hiddenCopy:work({kind:'pirate',item:notes,stationery:'rainPaper'},600,'limited')
+ };
+ act({intent:'gm-register',inputs:{facts:{[clue]:{entityId:'rain',kind:'fact',discovery:'resolved',
+  text:'The safest crossing is upstream of the ferry.'}},targets}},gm);
+ const known=key=>s.actors.a.knowledge.includes(key);
+ const active=()=>nativeProgressionReport(s,'a',principal).manifestations.find(x=>x.foundation.id===foundation).activeForms?.map(x=>x.name)??[];
+ blocked('together');blocked('readFirst');blocked('compareNotes');
+ attempt('fileNotes',scribe);
+ assert.equal(s.goods.stocks[scribe][notes],undefined);
+ assert.ok(!known(crossing)&&!known(chart)&&!known(secret));
+ const stocked=s;
+ // The excerpt can circulate on its own. Recopied excerpts neither
+ // reconstruct unselected pages nor count as independent corroboration.
+ blocked('traceAll');
+ const trace=attempt('traceChart'),leaf=trace.result.manifestationForm.archive.copy;
+ assert.equal(s.goods.stocks.a.rainPaper,1);
+ assert.equal(s.goods.items[leaf].transcriptOf,notes);assert.deepEqual(s.goods.items[leaf].transcriptPassages,[2]);
+ const forged=structuredClone(s);forged.goods.items[leaf].transcriptPassages=[1];
+ assert.throws(()=>validate(forged),/transcript provenance/);
+ const repeat=work({kind:'copy',item:leaf,stationery:'rainPaper'},300);
+ for(const x of [{...compare,item:leaf},{...repeat.context.manifestation.archive,passages:[2]}]){
+  const out=resolve(s,{...q(),intent:'gm-register',inputs:{targets:{misuse:work(x,300)}}},gm);
+  assert.equal(out.result.status,'rejected');assert.strictEqual(out.state,s);
+ }
+ act({intent:'gm-register',inputs:{targets:{fileLeaf:work({kind:'contribute',item:leaf},2),repeat}}},gm);
+ attempt('fileLeaf');
+ const second=attempt('repeat').result.manifestationForm.archive.copy;
+ assert.deepEqual(s.goods.items[second],s.goods.items[leaf]);
+ attempt('withholdNotes',scribe);attempt('closeLibrary');
+ assert.ok(!known(chart)&&!known(crossing));
+ assert.deepEqual(inspectOriginalManuscript(s,'a',principal,{item:second}),
+  {ready:false,reason:'study-required',intent:'read',targetId:'read-'+second,seconds:60});
+ const read=act({intent:'read',targetId:'read-'+second,actorId:'a'},principal);
+ assert.deepEqual(read.result.inventory.learned,[chart]);assert.ok(!known(crossing));
+ const leafView=inspectOriginalManuscript(s,'a',principal,{item:second});
+ assert.ok(leafView.excerpt&&!leafView.assessment&&!leafView.designId&&!leafView.transcriptOf);
+ for(const hidden of [crossing,notes,outline.sections[0].title])assert.ok(!JSON.stringify(leafView).includes(hidden));
+ assert.match(JSON.stringify(actionWindows(read.result)),/Extract/);
+ validate(s);
+ s=stocked;
+ attempt('limited');
+ const accepted=attempt('enterLimited',scribe);
+ assert.deepEqual(accepted.result.manifestationLink.workTitles,['The Rain Almanac']);
+ assert.ok(!JSON.stringify(actionWindows(accepted.result)).includes(outline.name));
+ // Neither restriction permits a crime while a second permission covers it.
+ blocked('illicitCopy',scribe);blocked('illicitRemoval',scribe);blocked('hiddenCopy',scribe);blocked('compareAsGuest',scribe);
+ attempt('closeLibrary');
+ const options=inspectLocalActions(s,scribe,gm).options;
+ assert.ok(options.some(x=>x.targetId==='illicitCopy')&&options.some(x=>x.targetId==='illicitRemoval'));
+ for(const k of ['hiddenCopy','compareAsGuest'])assert.ok(!options.some(x=>x.targetId===k));
+ blocked('hiddenCopy',scribe);blocked('compareAsGuest',scribe);
+ const stolen=attempt('illicitCopy',scribe),copy=stolen.result.manifestationForm.archive.copy;
+ assert.equal(s.goods.items[copy].transcriptOf,'rainBook');assert.equal(s.goods.stocks[scribe].rainPaper,undefined);
+ assert.ok(!s.actors[scribe].knowledge.includes(secret));
+ assert.match(JSON.stringify(actionWindows(stolen.result)),/Unauthorised copy made/);
+ attempt('endLimited',scribe);blocked('illicitRemoval',scribe);
+ attempt('recoverBook');
+ assert.ok(inspectLocalActions(s,scribe,gm).options.some(x=>x.targetId==='read-'+copy));
+ act({actorId:scribe,intent:'read',targetId:'read-'+copy},gm);
+ assert.ok(s.actors[scribe].knowledge.includes(secret)&&!known(secret));
+ assert.deepEqual(resolve(s,stolen.request,gm).result,stolen.result);
+ s=stocked;
+ blocked('rushed');blocked('rushComparison');
+ const presented=inspectLocalActions(s,'a',principal).options.filter(x=>['compareNotes','readFirst','together'].includes(x.targetId));
+ assert.equal(presented.length,3);
+ for(const k of [notes,crossing,chart,secret,clue])assert.ok(!JSON.stringify(presented).includes(k));
+ const joined=attempt('together');
+ assert.match(joined.result.manifestationForm.active.referenceTitle,/The Rain Almanac.*Pilot/);
+ attempt('archiveTides');
+ const insight=attempt('compareNotes');
+ assert.deepEqual(insight.result.discovery.learned,[clue]);assert.ok(!known(crossing)&&!known(chart)&&!known(secret));
+ assert.deepEqual(insight.result.manifestationForm.archive.compared,[s.goods.items[notes].name]);
+ const selected=attempt('readFirst');
+ assert.deepEqual(selected.result.inventory.learned,[crossing]);
+ assert.deepEqual(selected.result.discovery.learned,[]);
+ assert.deepEqual(selected.result.manifestationForm.archive.selected,[1]);
+ assert.ok(!known(chart)&&known(crossing));
+ assert.equal(inspectOriginalManuscript(s,'a',principal,{...outline,sections:[{...outline.sections[0],facts:[crossing]}]}).assessment.originalContributions,0);
+ assert.deepEqual(active().sort(),['Ink tide','Path of lights']);
+ attempt('withholdNotes',scribe);blocked('readRest');assert.deepEqual(active(),['Ink tide']);
+ assert.equal(s.goods.stocks[scribe][notes],1);assert.ok(known(clue)&&known(crossing)&&!known(chart)&&!known(secret));
+ s=JSON.parse(JSON.stringify(s));validate(s);
+ for(const {request,result} of [insight,selected]){
+  const replay=resolve(s,request,principal);assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,result);
+ }
+ const tampered=structuredClone(s);
+ tampered.history[selected.request.requestId].result.inventory.learned=[chart];
+ assert.throws(()=>validate(tampered),/invalid archive/);
+ if(s.actors.a.controller==='player'){
+  for(const invalid of [{...one,passages:[0]},{...one,passages:[2,2]},{...one,passages:[3]},
+   {...compare,compare:['rainBook']},{...compare,compare:[]},{...one,compare:['rainBook']}]){
+   const bad=resolve(s,{...q(),intent:'gm-register',inputs:{targets:{bad:work(invalid,300)}}},gm);
+   assert.equal(bad.result.status,'rejected');assert.strictEqual(bad.state,s);
+  }
+ }
 }
 
 // Take a separate branch off each actual release. The successor has no

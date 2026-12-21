@@ -273,7 +273,7 @@ These scenes illustrate GM choices. The mechanics below are available across the
 | --- | --- | --- |
 | Martial · Ren’s Dharma wheel | The six hands are busy. Does Ren embody one understood point for its particular response, or pay the strain of a combined release? Check each required proof and active point. | Give each point its actual effect and countereffect. Describing six hands grants no additional turns. |
 | Dimensional · Heavenly Arsenal | A portal has just returned the last weapon. Call again at random, choose a known weapon if that control was earned, or [give up the arsenal](#permanent-equipment-fusion) to keep three treasures as one. | Generating a realm’s entire stock and resolving a mass barrage need their own sources and delivery. |
-| Arcane · Mage’s Tower | A visitor can [contribute a formula, copy it or steal the original](#sharing-knowledge-through-a-manifestation). A spell tied to the volume ends if it leaves. [Destruction resets the art](#making-a-manifestation-physical). | Decoding fragments and casting a spell still require the relevant evidence and native ability. |
+| Arcane · Mage’s Tower | A visitor can [contribute a formula, copy it or steal the original](#sharing-knowledge-through-a-manifestation). A spell tied to the volume ends if it leaves. [Destruction resets the art](#making-a-manifestation-physical). | [Compare distinct fragments](#studying-a-fragment-or-comparing-works) to recover a clue. Casting still needs the practitioner’s own native ability. |
 | Runic · Fafnir’s Legacy | A keeper accepts a bearer, then withdraws its help before a final inscription. End [the dependent working](#working-with-a-willing-partner) and keep earned understanding. Use refinement-only inheritance for the next bearer. | The keeper’s return as a new creature and the judgement of several predecessors require more than transferring an application. |
 | Soul · Spectrum of Life | Two voices draw from separate stores of feeling. Spend both to shape an object or move their finite uses into an existing reserve. A stronger reflection can escape during the very step it helped the original take. | Actual emotion, erosion of identity and changes to another mind need their own consequences. |
 | Living Transmutation · World Genome | A willing partner can withdraw a linked trait. Let a practised base response remain when its stronger version fades. A death can transmit the declared backlash to surviving links. | Which beast traits can cross species, consumption, and the bearer’s biological limits come from the living participants. |
@@ -381,18 +381,41 @@ Register each opportunity as a one-use `attempt` with its own actor, site, requi
 }
 ```
 
-For the other operations omit `stationery`. Leave `successFacts` empty except for consultation. A guest must have access to the application under which the work was contributed. Multiple manuscripts can coexist. Each item ID occupies one place in an art. Identical market stock can still have additional copies in circulation.
+Include `stationery` only for `copy` and `pirate`. Leave `successFacts` empty except for consultation. A guest must have access to the application under which the work was contributed. Multiple manuscripts can coexist. Each item ID occupies one place in an art. Identical market stock can still have additional copies in circulation.
 
 | Operation | What the action actually does |
 | --- | --- |
 | `contribute` | Moves one physical volume from the contributor's inventory into the art. The bearer gains access immediately. A contribution remains with the bearer when the contributor leaves. |
 | `consult` | Uses the available work with the reader's own knowledge to reach a specific conclusion. Put the distinct, resolved finding in `successFacts`. A crossing time can be learned without learning the almanac. |
-| `study` | Requires the work's full reading time, language and prerequisites. The reader keeps newly learned passages. Reading a claim gives no credit for independently proving it. |
+| `study` | Requires the selected text’s reading time, language and prerequisites. The reader keeps newly learned passages. Reading a claim gives no credit for independently proving it. |
 | `copy` | Charges real stationery and writing time under the ordinary hand-copy rules. A committed failure spends the paper. Success creates a separately held transcript and leaves the source in place. |
 | `take` | Moves the held volume into the authorised actor's stock. The bearer or a visitor with explicit removal rights may take it. |
 | `steal` | Requires a separately registered opportunity for an admitted visitor with study, consultation or copying access and no removal right. Success transfers the volume. Failure leaves it in place. The owner cannot grant a theft permission. |
+| `pirate` | Makes a prohibited transcript through a registered opportunity for a visitor with consultation or study access. Uses the same paper, time and reading rules as a permitted copy. The source stays in place. |
 
 For example, a text of three short passages needs three leaves and 900 seconds of copying. A bundle with capacity for two leaves makes that two bundles. Someone can trace unfamiliar writing. They must still satisfy the original comprehension requirements to read it. The transcript preserves the edition, sections and language. Reading it later uses the ordinary portable `read` action, including when the GM selects an independent NPC's decision to study their own copy.
+
+#### Studying a fragment or comparing works
+
+A visitor who works out when a ford opens can record the discovery through [Free Creation](#free-creation-in-play), spend their own paper and contribute the resulting manuscript. The bearer can consult it without learning the visitor’s other observations.
+
+The GM can limit a share to particular physical works. For instance, add `"works":["tideAlmanac","pilotNotes"]` beside `archive` on the share offer. The invitation names the permitted titles. A copy of a named work needs its own permission. Omitting `works` preserves the ordinary invitation covering the offered applications. A visitor can use only a registered action. The grant alone makes no new action and reveals no passages.
+
+These are alternatives for the `archive` field on separate workings.
+
+```json
+[
+  {"kind":"study","item":"pilotNotes","passages":[2]},
+  {"kind":"copy","item":"pilotNotes","passages":[1,3],"stationery":"paperAndInk"},
+  {"kind":"consult","item":"tideAlmanac","compare":["pilotNotes"]},
+  {"kind":"pirate","item":"pilotNotes","passages":[3],"stationery":"paperAndInk"}
+]
+```
+
+- Count passages from one, in increasing order. Use the numbering of the volume in hand. Omitting the list means the whole work. Set the task duration to at least the selected share of the edition’s reading time, rounded up by the proportion of written leaves. Copying instead uses the selected leaves’ writing time and stationery.
+- A transcript of an extract contains only those passages. Copying it again preserves the same limits. The text keeps the edition’s language and prerequisites. Section headings from the original and the assessment of the full work stay private. A GM can find an independent reader’s eligible carried works in their local options.
+- A comparison uses the original `item` and each work in `compare`. All must be held and understood, with one invitation covering them all for a guest. Allow at least their combined reading time. Two copies of one edition cannot supply two sources. The conclusion in `successFacts` must be distinct from every source passage. The GM decides which evidence supports the deduction. A decoded instruction still needs its own native practice and authorisation.
+- A sustained form may name several works with `"reference":["tideAlmanac","pilotNotes"]`. Removing either ends the form. A separate tide clock that depends only on the almanac keeps running when the notes leave.
 
 #### What disappears when a work leaves
 
@@ -409,7 +432,13 @@ The bearer must be able to understand the text. Activating this form does not te
 
 When the art has a physical anchor, visitors and physical transactions require that site. The bearer can still consult or study the inner collection elsewhere. Destruction, surrender, succession or death releases held volumes to the original bearer's stock. Existing copies remain wherever they were. A witness sees only consequences available to them.
 
-Where local law applies, attach an ordinary `offense` to the specific `steal` opportunity with an investigative lead. A successful theft opens an uninvestigated case. Only named, living witnesses present at the site can receive the lead immediately. A failed attempt cannot establish a completed theft. Use the existing justice process for investigation and judgement.
+#### Restricted copying and restitution
+
+Check every accepted invitation for this visitor, work, application and site. A visitor who can remove the volume cannot commit `steal` through a narrower invitation. Permission to copy similarly rules out `pirate`. Revoked rights no longer count.
+
+Where local law applies, attach an ordinary `offense` with an investigative lead to a specific `steal` or `pirate` opportunity. Success opens an uninvestigated case. Only named living witnesses present at the site receive the lead immediately. Failed transcription still costs paper. The affected bearer can report the offence but cannot investigate or judge it.
+
+A law with `restitutionRequired` or `restitutionOnly` can require the stolen volume back through `return-property`. The suspect and the bearer who granted access must meet at the site after adjudication. The actual item returns to the bearer’s inventory. A transcript cannot replace it. Reshelving it and restarting a lost effect are separate choices. A prohibited copy can carry its own penalty, but the original remains in the archive and cannot be ordered returned.
 
 ### Sharing and passing on a manifestation
 

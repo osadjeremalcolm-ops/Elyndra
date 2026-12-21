@@ -1,5 +1,5 @@
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
-import {archiveRights,validArchiveTask,validReference} from './manifestation-archive.mjs';
+import {archiveRights,validArchiveTask,validReference,distinctReferences} from './manifestation-archive.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {validateAgency} from './npc-agency.mjs';
 import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
@@ -427,7 +427,7 @@ function validFormBinding(s,t,c,b){
  }
  const p=b.sustain;
  return only(p,['slot','forms','seconds','uses','local','decay','refillable','reference'])&&id(p.slot)&&
-  (!own(p,'reference')||validReference(s,p.reference))&&
+  (!own(p,'reference')||validReference(s,p.reference)||distinctReferences(s,p.reference))&&
   (!own(p,'refillable')||p.refillable===true&&!!p.uses)&&
   ['seconds','uses','decay'].every(k=>!own(p,k)||uint(p[k])&&p[k]>0)&&(!p.decay||!!p.uses)&&
   (!own(p,'local')||p.local===true)&&Array.isArray(p.forms)&&p.forms.length>0&&
@@ -461,6 +461,10 @@ function validArtDecision(s,t,c,x){
   if(x.kind==='share'&&own(x,'archive')){
    if(!list(x.archive,k=>archiveRights.includes(k))||!x.archive.length)return false;
    fields.push('archive');
+   if(own(x,'works')){
+    if(!list(x.works,k=>validReference(s,k))||!x.works.length)return false;
+    fields.push('works');
+   }
   }
   if(x.kind!=='embody'&&x.kind!=='summon')return !!s.actors[x.to]?.living&&only(x,fields);
   if(own(x,'bodily')&&x.bodily!==true||!(!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0))return false;

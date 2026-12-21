@@ -1,4 +1,5 @@
 import {workAssessment} from './authored-methods.mjs';
+import {manuscriptLayout} from './material-creation.mjs';
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
@@ -87,22 +88,38 @@ export function validateOrdinaryManuscript(s,item){
  const facts=x=>Array.isArray(x)&&x.length<=32&&new Set(x).size===x.length&&x.every(k=>typeof k==='string'&&own(s.world?.facts,k));
  if(item.creationRecord||item.material||!['book','manuscript','manual'].includes(item.kind)||!only(b,['facts','requiresKnowledge','seconds','language'])||!facts(b.facts)||!b.facts.length||!facts(b.requiresKnowledge)||b.facts.some(k=>b.requiresKnowledge.includes(k))||!Number.isSafeInteger(b.seconds)||b.seconds<1||b.seconds>86400||b.language!==undefined&&!validLanguageRequirement(s,b.language))throw Error('invalid ordinary manuscript');
 }
+// Passage numbers refer to the work in hand. An extract keeps its
+// comprehension requirements, but never exposes the missing sections,
+// their headings or an assessment of the full edition.
+export function selectPassages(s,book,passages){
+ if(!book||!Array.isArray(passages)||!passages.length||passages.length>book.facts.length||
+    !passages.every((n,i)=>Number.isSafeInteger(n)&&n>(passages[i-1]??0)&&n<=book.facts.length))return null;
+ if(passages.length===book.facts.length)return book;
+ const facts=passages.map(n=>book.facts[n-1]);
+ const part=manuscriptLayout(s,facts),whole=manuscriptLayout(s,book.facts);
+ if(!part||!whole)return null;
+ return {facts,requiresKnowledge:book.requiresKnowledge,seconds:Math.ceil(book.seconds*part.leaves/whole.leaves),
+  excerpt:true,...(book.language?{language:book.language}:{}),...(book.edition?{edition:book.edition}:{})};
+}
 export function readableManuscript(s,key){
  const items=s.goods?.items,item=items?.[key];
  if(!item)return null;
- // A copy points straight to one original edition. Never follow a chain
- // or import a maker's private design rights into the copied object.
+ // Flatten copies against one original edition, even for extracts.
  if(own(item,'transcriptOf')){
   key=item.transcriptOf;
-  if(!only(item,['name','kind','transcriptOf'])||item.kind!=='manuscript'||typeof key!=='string'||
+  if(!only(item,['name','kind','transcriptOf','transcriptPassages'])||item.kind!=='manuscript'||typeof key!=='string'||
      !own(items,key)||own(items[key],'transcriptOf')||items[key]?.name!==item.name)return null;
- }
- return items[key].creationRecord?craftedManuscript(s,key):items[key].manuscript??legacyManuscript(s,key);
+ }else if(own(item,'transcriptPassages'))return null;
+ const book=items[key].creationRecord?craftedManuscript(s,key):items[key].manuscript??legacyManuscript(s,key);
+ return own(item,'transcriptPassages')?selectPassages(s,book,item.transcriptPassages):book;
 }
-export function transcriptItem(s,item){
- if(typeof item!=='string'||!readableManuscript(s,item))return null;
- const source=s.goods.items[item];
- return {name:source.name,kind:'manuscript',transcriptOf:source.transcriptOf??item};
+export function transcriptItem(s,item,passages){
+ const book=readableManuscript(s,item);
+ if(typeof item!=='string'||!book||passages&&!selectPassages(s,book,passages))return null;
+ const source=s.goods.items[item],prior=source.transcriptPassages;
+ const selection=passages&&passages.length<book.facts.length?passages.map(n=>prior?prior[n-1]:n):prior;
+ return {name:source.name,kind:'manuscript',transcriptOf:source.transcriptOf??item,
+  ...(selection?{transcriptPassages:[...selection]}:{})};
 }
 export function understandsManuscript(actor,book){
  return !!actor&&!!book&&languageReady(actor,book.language)&&book.requiresKnowledge.every(k=>actor.knowledge.includes(k));
@@ -112,7 +129,7 @@ export function understandsManuscript(actor,book){
 export function workSummary(s,key,assessed=false){
  const copy=s.goods?.items[key]?.transcriptOf,book=copy?readableManuscript(s,key):craftedManuscript(s,key);
  if(!book)return;
- return {title:s.goods.items[key].name,...(copy?{transcript:true}:{}),edition:book.edition??1,passages:book.facts.length,
+ return {title:s.goods.items[key].name,...(copy?{transcript:true}:{}),...(book.excerpt?{excerpt:true}:{}),edition:book.edition??1,passages:book.facts.length,
   sections:book.sections?.length??1,readingSeconds:book.seconds,
   ...(assessed&&book.review?{assessment:workAssessment(s,book)}:{})};
 }
@@ -125,7 +142,7 @@ export function inspectWrittenWork(s,a,key){
  const knownSource=source&&(s.goods.stocks[a][source]>0||s.goods.items[source].creationRecord?.maker===a);
  const sections=book.sections??[{title:item.name,kind:'record',facts:book.facts}];
  return {ready:true,item:key,title:item.name,edition:book.edition??1,
-  ...(source?{transcript:true,...(knownSource?{transcriptOf:source}:{})}:{}),
+  ...(book.excerpt?{excerpt:true}:{}),...(source?{transcript:true,...(knownSource?{transcriptOf:source}:{})}:{}),
   ...(source&&book.language?{language:structuredClone(book.language)}:{}),
   ...(author?{designId:item.creationRecord.design,...(book.parent?{parent:book.parent}:{})}:{}),
   ...(book.review?{assessment:workAssessment(s,book)}:{}),

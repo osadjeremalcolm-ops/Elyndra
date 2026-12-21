@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
-import {resolve,validate,view} from './engine.mjs';
+import {resolve,validate,view,inspectLocalActions} from './engine.mjs';
 import {itemMass,validEquipmentTarget} from './crafted-equipment.mjs';
 import {consumableProfile,validateFieldItem} from './field-items.mjs';
 import {functionalProperties} from './item-functions.mjs';
@@ -17,6 +17,41 @@ test('ordinary purchased handbook teaches authored facts without consuming the b
  const bought=action(s,'buy','buy-practice-handbook');assert.equal(bought.result.status,'committed',JSON.stringify(bought.result));const n=bought.state;assert.equal(n.goods.stocks.a['practice-handbook'],1);assert.equal(n.economy.balances.a,s.economy.balances.a-2);assert.equal(action(n,'read','read-practice-handbook').result.reason,'manuscript-comprehension');
  n.actors.a.knowledge.push('fact-manual-basis');assert.equal(action(n,'read','read-practice-handbook').result.reason,'manuscript-comprehension');(n.actors.a.career??={}).linguistics={cp:6,skills:['old-imperial-script'],qualifications:[],reputation:0,mastery:{'old-imperial-script':20}};validate(n);assert.ok(view(n,'a','player').portableItems.some(x=>x.target==='read-practice-handbook'&&x.intent==='read'));
  const q={requestId:'actual-manual-read',campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,actorId:'a',intent:'read',targetId:'read-practice-handbook'},r=resolve(n,q,'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.elapsed,120);assert.deepEqual(r.result.inventory.learned,['fact-manual-content']);assert.equal(r.state.goods.stocks.a['practice-handbook'],1);assert.ok(r.state.actors.a.knowledge.includes('fact-manual-content'));assert.deepEqual(r.state.martial,n.martial);assert.deepEqual(r.state.actors.a.career,n.actors.a.career);assert.deepEqual(resolve(r.state,q,'player').result,r.result);assert.equal(action(r.state,'read','read-practice-handbook').result.reason,'already-read');validate(r.state);
+});
+test('the GM can find an independent reader’s eligible books without exposing other inventory actions or passages',()=>{
+ const s=fixture(),actorId='valedorn-heir',gm=s.world.gm,a=s.actors[actorId];
+ const item='practice-handbook',targetId='read-'+item,stock=s.goods.stocks[actorId];
+ const carried=n=>inspectLocalActions(n,actorId,gm).options.filter(x=>x.kind==='portable-item');
+ stock[item]=1;
+ s.goods.items.broth={name:'Travel broth',kind:'food',functionalProperties:{'food-stamina':5,'consume-seconds':30}};
+ stock.broth=1;
+ assert.throws(()=>inspectLocalActions(s,actorId,'player'),/unauthorized/);
+ assert.throws(()=>inspectLocalActions(s,actorId,'world'),/unauthorized/);
+ assert.deepEqual(carried(s),[]);
+ a.knowledge.push('fact-manual-basis');
+ assert.deepEqual(carried(s),[]);
+ (a.career??={}).linguistics={cp:6,skills:['old-imperial-script'],qualifications:[],reputation:0,mastery:{'old-imperial-script':20}};
+ const before=JSON.stringify(s);
+ assert.deepEqual(carried(s),[{targetId,intent:'read',name:s.goods.items[item].name,kind:'portable-item',item,seconds:120,mana:0}]);
+ assert.equal(JSON.stringify(s),before);
+ const q={requestId:'npc-handbook',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId,targetId,intent:'read'};
+ const out=resolve(s,q,gm);
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ assert.deepEqual(out.result.inventory.learned,['fact-manual-content']);
+ assert.ok(!out.state.actors.a.knowledge.includes('fact-manual-content'));
+ assert.deepEqual(carried(out.state),[]);
+ assert.deepEqual(resolve(out.state,q,gm).result,out.result);
+ // The portable target already exists when a second reader receives
+ // this volume elsewhere. Its first use cannot grant them the text.
+ const other='aurevane-head',n=out.state,reader=n.actors[other];
+ assert.notEqual(reader.location,n.targets[targetId].location);
+ reader.knowledge.push('fact-manual-basis');
+ (reader.career??={}).linguistics=structuredClone(a.career.linguistics);
+ const available=()=>inspectLocalActions(n,other,gm).options.filter(x=>x.targetId===targetId);
+ assert.deepEqual(available(),[]);
+ delete n.goods.stocks[actorId][item];n.goods.stocks[other][item]=1;
+ assert.equal(available().length,1);
+ assert.ok(!reader.knowledge.includes('fact-manual-content'));
 });
 test('legacy handbook and generated frontier provisions use existing action owners without rewriting definitions',()=>{
  const s=fixture(),id='oxbell-conditioning-book',fact='fact-ren-beginning-body-intro',food='natural-test-food',grain='natural-test-grain',location=s.actors.a.location;

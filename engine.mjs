@@ -4650,7 +4650,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const works=creationApplications.map(x=>x.system==='martial'&&techniqueUse?{receipt:q.requestId,application:x.application,technique:techniqueUse.technique,vital:-techniqueUse.vitalDelta}:x.system==='soul'&&soulUse?{receipt:q.requestId,application:x.application,su:-soulUse.suDelta}:x.system==='dimensional'&&dimensionalResult?{receipt:q.requestId,application:x.application,sru:-dimensionalResult.sruDelta,strain:dimensionalResult.strainDelta}:x.system==='transmutation'&&transmutationResult?{receipt:q.requestId,application:x.application,gcu:-transmutationResult.gcuDelta,metabolic:-transmutationResult.metabolicDelta,strain:transmutationResult.strainDelta}:x.system==='covenant'&&covenantResult?(x.application==='spirit-refine'?{receipt:q.requestId,application:x.application,law:x.subject,form:covenantResult.spiritRefinement?.form,cru:-covenantResult.cruDelta}:{receipt:q.requestId,application:x.application,pact:x.subject,cru:-covenantResult.cruDelta}):x.system==='mysticism'&&mysticismResult?{receipt:q.requestId,application:x.application,site:x.subject,charge:mysticismResult.chargeSpent}:x.system==='godhood'&&godhoodResult?{receipt:q.requestId,application:x.application,domain:x.subject,deu:godhoodResult.deuSpent}:x.system==='arcane'&&spellUse?{receipt:q.requestId,spell:spellUse.spell,application:x.application,mana:-spellUse.manaDelta,...(x.manifestation?{manifestation:spellUse.manifestation}:{})}:x.system==='runic'&&runeUse?{receipt:q.requestId,site:runeUse.site,application:x.application,mana:runicUse.cost,charge:Math.abs(runeUse.chargeDelta),wear:Math.abs(runeUse.integrityDelta),...(x.manifestation==='network'?{donor:runeUse.donor,donorCharge:-runeUse.donorChargeDelta,donorWear:-runeUse.donorIntegrityDelta}:{})}:undefined);
  const nativeWork=works.length===1?works[0]:works.length?works:undefined;
  const inventory=goods?applyGoods(n,q,goods,success,{total,dc:action.dc,modifier,nativeWork,interrupted}):
-  context?.form?.study?applyReading(n,q.actorId,t.context.manifestation.archive.item,success,true):null;
+  context?.form?.study?applyReading(n,q.actorId,t.context.manifestation.archive.item,success,context.form.study):null;
  const partyReward=success?settlePartyProceeds(s,n,q,t,occupation,inventory):null,partyExpense=success?recordPartyExpense(s,q,t,inventory):null;
  const institution=organisation?applyOrganisation(n,q,organisation):null;
  const political=politics?applyPolitics(n,q,politics):null;
@@ -8088,9 +8088,21 @@ function inspectLocalActionsPrepared(s,actorId,principal){
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
   });
  }
- // The GM's NPC livelihood view is deliberately limited to the same
- // registered choices authorised above. No player-only portable action.
- if(npc)return {revision:s.revision,time:s.time,options};
+ // The GM can choose a carried book for this independent reader. Use
+ // the same authority and planner as the turn, including after travel.
+ // Other player-only portable actions remain outside the NPC view.
+ if(npc){
+  for(const item of Object.keys(s.goods?.stocks[actorId]??{})){
+   const targetId='read-'+item,intent='read',q={actorId,targetId,intent};
+   const t=npcPortablePreparation(s,q);
+   if(!t)continue;
+   const planning=s.targets[targetId]?s:{...s,targets:{...s.targets,[targetId]:t}};
+   const p=planAction(planning,q,principal);
+   if(p.reason||!routineFits(a,q,s.time+p.action.seconds,false))continue;
+   options.push({targetId,intent,name:s.goods.items[item].name,kind:'portable-item',item,seconds:p.action.seconds,mana:p.action.cost});
+  }
+  return {revision:s.revision,time:s.time,options};
+ }
  // Carried-item actions remain available away from the place of
  // manufacture. Preview the same exact action planner; an unregistered
  // fitting exists only in this read-only proposal until committed.

@@ -144,7 +144,7 @@ export function validateGoods(s){
    const minted=new Set(Object.values(s.history).map(h=>h.result?.manifestationForm?.forged?.item));
    if(forged.some(k=>!minted.has(k)))throw Error('unrecorded fused equipment');
   }
-  const copies=Object.keys(g.items).filter(k=>own(g.items[k],'transcriptOf'));
+  const copies=Object.keys(g.items).filter(k=>own(g.items[k],'transcriptOf')||own(g.items[k],'transcriptPassages'));
   if(copies.length)validateTranscripts(s,copies);
   validateStorage(s);
   const counts=new Set();
@@ -211,7 +211,7 @@ export function registerGoods(s,inputs){
  if(!['items','recipes','stocks'].some(k=>own(inputs,k)))return;
  const g=s.goods??=empty();
  for(const k of ['items','recipes','stocks'])for(const [key,v] of Object.entries(inputs[k]??{})){
-  if(!id(key)||own(g[k],key)||k==='items'&&(key.startsWith('crafted-')||own(v,'creationRecord')||transcriptId(key)||own(v,'transcriptOf')))throw Error('duplicate goods identity');
+  if(!id(key)||own(g[k],key)||k==='items'&&(key.startsWith('crafted-')||own(v,'creationRecord')||transcriptId(key)||own(v,'transcriptOf')||own(v,'transcriptPassages')))throw Error('duplicate goods identity');
   if(k==='stocks'&&(!rec(v)||Object.keys(v).some(item=>item.startsWith('crafted-')||transcriptId(item))||Object.keys(v).length&&(!own(inputs.entities,key)||own(s.actors,key))))throw Error('opening stock requires new entity');
   g[k][key]=structuredClone(v);
  }
@@ -359,11 +359,11 @@ function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
 }
 // Reading a shared volume teaches the same passages as a carried one.
 // This is study, so it cannot validate a claim as original research.
-export function applyReading(s,actor,item,success,shared=false){
+export function applyReading(s,actor,item,success,sharedFacts){
  const a=s.actors[actor],book=readableManuscript(s,item);
- const learned=success?book.facts.filter(k=>!a.knowledge.includes(k)):[];
+ const learned=success?book.facts.filter(k=>(!sharedFacts||sharedFacts.includes(k))&&!a.knowledge.includes(k)):[];
  a.knowledge.push(...learned);
- const reading=shared?{title:s.goods.items[item].name}:{item,...workSummary(s,item,success)};
+ const reading=sharedFacts?{title:s.goods.items[item].name}:{item,...workSummary(s,item,success)};
  return {kind:'read',items:{},coinDelta:0,reading,learned};
 }
 export function applyGoods(s,q,plan,success,resolution={}){

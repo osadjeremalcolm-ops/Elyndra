@@ -52,18 +52,23 @@ const forgeRows=(x,preview=false)=>[
 const archiveActions={
  contribute:['Contribute original','Original contributed','Contribution failed'],
  copy:['Copy original','Copy made','Copy failed'],
+ pirate:['Copy without permission','Unauthorised copy made','Unauthorised copy failed'],
  take:['Remove original','Original removed','Removal failed'],
  steal:['Steal original','Original stolen','Theft failed'],
  study:['Study contents','Manuscript studied','Study failed'],
  consult:['Consult for insight','Manuscript consulted','Consultation failed']
 };
-const archiveRights=(x,granted=false)=>row(granted?'Archive rights granted':'Proposed archive rights',
- x.archive.map(k=>archiveActions[k][0]).join(' · '));
+const archiveRights=(x,granted=false)=>[
+ row(granted?'Archive rights granted':'Proposed archive rights',x.archive.map(k=>archiveActions[k][0]).join(' · ')),
+ ...(x.workTitles?[row('Limited to',x.workTitles.join(' · '))]:[])
+];
 function archiveRows(x,success){
  const preview=success===undefined,rows=[row(archiveActions[x.kind][preview?0:success?1:2],x.title)];
  if(num(x.passages))rows.push(row('Passages',x.passages));
  if(num(x.bundles))rows.push(row(preview?'Paper bundles required':'Paper bundles spent',x.bundles));
- if(x.kind==='copy')rows.push(row('Original','Remains in the archive'));
+ if(x.compared)rows.push(row('Compare with',x.compared.join(' · ')));
+ if(x.selected)rows.push(row('Selected passages',x.selected.join(', ')));
+ if(x.kind==='copy'||x.kind==='pirate')rows.push(row('Original','Remains in the archive'));
  if(x.kind==='consult'&&(preview||success))rows.push(row('Scope','Contextual insight only'));
  if(x.kind==='study'&&success&&num(x.learned))rows.push(row('Passages learned',x.learned));
  return rows;
@@ -302,7 +307,7 @@ function recordDetails(all,v,actorId,noble){
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
  if(Object.keys(runes).length)all.push(panel('runic-artifacts','Owned Runic artifacts',Object.entries(runes).map(([k,x])=>row(label(k),x.proven?'Proven':'Unproven')),[],{sections:Object.entries(runes).map(([k,x])=>section(label(k),[row('Pattern',label(x.pattern)),row('Charge',x.charge),row('Charge capacity',x.capacity),row('Integrity',x.integrity),row('Grade',x.grade),row('Location',label(x.location))]))}));
- attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),row('Grade',x.material?x.material.grade:x.creation?.gradeName??x.creation?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
+ attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),row('Grade',x.material?x.material.grade:x.creation?.gradeName??x.creation?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.work?.transcript?[row('Copy',x.work.excerpt?'Extract':'Full transcript'),row('Edition',x.work.edition),row('Passages',x.work.passages),row('Reading time',x.work.readingSeconds,'s')]:[]),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
  // Equipment on loan may be absent from ordinary stock. Use its
  // authorised form name in the equipment record as well.
  const gear=Object.entries(v.equipment??{});
@@ -335,7 +340,7 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  // Only publicly available choices already checked for this bearer.
  for(const option of localOptions??[]){
   const link=option.manifestationLink,form=option.form??option.manifestationForm;
-  const archive=link?.archive?.length&&['share','accept'].includes(link.kind)?[row('Archive',link.name),archiveRights(link)]:
+  const archive=link?.archive?.length&&['share','accept'].includes(link.kind)?[row('Archive',link.name),...archiveRights(link)]:
    form?.kind==='archive'?archiveRows(form.archive):form?.referenceTitle?[row('Requires archived work',form.referenceTitle)]:null;
   const rows=archive??((link?.backlash||link?.voluntary)&&['summon','embody','accept'].includes(link.kind)?
    [row('Proposed link',link.name),...(link.backlash?[backlashRisk(link)]:[]),...(link.voluntary?[voluntaryRow(link)]:[])]:
@@ -489,7 +494,7 @@ export function actionWindows(r){
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
    decline:'Offer declined',withdraw:'Permission withdrawn',release:x.voluntary?'Partner withdrew':'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
-  if(x.archive?.length&&['share','accept'].includes(x.kind))rows.push(archiveRights(x,x.kind==='accept'));
+  if(x.archive?.length&&['share','accept'].includes(x.kind))rows.push(...archiveRights(x,x.kind==='accept'));
   if(x.controlState)rows.push(row('Control',({steady:'Full control',partial:'Partial control',contested:'Contested'})[x.controlState]));
   if(x.controlBonus)rows.push(row('Control bonus',signed(x.controlBonus)));
   if(x.bodyName)rows.push(row('Body',x.bodyName));
@@ -616,7 +621,7 @@ export function actionWindows(r){
   const x=r.inventory,c=x.creation,m=x.appraisal?.material,title=c?.work?.title??c?.serving?.name??c?.mechanism?.name;
   const review=c?.work?.assessment??x.reading?.assessment;
   out.push(panel('inventory-change',c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction',[
-   row('Action',label(x.kind)),...(x.reading?[row('Manuscript',x.reading.title??label(x.reading.item)),row('Edition',x.reading.edition),row('Passages learned',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
+   row('Action',label(x.kind)),...(x.reading?[row('Manuscript',x.reading.title??label(x.reading.item)),row('Edition',x.reading.edition),...(x.reading.excerpt?[row('Copy','Extract')]:[]),row('Passages learned',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(item===c?.item&&title?title:label(item),signed(v))),
    ...Object.entries(x.tools??{}).map(([property,tool])=>row(label(property),label(tool.item)+' · '+tool.value)),
    ...(x.toolWear??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum)),

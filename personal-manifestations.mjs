@@ -353,6 +353,7 @@ function decideLink(s,index,targetId,hash,receipt){
  const aspect=aspectOf(offer);
  const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline,
   ...fields(offer,['backlash','voluntary','archive']),
+  ...(offer.works?{workTitles:offer.works.map(k=>s.goods.items[k].name)}:{}),
   ...(offer.possession?{controlSeconds:offer.possession.seconds}:{}),...(x.takeover?{takeover:true}:{}),
   ...(offer.bodily?{bodily:true}:{}),...(aspect&&offer.contest?{contest:offer.contest,reach:offer.reach}:{})};
  if(!x.offer){

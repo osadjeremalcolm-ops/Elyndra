@@ -10,6 +10,8 @@ Current scope: practical gameplay/runtime release and remaining presentation int
 
 [Shared works](README.md#sharing-knowledge-through-a-manifestation) use existing manuscript, inventory, knowledge and justice actions across the eight personal disciplines. Bearers and admitted visitors can contribute, consult, study, copy or remove a work. A registered theft can have local consequences. Removing the physical source ends the forms that depend on it. A reader keeps what they learned.
 
+[Selected works and passages](README.md#studying-a-fragment-or-comparing-works) now connect a visitor’s own discoveries and manuscript creation to restricted invitations, partial study, transcription and comparison. A working may require several distinct sources. [Local justice](README.md#restricted-copying-and-restitution) distinguishes a prohibited copy from a missing volume and can require return of the stolen item to its bearer. The GM can find eligible carried reading for an independent actor.
+
 For the next gameplay pass, exercise existing powers in unfamiliar scenes before adding capabilities. One useful case is a succession dispute where an independent keeper can withhold access to part of an inheritance. Preserve decisions, contributions and the new bearer’s own training separately.
 
 ### 21 December 2026 — Package E, permanent exchanges and dependent powers

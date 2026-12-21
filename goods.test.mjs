@@ -2494,16 +2494,23 @@ function checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalAct
  // The same physical theft in a jurisdiction that protects this collection.
  const lead='fact-missing-volume',offense={kind:'offense',law:'stacks',lead,witnesses:['a']};
  const notice=text=>({entityId:'court',kind:'fact',discovery:'narrative',text});
+ const official=name=>({controller:'world',location:'yard',mana:100,attribute:15,proficiency:2,knowledge:['fact-stacks'],living:ordinaryHuman(name),
+  agency:{personality:{ambition:40,diligence:90,caution:60,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],
+   shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}});
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,
+  requiresKnowledge:['fact-stacks'],successFacts:[]}});
  const court=author(s,{
   entities:{court:{kind:'guild',name:'Cinder Court',summary:'Local court.',links:[]}},accounts:['court'],
-  actors:{judge:{controller:'world',location:'yard',mana:100,attribute:15,proficiency:2,knowledge:['fact-stacks'],living:ordinaryHuman('Magistrate'),
-   agency:{personality:{ambition:40,diligence:90,caution:60,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],
-    shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}}},
+  actors:{judge:official('Magistrate'),marshal:official('Inspector')},
   organisations:{court:{entryRole:'clerk',open:false,roles:{clerk:{title:'Clerk',rank:0,permissions:[]},
-   judge:{title:'Magistrate',rank:1,permissions:['appoint','treasury']}},members:{judge:{role:'judge'}},objectives:{}}},
-  facts:{'fact-stacks':notice('Removal without leave is punishable by a fine.'),[lead]:notice('A visitor left carrying a restricted volume.')},
-  justiceLaws:{stacks:{jurisdiction:'court',location:'yard',fact:'fact-stacks',fine:6}},
-  justiceActions:{caught:offense,stealBook:offense}
+   marshal:{title:'Inspector',rank:1,permissions:['command']},judge:{title:'Magistrate',rank:2,permissions:['appoint','treasury','command']}},
+   members:{judge:{role:'judge'},marshal:{role:'marshal'}},objectives:{}}},
+  facts:{'fact-stacks':notice('Removal without leave requires a fine and the return of the volume.'),[lead]:notice('A visitor left carrying a restricted volume.')},
+  targets:{tellMarshal:procedure('Report the missing volume'),inspectShelves:procedure('Investigate a missing work'),
+   tryTheft:procedure('Hear a theft case'),returnVolume:procedure('Return the stolen volume'),sellVolume:target('sell',{item,vendor:'shop',quantity:1,price:1})},
+  justiceLaws:{stacks:{jurisdiction:'court',location:'yard',fact:'fact-stacks',fine:6,restitutionRequired:true}},
+  justiceActions:{caught:offense,stealBook:offense,tellMarshal:{kind:'report-crime',law:'stacks',recipient:'marshal'},
+   inspectShelves:{kind:'investigate',law:'stacks'},tryTheft:{kind:'adjudicate',law:'stacks'},returnVolume:{kind:'return-property',law:'stacks'}}
  });
  assert.equal(court.result.status,'committed',JSON.stringify(court.result));
  for(const k of ['takeBook','copyBook','studyBook'])
@@ -2524,6 +2531,38 @@ function checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalAct
  const substituted=structuredClone(witnessed.state);
  substituted.history[record.receipt].result.manifestationForm.targetId='caught';
  assert.throws(()=>validateJustice(substituted),/invalid offense receipt/);
+ checkVolumeRestitution(court.state,{visit,item,lead,secret,art});
+ // A prohibited copy leaves the original in place. The court needs
+ // evidence of the copy, and cannot order a return of the original.
+ const pirate=dc=>{
+  const task=working('Trace a restricted volume',{grant:'limitedVisit',archive:{kind:'pirate',item,stationery:'paper'}},'b');
+  Object.assign(task.context,{dc,seconds:300});return task;
+ };
+ const copyLead='fact-ink-stains',copyOffense={kind:'offense',law:'copyLaw',lead:copyLead,witnesses:['a']};
+ const copies={targets:{
+  limitedVisit:choice('a',{kind:'share',to:'b',foundation,proven:['echo'],archive:['study']}),
+  enterLimited:choice('b',{kind:'accept',offer:'limitedVisit'}),traceBook:pirate(1),spoiledTrace:pirate(modifier+20)
+ }};
+ assert.equal(author(court.state,{...copies,justiceActions:{traceBook:offense}}).result.status,'rejected');
+ const restricted=author(court.state,{...copies,
+  facts:{'fact-restricted-copy':notice('Only licensed copying is permitted.'),[copyLead]:notice('The visitor traced a restricted volume.')},
+  justiceLaws:{copyLaw:{jurisdiction:'court',location:'yard',fact:'fact-restricted-copy',fine:2}},
+  justiceActions:{traceBook:copyOffense,spoiledTrace:copyOffense}
+ });
+ assert.equal(restricted.result.status,'committed',JSON.stringify(restricted.result));
+ const entered=visit(step(restricted.state,'attempt','limitedVisit'),'enterLimited').state;
+ blocked(entered,'traceBook');
+ const spoiled=visit(step(entered,'attempt','closeArchive'),'spoiledTrace',false);
+ assert.equal(spoiled.result.justice,undefined);assert.ok(!spoiled.state.actors.a.knowledge.includes(copyLead));
+ assert.equal(spoiled.state.goods.stocks.b.paper,1);
+ const illicit=visit(spoiled.state,'traceBook'),trace=illicit.result.manifestationForm.archive.copy;
+ assert.equal(illicit.result.justice?.caseId,'traceBook');assert.equal(illicit.state.goods.stocks.b[trace],1);
+ assert.equal(illicit.state.goods.stocks.b.paper,undefined);assert.deepEqual(art(illicit.state).archive,art(s).archive);
+ assert.equal(illicit.state.goods.items[trace].transcriptOf,item);assert.ok(!illicit.state.actors.b.knowledge.includes(secret));
+ assert.ok(illicit.state.actors.a.knowledge.includes(copyLead));assert.ok(!JSON.stringify(illicit.result).includes(copyLead));
+ const wrongCopy=structuredClone(illicit.state);
+ wrongCopy.history[wrongCopy.justiceCases.traceBook.receipt].result.manifestationForm.archive.copy='transcript-1';
+ assert.throws(()=>validateJustice(wrongCopy),/invalid offense receipt/);
  s=visit(copied.state,'alphabet').state;
  const studied=visit(s,'studyBook');assert.equal(studied.state.time,s.time+90);
  assert.ok(studied.state.actors.b.knowledge.includes(secret));assert.equal(studied.state.actors.b.career,undefined);
@@ -2559,4 +2598,54 @@ function checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalAct
  assert.throws(()=>validate(recursive),/transcript/);
  const duplicate=structuredClone(s);duplicate.goods.stocks.b[item]=1;assert.throws(()=>validate(duplicate),/duplicate archived manuscript/);
  const counterfeit=structuredClone(s);counterfeit.goods.stocks.a[copy]=1;assert.throws(()=>validate(counterfeit),/duplicate manuscript/);
+}
+
+// The original bearer may report the crime but cannot try it. An order to
+// return a particular stolen book cannot be satisfied with a transcript.
+function checkVolumeRestitution(s,{visit,item,lead,secret,art}){
+ const copied=visit(s,'copyBook'),copy=copied.result.manifestationForm.archive.copy;
+ s=visit(copied.state,'stealBook').state;
+ s=step(s,'attempt','closeArchive');
+ for(const actorId of ['a','b']){
+  const out=resolve(s,{requestId:'court-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,
+   rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-stacks']}},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ }
+ // Even a bearer holding both command and judicial office must stand aside.
+ s.organisations.court.members.a={role:'judge',joinedAt:s.revision,standing:0};
+ const ask=(n,target,actor='a')=>({...req(n,'attempt',target,actor),inputs:{justiceCase:'stealBook'}});
+ const deny=(n,target,actor='a')=>{
+  const out=resolve(n,ask(n,target,actor),n.actors[actor].controller);
+  assert.equal(out.result.status,'rejected',target);assert.strictEqual(out.state,n);
+ };
+ deny(s,'inspectShelves');deny(s,'returnVolume','b');
+ const told=resolve(s,ask(s,'tellMarshal'),'player');assert.ok(told.result.success,JSON.stringify(told.result));
+ assert.ok(told.state.actors.marshal.knowledge.includes(lead));
+ const inquiry=resolve(told.state,req(told.state,'npc-turn','marshal','marshal'),'world');
+ assert.equal(inquiry.result.justice?.kind,'investigate',JSON.stringify(inquiry.result));s=inquiry.state;
+ deny(s,'tryTheft');deny(s,'returnVolume','b');
+ const verdict=resolve(s,ask(s,'tryTheft','judge'),'gm');
+ assert.equal(verdict.result.justice?.restitutionRequired,true,JSON.stringify(verdict.result));s=verdict.state;
+ assert.equal(s.justiceCases.stealBook.judge,'judge');
+ assert.equal(view(s,'b','defender').justiceCases[0].victim,undefined);
+ const away=step(s,'move','leaveTower');deny(away,'returnVolume','b');
+ const sold=act(s,'sell','sellVolume','b','defender');assert.ok(sold.result.success,JSON.stringify(sold.result));
+ assert.equal(sold.state.goods.stocks.b[copy],1);deny(sold.state,'returnVolume','b');
+ const handover=ask(s,'returnVolume','b'),out=resolve(s,handover,'defender');
+ assert.deepEqual(out.result.justice,{kind:'return-property',caseId:'stealBook',status:'assessed',item,quantity:1,recipient:'a'});
+ assert.deepEqual(out.state.economy.balances,s.economy.balances);
+ assert.equal(out.state.goods.stocks.a[item],1);assert.equal(out.state.goods.stocks.b[item],undefined);
+ assert.equal(out.state.goods.stocks.b[copy],1);assert.deepEqual(art(out.state).archive??[],[]);
+ assert.ok(!out.state.actors.b.knowledge.includes(secret));
+ const saved=decode(JSON.stringify(step(out.state,'move','leaveTower')),s.campaignId);
+ const replay=resolve(saved,handover,'defender');assert.deepEqual(replay.result,out.result);assert.strictEqual(replay.state,saved);
+ deny(out.state,'returnVolume','b');
+ for(const mutation of [{recipient:'marshal'},{item:copy},{quantity:2}]){
+  const invalid=structuredClone(saved);Object.assign(invalid.history[handover.requestId].result.justice,mutation);
+  assert.throws(()=>validateJustice(invalid),/invalid property restitution/);
+ }
+ for(const role of ['judge','investigator']){
+  const invalid=structuredClone(saved);invalid.justiceCases.stealBook[role]='a';
+  assert.throws(()=>validateJustice(invalid),/invalid investigation|invalid independent judgment/);
+ }
 }
