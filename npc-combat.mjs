@@ -481,11 +481,18 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
      const e=n.memory[i];if(!recent(s,e))break;
      if(e.actorId!==a)continue;
      const move=s.targets[e.targetId]?.combat;
+     // A hurried guard after being caught is not evidence of escape.
+     if(move?.kind==='guard')continue;
      if(move?.kind!=='reposition'||e.outcome!=='success')break;
      const retrace=move.from.x===c.to.x&&move.from.y===c.to.y;
      if(retrace)return -50;
      if(++lost>=2)break;
     }
+    const caught=lost&&[...awareness.threats.keys()].some(id=>{
+     const v=s.actors[id]?.combatCoordinates;
+     return v&&present(s,a,id)&&Math.hypot(v.x-c.from.x,v.y-c.from.y)<=2;
+    });
+    if(caught&&!activeRecovery(s,a))return -50;
     score-=lost*Math.floor((traits.diligence+caution+hurt)/3);
    }
    if(!retreat&&change<0){

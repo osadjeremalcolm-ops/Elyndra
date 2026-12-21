@@ -2443,7 +2443,20 @@ test('an individually authored early Arcane projection guides a real remote cast
   assert.equal(guided.state.actors.b.living.health.hp,chase.actors.b.living.health.hp);
   assert.equal(guided.state.arcane.a.middle.sustained.until,chase.arcane.a.middle.sustained.until);
   assert.deepEqual(guided.state.arcane.a.middle.personalProjections,chase.arcane.a.middle.personalProjections);
-  assert.ok(inspectCombatComposition(guided.state,'a','gm',castOption).ready);
+  const readyShot=inspectCombatComposition(guided.state,'a','gm',castOption);assert.ok(readyShot.ready);
+  // The NPC needs all three payments even though only the initial
+  // formation will be resolved on this turn. At this Circle all legal
+  // guidance distances have the same price.
+  const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+  const price=-raised.result.manaDelta-guided.result.manaDelta+readyShot.expenditure.find(x=>x.resource==='mana').amount;
+  for(const funds of [price-1,price]){
+   const trial=structuredClone(duel);trial.actors.a.mana=funds;
+   const original=structuredClone(trial),brief=inspectNpcCombatPreparation(trial,'a','gm');
+   assert.deepEqual(trial,original);
+   assert.ok(brief.options.some(x=>x.kind==='sustain-spell'&&x.subject===id));
+   const choices=[brief.tactics.preferred,...brief.tactics.alternatives];
+   assert.equal(choices.some(x=>x.kind==='sustain-spell'&&x.subject===id&&x.mode==='projection'),funds===price,JSON.stringify({funds,choices}));
+  }
   assert.deepEqual(resolve(guided.state,guideRequest,'world'),guided);validate(guided.state);
  }
  const expression={mode:'projection',name:'The Lantern Marionette',appearance:'A hollow paper figure lit by a copper flame'};

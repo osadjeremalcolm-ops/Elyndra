@@ -4279,7 +4279,7 @@ function inspectTactics(s,a){
   const expenditure=native?nativeTrainingExpenditure(key,native,p,s.soulLaws?.[s.souls?.[a]?.law]):combatExpenditure(p);
   const delivery=combatDelivery(p),funding=c?.repeatable?fundingCeiling(s,a,p):null;
   return {kind,...(t.context?.description?{method:t.context.description}:{}),...(native?{system:key,...(native.subject?{subject:native.subject}:{})}:{}),
-   ...(c?.opponent?{opponent:c.opponent}:{}),...(c?.mode?{mode:c.mode}:{}),...(c?.tempo?{tempo:c.tempo}:{}),
+   ...(c?.opponent?{opponent:c.opponent}:{}),...(c?.mode?{mode:c.mode}:native?.expression?.mode?{mode:native.expression.mode}:{}),...(c?.tempo?{tempo:c.tempo}:{}),
    ...(c?.kind==='strike'||c?.mode==='counter'?{investment:c.investment??1}:{}),
    ...(c?.to?{to:structuredClone(c.to)}:{}),seconds:p.action.seconds,expenditure,
    ...(delivery?{delivery}:{}),...(funding?{funding}:{}),...(reserveChoice?{ordinaryReleasesRemaining:reserveChoice}:{})};
@@ -7345,6 +7345,56 @@ function npcCombatAlternatives(s,q,goal,principal,awareness){
  }
  return candidates;
 }
+// Use the same paid guidance planner for a figure on the field and a
+// proposed deployment. In the latter case all three steps must fit
+// the owner's mana and the lifetime of the projected circuit.
+function* projectedGuidance(s,q,principal,awareness,nativeOptions,opening=false){
+  const actorId=q.actorId,a=s.actors[actorId],m=s.arcane?.[actorId],seen=new Set();
+  for(const option of nativeOptions){
+   const c=option.arcaneCast;if(!c?.opponent)continue;
+   const relay=c.manifestation==='release'&&Number.isInteger(c.relay);
+   if(!relay&&!c.projection)continue;
+   const root=relay?m?.advanced?.release?.signature:c.projection===true?c.spell:c.projection,field=c.outlet===1?'echo':'projection';
+   const slot=relay?null:['sustained','parallelSustained'].find(k=>m?.middle?.[k]?.spell===root&&m.middle[k][field]);
+   const v=relay?m?.advanced?.release:slot&&m.middle[slot],design=relay&&m?.advanced?.personalReleases?.[root];
+   if(relay&&(!design?.relayWitnesses?.includes(c.relay)||v.disabledOutlets?.includes(c.relay)||!s.arcaneSpells[root]?.components.includes('motion')))continue;
+   const points=relay?deployedRelayPoints(v,design):null,foe=s.actors[c.opponent],to=foe?.combatCoordinates,from=relay?points[c.relay]:v?.[field];
+   if(!from||!to||foe.location!==a.location||to.location!==a.location||!awareness.threats.has(c.opponent))continue;
+   const cast=composeCombat(s,actorId,option,awareness);if(!cast)continue;
+   const castRequest={...q,targetId:cast.id,intent:'attempt'},castPlan=state=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},castRequest,principal);
+   if(castPlan(s).reason!=='combat-out-of-reach')continue;
+   // A relay is tethered to the original array. Aim toward the observed
+   // foe within that tether, rather than trying to move it past the edge.
+   const reach=relay?2*m.circle:projectionLimits(s,actorId,root)?.guidance??0,origin=relay?v.origin:null;
+   const radius=relay?Math.hypot(to.x-origin.x,to.y-origin.y):0;
+   const goal=relay&&radius>reach?{x:origin.x+(to.x-origin.x)*(reach-1)/radius,y:origin.y+(to.y-origin.y)*(reach-1)/radius}:to;
+   const length=Math.hypot(goal.x-from.x,goal.y-from.y);if(!length)continue;
+   function* guidance(){
+    for(let step=Math.min(Math.floor(length),reach);step>0;step--){
+     const point={x:Math.round(from.x+(goal.x-from.x)*step/length),y:Math.round(from.y+(goal.y-from.y)*step/length)};
+     yield {point,expression:relay?{index:c.relay,point}:{...point,...(field==='echo'?{outlet:1}:{})}};
+    }
+    // Only try the more expensive whole-array turn if no individual
+    // guidance step could enable this cast against the observed threat.
+    if(relay)for(const turn of ['left','right'])yield {expression:{turn}};
+   }
+   for(const {expression,point} of guidance()){
+    const t={location:a.location,progress:0,arcane:{law:m.law,kind:relay?'guide-release-outlet':'guide-projection',subject:root,expression,seconds:relay?6:3,dc:8}};
+    const id='native-training-'+hash(['arcane',t]).slice(0,32);
+    if(seen.has(id))break;
+    if(prepareArcane(s,{actorId},t).reason)continue;
+    const planning={...s,targets:{...s.targets,[id]:t}},selected={...q,targetId:id,intent:'cultivate-arcane'},p=planAction(planning,selected,principal);
+    if(p.reason)continue;
+    // Preview geometry, mana and elapsed time only. Neither the planned
+    // cast nor the guidance action has happened yet.
+    const arcane=relay?{...m,advanced:{...m.advanced,release:{...v,outletPositions:expression.turn?rotatedOutlets(v,design,expression.turn):points.map((p,i)=>i===c.relay?point:p)}}}:{...m,middle:{...m.middle,[slot]:{...v,[field]:point}}};
+    const preview={...s,time:s.time+p.action.seconds,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},arcane:{...s.arcane,[actorId]:arcane}};
+    const shot=castPlan(preview);
+    if(shot.reason||opening&&!preparedCombatAlternative(awareness,cast.target,shot))continue;
+    seen.add(id);yield {id,t};break;
+   }
+  }
+}
 // A paid deployment is a useful offensive option only if the owner
 // can still deliver from it. Project just the owner's post-formation
 // record. No roll, pending action, memory or future recovery is created.
@@ -7384,6 +7434,7 @@ function personalOpening(s,q,p,awareness,principal,nativeOptions){
   const shot=planAction(state,{...q,intent:'attempt',targetId:cast.id},principal);
   if(!shot.reason&&(body&&cast.target.combat.kind==='guard'||preparedCombatAlternative(awareness,cast.target,shot)))return true;
  }
+ if(projection)return !projectedGuidance(preview,q,principal,awareness,choices,true).next().done;
  return false;
 }
 function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review){
@@ -7604,49 +7655,9 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review){
  // apparatus, not an extra actor. An independent caster may guide it
  // when that enables a currently unavailable cast on an observed foe.
  if(tactical&&!a.wildlife&&s.embodiedAscension===true&&awareness.threats.size){
-  const actorId=q.actorId,m=s.arcane?.[actorId],seen=new Set();
-  for(const option of nativeOptions){
-   const c=option.arcaneCast;if(!c?.opponent)continue;
-   const relay=c.manifestation==='release'&&Number.isInteger(c.relay);
-   if(!relay&&!c.projection)continue;
-   const root=relay?m?.advanced?.release?.signature:c.projection===true?c.spell:c.projection,field=c.outlet===1?'echo':'projection';
-   const slot=relay?null:['sustained','parallelSustained'].find(k=>m?.middle?.[k]?.spell===root&&m.middle[k][field]);
-   const v=relay?m?.advanced?.release:slot&&m.middle[slot],design=relay&&m?.advanced?.personalReleases?.[root];
-   if(relay&&(!design?.relayWitnesses?.includes(c.relay)||v.disabledOutlets?.includes(c.relay)||!s.arcaneSpells[root]?.components.includes('motion')))continue;
-   const points=relay?deployedRelayPoints(v,design):null,foe=s.actors[c.opponent],to=foe?.combatCoordinates,from=relay?points[c.relay]:v?.[field];
-   if(!from||!to||foe.location!==a.location||to.location!==a.location||!awareness.threats.has(c.opponent))continue;
-   const cast=composeCombat(s,actorId,option,awareness);if(!cast)continue;
-   const castRequest={...q,targetId:cast.id,intent:'attempt'},castPlan=state=>planAction({...state,targets:{...state.targets,[cast.id]:cast.target}},castRequest,principal);
-   if(castPlan(s).reason!=='combat-out-of-reach')continue;
-   // A relay is tethered to the original array. Aim toward the observed
-   // foe within that tether, rather than trying to move it past the edge.
-   const reach=relay?2*m.circle:projectionLimits(s,actorId,root)?.guidance??0,origin=relay?v.origin:null;
-   const radius=relay?Math.hypot(to.x-origin.x,to.y-origin.y):0;
-   const goal=relay&&radius>reach?{x:origin.x+(to.x-origin.x)*(reach-1)/radius,y:origin.y+(to.y-origin.y)*(reach-1)/radius}:to;
-   const length=Math.hypot(goal.x-from.x,goal.y-from.y);if(!length)continue;
-   function* guidance(){
-    for(let step=Math.min(Math.floor(length),reach);step>0;step--){
-     const point={x:Math.round(from.x+(goal.x-from.x)*step/length),y:Math.round(from.y+(goal.y-from.y)*step/length)};
-     yield {point,expression:relay?{index:c.relay,point}:{...point,...(field==='echo'?{outlet:1}:{})}};
-    }
-    // Only try the more expensive whole-array turn if no individual
-    // guidance step could enable this cast against the observed threat.
-    if(relay)for(const turn of ['left','right'])yield {expression:{turn}};
-   }
-   for(const {expression,point} of guidance()){
-    const t={location:a.location,progress:0,arcane:{law:m.law,kind:relay?'guide-release-outlet':'guide-projection',subject:root,expression,seconds:relay?6:3,dc:8}};
-    const id='native-training-'+hash(['arcane',t]).slice(0,32);
-    if(seen.has(id))break;
-    if(prepareArcane(s,{actorId},t).reason)continue;
-    const planning={...s,targets:{...s.targets,[id]:t}},selected={...q,targetId:id,intent:'cultivate-arcane'},p=planAction(planning,selected,principal);
-    if(p.reason)continue;
-    // Preview geometry, mana and elapsed time only. Neither the planned
-    // cast nor the guidance action has happened yet.
-    const arcane=relay?{...m,advanced:{...m.advanced,release:{...v,outletPositions:expression.turn?rotatedOutlets(v,design,expression.turn):points.map((p,i)=>i===c.relay?point:p)}}}:{...m,middle:{...m.middle,[slot]:{...v,[field]:point}}};
-    const preview={...s,time:s.time+p.action.seconds,actors:{...s.actors,[actorId]:{...a,mana:a.mana-p.action.cost}},arcane:{...s.arcane,[actorId]:arcane}};
-    if(castPlan(preview).reason)continue;
-    seen.add(id);if(!s.targets[id])growth.targets[id]=t;growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-guidance',motive:'survival',priority:20,repeat:true,done:false});break;
-   }
+  for(const {id,t} of projectedGuidance(s,q,principal,awareness,nativeOptions)){
+   if(!s.targets[id])growth.targets[id]=t;
+   growth.choices.push({id,source:'combat',targetId:id,intent:'cultivate-arcane',tactic:'projection-guidance',motive:'survival',priority:20,repeat:true,done:false});
   }
  }
  // A divided figure's missing echo is worth rebuilding only if it
