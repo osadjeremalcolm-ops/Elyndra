@@ -15,7 +15,9 @@ const functional=m=>m?.coherence>0&&m.integrity>0&&m.consciousness>0;
 const design=x=>only(x,['id','owner','name','appearance'])&&id(x.id)&&id(x.owner)&&label(x.name,80)&&label(x.appearance,240);
 export const chorusKind='manifest-soul-chorus',chorusDevelopmentKind='develop-soul-chorus',chorusReleaseKind='release-soul-chorus';
 export const chorusKinds=[chorusKind,chorusDevelopmentKind,chorusReleaseKind];
-const applicationDesign=x=>only(x,['id','name','mode'])&&id(x.id)&&label(x.name,80)&&['focus','dispersion'].includes(x.mode);
+const chorusRouting=x=>x.mode==='relay'?['forward','reverse'].includes(x.direction):!own(x,'direction')&&['focus','dispersion'].includes(x.mode);
+const applicationDesign=x=>only(x,['id','name','mode','direction'])&&id(x.id)&&label(x.name,80)&&chorusRouting(x);
+const canDevelopChorus=(prior,application)=>prior?.contacts>0&&!own(prior.applications,application.id)&&(application.mode!=='relay'||prior.transmissions>0);
 const releaseDesign=x=>only(x,['id','owner','link'])&&id(x.id)&&id(x.owner)&&(!own(x,'link')||id(x.link)&&x.link!==x.owner);
 const developmentDesign=x=>only(x,['id','owner','application'])&&id(x.id)&&id(x.owner)&&applicationDesign(x.application);
 export function chorusApplication(s,a,key,application){return s.souls?.[a]?.manifestations?.personalChoruses?.[key]?.applications?.[application]??null;}
@@ -35,7 +37,7 @@ export function soulManifestationPresence(s,a,seconds=0,application){
 }
 export function validateChorusTarget(s,l,p){if(!l.refinementLaw||!l.manifestation||!only(p,['law','kind','seconds','cost','dc','su','expression'])||p.su!==(p.kind===chorusReleaseKind?2:p.kind===chorusDevelopmentKind?8:18)||p.cost!==0||p.seconds<3||!(p.kind===chorusReleaseKind?releaseDesign(p.expression):p.kind===chorusDevelopmentKind?developmentDesign(p.expression):design(p.expression))||s.souls?.[p.expression.owner]?.law!==p.law)throw Error('invalid personal Soul chorus');}
 function validateChoruses(s,a,l,m,d){if(!own(d,'personalChoruses'))return !own(d,'chorus');if(!s.embodiedAscension||!l.refinementLaw||m.proofs.length<12||!rec(d.personalChoruses)||!Object.keys(d.personalChoruses).length)return false;
- for(const [k,x] of Object.entries(d.personalChoruses))if(!id(k)||!only(x,['name','appearance','contacts','transmissions','applications'])||!label(x.name,80)||!label(x.appearance,240)||!Number.isSafeInteger(x.contacts)||x.contacts<0||!Number.isSafeInteger(x.transmissions)||x.transmissions<0||own(x,'applications')&&(!rec(x.applications)||!Object.keys(x.applications).length||x.contacts<1||!Object.entries(x.applications).every(([key,v])=>id(key)&&only(v,['name','mode','contacts'])&&label(v.name,80)&&['focus','dispersion'].includes(v.mode)&&Number.isSafeInteger(v.contacts)&&v.contacts>=0&&v.contacts<=x.contacts)))return false;
+ for(const [k,x] of Object.entries(d.personalChoruses))if(!id(k)||!only(x,['name','appearance','contacts','transmissions','applications'])||!label(x.name,80)||!label(x.appearance,240)||!Number.isSafeInteger(x.contacts)||x.contacts<0||!Number.isSafeInteger(x.transmissions)||x.transmissions<0||own(x,'applications')&&(!rec(x.applications)||!Object.keys(x.applications).length||x.contacts<1||!Object.entries(x.applications).every(([key,v])=>id(key)&&only(v,['name','mode','contacts','direction'])&&label(v.name,80)&&chorusRouting(v)&&(v.mode!=='relay'||x.transmissions>0)&&Number.isSafeInteger(v.contacts)&&v.contacts>=0&&v.contacts<=x.contacts)))return false;
  const c=d.chorus;return !own(d,'chorus')||only(c,['id','location','until','links'])&&own(d.personalChoruses,c.id)&&id(c.location)&&Number.isSafeInteger(c.until)&&c.until>0&&c.until-s.time<=l.manifestation.duration&&Array.isArray(c.links)&&c.links.length<=3&&new Set(c.links).size===c.links.length&&c.links.every(b=>b!==a&&own(s.souls,b)&&own(s.actors,b));}
 export function activeSoulChorus(s,a,key,seconds=0){const m=s.souls?.[a],d=m?.manifestations,c=d?.chorus;if(!m||!living(s,a)||!functional(m)||c?.id!==key||!active(s,a,c,seconds)||!active(s,a,d.domain,seconds)||c.until!==d.domain.until)return null;return c;}
 // A successfully formed native Soul Ward closes currently established hostile
@@ -51,16 +53,16 @@ export function severChorusLinks(s,a){
  }
  return count;
 }
-export function prepareChorus(s,a,l,m,p){const x=p.expression,d=m.manifestations,prior=d?.personalChoruses?.[x.id],bad={reason:'soul-capability'};if(p.kind===chorusReleaseKind){const c=activeSoulChorus(s,a,x.id,p.seconds);return s.embodiedAscension===true&&l.refinementLaw&&x.owner===a&&c&&(!own(x,'link')||c.links.includes(x.link))?null:bad;}if(p.kind===chorusDevelopmentKind)return s.embodiedAscension===true&&l.refinementLaw&&m.proofs.length>=12&&living(s,a)&&functional(m)&&x.owner===a&&prior?.contacts>0&&!own(prior.applications,x.application.id)?null:bad;
+export function prepareChorus(s,a,l,m,p){const x=p.expression,d=m.manifestations,prior=d?.personalChoruses?.[x.id],bad={reason:'soul-capability'};if(p.kind===chorusReleaseKind){const c=activeSoulChorus(s,a,x.id,p.seconds);return s.embodiedAscension===true&&l.refinementLaw&&x.owner===a&&c&&(!own(x,'link')||c.links.includes(x.link))?null:bad;}if(p.kind===chorusDevelopmentKind)return s.embodiedAscension===true&&l.refinementLaw&&m.proofs.length>=12&&living(s,a)&&functional(m)&&x.owner===a&&canDevelopChorus(prior,x.application)?null:bad;
  if(s.embodiedAscension!==true||!l.refinementLaw||m.proofs.length<12||!living(s,a)||!functional(m)||x.owner!==a||!active(s,a,d?.domain,p.seconds+1)||d.chorus?.until>s.time||prior&&(prior.name!==x.name||prior.appearance!==x.appearance))return bad;return null;}
 function recordChorusDesign(d,x){const records=d.personalChoruses??={};records[x.id]??={name:x.name,appearance:x.appearance,contacts:0,transmissions:0};}
-function recordChorusApplication(d,x){const v=x.application;(d.personalChoruses[x.id].applications??={})[v.id]={name:v.name,mode:v.mode,contacts:0};}
+function recordChorusApplication(d,x){const v=x.application;(d.personalChoruses[x.id].applications??={})[v.id]={name:v.name,mode:v.mode,...(v.direction?{direction:v.direction}:{}),contacts:0};}
 // No living resonance link is supplied by a personal design.
 export function developHistoricalChorus(s,a,expression,developing=false){
  const m=s.souls?.[a],l=s.soulLaws?.[m?.law],d=m?.manifestations,prior=d?.personalChoruses?.[expression?.id];
  if(s.embodiedAscension!==true||!l?.refinementLaw||m.proofs.length<12||!living(s,a)||!functional(m)||!d||d.chorus?.until>s.time||expression?.owner!==a)throw Error('invalid retrospective Soul chorus');
  if(developing){
-  if(!developmentDesign(expression)||!prior?.contacts||own(prior.applications,expression.application.id))throw Error('invalid retrospective chorus application');
+  if(!developmentDesign(expression)||!canDevelopChorus(prior,expression.application))throw Error('invalid retrospective chorus application');
   recordChorusApplication(d,expression);
  }else{
   if(!design(expression)||prior)throw Error('invalid retrospective chorus design');
@@ -73,17 +75,27 @@ export function applyChorus(s,a,m,p){const d=m.manifestations,x=p.expression;if(
 const linked=(s,a,b,c)=>b!==a&&living(s,b)&&s.actors[b].location===c.location&&s.souls[b]?.integrity>0&&s.souls[b]?.consciousness>0&&(()=>{const x=s.actors[a].combatCoordinates,y=s.actors[b].combatCoordinates;return !x&&!y||!!x&&!!y&&Math.hypot(x.x-y.x,x.y-y.y)<=30;})();
 // The same native link geometry governs potential secondary exposure and
 // actual transmission. This query never establishes a link or deals damage.
-const echoRecipients=(s,a,b,c,mode)=>mode!=='focus'&&c.links.includes(b)?c.links.filter(v=>v!==b&&linked(s,a,v,c)).sort():[];
+function echoRecipients(s,a,b,c,method){
+ const i=c.links.indexOf(b),n=c.links.length;
+ if(i<0||n<2||method?.mode==='focus')return [];
+ // An earned relay follows the order of actual contacts. If the next
+ // voice is absent or out of reach the pressure stays on the primary.
+ if(method?.mode==='relay'){
+  const peer=c.links[(i+(method.direction==='forward'?1:n-1))%n];
+  return linked(s,a,peer,c)?[peer]:[];
+ }
+ return c.links.filter(v=>v!==b&&linked(s,a,v,c)).sort();
+}
 export function chorusEchoRecipients(s,a,b,key,application,seconds=0){
  const c=activeSoulChorus(s,a,key,seconds);
  if(!c||!linked(s,a,b,c))return [];
  const method=application?chorusApplication(s,a,key,application):null;
  if(application&&!method)return [];
- return echoRecipients(s,a,b,c,method?.mode);
+ return echoRecipients(s,a,b,c,method);
 }
 export function planChorusContact(s,a,b,key,pressure,application){const m=s.souls?.[a],d=m?.manifestations,c=d?.chorus;if(!c||c.id!==key||!living(s,a)||!functional(m)||c.location!==s.actors[a].location||c.until<s.time||c.until!==d.domain?.until||d.domain.location!==c.location||!linked(s,a,b,c)||!Number.isSafeInteger(pressure)||pressure<1)return null;const x=s.souls[a].manifestations.personalChoruses[key];if(x.contacts===Number.MAX_SAFE_INTEGER||x.transmissions===Number.MAX_SAFE_INTEGER)return null;
  const method=application?x.applications?.[application]:null;if(application&&!method||method?.contacts===Number.MAX_SAFE_INTEGER)return null;
- const others=echoRecipients(s,a,b,c,method?.mode),share=others.length?Math.floor(pressure*(method?.mode==='dispersion'?0.75:0.5)/others.length):0;
+ const others=echoRecipients(s,a,b,c,method),share=others.length?Math.floor(pressure*(method?.mode==='dispersion'?0.75:0.5)/others.length):0;
  return {c,x,primary:pressure-share*others.length,others:share?others.map(actorId=>({actorId,pressure:share})):[],...(method?{method,application}:{})};}
 export function witnessChorusContact(plan,b,report){if(report.coherenceDelta>=0&&report.integrityDelta>=0)return;plan.x.contacts++;if(plan.method)plan.method.contacts++;if(!plan.c.links.includes(b)&&plan.c.links.length<3)plan.c.links.push(b);}
 export const manifestationStages=['projection','incarnation','multiplicity','dominion'];

@@ -20,17 +20,24 @@ function missionMatches(s,a,site,target){const t=s.targets[target];return !!t&&t
 const naturalSanctuary=(s,a,l,m)=>grade(m)>=6&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
 // The Sanctuary Crown can embody an existing vessel at another known shrine
 // of the same patron, but each manifestation still needs its own local grant.
-const vesselAt=(s,a,l,m,site)=>m.vessel?.site===site||!!m.vessel&&grade(m)>=5&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
+export const vesselAt=(s,a,l,m,site)=>m.vessel?.site===site||!!m.vessel&&grade(m)>=5&&innateMystic(s,a,l,'crown-of-the-boundless-sanctuary','sanctuary');
 // A personal embodiment is a specific patron-approved design, not a
 // general permission to invent a new capability after assent.
-const passageForm=x=>only(x,['owner','name','appearance','capability','evolves','route','channel'])&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&(x.capability==='radiance'?['magical','spiritual'].includes(x.channel)&&!own(x,'evolves')&&!own(x,'route'):!own(x,'channel')&&(['swim-current','climb-rock'].includes(x.capability)&&!own(x,'evolves')&&!own(x,'route')||x.capability==='bridge'&&typeof x.evolves==='string'&&typeof x.route==='string'));
+const passageForm=x=>only(x,['owner','name','appearance','capability','evolves','route','channel','traveller'])&&(!own(x,'traveller')||x.capability==='bridge'&&typeof x.traveller==='string'&&x.traveller!==x.owner)&&typeof x.owner==='string'&&typeof x.name==='string'&&x.name.trim().length>0&&x.name.length<=80&&typeof x.appearance==='string'&&x.appearance.trim().length>0&&x.appearance.length<=240&&(x.capability==='radiance'?['magical','spiritual'].includes(x.channel)&&!own(x,'evolves')&&!own(x,'route'):!own(x,'channel')&&(['swim-current','climb-rock'].includes(x.capability)&&!own(x,'evolves')&&!own(x,'route')||x.capability==='bridge'&&typeof x.evolves==='string'&&typeof x.route==='string'));
 function bridgeDesign(s,p){
  const x=p.expression,parent=s.targets[x.evolves]?.mysticism,t=s.targets[x.route],r=t?.travel;
- return parent?.kind==='manifest'&&parent.law===p.law&&parent.site===p.site&&passageForm(parent.expression)&&parent.expression.owner===x.owner&&['swim-current','climb-rock'].includes(parent.expression.capability)&&!!r?.requiresCompletion&&!r.natural&&!r.rift&&!t.secret&&!t.dimensionalGateAccess&&!t.opportunity&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!!r.knowledge;
+ return (!own(x,'traveller')||own(s.actors,x.traveller))&&parent?.kind==='manifest'&&parent.law===p.law&&parent.site===p.site&&passageForm(parent.expression)&&parent.expression.owner===x.owner&&['swim-current','climb-rock'].includes(parent.expression.capability)&&!!r?.requiresCompletion&&!r.natural&&!r.rift&&!t.secret&&!t.dimensionalGateAccess&&!t.opportunity&&Object.keys(t).every(k=>['location','progress','travel'].includes(k))&&!!r.knowledge;
+}
+// An accepted intercession is evidence of a relationship. It never
+// authorises movement. The beneficiary has to take their own travel turn.
+function intercessor(s,traveller){
+ const b=s.mysticismBlessings?.[traveller];
+ return b&&['ready','spent'].includes(b.status)&&b.source!==traveller?b.source:null;
 }
 function bridgeReady(s,a,l,m,p){
  if(p.expression.capability!=='bridge')return true;
  const x=p.expression;
+ if(x.traveller&&(intercessor(s,x.traveller)!==a||!live(s,x.traveller)||s.actors[x.traveller].location!==s.actors[a].location))return false;
  return (grade(m)>=7||grade(m)>=6&&innateMystic(s,a,l,'seraphic-incarnation-bloodline','manifestation'))&&known(s,a,s.targets[x.route].travel.knowledge)&&Object.values(s.history??{}).some(h=>h.result?.success&&h.result.movement?.sacredTraversal?.mission===x.evolves);
 }
 export function personalSacredMission(s,a,k,id){
@@ -50,11 +57,18 @@ export function validSacredRadianceUse(s,p,t){
  return s.embodiedAscension===true&&p.mode==='manifestation'&&typeof p.embodiment==='string'&&x?.capability==='radiance'&&personalSacredMission(s,a,p.site,p.embodiment)&&mFor(s,a)?.law===p.law&&c?.kind==='strike'&&c.damageKind===x.channel&&c.reach===60&&c.scaling==='native'&&!c.weapon&&!own(p,'focus')&&!t.secret&&!t.physical&&t.context.successFacts.length===0;
 }
 export function prepareSacredTraversal(s,a,t){
- const m=mFor(s,a),v=m?.manifestation,r=t.travel,x=s.targets[v?.mission]?.mysticism?.expression,actor=s.actors[a];
- if(!r||t.secret||r.rift||t.dimensionalGateAccess||t.opportunity||!r.knowledge||!known(s,a,r.knowledge)||actor?.location!==t.location||grade(m)<6||!v?.mission||!active(v,s,r.seconds)||!live(s,a)||!live(s,m.patron)||!personalSacredMission(s,a,v.site,v.mission))return null;
+ const ownPassage=traversalFor(s,a,t,a);
+ if(ownPassage||!t.travel?.requiresCompletion)return ownPassage;
+ const source=intercessor(s,a);
+ return source?traversalFor(s,a,t,source):null;
+}
+function traversalFor(s,a,t,source){
+ const m=mFor(s,source),v=m?.manifestation,r=t.travel,x=s.targets[v?.mission]?.mysticism?.expression,actor=s.actors[a];
+ if(!x||(x.traveller??source)!==a||!live(s,source)||s.actors[source].location!==t.location)return null;
+ if(!r||t.secret||r.rift||t.dimensionalGateAccess||t.opportunity||!r.knowledge||!known(s,a,r.knowledge)||actor?.location!==t.location||grade(m)<6||!v?.mission||!active(v,s,r.seconds)||!live(s,a)||!live(s,m.patron)||!personalSacredMission(s,source,v.site,v.mission))return null;
  if(x.capability==='bridge'){
   if(s.targets[x.route]!==t||!r.requiresCompletion||s.targets[r.requiresCompletion]?.progress!==0||actor.living.health.injuries.some(i=>i.blocks?.includes('movement')))return null;
-  return {mission:v.mission,name:x.name,capability:x.capability,route:x.route};
+  return {mission:v.mission,name:x.name,capability:x.capability,route:x.route,...(a!==source?{source}:{})};
  }
  if(!r.natural?.length||r.requiresCompletion||!r.natural.includes(x.capability)||naturalAccess(actor.living,[x.capability],s)||!r.natural.filter(k=>k!==x.capability).every(k=>naturalAccess(actor.living,[k],s)))return null;
  const blocked=x.capability==='climb-rock'?['movement','exertion','grip','climb-rock']:['movement','exertion','swim-current'];
@@ -62,8 +76,8 @@ export function prepareSacredTraversal(s,a,t){
  return {mission:v.mission,name:x.name,capability:x.capability};
 }
 export function consumeSacredTraversal(s,a,receipt){
- const v=mFor(s,a)?.manifestation;
- if(v?.mission!==receipt.mission||v.remaining<1)throw Error('sacred traversal exhausted');
+ const source=receipt.source??a,v=mFor(s,source)?.manifestation;
+ if(v?.mission!==receipt.mission||v.remaining<1||(s.targets[v.mission].mysticism.expression.traveller??source)!==a)throw Error('sacred traversal exhausted');
  v.remaining--;return {...receipt,remaining:v.remaining};
 }
 const middleMinimum=(s,a,l,m,purpose)=>purpose==='sanctification'&&naturalSanctuary(s,a,l,m)?6:{vessel:4,manifestation:5,legate:6,sanctification:7}[purpose];

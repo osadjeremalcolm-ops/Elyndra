@@ -13,7 +13,7 @@ The sections below are chronological implementation notes, not a current list of
 - **GM and engine:** the GM interprets freeform intent, portrays characters, creates coherent contextual opportunities and narrates authorised results. The engine owns uncertainty, actual resource expenditure, eligibility, independent decisions, knowledge, time and persistent consequences. A contextual attempt is a fallback, never a bypass of an applicable native or professional law.
 - **Advancement:** the nine distinct native systems use their own architecture, demonstrations, refinement and capabilities. Grouped potential and congenital or inherited advantages change opportunities, aptitude, efficiency and native capabilities; a shared time requirement, CP ladder or generic rank equivalence is not a replacement. Profession-specific CP, skills and mastery retain their own owner. Early guided-practice examples remain supported where registered but are not the normal native progression law.
 - **Current native law and combat:** Martial, Arcane, Runic, Soul, Dimensional, Living Transmutation, Spirit Covenant, Mysticism and Godhood retain separate attained anatomy, mastery, resources, expressions and conditions. Phase V longitudinal progression and combat balance are integrated in PR #78; the final targeted regression passed 195/195, with earlier protected world-scale 13/13. GM-led narrative duration and repertoire use follow AGENTS.md and NARRATIVE_STANDARD.md; engine outcomes and persistent chronology remain authoritative. Practical gameplay/runtime release is distinct from source integration. Current gameplay uses the refined native laws and rejects obsolete rule configurations rather than silently upgrading saves. Attained capabilities and funded active manifestations are distinct; actual combat, recovery, original creation and transmission use existing native owners and shared chronology. World/realm-scale applications must have real consequences; no universal rank multiplier or automatic authority from a title.
-- **Personal manifestations:** eight native paths have representative executable personal creation, actual demonstration, deployment, development and practical applications. Martial personal blades and bodily concepts; Arcane personal Projection/Release/Domain/World; Runic physical personal inscriptions and lattices; Soul choruses and identity vessels; Dimensional personal references and exchanges; Genesis native living forms; Spirit Covenant independently granted cooperative guardians and projected contacts; Divine Mysticism exactly patron-approved personal expressions and sacred radiance/traversal retain their distinct native owners. Godhood is not a ninth personal manifestation path: an ascended mortal retains their original earned native expression subject to its law. Do not develop or award a second manifestation merely through divine rank. The GM may author individual appearance, purpose and contextual variation; actual capabilities, readiness, proof, resources, permissions and combat results come from the engine. Use the existing GM registration/contextual action, gameplay-progression and gameplay-composition interfaces; exact ready options or native-specific design inputs remain authoritative, not a universal manifestation command. Actual formations and applications settle once through the ordinary gameplay transaction, including eligible interruption and independently funded reciprocal contacts. Shared-source and broader simultaneous offensive groups remain bounded by the existing contact eligibility; equal-time independent Soul wards are supported. The current balance measurements are representative and provisional, not a universal rank equivalence or proof of every matchup.
+- [Personal manifestations](#designing-a-personal-manifestation-in-play) can take any form in all eight personal disciplines. Start with a vivid ability and a real choice it creates. Keep its active benefits, paid techniques and potential growth distinct. Let the practitioner give it character. The same underlying action can serve very different people. Each discipline retains its own limits, evidence, resource costs, permissions and resistance. Ascension preserves a mortal's earned personal manifestation under its own law. Godhood grants no second one.
 - **Beast Taming:** a specialised professional and relational framework, not a tenth personal cultivation path. Creature-owned biology, inherited supernatural power, voluntary bonds and independent resources remain authoritative. No borrowed DNA/sync mechanic or automatic transfer of beast power to a trainer.
 - **World-first creation:** follow NC-01, WG-01/WG-02 and CC-01. Prepare and inspect an unpublished world draft, substantively author the world through the existing world-fill registration, obtain the player's explicit choices or delegated randomisation, then finalise that same draft. Never regenerate a campaign on resume. Narrative-only dialogue and read-only presentation do not require a roll or world advancement.
 - **Shared world:** named actors, ordinary health and injuries, resources, institutional accounts, material stocks, chronology and knowledge retain common owners. Independent NPC actions use that same resolver. Historical descriptions of incapacitation, consent, medicine, professions and scheduling below must be read in light of subsequent implemented packages.
@@ -23,6 +23,689 @@ The sections below are chronological implementation notes, not a current list of
 - **Time skips:** use `gameplay-turn` with explicit `maxSeconds` and `worldTurns` for authorised routine activity. Repeat a single action or a mixed `sequence` within the existing 48-action budgeted bound. Quiet calendar passage uses `wait-period-<seconds>` (up to 30 days per action). Certain capped native exercises in eight disciplines can consolidate funded repetitions with `inputs:{sustainedSessions:N}` and an explicit time budget; uncertain exercises, proofs and shared divine essence extraction remain individual. Stop at actual resource, benchmark, deadline or material interruptions, and narrate only committed changes. Independent NPCs choose their own funded activities; elapsed time does not confer invented births, deaths, ranks or complete off-screen histories. Longer skips continue within the authorised scope using remaining time and the same shared clock. See [AGENTS.md](AGENTS.md) for exact action options and the persistent Library workflow.
 
 These are current integration directions. Phase V has been merged with user approval; this is not a claim of exhaustive matchup coverage, live runtime deployment or an existing campaign migration.
+
+## Designing a personal manifestation in play
+
+Use `gameplay-native-design` with the acting character, their `discipline` and a `design`. Inspection leaves the world unchanged. For a ready design, pass its exact `intent`, `targetId` and `inputs` to the normal gameplay turn or authorised GM step. The engine rechecks the character, location, native requirements and available resources at execution. The expenditure is a quote for one attempt. Success and interruption are resolved during the turn.
+
+Start with what actually changes on release and why someone in the scene would care. A storm might follow a runner, lift an entire ship clear of the reef or gather in one hand. Any discipline can express the idea. Each proposed consequence needs an earned way to deliver it. A display can be subtle or entirely invisible. See [Personal manifestations in play](NARRATIVE_STANDARD.md#personal-manifestations-in-play) for the GM direction on reveals, varied techniques, mastery, true forms and evolution.
+
+### GM scene support
+
+The trusted `gm-scene` and local GM scene command include `manifestationGuide` in training, including before the first successful design. The normal training record contains owned foundations. Combat scenes recall the acting character's open designs with names, principles, appearances when supplied and demonstration counts for their techniques. A count of zero means untried. Even a successful application can be exhausted, interrupted or unavailable here. Use `selection.manifestation` set to `true` to bring the guide into another scene or `false` to omit it. The guide stays out of player responses and system windows.
+
+To check a single proposed open design or a follow-up while reading the scene, pass `{discipline, design}` as `selection.manifestation`. Use the same design as below. For an existing form, take `from` and a technique's `response` from the repertoire and supply any needed opponent or task. The preview uses only the selected character's perspective. For example, after the touch in the example below, a GM could use the following selection, replacing the sample foundation ID with the one returned for that character.
+
+```json
+{
+  "scene": "combat",
+  "manifestation": {
+    "discipline": "martial",
+    "design": {
+      "from": { "form": "personal", "id": "personal-example" },
+      "response": "leave",
+      "opponent": "b"
+    }
+  }
+}
+```
+
+`manifestationGuide.preview` comes from the ordinary native inspector. It can report that a move is unavailable. A ready quote neither chooses for the player nor spends anything. After the player decides, use the existing authorised turn with the current revision. For GM-directed independent NPC designs, use the NPC's own authorised native design route as before.
+
+### Authoring behaviour
+
+Supply a name, a principle in the character's own terms and one or more possible responses. A single response with no condition works for a voluntary use. For a more elaborate design the GM can choose a response in context or let the actual situation select one. A principle can cover circumstances that have no numerical representation. The GM judges those circumstances and the engine resolves each consequential action.
+
+For example, a Martial practitioner hears the sound of a room long after leaving it. At close quarters a touch sends the echo away. For five seconds after a successful touch, they can follow the echo out of reach. Further away they can let the echo settle and reinforce their stance. This example assumes the practitioner knows opponent `b` and the scene already has the three indicated actions backed by their proven reinforcement technique.
+
+```json
+{
+  "name": "The sound of an empty room",
+  "principle": "The echo of a touch leaves before the body does.",
+  "opponent": "b",
+  "responses": [
+    { "id": "leave", "name": "Follow the departing sound", "when": { "after": "echo", "sameOpponent": true, "within": 5 }, "invoke": "dash" },
+    { "id": "echo", "name": "Give the impact away", "when": { "maxDistance": 2 }, "invoke": "reinforced" },
+    { "id": "root", "name": "Fall as a single weight", "when": { "minDistance": 3 }, "invoke": "sustainA" }
+  ]
+}
+```
+
+In this scene the first successful touch and the later movement are separate choices with separate costs. Missing the touch breaks the sequence. Another practitioner could express the very same echo by using a spatial exchange, or by releasing a spell from a previously prepared outlet. Neither needs to imitate the Martial practitioner's behaviour.
+
+Each response resolves one action that the practitioner can actually perform.
+
+| Field | How to supply the action |
+| --- | --- |
+| `invoke` | Give a disclosed, registered native action ID. For a joint or sacred working, use the actual authorised application or mission. A fresh equivalent target can be supplied as `targetId` and needs its own permission. |
+| `method` | Give a proven method, technique, formula or inscription accepted by the native application inspector. Supply the real task as `targetId` on each use. This supports research, work and other local tasks. |
+| `composition` | Supply a valid combat composition for this practitioner. An opponent field can use `"$opponent"` to bind the actor selected on this use. Existing restrictions on range, control and targets apply. |
+| `combine` | Give the IDs of two or more registered parts for [one simultaneous action](#evolving-from-several-applications). Each part needs its own proven source. |
+| `shape` | Supply an existing native expression for formation, development or activation. An unsigned proposal or an unpractised technique still needs its ordinary approval or proof. |
+
+An explicit `response` selects one response ID. Otherwise the first matching entry is quoted. A blocked attempt cannot silently spend on another choice. All supplied conditions must hold. `when.known` checks a fact in the character's own knowledge. `injured`, `healthAtMost` and `healthAtLeast` use real injuries and health percentages. `minDistance` and `maxDistance` require current positions and a disclosed opponent. `after` checks the last use of this manifestation, with optional `within` in seconds and `sameOpponent` for the previous contact.
+
+The first successful use establishes the design in `gameplay-progression`. Use its returned `foundation` as `from` with the current bindings on later turns. The record distinguishes proposed responses from successful demonstrations. To extend an existing manifestation, send `from` and a new response as `develop`. It joins the record only on success. To grow a separate descendant, send a new design with `evolves` set to the parent's foundation ID and demonstrate a changed behaviour. By default the earlier art remains usable. Nothing about a name or picture grants a rank, an extra attack or free resources.
+
+### Maturity and mastery in play
+
+Maturity describes how a particular manifestation works. Mastery belongs to the bearer and to **one application**. A singer might learn to split glass with a note while their great bell is still a faint outline. When the bell finally takes shape, it can ring in two places at once. That change does not teach the singer to aim the second note.
+
+Choose the actual evidence for this character. A trial might depend on handling a difficult contact, finding a lost inscription, keeping a promise or completing work at a forge. There is no automatic promotion, common number of uses, age requirement or extra cultivation rank. The optional labels are `partial`, `developing`, `mature` and `true`. A character can skip labels, stay at any one of them or have no named stages. A stage requirement is a minimum. A True Manifestation is a discovery on the same foundation. Evolution has its own decision.
+
+After the first successful expression, use its foundation ID and demonstrated response IDs. The GM can register an ordinary one-use local trial for its owner. For instance, this singer has already used `echo` and heard the second note.
+
+```json
+{
+  "location": "belfry",
+  "progress": 0,
+  "context": {
+    "actorId": "singer",
+    "description": "Keep one bell silent as its twin sounds across the river",
+    "dc": 17, "cost": 3, "seconds": 14, "uses": 1,
+    "requiresKnowledge": ["fact-second-note"],
+    "successFacts": [],
+    "manifestation": {
+      "foundation": "personal-1234567890abcdef1234567890abcdef",
+      "proven": ["echo"],
+      "growth": {"master": "echo", "uses": 3}
+    }
+  }
+}
+```
+
+Here three actual demonstrations make the trial available. They grant nothing automatically. For a different trial, one successful demonstration may suffice. A missed strike, an interrupted technique or a preview earns no evidence. Use the ordinary knowledge, completion, materials, credential or attribute requirements to reflect what solving this problem actually takes.
+
+| Desired change | Terms on the existing manifestation |
+| --- | --- |
+| Prove mastery of a single application | `"growth":{"master":"echo","uses":3}` requires that application in `proven`. The optional count defaults to one. |
+| Realise a full form | `"growth":{"stage":"mature","appearance":"Two bronze rings turn in opposite directions."}` replaces the visible appearance on success. Appearance is optional. |
+| Discover a True form | `"stage":"mature","mastered":["echo"],"growth":{"stage":"true"}` with knowledge of the discovery on the task. Only demand earlier stages and mastery if this design calls for them. |
+| Unlock a new response | Set `"when":{"stage":"developing","mastered":["echo"]}` on that response. Its actual delivery still needs the character's training, resources and permissions. |
+| Require the same progress on a working | Put `"stage":"developing","mastered":["echo"]` alongside `proven` on the working itself. This protects direct attempts too. |
+| Reduce a working's strain | Use `"stamina":3,"ease":{"mastered":["echo"],"stamina":2}` to pay one extra stamina after mastery. Savings can only remove the declared surcharge. |
+
+Ready trials appear in local actions and the progression report. Commit the selected `attempt` once. The usual resolution pays the time, effort and costs. A failed trial consumes that opportunity. Later attempts need a fresh opportunity. Success updates the same art, records a milestone and stops the GM batch for a decision. Neither a guest nor an heir can claim another person's mastery. A trial cannot serve as a new response, generate a free demonstration or replace an existing native proof.
+
+#### Learning to retain control
+
+On an individual `bodily` offer, the GM can define how experience changes the risk. This example assumes an authorised `strikeAtGate` in the possession terms.
+
+```json
+{
+  "control": [
+    {"stage": "developing", "bonus": 2},
+    {"mastered": ["echo"], "bonus": 3},
+    {"stage": "mature", "protect": ["strikeAtGate"]},
+    {"stage": "true", "steady": true}
+  ]
+}
+```
+
+Matching bonuses add together and reduce the difficulty of the ordinary channel or resistance check, down to one. A protected action cannot be ordered by the other will. Remaining risks still require the usual check. With steady control the bearer keeps control without rolling, and an opposing will cannot compel movement or start possession through this bond. The channel still takes time and spends its cost. The other will remains a person with its own motives. These terms change only the declared bond. Other risks and powers retain their own rules.
+
+### Refinement, combination and surrender
+
+Choose what fits this particular life. A character can add applications indefinitely without needing a successor. No common sequence of stages, number of years or compulsory sacrifice applies.
+
+| What the player intends | Open design |
+| --- | --- |
+| Discover a technique after using several others | Put `"when":{"proven":["echo","leave"]}` on that response. Each named response must have succeeded on this very form. Combine with `known` for actual study, or `after` for a particular sequence. |
+| Grow only by refinement | Put `"refinementOnly":true` in the original design. New applications can still be developed. The art cannot be a parent. |
+| Keep earlier powers while learning a new form | Give the successor `evolves` and optionally `"requires":["echo","leave"]`. These IDs refer to the **parent's** demonstrated applications. Both forms retain separate techniques and evidence. |
+| Surrender one form permanently | Add `"evolution":"replace"` to that successor. Show the player the name in `preview.personalExpression.replaces` before they commit. Only successful demonstration of the new behaviour closes the parent. |
+
+A miss or interruption can cost resources without proving the new behaviour. A successful exchange names the lost art in `personalExpression.replaced`. Its training record retains `retiredBy` for history. Combat omits it and later attempts to call, extend or evolve it fail. Unrelated powers, previously established siblings and separately learned native techniques survive. Place any exclusive privilege on the exact foundation below so a renamed technique cannot recover it.
+
+### Evolving from several applications
+
+A singer can hear a bell under the lake. A separate art lets her find a building by its reflection. She wants to see every room the bell can reach while it rings. She is willing to lose the first art and wants to keep the second.
+
+Supply `origins` on a new design in place of `evolves`, `requires` and `evolution`. Use the actual foundation and response IDs from this bearer's record. One foundation with several demonstrated responses also works. A successor can use an ordinary native response, or bring several registered workings together with `combine`.
+
+```json
+{
+  "name": "The Drowned Belfry",
+  "principle": "Each sound in the rain draws a picture of its source.",
+  "origins": [
+    {"foundation":"personal-11111111111111111111111111111111","proven":["hear"],"surrender":true},
+    {"foundation":"personal-22222222222222222222222222222222","proven":["reflect"],"stage":"mature","mastered":["reflect"]}
+  ],
+  "responses": [
+    {"id":"storm","name":"The lake tolls","combine":["listenRain","readRain"]}
+  ]
+}
+```
+
+Each source must be active, held by this practitioner in the same discipline, eligible to evolve, and able to show its own successes. Add `stage` and `mastered` only where those discoveries matter. The successor must do something new. It starts with its own evidence. Changing a name or raising an entry requirement alone cannot establish it.
+
+Preview `personalExpression.origins` with the bearer. Omitted `surrender` keeps the entire source. Surrender closes that whole foundation, including unlisted techniques and dependent privileges. Explain the scope of that loss before the decision. Only a successful release writes these choices into the new art's history. The GM batch stops there for the next decision.
+
+**One simultaneous action.** In the example, the GM registers two single-use local tasks. A real known clue must lead to each one. Bind the first through `context.manifestation` with the first foundation, `"proven":["hear"]` and `"fusion":true`. Bind the other to the second foundation and `reflect`. Give each its own difficulty, costs, duration and any resolved facts. Every named contribution must be present once. The component IDs cannot be used separately.
+
+- Check every part before resolving anything. Neither part can pay for the other, expose its own prerequisite or spend a permission twice. A blocked proposal changes nothing.
+- Quote the sum of mana and stamina, the longest duration and the highest difficulty. Use the ordinary certainty rule or one roll. A committed miss spends both opportunities and costs. Success records each task's completion and any discoveries. Both outcomes occupy one interval and one revision.
+- For a tactical use, register exactly two combat tasks in order. Follow an ordinary `reposition` with a `brace` or `evade` guard. Both require movement and pay physical exertion. The stance must fit inside the movement interval. A threshold can stop the bearer short, in which case the guard applies where they actually land. The combination cannot grant an extra strike, counter, mount action or new reinforcement.
+- Other combined tasks are local discoveries or completion conditions. Keep rewards, skill grants, native attacks, consent and independent actors' choices in their own actions.
+
+**Using it again.** For a fresh site or situation register new parts bound to the successor's own foundation, each with `"fusion":true` and `"proven":["storm"]`. Supply the successor as `from`, select `"response":"storm"` and give the fresh target IDs as `"parts":["hearChime","seeChime"]`. Preserve the original number and kinds of parts. This can contribute to mastery without restoring a surrendered power or spending the original targets again.
+
+### A working available through one manifestation
+
+A GM can connect a known local task to a particular art through ordinary `gm-register`. For instance, a singer has already demonstrated two notes. The echo in a foundry lets her hear a fault in the casting while the second note still rings. On the actual target, use this field **inside** its actor-bound `context`, alongside the usual cost, seconds, uses, check and nonempty `requiresKnowledge`. Replace the sample ID with the character's returned foundation ID.
+
+```json
+{
+  "manifestation": {
+    "foundation": "personal-1234567890abcdef1234567890abcdef",
+    "proven": ["low", "high"],
+    "within": 12,
+    "supplyMana": true,
+    "stamina": 7
+  }
+}
+```
+
+The site, named practitioner and successful demonstrations are required. Everything after `proven` is optional. `within` lets the task start while the latest response on that art is one of the listed successes and still within the specified seconds. A subsequent miss breaks that opening. Leave it out for lasting access. `supplyMana` pays this task's mana at the site. The actor cannot carry the supply away. `stamina` adds exertion to each attempted use. An insufficient reserve blocks the action. Time, materials, native proof, permissions, other reserves and the task's normal use limit still apply.
+
+A disclosed plain task with that binding can be invoked through `develop` on the same art, or used directly. The living character's feasible applications appear in `gameplay-native-applications`. A compatible proven spell can still perform an authorised spell task. The quote and receipt identify the source in `manifestationAccess` and show any mana it supplied. This binding supports local work and experiments. Combat, remote casting, partner decisions and unregistered powers have no general override.
+
+### Active forms and limited uses
+
+A bearer can turn one Dharma point into a full-body stance. Talking, crossing the courtyard or using another technique leaves that choice in place. A successful switch replaces the stance. A failed switch costs the attempt and leaves the original stance to run its ordinary course.
+
+Use a GM-registered, actor-specific working as above. Inside `context.manifestation`, give the choice a `slot` on that particular foundation. One slot holds one selection. Separate slots can coexist. The GM decides which slots the bearer can support and when the character earns them. Neither the discipline nor a common level table fixes their number.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["stillness"],
+  "stage":"true",
+  "stamina":5,
+  "sustain":{
+    "slot":"wheel",
+    "forms":[{"id":"stone","name":"Standing Mountain","appearance":"The six hands close into a ring around the heart."}],
+    "seconds":45,
+    "uses":3
+  }
+}
+```
+
+The numbers illustrate one working. Each activation, release or spending opportunity has its own target with one attempt, known prerequisites and actual costs. No character request supplies the size or availability of a reserve.
+
+| What the bearer can do | How the GM represents it |
+| --- | --- |
+| Choose a form | Offer a separate working for each available choice with one entry in `forms`. Place discovery, demonstration, mastery or material requirements on each choice. |
+| Reach into an uncertain source | Include several unique entries in one working. A preview shows the number of alternatives. Only a successful activation draws one from the campaign generator. Replaying it keeps the same result. |
+| Keep a benefit available | Omit `uses` for ongoing availability. Omit `seconds` for no time limit. A timed form starts on successful completion. A delivery may finish exactly at expiry. |
+| Confine a privilege to a place | Add `"local":true` inside `sustain`. The form remains at that site. Its clock runs while the bearer is away. |
+| Let a reserve fade | With finite `uses`, `"decay":60` loses one additional use each elapsed minute. Repeated actions never restart the interval. The learned application survives depletion. |
+| Release a form | Put `"release":"wheel"` alongside `foundation` and `proven` on another working. Successful release ends that slot alone. |
+| Require a stance for a technique | Put `"when":{"active":[{"slot":"wheel","form":"stone"}]}` on a response. The condition must cover the entire action. It spends no charges by itself. |
+| Spend a limited use | Put `"draw":[{"slot":"wheel","form":"stone","units":2}]` alongside `foundation` and `proven` on the actual target. This protects direct attempts as well. A finite source defaults to one use. Omit `units` for ongoing forms. |
+
+A draw may name several different slots. Every required form must still be available through delivery, including passive losses, before any of them can pay. A rejected order spends nothing. A committed miss still uses the charges. Resolve the selected action once. Movement uses the body's actual travel time, a guard has its normal window and a strike gives an eligible opponent their normal reaction. A restricted working cannot become an unrestricted movement or combat template.
+
+An accepted guest can draw through the original `share` grant at the registered site. The offered proofs must cover the working that opened the form. A visitor can spend the same finite reserve as the owner or use a continuing privilege, such as tower mana. They cannot switch or release the owner's form. Withdrawal stops further use. Succession carries the existing legacy rules and leaves temporary active selections behind.
+
+### Spending and replenishing a finite reserve
+
+A raindrop held in the air can be hurled at an enemy or caught in a basin. The same drop cannot pay for both. Add `"refillable":true` to a finite `sustain` when that particular form should remain available to refill even after it runs dry. An empty reserve appears separately from active forms. It cannot power a technique until it has at least one use again.
+
+The following `context.manifestation` assumes that the bearer has already established both selections. The GM decides whether they can exchange power and registers the opportunity. The bearer chooses whether to attempt it.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["fall"],
+  "draw":[{"slot":"sky","form":"rain","units":2}],
+  "refill":{"slot":"well","form":"water"}
+}
+```
+
+The destination must have room at delivery. Each use spent restores one use on success. A committed failure spends the inputs. The check rejects a self-transfer, overflow, indefinite source, equipment call, visitor grant or expired destination before charging. Only the bearer can move uses within the same art. This does not convert a character’s mana, vitality, Soul or other native resource. Refilling preserves the original expiry and decay schedule. Time spent empty creates no debt. A released or replaced selection must be established anew.
+
+### Eight decisions in play
+
+These scenes illustrate GM choices. The mechanics below are available across the eight disciplines. The examples grant no automatic effects and impose no limits on appearance.
+
+| Example | A decision the GM can resolve | Where another mechanic is needed |
+| --- | --- | --- |
+| Martial · Ren’s Dharma wheel | The six hands are busy. Does Ren embody one understood point for its particular response, or pay the strain of a combined release? Check each required proof and active point. | Give each point its actual effect and countereffect. Describing six hands grants no additional turns. |
+| Dimensional · Heavenly Arsenal | A portal has just returned the last weapon. Call again at random, choose a known weapon if that control was earned, or [give up the arsenal](#permanent-equipment-fusion) to keep three treasures as one. | Generating a realm’s entire stock and resolving a mass barrage need their own sources and delivery. |
+| Arcane · Mage’s Tower | A visitor can [contribute a formula, copy it or steal the original](#sharing-knowledge-through-a-manifestation). A spell tied to the volume ends if it leaves. [Destruction resets the art](#making-a-manifestation-physical). | [Compare distinct fragments](#studying-a-fragment-or-comparing-works) to recover a clue. Casting still needs the practitioner’s own native ability. |
+| Runic · Fafnir’s Legacy | A keeper accepts a bearer, then withdraws its help before a final inscription. End [the dependent working](#working-with-a-willing-partner) and keep earned understanding. Use refinement-only inheritance for the next bearer. | The keeper’s return as a new creature and the judgement of several predecessors require more than transferring an application. |
+| Soul · Spectrum of Life | Two voices draw from separate stores of feeling. Spend both to shape an object or move their finite uses into an existing reserve. A stronger reflection can escape during the very step it helped the original take. | Actual emotion, erosion of identity and changes to another mind need their own consequences. |
+| Living Transmutation · World Genome | A willing partner can withdraw a linked trait. Let a practised base response remain when its stronger version fades. A death can transmit the declared backlash to surviving links. | Which beast traits can cross species, consumption, and the bearer’s biological limits come from the living participants. |
+| Spirit Covenant · Spiritual Insignia | Spend a captive source’s remaining uses on one action or replenish an already opened reserve where the fiction supports it. Honour the spirit’s independent choices outside the scope of actual control. | Barring a rival covenant, draining the spirit’s own resources and burning lifespan require effects on those actual records. |
+| Divine Mysticism · Embody Samsara | A failed channel can cost bodily control. Practise a particular response until it becomes safe, or switch to another earned form. | Determine karmic consequences and divine access independently. Existing patron-bound rites still need their native authority. |
+
+### Calling and returning equipment
+
+A keeper strikes a bell and one of two heirlooms appears. The mail might save her from a spear. The mace leaves her exposed. If she learns to choose, the same two heirlooms can answer separate calls. Her next visitor cannot buy either from her pack while the bell holds them.
+
+Use the existing one-attempt workings. The keeper must own each individual object, have the art and have demonstrated the named application. For example, these are four separate `context.manifestation` values. Substitute actual foundation, response and item identifiers. The surrounding tasks set their own known requirements, duration, difficulty and mana or stamina costs.
+
+```json
+[
+  {"foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],"store":"mail"},
+  {"foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],"store":"mace"},
+  {
+    "foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],
+    "sustain":{
+      "slot":"bell","seconds":30,
+      "forms":[
+        {"id":"shell","name":"The hollow bell","item":"mail"},
+        {"id":"striker","name":"The bell's tongue","item":"mace"}
+      ]
+    }
+  },
+  {"foundation":"personal-1234567890abcdef1234567890abcdef","proven":["echo"],"reclaim":"mail"}
+]
+```
+
+1. **Store.** A successful deposit removes one sound, unequipped weapon or armour piece from ordinary stock. Use a single crafted object or an individually tracked durable item. An inscribed Runic host keeps its existing custody. The reserve cannot supply a trade, recipe, loan to a visitor or second deposit.
+2. **Call.** Give an equipment form a positive duration. Every possible item must be available and usable before commitment. Each needs a free physical slot or the one being replaced by this selection. A single entry gives a deliberate choice. Several give one campaign draw on success. A response can require the selected form in the usual way.
+3. **Use.** A called item counts towards carried weight. Existing damage channels, wear, activation costs, knowledge and cooldowns apply. A strike may finish exactly at expiry. Armour can absorb an impact arriving at that instant. An earlier disarm or break can interrupt preparation. A simultaneous reply cannot undo a committed contact.
+4. **Return.** The object returns to the reserve on expiry, release, a switch, exhaustion, disarm, breakage or departure from a local call. To end the example call early use `"release":"bell"`. Once the object is back, `reclaim` restores it to ordinary stock with its actual condition. Broken equipment needs repair before another call.
+5. **Lose access.** Permanent replacement, surrender of an art, succession, usurpation or the end of the bearer’s life releases the whole reserve to the original bearer’s inventory. Possessions can then follow ordinary estate or trade rules. Inheriting the art alone conveys no equipment.
+
+The same operations work across all eight disciplines. The GM can describe any number of portals or appearances. A call that delivers an actual item needs an existing object. It cannot create an artefact, merge its properties or grant extra attacks through narration.
+
+### Permanent equipment fusion
+
+For a voluntary exchange, give a one-attempt working this kind of `context.manifestation`. Name all the objects and the entire art that will be lost before committing. The example assumes that the bearer has already demonstrated `open`, discovered the True form and stored the three identified weapons.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["open"],
+  "stage":"true",
+  "forge":{
+    "name":"Winter Thunder",
+    "items":["crafted-82","maul","rod"],
+    "surrender":true
+  }
+}
+```
+
+The GM can require a different milestone or number of objects. Use at least two distinct weapons or at least two distinct armour pieces in the same reserve. Each must be sound, returned and individually tracked. A bound aspect, refinement-only legacy, existing fusion or Runic host cannot fund this exchange.
+
+On a failed check the bearer pays the attempted working and keeps the art and objects. On success the named components leave circulation, the art closes permanently, dependants are released and unused possessions return. The result enters ordinary stock once. It can be equipped, used, damaged and traded. No portal or continuing expenditure is required to keep it.
+
+- Matching channel and discipline ratings combine. A magical implement and a kinetic hammer can serve different attacks through one object. A strike uses its own compatible delivery and the existing precision and native output limits.
+- Matching activated effects require their instructions and total mana. A live cooldown carries through fusion. Techniques of the same delivery share the longest applicable cooldown.
+- Effective ratings and remaining durability at the exchange set the new starting condition. One impact wears the combined object. Repairs cannot recover damage already present in the inputs. Equipment fusion conveys the supported equipment effects, without copying a spirit, inscription or independent native technique.
+
+### Making a manifestation physical
+
+A mage can stake an entire library on a constructed tower. Give the bearer a working with `"anchor":{"item":"crafted-105","backlash":5}` alongside the foundation and proofs. The named facility must belong to the bearer, be standing at the site and have real durability. The backlash amount is an optional example. There can be one current anchor per art.
+
+While anchored, a registered `supplyMana` benefit works at that location alone. Other spell requirements still apply. Authorised guests keep their own knowledge. Public access to a building and an invitation into the art are separate permissions.
+
+When the building loses its last integrity or its world ceases to exist, resolve the following consequences once, regardless of who caused the damage.
+
+1. Release dependent forms, close old offers and invitations, and return stored possessions. A bound being becomes independent.
+2. Remove later applications, demonstrations, mastery, maturity, the developed appearance and active selections. Keep the original identity and starting possibilities. Native progression, separate manuscripts and personal memories remain with their owners.
+3. Apply any declared HP backlash to the living bearer. It can incapacitate. A visitor who caused the break sees their own action, without the owner’s private health record.
+
+Repairing the structure restores its ordinary function. The bearer must demonstrate the art again, rebuild its progress, renew invitations and bind a sound facility through new actions.
+
+### Sharing knowledge through a manifestation
+
+A ferryman lends a tide almanac to a woman whose ink flows uphill. She can use it to animate a route across her map. A visitor uses a local chart to work out when the ford opens. A second visitor slips the almanac into his coat. The ink stops moving. The first visitor still knows when to cross.
+
+Any of the eight personal disciplines can support this scene. The GM chooses the fiction, which works matter, and what they enable. Use an ordinary, crafted or previously copied manuscript with real passages. A work can contain a method, a diagram described in a passage, an observation or a collection of existing world facts. Ownership of the text never grants the author's achievements, native resources, skills, editing rights or authority to act for someone else.
+
+#### Giving a visitor access
+
+Use a separate [share offer and reply](#sharing-and-passing-on-a-manifestation) at the agreed place. The example below is the owner's `context.manifestationLink`. Substitute the actual foundation, demonstrated application and visitor.
+
+```json
+{
+  "kind":"share", "to":"ferryman",
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["fall"], "archive":["contribute","consult","study","copy"]
+}
+```
+
+Each invitation grants only the listed permissions. It grants no access to the bearer’s other powers. An ordinary invitation to use a power grants no archive rights. The recipient must accept before using any privilege. Withdrawal by either side closes access. An independent actor makes their own decision.
+
+Register each opportunity as a one-use `attempt` with its own actor, site, required knowledge, difficulty, time, cost and optional stage gate. Here is a visitor's `context.manifestation` for a copy. The visitor's `grant` points to the accepted offer target. Omit `grant` for the bearer.
+
+```json
+{
+  "foundation":"personal-1234567890abcdef1234567890abcdef",
+  "proven":["fall"], "grant":"inviteFerryman",
+  "archive":{"kind":"copy","item":"tideAlmanac","stationery":"paperAndInk"}
+}
+```
+
+Include `stationery` only for `copy` and `pirate`. Leave `successFacts` empty except for consultation. A guest must have access to the application under which the work was contributed. Multiple manuscripts can coexist. Each item ID occupies one place in an art. Identical market stock can still have additional copies in circulation.
+
+| Operation | What the action actually does |
+| --- | --- |
+| `contribute` | Moves one physical volume from the contributor's inventory into the art. The bearer gains access immediately. A contribution remains with the bearer when the contributor leaves. |
+| `consult` | Uses the available work with the reader's own knowledge to reach a specific conclusion. Put the distinct, resolved finding in `successFacts`. A crossing time can be learned without learning the almanac. |
+| `study` | Requires the selected text’s reading time, language and prerequisites. The reader keeps newly learned passages. Reading a claim gives no credit for independently proving it. |
+| `copy` | Charges real stationery and writing time under the ordinary hand-copy rules. A committed failure spends the paper. Success creates a separately held transcript and leaves the source in place. |
+| `take` | Moves the held volume into the authorised actor's stock. The bearer or a visitor with explicit removal rights may take it. |
+| `steal` | Requires a separately registered opportunity for an admitted visitor with study, consultation or copying access and no removal right. Success transfers the volume. Failure leaves it in place. The owner cannot grant a theft permission. |
+| `pirate` | Makes a prohibited transcript through a registered opportunity for a visitor with consultation or study access. Uses the same paper, time and reading rules as a permitted copy. The source stays in place. |
+
+For example, a text of three short passages needs three leaves and 900 seconds of copying. A bundle with capacity for two leaves makes that two bundles. Someone can trace unfamiliar writing. They must still satisfy the original comprehension requirements to read it. The transcript preserves the edition, sections and language. Reading it later uses the ordinary portable `read` action, including when the GM selects an independent NPC's decision to study their own copy.
+
+#### Studying a fragment or comparing works
+
+A visitor who works out when a ford opens can record the discovery through [Free Creation](#free-creation-in-play), spend their own paper and contribute the resulting manuscript. The bearer can consult it without learning the visitor’s other observations.
+
+The GM can limit a share to particular physical works. For instance, add `"works":["tideAlmanac","pilotNotes"]` beside `archive` on the share offer. The invitation names the permitted titles. A copy of a named work needs its own permission. Omitting `works` preserves the ordinary invitation covering the offered applications. A visitor can use only a registered action. The grant alone makes no new action and reveals no passages.
+
+These are alternatives for the `archive` field on separate workings.
+
+```json
+[
+  {"kind":"study","item":"pilotNotes","passages":[2]},
+  {"kind":"copy","item":"pilotNotes","passages":[1,3],"stationery":"paperAndInk"},
+  {"kind":"consult","item":"tideAlmanac","compare":["pilotNotes"]},
+  {"kind":"pirate","item":"pilotNotes","passages":[3],"stationery":"paperAndInk"}
+]
+```
+
+- Count passages from one, in increasing order. Use the numbering of the volume in hand. Omitting the list means the whole work. Set the task duration to at least the selected share of the edition’s reading time, rounded up by the proportion of written leaves. Copying instead uses the selected leaves’ writing time and stationery.
+- A transcript of an extract contains only those passages. Copying it again preserves the same limits. The text keeps the edition’s language and prerequisites. Section headings from the original and the assessment of the full work stay private. A GM can find an independent reader’s eligible carried works in their local options.
+- A comparison uses the original `item` and each work in `compare`. All must be held and understood, with one invitation covering them all for a guest. Allow at least their combined reading time. Two copies of one edition cannot supply two sources. The conclusion in `successFacts` must be distinct from every source passage. The GM decides which evidence supports the deduction. A decoded instruction still needs its own native practice and authorisation.
+- A sustained form may name several works with `"reference":["tideAlmanac","pilotNotes"]`. Removing either ends the form. A separate tide clock that depends only on the almanac keeps running when the notes leave.
+
+#### What disappears when a work leaves
+
+An effect may rely on the physical presence of a particular work. For example, the following `sustain` belongs to the bearer and uses the same demonstrated application as the deposit.
+
+```json
+{
+  "slot":"tide", "reference":"tideAlmanac", "uses":2,
+  "forms":[{"id":"map","name":"Ink tide"}]
+}
+```
+
+The bearer must be able to understand the text. Activating this form does not teach the passages. Removing that volume ends the dependent form, even if the bearer remembers every word. It leaves independent forms, completed discoveries and separate copies alone. Returning the book makes a new activation possible. If only the information is needed, use ordinary knowledge requirements after study.
+
+When the art has a physical anchor, visitors and physical transactions require that site. The bearer can still consult or study the inner collection elsewhere. Destruction, surrender, succession or death releases held volumes to the original bearer's stock. Existing copies remain wherever they were. A witness sees only consequences available to them.
+
+#### Restricted copying and restitution
+
+Check every accepted invitation for this visitor, work, application and site. A visitor who can remove the volume cannot commit `steal` through a narrower invitation. Permission to copy similarly rules out `pirate`. Revoked rights no longer count.
+
+Where local law applies, attach an ordinary `offense` with an investigative lead to a specific `steal` or `pirate` opportunity. Success opens an uninvestigated case. Only named living witnesses present at the site receive the lead immediately. Failed transcription still costs paper. The affected bearer can report the offence but cannot investigate or judge it.
+
+A law with `restitutionRequired` or `restitutionOnly` can require the stolen volume back through `return-property`. The suspect and the bearer who granted access must meet at the site after adjudication. The actual item returns to the bearer’s inventory. A transcript cannot replace it. Reshelving it and restarting a lost effect are separate choices. A prohibited copy can carry its own penalty, but the original remains in the archive and cannot be ordered returned.
+
+### Sharing and passing on a manifestation
+
+A visitor can work in a mage’s tower without learning the mage’s spells. A successor can take up an inherited art before learning to practise it. Both use the same recorded decisions across the eight disciplines.
+
+Use ordinary `gm-register` to place each decision at the site. Give it a separate one-use target with `progress: 0`, a known fact, an actor, a description, a difficulty, a cost, a duration and success facts. The following example assumes that the owner demonstrated `flame`, that both characters know the invitation fact, and that the GM has substituted the real foundation ID.
+
+```json
+{
+  "targets": {
+    "invite": {
+      "location": "tower", "progress": 0,
+      "context": {
+        "actorId": "mage", "description": "Invite the glassworker to use the furnace",
+        "dc": 1, "cost": 0, "seconds": 2, "uses": 1,
+        "requiresKnowledge": ["fact-invitation"], "successFacts": [],
+        "manifestationLink": {
+          "kind": "share", "to": "glassworker",
+          "foundation": "personal-1234567890abcdef1234567890abcdef", "proven": ["flame"]
+        }
+      }
+    },
+    "enter": {
+      "location": "tower", "progress": 0,
+      "context": {
+        "actorId": "glassworker", "description": "Accept the furnace invitation",
+        "dc": 1, "cost": 0, "seconds": 2, "uses": 1,
+        "requiresKnowledge": ["fact-invitation"], "successFacts": [],
+        "manifestationLink": {"kind": "accept", "offer": "invite"}
+      }
+    }
+  }
+}
+```
+
+Use the disclosed local `attempt` for each choice. Registration alone changes no rights. The recipient can `decline` a pending offer, and the owner can `withdraw` it. Each uses its own target with the original offer ID. Make both choices available when staging the scene. A successful decision ends the GM batch. The GM can play a present NPC’s decision in character. Routine goals cannot make this choice.
+
+| Offer | When acceptance is possible | Consequence |
+| --- | --- | --- |
+| `share` | The named guest acts at the site while the source remains available. | Only the named applications can power registered tasks. The owner can withdraw access and the guest can `release` it. |
+| `pass` | Both living characters are present for the offer and for acceptance. | Acceptance permanently transfers the art. Its former bearer keeps a record of past achievements. |
+| `bequeath` | The named heir can answer only after the existing lifecycle records the owner’s death. | The same transfer occurs on acceptance. No automatic claim, estate settlement or award on death occurs. |
+
+For the guest’s actual task, put `"grant": "invite"` inside the working’s `context.manifestation`. Keep the site, original foundation and recipient fixed. List only offered demonstrations. The guest uses their own resources, with any local supply applied to that task. Releasing, withdrawing, replacing or passing on the source closes guest access. A spent task remains spent.
+
+For succession, `proven` specifies the required demonstrations and bounds any working tied to that offer. The inheritance carries the art’s name, appearance, principle, refinement rule and accumulated names of demonstrated applications. It excludes untried ideas, private action targets, personal mastery, reserves, ongoing effects and partner consent. Later bearers can add their own contributions. The next generation sees both earlier and recent work.
+
+An heir can use a working explicitly bound to the accepted offer. To develop it as a personal technique, use the heir’s new `foundation` from `gameplay-progression` as `from` and the registered task as `develop.invoke`. Native practice still requires the heir’s own discipline. A timed opening follows the current bearer’s latest demonstration. A guest cannot claim the host’s working as a personal technique.
+
+### A manifestation with a mind of its own
+
+Give a speaking shadow, an inherited beast or an emotion given flesh an ordinary world actor. The GM establishes that actor’s personality, knowledge, motives, routine and capabilities through normal world registration. The bearer can be new or already part of the story. Use this link when the character and the power have separate agency. A visual apparition with no decisions of its own can simply be described.
+
+For example, a reflection wants to rescue someone its maker has abandoned. The reflection knows how to catch a single drop of the maker’s suspended rain. Whether it uses that drop to open a floodgate, goes looking for help or refuses to act belongs to its own scene and goals.
+
+Put the following fields inside the separate decision contexts described above, with real actors, demonstrations, costs and IDs. The owner makes the first choice. The GM plays the other character’s answer. Both must be present and able to act. Use the ordinary `decline` and `withdraw` choices for a pending offer.
+
+```json
+{
+  "manifestationLink": {
+    "kind": "embody",
+    "foundation": "personal-1234567890abcdef1234567890abcdef",
+    "to": "reflection",
+    "proven": ["fall"],
+    "contest": "soul",
+    "reach": 4
+  }
+}
+```
+
+If that target is called `offerRain`, the reflection’s answer uses `{"kind":"accept","offer":"offerRain"}` inside its own `manifestationLink`. Neither a standing goal nor the original player can accept for the reflection. The decision preview shows the offered applications and any Soul contest and reach. Explain the risk of losing the art before the choice.
+
+Both bearers keep their own foundations. The reflection sees only the shared application names. It can pursue a registered working bound to `grant: "offerRain"` on its own routine, or develop its own techniques with its own native capabilities and resources. Its own memories, controller, loyalties and unrelated powers remain intact. While linked, the reflection can refine its form. It must become independent before passing it on or evolving it. Each additional mind gets its own offer, decisions and history.
+
+| Follow-up decision | Who may attempt it | Effect on success |
+| --- | --- | --- |
+| `suppress` | Original bearer with control | Suspends this form and its dependent workings. The NPC can still act independently. |
+| `restore` | Original bearer | Reopens a suppressed form with its previous techniques and evidence. |
+| `liberate` | Original bearer | Ends the tie permanently, even if suppressed. Both retain their own arts. |
+| `usurp` | Stronger linked bearer within reach, under a Soul contest | Permanently removes the original bearer’s access to this art. The linked forms become independent. The original body and its decisions stay with their character. |
+
+Each follow-up is a new actor-bound decision referencing the original offer. The registered site still matters. These actions confer no control over another actor’s dialogue or unrelated actions. Already paid effects keep their own expiry rules.
+
+### Working with a willing partner
+
+When an existing world actor can end an embodiment, put `"voluntary":true` on its `embody` offer. The partner’s acceptance is a separate decision. To depend on their participation, add `"support":"offerRain"` to the original bearer’s `context.manifestation`, using the real offer target. The offer must cover the same art and all required proofs. A grant to a guest is a different permission.
+
+The partner can withdraw through its own `{"kind":"release","offer":"offerRain"}` decision. The bearer cannot make that decision for them. On withdrawal the partner becomes independent, the associated permission closes, and forms sustained by that support end. Independent selections remain available. Releasing a duet cannot take back a skill the other singer already learned. A suppression, escape or death that cuts off support also ends the dependent selection. A completed action that caused the separation remains paid and recorded.
+
+**Contested control is optional.** Omit both `contest` and `reach` for an ordinary link. The Soul contest can be part of a design from any discipline when both bearers actually have awakened, refined Soul foundations. The engine compares each bearer’s current Soul circulation, capped by available Soul units and scaled by current spiritual condition. This is a sustained control comparison. It never creates a strike or spends an extra reserve.
+
+A strict lead lets the original suppress the form. A tie lifts suppression and bars either side from taking control. A lead for the reflection lets it attempt usurpation or escape. Once it is stronger and beyond reach, the tie breaks permanently. A change of location puts the pair beyond reach. Within a site, use measured combat distance when both positions are known. At exactly the limit, contact still holds. Damage, recovery and travel use the same history, so returning later cannot undo a break.
+
+Passing on, replacing or losing the source art releases linked forms. A recorded death ends the tie. A survivor keeps their own learned applications. No role, living body, pact or soul is duplicated.
+
+### Death backlash between linked beings
+
+Where the bond carries that danger, give an `embody` offer or `summon` decision a positive whole-number `backlash` inside `context.manifestationLink`. For example, `"backlash":7` exposes that participant to seven HP of harm and puts the source at risk if that participant dies. The risk appears before commitment and stays visible on the bond. An existing participant still has to accept the link. Omission leaves that link outside the shared risk.
+
+A recorded death triggers the consequence once, before the ties end. The group consists of the source and the currently bound participants with that risk on the same art. Each surviving participant takes its own agreed amount. The source takes the largest amount attached to any participant lost in that event, even if several die together. If the source dies, the remaining participants take their own amounts.
+
+A dismissed being is absent. An independent one has left the group. Suppression alone keeps the connection. Distance matters if it actually breaks the tie. Losing control, transferring an art or falling unconscious cannot trigger a death. This damage can incapacitate a survivor at zero HP. It cannot by itself kill them and set off another wave. Describe only the consequences each character can know.
+
+### Calling a body into the world
+
+Use `embody` for a being who already exists. Use `summon` when the release itself creates a new world actor. Both draw on a demonstrated personal art. A visible figure that never acts independently can stay in the narration.
+
+For example, a bell rings and a small bronze animal steps out of the sound. It has its own curiosity and can learn through practice. The following field belongs inside the summoner’s ordinary one-use decision context. Substitute the real foundation, application and practice target. The context must name the site, the facts the body should know, the actor, timing, difficulty and cost as above.
+
+```json
+{
+  "manifestationLink": {
+    "kind": "summon",
+    "foundation": "personal-1234567890abcdef1234567890abcdef",
+    "proven": ["echo"],
+    "to": "ember",
+    "body": {
+      "name": "Ember",
+      "attribute": 35,
+      "proficiency": 2,
+      "mana": 24,
+      "interval": 60,
+      "personality": {
+        "ambition": 60, "diligence": 70, "caution": 20,
+        "compassion": 45, "sociability": 50
+      },
+      "goals": [
+        {"id":"learn","intent":"practice","targetId":"stone","motive":"growth",
+         "priority":80,"repeat":true,"done":false}
+      ]
+    }
+  }
+}
+```
+
+The GM defines the body. Use an unused actor ID. Its starting mana comes out of the invocation’s mana cost, at least 24 in this example. Give the summoning task only the knowledge prerequisites the new actor may inherit. An empty goal list is valid. Goals refer to existing targets. A successful invocation creates one living NPC with independent health, a lifecycle, personality, routine and the offered applications. It starts with ordinary physical capabilities. Its native training, agreements and personal memory belong to that actor. A failed invocation pays the attempt’s cost and creates nobody. A new attempt can reuse the unclaimed name.
+
+If the summoning target was `callEmber`, use `{"kind":"dismiss","offer":"callEmber"}` and `{"kind":"recall","offer":"callEmber"}` on separate decisions by the original bearer. Both take place at the summoning site. Dismissal needs the living body there, outside a physical hold, recovery or judicial custody. A disputed link also requires the original’s superior Soul output. Dismissal takes that body out of the scene and its routine. Recall restores the same character at the same site. Costs, wounds, personal knowledge and memories persist. A permanent release while dismissed returns the independent body to that site.
+
+### Losing control of a movement
+
+An optional `"bodily": true` on the original `summon` or `embody` terms exposes the risk of involuntary movement. Explain the risk before the bearer commits. Without that term, none of the following movements can be attached to the link.
+
+For instance, a practitioner allows a second will to guide their hands and feet while crossing a shrine. A misstep can carry them across a ward. Register the actual route first. The route is an ordinary `combat.kind` of `reposition` for the original body, with `movement` required, no attached reward or technique, and a known starting point. Both actors must be able to participate. They must know the route when one is compelling the other. The decision duration must cover the planned movement. The local preview names the trigger and endpoint and quotes the body’s own costs to its owner.
+
+| Decision | Actor | Outcome |
+| --- | --- | --- |
+| `{"kind":"channel","offer":"callEmber","route":"stepAcross"}` | Original bearer | Resolve the ordinary task once. Success keeps control. A failed check takes the step. |
+| `{"kind":"compel","offer":"callEmber","route":"stepAcross"}` | Linked NPC | Requires the optional Soul contest, a strict lead and contact within reach. Success forces that step. |
+
+The decision consumes its normal time and cost. Movement uses the body’s real reserves and the ordinary physical route, including any intervening threshold. A blocked or unaffordable movement cannot be proposed. A successful channel leaves the route unused. The action and movement share one receipt, so replay never repeats either. This is a single movement. No one receives the character’s controller, thoughts, speech, consent, unrelated abilities or a subsequent turn.
+
+### Temporary possession in combat
+
+One manifestation might seize a guard's hands long enough to raise them against a blow. Another might keep its bearer fighting while they plead with their opponent to run. The player chooses what they say. Let the bearer see the terms before they risk control. Use a single movement when the consequence is one step.
+
+For a sustained risk, add the following fields to a `summon` or `embody` offer. The names here refer to existing local targets belonging to the original bearer. The duration belongs to this particular offer.
+
+```json
+{
+  "bodily": true,
+  "possession": {
+    "seconds": 60,
+    "actions": ["brace", "strikeAtGate", "stepBack"]
+  }
+}
+```
+
+The preview identifies the allowed actions, their durations and the opponent or destination where applicable. Use a plain guard, a physical reposition or a repeatable unarmed kinetic strike requiring movement and grip against a specific known third party. A strike cannot carry a fatal flag. Rewards, attached native abilities, weapons and counterattacks fall outside these terms. Each participant needs the relevant knowledge. Register the actual decisions as separate one-use tasks with their normal requirements, cost and difficulty.
+
+| Decision on the offer named `callEmber` | Who attempts it | Effect |
+| --- | --- | --- |
+| `{"kind":"channel","offer":"callEmber","takeover":true}` | Original bearer | One failed check starts control. Success leaves the bearer in control. The check includes no attack. |
+| `{"kind":"possess","offer":"callEmber"}` | Linked NPC | A successful challenge starts control. Requires an agreed Soul contest and strictly higher current output within reach. |
+| `{"kind":"resist","offer":"callEmber"}` | Original bearer | Success ends possession. A physical grapple remains in force. |
+| `{"kind":"relinquish","offer":"callEmber"}` | Linked NPC | Success releases the bearer. |
+
+A voluntary channel can carry this risk in any discipline. If the offer includes a Soul contest, both triggers require the linked actor to be stronger. Describe the struggle and its stakes in the terms of that person's power.
+
+During control, `inspectLocalActions` for the linked NPC under the GM principal returns feasible `possessed-action` choices. Submit an `attempt` from that NPC with the selected target and `inputs: {"possession":"callEmber"}`. Each order needs a fresh request at the current revision. The bearer pays the normal physical and mana costs. The ordinary combat engine checks range, injuries, guard, recovery and opportunities to interrupt. The order has to fit the remaining time. Time spent elsewhere counts too.
+
+The bearer can speak, wait or attempt the registered resistance. Neither actor transfers identity, private knowledge, consent or other permissions. Control expires on the shared clock and ends early if either participant becomes unavailable, the link breaks, they separate or a contested lead disappears. A release cannot be undone by replaying an old command.
+
+### Existing native designs
+
+These more specialised actions are available when the character's idea needs them. The list describes available mechanics and their prerequisites. It places no restriction on what a manifestation can be.
+
+| Discipline | Existing native actions | What has to be earned or supplied |
+| --- | --- | --- |
+| Martial | `manifest-body`, `manifest-blade`, `evolve-body` and `develop-blade-application` | A personal technique has to be practised and proven. A guard must actually have absorbed a hit before it can develop a stride response. Blade applications require a mature foundation and a demonstrated Intent strike |
+| Runic | `inscribe-personal-threshold` and `arm-personal-formation` | A proven personal inscription, a demonstrated application, charge and integrity. A threshold is drawn at the user's real position. A regional defence also needs a known region and a functioning linked donor |
+| Spirit Covenant | `propose-guardian` | The fulfilled, extended pact, its cooperative or projected capability, the spirit's own decision and both participants' contributions |
+| Divine Mysticism | `petition-manifestation` | A compatible vessel and known shrine. The patron decides on a specific form. A bridge requires a real crossing using its parent and an eligible known route |
+| Arcane | The existing personal Projection, Release, Domain and World designs, including their native evolutions | The relevant formula, structures, prior demonstrations and mana |
+| Soul | `manifest-soul-chorus` and `develop-soul-chorus` | A live local Soul domain to form a chorus. Real contacts before developing a named focus or dispersion application. A directional relay also requires a successful transmission |
+| Soul | `manifest-soul-vessel` | A demonstrated personal method as `subject`, the right active presence and anchor, Soul Units and Essence |
+| Dimensional | `manifest-spatial-mark`, `develop-spatial-mark` and `shape-pocket-aperture` | An attuned local anchor and actual position for a mark. A real exchange before developing it. A proven personal Fold and the appropriate boundary for a pocket |
+| Living Transmutation | `grow-renewal-form`, `activate-metamorphosis` and `develop-personal-form` | Compatible integrated organs, sufficient substrate and native reserves. A spare organ must have actually worked before a related application can be developed |
+
+For example, a practitioner with an active Soul domain can propose this design.
+
+```json
+{
+  "kind": "manifest-soul-chorus",
+  "expression": {
+    "id": "winter-bells",
+    "name": "Winter Bells",
+    "appearance": "Frost traces the shape of a bell in the air."
+  }
+}
+```
+
+The actor owns the chorus. A successful formation starts with no links and ends with its domain. After travel, use `gameplay-progression` to rebuild earned presences and raise the learned chorus locally. An aware opponent can interrupt that preparation. The first design and any new transformation trials still require a quiet interval.
+
+### Developing an earned form
+
+The training scene and `gameplay-progression` expose the acting character's `manifestations` when present. Each entry gives the discipline, a `foundation` reference, the personal design and native evidence. A witnessed organ, a struck target and an exchange of positions are different events. They do not contribute to a shared level. A record can outlast its active effect.
+
+To develop Winter Bells after a real contact, send this design with `discipline` set to `soul`.
+
+```json
+{
+  "kind": "develop-soul-chorus",
+  "from": { "form": "chorus", "id": "winter-bells" },
+  "expression": { "id": "last-note", "name": "The Last Note", "mode": "focus" }
+}
+```
+
+Copy the chosen entry's `foundation` into `from`. The preview fills in the native fields and returns the complete action inputs. Submit only the returned action through the ordinary turn. The following examples describe the new information the character chooses.
+
+| Foundation | Action | Fields in `expression` |
+| --- | --- | --- |
+| Martial body | `evolve-body` | A new `name` and `appearance`. The demonstrated guard can turn force into a stride |
+| Martial blade | `develop-blade-application` | `name`, `application` and optional `appearance` |
+| Arcane projection | `develop-projection` | Use an empty object and supply the other formula as `subject` |
+| Arcane release, domain or world | `develop-application` or `mature-manifestation` | Supply the formula as `subject` and an empty expression for an application, or a native `focus` for maturation |
+| Soul vessel | `manifest-soul-vessel` | An empty object renews the design. Setting `mode` to `embodied` requires restoration evidence and embodiment access |
+| Dimensional mark or aperture | `develop-spatial-mark` or `shape-pocket-aperture` | A mark application needs `id`, `name` and a `mode` of distance, stability or approach. An aperture retains its Fold. Select mobile with a local `anchor` or interior with the requisite prior transfers |
+| Genesis anatomy | `develop-personal-form` or `activate-metamorphosis` | An application names its witnessed `organ`, `mode`, `id` and `name`. An evolved form needs its own `id`, `name`, `appearance` and `organs`. An empty expression attempts to form the existing anatomy again |
+| Runic inscription | `inscribe-personal-threshold` or `arm-personal-formation` | A threshold takes `amount` and the first `appearance`. An experienced threshold can add a `direction` or `relay`. A formation takes the local region's `fact`, the demonstrated `application` and minimum pressure as `amount` |
+| Sacred passage | `petition-manifestation` | A new `name`, `appearance` and `route` propose a bridge derived from the witnessed passage. An empty expression petitions again for the original design |
+| Pact guardian | `propose-guardian` | An empty expression proposes the same design. Changing to projection or requesting an enduring guardian requires the relevant native capability and fresh assent |
+
+### Choices earned through use
+
+The owner of Winter Bells has linked three opponents in the order Ash, Briar, Corin. They can now develop a relay if an echo has already reached another soul. With a forward relay, striking Briar sends the echo to Corin. A reverse relay sends it to Ash. If the chosen recipient leaves reach, the original strike keeps the pressure. The chorus cannot silently choose a replacement.
+
+| Discipline and action | Choice in `expression` | Effect in play |
+| --- | --- | --- |
+| Soul · `develop-soul-chorus` | Give an application its own `id`, `name`, `mode: "relay"` and `direction` of `forward` or `reverse` | Select the learned application on a domain strike. Up to half the pressure follows one adjacent link, wrapping around the contact order. |
+| Martial · `evolve-body` | Add `minimumAbsorption` to the new guard's name and appearance | Set a positive threshold up to the extra force the parent guard absorbed in a single hit. Lighter blows leave the guard up. A qualifying hit spends a remaining deployment to turn defence into a stride. |
+| Arcane · `guide-release-outlet` | Set `turn` to `left` or `right` on a Relay Release | Rotate the entire array a quarter turn around its original centre. Every outlet must be witnessed, intact and within control range. Moving each costs mana. Formula assignments and expiry stay fixed. |
+| Dimensional · `develop-spatial-mark` | Supply `id`, `name`, `mode: "approach"` and an integer `percent` from 1 to 99 | The traveller stops partway along the line. Both landing and mark must be clear. The landing must be exact. The mark takes the original position and the full link determines cost. |
+| Living Transmutation · `grow-renewal-form` or `activate-metamorphosis` | Set `reserve` to `critical` when forming a proven ablative carapace | A plate that has already proved itself can be held for a substantial kinetic hit that would reduce health to zero. The same plate can still break without saving its wearer. The choice lasts for this deployment. |
+| Runic · `inscribe-personal-threshold` | Set `mode` to `return` and `amount` to 2 after a previous crossing | Prepay both contacts. Let the first traveller pass, then stop only that traveller crossing back. The owner can see a return is pending. The seal keeps the identity private. |
+| Spirit Covenant · `propose-guardian` | Set `protect` to `spirit` on a cooperative design. With `from`, choose `practitioner` to switch back | The local guardian intercepts hits against one agreed bearer. The spirit must assent to the new design. An existing ward keeps its original bearer until it ends. |
+| Divine Mysticism · `petition-manifestation` | Add `traveller` to a bridge petition with a witnessed parent, specifying a previous beneficiary of the petitioner's intercession | The patron grants the named passage. The beneficiary must know the route and choose to cross while both are present. It spends the petitioner's use, leaves them behind and preserves the obstacle. |
+
+The training scene offers valid Relay turns and carapace choices directly. Each action still goes through its discipline's ordinary preview and resolution. Existing forms retain their previous behaviour when these optional choices are omitted.
+
+### Shared decisions
+
+For a first guardian proposal, supply the pact as `subject` and give the expression a `name`, `appearance`, `mode` of cooperative or projection, and `channel` of kinetic, magical or spiritual. An eligible inheritance permits `enduring` set to true. The initial action pays for a request. The spirit may act on `authorizationId` or `declineId` using `cultivate-covenant`. A refusal closes just that proposal. After a grant the practitioner must still use `attempt` on the exact `applicationId`.
+
+For a first sacred form, supply the shrine as `subject` and give the expression a `name`, `appearance` and `capability` of `swim-current`, `climb-rock` or `radiance`. Radiance also takes a magical or spiritual `channel`. The patron may use `answerId` or `declineId`. Once approved, the practitioner can form the exact `missionId` with sacred charge. All three actions use `cultivate-mysticism`.
+
+Neither the initial quote nor a successful proposal funds a later action. A fresh revision, a valid participant and the appropriate native resources are required at each step. Godhood remains a separate divine system. Ascension does not supply a second personal manifestation.
 
 ## C-01 living actor and developmental actions
 

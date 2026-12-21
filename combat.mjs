@@ -623,9 +623,11 @@ export function validateCombat(s){
  for(const [a,actor] of Object.entries(s.actors)){
   if(own(actor,'combatCoordinates')){const p=actor.combatCoordinates;if(!actor.living||!only(p,['location','x','y'])||p.location!==actor.location||!coordinate({x:p.x,y:p.y}))throw Error('invalid combat coordinates');}
   validateReinforcement(s,a);validateControl(s,a);validateRecovery(s,a);validateGroupState(s,a);if(!own(actor,'combatGuard'))continue;const g=actor.combatGuard,t=s.targets[g?.targetId];
-  if(!only(g,['targetId','mode','until','revision',...(g?.mode==='counter'?['counter','receipt','reserve']:recurringCombat(t)?['receipt']:[])])||!actor.living||t?.combat?.kind!=='guard'||t.context.actorId!==a||!completedCombat(t,true)||g.mode!==t.combat.mode||!int(g.revision,1,s.revision)||!int(g.until,1)||g.until-s.time>guardWindow(s,t,own(g,'reserve')))throw Error('invalid combat guard state');
-  if(g.mode!=='counter'&&recurringCombat(t)){
-   const r=s.history?.[g.receipt]?.result,x=r?.combat;
+  if(!only(g,['targetId','mode','until','revision',...(g?.mode==='counter'?['counter','receipt','reserve']:recurringCombat(t)||t?.context?.manifestation?.fusion?['receipt']:[])])||!actor.living||t?.combat?.kind!=='guard'||t.context.actorId!==a||!completedCombat(t,true)||g.mode!==t.combat.mode||!int(g.revision,1,s.revision)||!int(g.until,1)||g.until-s.time>guardWindow(s,t,own(g,'reserve')))throw Error('invalid combat guard state');
+  const arrival=t.context.manifestation?.fusion;
+  if(g.mode!=='counter'&&(recurringCombat(t)||arrival)){
+   const r=s.history?.[g.receipt]?.result,x=arrival?r?.combat?.guard:r?.combat;
+   if(arrival&&(r?.fusion?.parts?.[1]?.targetId!==g.targetId||r.combat?.arrivedAt+guardWindow(s,t)!==g.until))throw Error('invalid guard on arrival');
    if(typeof g.receipt!=='string'||r?.revision!==g.revision||r?.status!=='committed'||r?.success!==true||x?.kind!=='guard'||x.established!==true||x.actorId!==a||x.targetId!==g.targetId||x.mode!==g.mode||x.until!==g.until)throw Error('invalid recurring combat guard evidence');
   }
   if(g.mode==='counter'){
@@ -879,7 +881,10 @@ function prepareImpact(s,q,t,seconds,damage,offense,refined,reinforcement,unarme
  const physical=preparePhysical(x,{physical:{onSuccess:effect({...c,damage})}},s.revision,q.targetId);if(physical.reason)return physical;
  return {kind:'strike',opponent:b,dc,physical,guard:guard?.mode??null,...(group?{group}:{}),...(opening?{opening}:{}),...(guard?.counter?{counter:guard.counter}:{}),...(contest?{authorityContest:contest.report}:{}),...(domain?{domainContest:domain.report}:{}),...(breach?{breach}:{}),...(support.support?{authoritySupport:support.support}:{}),...((contest&&domain||support.support)?{authorityPressure:pressure>0?'suppressed':pressure<0?'dominant':'contested'}:{})};
 }
-export function applyCombatGuard(s,q,p,success){if(!success)return {kind:'guard',established:false};const a=s.actors[q.actorId];a.combatGuard={targetId:q.targetId,mode:p.mode,until:s.time+guardWindow(s,s.targets[q.targetId],!!p.reserve),revision:s.revision,...(p.counter?{counter:{...p.counter},receipt:q.requestId}:recurringCombat(s.targets[q.targetId])?{receipt:q.requestId}:{}),...(p.reserve?{reserve:p.reserve}:{})};return {kind:'guard',established:true,mode:p.mode,until:a.combatGuard.until,...(p.counter?{actorId:q.actorId,targetId:q.targetId,counter:{...p.counter}}:recurringCombat(s.targets[q.targetId])?{actorId:q.actorId,targetId:q.targetId}:{}),...(p.reserve?{reserve:p.reserve}:{})};}
+export function applyCombatGuard(s,q,p,success){
+ if(!success)return {kind:'guard',established:false};
+ const a=s.actors[q.actorId],t=s.targets[q.targetId],tracked=recurringCombat(t)||t.context.manifestation?.fusion;
+ a.combatGuard={targetId:q.targetId,mode:p.mode,until:s.time+guardWindow(s,s.targets[q.targetId],!!p.reserve),revision:s.revision,...(p.counter?{counter:{...p.counter},receipt:q.requestId}:tracked?{receipt:q.requestId}:{}),...(p.reserve?{reserve:p.reserve}:{})};return {kind:'guard',established:true,mode:p.mode,until:a.combatGuard.until,...(p.counter?{actorId:q.actorId,targetId:q.targetId,counter:{...p.counter}}:tracked?{actorId:q.actorId,targetId:q.targetId}:{}),...(p.reserve?{reserve:p.reserve}:{})};}
 export function incomingCombat(s,p,success){const b=s.actors[p.opponent];consumeGroup(s,p.group);if(!success){if(p.guard)spendCombatGuard(s,p.opponent);return null;}
  const raw=p.physical.onSuccess;
  // An ordinary stance can divert a fraction of an impact only within the

@@ -1,3 +1,7 @@
+import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
+import {archiveRights,validArchiveTask,validReference,distinctReferences} from './manifestation-archive.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {validateAgency} from './npc-agency.mjs';
 import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
 import {prepareCheck,validateCheck,validateCheckProfiles,ordinarySkillView,skillContext} from './contextual-checks.mjs';
 import {commissionedNative} from './native-commission.mjs';
@@ -162,7 +166,7 @@ export function applyRegistration(s,inputs){
  if(inputs.professions)add(s.economy.professions,inputs.professions,copy);
  for(const k of ['mortalSpecies','mortalSubtypes'])if(own(inputs,k))add(s[k]??={},inputs[k],copy);
  add(s.actors,inputs.actors,v=>{
-  if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
+  if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'possession')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
   return copy(v);
  });
  if(inputs.checkProfiles)add(s.checkProfiles??={},inputs.checkProfiles,copy);
@@ -293,6 +297,229 @@ function validContextCompletion(s,t){
  return true;
 }
 const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.context.requirements||t.context.reward||t.context.requiresCompletion||t.affiliation);
+const foundationId=x=>id(x)&&/^personal-[0-9a-f]{32}$/.test(x);
+const offering=x=>['share','pass','bequeath','embody','summon'].includes(x?.kind);
+// Only the GM can register a birth. An invocation cannot supply a controller,
+// accomplishments, pre-existing relationships, memories or a second purse.
+export function manifestationBody(t,now){
+ const {body:b}=t.context.manifestationLink;
+ const living=ordinaryHuman(b.name);living.origin='manifestation';
+ return {controller:'world',living,location:t.location,attribute:b.attribute,proficiency:b.proficiency,
+  mana:b.mana,knowledge:[...t.context.requiresKnowledge],agency:{
+   personality:structuredClone(b.personality),goals:structuredClone(b.goals),relationships:{},memory:[],consents:[],
+   shareable:[],carePolicy:'trusted',routine:{interval:b.interval,nextAt:now}
+  }};
+}
+function validBirth(s,t,c,x){
+ const b=x.body;
+ if(!only(b,['name','attribute','proficiency','mana','personality','goals','interval'])||!text(b.name)||b.name.length>100||
+    !uint(b.attribute)||!uint(b.proficiency)||!uint(b.mana)||b.mana>c.cost||!uint(b.interval)||!b.interval||
+    !only(b.personality,['ambition','diligence','caution','compassion','sociability'])||
+    !Array.isArray(b.goals)||b.goals.some(g=>!only(g,['id','intent','targetId','motive','priority','repeat','done','requiresKnowledge','cooldown'])||g.done!==false))return false;
+ if(t.progress)return s.actors[x.to]?.controller==='world'&&s.actors[x.to].living?.origin==='manifestation'&&!!s.actors[x.to].agency;
+ // A failed one-use invocation creates nothing and releases the name.
+ if(!c.uses)return true;
+ if(own(s.actors,x.to)||Object.values(s.targets).some(other=>other!==t&&other.context?.uses&&other.context.manifestationLink?.kind==='summon'&&other.context.manifestationLink.to===x.to))return false;
+ const actor=manifestationBody(t,s.time);
+ validateAgency({...s,actors:{...s.actors,[x.to]:actor}},x.to);
+ return true;
+}
+// Bodily commands have to refer to an actual physical action of the
+// original bearer. No rewards, extra applications or chains of commands.
+function bodyTarget(t,owner,site){
+ const c=t?.context;
+ return only(t,['location','progress','context','combat'])&&t.location===site&&
+  only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])&&
+  c.actorId===owner&&c.successFacts?.length===0;
+}
+function plainMotion(t,owner,site){
+ const p=t?.combat;
+ return bodyTarget(t,owner,site)&&only(p,['kind','from','to','requires','repeatable'])&&p.kind==='reposition'&&Array.isArray(p.requires)&&p.requires.includes('movement');
+}
+function possessionTarget(t,owner,site,director){
+ const p=t?.combat;
+ if(!p||!bodyTarget(t,owner,site))return false;
+ if(p.kind==='reposition')return plainMotion(t,owner,site);
+ if(p.kind==='guard')return p.mode!=='counter'&&only(p,['kind','mode','requires','repeatable']);
+ // Repeatable contacts use the engine's ordinary early response window.
+ return p.kind==='strike'&&p.repeatable===true&&p.damageKind==='kinetic'&&!p.fatal&&
+  p.opponent!==director&&p.opponent!==owner&&Array.isArray(p.requires)&&p.requires.includes('movement')&&p.requires.includes('grip')&&
+  only(p,['kind','opponent','damage','damageKind','requires','tempo','reach','repeatable','fatal']);
+}
+const growthGate=x=>(!own(x,'stage')||validStage(x.stage))&&
+ (!own(x,'mastered')||list(x.mastered,id)&&x.mastered.length>0);
+function validControl(x){
+ if(!x.bodily||!Array.isArray(x.control)||!x.control.length)return false;
+ let total=0;
+ for(const rule of x.control){
+  if(!only(rule,['stage','mastered','bonus','protect','steady'])||!growthGate(rule)||!rule.stage&&!rule.mastered||
+     !['bonus','protect','steady'].some(k=>own(rule,k)))return false;
+  if(own(rule,'bonus')){
+   if(!uint(rule.bonus)||!rule.bonus||!uint(total+rule.bonus))return false;
+   total+=rule.bonus;
+  }
+  if(own(rule,'steady')&&rule.steady!==true)return false;
+  if(own(rule,'protect')&&(!list(rule.protect,id)||!rule.protect.length||
+     !rule.protect.every(k=>x.possession?.actions.includes(k))))return false;
+ }
+ return true;
+}
+function validGrowth(t,c,b){
+ if(!growthGate(b))return false;
+ if(own(b,'ease')){
+  const x=b.ease;
+  if(!only(x,['stage','mastered','stamina'])||!growthGate(x)||!x.stage&&!x.mastered||
+     !uint(x.stamina)||!x.stamina||!b.stamina||x.stamina>b.stamina||b.grant)return false;
+ }
+ if(!own(b,'growth'))return true;
+ // A trial consumes one ordinary opportunity. Neither a shared privilege,
+ // a native activation nor an item purchase can award the owner's mastery.
+ if(b.grant||b.supplyMana||b.ease||!only(t,['location','progress','context'])||
+    !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
+     'successFacts','requirements','requiresCompletion','manifestation'])||
+    c.successFacts.length||c.uses+t.progress>1)return false;
+ const x=b.growth;
+ if(only(x,['stage','appearance']))return validStage(x.stage)&&!stageReached(b.stage,x.stage)&&
+  (!own(x,'appearance')||text(x.appearance)&&x.appearance===x.appearance.trim()&&x.appearance.length<=500);
+ return only(x,['master','uses'])&&id(x.master)&&b.proven.includes(x.master)&&
+  !b.mastered?.includes(x.master)&&(!own(x,'uses')||uint(x.uses)&&x.uses>0);
+}
+// A registered choice can change one part of a manifestation. No player
+// declaration sets the pool, supply or duration of a maintained effect.
+function validFormBinding(s,t,c,b){
+ const keys=['sustain','draw','release','store','reclaim','forge','anchor','archive'].filter(k=>own(b,k));
+ if(own(b,'refill')&&(!validFormList([b.refill])||!b.draw||b.grant||b.supplyMana||c.successFacts.length||
+    !only(t,['location','progress','context'])))return false;
+ if(!keys.length)return true;
+ if(keys.length!==1||b.fusion||b.growth||c.uses+t.progress>1||t.covenantUse?.guardian||
+    !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
+     'successFacts','requirements','requiresCompletion','manifestation']))return false;
+ if(keys[0]==='archive')return only(t,['location','progress','context'])&&validArchiveTask(s,c,b);
+ if(keys[0]==='draw'){
+  if(!validFormList(b.draw,true)||b.refill&&b.draw.some(d=>d.slot===b.refill.slot))return false;
+  if(!own(t,'combat'))return true;
+  // Keep one-shot physical contacts under the ordinary combat planner.
+  const p=t.combat;
+  return only(t,['location','progress','context','combat'])&&!b.grant&&!b.supplyMana&&!c.successFacts.length&&
+   Array.isArray(p?.requires)&&p.requires.includes('movement')&&(
+    p.kind==='reposition'&&only(p,['kind','from','to','requires'])||
+    p.kind==='guard'&&['brace','evade'].includes(p.mode)&&only(p,['kind','mode','requires'])||
+    p.kind==='strike'&&p.damageKind==='kinetic'&&p.requires.includes('grip')&&
+     only(p,['kind','opponent','damage','damageKind','requires','reach','tempo']));
+ }
+ if(b.grant||b.supplyMana||c.successFacts.length||!only(t,['location','progress','context']))return false;
+ if(keys[0]==='release')return id(b.release);
+ if(keys[0]==='forge'){
+  const x=b.forge;
+  return !c.requirements&&only(x,['name','items','surrender'])&&x.surrender===true&&
+   text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&list(x.items,id)&&x.items.length>1&&
+   x.items.every(k=>own(s.goods?.items,k));
+ }
+ if(keys[0]==='anchor'){
+  const x=b.anchor;
+  return !c.requirements&&only(x,['item','backlash'])&&id(x.item)&&
+   s.goods?.items[x.item]?.creationRecord?.facility?.location===t.location&&
+   (!own(x,'backlash')||uint(x.backlash)&&x.backlash>0);
+ }
+ if(keys[0]==='store'||keys[0]==='reclaim'){
+  const item=b[keys[0]];
+  return !c.requirements&&id(item)&&own(s.goods?.items,item);
+ }
+ const p=b.sustain;
+ return only(p,['slot','forms','seconds','uses','local','decay','refillable','reference'])&&id(p.slot)&&
+  (!own(p,'reference')||validReference(s,p.reference)||distinctReferences(s,p.reference))&&
+  (!own(p,'refillable')||p.refillable===true&&!!p.uses)&&
+  ['seconds','uses','decay'].every(k=>!own(p,k)||uint(p[k])&&p[k]>0)&&(!p.decay||!!p.uses)&&
+  (!own(p,'local')||p.local===true)&&Array.isArray(p.forms)&&p.forms.length>0&&
+  p.forms.every(x=>only(x,['id','name','appearance','item'])&&
+    (!own(x,'item')||!p.refillable&&id(x.item)&&own(s.goods?.items,x.item)&&!!p.seconds&&!c.requirements)&&id(x.id)&&text(x.name)&&x.name.trim()===x.name&&x.name.length<=100&&
+    (!own(x,'appearance')||text(x.appearance)&&x.appearance.length<=500))&&
+  new Set(p.forms.map(x=>x.id)).size===p.forms.length&&
+  list(p.forms.filter(x=>x.item).map(x=>x.item),id);
+}
+// Fusion parts are one-use workings. Their one shared check can open
+// several discoveries and dependencies, never chain a second reward,
+// attack, permission, proof of a skill or independent actor's decision.
+function validFusionPart(s,t,c,b){
+ const p=t.combat;
+ if(own(t,'combat')&&(!p||b.supplyMana||b.ease||c.successFacts.length||!Array.isArray(p.requires)||!p.requires.includes('movement')||
+   !(p.kind==='reposition'&&only(p,['kind','from','to','requires'])||
+     p.kind==='guard'&&['brace','evade'].includes(p.mode)&&only(p,['kind','mode','requires']))))return false;
+ return b.fusion===true&&b.proven.length===1&&!b.grant&&!b.growth&&c.uses+t.progress<=1&&
+  only(t,['location','progress','context','combat'])&&
+  only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
+   'successFacts','requiresCompletion','manifestation'])&&
+  c.successFacts.every(k=>s.world.facts[k].kind==='fact'&&!s.world.facts[k].skillAttainment);
+}
+function validArtDecision(s,t,c,x){
+ if(s.embodiedAscension!==true||!only(t,['location','progress','context'])||
+    !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts','manifestationLink'])||
+    !c.requiresKnowledge.length||!own(c,'actorId')||!s.actors[c.actorId].living||c.uses+t.progress>1)return false;
+ if(offering(x)){
+  if(!foundationId(x.foundation)||!list(x.proven,id)||!x.proven.length||!id(x.to)||x.to===c.actorId)return false;
+  const fields=['kind','to','foundation','proven'];
+  if(x.kind==='share'&&own(x,'archive')){
+   if(!list(x.archive,k=>archiveRights.includes(k))||!x.archive.length)return false;
+   fields.push('archive');
+   if(own(x,'works')){
+    if(!list(x.works,k=>validReference(s,k))||!x.works.length)return false;
+    fields.push('works');
+   }
+  }
+  if(x.kind!=='embody'&&x.kind!=='summon')return !!s.actors[x.to]?.living&&only(x,fields);
+  if(own(x,'bodily')&&x.bodily!==true||!(!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0))return false;
+  if(own(x,'possession')){
+   const p=x.possession;
+   if(!x.bodily||!only(p,['seconds','actions'])||!uint(p.seconds)||!p.seconds||!list(p.actions,id)||!p.actions.length||
+      !p.actions.every(k=>possessionTarget(s.targets[k],c.actorId,t.location,x.to)))return false;
+  }
+  if(own(x,'control')&&!validControl(x))return false;
+  if(own(x,'backlash')&&(!uint(x.backlash)||!x.backlash))return false;
+  if(own(x,'voluntary')&&(x.kind!=='embody'||x.voluntary!==true))return false;
+  fields.push('contest','reach','bodily','possession','control','backlash','voluntary');
+  if(x.kind==='summon')return only(x,[...fields,'body'])&&validBirth(s,t,c,x);
+  const actor=s.actors[x.to];
+  return actor?.controller==='world'&&!!actor.living&&!!actor.agency&&only(x,fields);
+ }
+ if(!rec(x)||!id(x.offer))return false;
+ const target=s.targets[x.offer],source=target?.context,terms=source?.manifestationLink;
+ if(!offering(terms))return false;
+ const aspect=terms.kind==='embody'||terms.kind==='summon';
+ if(x.kind==='channel'&&x.takeover===true){
+  return aspect&&!!terms.possession&&only(x,['kind','offer','takeover'])&&source.actorId===c.actorId&&target.location===t.location;
+ }
+ if(['possess','resist','relinquish'].includes(x.kind)){
+  return aspect&&!!terms.possession&&only(x,['kind','offer'])&&target.location===t.location&&
+   (x.kind!=='possess'||terms.contest==='soul')&&c.actorId===(x.kind==='resist'?source.actorId:terms.to);
+ }
+ if(x.kind==='compel'||x.kind==='channel'){
+  return aspect&&terms.bodily===true&&only(x,['kind','offer','route'])&&id(x.route)&&
+   plainMotion(s.targets[x.route],source.actorId,t.location)&&
+   (x.kind==='compel'?terms.contest==='soul'&&terms.to===c.actorId:source.actorId===c.actorId);
+ }
+ if(!only(x,['kind','offer']))return false;
+ if(x.kind==='dismiss'||x.kind==='recall')return terms.kind==='summon'&&source.actorId===c.actorId&&target.location===t.location;
+ if(x.kind==='release'&&terms.voluntary)return terms.kind==='embody'&&c.actorId===terms.to;
+ if(['suppress','restore','liberate','usurp'].includes(x.kind)){
+  if(!aspect)return false;
+  return x.kind==='usurp'?terms.contest==='soul'&&c.actorId===terms.to:c.actorId===source.actorId;
+ }
+ return terms.kind!=='summon'&&['accept','decline','withdraw','release'].includes(x.kind)&&target.location===t.location&&
+  (x.kind!=='release'||terms.kind==='share')&&c.actorId===(x.kind==='withdraw'?source.actorId:terms.to);
+}
+// The partner authorises only the disclosed applications of the same
+// foundation. A supporter never grants power to a different borrower.
+function validSupport(s,c,b){
+ const terms=s.targets[b.support]?.context,x=terms?.manifestationLink;
+ return id(b.support)&&!b.grant&&!b.fusion&&!b.store&&!b.reclaim&&!b.forge&&!b.anchor&&!b.release&&
+  terms?.actorId===c.actorId&&x?.kind==='embody'&&x.voluntary===true&&x.foundation===b.foundation&&
+  Array.isArray(x.proven)&&b.proven.every(k=>x.proven.includes(k));
+}
+function validArtGrant(s,t,b){
+ const origin=s.targets[b.grant],terms=origin?.context?.manifestationLink;
+ return id(b.grant)&&offering(terms)&&origin.location===t.location&&terms.to===t.context.actorId&&
+  !!terms.archive===!!b.archive&&b.foundation===terms.foundation&&Array.isArray(terms.proven)&&b.proven.every(k=>terms.proven.includes(k));
+}
 // A named, finite commission can require one ordinary native delivery.
  // The native owner still validates and pays its own application; contextual
  // work owns payroll, credentials, supplies and the disclosed outcome.
@@ -300,7 +527,21 @@ const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.cont
  // shared access to another actor's instrument or cooperative permission.
  export function validateContext(s,t){
  const c=t.context;
- if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(!only(c,['actorId','description','dc','check','method','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','riftSurvey','sharedSurvey','siteSurvey','sharedJustice','research','publicNotice','requirements','reward','requiresCompletion','manifestation','manifestationLink'])||(!((sharedContextWork(t)||c.sharedSurvey===true||c.sharedJustice===true||c.publicNotice===true||own(c,'research')||sharedCivicOrder(t))&&!own(c,'actorId'))&&(!id(c.actorId)||!own(s.actors,c.actorId)))||!text(c.description)||!own(c,'check')&&(!uint(c.dc)||!c.dc)||!uint(c.cost)||!uint(c.seconds)||!c.seconds||(finiteCivicConvoy(t)?!uint(c.uses)||c.uses>100:![0,1].includes(c.uses))||!list(c.requiresKnowledge,factId)||!list(c.successFacts,factId)||[...c.requiresKnowledge,...c.successFacts].some(k=>!own(s.world.facts,k))||c.minimumAttribute!==undefined&&!uint(c.minimumAttribute)||['profession','travel','social','healthCare','nativePractice','nativeChallenge','goods','organisation','political'].some(k=>own(t,k)))throw Error('invalid contextual attempt');
+ if(own(c,'manifestationLink')&&!validArtDecision(s,t,c,c.manifestationLink))throw Error('invalid manifestation decision');
+ // Only a task registered in the world may draw on a personal source.
+ // Bind the actor, place and knowledge as tightly as a local experiment.
+ if(own(c,'manifestation')){
+  const b=c.manifestation;
+  if(!own(c,'actorId')||!c.requiresKnowledge.length||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','support','growth','stage','mastered','ease','fusion','sustain','draw','refill','release','store','reclaim','forge','anchor','archive'])||!foundationId(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||!validFormBinding(s,t,c,b)||own(b,'support')&&!validSupport(s,c,b)||
+     own(b,'fusion')&&!validFusionPart(s,t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
+     own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
+     !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse',...(b.fusion||b.draw?['combat']:[])])||
+     b.supplyMana&&(t.physical?.feat||!t.arcaneUse&&!t.runicUse&&!c.cost))
+   throw Error('invalid manifestation access');
+ }
  if(own(c,'check'))validateCheck(s,t);
  if(own(c,'method'))validateMethodCheck(s,t);
  const commission=commissionedNative(s,t);

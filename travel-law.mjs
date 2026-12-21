@@ -152,6 +152,7 @@ export function prepareManifestedTravel(a,t,s,options){
  const {requiresCompletion,...unblocked}=t.travel;
  if(form.capability==='bridge'&&!validRouteCompletion(s,t))return ordinary;
  const route=prepareTravel(a,{...t,travel:form.capability==='bridge'?unblocked:{...t.travel,natural:t.travel.natural.filter(k=>k!==form.capability)}},s,options);
+ if(!route.reason&&s.mysticism[form.source??actorId].manifestation.until-s.time<route.action.seconds)return ordinary;
  return route.reason?route:{...route,sacredTraversal:form};
 }
 // Known alternative physical passages use the ordinary movement planner.

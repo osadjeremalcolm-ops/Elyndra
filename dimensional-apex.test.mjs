@@ -1,3 +1,4 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {withDimensionalIdentity} from './dimensional-identity.mjs';
@@ -242,6 +243,7 @@ test('a personal fold adds a paid persistent alternate Inner World corridor with
 
 
 test('a personal spatial marker actually exchanges places with its owner through the shared reposition resolver',async()=>{
+ const {inspectNativeManifestation}=await import('./engine.mjs');
  const {currentFixture,resolve,validate,inspectCombatComposition,nativeProgressionOptions,nextNpcTurn}=await import('./engine.mjs');
  const {ordinaryHuman}=await import('./living-actor.mjs');
  const trained=reachMid(extended(true),7);refill(trained);
@@ -271,6 +273,19 @@ test('a personal spatial marker actually exchanges places with its owner through
  const develop=(id,name,mode)=>t('develop-spatial-mark',{subject:expression.id,expression:{id,name,mode},seconds:4},'east');
  s.targets={mark,route,stable:develop('still-thread','Still Thread','stability'),distant:develop('long-thread','Horizon Thread','distance')};validate(s);
  const req=(n,id,intent,inputs)=>({requestId:'thread-'+n.revision+'-'+id,campaignId:n.campaignId,rulesVersion:n.rulesVersion,expectedRevision:n.revision,actorId:'a',intent,targetId:id,...(inputs?{inputs}:{})});
+ const markDesign={kind:'manifest-spatial-mark',subject:'east',expression};
+ const inspect=(n,x=markDesign)=>inspectNativeManifestation(n,'a','player','dimensional',x);
+ const adapted={kind:'develop-spatial-mark',subject:expression.id,expression:s.targets.stable.dimensional.expression};
+ for(const x of [adapted,{...markDesign,subject:'west'},{...markDesign,seconds:1},{...markDesign,expression:{...expression,point:{x:90,y:0}}}])assert.equal(inspect(s,x).ready,false);
+ const created=inspect(s);assert.ok(created.ready,JSON.stringify(created));
+ assert.equal(created.expenditure.find(x=>x.resource==='SRU').amount,18);
+ const ordered=req(s,created.targetId,created.intent,created.inputs);
+ const fresh=resolve(s,ordered,'player');assert.ok(fresh.result.success,JSON.stringify(fresh.result));
+ assert.deepEqual(m(fresh.state).spatialMark.point,{x:0,y:0});
+ const lapse=structuredClone(fresh.state);lapse.time=m(lapse).spatialMark.until;
+ assert.equal(resolve(lapse,req(lapse,created.targetId,created.intent),'player').state,lapse);
+ assert.equal(resolve(lapse,req(lapse,created.targetId,created.intent,{...created.inputs,extra:true}),'player').state,lapse);
+ assert.ok(nativeProgressionOptions(lapse,'a','player').some(x=>x.kind===markDesign.kind&&x.expression?.id===expression.id));
  // Forming the reference during an observed fight is a real exposed
  // interval. The peaceful original branch below still forms normally.
  {
@@ -283,6 +298,11 @@ test('a personal spatial marker actually exchanges places with its owner through
   duel.targets.probe=strike('a','foe',1,1);const observed=resolve(duel,req(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
   const n=observed.state;n.targets.interrupt=strike('foe','a',2,intrinsicDurability(n,'a').kinetic+12);n.actors.foe.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);
   const request=req(n,'mark','cultivate-dimensional'),out=resolveEncounter(n,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,false,JSON.stringify(out.result));assert.equal(out.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(out.result));
+  const authored=inspect(n);assert.ok(authored.ready,JSON.stringify(authored));
+  const disrupted=resolveEncounter(n,req(n,authored.targetId,authored.intent,authored.inputs),'player');
+  assert.equal(disrupted.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(disrupted.result));
+  assert.equal(disrupted.state.time,out.state.time);assert.deepEqual(m(disrupted.state),m(out.state));
+  assert.deepEqual(disrupted.state.actors.foe,out.state.actors.foe);
   assert.equal(out.state.time,n.time+2);assert.equal(m(out.state).sru,m(n).sru-18);assert.equal(m(out.state).strain,m(n).strain+5);assert.equal(m(out.state).integrity,Math.max(0,m(n).integrity-2));
   assert.equal(m(out.state).spatialMark,undefined);assert.equal(m(out.state).personalMarks?.[expression.id],undefined);assert.deepEqual(m(out.state).proofs,m(n).proofs);
   const replay=resolveEncounter(out.state,request,'player');assert.deepEqual(replay.state,out.state);assert.deepEqual(replay.result,out.result);validate(out.state);
@@ -298,6 +318,17 @@ test('a personal spatial marker actually exchanges places with its owner through
  assert.equal(out.result.combat.spatialExchange,'silken-knot');assert.ok(out.result.combat.execution.expenditure.some(x=>x.resource==='spatial-marker-uses'&&x.owner===expression.id&&x.amount===1&&!x.onSuccess));assert.equal(out.state.actors.a.combatCoordinates.x,0);assert.deepEqual(m(out.state).spatialMark.point,{x:40,y:0});assert.equal(m(out.state).spatialMark.remaining,2);assert.equal(m(out.state).personalMarks['silken-knot'].exchanges,1);assert.equal(m(out.state).sru,m(s).sru+out.result.dimensional.sruDelta);assert.deepEqual(resolve(out.state,request,'player'),out);validate(out.state);
  const expired=structuredClone(out.state);expired.time=m(expired).spatialMark.until;assert.equal(inspectCombatComposition(expired,'a','player',choice).ready,false);
  {
+  const {nativeProgressionReport}=await import('./engine.mjs');
+  const mark=nativeProgressionReport(expired,'a','player').manifestations.find(x=>x.foundation.id===expression.id);
+  assert.equal(mark.exchanges,1);
+  const change={kind:adapted.kind,from:mark.foundation,expression:adapted.expression};
+  assert.equal(inspect(fresh.state,change).ready,false);
+  const upgrade=inspect(expired,change);assert.ok(upgrade.ready,JSON.stringify(upgrade));
+  assert.deepEqual(upgrade,inspect(expired,adapted));
+  const improved=resolve(expired,req(expired,upgrade.targetId,upgrade.intent,upgrade.inputs),'player');
+  assert.ok(improved.result.success,JSON.stringify(improved.result));
+  assert.equal(m(improved.state).personalMarks[expression.id].applications['still-thread'].mode,'stability');
+  assert.equal(inspect(improved.state,adapted).ready,false);
   const dormant=structuredClone(expired),before=structuredClone(expired),design={id:'still-thread',name:'Still Thread',mode:'stability'};
   assert.throws(()=>developHistoricalSpatialMark(structuredClone(out.state),'a',design,expression.id),/spatial mark/);
   developHistoricalSpatialMark(dormant,'a',design,expression.id);validate(dormant);
@@ -305,6 +336,26 @@ test('a personal spatial marker actually exchanges places with its owner through
   assert.deepEqual(m(dormant).spatialMark,m(before).spatialMark);assert.equal(m(dormant).personalMarks[expression.id].exchanges,1);
   for(const k of ['actors','goods','time','rng','history','targets','world'])assert.deepEqual(dormant[k],before[k]);
   assert.throws(()=>developHistoricalSpatialMark(dormant,'a',design,expression.id),/mark application/);
+ }
+ {
+  const reach=percent=>({kind:'develop-spatial-mark',from:{form:'mark',id:expression.id},expression:{id:'partway',name:'Three quarters of the thread',mode:'approach',percent}});
+  assert.equal(inspect(fresh.state,reach(75)).ready,false);
+  assert.equal(inspect(out.state,reach(100)).ready,false);
+  const branch=inspect(out.state,reach(75));assert.ok(branch.ready,JSON.stringify(branch));
+  const trained=resolve(out.state,req(out.state,branch.targetId,branch.intent,branch.inputs),'player');
+  assert.ok(trained.result.success,JSON.stringify(trained.result));
+  const n=trained.state,partial={spatialExchange:{mark:expression.id,application:'partway'}};
+  const option=inspectCombatComposition(n,'a','player',partial);assert.ok(option.ready,JSON.stringify(option));
+  tryRain(n,'dimensional',{composition:partial},option);
+  const action=req(n,option.targetId,option.intent,option.inputs),travel=resolve(n,action,'player');
+  assert.ok(travel.result.success,JSON.stringify(travel.result));
+  const {actionWindows}=await import('./system-windows.mjs');
+  assert.match(JSON.stringify(actionWindows(travel.result)),/75% approach/);
+  assert.equal(travel.state.actors.a.combatCoordinates.x,30);assert.equal(m(travel.state).spatialMark.point.x,0);
+  assert.equal(m(travel.state).spatialMark.remaining,m(n).spatialMark.remaining-1);
+  assert.equal(m(travel.state).personalMarks[expression.id].applications.partway.uses,1);
+  assert.equal(m(n).sru-m(travel.state).sru,14);assert.deepEqual(resolve(travel.state,action,'player'),travel);
+  assert.equal(inspectCombatComposition(travel.state,'a','player',partial).ready,false);
  }
  const poor=structuredClone(out.state);m(poor).sru=0;assert.equal(inspectCombatComposition(poor,'a','player',choice).ready,false);
  {
@@ -501,6 +552,17 @@ test('a proven personal pocket becomes a portable aperture and later an independ
  // New authored targets are genuine native opportunities; no goods or proof are inserted.
  Object.assign(s.targets,{shape,inner,storeAway,retrieveAway,retrieveInside});validate(s);
  if(m(s).boundary?.until<=s.time)step('boundary');
+ {
+  const {inspectNativeManifestation}=await import('./engine.mjs');
+  const opening={kind:'shape-pocket-aperture',subject:'vault',anchor:'west',expression:{...design,mode:'mobile'}};
+  const inspect=x=>inspectNativeManifestation(s,'a','player','dimensional',x);
+  const p=inspect(opening);assert.ok(p.ready,JSON.stringify(p));
+  assert.equal(inspect({...opening,anchor:'east'}).ready,false);
+  assert.equal(inspect({kind:opening.kind,subject:'vault',expression:{...design,mode:'interior'}}).ready,false);
+  const made=resolve(s,{...req(s,p.targetId,p.intent),inputs:p.inputs},'player');
+  assert.ok(made.result.success,JSON.stringify(made.result));assert.equal(m(made.state).pocketAperture.remaining,3);
+  assert.deepEqual(made.state.goods,s.goods);assert.equal(m(made.state).pocketForm.method,proof.methodId);
+ }
  // Independent origination uses the same personally proved fold and an actual
  // known remote inventory goal. It cannot create or shuffle goods while idle.
  {

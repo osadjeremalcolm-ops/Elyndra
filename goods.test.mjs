@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectOriginalPhysical,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
+import {validateJustice} from './justice.mjs';
 import {decode} from './cloud-adapter.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {inspectWorkshop,executeGameplay,inspectManuscriptDesign,inspectPhysicalDesign,inspectLocalGameplay} from './gameplay.mjs';
@@ -383,6 +384,167 @@ test('crafted armor reduces matching direct impact without duplicating native he
 
 import {candidateArcaneLaw,registerArcane,arcaneView} from './arcane.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
+function studyEquipmentFlame(s){
+ s.actors.a.mana=Math.min(s.actors.a.mana,heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'].baseCapacity);const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
+ registerArcane(s,{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
+ const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
+ train('ignite');const al=s.arcaneLaws.ac;
+ const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};
+ for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<al.principles[subject].study){fund();train('study-principle',{subject,effort:8});}
+ fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(al,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();
+ delete s.targets.train;
+ return s;
+}
+async function personalArmoryFixture(){
+ const {inspectNativeManifestation}=await import('./engine.mjs');
+ let {s,blade}=equipmentFixture(true);s.actors.a.attribute=220;
+ const lesson=author(s,{facts:{'fact-edge':{entityId:'deposit',kind:'fact',discovery:'narrative',text:'Wake the blade by heating the mark.'}}});
+ assert.equal(lesson.result.status,'committed');s=lesson.state;
+ s.goods.recipes.design.creation.equipment.durability={property:'hardness',divisor:10,wear:1};
+ s.goods.recipes.design.creation.equipment.activation={name:'Resonant Edge',fact:'fact-edge',mana:7,property:'spatial',divisor:10,maximum:20,cooldown:30};
+ s.targets.strike.combat.weaponPower=true;s.targets.nextStrike=structuredClone(s.targets.strike);
+ s=studyEquipmentFlame(s);
+ const learn=resolve(s,{requestId:'learn-edge',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,
+  intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-edge']}},'gm');
+ assert.equal(learn.result.status,'committed');s=learn.state;
+ const task=(description,extra)=>({location:'yard',progress:0,context:{actorId:'a',description,cost:0,seconds:2,dc:1,uses:1,
+  requiresKnowledge:['fact-edge'],successFacts:[]},...extra});
+ const light=author(s,{targets:{lightMark:task('Heat the mark',{arcaneUse:{spell:'flame',application:'heat'}})}});
+ assert.equal(light.result.status,'committed',JSON.stringify(light.result));s=light.state;
+ const plan=inspectNativeManifestation(s,'a','player','arcane',{name:'The Hidden Forge',principle:'Heated metal passes through my palm.',
+  responses:[{id:'echo',name:'Light the forge',invoke:'lightMark'}]});
+ assert.ok(plan.ready,JSON.stringify(plan));
+ const cast=resolve(s,{...req(s,plan.intent,plan.targetId),inputs:plan.inputs},'player');
+ assert.ok(cast.result.success,JSON.stringify(cast.result));s=cast.state;
+ const foundation=cast.result.personalExpression.id;
+ const working=(name,binding)=>{
+  const t=task(name);t.context.manifestation={foundation,proven:['echo'],...binding};return t;
+ };
+ const draw=()=>working('Draw the stored sword',{sustain:{slot:'hand',seconds:20,forms:[{id:'edge',name:'Resonant sword',item:blade}]}});
+ const registered=author(s,{targets:{bankBlade:working('Bank the sword',{store:blade}),takeBlade:working('Recover the sword',{reclaim:blade}),
+  drawBlade:draw(),drawAgain:draw(),dropBlade:working('Release the weapon',{release:'hand'}),
+  emptyHand:working('Trade steel for flame',{sustain:{slot:'hand',seconds:20,forms:[{id:'fire',name:'Burning palm'}]}})}});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));s=registered.state;
+ const use=(n,k)=>{
+  const q=req(n,'attempt',k),out=resolve(n,q,'player');
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result));const saved=JSON.parse(JSON.stringify(out.state));validate(saved);
+  const replay=resolve(saved,q,'player');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,out.result);
+  return saved;
+ };
+ const blocked=(n,k,intent='attempt')=>{
+  const out=act(n,intent,k);assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,n);
+ };
+ const inventory=n=>view(n,'a','player').personalArts.find(x=>x.foundation.id===foundation).reserve??[];
+ return {s,blade,foundation,working,use,blocked,inventory};
+}
+test('a personal armory lends the same crafted weapon and returns it with its wear and cooldown',async()=>{
+ const {s,blade,use,blocked,inventory}=await personalArmoryFixture();
+ blocked(s,'drawBlade');blocked(s,'takeBlade');blocked(step(s,'equip','readyBlade'),'bankBlade');
+ const bank=use(s,'bankBlade');
+ const reserve=[{item:blade,name:bank.goods.items[blade].name,slot:'weapon'}];
+ assert.deepEqual(inventory(bank),reserve);assert.equal(bank.goods.stocks.a[blade],undefined);
+ blocked(bank,'readyBlade','equip');blocked(bank,'sellBlade','sell');blocked(bank,'strike');
+ const ready=use(bank,'drawBlade'),weapon=view(ready,'a','player').equipment.weapon;
+ assert.equal(weapon.item,blade);assert.equal(ready.goods.equipment.a.weapon,blade);assert.equal(ready.goods.stocks.a[blade],undefined);
+ blocked(ready,'takeBlade');blocked(ready,'sellBlade','sell');
+ const dry=structuredClone(ready);dry.actors.a.mana=9;reject(dry,'attempt','strike','resource');
+ reject(step(ready,'wait','wait-16'),'attempt','strike','equipment-capability');
+ const duel=structuredClone(ready);duel.actors.a.attribute=50;
+ const disarmed=await disarmEquippedWeapon(duel,blade);
+ assert.equal(disarmed.goods.stocks.a[blade],undefined);assert.deepEqual(inventory(disarmed),reserve);
+ assert.equal(use(disarmed,'takeBlade').goods.stocks.a[blade],1);
+ const hit=use(ready,'strike'),wear=hit.goods.wear[blade];
+ assert.equal(ready.actors.a.mana-hit.actors.a.mana,10);assert.ok(wear>0);
+ assert.equal(hit.goods.activationUntil[blade],hit.time+30);
+ assert.equal(view(hit,'a','player').equipment.weapon.integrity.remaining,weapon.integrity.maximum-wear);
+ assert.ok(hit.actors.b.living.health.hp<ready.actors.b.living.health.hp);
+ const expired=step(hit,'wait','wait-15');assert.equal(expired.time,ready.time+20);
+ for(const returned of [expired,use(hit,'dropBlade'),use(hit,'emptyHand')]){
+  validate(returned);assert.equal(returned.goods.equipment?.a?.weapon,undefined);
+  assert.equal(returned.goods.stocks.a[blade],undefined);assert.deepEqual(inventory(returned),reserve);
+  const again=use(returned,'drawAgain');reject(again,'attempt','nextStrike','equipment-cooldown');
+  const reclaimed=use(returned,'takeBlade');assert.equal(reclaimed.goods.stocks.a[blade],1);assert.deepEqual(inventory(reclaimed),[]);
+  assert.equal(reclaimed.goods.wear[blade],wear);assert.equal(reclaimed.goods.activationUntil[blade],hit.time+30);
+  blocked(reclaimed,'drawAgain');
+ }
+});
+
+test('a personal armory can surrender three reserved weapons for one permanent weapon with both channels',async()=>{
+ const {s,blade,foundation,working,use,blocked,inventory}=await personalArmoryFixture();
+ const weapon=(name,channel,value)=>({name,kind:'weapon',functionalProperties:{
+  ['weapon-'+channel]:value,'durability-max':20,'durability-wear':1}});
+ const items={maul:weapon('Forge hammer','kinetic',5),rod:weapon('Winter rod','magical',8),
+  plate:{name:'Spare plate',kind:'armor',functionalProperties:{'armor-kinetic':3,'durability-max':8,'durability-wear':1}}};
+ const targets={},stock={};
+ for(const item of Object.keys(items)){
+  stock[item]=1;targets[item]=target('gather',{item,vendor:'cache',quantity:1,price:0});
+  targets['store-'+item]=working('Bank the '+item,{store:item});
+ }
+ const cache=author(s,{entities:{cache:{kind:'site',name:'The abandoned forge',summary:'Lost implements.',links:[]}},
+  items,stocks:{cache:stock},targets});
+ assert.equal(cache.result.status,'committed',JSON.stringify(cache.result));
+ let stockroom=cache.state;
+ for(const item of Object.keys(items))stockroom=use(step(stockroom,'gather',item),'store-'+item);
+ const components=[blade,'maul','rod'],name='Winter thunder';
+ const forge=(ids=components,dc=1)=>{
+  const t=working('Quench the three metals',{forge:{name,items:ids,surrender:true}});
+  Object.assign(t.context,{cost:3,seconds:4,dc});return t;
+ };
+ const high=Math.floor((stockroom.actors.a.attribute-10)/2)+stockroom.actors.a.proficiency+20;
+ const proposed=author(stockroom,{targets:{meld:forge(),misfire:forge(components,high)}});
+ assert.equal(proposed.result.status,'committed',JSON.stringify(proposed.result));
+ blocked(proposed.state,'meld');
+ const bank=use(proposed.state,'bankBlade'),called=use(bank,'drawBlade');
+ assert.equal(inventory(bank).length,4);blocked(called,'meld');
+ const noSurrender=forge();delete noSurrender.context.manifestation.forge.surrender;
+ for(const invalid of [noSurrender,forge([blade]),forge([blade,'maul','maul'])])
+  assert.equal(author(bank,{targets:{invalid}}).result.status,'rejected');
+ const mixed=author(bank,{targets:{mixed:forge([blade,'maul','plate'])}});
+ assert.equal(mixed.result.status,'committed');blocked(mixed.state,'mixed');
+ const failed=act(bank,'attempt','misfire');assert.equal(failed.result.success,false,JSON.stringify(failed.result));
+ assert.equal(failed.result.status,'committed');assert.ok(failed.result.roll);
+ assert.equal(failed.state.time-bank.time,4);assert.equal(bank.actors.a.mana-failed.state.actors.a.mana,3);
+ assert.deepEqual(inventory(failed.state),inventory(bank));assert.deepEqual(failed.state.goods,bank.goods);
+ assert.equal(use(failed.state,'drawBlade').goods.equipment.a.weapon,blade);
+ const forged=use(bank,'meld'),result=forged.history[req(bank,'attempt','meld').requestId].result;
+ const item='fused-'+result.revision;
+ assert.deepEqual(result.manifestationForm.forged,{item,name,components:components.map(k=>bank.goods.items[k].name),surrendered:'The Hidden Forge'});
+ assert.deepEqual(forged.goods.items[item].fusedFrom,components);
+ assert.equal(forged.time-bank.time,4);assert.equal(bank.actors.a.mana-forged.actors.a.mana,3);
+ assert.equal(forged.goods.stocks.a[item],1);assert.equal(forged.goods.stocks.a.plate,1);
+ assert.deepEqual(inventory(forged),[]);
+ assert.equal(view(forged,'a','player').personalArts.find(x=>x.foundation.id===foundation).sacrificedFor,name);
+ for(const k of components){
+  assert.ok(forged.goods.items[k]);assert.ok(!Object.values(forged.goods.stocks).some(m=>Object.hasOwn(m,k)));
+ }
+ blocked(forged,'drawBlade');blocked(forged,'takeBlade');blocked(forged,'misfire');blocked(forged,'readyBlade','equip');
+ const duplicate=structuredClone(forged);duplicate.goods.stocks.a[blade]=1;assert.throws(()=>validate(duplicate));
+ const falsified=structuredClone(forged);falsified.goods.items[item].fusedFrom.pop();assert.throws(()=>validate(falsified));
+ const ready=n=>{
+  const magic=structuredClone(n.targets.nextStrike);magic.combat.damageKind='magical';delete magic.combat.weaponPower;
+  const reg=author(n,{targets:{equipFused:target('equip',{item:'fused-'+n.revision}),magic}});
+  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));
+  return step(reg.state,'equip','equipFused');
+ };
+ const equipped=ready(forged),profile=view(equipped,'a','player').equipment.weapon;
+ const original=view(called,'a','player').equipment.weapon;
+ assert.equal(profile.integrity.maximum,original.integrity.remaining+40);
+ assert.equal(profile.routes.find(x=>x.channel==='kinetic').capacity,original.capacity+5);
+ assert.equal(profile.routes.find(x=>x.channel==='magical').capacity,8);
+ const magic=act(equipped,'attempt','magic');assert.equal(magic.result.combat?.weapon?.bonus,8);validate(magic.state);
+ const dry=structuredClone(equipped);dry.actors.a.mana=9;reject(dry,'attempt','strike','resource');
+ const hit=use(equipped,'strike'),weaponUsed=hit.history[req(equipped,'attempt','strike').requestId].result.combat.weapon;
+ assert.equal(weaponUsed.item,item);assert.equal(weaponUsed.bonus,original.capacity+5+weaponUsed.activation.bonus);
+ assert.equal(equipped.actors.a.mana-hit.actors.a.mana,10);assert.equal(hit.goods.wear[item],3*(weaponUsed.bodilyForce??1));
+ assert.equal(hit.goods.activationUntil[item],hit.time+30);reject(hit,'attempt','nextStrike','equipment-cooldown');
+ // Fusing a recently fired component must carry its missing integrity
+ // and its remaining cooldown, even after the old call has ended.
+ const fired=use(called,'strike'),stillHot=use(use(fired,'dropBlade'),'meld');
+ const hot=ready(stillHot),out=view(hot,'a','player').equipment.weapon;
+ assert.equal(out.integrity.maximum,profile.integrity.maximum-fired.goods.wear[blade]);
+ assert.equal(hot.goods.activationUntil[out.item],fired.goods.activationUntil[blade]);
+ reject(hot,'attempt','nextStrike','equipment-cooldown');
+});
 test('native compatible crafted focus augments an earned spell but cannot replace spell knowledge or mana',()=>{
  let {s,blade}=equipmentFixture();s.actors.a.attribute=220;
  s.goods.recipes.design.creation.equipment.channel='magical';s.goods.recipes.design.creation.equipment.system='arcane';
@@ -583,14 +745,7 @@ test('native inscription consumes a genuinely refined lot and retains native law
  const fake=structuredClone(done.state);fake.goods.items[record.item].creationRecord.nativeWork.wear++;assert.throws(()=>validate(fake),/crafted item provenance/);
  // The same actual inscription and independently learned spell can now
  // converge in one manufacturing operation without duplicate resources.
- s=done.state;s.actors.a.mana=Math.min(s.actors.a.mana,heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane'].baseCapacity);const spell={law:'ac',name:'Flame lance',components:['flame','lance'],seconds:2};
- registerArcane(s,{arcaneLaws:{ac:heritageFoundation({progressionDifficulty:'high'}).arcaneLaws['foundation-arcane']},arcaneSpells:{flame:spell},arcaneEnroll:{a:{law:'ac',talent:{group:'magic',disciplines:['arcane'],profile:'SS'}}}});
- const train=(kind,extra={})=>{s.targets.train={location:'yard',progress:0,arcane:{law:'ac',kind,seconds:2,dc:1,...extra}};const r=act(s,'cultivate-arcane','train');assert.equal(r.result.success,true,JSON.stringify(r.result));s=r.state;};
- train('ignite');const al=s.arcaneLaws.ac;
- const fund=()=>{while(s.actors.a.mana<20)train('circulate',{effort:100});};
- for(const subject of spell.components)while((s.arcane.a.study[subject]??0)<al.principles[subject].study){fund();train('study-principle',{subject,effort:8});}
- fund();train('weave-spell',{subject:'flame'});while(s.arcane.a.spells.flame.practice<spellPracticeRequired(al,spell)){fund();train('practice-spell',{subject:'flame',effort:8});}fund();train('prove-spell',{subject:'flame'});fund();
- delete s.targets.train;
+ s=studyEquipmentFlame(done.state);
  const combined=author(s,{recipes:{combined:{inputs:{[lot]:5},outputs:{sword:1},tools:{hammer:1},failure:{scrap:1},creation:{profession:'smith',skills:['forging'],challenge:40,properties:{hardness:[lot]},native:[{system:'arcane',subject:'flame',minimum:0,application:'heat'},{system:'runic',subject:'warm',minimum:1,application:'warm'}]}}},targets:{bothForge:target('craft',{recipe:'combined',cost:2,seconds:2,dc:10})}});
  assert.equal(combined.result.status,'committed',JSON.stringify(combined.result));s=combined.state;
  const quote=inspectWorkshop({text:JSON.stringify(s)},s.campaignId,'player','a','bothForge');
@@ -833,17 +988,21 @@ test('local rift industry uses site knowledge, reusable tools, finite stock and 
 });
 
 
-test('contextual disarm removes actual equipped readiness without transferring the unique crafted weapon',async()=>{
+async function disarmEquippedWeapon(s,blade){
  const {inspectComposition}=await import('./gameplay.mjs');
- let {s,blade}=equipmentFixture(true);s=step(s,'equip','readyBlade');
  s.actors.b.attribute=200;s.actors.b.combatCoordinates={location:'yard',x:1,y:0};s.actors.a.combatCoordinates={location:'yard',x:0,y:0};
  Object.assign(s.actors.b.living.health,{stamina:30,maxStamina:100});
  s.world.entities['known-fighter']={kind:'person',name:'Fighter',summary:'A recognised fighter',links:[{kind:'actor',id:'a'}],revision:s.revision};
  s.world.facts['fact-known-fighter']={entityId:'known-fighter',text:'Recognised fighter',kind:'fact',discovery:'narrative',revision:s.revision};s.actors.b.knowledge.push('fact-known-fighter');
  const p=inspectComposition({text:JSON.stringify(s)},s.campaignId,'defender','b',{control:{mode:'disarm',opponent:'a'}});assert.ok(p.ready,JSON.stringify(p));
  const q={...req(s,'attempt',p.targetId,'b'),inputs:p.inputs},out=resolve(s,q,'defender');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.success,true);s=out.state;validate(s);
- assert.equal(out.result.combat.disarmed,blade);assert.equal(s.goods.stocks.a[blade],1);assert.equal(s.goods.stocks.b[blade],undefined);assert.equal(s.goods.equipment.a,undefined);assert.equal(out.result.staminaDelta,-5);
+ assert.equal(out.result.combat.disarmed,blade);assert.equal(s.goods.stocks.b[blade],undefined);assert.equal(s.goods.equipment.a,undefined);assert.equal(out.result.staminaDelta,-5);
  reject(s,'attempt','strike','equipment-capability');assert.deepEqual(resolve(s,q,'defender'),{state:s,result:out.result});
+ return s;
+}
+test('contextual disarm removes actual equipped readiness without transferring the unique crafted weapon',async()=>{
+ let {s,blade}=equipmentFixture(true);s=await disarmEquippedWeapon(step(s,'equip','readyBlade'),blade);
+ assert.equal(s.goods.stocks.a[blade],1);
  s=step(s,'equip','readyBlade');assert.equal(s.goods.equipment.a.weapon,blade);
 });
 
@@ -2103,3 +2262,390 @@ test('a writer can originate an executable drill in ordinary notes without a cat
  assert.equal(inspect({item:altered.result.inventory.creation.item}).sections[0].passages[0].method.parent,passage.id);
  assert.equal(inspect({item:written.result.inventory.creation.item}).sections[0].passages[0].method.limit,2);
 });
+
+test('breaking a physical manifestation anchor resets the art once, even after repairing the tower',async t=>{
+ const {inspectNativeManifestation,inspectLocalActions}=await import('./engine.mjs');
+ let {s}=equipmentFixture(true);
+ s.actors.a.attribute=220;
+ s=studyEquipmentFlame(s);
+ const tower='Glassfire Tower',name='The Library of Cinders',fact='fact-glassfire';
+ const register=inputs=>{
+  const out=author(s,inputs);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+  s=out.state;
+ };
+ const page=(description,actorId='a')=>({actorId,description,cost:0,seconds:2,dc:1,uses:1,
+  requiresKnowledge:[fact],successFacts:[]});
+ const heat=()=>({location:'yard',progress:0,context:page('Heat the first page'),arcaneUse:{spell:'flame',application:'heat'}});
+ const design={profession:'smith',skills:['forging'],challenge:30};
+ register({
+  facts:{[fact]:{entityId:'deposit',kind:'fact',discovery:'narrative',text:'The writing appears over a hot flame.'}},
+  items:{tower:{name:tower,kind:'building'},tablet:{name:'Fired tablet',kind:'goods'}},
+  recipes:{
+   buildTower:{inputs:{riftMetal:1},tools:{hammer:1},outputs:{tower:1},failure:{scrap:1},
+    creation:{...design,properties:{hardness:['riftMetal']},facility:{access:'public',durability:{property:'hardness',divisor:1000,wear:1}}}},
+   fireTablet:{inputs:{channel:1},tools:{hammer:1},outputs:{tablet:1},failure:{scrap:1},
+    creation:{...design,properties:{spatial:['channel']},capabilities:{hardness:1}}}
+  },
+  targets:{construct:target('craft',{recipe:'buildTower',dc:10,seconds:600}),fire:target('craft',{recipe:'fireTablet',dc:10}),
+   igniteArchive:heat(),rekindleArchive:heat()}
+ });
+ for(const actorId of ['a','b']){
+  const reveal=resolve(s,{requestId:'teach-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,
+   rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:[fact]}},'gm');
+  assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));s=reveal.state;
+ }
+ s=step(step(s,'gather','metal'),'gather','channel');
+ const built=act(s,'craft','construct');
+ assert.ok(built.result.success,JSON.stringify(built.result));s=built.state;
+ const item=built.result.inventory.creation.item;
+ assert.equal(view(s,'a','player').facilities.find(x=>x.item===item).integrity.remaining,1);
+ const invoke=expression=>{
+  const p=inspectNativeManifestation(s,'a','player','arcane',expression);
+  assert.ok(p.ready,JSON.stringify(p));
+  const out=resolve(s,{...req(s,p.intent,p.targetId),inputs:p.inputs},'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));s=out.state;
+  return out.result.personalExpression.id;
+ };
+ const seed={id:'echo',name:'Reveal a line of fire',invoke:'igniteArchive'};
+ const foundation=invoke({name,principle:'Each flame reveals a line of the lost library.',responses:[seed]});
+ const art=()=>view(s,'a','player').personalArts.find(x=>x.foundation.id===foundation);
+ const from=art().foundation;
+ const working=(text,terms={},actor='a')=>({location:'yard',progress:0,
+  context:{...page(text,actor),manifestation:{foundation,proven:['echo'],...terms}}});
+ const choice=(actor,terms)=>({location:'yard',progress:0,context:{...page('Share the reading room',actor),manifestationLink:terms}});
+ register({targets:{
+  studyText:working('Learn the script',{growth:{master:'echo'}}),
+  expand:working('Open the upper floor',{growth:{stage:'mature'}}),
+  copy:working('Copy the inscription'),read:working('Read an inscription'),
+  brighten:working('Light the reading room',{sustain:{slot:'lamp',forms:[{id:'fire',name:'Blue flame'}],uses:3}}),
+  lend:choice('a',{kind:'share',to:'b',foundation,proven:['echo']}),enter:choice('b',{kind:'accept',offer:'lend'}),
+  guest:working('Consult a volume',{grant:'lend'},'b'),
+  mendTower:target('repair',{item,dc:10,seconds:300,repair:{profession:'smith',skill:'forging',minimumMastery:10,
+   challenge:30,material:'riftMetal',quantity:1,restore:1,tool:'hammer'}})
+ }});
+ const use=(k,actor='a')=>{
+  const out=act(s,'attempt',k,actor,actor==='a'?'player':'defender');
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result));s=out.state;
+  return out.result;
+ };
+ const guestReady=()=>inspectLocalActions(s,'b','defender').options.some(x=>x.targetId==='guest');
+ use('studyText');use('expand');
+ invoke({from,develop:{id:'duplicate',name:'Copy the burning page',invoke:'copy'}});
+ use('brighten');use('lend');use('enter','b');
+ assert.ok(guestReady());
+ assert.deepEqual(art().demonstrations,{echo:1,duplicate:1});
+ assert.deepEqual(art().mastered,['echo']);assert.equal(art().maturity,'mature');
+ assert.equal(art().activeForms[0].remaining,3);
+ const bind=()=>working('Raise the library inside the tower',{anchor:{item,backlash:5}});
+ const illuminated=working('Read by the light of the tower',{supplyMana:true});
+ illuminated.context.cost=500;
+ const wrongSite={...bind(),location:'field'};
+ const unbuilt=working('Bind the building design',{anchor:{item:'tower'}});
+ for(const invalid of [wrongSite,unbuilt]){
+  const denied=author(s,{targets:{invalid}});
+  assert.equal(denied.result.status,'rejected');assert.strictEqual(denied.state,s);
+ }
+ register({targets:{bindTower:bind(),bindAgain:bind(),illuminated,remote:{...structuredClone(illuminated),location:'field'},
+  leaveTower:{location:'yard',progress:0,travel:{to:'field',seconds:5,cost:0}},
+  returnTower:{location:'field',progress:0,travel:{to:'yard',seconds:5,cost:0}}}});
+ assert.deepEqual(use('bindTower').manifestationForm.anchored,{name:tower,backlash:5});
+ assert.deepEqual(art().anchor,{item,name:tower,location:'yard',backlash:5});
+ await t.test('the archive closes on fracture while learned facts and independent copies survive',()=>{
+  checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalActions});
+ });
+ const duplicate=act(s,'attempt','bindAgain');
+ assert.equal(duplicate.result.status,'rejected');assert.strictEqual(duplicate.state,s);
+ const light=use('illuminated');
+ assert.equal(light.manaDelta,0);assert.equal(light.manifestationAccess.suppliedMana,500);
+ s=step(s,'move','leaveTower');
+ reject(s,'attempt','remote','manifestation-access');
+ // The owner is away. An authorised visitor uses the last of the
+ // public workshop's strength without learning the owner's private loss.
+ const visitor=structuredClone(s);
+ visitor.actors.b.career=structuredClone(visitor.actors.a.career);
+ visitor.actors.b.attribute=100;visitor.goods.stocks.b={hammer:1,channel:1};
+ const outside=act(visitor,'craft','fire','b','defender');
+ assert.ok(outside.result.inventory?.facilityWear[0].broken,JSON.stringify(outside.result));
+ assert.equal(outside.result.manifestationFractures,undefined);
+ assert.equal(view(outside.state,'a','player').personalArts.find(x=>x.name===name).resets,1);
+ assert.equal(outside.state.actors.a.living.health.hp,s.actors.a.living.health.hp-5);
+ assert.equal(outside.state.actors.b.living.health.hp,s.actors.b.living.health.hp);
+ validate(outside.state);
+ s=step(s,'move','returnTower');
+ const hp=s.actors.a.living.health.hp,q=req(s,'craft','fire'),fired=resolve(s,q,'player');
+ assert.ok(fired.result.success,JSON.stringify(fired.result));
+ assert.equal(fired.result.inventory.workshop.hardness.item,item);
+ assert.equal(fired.result.inventory.facilityWear[0].broken,true);
+ assert.deepEqual(fired.result.manifestationFractures,[{name,anchor:tower,damage:5,hpDelta:-5,hp:hp-5,incapacitated:false}]);
+ s=decode(JSON.stringify(fired.state),s.campaignId);
+ assert.equal(s.actors.a.living.health.hp,hp-5);
+ const replay=resolve(s,q,'player');assert.strictEqual(replay.state,s);assert.deepEqual(replay.result,fired.result);
+ const missing=structuredClone(s);delete missing.history[q.requestId].manifestationFractures;
+ assert.throws(()=>validate(missing),/anchor destruction/);
+ const forged=structuredClone(s);forged.history[q.requestId].manifestationFractures[0].damage++;
+ assert.throws(()=>validate(forged),/anchor backlash/);
+ const checkReset=()=>{
+  const x=art();
+  assert.equal(x.anchor,undefined);assert.equal(x.resets,1);assert.deepEqual(x.demonstrations,{});
+  assert.equal(x.maturity,undefined);assert.deepEqual(x.mastered??[],[]);assert.deepEqual(x.activeForms??[],[]);
+  assert.deepEqual(x.responses,[seed]);assert.equal(guestReady(),false);
+  reject(s,'attempt','read','manifestation-access');
+ };
+ checkReset();
+ const repaired=act(s,'repair','mendTower');
+ assert.equal(repaired.result.inventory.repair.restored,1);s=repaired.state;
+ assert.equal(s.actors.a.living.health.hp,hp-5);checkReset();
+ assert.equal(invoke({from,response:'echo',targetId:'rekindleArchive'}),foundation);
+ assert.deepEqual(art().demonstrations,{echo:1});assert.equal(guestReady(),false);
+ const closed=act(s,'attempt','guest','b','defender');
+ assert.equal(closed.result.status,'rejected');assert.strictEqual(closed.state,s);
+ use('read');use('bindAgain');
+ assert.equal(art().anchor.item,item);assert.equal(art().resets,1);
+ validate(s);
+});
+
+function checkGlassfireArchive(s,{working,choice,foundation,fact,inspectLocalActions}){
+ const register=inputs=>{
+  const out=author(s,inputs);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ };
+ const secret='fact-hidden-quench',script='fact-quench-script',title='Winter tempering';
+ const passage='The second quench preserves the blue flame.';
+ const discovery=text=>({entityId:'deposit',kind:'fact',discovery:'resolved',text});
+ const learn=(actorId,successFacts)=>({location:'yard',progress:0,context:{actorId,description:'Decipher the inscription',
+  seconds:30,cost:0,dc:1,uses:1,requiresKnowledge:[fact],successFacts}});
+ register({
+  facts:{[secret]:discovery(passage),[script]:discovery('The old forge alphabet.')},
+  entities:{stationer:{kind:'site',name:'Writing desk',summary:'Blank leaves.',links:[]}},
+  items:{paper:{name:'Paper and ink',kind:'material',functionalProperties:{'writing-capacity':1}},codex:{name:title,kind:'book'}},
+  stocks:{stationer:{paper:2}},
+  recipes:{etch:{inputs:{riftMetal:1},tools:{hammer:1},outputs:{codex:1},failure:{scrap:1},
+   creation:{profession:'smith',skills:['forging'],challenge:20,properties:{},
+    manuscript:{facts:[secret],requiresKnowledge:[script],subjectGrade:5,seconds:90}}}},
+  targets:{decipher:learn('a',[script,secret]),alphabet:learn('b',[script]),engrave:target('craft',{recipe:'etch',dc:1}),
+   getPaper:target('gather',{vendor:'stationer',item:'paper',quantity:2,price:0})}
+ });
+ s=step(s,'attempt','decipher');
+ const written=act(s,'craft','engrave');
+ assert.ok(written.result.success,JSON.stringify(written.result));s=written.state;
+ const item=written.result.inventory.creation.item,grant='admitReader';
+ const task=(kind,seconds,dc=1,actor='b')=>{
+  const archive={kind,item,...(kind==='copy'?{stationery:'paper'}:{})};
+  const action=working('Work at the reading desk',{archive,...(actor==='b'?{grant}:{})},actor);
+  Object.assign(action.context,{seconds,dc});return action;
+ };
+ const modifier=Math.floor((s.actors.b.attribute-10)/2)+s.actors.b.proficiency;
+ register({targets:{
+  endVisit:choice('a',{kind:'withdraw',offer:'lend'}),
+  [grant]:choice('a',{kind:'share',to:'b',foundation,proven:['echo'],archive:['study','copy']}),
+  enterArchive:choice('b',{kind:'accept',offer:grant}),closeArchive:choice('a',{kind:'withdraw',offer:grant}),
+  shelve:task('contribute',5,1,'a'),studyBook:task('study',90),skim:task('study',89),
+  copyBook:task('copy',300),smudge:task('copy',300,modifier+20),rush:task('copy',299),
+  takeBook:task('take',15),stealBook:task('steal',15,modifier+2),caught:task('steal',15,modifier+20)
+ }});
+ for(const invalid of [{...task('study',90),location:'field'},working('Borrow a spell',{grant},'b')])
+  assert.equal(author(s,{targets:{invalid}}).result.status,'rejected');
+ const art=n=>view(n,'a','player').personalArts.find(x=>x.foundation.id===foundation);
+ const guest=(n,k,intent='attempt')=>act(n,intent,k,'b','defender');
+ const blocked=(n,...keys)=>{
+  for(const k of keys){
+   const out=guest(n,k);assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,n);
+  }
+ };
+ const visit=(n,k,success=true)=>{
+  const q=req(n,'attempt',k,'b'),out=resolve(n,q,'defender');
+  assert.equal(out.result.success,success,k+' '+JSON.stringify(out.result));
+  const saved=decode(JSON.stringify(out.state),n.campaignId);
+  const replay=resolve(saved,q,'defender');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,out.result);
+  return {state:saved,result:out.result};
+ };
+ s=step(step(s,'attempt','endVisit'),'attempt','shelve');
+ assert.deepEqual(art(s).archive,[{title,passages:1}]);assert.equal(s.goods.stocks.a[item],undefined);
+ s=step(s,'attempt',grant);blocked(s,'stealBook','studyBook');
+ s=visit(s,'enterArchive').state;
+ blocked(s,'studyBook');
+ s=guest(s,'getPaper','gather').state;
+ assert.equal(s.goods.stocks.b.paper,2);
+ // A visitor can transcribe unfamiliar signs without learning the script.
+ const failed=visit(s,'smudge',false);
+ assert.equal(failed.state.time,s.time+300);assert.equal(failed.state.goods.stocks.b.paper,1);
+ assert.equal(failed.state.goods.items['transcript-'+failed.result.revision],undefined);
+ const copied=visit(failed.state,'copyBook'),copy='transcript-'+copied.result.revision;
+ assert.deepEqual(copied.result.manifestationForm.archive,{kind:'copy',title,passages:1,bundles:1,copy});
+ assert.equal(copied.state.goods.stocks.b.paper,undefined);assert.equal(copied.state.goods.stocks.b[copy],1);
+ assert.equal(guest(copied.state,'read-'+copy,'read').result.reason,'manuscript-comprehension');
+ assert.ok(!copied.state.actors.b.knowledge.includes(secret));assert.deepEqual(art(copied.state).archive,art(s).archive);
+ s=visit(s,'alphabet').state;
+ blocked(s,'skim','rush','takeBook');
+ blocked(step(s,'attempt','closeArchive'),'studyBook','copyBook','stealBook');
+ const options=inspectLocalActions(s,'b','defender').options;
+ for(const k of ['studyBook','copyBook','stealBook']){
+  const entry=options.find(x=>x.targetId===k);assert.ok(entry,k);
+  for(const privateValue of [secret,passage,item,foundation])assert.ok(!JSON.stringify(entry).includes(privateValue));
+ }
+ const caught=visit(s,'caught',false);assert.ok(caught.result.roll);assert.equal(caught.state.time,s.time+15);
+ assert.deepEqual(art(caught.state).archive,art(s).archive);assert.equal(caught.state.goods.stocks.b[item],undefined);
+ const stolen=visit(s,'stealBook');assert.ok(stolen.result.roll);assert.equal(stolen.state.goods.stocks.b[item],1);
+ assert.deepEqual(stolen.result.manifestationForm.archive,{kind:'steal',title,passages:1});
+ assert.deepEqual(art(stolen.state).archive??[],[]);blocked(stolen.state,'studyBook','copyBook');
+ assert.ok(!stolen.state.actors.b.knowledge.includes(secret));
+ assert.equal(stolen.result.justice,undefined);
+ // The same physical theft in a jurisdiction that protects this collection.
+ const lead='fact-missing-volume',offense={kind:'offense',law:'stacks',lead,witnesses:['a']};
+ const notice=text=>({entityId:'court',kind:'fact',discovery:'narrative',text});
+ const official=name=>({controller:'world',location:'yard',mana:100,attribute:15,proficiency:2,knowledge:['fact-stacks'],living:ordinaryHuman(name),
+  agency:{personality:{ambition:40,diligence:90,caution:60,compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],
+   shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}});
+ const procedure=description=>({location:'yard',progress:0,context:{sharedJustice:true,description,dc:1,cost:0,seconds:5,uses:1,
+  requiresKnowledge:['fact-stacks'],successFacts:[]}});
+ const court=author(s,{
+  entities:{court:{kind:'guild',name:'Cinder Court',summary:'Local court.',links:[]}},accounts:['court'],
+  actors:{judge:official('Magistrate'),marshal:official('Inspector')},
+  organisations:{court:{entryRole:'clerk',open:false,roles:{clerk:{title:'Clerk',rank:0,permissions:[]},
+   marshal:{title:'Inspector',rank:1,permissions:['command']},judge:{title:'Magistrate',rank:2,permissions:['appoint','treasury','command']}},
+   members:{judge:{role:'judge'},marshal:{role:'marshal'}},objectives:{}}},
+  facts:{'fact-stacks':notice('Removal without leave requires a fine and the return of the volume.'),[lead]:notice('A visitor left carrying a restricted volume.')},
+  targets:{tellMarshal:procedure('Report the missing volume'),inspectShelves:procedure('Investigate a missing work'),
+   tryTheft:procedure('Hear a theft case'),returnVolume:procedure('Return the stolen volume'),sellVolume:target('sell',{item,vendor:'shop',quantity:1,price:1})},
+  justiceLaws:{stacks:{jurisdiction:'court',location:'yard',fact:'fact-stacks',fine:6,restitutionRequired:true}},
+  justiceActions:{caught:offense,stealBook:offense,tellMarshal:{kind:'report-crime',law:'stacks',recipient:'marshal'},
+   inspectShelves:{kind:'investigate',law:'stacks'},tryTheft:{kind:'adjudicate',law:'stacks'},returnVolume:{kind:'return-property',law:'stacks'}}
+ });
+ assert.equal(court.result.status,'committed',JSON.stringify(court.result));
+ for(const k of ['takeBook','copyBook','studyBook'])
+  assert.equal(author(court.state,{justiceActions:{[k]:offense}}).result.status,'rejected');
+ const missed=visit(court.state,'caught',false);
+ assert.equal(missed.result.justice,undefined);assert.equal(missed.state.justiceCases?.caught,undefined);
+ assert.ok(!missed.state.actors.a.knowledge.includes(lead));
+ const witnessed=visit(court.state,'stealBook'),record=witnessed.state.justiceCases.stealBook;
+ assert.deepEqual(witnessed.result.justice,{kind:'offense',law:'stacks',caseId:'stealBook',suspect:'b',status:'uninvestigated'});
+ assert.equal(record.receipt,req(court.state,'attempt','stealBook','b').requestId);
+ assert.equal(witnessed.state.goods.stocks.b[item],1);assert.ok(witnessed.state.actors.a.knowledge.includes(lead));
+ assert.ok(!witnessed.state.actors.b.knowledge.includes(lead));assert.ok(!JSON.stringify(witnessed.result).includes(lead));
+ assert.equal(view(witnessed.state,'a','player').justiceCases,undefined);
+ assert.equal(view(witnessed.state,'judge','world').justiceCases,undefined);
+ assert.ok(!witnessed.state.actors.judge.knowledge.includes(lead));
+ const unseen=visit(step(court.state,'move','leaveTower'),'stealBook');
+ assert.equal(unseen.result.justice.status,'uninvestigated');assert.ok(!unseen.state.actors.a.knowledge.includes(lead));
+ const substituted=structuredClone(witnessed.state);
+ substituted.history[record.receipt].result.manifestationForm.targetId='caught';
+ assert.throws(()=>validateJustice(substituted),/invalid offense receipt/);
+ checkVolumeRestitution(court.state,{visit,item,lead,secret,art});
+ // A prohibited copy leaves the original in place. The court needs
+ // evidence of the copy, and cannot order a return of the original.
+ const pirate=dc=>{
+  const task=working('Trace a restricted volume',{grant:'limitedVisit',archive:{kind:'pirate',item,stationery:'paper'}},'b');
+  Object.assign(task.context,{dc,seconds:300});return task;
+ };
+ const copyLead='fact-ink-stains',copyOffense={kind:'offense',law:'copyLaw',lead:copyLead,witnesses:['a']};
+ const copies={targets:{
+  limitedVisit:choice('a',{kind:'share',to:'b',foundation,proven:['echo'],archive:['study']}),
+  enterLimited:choice('b',{kind:'accept',offer:'limitedVisit'}),traceBook:pirate(1),spoiledTrace:pirate(modifier+20)
+ }};
+ assert.equal(author(court.state,{...copies,justiceActions:{traceBook:offense}}).result.status,'rejected');
+ const restricted=author(court.state,{...copies,
+  facts:{'fact-restricted-copy':notice('Only licensed copying is permitted.'),[copyLead]:notice('The visitor traced a restricted volume.')},
+  justiceLaws:{copyLaw:{jurisdiction:'court',location:'yard',fact:'fact-restricted-copy',fine:2}},
+  justiceActions:{traceBook:copyOffense,spoiledTrace:copyOffense}
+ });
+ assert.equal(restricted.result.status,'committed',JSON.stringify(restricted.result));
+ const entered=visit(step(restricted.state,'attempt','limitedVisit'),'enterLimited').state;
+ blocked(entered,'traceBook');
+ const spoiled=visit(step(entered,'attempt','closeArchive'),'spoiledTrace',false);
+ assert.equal(spoiled.result.justice,undefined);assert.ok(!spoiled.state.actors.a.knowledge.includes(copyLead));
+ assert.equal(spoiled.state.goods.stocks.b.paper,1);
+ const illicit=visit(spoiled.state,'traceBook'),trace=illicit.result.manifestationForm.archive.copy;
+ assert.equal(illicit.result.justice?.caseId,'traceBook');assert.equal(illicit.state.goods.stocks.b[trace],1);
+ assert.equal(illicit.state.goods.stocks.b.paper,undefined);assert.deepEqual(art(illicit.state).archive,art(s).archive);
+ assert.equal(illicit.state.goods.items[trace].transcriptOf,item);assert.ok(!illicit.state.actors.b.knowledge.includes(secret));
+ assert.ok(illicit.state.actors.a.knowledge.includes(copyLead));assert.ok(!JSON.stringify(illicit.result).includes(copyLead));
+ const wrongCopy=structuredClone(illicit.state);
+ wrongCopy.history[wrongCopy.justiceCases.traceBook.receipt].result.manifestationForm.archive.copy='transcript-1';
+ assert.throws(()=>validateJustice(wrongCopy),/invalid offense receipt/);
+ s=visit(copied.state,'alphabet').state;
+ const studied=visit(s,'studyBook');assert.equal(studied.state.time,s.time+90);
+ assert.ok(studied.state.actors.b.knowledge.includes(secret));assert.equal(studied.state.actors.b.career,undefined);
+ const breakTower=n=>{
+  const visitor=structuredClone(n);
+  visitor.actors.b.career=structuredClone(n.actors.a.career);visitor.actors.b.attribute=100;
+  Object.assign(visitor.goods.stocks.b,{hammer:1,channel:1});
+  const out=guest(visitor,'fire','craft');assert.ok(out.result.inventory?.facilityWear[0].broken);
+  assert.equal(out.result.manifestationFractures,undefined);assert.equal(out.result.manifestationReturns,undefined);
+  assert.ok(!JSON.stringify(out.result).includes(title));
+  const broken=decode(JSON.stringify(out.state),n.campaignId);
+  const lost=structuredClone(broken);
+  delete lost.history[req(visitor,'craft','fire','b').requestId].manifestationReturns;
+  assert.throws(()=>validate(lost),/unreturned archive/);
+  assert.equal(art(broken).resets,1);assert.deepEqual(art(broken).archive??[],[]);
+  assert.equal(broken.goods.stocks.a[item],1);assert.equal(broken.goods.stocks.b[item],undefined);
+  assert.equal(broken.goods.stocks.b[copy],1);blocked(broken,'stealBook');
+  return broken;
+ };
+ const learned=breakTower(studied.state);assert.ok(learned.actors.b.knowledge.includes(secret));
+ const unread=breakTower(s);assert.ok(!unread.actors.b.knowledge.includes(secret));blocked(unread,'studyBook');
+ const read=guest(unread,'read-'+copy,'read');assert.ok(read.result.success,JSON.stringify(read.result));
+ assert.ok(read.state.actors.b.knowledge.includes(secret));validate(read.state);
+ const missingReturn=structuredClone(read.state);
+ const event=Object.values(missingReturn.history).find(h=>h.manifestationFractures);
+ delete event.manifestationReturns;
+ delete missingReturn.goods.stocks.a[item];
+ assert.throws(()=>validate(missingReturn),/unreturned archive/);
+ const falseDiscovery=structuredClone(studied.state);
+ falseDiscovery.history[req(s,'attempt','studyBook','b').requestId].result.discovery.learned=[secret];
+ assert.throws(()=>validate(falseDiscovery),/invalid archive study/);
+ const recursive=structuredClone(s);recursive.goods.items[copy].transcriptOf=copy;
+ assert.throws(()=>validate(recursive),/transcript/);
+ const duplicate=structuredClone(s);duplicate.goods.stocks.b[item]=1;assert.throws(()=>validate(duplicate),/duplicate archived manuscript/);
+ const counterfeit=structuredClone(s);counterfeit.goods.stocks.a[copy]=1;assert.throws(()=>validate(counterfeit),/duplicate manuscript/);
+}
+
+// The original bearer may report the crime but cannot try it. An order to
+// return a particular stolen book cannot be satisfied with a transcript.
+function checkVolumeRestitution(s,{visit,item,lead,secret,art}){
+ const copied=visit(s,'copyBook'),copy=copied.result.manifestationForm.archive.copy;
+ s=visit(copied.state,'stealBook').state;
+ s=step(s,'attempt','closeArchive');
+ for(const actorId of ['a','b']){
+  const out=resolve(s,{requestId:'court-law-'+actorId,campaignId:s.campaignId,expectedRevision:s.revision,
+   rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId,facts:['fact-stacks']}},'gm');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));s=out.state;
+ }
+ // Even a bearer holding both command and judicial office must stand aside.
+ s.organisations.court.members.a={role:'judge',joinedAt:s.revision,standing:0};
+ const ask=(n,target,actor='a')=>({...req(n,'attempt',target,actor),inputs:{justiceCase:'stealBook'}});
+ const deny=(n,target,actor='a')=>{
+  const out=resolve(n,ask(n,target,actor),n.actors[actor].controller);
+  assert.equal(out.result.status,'rejected',target);assert.strictEqual(out.state,n);
+ };
+ deny(s,'inspectShelves');deny(s,'returnVolume','b');
+ const told=resolve(s,ask(s,'tellMarshal'),'player');assert.ok(told.result.success,JSON.stringify(told.result));
+ assert.ok(told.state.actors.marshal.knowledge.includes(lead));
+ const inquiry=resolve(told.state,req(told.state,'npc-turn','marshal','marshal'),'world');
+ assert.equal(inquiry.result.justice?.kind,'investigate',JSON.stringify(inquiry.result));s=inquiry.state;
+ deny(s,'tryTheft');deny(s,'returnVolume','b');
+ const verdict=resolve(s,ask(s,'tryTheft','judge'),'gm');
+ assert.equal(verdict.result.justice?.restitutionRequired,true,JSON.stringify(verdict.result));s=verdict.state;
+ assert.equal(s.justiceCases.stealBook.judge,'judge');
+ assert.equal(view(s,'b','defender').justiceCases[0].victim,undefined);
+ const away=step(s,'move','leaveTower');deny(away,'returnVolume','b');
+ const sold=act(s,'sell','sellVolume','b','defender');assert.ok(sold.result.success,JSON.stringify(sold.result));
+ assert.equal(sold.state.goods.stocks.b[copy],1);deny(sold.state,'returnVolume','b');
+ const handover=ask(s,'returnVolume','b'),out=resolve(s,handover,'defender');
+ assert.deepEqual(out.result.justice,{kind:'return-property',caseId:'stealBook',status:'assessed',item,quantity:1,recipient:'a'});
+ assert.deepEqual(out.state.economy.balances,s.economy.balances);
+ assert.equal(out.state.goods.stocks.a[item],1);assert.equal(out.state.goods.stocks.b[item],undefined);
+ assert.equal(out.state.goods.stocks.b[copy],1);assert.deepEqual(art(out.state).archive??[],[]);
+ assert.ok(!out.state.actors.b.knowledge.includes(secret));
+ const saved=decode(JSON.stringify(step(out.state,'move','leaveTower')),s.campaignId);
+ const replay=resolve(saved,handover,'defender');assert.deepEqual(replay.result,out.result);assert.strictEqual(replay.state,saved);
+ deny(out.state,'returnVolume','b');
+ for(const mutation of [{recipient:'marshal'},{item:copy},{quantity:2}]){
+  const invalid=structuredClone(saved);Object.assign(invalid.history[handover.requestId].result.justice,mutation);
+  assert.throws(()=>validateJustice(invalid),/invalid property restitution/);
+ }
+ for(const role of ['judge','investigator']){
+  const invalid=structuredClone(saved);invalid.justiceCases.stealBook[role]='a';
+  assert.throws(()=>validateJustice(invalid),/invalid investigation|invalid independent judgment/);
+ }
+}

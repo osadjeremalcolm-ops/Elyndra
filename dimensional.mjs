@@ -89,7 +89,8 @@ const markDuration=(s,a,l,m)=>markGift(s,a,l,m)?360:180;
 const markCapacity=(s,a,l,m)=>markGift(s,a,l,m)?6:3;
 const markRange=(s,a,l,m)=>rank(m)*(markGift(s,a,l,m)?20:10);
 const markReady=(s,a,l,m)=>s.embodiedAscension===true&&!!l.refinementLaw&&rank(m)>=(markGift(s,a,l,m)?6:7);
-const markApplication=x=>only(x,['id','name','mode'])&&id(x.id)&&markLabel(x.name,80)&&['distance','stability'].includes(x.mode);
+const validMarkMode=x=>x.mode==='approach'?int(x.percent,1,99):!own(x,'percent')&&['distance','stability'].includes(x.mode);
+const markApplication=x=>only(x,['id','name','mode','percent'])&&id(x.id)&&markLabel(x.name,80)&&validMarkMode(x);
 const markSlots=['spatialMark','parallelSpatialMark'];
 const parallelMarks=(s,a,l,m)=>markGift(s,a,l,m)&&rank(m)>=7;
 export const markAt=(m,key)=>markSlots.map(slot=>m?.[slot]).find(v=>v?.id===key);
@@ -128,7 +129,7 @@ export function spatialMarkConduction(s,a,t,seconds,prepared){
  return presence;
 }
 function recordMarkDesign(m,x){const records=m.personalMarks??={};records[x.id]??={name:x.name,appearance:x.appearance,exchanges:0};}
-function recordMarkApplication(m,foundation,x){(m.personalMarks[foundation].applications??={})[x.id]={name:x.name,mode:x.mode,uses:0};}
+function recordMarkApplication(m,foundation,x){(m.personalMarks[foundation].applications??={})[x.id]={name:x.name,mode:x.mode,...(x.mode==='approach'?{percent:x.percent}:{}),uses:0};}
 // Personal spatial design is durable; an actual placed marker is not.
 export function developHistoricalSpatialMark(s,a,design,foundation){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law];
@@ -146,15 +147,20 @@ export function developHistoricalSpatialMark(s,a,design,foundation){
 function validPersonalMarks(s,a,l,m){
  if(!own(m,'personalMarks'))return !markSlots.some(slot=>own(m,slot));
  if(!markReady(s,a,l,m)||!rec(m.personalMarks)||!Object.keys(m.personalMarks).length)return false;
- for(const [k,v] of Object.entries(m.personalMarks))if(!id(k)||!only(v,['name','appearance','exchanges','applications'])||!markLabel(v.name,80)||!markLabel(v.appearance,240)||!int(v.exchanges,0,Number.MAX_SAFE_INTEGER)||own(v,'applications')&&(!rec(v.applications)||v.exchanges<1||!Object.keys(v.applications).length||!Object.entries(v.applications).every(([key,x])=>markApplication({id:key,name:x.name,mode:x.mode})&&only(x,['name','mode','uses'])&&int(x.uses,0,v.exchanges))))return false;
+ for(const [k,v] of Object.entries(m.personalMarks))if(!id(k)||!only(v,['name','appearance','exchanges','applications'])||!markLabel(v.name,80)||!markLabel(v.appearance,240)||!int(v.exchanges,0,Number.MAX_SAFE_INTEGER)||own(v,'applications')&&(!rec(v.applications)||v.exchanges<1||!Object.keys(v.applications).length||!Object.entries(v.applications).every(([key,x])=>markLabel(x?.name,80)&&validMarkMode(x)&&only(x,['name','mode','percent','uses'])&&int(x.uses,0,v.exchanges))))return false;
  if(own(m,'parallelSpatialMark')&&(!parallelMarks(s,a,l,m)||!m.spatialMark||m.spatialMark.id===m.parallelSpatialMark?.id))return false;
  return markSlots.every(slot=>{const v=m[slot];return !own(m,slot)||only(v,['id','anchor','location','point','until','remaining'])&&own(m.personalMarks,v.id)&&anchorDef(s,v.anchor,m.law)?.location===v.location&&spatialPoint(v.point)&&int(v.until,1,Number.MAX_SAFE_INTEGER)&&v.until-s.time<=360&&int(v.remaining,0,6);});
 }
 export function spatialMarkDestination(s,a,key,seconds=4,application){
  const actor=s.actors[a],m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=markAt(m,key),pos=actor?.combatCoordinates;
  const method=application&&m?.personalMarks?.[key]?.applications?.[application];if(application&&!method)return null;
- if(!l||!markReady(s,a,l,m)||!live(s,a)||v?.id!==key||v.location!==actor.location||!v.remaining||v.until<=s.time||seconds>v.until-s.time||!localAnchor(s,a,m,v.anchor,v.location)||pos?.location!==v.location||sameSpatialPoint(pos,v.point)||Math.hypot(pos.x-v.point.x,pos.y-v.point.y)>markRange(s,a,l,m)*(method?.mode==='distance'?2:1)||Object.entries(s.actors).some(([b,x])=>b!==a&&live(s,b)&&x.location===v.location&&sameSpatialPoint(x.combatCoordinates,v.point)))return null;
- return {id:key,anchor:v.anchor,from:{x:pos.x,y:pos.y},to:{...v.point},...(method?{application,mode:method.mode,name:method.name}:{})};
+ if(!l||!markReady(s,a,l,m)||!live(s,a)||v?.id!==key||v.location!==actor.location||!v.remaining||v.until<=s.time||seconds>v.until-s.time||!localAnchor(s,a,m,v.anchor,v.location)||pos?.location!==v.location||sameSpatialPoint(pos,v.point)||Math.hypot(pos.x-v.point.x,pos.y-v.point.y)>markRange(s,a,l,m)*(method?.mode==='distance'?2:1))return null;
+ // A partial exchange still folds the full link. Require an exact point
+ // on the segment, so rounding cannot move a traveller around a ward.
+ const partial=method?.mode==='approach';
+ const to=partial?{x:pos.x+(v.point.x-pos.x)*method.percent/100,y:pos.y+(v.point.y-pos.y)*method.percent/100}:{...v.point};
+ if(!spatialPoint(to)||sameSpatialPoint(pos,to)||Object.entries(s.actors).some(([b,x])=>b!==a&&live(s,b)&&x.location===v.location&&(sameSpatialPoint(x.combatCoordinates,to)||partial&&sameSpatialPoint(x.combatCoordinates,v.point))))return null;
+ return {id:key,anchor:v.anchor,from:{x:pos.x,y:pos.y},to,...(partial?{percent:method.percent,reference:{...v.point}}:{}),...(method?{application,mode:method.mode,name:method.name}:{})};
 }
 const applications={orient:{minimum:1,proof:2,load:1,cost:3,seconds:2},weave:{minimum:3,proof:4,load:2,cost:5,seconds:3},fold:{minimum:4,proof:5,load:3,cost:7,seconds:4}};
 const actions=()=>['awaken','assess','open-position','open-lattice-batch','study','attune-anchor','release-anchor','recover','stabilize','restore-lattice','traverse','manifest-spatial-mark','develop-spatial-mark','disrupt-spatial-mark','dismiss-spatial-mark',...intermediateKinds,...advancedKinds,...apexKinds,...dimensionalIdentityKinds,...infrastructureKinds];
@@ -291,7 +297,7 @@ function prepareDimensionalBase(s,q,t){
   return m.sru<sru?{reason:'spatial-resonance'}:{...prepared,sru};
  };
  if(use){const d=applications[p.application];if(!d||r<d.minimum||r===d.minimum&&!ready(l,m,d.proof)||d.load>loadCapacity(l,m)||p.application!=='orient'&&!localAnchor(s,a,m,p.anchor,t.location))return bad;
-  if(own(p,'returnMark')){const exchange=spatialMarkDestination(s,a,p.returnMark,action.seconds,p.markApplication),record=m.personalMarks?.[p.returnMark];if(!exchange||p.anchor!==exchange.anchor||!t.combat||!sameSpatialPoint(t.combat.from,exchange.from)||!sameSpatialPoint(t.combat.to,exchange.to)||record.exchanges===Number.MAX_SAFE_INTEGER)return bad;return spend(12+Math.ceil(Math.hypot(exchange.to.x-exchange.from.x,exchange.to.y-exchange.from.y)/20)+(exchange.mode==='distance'?6:exchange.mode==='stability'?3:0),exchange.mode==='stability'?1:exchange.mode==='distance'?6:4,{spatialExchange:exchange,wear:exchange.mode==='stability'?0:1});}
+  if(own(p,'returnMark')){const exchange=spatialMarkDestination(s,a,p.returnMark,action.seconds,p.markApplication),record=m.personalMarks?.[p.returnMark];if(!exchange||p.anchor!==exchange.anchor||!t.combat||!sameSpatialPoint(t.combat.from,exchange.from)||!sameSpatialPoint(t.combat.to,exchange.to)||record.exchanges===Number.MAX_SAFE_INTEGER)return bad;const end=exchange.reference??exchange.to;return spend(12+Math.ceil(Math.hypot(end.x-exchange.from.x,end.y-exchange.from.y)/20)+(exchange.mode==='distance'?6:exchange.mode==='stability'?3:0),exchange.mode==='stability'?1:exchange.mode==='distance'?6:4,{spatialExchange:exchange,wear:exchange.mode==='stability'?0:1});}
   if(p.routing){
    // A mastered application distributes stress through opened positions.
    // A third personal route buffers fold collapse without granting proof.

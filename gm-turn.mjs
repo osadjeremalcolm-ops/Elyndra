@@ -3,12 +3,14 @@ import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,validate} from './engine.mjs';
+import {lockedTransaction, resolveCurrent as resolve, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
-import {actionWindows} from './system-windows.mjs';
+import {actionWindows,missingFormCount} from './system-windows.mjs';
 import {gmAuthorized} from './world-registry.mjs';
+import {authoredArts,openDesign,stageReached} from './personal-manifestations.mjs';
+import {restrictedTitle} from './families.mjs';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x);
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const gmAuthoring=new Set(['gm-register','gm-reveal','gm-populate','gm-expand']);
@@ -17,6 +19,61 @@ const scope=s=>({revision:s.revision,time:s.time});
 // Scope alone does not authorise an action: resolve retains the native,
 // institutional, research and composed-combat decision gates.
 const directNpc=(s,q,principal)=>gmAuthorized(s,principal)&&s.actors[q.actorId]?.controller==='world'&&!!s.actors[q.actorId].agency;
+// Keep direction with the GM. A technique name or a previous success says
+// nothing about current funding, active benefits or a partner's decision.
+function manifestationGuide(s,a,selection,scene){
+ const request=selection.manifestation,training=selection.scene==='training';
+ if(request===false||!request&&!training&&selection.scene!=='combat')return;
+ if(restrictedTitle(s,a))return;
+ const arts=(training?(scene.manifestations??[]).filter(x=>x.foundation.form==='personal'):authoredArts(s,a))
+  .filter(x=>!x.retiredBy&&!x.sacrificedFor&&!x.passedOn&&!x.dismissed&&!x.suppressed&&!x.usurped);
+ if(!request&&!training&&!arts.length)return;
+ const guide={
+  reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
+  play:'Show the sustained advantage separately from a chosen technique. An active form grants only its stated benefit. Check the bearer’s authority, costs and consent on each action. Give the other side a real decision.',
+  links:'Distinguish equipment held in reserve from equipment in use. Explain withdrawal rights and any backlash before a bearer accepts a link. Refill only from a declared finite source. Reveal only consequences the character can observe.',
+  stakes:'Before forging, name the components consumed and the art permanently surrendered on success. Before anchoring, explain what resets if the anchor is destroyed and any backlash the bearer risks.',
+  growth:'Maturity refines the power. Mastery belongs to a particular application. Check the bearer’s discoveries and demonstrated uses before a trial. A true form is optional. A successor can add to the original or surrender it. Refinement can last a lifetime.',
+  choice:'Show the cost of the combined action and what the bearer will keep or permanently surrender if it succeeds. Leave that choice to the bearer. Resolve one changed effect through the chosen action. Keep ownership, control and loyalty separate.'
+ };
+ if(arts.some(x=>x.archive?.length)||scene.options?.some(x=>x.form?.archive||x.manifestationLink?.archive)){
+  guide.archive='Name the visitor’s permissions and any limits on titles. A copy uses paper and leaves the original in place, even if unauthorised. Theft removes the original. Comparing works can reveal a new finding. Study teaches only the passages actually read.';
+ }
+ // Training already carries full records. In combat keep only what helps
+ // the GM recognise the art and ask for an exact, actor-scoped preview.
+ if(!training&&arts.length)guide.repertoire=arts.map(x=>({
+  discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
+  ...(x.maturity?{maturity:x.maturity}:{}),...(x.origins?{origins:x.origins}:{}),
+  ...(x.activeForms?.length?{activeForms:x.activeForms}:{}),
+  ...(x.emptyForms?.length?{emptyForms:x.emptyForms}:{}),
+  ...(x.reserve?.length?{reserve:x.reserve}:{}),
+  ...(x.archive?.length?{archive:x.archive.map(({title,passages})=>({title,passages}))}:{}),
+  ...(x.anchor?{anchor:{name:x.anchor.name,...(x.anchor.backlash?{backlash:x.anchor.backlash}:{})}}:{}),
+  ...(x.resets?{resets:x.resets}:{}),
+  ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
+  ...(x.legacy?{...(x.generation?{generation:x.generation}:{}),legacy:x.legacy}:{}),
+  ...(x.tie?{tie:x.tie}:{}),...(x.aspects?{aspects:x.aspects}:{}),...(x.independent?{independent:true}:{}),
+  techniques:x.responses.map(r=>{
+   const missing=r.when?.mastered?.filter(k=>!x.mastered?.includes(k));
+   const inactive=missingFormCount(x,r);
+   return {response:r.id,name:r.name,
+    ...(x.mastered?.includes(r.id)?{mastered:true}:{}),
+    ...(inactive?{requiresActiveForms:inactive}:{}),
+    ...(r.when?.stage&&!stageReached(x.maturity,r.when.stage)?{requiresStage:r.when.stage}:{}),
+    ...(missing?.length?{requiresMastery:missing}:{}),
+    ...(r.when?.proven?{unproven:r.when.proven.filter(k=>!Object.hasOwn(x.demonstrations,k))}:{}),
+    demonstrations:Object.hasOwn(x.demonstrations,r.id)?x.demonstrations[r.id]:0};
+  })
+ }));
+ if(request&&request!==true){
+  // Same perspective as the enclosing compact scene. No caller-supplied
+  // principal, alternate actor, executable step, or private NPC inspection.
+  if(!object(request)||Object.keys(request).length!==2||!id(request.discipline)||!openDesign(request.design))
+   throw Error('invalid manifestation preview');
+  guide.preview=inspectNativeManifestation(s,a,s.actors[a].controller,request.discipline,request.design);
+ }
+ return guide;
+}
 export function compactScene(s,actorId,selection={}){
  const v=inspectSceneState(s,s.actors[actorId]?.controller,actorId,selection);
  const {facts,status,...scene}=v;
@@ -30,7 +87,8 @@ export function compactScene(s,actorId,selection={}){
  // those authorised records. Do not silently discard the engine's result
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
- return structuredClone({...scene,facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ const guide=manifestationGuide(s,actorId,selection,scene);
+ return structuredClone({...scene,...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller
@@ -95,12 +153,20 @@ export function runGmBatch(s,batch){
   const out=author||npcDecision?resolve(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options);
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
-  n=out.state;const r=out.result,receipt=n.history[q.requestId].result;
+  n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
   steps.push(stepReport(q,author,npcDecision,r,receipt));
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  const evolved=receipt.personalExpression?.origins||receipt.personalExpression?.replaced;
+  const form=receipt.manifestationForm;
+  const formChanged=form&&(form.stored||form.reclaimed||form.forged||form.anchored||form.refilled||form.kind==='archive'||form.kind==='sustain'||form.kind==='release'||
+   form.drawn?.some(x=>x.remaining===0||x.until<=form.at));
+  // A consequence elsewhere may stop the batch. Keep private recipients
+  // and their affected possessions out of the acting bearer’s report.
+  const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
+   entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
+  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single new check,
  // discard provisional authoring only when the attempt never committed.

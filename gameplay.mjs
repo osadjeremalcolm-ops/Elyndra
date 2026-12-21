@@ -3,7 +3,7 @@ import {disclosedName} from './character-presentation.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest} from './cloud-adapter.mjs';
-import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionOptions,inspectCombatComposition,inspectOriginalFormula,inspectArcaneManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {currentRulesReason,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,validate,view,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
@@ -94,9 +94,11 @@ export function inspectSceneState(s,principal,actorId,selection){
   for(const x of data.training){
    const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
    const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
-   options.push({...x,name:x.label??method[0].toUpperCase()+method.slice(1)+subject});
+   const name=x.kind==='guide-release-outlet'&&x.expression?.turn?'Turn relay '+x.expression.turn+subject:
+    x.reserve==='critical'?'Reserve '+x.expression.name+' for a disabling hit':method[0].toUpperCase()+method.slice(1)+subject;
+   options.push({...x,name:x.label??name});
   }
-  return {...current,options};
+  return {...current,options,...(data.manifestations?{manifestations:data.manifestations}:{})};
  }
  if(selection?.scene==='divine'){
   const {patronage,continuity,divineTraining}=data;
@@ -115,13 +117,13 @@ export function inspectGameplay(snapshot,campaignId,principal,actorId,selection)
 // use the ordinary prepare/replace/reconcile transaction below.
 export function inspectProgression(snapshot,campaignId,principal,actorId){
  const s=decode(snapshot.text,campaignId);
- return {revision:s.revision,time:s.time,options:nativeProgressionOptions(s,actorId,principal)};
+ return nativeProgressionReport(s,actorId,principal);
 }
 export function inspectCombat(snapshot,campaignId,principal,actorId){const s=decode(snapshot.text,campaignId),v=view(s,actorId,principal);return {revision:s.revision,time:s.time,options:v.combatOptions??[],recovery:v.combatRecoveryOptions??[]};}
 export function inspectRunicDesign(snapshot,campaignId,principal,actorId,design){return inspectOriginalRunic(decode(snapshot.text,campaignId),actorId,principal,design);}
 export function inspectTechniqueDesign(snapshot,campaignId,principal,actorId,design){return inspectOriginalTechnique(decode(snapshot.text,campaignId),actorId,principal,design);}
 export function inspectFormula(snapshot,campaignId,principal,actorId,formula){return inspectOriginalFormula(decode(snapshot.text,campaignId),actorId,principal,formula);}
-export function inspectManifestation(snapshot,campaignId,principal,actorId,expression){return inspectArcaneManifestation(decode(snapshot.text,campaignId),actorId,principal,expression);}
+export function inspectManifestation(snapshot,campaignId,principal,actorId,expression,discipline='arcane'){return inspectNativeManifestation(decode(snapshot.text,campaignId),actorId,principal,discipline,expression);}
 export function inspectShareFormula(snapshot,campaignId,principal,actorId,share){return inspectFormulaShare(decode(snapshot.text,campaignId),actorId,principal,share);}
 export function inspectOfferedFormulas(snapshot,campaignId,principal,actorId){return inspectFormulaOffers(decode(snapshot.text,campaignId),actorId,principal);}
 export function inspectMartialApplication(snapshot,campaignId,principal,actorId,targetId,techniqueId){return inspectTechniqueApplication(decode(snapshot.text,campaignId),actorId,principal,targetId,techniqueId);}

@@ -6,6 +6,74 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Package F, shared knowledge and custody
+
+[Shared works](README.md#sharing-knowledge-through-a-manifestation) use existing manuscript, inventory, knowledge and justice actions across the eight personal disciplines. Bearers and admitted visitors can contribute, consult, study, copy or remove a work. A registered theft can have local consequences. Removing the physical source ends the forms that depend on it. A reader keeps what they learned.
+
+[Selected works and passages](README.md#studying-a-fragment-or-comparing-works) now connect a visitor’s own discoveries and manuscript creation to restricted invitations, partial study, transcription and comparison. A working may require several distinct sources. [Local justice](README.md#restricted-copying-and-restitution) distinguishes a prohibited copy from a missing volume and can require return of the stolen item to its bearer. The GM can find eligible carried reading for an independent actor.
+
+For the next gameplay pass, exercise existing powers in unfamiliar scenes before adding capabilities. One useful case is a succession dispute where an independent keeper can withhold access to part of an inheritance. Preserve decisions, contributions and the new bearer’s own training separately.
+
+### 21 December 2026 — Package E, permanent exchanges and dependent powers
+
+[Eight decisions in play](README.md#eight-decisions-in-play) connect the original examples to the shared actions and identify their remaining limits. A bearer can permanently trade an art and reserved possessions for equipment with several compatible effects. A physical anchor can break, costing the owner earned development and closing guest access. A partner can withdraw from a voluntary link. Finite uses can replenish an existing selection while retaining its expiry and decay.
+
+### 21 December 2026 — Package D, called equipment and linked consequences
+
+[Called weapons and armour](README.md#calling-and-returning-equipment) retain individual custody, wear, activation costs and cooldowns across selection, combat, return and permanent loss of the art. [Death backlash](README.md#death-backlash-between-linked-beings) can connect the health of participating bearers without exposing private identities or duplicating harm. Both work through the existing actions for the eight personal disciplines. The GM can see the terms and pause when the situation changes.
+
+### 21 December 2026 — Package C, active forms and shared reserves
+
+[Active forms](README.md#active-forms-and-limited-uses) connect the eight disciplines to timed selections, random or deliberate choice, concurrent effects and limited uses. Authorised guests draw on the same available supply. Real working costs, physical movement, guards, opposing reactions, elapsed time and permanent losses still apply. The eight examples in the guide identify both supported combinations and consequences that still require their own mechanical owner.
+
+### 21 December 2026 — Package B, evolution and permanent choices
+
+[Successors](README.md#evolving-from-several-applications) can draw on several demonstrated applications or foundations in one discipline. The bearer chooses what to keep and what to surrender. Shared resolution covers a new native action, simultaneous local discoveries and a guarded movement. A later release can rely on the successor's own proof. Original additive, replacement and refinement-only designs remain valid.
+
+### 21 December 2026 — Package A, maturity and application mastery
+
+[Character-specific trials](README.md#maturity-and-mastery-in-play) now build on demonstrated responses, knowledge and other ordinary requirements across the eight personal disciplines. The same art can mature, change appearance or reveal a True form without evolving. Mastery is earned per application. These distinctions can open techniques and workings, relieve a declared stamina surcharge or let a bearer gradually regain bodily control. No age gate or automatic promotion applies. A failed trial keeps its ordinary cost. Previous uses and prior control outcomes keep the terms in force at the time.
+
+### 21 December 2026 — temporary possession in combat
+
+[Temporary possession](README.md#temporary-possession-in-combat) can follow a failed channel or a stronger linked actor's successful Soul challenge. The declared duration and named physical actions constrain later orders. The original body funds each ordinary combat action. Independent defence, speech, resistance, early release and separation remain live. Reloading preserves the remaining time and the outcome of any prior response. This covers ordinary guards, repositioning and nonfatal unarmed strikes. It grants no command over equipment, native powers or a person's choices.
+
+### 21 December 2026 — summoned bodies and involuntary movement
+
+[A successful call](README.md#calling-a-body-into-the-world) can create one world actor through existing NPC and lifecycle registration. Dismissal and recall preserve the same actor and isolate them from action while absent. A failed call creates nobody. A bearer may also accept [a risk of bodily control](README.md#losing-control-of-a-movement). One failed check or a stronger linked NPC’s successful compulsion can move the source body along a registered physical route. The route uses the existing movement planner and bodily costs. Sustained possession and arbitrary commands remain outside that authority.
+
+### 21 December 2026 — autonomous manifestations and contested control
+
+[A manifestation with a mind of its own](README.md#a-manifestation-with-a-mind-of-its-own) can link a demonstrated art to a willing world actor. Its bearer can pursue personal goals, use authorised workings and develop independent techniques. A design can permit suppression, restoration, permanent release and an optional contest based on current Soul output. Genuine movement beyond reach while stronger ends the tie, even after a return. Seizing control affects the specific art only. An NPC’s underlying character, memories and decisions remain their own. Use this form of embodiment when the other actor already exists.
+
+### 21 December 2026 — visitors and successors
+
+[Shared use and inheritance](README.md#sharing-and-passing-on-a-manifestation) use ordinary registered tasks and the original history. A named guest can accept and relinquish a local privilege. A bearer can pass on an art in person or leave a bequest that opens after recorded death. Each generation preserves the earlier contributions and earns its own applications. The same handoff has been exercised on one actual personal release from each of the eight disciplines. The GM directs voluntary choices. An inherited record alone grants no spirit authority, personality or transferred mastery.
+
+### 21 December 2026 — choices across the eight personal disciplines
+
+[Personal development](README.md#refinement-combination-and-surrender) now checks real demonstrations across techniques, keeps refinement open, and lets a successful successor retain or permanently retire its parent. [Local workings](README.md#a-working-available-through-one-manifestation) bind a GM-authored task to the practitioner’s exact earned art and may supply its mana or charge extra stamina. Preview, training, combat and replay distinguish the archive from currently usable forms. The eight creative references illustrate possibilities. Their individual powers, including independent copies and compulsory spirit actions, do not follow from these shared capabilities.
+
+### 21 December 2026 — manifestation direction in actual scenes
+
+[GM direction](NARRATIVE_STANDARD.md#personal-manifestations-in-play) and the [compact scene](README.md#gm-scene-support) now support concrete, varied reveals and the character's own applications. The GM can see a player's designs in combat and preview one in context without taking a turn. Maturity, mastery, optional discovery of a true form and qualitative evolution remain distinct. Use future references to refine creative judgement and preserve original authorship. No new catalogue or progression gate.
+
+### 21 December 2026 — freedom of manifestation across all eight disciplines
+
+The identity and behaviour of a manifestation start with the practitioner. Any discipline can express any concept. The [shared design route](README.md#authoring-behaviour) connects GM choices, actual story discoveries, personal condition and prior uses to existing actions. Each consequence retains its own discipline's requirements. A successful new response can extend a manifestation or establish a descendant. Existing specialised designs remain examples of reusable capabilities. Further work should address a demonstrated gap in the shared mechanics and avoid expanding catalogues of forms.
+
+### 20 December 2026 — personal manifestation design in play
+
+Practitioners can now develop different responses from the same foundation. A Martial guard can wait for a demonstrated amount of absorbed force, a Soul chorus can relay to one adjacent link, and a spatial mark can carry its owner partway. A witnessed Arcane array can turn as a unit. An independent caster can use this to reach an observed threat when moving one outlet is insufficient. The actual cast still takes its own action.
+
+An experienced Runic seal can recognise a returning traveller. A Living Transmutation practitioner can reserve a proven plate for a disabling hit. A spirit can approve a guardian for its own protection. A sacred bridge can carry a previous beneficiary of intercession on that beneficiary's own turn. Native records and action windows show the selected behaviour. These choices use the existing costs, testimony and expiry of each discipline.
+
+Progression and combat balance merged in PR #85. PR #86 connects all eight personal disciplines to `gameplay-native-design`. Martial techniques, Arcane expressions, Soul choruses and vessels, Runic thresholds and terrain formations, Dimensional marks and apertures, Genesis anatomy, Covenant guardians and sacred forms can be proposed directly. The training scene and `gameplay-progression` return owned foundations with their native evidence. The character can refer to a foundation when developing an application, reshaping it or using it again.
+
+A spirit can authorise or decline an exact guardian request. A patron can answer or decline a particular sacred petition. The practitioner's later action still checks the grant, location, resources and capability. Inherited access can change the available form without granting a cooperative decision. Godhood remains outside the personal sequence.
+
+Learned Soul presences can be rebuilt after travel. Re-forming a chorus costs Soul Units, requires a local domain and carries no old links. An opponent may interrupt an earned presence or chorus during formation. A first chorus or transformation trial requires quiet. Authored spatial marks, Soul vessels and witnessed Arcane Releases use the same response window as equivalent registered actions. No new campaign fields, migrations, automatic ranks or permanent effects are introduced.
+
 ### 20 December 2026 — practical progression and combat balance
 
 The latest player direction sets the scale of exceptional attainment in centuries of sustained work. Age never grants or blocks a rank. Young prodigies can become formidable while experienced working practitioners often remain in the middle of their own discipline. Lifespan follows earned development. Survival, time to practise, opportunity, talent, assistants, inheritance and the outcome of each proof vary independently. The balance measurements here describe new high-difficulty worlds. Existing worlds keep their stored costs.

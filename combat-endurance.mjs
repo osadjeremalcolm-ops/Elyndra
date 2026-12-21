@@ -300,7 +300,7 @@ export function ownedCombatCosts(s,a,p){
  // It cannot be renewed by the recipient's mana or the patron's wealth.
  if(p.patronageEffect?.id){const b=s.patronageBlessings?.[p.patronageEffect.id];add('accepted-patronage-blessing',1,b?.status==='accepted'&&b.until>=finish?1:0,p.patronageEffect.id);}
  const weapon=p.combat?.weapon;
- if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item&&s.goods.stocks?.[a]?.[weapon.item]>0){
+ if(weapon?.wear&&s.goods?.equipment?.[a]?.weapon===weapon.item){
   add('equipment-integrity',weapon.wear,equipmentCondition(s,weapon.item)?.remaining,weapon.item);
  }
  add('vital',p.technique?.cost,s.martial?.[a]?.vital);

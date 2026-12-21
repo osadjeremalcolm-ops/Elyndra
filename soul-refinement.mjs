@@ -47,6 +47,14 @@ export function soulCombatCondition(s,a){
  const coherence=l.refinementRequirements?Math.max(1,Math.floor(100*m.coherence/maxCoherence(s,a,l,m))):m.coherence;
  return Math.min(100,coherence,m.integrity,m.consciousness);
 }
+// Sustaining an opposed connection is a question of current circulation.
+// In hundredths of a flow unit, before any rounding. This quotes capacity,
+// never a free attack, an expenditure or a share of the other's reserves.
+export function availableSoulFlow(s,a){
+ const m=s.souls?.[a],l=s.soulLaws?.[m?.law];
+ if(!m?.proofs.length||!l?.refinementLaw||!s.actors[a]?.living?.health.hp||s.reincarnations?.[a])return 0;
+ return Math.min(m.su,soulAscension(s,l,m))*soulCombatCondition(s,a);
+}
 export const recoveryScale=(l,m)=>l.refinementLaw?tiers(rank(m)):1;
 // Advanced recovery is substantial but cannot refill an entire reserve in one ordinary action.
 export const refinedRecoveryLimit=(l,m,cap)=>l.refinementLaw&&rank(m)>=6?Math.max(1,Math.floor(cap/6)):cap;

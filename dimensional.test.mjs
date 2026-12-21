@@ -130,6 +130,11 @@ test('original anchored spatial routing is earned through native lattice actions
   const before=JSON.stringify(b),preview=inspect(b);
   assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(b),before);
   assert.equal(inspect(b,{movement:{...design.movement,nativeApplication:'orient'}}).ready,false);
+  const locked=structuredClone(b);
+  locked.targets.weave={...structuredClone(b.targets.weave),progress:0};
+  Object.assign(locked.targets.weave.context,{uses:1,requiresKnowledge:['fact-west'],
+   manifestation:{foundation:'personal-'+'a'.repeat(32),proven:['pulse'],draw:[{slot:'body',form:'mirror'}]}});
+  assert.equal(inspect(locked).ready,false);
   assert.equal(inspect(b,{movement:{...design.movement,to:{x:30,y:1}}}).ready,false);
   assert.equal(inspect(b,{movement:{...design.movement,template:'compress'}}).ready,false);
   const partialRequest={...rq(preview.targetId),inputs:preview.inputs},part=resolve(b,partialRequest,'player');

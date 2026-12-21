@@ -1,8 +1,9 @@
+import {tryRain} from './personal-manifestation-test-fixture.mjs';
 import {deepenSoulLaw} from './soul-architecture.mjs';
 import {soulHeritage,soulAptitudes,supremeSoulNames} from './soul-identity.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,currentFixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions} from './engine.mjs';
+import {fixture,currentFixture,resolve,resolveEncounter,validate,view,worldView,nextNpcTurn,nativeProgressionOptions,inspectNativeManifestation} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateSoulLaw,transformations,soulGroups,soulStructures,developHistoricalSoul,historicalSoul,prepareSoul} from './soul.mjs';
@@ -513,6 +514,11 @@ test('earned incarnated consciousness funds physical precision without increasin
  const inspect=(state,spec=composition)=>inspectCombatComposition(state,'a','player',spec);
  const snapshot=JSON.stringify(s),preview=inspect(s);assert.equal(preview.ready,true,JSON.stringify(preview));assert.equal(JSON.stringify(s),snapshot);
  assert.equal(inspect(s,{unarmed:{...composition.unarmed,nativeApplication:'plain'}}).ready,false);
+ const locked=observeEcho(s),c=locked.targets['use-incarnation'].context;
+ c.requiresKnowledge=['fact-echo'];
+ assert.equal(inspect(locked).ready,true);
+ c.manifestation={foundation:'personal-'+'a'.repeat(32),proven:['pulse'],draw:[{slot:'body',form:'mirror'}]};
+ assert.equal(inspect(locked).ready,false);
  assert.equal(inspect(s,{unarmed:{...composition.unarmed,forceCap:1}}).ready,false);
  const composedRequest={...q(s,preview.targetId,'attempt'),inputs:preview.inputs},composed=resolve(s,composedRequest,'player');
  assert.equal(composed.result.status,'committed',JSON.stringify(composed.result));assert.equal(composed.result.combat.reinforcement.system,'soul');
@@ -1261,6 +1267,97 @@ test('an earned personal Soul expression evolves into a pure astral method witho
 });
 
 
+function threatenSoulPreparation(base,intrinsicDurability){
+ const location=base.actors.a.location;
+ const strike=(actorId,opponent,seconds,damage)=>({location,progress:0,context:{actorId,description:'Observed hostile contact',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true}});
+ const duel=structuredClone(base);duel.actors.a.living.health.stamina=duel.actors.a.living.health.maxStamina;duel.actors.a.combatCoordinates={location,x:0,y:0};
+ duel.actors.b={controller:'world',location,attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile warden'),combatCoordinates:{location,x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
+ Object.assign(duel.actors.b.living.health,{stamina:100,maxStamina:100});
+ duel.targets.probe=strike('a','b',1,1);const observed=resolve(duel,q(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
+ const n=observed.state;n.targets.interrupt=strike('b','a',2,intrinsicDurability(n,'a').kinetic+10);
+ n.actors.b.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);return n;
+}
+
+test('a Soul practitioner authors a chorus and rebuilds its earned presences after travel without inheriting links',async()=>{
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ let s=fill(domain(2,liveSoulSetup('SS')));
+ for(const [kind,form] of [['project-soul','projection'],['incarnate-soul','incarnation'],['split-soul','split'],['raise-soul-domain','domain']])if(!sv(s).manifestations[form].active)s=step(s,kind);
+ s.actors.a.attribute=100;
+ const expression={id:'winter-bells',name:'Winter Bells',appearance:'Frost traces the shape of a bell in the air'};
+ const design={kind:'manifest-soul-chorus',expression};
+ const inspect=(n,x=design)=>inspectNativeManifestation(n,'a','player','soul',x);
+ const advancement={kind:'develop-soul-chorus',expression:{id:expression.id,application:{id:'knell',name:'Knell',mode:'focus'}}};
+ const before=structuredClone(s),plan=inspect(s);
+ assert.ok(plan.ready,JSON.stringify(plan));assert.deepEqual(s,before);
+ assert.throws(()=>inspectNativeManifestation(s,'a','elsewhere','soul',design),/unauthorized/);
+ for(const x of [{...design,su:0},{...design,expression:{...expression,owner:'b'}},{...design,expression:{...expression,links:['b']}},advancement])assert.equal(inspect(s,x).ready,false);
+ assert.equal(plan.expenditure.find(x=>x.resource==='SU').amount,18);
+ const dry=structuredClone(s);dry.souls.a.su=17;assert.equal(inspect(dry).ready,false);
+ const request={...q(s,plan.targetId),inputs:plan.inputs};
+ const npc=structuredClone(s);
+ npc.actors.a.controller='world';
+ npc.actors.a.agency={personality:{ambition:80,diligence:90,caution:50,compassion:30,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:10,nextAt:0}};
+ assert.throws(()=>inspect(npc),/unauthorized/);
+ const decision=inspectNativeManifestation(npc,'a','gm','soul',design);
+ assert.ok(decision.ready);assert.equal(resolve(npc,request,'player').state,npc);
+ const chosen=resolve(npc,{...q(npc,decision.targetId),inputs:decision.inputs},'gm');
+ assert.ok(chosen.result.success,JSON.stringify(chosen.result));
+ assert.equal(chosen.state.souls.a.su,npc.souls.a.su-18);assert.equal(chosen.state.souls.a.manifestations.chorus.id,expression.id);
+ const altered=structuredClone(request);altered.inputs.soulExpression.expression.name='Other';
+ assert.equal(resolve(s,altered,'player').state,s);
+ const made=resolve(s,request,'player');assert.ok(made.result.success,JSON.stringify(made.result));assert.deepEqual(resolve(made.state,request,'player'),made);
+ assert.equal(made.state.souls.a.su,s.souls.a.su-18);s=made.state;
+ assert.equal(inspect(s,advancement).ready,false);
+ const key=expression.id,prior=structuredClone(s.souls.a.manifestations.personalChoruses[key]);
+ assert.equal(prior.name,expression.name);
+ // Let the first domain lapse and move the fixture to a location with
+ // no registered Soul trial, training venue or prepared manifestation.
+ s.time=s.souls.a.manifestations.domain.until;s.actors.a.location='cliff';validate(s);
+ assert.equal(inspect(s).ready,false);
+ const options=()=>nativeProgressionOptions(s,'a','player');
+ for(const kind of ['project-soul','incarnate-soul','split-soul','raise-soul-domain','manifest-soul-chorus']){
+  const found=options().find(x=>x.kind===kind);assert.ok(found,kind);assert.equal(found.source,'contextual');
+  if(kind==='manifest-soul-chorus')assert.deepEqual(found.expression,{...expression,owner:'a'});
+  else assert.ok(!options().some(x=>x.kind==='manifest-soul-chorus'));
+  if(kind==='project-soul'||kind==='manifest-soul-chorus'){
+   const exposed=threatenSoulPreparation(s,intrinsicDurability);
+   const interrupted=resolveEncounter(exposed,q(exposed,found.targetId),'player');
+   assert.equal(interrupted.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(interrupted.result));
+   assert.equal(interrupted.state.time,exposed.time+2);
+   assert.equal(interrupted.state.souls.a.su,exposed.souls.a.su-found.expenditure.find(x=>x.resource==='SU').amount);
+   assert.deepEqual(interrupted.state.souls.a.manifestations,exposed.souls.a.manifestations);
+   if(kind==='manifest-soul-chorus'){
+    const other={...design,expression:{...expression,id:'another-bell'}};
+    const fresh=inspect(s,other);assert.ok(fresh.ready);
+    assert.deepEqual(inspect(exposed,other),{ready:false,reason:'period-not-quiet'});
+    const denied=resolveEncounter(exposed,{...q(exposed,fresh.targetId),inputs:fresh.inputs},'player');
+    assert.equal(denied.result.reason,'period-not-quiet');assert.equal(denied.state,exposed);
+   }
+  }
+  const out=resolve(s,q(s,found.targetId),'player');
+  assert.ok(out.result.success,JSON.stringify(out.result));
+  assert.equal(out.state.souls.a.su,s.souls.a.su-found.expenditure.find(x=>x.resource==='SU').amount);s=out.state;
+  if(kind==='project-soul'){
+   // Another practitioner has the open Veil and enough SU for the first
+   // trial. A neighbour's portable renewal must not create their trial.
+   const trainee=step(liveManifestationPreparation(higherReady(2,liveSoulSetup('SS')),0),'veil-1');
+   const shared=structuredClone(s);
+   shared.actors.b={...trainee.actors.a,controller:'student',location:'cliff'};
+   shared.souls.b=trainee.souls.a;validate(shared);
+   assert.equal(prepareSoul(shared,{actorId:'b'},shared.targets[found.targetId]).reason,undefined);
+   assert.ok(!nativeProgressionOptions(shared,'b','student').some(x=>x.targetId===found.targetId));
+   const adopted=resolve(shared,{...q(shared,found.targetId),actorId:'b'},'student');
+   assert.equal(adopted.result.status,'rejected');assert.equal(adopted.state,shared);
+   shared.actors.b.location='yard';
+   assert.ok(nativeProgressionOptions(shared,'b','student').some(x=>x.targetId==='project-soul'));
+  }
+ }
+ const m=s.souls.a.manifestations;
+ assert.deepEqual(m.personalChoruses[key],prior);assert.deepEqual(m.chorus.links,[]);
+ assert.equal(m.chorus.location,'cliff');assert.equal(m.chorus.until,m.domain.until);
+ assert.deepEqual(s.souls.a.proofs,before.souls.a.proofs);validate(s);
+});
+
 test('an individually shaped Soul chorus links actual contacts and shares finite spiritual pressure without duplicate bodily harm',async()=>{
  const {soulAfter,prepareSoulAccess}=await import('./soul.mjs');const {soulContactPressure}=await import('./soul-refinement.mjs');
  let s=domain(2);s.soulLaws.sc=withSoulRefinement(s.soulLaws.sc);s.embodiedAscension=true;s=fill(s);
@@ -1282,6 +1379,408 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
  const expired=structuredClone(s);expired.time=expired.souls.a.manifestations.chorus.until;assert.equal(prepareSoulAccess(expired,{actorId:'a'},expired.targets.ringB).reason,'soul-presence-inactive');const boundary=structuredClone(expired);assert.ok(contact(boundary,'b').chorus);expired.time++;assert.equal(contact(expired,'b').chorus,undefined);
 });
 
+
+// The same earned release can sustain an independent second bearer. Use a
+// separate branch so the original chorus still has its own contact history.
+async function checkSustainedPossession(stronger,use,denied){
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {inspectLocalActions,inspectCombatComposition}=await import('./engine.mjs');
+ const {statusWindows,actionWindows}=await import('./system-windows.mjs');
+ const direct=(s,k='rainStrike')=>({...q(s,k,'attempt'),actorId:'b',inputs:{possession:'offerRain'}});
+ const blocked=(s,action=direct(s),who='gm')=>{
+  const out=resolve(s,action,who);
+  assert.equal(out.result.status,'rejected',action.targetId);assert.strictEqual(out.state,s);
+ };
+ blocked(stronger);denied(stronger,'possessRain','b','player');
+ const held=JSON.parse(JSON.stringify(use(stronger,'possessRain','b')));validate(held);
+ const hold=held.actors.a.possession;
+ assert.equal(hold.offer,'offerRain');assert.equal(hold.director,'b');assert.equal(hold.until,held.time+60);
+ const offered=inspectLocalActions(held,'b','gm').options.filter(x=>x.kind==='possessed-action');
+ assert.deepEqual(offered.map(x=>x.targetId).sort(),['rainGuard','rainStrike','toEdge']);
+ assert.ok(offered.every(x=>x.body==='a'&&x.inputs.possession==='offerRain'));
+ const snapshot=view(held,'a','player');
+ assert.equal(snapshot.bodyControl.remaining,60);assert.match(JSON.stringify(statusWindows(snapshot)),/Control remaining/);
+ assert.ok(inspectLocalActions(held,'a','player').options.some(x=>x.targetId==='resistHold'));
+ for(const change of [a=>a.possession.until++,a=>delete a.possession,a=>a.possession.director='c']){
+  const damaged=structuredClone(held);change(damaged.actors.a);assert.throws(()=>validate(damaged),/possession/);
+ }
+ denied(held,'toEdge');denied(held,'rainStrike');
+ for(const who of ['player','world'])blocked(held,direct(held),who);
+ blocked(held,{...direct(held),actorId:'c'});
+ blocked(held,{...direct(held),inputs:{possession:'offerRain',opponent:'d'}});
+ blocked(held,direct(held,'bell-c'));
+ const unaware=structuredClone(held);
+ unaware.actors.b.knowledge=unaware.actors.b.knowledge.filter(k=>k!=='fact-peer-c');
+ blocked(unaware);
+ const injured=structuredClone(held);
+ injured.actors.a.living.health.injuries.push({id:'wrist',site:'arm',description:'Broken wrist',blocks:['grip']});
+ blocked(injured);
+ const costs=(from,to)=>[from.actors.a.mana-to.actors.a.mana,
+  from.actors.a.living.health.stamina-to.actors.a.living.health.stamina];
+ const perform=(s,k)=>{
+  const action=direct(s,k),{state,result}=resolve(s,action,'gm');
+  assert.equal(result.status,'committed',k+' '+JSON.stringify(result).slice(0,300));validate(state);
+  const {body,director,offer}=result.possessedAction;
+  assert.deepEqual({body,director,offer},{body:'a',director:'b',offer:'offerRain'});
+  assert.equal(state.actors.a.controller,'player');assert.equal(state.actors.b.controller,'world');
+  assert.deepEqual(state.actors.b.agency.personality,s.actors.b.agency.personality);
+  assert.equal(state.actors.a.possession.until,hold.until);assert.equal(state.revision,s.revision+1);
+  const ordinary=use(stronger,k);
+  assert.equal(state.time-s.time,ordinary.time-stronger.time);
+  assert.deepEqual(costs(s,state),costs(stronger,ordinary));
+  assert.equal(state.actors.b.mana,s.actors.b.mana);
+  assert.equal(state.actors.b.living.health.stamina,s.actors.b.living.health.stamina);
+  const saved=JSON.parse(JSON.stringify(state)),replay=resolve(saved,action,'gm');
+  assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,result);
+  return {state,result};
+ };
+ // A failed voluntary channel is one paid roll, with no forced movement
+ // or bonus combat action bundled into the decision.
+ const take=q(stronger,'riskRain','attempt'),lapse=resolve(stronger,take,'player');
+ assert.equal(lapse.result.status,'committed');assert.equal(lapse.result.success,false);
+ assert.equal(lapse.result.bodyControl.director,'b');assert.equal(lapse.result.possession,undefined);
+ assert.equal(lapse.state.time-stronger.time,1);validate(lapse.state);
+ assert.deepEqual(resolve(lapse.state,take,'player').result,lapse.result);
+ assert.match(JSON.stringify(actionWindows(lapse.result)),/Control lost/);
+ perform(lapse.state,'rainGuard');
+ const guard=perform(held,'rainGuard');
+ assert.equal(guard.result.combat.established,true);assert.equal(guard.state.actors.a.combatGuard.mode,'brace');
+ const hit=perform(guard.state,'rainStrike');
+ assert.equal(hit.result.combat.opponent,'c');assert.ok(hit.result.combat.damage>0);
+ assert.equal(guard.state.actors.c.living.health.hp-hit.state.actors.c.living.health.hp,hit.result.combat.damage);
+ const batchFor=s=>({campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,
+  steps:[{principal:'gm',action:direct(s)}]});
+ const batch=batchFor(guard.state),live=runGmBatch(guard.state,batch);
+ assert.equal(live.result.stop,'interruption');assert.deepEqual(live.state,hit.state);
+ assert.match(JSON.stringify(live.result.steps),/Acting under possession/);
+ assert.deepEqual(reconcileGmBatch(live.state,batch,'gm').steps,live.result.steps);
+ // A rival who recognises the bearer may act in the usual preparation
+ // window. Verify the GM batch sees both real contacts, including on reload.
+ const alert=structuredClone(held),foe=alert.actors.c;
+ foe.agency.combatTactics=true;foe.agency.personality.caution=100;
+ Object.assign(foe.living.health,{stamina:100,maxStamina:100});
+ alert.world.entities['source-rain']={kind:'person',name:alert.actors.a.living.name,summary:'The bearer',links:[{kind:'actor',id:'a'}],revision:0};
+ alert.world.facts['fact-source-rain']={entityId:'source-rain',text:'Recognised bearer',kind:'fact',discovery:'narrative',revision:0};
+ foe.knowledge.push('fact-source-rain');
+ // Grappling the bearer stops physical orders. The two struggles have
+ // separate outcomes. Breaking possession cannot undo a physical hold.
+ const clinch=structuredClone(alert);
+ clinch.actors.c.attribute=5000;clinch.actors.c.mana=100;
+ Object.assign(clinch.actors.c.living.health,{stamina:50000,maxStamina:50000});
+ const grab=inspectCombatComposition(clinch,'c','gm',{control:{mode:'grapple',opponent:'a'}});
+ assert.ok(grab.ready,JSON.stringify(grab));
+ const grapple=resolve(clinch,{...q(clinch,grab.targetId,grab.intent),actorId:'c',inputs:grab.inputs},'gm');
+ assert.ok(grapple.result.combat?.established,JSON.stringify(grapple.result));
+ blocked(grapple.state);
+ const clear=use(grapple.state,'resistHold');
+ assert.ok(!clear.actors.a.possession);assert.equal(clear.actors.a.combatHold.holder,'c');
+ const fight=batchFor(alert),contact=runGmBatch(alert,fight);
+ const receipt=contact.state.history[direct(alert).requestId].result;
+ assert.equal(receipt.combat.exchange?.reaction.actorId,'c',JSON.stringify(receipt.combat).slice(0,260));
+ assert.equal(contact.state.revision,alert.revision+2);validate(contact.state);
+ assert.deepEqual(reconcileGmBatch(JSON.parse(JSON.stringify(contact.state)),fight,'gm').steps,contact.result.steps);
+ const moved=perform(held,'toEdge');assert.equal(moved.state.actors.a.combatCoordinates.x,-3);
+ blocked(moved.state);
+ const nearly=resolve(held,{...q(held,'wait-58','wait'),actorId:'d'},'d');
+ assert.equal(nearly.state.time,hold.until-2);blocked(nearly.state);
+ const final=resolve(nearly.state,direct(nearly.state,'toEdge'),'gm');
+ assert.equal(final.result.status,'committed');assert.equal(final.state.time,hold.until);
+ assert.equal(final.state.actors.a.possession,undefined);validate(final.state);
+ const expired=resolve(held,{...q(held,'wait-60','wait'),actorId:'d'},'d');
+ assert.equal(expired.result.status,'committed');assert.ok(expired.state.time>=hold.until);
+ const released=use(hit.state,'releaseHold','b');
+ const departed=use(held,'leaveRain','b','move');
+ for(const free of [released,use(held,'resistHold'),expired.state,departed]){
+  assert.ok(!free.actors.a.possession);blocked(free);use(free,'toEdge');
+ }
+ const replay=resolve(released,direct(guard.state),'gm');
+ assert.strictEqual(replay.state,released);assert.deepEqual(replay.result,hit.result);
+}
+
+// The other voice still has higher Soul output. What changes here is the
+// bearer's command of this one manifestation, earned on the original bond.
+async function checkLearnedControl(stronger,foundation,use,denied){
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const {drawD20}=await import('./contextual-checks.mjs');
+ const trial=(description,growth)=>({location:'yard',progress:0,context:{actorId:'a',description,
+  dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-rain'],successFacts:[],
+  manifestation:{foundation,proven:['fall'],growth}}});
+ const registered=gm(stronger,{targets:{
+  hearVoice:trial('Hear my own voice through the rain',{stage:'developing'}),
+  guideDrop:trial('Guide a single drop',{master:'fall',uses:1}),
+  stillFist:trial('Stay my hand when the reflection strikes',{stage:'mature'}),
+  nameVoice:trial('Speak the true name of the reflection',{stage:'true'})
+ }});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ const preview=s=>inspectLocalActions(s,'a','player').options.find(x=>x.targetId==='riskRain').manifestationLink;
+ const developing=use(registered.state,'hearVoice'),practised=use(developing,'guideDrop');
+ for(const [s,bonus] of [[stronger,0],[developing,2],[practised,5]]){
+  assert.equal(preview(s).controlBonus??0,bonus);
+  const rng={rng:s.rng},roll=drawD20(rng);
+  const out=resolve(s,q(s,'riskRain','attempt'),'player');
+  assert.equal(out.result.dc,s.targets.riskRain.context.dc-bonus);
+  assert.equal(out.result.roll,roll);assert.equal(out.state.rng,rng.rng);
+  assert.equal(out.result.success,out.result.total>=out.result.dc);validate(out.state);
+ }
+ const mature=use(practised,'stillFist');
+ assert.equal(preview(mature).controlState,'partial');
+ const held=use(mature,'possessRain','b');
+ const commands=inspectLocalActions(held,'b','gm').options.filter(x=>x.kind==='possessed-action');
+ assert.deepEqual(commands.map(x=>x.targetId).sort(),['rainGuard','toEdge']);
+ const direct=k=>resolve(held,{...q(held,k,'attempt'),actorId:'b',inputs:{possession:'offerRain'}},'gm');
+ const blocked=direct('rainStrike');
+ assert.equal(blocked.result.status,'rejected');assert.strictEqual(blocked.state,held);
+ // Historical actions remain valid under the terms that applied then,
+ // even after the bearer outgrows all further risk.
+ const ordered=direct('rainGuard');assert.ok(ordered.result.combat?.established);
+ const freed=use(ordered.state,'resistHold');
+ const nowSteady=use(freed,'nameVoice');
+ validate(JSON.parse(JSON.stringify(nowSteady)));
+ const historical={...q(held,'rainGuard','attempt'),actorId:'b',inputs:{possession:'offerRain'}};
+ assert.deepEqual(resolve(nowSteady,historical,'gm').result,ordered.result);
+ assert.match(JSON.stringify(view(nowSteady,'a','player').personalArts),/steady/);
+ const steady=JSON.parse(JSON.stringify(use(mature,'nameVoice')));
+ assert.equal(preview(steady).controlState,'steady');
+ denied(steady,'possessRain','b');denied(steady,'compelRain','b');
+ for(const k of ['riskRain','resistRain']){
+  const action=q(steady,k,'attempt'),{state,result}=resolve(steady,action,'player');
+  assert.ok(result.success,JSON.stringify(result));assert.equal(result.manifestationLink.controlState,'steady');
+  assert.equal(result.roll,null);assert.equal(state.rng,steady.rng);
+  assert.equal(state.time-steady.time,steady.targets[k].context.seconds);
+  assert.equal(steady.actors.a.mana-state.actors.a.mana,steady.targets[k].context.cost);
+  assert.ok(!state.actors.a.possession);assert.equal(state.targets.toEdge.context.uses,1);
+  assert.deepEqual(state.actors.a.combatCoordinates,steady.actors.a.combatCoordinates);
+  const saved=JSON.parse(JSON.stringify(state));validate(saved);
+  const replay=resolve(saved,action,'player');assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,result);
+ }
+}
+
+async function checkSoulEmbodiment(released){
+ const {nativeProgressionReport,inspectLocalActions}=await import('./engine.mjs');
+ const {contextualWindows,actionWindows}=await import('./system-windows.mjs');
+ const {drawD20}=await import('./contextual-checks.mjs');
+ const s=structuredClone(released),source=view(s,'a','player').personalArts[0];
+ if(!Object.hasOwn(s.actors.a.living.health,'stamina'))Object.assign(s.actors.a.living.health,{stamina:30,maxStamina:30});
+ else s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
+ const peer=s.actors.b;peer.controller='world';
+ peer.agency={personality:{ambition:90,diligence:80,caution:20,compassion:30,sociability:50},relationships:{},
+  goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:0}};
+ s.actors.c.controller='world';s.actors.c.agency=structuredClone(peer.agency);
+ s.actors.c.agency.personality.compassion=90;
+ const here=(actorId,description)=>({actorId,description,dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-rain'],successFacts:[]});
+ const retreat=(from,to)=>({location:'yard',progress:0,context:{...here('a','Step back from the reflection'),cost:1,seconds:2},
+  combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']}});
+ const combat=(description,action)=>({location:'yard',progress:0,context:{...here('a',description),cost:1,seconds:3},
+  combat:{...action,repeatable:true}});
+ const decision=(actorId,kind)=>({location:'yard',progress:0,context:{...here(actorId,kind+' the second reflection'),
+  manifestationLink:kind==='embody'?{kind,foundation:source.foundation.id,proven:['fall'],to:'b',contest:'soul',reach:4,bodily:true,voluntary:true,
+   control:[{stage:'developing',bonus:2},{stage:'mature',protect:['rainStrike']},{mastered:['fall'],bonus:3},{stage:'true',steady:true}],
+   possession:{seconds:60,actions:['rainStrike','rainGuard','toEdge']}}:{kind,offer:'offerRain'}}});
+ const bodily=(kind,dc,route='toEdge')=>({location:'yard',progress:0,context:{
+  ...here(kind==='compel'?'b':'a','Let the second voice guide one step'),seconds:10,dc,
+  manifestationLink:{kind,offer:'offerRain',route}}});
+ const modifier=Math.floor((s.actors.a.attribute-10)/2)+s.actors.a.proficiency;
+ // The first contact already cost the peer coherence. The owner undergoes
+ // the same spiritual pressure, then a second hazard to reverse the contest.
+ const lost=s.souls.a.coherence-s.souls.b.coherence;
+ assert.ok(lost>0&&s.souls.b.coherence>0);
+ const hazard=damage=>({location:'yard',progress:0,context:here('a','Cross the echoing threshold'),
+  physical:{onSuccess:{damage,damageKind:'spiritual'}}});
+ const registered=gm(s,{facts:{'fact-rain':{entityId:'echo',kind:'fact',discovery:'narrative',text:'Another voice speaks from the reflection.'}},
+  targets:{offerRain:decision('a','embody'),acceptRain:decision('b','accept'),silenceRain:decision('a','suppress'),
+   otherRain:{location:'yard',progress:0,context:{...here('a','Offer a gentler reflection'),
+    manifestationLink:{kind:'embody',to:'c',foundation:source.foundation.id,proven:['fall']}}},
+   greetRain:{location:'yard',progress:0,context:{...here('c','Welcome the second voice'),manifestationLink:{kind:'accept',offer:'otherRain'}}},
+   toEdge:retreat(0,-3),overEdge:retreat(-3,-4),
+   rainStrike:combat('Throw a punch',{kind:'strike',opponent:'c',damage:10,damageKind:'kinetic',reach:2,requires:['movement','grip']}),
+   rainGuard:combat('Brace for impact',{kind:'guard',mode:'brace',requires:['movement']}),
+   riskRain:{location:'yard',progress:0,context:{...here('a','Entrust my body to the second voice'),dc:modifier+20,cost:1,
+    manifestationLink:{kind:'channel',offer:'offerRain',takeover:true}}},
+   possessRain:decision('b','possess'),resistHold:decision('a','resist'),releaseHold:decision('b','relinquish'),
+   compelRain:bodily('compel',1),resistRain:bodily('channel',modifier+20),steadyRain:bodily('channel',1),
+   restoreRain:decision('a','restore'),usurpRain:decision('b','usurp'),matchEcho:hazard(lost),crossEcho:hazard(Math.ceil(s.souls.b.coherence/3)),
+   hearRain:{location:'yard',progress:0,context:{...here('b','Listen for a second voice'),successFacts:['fact-origin']},soulAccess:{law:'sc',minimum:2,su:4}},
+   leaveRain:{location:'yard',progress:0,travel:{to:'ridge',seconds:1,cost:0}},
+   returnRain:{location:'ridge',progress:0,travel:{to:'yard',seconds:1,cost:0}}
+  }});
+ assert.equal(registered.result.status,'committed',JSON.stringify(registered.result));
+ let n=registered.state;
+ for(const actorId of ['a','b','c']){
+  const reveal=resolve(n,{requestId:'rain-voice-'+actorId,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,
+   intent:'gm-reveal',inputs:{actorId,facts:actorId==='b'?['fact-rain','fact-peer-c']:['fact-rain']}},'gm');
+  assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));n=reveal.state;
+ }
+ const form=x=>nativeProgressionReport(x,'b','gm').manifestations?.find(r=>r.name===source.name);
+ const request=(x,targetId,actorId,intent='attempt')=>({...q(x,targetId,intent),actorId});
+ const use=(x,k,actorId='a',intent)=>{
+  const action=request(x,k,actorId,intent),who=actorId==='a'?'player':'gm',out=resolve(x,action,who);
+  assert.ok(out.result.success,k+' '+JSON.stringify(out.result).slice(0,330));validate(out.state);
+  assert.strictEqual(resolve(out.state,action,who).state,out.state);return out.state;
+ };
+ const denied=(x,k,actorId='a',who=actorId==='a'?'player':'gm')=>{
+  const out=resolve(x,request(x,k,actorId),who);
+  assert.equal(out.result.status,'rejected',k);assert.strictEqual(out.state,x);
+ };
+ const status=x=>JSON.stringify(contextualWindows(view(x,'a','player'),{records:['soul']}).windows);
+ const option=inspectLocalActions(n,'a','player').options.find(x=>x.targetId==='offerRain');
+ assert.equal(option.manifestationLink.controlSeconds,60);
+ assert.equal(option.manifestationLink.permitted[0].opponent,n.actors.c.living.name);
+ assert.deepEqual(option.manifestationLink.permitted.map(x=>x.kind),['strike','guard','reposition']);
+ assert.equal(option.manifestationLink.contest,'soul');assert.equal(option.manifestationLink.reach,4);
+ assert.deepEqual(option.manifestationLink.applications,['A single drop falls']);
+ assert.equal(gm(n,{targets:{hijack:decision('a','usurp')}}).result.status,'rejected');
+ const forged=decision('a','embody');forged.context.manifestationLink.output=2000;
+ assert.equal(gm(n,{targets:{forged}}).result.status,'rejected');
+ const illicit=decision('a','embody');illicit.context.manifestationLink.possession.actions.push('bell-c');
+ assert.equal(gm(n,{targets:{illicit}}).result.status,'rejected');
+ denied(n,'acceptRain','b');
+ const pending=use(n,'offerRain');assert.equal(form(pending),undefined);
+ denied(pending,'acceptRain','b','player');
+ const paired=use(pending,'acceptRain','b'),copy=form(paired);
+ assert.notEqual(copy.foundation.id,source.foundation.id);
+ assert.deepEqual(copy.responses,[]);assert.deepEqual(copy.demonstrations,{});
+ assert.deepEqual(copy.legacy,[{id:'fall',name:'A single drop falls'}]);
+ const spin=x=>inspectNativeManifestation(x,'b','gm','soul',{from:copy.foundation,develop:{id:'listen',name:'Hear the rain',invoke:'hearRain'}});
+ assert.ok(spin(paired).ready);denied(paired,'usurpRain','b');denied(paired,'compelRain','b');
+ const both=use(use(paired,'otherRain'),'greetRain','c');
+ const quiet=use(both,'silenceRain');
+ const second=x=>nativeProgressionReport(x,'c','gm').manifestations.find(r=>r.name===source.name);
+ assert.ok(second(quiet).bound&&!second(quiet).suppressed);
+ assert.equal(view(quiet,'a','player').personalArts[0].aspects.length,2);
+ assert.equal(form(quiet).suppressed,true);assert.equal(spin(quiet).ready,false);
+ assert.match(status(quiet),/Suppressed/);
+ const muted=quiet.history[request(both,'silenceRain','a').requestId].result;
+ assert.match(JSON.stringify(actionWindows(muted)),/Form suppressed/);
+ const lapse=use(quiet,'matchEcho');
+ assert.equal(form(lapse).tie.control,'equal');assert.ok(!form(lapse).suppressed);
+ assert.ok(spin(lapse).ready);denied(lapse,'restoreRain');
+ assert.match(status(lapse),/Soul output is equal/);
+ assert.equal(quiet.actors.b.controller,'world');assert.deepEqual(quiet.actors.b.agency.personality,peer.agency.personality);
+ const loss=gm(quiet,{...(!quiet.lifecycles?.a?{lifecycles:{a:{ageSeconds:1}}}:{}),targets:{
+  collapseRain:{location:'yard',progress:0,context:here('a','The ceiling collapses'),physical:{onSuccess:{damage:100000000,fatal:true}}}
+ }});
+ assert.equal(loss.result.status,'committed',JSON.stringify(loss.result));
+ const survivor=use(loss.state,'collapseRain');
+ assert.ok(second(survivor).independent);assert.ok(survivor.lifecycles.a.death);assert.ok(form(survivor).independent);assert.ok(!form(survivor).suppressed);
+ const forgedLoss=structuredClone(quiet);
+ forgedLoss.history[request(both,'silenceRain','a').requestId].manifestationChanges=[{offer:'offerRain',change:'loss'}];
+ assert.throws(()=>validate(forgedLoss),/invalid manifestation change/);
+ const restored=use(quiet,'restoreRain');assert.ok(!form(restored).suppressed);assert.ok(spin(restored).ready);
+ const even=use(paired,'matchEcho');
+ assert.equal(even.souls.a.coherence,even.souls.b.coherence);
+ denied(even,'silenceRain');denied(even,'usurpRain','b');denied(even,'compelRain','b');denied(even,'possessRain','b');
+ const stronger=use(even,'crossEcho');assert.ok(stronger.souls.a.coherence<stronger.souls.b.coherence);
+ await checkSustainedPossession(stronger,use,denied);
+ await checkLearnedControl(stronger,source.foundation.id,use,denied);
+ denied(stronger,'silenceRain');
+ const edge=use(stronger,'toEdge');assert.ok(form(edge).bound);
+ // One last shared step can take the partners beyond the range at which
+ // the stronger reflection can be recalled. The same step stays earned.
+ const joint={foundation:source.foundation.id,proven:['fall'],support:'offerRain'};
+ const active=[{slot:'bridge',form:'joined'}],last=retreat(-3,-4);
+ last.context.manifestation={...joint,draw:active};
+ const moves=gm(edge,{targets:{
+  joinSteps:{location:'yard',progress:0,context:{...here('a','Match the reflection'),
+   manifestation:{...joint,sustain:{slot:'bridge',forms:[{id:'joined',name:'Shared step'}],uses:2}}}},
+  splitSteps:last
+ }});
+ assert.equal(moves.result.status,'committed',JSON.stringify(moves.result));
+ const walking=use(moves.state,'joinSteps');
+ const apart=inspectNativeManifestation(walking,'a','player','soul',{from:source.foundation,
+  develop:{id:'part',name:'Let the reflection go',invoke:'splitSteps',when:{active}}});
+ assert.ok(apart.ready,JSON.stringify(apart));
+ const stepOut={...request(walking,apart.targetId,'a',apart.intent),inputs:apart.inputs};
+ const parted=resolve(walking,stepOut,'player');
+ assert.ok(parted.result.success,JSON.stringify(parted.result));validate(parted.state);
+ assert.ok(form(parted.state).independent);
+ const afterStep=view(parted.state,'a','player').personalArts[0];
+ assert.equal(afterStep.demonstrations.part,1);assert.equal(afterStep.activeForms,undefined);
+ assert.deepEqual(resolve(JSON.parse(JSON.stringify(parted.state)),stepOut,'player').result,parted.result);
+ // One registered bodily movement uses the ordinary route and the original's
+ // physical costs. Neither a new player action nor a second roll is implied.
+ denied(stronger,'compelRain','b','player');denied(stronger,'compelRain','b','world');
+ const compel=request(stronger,'compelRain','b');
+ const risk=inspectLocalActions(stronger,'a','player').options.find(x=>x.targetId==='resistRain').manifestationLink;
+ assert.equal(risk.bodily,true);assert.equal(risk.motion.trigger,'failure');
+ assert.deepEqual(risk.motion.to,{x:-3,y:0});assert.ok(risk.motion.staminaCost>0);
+ const disabled=structuredClone(stronger);
+ disabled.actors.a.living.health.injuries.push({id:'lame',site:'leg',description:'Broken leg',blocks:['movement']});
+ denied(disabled,'compelRain','b');denied(disabled,'resistRain');
+ const hiddenRoute=structuredClone(stronger);
+ hiddenRoute.targets.toEdge.context.requiresKnowledge.push('fact-private-route');
+ hiddenRoute.world.facts['fact-private-route']={...hiddenRoute.world.facts['fact-rain'],text:'A hidden way out.'};
+ hiddenRoute.actors.a.knowledge.push('fact-private-route');
+ denied(hiddenRoute,'compelRain','b');
+ assert.ok(!inspectLocalActions(hiddenRoute,'b','gm').options.some(x=>x.targetId==='compelRain'));
+ const noRisk=structuredClone(registered.state.targets.otherRain);
+ assert.equal(noRisk.context.manifestationLink.bodily,undefined);
+ const unapproved=bodily('channel',1);unapproved.context.manifestationLink.offer='otherRain';
+ assert.equal(gm(stronger,{targets:{unapproved}}).result.status,'rejected');
+ const swapped=resolve(stronger,{...compel,inputs:{route:'overEdge'}},'gm');
+ assert.equal(swapped.result.status,'rejected');assert.strictEqual(swapped.state,stronger);
+ const weary=structuredClone(stronger);weary.actors.a.living.health.stamina=0;
+ denied(weary,'compelRain','b');
+ const reward=retreat(0,-3);reward.context.successFacts=['fact-origin'];
+ for(const route of ['hearRain','rewardRain']){
+  const bad=gm(stronger,{targets:{...(route==='rewardRain'?{rewardRain:reward}:{}),misdirect:bodily('compel',1,route)}});
+  if(bad.result.status==='committed')denied(bad.state,'misdirect','b');
+  else assert.equal(bad.result.status,'rejected');
+ }
+ const possession=(action,who)=>{
+  const out=resolve(stronger,action,who),{state,result}=out;
+  assert.equal(result.status,'committed',JSON.stringify(result).slice(0,300));validate(state);
+  assert.equal(state.revision,stronger.revision+1);assert.equal(state.time,stronger.time+10);
+  const p=result.possession;
+  assert.equal(p?.body,'a',JSON.stringify(result).slice(0,320));assert.ok(p.movement.moved);
+  assert.deepEqual(p.movement.to,{x:-3,y:0});
+  assert.deepEqual(state.actors.a.combatCoordinates,edge.actors.a.combatCoordinates);
+  assert.deepEqual(state.actors.b.combatCoordinates,stronger.actors.b.combatCoordinates);
+  assert.equal(state.actors.a.mana,edge.actors.a.mana);
+  assert.equal(state.actors.a.living.health.stamina,edge.actors.a.living.health.stamina);
+  assert.equal(p.manaCost,stronger.actors.a.mana-edge.actors.a.mana);
+  assert.equal(p.staminaCost,stronger.actors.a.living.health.stamina-edge.actors.a.living.health.stamina);
+  assert.ok(p.staminaCost>0);assert.equal(state.targets.toEdge.context.uses,0);
+  assert.equal(state.targets.toEdge.progress,1);assert.equal(state.targets[action.targetId].context.uses,0);
+  assert.equal(state.actors.a.controller,'player');assert.equal(state.actors.b.controller,'world');
+  assert.deepEqual(state.actors.b.agency.personality,stronger.actors.b.agency.personality);
+  const restored=JSON.parse(JSON.stringify(state)),replay=resolve(restored,action,who);
+  assert.strictEqual(replay.state,restored);assert.deepEqual(replay.result,result);
+  denied(state,action.targetId,action.actorId,who);denied(state,'toEdge');
+  return out;
+ };
+ const forced=possession(compel,'gm');assert.ok(forced.result.success);
+ assert.match(JSON.stringify(actionWindows(forced.result)),/Compelled step/);
+ const steady=use(stronger,'steadyRain');
+ assert.equal(steady.history[request(stronger,'steadyRain','a').requestId].result.possession,undefined);
+ assert.deepEqual(steady.actors.a.combatCoordinates,stronger.actors.a.combatCoordinates);
+ assert.equal(steady.targets.toEdge.context.uses,1);assert.equal(steady.actors.a.living.health.stamina,stronger.actors.a.living.health.stamina);
+ const expected={rng:stronger.rng},roll=drawD20(expected);
+ const lapseStep=possession(request(stronger,'resistRain','a'),'player');
+ assert.match(JSON.stringify(actionWindows(lapseStep.result)),/Control lost/);
+ assert.equal(lapseStep.result.success,false);assert.equal(lapseStep.result.roll,roll);
+ assert.equal(lapseStep.state.rng,expected.rng);assert.equal(lapseStep.state.targets.resistRain.progress,0);
+ const separated=use(edge,'overEdge');assert.ok(form(separated).independent);
+ assert.equal(separated.actors.a.location,separated.actors.b.location);
+ const taken=use(stronger,'usurpRain','b');assert.equal(form(taken).independent,true);
+ assert.equal(view(taken,'a','player').personalArts[0].usurped,true);
+ assert.match(status(taken),/Control lost/);
+ assert.equal(taken.actors.a.controller,'player');assert.equal(taken.actors.b.controller,'world');
+ assert.equal(inspectNativeManifestation(taken,'a','player','soul',{from:source.foundation,response:'fall'}).ready,false);
+ // The peer can choose to practise and escape instead, paying its own SU.
+ const proposal=spin(stronger);assert.ok(proposal.ready,JSON.stringify(proposal));
+ const trained=resolve(stronger,{...request(stronger,proposal.targetId,'b',proposal.intent),inputs:proposal.inputs},'gm');
+ assert.ok(trained.result.success,JSON.stringify(trained.result));assert.ok(trained.state.souls.b.su<stronger.souls.b.su);
+ assert.equal(trained.state.souls.a.su,stronger.souls.a.su);
+ const away=use(trained.state,'leaveRain','b','move');assert.equal(form(away).independent,true);
+ const back=use(JSON.parse(JSON.stringify(away)),'returnRain','b','move');
+ assert.equal(form(back).independent,true);assert.deepEqual(form(back).demonstrations,{listen:1});
+ assert.ok(!view(back,'a','player').personalArts[0].usurped);
+ denied(back,'usurpRain','b');
+ let recovered=back;
+ while(sv(recovered).coherence<sv(recovered).maxCoherence)recovered=step(recovered,'stabilize');
+ assert.ok(recovered.souls.a.coherence>recovered.souls.b.coherence);
+ assert.equal(form(recovered).independent,true);denied(recovered,'silenceRain');
+}
 
 test('a personal Soul chorus is delivered through real paid strikes and echoes only to previously struck souls',async()=>{
  const {inspectCombatComposition}=await import('./engine.mjs');
@@ -1333,15 +1832,27 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
   assert.equal(JSON.stringify(s),snap);
  }
 
+ const rain=tryRain(s,'soul',{invoke:'bell-b'},{targetId:'bell-b'});
+ await checkSoulEmbodiment(rain.state);
  for(const [i,target] of ['bell-b','bell-c','bell-b'].entries()){const before=s,request=q(s,target,'attempt'),out=resolve(s,request,'player');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.ok(out.result.success);assert.ok(out.result.combat.damage>0);assert.equal(out.result.soulUse.suDelta,-24);assert.deepEqual(resolve(out.state,request,'player'),out);const echo=out.result.combat.soulChorus;assert.ok(echo,JSON.stringify(out.result.combat));assert.equal(echo.linked,true);
   if(i<2)assert.deepEqual(echo.echoes,[]);else{assert.ok(echo.echoes.length,JSON.stringify({echo,damage:out.result.combat.damage,peer:out.state.souls.c.coherence,integrity:out.state.souls.c.integrity}));assert.equal(echo.echoes[0].actorId,'c');assert.equal(echo.primary+echo.echoes[0].pressure,echo.pressure);assert.equal(out.state.actors.c.living.health.hp,before.actors.c.living.health.hp);assert.ok(out.state.souls.c.coherence<before.souls.c.coherence||out.state.souls.c.integrity<before.souls.c.integrity);}
   assert.deepEqual(out.state.souls.d,before.souls.d);s=out.state;validate(s);
   if(i===1){
    {
+    const {nativeProgressionReport}=await import('./engine.mjs');
+    const chorus=nativeProgressionReport(s,'a','player').manifestations.find(x=>x.foundation.id===focus.id);
+    assert.ok(chorus.contacts>0);
+    assert.equal(inspectNativeManifestation(s,'a','player','soul',{kind:'develop-soul-chorus',from:chorus.foundation,expression:{id:'early',name:'Early bell',mode:'relay',direction:'forward'}}).ready,false);
+    const custom=inspectNativeManifestation(s,'a','player','soul',{kind:'develop-soul-chorus',from:chorus.foundation,expression:focus.application});
+    assert.deepEqual(custom.inputs.soulExpression.expression,{id:focus.id,application:focus.application});
+    assert.ok(custom.ready,JSON.stringify(custom));
+    const developed=resolve(s,{...q(s,custom.targetId),inputs:custom.inputs},'player');
+    assert.ok(developed.result.success,JSON.stringify(developed.result));assert.equal(developed.state.souls.a.su,s.souls.a.su-8);
     const dormant=structuredClone(s);dormant.time=dormant.souls.a.manifestations.chorus.until;const prior=structuredClone(dormant);
     assert.throws(()=>developHistoricalChorus(structuredClone(s),'a',focus,true),/Soul chorus/);
     developHistoricalChorus(dormant,'a',focus,true);validate(dormant);
     const record=dormant.souls.a.manifestations.personalChoruses[expression.id];
+    assert.deepEqual(developed.state.souls.a.manifestations.personalChoruses[expression.id],record);
     assert.deepEqual(record.applications[focus.application.id],{name:focus.application.name,mode:focus.application.mode,contacts:0});
     assert.equal(record.contacts,prior.souls.a.manifestations.personalChoruses[expression.id].contacts);
     assert.deepEqual(dormant.souls.a.manifestations.chorus,prior.souls.a.manifestations.chorus);
@@ -1488,6 +1999,29 @@ test('a personal Soul chorus is delivered through real paid strikes and echoes o
  }
  assert.deepEqual(s.souls.a.manifestations.chorus.links,['b','c']);assert.equal(s.souls.a.manifestations.personalChoruses[expression.id].transmissions,1);
  const {soulManifestationPresence,planChorusContact,severChorusLinks}=await import('./soul-manifestation.mjs'),{prepareSoulAccess}=await import('./soul.mjs');
+ // A directed relay follows the order of paid contacts, not actor IDs.
+ {
+  const {chorusEchoRecipients}=await import('./soul-manifestation.mjs');
+  const develop=(state,direction)=>inspectNativeManifestation(state,'a','player','soul',{kind:'develop-soul-chorus',from:{form:'chorus',id:expression.id},expression:{id:'turning-bell',name:'The Returning Toll',mode:'relay',direction}});
+  assert.equal(develop(s,'all').ready,false);
+  for(const [direction,actor] of [['forward','c'],['reverse','d']]){
+   const method=develop(s,direction);assert.ok(method.ready,JSON.stringify(method));
+   const grown=resolve(s,{...q(s,method.targetId),inputs:method.inputs},'player');assert.ok(grown.result.success);
+   const branch=gm(grown.state,{targets:{bellD:cast('d'),relayBell:named('b','turning-bell')}});
+   assert.equal(branch.result.status,'committed',JSON.stringify(branch.result));
+   const last=resolve(branch.state,q(branch.state,'bellD','attempt'),'player');assert.ok(last.result.success,JSON.stringify(last.result));
+   const n=last.state;assert.deepEqual(n.souls.a.manifestations.chorus.links,['b','c','d']);
+   assert.deepEqual(chorusEchoRecipients(n,'a','b',expression.id,'turning-bell',2),[actor]);
+   const quiet=structuredClone(n);quiet.actors[actor].combatCoordinates.x=80;
+   assert.deepEqual(chorusEchoRecipients(quiet,'a','b',expression.id,'turning-bell',2),[]);
+   const plan=planChorusContact(n,'a','b',expression.id,101,'turning-bell');
+   assert.equal(plan.primary,51);assert.deepEqual(plan.others,[{actorId:actor,pressure:50}]);
+   const req=q(n,'relayBell','attempt'),r=resolve(n,req,'player');assert.ok(r.result.success,JSON.stringify(r.result));
+   assert.deepEqual(r.result.combat.soulChorus.echoes.map(x=>x.actorId),[actor]);
+   const untouched=actor==='c'?'d':'c';assert.deepEqual(r.state.souls[untouched],n.souls[untouched]);
+   assert.deepEqual(resolve(r.state,req,'player'),r);validate(r.state);
+  }
+ }
  // The source can voluntarily release only an actual link or dismiss its
  // entire chorus, without granting a fresh domain or losing earned mastery.
  {
@@ -1690,16 +2224,15 @@ test('earned personal Soul identity vessels share the same observed hostile prep
  const design={name:'Mirror of the Living Self',appearance:'A suspended mirror reflecting the living spiritual imprint'};
  const reg=gm(s,{targets:{vessel:t('manifest-soul-vessel',{subject:p.methodId,su:16,seconds:6,expression:design}),restoreVessel:t('restore-soul-vessel',{subject:p.methodId,su:6,seconds:6})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;
- const strike=(actorId,opponent,seconds,damage)=>({location:'yard',progress:0,context:{actorId,description:'Observed hostile contact',dc:1,cost:1,seconds,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent,damage,damageKind:'kinetic',repeatable:true}});
- function threatened(base){
-  const duel=structuredClone(base);duel.actors.a.living.health.stamina=duel.actors.a.living.health.maxStamina;duel.actors.a.combatCoordinates={location:'yard',x:0,y:0};
-  duel.actors.b={controller:'world',location:'yard',attribute:1000,proficiency:0,mana:100,knowledge:[],living:ordinaryHuman('Hostile warden'),combatCoordinates:{location:'yard',x:1,y:0},agency:{personality:{ambition:100,diligence:80,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true}};
-  Object.assign(duel.actors.b.living.health,{stamina:100,maxStamina:100});
-  duel.targets.probe=strike('a','b',1,1);const observed=resolve(duel,q(duel,'probe','attempt'),'player');assert.equal(observed.result.status,'committed',JSON.stringify(observed.result));
-  const n=observed.state;n.targets.interrupt=strike('b','a',2,intrinsicDurability(n,'a').kinetic+10);
-  n.actors.b.agency.goals=[{id:'interrupt',targetId:'interrupt',intent:'attempt',motive:'survival',priority:100,repeat:true,done:false}];validate(n);return n;
- }
+ const threatened=n=>threatenSoulPreparation(n,intrinsicDurability);
  const initial=threatened(s),req=q(initial,'vessel'),failed=resolveEncounter(initial,req,'player');
+ const custom=inspectNativeManifestation(initial,'a','player','soul',{kind:'manifest-soul-vessel',subject:p.methodId,expression:design});
+ assert.ok(custom.ready,JSON.stringify(custom));assert.equal(custom.expenditure.find(x=>x.resource==='soul-essence').amount,5);
+ const action={...q(initial,custom.targetId),inputs:custom.inputs},interrupted=resolveEncounter(initial,action,'player');
+ assert.equal(interrupted.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(interrupted.result));
+ assert.deepEqual(interrupted.state.souls.a,failed.state.souls.a);assert.equal(interrupted.state.time,failed.state.time);
+ const repeated=resolveEncounter(interrupted.state,action,'player');
+ assert.deepEqual(repeated.state,interrupted.state);assert.deepEqual(repeated.result,interrupted.result);assert.ok(!repeated.worldTurnsUsed);
  assert.equal(failed.result.status,'committed',JSON.stringify(failed.result));assert.equal(failed.result.success,false);
  assert.equal(failed.result.nativeExchange?.interrupted,'native-preparation-interrupted',JSON.stringify(failed.result));assert.ok(failed.result.nativeExchange.reaction.damage>0);
  assert.equal(failed.state.time,initial.time+2);assert.equal(failed.state.souls.a.su,initial.souls.a.su-16);assert.equal(failed.state.souls.a.essence,initial.souls.a.essence-5);assert.equal(failed.state.souls.a.manifestations.vessel,undefined);

@@ -32,13 +32,13 @@ function targetUse(s,k,p,mode){const t=permissionTarget(s,k);return t?.covenantU
 const label=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 export function validGuardianUse(s,t){
  const p=t.covenantUse,x=p?.guardian,b=s.covenantPacts?.[p?.pact],l=s.covenantLaws?.[p?.law];
- return s.embodiedAscension===true&&!!l?.refinementLaw&&['cooperative','projection'].includes(p.mode)&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel','enduring'])&&(!own(x,'enduring')||x.enduring===true)&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&only(t.context,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'])&&Array.isArray(t.context.successFacts)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
+ return s.embodiedAscension===true&&!!l?.refinementLaw&&['cooperative','projection'].includes(p.mode)&&b?.law===p.law&&t.context?.actorId===b.initiator&&!t.combat&&!t.secret&&only(p,['law','pact','mode','guardian'])&&only(x,['name','appearance','channel','enduring','protect'])&&(!own(x,'protect')||p.mode==='cooperative'&&x.protect==='spirit')&&(!own(x,'enduring')||x.enduring===true)&&label(x.name,80)&&label(x.appearance,240)&&['kinetic','magical','spiritual'].includes(x.channel)&&only(t.context,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts'])&&Array.isArray(t.context.successFacts)&&t.context.successFacts.length===0&&int(t.context.uses,0,1);
 }
 // Jointly funded guardians conduct protection through the practitioner's
 // attained pact-link architecture, not an assumed second spirit attack.
 const guardianLimit=(s,a,l,m)=>12*covenantAscension(s,l,m)*(rank(m)>=7?1+Math.floor(m.open.filter(k=>l.positions[k]?.group==='link').length/12):1);
 const enduringGuardian=(s,a,l,m)=>rank(m)>=7&&innateCovenant(s,a,l,'eternal-harmonic-heart','resilience');
-function guardianEligible(s,a,l,m,c,t){
+export function guardianEligible(s,a,l,m,c,t){
  const p=t.covenantUse;
  return (p.mode==='projection'?rank(m)>=8&&c.projected||naturalProjection(s,a,l,m):rank(m)>=7&&c.coordinated)&&(!p.guardian.enduring||enduringGuardian(s,a,l,m));
 }
@@ -50,7 +50,10 @@ function guardianLive(s,k,b){
 export function personalGuardian(s,a,channel){
  const matches=Object.entries(s.covenantPacts??{}).flatMap(([k,b])=>{
   const g=b.state?.guardian,t=s.targets[g?.target];
-  return b.initiator===a&&guardianLive(s,k,b)&&t.covenantUse.guardian.channel===channel?[{pact:k,spirit:b.spirit,...t.covenantUse.guardian,mode:t.covenantUse.mode,...g}]:[];
+  // The jointly approved design names exactly one bearer. A ward for
+  // the spirit stays local and never also shields the practitioner.
+  const bearer=t?.covenantUse?.guardian?.protect==='spirit'?b.spirit:b.initiator;
+  return bearer===a&&guardianLive(s,k,b)&&t.covenantUse.guardian.channel===channel?[{pact:k,spirit:b.spirit,...t.covenantUse.guardian,mode:t.covenantUse.mode,...g}]:[];
  });
  return matches.sort((a,b)=>b.capacity-a.capacity||a.pact.localeCompare(b.pact))[0]??null;
 }
@@ -81,12 +84,17 @@ export function validMiddlePact(s,k,p){const c=p.state;if(!c)return true;const l
  if(own(c,'guardian')){const g=c.guardian,t=s.targets[g?.target];if(!sealed||c.status!=='fulfilled'||!c.channeled||!only(g,['target','until','remaining','capacity','source'])||!t||t.covenantUse?.pact!==k||!validGuardianUse(s,t)||!guardianEligible(s,p.initiator,l,mFor(s,p.initiator),c,t)||(t.covenantUse.mode==='projection'?typeof g.source!=='string'||g.source===t.location:own(g,'source'))||!int(g.until,1,c.until)||g.until-s.time>60||!int(g.remaining,0,t.covenantUse.guardian.enduring?2:1)||!int(g.capacity,1,guardianLimit(s,p.initiator,l,mFor(s,p.initiator))))return false;}
  return true;
 }
-export const middleKinds=['propose-amendment','accept-amendment','reject-amendment','seal-amendment','offer-attunement','accept-attunement','authorize-technique','project-spirit','revoke-technique','embody-spirit','propose-renewal','accept-renewal','reject-renewal','seal-renewal','dismiss-guardian'];
+export const middleKinds=['propose-amendment','accept-amendment','reject-amendment','seal-amendment','offer-attunement','accept-attunement','authorize-technique','project-spirit','revoke-technique','embody-spirit','propose-renewal','accept-renewal','reject-renewal','seal-renewal','dismiss-guardian','decline-guardian'];
 export function validateMiddleTarget(s,l,t){const p=t.covenant,base=['law','kind','seconds','dc','subject'],k=p.kind;let ok=l.maxGrade>=9&&p.seconds>=2;
  if(k==='offer-attunement')ok=ok&&only(p,base)&&mFor(s,p.subject)?.law===p.law;
  else if(k==='accept-attunement')ok=ok&&only(p,base)&&own(s.spirits,p.subject);
  else {const b=s.covenantPacts?.[p.subject];ok=ok&&b?.law===p.law;
  if(['authorize-technique','project-spirit'].includes(k)){const mode=permissionTarget(s,p.target)?.covenantUse?.mode;ok=ok&&only(p,[...base,'target'])&&targetUse(s,p.target,p.subject,mode)&& (k==='project-spirit'?mode==='projection':['cooperative','embodiment'].includes(mode));}
+ else if(k==='decline-guardian'){
+  const target=s.targets[p.target];
+  ok=ok&&only(p,[...base,'target'])&&typeof p.target==='string'&&p.target.startsWith('covenant-combat-')&&
+   target?.covenantUse?.pact===p.subject&&validGuardianUse(s,target)&&s.targets[p.target+'-prepare']?.context?.actorId===b.initiator;
+ }
  else if(k==='embody-spirit'){const route=s.targets[p.route];ok=ok&&only(p,[...base,'route'])&&route&&only(route,['location','progress','travel','secret'])&&route.travel&&route.location===t.location&&route.travel.to!==t.location&&p.seconds>=route.travel.seconds;}
  else ok=ok&&only(p,base);}
  if(!ok)throw Error('invalid intermediate Covenant target');}
@@ -134,6 +142,13 @@ export function prepareMiddleCovenant(s,q,t,l,m,plan,spend,certain,ready){
  const pactId=p.subject??p.pact,b=s.covenantPacts?.[pactId],c=b?.state;if(!b||!member(b,a)||!known(s,a,b.fact)||c?.status!=='fulfilled'||!c.channeled||c.until<s.time+plan.action.seconds)return bad;
  const initiator=b.initiator,spirit=b.spirit,peer=a===initiator?spirit:initiator,im=mFor(s,initiator),ir=rank(im),am=c.amendment;
  if(k==='dismiss-guardian')return c.guardian?certain({pactId,clearGuardian:true}):bad;
+ // The spirit can close one unanswered draft even if it lacks the
+ // resonance to accept. Existing grants and active guardians are separate.
+ if(k==='decline-guardian'){
+  const target=s.targets[p.target];
+  if(a!==spirit||target.progress||!target.context.uses||!s.targets[p.target+'-prepare'].progress||c.permission?.target===p.target)return bad;
+  return certain({pactId,declinedGuardian:{target:p.target,name:target.covenantUse.guardian.name}});
+ }
  const renewal=c.renewal,renewalLive=renewal?.until>=s.time+plan.action.seconds;
  if(k==='propose-renewal')return ir>=6&&!renewalLive&&!am&&local(s,a,peer)&&s.time<=MAX-p.seconds-120?certain({pactId,renewal:{proposer:a,accepted:false,until:Math.min(c.until,s.time+p.seconds+120)}}):bad;
  if(k==='accept-renewal')return renewalLive&&!renewal.accepted&&renewal.proposer!==a&&local(s,a,peer)?spend(4,1,{pactId,acceptRenewal:true,action:{...plan.action,cost:2}}):bad;
@@ -183,6 +198,7 @@ export function applyMiddleCovenant(s,a,m,p){
  if(p.revokePermission){delete c.permission;const actor=s.actors[s.covenantPacts[p.pactId].initiator],active=actor?.combatReinforcement;if(active?.effect?.system==='covenant'&&active.effect.pact===p.pactId)delete actor.combatReinforcement;}
  if(p.guardian)c.guardian={...p.guardian};
  if(p.clearGuardian)delete c.guardian;
+ if(p.declinedGuardian)s.targets[p.declinedGuardian.target].context.uses=0;
  if(p.embody)c.embodied=true;
  if(p.manifestation){const field={cooperative:'coordinated',projection:'projected',embodiment:'embodimentUsed'}[p.manifestation];if(p.manifestation!=='projection'||c.coordinated&&(rank(m)>=8||p.proof))c[field]=true;if(p.proof)m[p.proof]=p.pactId;}
  if(p.withdraw||p.settle){delete c.amendment;delete c.permission;delete c.renewal;delete c.guardian;}
