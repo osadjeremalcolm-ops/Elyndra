@@ -14,6 +14,10 @@ function meter(label,current,maximum,unit){return num(current)&&num(maximum)?{la
 const panel=(kind,title,rows=[],meters=[],extra={})=>({kind,title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null),meters:meters.filter(Boolean),...extra});
 const rank=(x)=>x?.name??(num(x?.number)?'Unawakened / not attained':undefined);
 const maturityName={partial:'Partial',developing:'Developing',mature:'Mature',true:'True Manifestation'};
+// The decision records what happened at evolution. A retained source may
+// since have been passed on or surrendered for a different successor.
+const originRows=origins=>origins.map(x=>row(x.surrender?'Surrendered':'Retained at evolution',
+ [x.name,...x.applications].join(' · ')));
 // The same authorised effect/receipt supplies all eight native displays.
 // Current effects are already paid; only initial receipts report spending.
 function reinforcementRows(x){
@@ -223,6 +227,7 @@ function recordDetails(all,v,actorId,noble){
    ...(art.legacy?[row('Generation',art.generation),row(art.generation?'Inherited applications':'Shared applications',list(art.legacy.map(x=>x.name)))]:[]),
    ...(art.usurped?[row('Status','Control lost')]:[]),
    ...(art.independent?[row('Form','Independent')]:[]),
+   ...(art.origins?originRows(art.origins):[]),
    ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach)]:[]),
    ...(art.aspects??[]).map(x=>row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+risk(x))),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
@@ -333,7 +338,12 @@ function skillWindow(x,r){
 export function actionWindows(r){
  if(r.status!=='committed')throw Error('unconfirmed action');
  const out=[],rows=[];
- if(r.personalExpression){const x=r.personalExpression;rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));}
+ if(r.personalExpression){
+  const x=r.personalExpression;
+  rows.push(row('Personal manifestation',x.name),row('Application',x.application),row('Surrendered',x.replaced));
+  if(r.success&&x.origins)rows.push(...originRows(x.origins));
+ }
+ if(r.fusion)rows.push(row(r.success?'Combined working':'Attempted combination',r.fusion.parts.map(x=>x.name).join(' · ')));
  if(r.manifestationGrowth){
   const x=r.manifestationGrowth;
   rows.push(row('Personal manifestation',x.name),x.stage?row('Manifestation maturity',maturityName[x.stage]):row('Application mastered',x.application));
@@ -445,7 +455,7 @@ export function actionWindows(r){
  if(r.occupation?.surveyReport)out.push(panel('survey-report','Field report accepted',[row('Survey',label(r.occupation.surveyReport.survey)),row('Sample',label(r.occupation.surveyReport.sample)),row('Wages',r.occupation.coinDelta,'coins'),row('Career progress',r.occupation.cpDelta,'CP'),row('Reputation',r.occupation.reputation)]));
  if(r.occupation?.huntReport)out.push(panel('hunt-report','Hunt assessed',[row('Career progress',r.occupation.cpDelta),row('Reputation',r.occupation.reputation)]));
  if(r.combat?.kind==='guard'){const x=r.combat;out.push(panel('combat-defence','Defensive stance',[row('Outcome',x.established?'Established':'Unsuccessful'),row('Stance',label(x.mode)),row('Expires at',x.until),row('Interception channel',label(x.counter?.against))]));}
- if(r.combat?.kind==='reposition'){const x=r.combat;out.push(panel('combat-movement','Tactical movement',[row('Outcome',x.moved?'Moved':'Unsuccessful'),row('Destination',x.moved&&x.to?x.to.x+', '+x.to.y:undefined),row('Distance',x.distance,'m')]));}
+ if(r.combat?.kind==='reposition'){const x=r.combat;out.push(panel('combat-movement','Tactical movement',[row('Outcome',x.moved?'Moved':'Unsuccessful'),row('Destination',x.moved&&x.to?x.to.x+', '+x.to.y:undefined),row('Distance',x.distance,'m'),row('Guard on arrival',x.guard?.established?x.guard.mode:undefined)]));}
  if(r.combat?.kind==='reinforce'){const x=r.combat.reinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[row('Result',r.combat.established?'Established':'Failed'),row('Previous reinforcement',r.combat.replaced?label(r.combat.replaced.system)+' released':undefined),...reinforcementRows(x),...reinforcementCosts.filter(([key])=>num(x?.[key])&&x[key]>0).map(([key,name,unit])=>row(name+' spent',x[key],unit)),row('Until',r.combat.until)]));}
  // Geographic releases use the actual world-owner receipt. An empty
  // change list does not imply that unobserved terrain is undamaged.

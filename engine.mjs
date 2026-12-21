@@ -298,12 +298,13 @@ export function validate(s) {
  validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of Object.values(s.targets))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
- let completedLinks=0,completedGrowth=0;
+ let completedLinks=0,completedGrowth=0,spentParts=0;
  for(const t of Object.values(s.targets)){
   if(Object.hasOwn(t,'social'))validateSocial(s,t);
   if(absentSite(t.location)||absentSite(t.travel?.to))throw Error('invalid manifestation location');
   if(t.context?.manifestationLink&&t.progress)completedLinks++;
   if(t.context?.manifestation?.growth&&t.progress)completedGrowth++;
+  if(t.context?.manifestation?.fusion&&!t.context.uses)spentParts++;
  }
  const usedChecks=validateRegistry(s);
  const arts=[];
@@ -313,11 +314,15 @@ export function validate(s) {
   if(decision)completedLinks--;
   const growth=Object.hasOwn(h.result,'manifestationGrowth');
   if(growth)completedGrowth--;
-  if(growth||decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
+  const fusion=Object.hasOwn(h.result,'fusion');
+  if(fusion)spentParts-=h.result.fusion?.parts?.length;
+  if(h.result.personalExpression?.origins&&!h.personalArt?.design?.origins)throw Error('missing manifestation origins');
+  if(fusion||growth||decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges')||
      Object.hasOwn(h.result,'bodyControl')||Object.hasOwn(h.result,'possessedAction')||Object.hasOwn(h,'possessionEnds'))arts.push(h);
  }
  if(completedLinks!==0)throw Error('missing manifestation link');
  if(completedGrowth!==0)throw Error('missing manifestation growth');
+ if(spentParts!==0)throw Error('missing fusion components');
  const absent=new Set(Object.keys(s.actors).filter(k=>absentBody(s.actors[k])));
  if(arts.length||Object.values(s.actors).some(a=>Object.hasOwn(a,'possession')))for(const v of authoredArts(s,undefined,hash,arts)){
   if(!v.summoned)continue;
@@ -1898,6 +1903,42 @@ function registeredExpression(s,a,principal,key,id,targetId,foundation){
   ...accessQuote(p),
   expenditure:sacred?nativeTrainingExpenditure(key,candidate[key],p):combatExpenditure(p)};
 }
+// Quote the whole working against a single unchanged state. A component
+// cannot use a fact another component would discover on this very roll.
+// The longest simultaneous part owns the interval, the hardest the check.
+function prepareFusion(s,a,principal,ids){
+ const plans=[],parts=[];
+ let cost=0,stamina=0,seconds=0,dc=0;
+ for(const targetId of ids){
+  const q={actorId:a,targetId,intent:'attempt'};
+  const p=planAction(s,q,principal,undefined,undefined,true);
+  if(p.reason)return {reason:p.reason};
+  if(!p.t.context?.manifestation?.fusion||plans.length&&p.modifier!==plans[0].modifier)return {reason:'incompatible-fusion'};
+  cost+=p.action.cost;stamina+=p.exertion.cost;
+  seconds=Math.max(seconds,p.action.seconds);dc=Math.max(dc,p.action.dc);
+  parts.push({targetId,name:p.t.context.description,manaCost:p.action.cost,staminaCost:p.exertion.cost,seconds:p.action.seconds});
+  plans.push(p);
+ }
+ const first=plans[0],actor=first.a;
+ let arrivalGuard;
+ if(plans.some(p=>p.combat)){
+  // A real step into a stance. Movement sets the interval so no prepaid
+  // speed or short-lived presence can be extended by the second part.
+  if(plans.length!==2||first.combat?.kind!=='reposition'||plans[1].combat?.kind!=='guard'||
+     first.action.seconds!==seconds||!uint(actor.living.health.stamina))return {reason:'incompatible-fusion'};
+  arrivalGuard=prepareCombat(s,{actorId:a,targetId:ids[1],intent:'attempt'},plans[1].t,seconds);
+  if(arrivalGuard.reason)return arrivalGuard;
+ }
+ if(!uint(cost)||!uint(stamina))return {reason:'overflow'};
+ if(actor.mana<cost)return {reason:'resource'};
+ if(stamina&&!(actor.living.health.stamina>=stamina))return {reason:'stamina'};
+ for(const p of plans)if(!calendarAllows(s,p.t,seconds))return {reason:'calendar-closed'};
+ const prepared={...first,action:{cost,seconds,dc},exertion:{cost:stamina,mana:cost},certain:plans.every(p=>p.certain),
+  contexts:plans.map(p=>p.context),parts,arrivalGuard};
+ const action={ready:true,intent:'attempt',targetId:ids[0],seconds,dc,manaCost:cost,staminaCost:stamina,fusion:{parts,
+  ...(arrivalGuard?{from:first.combat.from,to:first.combat.to,guard:arrivalGuard.mode}:{})}};
+ return {action,prepared};
+}
 function preparePersonalArt(s,a,principal,key,d){
  if(!s.embodiedAscension||!record(d)||!Object.hasOwn(expressionUses,key)||!s[trainingOwners[key]]?.[a]||
     !s.actors[a]?.living?.health.hp||restrictedTitle(s,a))return null;
@@ -1910,8 +1951,13 @@ function preparePersonalArt(s,a,principal,key,d){
  const art=choosePersonalResponse(s,a,key,d,hash,distance);
  if(!art)return null;
  const x=art.response;
- let action;
- if(x.composition){
+ let action,joint;
+ if(x.combine){
+  if(d.targetId||d.opponent)return null;
+  const pair=prepareFusion(s,a,principal,d.parts??x.combine);
+  if(pair.reason)return {ready:false,reason:pair.reason};
+  action=pair.action;joint=pair.prepared;
+ }else if(x.composition){
   if(d.targetId||x.composition.covenantCombat)return null;
   const cast=structuredClone(x.composition),op=Object.hasOwn(cast,'template')?cast:Object.values(cast)[0];
   if(op?.opponent==='$opponent'){
@@ -1942,8 +1988,8 @@ function preparePersonalArt(s,a,principal,key,d){
  const expression={id:art.id,discipline:key,name:art.name,response:x.id,application:x.name};
  const inputs={personalExpression:{discipline:key,design:structuredClone(d)}};
  const targetId='personal-use-'+hash([a,inputs,action.targetId,action.intent,x.id]).slice(0,32);
- return {ready:true,action,art,expression,preview:{...action,targetId,inputs,
-  personalExpression:{...expression,...(art.replaces?{replaces:art.replaces}:{}),...(art.appearance?{appearance:art.appearance}:{}),principle:art.principle},nativeTarget:action.targetId}};
+ return {ready:true,action,art,expression,joint,preview:{...action,targetId,inputs,
+  personalExpression:{...expression,...(art.origins?{origins:art.origins}:{}),...(art.replaces?{replaces:art.replaces}:{}),...(art.appearance?{appearance:art.appearance}:{}),principle:art.principle},nativeTarget:action.targetId}};
 }
 // Keep the outer fingerprint for replay. No nested action can be supplied
 // by the caller. Rebuild the selected target from current character state.
@@ -1962,17 +2008,19 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
  const {art,expression,action}=plan;
  const native={...q,targetId:action.targetId};
  if(action.inputs)native.inputs=action.inputs;else delete native.inputs;
- const out=resolveAction(s,native,principal,allowReaction,undefined,true,completeBy,undefined,undefined,false,currentOnly);
+ const out=resolveAction(s,native,principal,allowReaction,undefined,true,completeBy,undefined,undefined,false,currentOnly,plan.joint);
  if(out.result.status!=='committed')return out;
  const h=out.state.history[q.requestId];
  h.fingerprint=fingerprint;
  // An unsuccessful first attempt earns nothing. An unsuccessful later
  // action breaks a sequence and never proves an unlearned response.
- h.result.personalExpression=art.replaces&&demonstrated(out.result)?{...expression,replaced:art.replaces}:expression;
- if(demonstrated(out.result)||!art.design){
+ const earned=demonstrated(out.result);
+ h.result.personalExpression={...expression,...(art.replaces&&earned?{replaced:art.replaces}:{}),
+  ...(art.origins&&earned?{origins:art.origins}:{})};
+ if(earned||!art.design){
   h.personalArt={owner:a,discipline:outer.discipline,id:art.id,response:art.response.id,at:out.state.time,
     ...(art.design?{design:structuredClone(art.design)}:{}),...(art.develop?{develop:structuredClone(art.develop)}:{})};
-  if(art.replaces&&demonstrated(out.result))returnReleasedBodies(out.state);
+  if(earned&&(art.replaces||art.origins?.some(x=>x.surrender)))returnReleasedBodies(out.state);
  }
  return out;
 }
@@ -4147,7 +4195,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
-  if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&(t.context.manifestationLink||localArtTask(t)))return 'native-development';
+  if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&(t.context.manifestationLink||t.context.manifestation?.fusion||localArtTask(t)))return 'native-development';
   if(q.intent==='attempt'&&t.context?.research&&!t.combat&&!t.warfare)return 'research';
   if(['apprentice','qualify'].includes(q.intent)&&t.profession?.kind===q.intent)return 'social-obligation';
   if(registeredNpcLivelihood(s,q.actorId,q.intent,t))return ['buy','sell'].includes(q.intent)?'commerce':'livelihood';
@@ -4178,7 +4226,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent===godhoodIntent&&contextualFirmamentResponses.has(t?.godhood?.kind))return 'native-development';
  return null;
 }
-function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false,currentOnly=false) {
+function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=false,completeBy,parallelStart,parallelEnd,historical=false,currentOnly=false,joint) {
  if(!validated)validate(s);
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  if (!record(q) || typeof q.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(q.requestId) || ['__proto__','constructor','prototype'].includes(q.requestId)) return reject('request');
@@ -4203,7 +4251,16 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(absentBody(s.actors[q.actorId]))return reject('body-absent');
  const npc=s.actors[q.actorId].agency,waiting=q.intent==='wait';
  let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment,direction;
- if(driven){
+ if(joint){
+  // Private plan from this very request. No client-supplied prepared
+  // actions, nested responses, extra NPC turns or independent clocks.
+  planned=joint;
+  if(npc){
+   if(!institutionalDecision||!gmNativePractitioner(s,q.actorId,principal))return reject('unauthorized');
+   goal={id:q.targetId,targetId:q.targetId,intent:q.intent,source:institutionalDecision,motive:'growth',priority:60,repeat:false,done:false};
+   if(!routineFits(s.actors[q.actorId],goal,s.time+planned.action.seconds,false))return reject('overflow');
+  }
+ }else if(driven){
   // Authenticate and fingerprint the director. Plan and settle the actual
   // contact once, with the body's equipment, injuries and action budget.
   const director=q.actorId,offer=q.inputs.possession,body=s.targets[offer]?.context?.actorId;
@@ -4510,7 +4567,10 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  else if(combat?.kind==='guard')combatResult=applyCombatGuard(n,q,combat,success);
  else if(combat&&['team','position'].includes(combat.kind))combatResult=applyGroup(n,q,combat,success);
  else if(combat?.kind==='track')combatResult=applyTracking(s,n,q,combat,success);
- else if(combat?.kind==='reposition')combatResult=applyReposition(n,q,combat,success);
+ else if(combat?.kind==='reposition'){
+  combatResult=applyReposition(n,q,combat,success);
+  if(joint?.arrivalGuard)combatResult.guard=applyCombatGuard(n,{...q,targetId:joint.parts[1].targetId},joint.arrivalGuard,success);
+ }
  else if(combat?.kind==='recover'){const pending=activeRecovery(n,q.actorId);if(!pending)delete n.actors[q.actorId].combatRecovery;if(combat.staminaGain)n.actors[q.actorId].living.health.stamina+=combat.staminaGain;if(combat.hpGain)n.actors[q.actorId].living.health.hp+=combat.hpGain;combatResult={kind:'recover',remaining:pending?pending.until-n.time:0,...(combat.staminaGain?{staminaGain:combat.staminaGain}:{}),...(combat.hpGain?{hpGain:combat.hpGain}:{})};}
  else if(combat?.kind==='battlefield')combatResult=applyBattlefield(n,q,combat,success);
  else if(combat?.kind==='strike'){
@@ -4543,6 +4603,12 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const transit=movement&&gateTravel?applyGateTravel(n,q.actorId,gateTravel):null;
  const occupation=profession?applyProfession(n,q,profession,success,{total,dc:action.dc,interrupted}):null;
  const discovery=context?applyContext(n,q,context,success):null;
+ if(joint)for(let i=1;i<joint.parts.length;i++){
+  const {targetId}=joint.parts[i];
+  if(success)n.targets[targetId].progress++;
+  const extra=applyContext(n,{...q,targetId},joint.contexts[i],success);
+  discovery.learned.push(...extra.learned);
+ }
  // Publication is earned by the writing action; the recipient still needs
  // their own local reading action and all ordinary Arcane training gates.
  if(formulaShare&&success)applyRegistration(n,{targets:{[formulaShare.readId]:formulaShare.readTarget}});
@@ -4599,7 +4665,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
  }
  if(direction)result.possessedAction=direction;
- if(context?.manifestationAccess){
+ if(joint)result.fusion={parts:joint.parts};
+ else if(context?.manifestationAccess){
   result.manifestationAccess=context.manifestationAccess;
   if(t.context.manifestation.growth&&success)
    result.manifestationGrowth=growthReceipt(context.manifestationAccess,q.targetId,t.context.manifestation.growth);
@@ -5264,7 +5331,7 @@ function applyManifestationChoice(n,q,context,result,interrupted){
  }
  result.manifestationLink=receipt;
 }
-function planAction(s,q,principal,remaining,direction){
+function planAction(s,q,principal,remaining,direction,combining=false){
  const fail=reason=>({reason});
  const waiting=q.intent==='wait',waitSeconds=waiting?waitDuration(q):null,longPeriod=waiting&&waitSeconds>3600;
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat','eat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','store-item','retrieve-item'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
@@ -5408,6 +5475,7 @@ function planAction(s,q,principal,remaining,direction){
    }
   }else{
    if(!eligible(q.actorId))return fail('access');
+   if(!!t.context.manifestation.fusion!==combining)return fail('manifestation-access');
    if(t.context.manifestation.growth&&q.inputs!=null)return fail('request');
    context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation,eligible);
    if(!context.manifestationAccess)return fail('manifestation-access');

@@ -149,8 +149,8 @@ const onlyKeys=(x,keys)=>object(x)&&Object.keys(x).every(k=>keys.includes(k));
 const word=(x,n)=>typeof x==='string'&&x.trim()===x&&!!x&&x.length<=n;
 const id=x=>word(x,80)&&/^[a-zA-Z0-9_-]+$/.test(x)&&!['constructor','prototype','__proto__'].includes(x);
 const disciplines=['martial','arcane','runic','soul','dimensional','transmutation','covenant','mysticism'];
-const paths=['composition','method','shape','invoke'];
-const declaration=['name','appearance','principle','responses','evolves','requires','evolution','refinementOnly'];
+const paths=['composition','method','shape','invoke','combine'];
+const declaration=['name','appearance','principle','responses','evolves','requires','evolution','refinementOnly','origins'];
 const proofs=xs=>Array.isArray(xs)&&xs.length>0&&xs.every(id)&&new Set(xs).size===xs.length;
 const proven=(v,xs)=>!xs||xs.every(k=>has(v.demonstrations,k)&&v.demonstrations[k]>0);
 // Optional descriptions of one power's development. Neither age nor a
@@ -563,10 +563,18 @@ function validResponse(x){
  if(has(x,'composition'))return object(x.composition)&&(has(x.composition,'template')||Object.keys(x.composition).length===1);
  if(has(x,'shape'))return object(x.shape)&&id(x.shape.kind)&&object(x.shape.expression)&&!has(x.shape,'responses');
  if(has(x,'invoke'))return id(x.invoke);
+ if(has(x,'combine'))return proofs(x.combine)&&x.combine.length>1;
  return id(x.method)||object(x.method)&&id(x.method.spell);
+}
+function validOrigins(xs){
+ return Array.isArray(xs)&&xs.length>0&&new Set(xs.map(x=>x?.foundation)).size===xs.length&&
+  xs.every(x=>onlyKeys(x,['foundation','proven','stage','mastered','surrender'])&&id(x.foundation)&&proofs(x.proven)&&
+   (!has(x,'stage')||validStage(x.stage))&&(!has(x,'surrender')||typeof x.surrender==='boolean')&&
+   (!has(x,'mastered')||proofs(x.mastered)&&x.mastered.every(k=>x.proven.includes(k))));
 }
 function validArt(d){
  if(!onlyKeys(d,declaration)||!word(d.name,80)||has(d,'appearance')&&!word(d.appearance,500)||!word(d.principle,500)||
+    has(d,'origins')&&(has(d,'evolves')||!validOrigins(d.origins))||
     has(d,'evolves')&&!id(d.evolves)||has(d,'evolution')&&(!d.evolves||d.evolution!=='replace')||
     has(d,'requires')&&(!d.evolves||!proofs(d.requires))||has(d,'refinementOnly')&&d.refinementOnly!==true||
     !Array.isArray(d.responses)||!d.responses.length||!d.responses.every(validResponse))return false;
@@ -588,6 +596,7 @@ const canonical=x=>Array.isArray(x)?x.map(canonical):object(x)?
  Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 function operation(x){
  const op=structuredClone(fields(x,paths));
+ if(op.combine)op.combine.sort();
  if(op.shape?.expression){delete op.shape.expression.name;delete op.shape.expression.appearance;}
  // A higher entrance requirement alone cannot justify a successor.
  if(x.when){
@@ -599,6 +608,47 @@ function operation(x){
 const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
 function canEvolve(parent,d,response){
  return liveArt(parent)&&!parent.bound&&!parent.refinementOnly&&Object.keys(parent.demonstrations).length>0&&proven(parent,d.requires)&&different(parent,response);
+}
+// Resolve each choice against the original bearer's own living work.
+// Store the same human-readable terms in preview, receipt and lineage.
+// The successor carries its own evidence and cannot borrow source mastery.
+function traceOrigins(origins,find,owner,discipline,response){
+ const sources=[];
+ for(const x of origins){
+  const parent=find(x.foundation);
+  if(parent?.owner!==owner||parent.discipline!==discipline||!accomplished(parent,x)||
+     !canEvolve(parent,{requires:x.proven},response))return null;
+  const applications=x.proven.map(k=>parent.responses.find(r=>r.id===k).name);
+  sources.push({foundation:x.foundation,name:parent.name,applications,surrender:!!x.surrender});
+ }
+ return sources;
+}
+// Every contribution to a first combined release must be delivered once.
+// Later refinements work only through the bearer's current foundation.
+function fitsCombination(s,ids,origins,v){
+ const required=origins?.flatMap(x=>x.proven.map(k=>x.foundation+'/'+k));
+ if(required&&required.length!==ids.length)return false;
+ const seen=new Set();
+ for(const key of ids){
+  const b=s.targets[key]?.context?.manifestation;
+  if(!b?.fusion)return false;
+  const token=b.foundation+'/'+b.proven[0];
+  if(required?!required.includes(token):b.foundation!==v.foundation.id||!proven(v,b.proven))return false;
+  if(seen.has(token))return false;
+  seen.add(token);
+ }
+ return true;
+}
+// Once earned, the combined application is its own proof. A new site can
+// offer fresh parts without reopening either the original tasks or a lost
+// source. Changing the operation still calls for a new response.
+function repeatsCombination(s,ids,v,x){
+ if(!x.combine||!proofs(ids)||ids.length!==x.combine.length||!proven(v,[x.id]))return false;
+ return ids.every((key,i)=>{
+  const t=s.targets[key],b=t?.context?.manifestation,prior=s.targets[x.combine[i]]?.combat;
+  return b?.fusion&&b.foundation===v.foundation.id&&b.proven[0]===x.id&&
+   t.combat?.kind===prior?.kind&&t.combat?.mode===prior?.mode;
+ });
 }
 export function demonstrated(r){
  const c=r.combat;
@@ -628,14 +678,50 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
  }
  return [...found.values()].filter(v=>actor===undefined||v.owner===actor);
 }
+// A missed first attempt has no new art, but still spent each component.
+// Check the sources at that revision, before retiring any of them.
+function readFusion(s,found,h,used){
+ const r=h.result,parts=r.fusion?.parts,u=h.personalArt;
+ if(!Array.isArray(parts)||parts.length<2||!r.personalExpression||r.manifestationLink||r.manifestationGrowth||
+    (r.success&&!u))throw Error('invalid fusion receipt');
+ const moving=parts.some(p=>s.targets[p?.targetId]?.combat);
+ if(moving){
+  const move=s.targets[parts[0]?.targetId]?.combat,guard=s.targets[parts[1]?.targetId]?.combat;
+  const c=r.combat,point=(a,b)=>a?.x===b.x&&a.y===b.y;
+  if(parts.length!==2||move?.kind!=='reposition'||guard?.kind!=='guard'||r.combat?.kind!=='reposition'||
+     r.combat.moved!==r.success||r.combat.guard?.established!==r.success||parts[0].seconds<parts[1].seconds||
+     r.success&&(c.targetId!==parts[0].targetId||c.guard.mode!==guard.mode||c.guard.actorId!==u.owner||
+       c.guard.targetId!==parts[1].targetId||c.arrivedAt!==u.at||!point(c.from,move.from)||
+       !point(c.threshold?.intended??c.to,move.to)||!point(c.to,c.threshold&&!c.threshold.passThrough?c.threshold.point:move.to)))
+   throw Error('invalid fusion movement');
+ }else if(r.combat)throw Error('invalid fusion combat');
+ let owner,site,mana=0,stamina=0,elapsed=0;
+ for(const p of parts){
+  const k=p?.targetId,t=s.targets[k],c=t?.context,b=c?.manifestation;
+  const v=found.get(b?.foundation);
+  if(!id(k)||used.has(k)||!b?.fusion||!liveArt(v)||v.owner!==c.actorId||
+     v.discipline!==r.personalExpression.discipline||!proven(v,b.proven)||!growthReady(v,b)||
+     (u&&u.owner!==v.owner)||(owner&&(owner!==v.owner||site!==t.location))||
+     c.uses!==0||t.progress!==(r.success?1:0))throw Error('invalid fusion source');
+  const saved=b.ease&&accomplished(v,b.ease)?b.ease.stamina:0;
+  const strain=(b.stamina??0)-saved;
+  if(p.name!==c.description||p.manaCost!==(moving||b.supplyMana?0:c.cost)||
+     (t.combat?.kind==='reposition'?!finite(p.seconds)||p.seconds<c.seconds:p.seconds!==c.seconds)||
+     (moving?!finite(p.staminaCost)||p.staminaCost<strain+Math.max(c.cost,t.combat.kind==='guard'?5:1):p.staminaCost!==strain))throw Error('invalid fusion cost');
+  mana+=p.manaCost;stamina+=p.staminaCost;elapsed=Math.max(elapsed,p.seconds);
+  owner=v.owner;site=t.location;used.add(k);
+ }
+ if(r.manaDelta!==-mana||(r.staminaDelta??0)!==-stamina||r.elapsed!==elapsed)throw Error('invalid fusion totals');
+}
 function artIndex(s,hash,history=Object.values(s.history??{})){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers};
  const active=hash?new Map():null,ended=hash?new Map():null;
  const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h.result,'manifestationGrowth')||has(h,'manifestationChanges')||
-  active&&(has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
+  active&&(has(h.result,'fusion')||has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
  for(const h of uses){
   const {personalArt:u,result:r}=h;
+  if(active&&has(r,'fusion'))readFusion(s,found,h,used);
   if(has(r,'manifestationGrowth'))readGrowth(s,index,h,used);
   const linkDecision=has(r,'manifestationLink');
   if(linkDecision){
@@ -659,6 +745,16 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
    if(v||!earned||has(u,'develop')||!validArt(d)||hash&&key!==artId(hash,owner,discipline,d)||
       d.evolves&&(parent?.owner!==owner||parent.discipline!==discipline||!canEvolve(parent,d,d.responses.find(x=>x.id===u.response))))throw Error('invalid personal foundation');
    v={owner,discipline,foundation:{form:'personal',id:key},...structuredClone(d),demonstrations:{}};
+   if(d.origins){
+    const lineage=traceOrigins(d.origins,k=>found.get(k),owner,discipline,d.responses.find(x=>x.id===u.response));
+    if(!lineage||JSON.stringify(canonical(lineage))!==JSON.stringify(canonical(r.personalExpression.origins)))
+     throw Error('invalid manifestation origins');
+    v.origins=lineage;
+    for(const x of lineage)if(x.surrender){
+     const parent=found.get(x.foundation);
+     parent.retiredBy=key;freeDependants(index,parent);
+    }
+   }
    // Keep the original record and its name reserved. Only the successful
    // descendant's receipt can close a foundation.
    if(d.evolution==='replace'){
@@ -668,6 +764,7 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
    found.set(key,v);
   }
   if(!liveArt(v)||v.owner!==owner||v.discipline!==discipline||
+    has(r.personalExpression,'origins')&&!u.design?.origins||
     has(r.personalExpression,'replaced')&&u.design?.evolution!=='replace')throw Error('missing personal foundation');
   if(has(u,'develop')){
    if(u.develop?.id!==u.response||!validResponse(u.develop)||v.responses.some(x=>x.id===u.response)||
@@ -676,6 +773,11 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
   }
   const x=u.develop??v.responses.find(x=>x.id===u.response);
   if(!x||!proven(v,x.when?.proven)||!accomplished(v,x.when)||r.personalExpression.name!==v.name||r.personalExpression.application!==x.name)throw Error('invalid personal response');
+  if(x.combine){
+   const ids=r.fusion?.parts.map(p=>p.targetId);
+   if(JSON.stringify(x.combine)===JSON.stringify(ids)?!fitsCombination(s,x.combine,u.design?.origins,v):
+      u.design||u.develop||!repeatsCombination(s,ids,v,x))throw Error('invalid combined release');
+  }else if(has(r,'fusion'))throw Error('invalid fusion receipt');
   if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
   v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
  }
@@ -696,7 +798,7 @@ function matches(s,a,w,last,opponent,distance){
 }
 
 export function choosePersonalResponse(s,a,key,d,hash,distance){
- if(!disciplines.includes(key)||!onlyKeys(d,[...declaration,'from','response','develop','opponent','targetId'])||
+ if(!disciplines.includes(key)||!onlyKeys(d,[...declaration,'from','response','develop','opponent','targetId','parts'])||
     ['opponent','targetId','response'].some(k=>has(d,k)&&!id(d[k]))||JSON.stringify(d).length>16384)return null;
  const records=authoredArts(s,a).filter(x=>x.discipline===key);
  let v,identity,develop;
@@ -718,6 +820,11 @@ export function choosePersonalResponse(s,a,key,d,hash,distance){
  if(!response)return null;
  const parent=identity?.evolves&&records.find(x=>x.foundation.id===identity.evolves);
  if(identity?.evolves&&!canEvolve(parent,identity,response))return null;
- return {id:v.foundation.id,name:v.name,...fields(v,['appearance','principle']),response,
+ const origins=identity?.origins&&traceOrigins(identity.origins,k=>records.find(x=>x.foundation.id===k),a,key,response);
+ if(identity?.origins&&!origins)return null;
+ if(has(d,'parts')){
+  if(identity||develop||!d.response||!repeatsCombination(s,d.parts,v,response))return null;
+ }else if(response.combine&&!fitsCombination(s,response.combine,identity?.origins,v))return null;
+ return {id:v.foundation.id,name:v.name,...fields(v,['appearance','principle']),response,...(origins?{origins}:{}),
   ...(identity?.evolution==='replace'?{replaces:parent.name}:{}),...(identity?{design:identity}:{}),...(develop?{develop}:{})};
 }

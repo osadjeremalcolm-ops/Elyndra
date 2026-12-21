@@ -73,13 +73,14 @@ For example, a Martial practitioner hears the sound of a room long after leaving
 
 In this scene the first successful touch and the later movement are separate choices with separate costs. Missing the touch breaks the sequence. Another practitioner could express the very same echo by using a spatial exchange, or by releasing a spell from a previously prepared outlet. Neither needs to imitate the Martial practitioner's behaviour.
 
-Each response reuses one action that the practitioner can actually perform.
+Each response resolves one action that the practitioner can actually perform.
 
 | Field | How to supply the action |
 | --- | --- |
 | `invoke` | Give a disclosed, registered native action ID. For a joint or sacred working, use the actual authorised application or mission. A fresh equivalent target can be supplied as `targetId` and needs its own permission. |
 | `method` | Give a proven method, technique, formula or inscription accepted by the native application inspector. Supply the real task as `targetId` on each use. This supports research, work and other local tasks. |
 | `composition` | Supply a valid combat composition for this practitioner. An opponent field can use `"$opponent"` to bind the actor selected on this use. Existing restrictions on range, control and targets apply. |
+| `combine` | Give the IDs of two or more registered parts for [one simultaneous action](#evolving-from-several-applications). Each part needs its own proven source. |
 | `shape` | Supply an existing native expression for formation, development or activation. An unsigned proposal or an unpractised technique still needs its ordinary approval or proof. |
 
 An explicit `response` selects one response ID. Otherwise the first matching entry is quoted. A blocked attempt cannot silently spend on another choice. All supplied conditions must hold. `when.known` checks a fact in the character's own knowledge. `injured`, `healthAtMost` and `healthAtLeast` use real injuries and health percentages. `minDistance` and `maxDistance` require current positions and a disclosed opponent. `after` checks the last use of this manifestation, with optional `within` in seconds and `sameOpponent` for the previous contact.
@@ -155,6 +156,39 @@ Choose what fits this particular life. A character can add applications indefini
 | Surrender one form permanently | Add `"evolution":"replace"` to that successor. Show the player the name in `preview.personalExpression.replaces` before they commit. Only successful demonstration of the new behaviour closes the parent. |
 
 A miss or interruption can cost resources without proving the new behaviour. A successful exchange names the lost art in `personalExpression.replaced`. Its training record retains `retiredBy` for history. Combat omits it and later attempts to call, extend or evolve it fail. Unrelated powers, previously established siblings and separately learned native techniques survive. Place any exclusive privilege on the exact foundation below so a renamed technique cannot recover it.
+
+### Evolving from several applications
+
+A singer can hear a bell under the lake. A separate art lets her find a building by its reflection. She wants to see every room the bell can reach while it rings. She is willing to lose the first art and wants to keep the second.
+
+Supply `origins` on a new design in place of `evolves`, `requires` and `evolution`. Use the actual foundation and response IDs from this bearer's record. One foundation with several demonstrated responses also works. A successor can use an ordinary native response, or bring several registered workings together with `combine`.
+
+```json
+{
+  "name": "The Drowned Belfry",
+  "principle": "Each sound in the rain draws a picture of its source.",
+  "origins": [
+    {"foundation":"personal-11111111111111111111111111111111","proven":["hear"],"surrender":true},
+    {"foundation":"personal-22222222222222222222222222222222","proven":["reflect"],"stage":"mature","mastered":["reflect"]}
+  ],
+  "responses": [
+    {"id":"storm","name":"The lake tolls","combine":["listenRain","readRain"]}
+  ]
+}
+```
+
+Each source must be active, held by this practitioner in the same discipline, eligible to evolve, and able to show its own successes. Add `stage` and `mastered` only where those discoveries matter. The successor must do something new. It starts with its own evidence. Changing a name or raising an entry requirement alone cannot establish it.
+
+Preview `personalExpression.origins` with the bearer. Omitted `surrender` keeps the entire source. Surrender closes that whole foundation, including unlisted techniques and dependent privileges. Explain the scope of that loss before the decision. Only a successful release writes these choices into the new art's history. The GM batch stops there for the next decision.
+
+**One simultaneous action.** In the example, the GM registers two single-use local tasks. A real known clue must lead to each one. Bind the first through `context.manifestation` with the first foundation, `"proven":["hear"]` and `"fusion":true`. Bind the other to the second foundation and `reflect`. Give each its own difficulty, costs, duration and any resolved facts. Every named contribution must be present once. The component IDs cannot be used separately.
+
+- Check every part before resolving anything. Neither part can pay for the other, expose its own prerequisite or spend a permission twice. A blocked proposal changes nothing.
+- Quote the sum of mana and stamina, the longest duration and the highest difficulty. Use the ordinary certainty rule or one roll. A committed miss spends both opportunities and costs. Success records each task's completion and any discoveries. Both outcomes occupy one interval and one revision.
+- For a tactical use, register exactly two combat tasks in order. Follow an ordinary `reposition` with a `brace` or `evade` guard. Both require movement and pay physical exertion. The stance must fit inside the movement interval. A threshold can stop the bearer short, in which case the guard applies where they actually land. The combination cannot grant an extra strike, counter, mount action or new reinforcement.
+- Other combined tasks are local discoveries or completion conditions. Keep rewards, skill grants, native attacks, consent and independent actors' choices in their own actions.
+
+**Using it again.** For a fresh site or situation register new parts bound to the successor's own foundation, each with `"fusion":true` and `"proven":["storm"]`. Supply the successor as `from`, select `"response":"storm"` and give the fresh target IDs as `"parts":["hearChime","seeChime"]`. Preserve the original number and kinds of parts. This can contribute to mastery without restoring a surrendered power or spending the original targets again.
 
 ### A working available through one manifestation
 

@@ -31,13 +31,13 @@ function manifestationGuide(s,a,selection,scene){
   reveal:'Start with one unmistakable change and what someone can do immediately. Any of the eight disciplines can express it. A simple power used brilliantly is enough.',
   play:'Show the sustained advantage separately from a chosen technique. Give the other side a real decision. Check current effects, costs and consent before narrating outcomes.',
   growth:'Maturity refines the power. Mastery belongs to a particular application. Check the bearer’s discoveries and demonstrated uses before a trial. A true form is optional. A successor can add to the original or surrender it. Refinement can last a lifetime.',
-  choice:'Show the known cost before a permanent loss. Keep ownership, control and loyalty separate. Apply a proven exception only where it holds.'
+  choice:'Show the cost of the combined action and what the bearer will keep or permanently surrender if it succeeds. Leave that choice to the bearer. Resolve one changed effect through the chosen action. Keep ownership, control and loyalty separate.'
  };
  // Training already carries full records. In combat keep only what helps
  // the GM recognise the art and ask for an exact, actor-scoped preview.
  if(!training&&arts.length)guide.repertoire=arts.map(x=>({
   discipline:x.discipline,from:x.foundation,name:x.name,principle:x.principle,
-  ...(x.maturity?{maturity:x.maturity}:{}),
+  ...(x.maturity?{maturity:x.maturity}:{}),...(x.origins?{origins:x.origins}:{}),
   ...(x.appearance?{appearance:x.appearance}:{}),...(x.refinementOnly?{refinementOnly:true}:{}),
   ...(x.legacy?{...(x.generation?{generation:x.generation}:{}),legacy:x.legacy}:{}),
   ...(x.tie?{tie:x.tie}:{}),...(x.aspects?{aspects:x.aspects}:{}),...(x.independent?{independent:true}:{}),
@@ -144,7 +144,8 @@ export function runGmBatch(s,batch){
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
-  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||n.history[q.requestId].possessionEnds||n.history[q.requestId].manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  const evolved=receipt.personalExpression?.origins||receipt.personalExpression?.replaced;
+  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||n.history[q.requestId].possessionEnds||n.history[q.requestId].manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single new check,
  // discard provisional authoring only when the attempt never committed.

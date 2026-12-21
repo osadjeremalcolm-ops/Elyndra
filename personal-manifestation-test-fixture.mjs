@@ -117,6 +117,86 @@ function tryGrowth(s,art,principal){
  assert.equal(final.maturity,'true');assert.equal(final.discipline,art.discipline);
  assert.deepEqual(final.mastered,['fall']);assert.deepEqual(final.demonstrations,{fall:1,sky:1});
  assert.equal(final.responses.length,2);
+ tryFusion(s,final,task,principal);
+}
+
+// The same earned form can become a second art or be surrendered. The
+// bearer hears a bell and sees its reflection in one simultaneous release.
+function tryFusion(s,art,task,principal){
+ const foundation=art.foundation.id,combine=['listenRain','readRain'],cost=s.actors.a.mana>=2?1:0;
+ const stamina=s.actors.a.living.health.stamina>=2?1:0;
+ const part=(name,id,fact,seconds)=>task(name,{fusion:true,proven:[id],...(stamina?{stamina}:{})},
+  {seconds,cost,requiresKnowledge:['fact-belfry'],successFacts:[fact]});
+ const common=()=>({campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,requestId:'storm-'+s.revision});
+ const fact=text=>({entityId:'rain',kind:'fact',discovery:'resolved',text});
+ const setup=resolve(s,{...common(),intent:'gm-register',inputs:{
+  facts:{'fact-belfry':{...fact('The belfry lies beneath the lake.'),discovery:'narrative'},
+   'fact-tone':fact('The bell is ringing underwater.'),'fact-window':fact('The western window is open.')},
+  targets:{listenRain:part('Hear the bell through the rain','fall','fact-tone',2),
+   readRain:part('See the tower reflected in the sky','sky','fact-window',5),
+   oldRain:task('Hold a single drop',{stage:'true'})}
+ }},s.world.gm);
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result).slice(0,250));s=setup.state;
+ const design=surrender=>({name:'The Drowned Belfry',principle:'Each sound in the rain draws a picture of its source.',
+  origins:[{foundation,proven:['fall','sky'],stage:'true',mastered:['fall'],...(surrender?{surrender}:{})}],
+  responses:[{id:'storm',name:'The lake tolls',combine}]});
+ const inspect=d=>inspectNativeManifestation(s,'a',principal,art.discipline,d);
+ assert.equal(inspect(design(true)).ready,false);
+ const reveal=resolve(s,{...common(),intent:'gm-reveal',inputs:{actorId:'a',facts:['fact-belfry']}},s.world.gm);
+ assert.equal(reveal.result.status,'committed');s=reveal.state;
+ const request=(targetId,inputs)=>({...common(),actorId:'a',intent:'attempt',targetId,...(inputs?{inputs}:{})});
+ for(const k of combine)assert.equal(resolve(s,request(k),principal).result.status,'rejected');
+ for(const surrender of [false,true]){
+  const p=inspect(design(surrender)),origins=[{foundation,name:art.name,applications:art.responses.map(x=>x.name),surrender}];
+  assert.ok(p.ready,JSON.stringify(p));assert.deepEqual(p.personalExpression.origins,origins);
+  const q=request(p.targetId,p.inputs),{state:n,result}=resolve(s,q,principal);
+  assert.ok(result.success,JSON.stringify(result).slice(0,250));assert.deepEqual(result.personalExpression.origins,origins);
+  assert.deepEqual(result.fusion.parts.map(x=>x.targetId),combine);
+  const rows=actionWindows(result).windows.flatMap(x=>x.rows);
+  assert.ok(rows.some(x=>x.label===(surrender?'Surrendered':'Retained at evolution')&&x.value.includes(art.name)));
+  assert.ok(rows.some(x=>x.label==='Combined working'&&x.value.includes('tower')));
+  if(art.discipline==='martial'){
+   const batch={campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps:[
+    {principal,action:q,options:{worldTurns:0}},
+    {principal,action:{...request('oldRain'),requestId:'after-evolution'},options:{worldTurns:0}}
+   ]};
+   const turns=runGmBatch(s,batch);
+   assert.equal(turns.result.stop,'interruption',JSON.stringify(turns.result).slice(0,320));
+   assert.equal(turns.state.revision,s.revision+1);assert.equal(turns.state.targets.oldRain.context.uses,1);
+   assert.deepEqual(reconcileGmBatch(turns.state,batch,'gm').steps,turns.result.steps);
+   const {repertoire}=compactScene(turns.state,'a',{scene:'combat'}).manifestationGuide;
+   assert.deepEqual(repertoire.find(x=>x.from.id===result.personalExpression.id).origins,origins);
+   assert.equal(repertoire.some(x=>x.from.id===foundation),!surrender);
+  }
+  assert.equal(n.time,s.time+5);assert.equal(n.revision,s.revision+1);assert.equal(n.actors.a.mana,s.actors.a.mana-2*cost);
+  if(stamina)assert.equal(n.actors.a.living.health.stamina,s.actors.a.living.health.stamina-2);
+  for(const k of combine){assert.equal(n.targets[k].context.uses,0);assert.equal(n.targets[k].progress,1);}
+  for(const k of ['fact-tone','fact-window'])assert.ok(n.actors.a.knowledge.includes(k)&&!s.actors.a.knowledge.includes(k));
+  const saved=JSON.parse(JSON.stringify(n));validate(saved);
+  const arts=nativeProgressionReport(saved,'a',principal).manifestations;
+  const child=arts.find(x=>x.foundation.id===result.personalExpression.id);
+  assert.deepEqual(child.origins,origins);assert.deepEqual(child.demonstrations,{storm:1});
+  assert.equal(arts.find(x=>x.foundation.id===foundation).retiredBy,surrender?child.foundation.id:undefined);
+  assert.equal(inspectLocalActions(saved,'a',principal).options.some(x=>x.targetId==='oldRain'),!surrender);
+  const old=resolve(saved,{...request('oldRain'),requestId:'old-rain-'+saved.revision,expectedRevision:saved.revision},principal);
+  if(surrender){assert.equal(old.result.status,'rejected');assert.strictEqual(old.state,saved);}
+  else assert.ok(old.result.success);
+  const replay=resolve(saved,q,principal);assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,result);
+  if(!surrender)continue;
+  const binding={foundation:child.foundation.id,proven:['storm'],fusion:true};
+  const again=resolve(saved,{...common(),requestId:'another-bell',expectedRevision:saved.revision,intent:'gm-register',
+   inputs:{targets:{hearChime:task('Hear the second bell',binding),seeChime:task('Find its reflection',binding)}}},s.world.gm);
+  assert.equal(again.result.status,'committed');
+  const after=again.state,call=parts=>inspectNativeManifestation(after,'a',principal,art.discipline,{from:child.foundation,response:'storm',parts});
+  assert.equal(call(['hearChime','hearChime']).ready,false);assert.equal(call(['hearChime','listenRain']).ready,false);
+  const repeat=call(['hearChime','seeChime']);assert.ok(repeat.ready,JSON.stringify(repeat));
+  const done=resolve(after,{...request(repeat.targetId,repeat.inputs),requestId:'repeat-bell',expectedRevision:after.revision},principal);
+  assert.ok(done.result.success);assert.equal(done.result.personalExpression.origins,undefined);
+  validate(JSON.parse(JSON.stringify(done.state)));
+  const updated=nativeProgressionReport(done.state,'a',principal).manifestations;
+  assert.equal(updated.find(x=>x.foundation.id===foundation).retiredBy,child.foundation.id);
+  assert.deepEqual(updated.find(x=>x.foundation.id===child.foundation.id).demonstrations,{storm:2});
+ }
 }
 
 // Take a separate branch off each actual release. The successor has no

@@ -383,6 +383,20 @@ function validGrowth(t,c,b){
  return only(x,['master','uses'])&&id(x.master)&&b.proven.includes(x.master)&&
   !b.mastered?.includes(x.master)&&(!own(x,'uses')||uint(x.uses)&&x.uses>0);
 }
+// Fusion parts are one-use workings. Their one shared check can open
+// several discoveries and dependencies, never chain a second reward,
+// attack, permission, proof of a skill or independent actor's decision.
+function validFusionPart(s,t,c,b){
+ const p=t.combat;
+ if(own(t,'combat')&&(!p||b.supplyMana||b.ease||c.successFacts.length||!Array.isArray(p.requires)||!p.requires.includes('movement')||
+   !(p.kind==='reposition'&&only(p,['kind','from','to','requires'])||
+     p.kind==='guard'&&['brace','evade'].includes(p.mode)&&only(p,['kind','mode','requires']))))return false;
+ return b.fusion===true&&b.proven.length===1&&!b.grant&&!b.growth&&c.uses+t.progress<=1&&
+  only(t,['location','progress','context','combat'])&&
+  only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute',
+   'successFacts','requiresCompletion','manifestation'])&&
+  c.successFacts.every(k=>s.world.facts[k].kind==='fact'&&!s.world.facts[k].skillAttainment);
+}
 function validArtDecision(s,t,c,x){
  if(s.embodiedAscension!==true||!only(t,['location','progress','context'])||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts','manifestationLink'])||
@@ -447,10 +461,11 @@ function validArtGrant(s,t,b){
  if(own(c,'manifestation')){
   const b=c.manifestation;
   if(!own(c,'actorId')||!c.requiresKnowledge.length||
-     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease'])||!foundationId(b.foundation)||
-     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
+     !only(b,['foundation','proven','within','supplyMana','stamina','grant','growth','stage','mastered','ease','fusion'])||!foundationId(b.foundation)||
+     !list(b.proven,id)||!b.proven.length||!validGrowth(t,c,b)||
+     own(b,'fusion')&&!validFusionPart(s,t,c,b)||own(b,'grant')&&!validArtGrant(s,t,b)||own(b,'within')&&(!uint(b.within)||!b.within)||
      own(b,'supplyMana')&&b.supplyMana!==true||own(b,'stamina')&&(!uint(b.stamina)||!b.stamina)||
-     !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse'])||
+     !only(t,['location','progress','context','physical','arcaneUse','runicUse','martialUse','soulAccess','dimensionalUse','transmutationUse','covenantUse','mysticismUse',...(b.fusion?['combat']:[])])||
      b.supplyMana&&(t.physical?.feat||!t.arcaneUse&&!t.runicUse&&!c.cost))
    throw Error('invalid manifestation access');
  }

@@ -6,11 +6,15 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — Package B, evolution and permanent choices
+
+[Successors](README.md#evolving-from-several-applications) can draw on several demonstrated applications or foundations in one discipline. The bearer chooses what to keep and what to surrender. Shared resolution covers a new native action, simultaneous local discoveries and a guarded movement. A later release can rely on the successor's own proof. Original additive, replacement and refinement-only designs remain valid.
+
+Next, use the eight examples to find shared interactions that the current actions cannot express. Preserve the GM's freedom to invent the manifestation. Keep individual examples outside the capability catalogue.
+
 ### 21 December 2026 — Package A, maturity and application mastery
 
 [Character-specific trials](README.md#maturity-and-mastery-in-play) now build on demonstrated responses, knowledge and other ordinary requirements across the eight personal disciplines. The same art can mature, change appearance or reveal a True form without evolving. Mastery is earned per application. These distinctions can open techniques and workings, relieve a declared stamina surcharge or let a bearer gradually regain bodily control. No age gate or automatic promotion applies. A failed trial keeps its ordinary cost. Previous uses and prior control outcomes keep the terms in force at the time.
-
-The next agreed package concerns changes to the operating principle through evolution. Keep the existing additive, replacement and refinement-only paths. Extend them only for demonstrated shared gaps.
 
 ### 21 December 2026 — temporary possession in combat
 
