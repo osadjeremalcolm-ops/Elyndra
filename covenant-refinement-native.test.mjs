@@ -182,6 +182,68 @@ test('G01 earned remote Covenant projection drafts an exact separately funded sp
  assert.equal(passage.actions.find(x=>x.kind==='form-guardian').spent.find(x=>x.resource==='CRU').spent,quote);
  assert.equal(formed.covenantPacts.pact5.state.permission,undefined);
  assert.deepEqual(m(formed,b),m(grant,b));
+ // An incoming attack makes the approved working a practical defensive
+ // choice, even without any standing combat or formation goal.
+ const {intrinsicDurability}=await import('./native-durability.mjs');
+ const agency=goals=>({personality:{ambition:15,diligence:100,caution:95,compassion:80,sociability:30},relationships:{},goals,memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true});
+ const challenged=(initial,channel='kinetic')=>{
+  const n=structuredClone(initial);n.actors.a.controller='world';n.actors.a.agency=agency([]);n.actors.a.living.health.stamina=n.actors.a.living.health.maxStamina;n.actors.opponent.attribute=1000;
+  for(const id of ['pressure','impact'])n.targets[id]={location:'grove',progress:0,context:{actorId:'opponent',description:'Press the pact keeper',seconds:3,cost:0,dc:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:a,damage:(intrinsicDurability(n,a)[channel]??0)+10,damageKind:channel}};
+  validate(n);
+  const hit=resolve(n,rq(n,'opponent','pressure'),'defender');assert.equal(hit.result.status,'committed',JSON.stringify(hit.result));assert.ok(hit.result.combat.damage>0);
+  return hit.state;
+ };
+ const npc=(n,who=a)=>{
+  const q=rq(n,who,who,'npc-turn'),out=resolve(n,q,'world');
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));validate(out.state);
+  assert.deepEqual(resolve(out.state,q,'world'),out);return out;
+ };
+ const wrong=npc(challenged(grant,'magical'));
+ assert.equal(wrong.state.covenantPacts.pact5.state.permission.target,guardian.applicationId);
+ assert.equal(wrong.state.covenantPacts.pact5.state.guardian,undefined);
+ const threatened=challenged(grant),defence=npc(threatened);
+ const exhausted=structuredClone(threatened);exhausted.actors.a.living.health.stamina=100;
+ const breathing=npc(exhausted);
+ assert.equal(breathing.result.combat?.kind,'recover');
+ assert.equal(breathing.state.covenantPacts.pact5.state.permission.target,guardian.applicationId);
+ assert.equal(defence.result.npcAction.targetId,guardian.applicationId,JSON.stringify(defence.result));
+ assert.equal(m(threatened).cru-m(defence.state).cru,quote);
+ assert.equal(defence.state.covenantPacts.pact5.state.permission,undefined);assert.deepEqual(m(threatened,b),m(defence.state,b));
+ const impact=resolve(defence.state,rq(defence.state,'opponent','impact'),'defender');
+ assert.equal(impact.result.combat.covenantProtection.absorbed,10);assert.equal(impact.state.covenantPacts.pact5.state.guardian.remaining,0);
+ assert.equal(m(impact.state).cru,m(defence.state).cru);
+ const renewal=npc(impact.state),requestId=renewal.result.npcAction.targetId;
+ assert.match(requestId,/^covenant-combat-.*-prepare$/,JSON.stringify(renewal.result));
+ const fresh=requestId.slice(0,-8);assert.notEqual(fresh,guardian.applicationId);
+ assert.deepEqual(renewal.state.targets[fresh].covenantUse,grant.targets[guardian.applicationId].covenantUse);
+ assert.equal(renewal.state.covenantPacts.pact5.state.permission,undefined);
+ assert.equal(renewal.state.covenantPacts.pact5.state.guardian.remaining,0);
+ const matching=structuredClone(renewal.state);
+ matching.actors[b].controller='world';
+ matching.actors[b].agency=agency([{id:'standing-protection',targetId:guardian.authorizationId,intent:'cultivate-covenant',motive:'aid',priority:100,repeat:true,done:false}]);
+ // A standing policy remains narrowly scoped to the original design.
+ // The spirit remains free to grant the original reusable working.
+ const changed=structuredClone(matching);changed.targets[fresh].covenantUse.guardian.channel='magical';
+ validate(changed);validate(matching);
+ const other=resolve(changed,rq(changed,b,b,'npc-turn'),'world');
+ assert.notEqual(other.state.covenantPacts.pact5.state.permission?.target,fresh);
+ const aid=npc(matching,b);
+ assert.equal(aid.result.npcAction.targetId,fresh+'-authorize',JSON.stringify(aid.result));
+ assert.equal(aid.state.covenantPacts.pact5.state.permission.target,fresh);
+ assert.equal(m(matching,b).cru-m(aid.state,b).cru,12);assert.deepEqual(m(aid.state),m(matching));
+ const raised=npc(aid.state);
+ assert.equal(raised.state.covenantPacts.pact5.state.guardian.target,fresh);
+ assert.equal(m(aid.state).cru-m(raised.state).cru,quote);
+ const deniedAgain=resolve(renewal.state,rq(renewal.state,b,fresh+'-decline','cultivate-covenant'),'spirit-controller');
+ assert.equal(deniedAgain.result.success,true);assert.equal(deniedAgain.state.targets[fresh].context.uses,0);
+ assert.doesNotMatch(npc(deniedAgain.state).result.npcAction.targetId,/^covenant-combat-.*-prepare$/);
+ const depleted=challenged(short),recover=npc(depleted);
+ assert.equal(recover.result.covenant?.kind,'resonate',JSON.stringify(recover.result));
+ assert.equal(recover.state.covenantPacts.pact5.state.permission.target,guardian.applicationId);
+ assert.equal(npc(recover.state).result.npcAction.targetId,guardian.applicationId);
+ const late=structuredClone(depleted);
+ late.covenantPacts.pact5.state.permission.until=late.time+late.targets[guardian.applicationId].context.seconds;
+ validate(late);assert.notEqual(npc(late).result.covenant?.kind,'resonate');
  // A larger combat release requires its own matching external permission.
  const doubled=inspectCombatComposition(s,a,'player',{covenantCombat:{...spec.covenantCombat,investment:2}});
  assert.ok(doubled.ready,JSON.stringify(doubled));

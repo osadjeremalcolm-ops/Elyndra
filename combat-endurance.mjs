@@ -9,7 +9,9 @@ import {arcaneRecoveryYield} from './arcane-identity.mjs';
 import {activeSustainedCircuits} from './arcane-middle.mjs';
 import {steepEmbodiedLaw} from './native-durability.mjs';
 import {prepareMysticism} from './mysticism.mjs';
+import {reactiveGuardian} from './covenant-middle.mjs';
 import {prepareGodhood} from './godhood.mjs';
+import {earnedAdaptationChannels} from './transmutation-middle.mjs';
 const definitions={
  martial:{circulate:['vital','vital','gain']},
  arcane:{circulate:['mana','mana','gain'],'absorb-mana':['mana','mana','gain'],stabilize:['arcane-stability','stability','gain']},
@@ -98,12 +100,12 @@ export const isCombatConditionFailure=reason=>['soul-coherence','dimensional-str
 function defensiveRecovery(s,a,d,threats){
  if(s.embodiedAscension!==true||!threats.size)return false;
  const actor=s.actors[a],channels=new Set([...threats.values()].map(x=>x.kind));
- const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a],genesis=s.transmutation?.[a];
+ const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a];
  if(d.system==='arcane'&&channels.has('magical')&&s.arcaneLaws?.[arc?.law]?.refinementLaw&&arc.circle>=2)return true;
  if(d.system==='soul'&&[...channels].some(kind=>soulWardChannel(s,a,kind)))return true;
  if(d.system==='dimensional'&&['kinetic','magical'].some(k=>channels.has(k))&&s.dimensionalLaws?.[space?.law]?.refinementLaw&&space.proofs.includes('boundary')&&space.anchors.some(k=>{const x=s.dimensionalAnchors?.[k];return x?.location===actor.location&&actor.knowledge.includes(x.fact);}))return true;
  if(d.system==='transmutation'&&d.resource==='HP')return actor.living.health.hp<actor.living.health.maxHp;
- if(d.system==='transmutation'&&genesis?.proofs.includes('adaptation')&&channels.has(genesis.adaptationProof))return true;
+ if(d.system==='transmutation'&&earnedAdaptationChannels(s,a).some(k=>channels.has(k)))return true;
  // Sacred and divine preparation may itself be unfunded, before a live
  // cast is available. Recognise only the actor's actual attained and
  // locally known route to a defensive expression. An approved petition
@@ -125,6 +127,7 @@ export function observedCombatApplication(s,a,t,threats){
 // no new pact, patron approval, ward proof or manifestation is inferred.
 export function observedProtectivePreparation(s,a,t,threats){
  if(s.embodiedAscension!==true||!threats.size||!validLocal(s,a,t))return null;
+ if(reactiveGuardian(s,a,t,threats))return 'attempt';
  const channels=new Set([...threats.values()].map(x=>x.kind));
  const arc=s.arcane?.[a],soul=s.souls?.[a],space=s.dimensional?.[a],gen=s.transmutation?.[a];
  if(t.arcane?.kind==='form-mana-barrier'&&t.arcane.law===arc?.law&&arc.circle>=2&&channels.has('magical'))return 'cultivate-arcane';
@@ -157,11 +160,19 @@ export function observedProtectivePreparation(s,a,t,threats){
  }
  return null;
 }
+// Recovering resonance cannot extend an independent grant. Include both
+// the chosen preparation and the formation itself in that permission.
+function guardianRecoveryFits(s,target,delay){
+ if(!target?.covenantUse?.guardian)return true;
+ const grant=s.covenantPacts?.[target.covenantUse.pact]?.state?.permission;
+ return !!grant&&s.targets[grant.target]===target&&grant.until-s.time>=delay+target.context.seconds;
+}
 // Share the precise blocked-action check with tactical recovery scoring.
 // A mismatched artifact, unknown application or nonfunding failure cannot
 // motivate spending resources merely because the actor is fighting.
-export function recoveryAddressesFailure(s,a,d,threats,{target,reason,recoveryTarget,applicationReason}){
+export function recoveryAddressesFailure(s,a,d,threats,{target,reason,recoveryTarget,applicationReason},delay=0){
  if(!d||!(recoveryFailures[reason]??[]).includes(d.resource)||!(observedCombatApplication(s,a,target,threats)||observedProtectivePreparation(s,a,target,threats)))return false;
+ if(!guardianRecoveryFits(s,target,delay))return false;
  if(recoveryTarget){
   // A prerequisite is evidence of a blocked, locally legal recovery route,
   // not permission to use an unrelated reserve or an unknown application.
@@ -197,7 +208,7 @@ export function blockedRecoveryPrerequisites(s,a,threats,applications,candidates
  }
  return result;
 }
-export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[]){
+export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[],delay=0){
  // Only a capability the actor actually knows and can select against an
  // observed assailant justifies autonomous replenishment during a fight.
  if(!threats.size)return false;
@@ -211,7 +222,7 @@ export function relevantRecovery(s,a,d,threats,applications=[],nativeOptions=[])
  };
  // Composed targets are persisted action receipts, not registered choices.
  // Re-evaluate current compositions through applications/nativeOptions only.
- return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(x=>recoveryAddressesFailure(s,a,d,threats,x))||
+ return defensiveRecovery(s,a,d,threats)||Object.entries(s.targets).some(([id,t])=>!id.startsWith('composed-combat-')&&matches(t))||applications.some(x=>recoveryAddressesFailure(s,a,d,threats,x,delay))||
   nativeOptions.some(x=>d.system==='arcane'&&x.arcaneCast||d.resource==='vital'&&(x.martialStrike||x.martialCounter)||d.system==='soul'&&x.soulCast||d.system==='dimensional'&&x.spatialCast||d.system==='transmutation'&&x.genesisCombat||d.system==='covenant'&&x.covenantCombat||d.system==='mysticism'&&x.sacredCast||d.system==='godhood'&&x.divineCast||d.system==='runic'&&x.runicCast?.site===d.site);
 }
 export function recoveryUrgency(s,a,d,p){
@@ -463,6 +474,18 @@ export function fundingCeiling(s,a,p){
  const uses=Math.min(...bounds.map(x=>x.uses));
  return {scope:'owned-reserves-only',uses,limitedBy:bounds.filter(x=>x.uses===uses).map(({uses,...x})=>x)};
 }
+// Compare like-for-like releases at different investments. Only count
+// follow-ups still possible in the existing window after paying the
+// candidate's cost and serving its exertion interval. An expiring grant
+// or spent one-use permission cannot be preserved by choosing less power.
+export function remainingReleases(s,a,ordinary,candidate){
+ const costs=ownedCombatCosts(s,a,ordinary);
+ if(!costs.length||costs.some(x=>cooperativePermissions.has(x.resource)))return 0;
+ const paid=candidate===ordinary?costs:ownedCombatCosts(s,a,candidate);
+ const adjust=x=>-(paid.find(y=>x.resource===y.resource&&x.site===y.site)?.cost??0n);
+ const delay=candidate.action.seconds+(candidate.combat?.tempo?.recovery??0);
+ return Math.min(...fundedBounds(s,a,ordinary,costs,delay,adjust).map(x=>x.uses));
+}
 // Compare a prepared restoration with currently affordable repeat releases.
 // This is a private, read-only budgeting estimate, not a future commitment.
 // Finite permissions and temporary expressions are never treated as refillable.
@@ -481,7 +504,7 @@ export function recoveryFundingOpportunity(s,a,d,p,applications=[],blocked=[]){
  // a subsequent roll, location, permission or other resource will work.
  let best=blocked.some(x=>{
   const need=x.fundingNeed;
-  if(!need||!match(need)||!positive(need.amount)||restored<need.amount||x.target?.context?.actorId!==a)return false;
+  if(!need||!match(need)||!positive(need.amount)||restored<need.amount||x.target?.context?.actorId!==a||!guardianRecoveryFits(s,x.target,p.action?.seconds??0))return false;
   if(d.system==='runic')return ['runic-charge','runic-integrity'].includes(d.resource)&&x.reason===d.resource&&x.target.runicUse?.site===d.site;
   if(d.system==='covenant')return d.resource==='CRU'&&x.reason==='covenant-resonance'&&!!x.target.covenantUse;
   return d.system==='mysticism'&&d.resource==='sacred-charge'&&x.reason==='mysticism-charge'&&!!x.target.mysticismUse;

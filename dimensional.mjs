@@ -98,7 +98,7 @@ export const markAt=(m,key)=>markSlots.map(slot=>m?.[slot]).find(v=>v?.id===key)
 const reservedMark=(s,v)=>!!v?.remaining&&v.until>s.time;
 // The marker is fixed in space. A temporarily absent owner loses active
 // reinforcement, but the remaining spatial reference can still be contested.
-function liveSpatialMark(s,a,seconds=0,key){
+export function liveSpatialMark(s,a,seconds=0,key){
  const m=s.dimensional?.[a],l=m&&s.dimensionalLaws[m.law],v=markAt(m,key);
  return l&&markReady(s,a,l,m)&&live(s,a)&&reservedMark(s,v)&&v.until-s.time>=seconds&&localAnchor(s,a,m,v.anchor,v.location)&&operational(m,l,0)?v:null;
 }

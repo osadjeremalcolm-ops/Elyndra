@@ -447,6 +447,24 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  while(s.actors.a.living.health.stamina<10000){const old=s.actors.a.living.health.stamina;s=host(s,combatReq(s,'a','breathe-a')).state;assert.ok(s.actors.a.living.health.stamina>old);}
  const personalOpening=structuredClone(s);
  s=host(s,combatReq(s,'a','activate-a','cultivate-transmutation')).state;
+ {
+  const contact=structuredClone(personalOpening),a=contact.actors.a;
+  a.controller='world';a.agency={personality:{ambition:100,diligence:100,caution:0,compassion:20,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
+  a.agency.combatStyle={name:'Living bulwark',methods:{},actions:{'prepare:transmutation:activate-metamorphosis':40}};
+  a.living.health.stamina=a.living.health.maxStamina;contact.actors.c.attribute=1000;contact.actors.c.living.health.stamina=contact.actors.c.living.health.maxStamina;
+  const threat=committed(contact,'c','plain-c').state;
+  const cost=m(personalOpening).gcu-m(s).gcu;
+  const decide=extra=>{
+   const n=structuredClone(threat);m(n).gcu=cost+extra;
+   return committed(n,'a','a','npc-turn');
+  };
+  // Even a practitioner who strongly prefers the form will keep that
+  // charge if growth leaves one unit too little for an ordinary contact.
+  const short=decide(63),funded=decide(64);
+  assert.equal(short.result.combat?.kind,'strike');assert.equal(m(short.state).gcu,cost+63);
+  assert.equal(funded.result.transmutation?.kind,'activate-metamorphosis');
+  assert.equal(m(funded.state).gcu,64);assert.equal(m(funded.state).form.remaining,3);
+ }
  const spec={genesisCombat:{opponent:'c',tempo:'quick',investment:1}},cast=(n,f)=>{
   const proposed={genesisCombat:{...spec.genesisCombat,investment:f}};
   const p=inspectCombatComposition(n,'a','player',proposed);assert.ok(p.ready,JSON.stringify(p));
@@ -549,6 +567,19 @@ test('G01 current Genesis form investment and tissue recovery use actual paid GM
  assert.equal(personal.transmutation.a.form.until,personal.time+120);
  assert.equal(active.result.transmutation.gcuDelta,-(32+3*196));
  assert.equal(active.result.transmutation.metabolicDelta,-(8+3*14));
+ // At another encounter the earlier expression remains registered.
+ // Its missing stock must not conceal the ordinary earned body.
+ {
+  const lean=structuredClone(personal);lean.time=lean.transmutation.a.form.until;delete lean.goods.stocks.a.biomass;
+  delete lean.targets['activate-a'];delete lean.targets['activate-c'];
+  const openings=nativeProgressionOptions(lean,'a','player').filter(x=>x.kind==='activate-metamorphosis');
+  assert.equal(openings.length,1);assert.equal(openings[0].expression,undefined);
+  const plainBody=host(lean,combatReq(lean,'a',openings[0].targetId,openings[0].intent));
+  assert.equal(plainBody.result.transmutation.gcuDelta,-(24+2*196));
+  assert.equal(plainBody.state.transmutation.a.form.remaining,3);
+  assert.equal(plainBody.state.transmutation.a.form.signature,undefined);
+  assert.deepEqual(plainBody.state.transmutation.a.personalForms,personal.transmutation.a.personalForms);
+ }
  for(const [resource,reason] of [['gcu','genesis-charge'],['metabolic','metabolic-reserve']]){
   const poor=structuredClone(personalOpening);
   poor.transmutation.a[resource]=-active.result.transmutation[resource+'Delta']-1;
@@ -789,7 +820,15 @@ test('earned adaptive bloodline and cultivated structural manifestations oppose 
  const uses=m(s).form.remaining,native=plan(s,use('metamorphic'));assert.equal(native.reason,undefined);
  act(s,use('metamorphic'),false);assert.equal(m(s).form.remaining,uses-1);
  assert.equal(m(s).personalForms[expression.id].applications['bone-circulation'].uses,1);
- const discarded=structuredClone(s);m(discarded).form.remaining=0;assert.equal(formAuthority(discarded),undefined);
+ const discarded=structuredClone(s);
+ for(let i=0;i<uses-1;i++)act(discarded,use('metamorphic'));
+ assert.equal(formAuthority(discarded),undefined);
+ // All three contacts can be gone while the second bone is still real.
+ const {npcDeployments}=await import('./personal-manifestations.mjs');
+ const anatomy=state=>npcDeployments(state,'a').find(x=>x.discipline==='transmutation');
+ assert.equal(anatomy(discarded).remaining,0);assert.deepEqual(anatomy(discarded).spares,['bone']);
+ assert.equal(replaceInjuredOrgan(discarded,'a',wound,true).report.organ,'bone');
+ assert.equal(anatomy(discarded),undefined);
  const spent=structuredClone(s);m(spent).form.spares=[];assert.equal(formAuthority(spent),undefined);
  validateTransmutation(s);
 });

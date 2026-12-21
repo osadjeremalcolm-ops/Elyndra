@@ -36,6 +36,12 @@ Start with what actually changes on release and why someone in the scene would c
 
 For a new NPC, put supported native `manifestations` or open `personalArts` in that person's `historicalAttainment` alongside the fact and native training. Each open entry names its `discipline` and uses the same design with responses described below. Historical `maturity` and `mastered` response IDs can establish earlier practice. For later development use `npcDevelopment` with the existing elapsed anchor and a new fact. Use `from` with the personal foundation ID when advancing an existing design. The history creates no live uses, demonstrations, active guard or consent. A funded activation or growth trial still goes through ordinary play.
 
+**During contact**, `combatPreparation.deployments` lists current personal forms separately from the designs the person knows. A lifetime use count can be zero while the projection stands open. Look for current outlets, expiry and remaining uses on the deployment. These records describe existing forms. Check the native application before spending one.
+
+For an independently acting practitioner with a witnessed threat, `combatPreparation.tactics` can show their preferred ordinary turn and up to three alternatives of other kinds. Read the method, investment, target, cost and available uses together. When `ordinaryReleasesRemaining` appears, it compares how many ordinary releases this person could still fund after the selected investment or after an ordinary one. These estimates respect finite stock and expiry. They assume no new permission, successful hit or recovery.
+
+The preview does not schedule a turn. A reaction has its own opportunity and may be much shorter. Select the next material exchange in context, respecting each person's motives and knowledge. Use the ordinary NPC turn or an authorised GM action once, then read the receipt. A changed situation can change the choice. A restrained demonstration alone does not make the initiator pursue an unrestricted attack. The other participant can still respond to what they experienced.
+
 **Choose how much of the fight to show.** A GM can narrate one decisive exchange in detail or summarise a longer contest. The optional private `selection.pacing` on `gm-context` groups already committed exchanges. For example, a GM reading revisions 13–19 could use this selection if each boundary falls between complete exchanges.
 
 ```json

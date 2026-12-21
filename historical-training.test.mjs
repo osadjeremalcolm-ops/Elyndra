@@ -1653,7 +1653,7 @@ test('A new High Sage and Vital Condensation escort know their individual manife
 });
 
 test('steep personal forms prepay the actual circuit or body, including the remaining window of a new outlet',async()=>{
- const {nativeProgressionOptions,inspectArcaneManifestation,inspectCombatComposition}=await import('./engine.mjs');
+ const {nativeProgressionOptions,inspectArcaneManifestation,inspectCombatComposition,inspectNpcCombatPreparation}=await import('./engine.mjs');
  const {martialView}=await import('./martial.mjs');
  const {withArcaneIdentity}=await import('./arcane-identity.mjs');
  const b=personalTrainingPair();
@@ -1686,12 +1686,28 @@ test('steep personal forms prepay the actual circuit or body, including the rema
   assert.deepEqual(resolve(paid.state,q,'gm'),paid);
   s=paid.state;validate(s);
  };
+ const brief=(actor,state=s)=>inspectNpcCombatPreparation(state,actor,'gm');
+ assert.equal(brief('elder').deployments,undefined);
+ assert.equal(brief('escort').deployments,undefined);
  const first=quote(s,'escort',body);
  assert.equal(martialView(s,'escort').martial.personalManifestations[0].activationCost,190);
  spend('escort',first,190);
  const vital=s.martial.escort.vital,paidUntil=s.martial.escort.personalBlades.until;
  spend('elder',quote(s,'elder',root),709);
  const until=s.arcane.elder.middle.sustained.until;
+ const opening=brief('elder');
+ assert.equal(opening.manifestations.find(x=>x.foundation.id===root).uses,0);
+ assert.deepEqual(opening.deployments.map(x=>[x.foundation,x.until,x.point]),[[{form:'projection',id:root},until,{x:0,y:0}]]);
+ assert.equal(opening.deployments[0].remaining,undefined);
+ opening.deployments[0].point.x=111;
+ assert.equal(s.arcane.elder.middle.sustained.projection.x,0);
+ const lapse=resolve(s,{requestId:'let-the-forms-lapse',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:'a',intent:'wait',targetId:'wait-3600'},'player');
+ assert.equal(lapse.result.status,'committed',lapse.result.reason);
+ for(const actor of ['elder','escort']){
+  const after=brief(actor,lapse.state);
+  assert.equal(after.deployments,undefined);
+  assert.equal(after.manifestations.length,1);
+ }
  const project=(kind,expression,subject=root)=>inspectArcaneManifestation(s,'elder','gm',{kind,subject,expression});
  const guide=x=>project('guide-projection',{x,y:0});
  assert.ok(guide(1).manaCost<guide(8).manaCost);
@@ -1705,10 +1721,15 @@ test('steep personal forms prepay the actual circuit or body, including the rema
  const remaining=until-s.time-division.seconds;
  assert.ok(remaining>0);
  spend('elder',division,40+Math.ceil(15*12*remaining/8));
+ const divided=brief('elder',JSON.parse(JSON.stringify(s))).deployments[0];
+ assert.deepEqual(divided.point,{x:2,y:0});
+ assert.deepEqual(divided.echo,{x:-3,y:0});
  assert.equal(s.arcane.elder.middle.sustained.until,until);
  assert.equal(s.martial.escort.vital,vital);
  assert.equal(s.martial.escort.personalBlades.until,paidUntil);
  spend('elder',nativeProgressionOptions(s,'elder','gm').find(x=>x.kind==='dismiss-sustained'&&x.subject===root),2);
+ assert.equal(brief('elder').deployments,undefined);
+ assert.equal(brief('elder').manifestations.find(x=>x.foundation.id===root).uses,1);
  spend('elder',quote(s,'elder',root),1399);
  assert.deepEqual(s.arcane.elder.middle.sustained.echo,{x:-3,y:0});
  const strike=inspectCombatComposition(s,'escort','gm',{martialStrike:{technique:body,application:'strike',opponent:'elder',tempo:'quick',investment:1}});
@@ -1719,6 +1740,7 @@ test('steep personal forms prepay the actual circuit or body, including the rema
  spend('escort',strike,pulse);
  assert.equal(s.martial.escort.personalBlades.remaining,remainingPulses-1);
  assert.equal(s.martial.escort.personalBlades.until,paidUntil);
+ assert.deepEqual(brief('escort').deployments.map(x=>[x.foundation,x.remaining,x.until]),[[{form:'body',id:body},remainingPulses-1,paidUntil]]);
 });
 
 async function bearer(discipline){

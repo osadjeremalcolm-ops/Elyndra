@@ -3,7 +3,16 @@ import {artHistory} from './campaign-history.mjs';
 // and successful receipts own identity and evidence. Never infer a
 // personal power from a registered target, a pending request or a rank.
 import {availableSoulFlow} from './soul-refinement.mjs';
-import {bladeProfile} from './martial-depth.mjs';
+import {bladeProfile,bladeExpressions,bladeOccupied} from './martial-depth.mjs';
+import {middleView as arcaneCircuits,activeSustainedCircuits} from './arcane-middle.mjs';
+import {arcaneManifestationPresence} from './arcane-advanced.mjs';
+import {manifestationView as soulForms} from './soul-manifestation.mjs';
+import {liveSpatialMark} from './dimensional.mjs';
+import {intermediateView as spatialForms} from './dimensional-middle.mjs';
+import {deployedGenesisAnatomy} from './transmutation-advanced.mjs';
+import {activePersonalLattice} from './runic.mjs';
+import {middleView as sacredForms} from './mysticism-middle.mjs';
+import {guardianView} from './covenant-middle.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {archivePlan,archiveReceipt,readArchive,checkArchives,heldReference} from './manifestation-archive.mjs';
@@ -66,6 +75,71 @@ export function personalManifestations(s,a){
    add('covenant','guardian',id,p.guardian.name,{pact:p.pact,mode:p.mode,...p.guardian});
  }
  return records;
+}
+
+// Private combat brief. Historical uses count demonstrations, never live
+// charges. Only show a known design when its own native owner reports it
+// deployed. A deployment does not promise a funded or permitted next use.
+export function npcDeployments(s,a,records=personalManifestations(s,a)){
+ const actor=s.actors[a],result=[];
+ if(!records.length||!actor?.living?.health.hp||s.lifecycles?.[a]?.death||absentBody(actor))return result;
+ const add=(discipline,form,id,v,details={})=>{
+  const design=records.find(x=>x.discipline===discipline&&x.foundation.form===form&&x.foundation.id===id);
+  if(!design||v.until<=s.time)return;
+  result.push({discipline,foundation:{form,id},name:design.name,...fields(v,['until','remaining']),...structuredClone(details)});
+ };
+ for(const art of records)for(const slot of art.activeForms??[]){
+  if(art.owner===a&&liveArt(art))add(art.discipline,'personal',art.foundation.id,slot,{slot:slot.slot,expression:slot.name});
+ }
+ for(const v of bladeExpressions(s.martial?.[a])){
+  const t=s.martialTechniques[v.technique];
+  if(bladeOccupied(s,a,v))add('martial',t.bodyForm?'body':t.bladeConcept?'concept':'blade',v.technique,v,fields(v,['captured']));
+ }
+ const arc=s.arcane?.[a];
+ if(arc?.middle?.personalProjections){
+  const {projections}=arcaneCircuits(s,a,arc).intermediate;
+  for(const v of activeSustainedCircuits(s,a,arc)){
+   const x=projections.find(x=>x.spell===v.spell&&x.active);
+   if(x)add('arcane','projection',v.spell,v,fields(x,['point','echo']));
+  }
+ }
+ if(arc?.advanced)for(const form of ['release','domain','world']){
+  const v=arcaneManifestationPresence(s,a,arc,0,null,false,form);
+  if(v)add('arcane',form,v.foundation,v);
+ }
+ const soul=s.souls?.[a];
+ if(soul?.manifestations){
+  const v=soulForms(s,a,soul);
+  for(const x of v.personalChoruses??[])if(x.presence?.active)add('soul','chorus',x.id,x.presence);
+  for(const x of v.personalVessels??[])if(x.presence?.active)add('soul','vessel',x.method,x.presence);
+ }
+ const space=s.dimensional?.[a];
+ for(const key of ['spatialMark','parallelSpatialMark']){
+  const v=space?.[key]&&liveSpatialMark(s,a,0,space[key].id);
+  if(v&&v.location===actor.location)add('dimensional','mark',v.id,v,{point:v.point,anchor:v.anchor});
+ }
+ if(space?.pocketAperture){
+  const v=spatialForms(s,a,s.dimensionalLaws[space.law],space).pocket?.personalForm?.presence;
+  if(v?.active)add('dimensional','aperture',space.pocket,v,{mode:v.mode});
+ }
+ const anatomy=deployedGenesisAnatomy(s,a);
+ // A renewal seed grows spare organs without any attack charges.
+ if(anatomy)add('transmutation','anatomy',anatomy.signature,anatomy.kind==='renewal-seed'?{until:anatomy.until}:anatomy,{mode:anatomy.kind,spares:anatomy.spares});
+ for(const x of records)if(x.discipline==='runic'&&x.foundation.form==='inscription'){
+  const site=x.foundation.id,v=s.runicArtifacts[site],threshold=v.personalThreshold;
+  if(activePersonalLattice(s,a,site,v))add('runic','inscription',site,v.personalLattice,{mode:'lattice'});
+  if(threshold?.remaining&&v.integrity>0&&s.runicSites[site].location===actor.location)add('runic','inscription',site,threshold,{mode:'threshold',point:threshold.point});
+  if(v.personalFormation)add('runic','inscription',site,v.personalFormation,{mode:'formation',region:v.personalFormation.region});
+ }
+ const sacred=s.mysticism?.[a];
+ if(sacred?.manifestation?.mission){
+  const v=sacredForms(s,sacred).manifestation;
+  if(v.active)add('mysticism','sacred',v.mission,v);
+ }
+ if(s.covenant?.[a])for(const v of guardianView(s,a)){
+  if(v.owner===a&&v.active)add('covenant','guardian',v.target,v,{channel:v.channel,bearer:v.protect==='spirit'?v.spirit:a});
+ }
+ return result;
 }
 
 // Resolve shorthand in an authorized preview. The request that is committed

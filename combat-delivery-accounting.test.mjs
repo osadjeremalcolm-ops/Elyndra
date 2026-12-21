@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {combatDelivery,combatExpenditure} from './combat-options.mjs';
-import {fundingCeiling,recoveryFundingOpportunity,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
+import {remainingReleases,fundingCeiling,recoveryFundingOpportunity,ownedCostPressure,recoveryUrgency,recoveryDefinition,recoveryAddressesFailure,relevantRecovery,blockedRecoveryPrerequisites} from './combat-endurance.mjs';
 import {scaleNativeBonus,scaleConcentratedRelease} from './native-combat-delivery.mjs';
 import {counterAbsorption} from './combat-defense.mjs';
 test('native output accounting reports only prepared output or counter capacity and no opponent data',()=>{
@@ -334,4 +334,23 @@ test('native uses stay separate from reserve spending, adverse strain and person
  assert.equal(net('c','sacred-domain-uses'),-1);
  assert.deepEqual(beat.manifestations.map(x=>x.subject),['hymn','home','shell','wind','dawn','veil','bone','hill']);
  assert.ok(beat.actions.at(-1).spent.every(x=>['sacred-charge','sacred-manifestation-uses'].includes(x.resource)));
+});
+
+test('a cheaper release preserves an option only while stock, time and consent allow it',()=>{
+ const s={time:0,actors:{a:{mana:21}},mysticism:{a:{charge:12,manifestation:{until:7,remaining:4}}}};
+ const small={action:{seconds:3,cost:1},combat:{tempo:{recovery:1}},mysticism:{kind:'use-manifestation',charge:4}};
+ const large={...small,mysticism:{...small.mysticism,charge:10}};
+ const original=structuredClone(s);
+ assert.equal(remainingReleases(s,'a',small,large),0);
+ assert.equal(remainingReleases(s,'a',small,small),1);
+ assert.deepEqual(s,original);
+ s.mysticism.a.manifestation.until=6;
+ assert.equal(remainingReleases(s,'a',small,small),0);
+ s.mysticism.a.manifestation.until=60;
+ assert.equal(remainingReleases(s,'a',small,small),2);
+ s.mysticism.a.manifestation.remaining=1;
+ assert.equal(remainingReleases(s,'a',small,small),0);
+ s.mysticismBlessings={a:{status:'ready',until:60}};
+ const single={...small,mysticism:{kind:'use-blessing',charge:0}};
+ assert.equal(remainingReleases(s,'a',single,single),0);
 });

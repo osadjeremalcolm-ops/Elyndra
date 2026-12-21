@@ -297,11 +297,64 @@ function pricePersonalLattice(s,a,l,plan){
  if(p.kind==='develop-lattice-reserve')routing+=line(p.other)-(f.reserve?line(f.reserve):0);
  action.cost+=Math.max(0,price(routing)-prepaid);
 }
+// A depleted member can recover its witnessed route through a conduit.
+// Even an earlier, non-routing lattice can help a paid contact overcome
+// resistance the maker has personally encountered. Compare two plans of
+// the same delivery, never an opponent's private defences or a trial roll.
+export function runicCombatPreparation(s,a,awareness,{openCombat,training,plain,casts,compose,plan,alternative}){
+ const actor=s.actors[a],n=actor.agency,choices=[];
+ // A restrained demonstration or one-shot commission is no evidence
+ // that this practitioner wishes to escalate the next exchange.
+ const openStrike=c=>c?.kind==='strike'&&c.damageKind==='magical'&&c.scaling==='native'&&c.repeatable&&!c.fatal&&!c.injury&&!c.outputCap&&!c.forceCap;
+ const stopped=new Set();
+ if(openCombat&&n.personality.ambition>n.personality.caution)for(const opponent of awareness.threats.keys()){
+  const e=awareness.history.find(x=>x.opponent===opponent&&x.kind==='magical'&&x.strikeContact);
+  if(e&&openStrike(s.targets[e.targetId]?.combat)&&e.strikeContact.delivered*2<=e.strikeContact.output)stopped.add(opponent);
+ }
+ const registered=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.runic?.kind==='raise-personal-lattice'&&plain(t)).map(([id,target])=>[id,{key:'runic',target}]);
+ const attacks=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.context?.actorId===a&&t.location===actor.location&&t.runicUse&&t.combat?.kind==='strike'&&awareness.threats.has(t.combat.opponent)&&t.context.requiresKnowledge.every(k=>actor.knowledge.includes(k)));
+ for(const [id,{key,target}] of [...registered,...Object.entries(training)]){
+  if(key!=='runic'||target.runic.kind!=='raise-personal-lattice')continue;
+  // The first deployment can conduct through the proven root alone.
+  // No links, witnessed applications or alternate funding are implied.
+  const root=target.runic.subject,v=s.runicArtifacts?.[root],field=v?.personalLattice??{members:[]};
+  if(v?.owner!==a||!field.conduit&&!stopped.size||n.goals.some(g=>!g.done&&g.targetId===id))continue;
+  const activation=plan({...s,targets:{...s.targets,[id]:target}},id,'cultivate-runic');
+  if(activation.reason||!activation.runic?.latticeDebit)continue;
+  // Deduct every part of the deployment before quoting the next use.
+  const end=s.time+activation.action.seconds,debit=activation.runic.latticeDebit;
+  const preview={...s,time:end,actors:{...s.actors,[a]:{...actor,mana:actor.mana-activation.action.cost}},runicArtifacts:{...s.runicArtifacts,[root]:{...v,charge:v.charge-debit.charge,integrity:v.integrity-debit.wear,personalLattice:{...field,until:end+120}}}};
+  const member=site=>site===root||field.members.includes(site);
+  const helps=(targetId,t)=>{
+   const u=t.runicUse,c=t.combat;
+   if(!u||!member(u.site))return false;
+   const route=field.conduit&&field.witnessedApplications?.[u.site]?.includes(u.application);
+   const reinforce=openStrike(c)&&stopped.has(c.opponent);
+   if(!route&&!reinforce)return false;
+   const check=state=>plan(state.targets[targetId]?state:{...state,targets:{...state.targets,[targetId]:t}},targetId,'attempt');
+   const before=check(s);
+   const restore=route&&['runic-capability','runic-charge'].includes(before.reason);
+   if(!restore&&(!reinforce||before.reason||alternative(t,before)))return false;
+   const after=check(preview);
+   if(after.reason||after.runicUse?.presence?.foundation!==root)return false;
+   return restore||alternative(t,after);
+  };
+  const restored=attacks.filter(([targetId,t])=>helps(targetId,t));
+  if(!restored.length&&!casts.some(option=>{
+   if(!option.runicCast||!member(option.runicCast.site))return false;
+   const cast=compose(option);
+   return cast&&helps(cast.id,cast.target);
+  }))continue;
+  const priority=Math.max(20,...n.goals.filter(g=>!g.done&&g.intent==='attempt'&&!g.inputs&&restored.some(([targetId])=>targetId===g.targetId)).map(g=>g.priority));
+  choices.push({id,target,priority});
+ }
+ return choices;
+}
 function validPersonalLattice(s,k,v,p,l){
  const f=v.personalLattice,z=s.runicSites[k];
  return personalLatticeAccess(s,v.owner,l)&&p.personal===v.owner&&!!p.core&&!z.portable&&!z.host&&v.proven&&only(f,['members','until','demonstrated','conduit','witnessedApplications','reserve'])&&(!own(f,'reserve')||f.conduit===true&&f.witnessedApplications?.[f.reserve]?.length>0&&f.members.includes(f.reserve))&&unique(f.members)&&(!own(f,'demonstrated')||unique(f.demonstrated)&&f.demonstrated.every(key=>f.members.includes(key)))&&(!own(f,'witnessedApplications')||rec(f.witnessedApplications)&&Object.keys(f.witnessedApplications).length>0&&Object.entries(f.witnessedApplications).every(([key,apps])=>f.demonstrated?.includes(key)&&unique(apps)&&apps.length>0&&!!s.runicSites[key]&&apps.every(x=>metrics(l,s.runicPatterns[s.runicSites[key].pattern]).applications.includes(x))))&&(!own(f,'conduit')||f.conduit===true&&!!v.calibration&&f.demonstrated?.length>0)&&f.members.every(key=>{const q=s.runicSites[key],sp=q&&s.runicPatterns[q.pattern];return key!==k&&!!sp?.core&&sp.law===p.law&&!q.portable&&!q.host&&q.location===z.location;})&&(!own(f,'until')||int(f.until,1,Number.MAX_SAFE_INTEGER)&&f.until-s.time<=120);
 }
-function activePersonalLattice(s,a,k,v,seconds=0){
+export function activePersonalLattice(s,a,k,v,seconds=0){
  const z=s.runicSites[k],f=v.personalLattice;
  return !!(f&&v.owner===a&&v.proven&&v.integrity>0&&v.charge>0&&z.location===s.actors[a]?.location&&thresholdLive(s,a)&&f.until>s.time&&f.until-s.time>=seconds);
 }

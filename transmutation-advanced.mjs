@@ -32,6 +32,34 @@ export function metamorphicReinforcementSource(s,a,seconds=0){
 }
 const graftDesign=(m,x)=>!own(x,'evolves')||m.proofs.length>=13&&!!m.personalForms?.[x.evolves]&&!m.personalForms[x.evolves].evolves&&!m.personalForms[x.evolves].response&&m.personalForms[x.evolves].witnessed.length>0&&x.organs.some(k=>m.personalForms[x.evolves].witnessed.includes(k));
 const renewalLive=(s,a,m,seconds=0)=>!!m.form?.signature&&!!m.personalForms?.[m.form.signature]&&live(s,a)&&m.form.until>s.time&&m.form.until-s.time>=seconds;
+// Exhausting the body's offensive uses does not spend retained anatomy.
+// A graft nursery can even begin with no personal attacks at all.
+export function deployedGenesisAnatomy(s,a){
+ const m=s.transmutation?.[a],f=m?.form;
+ return f?.signature&&renewalLive(s,a,m)&&healthyForm(s,a,m)&&(f.remaining||f.spares.length)?f:null;
+}
+// Only a practitioner's own established ablative design is a defensive
+// preparation. An observed kinetic hit can motivate expressing it again.
+// The existing plan still owns every debit, the active slot and its expiry.
+export function protectiveCarapace(s,a,t,observed){
+ const p=t?.transmutation,m=s.transmutation?.[a];
+ if(!m?.personalForms||p?.law!==m.law||s.embodiedAscension!==true||t.location!==s.actors[a].location)return false;
+ const replace=p.kind==='regrow-organ';
+ if(!replace&&p.kind!=='grow-renewal-form'&&p.kind!=='activate-metamorphosis')return false;
+ const design=m.personalForms[replace?p.subject:p.expression?.id];
+ if(design?.owner!==a||design.response!=='ablative')return false;
+ // Automatic regrowth should leave a useful window after the work and
+ // cannot be used to extend the original form or top up an intact plate.
+ if(replace){
+  if(p.organ!=='bone'||m.form?.signature!==design.id||!renewalLive(s,a,m,p.seconds)||!healthyForm(s,a,m))return false;
+  if(observed&&(m.form.spares.length||m.form.until-s.time<=p.seconds))return false;
+ }else if(!p.expression||!sameDesign(design,p.expression)||p.kind==='activate-metamorphosis'&&!m.proofs.includes('metamorphosis'))return false;
+ // Do not silently opt into withholding a plate until a disabling blow.
+ // The practitioner can still make that explicit choice under GM direction.
+ if(!observed)return true;
+ const h=s.actors[a].living.health;
+ return !p.reserve&&(replace||h.hp<h.maxHp)&&[...observed.threats.values()].some(x=>x.kind==='kinetic'&&x.hit);
+}
 // Actual reserve anatomy supports ordinary biological work while expressed.
 // A graft nursery is a distinct outward-facing form, not a self-buff.
 const formApplication=x=>only(x,['id','name','mode','organ'])&&id(x.id)&&label(x.name,80)&&['circulation','renewal'].includes(x.mode)&&['heart','lung','immune','brain','bone','muscle'].includes(x.organ);

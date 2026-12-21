@@ -238,6 +238,28 @@ test('G01 earned Spatial authority enhances a local combat composition through t
  let duel=structuredClone(s);delete duel.targets.registered;duel.actors.a.controller='world';duel.actors.a.agency={personality:{ambition:100,diligence:60,caution:0,compassion:10,sociability:10},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:1,nextAt:0},combatTactics:true};
  duel.targets.probe={location:'yard',progress:0,context:{...context,actorId:'b',seconds:1,requiresKnowledge:[]},combat:{kind:'strike',opponent:'a',damage:1,damageKind:'magical',repeatable:true}};
  const probe=resolve(duel,{...req(duel,'probe'),actorId:'b'},'defender');assert.equal(probe.result.status,'committed');duel=probe.state;
+ // A practitioner who learned the geometry earlier can shape a fresh
+ // reference without the GM registering an activation or ordering combat.
+ {
+  const {developHistoricalSpatialMark}=await import('./dimensional.mjs');
+  const n=structuredClone(duel);
+  developHistoricalSpatialMark(n,'a',{id:'horizon',owner:'a',name:'Horizon',appearance:'A line of suspended silt'});
+  n.actors.a.living.health.stamina=n.actors.a.living.health.maxStamina;
+  n.actors.a.agency.combatStyle={name:'Close the horizon',methods:{'dimensional:fold:west':12},actions:{'prepare:dimensional:manifest-spatial-mark':40}};
+  const reply=x=>resolve(x,{...req(x,'a'),intent:'npc-turn'},'world');
+  const proposed=structuredClone(n),turn=nextNpcTurn(n,'world');assert.equal(turn?.actorId,'a');assert.deepEqual(n,proposed);
+  const raised=resolve(n,turn,'world');assert.ok(raised.result.success,JSON.stringify(raised.result));
+  assert.equal(raised.result.dimensional?.kind,'manifest-spatial-mark',JSON.stringify(raised.result));
+  assert.equal(m(raised.state).sru,m(n).sru-663);assert.deepEqual(m(raised.state).spatialMark.point,{x:0,y:0});
+  assert.deepEqual(resolve(raised.state,turn,'world'),raised);
+  const challenge=resolve(raised.state,{...req(raised.state,'probe'),actorId:'b'},'defender');assert.equal(challenge.result.status,'committed');
+  const used=reply(challenge.state);
+  assert.equal(used.result.dimensional?.manifestationPresence?.foundation,'horizon',JSON.stringify(used.result));
+  assert.equal(m(used.state).sru,m(challenge.state).sru+used.result.dimensional.sruDelta);validate(used.state);
+  const dry=structuredClone(n);m(dry).sru=663;
+  assert.notEqual(reply(dry).result.dimensional?.kind,'manifest-spatial-mark');
+  ctx.diagnostic(JSON.stringify({deployed:raised.result.dimensional.kind,release:used.result.dimensional.kind,sru:-used.result.dimensional.sruDelta}));
+ }
  const npcPlan=inspectCombatComposition(duel,'a','gm',{spatialCast:{...spec,authority:true}});assert.ok(npcPlan.ready,JSON.stringify(npcPlan));
  const turn=nextNpcTurn(duel,'world');assert.equal(turn?.actorId,'a');const reply=resolve(duel,turn,'world');assert.equal(reply.result.status,'committed',JSON.stringify(reply.result));if(reply.result.dimensional)assert.equal(reply.state.dimensional.a.sru,duel.dimensional.a.sru+reply.result.dimensional.sruDelta);validate(reply.state);
  ctx.diagnostic('Independent Spatial response '+JSON.stringify({action:reply.result.npcAction,native:reply.result.dimensional,combat:reply.result.combat}));

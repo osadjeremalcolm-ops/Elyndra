@@ -16,7 +16,7 @@ import {isCombatFundingFailure} from './combat-endurance.mjs';
 // histories. No training replay, copied progression or live campaign edits.
 const request=(s,a,intent,targetId,inputs)=>({requestId:'scene-'+s.revision,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:a,intent,targetId,...(inputs?{inputs}:{})});
 const check=o=>{assert.equal(o.result.status,'committed',JSON.stringify(o.result));validate(o.state);return o;};
-function scene(distance=8,prepared=false,circle=10,realm=11,current=false){
+function scene(distance=8,prepared=false,circle=10,realm=11,current=false,personal=false){
  let s=currentFixture('stonebridge');s.world=emptyWorld('gm');s.actors.a.living=ordinaryHuman('Witness');
  const actor=(name,attribute,proficiency,personality,x,knowledge)=>({controller:'world',location:'yard',attribute,proficiency,mana:100,knowledge,living:ordinaryHuman(name),combatCoordinates:{location:'yard',x,y:0},agency:{personality,relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0},combatTactics:true}});
  let al=withArcaneRefinement(candidateArcaneLaw(3));const m=martialProductionFoundation({progressionDifficulty:current?'high':'standard'});
@@ -33,6 +33,15 @@ function scene(distance=8,prepared=false,circle=10,realm=11,current=false){
  const targets=distance>1&&realm<16?{'close-bridge':{location:'yard',progress:0,context:{actorId:'warden',description:'Advance along the open bridge deck',dc:1,cost:1,seconds:1,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'reposition',from:{x:distance,y:0},to:{x:1,y:0},requires:['movement'],repeatable:true}}}:{};
  const inputs={actors,entities,facts,targets,lifecycles:{smith:{ageSeconds:46*31536000},warden:{ageSeconds:39*31536000}},martialEnroll:{warden:{law:martialWorldLaw,talent:{group:'body',disciplines:['martial'],profile:'B'}}},arcaneEnroll:{smith:{law:'bridge-arcane',talent:{group:'magic',disciplines:['arcane'],profile:'B'}}},historicalAttainment:{smith:{fact:'fact-smith',mana:circle>=10?12000:100,native:{arcane:circle>=10?{circle,learnedSpells:Object.keys(arcaneSpells),middle:{field:{location:'yard',until:30},sustainProofs:['forge-8'],refined:Array.from({length:circle-8},(_,i)=>'forge-'+(i+9)),fieldProofs:['forge-10'],...(prepared?{sustained:{spell:'forge-8',location:'yard',until:30}}:{})},...(circle===13?{advanced:{integrated:['forge-11','forge-12','forge-13'],release:{spell:'forge-13',location:'yard',until:1},releaseProofs:['forge-13']}}:{})}:{circle,learnedSpells:Array.from({length:circle},(_,i)=>'forge-'+(i+1))}}},warden:{fact:'fact-warden',native:{martial:{realm,learnedTechniques:['river-fist','reed-step','stone-kick'],vital:1000}}}}};
  if(current){inputs.accounts=['a','smith','warden'];inputs.professions={smithing:{skills:['fittings'],qualifications:['master'],levels:[{cp:0,title:'Apprentice'},{cp:30,title:'Master fittingsmith'}]}};inputs.historicalAttainment.smith.coins=12;inputs.historicalAttainment.smith.career={smithing:{cp:40,skills:['fittings'],qualifications:['master'],reputation:20,mastery:{fittings:65}}};inputs.historicalAttainment.warden.coins=10;}
+ if(personal){
+  inputs.historicalAttainment.smith.manifestations=[{system:'arcane',stage:'Mastered',design:{name:'Rivet Fire',components:['flame','lance','shape','persist'],sustained:true},projection:{mode:'projection',name:'The Red Span',appearance:'Iron rivets of light hang on a glowing arch over the forge.'}}];
+  inputs.historicalAttainment.warden.manifestations=[{system:'martial',stage:'Stabilised',design:{name:'Mountain Road',manifestation:'body',application:'strike',pathways:[],bodyForm:{focus:'guard',appearance:'Layered shelves of stone move over the ribs.'}}}];
+  for(const a of ['smith','warden'])for(const [dir,start,end] of [['east',-10,18],['west',18,-10]]){
+   const route=structuredClone(targets['close-bridge']);
+   route.context.actorId=a;route.context.description='Move '+dir+' along the open bridge deck';
+   route.combat.from.x=start;route.combat.to.x=end;targets['road-'+a+'-'+dir]=route;
+  }
+ }
  s=check(resolve(s,{requestId:'create',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-register',inputs},'gm')).state;
  // Authored opening reserves, not recovery during play.
  s.actors.smith.mana=arcaneView(s,'smith').arcane.capacity;
@@ -53,6 +62,68 @@ function run(s,ctx,openingSpell='ember-net',captureState=false){
  ctx.diagnostic(JSON.stringify({opening,actions,ending:{time:s.time,smith:s.actors.smith.living.health.hp,warden:s.actors.warden.living.health.hp,mana:s.actors.smith.mana,vital:s.martial.warden.vital}}));
  return captureState?{actions,state:s}:actions;
 }
+test('independent open combat funds two personal releases, keeps the GM preview private and breaks repeated pursuit',async ctx=>{
+ const {inspectNpcCombatPreparation}=await import('./engine.mjs');
+ const {inspectGmContextState}=await import('./bridge.mjs');
+ const base=scene(8,false,10,12,true,true);base.rng=2479103;
+ const open=(s,cap)=>{
+  const shot=inspectCombatComposition(s,'smith','gm',{arcaneCast:{spell:'ember-net',application:'heat',opponent:'warden',tempo:'quick',investment:1,...(cap?{outputCap:cap}:{})}});
+  assert.ok(shot.ready);
+  return check(resolveEncounter(s,request(s,'smith',shot.intent,shot.targetId,shot.inputs),'gm')).state;
+ };
+ // A controlled opening alone never licenses an autonomous full-power
+ // follow-up. The party actually targeted still remembers the attack.
+ const demonstration=open(base,12);
+ assert.equal(combatAwareness(demonstration,'smith').threats.size,0);
+ assert.equal(combatAwareness(demonstration,'warden').threats.has('smith'),true);
+ const decisions={focusActor:'smith',encounterOnly:true};
+ const next=s=>check(resolveScheduledNpcTurn(s,'world',decisions)).state;
+ const before=next(open(base)),saved=structuredClone(before);
+ const brief=s=>inspectGmContextState(s,'gm','a',{combat:true,actorIds:['smith']}).people.find(x=>x.id==='smith').combatPreparation;
+ const report=brief(before),preferred=report.tactics.preferred;
+ assert.deepEqual(before,saved);assert.deepEqual(brief(JSON.parse(JSON.stringify(before))),report);
+ assert.equal(preferred.kind,'sustain-spell');assert.equal(report.deployments,undefined);
+ assert.throws(()=>inspectNpcCombatPreparation(before,'smith','player'),/unauthorized/);
+ assert.doesNotMatch(JSON.stringify(report.tactics),/"(dc|rng|roll|health|vital|mana|defence)":/);
+ const raised=next(before),cost=before.actors.smith.mana-raised.actors.smith.mana;
+ assert.equal(preferred.expenditure.find(x=>x.resource==='mana').amount,cost);
+ assert.equal(brief(raised).deployments[0].name,'The Red Span');
+ const warrior=next(raised),shot=brief(warrior).tactics.preferred;
+ assert.match(shot.method,/Rivet Fire.*projected/);
+ const fired=next(warrior),release=warrior.actors.smith.mana-fired.actors.smith.mana;
+ assert.equal(shot.expenditure.find(x=>x.resource==='mana').amount,release);
+ assert.ok(release>0&&cost>0);
+ const pulse=next(fired);
+ assert.equal(fired.martial.warden.personalBlades.remaining-pulse.martial.warden.personalBlades.remaining,1);
+ assert.ok(pulse.martial.warden.vital<fired.martial.warden.vital);
+ // One unit short of the shot: a GM may deliberately establish the
+ // arch, but independent offensive planning rejects an empty opening.
+ const short=structuredClone(before);short.actors.smith.mana=cost+release-1;
+ const low=brief(short);assert.ok(low.options.some(x=>x.kind==='sustain-spell'&&x.subject===preferred.subject));
+ assert.ok([low.tactics.preferred,...low.tactics.alternatives].every(x=>x.kind!=='sustain-spell'||x.subject!==preferred.subject));
+ assert.equal(brief(next(short)).deployments,undefined);
+ const exact=structuredClone(before);exact.actors.smith.mana=cost+release;
+ const available=brief(exact).tactics;
+ assert.ok([available.preferred,...available.alternatives].some(x=>x.kind==='sustain-spell'&&x.subject===preferred.subject));
+ // Both directions on this bridge are legal. The nearest point and
+ // withdrawal must be chosen by the actor, even during earlier reactions.
+ let s=pulse;
+ for(let i=0;i<49;i++){
+  const out=resolveScheduledNpcTurn(s,'world',decisions);
+  s=check(out??resolve(s,request(s,'a','wait','wait-1'),'player')).state;
+  if(!s.actors.smith.living.health.hp||!s.actors.warden.living.health.hp)break;
+ }
+ const runs={smith:0,warden:0},attacks={smith:0,warden:0};let longest=0;
+ for(const h of Object.values(s.history)){
+  const r=h.result,id=h.encounterAction?.actorId,c=r.combat;
+  if(!Object.hasOwn(runs,id))continue;
+  if(c?.kind==='strike')attacks[id]++;
+  runs[id]=c?.kind==='reposition'?runs[id]+1:0;longest=Math.max(longest,runs[id]);
+ }
+ ctx.diagnostic(JSON.stringify({cost,release,attacks,longest}));
+ assert.ok(longest<5&&attacks.smith>2&&attacks.warden>2);
+});
+
 test('directly authored wardwright and escort encounter',ctx=>{
  assert.equal(isCombatFundingFailure('resource'),true);assert.equal(isCombatFundingFailure('combat-recovery'),false);assert.equal(isCombatFundingFailure('combat-range'),false);
  const a=run(scene(),ctx);assert.ok(a.some(x=>x.a==='warden'&&x.kind==='reposition'));

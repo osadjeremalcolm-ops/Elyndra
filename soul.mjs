@@ -100,6 +100,7 @@ const vesselLabel=(x,n)=>typeof x==='string'&&x.trim().length>0&&x.length<=n;
 const vesselDesign=x=>only(x,['name','appearance','mode'])&&vesselLabel(x.name,80)&&vesselLabel(x.appearance,240)&&(!own(x,'mode')||x.mode==='embodied');
 const embodiedVesselAccess=(s,a,l,m)=>rank(m)>=10||innateSoulGift(s,a,l,'myriad-incarnation','myriad-incarnation');
 function vesselMethod(s,a,key){const method=s.targets[key+'-prove']?.soulAccess,m=s.souls[a];return method?.personal===a&&method.law===m.law&&['projection','incarnation'].includes(method.form)&&soulMethodProven(s,a,key)&&method.focus.every(k=>m.open.includes(k))?method:null;}
+export const vesselRestorationSU=method=>6+method.focus.length;
 const vesselSlots=['vessel','parallelVessel'];
 const liveVessel=(s,v)=>!!v?.remaining&&v.until>s.time;
 const parallelVessels=(s,a,l,m)=>rank(m)>=10&&innateSoulGift(s,a,l,'myriad-incarnation','myriad-incarnation');
@@ -296,7 +297,7 @@ export function prepareSoul(s,q,t){const a=q.actorId,m=s.souls?.[a],p={...t.soul
   }
   const slot=vesselSlots.find(k=>liveVessel(s,d[k])&&d[k].method===p.subject),v=d[slot];
   if(!v?.remaining||!v.embodied&&v.location!==s.actors[a].location||v.until-s.time<p.seconds||prior.restorations===Number.MAX_SAFE_INTEGER||m.integrity>=v.integrity&&m.consciousness>=v.consciousness)return fail;
-  const su=p.su+method.focus.length;if(m.su<su)return {reason:'soul-units'};
+  const su=vesselRestorationSU(method);if(m.su<su)return {reason:'soul-units'};
   return {p:{...p,su},gain:0,modifier,action,vesselWork:{forming:false,slot},restoration:{method:p.subject,essence:0,amount:5*method.focus.length,integrityLimit:v.integrity,consciousnessLimit:v.consciousness}};
  }
  if(p.kind==='restore-personal-identity'){

@@ -239,6 +239,34 @@ test('approved personal radiance prepays the finite grant and spends only its di
  assert.equal(strike.state.mysticism.a.manifestation.remaining,grant.remaining-2);
  assert.equal(strike.state.mysticism.a.manifestation.until,grant.until);assert.ok(strike.result.combat.damage>0);
  assert.deepEqual(resolve(strike.state,request,'player'),strike);validate(strike.state);
+ // A spent exact personal petition can be repeated under witnessed
+ // pressure. Neither the old assent nor the petition grants a new use.
+ const exposed=structuredClone(s);
+ exposed.time=grant.until;
+ exposed.actors.a.controller='world';
+ exposed.actors.a.agency={personality:{ambition:90,diligence:90,caution:20,compassion:40,sociability:20},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',combatTactics:true};
+ const rival=exposed.actors.b;rival.controller='rival';delete rival.agency;rival.attribute=1000;rival.combatCoordinates.x=48;
+ exposed.targets.pressure={location:'yard',progress:0,context:{actorId:'b',description:'Challenge the priest',dc:1,cost:0,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'a',damageKind:'kinetic',damage:10,reach:60}};
+ validate(exposed);
+ const pressured=commit(resolve(exposed,q(exposed,'attempt','pressure','b'),'rival'));
+ const ask=n=>resolve(n,q(n,'npc-turn','a','a'),'world');
+ const renewed=ask(pressured);assert.equal(renewed.result.npcAction?.targetId,'petitionLight',JSON.stringify(renewed.result));
+ assert.equal(renewed.state.mysticismRequests.a.status,'pending');assert.equal(renewed.state.mysticismRequests.a.mission,'radiance');
+ assert.equal(renewed.state.mysticism.a.manifestation.until,grant.until);
+ assert.notEqual(ask(renewed.state).result.npcAction?.targetId,'petitionLight');
+ const reassented=turn(renewed.state);
+ assert.equal(reassented.mysticismRequests.a.status,'approved');
+ const reformed=ask(reassented);assert.equal(reformed.result.npcAction?.targetId,'radiance',JSON.stringify(reformed.result));
+ assert.equal(reformed.result.mysticism.chargeSpent,quoted);
+ assert.equal(reformed.state.mysticism.a.manifestation.mission,'radiance');
+ assert.equal(reformed.state.mysticismRequests.a.status,'spent');
+ const reply=ask(reformed.state);
+ assert.equal(reply.result.mysticism.radiance.mission,'radiance');
+ assert.equal(reply.result.combat.opponent,'b');
+ assert.ok(reply.result.mysticism.chargeSpent>0);
+ assert.equal(reply.state.mysticism.a.manifestation.remaining,grant.remaining-1);
+ assert.equal(reply.state.mysticism.a.charge,reformed.state.mysticism.a.charge-reply.result.mysticism.chargeSpent);
+ assert.deepEqual(resolve(reply.state,q(reformed.state,'npc-turn','a','a'),'world'),reply);validate(reply.state);
  ctx.diagnostic(JSON.stringify({formed:quoted,uses:grant.remaining,discharge:debit,remaining:strike.state.mysticism.a.charge,damage:strike.result.combat.damage}));
 });
 
