@@ -203,7 +203,7 @@ function recordDetails(all,v,actorId,noble){
   if(!p)continue;
   const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
   const growth=art.passedOn?row('Status','Passed on'):art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
-  const techniques=art.retiredBy||art.passedOn||art.suppressed||art.usurped?[]:art.responses.map(x=>{
+  const techniques=art.retiredBy||art.passedOn||art.dismissed||art.suppressed||art.usurped?[]:art.responses.map(x=>{
    const missing=x.when?.proven?.filter(k=>!Object.hasOwn(art.demonstrations,k)).map(k=>art.responses.find(r=>r.id===k).name);
    const uses=Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]:0;
    return row(x.name,missing?.length?'Requires '+missing.join(' · '):uses?uses+' successful '+(uses===1?'use':'uses'):'Untried');
@@ -212,8 +212,8 @@ function recordDetails(all,v,actorId,noble){
    ...(art.legacy?[row('Generation',art.generation),row(art.generation?'Inherited applications':'Shared applications',list(art.legacy.map(x=>x.name)))]:[]),
    ...(art.usurped?[row('Status','Control lost')]:[]),
    ...(art.independent?[row('Form','Independent')]:[]),
-   ...(art.tie?[row('Form',art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach)]:[]),
-   ...(art.aspects??[]).map(x=>row(x.name,(x.suppressed?'Suppressed · ':'')+balance(x))),
+   ...(art.tie?[row('Form',art.dismissed?'Dismissed':art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach)]:[]),
+   ...(art.aspects??[]).map(x=>row(x.name,x.dismissed?'Dismissed':(x.suppressed?'Suppressed · ':'')+balance(x)+(x.bodily?' · Movement at risk':''))),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
@@ -327,11 +327,20 @@ export function actionWindows(r){
  if(r.manifestationLink){
   const x=r.manifestationLink;
   const decision={share:'Access offered',pass:'Succession offered',bequeath:'Bequest recorded',
+   summon:'Body summoned',dismiss:'Body dismissed',recall:'Body recalled',compel:'Movement compelled',channel:'Control retained',
    embody:'Embodiment offered',suppress:'Form suppressed',restore:'Form restored',liberate:'Form granted independence',usurp:'Control of the art seized',
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
    decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
-  if(x.contest&&['embody','accept'].includes(x.kind))rows.push(row('Control','Contested by Soul output'),row('Reach',x.reach));
+  if(x.bodyName)rows.push(row('Body',x.bodyName));
+  if(x.bodily&&['summon','embody','accept'].includes(x.kind))rows.push(row('Risk','Involuntary movement'));
+  if(x.contest&&['summon','embody','accept'].includes(x.kind))rows.push(row('Control','Contested by Soul output'),row('Reach',x.reach));
+ }
+ if(r.possession){
+  const p=r.possession,m=p.movement;
+  rows.push(row('Bodily control',r.success?'Compelled step':'Control lost'),row('Position reached',m.to.x+', '+m.to.y),
+   row('Mana spent by body',p.manaCost,'MU'),row('Stamina spent by body',p.staminaCost));
+  if(m.threshold&&!m.threshold.passThrough)rows.push(row('Movement','Stopped at a threshold'));
  }
  if(r.check)out.push(skillWindow(r.check,r));
  for(const x of r.gameplayResistance??[])out.push(skillWindow(x,x));

@@ -1,3 +1,5 @@
+import {ordinaryHuman} from './living-actor.mjs';
+import {validateAgency} from './npc-agency.mjs';
 import {validateMethod,validateMethodCheck} from './authored-methods.mjs';
 import {prepareCheck,validateCheck,validateCheckProfiles,ordinarySkillView,skillContext} from './contextual-checks.mjs';
 import {commissionedNative} from './native-commission.mjs';
@@ -294,27 +296,70 @@ function validContextCompletion(s,t){
 }
 const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.context.requirements||t.context.reward||t.context.requiresCompletion||t.affiliation);
 const foundationId=x=>id(x)&&/^personal-[0-9a-f]{32}$/.test(x);
-const offering=x=>['share','pass','bequeath','embody'].includes(x?.kind);
+const offering=x=>['share','pass','bequeath','embody','summon'].includes(x?.kind);
+// Only the GM can register a birth. An invocation cannot supply a controller,
+// accomplishments, pre-existing relationships, memories or a second purse.
+export function manifestationBody(t,now){
+ const {body:b}=t.context.manifestationLink;
+ const living=ordinaryHuman(b.name);living.origin='manifestation';
+ return {controller:'world',living,location:t.location,attribute:b.attribute,proficiency:b.proficiency,
+  mana:b.mana,knowledge:[...t.context.requiresKnowledge],agency:{
+   personality:structuredClone(b.personality),goals:structuredClone(b.goals),relationships:{},memory:[],consents:[],
+   shareable:[],carePolicy:'trusted',routine:{interval:b.interval,nextAt:now}
+  }};
+}
+function validBirth(s,t,c,x){
+ const b=x.body;
+ if(!only(b,['name','attribute','proficiency','mana','personality','goals','interval'])||!text(b.name)||b.name.length>100||
+    !uint(b.attribute)||!uint(b.proficiency)||!uint(b.mana)||b.mana>c.cost||!uint(b.interval)||!b.interval||
+    !only(b.personality,['ambition','diligence','caution','compassion','sociability'])||
+    !Array.isArray(b.goals)||b.goals.some(g=>!only(g,['id','intent','targetId','motive','priority','repeat','done','requiresKnowledge','cooldown'])||g.done!==false))return false;
+ if(t.progress)return s.actors[x.to]?.controller==='world'&&s.actors[x.to].living?.origin==='manifestation'&&!!s.actors[x.to].agency;
+ // A failed one-use invocation creates nothing and releases the name.
+ if(!c.uses)return true;
+ if(own(s.actors,x.to)||Object.values(s.targets).some(other=>other!==t&&other.context?.uses&&other.context.manifestationLink?.kind==='summon'&&other.context.manifestationLink.to===x.to))return false;
+ const actor=manifestationBody(t,s.time);
+ validateAgency({...s,actors:{...s.actors,[x.to]:actor}},x.to);
+ return true;
+}
+// Body control is confined to one disclosed physical corridor. A route
+// cannot double as a reward, technique, attack, agreement or another link.
+function plainMotion(t,owner,site){
+ const c=t?.context,p=t?.combat;
+ return only(t,['location','progress','context','combat'])&&t.location===site&&
+  only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])&&
+  c.actorId===owner&&c.successFacts?.length===0&&only(p,['kind','from','to','requires','repeatable'])&&p.kind==='reposition'&&Array.isArray(p.requires)&&p.requires.includes('movement');
+}
 function validArtDecision(s,t,c,x){
  if(s.embodiedAscension!==true||!only(t,['location','progress','context'])||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts','manifestationLink'])||
     !c.requiresKnowledge.length||!own(c,'actorId')||!s.actors[c.actorId].living||c.uses+t.progress>1)return false;
  if(offering(x)){
-  if(!foundationId(x.foundation)||!list(x.proven,id)||!x.proven.length||!id(x.to)||x.to===c.actorId||!s.actors[x.to]?.living)return false;
+  if(!foundationId(x.foundation)||!list(x.proven,id)||!x.proven.length||!id(x.to)||x.to===c.actorId)return false;
   const fields=['kind','to','foundation','proven'];
-  if(x.kind!=='embody')return only(x,fields);
+  if(x.kind!=='embody'&&x.kind!=='summon')return !!s.actors[x.to]?.living&&only(x,fields);
+  if(own(x,'bodily')&&x.bodily!==true||!(!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0))return false;
+  fields.push('contest','reach','bodily');
+  if(x.kind==='summon')return only(x,[...fields,'body'])&&validBirth(s,t,c,x);
   const actor=s.actors[x.to];
-  return actor.controller==='world'&&!!actor.agency&&only(x,[...fields,'contest','reach'])&&
-   (!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0);
+  return actor?.controller==='world'&&!!actor.living&&!!actor.agency&&only(x,fields);
  }
- if(!only(x,['kind','offer'])||!id(x.offer))return false;
+ if(!rec(x)||!id(x.offer))return false;
  const target=s.targets[x.offer],source=target?.context,terms=source?.manifestationLink;
  if(!offering(terms))return false;
+ const aspect=terms.kind==='embody'||terms.kind==='summon';
+ if(x.kind==='compel'||x.kind==='channel'){
+  return aspect&&terms.bodily===true&&only(x,['kind','offer','route'])&&id(x.route)&&
+   plainMotion(s.targets[x.route],source.actorId,t.location)&&
+   (x.kind==='compel'?terms.contest==='soul'&&terms.to===c.actorId:source.actorId===c.actorId);
+ }
+ if(!only(x,['kind','offer']))return false;
+ if(x.kind==='dismiss'||x.kind==='recall')return terms.kind==='summon'&&source.actorId===c.actorId&&target.location===t.location;
  if(['suppress','restore','liberate','usurp'].includes(x.kind)){
-  if(terms.kind!=='embody')return false;
+  if(!aspect)return false;
   return x.kind==='usurp'?terms.contest==='soul'&&c.actorId===terms.to:c.actorId===source.actorId;
  }
- return ['accept','decline','withdraw','release'].includes(x.kind)&&target.location===t.location&&
+ return terms.kind!=='summon'&&['accept','decline','withdraw','release'].includes(x.kind)&&target.location===t.location&&
   (x.kind!=='release'||terms.kind==='share')&&c.actorId===(x.kind==='withdraw'?source.actorId:terms.to);
 }
 function validArtGrant(s,t,b){

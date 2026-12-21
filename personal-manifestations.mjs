@@ -158,7 +158,11 @@ const proven=(v,xs)=>!xs||xs.every(k=>has(v.demonstrations,k)&&v.demonstrations[
 // Never inspect today's location, health or title to rewrite a past choice.
 // A manifestation can be borne by another mind. The tie concerns the
 // manifested art alone. It never grants the controller of either actor.
-const liveArt=v=>v&&!v.retiredBy&&!v.passedOn&&!v.suppressed&&!v.usurped;
+const aspectOf=x=>x?.kind==='embody'||x?.kind==='summon';
+export const absentSite=location=>typeof location==='string'&&/^absent-personal-[0-9a-f]{32}$/.test(location);
+export const absentBody=a=>absentSite(a?.location);
+export const hiddenSite=id=>'absent-'+id;
+const liveArt=v=>v&&!v.dismissed&&!v.retiredBy&&!v.passedOn&&!v.suppressed&&!v.usurped;
 const handover=m=>m==='pass'||m==='bequeath';
 const inheritanceOf=v=>{
  const records=[...(v.legacy??[])];
@@ -184,11 +188,12 @@ function authority(s,owner,offer){
 }
 function freeAspect(v){
  delete v.bound;
+ delete v.dismissed;
  delete v.suppressed;
  v.independent=true;
 }
 function freeDependants(index,source){
- for(const grant of index.offers.values())if(grant.source===source&&grant.offer.kind==='embody'){
+ for(const grant of index.offers.values())if(grant.source===source&&aspectOf(grant.offer)){
   const v=index.found.get(grant.received);
   if(v?.bound)freeAspect(v);
  }
@@ -198,7 +203,8 @@ function decideLink(s,index,targetId,hash,receipt){
  if(!x)return null;
  const {found,offers}=index,key=x.offer??targetId;
  const terms=s.targets[key].context,offer=terms.manifestationLink;
- const source=found.get(offer.foundation),before=offers.get(key),kind=x.kind;
+ const source=found.get(offer.foundation),kind=x.kind;
+ let before=offers.get(key);
  if(!liveArt(source)||source.bound||source.owner!==terms.actorId||!proven(source,offer.proven))return null;
  // The death is a dated event. A future death cannot validate an early
  // claim or invalidate a transfer already completed during life.
@@ -206,13 +212,16 @@ function decideLink(s,index,targetId,hash,receipt){
  const dead=a=>s.lifecycles?.[a]?.death?.revision<at;
  if(dead(c.actorId)||!x.offer&&dead(offer.to))return null;
  if((kind==='accept'||kind==='decline')&&dead(terms.actorId)!==(offer.kind==='bequeath'))return null;
- const aspect=offer.kind==='embody';
+ const aspect=aspectOf(offer);
  const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline,
-  ...(aspect&&offer.contest?{contest:offer.contest,reach:offer.reach}:{})};
+  ...(offer.bodily?{bodily:true}:{}),...(aspect&&offer.contest?{contest:offer.contest,reach:offer.reach}:{})};
  if(!x.offer){
   if(before)return null;
-  offers.set(key,{source,offer,state:'pending'});
-  return {...answer,to:offer.to};
+  before={source,offer,state:'pending'};
+  offers.set(key,before);
+  answer.to=offer.to;
+  if(kind!=='summon')return answer;
+  answer.bodyName=offer.body.name;
  }
  if(!before||before.source!==source)return null;
  const open=before.state==='pending',sharing=before.state==='accepted'&&offer.kind==='share';
@@ -221,6 +230,20 @@ function decideLink(s,index,targetId,hash,receipt){
   if(!v?.bound||dead(terms.actorId)||dead(offer.to))return null;
   // Validate the historical decision structurally. The present balance
   // can never be used to invalidate an earlier result.
+  if(kind==='dismiss'||kind==='recall'){
+   if(!v.summoned||!!v.dismissed!==(kind==='recall'))return null;
+   if(kind==='dismiss'){
+    if(!receipt&&authority(s,source.owner,offer)!=='source')return null;
+    v.dismissed=true;
+   }else delete v.dismissed;
+   return {...answer,bodyName:offer.body.name};
+  }
+  if(v.dismissed&&kind!=='liberate')return null;
+  if(kind==='compel'||kind==='channel'){
+   if(!offer.bodily||v.suppressed)return null;
+   if(kind==='compel'&&(!offer.contest||!receipt&&authority(s,source.owner,offer)!=='aspect'))return null;
+   return answer;
+  }
   if(kind==='suppress'){
    if(v.suppressed||!receipt&&authority(s,source.owner,offer)!=='source')return null;
    v.suppressed=true;
@@ -235,8 +258,9 @@ function decideLink(s,index,targetId,hash,receipt){
   }else return null;
   return answer;
  }
- if(!(open&&['accept','decline','withdraw'].includes(kind)||sharing&&['withdraw','release'].includes(kind)))return null;
- if(kind==='accept'&&(handover(offer.kind)||aspect)){
+ if(!(open&&['accept','decline','withdraw','summon'].includes(kind)||sharing&&['withdraw','release'].includes(kind)))return null;
+ const establish=kind==='accept'||kind==='summon';
+ if(establish&&(handover(offer.kind)||aspect)){
   const {to}=offer;
   const next=hash?artId(hash,to,source.discipline,source):receipt?.manifestationLink.received;
   if(!id(next)||found.has(next))return null;
@@ -244,32 +268,37 @@ function decideLink(s,index,targetId,hash,receipt){
   // new ones under its own identity, even before it gains independence.
   found.set(next,{owner:to,discipline:source.discipline,foundation:{form:'personal',id:next},
    ...fields(source,['name','appearance','principle','refinementOnly']),responses:[],demonstrations:{},
+   ...(kind==='summon'?{summoned:true}:{}),
    ...(aspect?{bound:true,legacy:offeredUses(source,offer)}:{generation:(source.generation??1)+1,legacy:inheritanceOf(source)})});
   if(!aspect){source.passedOn=true;freeDependants(index,source);}
   before.received=next;
   answer.received=next;
  }
- before.state=kind==='accept'?'accepted':'closed';
+ before.state=establish?'accepted':'closed';
  return answer;
 }
 
 export function planManifestationLink(s,targetId,hash,eligible){
  const {context:c,location}=s.targets[targetId],x=c.manifestationLink;
  const terms=x.offer?s.targets[x.offer].context:c,offer=terms.manifestationLink;
- const owner=terms.actorId,recipient=offer.to,aspect=offer.kind==='embody';
+ const owner=terms.actorId,recipient=offer.to,aspect=aspectOf(offer);
  if(x.kind!=='withdraw'&&x.kind!=='release'&&x.kind!=='decline'){
   if(!eligible(c.actorId))return null;
-  if(offer.kind==='pass'||aspect&&(!x.offer||x.kind==='accept')){
+  if(x.kind==='summon'){
+   if(has(s.actors,recipient)||offer.contest&&!contestReady(s,owner))return null;
+  }else if(offer.kind==='pass'||aspect&&(!x.offer||['accept','channel','compel'].includes(x.kind))){
    if(!eligible(owner)||!eligible(recipient)||s.actors[owner].location!==location||s.actors[recipient].location!==location)return null;
    if(offer.contest&&(!contestReady(s,owner)||!contestReady(s,recipient)||beyondReach(s,owner,offer)))return null;
   }
+  if(x.kind==='dismiss'&&(!eligible(recipient)||s.actors[recipient].location!==location))return null;
+  if(x.kind==='recall'&&!absentBody(s.actors[recipient]))return null;
   if(offer.kind==='share'&&!eligible(owner))return null;
  }
  const index=artIndex(s),result=decideLink(s,index,targetId,hash);
  if(!result)return null;
  const source=index.found.get(offer.foundation);
  const applications=(offer.kind==='share'||aspect?offeredUses(source,offer):inheritanceOf(source)).map(x=>x.name);
- return {result,applications};
+ return {result,applications,...(x.kind==='dismiss'?{bodyId:index.offers.get(x.offer).received}:{})};
 }
 
 // Only real changes to ongoing ties need a record. Keep it on the private
@@ -277,20 +306,34 @@ export function planManifestationLink(s,targetId,hash,eligible){
 // This preserves an escape through return travel, recovery and replay.
 const bodyEnded=(s,a,revision)=>s.lifecycles?.[a]?.death?.revision===revision||s.reincarnations?.[a]?.revision===revision;
 export function settleManifestations(s,h){
- if(!Object.values(s.targets).some(t=>t.progress&&t.context?.manifestationLink?.kind==='embody'))return;
+ if(!Object.values(s.targets).some(t=>t.progress&&aspectOf(t.context?.manifestationLink)))return;
  const {found,offers}=artIndex(s);
  for(const [key,{offer,source,received}] of offers){
-  if(offer.kind!=='embody')continue;
+  if(!aspectOf(offer))continue;
   const v=found.get(received);
-  if(!v?.bound)continue;
+  if(!v)continue;
   const a=source.owner,control=authority(s,a,offer);
-  if(bodyEnded(s,a,h.result.revision)||bodyEnded(s,v.owner,h.result.revision)){
+  const loss=bodyEnded(s,a,h.result.revision)||bodyEnded(s,v.owner,h.result.revision);
+  // A dissolved body returns at its original site if the bond ends.
+  // Absence is never a travelled distance or an escape.
+  if(v.summoned&&absentBody(s.actors[v.owner])&&(!v.bound||loss))s.actors[v.owner].location=s.targets[key].location;
+  if(!v.bound)continue;
+  if(loss){
    (h.manifestationChanges??=[]).push({offer:key,change:'loss'});
-  }else if(control==='aspect'&&beyondReach(s,a,offer)){
+  }else if(control==='aspect'&&!absentBody(s.actors[a])&&!absentBody(s.actors[v.owner])&&beyondReach(s,a,offer)){
    (h.manifestationChanges??=[]).push({offer:key,change:'escape'});
   }else if(v.suppressed&&control!=='source'){
    (h.manifestationChanges??=[]).push({offer:key,change:'restore'});
   }
+ }
+}
+// The outer expression is appended after the native action. A permanent
+// replacement can free a body that was absent during that action.
+export function returnReleasedBodies(s){
+ if(!Object.values(s.actors).some(absentBody))return;
+ const {found,offers}=artIndex(s);
+ for(const [key,{received,offer}] of offers)if(offer.kind==='summon'&&found.get(received)?.independent&&absentBody(s.actors[offer.to])){
+  s.actors[offer.to].location=s.targets[key].location;
  }
 }
 function applyChanges(s,index,h){
@@ -299,7 +342,7 @@ function applyChanges(s,index,h){
  const seen=new Set();
  for(const x of changes){
   const grant=index.offers.get(x?.offer),v=index.found.get(grant?.received);
-  if(!onlyKeys(x,['offer','change'])||seen.has(x.offer)||!v?.bound||grant.offer.kind!=='embody')throw Error('invalid manifestation change');
+  if(!onlyKeys(x,['offer','change'])||seen.has(x.offer)||!v?.bound||!aspectOf(grant.offer))throw Error('invalid manifestation change');
   seen.add(x.offer);
   const loss=bodyEnded(s,v.owner,h.result.revision)||bodyEnded(s,grant.source.owner,h.result.revision);
   if(loss&&x.change==='loss')freeAspect(v);
@@ -388,12 +431,12 @@ export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='perso
 export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
  const {found,offers}=artIndex(s,hash,history);
  if(actor!==undefined)for(const [key,{offer,source,received}] of offers){
-  if(offer.kind!=='embody'||![source.owner,offer.to].includes(actor))continue;
+  if(!aspectOf(offer)||![source.owner,offer.to].includes(actor))continue;
   const v=found.get(received);
   if(!v?.bound)continue;
   const control=authority(s,source.owner,offer);
-  const tie={control,...fields(offer,['contest','reach'])};
-  if(actor===source.owner)(source.aspects??=[]).push({...tie,name:s.targets[key].context.description,suppressed:!!v.suppressed});
+  const tie={control,...fields(offer,['contest','reach','bodily']),...(v.summoned?{summoned:true,dismissed:!!v.dismissed}:{})};
+  if(actor===source.owner)(source.aspects??=[]).push({...tie,name:offer.body?.name??s.targets[key].context.description,suppressed:!!v.suppressed});
   else v.tie=tie;
  }
  return [...found.values()].filter(v=>actor===undefined||v.owner===actor);

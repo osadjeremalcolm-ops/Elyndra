@@ -55,6 +55,9 @@ function tryTransfer(s,art,principal){
   actors:{heir},targets:{
    offerRain:task('a',{kind:'pass',to:'heir',foundation:art.foundation.id,proven:['fall']}),
    acceptRain:task('heir',{kind:'accept',offer:'offerRain'}),
+   callRain:task('a',{kind:'summon',to:'drop',foundation:art.foundation.id,proven:['fall'],
+    body:{name:'A Drop of Rain',attribute:20,proficiency:2,mana:0,personality:heir.agency.personality,interval:1,goals:[]}}),
+   hideRain:task('a',{kind:'dismiss',offer:'callRain'}),showRain:task('a',{kind:'recall',offer:'callRain'}),
    formRain:task('a',{kind:'embody',to:'heir',foundation:art.foundation.id,proven:['fall']}),
    takeForm:task('heir',{kind:'accept',offer:'formRain'}),
    muteRain:task('a',{kind:'suppress',offer:'formRain'}),
@@ -66,6 +69,14 @@ function tryTransfer(s,art,principal){
  }});
  step(gm,'gm-reveal',{inputs:{actorId:'a',facts:['fact-rain']}});
  const opening=s;
+ step(principal,'attempt',{actorId:'a',targetId:'callRain'});
+ const projected=()=>nativeProgressionReport(s,'drop',gm).manifestations.find(x=>x.name===art.name);
+ assert.equal(projected().discipline,art.discipline);assert.equal(projected().summoned,true);
+ step(principal,'attempt',{actorId:'a',targetId:'hideRain'});
+ assert.equal(projected().dismissed,true);assert.notEqual(s.actors.drop.location,location);
+ step(principal,'attempt',{actorId:'a',targetId:'showRain'});
+ assert.ok(!projected().dismissed);assert.equal(s.actors.drop.location,location);validate(s);
+ s=opening;
  step(principal,'attempt',{actorId:'a',targetId:'formRain'});
  step(gm,'attempt',{actorId:'heir',targetId:'takeForm'});
  const linked=s,voice=()=>nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name);

@@ -1728,3 +1728,105 @@ test('an inherited working opens for its new bearer and the next generation keep
  assert.deepEqual(third.demonstrations,{});assert.ok(!sees(end,'b','studyAgain'));
  assert.equal(resolve(end,{...q(end,'studyAgain','attempt'),actorId:'b'},'defender').result.status,'rejected');
 });
+
+test('a summoned Martial body acts independently and returns with its own wounds, reserves and memory',async()=>{
+ const {nextNpcTurn,nativeProgressionReport}=await import('./engine.mjs');
+ const {state,source,task,sees}=await martialSuccessionOpening();
+ state.actors.a.mana=100;
+ state.targets.stone.physical={onSuccess:{damage:3}};
+ const body={name:'Ember',personality:{ambition:60,diligence:70,caution:20,compassion:45,sociability:50},
+  attribute:35,proficiency:2,interval:1,mana:24,
+  goals:[{id:'learn',intent:'practice',targetId:'stone',motive:'growth',priority:100,repeat:true,done:false}]};
+ const summon=(extra={})=>{
+  const t=task('a','Call a voice out of the bell',{kind:'summon',to:'ember',foundation:source.foundation.id,proven:['echo'],body,...extra});
+  t.context.cost=24;return t;
+ };
+ for(const extra of [{to:'b'},{body:{...body,controller:'player'}},{body:{...body,knowledge:['fact-private']}},
+  {body:{...body,mana:25}},{body:{...body,goals:[{...body.goals[0],done:true}]}}]){
+  const proposal=gm(state,{targets:{callEmber:summon(extra)}});
+  if(proposal.result.status==='committed')assert.equal(act(proposal.state,'callEmber','attempt').result.status,'rejected');
+  else assert.equal(proposal.result.status,'rejected');
+  assert.equal(state.actors.b.controller,'defender');assert.ok(!state.actors.ember);
+ }
+ const fall={damage:1000000,fatal:true};
+ const setup=gm(state,{lifecycles:{a:{ageSeconds:500}},targets:{
+  callEmber:summon(),dismissEmber:task('a','Let Ember sleep',{kind:'dismiss',offer:'callEmber'}),
+  recallEmber:task('a','Wake Ember',{kind:'recall',offer:'callEmber'}),
+  ledge:{location:'yard',progress:0,physical:{onSuccess:fall,onFailure:fall}}
+ }});
+ assert.equal(setup.result.status,'committed',JSON.stringify(setup.result));
+ const n=setup.state,call=q(n,'callEmber','attempt');
+ const {actionWindows,contextualWindows}=await import('./system-windows.mjs');
+ const {inspectLocalActions}=await import('./engine.mjs');
+ const quote=inspectLocalActions(n,'a','player').options.find(x=>x.targetId==='callEmber');
+ assert.equal(quote.manifestationLink.bodyName,'Ember');assert.doesNotMatch(JSON.stringify(quote),/personality|ambition|goals/);
+ const hard=summon();hard.context.dc=Math.floor((state.actors.a.attribute-10)/2)+state.actors.a.proficiency+20;
+ const trial=gm(state,{targets:{trialEmber:hard}});
+ const failed=act(trial.state,'trialEmber','attempt');assert.equal(failed.result.success,false,JSON.stringify(failed.result));
+ assert.equal(failed.state.actors.ember,undefined);assert.equal(failed.state.actors.a.mana,state.actors.a.mana-24);
+ assert.equal(failed.state.targets.trialEmber.context.uses,0);
+ const fresh=gm(failed.state,{targets:{newEmber:summon()}});
+ const retry=act(fresh.state,'newEmber','attempt');
+ assert.ok(retry.result.success);validate(retry.state);
+ assert.equal(retry.state.actors.ember.living.name,'Ember');
+ assert.ok(sees(n,'a','callEmber'));assert.ok(!sees(n,'a','dismissEmber'));assert.ok(!sees(n,'a','recallEmber'));
+ assert.ok(!n.actors.ember);
+ const denied=(s,request,principal)=>{
+  const out=resolve(s,request,principal);
+  assert.equal(out.result.status,'rejected',JSON.stringify(out.result));assert.strictEqual(out.state,s);
+ };
+ denied(n,{...call,actorId:'b'},'defender');
+ denied(n,{...call,inputs:{body:{...body,mana:1000}}},'player');
+ const short=structuredClone(n);short.actors.a.mana=23;denied(short,call,'player');assert.ok(!short.actors.ember);
+ const called=resolve(n,call,'player');assert.ok(called.result.success,JSON.stringify(called.result));
+ const awake=JSON.parse(JSON.stringify(called.state));validate(awake);
+ assert.deepEqual(resolve(awake,call,'player'),{state:awake,result:called.result});
+ assert.match(JSON.stringify(actionWindows(called.result)),/Body summoned/);
+ const ember=awake.actors.ember;
+ assert.equal(awake.actors.a.mana,n.actors.a.mana-24);assert.equal(ember.mana,24);
+ assert.equal(ember.controller,'world');assert.equal(ember.location,'yard');assert.equal(ember.living.origin,'manifestation');
+ assert.equal(ember.living.name,'Ember');assert.deepEqual(ember.knowledge,['fact-bell']);
+ assert.deepEqual(ember.agency.personality,body.personality);assert.ok(!awake.martial.ember);
+ denied(awake,q(awake,'callEmber','attempt'),'player');
+ // A real greeting makes the actor locally addressable before dismissal.
+ const greeting=gm(awake,{targets:{greetEmber:{location:'yard',progress:0,social:{kind:'greet',npc:'ember',seconds:2}}}});
+ assert.equal(greeting.result.status,'committed',JSON.stringify(greeting.result));
+ const met=act(greeting.state,'greetEmber','interact');assert.ok(met.result.success,JSON.stringify(met.result));
+ const routine=s=>({...q(s,'ember','npc-turn'),actorId:'ember'});
+ denied(met.state,routine(met.state),'player');
+ const worked=resolve(met.state,routine(met.state),'world');
+ assert.equal(worked.result.npcAction?.targetId,'stone',JSON.stringify(worked.result));assert.ok(worked.result.success);
+ const active=worked.state,prior=active.actors.ember;validate(active);
+ assert.equal(prior.mana,14);assert.equal(prior.living.health.hp,ember.living.health.hp-3);
+ assert.ok(prior.agency.memory.some(x=>x.intent==='practice'&&x.targetId==='stone'));
+ assert.ok(sees(active,'a','dismissEmber'));assert.ok(!sees(active,'a','recallEmber'));
+ const dismiss=q(active,'dismissEmber','attempt');
+ denied(active,{...dismiss,actorId:'b'},'defender');
+ const asleep=resolve(active,dismiss,'player');assert.ok(asleep.result.success,JSON.stringify(asleep.result));
+ const hidden=JSON.parse(JSON.stringify(asleep.state));validate(hidden);
+ assert.deepEqual(resolve(hidden,dismiss,'player'),{state:hidden,result:asleep.result});
+ assert.strictEqual(resolve(hidden,call,'player').state,hidden);
+ assert.match(JSON.stringify(contextualWindows(view(hidden,'a','player'),{records:['martial']})),/Dismissed/);
+ const forged=structuredClone(hidden);forged.actors.ember.location='yard';
+ assert.throws(()=>validate(forged),/dismissed body/);
+ assert.ok(sees(hidden,'a','recallEmber'));assert.equal(nextNpcTurn(hidden,'world'),null);
+ denied(hidden,routine(hidden),'world');denied(hidden,q(hidden,'greetEmber','interact'),'player');
+ const wake=q(hidden,'recallEmber','attempt'),back=resolve(hidden,wake,'player');
+ assert.ok(back.result.success,JSON.stringify(back.result));validate(back.state);
+ assert.deepEqual(resolve(back.state,wake,'player'),back);
+ const returned=back.state.actors.ember;
+ assert.equal(returned.location,'yard');assert.equal(returned.mana,prior.mana);
+ assert.deepEqual(returned.living.health,prior.living.health);assert.deepEqual(returned.agency.memory,prior.agency.memory);
+ assert.deepEqual(returned.agency.personality,prior.agency.personality);assert.deepEqual(returned.knowledge,prior.knowledge);
+ const resumed=resolve(back.state,routine(back.state),'world');
+ assert.equal(resumed.result.npcAction?.targetId,'stone',JSON.stringify(resumed.result));
+ assert.equal(resumed.state.actors.ember.mana,4);validate(resumed.state);
+ // The same dormant body must survive loss of the source without being stranded.
+ const lost=act(hidden,'ledge','practice');assert.ok(lost.result.death,JSON.stringify(lost.result));
+ const released=JSON.parse(JSON.stringify(lost.state));validate(released);
+ assert.equal(released.actors.ember.location,'yard');assert.equal(released.actors.ember.mana,prior.mana);
+ assert.deepEqual(released.actors.ember.living.health,prior.living.health);
+ const independent=nativeProgressionReport(released,'ember','gm').manifestations.find(x=>x.name===source.name);
+ assert.ok(independent?.independent);
+ assert.equal(resolve(released,routine(released),'world').result.npcAction?.targetId,'stone');
+});

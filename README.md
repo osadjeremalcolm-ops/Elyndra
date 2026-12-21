@@ -207,6 +207,55 @@ A strict lead lets the original suppress the form. A tie lifts suppression and b
 
 Passing on, replacing or losing the source art releases linked forms. A recorded death ends the tie. A survivor keeps their own learned applications. No role, living body, pact or soul is duplicated.
 
+### Calling a body into the world
+
+Use `embody` for a being who already exists. Use `summon` when the release itself creates a new world actor. Both draw on a demonstrated personal art. A visible figure that never acts independently can stay in the narration.
+
+For example, a bell rings and a small bronze animal steps out of the sound. It has its own curiosity and can learn through practice. The following field belongs inside the summoner’s ordinary one-use decision context. Substitute the real foundation, application and practice target. The context must name the site, the facts the body should know, the actor, timing, difficulty and cost as above.
+
+```json
+{
+  "manifestationLink": {
+    "kind": "summon",
+    "foundation": "personal-1234567890abcdef1234567890abcdef",
+    "proven": ["echo"],
+    "to": "ember",
+    "body": {
+      "name": "Ember",
+      "attribute": 35,
+      "proficiency": 2,
+      "mana": 24,
+      "interval": 60,
+      "personality": {
+        "ambition": 60, "diligence": 70, "caution": 20,
+        "compassion": 45, "sociability": 50
+      },
+      "goals": [
+        {"id":"learn","intent":"practice","targetId":"stone","motive":"growth",
+         "priority":80,"repeat":true,"done":false}
+      ]
+    }
+  }
+}
+```
+
+The GM defines the body. Use an unused actor ID. Its starting mana comes out of the invocation’s mana cost, at least 24 in this example. Give the summoning task only the knowledge prerequisites the new actor may inherit. An empty goal list is valid. Goals refer to existing targets. A successful invocation creates one living NPC with independent health, a lifecycle, personality, routine and the offered applications. It starts with ordinary physical capabilities. Its native training, agreements and personal memory belong to that actor. A failed invocation pays the attempt’s cost and creates nobody. A new attempt can reuse the unclaimed name.
+
+If the summoning target was `callEmber`, use `{"kind":"dismiss","offer":"callEmber"}` and `{"kind":"recall","offer":"callEmber"}` on separate decisions by the original bearer. Both take place at the summoning site. Dismissal needs the living body there, outside a physical hold, recovery or judicial custody. A disputed link also requires the original’s superior Soul output. Dismissal takes that body out of the scene and its routine. Recall restores the same character at the same site. Costs, wounds, personal knowledge and memories persist. A permanent release while dismissed returns the independent body to that site.
+
+### Losing control of a movement
+
+An optional `"bodily": true` on the original `summon` or `embody` terms exposes the risk of involuntary movement. Explain the risk before the bearer commits. Without that term, none of the following movements can be attached to the link.
+
+For instance, a practitioner allows a second will to guide their hands and feet while crossing a shrine. A misstep can carry them across a ward. Register the actual route first. The route is an ordinary `combat.kind` of `reposition` for the original body, with `movement` required, no attached reward or technique, and a known starting point. Both actors must be able to participate. They must know the route when one is compelling the other. The decision duration must cover the planned movement. The local preview names the trigger and endpoint and quotes the body’s own costs to its owner.
+
+| Decision | Actor | Outcome |
+| --- | --- | --- |
+| `{"kind":"channel","offer":"callEmber","route":"stepAcross"}` | Original bearer | Resolve the ordinary task once. Success keeps control. A failed check takes the step. |
+| `{"kind":"compel","offer":"callEmber","route":"stepAcross"}` | Linked NPC | Requires the optional Soul contest, a strict lead and contact within reach. Success forces that step. |
+
+The decision consumes its normal time and cost. Movement uses the body’s real reserves and the ordinary physical route, including any intervening threshold. A blocked or unaffordable movement cannot be proposed. A successful channel leaves the route unused. The action and movement share one receipt, so replay never repeats either. This is a single movement. No one receives the character’s controller, thoughts, speech, consent, unrelated abilities or a subsequent turn.
+
 ### Existing native designs
 
 These more specialised actions are available when the character's idea needs them. The list describes available mechanics and their prerequisites. It places no restriction on what a manifestation can be.

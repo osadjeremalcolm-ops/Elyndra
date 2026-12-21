@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,planManifestationLink,settleManifestations,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,planManifestationLink,settleManifestations,absentBody,absentSite,hiddenSite,returnReleasedBodies,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -144,7 +144,7 @@ import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manusc
 import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
-import {validateRegistry,gmAuthorized,applyRegistration,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
+import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
 import {validateProfessions,prepareProfession,applyProfession,careerView,validateCredential,mentorships,prepareNativeMentorship,nativeTransmissionPriority,professionalGoalDependency,professionalQualificationNeeded} from './professions.mjs';
 import {validateWorldTarget,targetLocation,opportunityIntent,opportunityAvailable,prepareTravel,routeToward,achieved,due,routineFits} from './world-routines.mjs';
 import {spiritServiceFunding,spiritSupportPermission,constructServicePermission,validDialogue,dialogueView,contextualDialogue,validContextualCare,contextualConversations} from './dialogue.mjs';
@@ -301,6 +301,7 @@ export function validate(s) {
  let completedLinks=0;
  for(const t of Object.values(s.targets)){
   if(Object.hasOwn(t,'social'))validateSocial(s,t);
+  if(absentSite(t.location)||absentSite(t.travel?.to))throw Error('invalid manifestation location');
   if(t.context?.manifestationLink&&t.progress)completedLinks++;
  }
  const usedChecks=validateRegistry(s);
@@ -312,7 +313,15 @@ export function validate(s) {
   if(decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges'))arts.push(h);
  }
  if(completedLinks!==0)throw Error('missing manifestation link');
- if(arts.length)authoredArts(s,undefined,hash,arts);
+ const absent=new Set(Object.keys(s.actors).filter(k=>absentBody(s.actors[k])));
+ if(arts.length)for(const v of authoredArts(s,undefined,hash,arts)){
+  if(!v.summoned)continue;
+  const a=s.actors[v.owner];
+  if(v.dismissed){
+   if(!absent.delete(v.owner)||a.location!==hiddenSite(v.foundation.id)||a.combatCoordinates||a.combatGuard)throw Error('invalid dismissed body');
+  }else if(absent.has(v.owner))throw Error('invalid embodied actor');
+ }
+ if(absent.size)throw Error('missing dismissed body');
  validateCheckHistory(s,usedChecks);
  for(const h of Object.values(s.history)){const r=h.result,p=r.gameplaySpan;if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))throw Error('invalid gameplay receipt span');}
 }
@@ -1944,6 +1953,7 @@ function resolvePersonalArt(s,q,principal,allowReaction,completeBy,currentOnly){
  if(demonstrated(out.result)||!art.design){
   h.personalArt={owner:a,discipline:outer.discipline,id:art.id,response:art.response.id,at:out.state.time,
     ...(art.design?{design:structuredClone(art.design)}:{}),...(art.develop?{develop:structuredClone(art.develop)}:{})};
+  if(art.replaces&&demonstrated(out.result))returnReleasedBodies(out.state);
  }
  return out;
 }
@@ -4169,6 +4179,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(q.inputs?.npcDecision!==undefined&&!contextual&&!institutionalDecision||!authorized(s,principal,q.actorId)&&!contextual&&!institutionalDecision&&!npcComposition&&!historical) return reject('unauthorized');
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
+ if(absentBody(s.actors[q.actorId]))return reject('body-absent');
  const npc=s.actors[q.actorId].agency,waiting=q.intent==='wait';
  let goal,planned,traveling=false,contextualTarget,creationState,formulaShare,nativeEnrollment;
  if(q.intent==='npc-turn'){
@@ -4554,7 +4565,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
  }
  if(context?.manifestationAccess)result.manifestationAccess=context.manifestationAccess;
- if(context?.manifestationLink&&success)result.manifestationLink=context.manifestationLink.result;
+ if(context?.manifestationLink)applyManifestationChoice(n,q,context,result,interrupted);
  // Historical sessions have actual personal costs and outcomes but are not
  // current actions, NPC turns, patron rewards, events or world time.
  if(t.soulAccess?.personal||t.dimensionalUse?.personal||t.transmutationUse?.personal){const native=t.soulAccess?'soul':t.dimensionalUse?'dimensional':'transmutation',composition=q.inputs?.composition,appliedMethod=q.inputs?.soulMethodApplication??q.inputs?.spatialMethodApplication??q.inputs?.genesisMethodApplication??composition?.reinforce?.method??composition?.movement?.method??composition?.soulCast?.method??composition?.spatialCast?.method??composition?.genesisCombat?.method,method=appliedMethod??Object.keys(n.targets).find(id=>id.endsWith('-prove')&&q.targetId.startsWith(id.slice(0,-6)+'-')&&n.targets[id].context?.actorId===q.actorId&&!!(n.targets[id].soulAccess?.personal||n.targets[id].dimensionalUse?.personal||n.targets[id].transmutationUse?.personal))?.slice(0,-6);if(method)result.personalExpression={system:native,method,actorId:q.actorId,targetId:q.targetId,practical:!!appliedMethod};}
@@ -5172,12 +5183,54 @@ export function resolveGenesisDefinition(s,q,principal){
 }
 export function worldView(s,principal,actorId){validate(s);return registryView(s,principal,actorId);}
 // A pure feasibility planner shared by player actions and independent NPC selection.
+// A link can move one body along an already registered ordinary route.
+// The caller supplies neither an action nor its costs. Plan the body with
+// its real health, reserves, current position and knowledge before rolling.
+function linkedMotion(s,q,t,principal){
+ const c=t.context,x=c.manifestationLink,body=s.targets[x.offer].context.actorId;
+ const corridor=s.targets[x.route],person=s.actors[body],p=person.combatCoordinates;
+ if(!p||p.location!==t.location||activeControl(s,body)||activeJudicialCustody(s,body)||
+    corridor.combat?.kind!=='reposition'||corridor.context?.manifestationLink)return null;
+ if(!corridor.context.requiresKnowledge.every(k=>s.actors[q.actorId].knowledge.includes(k)))return null;
+ const request={actorId:body,targetId:x.route,intent:'attempt'};
+ const plan=planAction(s,request,principal);
+ if(plan.reason||plan.combat?.kind!=='reposition'||plan.action.seconds>c.seconds||
+    plan.action.cost>person.mana-(body===q.actorId?c.cost:0))return null;
+ return {body,request,plan};
+}
+function applyLinkedMotion(n,{body,request,plan}){
+ const actor=n.actors[body],manaCost=plan.action.cost,staminaCost=plan.exertion.cost;
+ actor.mana-=manaCost;
+ if(staminaCost)actor.living.health.stamina-=staminaCost;
+ n.targets[request.targetId].progress++;
+ applyContext(n,request,plan.context,true);
+ return {body,manaCost,staminaCost,movement:applyReposition(n,request,plan.combat,true)};
+}
+function applyManifestationChoice(n,q,context,result,interrupted){
+ const t=n.targets[q.targetId],c=t.context,x=c.manifestationLink;
+ if(context.linkedMotion&&!interrupted&&result.success===(x.kind==='compel')){
+  result.possession=applyLinkedMotion(n,context.linkedMotion);
+ }
+ if(!result.success)return;
+ const receipt=context.manifestationLink.result;
+ if(x.kind==='summon'){
+  applyRegistration(n,{actors:{[x.to]:manifestationBody(t,n.time)},lifecycles:{[x.to]:{ageSeconds:0}}});
+ }else if(x.kind==='dismiss'||x.kind==='recall'){
+  const source=n.targets[x.offer],id=source.context.manifestationLink.to,actor=n.actors[id];
+  actor.location=x.kind==='dismiss'?hiddenSite(context.manifestationLink.bodyId):source.location;
+  delete actor.combatCoordinates;
+  delete actor.combatGuard;
+  clearGroupMovement(n,id);
+ }
+ result.manifestationLink=receipt;
+}
 function planAction(s,q,principal,remaining){
  const fail=reason=>({reason});
  const waiting=q.intent==='wait',waitSeconds=waiting?waitDuration(q):null,longPeriod=waiting&&waitSeconds>3600;
  const challengeIntent=['demonstrate','awaken'].includes(q.intent),careIntent=['rest','treat','eat'].includes(q.intent),socialIntent=['interact','request-care'].includes(q.intent),moveIntent=q.intent==='move',professionIntent=['work','qualify','apprentice'].includes(q.intent),contextIntent=q.intent==='attempt',goodsIntent=['craft','buy','sell','gather','appraise','equip','unequip','repair','commission','cancel-commission','certify','read','store-item','retrieve-item'].includes(q.intent),organisationIntent=organisationIntents.includes(q.intent),politicsIntent=politicalIntents().includes(q.intent),estateIntent=estateIntents.includes(q.intent),ascensionIntent=divineIntents.includes(q.intent),martialAction=q.intent===martialIntent,soulAction=q.intent===soulIntent,arcaneAction=q.intent===arcaneIntent,runicAction=q.intent===runicIntent,dimensionalAction=q.intent===dimensionalIntent,transmutationAction=q.intent===transmutationIntent,covenantAction=q.intent===covenantIntent,mysticismAction=q.intent===mysticismIntent,godhoodAction=q.intent===godhoodIntent,patronageAction=q.intent===patronageIntent;
  if(!Object.hasOwn(s.actors,q.actorId)||(!waiting&&!Object.hasOwn(s.targets,q.targetId))||(!waiting&&!Object.hasOwn(actions,q.intent)&&!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!contextIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction)) return fail('unsupported');
  const a=s.actors[q.actorId],t=waiting?{location:a.location,progress:0}:s.targets[q.targetId];
+ if(absentBody(a)||absentBody(s.actors[t.combat?.opponent]))return fail('body-absent');
  // Composed manifestation receipts cannot be adopted by other actors,
  // repeated without their design, or reused from another location.
  if(expressionReceipt(q.targetId)){
@@ -5285,13 +5338,22 @@ function planAction(s,q,principal,remaining){
  if(context?.reason)return fail(context.reason);
  if(t.context?.manifestationLink||t.context?.manifestation){
   if(a.location!==t.location)return fail('access');
-  const eligible=k=>s.actors[k]?.living?.health.hp>0&&!deceased(s,k)&&!s.reincarnations?.[k]&&!restrictedTitle(s,k);
+  const eligible=k=>s.actors[k]?.living?.health.hp>0&&!absentBody(s.actors[k])&&!deceased(s,k)&&!s.reincarnations?.[k]&&!restrictedTitle(s,k);
   if(t.context.manifestationLink){
    // Generated activities and routines cannot make a voluntary decision.
    if(a.agency&&!gmAuthorized(s,principal))return fail('access');
    if(q.inputs!=null)return fail('request');
    context.manifestationLink=planManifestationLink(s,q.targetId,hash,eligible);
    if(!context.manifestationLink)return fail('manifestation-access');
+   const x=t.context.manifestationLink;
+   if(x.kind==='dismiss'){
+    const id=s.targets[x.offer].context.manifestationLink.to;
+    if(activeControl(s,id)||activeJudicialCustody(s,id)||activeRecovery(s,id))return fail('body-engaged');
+   }
+   if(x.kind==='compel'||x.kind==='channel'){
+    context.linkedMotion=linkedMotion(s,q,t,principal);
+    if(!context.linkedMotion)return fail('body-motion');
+   }
   }else{
    if(!eligible(q.actorId))return fail('access');
    context.manifestationAccess=manifestationAccess(s,q.actorId,t.context.manifestation,eligible);
@@ -5301,7 +5363,7 @@ function planAction(s,q,principal,remaining){
  if(context?.check){
   const rival=context.check.opponent?.actorId;
   if(activeRecovery(s,q.actorId))return fail('combat-recovery');
-  if(rival&&(activeControl(s,rival)||activeRecovery(s,rival)||s.spirits?.[rival]?.artifact))return fail('opponent-unavailable');
+  if(rival&&(absentBody(s.actors[rival])||activeControl(s,rival)||activeRecovery(s,rival)||s.spirits?.[rival]?.artifact))return fail('opponent-unavailable');
  }
  const warfare=prepareWarfare(s,q,t);if(warfare?.reason)return fail(warfare.reason);
  if(!!t.profession!==professionIntent)return fail('unsupported');
@@ -6797,6 +6859,7 @@ function npcCombatAlternatives(s,q,goal,principal,awareness){
  return candidates;
 }
 function selectNpc(s,q,principal,eligible=()=>true,contactAwareness){
+ if(absentBody(s.actors[q.actorId]))return null;
  const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy;
  let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
  // A restrained NPC chooses its own physical escape through the same
@@ -7671,7 +7734,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  // With a one-turn budget, sufficiently overdue distant actors must still
  // be able to act. No new queue, saved cursor or extra elapsed time.
  const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&!absentBody(s.actors[id])&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
@@ -7793,9 +7856,11 @@ function inspectLocalActionsPrepared(s,actorId,principal){
    if(t.context.actorId!==actorId)continue;
    const plan=planAction(s,{actorId,targetId,intent:'attempt'},principal);
    if(plan.reason)continue;
-   const link=plan.context.manifestationLink;
+   const link=plan.context.manifestationLink,motion=plan.context.linkedMotion;
+   const risk=motion?{motion:{trigger:link.result.kind==='channel'?'failure':'success',from:motion.plan.combat.from,
+    to:motion.plan.combat.to,...(motion.body===actorId?{manaCost:motion.plan.action.cost,staminaCost:motion.plan.exertion.cost}:{})}}:{};
    options.push({targetId,intent:'attempt',name:t.context.description,seconds:plan.action.seconds,mana:plan.action.cost,
-    ...(link?{kind:'manifestation-choice',manifestationLink:{...link.result,applications:link.applications}}:
+    ...(link?{kind:'manifestation-choice',manifestationLink:{...link.result,applications:link.applications,...risk}}:
      {kind:'manifestation-working',...accessQuote(plan)})});
    continue;
   }

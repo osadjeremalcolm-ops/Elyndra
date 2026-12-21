@@ -6,9 +6,13 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — summoned bodies and involuntary movement
+
+[A successful call](README.md#calling-a-body-into-the-world) can create one world actor through existing NPC and lifecycle registration. Dismissal and recall preserve the same actor and isolate them from action while absent. A failed call creates nobody. A bearer may also accept [a risk of bodily control](README.md#losing-control-of-a-movement). One failed check or a stronger linked NPC’s successful compulsion can move the source body along a registered physical route. The route uses the existing movement planner and bodily costs. Sustained possession and arbitrary commands remain outside that authority.
+
 ### 21 December 2026 — autonomous manifestations and contested control
 
-[A manifestation with a mind of its own](README.md#a-manifestation-with-a-mind-of-its-own) can link a demonstrated art to a willing world actor. Its bearer can pursue personal goals, use authorised workings and develop independent techniques. A design can permit suppression, restoration, permanent release and an optional contest based on current Soul output. Genuine movement beyond reach while stronger ends the tie, even after a return. Seizing control affects the specific art only. An NPC’s underlying character, memories and decisions remain their own. Independent embodiment uses ordinary GM-authored actors. Spawning new bodies from a cast and possession of another body remain distinct from this capability.
+[A manifestation with a mind of its own](README.md#a-manifestation-with-a-mind-of-its-own) can link a demonstrated art to a willing world actor. Its bearer can pursue personal goals, use authorised workings and develop independent techniques. A design can permit suppression, restoration, permanent release and an optional contest based on current Soul output. Genuine movement beyond reach while stronger ends the tie, even after a return. Seizing control affects the specific art only. An NPC’s underlying character, memories and decisions remain their own. Use this form of embodiment when the other actor already exists.
 
 ### 21 December 2026 — visitors and successors
 
