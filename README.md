@@ -256,6 +256,37 @@ For instance, a practitioner allows a second will to guide their hands and feet 
 
 The decision consumes its normal time and cost. Movement uses the body’s real reserves and the ordinary physical route, including any intervening threshold. A blocked or unaffordable movement cannot be proposed. A successful channel leaves the route unused. The action and movement share one receipt, so replay never repeats either. This is a single movement. No one receives the character’s controller, thoughts, speech, consent, unrelated abilities or a subsequent turn.
 
+### Temporary possession in combat
+
+One manifestation might seize a guard's hands long enough to raise them against a blow. Another might keep its bearer fighting while they plead with their opponent to run. The player chooses what they say. Let the bearer see the terms before they risk control. Use a single movement when the consequence is one step.
+
+For a sustained risk, add the following fields to a `summon` or `embody` offer. The names here refer to existing local targets belonging to the original bearer. The duration belongs to this particular offer.
+
+```json
+{
+  "bodily": true,
+  "possession": {
+    "seconds": 60,
+    "actions": ["brace", "strikeAtGate", "stepBack"]
+  }
+}
+```
+
+The preview identifies the allowed actions, their durations and the opponent or destination where applicable. Use a plain guard, a physical reposition or a repeatable unarmed kinetic strike requiring movement and grip against a specific known third party. A strike cannot carry a fatal flag. Rewards, attached native abilities, weapons and counterattacks fall outside these terms. Each participant needs the relevant knowledge. Register the actual decisions as separate one-use tasks with their normal requirements, cost and difficulty.
+
+| Decision on the offer named `callEmber` | Who attempts it | Effect |
+| --- | --- | --- |
+| `{"kind":"channel","offer":"callEmber","takeover":true}` | Original bearer | One failed check starts control. Success leaves the bearer in control. The check includes no attack. |
+| `{"kind":"possess","offer":"callEmber"}` | Linked NPC | A successful challenge starts control. Requires an agreed Soul contest and strictly higher current output within reach. |
+| `{"kind":"resist","offer":"callEmber"}` | Original bearer | Success ends possession. A physical grapple remains in force. |
+| `{"kind":"relinquish","offer":"callEmber"}` | Linked NPC | Success releases the bearer. |
+
+A voluntary channel can carry this risk in any discipline. If the offer includes a Soul contest, both triggers require the linked actor to be stronger. Describe the struggle and its stakes in the terms of that person's power.
+
+During control, `inspectLocalActions` for the linked NPC under the GM principal returns feasible `possessed-action` choices. Submit an `attempt` from that NPC with the selected target and `inputs: {"possession":"callEmber"}`. Each order needs a fresh request at the current revision. The bearer pays the normal physical and mana costs. The ordinary combat engine checks range, injuries, guard, recovery and opportunities to interrupt. The order has to fit the remaining time. Time spent elsewhere counts too.
+
+The bearer can speak, wait or attempt the registered resistance. Neither actor transfers identity, private knowledge, consent or other permissions. Control expires on the shared clock and ends early if either participant becomes unavailable, the link breaks, they separate or a contested lead disappears. A release cannot be undone by replaying an old command.
+
 ### Existing native designs
 
 These more specialised actions are available when the character's idea needs them. The list describes available mechanics and their prerequisites. It places no restriction on what a manifestation can be.

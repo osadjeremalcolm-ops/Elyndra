@@ -1377,12 +1377,128 @@ test('an individually shaped Soul chorus links actual contacts and shares finite
 
 // The same earned release can sustain an independent second bearer. Use a
 // separate branch so the original chorus still has its own contact history.
+async function checkSustainedPossession(stronger,use,denied){
+ const {runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {inspectLocalActions,inspectCombatComposition}=await import('./engine.mjs');
+ const {statusWindows,actionWindows}=await import('./system-windows.mjs');
+ const direct=(s,k='rainStrike')=>({...q(s,k,'attempt'),actorId:'b',inputs:{possession:'offerRain'}});
+ const blocked=(s,action=direct(s),who='gm')=>{
+  const out=resolve(s,action,who);
+  assert.equal(out.result.status,'rejected',action.targetId);assert.strictEqual(out.state,s);
+ };
+ blocked(stronger);denied(stronger,'possessRain','b','player');
+ const held=JSON.parse(JSON.stringify(use(stronger,'possessRain','b')));validate(held);
+ const hold=held.actors.a.possession;
+ assert.equal(hold.offer,'offerRain');assert.equal(hold.director,'b');assert.equal(hold.until,held.time+60);
+ const offered=inspectLocalActions(held,'b','gm').options.filter(x=>x.kind==='possessed-action');
+ assert.deepEqual(offered.map(x=>x.targetId).sort(),['rainGuard','rainStrike','toEdge']);
+ assert.ok(offered.every(x=>x.body==='a'&&x.inputs.possession==='offerRain'));
+ const snapshot=view(held,'a','player');
+ assert.equal(snapshot.bodyControl.remaining,60);assert.match(JSON.stringify(statusWindows(snapshot)),/Control remaining/);
+ assert.ok(inspectLocalActions(held,'a','player').options.some(x=>x.targetId==='resistHold'));
+ for(const change of [a=>a.possession.until++,a=>delete a.possession,a=>a.possession.director='c']){
+  const damaged=structuredClone(held);change(damaged.actors.a);assert.throws(()=>validate(damaged),/possession/);
+ }
+ denied(held,'toEdge');denied(held,'rainStrike');
+ for(const who of ['player','world'])blocked(held,direct(held),who);
+ blocked(held,{...direct(held),actorId:'c'});
+ blocked(held,{...direct(held),inputs:{possession:'offerRain',opponent:'d'}});
+ blocked(held,direct(held,'bell-c'));
+ const unaware=structuredClone(held);
+ unaware.actors.b.knowledge=unaware.actors.b.knowledge.filter(k=>k!=='fact-peer-c');
+ blocked(unaware);
+ const injured=structuredClone(held);
+ injured.actors.a.living.health.injuries.push({id:'wrist',site:'arm',description:'Broken wrist',blocks:['grip']});
+ blocked(injured);
+ const costs=(from,to)=>[from.actors.a.mana-to.actors.a.mana,
+  from.actors.a.living.health.stamina-to.actors.a.living.health.stamina];
+ const perform=(s,k)=>{
+  const action=direct(s,k),{state,result}=resolve(s,action,'gm');
+  assert.equal(result.status,'committed',k+' '+JSON.stringify(result).slice(0,300));validate(state);
+  const {body,director,offer}=result.possessedAction;
+  assert.deepEqual({body,director,offer},{body:'a',director:'b',offer:'offerRain'});
+  assert.equal(state.actors.a.controller,'player');assert.equal(state.actors.b.controller,'world');
+  assert.deepEqual(state.actors.b.agency.personality,s.actors.b.agency.personality);
+  assert.equal(state.actors.a.possession.until,hold.until);assert.equal(state.revision,s.revision+1);
+  const ordinary=use(stronger,k);
+  assert.equal(state.time-s.time,ordinary.time-stronger.time);
+  assert.deepEqual(costs(s,state),costs(stronger,ordinary));
+  assert.equal(state.actors.b.mana,s.actors.b.mana);
+  assert.equal(state.actors.b.living.health.stamina,s.actors.b.living.health.stamina);
+  const saved=JSON.parse(JSON.stringify(state)),replay=resolve(saved,action,'gm');
+  assert.strictEqual(replay.state,saved);assert.deepEqual(replay.result,result);
+  return {state,result};
+ };
+ // A failed voluntary channel is one paid roll, with no forced movement
+ // or bonus combat action bundled into the decision.
+ const take=q(stronger,'riskRain','attempt'),lapse=resolve(stronger,take,'player');
+ assert.equal(lapse.result.status,'committed');assert.equal(lapse.result.success,false);
+ assert.equal(lapse.result.bodyControl.director,'b');assert.equal(lapse.result.possession,undefined);
+ assert.equal(lapse.state.time-stronger.time,1);validate(lapse.state);
+ assert.deepEqual(resolve(lapse.state,take,'player').result,lapse.result);
+ assert.match(JSON.stringify(actionWindows(lapse.result)),/Control lost/);
+ perform(lapse.state,'rainGuard');
+ const guard=perform(held,'rainGuard');
+ assert.equal(guard.result.combat.established,true);assert.equal(guard.state.actors.a.combatGuard.mode,'brace');
+ const hit=perform(guard.state,'rainStrike');
+ assert.equal(hit.result.combat.opponent,'c');assert.ok(hit.result.combat.damage>0);
+ assert.equal(guard.state.actors.c.living.health.hp-hit.state.actors.c.living.health.hp,hit.result.combat.damage);
+ const batchFor=s=>({campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,
+  steps:[{principal:'gm',action:direct(s)}]});
+ const batch=batchFor(guard.state),live=runGmBatch(guard.state,batch);
+ assert.equal(live.result.stop,'interruption');assert.deepEqual(live.state,hit.state);
+ assert.match(JSON.stringify(live.result.steps),/Acting under possession/);
+ assert.deepEqual(reconcileGmBatch(live.state,batch,'gm').steps,live.result.steps);
+ // A rival who recognises the bearer may act in the usual preparation
+ // window. Verify the GM batch sees both real contacts, including on reload.
+ const alert=structuredClone(held),foe=alert.actors.c;
+ foe.agency.combatTactics=true;foe.agency.personality.caution=100;
+ Object.assign(foe.living.health,{stamina:100,maxStamina:100});
+ alert.world.entities['source-rain']={kind:'person',name:alert.actors.a.living.name,summary:'The bearer',links:[{kind:'actor',id:'a'}],revision:0};
+ alert.world.facts['fact-source-rain']={entityId:'source-rain',text:'Recognised bearer',kind:'fact',discovery:'narrative',revision:0};
+ foe.knowledge.push('fact-source-rain');
+ // Grappling the bearer stops physical orders. The two struggles have
+ // separate outcomes. Breaking possession cannot undo a physical hold.
+ const clinch=structuredClone(alert);
+ clinch.actors.c.attribute=5000;clinch.actors.c.mana=100;
+ Object.assign(clinch.actors.c.living.health,{stamina:50000,maxStamina:50000});
+ const grab=inspectCombatComposition(clinch,'c','gm',{control:{mode:'grapple',opponent:'a'}});
+ assert.ok(grab.ready,JSON.stringify(grab));
+ const grapple=resolve(clinch,{...q(clinch,grab.targetId,grab.intent),actorId:'c',inputs:grab.inputs},'gm');
+ assert.ok(grapple.result.combat?.established,JSON.stringify(grapple.result));
+ blocked(grapple.state);
+ const clear=use(grapple.state,'resistHold');
+ assert.ok(!clear.actors.a.possession);assert.equal(clear.actors.a.combatHold.holder,'c');
+ const fight=batchFor(alert),contact=runGmBatch(alert,fight);
+ const receipt=contact.state.history[direct(alert).requestId].result;
+ assert.equal(receipt.combat.exchange?.reaction.actorId,'c',JSON.stringify(receipt.combat).slice(0,260));
+ assert.equal(contact.state.revision,alert.revision+2);validate(contact.state);
+ assert.deepEqual(reconcileGmBatch(JSON.parse(JSON.stringify(contact.state)),fight,'gm').steps,contact.result.steps);
+ const moved=perform(held,'toEdge');assert.equal(moved.state.actors.a.combatCoordinates.x,-3);
+ blocked(moved.state);
+ const nearly=resolve(held,{...q(held,'wait-58','wait'),actorId:'d'},'d');
+ assert.equal(nearly.state.time,hold.until-2);blocked(nearly.state);
+ const final=resolve(nearly.state,direct(nearly.state,'toEdge'),'gm');
+ assert.equal(final.result.status,'committed');assert.equal(final.state.time,hold.until);
+ assert.equal(final.state.actors.a.possession,undefined);validate(final.state);
+ const expired=resolve(held,{...q(held,'wait-60','wait'),actorId:'d'},'d');
+ assert.equal(expired.result.status,'committed');assert.ok(expired.state.time>=hold.until);
+ const released=use(hit.state,'releaseHold','b');
+ const departed=use(held,'leaveRain','b','move');
+ for(const free of [released,use(held,'resistHold'),expired.state,departed]){
+  assert.ok(!free.actors.a.possession);blocked(free);use(free,'toEdge');
+ }
+ const replay=resolve(released,direct(guard.state),'gm');
+ assert.strictEqual(replay.state,released);assert.deepEqual(replay.result,hit.result);
+}
+
 async function checkSoulEmbodiment(released){
  const {nativeProgressionReport,inspectLocalActions}=await import('./engine.mjs');
  const {contextualWindows,actionWindows}=await import('./system-windows.mjs');
  const {drawD20}=await import('./contextual-checks.mjs');
  const s=structuredClone(released),source=view(s,'a','player').personalArts[0];
  if(!Object.hasOwn(s.actors.a.living.health,'stamina'))Object.assign(s.actors.a.living.health,{stamina:30,maxStamina:30});
+ else s.actors.a.living.health.stamina=s.actors.a.living.health.maxStamina;
  const peer=s.actors.b;peer.controller='world';
  peer.agency={personality:{ambition:90,diligence:80,caution:20,compassion:30,sociability:50},relationships:{},
   goals:[],memory:[],consents:[],shareable:[],carePolicy:'never',routine:{interval:60,nextAt:0}};
@@ -1391,8 +1507,11 @@ async function checkSoulEmbodiment(released){
  const here=(actorId,description)=>({actorId,description,dc:1,cost:0,seconds:1,uses:1,requiresKnowledge:['fact-rain'],successFacts:[]});
  const retreat=(from,to)=>({location:'yard',progress:0,context:{...here('a','Step back from the reflection'),cost:1,seconds:2},
   combat:{kind:'reposition',from:{x:from,y:0},to:{x:to,y:0},requires:['movement']}});
+ const combat=(description,action)=>({location:'yard',progress:0,context:{...here('a',description),cost:1,seconds:3},
+  combat:{...action,repeatable:true}});
  const decision=(actorId,kind)=>({location:'yard',progress:0,context:{...here(actorId,kind+' the second reflection'),
-  manifestationLink:kind==='embody'?{kind,foundation:source.foundation.id,proven:['fall'],to:'b',contest:'soul',reach:4,bodily:true}:{kind,offer:'offerRain'}}});
+  manifestationLink:kind==='embody'?{kind,foundation:source.foundation.id,proven:['fall'],to:'b',contest:'soul',reach:4,bodily:true,
+   possession:{seconds:60,actions:['rainStrike','rainGuard','toEdge']}}:{kind,offer:'offerRain'}}});
  const bodily=(kind,dc,route='toEdge')=>({location:'yard',progress:0,context:{
   ...here(kind==='compel'?'b':'a','Let the second voice guide one step'),seconds:10,dc,
   manifestationLink:{kind,offer:'offerRain',route}}});
@@ -1409,6 +1528,11 @@ async function checkSoulEmbodiment(released){
     manifestationLink:{kind:'embody',to:'c',foundation:source.foundation.id,proven:['fall']}}},
    greetRain:{location:'yard',progress:0,context:{...here('c','Welcome the second voice'),manifestationLink:{kind:'accept',offer:'otherRain'}}},
    toEdge:retreat(0,-3),overEdge:retreat(-3,-4),
+   rainStrike:combat('Throw a punch',{kind:'strike',opponent:'c',damage:10,damageKind:'kinetic',reach:2,requires:['movement','grip']}),
+   rainGuard:combat('Brace for impact',{kind:'guard',mode:'brace',requires:['movement']}),
+   riskRain:{location:'yard',progress:0,context:{...here('a','Entrust my body to the second voice'),dc:modifier+20,
+    manifestationLink:{kind:'channel',offer:'offerRain',takeover:true}}},
+   possessRain:decision('b','possess'),resistHold:decision('a','resist'),releaseHold:decision('b','relinquish'),
    compelRain:bodily('compel',1),resistRain:bodily('channel',modifier+20),steadyRain:bodily('channel',1),
    restoreRain:decision('a','restore'),usurpRain:decision('b','usurp'),matchEcho:hazard(lost),crossEcho:hazard(Math.ceil(s.souls.b.coherence/3)),
    hearRain:{location:'yard',progress:0,context:{...here('b','Listen for a second voice'),successFacts:['fact-origin']},soulAccess:{law:'sc',minimum:2,su:4}},
@@ -1419,7 +1543,7 @@ async function checkSoulEmbodiment(released){
  let n=registered.state;
  for(const actorId of ['a','b','c']){
   const reveal=resolve(n,{requestId:'rain-voice-'+actorId,campaignId:n.campaignId,expectedRevision:n.revision,rulesVersion:n.rulesVersion,
-   intent:'gm-reveal',inputs:{actorId,facts:['fact-rain']}},'gm');
+   intent:'gm-reveal',inputs:{actorId,facts:actorId==='b'?['fact-rain','fact-peer-c']:['fact-rain']}},'gm');
   assert.equal(reveal.result.status,'committed',JSON.stringify(reveal.result));n=reveal.state;
  }
  const form=x=>nativeProgressionReport(x,'b','gm').manifestations?.find(r=>r.name===source.name);
@@ -1435,11 +1559,16 @@ async function checkSoulEmbodiment(released){
  };
  const status=x=>JSON.stringify(contextualWindows(view(x,'a','player'),{records:['soul']}).windows);
  const option=inspectLocalActions(n,'a','player').options.find(x=>x.targetId==='offerRain');
+ assert.equal(option.manifestationLink.controlSeconds,60);
+ assert.equal(option.manifestationLink.permitted[0].opponent,n.actors.c.living.name);
+ assert.deepEqual(option.manifestationLink.permitted.map(x=>x.kind),['strike','guard','reposition']);
  assert.equal(option.manifestationLink.contest,'soul');assert.equal(option.manifestationLink.reach,4);
  assert.deepEqual(option.manifestationLink.applications,['A single drop falls']);
  assert.equal(gm(n,{targets:{hijack:decision('a','usurp')}}).result.status,'rejected');
  const forged=decision('a','embody');forged.context.manifestationLink.output=2000;
  assert.equal(gm(n,{targets:{forged}}).result.status,'rejected');
+ const illicit=decision('a','embody');illicit.context.manifestationLink.possession.actions.push('bell-c');
+ assert.equal(gm(n,{targets:{illicit}}).result.status,'rejected');
  denied(n,'acceptRain','b');
  const pending=use(n,'offerRain');assert.equal(form(pending),undefined);
  denied(pending,'acceptRain','b','player');
@@ -1475,8 +1604,9 @@ async function checkSoulEmbodiment(released){
  const restored=use(quiet,'restoreRain');assert.ok(!form(restored).suppressed);assert.ok(spin(restored).ready);
  const even=use(paired,'matchEcho');
  assert.equal(even.souls.a.coherence,even.souls.b.coherence);
- denied(even,'silenceRain');denied(even,'usurpRain','b');denied(even,'compelRain','b');
+ denied(even,'silenceRain');denied(even,'usurpRain','b');denied(even,'compelRain','b');denied(even,'possessRain','b');
  const stronger=use(even,'crossEcho');assert.ok(stronger.souls.a.coherence<stronger.souls.b.coherence);
+ await checkSustainedPossession(stronger,use,denied);
  denied(stronger,'silenceRain');
  const edge=use(stronger,'toEdge');assert.ok(form(edge).bound);
  // One registered bodily movement uses the ordinary route and the original's

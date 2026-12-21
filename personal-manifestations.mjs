@@ -186,6 +186,86 @@ function authority(s,owner,offer){
  const delta=availableSoulFlow(s,owner)-availableSoulFlow(s,offer.to);
  return delta>0?'source':delta<0?'aspect':'equal';
 }
+// A bodily hold is scoped to a disclosed set of movements and contacts.
+// There is no delegation of the host's credentials or private knowledge.
+const involved=(s,id)=>s.actors[id].possession||Object.values(s.actors).some(a=>a.possession?.director===id);
+function holdBroken(s,body,p){
+ const terms=s.targets[p.offer]?.context,offer=terms?.manifestationLink;
+ if(!offer?.possession||terms.actorId!==body||offer.to!==p.director)return 'link';
+ if(p.until<=s.time)return 'expired';
+ for(const k of [body,p.director]){
+  const a=s.actors[k];
+  if(!a?.living?.health.hp||absentBody(a)||s.lifecycles?.[k]?.death||s.reincarnations?.[k])return 'unavailable';
+  if(a.location!==s.targets[p.offer].location)return 'separated';
+ }
+ if(beyondReach(s,body,offer))return 'separated';
+ if(offer.contest&&authority(s,body,offer)!=='aspect')return 'outmatched';
+}
+export function possessionAllows(s,body,director,offer,targetId){
+ const p=s.actors[body]?.possession;
+ return !!p&&p.director===director&&p.offer===offer&&!holdBroken(s,body,p)&&
+  s.targets[offer].context.manifestationLink.possession.actions.includes(targetId);
+}
+export function startPossession(s,q,x,result){
+ const terms=s.targets[x.offer].context,body=terms.actorId,director=terms.manifestationLink.to;
+ const until=s.time+terms.manifestationLink.possession.seconds;
+ const hold={offer:x.offer,director,until,revision:s.revision};
+ s.actors[body].possession=hold;
+ result.bodyControl={...hold,body,startedAt:s.time,targetId:q.targetId};
+}
+function settlePossession(s,h,body,key,v){
+ const p=s.actors[body].possession;
+ if(!p||p.offer!==key)return;
+ const r=h.result,decision=r.manifestationLink;
+ const end=decision&&['resist','relinquish'].includes(decision.kind)&&s.targets[decision.targetId].context.manifestationLink.offer===key;
+ const reason=end?decision.kind:!v.bound||v.suppressed?'link':holdBroken(s,body,p);
+ if(!reason)return;
+ delete s.actors[body].possession;
+ (h.possessionEnds??=[]).push({body,offer:key,reason});
+}
+// Check transitions in receipt order without applying today's balance to
+// old actions. The body owns the active condition just like a combat hold.
+function readControl(s,index,h,active,ended){
+ const r=h.result,p=r.bodyControl,order=r.possessedAction;
+ if(r.manifestationLink?.kind==='possess'&&!r.bodyControl)throw Error('missing possession start');
+ if(has(r,'bodyControl')){
+  const target=s.targets[p?.targetId],x=target?.context?.manifestationLink;
+  const grant=index.offers.get(x?.offer),v=index.found.get(grant?.received);
+  if(!v?.bound||!grant.offer.possession||x.offer!==p.offer||p.director!==v.owner||p.body!==grant.source.owner||
+     p.revision!==r.revision||!finite(p.startedAt)||p.startedAt>s.time||!finite(p.until)||p.until-p.startedAt!==grant.offer.possession.seconds||
+     active.has(p.body)||target.context.uses!==0||!(x.kind==='possess'&&r.manifestationLink?.targetId===p.targetId||
+       x.kind==='channel'&&x.takeover&&r.success===false))throw Error('invalid possession start');
+  active.set(p.body,{offer:p.offer,director:p.director,until:p.until,revision:p.revision});
+ }
+ if(has(r,'possessedAction')){
+  const target=r.npcAction?.targetId,exchange=r.combat?.exchange;
+  let hold=active.get(order?.body);
+  // The first entry of a two-contact exchange can end the hold.
+  // Only its already committed, interrupted or simultaneous counterpart
+  // may finish under that order, never a fresh action after expiry.
+  const prior=ended.get(order?.body);
+  if(!hold&&prior?.revision===r.revision-1&&exchange&&exchange.startedAt<prior.hold.until&&
+     exchange.scheduledAt<=prior.hold.until&&(exchange.simultaneous||r.combat.interrupted&&!r.success))hold=prior.hold;
+  if(!hold||order.offer!==hold.offer||order.director!==hold.director||!r.combat||
+     !s.targets[hold.offer].context.manifestationLink.possession.actions.includes(target))throw Error('invalid possessed action');
+ }
+ for(const event of h.possessionEnds??[]){
+  if(!active.has(event?.body)||active.get(event.body).offer!==event.offer)throw Error('invalid possession end');
+  ended.set(event.body,{revision:r.revision,hold:active.get(event.body)});
+  active.delete(event.body);
+ }
+}
+function checkHolds(s,active){
+ const participants=new Set();
+ for(const [body,a] of Object.entries(s.actors)){
+  if(!has(a,'possession'))continue;
+  const p=active.get(body);
+  if(!p||participants.has(body)||participants.has(p.director)||holdBroken(s,body,p)||
+     JSON.stringify(canonical(a.possession))!==JSON.stringify(canonical(p)))throw Error('invalid possession');
+  participants.add(body);participants.add(p.director);active.delete(body);
+ }
+ if(active.size)throw Error('missing possession');
+}
 function freeAspect(v){
  delete v.bound;
  delete v.dismissed;
@@ -214,6 +294,7 @@ function decideLink(s,index,targetId,hash,receipt){
  if((kind==='accept'||kind==='decline')&&dead(terms.actorId)!==(offer.kind==='bequeath'))return null;
  const aspect=aspectOf(offer);
  const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline,
+  ...(offer.possession?{controlSeconds:offer.possession.seconds}:{}),...(x.takeover?{takeover:true}:{}),
   ...(offer.bodily?{bodily:true}:{}),...(aspect&&offer.contest?{contest:offer.contest,reach:offer.reach}:{})};
  if(!x.offer){
   if(before)return null;
@@ -239,6 +320,16 @@ function decideLink(s,index,targetId,hash,receipt){
    return {...answer,bodyName:offer.body.name};
   }
   if(v.dismissed&&kind!=='liberate')return null;
+  if(['resist','relinquish'].includes(kind)){
+   if(!offer.possession||!receipt&&s.actors[source.owner].possession?.offer!==key)return null;
+   return answer;
+  }
+  if(!receipt&&s.actors[source.owner].possession)return null;
+  if(kind==='possess'||x.takeover){
+   if(!offer.possession||v.suppressed||!receipt&&(involved(s,source.owner)||involved(s,v.owner)||
+      offer.contest&&authority(s,source.owner,offer)!=='aspect'||offer.possession.seconds>Number.MAX_SAFE_INTEGER-s.time-c.seconds))return null;
+   return answer;
+  }
   if(kind==='compel'||kind==='channel'){
    if(!offer.bodily||v.suppressed)return null;
    if(kind==='compel'&&(!offer.contest||!receipt&&authority(s,source.owner,offer)!=='aspect'))return null;
@@ -278,7 +369,7 @@ function decideLink(s,index,targetId,hash,receipt){
  return answer;
 }
 
-export function planManifestationLink(s,targetId,hash,eligible){
+export function planManifestationLink(s,targetId,hash,eligible,knownOpponent){
  const {context:c,location}=s.targets[targetId],x=c.manifestationLink;
  const terms=x.offer?s.targets[x.offer].context:c,offer=terms.manifestationLink;
  const owner=terms.actorId,recipient=offer.to,aspect=aspectOf(offer);
@@ -286,7 +377,7 @@ export function planManifestationLink(s,targetId,hash,eligible){
   if(!eligible(c.actorId))return null;
   if(x.kind==='summon'){
    if(has(s.actors,recipient)||offer.contest&&!contestReady(s,owner))return null;
-  }else if(offer.kind==='pass'||aspect&&(!x.offer||['accept','channel','compel'].includes(x.kind))){
+  }else if(offer.kind==='pass'||aspect&&(!x.offer||['accept','channel','compel','possess'].includes(x.kind))){
    if(!eligible(owner)||!eligible(recipient)||s.actors[owner].location!==location||s.actors[recipient].location!==location)return null;
    if(offer.contest&&(!contestReady(s,owner)||!contestReady(s,recipient)||beyondReach(s,owner,offer)))return null;
   }
@@ -294,11 +385,24 @@ export function planManifestationLink(s,targetId,hash,eligible){
   if(x.kind==='recall'&&!absentBody(s.actors[recipient]))return null;
   if(offer.kind==='share'&&!eligible(owner))return null;
  }
+ let control;
+ if(offer.possession&&(!x.offer||['accept','possess'].includes(x.kind)||x.takeover)){
+  const permitted=[];
+  for(const targetId of offer.possession.actions){
+   const {context,combat}=s.targets[targetId];
+   if(!context.requiresKnowledge.every(f=>s.actors[c.actorId].knowledge.includes(f))||
+      combat.opponent&&!knownOpponent(s,c.actorId,combat.opponent))return null;
+   permitted.push({targetId,kind:combat.kind,name:context.description,seconds:context.seconds,
+    ...(combat.opponent?{opponent:s.actors[combat.opponent].living.name}:{}),
+    ...(combat.mode?{mode:combat.mode}:{}),...(combat.to?{to:structuredClone(combat.to)}:{})});
+  }
+  control={permitted};
+ }
  const index=artIndex(s),result=decideLink(s,index,targetId,hash);
  if(!result)return null;
  const source=index.found.get(offer.foundation);
  const applications=(offer.kind==='share'||aspect?offeredUses(source,offer):inheritanceOf(source)).map(x=>x.name);
- return {result,applications,...(x.kind==='dismiss'?{bodyId:index.offers.get(x.offer).received}:{})};
+ return {result,applications,control,...(x.kind==='dismiss'?{bodyId:index.offers.get(x.offer).received}:{})};
 }
 
 // Only real changes to ongoing ties need a record. Keep it on the private
@@ -313,6 +417,7 @@ export function settleManifestations(s,h){
   const v=found.get(received);
   if(!v)continue;
   const a=source.owner,control=authority(s,a,offer);
+  settlePossession(s,h,a,key,v);
   const loss=bodyEnded(s,a,h.result.revision)||bodyEnded(s,v.owner,h.result.revision);
   // A dissolved body returns at its original site if the bond ends.
   // Absence is never a travelled distance or an escape.
@@ -443,7 +548,9 @@ export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
 }
 function artIndex(s,hash,history=Object.values(s.history??{})){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers};
- const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h,'manifestationChanges'));
+ const active=hash?new Map():null,ended=hash?new Map():null;
+ const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h,'manifestationChanges')||
+  active&&(has(h.result,'bodyControl')||has(h.result,'possessedAction')||has(h,'possessionEnds')));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
  for(const h of uses){
   const {personalArt:u,result:r}=h;
@@ -456,6 +563,7 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
   }
   // A native action settles its links before an optional personal
   // expression is recorded by the outer request.
+  if(active)readControl(s,index,h,active,ended);
   if(has(h,'manifestationChanges'))applyChanges(s,index,h);
   if(linkDecision||!has(h,'personalArt'))continue;
   if(!onlyKeys(u,['owner','discipline','id','response','at','design','develop'])||!id(u.owner)||!has(s.actors,u.owner)||
@@ -488,6 +596,7 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
   if(earned)v.demonstrations[x.id]=(has(v.demonstrations,x.id)?v.demonstrations[x.id]:0)+1;
   v.last={response:x.id,at:u.at,success:earned,...(r.combat?.opponent?{opponent:r.combat.opponent}:{})};
  }
+ if(active)checkHolds(s,active);
  return index;
 }
 

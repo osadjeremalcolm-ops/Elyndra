@@ -14,6 +14,12 @@ const bounded=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const contextualPurposes=new Set(['converse','ask','apologise','offer-friendship','request-loan','request-household-aid','offer-exchange','request-service','promise-service','request-mentorship','invite-party','share-party-expense','request-expedition','propose-household','confirm-household','marry','plan-family']);
 export function validContextualCare(q){return q?.intent==='request-care'&&rec(q.inputs)&&Object.keys(q.inputs).length===1&&typeof q.inputs.npcDecision==='boolean';}
 export function contextualDialogue(s,q,principal){return (validContextualCare(q)||q?.intent==='interact'&&typeof q.inputs?.npcDecision==='boolean'&&contextualPurposes.has(q.inputs.purpose))&&id(principal)&&s.world?.gm===principal&&!!s.actors[q.actorId]&&!s.actors[q.actorId].agency;}
+// A seized body still has its own voice. This permits conversation only,
+// without consent to a transaction, service or change of relationship.
+export function speechOnly(t,q){
+ return q.intent==='interact'&&['greet','request-knowledge'].includes(t.social?.kind)&&
+  (!q.inputs||['converse','ask','thank','apologise'].includes(q.inputs.purpose));
+}
 export function ordinaryDialogue(p){return !p||['converse','ask','thank','apologise','offer-friendship','end-friendship'].includes(p.purpose);}
 export function validDialogue(p){
  if(!rec(p)||typeof p.utterance!=='string'||!p.utterance.trim()||p.utterance.length>1000)return false;

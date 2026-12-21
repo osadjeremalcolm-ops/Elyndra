@@ -1761,6 +1761,33 @@ test('a summoned Martial body acts independently and returns with its own wounds
  const quote=inspectLocalActions(n,'a','player').options.find(x=>x.targetId==='callEmber');
  assert.equal(quote.manifestationLink.bodyName,'Ember');assert.doesNotMatch(JSON.stringify(quote),/personality|ambition|goals/);
  const hard=summon();hard.context.dc=Math.floor((state.actors.a.attribute-10)/2)+state.actors.a.proficiency+20;
+ // A summoned will can take over after a failed channel without either
+ // participant knowing Soul cultivation. The bearer's words remain theirs.
+ const risky=summon({bodily:true,possession:{seconds:12,actions:['braceBell']}});
+ const braceBell={location:'yard',progress:0,context:{actorId:'a',description:'Raise both arms',dc:1,cost:1,seconds:2,uses:1,
+  requiresKnowledge:['fact-bell'],successFacts:[]},combat:{kind:'guard',mode:'brace',requires:['movement'],repeatable:true}};
+ const channel=task('a','Let the bell guide my hands',{kind:'channel',offer:'riskBell',takeover:true});
+ channel.context.dc=hard.context.dc;
+ const risk=gm(state,{targets:{riskBell:risky,braceBell,channel}});
+ assert.equal(risk.result.status,'committed',JSON.stringify(risk.result));
+ const other=act(risk.state,'riskBell','attempt').state;
+ const options=gm(other,{targets:{
+  talkToBell:{location:'yard',progress:0,social:{kind:'greet',npc:'ember',seconds:2}},
+  letGo:task('ember','Return the reins',{kind:'relinquish',offer:'riskBell'})
+ }});
+ assert.equal(options.result.status,'committed',JSON.stringify(options.result));
+ const illegal=task('ember','Seize the body',{kind:'possess',offer:'riskBell'});
+ assert.equal(gm(options.state,{targets:{illegal}}).result.status,'rejected');
+ const slip=act(options.state,'channel','attempt');
+ assert.equal(slip.result.success,false,JSON.stringify(slip.result));
+ assert.equal(slip.state.actors.a.possession.director,'ember');
+ const chat=act(slip.state,'talkToBell','interact');
+ assert.equal(chat.result.status,'committed',JSON.stringify(chat.result));assert.ok(chat.state.actors.a.possession);
+ assert.equal(act(chat.state,'braceBell','attempt').result.status,'rejected');
+ const guided=resolve(chat.state,{...q(chat.state,'braceBell','attempt'),actorId:'ember',inputs:{possession:'riskBell'}},'gm');
+ assert.ok(guided.result.combat?.established,JSON.stringify(guided.result));validate(guided.state);
+ const giveBack=resolve(guided.state,{...q(guided.state,'letGo','attempt'),actorId:'ember'},'gm');
+ assert.ok(giveBack.result.success,JSON.stringify(giveBack.result));assert.ok(!giveBack.state.actors.a.possession);validate(giveBack.state);
  const trial=gm(state,{targets:{trialEmber:hard}});
  const failed=act(trial.state,'trialEmber','attempt');assert.equal(failed.result.success,false,JSON.stringify(failed.result));
  assert.equal(failed.state.actors.ember,undefined);assert.equal(failed.state.actors.a.mana,state.actors.a.mana-24);

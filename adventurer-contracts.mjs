@@ -428,7 +428,7 @@ const trainedInterpreter=a=>a?.career?.['beast-training']?.skills.includes('hand
 // by the independently willing companion. No new mount state or currency.
 function mountCapability(s,rider,bond){
  const b=s.actors[bond.companion],a=s.actors[rider],p=s.wildSpecies?.[b?.wildlife?.species]?.mount;
- if(!p||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
+ if(!p||b.possession||!partyCanSupport(s,bond.id)||!together(s,bond)||!trainedInterpreter(a)||!b.wildlife.anatomy.includes(p.part)||b.living.health.hp<p.minimumHp||b.living.health.injuries.some(i=>i.blocks?.includes(p.part))||a.living.health.injuries.some(i=>i.blocks?.includes('grip')||i.blocks?.includes('walk'))||b.mana<p.manaCost)return {reason:'mount-capability'};
  return p;
 }
 function mountFeasibility(s,rider,bond,routeId){

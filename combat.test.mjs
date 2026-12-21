@@ -324,14 +324,24 @@ test('attained personal spatial, covenant, sacred and divine structures retain t
  const proofs=n=>Array(n).fill('unit-proof');
  const resist=()=>intrinsicDurability(s,'b');
  const hit=(kind,damage)=>({onSuccess:{damage,damageKind:kind}});
- const apply=(kind,damage)=>applyIntrinsicDurability(s,'b',{combatImpact:true},hit(kind,damage),true);
+ const apply=(kind,damage,disperse=true)=>applyIntrinsicDurability(s,'b',{combatImpact:true},hit(kind,damage),true,null,disperse);
+ // The unfunded threshold preview is flat. Actual contacts also disperse
+ // the remainder through a developed structure before applying HP loss.
+ const residual=(kind,resistance)=>{
+  const incoming=resistance+10;
+  assert.equal(apply(kind,incoming,false).plan.onSuccess.damage,10);
+  const {plan,report}=apply(kind,incoming);
+  assert.equal(plan.onSuccess.damage,1);
+  assert.equal(report.absorbed+plan.onSuccess.damage,incoming);
+  return plan;
+ };
  s.dimensional={b:{law:sp,proofs:proofs(8),open:['nucleus-1'],integrity:sl.integrity,strain:0,sru:0}};
  assert.equal(resist().magical,undefined);
  const boundary=Object.keys(sl.positions).find(k=>sl.positions[k].group==='boundary');assert.ok(boundary);
  s.dimensional.b.open.push(boundary);
  const spatial=resist().magical;assert.ok(spatial>0);
  assert.equal(resist().spiritual,0);
- assert.equal(apply('magical',spatial+10).plan.onSuccess.damage,10);
+ residual('magical',spatial);
  s.dimensional.b.integrity=Math.floor(sl.integrity/2);assert.ok(resist().magical<spatial);
  delete s.dimensional;
  s.covenant={b:{law:co,proofs:proofs(8),open:['core'],cru:0,strain:0}};
@@ -347,10 +357,10 @@ test('attained personal spatial, covenant, sacred and divine structures retain t
  s.divineFirmaments={b:{law:di,proofs:proofs(8),open:['spark'],deu:0}};
  const divine=resist();assert.ok(divine.magical>sacred);assert.ok(divine.spiritual>resonance);
  const before=structuredClone(s);
- assert.equal(apply('spiritual',divine.spiritual+10).plan.onSuccess.damage,10);
+ residual('spiritual',divine.spiritual);
  assert.equal(apply('magical',divine.magical).plan.onSuccess.damage,0);
  assert.deepEqual(s,before,'intrinsic resistance cannot spend or create reserves or mutate a pact/grant');
- const actual=applyPhysical(s.actors.b,apply('magical',divine.magical+10).plan,true);assert.equal(actual.hpDelta,-10);assert.equal(s.actors.b.living.health.hp,90);
+ const actual=applyPhysical(s.actors.b,residual('magical',divine.magical),true);assert.equal(actual.hpDelta,-1);assert.equal(s.actors.b.living.health.hp,99);
  delete s.covenant;delete s.mysticism;
  assert.equal(resist().spiritual,divine.spiritual,'hybrid structures never stack resistance');
  assert.equal(resist().magical,divine.magical);

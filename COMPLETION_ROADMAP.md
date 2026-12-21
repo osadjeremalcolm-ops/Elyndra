@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — temporary possession in combat
+
+[Temporary possession](README.md#temporary-possession-in-combat) can follow a failed channel or a stronger linked actor's successful Soul challenge. The declared duration and named physical actions constrain later orders. The original body funds each ordinary combat action. Independent defence, speech, resistance, early release and separation remain live. Reloading preserves the remaining time and the outcome of any prior response. This covers ordinary guards, repositioning and nonfatal unarmed strikes. It grants no command over equipment, native powers or a person's choices.
+
 ### 21 December 2026 — summoned bodies and involuntary movement
 
 [A successful call](README.md#calling-a-body-into-the-world) can create one world actor through existing NPC and lifecycle registration. Dismissal and recall preserve the same actor and isolate them from action while absent. A failed call creates nobody. A bearer may also accept [a risk of bodily control](README.md#losing-control-of-a-movement). One failed check or a stronger linked NPC’s successful compulsion can move the source body along a registered physical route. The route uses the existing movement planner and bodily costs. Sustained possession and arbitrary commands remain outside that authority.

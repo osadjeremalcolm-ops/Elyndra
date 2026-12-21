@@ -6,7 +6,7 @@ import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectCh
 import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
-import {ordinaryDialogue,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
+import {ordinaryDialogue,speechOnly,dialogueDecision,prepareLoanDialogue,applyLoanDialogue,applyHouseholdSupport,prepareExchangeDialogue,applyExchangeDialogue,prepareServiceDialogue,fulfilledService,obligationGoals} from './dialogue.mjs';
 import {expeditionDecision,expeditionWithdrawalWilling,expeditionGoals,preparePartyDialogue,partyWitnesses} from './adventurer-contracts.mjs';
 import {circleCompetitionGoals} from './academy-circle-contests.mjs';
 import {arenaGoals} from './academy-arena.mjs';
@@ -285,6 +285,7 @@ export function prepareInteraction(s,a,t,q){
  if(consent&&p.knowledge&&!a.knowledge.includes(p.knowledge))return {reason:'care-unknown'};
  if(consent&&p.credential&&!hasCredential(a,p.credential))return {reason:'professional-capability'};
  const npcId=consent?p.patient:p.npc,npc=s.actors[npcId];
+ if(npc?.possession&&!speechOnly(t,q))return {reason:'body-controlled'};
  if(!consent){const provision=prepareDirectChildSupport(s,q,t);if(provision)return provision;}
  if(!npc?.agency)return {reason:'unsupported'};
  // A companion may independently end their own accepted commitment when

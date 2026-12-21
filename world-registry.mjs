@@ -164,7 +164,7 @@ export function applyRegistration(s,inputs){
  if(inputs.professions)add(s.economy.professions,inputs.professions,copy);
  for(const k of ['mortalSpecies','mortalSubtypes'])if(own(inputs,k))add(s[k]??={},inputs[k],copy);
  add(s.actors,inputs.actors,v=>{
-  if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
+  if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'possession')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
   return copy(v);
  });
  if(inputs.checkProfiles)add(s.checkProfiles??={},inputs.checkProfiles,copy);
@@ -322,13 +322,27 @@ function validBirth(s,t,c,x){
  validateAgency({...s,actors:{...s.actors,[x.to]:actor}},x.to);
  return true;
 }
-// Body control is confined to one disclosed physical corridor. A route
-// cannot double as a reward, technique, attack, agreement or another link.
-function plainMotion(t,owner,site){
- const c=t?.context,p=t?.combat;
+// Bodily commands have to refer to an actual physical action of the
+// original bearer. No rewards, extra applications or chains of commands.
+function bodyTarget(t,owner,site){
+ const c=t?.context;
  return only(t,['location','progress','context','combat'])&&t.location===site&&
   only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts'])&&
-  c.actorId===owner&&c.successFacts?.length===0&&only(p,['kind','from','to','requires','repeatable'])&&p.kind==='reposition'&&Array.isArray(p.requires)&&p.requires.includes('movement');
+  c.actorId===owner&&c.successFacts?.length===0;
+}
+function plainMotion(t,owner,site){
+ const p=t?.combat;
+ return bodyTarget(t,owner,site)&&only(p,['kind','from','to','requires','repeatable'])&&p.kind==='reposition'&&Array.isArray(p.requires)&&p.requires.includes('movement');
+}
+function possessionTarget(t,owner,site,director){
+ const p=t?.combat;
+ if(!p||!bodyTarget(t,owner,site))return false;
+ if(p.kind==='reposition')return plainMotion(t,owner,site);
+ if(p.kind==='guard')return p.mode!=='counter'&&only(p,['kind','mode','requires','repeatable']);
+ // Repeatable contacts use the engine's ordinary early response window.
+ return p.kind==='strike'&&p.repeatable===true&&p.damageKind==='kinetic'&&!p.fatal&&
+  p.opponent!==director&&p.opponent!==owner&&Array.isArray(p.requires)&&p.requires.includes('movement')&&p.requires.includes('grip')&&
+  only(p,['kind','opponent','damage','damageKind','requires','tempo','reach','repeatable','fatal']);
 }
 function validArtDecision(s,t,c,x){
  if(s.embodiedAscension!==true||!only(t,['location','progress','context'])||
@@ -339,7 +353,12 @@ function validArtDecision(s,t,c,x){
   const fields=['kind','to','foundation','proven'];
   if(x.kind!=='embody'&&x.kind!=='summon')return !!s.actors[x.to]?.living&&only(x,fields);
   if(own(x,'bodily')&&x.bodily!==true||!(!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0))return false;
-  fields.push('contest','reach','bodily');
+  if(own(x,'possession')){
+   const p=x.possession;
+   if(!x.bodily||!only(p,['seconds','actions'])||!uint(p.seconds)||!p.seconds||!list(p.actions,id)||!p.actions.length||
+      !p.actions.every(k=>possessionTarget(s.targets[k],c.actorId,t.location,x.to)))return false;
+  }
+  fields.push('contest','reach','bodily','possession');
   if(x.kind==='summon')return only(x,[...fields,'body'])&&validBirth(s,t,c,x);
   const actor=s.actors[x.to];
   return actor?.controller==='world'&&!!actor.living&&!!actor.agency&&only(x,fields);
@@ -348,6 +367,13 @@ function validArtDecision(s,t,c,x){
  const target=s.targets[x.offer],source=target?.context,terms=source?.manifestationLink;
  if(!offering(terms))return false;
  const aspect=terms.kind==='embody'||terms.kind==='summon';
+ if(x.kind==='channel'&&x.takeover===true){
+  return aspect&&!!terms.possession&&only(x,['kind','offer','takeover'])&&source.actorId===c.actorId&&target.location===t.location;
+ }
+ if(['possess','resist','relinquish'].includes(x.kind)){
+  return aspect&&!!terms.possession&&only(x,['kind','offer'])&&target.location===t.location&&
+   (x.kind!=='possess'||terms.contest==='soul')&&c.actorId===(x.kind==='resist'?source.actorId:terms.to);
+ }
  if(x.kind==='compel'||x.kind==='channel'){
   return aspect&&terms.bodily===true&&only(x,['kind','offer','route'])&&id(x.route)&&
    plainMotion(s.targets[x.route],source.actorId,t.location)&&

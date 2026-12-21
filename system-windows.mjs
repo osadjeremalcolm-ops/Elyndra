@@ -37,12 +37,13 @@ export function statusWindows(v){
  // Live physical conditions come from the authorised combat view, not
  // a remembered attack receipt: expired or released holds disappear.
  const hold=v.combatHold,surrender=v.combatSurrender,offers=v.combatSurrenderOffers??[],recovery=v.combatRecovery;
- if(hold||surrender||offers.length||recovery)out.push(panel('combat-condition','Physical condition',[
+ if(hold||surrender||offers.length||recovery||v.bodyControl)out.push(panel('combat-condition','Physical condition',[
+  ...(v.bodyControl?[row('Bodily control',v.bodyControl.name),row('Control remaining',v.bodyControl.remaining,'s')]:[]),
   ...(hold?[row('Restraint',hold.phase==='bound'?(hold.role==='holder'?'Maintaining an intent binding':'Bound by manifested intent'):hold.role==='holder'?'Holding an opponent':hold.phase==='captured'?'Captured':hold.phase==='pinned'?'Pinned':'Grappled'),row('Hold remaining',Math.max(0,hold.until-v.time),'s')]:[]),
   ...(surrender?[row('Surrender','Yielded'),row('Surrender remaining',Math.max(0,surrender.until-v.time),'s')]:[]),
   ...offers.flatMap(x=>[row('Surrender offered by',label(x.opponent)),row('Response remaining',Math.max(0,x.until-v.time),'s')]),
   ...(recovery?[row('Recovery',recovery.cause==='stagger'?'Staggered':'Recovering from exertion'),row('Recovery remaining',recovery.remaining,'s')]:[])
- ],[],{tone:hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
+ ],[],{tone:v.bodyControl||hold?.role==='held'||recovery?.cause==='stagger'?'warning':'neutral'}));
  if(v.manifestedResistance?.length)out.push(panel('manifested-resistance','Manifested structural reinforcement',v.manifestedResistance.flatMap(x=>[row('Foundation',label(x.foundation)),row(label(x.channel)+' resistance',x.resistance),row('Native reinforcement',x.percent!==undefined?'+'+x.percent+'%':undefined),row('Allocation',x.allocation?label(x.allocation.focus):undefined)])));
  if(v.combatReinforcement){const x=v.combatReinforcement;out.push(panel('sustained-reinforcement','Active native reinforcement',[...reinforcementRows(x),row('Remaining',num(v.time)?Math.max(0,x.until-v.time):undefined,'s'),row('Until',x.until)]));}
  for(const [key,title,field,rankLabel,meters,rows] of systems){
@@ -327,15 +328,21 @@ export function actionWindows(r){
  if(r.manifestationLink){
   const x=r.manifestationLink;
   const decision={share:'Access offered',pass:'Succession offered',bequeath:'Bequest recorded',
+   possess:'Bodily control seized',resist:'Bodily control reclaimed',relinquish:'Bodily control released',
    summon:'Body summoned',dismiss:'Body dismissed',recall:'Body recalled',compel:'Movement compelled',channel:'Control retained',
    embody:'Embodiment offered',suppress:'Form suppressed',restore:'Form restored',liberate:'Form granted independence',usurp:'Control of the art seized',
    accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
    decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
   if(x.bodyName)rows.push(row('Body',x.bodyName));
-  if(x.bodily&&['summon','embody','accept'].includes(x.kind))rows.push(row('Risk','Involuntary movement'));
+  if(x.bodily&&['summon','embody','accept'].includes(x.kind)){
+   rows.push(row('Risk',x.controlSeconds?'Temporary possession':'Involuntary movement'));
+   if(x.controlSeconds)rows.push(row('Control limit',x.controlSeconds,'s'));
+  }
   if(x.contest&&['summon','embody','accept'].includes(x.kind))rows.push(row('Control','Contested by Soul output'),row('Reach',x.reach));
  }
+ if(r.bodyControl)rows.push(row('Bodily control',r.success?'Possession':'Control lost'),row('Control limit',r.bodyControl.until-r.bodyControl.startedAt,'s'));
+ if(r.possessedAction)rows.push(row('Bodily control','Acting under possession'));
  if(r.possession){
   const p=r.possession,m=p.movement;
   rows.push(row('Bodily control',r.success?'Compelled step':'Control lost'),row('Position reached',m.to.x+', '+m.to.y),
