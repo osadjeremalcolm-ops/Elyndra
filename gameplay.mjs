@@ -2,6 +2,7 @@ import {withParsedHistory} from './campaign-history.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {personalJusticeChanges} from './justice.mjs';
+import {localContractChanges} from './institutional-contracts.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
@@ -167,15 +168,15 @@ export function inspectSceneState(s,principal,actorId,selection){
   return {...current,options,administration};
  }
  if(selection?.scene==='training'){
-  const seen=new Set(local.options.map(x=>x.intent+'|'+x.targetId)),options=[...local.options];
+  // Keep specialised prices alongside local descriptions and preserve
+  // alternatives with distinct action inputs.
+  const key=x=>JSON.stringify([x.intent,x.targetId,x.inputs??null]);
+  const options=new Map(local.options.map(x=>[key(x),x]));
   for(const x of data.training){
-   const key=x.intent+'|'+x.targetId;if(seen.has(key))continue;seen.add(key);
-   const method=x.kind.replaceAll('-',' '),subject=x.subject===undefined?'':' · '+String(x.subject).replaceAll('-',' ');
-   const name=x.kind==='guide-release-outlet'&&x.expression?.turn?'Turn relay '+x.expression.turn+subject:
-    x.reserve==='critical'?'Reserve '+x.expression.name+' for a disabling hit':method[0].toUpperCase()+method.slice(1)+subject;
-   options.push({...x,name:x.label??name});
+   const k=key(x),prior=options.get(k);
+   options.set(k,prior?{...x,...prior}:x);
   }
-  return {...current,options,...(data.manifestations?{manifestations:data.manifestations}:{})};
+  return {...current,options:[...options.values()],...(data.manifestations?{manifestations:data.manifestations}:{})};
  }
  if(selection?.scene==='divine'){
   const {patronage,continuity,divineTraining}=data;
@@ -211,6 +212,36 @@ function lostPhysicalFreedom(before,after,a){
  const old=prior.combatHold,hold=current.combatHold;
  return !!hold&&hold.until>after.time&&(!old||old.until<=before.time||old.holder!==hold.holder||(old.phase??'grappled')!==(hold.phase??'grappled'));
 }
+// A local decision addressed to this person can change their plans.
+// Preserve the offer, never the officer's goals, private vote or account.
+export function localInstitutionChanges(before,after,who,receipt,targetId=receipt.npcAction?.targetId){
+ const changes=localContractChanges(before,after,who);
+ const target=before.targets[targetId],p=receipt.political,x=receipt.institution;
+ if(!receipt.success||!target||own(target,'secret')||target.location!==before.actors[who].location||(!p&&!x))return changes;
+ const id=p?.org??x?.id,org=after.organisations?.[id];
+ if(!org)return changes;
+ const name=after.world.entities[id].name;
+ const add=(decision,role)=>changes.push({revision:receipt.revision,name,decision,...(role?{title:org.roles[role].title}:{})});
+ if(p){
+  const prior=before.politics?.nominations[id];
+  if(p.kind==='nominate-successor'&&p.incoming===who)add('Office offered',after.politics.nominations[id].leadRole);
+  if(p.kind==='cancel-succession'&&prior?.incoming===who)add('Nomination withdrawn');
+  if(prior?.outgoing===who&&p.kind==='accept-succession')add('Office transferred',org.members[who].role);
+  if(prior?.outgoing===who&&p.kind==='reject-succession')add('Succession declined');
+ }else{
+  if(x.kind==='appoint'&&x.subject===who)add('Appointment',x.appointedRole);
+  const offer=org.recruitment?.[x.offer];
+  if(offer?.subject===who){
+   if(x.kind==='invite-member')add('Membership offered',offer.role);
+   if(x.kind==='revoke-recruitment')add('Offer withdrawn');
+   if(x.kind==='end-employment')add('Employment ended');
+  }else if(offer?.from===who){
+   if(x.kind==='accept-recruitment')add('Offer accepted',offer.role);
+   if(x.kind==='decline-recruitment')add('Offer declined');
+  }
+ }
+ return changes;
+}
 function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening){
  if(!eligible(s,q,principal))return {state:s,result:{status:'rejected',reason:'gameplay-scope'}};
  // A player-authorised reflection is an existing zero-time identity
@@ -222,12 +253,14 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(first.state===s)return first;
  let n=first.state;
  const justice=personalJusticeChanges(s,n,q.actorId);
+ const institutions=localContractChanges(s,n,q.actorId,first.result);
  // An authorised skip ends at its first actual material interruption,
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
  let interruption=lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
- if(justice.length&&!first.requiresEncounter){
-  n.history[q.requestId].result.gameplayJustice=justice;
+ if((justice.length||institutions.length)&&!first.requiresEncounter){
+  if(justice.length)n.history[q.requestId].result.gameplayJustice=justice;
+  if(institutions.length)n.history[q.requestId].result.gameplayInstitutions=institutions;
   interruption??='changed-circumstances';
  }
  // A one-second interactive pause is provisional until the same scheduler
@@ -275,7 +308,10 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
   }
   const yielded=combat?.kind==='control'&&combat.mode==='surrender'&&combat.established&&combat.opponent===q.actorId;
   justice.push(...personalJusticeChanges(n,out.state,q.actorId,out.result.justice));
-  interruption=lostPhysicalFreedom(n,out.state,q.actorId)||partyDanger(partyChanges)?'danger':yielded||opposed.length||justice.length?'changed-circumstances':(bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
+  institutions.push(...localInstitutionChanges(n,out.state,q.actorId,out.result));
+  interruption=lostPhysicalFreedom(n,out.state,q.actorId)||partyDanger(partyChanges)?'danger':
+   yielded||opposed.length||justice.length||institutions.length?'changed-circumstances':
+   (bounded||first.result.waiting?.period)?activityInterruption(n,out.state,{...q,targetId:undefined},{gameplayIncoming:incoming,gameplayControl:control,gameplayParty:partyChanges,gameplayService:services}):null;
   n=out.state;if(interruption)break;
  }
  // Persist the scoped follow-up on the original receipt inside the same
@@ -294,6 +330,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(partyChanges.length)n.history[q.requestId].result.gameplayParty=partyChanges;
  if(services.length)n.history[q.requestId].result.gameplayService=services;
  if(justice.length)n.history[q.requestId].result.gameplayJustice=justice;
+ if(institutions.length)n.history[q.requestId].result.gameplayInstitutions=institutions;
  // Carry the first material interruption to the enclosing activity. A
  // comparison of the final state with the step's opening state may hide
  // a change (for example, healing followed by a separate injury).
@@ -426,7 +463,7 @@ function activityInterruption(before,after,q,r){
  if(r.success===false)return 'failed-action';
  if(r.gameplayIncoming?.length||r.gameplayControl?.length||partyDanger(r.gameplayParty)||r.combat||r.nativeExchange||r.death||r.health?.incapacitated||b.living?.health.hp<a.living?.health.hp||JSON.stringify(b.living?.health.injuries)!==JSON.stringify(a.living?.health.injuries))return 'danger';
  if(r.waiting?.period?.boundary||r.sustained?.stop==='period-boundary')return 'period-boundary';
- if(r.gameplayJustice?.length)return 'changed-circumstances';
+ if(r.gameplayJustice?.length||r.gameplayInstitutions?.length)return 'changed-circumstances';
  if(personalMilestoneChanged(before,after,q.actorId))return 'personal-milestone';
  if(r.occupation?.mentorship||r.trainingMentorship)return 'mentorship-completed';
  if(r.gameplayParty?.length||r.gameplayService?.length||localContextualChange(before,after,q.actorId,q.targetId))return 'changed-circumstances';

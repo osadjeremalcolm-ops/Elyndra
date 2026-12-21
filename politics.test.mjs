@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,validate,view,worldView,nextNpcTurn} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
+import {contextualWindows} from './system-windows.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {prepare,reconcile} from './bridge.mjs';
 import {decode} from './cloud-adapter.mjs';
@@ -304,12 +305,17 @@ test('earned institutional recognition is issued by an independent authority and
  const q=req(s,'npc-turn','c','c'),out=resolve(s,q,'world');assert.equal(out.result.status,'committed',JSON.stringify(out.result));assert.equal(out.result.political.kind,'grant-recognition');s=out.state;validate(s);assert.deepEqual(resolve(s,q,'world'),out);
  assert.equal(x().status,'granted');assert.ok(s.actors.b.knowledge.includes(x().fact));assert.ok(s.actors.c.knowledge.includes(x().fact));
  assert.equal(view(s,'a','player').recognitions[0].title,'Recognised Research Partner');
+ const records=state=>contextualWindows(view(state,'a','player'),{scene:'administration',actorId:'a'}).windows.find(w=>w.kind==='politics').rows;
+ const rank=state=>records(state).find(r=>String(r.value).startsWith('Rank '));
+ assert.ok(records(s).some(r=>r.label==='Recognised Research Partner'&&r.value==='granted'));
  const revoke=Object.keys(s.targets).find(k=>s.targets[k].political?.recognition===key&&s.targets[k].political.kind==='revoke-recognition');
  const rules=resolve(s,{requestId:'publisher-rules',campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,intent:'gm-reveal',inputs:{actorId:'c',facts:['fact-west-recognition']}},'gm');assert.equal(rules.result.status,'committed');s=rules.state;
  assert.equal(view(s,'a','player').institutionalPrestige,undefined);
  s=npcStep(s,'c','publish-prestige','publish');
  const edition=Object.keys(s.politics.prestigeEditions)[0];assert.equal(view(s,'a','player').institutionalPrestige,undefined);
+ assert.equal(rank(s),undefined);
  s=step(s,'attempt',edition+'-read');
+ assert.match(rank(s).value,/^Rank 1 · 1 recognised objective$/);
  assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].rank,1);assert.equal(view(s,'a','player').institutionalPrestige[0].entries[0].institution,'east');
  assert.equal(turn(s,'c','publish-prestige','publish').result.reason,'no-feasible-goal');
  let revoked=npcStep(s,'c','revoke-recognition',revoke);assert.equal(revoked.politics.recognitions[key].status,'revoked');assert.equal(turn(revoked,'b','propose-treaty','qualifiedOffer').result.reason,'no-feasible-goal');
@@ -317,13 +323,16 @@ test('earned institutional recognition is issued by an independent authority and
  revoked=npcStep(revoked,'c','publish-prestige','publish');
  const second=Object.keys(revoked.politics.prestigeEditions).find(k=>k!==edition);
  assert.equal(view(revoked,'a','player').institutionalPrestige[0].id,edition);
+ assert.ok(records(revoked).some(r=>r.label==='Recognised Research Partner'&&r.value==='revoked'));
+ assert.deepEqual(rank(revoked),rank(s));
  revoked=step(revoked,'attempt',second+'-read');assert.deepEqual(view(revoked,'a','player').institutionalPrestige[0].entries,[]);assert.deepEqual(decode(JSON.stringify(revoked),revoked.campaignId),revoked);
+ assert.equal(rank(revoked),undefined);
  s=npcStep(s,'b','propose-treaty','qualifiedOffer');assert.equal(s.politics.treaties['qualified-accord'].status,'offered');assert.equal(s.politics.recognitions[key].status,'granted');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
 
 
-for(const copper of [false,true])test('public institutional competition requires voluntary entry and actual completed objectives; winner receives one treasury prize'+(copper?' (funded copper escrow)':''),()=>{
- let s=joined();if(copper)s.economy.currencyUnit='copper';
+function enrolledContest(copper,current=false){
+ let s=joined(current);if(copper)s.economy.currencyUnit='copper';
  const reg=author(s,{entities:{crown:{kind:'kingdom',name:'Local Crown',summary:'Public commission authority',links:[]}},actors:{regent:npc('Crown Regent')},accounts:['crown'],organisations:{crown:institution('regent')},facts:{'fact-crown-contest':{entityId:'crown',text:'Public research competition terms.',kind:'fact',discovery:'narrative'}},targets:{westObjective:target('west','set-objective',{objective:'research',description:'Complete research',required:2})}});
  assert.equal(reg.result.status,'committed',JSON.stringify(reg.result));s=reg.state;s.economy.balances.crown=20;
  s=npcStep(s,'b','set-objective','objective');s=npcStep(s,'c','set-objective','westObjective');
@@ -337,6 +346,10 @@ for(const copper of [false,true])test('public institutional competition requires
  const eastEnter=control('east','enter-institutional-contract'),westEnter=control('west','enter-institutional-contract'),claim=control('east','claim-institutional-contract');
  assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');
  s=npcStep(s,'b','enter-institutional-contract',eastEnter);s=npcStep(s,'c','enter-institutional-contract',westEnter);
+ return {s,key,claim,control};
+}
+for(const copper of [false,true])test('public institutional competition requires voluntary entry and actual completed objectives; winner receives one treasury prize'+(copper?' (funded copper escrow)':''),()=>{
+ let {s,key,claim,control}=enrolledContest(copper);
  const early=turn(s,'b','practice','eastWork');assert.equal(early.result.reason,'no-feasible-goal');assert.equal(s.organisations.east.objectives.research.progress,0);
  s=step(s,'attempt','waitContest');assert.equal(view(s,'a','player').institutionalContracts[0].status,'open');
  let late=structuredClone(s);const lateSetup=author(late,{targets:{waitClose:{location:'yard',progress:0,context:{actorId:'a',description:'Wait until just before closing',dc:1,cost:0,seconds:late.politics.contracts[key].closesAt-late.time-1,uses:1,requiresKnowledge:[],successFacts:[]}}}});assert.equal(lateSetup.result.status,'committed',JSON.stringify(lateSetup.result));late=step(lateSetup.state,'attempt','waitClose');assert.equal(turn(late,'b','practice','eastWork').result.reason,'no-feasible-goal');assert.equal(late.organisations.east.objectives.research.progress,0);
@@ -349,6 +362,80 @@ for(const copper of [false,true])test('public institutional competition requires
  const paid=turn(s,'b','claim-institutional-contract',claim);assert.equal(paid.result.status,'committed',JSON.stringify(paid.result));s=paid.state;validate(s);
  assert.equal(s.economy.balances.crown,15);if(copper)assert.equal(s.politics.contracts[key].escrow,0);assert.equal(s.economy.balances.east,prior+5);assert.equal(view(s,'a','player').institutionalContracts[0].status,'paid');assert.equal(turn(s,'b','claim-institutional-contract',claim).result.reason,'no-feasible-goal');assert.deepEqual(decode(JSON.stringify(s),s.campaignId),s);
 });
+
+test('the local guild calendar stops on real decisions and keeps a seven-day absence private until the return',async()=>{
+ const {lockedGameplayOperation}=await import('./gameplay.mjs');
+ const {compactScene,runGmBatch,reconcileGmBatch}=await import('./gm-turn.mjs');
+ const {s:initial,key,claim}=enrolledContest(true,true);
+ const route=(location,to)=>({location,progress:0,travel:{to,seconds:30,cost:1,knowledge:'fact-crown-contest'}});
+ const places=author(initial,{targets:{leave:route('yard','hills'),return:route('hills','yard'),refuseSeat:target('east','reject-succession')}});
+ assert.equal(places.result.status,'committed');
+ const base=places.state,contract=base.politics.contracts[key],budget={worldTurns:1,maxSeconds:86400};
+ const board=state=>compactScene(state,'a',{scene:'administration'}).status.windows.find(x=>x.kind==='politics')?.rows??[];
+ const play=(state,intent,target,options={worldTurns:1})=>{
+  const out=lockedGameplayOperation(state,req(state,intent,target),'player',options);
+  assert.equal(out.result.status,'committed',JSON.stringify(out.result));return out;
+ };
+ const opened=play(base,'wait','wait-period-86400',budget);
+ assert.equal(opened.state.time,contract.opensAt);assert.equal(opened.result.activity.stop,'period-boundary');
+ assert.equal(opened.result.action.windows.find(w=>w.kind==='contract-change').title,contract.title);
+ const expired=play(opened.state,'wait','wait-3600',{repeat:3,worldTurns:0});
+ assert.equal(expired.state.time,contract.closesAt);assert.equal(expired.result.activity.completed,1);
+ assert.equal(expired.result.action.windows[0].rows[0].value,'expired');
+ // A known date is not a generic world stop. An uninformed member's
+ // calendar and record cannot disclose this event.
+ const unaware=structuredClone(base);
+ unaware.actors.a.knowledge=unaware.actors.a.knowledge.filter(k=>k!==contract.knowledge);
+ const quiet=play(unaware,'wait','wait-period-86400',budget);
+ assert.equal(quiet.state.time,base.time+86400);assert.deepEqual(board(quiet.state),[]);
+ const atHome=opened.state;setGoal(atHome,'b','practice','eastWork');
+ const wait=req(atHome,'wait','wait-10'),routine={worldTurns:1,repeat:4};
+ const completed=play(atHome,'wait','wait-10',routine);
+ assert.equal(completed.result.activity.completed,1);assert.equal(completed.result.activity.stop,'changed-circumstances');
+ assert.equal(completed.result.action.windows[0].rows.find(x=>x.label==='Winner').value,'Eastern Guild');
+ assert.equal(completed.state.economy.balances.east,0);
+ setGoal(completed.state,'b','claim-institutional-contract',claim);
+ const paid=play(completed.state,'wait','wait-10',routine);
+ assert.equal(paid.result.action.windows[0].rows[0].value,'paid');assert.equal(paid.state.economy.balances.east,5);
+ assert.deepEqual(lockedGameplayOperation(paid.state,wait,'player',routine).result.action,completed.result.action);
+ // The very same work and award take place while the player is in the
+ // hills. No remote progress, authority, winner or NPC task is broadcast.
+ let s=play(base,'move','leave',{worldTurns:0}).state;
+ for(const [intent,task,pause] of [['practice','eastWork','wait-120'],['claim-institutional-contract',claim,'wait-600'],['nominate-successor','nominate','wait-period-604800']]){
+  setGoal(s,'b',intent,task);
+  const away=play(s,'wait',pause,{maxSeconds:605000,worldTurns:1});
+  assert.deepEqual(away.result.action.windows,[]);assert.doesNotMatch(JSON.stringify(board(away.state)),/Royal research prize/);
+  assert.ok(!compactScene(away.state,'a').options.some(x=>x.kind==='institution-response'));s=away.state;
+ }
+ assert.equal(s.actors.a.location,'hills');assert.ok(s.time-base.time>=604800);
+ assert.equal(s.politics.contracts[key].claim.institution,'east');assert.equal(s.organisations.east.members.a.role,'member');
+ s=decode(JSON.stringify(s),s.campaignId);
+ const returned=play(s,'move','return',{worldTurns:0});s=returned.state;
+ const record=board(s),ordinary=compactScene(s,'a');
+ assert.ok(record.some(x=>x.label===contract.title&&x.value==='paid'));
+ assert.ok(record.some(x=>x.label==='Research ruins'&&x.value==='2 / 2'));
+ assert.ok(!record.some(x=>['Complete research','Project funds remaining'].includes(x.label)));
+ assert.equal(view(s,'a','player').institutionalTreasuries,undefined);
+ const choices=ordinary.options.filter(x=>x.kind==='institution-response');
+ assert.deepEqual(choices.map(x=>x.intent).sort(),['accept-succession','reject-succession']);
+ assert.equal(ordinary.status.windows.find(x=>x.kind==='institution-offers').options.length,2);
+ const decline=play(s,'reject-succession','refuseSeat',{worldTurns:0}).state;
+ assert.equal(decline.organisations.east.members.a.role,'member');assert.equal(decline.politics.nominations.east,undefined);
+ const accept=play(s,'accept-succession','accept',{worldTurns:0}).state;
+ assert.equal(view(accept,'a','player').institutionalTreasuries[0].coins,5);
+ assert.ok(!compactScene(accept,'a').options.some(x=>x.kind==='institution-response'));
+ // A present nominee gets to answer before the next queued command.
+ const local=paid.state;setGoal(local,'b','nominate-successor','nominate');
+ const batch={campaignId:local.campaignId,actorId:'a',expectedRevision:local.revision,steps:[
+  {principal:'player',action:req(local,'wait','wait-10'),options:{worldTurns:1}},
+  {principal:'player',action:req(local,'move','leave'),options:{worldTurns:0}}]};
+ const offer=runGmBatch(local,batch);
+ assert.equal(offer.result.stop,'interruption');assert.equal(offer.state.actors.a.location,'yard');
+ assert.equal(offer.result.steps[0].action.windows.find(x=>x.kind==='institution-decision').title,'Office offered');
+ const later=play(offer.state,'accept-succession','accept',{worldTurns:0});
+ assert.deepEqual(reconcileGmBatch(later.state,batch,'gm').steps,offer.result.steps);
+});
+
 
 
 // The entire officeholder journey uses real existing transactions. Initial

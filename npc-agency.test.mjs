@@ -509,6 +509,8 @@ test('negotiated personal assistance preserves finite accounts, exact terms, con
  assert.equal(l.amount,8);assert.equal(l.due,issued.state.time+172800);assert.deepEqual(issued.state.economy.balances,{a:18,b:22});
  assert.deepEqual(resolve(issued.state,request,'player'),issued);assert.equal(dialogue(issued.state,terms).result.social.outcome,'declined');
  assert.equal(view(issued.state,'a','player').socialObligations[0].status,'outstanding');
+ assert.equal(view(issued.state,'a','player').socialObligations[0].counterpartyName,'Unidentified person');
+ assert.equal(l.counterpartyName,undefined);
  const pay={purpose:'repay-loan',loan:l.id,utterance:'Here is what I owe you.'};
  const insufficient=structuredClone(issued.state);insufficient.economy.balances.a=7;assert.equal(dialogue(insufficient,pay).result.reason,'loan-funds');
  const remote=structuredClone(issued.state);remote.actors.b.location='elsewhere';assert.equal(dialogue(remote,pay).result.reason,'access');
@@ -517,6 +519,7 @@ test('negotiated personal assistance preserves finite accounts, exact terms, con
  assert.equal(passage.state.time,l.due+1);assert.equal(passage.result.activity.stop,'period-boundary');assert.equal(view(passage.state,'a','player').socialObligations[0].status,'overdue');assert.deepEqual(passage.state.economy,issued.state.economy);validate(passage.state);
  const late=structuredClone(issued.state);late.time=l.due+1;assert.equal(view(late,'a','player').socialObligations[0].status,'overdue');
  const repaid=dialogue(late,pay);assert.equal(repaid.result.social.loan.late,true);assert.deepEqual(repaid.state.economy.balances,{a:10,b:30});assert.equal(repaid.state.actors.b.agency.relationships.a.trust,47);assert.equal(repaid.state.actors.b.agency.relationships.a.resentment,2);assert.equal(view(repaid.state,'a','player').socialObligations,undefined);assert.equal(dialogue(repaid.state,pay).result.reason,'loan-unavailable');
+ assert.equal(repaid.result.social.loan.counterpartyName,undefined);
  const prompt=dialogue(issued.state,pay);assert.equal(prompt.result.social.loan.late,false);assert.equal(prompt.state.actors.b.agency.relationships.a.trust,52);
  assert.deepEqual(decode(JSON.stringify(prompt.state),s.campaignId),prompt.state);
 });
@@ -571,6 +574,80 @@ test('an independent guild worker accepts a request and carries out the existing
  const requested=dialogue(s,{...service,purpose:'request-service',utterance:'Will you weave the guild a batch of cloth?'});assert.equal(requested.result.status,'committed',JSON.stringify(requested.result));assert.equal(requested.result.social.outcome,'accepted');const l=requested.result.social.commitment;assert.equal(l.promisor,'b');assert.equal(l.beneficiary,'a');s=requested.state;
  const released=dialogue(s,{purpose:'release-promise',promise:l.id,utterance:'We no longer need the cloth.'});assert.equal(released.result.social.commitment.kind,'released');assert.equal(view(released.state,'a','player').socialObligations,undefined);
  const next=turn(s);assert.equal(next.result.status,'committed',JSON.stringify(next.result));assert.equal(next.result.npcAction.targetId,'weave');assert.equal(next.result.commitment.id,l.id);assert.equal(next.state.goods.stocks.guild.cloth,2);assert.equal(next.state.economy.balances.b,3);assert.equal(view(next.state,'a','player').socialObligations,undefined);validate(next.state);
+});
+
+function travellingCommission(){
+ const s=promiseFixture(),inputs={...service,purpose:'request-service',utterance:'Will you weave the last batch of cloth?'};
+ s.organisations.guild.members.a.role='master';
+ s.targets.weave.goods.uses=1;
+ s.actors.b.agency.personality={ambition:0,diligence:90,caution:70,compassion:80,sociability:60};
+ s.targets.outward={location:'yard',progress:0,travel:{to:'north',cost:3,seconds:10}};
+ s.targets.homeward={location:'north',progress:0,travel:{to:'yard',cost:3,seconds:10}};
+ return {s,inputs};
+}
+test('a worker remembers a private commission while its requester is away and recognises them on return',()=>{
+ const {s,inputs}=travellingCommission();
+ s.organisations.guild.members.c.role='master';
+ s.actors.c.agency.goals=[{...goal('commission','interact','greet','duty',{priority:100}),inputs}];
+ const accepted=dialogue(s,inputs),promise=accepted.result.social.commitment;
+ assert.equal(promise.promisor,'b');assert.equal(promise.beneficiary,'a');
+ const away=act(accepted.state,'move','outward').state;
+ assert.equal(away.actors.a.location,'north');assert.equal(dialogue(away,inputs).result.reason,'access');
+ const commission=n=>act(n,'npc-turn','c','c','artisan');
+ // With two batches left, the artisan can agree to both. Only one
+ // promise is fulfilled per completed batch.
+ const repeatable=structuredClone(away);repeatable.targets.weave.goods.uses=2;
+ const both=commission(repeatable);
+ assert.equal(both.result.social.commitment.beneficiary,'c');
+ const batch=turn(both.state);
+ assert.equal(batch.result.commitment.beneficiary,'a');assert.equal(batch.state.targets.weave.goods.uses,1);
+ assert.equal(view(batch.state,'c','artisan').socialObligations.length,1);
+ const second=commission(away),response=second.result.social;
+ assert.equal(response.outcome,'declined');assert.equal(response.commitment,undefined);
+ assert.equal(response.dialogue.reply,'I cannot agree to that commitment.');
+ assert.equal(view(second.state,'c','artisan').socialObligations,undefined);
+ assert.equal(view(second.state,'a','player').socialObligations[0].id,promise.id);
+ const back=act(decode(JSON.stringify(second.state),s.campaignId),'move','homeward').state;
+ const greeting={...q(back,'interact','greet'),inputs:{purpose:'converse',utterance:'I am back. May we talk?'}};
+ const met=resolve(back,greeting,'player');
+ assert.match(met.result.social.dialogue.reply,/again/);assert.deepEqual(resolve(met.state,greeting,'player'),met);
+ assert.equal(view(met.state,'a','player').socialObligations[0].id,promise.id);
+ const done=turn(met.state);
+ assert.equal(done.result.commitment.id,promise.id);assert.equal(done.state.targets.weave.goods.uses,0);
+ assert.equal(view(done.state,'a','player').socialObligations,undefined);
+ // Releasing the first promise instead makes that same finite job available.
+ const released=dialogue(met.state,{purpose:'release-promise',promise:promise.id,utterance:'You need not do that work now.'});
+ const retry=commission(released.state);
+ assert.equal(retry.result.social.commitment.beneficiary,'c');
+});
+
+test('a worker reports unseen completed work once, in a willing conversation with the returning beneficiary',()=>{
+ const {s,inputs}=travellingCommission(),words={purpose:'converse',utterance:'How have things been?'};
+ s.actors.c.agency.goals=[{...goal('talk','interact','greet','duty',{priority:100}),inputs:words}];
+ const accepted=dialogue(s,inputs),n=accepted.state;
+ n.actors.b.agency.routine={interval:60,nextAt:n.time};
+ const leave=q(n,'move','outward'),away=lockedGameplayOperation(n,leave,'player',{worldTurns:1}).state;
+ assert.equal(away.actors.a.location,'north');assert.equal(away.goods.stocks.guild.cloth,2);
+ assert.equal(away.history[leave.requestId].result.gameplayService,undefined);
+ assert.equal(dialogue(away,words).result.reason,'access');
+ const other=act(away,'npc-turn','c','c','artisan');
+ assert.equal(other.result.social.dialogue.completedServices,undefined);
+ const home=act(other.state,'move','homeward').state;
+ const refusal=resolve(home,{...q(home,'interact','greet'),inputs:{...words,npcDecision:false}},'gm');
+ assert.equal(refusal.result.social.outcome,'reserved');assert.equal(refusal.result.social.dialogue.completedServices,undefined);
+ const ready=decode(JSON.stringify(refusal.state),s.campaignId);
+ const request={...q(ready,'interact','greet'),inputs:words},options={worldTurns:0};
+ const met=lockedGameplayOperation(ready,request,'player',options),reply=met.result.social.dialogue;
+ assert.equal(reply.utterance,words.utterance);assert.match(reply.reply,/finished the work/);
+ assert.deepEqual(reply.completedServices,[{revision:away.revision,id:accepted.result.social.commitment.id,target:'weave',intent:'craft',late:false}]);
+ assert.deepEqual(met.state.economy,away.economy);assert.deepEqual(met.state.goods,away.goods);
+ assert.deepEqual(lockedGameplayOperation(met.state,request,'player',options).result.social.dialogue,reply);
+ const recent=view(met.state,'a','player').recentDialogue.at(-1);
+ assert.equal(view(met.state,'a','player').socialObligations,undefined);
+ assert.equal(view(met.state,'b','world').socialObligations,undefined);
+ recent.completedServices[0].target='changed';
+ assert.equal(met.state.history[request.requestId].result.social.dialogue.completedServices[0].target,'weave');
+ assert.equal(dialogue(decode(JSON.stringify(met.state),s.campaignId),words).result.social.dialogue.completedServices,undefined);
 });
 
 test('general travelling agreement uses independent consent, witnessed paid movement and voluntary withdrawal',()=>{
@@ -669,9 +746,16 @@ test('a local promised service fulfilled independently stops a bounded player ro
  known.world.entities.weaver={kind:'person',name:'The local weaver',summary:'The artisan.',links:[{kind:'actor',id:'b'}],revision:n.revision};
  known.world.facts['fact-weaver']={kind:'fact',entityId:'weaver',text:'You know the weaver.',discovery:'narrative',revision:n.revision};
  known.actors.a.knowledge.push('fact-weaver');
+ assert.equal(view(n,'a','player').socialObligations[0].counterpartyName,'Unidentified person');
+ assert.equal(view(known,'a','player').socialObligations[0].counterpartyName,'The local weaver');
+ assert.equal(view(known,'b','world').socialObligations[0].counterpartyName,'Unidentified person');
+ assert.equal(requested.result.social.commitment.counterpartyName,undefined);
  const disclosed=lockedGameplayOperation(known,request,'player',opts);
+ const work=Object.values(disclosed.state.history).find(x=>x.result.commitment?.kind==='fulfilled');
+ assert.equal(work.result.commitment.counterpartyName,undefined);
  assert.equal(disclosed.state.history[request.requestId].result.gameplayService[0].name,'The local weaver');
  assert.ok(out.result.action.windows.some(x=>x.kind==='service-fulfilled'));assert.equal(view(out.state,'a','player').socialObligations,undefined);
+ assert.equal(dialogue(out.state,{purpose:'converse',utterance:'Good day.'}).result.social.dialogue.completedServices,undefined);
  assert.equal(lockedGameplayOperation(out.state,request,'player',opts).state,out.state);validate(out.state);
  const batch=runGmBatch(n,{campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'player',action:request,options:{worldTurns:1}},{principal:'player',action:{...request,requestId:'after-service'},options:{worldTurns:0}}]});
  assert.equal(batch.result.stop,'interruption');assert.equal(batch.result.steps.length,1);assert.equal(batch.state.history['after-service'],undefined);

@@ -2,12 +2,47 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createStartingWorld} from './starting-world.mjs';
 import {resolve,validate,view,nativeProgressionOptions} from './engine.mjs';
+import {historicalSoul,developHistoricalSoul} from './soul.mjs';
+import {compactScene} from './gm-turn.mjs';
 import {historicalDimensional,prepareDimensional} from './dimensional.mjs';
 import {historicalGenesis,prepareTransmutation} from './transmutation.mjs';
 import {prepareCovenant,historicalCovenant} from './covenant.mjs';
 const make=(discipline,region)=>createStartingWorld({campaignId:'structural-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
 function step(s,intent,targetId){const r=resolve(s,{requestId:'structural-'+s.revision+'-'+targetId,campaignId:s.campaignId,expectedRevision:s.revision,rulesVersion:s.rulesVersion,actorId:'a',intent,targetId},'player');assert.equal(r.result.status,'committed',JSON.stringify(r.result));assert.equal(r.result.success,true,JSON.stringify(r.result));return r.state;}
 const demonstrations=(s,discipline)=>nativeProgressionOptions(s,'a','player').filter(x=>x.intent==='attempt'&&x.discipline===discipline);
+test('training choices distinguish entry routes and quote a dormant constitution without naming it',()=>{
+ const s=createStartingWorld({campaignId:'opening-runic',playerName:'Iren',playerAge:21,region:'asteria',
+  creation:{origin:'commoner',discipline:'runic'},progressionDifficulty:'high'});
+ const before=JSON.stringify(s),choices=nativeProgressionOptions(s,'a','player'),scene=compactScene(s,'a',{scene:'training'});
+ const entries=choices.filter(x=>x.kind==='awaken'&&x.source==='local-enrollment');
+ assert.equal(entries.length,2);assert.equal(new Set(entries.map(x=>x.name)).size,2);
+ for(const x of entries)assert.ok(x.name.toLowerCase().includes(x.discipline));
+ const gift=choices.find(x=>x.source==='inheritance'&&x.intent==='cultivate-runic');
+ assert.ok(gift);assert.equal(gift.seconds,60);assert.equal(gift.manaCost,4);
+ assert.deepEqual(gift.expenditure,[{resource:'mana',amount:4,owner:'actor'}]);
+ const trait=s.targets[gift.targetId].runic.subject;
+ assert.ok(!JSON.stringify(gift).includes(trait));assert.ok(!gift.name.includes(s.inheritanceCatalog[trait].name));
+ for(const x of [...entries,gift])assert.deepEqual(scene.options.filter(o=>o.targetId===x.targetId),[x]);
+ assert.ok(before===JSON.stringify(s));
+ const after=step(s,gift.intent,gift.targetId);
+ assert.equal(after.time-s.time,gift.seconds);assert.equal(s.actors.a.mana-after.actors.a.mana,gift.manaCost);
+ assert.ok(!nativeProgressionOptions(after,'a','player').some(o=>o.targetId===gift.targetId));
+});
+test('Soul condensation quotes both paid reserves and keeps separate local essence sources selectable',()=>{
+ const s=make('soul','elaris');
+ s.souls.a=historicalSoul(s,'a',{stage:4,su:20,essence:20});
+ developHistoricalSoul(s,'a',{stage:4,prepareNext:true});s.actors.a.attribute=100;validate(s);
+ const choices=nativeProgressionOptions(s,'a','player'),scene=compactScene(s,'a',{scene:'training'});
+ const sources=choices.filter(x=>x.kind==='gather-essence');
+ assert.equal(sources.length,2);assert.equal(new Set(sources.map(x=>x.name)).size,2);
+ const offer=choices.find(x=>x.kind==='condense');assert.ok(offer);
+ for(const x of [...sources,offer])assert.deepEqual(scene.options.filter(o=>o.targetId===x.targetId),[x]);
+ const after=step(s,offer.intent,offer.targetId);
+ assert.deepEqual(offer.expenditure,[{resource:'SU',amount:s.souls.a.su-after.souls.a.su,owner:'actor'},
+  {resource:'soul-essence',amount:s.souls.a.essence-after.souls.a.essence,owner:'actor'}]);
+ const depleted=structuredClone(s);depleted.souls.a.essence=0;
+ assert.ok(!nativeProgressionOptions(depleted,'a','player').some(x=>x.targetId===offer.targetId));
+});
 test('local Genesis enrolment offers only an affordable, known, personal exercise without registering the reader',()=>{
  let s=make('none','elaris');
  const before=JSON.stringify(s),[intro]=demonstrations(s,'transmutation');
