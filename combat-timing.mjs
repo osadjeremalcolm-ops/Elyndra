@@ -44,6 +44,7 @@ export function recoveryView(s,a){const r=activeRecovery(s,a);return r?{combatRe
 // Direction for the trusted GM only. A duration is prose, never an input
 // to a clock, a new event, a recovery award or an extension of an effect.
 export const combatDirection=Object.freeze({
+ preparation:'Read each NPC’s private combat preparation before staging contact. Account for missing arts in the person’s history. Distinguish an undeveloped idea from a trained response awaiting resources, a partner or permission.',
  pacing:'The GM chooses the fictional duration of the contest and which exchanges deserve detail. A single resolved action can settle a longer struggle. Do not add attacks to fill time or use action seconds as a fight timer.',
  choices:'Use the actual repertoire, including personal manifestations, and decide again after each consequence. Pause for the player’s decisions. Show only what the observer can know.',
  chronology:'Only committed world time governs expiry, recovery, reactions and deadlines. If a lull changes the world, resolve the actual passage after disengagement. Never wait through an active threat.'
