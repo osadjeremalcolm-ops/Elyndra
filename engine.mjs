@@ -31,7 +31,7 @@ import {developHistoricalChorus} from './soul-manifestation.mjs';
 import {chorusEchoRecipients} from './soul-manifestation.mjs';
 import {recordInstitutionalContract,contractContributionAllowed} from './institutional-contracts.mjs';
 import {freightGoals} from './institutional-freight.mjs';
-import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,planManifestationLink,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
+import {deriveManifestation,personalManifestations,openDesign,authoredArts,manifestationAccess,planManifestationLink,settleManifestations,choosePersonalResponse,demonstrated} from './personal-manifestations.mjs';
 import {covenantMethodProven,naturalProjection,validGuardianUse,guardianEligible} from './covenant-middle.mjs';
 import {networkAuthorizationMember} from './covenant-advanced.mjs';
 import {protectCovenantExposure,protectRegionalResonance,prepareCovenantPassage,consumeCovenantPassage} from './covenant-apex.mjs';
@@ -309,7 +309,7 @@ export function validate(s) {
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const decision=Object.hasOwn(h.result,'manifestationLink');
   if(decision)completedLinks--;
-  if(decision||Object.hasOwn(h,'personalArt'))arts.push(h);
+  if(decision||Object.hasOwn(h,'personalArt')||Object.hasOwn(h,'manifestationChanges'))arts.push(h);
  }
  if(completedLinks!==0)throw Error('missing manifestation link');
  if(arts.length)authoredArts(s,undefined,hash,arts);
@@ -4597,6 +4597,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(n.economy?.currencyUnit)result.currencyUnit=n.economy.currencyUnit;
  // Opposing details belong to the private transaction, never a player's receipt.
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
+ settleManifestations(n,n.history[q.requestId]);
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs

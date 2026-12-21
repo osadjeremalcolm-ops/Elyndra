@@ -192,6 +192,8 @@ function recordDetails(all,v,actorId,noble){
  attach('godhood',[...(v.godhood?.personalResonances??[]).map(x=>section(x.name,[row('Personal expression',x.stage),row('Essence investment',x.investment),row('Sources examined',x.sourcesExamined)])),section('Divine firmament',groups(v.godhood?.firmament?.groups,'opened')),section('Established domain',[row('Domain',label(v.godhood?.domain)),row('Reservoir balance',v.godhood?.reservoir?.balance,'DEU')]),timed('Manifestation',v.godhood?.manifestation)]);
  attach('arcane-spells',Object.values(v.arcane?.spells??{}).map(x=>section(x.name,[row('Formula status',x.proven?'Proven':'Unproven'),row('Minimum circle',x.minimum),row('Effective minimum',x.effectiveMinimum),row('Applications',list(x.applications)),row('Sustained circuit required',x.sustained?'Yes':undefined)])));
  attach('runic-patterns',[...(v.runic?.personalManifestations??[]).map(x=>section(x.name,[row('Personal manifestation',x.stage),row('Demonstrated',list(x.demonstrated)),row('Intended applications',list(x.applications)),row('Calibration',x.calibration),...(x.threshold?.mode==='return'?[row('Return threshold',x.threshold.active?(x.threshold.awaitingReturn?'Awaiting return':'Awaiting first crossing'):'Inactive'),row('Contacts left',x.threshold.remaining)]:[]),...(x.lattice?[row('Lattice',x.lattice.active?'Active':'Inactive'),row('Conduit',x.lattice.conduit?'Established':'Not established'),...(x.lattice.applications??[]).map(p=>row(p.name,p.demonstrated?.length?'Demonstrated: '+p.demonstrated.map(label).join(', '):'Coordinated; not yet demonstrated'))]:[])])),...Object.entries(v.runic?.patterns??{}).map(([k,x])=>section(label(k),[row('Applications',list(x.applications)),row('Glyph load',x.load),row('Nominal activation cost',x.mu,'MU'),row('Wear',x.wear)]))]);
+ const balance=x=>!x.contest?'Source controls the form':
+  ({source:'Source has stronger Soul output',aspect:'Other bearer has stronger Soul output',equal:'Soul output is equal'})[x.control];
  for(const art of v.personalArts??[]){
   let p=all.find(x=>x.kind===art.discipline);
   if(!p&&!noble&&art.legacy){
@@ -201,13 +203,17 @@ function recordDetails(all,v,actorId,noble){
   if(!p)continue;
   const relative=id=>v.personalArts.find(x=>x.foundation.id===id)?.name;
   const growth=art.passedOn?row('Status','Passed on'):art.retiredBy?row('Surrendered for',relative(art.retiredBy)):art.refinementOnly?row('Growth','Refinement only'):null;
-  const techniques=art.retiredBy||art.passedOn?[]:art.responses.map(x=>{
+  const techniques=art.retiredBy||art.passedOn||art.suppressed||art.usurped?[]:art.responses.map(x=>{
    const missing=x.when?.proven?.filter(k=>!Object.hasOwn(art.demonstrations,k)).map(k=>art.responses.find(r=>r.id===k).name);
    const uses=Object.hasOwn(art.demonstrations,x.id)?art.demonstrations[x.id]:0;
    return row(x.name,missing?.length?'Requires '+missing.join(' · '):uses?uses+' successful '+(uses===1?'use':'uses'):'Untried');
   });
   (p.sections??=[]).push(section(art.name,[row('Appearance',art.appearance),row('Principle',art.principle),
-   ...(art.legacy?[row('Generation',art.generation),row('Inherited applications',list(art.legacy.map(x=>x.name)))]:[]),
+   ...(art.legacy?[row('Generation',art.generation),row(art.generation?'Inherited applications':'Shared applications',list(art.legacy.map(x=>x.name)))]:[]),
+   ...(art.usurped?[row('Status','Control lost')]:[]),
+   ...(art.independent?[row('Form','Independent')]:[]),
+   ...(art.tie?[row('Form',art.suppressed?'Suppressed':'Linked'),row('Control',balance(art.tie)),row('Reach',art.tie.reach)]:[]),
+   ...(art.aspects??[]).map(x=>row(x.name,(x.suppressed?'Suppressed · ':'')+balance(x))),
    ...(art.evolves?[row(art.evolution==='replace'?'Replaced':'Evolved from',relative(art.evolves))]:[]),...(growth?[growth]:[]),...techniques]));
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
@@ -321,8 +327,11 @@ export function actionWindows(r){
  if(r.manifestationLink){
   const x=r.manifestationLink;
   const decision={share:'Access offered',pass:'Succession offered',bequeath:'Bequest recorded',
-   accept:x.mode==='share'?'Access accepted':'Inheritance accepted',decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
+   embody:'Embodiment offered',suppress:'Form suppressed',restore:'Form restored',liberate:'Form granted independence',usurp:'Control of the art seized',
+   accept:x.mode==='embody'?'Form linked':x.mode==='share'?'Access accepted':'Inheritance accepted',
+   decline:'Offer declined',withdraw:'Permission withdrawn',release:'Access relinquished'};
   rows.push(row('Manifestation',x.name),row('Decision',decision[x.kind]));
+  if(x.contest&&['embody','accept'].includes(x.kind))rows.push(row('Control','Contested by Soul output'),row('Reach',x.reach));
  }
  if(r.check)out.push(skillWindow(r.check,r));
  for(const x of r.gameplayResistance??[])out.push(skillWindow(x,x));

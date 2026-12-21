@@ -1,6 +1,7 @@
 // Project the practitioner's own durable work. Native records and successful
 // receipts remain the only owners of identity and evidence. Never infer a
 // personal power from a registered target, a pending request or a rank.
+import {availableSoulFlow} from './soul-refinement.mjs';
 import {bladeProfile} from './martial-depth.mjs';
 
 const entries=x=>Object.entries(x??{});
@@ -155,27 +156,59 @@ const proven=(v,xs)=>!xs||xs.every(k=>has(v.demonstrations,k)&&v.demonstrations[
 // A link is an ordinary pair of recorded decisions. Replay the exact
 // registered terms in revision order alongside demonstrations and losses.
 // Never inspect today's location, health or title to rewrite a past choice.
-const liveArt=v=>v&&!v.retiredBy&&!v.passedOn;
+// A manifestation can be borne by another mind. The tie concerns the
+// manifested art alone. It never grants the controller of either actor.
+const liveArt=v=>v&&!v.retiredBy&&!v.passedOn&&!v.suppressed&&!v.usurped;
 const handover=m=>m==='pass'||m==='bequeath';
 const inheritanceOf=v=>{
  const records=[...(v.legacy??[])];
  for(const {id,name} of v.responses)if(has(v.demonstrations,id)&&!records.some(x=>x.id===id&&x.name===name))records.push({id,name});
  return records;
 };
+const offeredUses=(v,offer)=>v.responses.filter(x=>offer.proven.includes(x.id)).map(({id,name})=>({id,name}));
+const contestReady=(s,a)=>{
+ const m=s.souls?.[a];
+ return !!(m?.proofs.length&&s.soulLaws[m.law].refinementLaw);
+};
+function beyondReach(s,owner,{to,reach}){
+ const a=s.actors[owner],b=s.actors[to];
+ if(a.location!==b.location)return true;
+ const x=a.combatCoordinates,y=b.combatCoordinates;
+ // A shared scene without measured positions establishes no distance.
+ return !!(x&&y&&x.location===a.location&&y.location===b.location&&Math.hypot(x.x-y.x,x.y-y.y)>reach);
+}
+function authority(s,owner,offer){
+ if(!offer.contest)return 'source';
+ const delta=availableSoulFlow(s,owner)-availableSoulFlow(s,offer.to);
+ return delta>0?'source':delta<0?'aspect':'equal';
+}
+function freeAspect(v){
+ delete v.bound;
+ delete v.suppressed;
+ v.independent=true;
+}
+function freeDependants(index,source){
+ for(const grant of index.offers.values())if(grant.source===source&&grant.offer.kind==='embody'){
+  const v=index.found.get(grant.received);
+  if(v?.bound)freeAspect(v);
+ }
+}
 function decideLink(s,index,targetId,hash,receipt){
  const t=s.targets[targetId],c=t?.context,x=c?.manifestationLink;
  if(!x)return null;
  const {found,offers}=index,key=x.offer??targetId;
  const terms=s.targets[key].context,offer=terms.manifestationLink;
  const source=found.get(offer.foundation),before=offers.get(key),kind=x.kind;
- if(!liveArt(source)||source.owner!==terms.actorId||!proven(source,offer.proven))return null;
+ if(!liveArt(source)||source.bound||source.owner!==terms.actorId||!proven(source,offer.proven))return null;
  // The death is a dated event. A future death cannot validate an early
  // claim or invalidate a transfer already completed during life.
  const at=receipt?.revision??s.revision+1;
  const dead=a=>s.lifecycles?.[a]?.death?.revision<at;
  if(dead(c.actorId)||!x.offer&&dead(offer.to))return null;
  if((kind==='accept'||kind==='decline')&&dead(terms.actorId)!==(offer.kind==='bequeath'))return null;
- const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline};
+ const aspect=offer.kind==='embody';
+ const answer={targetId,kind,mode:offer.kind,name:source.name,discipline:source.discipline,
+  ...(aspect&&offer.contest?{contest:offer.contest,reach:offer.reach}:{})};
  if(!x.offer){
   if(before)return null;
   offers.set(key,{source,offer,state:'pending'});
@@ -183,17 +216,36 @@ function decideLink(s,index,targetId,hash,receipt){
  }
  if(!before||before.source!==source)return null;
  const open=before.state==='pending',sharing=before.state==='accepted'&&offer.kind==='share';
+ if(aspect&&before.state==='accepted'){
+  const v=found.get(before.received);
+  if(!v?.bound||dead(terms.actorId)||dead(offer.to))return null;
+  // Validate the historical decision structurally. The present balance
+  // can never be used to invalidate an earlier result.
+  if(kind==='suppress'){
+   if(v.suppressed||!receipt&&authority(s,source.owner,offer)!=='source')return null;
+   v.suppressed=true;
+  }else if(kind==='restore'){
+   if(!v.suppressed)return null;
+   delete v.suppressed;
+  }else if(kind==='liberate')freeAspect(v);
+  else if(kind==='usurp'){
+   if(v.suppressed||!offer.contest||!receipt&&(authority(s,source.owner,offer)!=='aspect'||beyondReach(s,source.owner,offer)))return null;
+   source.usurped=true;
+   freeDependants(index,source);
+  }else return null;
+  return answer;
+ }
  if(!(open&&['accept','decline','withdraw'].includes(kind)||sharing&&['withdraw','release'].includes(kind)))return null;
- if(kind==='accept'&&handover(offer.kind)){
+ if(kind==='accept'&&(handover(offer.kind)||aspect)){
   const {to}=offer;
   const next=hash?artId(hash,to,source.discipline,source):receipt?.manifestationLink.received;
   if(!id(next)||found.has(next))return null;
-  // Only the identity, accumulated catalogue and growth law pass on.
-  // Private methods, exact targets, active effects and mastery stay behind.
+  // An aspect inherits only the disclosed applications. It can practise
+  // new ones under its own identity, even before it gains independence.
   found.set(next,{owner:to,discipline:source.discipline,foundation:{form:'personal',id:next},
    ...fields(source,['name','appearance','principle','refinementOnly']),responses:[],demonstrations:{},
-   generation:(source.generation??1)+1,legacy:inheritanceOf(source)});
-  source.passedOn=true;
+   ...(aspect?{bound:true,legacy:offeredUses(source,offer)}:{generation:(source.generation??1)+1,legacy:inheritanceOf(source)})});
+  if(!aspect){source.passedOn=true;freeDependants(index,source);}
   before.received=next;
   answer.received=next;
  }
@@ -204,21 +256,57 @@ function decideLink(s,index,targetId,hash,receipt){
 export function planManifestationLink(s,targetId,hash,eligible){
  const {context:c,location}=s.targets[targetId],x=c.manifestationLink;
  const terms=x.offer?s.targets[x.offer].context:c,offer=terms.manifestationLink;
- const owner=terms.actorId,recipient=offer.to;
- // Either party can terminate live access. A bequest can only be
- // exercised after the original bearer's recorded death.
+ const owner=terms.actorId,recipient=offer.to,aspect=offer.kind==='embody';
  if(x.kind!=='withdraw'&&x.kind!=='release'&&x.kind!=='decline'){
   if(!eligible(c.actorId))return null;
-  if(offer.kind==='pass'&&(!eligible(owner)||!eligible(recipient)||
-     s.actors[owner].location!==location||s.actors[recipient].location!==location))return null;
+  if(offer.kind==='pass'||aspect&&(!x.offer||x.kind==='accept')){
+   if(!eligible(owner)||!eligible(recipient)||s.actors[owner].location!==location||s.actors[recipient].location!==location)return null;
+   if(offer.contest&&(!contestReady(s,owner)||!contestReady(s,recipient)||beyondReach(s,owner,offer)))return null;
+  }
   if(offer.kind==='share'&&!eligible(owner))return null;
  }
  const index=artIndex(s),result=decideLink(s,index,targetId,hash);
  if(!result)return null;
  const source=index.found.get(offer.foundation);
- const applications=offer.kind==='share'?source.responses.filter(x=>offer.proven.includes(x.id)).map(x=>x.name):
-  inheritanceOf(source).map(x=>x.name);
+ const applications=(offer.kind==='share'||aspect?offeredUses(source,offer):inheritanceOf(source)).map(x=>x.name);
  return {result,applications};
+}
+
+// Only real changes to ongoing ties need a record. Keep it on the private
+// side of the action that caused it, including travel by a third party.
+// This preserves an escape through return travel, recovery and replay.
+const bodyEnded=(s,a,revision)=>s.lifecycles?.[a]?.death?.revision===revision||s.reincarnations?.[a]?.revision===revision;
+export function settleManifestations(s,h){
+ if(!Object.values(s.targets).some(t=>t.progress&&t.context?.manifestationLink?.kind==='embody'))return;
+ const {found,offers}=artIndex(s);
+ for(const [key,{offer,source,received}] of offers){
+  if(offer.kind!=='embody')continue;
+  const v=found.get(received);
+  if(!v?.bound)continue;
+  const a=source.owner,control=authority(s,a,offer);
+  if(bodyEnded(s,a,h.result.revision)||bodyEnded(s,v.owner,h.result.revision)){
+   (h.manifestationChanges??=[]).push({offer:key,change:'loss'});
+  }else if(control==='aspect'&&beyondReach(s,a,offer)){
+   (h.manifestationChanges??=[]).push({offer:key,change:'escape'});
+  }else if(v.suppressed&&control!=='source'){
+   (h.manifestationChanges??=[]).push({offer:key,change:'restore'});
+  }
+ }
+}
+function applyChanges(s,index,h){
+ const changes=h.manifestationChanges;
+ if(!Array.isArray(changes)||!changes.length)throw Error('invalid manifestation change');
+ const seen=new Set();
+ for(const x of changes){
+  const grant=index.offers.get(x?.offer),v=index.found.get(grant?.received);
+  if(!onlyKeys(x,['offer','change'])||seen.has(x.offer)||!v?.bound||grant.offer.kind!=='embody')throw Error('invalid manifestation change');
+  seen.add(x.offer);
+  const loss=bodyEnded(s,v.owner,h.result.revision)||bodyEnded(s,grant.source.owner,h.result.revision);
+  if(loss&&x.change==='loss')freeAspect(v);
+  else if(!loss&&grant.offer.contest&&x.change==='escape')freeAspect(v);
+  else if(!loss&&grant.offer.contest&&x.change==='restore'&&v.suppressed)delete v.suppressed;
+  else throw Error('invalid manifestation change');
+ }
 }
 
 export function manifestationAccess(s,actor,binding,eligible){
@@ -285,7 +373,7 @@ function operation(x){
 }
 const different=(parent,response)=>!!response&&!parent.responses.some(x=>operation(x)===operation(response));
 function canEvolve(parent,d,response){
- return liveArt(parent)&&!parent.refinementOnly&&Object.keys(parent.demonstrations).length>0&&proven(parent,d.requires)&&different(parent,response);
+ return liveArt(parent)&&!parent.bound&&!parent.refinementOnly&&Object.keys(parent.demonstrations).length>0&&proven(parent,d.requires)&&different(parent,response);
 }
 export function demonstrated(r){
  const c=r.combat;
@@ -298,21 +386,35 @@ export const openDesign=x=>object(x)&&(has(x,'responses')||x.from?.form==='perso
 // or the form's fictional description. Only the first success writes the
 // recipe, later contacts reference it and count their own demonstrations.
 export function authoredArts(s,actor,hash,history=Object.values(s.history??{})){
- const {found}=artIndex(s,hash,history);
+ const {found,offers}=artIndex(s,hash,history);
+ if(actor!==undefined)for(const [key,{offer,source,received}] of offers){
+  if(offer.kind!=='embody'||![source.owner,offer.to].includes(actor))continue;
+  const v=found.get(received);
+  if(!v?.bound)continue;
+  const control=authority(s,source.owner,offer);
+  const tie={control,...fields(offer,['contest','reach'])};
+  if(actor===source.owner)(source.aspects??=[]).push({...tie,name:s.targets[key].context.description,suppressed:!!v.suppressed});
+  else v.tie=tie;
+ }
  return [...found.values()].filter(v=>actor===undefined||v.owner===actor);
 }
 function artIndex(s,hash,history=Object.values(s.history??{})){
  const found=new Map(),offers=new Map(),used=new Set(),index={found,offers};
- const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink'));
+ const uses=history.filter(h=>has(h,'personalArt')||has(h.result,'manifestationLink')||has(h,'manifestationChanges'));
  uses.sort((x,y)=>x.result.revision-y.result.revision);
- for(const {personalArt:u,result:r} of uses){
-  if(has(r,'manifestationLink')){
+ for(const h of uses){
+  const {personalArt:u,result:r}=h;
+  const linkDecision=has(r,'manifestationLink');
+  if(linkDecision){
    const link=r.manifestationLink,k=link?.targetId,t=s.targets[k];
    if(u||!demonstrated(r)||!id(k)||!t?.context?.manifestationLink||t.context.uses||t.progress!==1||used.has(k)||
       JSON.stringify(canonical(decideLink(s,index,k,hash,r)))!==JSON.stringify(canonical(link)))throw Error('invalid manifestation link');
    used.add(k);
-   continue;
   }
+  // A native action settles its links before an optional personal
+  // expression is recorded by the outer request.
+  if(has(h,'manifestationChanges'))applyChanges(s,index,h);
+  if(linkDecision||!has(h,'personalArt'))continue;
   if(!onlyKeys(u,['owner','discipline','id','response','at','design','develop'])||!id(u.owner)||!has(s.actors,u.owner)||
      !disciplines.includes(u.discipline)||!id(u.id)||!id(u.response)||!finite(u.at)||u.at>s.time||s.embodiedAscension!==true||
      r.personalExpression?.id!==u.id||r.personalExpression.response!==u.response||r.personalExpression.discipline!==u.discipline)throw Error('invalid personal expression');
@@ -327,7 +429,7 @@ function artIndex(s,hash,history=Object.values(s.history??{})){
    // descendant's receipt can close a foundation.
    if(d.evolution==='replace'){
     if(r.personalExpression.replaced!==parent.name)throw Error('invalid personal exchange');
-    parent.retiredBy=key;
+    parent.retiredBy=key;freeDependants(index,parent);
    }
    found.set(key,v);
   }

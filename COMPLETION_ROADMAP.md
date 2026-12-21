@@ -6,6 +6,10 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 Current scope: practical gameplay/runtime release and remaining presentation integration where needed, using the existing gateway and LC-01. No speculative new combat system, mechanics changes, repeat apex regression, dedicated backup or campaign migration. Request the existing source-only runtime working copy only with applicable approval; a merged source revision is not itself a deployed runtime. Resolve actual gameplay blockers when they arise.
 
+### 21 December 2026 — autonomous manifestations and contested control
+
+[A manifestation with a mind of its own](README.md#a-manifestation-with-a-mind-of-its-own) can link a demonstrated art to a willing world actor. Its bearer can pursue personal goals, use authorised workings and develop independent techniques. A design can permit suppression, restoration, permanent release and an optional contest based on current Soul output. Genuine movement beyond reach while stronger ends the tie, even after a return. Seizing control affects the specific art only. An NPC’s underlying character, memories and decisions remain their own. Independent embodiment uses ordinary GM-authored actors. Spawning new bodies from a cast and possession of another body remain distinct from this capability.
+
 ### 21 December 2026 — visitors and successors
 
 [Shared use and inheritance](README.md#sharing-and-passing-on-a-manifestation) use ordinary registered tasks and the original history. A named guest can accept and relinquish a local privilege. A bearer can pass on an art in person or leave a bequest that opens after recorded death. Each generation preserves the earlier contributions and earns its own applications. The same handoff has been exercised on one actual personal release from each of the eight disciplines. The GM directs voluntary choices. An inherited record alone grants no spirit authority, personality or transferred mastery.

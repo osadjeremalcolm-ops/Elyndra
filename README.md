@@ -167,6 +167,46 @@ For succession, `proven` specifies the required demonstrations and bounds any wo
 
 An heir can use a working explicitly bound to the accepted offer. To develop it as a personal technique, use the heir’s new `foundation` from `gameplay-progression` as `from` and the registered task as `develop.invoke`. Native practice still requires the heir’s own discipline. A timed opening follows the current bearer’s latest demonstration. A guest cannot claim the host’s working as a personal technique.
 
+### A manifestation with a mind of its own
+
+Give a speaking shadow, an inherited beast or an emotion given flesh an ordinary world actor. The GM establishes that actor’s personality, knowledge, motives, routine and capabilities through normal world registration. The bearer can be new or already part of the story. Use this link when the character and the power have separate agency. A visual apparition with no decisions of its own can simply be described.
+
+For example, a reflection wants to rescue someone its maker has abandoned. The reflection knows how to catch a single drop of the maker’s suspended rain. Whether it uses that drop to open a floodgate, goes looking for help or refuses to act belongs to its own scene and goals.
+
+Put the following fields inside the separate decision contexts described above, with real actors, demonstrations, costs and IDs. The owner makes the first choice. The GM plays the other character’s answer. Both must be present and able to act. Use the ordinary `decline` and `withdraw` choices for a pending offer.
+
+```json
+{
+  "manifestationLink": {
+    "kind": "embody",
+    "foundation": "personal-1234567890abcdef1234567890abcdef",
+    "to": "reflection",
+    "proven": ["fall"],
+    "contest": "soul",
+    "reach": 4
+  }
+}
+```
+
+If that target is called `offerRain`, the reflection’s answer uses `{"kind":"accept","offer":"offerRain"}` inside its own `manifestationLink`. Neither a standing goal nor the original player can accept for the reflection. The decision preview shows the offered applications and any Soul contest and reach. Explain the risk of losing the art before the choice.
+
+Both bearers keep their own foundations. The reflection sees only the shared application names. It can pursue a registered working bound to `grant: "offerRain"` on its own routine, or develop its own techniques with its own native capabilities and resources. Its own memories, controller, loyalties and unrelated powers remain intact. While linked, the reflection can refine its form. It must become independent before passing it on or evolving it. Each additional mind gets its own offer, decisions and history.
+
+| Follow-up decision | Who may attempt it | Effect on success |
+| --- | --- | --- |
+| `suppress` | Original bearer with control | Suspends this form and its dependent workings. The NPC can still act independently. |
+| `restore` | Original bearer | Reopens a suppressed form with its previous techniques and evidence. |
+| `liberate` | Original bearer | Ends the tie permanently, even if suppressed. Both retain their own arts. |
+| `usurp` | Stronger linked bearer within reach, under a Soul contest | Permanently removes the original bearer’s access to this art. The linked forms become independent. The original body and its decisions stay with their character. |
+
+Each follow-up is a new actor-bound decision referencing the original offer. The registered site still matters. These actions confer no control over another actor’s dialogue or unrelated actions. Already paid effects keep their own expiry rules.
+
+**Contested control is optional.** Omit both `contest` and `reach` for an ordinary link. The Soul contest can be part of a design from any discipline when both bearers actually have awakened, refined Soul foundations. The engine compares each bearer’s current Soul circulation, capped by available Soul units and scaled by current spiritual condition. This is a sustained control comparison. It never creates a strike or spends an extra reserve.
+
+A strict lead lets the original suppress the form. A tie lifts suppression and bars either side from taking control. A lead for the reflection lets it attempt usurpation or escape. Once it is stronger and beyond reach, the tie breaks permanently. A change of location puts the pair beyond reach. Within a site, use measured combat distance when both positions are known. At exactly the limit, contact still holds. Damage, recovery and travel use the same history, so returning later cannot undo a break.
+
+Passing on, replacing or losing the source art releases linked forms. A recorded death ends the tie. A survivor keeps their own learned applications. No role, living body, pact or soul is duplicated.
+
 ### Existing native designs
 
 These more specialised actions are available when the character's idea needs them. The list describes available mechanics and their prerequisites. It places no restriction on what a manifestation can be.

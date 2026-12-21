@@ -294,16 +294,27 @@ function validContextCompletion(s,t){
 }
 const sharedContextWork=t=>!!t.opportunity&&!own(t.context,'actorId')&&!!(t.context.requirements||t.context.reward||t.context.requiresCompletion||t.affiliation);
 const foundationId=x=>id(x)&&/^personal-[0-9a-f]{32}$/.test(x);
-const offering=x=>['share','pass','bequeath'].includes(x?.kind);
+const offering=x=>['share','pass','bequeath','embody'].includes(x?.kind);
 function validArtDecision(s,t,c,x){
  if(s.embodiedAscension!==true||!only(t,['location','progress','context'])||
     !only(c,['actorId','description','dc','cost','seconds','uses','requiresKnowledge','successFacts','manifestationLink'])||
     !c.requiresKnowledge.length||!own(c,'actorId')||!s.actors[c.actorId].living||c.uses+t.progress>1)return false;
- if(offering(x))return only(x,['kind','to','foundation','proven'])&&foundationId(x.foundation)&&
-  list(x.proven,id)&&x.proven.length>0&&id(x.to)&&x.to!==c.actorId&&!!s.actors[x.to]?.living;
- if(!only(x,['kind','offer'])||!id(x.offer)||!['accept','decline','withdraw','release'].includes(x.kind))return false;
+ if(offering(x)){
+  if(!foundationId(x.foundation)||!list(x.proven,id)||!x.proven.length||!id(x.to)||x.to===c.actorId||!s.actors[x.to]?.living)return false;
+  const fields=['kind','to','foundation','proven'];
+  if(x.kind!=='embody')return only(x,fields);
+  const actor=s.actors[x.to];
+  return actor.controller==='world'&&!!actor.agency&&only(x,[...fields,'contest','reach'])&&
+   (!own(x,'contest')&&!own(x,'reach')||x.contest==='soul'&&uint(x.reach)&&x.reach>0);
+ }
+ if(!only(x,['kind','offer'])||!id(x.offer))return false;
  const target=s.targets[x.offer],source=target?.context,terms=source?.manifestationLink;
- return offering(terms)&&target.location===t.location&&
+ if(!offering(terms))return false;
+ if(['suppress','restore','liberate','usurp'].includes(x.kind)){
+  if(terms.kind!=='embody')return false;
+  return x.kind==='usurp'?terms.contest==='soul'&&c.actorId===terms.to:c.actorId===source.actorId;
+ }
+ return ['accept','decline','withdraw','release'].includes(x.kind)&&target.location===t.location&&
   (x.kind!=='release'||terms.kind==='share')&&c.actorId===(x.kind==='withdraw'?source.actorId:terms.to);
 }
 function validArtGrant(s,t,b){

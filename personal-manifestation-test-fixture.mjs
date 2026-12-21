@@ -41,7 +41,8 @@ function tryTransfer(s,art,principal){
  const location=s.actors.a.location,gm=s.world.gm;
  const heir={controller:'world',location,mana:0,attribute:40,proficiency:2,knowledge:['fact-rain'],
   living:ordinaryHuman('Apprentice'),agency:{personality:{ambition:60,diligence:70,caution:40,compassion:50,sociability:50},
-   relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:60,nextAt:0}}};
+   relationships:{},goals:[{id:'gather',targetId:'catchRain',intent:'attempt',motive:'duty',priority:100,repeat:false,done:false}],
+   memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:1,nextAt:0}}};
  const task=(actorId,manifestationLink)=>({location,progress:0,context:{actorId,description:'Pass on the rain',dc:1,cost:0,
   seconds:1,uses:1,requiresKnowledge:['fact-rain'],successFacts:[],manifestationLink}});
  const step=(who,intent,params)=>{
@@ -53,10 +54,39 @@ function tryTransfer(s,art,principal){
   facts:{'fact-rain':{entityId:'rain',kind:'fact',discovery:'narrative',text:'The rain can be passed on.'}},
   actors:{heir},targets:{
    offerRain:task('a',{kind:'pass',to:'heir',foundation:art.foundation.id,proven:['fall']}),
-   acceptRain:task('heir',{kind:'accept',offer:'offerRain'})
+   acceptRain:task('heir',{kind:'accept',offer:'offerRain'}),
+   formRain:task('a',{kind:'embody',to:'heir',foundation:art.foundation.id,proven:['fall']}),
+   takeForm:task('heir',{kind:'accept',offer:'formRain'}),
+   muteRain:task('a',{kind:'suppress',offer:'formRain'}),
+   freeRain:task('a',{kind:'liberate',offer:'formRain'}),
+   renewRain:task('a',{kind:'restore',offer:'formRain'}),
+   catchRain:{location,progress:0,context:{actorId:'heir',description:'Catch the waiting rain',dc:1,cost:5,seconds:2,
+    requiresKnowledge:['fact-rain'],successFacts:[],uses:1,manifestation:{foundation:art.foundation.id,grant:'formRain',proven:['fall'],supplyMana:true}}}
   }
  }});
  step(gm,'gm-reveal',{inputs:{actorId:'a',facts:['fact-rain']}});
+ const opening=s;
+ step(principal,'attempt',{actorId:'a',targetId:'formRain'});
+ step(gm,'attempt',{actorId:'heir',targetId:'takeForm'});
+ const linked=s,voice=()=>nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name);
+ assert.ok(voice().bound);
+ const routine=()=>resolve(s,{requestId:'find-rain-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,
+  expectedRevision:s.revision,actorId:'heir',targetId:'heir',intent:'npc-turn'},'world');
+ // Acceptance occupies the NPC's real routine slot. During suppression
+ // the goal is unavailable, then usable as soon as the form returns.
+ step(principal,'attempt',{actorId:'a',targetId:'muteRain'});
+ const quiet=s;
+ assert.ok(voice().suppressed);assert.notEqual(routine().result.npcAction?.targetId,'catchRain');
+ step(principal,'attempt',{actorId:'a',targetId:'renewRain'});
+ const use=routine();
+ assert.equal(use.result.npcAction?.targetId,'catchRain',JSON.stringify(use.result).slice(0,260));
+ assert.equal(use.result.manifestationAccess.suppliedMana,5);assert.equal(use.state.actors.heir.mana,0);validate(use.state);
+ s=quiet;
+ step(principal,'attempt',{actorId:'a',targetId:'freeRain'});
+ assert.ok(voice().independent);assert.ok(!voice().suppressed);
+ assert.equal(routine().result.npcAction?.targetId,'catchRain');
+ assert.deepEqual(s.actors.heir.agency,linked.actors.heir.agency);validate(s);
+ s=opening;
  step(principal,'attempt',{actorId:'a',targetId:'offerRain'});
  step(gm,'attempt',{actorId:'heir',targetId:'acceptRain'});validate(s);
  const inherited=nativeProgressionReport(s,'heir',gm).manifestations.find(x=>x.name===art.name);
