@@ -1,12 +1,11 @@
 import {homeCulture} from './cultural-life.mjs';
 // Fresh generated campaigns only. Use the contextual registration input,
  // not a second genealogy, profession, or life-history owner.
-import {drawPopulation,populationName} from './population.mjs';
+import {drawPopulation,populationName,populationStream as stream,personalOutlook} from './population.mjs';
 import {racialProfile,raceOf,localMortalWeights,localMortalSubtypeWeights} from './species.mjs';
-import {regionalPowers} from './starting-world-powers.mjs';
+import {regionalPowers,regionalCareerGoals} from './starting-world-powers.mjs';
 import {YEAR} from './starting-world-data.mjs';
 const pick=(rng,x)=>x[drawPopulation(rng,x.length)];
-function stream(seed,key){let x=seed^0x819aec75;for(const c of key)x=Math.imul(x^c.charCodeAt(0),16777619);return {rng:x>>>0};}
 const gender=rng=>{const n=drawPopulation(rng,100);return n<49?'woman':n<98?'man':'nonbinary';};
 const dimensions=(rng,close=false)=>({trust:(close?30:0)+drawPopulation(rng,41),respect:10+drawPopulation(rng,51),affection:(close?25:0)+drawPopulation(rng,46),fear:0,resentment:drawPopulation(rng,6)===0?10:0,loyalty:close?20+drawPopulation(rng,31):0,dependence:0,compatibility:drawPopulation(rng,41)});
 // Informal tuition uses the same consent-backed apprenticeship as faculty
@@ -18,6 +17,16 @@ const traitNames=['ambition','diligence','caution','compassion','sociability'];
 const traits=rng=>Object.fromEntries(traitNames.map(k=>[k,25+drawPopulation(rng,51)]));
 const ageOf=(s,id)=>Math.floor((s.lifecycles[id].ageSeconds+s.time-s.lifecycles[id].registeredAt)/YEAR);
 const localPowers=region=>regionalPowers.filter(p=>p[1]===region);
+function privateOutlook(m,seed){
+ const detail=personalOutlook(seed,m.id,m.name);
+ m.history.push({key:'outlook',age:m.age,text:detail.text});
+ return detail;
+}
+function workGoals(s,m,seed,org,mastery){
+ const detail=privateOutlook(m,seed),{caution,ambition}=m.traits;
+ const examReady=Object.entries(s.targets[org+'-exam'].profession.minimumMastery).every(([skill,min])=>mastery[skill]>=min);
+ return regionalCareerGoals(org,detail,examReady&&caution>ambition);
+}
 const setting={
  valedorn:['river trade and estate obligations','seasonal markets and bridge disputes','the grain stores and roads'],
  asteria:['workshop standards and tower maintenance','scholarly instruction and civic engineering','the workshops and observation towers'],
@@ -57,7 +66,7 @@ export function openingHousehold(s,creation,region,age,seed,batch){
   if(mastery>=20)batch.targets[m.id+'-family-lesson']=homeLesson(place,m.id,profession,skill,org,'fact-'+m.id+'-biography',20);
   m.memberships={[org]:{event:'training',role:'member',standing:1}};
   m.knowledge=[...(m.knowledge??[]),info];
-  m.goals=[['assignment','work',95,true],['exam','qualify',85,false],['training','apprentice',70,true]].map(([key,intent,priority,repeat])=>({id:key,intent,targetId:org+'-'+key,motive:'duty',priority,repeat,done:false,requiresKnowledge:info,...(repeat?{cooldown:3600}:{})}));
+  m.goals=workGoals(s,m,seed,org,m.careers[profession].mastery);
   return m;
  };
  if(noble){
@@ -142,12 +151,13 @@ export function openingCommunity(s,region,seed,creation={}){
  for(let i=0;i<count;i++){
   const id='opening-neighbour-'+(i+1),name=populationName(r),race=weighted(weights),subtype=weighted(localMortalSubtypeWeights(s,location,race)),adult=racialProfile(race,s).adultYears,age=adult+4+d(29),power=pick(r,localPowers(region)),[slug,,,,,,profession,skill]=power,org='power-'+slug;
   const localOrg=house??org,job=house?'governance':profession,ability=house?'administration':skill,info='fact-'+localOrg;
-  const familiar=i===0&&acquaintance,story=name+' lives near the opening household and is involved in '+pick(r,culture)+'. '+(familiar?'They have met '+s.actors.a.living.name+' before.':'Their own plans need not involve the player.');
+  const familiar=i===0&&acquaintance,story=name+' lives in '+s.world.entities[location].name+' and is involved in '+pick(r,culture)+'.'+(familiar?' They have met '+s.actors.a.living.name+' before.':'');
   const m={id,name,race,...(subtype?{subtype}:{}),gender:gender(r),age,story,traits:traits(r),knowledge:[...new Set([...context,info,...(familiar?['fact-player-origin']:[])])],relationships:familiar?{a:dimensions(r,false)}:{},history:[{key:'work',age:adult+d(age-adult),text:name+' learned '+ability+' through ordinary service with '+s.world.entities[localOrg].name+'.',shareable:true}],careers:{[job]:{event:'work',cp:2+d(7),skills:[ability],mastery:{[ability]:20+d(16)}}},memberships:{[localOrg]:{event:'work',role:'member',standing:1}}};
   if(house){
    const t=id+'-estate-work';targets[t]={location,progress:0,profession:{kind:'work',profession:job,minimumCP:0,cost:1,seconds:3600,dc:8,cp:1,uses:120,requiresSkills:[ability],requiresQualifications:[],wage:1,fee:0,employer:house,reputation:1,development:{skills:[ability],challenge:40}},affiliation:{id:house,roles:['member'],standing:1}};
-   m.goals=[{id:'estate-work',intent:'work',targetId:t,motive:'duty',priority:70+d(21),repeat:true,done:false,cooldown:86400}];
-  }else m.goals=[['assignment','work',95,true],['exam','qualify',85,false],['training','apprentice',70,true]].map(([key,intent,priority,repeat])=>({id:key,intent,targetId:org+'-'+key,motive:'duty',priority,repeat,done:false,...(repeat?{cooldown:3600}:{})}));
+   const {motive}=privateOutlook(m,seed);
+   m.goals=[{id:'estate-work',intent:'work',targetId:t,motive,priority:70+d(21),repeat:true,done:false,cooldown:86400}];
+  }else m.goals=workGoals(s,m,seed,org,m.careers[job].mastery);
   targets[id+'-private-lesson']=homeLesson(location,id,job,ability,localOrg,'fact-'+id+'-biography',20,1);
   members.push(m);if(familiar)facts.push('fact-'+id+'-biography');
  }

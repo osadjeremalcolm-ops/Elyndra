@@ -1,3 +1,4 @@
+import {individualiseRole,addPersonalOutlook} from './population.mjs';
 // Regional institutions beyond the academy system. Opening personnel, assets
 // and charters are authored world history, not mechanically earned native power.
 export const regionalPowers=[
@@ -25,7 +26,14 @@ export function regionalPowerProfessions(prof){
   const d=prof([skill],first,next);d.qualifications=[qualification];d.levels[1].recognition.qualifications=[qualification];return [id,d];
  }));
 }
-export function buildRegionalPower(spec,h){
+export function regionalCareerGoals(org,{motive='growth',priority=99}={},rehearse=false){
+ const goal=(key,intent,weight,repeat)=>({id:key,intent,targetId:org+'-'+key,motive,priority:weight,repeat,done:false,requiresKnowledge:'fact-'+org,...(repeat?{cooldown:3600}:{})});
+ // One motive keeps skill scores from permanently ranking practice above work.
+ // Someone already prepared may want one more lesson before attempting the exam.
+ return [goal('assignment','work',priority,true),goal('exam','qualify',priority-9,false),
+  goal('training','apprentice',rehearse?priority+1:priority-24,!rehearse)];
+}
+export function buildRegionalPower(spec,h,roleSeed){
  const [slug,region,kind,name,chiefName,workerName,profession,skill,title,memberTitle,summary,objective,partner,traits]=spec;
  const {batch,entity,link,fact,person,career,institution,leaderRoles,work,relation}=h,b=batch(),id='power-'+slug,location=region+'-capital',chief=id+'-leader',worker=id+'-worker',info='fact-'+id,qualification=profession+'-competency';
  b.entities[id]=entity(kind,name,summary,[link('entity',region),link('entity',location),link('entity',partner),link('actor',chief),link('actor',worker)]);
@@ -45,9 +53,8 @@ export function buildRegionalPower(spec,h){
  b.targets['leave-'+id]={...base,organisation:{id,kind:'leave',seconds:300,cost:0,uses:100}};
  b.targets['read-'+id]={...base,social:{npc:chief,kind:'request-knowledge',topic:info,seconds:300}};
  b.targets['notice-'+id]={...base,context:{publicNotice:true,description:'Read the public charter of '+name,dc:1,cost:0,seconds:60,uses:1,requiresKnowledge:[],successFacts:[info]}};
- const goal=(key,intent,priority,repeat)=>({id:key,intent,targetId:id+'-'+key,motive:'growth',priority,repeat,done:false,requiresKnowledge:info,...(repeat?{cooldown:3600}:{})});
- // Assignment is preferred, followed by the examination; training remains
- // available when the next requirement is not yet met. All outcomes use resolve.
- b.actors[worker].agency.goals.push(goal('assignment','work',99,true),goal('exam','qualify',90,false),goal('training','apprentice',75,true));
+ individualiseRole(b,worker,roleSeed);
+ const outlook=roleSeed===undefined?undefined:addPersonalOutlook(b,worker,roleSeed);
+ b.actors[worker].agency.goals.push(...regionalCareerGoals(id,outlook));
  return b;
 }
