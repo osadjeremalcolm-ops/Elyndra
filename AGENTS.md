@@ -4,7 +4,7 @@ Read [LC-01](PANEL_STANDARD.md) and the current binding direction and ordered pa
 
 ## Scene continuity
 
-Apply [Continuing a scene](NARRATIVE_STANDARD.md#continuing-a-scene) in ordinary dialogue too. On resuming play read the compact scene's recent memory. For a returning cast, a change of subject or uncertainty about who knows what, use [focused recall](README.md#scene-memory-and-recall). Carry the last exchange and temporary details in the conversation. Refresh when the situation changes. Keep private context off the player surface.
+Apply [Continuing a scene](NARRATIVE_STANDARD.md#continuing-a-scene) in ordinary dialogue too. On resuming play compare the last narrated exchange with the compact scene’s clock, `resume` and recent memory. Local references and earlier observations alone cannot confirm what is happening now. Preserve an important stopping point with `scene: true` on an ordinary narrative fact when appropriate. For a returning cast, a change of subject or uncertainty about who knows what, use [focused recall](README.md#scene-memory-and-recall). Carry the last exchange and temporary details in the conversation. Refresh when the situation changes. Keep private context off the player surface.
 
 ## 21 December — Completing the cast
 

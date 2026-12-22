@@ -28,6 +28,20 @@ These are current integration directions. Phase V has been merged with user appr
 
 The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.
 
+On a return to play compare the last exchange with the current clock and `resume`. The local `facts` include background, customs and past events. Today’s activity needs its own support.
+
+- `latestAccount` points to the newest registered narrative fact this actor knows. The order of learning breaks ties within one registration. A late disclosure can lead the recent list without displacing a newer account.
+- `lastObservation` identifies the latest explicitly marked scene the actor knows, with engine time `at` and `secondsAgo`. Its age measures time since the observation. Never infer a duration, continuing attendance, permission or an outcome from it. Older saves keep undated accounts. There is no reconstruction from overlapping actions.
+- Both references are optional. Their source facts stay in `memory` if needed, at most two additional entries. Private cast recall applies this separately to each person and returns the referenced accounts in `facts` with their actual holders.
+
+For a stopping point worth remembering, add `scene: true` to a plain narrative fact in an ordinary `gm-register` action. The engine supplies `sceneAt` from its own clock. Use `gm-reveal` for the actual observers as usual. Keep private asides separate. An example fact under an existing square follows.
+
+```json
+{"entityId":"square","kind":"fact","discovery":"narrative","scene":true,"text":"At the west table Mira offered Pat the empty seat. Pat has yet to answer. The race was announced yesterday and no start has been seen."}
+```
+
+Leave the marker off history, traditions, hearsay and schedules. Write an observation only when the moment matters. Ordinary banter can stay in the conversation. See [Continuing a scene](NARRATIVE_STANDARD.md#continuing-a-scene).
+
 For a private cast view use `gm-context` or pass the following to `node gm-turn.mjs DIRECTORY CAMPAIGN context`, substituting real actor IDs and the revision where the scene opened.
 
 ```json

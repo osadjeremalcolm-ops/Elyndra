@@ -541,3 +541,39 @@ test('scene memory follows actual listeners across a long gap without turning a 
  read.facts[0].text='changed';focused.memory[0].text='changed';
  assert.equal(JSON.stringify(s),before);
 });
+
+test('a scene observation survives unrelated knowledge and late disclosure without becoming a live event',()=>{
+ const s=world();s.world=emptyWorld('gm');
+ const gm=(requestId,intent,inputs)=>({principal:'gm',action:{campaignId:'alpha',rulesVersion:'b02b',requestId,intent,inputs}});
+ const tell=(id,...facts)=>gm(id,'gm-reveal',{actorId:'a',facts});
+ const fact=(text,extra)=>({entityId:'square',text,kind:'fact',discovery:'narrative',...extra});
+ const setup=gm('square','gm-register',{entities:{square:{kind:'place',name:'Square',summary:'An open square.',links:[]}},
+  facts:{'fact-season':fact('The summer fair brings merchants to the square.'),
+   'fact-opening':fact('The first parade has begun.',{scene:true})}});
+ const previous=runGmBatch(s,batch([setup,tell('hear','fact-season')])).state;
+ const old=compactScene(previous,'a');
+ assert.deepEqual(old.resume,{latestAccount:'fact-season'});
+ assert.ok(!JSON.stringify(old).includes('fact-opening'));
+ const fillers=Object.fromEntries(Array.from({length:18},(_,i)=>['fact-ledger-'+i,fact('A stallholder filed a receipt.')]));
+ const play=runGmBatch(previous,{...batch([
+  step('before','wait-60'),
+  gm('lunch','gm-register',{facts:{'fact-lunch':fact('Two friends have returned to the square for lunch. The next parade is unconfirmed.',{scene:true})}}),
+  tell('arrive','fact-lunch'),step('after','wait-120'),
+  gm('many','gm-register',{facts:fillers}),tell('learn',...Object.keys(fillers)),
+  tell('late','fact-opening')
+ ]),expectedRevision:previous.revision});
+ assert.equal(play.result.stop,'complete',JSON.stringify(play.result));
+ const loaded=JSON.parse(JSON.stringify(play.state)),before=JSON.stringify(loaded);
+ const scene=compactScene(loaded,'a'),recall=gmContext(loaded,'gm','a',{recall:{}}).recall;
+ assert.equal(scene.memory[0].id,'fact-opening');
+ assert.equal(scene.memory[0].sceneAt,0);
+ assert.deepEqual(scene.resume,{latestAccount:'fact-ledger-17',lastObservation:{id:'fact-lunch',at:60,secondsAgo:120}});
+ assert.equal(scene.memory.filter(f=>f.id==='fact-lunch').length,1);
+ assert.deepEqual(recall.people[0].resume,scene.resume);
+ assert.deepEqual(recall.facts.find(f=>f.id==='fact-lunch').knownBy,['a']);
+ assert.equal(JSON.stringify(loaded),before);
+ for(const invalid of [{sceneAt:0},{scene:42},{scene:true,kind:'rumour'},{scene:true,discovery:'resolved'}]){
+  const out=runGmBatch(loaded,{...batch([gm('invalid','gm-register',{facts:{'fact-false':fact('Bad marker.',invalid)}})]),expectedRevision:loaded.revision});
+  assert.equal(out.result.stop,'rejected');assert.equal(out.state,loaded);
+ }
+});

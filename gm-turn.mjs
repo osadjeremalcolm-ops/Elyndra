@@ -1,5 +1,5 @@
 import {resistanceView} from './contextual-checks.mjs';
-import {recallFacts} from './scene-memory.mjs';
+import {resumeMemory} from './scene-memory.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
@@ -86,7 +86,7 @@ export function compactScene(s,actorId,selection={}){
  const local=facts.some(f=>culturalRecord(f.id))?localTraditions(s,v.location):null;
  // Keep existing local and explicit fact selection intact. Bring recent
  // personal knowledge back into view even when it belongs to another site.
- const memory=recallFacts(facts,selection.topics);
+ const recall=resumeMemory(facts,selection.topics,s.time);
  // Active restraints and decisions addressed to the player remain
  // visible without opening the full character or administration record.
  const conditions=status.windows.filter(w=>w.kind==='combat-condition'||w.kind==='justice-condition'||w.kind==='institution-offers');
@@ -95,7 +95,7 @@ export function compactScene(s,actorId,selection={}){
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
- return structuredClone({...scene,memory,...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ return structuredClone({...scene,...recall,...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller

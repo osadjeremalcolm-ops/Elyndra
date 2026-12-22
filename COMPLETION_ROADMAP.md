@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 22 December 2026 — Returning to an interrupted scene
+
+[Scene recall](README.md#scene-memory-and-recall) separates an actor’s newest known account, latest timed observation and recently learned information. Apply the [GM continuity guidance](NARRATIVE_STANDARD.md#continuing-a-scene) before carrying short-lived conditions into the present. Retain the exact conversation through interruptions. Existing campaign records remain valid without invented dates.
+
 ### 22 December 2026 — Free Creation grades
 
 [Free Creation](README.md#grading-a-creation) separates quality (1–5) from effect rank (Common through Primordial and Supreme) for players and NPCs. Judge the work, design and actual piece on their own terms. Realised workmanship sets a physical copy's quality. Native mechanics, costs and practical consequences inform the GM's effect judgement. Unappraised pieces use delivered effects in their own units. A ceiling can only restrict a rank. The GM can judge the full significance of any work, including noncombat uses, across all fourteen ranks. Preserve technical grades, evidence reviews, campaign history and existing power laws.
