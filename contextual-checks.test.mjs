@@ -689,3 +689,46 @@ test('a shared drill charges a participating NPC without a second roll, reward o
  const invalid=structuredClone(batch);invalid.attempt.check.partner.actorId='a';
  assert.equal(runGmBatch(n,invalid).state,n);
 });
+
+test('earlier timed attempts contribute once from recognition onward, even across reloads',()=>{
+ let s=fresh();
+ for(const key of ['oldA','oldB']){
+  const t=task('tactics',{},{dc:6});delete t.context.check;
+  s.targets[key]=t;
+  s=act(reload(s),key).state;
+ }
+ s=register(s,{targets:{before:task('tactics'),after:task('tactics')}});
+ const played=act(s,'before');
+ s=reload(played.state);
+ const original=structuredClone(s.history['act-3'].result);
+ for(const [key,targetId] of [['act-0','oldA'],['act-1','oldB']]){
+  s.history[key].priorPractice={skill:'tactics',targetId,at:s.revision};
+ }
+ s.history=Object.fromEntries(Object.entries(s.history).reverse());
+ const ready=reload(s),next=act(ready,'after');
+ assert.equal(next.result.check.parts.practice,1);
+ assert.equal(original.check.parts.practice,undefined);
+ assert.deepEqual(reload(next.state).history['act-3'].result,original);
+ assert.equal(view(ready,'a','player').practicalSkills[0].practice,4+(original.success?2:1));
+ for(const change of [{at:0},{at:s.revision+1},{skill:'unknown'},{targetId:'oldB'},{practice:25},{personalDc:3}]){
+  const bad=structuredClone(s);
+  Object.assign(bad.history['act-0'].priorPractice,change);
+  assert.throws(()=>validate(bad),/prior practice/);
+ }
+ const duplicate=structuredClone(s);
+ duplicate.history.extra=structuredClone(duplicate.history['act-0']);
+ assert.throws(()=>validate(duplicate),/duplicate skill receipt/);
+ const modern=structuredClone(s);
+ modern.history['act-3'].priorPractice={targetId:'before',skill:'tactics',at:s.revision};
+ assert.throws(()=>validate(modern),/prior practice/);
+});
+
+test('a documented personal threshold can differ from the historical team result',()=>{
+ const s=fresh(),old=task('footwork',{},{dc:20,description:'Keep your own footing on 5 or more.'});
+ delete old.context.check;s.targets.old=old;
+ const {state,result}=act(reload(s),'old');
+ assert.equal(result.success,false);
+ state.history['act-0'].priorPractice={targetId:'old',skill:'footwork',at:state.revision,personalDc:5};
+ assert.equal(view(reload(state),'a','player').practicalSkills[0].successes,1);
+ assert.equal(state.history['act-0'].result.success,false);
+});
