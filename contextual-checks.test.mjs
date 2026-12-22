@@ -377,6 +377,34 @@ test('a lost acknowledgement confirms a single compact publication, including th
  assert.equal((await executeGmBatch(provider,b)).reason,'revision-or-replay');assert.equal(writes,1);
 });
 
+test('private skill context gives the Campaign Bible anchors without setting or rounding a DC',()=>{
+ const description='Distinguish two movements during a slow demonstration.';
+ const s=register(fresh(),{targets:{
+  task:task('observation',{situation:'prepared'},{dc:11,description}),
+  extreme:task('balance',{}, {dc:31})
+ }});
+ const lookup=state=>gmContext(state,'gm','a',{checks:{skill:'observation',situation:'prepared'}}).checks;
+ const before=structuredClone(s),preview=lookup(s);
+ assert.deepEqual(preview.difficulty.anchors,{
+  Trivial:5,Easy:8,Routine:10,Moderate:12,Difficult:15,'Very Difficult':18,
+  Extreme:22,Legendary:26,'Near Impossible':'30+'
+ });
+ assert.match(preview.difficulty.countOnce,/contribution\.parts/);
+ assert.deepEqual(preview.contribution.parts,{attribute:2,prepared:1});
+ assert.equal(preview.dc,undefined);
+ preview.difficulty.anchors.Routine=99;
+ assert.equal(lookup(s).difficulty.anchors.Routine,10);
+ assert.deepEqual(s,before);
+ const {state,result}=act(s);
+ assert.equal(result.dc,11);
+ assert.equal(result.total-result.roll,3);
+ const [last]=lookup(reload(state)).recent;
+ assert.equal(last.description,description);
+ assert.equal(last.dc,11);
+ assert.equal(state.targets.extreme.context.dc,31);
+ assert.doesNotMatch(JSON.stringify([state,view(state,'a','player'),actionWindows(result)]),/Near Impossible/);
+});
+
 test('small GM skill lookups distinguish actual prior rolls from current capability and never select an insight from text',async()=>{
  const {inspectGmContext}=await import('./bridge.mjs');
  const s=register(fresh(),{entities:{reader:person},actors:{b:rival()},facts,
@@ -395,6 +423,12 @@ test('small GM skill lookups distinguish actual prior rolls from current capabil
  assert.doesNotMatch(JSON.stringify(x),/observation|Reader|resistance/);
  const reader=gmContext(n,'gm','b',{checks:{skill:'observation',query:'decoy'}});
  assert.equal(reader.checks.lessons.length,0);assert.equal(reader.checks.recent[0].role,'resisting');
+ assert.deepEqual(reader.checks.difficulty,x.checks.difficulty);
+ for(const side of [x,reader]){
+  assert.ok(side.checks.recent[0].opposed);
+  assert.equal(side.checks.recent[0].dc,undefined);
+  assert.equal(side.checks.recent[0].description,undefined);
+ }
  assert.equal(reader.checks.recent[0].modifier,n.history['act-2'].resistance.modifier);
  assert.equal(reader.checks.recent[0].roll,n.history['act-2'].resistance.roll);
  assert.doesNotMatch(JSON.stringify(reader),/deception|Runner|decoy/);

@@ -868,6 +868,8 @@ A trusted campaign setup may opt in with `emptyWorld(gmPrincipal)`, using a GM p
 
 Use an actor-bound, single-use `attempt` for an uncertain action outside a specialised law. Live `gm-register` requires `context.check` for a new ordinary personal task with a DC above 1. An opposed task omits DC entirely. Existing offers and receipts keep their original law. Conversations, consent, combat, professional advancement, native powers, shared work and world events keep their own operations.
 
+For an ordinary fixed check, choose a base DC using [the Campaign Bible §26 guidance](NARRATIVE_STANDARD.md#setting-a-fixed-dc). The private `gm-context` and local `context` commands include `checks.difficulty` automatically with `selection.checks`. Compare recent fixed checks by description and DC, then check `contribution.parts` for effects already applied. The anchors are guidance. Submit only the final integer `dc` on the context, including for 30 and above. No difficulty field belongs in the skill payload.
+
 A quiet observation uses `check: {skill: 'observation'}` and a justified `dc` on the context. A feint against another person uses both actors. This example assumes two present characters and a previous, verified lesson. The GM registers the target once.
 
 ```js

@@ -125,7 +125,31 @@ When the player offers a creative reference, identify what excites them about it
 
 **Ordinary uncertainty.** Pick the skill the character is actually exercising. For a personal obstacle use `context.check.skill` with a justified DC. When another character directly resists, set `context.check.opponent` with their real actor ID and relevant skill, and omit DC. Establish missing NPCs from their actual character records before resolving the contest. A linked earlier lesson belongs in `check.insight` only when the method genuinely applies. Apply a situational factor once. Keep physical recovery, tactical deception and reading another person distinct. Let one committed outcome settle the stated objective. A tie leaves it unmet. Tell the player what they observed, keep private resistance details private and let each person make their own next choice. See [ordinary skill checks](README.md#ordinary-skill-checks-and-opposed-actions).
 
-For one new ordinary check, the [compact attempt](README.md#compact-checks-during-a-chat-turn) keeps authoring and play together. Use the focused GM skill context when a prior lesson or calculation is unclear. Explain a past roll from its recorded components. The character's current ability may have changed. Keep the narration in chat outside the ornamental action window.
+#### Setting a fixed DC
+
+For an ordinary uncertain task, use the Campaign Bible §26 reference below for players and NPCs alike. The private GM skill view also supplies it in `checks.difficulty`. For a certain or impossible outcome, follow the existing feasibility rules. Direct contests and specialised mechanics keep their own resolution.
+
+| Difficulty | Base DC |
+| --- | ---: |
+| Trivial | 5 |
+| Easy | 8 |
+| Routine | 10 |
+| Moderate | 12 |
+| Difficult | 15 |
+| Very Difficult | 18 |
+| Extreme | 22 |
+| Legendary | 26 |
+| Near Impossible | 30+ |
+
+1. Define success and choose the closest anchor for the task itself before looking at the actor's bonuses. Compare similar recent tasks. An unchanged obstacle keeps its DC even when the character improves or the last roll went badly.
+2. Adjust when the circumstances clearly justify it. Intermediate numbers are welcome. Include the concrete reason in the ordinary task description so a later GM can recognise the same conditions. Keep private information out of player-visible text.
+3. Check the actor's `contribution.parts` before resolving. Count each circumstance once. Ability, practice, injury and fatigue already reflected there stay on the actor's side. A lesson can support `insight` and a separate preparation can support `prepared`. The same evidence cannot earn both or reduce the DC as well.
+
+For example, a GM might start at Moderate (12) to distinguish two very similar movements. A slow demonstration in clear view could justify DC 11. If the observer marked the floor beforehand, that separate preparation could give +1. If the mark already lowered the DC, leave that bonus off.
+
+For one new ordinary check, the [compact attempt](README.md#compact-checks-during-a-chat-turn) keeps authoring and play together. Use the focused GM skill context to compare prior tasks and resolve doubts about lessons or modifiers. Explain a past roll from its recorded components. The character's current ability may have changed. Keep the narration in chat outside the ornamental action window.
+
+#### Narrating the result
 
 **Voice and pacing:** active play normally uses second person and concrete sensory detail. Let local dialogue, actions and surroundings reveal culture and power naturally. Use varied sentence rhythms, individual speech registers, humour, interruptions, silence and action beats. Avoid constant formal fantasy diction, stock phrases, generic warnings, exposition, repeated cliffhangers and praise. Render the player's expressed speech in the established character's voice without changing meaning or adding commitments; authorised mild conversational autonomy covers only harmless greetings, small talk, gestures and obvious transitions, not consequential choices, feelings, intimacy, expenditure, disclosure, alliances or combat. Respect verbatim or exact-control requests. End naturally at a decision, not always a menu or a question. NPC speech reflects their personality rather than default diplomacy or numerical social thresholds. Apply existing contextual decision permissions below for actual disclosure, relationship, aid, care, institutional, political, religious and developmental decisions; the player cannot supply an NPC's willingness.
 

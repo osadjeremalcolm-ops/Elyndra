@@ -209,6 +209,19 @@ export function writingCapability(s,actor){
  return participant(s,actor,{skill:'writing',attribute:'intelligence'},s.actors[actor].location);
 }
 
+// Campaign Bible §26. These are GM references, never a list of legal DCs.
+// Keep them out of action inputs, player previews and saved receipts.
+const difficultyGuide=Object.freeze({
+ anchors:Object.freeze({
+  Trivial:5,Easy:8,Routine:10,Moderate:12,Difficult:15,'Very Difficult':18,
+  Extreme:22,Legendary:26,'Near Impossible':'30+'
+ }),
+ scope:'Use a fixed DC for meaningful uncertainty about an obstacle. Omit DC for direct opposition. Keep specialised rules.',
+ choose:'Rate the task before considering the actor. Compare similar recent tasks. Keep the same DC for unchanged conditions.',
+ adjust:'Use the closest anchor and identify what makes this task easier or harder. Intermediate DCs and values above 30 are valid when justified.',
+ countOnce:'Check contribution.parts. Keep each circumstance on one side only. A benefit used for insight or preparation cannot also lower the DC.'
+});
+
 // Private, actor-scoped context for adjudicating a freeform action.
 // A search narrows eligible lessons. It never selects or grants a bonus.
 export function skillContext(s,actor,selection){
@@ -228,14 +241,15 @@ export function skillContext(s,actor,selection){
   if(ownSide?.skill!==side.skill)continue;
   recent.push({requestId,revision:r.revision,role:acting?'acting':'resisting',
    roll:acting?r.roll:ownSide.roll,total:acting?r.total:ownSide.total,
-   ...(x.opposed?{opposed:true}:{dc:r.dc}),parts:ownSide.parts,modifier:ownSide.modifier,
+   ...(x.opposed?{opposed:true}:{dc:r.dc,description:s.targets[x.targetId].context.description}),
+   parts:ownSide.parts,modifier:ownSide.modifier,
    outcome:ownSide.outcome,band:ownSide.band,...(ownSide.learning?{learning:ownSide.learning}:{})});
  }
  const newest=(a,b)=>b.revision-a.revision;
  const term=query.trim().toLowerCase();
  const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
- return {skill:side.skill,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
+ return {skill:side.skill,difficulty:difficultyGuide,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
   recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
 }
 
