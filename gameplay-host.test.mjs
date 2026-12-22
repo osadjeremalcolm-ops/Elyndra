@@ -180,13 +180,17 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   const bytes=readFileSync(path,'utf8'),saved=JSON.parse(bytes);validate(saved);assert.equal(saved.revision,3);assert.equal(saved.history['host-later-wait'],undefined);assert.equal(saved.history['host-greet-person'].result.social.dialogue.utterance,'Good morning.');
   assert.ok(saved.actors.a.knowledge.includes('fact-ferry-worker-biography'));assert.ok(!saved.actors.a.knowledge.includes('fact-ferry-worker-history-private'));
   const scene=(await host.call()).result;assert.ok(scene.conversation.some(x=>x.npcId==='ferry-worker'));assert.ok(!JSON.stringify(scene).includes('A private dispute'));
-  const retry=await host.call(envelope,gmToken);assert.equal(retry.result.reason,'revision-or-replay');assert.equal(readFileSync(path,'utf8'),bytes);
+  assert.equal(scene.grounding,undefined);
+  assert.equal(reply.result.grounding.people.find(p=>p.id==='ferry-worker').firstDialogue.utterance,'Good morning.');
+  assert.ok(!bytes.includes('"grounding"'));
+  const retry=await host.call(envelope,gmToken);assert.equal(retry.result.reason,'revision-or-replay');assert.equal(retry.result.grounding,undefined);assert.equal(readFileSync(path,'utf8'),bytes);
   const reconcile={...envelope,intent:'gm-batch-reconcile'};assert.equal((await host.call(reconcile)).code,403);const confirmed=await host.call(reconcile,gmToken);assert.equal(confirmed.code,200,JSON.stringify(confirmed));assert.equal(confirmed.result.committed,3);assert.deepEqual(confirmed.result.steps,reply.result.steps.slice(0,3));assert.deepEqual(confirmed.result.unconfirmedRequests,['host-invalid-wait','host-later-wait']);assert.equal(readFileSync(path,'utf8'),bytes);
   const context=await host.call({intent:'gm-context',actorId:'a'},gmToken);assert.ok(context.result.facts.some(f=>f.id==='fact-ferry-worker-history-private'&&!f.knownToPlayer));
   // Resume the exact committed scene via the same authenticated transport.
   await host.close();host=await open(root);
   const resumed=await host.call({...sceneCommand,selection:{allFacts:true}},gmToken);
   assert.equal(resumed.code,200);assert.equal(resumed.result.revision,saved.revision);assert.equal(resumed.result.time,saved.time);
+  assert.deepEqual(resumed.result.grounding,reply.result.grounding);
   assert.ok(resumed.result.facts.some(f=>f.id==='fact-ferry-worker-biography'));assert.ok(!JSON.stringify(resumed.result).includes('A private dispute'));
   assert.equal((await host.call({...sceneCommand,actorId:'ferry-worker'},gmToken)).code,403);
   assert.deepEqual((await host.call(reconcile,gmToken)).result,confirmed.result);assert.equal(readFileSync(path,'utf8'),bytes);
