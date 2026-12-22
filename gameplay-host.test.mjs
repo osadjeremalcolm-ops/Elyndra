@@ -149,7 +149,8 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   s.world.facts['fact-crossing']={entityId:'yard',text:'The ferry households maintain the crossing.',kind:'fact',discovery:'narrative',revision:0};
   s.world.entities.archive={kind:'site',name:'Archive',summary:'A known distant archive',links:[],revision:0};
   s.world.facts['fact-archive']={entityId:'archive',text:'A disclosed distant record.',kind:'fact',discovery:'narrative',revision:0};
-  s.actors.a.knowledge.push('fact-crossing','fact-archive');
+  s.world.facts['fact-voucher']={entityId:'archive',text:'The silver voucher bears a crane.',kind:'fact',discovery:'resolved',revision:0};
+  s.actors.a.knowledge.push('fact-voucher','fact-crossing','fact-archive');
   validate(s);writeFileSync(path,JSON.stringify(s));host=await open(root);
   const mk=(requestId,intent,inputs,principal='gm',targetId)=>({principal,action:{requestId,intent,campaignId:'alpha',rulesVersion:s.rulesVersion,...(inputs?{inputs}:{}),...(principal==='player'?{actorId:'a',targetId}:{} )},...(principal==='player'?{options:{worldTurns:0}}:{})});
   const author=mk('host-new-person','gm-register',{characters:{location:'yard',context:['fact-crossing'],members:[{id:'ferry-worker',name:'Ila Reed',age:35,story:'A ferry worker with independent responsibilities.',history:[{key:'private',age:23,text:'A private dispute about an old contract.'}]}]}});
@@ -191,6 +192,12 @@ test('GM transport registers a contextual person, reveals a known fact and resol
   const resumed=await host.call({...sceneCommand,selection:{allFacts:true}},gmToken);
   assert.equal(resumed.code,200);assert.equal(resumed.result.revision,saved.revision);assert.equal(resumed.result.time,saved.time);
   assert.deepEqual(resumed.result.grounding,reply.result.grounding);
+  assert.ok(!resumed.result.grounding.facts.some(f=>f.id==='fact-voucher'));
+  const prompt={...sceneCommand,selection:{exchange:'Was the silver voucher part of a private dispute?'}};
+  assert.equal((await host.call(prompt)).code,403);
+  const changed=(await host.call(prompt,gmToken)).result;
+  assert.ok(changed.grounding.facts.some(f=>f.id==='fact-voucher'&&f.discovery==='resolved'));
+  assert.doesNotMatch(JSON.stringify(changed),/history-private|private dispute/i);
   assert.ok(resumed.result.facts.some(f=>f.id==='fact-ferry-worker-biography'));assert.ok(!JSON.stringify(resumed.result).includes('A private dispute'));
   assert.equal((await host.call({...sceneCommand,actorId:'ferry-worker'},gmToken)).code,403);
   assert.deepEqual((await host.call(reconcile,gmToken)).result,confirmed.result);assert.equal(readFileSync(path,'utf8'),bytes);
