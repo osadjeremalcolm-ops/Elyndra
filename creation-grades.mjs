@@ -1,3 +1,4 @@
+import {isAidProperty,ratedOutput} from './item-functions.mjs';
 // Both scales describe a creation. Only its actual mechanics grant effects.
 // These anchors are available in private GM context even without the book.
 const effects=Object.freeze({
@@ -94,17 +95,41 @@ export function designGrade(s,actor,design){
  return {grading:{pending:true,...(d.gradeCeiling?{ceiling:d.gradeCeiling}:{})}};
 }
 
+// Compare like effects in their own units. A stronger secondary use counts,
+// but stacking several ordinary functions never manufactures a higher rank.
+// Zero means a measured design failed to deliver even its minimum effect.
+// Leave unmeasured work to contextual judgement.
+const band=(value,useful,strong)=>value>=strong?3:value>=useful?2:value>0?1:0;
+function effectBand(d,p,kind){
+ const e=d.equipment;
+ if(e)return Math.max(band(ratedOutput(p,e),12,24),band(ratedOutput(p,e.precision),3,6),
+  band(ratedOutput(p,e.activation),12,24),ratedOutput(p,e.inscription)>0?1:0);
+ const durability=d.facility?.durability;
+ if(durability&&Math.max(1,ratedOutput(p,durability))<durability.wear)return 0;
+ const hp=ratedOutput(p,d.medicine);
+ if(d.medicine&&!hp)return 0; // An inert remedy cannot be consumed as a dose.
+ let level=Math.max(band(hp,20,40),band(kind==='food'?p['food-stamina']:0,10,20));
+ if(d.facility||d.serving||d.medicine||kind==='tool'){
+  for(const [key,value] of Object.entries(p)){
+   if(!isAidProperty(key)||value<40)continue;
+   if(/^native-(structure|heritage|reconstruction)-/.test(key)&&!d.serving&&!d.medicine)continue;
+   if(/^native-(structure|heritage|insight)-/.test(key)&&value<120)continue;
+   level=Math.max(level,value>=120?3:2);
+  }
+ }
+ if(d.serving||d.medicine||level)return level;
+ if(d.mechanism)return p[d.mechanism.property]>0?2:0;
+ if(d.facility)return Object.entries(p).some(([k,v])=>v>0&&!isAidProperty(k)&&k!=='mass-kg')?2:0;
+}
+
 export function finishedGradeView(s,record,known){
  const d=s.goods.recipes[record.design].creation;
  const item='crafted-'+record.revision+(record.residue?'-residue':'');
- // A batch's by-product is a different creation from the main output.
- const f=known?.get('item:'+item)??(!record.residue&&known?.get('design:'+record.design));
+ const level=record.residue?undefined:effectBand(d,record.properties??{},s.goods.items?.[item]?.kind);
+ // A by-product or inert copy does not inherit the design's promises.
+ // A specific appraisal can still recognise another use for that piece.
+ const f=known?.get('item:'+item)??(!record.residue&&level!==0&&known?.get('design:'+record.design));
  if(f)return {...assessedGrade(f.creationAppraisal,d,record),appraisal:{reason:f.text}};
- // A provisional estimate uses the established technical bands only for
- // functional outputs. Inserted effect ranks never renumber those bands.
- // Manuscript evidence, prestige and workmanship alone carry no effect rank.
- const functional=d.equipment||d.medicine||d.serving||d.facility||d.mechanism||d.native?.length;
- const band=record.residue||d.manuscript||!functional?1:Math.min(record.grade,d.gradeCeiling?4:3);
- const effectRank=['Common','Uncommon','Rare','Epic'][band-1];
+ const effectRank=level===3?'Rare':level===2?'Uncommon':'Common';
  return {...assessedGrade({effectRank},d,record),provisional:true};
 }

@@ -106,7 +106,8 @@ test('an institutional facility is maintained by an authorised professional usin
  const r=author(s,{items:{fixedBench:{name:'Guild workshop bench',kind:'facility'},workpiece:{name:'Finished workpiece',kind:'goods'}},recipes:{buildBench:{inputs:{metal:1},tools:{hammer:1},outputs:{fixedBench:1},failure:{scrap:1},creation:{...d,gradeCeiling:'Epic',facility:{access:'private',durability:{property:'hardness',divisor:1,wear:70}}}},useBench:{inputs:{metal:1},tools:{hammer:1},outputs:{workpiece:1},failure:{scrap:1},creation:{...d,capabilities:{hardness:50}}}},targets:{buildBench:g('craft',{recipe:'buildBench'}),useBench:g('craft',{recipe:'useBench'})}});
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;
  let x=turn(s,'craft','buildBench');assert.equal(x.result.success,true);s=x.state;const item=x.result.inventory.creation.item;
- assert.equal(x.result.inventory.creation.gradeName,'Epic');assert.equal(s.goods.items[item].creationRecord.institution,'guild');assert.equal(s.goods.stocks.guild[item],undefined);
+ // An Epic ceiling cannot promote an ordinary working bench.
+ assert.equal(x.result.inventory.creation.gradeName,'Uncommon');assert.equal(x.result.inventory.creation.provisional,true);assert.equal(s.goods.items[item].creationRecord.institution,'guild');assert.equal(s.goods.stocks.guild[item],undefined);
  // The same independent enterprise policy now recognises its permanent
  // construction and produces workpieces instead of another bench.
  s.actors.b.agency.goals=[];s.organisations.guild.livelihood={coinReserve:0,stock:{fixedBench:1,workpiece:1,metal:1},opportunities:{buildBench:'notice',useBench:'notice'}};validate(s);

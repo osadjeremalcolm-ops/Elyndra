@@ -1,4 +1,16 @@
 import {legacyFrontierProperties} from './legacy-item-content.mjs';
+// Material-derived functions recognised by cultivation. Reusable apparatus
+// and equipment characteristics cannot be introduced as dose properties.
+const nativeSystem='(?:martial|soul|arcane|runic|dimensional|transmutation|covenant|mysticism|godhood)';
+const doseProperty=new RegExp('^(?:(?:cultivation|native-(?:recovery|stabilization|protection|reconstruction|structure|heritage|insight-.+))-'+nativeSystem+'|training-'+nativeSystem+'-.+)$');
+export const isAidProperty=p=>doseProperty.test(p);
+
+// Resolve the same property, divisor and optional limit for use and appraisal.
+export function ratedOutput(properties,spec){
+ if(!spec)return 0;
+ return Math.min(spec.maximum??Infinity,Math.floor((properties[spec.property]??0)/spec.divisor));
+}
+
 // Realised item properties: crafted quality and material condition remain
 // authoritative. Ordinary manufactured goods can declare capabilities too.
 // Exact legacy catalogue identity, not arbitrary name parsing. Explicit

@@ -4,7 +4,7 @@ import {manuscriptLayout} from './material-creation.mjs';
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
-import {itemFunctionValue,ordinaryIntegrity} from './item-functions.mjs';
+import {itemFunctionValue,ordinaryIntegrity,ratedOutput} from './item-functions.mjs';
 import {validStorageTarget} from './storage-items.mjs';
 import {validLanguageRequirement,languageReady} from './professions.mjs';
 import {legacyManuscript} from './legacy-item-content.mjs';
@@ -50,7 +50,7 @@ export function fieldRemedy(c,h){
 export function craftedMedicine(s,key){
  const item=s.goods?.items[key],x=item?.creationRecord,m=x&&s.goods.recipes[x.design]?.creation?.medicine;
  if(item?.kind!=='medicine'||!m)return null;
- const hp=Math.min(m.maximum,Math.floor((x.properties[m.property]??0)/m.divisor));
+ const hp=ratedOutput(x.properties,m);
  return hp>0?{hp,seconds:m.seconds}:null;
 }
 // A portion can be spent once, either on ordinary care or during a native

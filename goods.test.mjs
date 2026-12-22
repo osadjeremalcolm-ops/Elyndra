@@ -334,6 +334,7 @@ test('crafted weapon is an owned readied item whose actual properties alter one 
  let {s,blade}=equipmentFixture();reject(s,'attempt','strike','equipment-capability');
  const r=act(s,'equip','readyBlade');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.equal(view(s,'a','player').equipment.weapon.item,blade);assert.equal(s.goods.stocks.a[blade],1);
  const x=s.goods.items[blade].creationRecord,bonus=Math.floor(x.properties.hardness/10),q=req(s,'attempt','strike'),hit=resolve(s,q,'player');assert.equal(hit.result.success,true);validate(hit.state);
+ assert.equal(view(s,'a','player').inventory.find(i=>i.item===blade).creation.gradeName,'Uncommon');
  assert.equal(hit.result.combat.damage,20+bonus);assert.equal(hit.result.combat.weapon.bonus,bonus);assert.equal(hit.state.actors.b.living.health.hp,80-bonus);assert.equal(hit.state.actors.a.mana,s.actors.a.mana-3);
  assert.deepEqual(resolve(hit.state,q,'player').result,hit.result);assert.equal(hit.state.goods.stocks.a[blade],1);
 });
@@ -1108,6 +1109,7 @@ test('research and alchemical creation produce a portable medicine with actual m
  const c=created.result.inventory.creation,item=c.item,use='use-'+item,hp=Math.floor(c.properties.medicine/2);
  assert.deepEqual(c.components,{herb:2});assert.equal(s.goods.stocks.a.herb,undefined);assert.equal(s.goods.stocks.a[item],1);assert.ok(s.actors.a.knowledge.includes('fact-draught-insight'));
  assert.equal(s.targets[use].healthCare.hp,hp);assert.ok(hp>0&&hp<=40);
+ assert.equal(c.gradeName,'Uncommon');
  // Independent ownership of this actually manufactured dose is a separate
  // disposable scenario; its creation record and native potency stay intact.
  {
@@ -1387,7 +1389,7 @@ test('constructed facilities are fixed, graded and provide actual local workshop
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'gather','masonry');reject(s,'craft','fire','workshop-capability');
  const q=req(s,'craft','construct'),built=resolve(s,q,'player');assert.equal(built.result.status,'committed',JSON.stringify(built.result));assert.equal(built.result.success,true);assert.equal(built.state.time,s.time+600);s=built.state;
  const x=built.result.inventory.creation;assert.deepEqual(x.facility,{target:'construct',location:'yard'});assert.equal(x.grade,Math.max(1,Math.floor(4*x.quality/100)));assert.equal(s.goods.stocks.a.stonework,3);assert.equal(s.goods.stocks.a[x.item],undefined);assert.equal(built.result.inventory.items[x.item],undefined);assert.deepEqual(resolve(s,q,'player').result,built.result);
- const viewLocal=view(s,'a','player');assert.equal(viewLocal.facilities[0].item,x.item);assert.equal(viewLocal.facilities[0].gradeName,x.gradeName);assert.equal(x.gradeName,'Rare');assert.equal(viewLocal.facilities[0].properties.heat,x.properties.heat);
+ const viewLocal=view(s,'a','player');assert.equal(viewLocal.facilities[0].item,x.item);assert.equal(viewLocal.facilities[0].gradeName,x.gradeName);assert.equal(x.gradeName,'Uncommon');assert.equal(viewLocal.facilities[0].properties.heat,x.properties.heat);
  const forged=structuredClone(s);forged.goods.stocks.a[x.item]=1;assert.throws(()=>validate(forged),/duplicate crafted item/);
  s=step(s,'move','leave');assert.equal(view(s,'a','player').facilities,undefined);reject(s,'craft','remoteFire','workshop-capability');
  s=step(s,'move','return');const fired=act(s,'craft','fire');assert.equal(fired.result.status,'committed',JSON.stringify(fired.result));assert.equal(fired.result.success,true);assert.equal(fired.result.inventory.workshop.heat.item,x.item);assert.equal(fired.state.goods.stocks.a.stonework,2);
@@ -2710,6 +2712,42 @@ test('the same design keeps its rank across workmanship bands, and its residue i
   assert.equal(x.qualityGrade,grade);assert.equal(x.gradeName,'Mythic');
   assert.equal(finishedGradeView(s,{...record,residue:true},known).gradeName,'Common');
  }
+});
+
+test('provisional ranks follow usable effects, never ingredient grade or the presence of a ceiling',async()=>{
+ const {finishedGradeView}=await import('./creation-grades.mjs');
+ const s=creationFixture(70,true);
+ const rate=(kind,creation,properties,grade=1,known)=>{
+  s.goods.items['crafted-1']={kind};
+  s.goods.recipes.design.creation=creation;
+  return finishedGradeView(s,{design:'design',revision:1,grade,quality:100,properties},known);
+ };
+ const medicine={gradeCeiling:'Epic',medicine:{property:'healing',divisor:2,maximum:40}};
+ const judgement=(key,effectRank)=>[key,{creationAppraisal:{effectRank},text:'Reviewed by the guild.'}];
+ const known=new Map([judgement('design:design','Heroic')]);
+ const inert=rate('medicine',medicine,{healing:1},10,known);
+ assert.equal(inert.qualityGrade,5);assert.equal(inert.gradeName,'Common');assert.equal(inert.provisional,true);
+ assert.equal(rate('medicine',medicine,{healing:40},1,known).gradeName,'Heroic');
+ known.set(...judgement('item:crafted-1','Uncommon'));
+ assert.equal(rate('medicine',medicine,{healing:1},10,known).gradeName,'Uncommon');
+ for(const [value,name] of [[1,'Common'],[39,'Common'],[40,'Uncommon'],[79,'Uncommon'],[80,'Rare']]){
+  assert.equal(rate('medicine',medicine,{healing:value},10).gradeName,name);
+  assert.equal(rate('medicine',{medicine:medicine.medicine},{healing:value}).gradeName,name);
+ }
+ assert.equal(rate('medicine',{medicine:{...medicine.medicine,maximum:8}},{healing:300}).gradeName,'Common');
+ assert.equal(rate('medicine',{...medicine,gradeCeiling:'Exceptional'},{healing:80}).gradeName,'Rare');
+ assert.equal(rate('medicine',{...medicine,gradeCeiling:'Uncommon'},{healing:80}).gradeName,'Uncommon');
+ const serving={serving:{seconds:60}},food={'food-stamina':6};
+ for(const path of ['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']){
+  for(const [value,rank] of [[39,'Common'],[40,'Uncommon'],[119,'Uncommon'],[120,'Rare']])
+   assert.equal(rate('food',serving,{...food,['cultivation-'+path]:value}).gradeName,rank);
+ }
+ assert.equal(rate('food',serving,{'food-stamina':20,'cultivation-soul':45}).gradeName,'Rare');
+ assert.equal(rate('food',serving,{...food,'native-insight-test-soul':119}).gradeName,'Common');
+ assert.equal(rate('tool',{}, {'training-apparatus-kg':500}).gradeName,'Common');
+ const gear={equipment:{property:'edge',divisor:4,precision:{property:'aim',divisor:2,maximum:3}}};
+ assert.equal(rate('weapon',gear,{edge:4,aim:200},9).gradeName,'Uncommon');
+ assert.equal(rate('weapon',gear,{edge:96,aim:0}).gradeName,'Rare');
 });
 
 test('GM appraisal respects measured copy quality, knowledge, mechanical properties and historical receipts',async()=>{

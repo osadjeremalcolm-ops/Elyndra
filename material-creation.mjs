@@ -7,7 +7,7 @@ import {validConvergence,nativeCreationReady,contributorMatches,creationContribu
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
 import {writingCapability} from './contextual-checks.mjs';
-import {effectiveItemFunction,itemFunctionValue} from './item-functions.mjs';
+import {effectiveItemFunction,itemFunctionValue,isAidProperty} from './item-functions.mjs';
 // Sparse material properties and component-driven personal creations.
 // The goods ledger remains the sole owner of physical items.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -127,11 +127,7 @@ export {creationGradeNames};
 export function creationGradeName(s,record,actor=record.maker){
  return finishedGradeView(s,record,knownAppraisals(s,actor)).gradeName;
 }
-// Material-derived functions recognised by cultivation. Reusable apparatus
-// and equipment characteristics cannot be introduced as dose properties.
-const nativeSystem='(?:martial|soul|arcane|runic|dimensional|transmutation|covenant|mysticism|godhood)';
-const doseProperty=new RegExp('^(?:(?:cultivation|native-(?:recovery|stabilization|protection|reconstruction|structure|heritage|insight-.+))-'+nativeSystem+'|training-'+nativeSystem+'-.+)$');
-export const isAidProperty=p=>doseProperty.test(p);
+export {isAidProperty};
 // Sections organise already known passages. Their headings are authorial,
 // not facts, discoveries or proof. Keep the underlying fact kinds intact.
 export function manuscriptSections(sections,validReference=id){

@@ -2257,7 +2257,21 @@ Choose one subject per saved appraisal.
 - `design` identifies the exact recipe or edition. Supply both ratings for the design. Each copy inherits its effect rank and receives its own workmanship result. A new edition, derivative or residue gets its own assessment.
 - `item` identifies a particular finished lot, copy, residue or facility. Supply only `effectRank` alongside the item ID. This judgement takes precedence over the design. The latest known assessment of the same subject wins, even when discovered out of order. Earlier receipts retain their original readings.
 
-Read `qualityGrade` and `gradeName` in the result. A trusted design's `gradeCeiling` bounds its effect rank alone. Unassessed designs show `grading.pending`. Finished pieces carry a **provisional** estimate until a judgement is known. The estimate uses existing technical bands for functional goods, up to Rare or up to Epic for a classified design. Generic products, residues and manuscripts start at provisional Common. Use the actual demonstrated or credible capabilities for an important appraisal.
+Read `qualityGrade` and `gradeName` in the result. A trusted design's `gradeCeiling` can only lower a proposed rank. Unassessed designs show `grading.pending`. A copy with no usable measured output cannot inherit the design's promised effect. The GM can still recognise another use by appraising that specific copy.
+
+For an unassessed physical piece the engine gives a **provisional** estimate of the strongest effect the finished piece can deliver. Each comparison uses its own units after divisors and limits. A second modest benefit never stacks into a great one. Ordinary provisions restore 2–8 stamina, a field draught restores 20 HP and a fine steel sword has 12 capacity and 3 precision. These give the following reference points.
+
+| Realised output | Uncommon from | Rare from |
+|---|---|---|
+| Healing | 20 HP | 40 HP |
+| Food | 10 stamina | 20 stamina |
+| Equipment capacity or activation | 12 | 24 |
+| Weapon precision | 3 | 6 |
+| Compatible cultivation aid | 40 | 120 |
+
+The native rules still determine which aids can be used. Specialised effects requiring 120 receive no credit below that threshold. Finished mechanisms and facilities with a working function can provisionally reach Uncommon. Generic, unmeasured and weaker results start at provisional Common. The grade of an ingredient, the weight of an apparatus and a manuscript's evidence score carry no automatic effect rank.
+
+**GM judgement takes priority.** The table estimates routine uses. Recognise exceptional capability at any rank by appraising the actual work. A one-use antidote to an otherwise incurable disease can matter far more than a large number of HP. Consider a game’s tactical depth and what players can learn through play. Claims about future versions, the length of a manuscript and the fame of the creator do not establish those effects.
 
 Materials, certification, trade, teaching and powers still use their own rules. The stored numeric `grade` and the frozen manuscript evidence review retain their existing meanings. A review alone grants no rank, advancement or discovery.
 

@@ -6,7 +6,7 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 ### 22 December 2026 — Free Creation grades
 
-[Free Creation](README.md#grading-a-creation) separates quality (1–5) from effect rank (Common through Primordial and Supreme) for players and NPCs. Judge the work, design and actual piece on their own terms. Realised workmanship sets a physical copy's quality. Native mechanics, costs and practical consequences inform the GM's effect judgement. The six additional ranks and workmanship bands are provisional design choices. Preserve technical grades, evidence reviews, campaign history and existing power laws.
+[Free Creation](README.md#grading-a-creation) separates quality (1–5) from effect rank (Common through Primordial and Supreme) for players and NPCs. Judge the work, design and actual piece on their own terms. Realised workmanship sets a physical copy's quality. Native mechanics, costs and practical consequences inform the GM's effect judgement. Unappraised pieces use delivered effects in their own units. A ceiling can only restrict a rank. The GM can judge the full significance of any work, including noncombat uses, across all fourteen ranks. Preserve technical grades, evidence reviews, campaign history and existing power laws.
 
 ### 21 December 2026 — Individual lives
 
