@@ -492,11 +492,12 @@ test('an older settlement can acquire conflicting local traditions without rewri
  assert.equal(s.time,0);
 });
 
-test('scene memory follows actual listeners across a long gap without turning a rumour into fact',()=>{
- const start=world();start.world=emptyWorld('gm');
- const npc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,
+const sceneNpc=name=>({controller:'world',location:'yard',mana:100,attribute:50,proficiency:2,
   knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:50,caution:50,
    compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
+
+test('scene memory follows actual listeners across a long gap without turning a rumour into fact',()=>{
+ const start=world();start.world=emptyWorld('gm');
  const fact=(text,kind='fact')=>({entityId:'club',kind,discovery:'narrative',text});
  const fillers=Array.from({length:30},(_,i)=>'fact-meeting-'+i);
  const facts={'fact-pairs':fact('Mira partnered Tomas at the lantern race.'),
@@ -509,7 +510,7 @@ test('scene memory follows actual listeners across a long gap without turning a 
  Object.assign(facts,Object.fromEntries(errands.map(id=>[id,fact('A solitary errand.')])));
  const setup=runGmBatch(start,batch([
   gm('meeting','gm-register',{entities:{club:{kind:'institution',name:'Club',summary:'Boat club',links:[]}},
-   actors:{b:npc('Mira'),c:npc('Pat')},facts}),
+   actors:{b:sceneNpc('Mira'),c:sceneNpc('Pat')},facts}),
   tell('a','fact-pairs','fact-invite',...fillers),tell('b','fact-secret','fact-invite','fact-pairs',...errands),
   tell('c','fact-invite',...fillers)
  ]));
@@ -576,4 +577,48 @@ test('a scene observation survives unrelated knowledge and late disclosure witho
   const out=runGmBatch(loaded,{...batch([gm('invalid','gm-register',{facts:{'fact-false':fact('Bad marker.',invalid)}})]),expectedRevision:loaded.revision});
   assert.equal(out.result.stop,'rejected');assert.equal(out.state,loaded);
  }
+});
+
+test('automatic grounding retrieves the introduction, keeps asides private and disambiguates names',()=>{
+ const start=world();start.world=emptyWorld('gm');
+ const gm=(requestId,intent,inputs)=>({principal:'gm',action:{campaignId:'alpha',rulesVersion:'b02b',requestId,intent,inputs}});
+ const tell=(actorId,...facts)=>gm('tell-'+actorId,'gm-reveal',{actorId,facts});
+ const person=id=>({kind:'person',name:'Mira',summary:'A boat builder.',links:[{kind:'actor',id}]});
+ const fact=(text,entityId='dock')=>({entityId,kind:'fact',discovery:'narrative',text});
+ const filler=Array.from({length:20},(_,i)=>'fact-practice-'+i);
+ const out=runGmBatch(start,batch([
+  gm('register','gm-register',{entities:{dock:{kind:'place',name:'Dock',summary:'The harbour.',links:[]},
+   builder:person('b'),visitor:person('c')},actors:{b:sceneNpc('Private name'),c:sceneNpc('Visitor')},
+   facts:{'fact-builder':fact('Mira works here.','builder'),'fact-visitor':fact('Mira is visiting.','visitor'),
+    'fact-intro':fact('Traveller was introduced to Mira this morning.'),'fact-secret':fact('A private contract.'),
+    ...Object.fromEntries(filler.map(id=>[id,fact('Mira practised rowing.')])),
+    'fact-ambiguous':fact('Mira won the cup.'),'fact-scene':{...fact('Mira and Traveller are at the dock.'),scene:true},
+    'fact-work':fact('A new plank arrived.')}}),
+  tell('a','fact-builder','fact-visitor','fact-intro',...filler,'fact-ambiguous','fact-scene','fact-work'),
+  tell('b','fact-builder','fact-visitor','fact-intro','fact-secret',...filler,'fact-ambiguous','fact-scene'),
+  tell('c','fact-visitor','fact-ambiguous')
+ ]));
+ assert.equal(out.result.stop,'complete',JSON.stringify(out.result));
+ const s=JSON.parse(JSON.stringify(out.state)),before=JSON.stringify(s),scene=compactScene(s,'a'),g=scene.grounding;
+ assert.deepEqual(g,out.result.grounding);
+ assert.deepEqual(g.people,[{id:'b',name:'Mira',earliestShared:'fact-builder',latestShared:'fact-scene'}]);
+ assert.ok(!scene.memory.some(f=>f.id==='fact-intro'));
+ assert.deepEqual(g.facts.find(f=>f.id==='fact-intro').knownBy,['a','b']);
+ assert.deepEqual(g.facts.find(f=>f.id==='fact-work').knownBy,['a']);
+ assert.doesNotMatch(JSON.stringify(g),/Private name|private contract|fact-visitor|personality/);
+ const both=compactScene(s,'a',{actorIds:['b','c']}).grounding;
+ assert.equal(both.people[1].latestShared,'fact-visitor');
+ assert.deepEqual(both.facts.find(f=>f.id==='fact-ambiguous').knownBy,['a','b','c']);
+ assert.throws(()=>compactScene(s,'a',{actorIds:['unknown']}),/invalid scene participants/);
+ // Unrelated activity cannot displace the last marked observation.
+ const errands=Object.fromEntries(['one','two','three'].map(id=>['fact-'+id,fact('A boat sailed past.')]));
+ const later=runGmBatch(s,{...batch([gm('boats','gm-register',{facts:errands}),
+  gm('heard','gm-reveal',{actorId:'a',facts:Object.keys(errands)})]),expectedRevision:s.revision});
+ assert.equal(later.result.stop,'complete');
+ assert.deepEqual(later.result.grounding.people,g.people);
+ assert.ok(later.result.grounding.facts.some(f=>f.id==='fact-scene'&&f.sceneAt===0));
+ const privateView=gmContext(s,'gm','a',{recall:{actorIds:['b']}}).recall;
+ assert.deepEqual(privateView.people[1].personality,s.actors.b.agency.personality);
+ privateView.people[1].personality.caution=0;g.facts[0].text='edited';
+ assert.equal(JSON.stringify(s),before);
 });

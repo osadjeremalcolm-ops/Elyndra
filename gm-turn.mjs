@@ -1,5 +1,5 @@
 import {resistanceView} from './contextual-checks.mjs';
-import {resumeMemory} from './scene-memory.mjs';
+import {resumeMemory,narrationGrounding} from './scene-memory.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
 // Trusted local GM batching. Existing engine remains the only resolver/save owner.
@@ -95,7 +95,7 @@ export function compactScene(s,actorId,selection={}){
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
- return structuredClone({...scene,...recall,...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ return structuredClone({...scene,...recall,...narrationGrounding(s,actorId,selection),...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller
@@ -199,7 +199,7 @@ export function runGmBatch(s,batch){
  if(n!==s)validate(n);
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
- return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts}};
+ return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts,...(n!==s?narrationGrounding(n,batch.actorId):{})}};
 }
 // Read back only exact committed requests. Never infer the reason an
 // uncommitted suffix stopped, or claim the latest scene is the old scene.
