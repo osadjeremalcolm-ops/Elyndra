@@ -6,7 +6,7 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 ### 22 December 2026 — Free Creation grades
 
-Use [the shared appraisal](README.md#grading-a-creation) when a creation's quality and significance matter. The GM judges merit and impact in context across crafts, written and oral works, games and native inventions. Grade the design separately from an individual copy. Keep the evidence score, realised workmanship, technical properties, native attainment and historical receipts distinct. The weighting and workmanship thresholds are provisional. No existing campaign needs a migration.
+[Free Creation](README.md#grading-a-creation) separates quality (1–5) from effect rank (Common through Primordial and Supreme) for players and NPCs. Judge the work, design and actual piece on their own terms. Realised workmanship sets a physical copy's quality. Native mechanics, costs and practical consequences inform the GM's effect judgement. The six additional ranks and workmanship bands are provisional design choices. Preserve technical grades, evidence reviews, campaign history and existing power laws.
 
 ### 21 December 2026 — Individual lives
 

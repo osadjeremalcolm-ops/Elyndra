@@ -2206,44 +2206,60 @@ The trusted `gameplay-workshop` inspection identifies local methods and whether 
 
 #### Grading a creation
 
-Use the same eight named grades for what people make, teach or invent. Native disciplines still decide what a power can do. Evidence, workmanship, material grade, price and cultural standing answer different questions.
+Give two independent judgements for any player or NPC creation worth examining. Identify the subject first. A game, the instructions for teaching it and a handwritten copy can each merit a different assessment.
 
-For an important work, judge **merit** and **significance** in context. Use the nearest anchors and explain the judgement in a sentence. The two values need not match.
+**Quality (1–5)** describes how well this version is made for its intended purpose. Consider clarity, execution, coherence, finish and reliability where relevant. A simple design can be a masterwork. The GM judges designs and intangible works. For a finished lot the engine reads the workmanship already resolved by crafting.
 
-| Level | Grade | Merit in the intended use | Significance in this setting |
-|---|---|---|---|
-| 1 | Common | Ordinary, serviceable | Routine personal use |
-| 2 | Uncommon | A useful improvement | Changes a household or small group's practice |
-| 3 | Rare | Distinctive, effective solution | Matters to a community or school |
-| 4 | Epic | Exceptional professional achievement | Changes a trade, region or comparable undertaking |
-| 5 | Legendary | A benchmark for other masters | Reshapes a tradition or country |
-| 6 | Mythic | Opens possibilities previously out of reach | Alters an era or several cultures |
-| 7 | Divine | Exceptional even among transcendent works | Consequences across realms |
-| 8 | Primordial | Foundational innovation at the limits of the setting | Changes the possibilities of the world itself |
+| Quality | Example judgement for a game | Finished workmanship |
+|---|---|---|
+| 1 · Flawed | Basic rules contradict each other | 1–49% |
+| 2 · Rough | Playable, with significant gaps or exploits | 50–64% |
+| 3 · Sound | Clear, functional rules in ordinary play | 65–79% |
+| 4 · Excellent | Refined, consistent even under pressure | 80–94% |
+| 5 · Masterwork | Precise, elegant and exceptionally robust | 95–100% |
 
-A simple design can solve a great problem. Weigh originality, sophistication, skill, practicality, reliability, adaptability and limitations where relevant. Use demonstrated consequences or credible immediate capability, including artistic, social and historical significance. A secret cure can matter before anyone learns its name. Neither age, cost, celebrity nor a claim of future greatness establishes impact. These anchors guide judgement without imposing milestones or required audiences.
+**Effect rank** describes what the creation actually makes possible. Start with what someone can now do, learn, express or change. Consider potency, reach, duration, costs, prerequisites and counters. Judge a single decisive application on its merits. A discovery can be profound before it becomes famous. For a native invention use that discipline's real capabilities and limits. There is no universal conversion from its maker's level, price, audience or material rarity.
 
-Use private `gm-context` with `selection: {"creation":{"merit":4,"significance":2}}` to preview an idea. Include a real subject to check its limits. This costs nothing and records nothing. To keep an appraisal, use an ordinary `gm-register` narrative fact under an existing entity. Reveal it through normal knowledge routes only to people who learn it.
+| Effect rank | Guide to the capability |
+|---|---|
+| Common | Performs a familiar everyday task. |
+| Uncommon | Gives a useful advantage or teaches a distinct skill in a narrow situation. |
+| Rare | Solves a difficult specialist problem or enables a distinctive new tactic. |
+| Exceptional | Overcomes a serious limit of established professional practice. |
+| Heroic | Makes an extraordinary feat possible under demanding conditions. |
+| Epic | Changes the outcome of a campaign or transforms a field of practice. |
+| Legendary | Redefines what a tradition, nation or discipline can achieve. |
+| Mythic | Opens a possibility long beyond the reach of ordinary civilisations. |
+| Ascendant | Overcomes a fundamental mortal limit in a specific application. |
+| Transcendent | Surpasses a natural constraint across a sustained or far-reaching application. |
+| Sovereign | Establishes lasting control over a domain or its governing conditions. |
+| Divine | Shapes a world or exercises authority comparable to a divine miracle. |
+| Primordial | Creates or rewrites a foundational law of a world or realm. |
+| Supreme | Changes the foundations shared by multiple independent realms. |
+
+These are examples of scale. The GM can recognise an equivalent effect in any field. A perfectly balanced kitchen knife might be **5/5 · Common**. A temperamental instrument that reliably opens one previously impossible route might be **2/5 · Mythic**. If a defect actually prevents the crossing, judge the remaining effect. Quality alone never caps or raises the rank. Ranking a creation grants no ability or extra multiplier.
+
+Use private `gm-context` with `selection` set to `{"creation":{}}` to see both scales or `{"creation":{"qualityGrade":2,"effectRank":"Uncommon"}}` to preview a judgement. Include a real subject for its specific limits. Neither inspection spends time or writes a fact. To preserve an important judgement, use an ordinary `gm-register` narrative fact. Give a concrete reason and reveal it through normal knowledge routes.
 
 ```json
 {
   "entityId": "river-school",
   "kind": "fact",
   "discovery": "narrative",
-  "text": "The new crossing drill exposed missed recoveries and three local schools now teach it.",
-  "creationAppraisal": {"work":"fact-crossing-rules","merit":4,"significance":3}
+  "text": "The drill exposes missed recoveries, though a pair can still exploit the scoring on a draw.",
+  "creationAppraisal": {"work":"fact-crossing-rules","qualityGrade":2,"effectRank":"Uncommon"}
 }
 ```
 
-Choose **one** subject per saved appraisal.
+Choose one subject per saved appraisal.
 
-- `work` references an established fact describing the creation. Use a game's method fact, a native invention's manual fact, or an earlier account of an oral or creative work. An optional `title` identifies a work recorded under a broader entity. The actor must know the work and appraisal to see a graded entry. This grants no method, proof or permission.
-- `design` is the exact creation recipe ID, including an original design or manuscript edition. The judgement applies to its copies. A changed edition, derived design or process residue does not inherit it.
-- `item` is an actual crafted lot, copy, residue or fixed facility. Its specific appraisal takes precedence over the design. New circumstances can support a new fact. The latest assessment known for that subject wins, regardless of discovery order. Older receipts remain historical.
+- `work` references an established fact about a game, method, native invention, oral work or other creation. An optional `title` identifies a work under a broader entity. The observer must know both the work and the appraisal. Include the GM's quality grade and effect rank.
+- `design` identifies the exact recipe or edition. Supply both ratings for the design. Each copy inherits its effect rank and receives its own workmanship result. A new edition, derivative or residue gets its own assessment.
+- `item` identifies a particular finished lot, copy, residue or facility. Supply only `effectRank` alongside the item ID. This judgement takes precedence over the design. The latest known assessment of the same subject wins, even when discovered out of order. Earlier receipts retain their original readings.
 
-The engine rounds the mean down and limits the result to one tier above merit. A design's explicit `gradeCeiling` remains binding. For a finished piece, the engine also applies actual workmanship. The provisional thresholds for Uncommon through Primordial are 40, 50, 60, 70, 80, 90 and 95 percent. Inspect `gradeName`, the appraisal and any limiting factor. A preview without a judgement has `grading.pending`. Unappraised items show a conservative provisional estimate from technical grade, function and workmanship. An unclassified work cannot reach Epic through costly ingredients or evidence points alone.
+Read `qualityGrade` and `gradeName` in the result. A trusted design's `gradeCeiling` bounds its effect rank alone. Unassessed designs show `grading.pending`. Finished pieces carry a **provisional** estimate until a judgement is known. The estimate uses existing technical bands for functional goods, up to Rare or up to Epic for a classified design. Generic products, residues and manuscripts start at provisional Common. Use the actual demonstrated or credible capabilities for an important appraisal.
 
-These projections do not alter the stored numeric `grade` used for material substitution and certification, or a book's frozen evidence. An appraisal changes no property, inventory, recognition, market price, skill or power. Use the real trade, certification, teaching and discipline rules for those consequences.
+Materials, certification, trade, teaching and powers still use their own rules. The stored numeric `grade` and the frozen manuscript evidence review retain their existing meanings. A review alone grants no rank, advancement or discovery.
 
 #### Preparing a manuscript
 
@@ -2276,7 +2292,7 @@ The GM interprets the prose, how convincing the reasoning is and whether evidenc
 - **Depth and teaching.** A section may cite distinct earlier sections using one-based `"buildsOn":[1,2]`. Depth follows the longest chain of evidenced sections. The review counts supported instructions linked to earlier evidence and identifies usable methods. A reader must still perform the exercises.
 - **Edition.** Freeze the assessment when registering the design. Later trials may inform a new edition. Existing copies and reprints retain their assessment. Unread inventory shows bibliographic details. The author and a reader who knows the passages can inspect the review.
 
-The manuscript evidence score (legacy review field `assessment.subjectGrade`) starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing technical floor. Use the [creation appraisal](#grading-a-creation) for a work’s named grade. A perfect evidence score alone establishes neither its significance nor the quality of a particular copy.
+The manuscript evidence score (legacy review field `assessment.subjectGrade`) starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing technical floor. Assess quality and effect rank separately through the [creation appraisal](#grading-a-creation). Show the evidence itself when relevant and keep the internal evidence score out of the two ratings.
 
 #### Games, formations and training methods
 

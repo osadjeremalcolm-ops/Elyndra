@@ -1,10 +1,24 @@
-// The named grade describes a creation in its setting. It never feeds back
-// into the material grade, evidence review, price, mastery or native laws.
-export const creationGradeNames=Object.freeze(['Common','Uncommon','Rare','Epic','Legendary','Mythic','Divine','Primordial']);
-const name=n=>creationGradeNames[n-1];
-const tier=x=>Number.isInteger(x)&&x>=1&&x<=creationGradeNames.length;
-const ceiling=d=>d?.gradeCeiling?creationGradeNames.indexOf(d.gradeCeiling)+1:8;
-const workmanship=q=>1+[40,50,60,70,80,90,95].filter(min=>q>=min).length;
+// Both scales describe a creation. Only its actual mechanics grant effects.
+// These anchors are available in private GM context even without the book.
+const effects=Object.freeze({
+ Common:'Performs a familiar everyday task.',
+ Uncommon:'Gives a useful advantage or teaches a distinct skill in a narrow situation.',
+ Rare:'Solves a difficult specialist problem or enables a distinctive new tactic.',
+ Exceptional:'Overcomes a serious limit of established professional practice.',
+ Heroic:'Makes an extraordinary feat possible under demanding conditions.',
+ Epic:'Changes the outcome of a campaign or transforms a field of practice.',
+ Legendary:'Redefines what a tradition, nation or discipline can achieve.',
+ Mythic:'Opens a possibility long beyond the reach of ordinary civilisations.',
+ Ascendant:'Overcomes a fundamental mortal limit in a specific application.',
+ Transcendent:'Surpasses a natural constraint across a sustained or far-reaching application.',
+ Sovereign:'Establishes lasting control over a domain or its governing conditions.',
+ Divine:'Shapes a world or exercises authority comparable to a divine miracle.',
+ Primordial:'Creates or rewrites a foundational law of a world or realm.',
+ Supreme:'Changes the foundations shared by multiple independent realms.'
+});
+export const creationGradeNames=Object.freeze(Object.keys(effects));
+const quality=['Flawed','Rough','Sound','Excellent','Masterwork'];
+const workmanship=q=>1+[50,65,80,95].filter(min=>q>=min).length;
 const subjects=['item','design','work'];
 
 // One GM judgement for a particular copy, a repeatable design, or an
@@ -12,8 +26,14 @@ const subjects=['item','design','work'];
 // Only the private preview may explore an idea without a registered subject.
 export function previewAppraisal(s,x,revision=Infinity){
  const keys=Object.keys(x??{}),refs=subjects.filter(k=>keys.includes(k));
- const named=keys.includes('title');
- if(!tier(x?.merit)||!tier(x?.significance)||!keys.every(k=>subjects.includes(k)||['title','merit','significance'].includes(k))||
+ if(revision===Infinity&&x&&typeof x==='object'&&!Array.isArray(x)&&!keys.length)
+  return {qualityGrades:[...quality],effectRanks:{...effects}};
+ const named=keys.includes('title'),q=x?.qualityGrade;
+ // A finished lot already has measured workmanship. The GM judges the
+ // execution of a design or intangible work, never a replacement lot score.
+ if(!creationGradeNames.includes(x?.effectRank)||
+    (refs[0]==='item'?keys.includes('qualityGrade'):!Number.isInteger(q)||q<1||q>quality.length)||
+    !keys.every(k=>subjects.includes(k)||['title','qualityGrade','effectRank'].includes(k))||
     named&&(!x.work||typeof x.title!=='string'||!x.title.trim()||x.title.length>80)||
     refs.length>1||(!refs.length&&revision!==Infinity))throw Error('invalid creation appraisal');
  const ref=refs[0],id=x[ref];
@@ -29,12 +49,11 @@ export function previewAppraisal(s,x,revision=Infinity){
  return assessedGrade(x,design&&s.goods.recipes[design].creation,record);
 }
 
-function assessedGrade({merit,significance},d,record){
- // Exceptional reach can lift a modest execution by at most one tier.
- const combined=Math.min(merit+1,Math.floor((merit+significance)/2));
- const value=Math.min(combined,ceiling(d));
- const level=record?Math.min(value,workmanship(record.quality)):value;
- return {gradeName:name(level),merit,significance,...(level<value?{limitedBy:'workmanship',designGrade:name(value)}:value<combined?{limitedBy:'design ceiling'}:{})};
+function assessedGrade({effectRank,qualityGrade},d,record){
+ const cap=d?.gradeCeiling;
+ const limited=cap&&creationGradeNames.indexOf(effectRank)>creationGradeNames.indexOf(cap);
+ return {qualityGrade:record?workmanship(record.quality):qualityGrade,
+  gradeName:limited?cap:effectRank,...(limited?{limitedBy:'design ceiling'}:{})};
 }
 
 // A newly learned older opinion cannot supersede a newer one. The caller
@@ -67,8 +86,7 @@ export function workGrade(s,actor,work){
  return f&&s.actors[actor].knowledge.includes(work)?{...assessedGrade(f.creationAppraisal),reason:f.text}:{};
 }
 
-// Design previews have no workmanship yet. An evidence score alone cannot
-// establish historical significance, even for a fully documented manual.
+// A design can be judged before a particular copy has been made.
 export function designGrade(s,actor,design){
  const d=s.goods.recipes[design].creation;
  const f=knownAppraisals(s,actor).get('design:'+design);
@@ -81,14 +99,12 @@ export function finishedGradeView(s,record,known){
  const item='crafted-'+record.revision+(record.residue?'-residue':'');
  // A batch's by-product is a different creation from the main output.
  const f=known?.get('item:'+item)??(!record.residue&&known?.get('design:'+record.design));
- if(f){
-  const {gradeName,...assessment}=assessedGrade(f.creationAppraisal,d,record);
-  return {gradeName,appraisal:{...assessment,reason:f.text}};
- }
- // Conservative estimate for unappraised work. Raw inputs and a long
- // bibliography alone cannot establish exceptional impact.
- const functional=d.manuscript||d.equipment||d.medicine||d.serving||d.facility||d.mechanism||d.native?.length;
- const limit=record.residue?1:d.gradeCeiling?ceiling(d):functional?3:record.quality>=90?2:1;
- const gradeName=name(Math.min(record.grade,limit,workmanship(record.quality)));
- return {gradeName,provisional:true};
+ if(f)return {...assessedGrade(f.creationAppraisal,d,record),appraisal:{reason:f.text}};
+ // A provisional estimate uses the established technical bands only for
+ // functional outputs. Inserted effect ranks never renumber those bands.
+ // Manuscript evidence, prestige and workmanship alone carry no effect rank.
+ const functional=d.equipment||d.medicine||d.serving||d.facility||d.mechanism||d.native?.length;
+ const band=record.residue||d.manuscript||!functional?1:Math.min(record.grade,d.gradeCeiling?4:3);
+ const effectRank=['Common','Uncommon','Rare','Epic'][band-1];
+ return {...assessedGrade({effectRank},d,record),provisional:true};
 }
