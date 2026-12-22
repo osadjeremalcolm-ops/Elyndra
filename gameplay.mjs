@@ -287,7 +287,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
   const parallel=n.time===first.state.time&&n.time>s.time;
   if(n.history[q.requestId].result.waiting?.period?.boundary||completeBy!==undefined&&n.time>=completeBy&&!parallel)break;
   const coarse=first.result.waiting?.period||first.result.sustained;
-  const out=resolveScheduledNpcTurn(n,'world',{...(encounterOnly?{focusActor:q.actorId,encounterOnly}:i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});
+  const out=resolveScheduledNpcTurn(n,'world',{...(encounterOnly?{focusActor:q.actorId,encounterOnly}:i===(first.worldTurnsUsed??0)?{focusActor:q.actorId}:{}),...(parallel?{parallelBefore:s,parallelFocus:q.actorId,deferred,occupied,...(first.result.sustained?{practice:{intent:q.intent,targetId:q.targetId}}:{})}:{}),completeBy,...(coarse?{calendarPassage:first.result.elapsed,calendarActor:q.actorId}:{})});
   if(!out){if(first.requiresEncounter&&i===0)return unsafePause();break;}
   if(out.state===n||out.result.status!=='committed')throw Error('scheduled world action rejected');
   // Only impacts on the player are observable here. Do not expose remote

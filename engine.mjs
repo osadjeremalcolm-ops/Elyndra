@@ -118,7 +118,7 @@ import {genesisBatchLimit} from './transmutation-refinement.mjs';
 import {nexusBatchLimit} from './covenant-refinement.mjs';
 import {prepareAppliedSoulInsight,applySoulInsight} from './soul.mjs';
 import {vesselRestorationSU,soulIntent,validateSoul,prepareSoul,applySoul,prepareSoulAccess,applySoulAccess,soulAfter,soulView,contextualSoulTransformation,soulTransformationKinds} from './soul.mjs';
-import {inheritanceView} from './inheritance.mjs';
+import {inheritanceView,generateInitialInheritance} from './inheritance.mjs';
 import {heritageProtection} from './martial-heritage.mjs';
 import {supremeProtection,supremeAfter,prepareSupremeUse} from './martial-supreme.mjs';
 import {integrityProtection} from './martial-identity.mjs';
@@ -5618,6 +5618,22 @@ function prepareHistoricalArts(s,a,p,principal){
  });
 }
 
+// A player who started without a discipline missed the opening draw.
+// Only the first later enrolment can supply it. Never retry an ordinary
+// outcome or let a new pool in this request select its own beneficiaries.
+function deferredPlayerInheritance(before,state,inputs){
+ for(const [key,owner] of Object.entries(trainingOwners)){
+  if(key==='godhood')continue;
+  const pool='continental-'+key;
+  for(const id of Object.keys(inputs[key+'Enroll']??{})){
+   const a=before.actors[id];
+   if(!a||a.agency||a.controller==='world'||a.living?.origin!=='mortal'||!state[owner]?.[id]||
+      !before.inheritancePools?.[pool]||state.inheritanceDraws?.[id]||
+      Object.values(trainingOwners).some(k=>before[k]?.[id]))continue;
+   generateInitialInheritance(state,id,[pool]);
+  }
+ }
+}
 function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
@@ -5663,6 +5679,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
    const {historicalAttainment,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));
    world=register(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors);
   }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?register(n,q.inputs):applyReveal(n,q.inputs);
+  if(!unpublished&&q.intent==='gm-register')deferredPlayerInheritance(s,n,q.inputs);
   const invalid=currentOnly?currentRulesReason(n):null;if(invalid)return reject(invalid);
   if(world.historicalAttainment||world.npcDevelopment){
    const declarations=q.inputs.historicalAttainment??q.inputs.npcDevelopment;
@@ -7509,7 +7526,7 @@ function personalOpening(s,q,p,awareness,principal,nativeOptions){
  if(projection)return !projectedGuidance(preview,q,principal,awareness,choices,true).next().done;
  return false;
 }
-function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review){
+function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,practiceGoals){
  if(absentBody(s.actors[q.actorId])||s.actors[q.actorId].possession)return null;
  const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy;
  let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
@@ -7888,7 +7905,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review){
    growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
  }
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ // An ongoing class narrowly favours a student's existing practice
+ // over asking for the same lesson (+10 in mentorshipGoals).
+ const classPreference=g=>ordinaryDecision&&!strategic&&!g.source&&practiceGoals?.has(g.id)?11:0;
+ const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)+classPreference(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
   // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
   if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&score<=0)continue;
@@ -8266,10 +8286,18 @@ function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferre
  }
  return {start,encounter:participants};
 }
-function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
+function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied,practice){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
- if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
+ // Co-located students may independently select repeatable personal
+ // preparation during the same class. No copy of the player's gain,
+ // no inferred participation from a partner check or mere presence.
+ const local=a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location;
+ const shared=local&&practice?.intent===q.intent&&q.intent!=='cultivate-godhood'&&goal.motive==='growth'&&
+  a.location===s.actors[focusActor]?.location&&a.location===before.actors[focusActor]?.location&&
+  p.certain&&p[q.intent.slice(10)]?.sustainedRemaining>0&&plainTraining(p.t,q.intent.slice(10))&&
+  p.godhood?.kind!=='draw-essence'&&!p.trainingMentorship&&!p.cultivationAid;
+ if(!prior||local&&!shared||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
  if(!prior.agency.routine)return undefined;
  // A companion can independently choose a witnessed departure during this
  // very interval. Accept only the exact memory appended by a committed
@@ -8342,7 +8370,7 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  // and current owner preparation must succeed, with identical terms.
  // Settlement always consumes the current plan, never the earlier quote.
  const terms=x=>({...x,uses:0});
- const target=x=>draw||economic||move||participant?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{}),...(freight?{organisation:terms(x.organisation)}:{})}:x;
+ const target=x=>shared||draw||economic||move||participant?{...x,progress:0,...(job?{profession:terms(x.profession)}:{}),...(trade?{goods:terms(x.goods)}:{}),...(freight?{organisation:terms(x.organisation)}:{})}:x;
  const plan=(x,at=s)=>({...x,...(joinedDeparture?{a:prior}:{}),t:target(x.t),...(conversation?{social:relativeSocialPlan(x.social,at)}:{}),...(job?{profession:{...x.profession,p:terms(x.profession.p)}}:{}),...(freight?{organisation:{...x.organisation,p:terms(x.organisation.p)}}:{})});
  if(JSON.stringify(target(t))!==JSON.stringify(target(p.t)))return economic||move||participant?null:undefined;
  // An existing shipment is an accepted commitment, not permission to
@@ -8365,35 +8393,62 @@ function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied)
  const routine=a.agency.routine,{pending,...base}=routine;
  const actor={...a,agency:{...a.agency,routine:base}};
  const signature=hash([actor,goal,q.intent,q.targetId,{...plan(p),a:undefined},owned(s),...(other?[other]:[])]);
- const earliest=!slot&&pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
+ const earliest=!shared&&!slot&&pending?.through===before.time&&pending.signature===signature?pending.startedAt:availableFrom;
  // Cooperative slots are allocated forward within the elapsed window.
  // Effects still settle on the authoritative current clock, never backdated.
  const start=s.time-p.action.seconds;
  if(start<earliest){
-  if(earliest<s.time)deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
+  if(!shared&&earliest<s.time)deferred?.set(actorId,{startedAt:earliest,through:s.time,signature,nextAt:routine.nextAt});
   return null;
  }
  if(participant&&occupied)return {parallelStart:earliest,parallelEnd:earliest+p.action.seconds,participant};
  // Only private, stable study can expand inside this checked interval.
  // Never multiply a lesson, a shared draw or a previous turn's credit.
- return {parallelStart:start,...(pure&&key&&!draw&&!participant?{trainingFrom:availableFrom}:{})};
+ return {parallelStart:start,...(shared?{sharedStudy:true}:{}),...(pure&&key&&!draw&&!participant?{trainingFrom:availableFrom}:{})};
 }
-function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,encounterOnly=false}={}){
+function classGoals(s,practice,classroom,until){
+ const students=new Map();
+ if(practice&&classroom){
+  const key=practice.intent.slice(10),exercise=s.targets[practice.targetId];
+  if(exercise&&key!=='godhood'&&plainTraining(exercise,key))for(const id of Object.keys(s[trainingOwners[key]]??{})){
+   const a=s.actors[id];
+   if(!a?.agency?.routine||a.location!==classroom||!due(a,until)||a.agency.routine.nextAt>=until)continue;
+   // Practise their own level of the exercise, even on another target.
+   for(const g of a.agency.goals){
+    const t=s.targets[g.targetId];
+    if(g.done||!g.repeat||g.motive!=='growth'||g.intent!==practice.intent||(g.nextAt??0)>=until||
+       t.location!==classroom||!plainTraining(t,key)||t[key].kind!==exercise[key].kind||t[key].law!==exercise[key].law)continue;
+    if(!students.has(id))students.set(id,new Set());
+    students.get(id).add(g.id);
+   }
+  }
+ }
+ return students;
+}
+// The GM's default only reserves opportunities. The real scheduler checks
+// the actual elapsed interval, personal choices and funding again.
+export function practiceBudget(s,q,seconds){
+ if(!validSustained(q)||!uint(seconds))return 1;
+ return Math.min(5,Math.max(1,classGoals(s,q,s.actors[q.actorId]?.location,s.time+seconds).size));
+}
+function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallelFocus,deferred,occupied,practice,encounterOnly=false}={}){
  const focus=s.actors[focusActor],companions=focus?new Set(partyAgreements(s,focusActor).filter(p=>p.leader===focusActor).map(p=>p.companion)):null;
  // A companion separated by a witnessed departure is still relevant.
  // Do not move anyone, override willingness or bypass due/feasibility.
  const relevance=id=>!focus?0:companions.has(id)?2:s.actors[id].location===focus.location?1:0;
- // Scene priority is a bounded preference in the existing due order.
+ // Outside a scheduled class, scene priority is a bounded preference.
  // With a one-turn budget, sufficiently overdue distant actors must still
  // be able to act. No new queue, saved cursor or extra elapsed time.
+ const classroom=parallelBefore?.actors[parallelFocus]?.location;
+ const students=classGoals(s,practice,!encounterOnly&&classroom===s.actors[parallelFocus]?.location?classroom:null,s.time);
  const dueOrder=id=>s.actors[id].agency.routine.nextAt-300*relevance(id);
- const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&!absentBody(s.actors[id])&&!s.actors[id].possession&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
+ const ids=Object.keys(s.actors).filter(id=>authorized(s,principal,id)&&!absentBody(s.actors[id])&&!s.actors[id].possession&&s.actors[id].agency?.routine&&populationAdult(s,id)&&due(s.actors[id],s.time)&&(!encounterOnly||focus&&s.actors[id].location===focus.location)).sort((a,b)=>students.has(b)-students.has(a)||dueOrder(a)-dueOrder(b)||relevance(b)-relevance(a)||(a<b?-1:a>b?1:0));
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
   if(occupied?.get(actorId)?.encounter)continue;
   const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId,intent:'npc-turn',targetId:actorId,rulesVersion:s.rulesVersion};
-  const selected=selectNpc(s,q,principal);
+  const selected=selectNpc(s,q,principal,undefined,undefined,undefined,students.get(actorId));
   // Do not change the NPC's chosen goal to fit an artificial time budget.
   // A goal that cannot finish before the boundary stays due for later play.
   if(selected){
@@ -8407,7 +8462,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
    const encounter=parallelEncounter(s,parallelBefore,parallelFocus,actorId,selected,occupied,deferred);
    if(encounter===null)continue;
    if(encounter!==undefined)return {q,selected,parallelStart:encounter.start,encounter:encounter.encounter};
-   const slot=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred,occupied);
+   const slot=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred,occupied,practice);
    if(slot===null)continue;
    if(slot!==undefined)return {q,selected,...slot};
    if(completeBy!==undefined&&s.time>=completeBy&&parallelBefore)continue;
@@ -8433,7 +8488,7 @@ export function resolveScheduledNpcTurn(s,principal,options){
  // motive, skip routine cooldowns, or assume repeatable external effects.
  const selected=next.selected,a=s.actors[next.q.actorId],{goal,planned}=selected;
  const remoteStudy=next.trainingFrom!==undefined;
- if((next.parallelStart===undefined||remoteStudy)&&options?.calendarPassage>3600&&uint(options.completeBy)&&!selected.traveling&&!selected.creationState&&goal.motive==='growth'&&(goal.repeat&&!goal.source||goal.source==='native-development')&&!goal.cooldown){
+ if((next.parallelStart===undefined||remoteStudy)&&(next.sharedStudy||options?.calendarPassage>3600)&&uint(options.completeBy)&&!selected.traveling&&!selected.creationState&&goal.motive==='growth'&&(goal.repeat&&!goal.source||goal.source==='native-development')&&!goal.cooldown){
   // Parallel study uses the already checked quiet interval. Preparing it
   // against the next interval would borrow time from future player actions.
   const base=remoteStudy?options.parallelBefore:s;

@@ -6,7 +6,7 @@ import {withParsedHistory} from './campaign-history.mjs';
 import {readFileSync, realpathSync, lstatSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {lockedTransaction,withTransactionLock, resolveCurrent as resolve,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
+import {practiceBudget,lockedTransaction,withTransactionLock, resolveCurrent as resolve,resolveEncounter, currentRulesReason,validate,inspectNativeManifestation} from './engine.mjs';
 import {inspectSceneState,gmPlayerStep,reconcileGmSteps,localContextualChange,localInstitutionChanges,personalMilestoneChanged} from './gameplay.mjs';
 import {inspectGmContext} from './bridge.mjs';
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
@@ -140,7 +140,8 @@ function batchIds(s,batch){
 function stepReport(q,author,npcDecision,r,entry,actorId){
  const receipt=entry.result;
  const contact=receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length;
- const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(contact?{combatGuide:combatDirection}:{})};
+ const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,
+  ...(receipt.sustained?{practiceReview:'Check each participant’s own practice, costs and recovery before narration. A shared interval alone earns no progress.'}:{}),...(contact?{combatGuide:combatDirection}:{})};
  if(author)return {...step,world:r.world};
  if(npcDecision){
   const side=resistanceView(entry,actorId);
@@ -165,7 +166,9 @@ export function runGmBatch(s,batch){
   if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
   // A GM-directed NPC still exposes its preparation to independent
   // reactions. Authoring keeps its current-law-only registration path.
-  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options);
+  const options=!author&&!npcDecision&&step.options?.worldTurns===undefined&&q.inputs?.sustainedSessions?
+   {...step.options,worldTurns:practiceBudget(n,q,step.options?.maxSeconds)}:step.options;
+  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):gmPlayerStep(n,q,step.principal,options);
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
   n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
@@ -217,8 +220,11 @@ export function reconcileGmBatch(s,batch,principal){
   if(!Object.hasOwn(s.history,q.requestId)){missing=true;continue;}
   if(missing)throw Error('noncontiguous batch receipts');
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
-  commands.push({q,principal:direct?'gm':step.principal,direct,author,npcDecision,options:step.options});
   const receipt=s.history[q.requestId].result;
+  // Use the recorded default. The original students may since have moved.
+  const options=receipt.sustained&&step.options?.worldTurns===undefined?
+   {...step.options,worldTurns:receipt.gameplayActivity?.worldTurns}:step.options;
+  commands.push({q,principal:direct?'gm':step.principal,direct,author,npcDecision,options});
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
   revision=direct?receipt.revision:receipt.gameplayActivity?.endRevision??receipt.gameplaySpan.endRevision;
