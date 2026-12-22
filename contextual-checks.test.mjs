@@ -550,12 +550,26 @@ test('physical and custom skills use shared stamina, while mental work needs exp
  for(const key of ['look','still'])assert.deepEqual(act(n,key).state.actors.a.living.health,s.actors.a.living.health);
  const lead=act(n,'lead'),lift=act(n,'lift');
  assert.equal(lead.result.staminaDelta,-1);
- assert.equal(lift.result.success,false);assert.equal(lift.result.staminaDelta,-8);
+ assert.equal(lift.result.success,false);assert.equal(lift.result.staminaDelta,-4);
  assert.equal(lift.result.manaDelta,-2);
  assert.deepEqual(lead.result.check.parts,{attribute:2});
  assert.equal(gmContext(n,'gm','a',{checks:{skill:'footwork'}}).checks.effort.level,'moderate');
  assert.equal(gmContext(n,'gm','a',{checks:{skill:'observation'}}).checks.effort.level,'none');
  assert.throws(()=>gmContext(n,'gm','a',{checks:{skill:'footwork',effort:0}}),/invalid/);
+});
+
+test('mixed pace consumes the last point exactly, regardless of how the drill is split',()=>{
+ const s=fresh();rested(s.actors.a,1);
+ const set=(effort,seconds)=>task('footwork',{effort},{seconds,cost:0,dc:1});
+ const n=register(s,{targets:{slow:set('light',40),steady:set('moderate',20),finish:set('heavy',10),
+  over:set('heavy',11),continuous:set('heavy',30)}});
+ const m=reload(act(act(n,'slow').state,'steady').state);
+ assert.equal(m.actors.a.living.health.stamina,1);
+ assert.equal(act(m,'over').result.reason,'stamina');
+ const complete=act(m,'finish');
+ assert.equal(complete.result.staminaDelta,-1);
+ assert.equal(complete.state.actors.a.living.health.stamina,0);
+ assert.deepEqual(complete.state.actors.a.living.health,act(n,'continuous').state.actors.a.living.health);
 });
 
 test('short drills carry across saves and skill changes, exact replay, rest and private previews',()=>{
@@ -587,13 +601,15 @@ test('contests spend each body’s own effort on a tie, never on an unfunded or 
  const {state,result}=runGmBatch(n,batch);
  assert.equal(state.history['try-check'].result.check.outcome,'tie');
  assert.equal(state.actors.a.living.health.stamina,99);
- assert.equal(state.actors.b.living.health.stamina,96);
- assert.equal(state.history['try-check'].resistance.staminaDelta,-4);
- assert.equal(gmContext(state,'gm','b',{checks:{skill:'wrestling'}}).checks.recent[0].staminaDelta,-4);
+ assert.equal(state.actors.b.living.health.stamina,98);
+ assert.equal(state.history['try-check'].resistance.staminaDelta,-2);
+ assert.equal(gmContext(state,'gm','b',{checks:{skill:'wrestling'}}).checks.recent[0].staminaDelta,-2);
  assert.equal(gmContext(state,'gm','a',{checks:{skill:'wrestling'}}).checks.recent[0].staminaDelta,-1);
- assert.equal(state.time,60);assert.doesNotMatch(JSON.stringify(result),/Reader|heavy|"-4"/);
+ assert.equal(state.time,60);assert.doesNotMatch(JSON.stringify(result),/Reader|heavy|resistance/);
+ const rows=result.steps[1].action.windows.flatMap(w=>w.rows);
+ assert.deepEqual(rows.filter(row=>row.label==='Stamina'),[{label:'Stamina',value:'-1'}]);
  assert.deepEqual(reconcileGmBatch(reload(state),batch,'gm').steps,result.steps);
- for(const [id,stamina,reason] of [['a',0,'physical-capability'],['b',3,'opponent-unavailable']]){
+ for(const [id,stamina,reason] of [['a',0,'physical-capability'],['b',1,'opponent-unavailable']]){
   const low=structuredClone(n);low.actors[id].living.health.stamina=stamina;
   const refused=runGmBatch(low,batch);assert.equal(refused.result.reason,reason);assert.equal(refused.state,low);
  }
@@ -631,7 +647,7 @@ test('NPCs can attempt their own drill in-scene and spend stamina as either side
  for(const batch of [direct('challenge'),scheduled]){
   const {state,result}=runGmBatch(n,batch);
   assert.equal(result.stop,'interruption',JSON.stringify(result));
-  assert.equal(state.actors.a.living.health.stamina,99);assert.equal(state.actors.b.living.health.stamina,96);
+  assert.equal(state.actors.a.living.health.stamina,99);assert.equal(state.actors.b.living.health.stamina,98);
   const panel=result.steps[0].action.windows.find(w=>w.kind==='skill-check');
   assert.ok(panel.rows.some(r=>r.label==='Stamina'&&r.value==='-1'));
   assert.doesNotMatch(JSON.stringify(result),/wrestling|heavy|Reader/i);

@@ -14,7 +14,9 @@ const tags=x=>Array.isArray(x)&&x.every(label)&&new Set(x).size===x.length;
 const optionalTags=x=>x===undefined||tags(x);
 // Tenths of a light second. Round only the combined work on a body,
 // so splitting a drill into shorter exchanges cannot change its price.
-const effortRates={none:0,light:1,moderate:2,heavy:8};
+// Two active minutes cost 1 / 2 / 4 before conditioning. Heavy work
+// matches the standard 120-second Martial drill at effort 12.
+const effortRates={none:0,light:1,moderate:2,heavy:4};
 export const effortUnit=1200;
 export const validEffort=x=>typeof x==='string'&&Object.hasOwn(effortRates,x);
 export const bodilyAttribute=x=>['strength','dexterity','constitution'].includes(x);

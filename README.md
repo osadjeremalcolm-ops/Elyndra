@@ -910,7 +910,7 @@ The GM sets the duration and can select `effort` independently for each particip
 | `none` | Watch from the side | Free |
 | `light` | Slow paired steps | 120 |
 | `moderate` | Sustained footwork | 60 |
-| `heavy` | Struggle against a resisting grip | 15 |
+| `heavy` | Struggle against a resisting grip | 30 |
 
 Strength, dexterity and constitution checks, including custom skills, default to moderate. Other skills default to none. Mark movement during a perception task explicitly. For work without a skill check, use `physical.effort`. Walking, movement, grip and exertion requirements imply light work by default, while swimming against a current and climbing rock imply moderate work. A damage risk alone is free. Existing combat, travel, physical feats, cultivation and manifestation costs stay with their own rules.
 
@@ -923,7 +923,9 @@ const contest = {skill: 'wrestling', effort: 'heavy', opponent: {actorId: 'guard
 
 Use `partner` only for an already willing, present NPC sharing a fixed check. It grants no consent, bonus, practice or outcome to the partner. A spectator needs no entry. For an NPC's own physical objective the GM can submit the registered, local, actor-bound `attempt` in a GM batch. Use a real skill check for a drill. Do not classify it as research or replay a shared interval to collect costs.
 
-These provisional rates use the existing physical conditioning bonus to reduce effort by 10% per point. Each body carries fractional work between actions and saves until it accumulates a whole point or recovers fully. The engine checks funding before rolling and charges committed work on successes, failures, ties and certain actions. The private GM skill view includes effort guidance. Personal windows show the viewer's actual whole-point changes. Earlier receipts and actors without a stamina pool retain their existing state.
+Two active minutes cost 1, 2 or 4 stamina before conditioning. Heavy effort matches a standard Martial conditioning set of the same duration. Each existing conditioning point reduces effort by 10%. Larger stamina pools let stronger bodies sustain the same ordinary work longer. Use the appropriate feat or native action for extraordinary output.
+
+Each body carries fractional work between actions and saves until it accumulates a whole point or recovers fully. The engine checks funding before rolling and charges committed work on successes, failures, ties and certain actions. The private GM skill view includes effort guidance. Personal windows show the viewer's actual whole-point changes. Earlier receipts and actors without a stamina pool retain their existing state.
 
 ### Compact checks during a chat turn
 

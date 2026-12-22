@@ -263,7 +263,7 @@ export function skillContext(s,actor,selection){
  const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
  const effort={level:taskEffort(side,attributeOf(side)),
-  guide:'Choose none, light, moderate or heavy for actual work, including movement during a mental task. Use partner for a participating NPC or opponent for direct opposition. Count active time once.'};
+  guide:'Choose none for watching, light for slow drills, moderate for sustained movement or heavy for strenuous work. Judge pace and load separately from difficulty. Include movement during mental tasks. Use partner for a participating NPC or opponent for direct opposition. Count active time once.'};
  return {skill:side.skill,difficulty:difficultyGuide,effort,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
   recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
 }
