@@ -119,8 +119,7 @@ export function nativePreparationSeconds(system,l,p){
 // The nine native planners own actual preparation. Present the prepared
 // gain (including talent, instruction and paid aids) without predicting
 // success or treating progress as a transferable experience currency.
-export function nativePreparationYield(system,kind,plan){
- const preparation={
+const preparation={
   martial:['condition','refine-pathway','study-technique'],
   soul:['study-perception','study-resonance','study-refinement'],
   arcane:['study-principle','practice-spell'],
@@ -128,7 +127,9 @@ export function nativePreparationYield(system,kind,plan){
   dimensional:['study'],transmutation:['study'],covenant:['study'],
   mysticism:['study-liturgy'],godhood:['refine-firmament']
  };
- if(!preparation[system]?.includes(kind)||!plan||plan.reason)return null;
+export const isNativePreparation=(system,kind)=>Object.hasOwn(preparation,system)&&preparation[system].includes(kind);
+export function nativePreparationYield(system,kind,plan){
+ if(!isNativePreparation(system,kind)||!plan||plan.reason)return null;
  const gain=plan[['transmutation','covenant'].includes(system)?'studyGain':'gain'];
  if(!Number.isSafeInteger(gain)||gain<=0)return null;
  const remaining=plan.sustainedRemaining;

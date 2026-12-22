@@ -6,7 +6,7 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 ### 22 December 2026 — Shared practice and late enrolment
 
-A mortal player entering a first personal discipline after creation uses the existing continental inheritance draw once, including ordinary results. For shared sustained practice, the existing routine scheduler can settle independent local study inside the same elapsed interval. GM batches reserve opportunities for due students with matching goals, subject to the existing limit and explicit budgets. See [shared training](NARRATIVE_STANDARD.md#shared-training-and-first-enrolment). Historical campaign corrections and special weights remain individual GM decisions.
+A mortal player's first discipline can trigger the standard inheritance draw through GM enrolment or a first native action. Family law, ordinary outcomes and completed draws stand. [Shared practice](README.md#shared-practice) accounts for participants in the actual elapsed interval independently of the background turn budget. A pupil can continue an uninterrupted exercise across shorter turns. The GM checks actual results and covers mixed-stage classes through explicit invitations. [Narration guidance](NARRATIVE_STANDARD.md#shared-training-and-first-enrolment) keeps individual exceptions and historical corrections with the GM.
 
 ### 22 December 2026 — Returning to an interrupted scene
 
