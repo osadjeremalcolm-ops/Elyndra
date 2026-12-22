@@ -124,16 +124,21 @@ function progress(e){
  const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
  return {...e,practice,bonus:bonus(practice),next:steps.find(n=>practice<n)??null};
 }
+function earlierLesson(s,h){
+ const {targetId,skill,personalDc}=h.priorPractice;
+ return {actorId:s.targets[targetId].context.actorId,skill,won:h.result.total>=(personalDc??h.result.dc)};
+}
 function experience(s,actor){
  const bySkill=new Map();
  for(const h of checkHistory(s)){
   const r=h.result,c=r.check;
-  if(!c||r.roll===null||!r.elapsed)continue;
+  if(r.roll===null||!r.elapsed)continue;
   const defending=h.resistance?.actorId===actor;
-  if(!defending&&c.actorId!==actor)continue;
-  const skill=defending?h.resistance.skill:c.skill;
+  const side=h.priorPractice?earlierLesson(s,h):defending?h.resistance:c;
+  if(side?.actorId!==actor)continue;
+  const skill=side.skill;
   const e=bySkill.get(skill)??{skill,successes:0,setbacks:0};
-  if(c.outcome===(defending?'loss':'win'))e.successes++;
+  if(h.priorPractice?side.won:c.outcome===(defending?'loss':'win'))e.successes++;
   else e.setbacks++;
   bySkill.set(skill,e);
  }
@@ -318,10 +323,36 @@ function consistentSide(x,actor,def){
   Object.values(x.parts).reduce((n,m)=>n+m,0)===x.modifier;
 }
 const die=(roll,total,m)=>Number.isInteger(roll)&&roll>=1&&roll<=20&&roll+m===total;
-export function validateCheckHistory(s,used){
+// A save upgrade can classify a real pre-skill attempt. Recognition takes
+// effect AFTER the named revision, never while checking an older award.
+function verifyEarlierLesson(s,h,hash){
+ const p=h.priorPractice,r=h.result,t=s.targets[p?.targetId],c=t?.context;
+ if(!only(p,['targetId','skill','at','personalDc'])||typeof p.targetId!=='string'||!own(s.targets,p.targetId)||!id(p.skill)||!own(skills,p.skill)||
+    !Number.isSafeInteger(p.at)||p.at<r.revision||p.at>s.revision||!r.revision||
+    !c?.actorId||!ordinaryTask(t)||own(c,'check')||own(r,'check')||own(h,'resistance')||own(h,'partner')||
+    !Number.isSafeInteger(r.elapsed)||r.elapsed<=0||r.elapsed!==c.seconds||r.dc!==c.dc||!(r.dc>1)||
+    !Number.isSafeInteger(r.total)||!die(r.roll,r.total,r.total-r.roll)||r.success!==(r.total>=r.dc)||
+    (own(p,'personalDc')&&(!Number.isSafeInteger(p.personalDc)||p.personalDc<2||p.personalDc>=r.dc||
+     !c.description?.match(/[0-9]+/g)?.includes(String(p.personalDc))))||
+    (r.npcAction&&(r.npcAction.targetId!==p.targetId||r.npcAction.intent!=='attempt'))||
+    h.fingerprint!==hash([r.npcAction?s.world.gm:s.actors[c.actorId].controller,s.campaignId,r.revision-1,c.actorId,'attempt',p.targetId,s.rulesVersion,null]))
+  throw Error('invalid prior practice');
+}
+const recognised=h=>h.priorPractice?.at??h.result.revision;
+export function validateCheckHistory(s,used,hash){
  const spent=new Set(),records=new Map(),methods=methodHistory();
- for(const h of checkHistory(s).toSorted((a,b)=>a.result.revision-b.result.revision)){
+ const revisions=new Set();
+ for(const h of checkHistory(s).toSorted((a,b)=>recognised(a)-recognised(b)||Number(!!a.priorPractice)-Number(!!b.priorPractice))){
   const r=h.result,x=r.check,y=h.resistance;
+  if(revisions.has(r.revision))throw Error('duplicate skill receipt');
+  revisions.add(r.revision);
+  if(own(h,'priorPractice')){
+   verifyEarlierLesson(s,h,hash);
+   const {actorId,skill,won}=earlierLesson(s,h),key=actorId+':'+skill;
+   const old=records.get(key)??progress({successes:0,setbacks:0});
+   records.set(key,advancement(old,won).next);
+   continue;
+  }
   const t=s.targets[x?.targetId],c=t?.context,d=c?.check;
   if(!d||typeof r.success!=='boolean'||c.uses||spent.has(x.targetId)||!consistentSide(x,c.actorId,d)||x.opposed!==!!d.opponent||
    own(h,'resistance')!==x.opposed||r.dc!==(c.dc??null)||r.elapsed!==c.seconds||t.progress!==Number(r.success)||

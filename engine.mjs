@@ -334,7 +334,7 @@ function checkState(s,reading=false){
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
   if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))invalidSpan=true;
-  if(Object.hasOwn(r,'check')||Object.hasOwn(h,'resistance'))checks.push(h);
+  if(Object.hasOwn(r,'check')||Object.hasOwn(h,'resistance')||Object.hasOwn(h,'priorPractice'))checks.push(h);
   if(rows)collectRelationships(rows,id,h);
   const decision=Object.hasOwn(h.result,'manifestationLink');
   if(decision)completedLinks--;
@@ -361,7 +361,7 @@ function checkState(s,reading=false){
   }else if(absent.has(v.owner))throw Error('invalid embodied actor');
  }
  if(absent.size)throw Error('missing dismissed body');
- validateCheckHistory(s,usedChecks);
+ validateCheckHistory(s,usedChecks,hash);
  if(invalidSpan)throw Error('invalid gameplay receipt span');
  if(reading)return s;
 }

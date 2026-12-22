@@ -26,7 +26,7 @@ export const mentorshipHistory=s=>s[index]?.mentorships??Object.values(s.history
 export const commitmentHistory=s=>s[index]?.commitments??Object.values(s.history??{});
 export const artHistory=s=>s[index]?.arts??Object.values(s.history??{});
 export const checkHistory=s=>s[index]?.checks??Object.values(s.history??{}).filter(h=>
- Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance'));
+ Object.hasOwn(h.result,'check')||Object.hasOwn(h,'resistance')||Object.hasOwn(h,'priorPractice'));
 
 // Planners and historical practice never append receipts. Clone every
 // mutable part of the world, borrowing the journal only until resolution.

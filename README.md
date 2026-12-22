@@ -956,6 +956,10 @@ Two active minutes cost 1, 2 or 4 stamina before conditioning. Heavy effort matc
 
 Each body carries fractional work between actions and saves until it accumulates a whole point or recovers fully. The engine checks funding before rolling and charges committed work on successes, failures, ties and certain actions. The private GM skill view includes effort guidance. Personal windows show the viewer's actual whole-point changes. Earlier receipts and actors without a stamina pool retain their existing state.
 
+### Practice from earlier campaigns
+
+During an authorised save upgrade, review unclassified timed attempts for players and NPCs against the original action and any separate scoring rules. Attach `priorPractice: {targetId, skill, at}` beside the original history result only for a demonstrated skill. Use the revision when the upgrade takes effect for `at`. The engine checks the original request and derives practice from the roll using the usual rules. For a team check with a separately documented lower threshold for that actor, include `personalDc` only when the original description states the threshold. Keep team outcomes, earlier modifiers, time and resources intact. Skip random assignments, guaranteed actions, existing skill checks and work already credited by another system. This is save compatibility data, never an action input or a way to grant points.
+
 ### Compact checks during a chat turn
 
 The trusted GM can send one ordinary check through the existing `gm-turn.mjs` batch command or the authenticated `gm-batch` endpoint. Use the current campaign, actor, location, rules version and opening revision. The actor's controller, two distinct request IDs, purpose, costs, duration and stakes are explicit. This illustrative crossing assumes that both participants already exist in the same yard.
