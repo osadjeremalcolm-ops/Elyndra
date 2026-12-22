@@ -1,9 +1,10 @@
+import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {workAssessment} from './authored-methods.mjs';
 import {manuscriptLayout} from './material-creation.mjs';
 // Portable actions are narrowly limited to real inventory-backed self-care
 // and equipment fitting/repair. No remote access to workshops or other actors.
 import {contextualFitting,prepareEquipment,validEquipmentTarget} from './crafted-equipment.mjs';
-import {itemFunctionValue,ordinaryIntegrity} from './item-functions.mjs';
+import {itemFunctionValue,ordinaryIntegrity,ratedOutput} from './item-functions.mjs';
 import {validStorageTarget} from './storage-items.mjs';
 import {validLanguageRequirement,languageReady} from './professions.mjs';
 import {legacyManuscript} from './legacy-item-content.mjs';
@@ -49,7 +50,7 @@ export function fieldRemedy(c,h){
 export function craftedMedicine(s,key){
  const item=s.goods?.items[key],x=item?.creationRecord,m=x&&s.goods.recipes[x.design]?.creation?.medicine;
  if(item?.kind!=='medicine'||!m)return null;
- const hp=Math.min(m.maximum,Math.floor((x.properties[m.property]??0)/m.divisor));
+ const hp=ratedOutput(x.properties,m);
  return hp>0?{hp,seconds:m.seconds}:null;
 }
 // A portion can be spent once, either on ordinary care or during a native
@@ -142,6 +143,7 @@ export function inspectWrittenWork(s,a,key){
  const knownSource=source&&(s.goods.stocks[a][source]>0||s.goods.items[source].creationRecord?.maker===a);
  const sections=book.sections??[{title:item.name,kind:'record',facts:book.facts}];
  return {ready:true,item:key,title:item.name,edition:book.edition??1,
+  ...(item.creationRecord?finishedGradeView(s,item.creationRecord,knownAppraisals(s,a)):{}),
   ...(book.excerpt?{excerpt:true}:{}),...(source?{transcript:true,...(knownSource?{transcriptOf:source}:{})}:{}),
   ...(source&&book.language?{language:structuredClone(book.language)}:{}),
   ...(author?{designId:item.creationRecord.design,...(book.parent?{parent:book.parent}:{})}:{}),

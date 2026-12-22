@@ -4,7 +4,7 @@ import {patternPracticeRequired} from './runic-refinement.mjs';
 import {moneyText} from './currency.mjs';
 import {storageTargetId} from './storage-items.mjs';
 import {test} from 'node:test';
-import {actionWindows} from './system-windows.mjs';
+import {actionWindows,contextualWindows} from './system-windows.mjs';
 import assert from 'node:assert/strict';
 import {fixture,currentFixture,resolve,resolveEncounter,validate,view,nextNpcTurn,worldView,inspectOriginalPhysical,inspectCombatComposition as inspectDirectCombat} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -334,6 +334,7 @@ test('crafted weapon is an owned readied item whose actual properties alter one 
  let {s,blade}=equipmentFixture();reject(s,'attempt','strike','equipment-capability');
  const r=act(s,'equip','readyBlade');assert.equal(r.result.status,'committed',JSON.stringify(r.result));s=r.state;validate(s);assert.equal(view(s,'a','player').equipment.weapon.item,blade);assert.equal(s.goods.stocks.a[blade],1);
  const x=s.goods.items[blade].creationRecord,bonus=Math.floor(x.properties.hardness/10),q=req(s,'attempt','strike'),hit=resolve(s,q,'player');assert.equal(hit.result.success,true);validate(hit.state);
+ assert.equal(view(s,'a','player').inventory.find(i=>i.item===blade).creation.gradeName,'Uncommon');
  assert.equal(hit.result.combat.damage,20+bonus);assert.equal(hit.result.combat.weapon.bonus,bonus);assert.equal(hit.state.actors.b.living.health.hp,80-bonus);assert.equal(hit.state.actors.a.mana,s.actors.a.mana-3);
  assert.deepEqual(resolve(hit.state,q,'player').result,hit.result);assert.equal(hit.state.goods.stocks.a[blade],1);
 });
@@ -1108,6 +1109,7 @@ test('research and alchemical creation produce a portable medicine with actual m
  const c=created.result.inventory.creation,item=c.item,use='use-'+item,hp=Math.floor(c.properties.medicine/2);
  assert.deepEqual(c.components,{herb:2});assert.equal(s.goods.stocks.a.herb,undefined);assert.equal(s.goods.stocks.a[item],1);assert.ok(s.actors.a.knowledge.includes('fact-draught-insight'));
  assert.equal(s.targets[use].healthCare.hp,hp);assert.ok(hp>0&&hp<=40);
+ assert.equal(c.gradeName,'Uncommon');
  // Independent ownership of this actually manufactured dose is a separate
  // disposable scenario; its creation record and native potency stay intact.
  {
@@ -1387,7 +1389,7 @@ test('constructed facilities are fixed, graded and provide actual local workshop
  assert.equal(o.result.status,'committed',JSON.stringify(o.result));s=step(o.state,'gather','masonry');reject(s,'craft','fire','workshop-capability');
  const q=req(s,'craft','construct'),built=resolve(s,q,'player');assert.equal(built.result.status,'committed',JSON.stringify(built.result));assert.equal(built.result.success,true);assert.equal(built.state.time,s.time+600);s=built.state;
  const x=built.result.inventory.creation;assert.deepEqual(x.facility,{target:'construct',location:'yard'});assert.equal(x.grade,Math.max(1,Math.floor(4*x.quality/100)));assert.equal(s.goods.stocks.a.stonework,3);assert.equal(s.goods.stocks.a[x.item],undefined);assert.equal(built.result.inventory.items[x.item],undefined);assert.deepEqual(resolve(s,q,'player').result,built.result);
- const viewLocal=view(s,'a','player');assert.equal(viewLocal.facilities[0].item,x.item);assert.equal(viewLocal.facilities[0].gradeName,x.gradeName);assert.equal(x.gradeName,'Rare');assert.equal(viewLocal.facilities[0].properties.heat,x.properties.heat);
+ const viewLocal=view(s,'a','player');assert.equal(viewLocal.facilities[0].item,x.item);assert.equal(viewLocal.facilities[0].gradeName,x.gradeName);assert.equal(x.gradeName,'Uncommon');assert.equal(viewLocal.facilities[0].properties.heat,x.properties.heat);
  const forged=structuredClone(s);forged.goods.stocks.a[x.item]=1;assert.throws(()=>validate(forged),/duplicate crafted item/);
  s=step(s,'move','leave');assert.equal(view(s,'a','player').facilities,undefined);reject(s,'craft','remoteFire','workshop-capability');
  s=step(s,'move','return');const fired=act(s,'craft','fire');assert.equal(fired.result.status,'committed',JSON.stringify(fired.result));assert.equal(fired.result.success,true);assert.equal(fired.result.inventory.workshop.heat.item,x.item);assert.equal(fired.state.goods.stocks.a.stonework,2);
@@ -2200,6 +2202,9 @@ test('a tested drill and resolved findings give an edition substance, teach the 
  const written=resolve(s,{...req(s,'craft',plan.targetId),inputs:plan.inputs},'player');
  assert.equal(written.result.success,true,JSON.stringify(written.result));s=written.state;
  const work=written.result.inventory.creation;assert.ok(work.grade>1&&work.grade<=5);
+ assert.equal(work.gradeName,'Common');assert.equal(work.provisional,true);
+ assert.ok(work.qualityGrade>=1&&work.qualityGrade<=5);
+ assert.ok(!JSON.stringify(actionWindows(written.result)).includes('Evidence score'));
  assert.ok(JSON.stringify(actionWindows(written.result)).includes('3 supported'));
  const repeated=act(s,'attempt','retest');assert.equal(repeated.result.success,true,JSON.stringify(repeated.result));s=repeated.state;
  const review2=book({...outline,sections:[...outline.sections,{kind:'experiment',title:'Sloping ground',facts:[counter]}]}).assessment;
@@ -2251,14 +2256,31 @@ test('a writer can originate an executable drill in ordinary notes without a cat
  const passage=inspect({item:written.result.inventory.creation.item}).sections[0].passages[0];
  assert.equal(passage.method.author,'a');assert.equal(inspect({method:passage.id}).choices[0].move,'brace');
  assert.equal(inspect({method:passage.id}).practice.attempts,0);
+ // A transferable teaching method and the physical edition can differ.
+ const item=written.result.inventory.creation.item;
+ const original=inspect({item});
+ assert.equal(plan.grading.pending,true);
+ assert.equal(inspect({...design(method),qualityGrade:5,effectRank:'Supreme'}).ready,false);
+ s=assess(s,'fact-drill-review',{work:passage.id,qualityGrade:2,effectRank:'Legendary'});
+ s=assess(s,'fact-book-review',{design:plan.designId,qualityGrade:5,effectRank:'Rare'});
+ s=disclose(s,'fact-drill-review','fact-book-review');
+ assert.equal(inspect({method:passage.id}).gradeName,'Legendary');
+ assert.equal(inspect({method:passage.id}).qualityGrade,2);
+ assert.equal(inspect({item}).qualityGrade,original.qualityGrade);
+ assert.equal(inspect({item}).gradeName,'Rare');
+ assert.deepEqual(inspect({item}).assessment,original.assessment);
+ assert.equal(inspect({method:passage.id}).practice.attempts,0);
  s=step(s,'gather','paper');
  assert.equal(inspect(design(method)).designId,plan.designId);
+ assert.equal(inspect(design(method)).grading.gradeName,'Rare');
+ assert.equal(inspect(design(method)).grading.qualityGrade,5);
  assert.equal(inspect(design({...method,name:'New name'})).ready,false);
  assert.equal(inspect(design({...method,parent:passage.id,limit:3})).ready,false);
  const revision=inspect(design({...method,parent:passage.id,limit:3,moves:[method.moves[0],{...method.moves[1],loss:['brace']}]}));
  assert.equal(revision.ready,true,JSON.stringify(revision));
  const altered=resolve(s,{...req(s,'craft',revision.targetId),inputs:revision.inputs},'player');
  assert.equal(altered.result.success,true);s=decode(JSON.stringify(altered.state),s.campaignId);
+ assert.equal(inspect({item:altered.result.inventory.creation.item}).provisional,true);
  assert.equal(inspect({item:altered.result.inventory.creation.item}).sections[0].passages[0].method.parent,passage.id);
  assert.equal(inspect({item:written.result.inventory.creation.item}).sections[0].passages[0].method.limit,2);
 });
@@ -2649,3 +2671,138 @@ function checkVolumeRestitution(s,{visit,item,lead,secret,art}){
   assert.throws(()=>validateJustice(invalid),/invalid investigation|invalid independent judgment/);
  }
 }
+
+function assess(s,key,creationAppraisal,text='The guild adopted this design after the river crossings reopened.'){
+ const out=author(s,{facts:{[key]:{entityId:'shop',kind:'fact',discovery:'narrative',text,creationAppraisal}}});
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ return out.state;
+}
+function disclose(s,...facts){
+ const out=resolve(s,{requestId:'grade-'+s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,
+  expectedRevision:s.revision,intent:'gm-reveal',inputs:{actorId:'a',facts}},'gm');
+ assert.equal(out.result.status,'committed',JSON.stringify(out.result));
+ return out.state;
+}
+
+test('quality and effect rank are independent across the scale and an explicit ceiling limits only effects',async()=>{
+ const {inspectGmContextState}=await import('./bridge.mjs');
+ const start=creationFixture(70,true),before=structuredClone(start);
+ const preview=creation=>inspectGmContextState(start,'gm','a',{creation}).creation;
+ assert.throws(()=>inspectGmContextState(start,'player','a',{creation:{}}),/unauthorized/);
+ const scale=preview({});
+ assert.equal(scale.qualityGrades.length,5);
+ const names=Object.keys(scale.effectRanks);
+ assert.deepEqual(names,['Common','Uncommon','Rare','Exceptional','Heroic','Epic','Legendary','Mythic','Ascendant','Transcendent','Sovereign','Divine','Primordial','Supreme']);
+ for(const [q,rank] of [[5,'Common'],[1,'Supreme'],[3,'Heroic'],[3,'Primordial']])
+  assert.deepEqual(preview({qualityGrade:q,effectRank:rank}),{qualityGrade:q,gradeName:rank});
+ assert.deepEqual(start,before);
+ start.goods.recipes.design.creation.gradeCeiling='Exceptional';
+ assert.deepEqual(preview({design:'design',qualityGrade:5,effectRank:'Epic'}),
+  {qualityGrade:5,gradeName:'Exceptional',limitedBy:'design ceiling'});
+ assert.deepEqual(preview({design:'design',qualityGrade:1,effectRank:'Rare'}),{qualityGrade:1,gradeName:'Rare'});
+});
+
+test('the same design keeps its rank across workmanship bands, and its residue inherits no appraisal',async()=>{
+ const {finishedGradeView}=await import('./creation-grades.mjs');
+ const s=creationFixture(70);
+ const known=new Map([['design:design',{creationAppraisal:{qualityGrade:5,effectRank:'Mythic'},text:'A space-cutting edge.'}]]);
+ for(const [q,grade] of [[1,1],[49,1],[50,2],[64,2],[65,3],[79,3],[80,4],[94,4],[95,5],[100,5]]){
+  const record={design:'design',revision:1,quality:q,grade:5};
+  const x=finishedGradeView(s,record,known);
+  assert.equal(x.qualityGrade,grade);assert.equal(x.gradeName,'Mythic');
+  assert.equal(finishedGradeView(s,{...record,residue:true},known).gradeName,'Common');
+ }
+});
+
+test('provisional ranks follow usable effects, never ingredient grade or the presence of a ceiling',async()=>{
+ const {finishedGradeView}=await import('./creation-grades.mjs');
+ const s=creationFixture(70,true);
+ const rate=(kind,creation,properties,grade=1,known)=>{
+  s.goods.items['crafted-1']={kind};
+  s.goods.recipes.design.creation=creation;
+  return finishedGradeView(s,{design:'design',revision:1,grade,quality:100,properties},known);
+ };
+ const medicine={gradeCeiling:'Epic',medicine:{property:'healing',divisor:2,maximum:40}};
+ const judgement=(key,effectRank)=>[key,{creationAppraisal:{effectRank},text:'Reviewed by the guild.'}];
+ const known=new Map([judgement('design:design','Heroic')]);
+ const inert=rate('medicine',medicine,{healing:1},10,known);
+ assert.equal(inert.qualityGrade,5);assert.equal(inert.gradeName,'Common');assert.equal(inert.provisional,true);
+ assert.equal(rate('medicine',medicine,{healing:40},1,known).gradeName,'Heroic');
+ known.set(...judgement('item:crafted-1','Uncommon'));
+ assert.equal(rate('medicine',medicine,{healing:1},10,known).gradeName,'Uncommon');
+ for(const [value,name] of [[1,'Common'],[39,'Common'],[40,'Uncommon'],[79,'Uncommon'],[80,'Rare']]){
+  assert.equal(rate('medicine',medicine,{healing:value},10).gradeName,name);
+  assert.equal(rate('medicine',{medicine:medicine.medicine},{healing:value}).gradeName,name);
+ }
+ assert.equal(rate('medicine',{medicine:{...medicine.medicine,maximum:8}},{healing:300}).gradeName,'Common');
+ assert.equal(rate('medicine',{...medicine,gradeCeiling:'Exceptional'},{healing:80}).gradeName,'Rare');
+ assert.equal(rate('medicine',{...medicine,gradeCeiling:'Uncommon'},{healing:80}).gradeName,'Uncommon');
+ const serving={serving:{seconds:60}},food={'food-stamina':6};
+ for(const path of ['martial','arcane','soul','runic','dimensional','transmutation','covenant','mysticism']){
+  for(const [value,rank] of [[39,'Common'],[40,'Uncommon'],[119,'Uncommon'],[120,'Rare']])
+   assert.equal(rate('food',serving,{...food,['cultivation-'+path]:value}).gradeName,rank);
+ }
+ assert.equal(rate('food',serving,{'food-stamina':20,'cultivation-soul':45}).gradeName,'Rare');
+ assert.equal(rate('food',serving,{...food,'native-insight-test-soul':119}).gradeName,'Common');
+ assert.equal(rate('tool',{}, {'training-apparatus-kg':500}).gradeName,'Common');
+ const gear={equipment:{property:'edge',divisor:4,precision:{property:'aim',divisor:2,maximum:3}}};
+ assert.equal(rate('weapon',gear,{edge:4,aim:200},9).gradeName,'Uncommon');
+ assert.equal(rate('weapon',gear,{edge:96,aim:0}).gradeName,'Rare');
+});
+
+test('GM appraisal respects measured copy quality, knowledge, mechanical properties and historical receipts',async()=>{
+ const {inspectGmContextState}=await import('./bridge.mjs');
+ const start=creationFixture(70,true);
+ const rating={design:'design',qualityGrade:1,effectRank:'Heroic'};
+ const bad=creationAppraisal=>author(start,{facts:{'fact-invalid':{kind:'fact',discovery:'narrative',text:'Claim',entityId:'shop',creationAppraisal}}});
+ for(const x of [{...rating,qualityGrade:0},{...rating,qualityGrade:6},{...rating,qualityGrade:2.5},{...rating,effectRank:'Fake'},
+                 {...rating,grade:8},{...rating,design:'forge'},{...rating,work:'fact-none'},{item:'crafted-1',effectRank:'Rare'},
+                 {qualityGrade:2,effectRank:'Rare'},{work:'fact-none',effectRank:'Epic'},{}]){
+  const denied=bad(x);assert.equal(denied.result.reason,'world-definition');assert.equal(denied.state,start);
+ }
+ const hidden=assess(start,'fact-guild',rating);
+ const quote=s=>inspectWorkshop({text:JSON.stringify(s)},s.campaignId,'player','a','createSword');
+ assert.deepEqual(quote(hidden).grading,{pending:true});
+ const visible=disclose(hidden,'fact-guild');
+ assert.equal(quote(visible).grading.gradeName,'Heroic');assert.equal(quote(visible).grading.qualityGrade,1);
+ const q=req(visible,'craft','createSword'),out=resolve(visible,q,'player');
+ const c=out.result.inventory.creation;
+ assert.equal(c.gradeName,'Heroic');assert.ok(c.qualityGrade>1);
+ const rows=actionWindows(out.result).windows.find(x=>x.kind==='inventory-change').rows;
+ assert.ok(rows.some(x=>x.label==='Quality'&&x.value===c.qualityGrade&&x.unit==='/ 5'));
+ assert.ok(rows.some(x=>x.label==='Effect rank'&&x.value==='Heroic'));
+ const itemRating={item:c.item,effectRank:'Uncommon'};
+ const preview=creation=>inspectGmContextState(out.state,'gm','a',{creation}).creation;
+ assert.throws(()=>preview({...itemRating,qualityGrade:5}),/invalid creation appraisal/);
+ assert.equal(preview(itemRating).qualityGrade,c.qualityGrade);
+ const plain=act(start,'craft','createSword').result.inventory.creation;
+ assert.equal(c.qualityGrade,plain.qualityGrade);assert.equal(c.grade,plain.grade);assert.equal(c.quality,plain.quality);assert.deepEqual(c.properties,plain.properties);
+ const show=s=>view(s,'a','player').inventory.find(i=>i.item===c.item).creation;
+ let s=assess(out.state,'fact-piece',itemRating,'The local copy has a narrow use.');
+ assert.equal(show(s).gradeName,c.gradeName);
+ s=decode(JSON.stringify(disclose(s,'fact-piece')),s.campaignId);
+ assert.equal(show(s).gradeName,'Uncommon');assert.equal(show(s).qualityGrade,c.qualityGrade);
+ assert.deepEqual(resolve(s,q,'player').result,out.result);
+ assert.deepEqual(s.goods.items[c.item],out.state.goods.items[c.item]);
+ assert.equal(s.time,out.state.time);
+});
+
+test('new effects follow the known work, independent of the author, proof status, paper and order of disclosure',()=>{
+ let s=setup(true);
+ const work='fact-original-notes',entry={entityId:'shop',kind:'fact',discovery:'narrative',text:'A new route through a folded map.'};
+ s=author(s,{facts:{[work]:entry}}).state;
+ const judgement={work,title:'The folded pass',qualityGrade:3,effectRank:'Rare'};
+ s=assess(s,'fact-early',judgement);
+ s=assess(s,'fact-late',{...judgement,effectRank:'Mythic'},'The fold now crosses otherwise impassable boundaries.');
+ s=disclose(s,'fact-late');
+ assert.equal(view(s,'a','player').workGrades,undefined);
+ s=disclose(s,work,'fact-early');
+ const [x]=view(s,'a','player').workGrades;
+ assert.equal(x.gradeName,'Mythic');assert.equal(x.name,'The folded pass');assert.equal(x.qualityGrade,3);
+ const window=contextualWindows(view(s,'a','player'),{records:['artifacts']}).windows.find(w=>w.kind==='artifacts');
+ assert.ok(window.rows.some(r=>r.label==='Effect rank'&&r.value==='Mythic'));
+ assert.ok(window.rows.some(r=>r.label==='Quality'&&r.value===3));
+ assert.equal(x.reason,'The fold now crosses otherwise impassable boundaries.');
+ assert.deepEqual(s.world.facts[work],{...entry,revision:s.world.facts[work].revision});
+ assert.equal(s.world.facts[work].method,undefined);
+});

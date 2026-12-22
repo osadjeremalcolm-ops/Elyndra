@@ -2204,6 +2204,77 @@ Use the existing creation route that owns the result.
 
 The trusted `gameplay-workshop` inspection identifies local methods and whether this maker has produced the base design. A method still needs a successful design preview. When the actor has stationery or previous personal works, `writing.supplies` lists usable bundles and `writing.works` contains their own completed designs for reprinting or revision. These records belong to the author even if they sell the last copy. Keep the index and private passages out of other actors’ views.
 
+#### Grading a creation
+
+Give two independent judgements for any player or NPC creation worth examining. Identify the subject first. A game, the instructions for teaching it and a handwritten copy can each merit a different assessment.
+
+**Quality (1–5)** describes how well this version is made for its intended purpose. Consider clarity, execution, coherence, finish and reliability where relevant. A simple design can be a masterwork. The GM judges designs and intangible works. For a finished lot the engine reads the workmanship already resolved by crafting.
+
+| Quality | Example judgement for a game | Finished workmanship |
+|---|---|---|
+| 1 · Flawed | Basic rules contradict each other | 1–49% |
+| 2 · Rough | Playable, with significant gaps or exploits | 50–64% |
+| 3 · Sound | Clear, functional rules in ordinary play | 65–79% |
+| 4 · Excellent | Refined, consistent even under pressure | 80–94% |
+| 5 · Masterwork | Precise, elegant and exceptionally robust | 95–100% |
+
+**Effect rank** describes what the creation actually makes possible. Start with what someone can now do, learn, express or change. Consider potency, reach, duration, costs, prerequisites and counters. Judge a single decisive application on its merits. A discovery can be profound before it becomes famous. For a native invention use that discipline's real capabilities and limits. There is no universal conversion from its maker's level, price, audience or material rarity.
+
+| Effect rank | Guide to the capability |
+|---|---|
+| Common | Performs a familiar everyday task. |
+| Uncommon | Gives a useful advantage or teaches a distinct skill in a narrow situation. |
+| Rare | Solves a difficult specialist problem or enables a distinctive new tactic. |
+| Exceptional | Overcomes a serious limit of established professional practice. |
+| Heroic | Makes an extraordinary feat possible under demanding conditions. |
+| Epic | Changes the outcome of a campaign or transforms a field of practice. |
+| Legendary | Redefines what a tradition, nation or discipline can achieve. |
+| Mythic | Opens a possibility long beyond the reach of ordinary civilisations. |
+| Ascendant | Overcomes a fundamental mortal limit in a specific application. |
+| Transcendent | Surpasses a natural constraint across a sustained or far-reaching application. |
+| Sovereign | Establishes lasting control over a domain or its governing conditions. |
+| Divine | Shapes a world or exercises authority comparable to a divine miracle. |
+| Primordial | Creates or rewrites a foundational law of a world or realm. |
+| Supreme | Changes the foundations shared by multiple independent realms. |
+
+These are examples of scale. The GM can recognise an equivalent effect in any field. A perfectly balanced kitchen knife might be **5/5 · Common**. A temperamental instrument that reliably opens one previously impossible route might be **2/5 · Mythic**. If a defect actually prevents the crossing, judge the remaining effect. Quality alone never caps or raises the rank. Ranking a creation grants no ability or extra multiplier.
+
+Use private `gm-context` with `selection` set to `{"creation":{}}` to see both scales or `{"creation":{"qualityGrade":2,"effectRank":"Uncommon"}}` to preview a judgement. Include a real subject for its specific limits. Neither inspection spends time or writes a fact. To preserve an important judgement, use an ordinary `gm-register` narrative fact. Give a concrete reason and reveal it through normal knowledge routes.
+
+```json
+{
+  "entityId": "river-school",
+  "kind": "fact",
+  "discovery": "narrative",
+  "text": "The drill exposes missed recoveries, though a pair can still exploit the scoring on a draw.",
+  "creationAppraisal": {"work":"fact-crossing-rules","qualityGrade":2,"effectRank":"Uncommon"}
+}
+```
+
+Choose one subject per saved appraisal.
+
+- `work` references an established fact about a game, method, native invention, oral work or other creation. An optional `title` identifies a work under a broader entity. The observer must know both the work and the appraisal. Include the GM's quality grade and effect rank.
+- `design` identifies the exact recipe or edition. Supply both ratings for the design. Each copy inherits its effect rank and receives its own workmanship result. A new edition, derivative or residue gets its own assessment.
+- `item` identifies a particular finished lot, copy, residue or facility. Supply only `effectRank` alongside the item ID. This judgement takes precedence over the design. The latest known assessment of the same subject wins, even when discovered out of order. Earlier receipts retain their original readings.
+
+Read `qualityGrade` and `gradeName` in the result. A trusted design's `gradeCeiling` can only lower a proposed rank. Unassessed designs show `grading.pending`. A copy with no usable measured output cannot inherit the design's promised effect. The GM can still recognise another use by appraising that specific copy.
+
+For an unassessed physical piece the engine gives a **provisional** estimate of the strongest effect the finished piece can deliver. Each comparison uses its own units after divisors and limits. A second modest benefit never stacks into a great one. Ordinary provisions restore 2–8 stamina, a field draught restores 20 HP and a fine steel sword has 12 capacity and 3 precision. These give the following reference points.
+
+| Realised output | Uncommon from | Rare from |
+|---|---|---|
+| Healing | 20 HP | 40 HP |
+| Food | 10 stamina | 20 stamina |
+| Equipment capacity or activation | 12 | 24 |
+| Weapon precision | 3 | 6 |
+| Compatible cultivation aid | 40 | 120 |
+
+The native rules still determine which aids can be used. Specialised effects requiring 120 receive no credit below that threshold. Finished mechanisms and facilities with a working function can provisionally reach Uncommon. Generic, unmeasured and weaker results start at provisional Common. The grade of an ingredient, the weight of an apparatus and a manuscript's evidence score carry no automatic effect rank.
+
+**GM judgement takes priority.** The table estimates routine uses. Recognise exceptional capability at any rank by appraising the actual work. A one-use antidote to an otherwise incurable disease can matter far more than a large number of HP. Consider a game’s tactical depth and what players can learn through play. Claims about future versions, the length of a manuscript and the fame of the creator do not establish those effects.
+
+Materials, certification, trade, teaching and powers still use their own rules. The stored numeric `grade` and the frozen manuscript evidence review retain their existing meanings. A review alone grants no rank, advancement or discovery.
+
 #### Preparing a manuscript
 
 Pass this example as `design` to `gameplay-manuscript-design`. Substitute actual known entries and exact words from the actor’s notes.
@@ -2235,7 +2306,7 @@ The GM interprets the prose, how convincing the reasoning is and whether evidenc
 - **Depth and teaching.** A section may cite distinct earlier sections using one-based `"buildsOn":[1,2]`. Depth follows the longest chain of evidenced sections. The review counts supported instructions linked to earlier evidence and identifies usable methods. A reader must still perform the exercises.
 - **Edition.** Freeze the assessment when registering the design. Later trials may inform a new edition. Existing copies and reprints retain their assessment. Unread inventory shows bibliographic details. The author and a reader who knows the passages can inspect the review.
 
-The provisional subject grade starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing grade floor. Workmanship still determines the physical copy's realised grade.
+The manuscript evidence score (legacy review field `assessment.subjectGrade`) starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing technical floor. Assess quality and effect rank separately through the [creation appraisal](#grading-a-creation). Show the evidence itself when relevant and keep the internal evidence score out of the two ratings.
 
 #### Games, formations and training methods
 

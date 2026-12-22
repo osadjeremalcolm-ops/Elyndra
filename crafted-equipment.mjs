@@ -2,7 +2,7 @@ import {calledEquipment} from './personal-manifestations.mjs';
 import {facilityOwner} from './facility-title.mjs';
 import {embodiedCapability} from './native-durability.mjs';
 import {martialWeaponPrecision} from './martial-identity.mjs';
-import {itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots,functionalProperties} from './item-functions.mjs';
+import {ratedOutput,itemFunctionValue,validateFunctionalProperties,ordinaryIntegrity,effectiveItemFunction,wearableSlot,wearableSlots,functionalProperties} from './item-functions.mjs';
 // Equipment is a reference to an actual individually manufactured stock item.
 // No new item, power reserve or damage/health owner is introduced.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -90,7 +90,7 @@ function singleProfile(s,item){
  const maximum=e.durability?Math.max(1,Math.floor(x.properties[e.durability.property]/e.durability.divisor)):null;
  const remaining=maximum===null?null:Math.max(0,maximum-(s.goods.wear?.[item]??0));
  const conditionAtUse=maximum===null?null:{remaining,maximum};
- return {item,...e,capacity:adjusted(Math.floor(x.properties[e.property]/e.divisor),conditionAtUse),accuracy:adjusted(e.precision?Math.min(e.precision.maximum,Math.floor(x.properties[e.precision.property]/e.precision.divisor)):0,conditionAtUse),...(conditionAtUse?{integrity:conditionAtUse}:{})};
+ return {item,...e,capacity:adjusted(ratedOutput(x.properties,e),conditionAtUse),accuracy:adjusted(ratedOutput(x.properties,e.precision),conditionAtUse),...(conditionAtUse?{integrity:conditionAtUse}:{})};
 }
 // One unique object keeps its identity, damage and cooldown in the ordinary
 // goods catalogue. A summoned fitting is never spendable inventory.
@@ -106,7 +106,7 @@ export function reservableEquipment(s,item){
 }
 function activationBonus(s,p){
  const x=p.activation;
- return adjusted(x.output??Math.min(x.maximum,Math.floor(s.goods.items[p.item].creationRecord.properties[x.property]/x.divisor)),p.integrity);
+ return adjusted(x.output??ratedOutput(s.goods.items[p.item].creationRecord.properties,x),p.integrity);
 }
 // Consumed sources retain their final condition. Only their remaining
 // integrity and effective ratings can be recovered by repairing the result.

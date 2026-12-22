@@ -9,6 +9,12 @@ const anatomyName=k=>Object.hasOwn(anatomyLabels,k)?anatomyLabels[k]:label(k);
 const signed=n=>n>0?'+'+n:String(n);
 const list=x=>x?.length?x.map(label).join(' · '):undefined;
 const amounts=o=>Object.entries(o??{}).map(([k,n])=>label(k)+': '+n).join(' · ')||undefined;
+function gradeRows(x){
+ if(!x?.gradeName)return x?.grade?[row('Grade',x.grade)]:[];
+ return [row('Quality',x.qualityGrade,'/ 5'),
+  row('Effect rank',x.gradeName+(x.provisional?' (provisional)':'')),
+  row('Appraisal',x.appraisal?.reason??x.reason),row('Limited by',x.limitedBy)];
+}
 function row(label,value,unit){return {label,value,...(unit?{unit}:{})};}
 function meter(label,current,maximum,unit){return num(current)&&num(maximum)?{label,current,maximum,...(unit?{unit}:{})}:null;}
 const panel=(kind,title,rows=[],meters=[],extra={})=>({kind,title,rows:rows.filter(x=>x.value!==undefined&&x.value!==null),meters:meters.filter(Boolean),...extra});
@@ -223,7 +229,10 @@ function specialisedRecords(v,academies){
  add('arena-ranking','Published arena standings',(v.arenaBoards??[]).flatMap(b=>[row('Season',label(b.season)),...b.entries.map(x=>row('#'+x.rank+' '+x.name,x.points,'points'))]));
  add('commerce','Commerce and exchange',[...(v.career??[]).filter(c=>['commerce','workshop-service'].includes(c.profession)).map(c=>row(c.title,c.reputation,'reputation')),...(v.settlements??[]).filter(x=>x.exchange).flatMap(x=>[row(x.name,label(x.type)),row('Available '+label(x.item),x.stock)])]);
  add('commissions','Workshop commissions',(v.commissions??[]).flatMap(x=>[row(label(x.id),label(x.status)),row('Agreed price',x.price,'coins'),row('Minimum quality',x.minimumQuality,'%')]));
- add('artifacts','Crafted works and facilities',[...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.creation?.gradeName??x.creation?.grade??x.quantity),row('Workmanship',x.creation?.quality,'%')]),...(v.facilities??[]).flatMap(x=>[row(x.name,x.gradeName??x.grade),row('Workmanship',x.quality,'%'),row('Location',label(x.location))])]);
+ add('artifacts','Works and facilities',[
+  ...(v.workGrades??[]).flatMap(x=>[row('Work',x.name),...gradeRows(x)]),
+  ...(v.inventory??[]).filter(x=>x.creation||x.inscriptions?.length||x.integrity).flatMap(x=>[row(x.name,x.quantity),...gradeRows(x.creation)]),
+  ...(v.facilities??[]).flatMap(x=>[row('Facility',x.name),...gradeRows(x),row('Location',label(x.location))])]);
  add('research','Research opportunities',(v.researchOptions??[]).flatMap(x=>[row(x.description,x.seconds,'seconds'),row('Mana cost',x.cost),row('Required tools',amounts(x.tools)),row('Required samples',amounts(x.samples)),...(x.language?[row('Required linguistic competence',Object.entries(x.language.mastery).map(([k,n])=>label(k)+' '+n).join(' · ')),row('Comprehension',x.languageReady?'Ready':'Requires study')]:[])]),{options:options((v.researchOptions??[]).filter(x=>x.languageReady!==false),'attempt')});
  add('interpreters','Local interpreters',(v.interpreterOptions??[]).flatMap(x=>[row('Speaker',x.speaker),row('Interpreter',x.interpreter),row('Duration',x.seconds,'seconds')]),{options:options(v.interpreterOptions??[],'interact')});
  add('realm-atlas','Known realms',(v.knownRealms??[]).flatMap(x=>[row(x.name,[x.stratum,x.category,...(x.categories??[])].map(label).filter(Boolean).join(' · ')),row('Aether',label(x.aether)),row('Fabric',label(x.fabric)),...(x.local?[row('Current realm','Present')]:[])]));
@@ -352,7 +361,7 @@ function recordDetails(all,v,actorId,noble){
  }
  const runes={...v.runic?.artifacts,...Object.fromEntries(Object.entries(v.portableRunes??{}).filter(([,x])=>actorId&&x.owner===actorId))};
  if(Object.keys(runes).length)all.push(panel('runic-artifacts','Owned Runic artifacts',Object.entries(runes).map(([k,x])=>row(label(k),x.proven?'Proven':'Unproven')),[],{sections:Object.entries(runes).map(([k,x])=>section(label(k),[row('Pattern',label(x.pattern)),row('Charge',x.charge),row('Charge capacity',x.capacity),row('Integrity',x.integrity),row('Grade',x.grade),row('Location',label(x.location))]))}));
- attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),row('Grade',x.material?x.material.grade:x.creation?.gradeName??x.creation?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.work?.transcript?[row('Copy',x.work.excerpt?'Extract':'Full transcript'),row('Edition',x.work.edition),row('Passages',x.work.passages),row('Reading time',x.work.readingSeconds,'s')]:[]),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
+ attach('inventory',(v.inventory??[]).map(x=>section(x.name,[row('Quantity',x.quantity,x.material?.unit),row('Mass per item',x.massKg,'kg'),...gradeRows(x.creation),row(x.creation?'Material grade':'Grade',x.material?.grade),row('Rarity',label(x.material?.rarity)),row('Form',label(x.material?.form)),row('Purity',x.material?.purity,'%'),row('Condition',x.material?.condition,'%'),row('Origin',x.material?.origin),row('Workmanship',x.creation?.quality,'%'),row('Time to consume',x.creation?.serving?.seconds,'s'),...(x.work?.transcript?[row('Copy',x.work.excerpt?'Extract':'Full transcript'),row('Edition',x.work.edition),row('Passages',x.work.passages),row('Reading time',x.work.readingSeconds,'s')]:[]),...(x.creation?.work?[row('Edition',x.creation.work.edition),row('Passages',x.creation.work.passages),row('Reading time',x.creation.work.readingSeconds,'s')]:[]),row('Integrity',x.integrity?x.integrity.remaining+' / '+x.integrity.maximum:undefined),...Object.entries(x.material?(x.material.properties??{}):(x.creation?.properties??x.functionalProperties??{})).map(([k,n])=>row(label(k),n)),row('Known traits',list(x.material?.traits))])));
  // Equipment on loan may be absent from ordinary stock. Use its
  // authorised form name in the equipment record as well.
  const gear=Object.entries(v.equipment??{});
@@ -724,7 +733,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
     row('Original contributions',review.originalContributions||undefined),row('Linked depth',review.depth||undefined),
     row('Methods',review.teaching.methods||undefined)]:[]),
    ...(c?.mechanism?c.mechanism.stages.map((stage,i)=>row('Stage '+(i+1)+(stage.limiting?' · limiting':''),stage.capacity)):[]),
-   ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),row('Grade',c.gradeName??c.grade),...(c.gradeName?[row('Numerical grade',c.grade)]:[]),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
+   ...(c?[...(title?[]:[row('Creation',label(c.item))]),...(c.work?[row('Edition',c.work.edition),row('Sections',c.work.sections),row('Passages',c.work.passages)]:[]),...(c.facility?[row('Site',label(c.facility.location))]:[]),row('Design',title?undefined:label(c.design)),...gradeRows(c),row('Workmanship',c.quality,'%'),...Object.entries(c.properties??{}).map(([k,v])=>row(label(k),v)),...Object.entries(c.contributors??{}).map(([slot,v])=>row('Contributor · '+label(slot),label(v.maker)))]:[]),
    ...(m?[row('Material',label(x.appraisal.item)),row('Category',label(m.category)),row('Grade',m.grade),row('Rarity',label(m.rarity)),row('Purity',m.purity,'%'),row('Condition',m.condition,'%'),row('Origin',label(m.origin)),row('Source',label(m.source)),...Object.entries(m.properties??{}).map(([k,v])=>row(label(k),v))]:[])
   ],[],{tone:r.success===false?'warning':'neutral'}));
  }

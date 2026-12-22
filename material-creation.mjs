@@ -1,3 +1,4 @@
+import {creationGradeNames,finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {workAssessment} from './authored-methods.mjs';
 import {createHash} from 'node:crypto';
 import {facilityOwner} from './facility-title.mjs';
@@ -6,7 +7,7 @@ import {validConvergence,nativeCreationReady,contributorMatches,creationContribu
 import {validDistinction} from './artisan-distinction.mjs';
 import {validEquipmentDesign,equipmentCondition} from './crafted-equipment.mjs';
 import {writingCapability} from './contextual-checks.mjs';
-import {effectiveItemFunction,itemFunctionValue} from './item-functions.mjs';
+import {effectiveItemFunction,itemFunctionValue,isAidProperty} from './item-functions.mjs';
 // Sparse material properties and component-driven personal creations.
 // The goods ledger remains the sole owner of physical items.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -122,20 +123,11 @@ export function chooseNpcCreationMaterials(s,r,stockOwner,a=stockOwner,{reserve=
  }
  return chosen;
 }
-// Canonical artifact-grade vocabulary. Numeric material/subject grade and
-// workmanship remain intact. The trusted design's functional classification
-// limits the named result: rare ingredients alone cannot make a divine relic.
-export const creationGradeNames=Object.freeze(['Common','Uncommon','Rare','Epic','Legendary','Mythic','Divine','Primordial']);
-export function creationGradeName(s,record){
- const d=s.goods.recipes[record.design].creation;
- const ceiling=d.gradeCeiling??(d.manuscript?.review?'Legendary':d.manuscript||d.equipment||d.medicine||d.serving||d.facility?'Rare':'Common');
- return creationGradeNames[Math.min(record.grade-1,creationGradeNames.indexOf(ceiling))];
+export {creationGradeNames};
+export function creationGradeName(s,record,actor=record.maker){
+ return finishedGradeView(s,record,knownAppraisals(s,actor)).gradeName;
 }
-// Material-derived functions recognised by cultivation. Reusable apparatus
-// and equipment characteristics cannot be introduced as dose properties.
-const nativeSystem='(?:martial|soul|arcane|runic|dimensional|transmutation|covenant|mysticism|godhood)';
-const doseProperty=new RegExp('^(?:(?:cultivation|native-(?:recovery|stabilization|protection|reconstruction|structure|heritage|insight-.+))-'+nativeSystem+'|training-'+nativeSystem+'-.+)$');
-export const isAidProperty=p=>doseProperty.test(p);
+export {isAidProperty};
 // Sections organise already known passages. Their headings are authorial,
 // not facts, discoveries or proof. Keep the underlying fact kinds intact.
 export function manuscriptSections(sections,validReference=id){
@@ -361,9 +353,9 @@ export function localFacilities(s,a,stockOwner=a){
   return access==='public'||facilityOwner(item)===stockOwner;
  });
 }
-export function facilityView(s,a){
+export function facilityView(s,a,known=knownAppraisals(s,a)){
  const owners=[a,...Object.entries(s.organisations??{}).filter(([,o])=>own(o.members,a)).map(([id])=>id)],seen=new Map();
- for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:facilityOwner(v),access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,gradeName:creationGradeName(s,x),quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
+ for(const owner of owners)for(const [item,v] of localFacilities(s,a,owner)){const x=v.creationRecord;seen.set(item,{item,name:v.name,location:x.facility.location,owner:facilityOwner(v),access:s.goods.recipes[x.design].creation.facility.access,grade:x.grade,...finishedGradeView(s,x,known),quality:x.quality,properties:{...x.properties},...(equipmentCondition(s,item)?{integrity:equipmentCondition(s,item)}:{})});}
  return seen.size?{facilities:[...seen.values()]}:{};
 }
 // A retained tool's realised property is shared by crafting and field
