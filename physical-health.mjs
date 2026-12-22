@@ -12,11 +12,68 @@ const label=x=>typeof x==='string'&&x.trim().length>0;
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const tags=x=>Array.isArray(x)&&x.every(label)&&new Set(x).size===x.length;
 const optionalTags=x=>x===undefined||tags(x);
+// Tenths of a light second. Round only the combined work on a body,
+// so splitting a drill into shorter exchanges cannot change its price.
+// Two active minutes cost 1 / 2 / 4 before conditioning. Heavy work
+// matches the standard 120-second Martial drill at effort 12.
+const effortRates={none:0,light:1,moderate:2,heavy:4};
+export const effortUnit=1200;
+export const validEffort=x=>typeof x==='string'&&Object.hasOwn(effortRates,x);
+export const bodilyAttribute=x=>['strength','dexterity','constitution'].includes(x);
+export function conditioning(s,id){
+ const m=s.martial?.[id],goal=s.martialLaws?.[m?.law]?.benchmarks?.flesh;
+ if(!goal)return 0;
+ return m.training.flesh>=goal?2:m.training.flesh>=goal/4?1:0;
+}
+// A hazard alone says nothing about how hard the participant worked.
+// Dedicated feats, combat, travel and native actions retain their own costs.
+export function ordinaryTask(t){
+ return t.context&&!t.context.manifestation&&!t.context.manifestationLink&&!t.physical?.feat&&
+  Object.keys(t).every(k=>['location','context','progress','physical','secret','opportunity','affiliation'].includes(k));
+}
+export function taskEffort(side,attribute,physical){
+ const level=side?.effort??physical?.effort;
+ if(level)return level;
+ if(bodilyAttribute(attribute)||physical?.natural?.some(k=>['swim-current','climb-rock'].includes(k)))return 'moderate';
+ return physical?.requires?.some(k=>['walk','movement','grip','exertion'].includes(k))?'light':'none';
+}
+function prepareEffort(s,id,effort,seconds){
+ const h=s.actors[id].living?.health;
+ if(!effortRates[effort]||h?.stamina===undefined)return {cost:0};
+ if(!h.stamina||blocked(s.actors[id].living,['exertion']))return {reason:'physical-capability'};
+ const work=BigInt(seconds)*BigInt(effortRates[effort]*(10-conditioning(s,id)))+BigInt(h.effortRemainder??0);
+ const unit=BigInt(effortUnit);
+ if(work>BigInt(h.stamina)*unit)return {reason:'stamina'};
+ return {cost:Number(work/unit),remainder:Number(work%unit)};
+}
+export function prepareTaskEffort(s,id,t,action,check){
+ const plan=prepareEffort(s,id,taskEffort(t.context.check,check?.actor.attribute,t.physical),action.seconds);
+ if(plan.reason)return plan;
+ const side=t.context.check?.opponent??t.context.check?.partner;
+ if(side){
+  const level=taskEffort(side,check.opponent?.attribute);
+  const other=prepareEffort(s,side.actorId,level,action.seconds);
+  if(other.reason)return {reason:check.opponent?'opponent-unavailable':'partner-unavailable'};
+  plan.other={actorId:side.actorId,...other};
+ }
+ return {...plan,mana:action.cost};
+}
+export function spendExertion(a,plan){
+ if(plan.cost)a.living.health.stamina-=plan.cost;
+ if(plan.remainder===undefined)return;
+ if(plan.remainder)a.living.health.effortRemainder=plan.remainder;
+ else delete a.living.health.effortRemainder;
+}
+export function restoreStamina(h,amount){
+ h.stamina+=amount;
+ if(h.stamina===h.maxStamina)delete h.effortRemainder;
+}
 export function validateInjuryEffects(i){
  if(!optionalTags(i.blocks))throw Error('invalid injury functions');
 }
 export function validatePhysical(t){
  const p=t.physical;
+ if(p&&Object.hasOwn(p,'effort')&&(!ordinaryTask(t)||t.context.check||!validEffort(p.effort)))throw Error('invalid physical effort');
  if(!record(p)||!optionalTags(p.requires)||p.natural!==undefined&&(!tags(p.natural)||!p.natural.length||!p.natural.every(validNaturalRequirement)||!t.context||t.healthCare||t.social||t.travel||t.combat))throw Error('invalid physical action');
  if(p.feat!==undefined){
   const f=p.feat,keys=['loadKg','speed','reflexes','perception','stamina'];
@@ -125,7 +182,8 @@ export function prepareCare(s,a,t,q,principal){
   // Settlement rest is a real time-consuming action. It can restore HP
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
-  return manaGain||staminaGain||hp?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
+  const rested=h.effortRemainder&&h.stamina===h.maxStamina&&!(s.embodiedAscension===true&&blocked(patient.living,['recovery']));
+  return manaGain||staminaGain||hp||rested?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,...(rested?{rested:true}:{}),action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
  }
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
  const injuryId=c.remedy?fieldRemedy(c,h):c.injuryId;if(c.remedy&&!injuryId)return {reason:'injury-absent'};
@@ -136,7 +194,7 @@ export function prepareCare(s,a,t,q,principal){
 // cannot exceed the patient's actual deficit or create an absent injury.
 export function applyHealthRecovery(h,{hp=0,stamina=0,injuryId}){
  const hpDelta=Math.min(hp,h.maxHp-h.hp);h.hp+=hpDelta;
- const staminaDelta=Number.isSafeInteger(h.stamina)?Math.min(stamina,h.maxStamina-h.stamina):0;if(staminaDelta)h.stamina+=staminaDelta;
+ const staminaDelta=Number.isSafeInteger(h.stamina)?Math.min(stamina,h.maxStamina-h.stamina):0;if(staminaDelta)restoreStamina(h,staminaDelta);
  const treated=injuryId&&h.injuries.some(i=>i.id===injuryId);if(treated)h.injuries=h.injuries.filter(i=>i.id!==injuryId);
  return {hpDelta,hp:h.hp,...(staminaDelta?{staminaDelta,stamina:h.stamina}:{}),...(treated?{treatedInjury:injuryId}:{}),incapacitated:h.hp===0};
 }
@@ -146,8 +204,8 @@ export function applyCare(s,targetId,p){
  // treatment site for the patient's report before removing the wound.
  const treatedSite=p.injuryId&&h.injuries.find(i=>i.id===p.injuryId)?.site;
  const recovery=applyHealthRecovery(h,{hp:p.hp,injuryId:p.injuryId});
- if(p.food){const stock=s.goods.stocks[p.actorId],{item,amount}=p.food;stock[item]-=amount;if(!stock[item])delete stock[item];if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:0,hp:h.hp,foodConsumed:{...p.food},staminaDelta:p.staminaGain,...(Object.hasOwn(h,'stamina')?{stamina:h.stamina}:{}),incapacitated:false};}
- if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain)h.stamina+=p.staminaGain;return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),incapacitated:h.hp===0};}
+ if(p.food){const stock=s.goods.stocks[p.actorId],{item,amount}=p.food;stock[item]-=amount;if(!stock[item])delete stock[item];if(p.staminaGain)restoreStamina(h,p.staminaGain);return {patientId:p.patientId,hpDelta:0,hp:h.hp,foodConsumed:{...p.food},staminaDelta:p.staminaGain,...(Object.hasOwn(h,'stamina')?{stamina:h.stamina}:{}),incapacitated:false};}
+ if(p.ordinaryRest||p.manaGain||p.staminaGain){s.actors[p.actorId].mana+=p.manaGain;if(p.staminaGain||p.rested)restoreStamina(h,p.staminaGain);return {patientId:p.patientId,hpDelta:p.hp,hp:h.hp,manaDelta:p.manaGain,...(p.staminaGain?{staminaDelta:p.staminaGain,stamina:h.stamina}:{}),incapacitated:h.hp===0};}
  if(p.medicine){const stock=s.goods.stocks[p.medicine.owner??p.actorId],{item,amount}=p.medicine;stock[item]-=amount;if(!stock[item])delete stock[item];}
  if(!s.targets[targetId].healthCare.stockBacked)s.targets[targetId].healthCare.uses--;
  completeCare(s,p.patientId,p.actorId,targetId);

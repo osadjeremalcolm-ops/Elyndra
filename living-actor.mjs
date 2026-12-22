@@ -1,6 +1,6 @@
 import {presentationView} from './character-presentation.mjs';
 import {validateRace,raceView} from './species.mjs';
-import {validateInjuryEffects} from './physical-health.mjs';
+import {validateInjuryEffects,effortUnit} from './physical-health.mjs';
 import {validateCompetence,validatePracticeRewards} from './native-development.mjs';
 import {validateEvidence} from './development-challenge.mjs';
 // C-01: optional native actor extension. Legacy actors remain unchanged.
@@ -22,6 +22,7 @@ export function validateLiving(l,s){
  const h=l.health;
  if(!uint(h.hp)||!uint(h.maxHp)||h.maxHp===0||h.hp>h.maxHp||!Array.isArray(h.injuries))throw Error('invalid health');
  if(Object.hasOwn(h,'stamina')!==Object.hasOwn(h,'maxStamina')||Object.hasOwn(h,'stamina')&&(!uint(h.stamina)||!uint(h.maxStamina)||!h.maxStamina||h.stamina>h.maxStamina))throw Error('invalid stamina');
+ if(Object.hasOwn(h,'effortRemainder')&&(!uint(h.stamina)||!uint(h.effortRemainder)||!h.effortRemainder||h.effortRemainder>=effortUnit))throw Error('invalid effort remainder');
  const ids=new Set();
  for(const i of h.injuries){if(!record(i)||!label(i.id)||!label(i.site)||!label(i.description)||ids.has(i.id))throw Error('invalid injury');validateInjuryEffects(i);ids.add(i.id);}
 }
