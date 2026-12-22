@@ -2204,6 +2204,47 @@ Use the existing creation route that owns the result.
 
 The trusted `gameplay-workshop` inspection identifies local methods and whether this maker has produced the base design. A method still needs a successful design preview. When the actor has stationery or previous personal works, `writing.supplies` lists usable bundles and `writing.works` contains their own completed designs for reprinting or revision. These records belong to the author even if they sell the last copy. Keep the index and private passages out of other actors’ views.
 
+#### Grading a creation
+
+Use the same eight named grades for what people make, teach or invent. Native disciplines still decide what a power can do. Evidence, workmanship, material grade, price and cultural standing answer different questions.
+
+For an important work, judge **merit** and **significance** in context. Use the nearest anchors and explain the judgement in a sentence. The two values need not match.
+
+| Level | Grade | Merit in the intended use | Significance in this setting |
+|---|---|---|---|
+| 1 | Common | Ordinary, serviceable | Routine personal use |
+| 2 | Uncommon | A useful improvement | Changes a household or small group's practice |
+| 3 | Rare | Distinctive, effective solution | Matters to a community or school |
+| 4 | Epic | Exceptional professional achievement | Changes a trade, region or comparable undertaking |
+| 5 | Legendary | A benchmark for other masters | Reshapes a tradition or country |
+| 6 | Mythic | Opens possibilities previously out of reach | Alters an era or several cultures |
+| 7 | Divine | Exceptional even among transcendent works | Consequences across realms |
+| 8 | Primordial | Foundational innovation at the limits of the setting | Changes the possibilities of the world itself |
+
+A simple design can solve a great problem. Weigh originality, sophistication, skill, practicality, reliability, adaptability and limitations where relevant. Use demonstrated consequences or credible immediate capability, including artistic, social and historical significance. A secret cure can matter before anyone learns its name. Neither age, cost, celebrity nor a claim of future greatness establishes impact. These anchors guide judgement without imposing milestones or required audiences.
+
+Use private `gm-context` with `selection: {"creation":{"merit":4,"significance":2}}` to preview an idea. Include a real subject to check its limits. This costs nothing and records nothing. To keep an appraisal, use an ordinary `gm-register` narrative fact under an existing entity. Reveal it through normal knowledge routes only to people who learn it.
+
+```json
+{
+  "entityId": "river-school",
+  "kind": "fact",
+  "discovery": "narrative",
+  "text": "The new crossing drill exposed missed recoveries and three local schools now teach it.",
+  "creationAppraisal": {"work":"fact-crossing-rules","merit":4,"significance":3}
+}
+```
+
+Choose **one** subject per saved appraisal.
+
+- `work` references an established fact describing the creation. Use a game's method fact, a native invention's manual fact, or an earlier account of an oral or creative work. An optional `title` identifies a work recorded under a broader entity. The actor must know the work and appraisal to see a graded entry. This grants no method, proof or permission.
+- `design` is the exact creation recipe ID, including an original design or manuscript edition. The judgement applies to its copies. A changed edition, derived design or process residue does not inherit it.
+- `item` is an actual crafted lot, copy, residue or fixed facility. Its specific appraisal takes precedence over the design. New circumstances can support a new fact. The latest assessment known for that subject wins, regardless of discovery order. Older receipts remain historical.
+
+The engine rounds the mean down and limits the result to one tier above merit. A design's explicit `gradeCeiling` remains binding. For a finished piece, the engine also applies actual workmanship. The provisional thresholds for Uncommon through Primordial are 40, 50, 60, 70, 80, 90 and 95 percent. Inspect `gradeName`, the appraisal and any limiting factor. A preview without a judgement has `grading.pending`. Unappraised items show a conservative provisional estimate from technical grade, function and workmanship. An unclassified work cannot reach Epic through costly ingredients or evidence points alone.
+
+These projections do not alter the stored numeric `grade` used for material substitution and certification, or a book's frozen evidence. An appraisal changes no property, inventory, recognition, market price, skill or power. Use the real trade, certification, teaching and discipline rules for those consequences.
+
 #### Preparing a manuscript
 
 Pass this example as `design` to `gameplay-manuscript-design`. Substitute actual known entries and exact words from the actor’s notes.
@@ -2235,7 +2276,7 @@ The GM interprets the prose, how convincing the reasoning is and whether evidenc
 - **Depth and teaching.** A section may cite distinct earlier sections using one-based `"buildsOn":[1,2]`. Depth follows the longest chain of evidenced sections. The review counts supported instructions linked to earlier evidence and identifies usable methods. A reader must still perform the exercises.
 - **Edition.** Freeze the assessment when registering the design. Later trials may inform a new edition. Existing copies and reprints retain their assessment. Unread inventory shows bibliographic details. The author and a reader who knows the passages can inspect the review.
 
-The provisional subject grade starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing grade floor. Workmanship still determines the physical copy's realised grade.
+The manuscript evidence score (legacy review field `assessment.subjectGrade`) starts at 1. Supported evidence, personal contributions, linked depth of at least two and supported instruction each add one, up to 5. Refuted or disputed claims cap this evidence-based contribution at 2. An established professional subject retained in full keeps its existing technical floor. Use the [creation appraisal](#grading-a-creation) for a work’s named grade. A perfect evidence score alone establishes neither its significance nor the quality of a particular copy.
 
 #### Games, formations and training methods
 

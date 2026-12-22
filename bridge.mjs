@@ -31,7 +31,7 @@ export function inspectGmContext(snapshot,campaignId,principal,actorId,selection
 }
 export function inspectGmContextState(s,principal,actorId,selection){
  const context=gmContext(s,principal,actorId,selection);
- if(context.checks||context.recall)return context;
+ if(context.checks||context.recall||context.creation)return context;
  // Attach only the expressly selected independent actors' real local
  // opportunities. Ordinary scene reads and player views remain unchanged.
  for(const person of context.people){

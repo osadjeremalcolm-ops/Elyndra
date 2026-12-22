@@ -1,3 +1,4 @@
+import {previewAppraisal} from './creation-grades.mjs';
 import {sceneMemory} from './scene-memory.mjs';
 import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
@@ -112,8 +113,18 @@ export function validateRegistry(s){
  for(const [k,e] of Object.entries(w.entities)){
   if(!id(k)||!only(e,['kind','name','summary','links','revision'])||!id(e.kind)||!text(e.name)||!text(e.summary)||!uint(e.revision)||e.revision>s.revision||!Array.isArray(e.links)||!e.links.every(l=>linkExists(s,l))||new Set(e.links.map(l=>JSON.stringify([l.kind,l.id]))).size!==e.links.length)throw Error('invalid world entity');
  }
+ const appraisals=new Set();
  for(const [k,f] of Object.entries(w.facts)){
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','method','finding','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(own(f,'creationAppraisal')){
+   const x=f.creationAppraisal;
+   if(!only(f,['entityId','text','kind','discovery','revision','creationAppraisal'])||
+      f.kind!=='fact'||f.discovery!=='narrative')throw Error('invalid appraisal fact');
+   previewAppraisal(s,x,f.revision);
+   const subject=JSON.stringify([f.revision,x.item,x.design,x.work]);
+   if(appraisals.has(subject))throw Error('ambiguous creation appraisal');
+   appraisals.add(subject);
+  }
   if(own(f,'finding')){
    const x=f.finding;
    if(!only(f,['entityId','text','kind','discovery','revision','finding'])||f.kind!=='fact'||f.discovery!=='resolved'||
@@ -256,6 +267,10 @@ export function gmContext(s,principal,actorId,selection={}){
      own(x,'since')&&(!uint(x.since)||x.since>s.revision))throw Error('invalid scene recall');
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
    location:s.actors[actorId].location,recall:sceneMemory(s,actorId,x)});
+ }
+ if(only(selection,['creation'])&&own(selection,'creation')){
+  const creation=previewAppraisal(s,selection.creation);
+  return {campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,creation};
  }
  if(only(selection,['checks'])&&own(selection,'checks')){
   const checks=skillContext(s,actorId,selection.checks);

@@ -1,3 +1,4 @@
+import {workGrade} from './creation-grades.mjs';
 // A method lives on a known world entry. Its plays are actual, individual
 // skill checks. There is no parallel clock, random stream or XP counter.
 import {isDeepStrictEqual} from 'node:util';
@@ -144,7 +145,7 @@ export function inspectMethod(s,a,fact,after){
   ({move:v.id,name:v.name,role:v.role,skill:v.skill,seconds:v.seconds,...(v.opposition?{opposition:v.opposition}:{}),
    method:{fact,move:v.id,...(after?{after}:{})}}));
  const trials=Object.values(s.history).map(h=>h.result).filter(r=>r.check?.actorId===a&&r.check.method?.fact===fact);
- return {ready:!!choices.length,name:m.name,kind:m.kind,round:x.round,choices,
+ return {ready:!!choices.length,...workGrade(s,a,fact),name:m.name,kind:m.kind,round:x.round,choices,
   practice:{attempts:trials.length,completed:trials.filter(r=>r.check.method.status==='completed').length,
    setbacks:trials.filter(r=>r.check.outcome==='loss').length}};
 }

@@ -1,3 +1,4 @@
+import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {workAssessment} from './authored-methods.mjs';
 import {manuscriptLayout} from './material-creation.mjs';
 // Portable actions are narrowly limited to real inventory-backed self-care
@@ -142,6 +143,7 @@ export function inspectWrittenWork(s,a,key){
  const knownSource=source&&(s.goods.stocks[a][source]>0||s.goods.items[source].creationRecord?.maker===a);
  const sections=book.sections??[{title:item.name,kind:'record',facts:book.facts}];
  return {ready:true,item:key,title:item.name,edition:book.edition??1,
+  ...(item.creationRecord?finishedGradeView(s,item.creationRecord,knownAppraisals(s,a)):{}),
   ...(book.excerpt?{excerpt:true}:{}),...(source?{transcript:true,...(knownSource?{transcriptOf:source}:{})}:{}),
   ...(source&&book.language?{language:structuredClone(book.language)}:{}),
   ...(author?{designId:item.creationRecord.design,...(book.parent?{parent:book.parent}:{})}:{}),
