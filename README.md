@@ -28,11 +28,20 @@ These are current integration directions. Phase V has been merged with user appr
 
 The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.
 
-Before narration, read `grounding` alongside the latest chat. Both scene reads and committed GM batches include it automatically when there are records to recall. A batch reflects only its committed steps. The read uses existing knowledge and dialogue, costs no campaign time and writes nothing to history. No extra call is needed while the same scene and records still apply.
+Before narration, read `grounding` alongside the latest chat. Both scene reads and committed GM batches include it automatically when there are records to recall. A batch reflects only its committed steps. The read uses existing knowledge and dialogue, costs no campaign time and writes nothing to history. Reuse the read while it covers the current scene and subject.
 
 - `people` suggests up to six local contacts from recent accounts, the last marked observation or direct dialogue. It uses disclosed names, actor links and account holders to distinguish namesakes. Use `selection.actorIds` on a scene read to focus on known local people when the conversation moves ahead of the save.
-- `facts` includes recent accounts, the latest marked observation and earlier shared records involving those people, including introductions and encounters between pairs. `knownBy` covers only the viewpoint and selected contacts. Check the text for who was there and how they learned it.
+- `facts` keeps recent accounts, the latest marked observation and earlier shared records such as introductions. Subject matching can add up to three narrative records and three resolved discoveries from the viewpoint character's knowledge. Check `kind` for beliefs and rumours. A personal discovery can concern somebody who has never learned it. `knownBy` lists holders among the selected people only.
+- `earlierDialogue` can bring back up to four other recorded exchanges involving the viewpoint character. It searches both sides of the exchange, including earlier conversations with people now elsewhere. Check the speakers and the actual narrated wording.
 - `earliestShared` and `latestShared` refer to matching accounts in registration order. `firstDialogue` and `lastDialogue` are recorded exchanges when available. None proves a first meeting, current attendance or permission to disclose something. Prefer the actual narrated words to a fallback reply. Use focused recall for missing topics, off-site people or private motives.
+
+The reader looks for words and phrases from recent records and current speech, giving extra weight to the people involved. A name alone cannot establish a subject match. For a change of subject in chat, pass the relevant line or two on the existing GM scene read, for example
+
+```json
+{"actorId":"a","selection":{"exchange":"What did she tell us about the river race rematch?"}}
+```
+
+`exchange` accepts up to 4,000 characters as search text. It never becomes testimony, dialogue or a saved action. Use the earlier chat itself for unsaved lines. If wording differs, try a distinctive phrase from the original with `topics`. The GM decides which records apply and how the characters react.
 
 On a return to play compare the last exchange with the current clock and `resume`. The local `facts` include background, customs and past events. Use established dates when available. When a relevant detail is genuinely open, the GM decides it from context and continues play. For example, set the length of a local fair, record the schedule if it will matter again and use it on later visits. Keep individual attendance and competition results separate from the schedule.
 

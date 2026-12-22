@@ -51,27 +51,82 @@ const words=s=>' '+s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+
 const older=(a,b)=>a.revision-b.revision;
 const narrative=f=>f.kind==='fact'&&f.discovery==='narrative';
 
-export function narrationGrounding(s,viewer,{actorIds,topics=[]}={}){
+// Match the subject separately from the cast. A name can narrow a match,
+// but cannot make two otherwise unrelated exchanges relevant.
+const stopWords=new Set((
+ 'about after all and any are asked been before but can could did does for from has have her him his how into '+
+ 'its just know more not other our out over own said she should some something than that the their them then '+
+ 'there they this told too was were what when where which who why will with would you your'
+).split(' '));
+function subjectSearch(focus,context,names,people){
+ const cast=people.map(p=>words(p.name));
+ const personal=new Set(names.flatMap(name=>words(name).trim().split(' ')));
+ function keys(text){
+  const parts=words(text).trim().split(' '),result=new Set();
+  let previous;
+  for(const part of parts){
+   if(part.length<3||stopWords.has(part)||personal.has(part)){previous=null;continue;}
+   const word=part.length>4&&part.endsWith('s')&&!part.endsWith('ss')?part.slice(0,-1):part;
+   result.add(word);
+   if(previous)result.add(previous+' '+word);
+   previous=word;
+  }
+  return result;
+ }
+ const active=new Set(focus.flatMap(t=>[...keys(t)]));
+ const nearby=new Set(context.flatMap(t=>[...keys(t)]));
+ return (rows,limit)=>{
+  if(!active.size&&!nearby.size)return [];
+  const hits=[];
+  for(const row of rows){
+   const text=row.text??(row.utterance+' '+(row.reply??''));
+   let direct=0,background=0;
+   for(const key of keys(text)){
+    const weight=key.includes(' ')?4:1;
+    if(active.has(key))direct+=weight;
+    if(nearby.has(key))background+=weight;
+   }
+   if(!direct&&!background)continue;
+   const line=words(text);
+   const participant=cast.some(name=>line.includes(name))||people.some(p=>p.id===row.speaker||p.id===row.npc);
+   if(!direct&&background<(participant?2:3))continue;
+   // An explicit subject change takes precedence over repeated scenery.
+   // An isolated word in a longer line is a weaker hint.
+   const focused=direct>1||direct===1&&active.size===1;
+   const score=direct*3+background+(participant?4:0);
+   hits.push({row,focused,score});
+  }
+  return hits.sort((a,b)=>b.focused-a.focused||b.score-a.score||older(b.row,a.row))
+   .slice(0,limit).map(h=>h.row).sort(older);
+ };
+}
+
+export function narrationGrounding(s,viewer,{actorIds,topics=[],exchange}={}){
+ if(exchange!==undefined&&(typeof exchange!=='string'||!exchange.trim()||exchange.length>4000))
+  throw Error('invalid scene exchange');
  const actor=s.actors[viewer],names=disclosedPeople(s,viewer);
  const local=id=>id!==viewer&&s.actors[id]?.location===actor.location;
  const candidates=new Map([...names].filter(([id])=>local(id)));
  if(actorIds!==undefined&&(!Array.isArray(actorIds)||actorIds.length>6||
     actorIds.some(id=>typeof id!=='string'||!candidates.has(id))))throw Error('invalid scene participants');
- if(!s.world)return {};
- const facts=actor.knowledge.flatMap(id=>{
-  const f=s.world.facts[id];
-  return f&&narrative(f)?[{id,text:f.text,revision:f.revision,entityId:f.entityId,
+ const known=actor.knowledge.flatMap(id=>{
+  const f=s.world?.facts[id];
+  return f?[{id,text:f.text,revision:f.revision,entityId:f.entityId,kind:f.kind,discovery:f.discovery,
    ...(f.sceneAt!==undefined?{sceneAt:f.sceneAt}:{})}]:[];
  }).sort(older);
- const recent=facts.slice(-3).reverse(),cast=new Set(actorIds);
+ const facts=known.filter(narrative),recent=facts.slice(-3).reverse(),cast=new Set(actorIds);
  const observation=facts.findLast(f=>f.sceneAt!==undefined);
- const exchanges=new Map();
+ const exchanges=new Map(),spoken=[];
+ let latest;
  for(const {result:r} of socialHistory(s)){
   const d=r.social?.dialogue;
   if(!d)continue;
   const id=d.speaker===viewer?d.npc:d.npc===viewer?d.speaker:null;
-  if(!id||!local(id))continue;
+  if(!id)continue;
   const row={revision:r.revision,speaker:d.speaker,npc:d.npc,utterance:d.utterance,...(d.reply?{reply:d.reply}:{})};
+  spoken.push(row);
+  if(!latest||older(row,latest)>0)latest=row;
+  if(!local(id))continue;
   const pair=exchanges.get(id)??{first:row,last:row};
   if(older(row,pair.first)<0)pair.first=row;
   if(older(row,pair.last)>0)pair.last=row;
@@ -108,7 +163,7 @@ export function narrationGrounding(s,viewer,{actorIds,topics=[]}={}){
   if(!cast.size&&observation)for(const id of subjects(observation))cast.add(id);
   if(!cast.size&&last)cast.add(partner);
  }
- if(!cast.size&&!recent.length)return {};
+ if(!cast.size&&!known.length&&!spoken.length)return {};
  const accounts=new Map([...cast].slice(0,6).map(id=>[id,[]]));
  // Only the selected names (and their namesakes) need a historical lookup.
  for(const [key,ids] of labels)if(!ids.some(id=>accounts.has(id)))labels.delete(key);
@@ -134,7 +189,25 @@ export function narrationGrounding(s,viewer,{actorIds,topics=[]}={}){
  }
  if(observation)sources.add(observation);
  for(const f of recent)sources.add(f);
- return {grounding:{people:people.map(({shared,...p})=>p),
+ // An observation can belong only to the viewer. It may settle a callback
+ // without changing anyone else's knowledge or the last narrated moment.
+ const shown=new Set(people.flatMap(p=>[p.firstDialogue,p.lastDialogue]));
+ const focus=exchange?[exchange,...topics]:[...topics];
+ // Stock engine replies can repeat across unrelated encounters.
+ if(!focus.length&&latest?.utterance&&latest.revision>=(known.at(-1)?.revision??0)){
+  focus.push(latest.utterance);
+  shown.add(latest);
+ }
+ const context=known.slice(-3).map(f=>f.text);
+ if(observation&&!context.includes(observation.text))context.push(observation.text);
+ const search=subjectSearch(focus,context,[...names.values(),actor.living?.name??''],people);
+ // Keep room for both what was said and what was independently learned.
+ for(const discovery of ['narrative','resolved']){
+  const other=known.filter(f=>!sources.has(f)&&f.discovery===discovery);
+  for(const f of search(other,3))sources.add(f);
+ }
+ const earlierDialogue=search(spoken.filter(d=>!shown.has(d)),4);
+ return {grounding:{people:people.map(({shared,...p})=>p),...(earlierDialogue.length?{earlierDialogue}:{}),
   facts:[...sources].sort(older).map(f=>({...f,knownBy:[viewer,...people.filter(p=>s.actors[p.id].knowledge.includes(f.id)).map(p=>p.id)]}))}};
 }
 

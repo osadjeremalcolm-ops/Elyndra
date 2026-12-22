@@ -496,6 +496,64 @@ const sceneNpc=name=>({controller:'world',location:'yard',mana:100,attribute:50,
   knowledge:[],living:ordinaryHuman(name),agency:{personality:{ambition:50,diligence:50,caution:50,
    compassion:50,sociability:50},relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'open'}});
 
+test('subject recall finds an earlier conversation beyond recent dialogue on a chat or a committed turn',()=>{
+ const s=world();s.world=emptyWorld('gm');s.actors.b=sceneNpc('Mira');
+ s.targets.greet={location:'yard',progress:0,social:{npc:'b',kind:'greet',seconds:60}};
+ const say=(id,utterance)=>{
+  const request=step(id,'greet');
+  Object.assign(request.action,{intent:'interact',inputs:{purpose:'converse',utterance}});
+  return request;
+ };
+ const past=runGmBatch(s,batch([say('hello','Good morning.'),say('design','I chose the amber lantern for the procession.'),
+  ...Array.from({length:13},(_,i)=>say('cargo-'+i,'Another crate of wool arrived.'))]));
+ assert.equal(past.result.stop,'complete');
+ const state=JSON.parse(JSON.stringify(past.state)),before=JSON.stringify(state);
+ const {revision,social:{dialogue}}=state.history.design.result;
+ const expected=[{revision,speaker:'a',npc:'b',utterance:dialogue.utterance,reply:dialogue.reply}];
+ const exchange='Where did we put the amber lantern?';
+ const read=compactScene(state,'a',{exchange});
+ assert.ok(!read.recentDialogue.some(d=>d.revision===revision));
+ assert.deepEqual(read.grounding.earlierDialogue,expected);
+ assert.equal(JSON.stringify(state),before);
+ const next=runGmBatch(state,{...batch([say('return',exchange)]),expectedRevision:state.revision});
+ assert.equal(next.result.stop,'complete');
+ assert.deepEqual(next.result.grounding.earlierDialogue,expected);
+ assert.deepEqual(compactScene(JSON.parse(JSON.stringify(next.state)),'a').grounding,next.result.grounding);
+});
+
+test('subject recall separates shared events, personal discoveries and hearsay without changing the scene',()=>{
+ const s=world();s.world=emptyWorld('gm');s.actors.b=sceneNpc('Mira');
+ s.world.entities.club={kind:'institution',name:'Guild',summary:'The guild',links:[],revision:0};
+ s.world.entities.pilot={kind:'person',name:'Mira',summary:'A pilot',links:[{kind:'actor',id:'b'}],revision:0};
+ const note=(id,text,holders='ab',discovery='narrative',kind='fact')=>{
+  s.world.facts[id]={entityId:id==='fact-team'?'pilot':'club',kind,discovery,text,revision:0};
+  for(const actor of holders)s.actors[actor].knowledge.push(id);
+ };
+ note('fact-team','Mira and Traveller competed together in the team river race.');
+ note('fact-solo','Traveller timed a solo river-race against Mira.','a','resolved');
+ note('fact-secret','Mira secretly wagered on the solo river race.','b');
+ note('fact-oil','The potter quoted six copper for kiln oil.','a');
+ note('fact-answer','Mira already asked about the river race. Traveller declined a repeat.');
+ note('fact-gossip','The river race might move upriver.','a','narrative','rumour');
+ for(let i=0;i<18;i++)note('fact-cargo-'+i,'Mira inspected the cargo.');
+ note('fact-now','Mira is discussing yesterday’s river races with Traveller.');
+ const before=JSON.stringify(s),scene=compactScene(s,'a'),g=scene.grounding;
+ const find=id=>g.facts.find(f=>f.id===id);
+ assert.ok(!scene.memory.some(f=>f.id==='fact-solo'));
+ assert.deepEqual(find('fact-team').knownBy,['a','b']);
+ assert.deepEqual(find('fact-solo').knownBy,['a']);
+ assert.equal(find('fact-solo').discovery,'resolved');
+ assert.equal(find('fact-gossip').kind,'rumour');
+ assert.ok(find('fact-answer'));
+ assert.ok(!find('fact-oil')&&!find('fact-secret'));
+ assert.equal(scene.resume.latestAccount,'fact-now');
+ const change=compactScene(s,'a',{exchange:'What was the price of kiln oil? Nine copper?'}).grounding;
+ assert.ok(change.facts.some(f=>f.id==='fact-oil'));
+ assert.doesNotMatch(JSON.stringify(change),/Nine copper|secretly wagered/);
+ for(const exchange of [false,[], ' ', 'x'.repeat(4001)])assert.throws(()=>compactScene(s,'a',{exchange}),/invalid scene exchange/);
+ assert.equal(JSON.stringify(s),before);
+});
+
 test('scene memory follows actual listeners across a long gap without turning a rumour into fact',()=>{
  const start=world();start.world=emptyWorld('gm');
  const fact=(text,kind='fact')=>({entityId:'club',kind,discovery:'narrative',text});

@@ -6,7 +6,7 @@ The user clarified after integration that the GM owns combat flow and contextual
 
 ### 22 December 2026 — Returning to an interrupted scene
 
-[Scene recall](README.md#scene-memory-and-recall) separates an actor’s newest known account, latest timed observation and recently learned information. GM scene reads and committed batches automatically surface earlier shared accounts and direct exchanges for the likely cast. Apply the [GM continuity guidance](NARRATIVE_STANDARD.md#continuing-a-scene) before carrying short-lived conditions into the present. Retain the exact conversation through interruptions. The GM decides open setting details as they become relevant and preserves lasting rulings. Earlier observations keep their original records, even when their timestamps are unknown.
+[Scene recall](README.md#scene-memory-and-recall) separates an actor’s newest known account, latest timed observation and recently learned information. GM scene reads and committed batches recall the subject as well as the people involved, including earlier dialogue and relevant personal discoveries. Check the actual chat for exchanges beyond the save. Apply the [GM continuity guidance](NARRATIVE_STANDARD.md#continuing-a-scene) before carrying short-lived conditions into the present. Retain the exact conversation through interruptions. The GM decides open setting details as they become relevant and preserves lasting rulings. Earlier observations keep their original records, even when their timestamps are unknown.
 
 ### 22 December 2026 — Free Creation grades
 
