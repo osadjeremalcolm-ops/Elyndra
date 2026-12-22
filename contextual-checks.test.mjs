@@ -207,6 +207,10 @@ test('the current Martial law contributes assessed coordination and trained fles
  assert.equal(step.result.check.parts.conditioning,1);assert.equal(step.result.check.parts.coordination,1);
  assert.deepEqual(act(n,'feint').result.check.parts,{attribute:2});
  assert.deepEqual(step.state.martial,n.martial);
+ // The same minute of work uses 90% of a point at this conditioning tier.
+ rested(n.actors.a);
+ const trained=runGmBatch(n,liveAttempt(n,{check:{skill:'footwork'},seconds:60,dc:1,cost:0}));
+ assert.equal(trained.state.actors.a.living.health.effortRemainder,1080);
 });
 
 test('a real GM batch and its reconciliation show one player check without opponent data or a second payment',()=>{
@@ -519,4 +523,153 @@ test('a formation requires the next role to be performed by another present acto
  assert.equal(resolve(gone,q,'partner').result.reason,'method-participant');
  const joined=resolve(s,q,'partner');assert.equal(joined.result.check.method.status,'completed');
  assert.equal(joined.state.time,24);assert.equal(joined.state.actors.a.mana,98);assert.equal(joined.state.actors.b.mana,98);reload(joined.state);
+});
+
+function rested(actor,stamina=100){
+ Object.assign(actor.living.health,{stamina,maxStamina:100});
+ return actor;
+}
+
+test('physical and custom skills use shared stamina, while mental work needs explicit exertion',()=>{
+ const s=fresh();rested(s.actors.a);
+ for(const skill of ['footwork','balance','athletics','lifting','stealth','wrestling','riding','endurance','swimming','archery','swordsmanship','climbing']){
+  const check={skill,...(skill==='climbing'?{attribute:'strength'}:{})};
+  const b=liveAttempt(s,{check,seconds:60,cost:0,dc:1});
+  const {state,result}=runGmBatch(s,b);
+  assert.equal(result.status,'committed',skill);
+  assert.equal(state.actors.a.living.health.stamina,99,skill);
+  assert.equal(state.history['try-check'].result.roll,null);
+  assert.equal(state.actors.a.mana,100);
+ }
+ const n=register(s,{targets:{
+  look:task('observation',{}, {seconds:120}),
+  lead:task('observation',{effort:'light'},{seconds:120}),
+  lift:task('lifting',{effort:'heavy'},{seconds:120,dc:22}),
+  still:task('balance',{effort:'none'},{seconds:120})
+ }});
+ for(const key of ['look','still'])assert.deepEqual(act(n,key).state.actors.a.living.health,s.actors.a.living.health);
+ const lead=act(n,'lead'),lift=act(n,'lift');
+ assert.equal(lead.result.staminaDelta,-1);
+ assert.equal(lift.result.success,false);assert.equal(lift.result.staminaDelta,-8);
+ assert.equal(lift.result.manaDelta,-2);
+ assert.deepEqual(lead.result.check.parts,{attribute:2});
+ assert.equal(gmContext(n,'gm','a',{checks:{skill:'footwork'}}).checks.effort.level,'moderate');
+ assert.equal(gmContext(n,'gm','a',{checks:{skill:'observation'}}).checks.effort.level,'none');
+ assert.throws(()=>gmContext(n,'gm','a',{checks:{skill:'footwork',effort:0}}),/invalid/);
+});
+
+test('short drills carry across saves and skill changes, exact replay, rest and private previews',()=>{
+ const s=fresh();rested(s.actors.a);
+ const drill=(skill,seconds)=>task(skill,{effort:'light'},{seconds,cost:0,dc:1});
+ const n=register(s,{targets:{first:drill('footwork',45),second:drill('observation',75),whole:drill('balance',120),
+  rest:{location:'yard',progress:0,healthCare:{kind:'rest',hp:0,cost:0,seconds:720,uses:1,manaRecovery:{amount:10,ceiling:100}}}}});
+ const first=act(n,'first'),m=reload(first.state);
+ assert.equal(first.result.staminaDelta,undefined);assert.equal(m.actors.a.living.health.stamina,100);
+ assert.ok(m.actors.a.living.health.effortRemainder);
+ assert.deepEqual(resolve(m,attempt(n,'first'),'player'),{state:m,result:first.result});
+ const before=structuredClone(m),options=inspectLocalActions(m,'a','player').options;
+ assert.equal(options.find(x=>x.targetId==='second').stamina,1);
+ assert.doesNotMatch(JSON.stringify([options,view(m,'a','player')]),/effortRemainder/);
+ assert.deepEqual(m,before);
+ const done=act(m,'second');assert.equal(done.result.staminaDelta,-1);
+ assert.deepEqual(done.state.actors.a.living.health,act(n,'whole').state.actors.a.living.health);
+ const rest=resolve(m,request(m,{actorId:'a',intent:'rest',targetId:'rest'}),'player');
+ assert.equal(rest.result.status,'committed');assert.equal(rest.state.actors.a.living.health.effortRemainder,undefined);
+ assert.equal(act(rest.state,'second').result.staminaDelta,undefined);
+ for(const value of [-1,1.5,1200]){const invalid=structuredClone(m);invalid.actors.a.living.health.effortRemainder=value;assert.throws(()=>validate(invalid),/effort/);}
+});
+
+test('contests spend each body’s own effort on a tie, never on an unfunded or refused attempt',()=>{
+ const s=fresh();rested(s.actors.a);s.rng=44;
+ const n=register(s,{actors:{b:rested(rival())}});
+ const check={skill:'wrestling',effort:'moderate',opponent:{actorId:'b',skill:'wrestling',effort:'heavy'}};
+ const batch=liveAttempt(n,{seconds:60,check});delete batch.attempt.dc;
+ const {state,result}=runGmBatch(n,batch);
+ assert.equal(state.history['try-check'].result.check.outcome,'tie');
+ assert.equal(state.actors.a.living.health.stamina,99);
+ assert.equal(state.actors.b.living.health.stamina,96);
+ assert.equal(state.history['try-check'].resistance.staminaDelta,-4);
+ assert.equal(gmContext(state,'gm','b',{checks:{skill:'wrestling'}}).checks.recent[0].staminaDelta,-4);
+ assert.equal(gmContext(state,'gm','a',{checks:{skill:'wrestling'}}).checks.recent[0].staminaDelta,-1);
+ assert.equal(state.time,60);assert.doesNotMatch(JSON.stringify(result),/Reader|heavy|"-4"/);
+ assert.deepEqual(reconcileGmBatch(reload(state),batch,'gm').steps,result.steps);
+ for(const [id,stamina,reason] of [['a',0,'physical-capability'],['b',3,'opponent-unavailable']]){
+  const low=structuredClone(n);low.actors[id].living.health.stamina=stamina;
+  const refused=runGmBatch(low,batch);assert.equal(refused.result.reason,reason);assert.equal(refused.state,low);
+ }
+ const poor=structuredClone(n);poor.actors.a.living.health.stamina=1;
+ const over=liveAttempt(poor,{check:{skill:'swimming'},seconds:61});
+ assert.equal(runGmBatch(poor,over).result.reason,'stamina');
+ assert.equal(runGmBatch(n,liveAttempt(n,{seconds:Number.MAX_SAFE_INTEGER})).result.reason,'stamina');
+ for(const effort of [0,'free',{},'constructor']){
+  const bad=structuredClone(batch);bad.attempt.check.opponent.effort=effort;
+  assert.equal(runGmBatch(n,bad).state,n);
+ }
+ const single=register(n,{targets:{task:task('balance',{}, {seconds:60})}});
+ assert.equal(resolve(single,{...attempt(single),inputs:{effort:'none'}},'player').state,single);
+});
+
+test('NPCs can attempt their own drill in-scene and spend stamina as either side on scheduled turns',()=>{
+ const s=fresh();rested(s.actors.a);
+ const b=rested(rival());b.agency.routine={interval:60,nextAt:0};
+ const challenge=task('wrestling',{effort:'heavy',opponent:{actorId:'a',skill:'balance'}},{actorId:'b',seconds:60});
+ const drill=task('footwork',{effort:'light'},{actorId:'b',seconds:120,dc:1});
+ b.agency.goals=[{id:'play',intent:'attempt',targetId:'challenge',motive:'growth',priority:100,repeat:false,done:false}];
+ const signal=task('deception',{opponent:{actorId:'a',skill:'balance'}},{actorId:'b',seconds:60});
+ const n=register(s,{actors:{b},targets:{challenge,drill,signal}});
+ const direct=targetId=>({campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[
+  {principal:'gm',action:request(n,{intent:'attempt',actorId:'b',targetId})}]});
+ const solo=runGmBatch(n,direct('drill'));
+ assert.equal(inspectLocalActions(n,'b','gm').options.find(o=>o.targetId==='drill').stamina,1);
+ const mixed=runGmBatch(n,direct('signal'));
+ assert.equal(mixed.state.actors.a.living.health.stamina,99);
+ assert.deepEqual(mixed.state.actors.b.living.health,n.actors.b.living.health);
+ assert.equal(solo.result.status,'committed',JSON.stringify(solo.result));
+ assert.equal(solo.state.actors.b.living.health.stamina,99);assert.equal(solo.state.actors.a.living.health.stamina,100);
+ assert.equal(resolve(n,direct('drill').steps[0].action,'player').state,n);
+ const scheduled={...direct('challenge'),steps:[{principal:'player',action:request(n,{intent:'wait',actorId:'a',targetId:'wait-1'}),options:{worldTurns:1}}]};
+ for(const batch of [direct('challenge'),scheduled]){
+  const {state,result}=runGmBatch(n,batch);
+  assert.equal(result.stop,'interruption',JSON.stringify(result));
+  assert.equal(state.actors.a.living.health.stamina,99);assert.equal(state.actors.b.living.health.stamina,96);
+  const panel=result.steps[0].action.windows.find(w=>w.kind==='skill-check');
+  assert.ok(panel.rows.some(r=>r.label==='Stamina'&&r.value==='-1'));
+  assert.doesNotMatch(JSON.stringify(result),/wrestling|heavy|Reader/i);
+  assert.deepEqual(reconcileGmBatch(reload(state),batch,'gm').steps,result.steps);
+ }
+});
+
+test('ordinary unrolled physical work supports explicit effort and leaves incidental hazards alone',()=>{
+ const s=fresh();rested(s.actors.a);
+ const work=physical=>{
+  const t=task('balance',{}, {dc:1,seconds:120});delete t.context.check;return {...t,physical};
+ };
+ const n=register(s,{targets:{load:work({effort:'moderate'}),walk:work({requires:['walk']}),danger:work({onFailure:{damage:4}})}});
+ assert.equal(act(n,'load').result.staminaDelta,-2);assert.equal(act(n,'walk').result.staminaDelta,-1);
+ assert.equal(inspectLocalActions(n,'a','player').options.find(o=>o.targetId==='load').stamina,2);
+ assert.equal(act(n,'danger').result.staminaDelta,undefined);
+ assert.equal(author(n,{targets:{bad:work({effort:'tired'})}}).state,n);
+});
+
+test('a shared drill charges a participating NPC without a second roll, reward or interval',()=>{
+ const s=fresh();rested(s.actors.a);
+ const n=register(s,{actors:{b:rested(rival())}});
+ const check={skill:'observation',effort:'light',partner:{actorId:'b',effort:'moderate'}};
+ const batch=liveAttempt(n,{check,seconds:120,cost:0});
+ const {state,result}=runGmBatch(n,batch);
+ assert.equal(result.status,'committed',JSON.stringify(result));
+ assert.equal(state.actors.a.living.health.stamina,99);assert.equal(state.actors.b.living.health.stamina,98);
+ assert.equal(state.time,120);
+ const h=state.history['try-check'];
+ assert.equal(h.result.check.opposed,false);assert.equal(h.resistance,undefined);
+ assert.deepEqual(h.partner,{actorId:'b',staminaDelta:-2});
+ assert.doesNotMatch(JSON.stringify(result),/Reader|partner|moderate/);
+ assert.equal(gmContext(state,'gm','b',{checks:{skill:'observation'}}).checks.practice,null);
+ assert.deepEqual(reconcileGmBatch(reload(state),batch,'gm').steps,result.steps);
+ for(const change of [a=>a.location='away',a=>a.living.health.stamina=1,a=>a.living.health.hp=0]){
+  const m=structuredClone(n);change(m.actors.b);
+  const denied=runGmBatch(m,batch);assert.equal(denied.state,m);assert.equal(denied.result.reason,'partner-unavailable');
+ }
+ const invalid=structuredClone(batch);invalid.attempt.check.partner.actorId='a';
+ assert.equal(runGmBatch(n,invalid).state,n);
 });

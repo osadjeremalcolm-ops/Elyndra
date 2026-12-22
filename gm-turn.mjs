@@ -1,3 +1,4 @@
+import {resistanceView} from './contextual-checks.mjs';
 import {recallFacts} from './scene-memory.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
@@ -136,11 +137,16 @@ function batchIds(s,batch){
  }
  return ids;
 }
-function stepReport(q,author,npcDecision,r,receipt){
+function stepReport(q,author,npcDecision,r,entry,actorId){
+ const receipt=entry.result;
  const contact=receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length;
  const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(contact?{combatGuide:combatDirection}:{})};
  if(author)return {...step,world:r.world};
- if(npcDecision)return {...step,success:r.success,npcAction:r.npcAction,action:actionWindows(receipt)};
+ if(npcDecision){
+  const side=resistanceView(entry,actorId);
+  const visible=side?{status:r.status,revision:receipt.revision,elapsed:receipt.elapsed,gameplayResistance:[side]}:receipt;
+  return {...step,success:r.success,npcAction:r.npcAction,action:actionWindows(visible)};
+ }
  return {...step,success:r.success,action:r.action,...(r.social?{social:r.social}:{}),
   ...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})};
 }
@@ -163,7 +169,7 @@ export function runGmBatch(s,batch){
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
   n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
-  steps.push(stepReport(q,author,npcDecision,r,receipt));
+  steps.push(stepReport(q,author,npcDecision,r,entry,batch.actorId));
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
@@ -177,7 +183,7 @@ export function runGmBatch(s,batch){
   const judicial=receipt.gameplayJustice?.length||npcDecision&&personalJusticeChanges(before,n,batch.actorId,receipt.justice).length;
   const consequence=receipt.manifestationReturns?.length||receipt.manifestationBacklash||receipt.manifestationFractures?.length||
    entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
-  if(!author&&(npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
+  if(!author&&(entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
  // An ordinary batch keeps committed prefixes. For a single new check,
  // discard provisional authoring only when the attempt never committed.
@@ -227,7 +233,7 @@ export function reconcileGmBatch(s,batch,principal){
   const exchange=receipt.combat?.exchange??receipt.nativeExchange;
   const responses=exchange?(exchange.reactions?.length??1):0;
   if(receipt.revision!==q.expectedRevision+responses+1)throw Error('batch receipt revision mismatch');
-  return stepReport(q,author,npcDecision,confirmed[i],receipt);
+  return stepReport(q,author,npcDecision,confirmed[i],s.history[q.requestId],batch.actorId);
  });
  if(single&&steps.length)compactAuthoring(steps);
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};

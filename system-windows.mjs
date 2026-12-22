@@ -492,6 +492,7 @@ function skillWindow(x,r){
  return panel('skill-check',x.opposed?'Opposed check':'Skill check',[
   ...(x.method?[row(x.method.name,x.method.step),row('Role',label(x.method.role)),row('Round',x.method.round),row('Method',label(x.method.status))]:[]),
   row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
+  ...(x.staminaDelta?[row('Stamina',signed(x.staminaDelta))]:[]),
   ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus):''))]:[])
  ]);
 }

@@ -6,6 +6,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {skillDegree} from './professions.mjs';
 import {deceased} from './lifecycle.mjs';
 import {aptitudeGrade} from './martial-identity.mjs';
+import {bodilyAttribute,conditioning,validEffort,ordinaryTask,taskEffort} from './physical-health.mjs';
 
 const own=(o,k)=>o!=null&&Object.hasOwn(o,k);
 const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -37,9 +38,14 @@ const disadvantages=['poor-memory','frail','poor-coordination','reckless','short
 const situations={prepared:1,advantageous:2,distracted:-1,adverse:-2};
 const movement=['footwork','balance','stealth','athletics','wrestling','riding','swimming','endurance'];
 const coordination=['footwork','balance','stealth','archery','riding','swordsmanship'];
-const physical=[...movement,'lifting','archery','swordsmanship'];
 const steps=[3,10,25,60,150];
 const bonus=n=>steps.filter(min=>n>=min).length;
+
+const attributeOf=x=>skills[x?.skill]??x?.attribute;
+export function physicalTask(t){
+ const x=t.context?.check,other=x?.opponent??x?.partner;
+ return ordinaryTask(t)&&(taskEffort(x,attributeOf(x),t.physical)!=='none'||taskEffort(other,attributeOf(other))!=='none');
+}
 
 export function validateCheckProfiles(s){
  if(!own(s,'checkProfiles'))return;
@@ -85,7 +91,8 @@ function personalLessons(s,actor,wanted){
 }
 
 function validateSide(s,actor,x,opposing){
- if(!only(x,['skill','attribute','insight','situation',opposing?'actorId':'opponent'])||!id(x.skill)||
+ if(!only(x,['skill','attribute','insight','situation','effort',...(opposing?['actorId']:['opponent','partner'])])||!id(x.skill)||
+  own(x,'effort')&&!validEffort(x.effort)||
   !own(s.actors,actor)||!s.actors[actor].living||
   (own(skills,x.skill)?own(x,'attribute')&&x.attribute!==skills[x.skill]:!attributes.includes(x.attribute))||
   own(x,'situation')&&(typeof x.situation!=='string'||!own(situations,x.situation))||
@@ -98,6 +105,11 @@ export function validateCheck(s,t){
     !only(c,['actorId','description','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','requirements','dc','check','method'])||
     !own(c,'actorId')||t.progress>1||t.progress&&c.uses)throw Error('invalid check target');
  validateSide(s,c.actorId,x,false);
+ if(own(x,'partner')){
+  const p=x.partner;
+  if(own(x,'opponent')||own(t,'secret')||!only(p,['actorId','effort'])||!id(p.actorId)||p.actorId===c.actorId||
+     !s.actors[p.actorId]?.agency||s.actors[p.actorId].controller!=='world'||!validEffort(p.effort)||p.effort==='none')throw Error('invalid drill partner');
+ }
  if(own(x,'opponent')){
   const o=x.opponent;
   if(own(c,'dc')||typeof o?.actorId!=='string'||o.actorId===c.actorId)throw Error('invalid check opposition');
@@ -143,7 +155,7 @@ export function resistanceView(h,actor){
  if(!x||x.actorId!==actor)return null;
  const outcome={win:'loss',loss:'win',tie:'tie'}[r.check.outcome];
  return {revision:r.revision,skill:x.skill,attribute:x.attribute,parts:{...x.parts},modifier:x.modifier,
-  roll:x.roll,total:x.total,opposed:true,outcome,band:r.check.band,...(x.learning?{learning:{...x.learning}}:{})};
+  roll:x.roll,total:x.total,opposed:true,outcome,band:r.check.band,...(x.staminaDelta?{staminaDelta:x.staminaDelta}:{}),...(x.learning?{learning:{...x.learning}}:{})};
 }
 
 function advancement(old,won){
@@ -170,10 +182,11 @@ function verifyPractice(records,x,rolled,won){
 function participant(s,actor,x,location){
  const a=s.actors[actor],h=a.living.health,p=s.checkProfiles?.[actor],skill=x.skill;
  if(a.location!==location||deceased(s,actor)||!h.hp)return {reason:'check-unavailable'};
- const moving=movement.includes(skill),bodily=physical.includes(skill);
+ const attribute=attributeOf(x);
+ const moving=movement.includes(skill),bodily=bodilyAttribute(attribute);
  if(bodily&&h.stamina===0||h.injuries.some(i=>i.blocks?.some(k=>k===skill||moving&&k==='movement'||['archery','swordsmanship','lifting','wrestling'].includes(skill)&&k==='grip')))return {reason:'physical-capability'};
  if(x.insight&&!personalLessons(s,actor,x.insight).has(x.insight))return {reason:'check-insight'};
- const attribute=skills[skill]??x.attribute,score=p?.attributes?.[attribute]??a.attribute;
+ const score=p?.attributes?.[attribute]??a.attribute;
  const specialty=p?.specialties?.includes(skill)?a.proficiency:0;
  const mastery=Math.max(0,...Object.values(a.career??{}).map(c=>c.skills.includes(skill)?skillDegree(c.mastery?.[skill]??10)?.degree??0:0));
  const practice=experience(s,actor).find(e=>e.skill===skill)?.bonus??0;
@@ -191,10 +204,8 @@ function participant(s,actor,x,location){
   const value={F:-2,E:-1,D:0,C:0,B:1,A:2,S:3,SS:4}[grade];
   if(value)parts.coordination=value;
  }
- if(bodily&&law?.benchmarks?.flesh){
-  const ratio=martial.training.flesh/law.benchmarks.flesh;
-  if(ratio>=0.25)parts.conditioning=ratio>=1?2:1;
- }
+ const trained=bodily&&conditioning(s,actor);
+ if(trained)parts.conditioning=trained;
  if(bodily&&h.stamina<=h.maxStamina/4)parts.fatigue=-2;
  if(bodily&&h.hp<=h.maxHp/2)parts.wounded=-1;
  if(x.situation)parts[x.situation]=situations[x.situation];
@@ -225,7 +236,7 @@ const difficultyGuide=Object.freeze({
 // Private, actor-scoped context for adjudicating a freeform action.
 // A search narrows eligible lessons. It never selects or grants a bonus.
 export function skillContext(s,actor,selection){
- if(!only(selection,['skill','attribute','query','limit','insight','situation'])||
+ if(!only(selection,['skill','attribute','query','limit','insight','situation','effort'])||
     own(selection,'query')&&(typeof selection.query!=='string'||selection.query.length>120)||
     own(selection,'limit')&&(!Number.isInteger(selection.limit)||selection.limit<1||selection.limit>20))
   throw Error('invalid skill context');
@@ -239,7 +250,9 @@ export function skillContext(s,actor,selection){
   const acting=x.actorId===actor;
   const ownSide=acting?x:resistanceView(h,actor);
   if(ownSide?.skill!==side.skill)continue;
+  const staminaDelta=acting?r.staminaDelta:ownSide.staminaDelta;
   recent.push({requestId,revision:r.revision,role:acting?'acting':'resisting',
+   ...(staminaDelta?{staminaDelta}:{}),
    roll:acting?r.roll:ownSide.roll,total:acting?r.total:ownSide.total,
    ...(x.opposed?{opposed:true}:{dc:r.dc,description:s.targets[x.targetId].context.description}),
    parts:ownSide.parts,modifier:ownSide.modifier,
@@ -249,7 +262,9 @@ export function skillContext(s,actor,selection){
  const term=query.trim().toLowerCase();
  const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
- return {skill:side.skill,difficulty:difficultyGuide,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
+ const effort={level:taskEffort(side,attributeOf(side)),
+  guide:'Choose none, light, moderate or heavy for actual work, including movement during a mental task. Use partner for a participating NPC or opponent for direct opposition. Count active time once.'};
+ return {skill:side.skill,difficulty:difficultyGuide,effort,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
   recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
 }
 
@@ -314,6 +329,8 @@ export function validateCheckHistory(s,used){
   spent.add(x.targetId);
   if(x.opposed&&(!consistentSide(y,d.opponent.actorId,d.opponent)||
    (r.roll===null?y.roll!==null||y.total!==null:!die(y.roll,y.total,y.modifier))))throw Error('invalid resistance receipt');
+  if(own(h,'partner')&&(!d.partner||h.partner?.actorId!==d.partner.actorId)||
+     [h.partner,y].some(side=>side&&own(side,'staminaDelta')&&(!Number.isSafeInteger(side.staminaDelta)||side.staminaDelta>=0)))throw Error('invalid effort receipt');
   const certain=x.opposed?x.modifier+1>y.modifier+20:x.modifier+1>=r.dc;
   const success=certain||(x.opposed?r.total>y.total:r.total>=r.dc);
   const expected=checkReceipt({actor:x,opponent:y},x,x.modifier,r.roll,r.total,r.dc,y,success);

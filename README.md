@@ -895,11 +895,35 @@ The acting character submits `intent: 'attempt', targetId: 'crossing'` with ordi
 - **Attribute.** The skill selects a relevant attribute. For an additional skill, supply a stable lower-case skill ID and its `attribute`, for example `{skill: 'navigation', attribute: 'wisdom'}`. An optional one-time GM profile such as `checkProfiles: {reader: {attributes: {perception: 15}, specialties: ['observation'], traits: ['sharp-eyes']}}` describes established character details. Unspecified scores use the actor's existing attribute. The modifier is the floor of (score − 10) / 2.
 - **Training.** The stronger of an exact professional skill degree and an explicitly named background specialty applies. Only specialties use the character's general proficiency. Training in another field gives no bonus. A matching `insight` adds one for a personally acquired, resolved fact from a successful rolled action. An older discovery must have one unambiguous completed personal source. A knowledge gate alone adds nothing.
 - **Conditions.** Relevant traits, assessed motor coordination, physical training, fatigue and wounds contribute separately. The optional GM situation is one of `prepared` (+1), `advantageous` (+2), `distracted` (−1) or `adverse` (−2). Use specific evidence for it and count each circumstance once. Current provisional coordination modifiers for F through SS are −2, −1, 0, 0, +1, +2, +3 and +4. Physical conditioning adds one at a quarter of the applicable flesh benchmark and two at completion.
-- **Resolution.** A fixed check meets or exceeds its DC. Under direct opposition the higher total wins. Equal totals leave the objective unmet, consume the attempt and award neither side a victory. The ordinary failure terms still apply. A margin of 1–2 is narrow, 3–5 clear, 6–9 strong and 10 or more overwhelming. Impossible actions reject before payment. Certain outcomes require no random draw. The resisting character defends without a second action or resource charge.
+- **Resolution.** A fixed check meets or exceeds its DC. Under direct opposition the higher total wins. Equal totals leave the objective unmet, consume the attempt and award neither side a victory. The ordinary failure terms still apply. A margin of 1–2 is narrow, 3–5 clear, 6–9 strong and 10 or more overwhelming. Impossible actions reject before payment. Certain outcomes require no random draw. Both sides share the interval. Each pays for their own physical effort.
 - **Practice.** Both characters learn in their own skill from committed, timed rolls. Each success contributes two points. Setbacks, including draws, contribute one each up to one more than the number of successes. The current practice bonus rises by one at 3, 10, 25, 60 and 150 points. These are provisional balance values. Preview, certainty, refusal and replay earn nothing. Professional degrees and native progress remain independently earned.
 - **Presentation.** Local offers preview the acting skill and total modifier. The action window reports the confirmed personal roll, modifier components, result and learning. The opposing calculation stays in the private history entry. A visible NPC-initiated contest interrupts the player's routine and reports only that player's resistance. The Skills record lists practical progress. Reconcile the original request to revisit any uncertain write.
 
 See [the executable examples](contextual-checks.test.mjs) and [the ordinary skill rules](contextual-checks.mjs) for supported skills, trait applicability and rejection cases.
+
+#### Physical effort in ordinary actions
+
+The GM sets the duration and can select `effort` independently for each participant. Use the pace, resistance and actual work. Keep difficulty separate. A delicate step can be hard to execute but easy on the body. `cost` remains mana. Never supply stamina totals in a player request.
+
+| Effort | Example | Base seconds per stamina |
+| --- | --- | ---: |
+| `none` | Watch from the side | Free |
+| `light` | Slow paired steps | 120 |
+| `moderate` | Sustained footwork | 60 |
+| `heavy` | Struggle against a resisting grip | 15 |
+
+Strength, dexterity and constitution checks, including custom skills, default to moderate. Other skills default to none. Mark movement during a perception task explicitly. For work without a skill check, use `physical.effort`. Walking, movement, grip and exertion requirements imply light work by default, while swimming against a current and climbing rock imply moderate work. A damage risk alone is free. Existing combat, travel, physical feats, cultivation and manifestation costs stay with their own rules.
+
+```js
+// One cooperative set. The leader watches while both move.
+const drill = {skill: 'observation', effort: 'light', partner: {actorId: 'apprentice', effort: 'light'}}
+// One contest. Each side uses its own skill and effort.
+const contest = {skill: 'wrestling', effort: 'heavy', opponent: {actorId: 'guard', skill: 'balance', effort: 'moderate'}}
+```
+
+Use `partner` only for an already willing, present NPC sharing a fixed check. It grants no consent, bonus, practice or outcome to the partner. A spectator needs no entry. For an NPC's own physical objective the GM can submit the registered, local, actor-bound `attempt` in a GM batch. Use a real skill check for a drill. Do not classify it as research or replay a shared interval to collect costs.
+
+These provisional rates use the existing physical conditioning bonus to reduce effort by 10% per point. Each body carries fractional work between actions and saves until it accumulates a whole point or recovers fully. The engine checks funding before rolling and charges committed work on successes, failures, ties and certain actions. The private GM skill view includes effort guidance. Personal windows show the viewer's actual whole-point changes. Earlier receipts and actors without a stamina pool retain their existing state.
 
 ### Compact checks during a chat turn
 
