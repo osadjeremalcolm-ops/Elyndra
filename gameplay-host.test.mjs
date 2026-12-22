@@ -514,6 +514,9 @@ test('one authenticated skill attempt publishes its paired receipts once, suppor
   const envelope={intent:'gm-batch',actorId:'a',batch};
   const context={intent:'gm-context',actorId:'a',selection:{checks:{skill:'observation',query:'stone'}}};
   assert.equal((await host.call(envelope)).code,403);assert.equal((await host.call(context)).code,403);
+  const guide=(await host.call(context,gmToken)).result.checks.difficulty;
+  assert.equal(guide.anchors.Moderate,12);
+  assert.equal(readFileSync(path,'utf8'),before);
   const blocked=structuredClone(envelope);blocked.batch.attempt.cost=150;
   const rejected=await host.call(blocked,gmToken);
   assert.equal(rejected.result.reason,'resource');assert.equal(readFileSync(path,'utf8'),before);
@@ -524,6 +527,9 @@ test('one authenticated skill attempt publishes its paired receipts once, suppor
   const saved=readFileSync(path,'utf8'),n=JSON.parse(saved);validate(n);assert.equal(n.time,6);assert.equal(n.actors.a.mana,99);
   await host.close();host=await open(root);
   const view=await host.call(context,gmToken);assert.equal(view.code,200);
+  assert.deepEqual(view.result.checks.difficulty,guide);
+  assert.equal(view.result.checks.recent[0].description,'Read the stepping pattern');
+  assert.equal(view.result.checks.recent[0].dc,6);
   assert.equal(view.result.checks.recent[0].roll,n.history['make-crossing'].result.roll);
   assert.equal(view.result.checks.lessons[0].text,'The last stone shifts.');
   assert.doesNotMatch(JSON.stringify(view.result),/Private local context/);
