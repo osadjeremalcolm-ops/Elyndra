@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 22 December 2026 — Shared practice and late enrolment
+
+A mortal player's first discipline can trigger the standard inheritance draw through GM enrolment or a first native action. Family law, ordinary outcomes and completed draws stand. [Shared practice](README.md#shared-practice) accounts for participants in the actual elapsed interval independently of the background turn budget. A pupil can continue an uninterrupted exercise across shorter turns. The GM checks actual results and covers mixed-stage classes through explicit invitations. [Narration guidance](NARRATIVE_STANDARD.md#shared-training-and-first-enrolment) keeps individual exceptions and historical corrections with the GM.
+
 ### 22 December 2026 — Returning to an interrupted scene
 
 [Scene recall](README.md#scene-memory-and-recall) separates an actor’s newest known account, latest timed observation and recently learned information. GM scene reads and committed batches recall the subject as well as the people involved, including earlier dialogue and relevant personal discoveries. Check the actual chat for exchanges beyond the save. Apply the [GM continuity guidance](NARRATIVE_STANDARD.md#continuing-a-scene) before carrying short-lived conditions into the present. Retain the exact conversation through interruptions. The GM decides open setting details as they become relevant and preserves lasting rulings. Earlier observations keep their original records, even when their timestamps are unknown.

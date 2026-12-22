@@ -6,7 +6,7 @@ import {localContractChanges} from './institutional-contracts.mjs';
 // Trusted campaign host: one player action plus a bounded number of autonomous
 // turns, committed atomically via the existing provider revision contract.
 import {decodeCurrent as decode,digest,prepareWrite} from './cloud-adapter.mjs';
-import {currentRulesReason,createGameplayOperations,eligibleGameplay as eligible,readGameplayReceipt,resolveEncounter,resolveWithinTime,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,view,gameplayPerspectiveData,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
+import {currentRulesReason,createGameplayOperations,eligibleGameplay as eligible,readGameplayReceipt,resolveEncounter,resolveWithinTime,settlePractice,resolveScheduledNpcTurn,waitDuration,contextualRoutineTarget,validSustained,view,gameplayPerspectiveData,gameplaySceneData,gameplayReceiptData,gmReceiptData,nativeProgressionReport,inspectCombatComposition,inspectOriginalFormula,inspectNativeManifestation,inspectNativeApplications,inspectSpellApplications,inspectFormulaShare,inspectFormulaOffers,inspectSpellApplication,inspectOriginalTechnique,inspectOriginalRunic,inspectRunicApplication,inspectTechniqueApplication,inspectSoulMethod,inspectSoulMethodApplication,inspectSoulStudy,inspectSpatialMethod,inspectSpatialMethodApplication,inspectSpatialStudy,inspectGenesisMethod,inspectGenesisMethodApplication,inspectGenesisStudy,inspectMysticMethod,inspectMysticMethodApplication,inspectMysticStudy,inspectCovenantMethod,inspectCovenantReuse,inspectDivineMethod,inspectDivineMethodApplication,continuityOptions,inspectPatronageActions,inspectCivicOrders,inspectOrganisationAction,inspectLocalActions,inspectOriginalPhysical as physicalOptions,inspectOriginalManuscript as manuscriptOptions,inspectWorkshop as workshopOptions} from './engine.mjs';
 import {careerView} from './professions.mjs';
 import {partyView,canWitnessParty,partyAttack,partyAftermath} from './adventurer-contracts.mjs';
 import {familyDependents,personalBonds,familyPlans,restrictedTitle} from './families.mjs';
@@ -251,7 +251,7 @@ export function localInstitutionChanges(before,after,who,receipt,targetId=receip
  }
  return changes;
 }
-function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening){
+function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening,practiceWith){
  if(!eligible(s,q,principal))return {state:s,result:{status:'rejected',reason:'gameplay-scope'}};
  // A player-authorised reflection is an existing zero-time identity
  // transaction, not an autonomous world turn or an extra opportunity.
@@ -281,6 +281,16 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(first.requiresEncounter)worldTurns=Math.max(1,worldTurns);
  const encounterOnly=!!(first.requiresEncounter||first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
  const incoming=[],control=[],opposed=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
+ if(worldTurns&&!encounterOnly&&q.intent.startsWith('cultivate-')){
+  n=settlePractice(s,n,q,practiceWith);
+  const lesson=n.history[q.requestId].practice;
+  if(lesson){
+   // Reserve the people actually working. Background activity may run
+   // concurrently, but never lengthen the group's shared interval.
+   completeBy=n.time;
+   for(const pupil of lesson.pupils)if(pupil.stamp||pupil.sessions)occupied.set(pupil.actorId,{practice:true});
+  }
+ }
  for(let i=first.worldTurnsUsed??0;i<worldTurns;i++){
   // The first available follow-up serves the present scene; any extra
   // budget remains in global due order. No second world clock or queue.
@@ -495,7 +505,7 @@ function activityMatches(r,count,worldTurns,maxSeconds,sequenceDigest){
  const activity=r.gameplayActivity;
  return activity?activity.requested===count&&activity.worldTurns===worldTurns&&activity.maxSeconds===maxSeconds&&activity.sequenceDigest===sequenceDigest:count===1&&maxSeconds===undefined&&sequenceDigest===undefined;
 }
-function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence,opening){
+function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,sequence,opening,practiceWith){
  const reject=reason=>({state:s,result:{status:'rejected',reason}});
  const obsolete=currentRulesReason(s);if(obsolete)return reject(obsolete);
  if(!eligible(s,q,principal))return reject('gameplay-scope');
@@ -503,14 +513,14 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
  const previous=own(s.history,q.requestId)?s.history[q.requestId].result:null;
  if(previous){
   if(!activityMatches(previous,repeat,worldTurns,maxSeconds,sequenceDigest))return reject('activity-conflict');
-  return applyGameplay(s,q,principal,worldTurns,undefined,false,opening);
+  return applyGameplay(s,q,principal,worldTurns,undefined,false,opening,practiceWith);
  }
  // Calendar-scale waiting is only an explicitly budgeted, ordinary world
  // activity; the GM may not silently opt out of autonomous follow-ups.
  if([q,...(sequence??[])].some(x=>waitDuration(x)>3600)&&(maxSeconds===undefined||worldTurns===0))return reject('period-budget');
  if(validSustained(q)&&(repeat!==1||sequence!==undefined||maxSeconds===undefined||worldTurns===0))return reject('sustained-budget');
  if(repeat===1&&maxSeconds===undefined){
-  const out=applyGameplay(s,q,principal,worldTurns,undefined,false,opening);
+  const out=applyGameplay(s,q,principal,worldTurns,undefined,false,opening,practiceWith);
   if(out.state!==s&&out.result.status==='committed')out.state.history[q.requestId].result.gameplaySpan={worldTurns,endRevision:out.state.revision};
   return out;
  }
@@ -526,7 +536,7 @@ function applyRequestedGameplay(s,q,principal,worldTurns,repeat,maxSeconds,seque
   const request={...routineRequest(q,i>0&&sequence?sequence[i-1]:undefined),requestId:ids[i],expectedRevision:i===0?q.expectedRevision:n.revision};
   if(!repeatableActivity(n,request)){stop='activity-unavailable';break;}
   if(completeBy!==undefined&&n.time>=completeBy){stop='time-limit';break;}
-  const out=applyGameplay(n,request,principal,worldTurns,completeBy,true,i===0?opening:undefined);
+  const out=applyGameplay(n,request,principal,worldTurns,completeBy,true,i===0?opening:undefined,practiceWith);
   if(out.state===n){if(!steps.length)return out;stop=out.result.reason??'activity-unavailable';break;}
   const receipt=out.state.history[request.requestId].result;
   const reason=out.interruption??activityInterruption(n,out.state,request,receipt)??(receipt.sustained?.stop==='requested'?'sustained-complete':receipt.sustained?.stop);
@@ -627,13 +637,14 @@ export function reconcileGmSteps(s,principal,commands){
 // Called for one new, explicit player step in a trusted batch. The ordinary
 // encounter resolver validates its input. The batch validates the resulting
 // state before publication. A perspective change needs the ordinary readback.
-export function gmPlayerStep(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={}){
+export function gmPlayerStep(s,q,principal,{worldTurns=1,repeat=1,maxSeconds,sequence}={},practiceWith){
  if(s.campaignId!==q.campaignId)throw Error('campaign mismatch');
  if(own(s.history,q.requestId))return {state:s,result:{status:'rejected',reason:'request-collision'}};
  budget(worldTurns);activityDuration(maxSeconds);
  const plan=activityPlan(q,repeat,maxSeconds,sequence);
- const out=applyRequestedGameplay(s,q,principal,worldTurns,plan.count,maxSeconds,plan.sequence);
+ const out=applyRequestedGameplay(s,q,principal,worldTurns,plan.count,maxSeconds,plan.sequence,undefined,practiceWith);
  if(out.result.status!=='committed')return out;
+ if(practiceWith!==undefined&&!out.state.history[q.requestId].practice)return {state:s,result:{status:'rejected',reason:'practice-unavailable'}};
  const receipt=out.state.history[q.requestId].result;
  const continuation=receipt.divine?.divineId||receipt.patronage?.incarnation?
   gameplayReceiptData(out.state,q,principal).continuation:undefined;

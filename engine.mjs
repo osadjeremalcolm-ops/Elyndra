@@ -118,7 +118,7 @@ import {genesisBatchLimit} from './transmutation-refinement.mjs';
 import {nexusBatchLimit} from './covenant-refinement.mjs';
 import {prepareAppliedSoulInsight,applySoulInsight} from './soul.mjs';
 import {vesselRestorationSU,soulIntent,validateSoul,prepareSoul,applySoul,prepareSoulAccess,applySoulAccess,soulAfter,soulView,contextualSoulTransformation,soulTransformationKinds} from './soul.mjs';
-import {inheritanceView} from './inheritance.mjs';
+import {inheritanceView,generateInitialInheritance} from './inheritance.mjs';
 import {heritageProtection} from './martial-heritage.mjs';
 import {supremeProtection,supremeAfter,prepareSupremeUse} from './martial-supreme.mjs';
 import {integrityProtection} from './martial-identity.mjs';
@@ -159,7 +159,7 @@ import {closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combat
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,spendExertion,restoreStamina} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
-import {validateNativeTarget,prepareNative,applyNative,nativePreparationSeconds,nativePreparationYield} from './native-development.mjs';
+import {validateNativeTarget,prepareNative,applyNative,nativePreparationSeconds,isNativePreparation,nativePreparationYield} from './native-development.mjs';
 import {validateLiving,livingView} from './living-actor.mjs';
 import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
@@ -250,7 +250,7 @@ function exposedInterval(s,a,end,inclusive=false){
 export function validSustained(q){
  return ['cultivate-martial','cultivate-arcane','cultivate-soul','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood'].includes(q.intent)&&record(q.inputs)&&Object.keys(q.inputs).length===1&&Number.isSafeInteger(q.inputs.sustainedSessions)&&q.inputs.sustainedSessions>=2;
 }
-function sustainPrepared(s,q,p,completeBy,allowReaction){
+function sustainPrepared(s,q,p,completeBy,allowReaction,carried=0){
  const key=q.intent.slice(10),native=p[key],requested=q.inputs.sustainedSessions,a=s.actors[q.actorId];
  const gainField=native?.sustainedGainField??(['transmutation','covenant'].includes(key)?'studyGain':'gain'),unitGain=native?.[gainField];
  if(completeBy===undefined||!allowReaction)return {reason:'sustained-budget'};
@@ -291,8 +291,10 @@ function sustainPrepared(s,q,p,completeBy,allowReaction){
  if(!Number.isSafeInteger(cost)||cost<0||(!secondary&&(native.strain||native.metabolic))||native.consume?.length||native.consume?.amount||native.charge)return {reason:'sustained-not-safe'};
  const bounds=[['requested',requested],[native.sustainedStop??'benchmark-ready',Math.ceil(native.sustainedRemaining/unitGain)],...extraBounds,['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),...(stamina?[['stamina',Math.floor(a.living.health.stamina/stamina)]]:[]),...(sponsored?[['sponsorship-end',Math.floor((sponsorUntil-s.time)/unit)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
  let sessions=Math.min(...bounds.map(x=>x[1]));if(sessions<1)return {reason:bounds.find(x=>x[1]===sessions)[0]};
- const period=quietPeriod(s,q.actorId,sessions*unit);if(period.reason)return period;
- const beforeBoundary=Math.floor(period.seconds/unit);if(beforeBoundary<1)return {reason:'period-boundary'};
+ // A class can finish a unit begun in the preceding verified window.
+ // Do not ask the quiet-period planner about time beyond this interval.
+ const period=quietPeriod(s,q.actorId,sessions*unit-carried);if(period.reason)return period;
+ const beforeBoundary=Math.floor((period.seconds+carried)/unit);if(beforeBoundary<1)return {reason:'period-boundary'};
  sessions=Math.min(sessions,beforeBoundary);
  const stop=period.boundary?'period-boundary':bounds.find(x=>x[1]===sessions)?.[0]??'time-limit';
  const gross=BigInt(sessions)*BigInt(unitGain),remaining=BigInt(native.sustainedRemaining),gain=Number(gross>remaining?remaining:gross);
@@ -4717,6 +4719,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   if(resistance&&exertion.other.cost)resistance.staminaDelta=-exertion.other.cost;
  }
  if(!historical){n.time+=parallelStart===undefined?action.seconds:0; n.revision++; advancePatronage(s,n); advanceMilitary(s,n);}
+ // Ordinary first study can enrol a player without GM registration. Draw
+ // only on this action's committed draft, never in the option preview.
+ if(!historical&&nativeEnrollment)firstPlayerInheritance(s,n,nativeEnrollment.discipline,q.actorId);
  if(success&&!waiting&&(!historical||contextIntent)){n.targets[q.targetId].progress+=action.sustained?.sessions??1; if(!challengeIntent&&!careIntent&&!socialIntent&&!moveIntent&&!professionIntent&&!goodsIntent&&!organisationIntent&&!politicsIntent&&!estateIntent&&!ascensionIntent&&!martialAction&&!soulAction&&!arcaneAction&&!runicAction&&!dimensionalAction&&!transmutationAction&&!covenantAction&&!mysticismAction&&!godhoodAction&&!patronageAction&&!contextIntent&&!n.actors[q.actorId].knowledge.includes('practice-success')) n.actors[q.actorId].knowledge.push('practice-success');}
  const development=success&&native?(challengeIntent?applyChallenge(n.actors[q.actorId],native,q.targetId,n.revision):applyNative(n.actors[q.actorId],native)):null;
  const dimensionalResult=dimensional?applyDimensional(n,q,dimensional,success):null;
@@ -5618,6 +5623,21 @@ function prepareHistoricalArts(s,a,p,principal){
  });
 }
 
+// A player who started without a discipline missed the opening draw.
+// Only the first later enrolment can supply it. Never retry an ordinary
+// outcome or let a new pool in this request select its own beneficiaries.
+function firstPlayerInheritance(before,state,key,id){
+ const a=before.actors[id],pool='continental-'+key;
+ if(key==='godhood'||!a||a.agency||a.controller==='world'||a.living?.origin!=='mortal'||!state[trainingOwners[key]]?.[id]||
+    !before.inheritancePools?.[pool]||state.inheritanceDraws?.[id]||
+    Object.values(trainingOwners).some(k=>before[k]?.[id]))return;
+ generateInitialInheritance(state,id,[pool]);
+}
+function deferredPlayerInheritance(before,state,inputs){
+ for(const key of Object.keys(trainingOwners))for(const id of Object.keys(inputs[key+'Enroll']??{})){
+  firstPlayerInheritance(before,state,key,id);
+ }
+}
 function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
  const reflection=q.intent==='persona-reflect';
  if(reflection?(!authorized(s,principal,q.actorId)||s.actors[q.actorId].agency):!gmAuthorized(s,principal))return reject('unauthorized');
@@ -5663,6 +5683,7 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
    const {historicalAttainment,...inputs}=q.inputs,existingActors=new Set(Object.keys(s.actors));
    world=register(n,inputs);world.historicalAttainment=applyHistoricalAttainment(n,historicalAttainment,world,existingActors);
   }else world=reflection?reflect(n,q.actorId,q.inputs):q.intent==='gm-register'?register(n,q.inputs):applyReveal(n,q.inputs);
+  if(!unpublished&&q.intent==='gm-register')deferredPlayerInheritance(s,n,q.inputs);
   const invalid=currentOnly?currentRulesReason(n):null;if(invalid)return reject(invalid);
   if(world.historicalAttainment||world.npcDevelopment){
    const declarations=q.inputs.historicalAttainment??q.inputs.npcDevelopment;
@@ -7509,7 +7530,7 @@ function personalOpening(s,q,p,awareness,principal,nativeOptions){
  if(projection)return !projectedGuidance(preview,q,principal,awareness,choices,true).next().done;
  return false;
 }
-function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review){
+function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activeLesson){
  if(absentBody(s.actors[q.actorId])||s.actors[q.actorId].possession)return null;
  const a=s.actors[q.actorId],tactical=a.agency.combatTactics===true,strategic=!!a.agency.militaryStrategy;
  let awareness=tactical?(contactAwareness??combatAwareness(s,q.actorId)):null;
@@ -7890,6 +7911,9 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review){
  }
  const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
+  // During this lesson omit only the automatic suggestion to ask for
+  // that very lesson. No score bonus over duties or competing motives.
+  if(activeLesson&&goal.source==='social-obligation'&&goal.inputs?.purpose==='request-mentorship'&&goal.inputs.target===activeLesson)continue;
   // Optional growth must be worthwhile compared with doing nothing; no individual trait is a gate.
   if(goal.motive==='growth'&&['research','native-development'].includes(goal.source)&&score<=0)continue;
   if(!runicRoutineRelevant(s,goal))continue;
@@ -8266,6 +8290,95 @@ function parallelEncounter(s,before,focusActor,actorId,selected,occupied,deferre
  }
  return {start,encounter:participants};
 }
+// A lesson is one interval with separate participants. Background turn
+// limits and the frequency of idle NPC decisions do not measure class time.
+function studyTarget(s,targetId){
+ const t=s.targets[targetId];
+ if(!t||t.secret||t.opportunity)return;
+ for(const key of Object.keys(trainingOwners))if(key!=='godhood'&&t[key]&&isNativePreparation(key,t[key].kind))return key;
+}
+function practiceStamp(s,id,targetId,key){
+ const {progress,...terms}=s.targets[targetId];
+ return hash([s.actors[id],terms,s[trainingOwners[key]]?.[id]]);
+}
+function pupilPlan(before,after,id,targetId,previous){
+ const a=before.actors[id],routine=a?.agency?.routine,key=studyTarget(before,targetId);
+ if(!key||!routine||!authorized(before,'world',id)||a.wildlife||a.possession||absentBody(a)||!populationAdult(before,id))return {stop:'unavailable'};
+ if(a.location!==before.targets[targetId].location||after.actors[id]?.location!==a.location)return {stop:'away'};
+ const stamp=practiceStamp(before,id,targetId,key);
+ if(stamp!==practiceStamp(after,id,targetId,key))return {stop:'conditions-changed'};
+ // Only a consecutive, unchanged choice can continue through the routine
+ // timer. A real cooldown, changed location or interruption breaks it.
+ const continuing=previous?.stamp===stamp&&previous.targetId===targetId;
+ const start=continuing?before.time:Math.max(before.time,routine.nextAt);
+ if(start>=after.time)return {stop:'not-due'};
+ const intent='cultivate-'+key,request={actorId:id,intent,targetId};
+ const initial=planAction(before,request,'world');
+ if(initial.reason)return {stop:initial.reason};
+ if(!initial.certain||!initial[key]?.sustainedRemaining||!nativePreparationYield(key,initial.t[key].kind,initial[key]))return {stop:'individual-resolution'};
+ const quiet=quietPeriod(before,id,after.time-before.time);
+ if(quiet.reason||quiet.boundary)return {stop:quiet.reason??'period-boundary'};
+ const npc={actorId:id,intent:'npc-turn',targetId:id,campaignId:after.campaignId,rulesVersion:after.rulesVersion,expectedRevision:after.revision};
+ const selected=selectNpc(after,npc,'world',undefined,undefined,undefined,targetId);
+ if(!selected||selected.traveling||selected.q.intent!==intent||selected.q.targetId!==targetId||
+    selected.goal.motive!=='growth'||!selected.goal.repeat||selected.creationState||selected.contextualTarget)return {stop:'other-choice'};
+ const {planned,goal}=selected;
+ const terms=p=>({...p,t:{...p.t,progress:0}});
+ if(JSON.stringify(terms(initial))!==JSON.stringify(terms(planned)))return {stop:'conditions-changed'};
+ const from=Math.max(start,goal.nextAt??0),unit=planned.action.seconds;
+ if(from>=after.time||!unit)return {stop:'not-due'};
+ const carry=continuing&&uint(previous.remainder)&&previous.remainder<unit?previous.remainder:0;
+ const span=after.time-from+carry,count=Math.floor(span/unit);
+ if(count<1)return {stop:'partial',stamp,remainder:span};
+ const sessions=goal.cooldown?1:count;
+ const extended=sustainPrepared(before,{...selected.q,inputs:{sustainedSessions:sessions}},planned,before.time+span,true,carry);
+ if(extended.reason)return {stop:extended.reason};
+ const end=from-carry+extended.action.seconds;
+ return {npc,selected:{...selected,planned:extended,immediateResponse:continuing},key,
+  start:from-carry,end,remainder:span%unit,continuable:!goal.cooldown&&extended.action.sustained.stop==='requested'};
+}
+export function settlePractice(before,after,q,assignments){
+ const key=studyTarget(before,q.targetId),location=before.actors[q.actorId].location;
+ if(!key||q.intent!=='cultivate-'+key||after.time<=before.time||after.actors[q.actorId].location!==location||
+    !after.history[q.requestId].result.success||before.targets[q.targetId].location!==location)return after;
+ // Only a standing goal on this exact exercise qualifies automatically.
+ // GM invitations can name different exercises. They confer no consent.
+ const last=Object.values(before.history).find(h=>h.practice?.through===before.time&&h.practice.leader===q.actorId&&h.practice.exercise===q.targetId)?.practice;
+ const roster=assignments??last?.roster??Object.fromEntries(Object.entries(before.actors).filter(([,a])=>
+  a.location===location&&a.agency?.goals.some(g=>!g.done&&g.repeat&&g.motive==='growth'&&g.intent===q.intent&&g.targetId===q.targetId)
+ ).map(([id])=>[id,q.targetId]));
+ if(!assignments&&!last?.roster&&!Object.keys(roster).length)return after;
+ const pupils=[],plans=[],snapshot=checkState(after,true);
+ // All choices see the same state. Only pure, independently funded work
+ // passes the native sustained planner, including single-unit exercises.
+ for(const id of Object.keys(roster).sort()){
+  const targetId=roster[id],row={actorId:id,targetId,sessions:0};pupils.push(row);
+  if(before.actors[id]?.location!==location){row.stop='away';continue;}
+  const p=pupilPlan(before,snapshot,id,targetId,last?.pupils.find(x=>x.actorId===id));
+  if(p.stop)Object.assign(row,p);
+  else plans.push({row,p});
+ }
+ let n=after;
+ for(const {row,p} of plans){
+  const {actorId:id,targetId}=row;
+  let requestId='class-'+n.revision,i=0;
+  while(Object.hasOwn(n.history,requestId))requestId='class-'+n.revision+'-'+ ++i;
+  const request={...p.npc,requestId,expectedRevision:n.revision};
+  p.selected.q={...p.selected.q,requestId,expectedRevision:n.revision};
+  const out=resolveAction(n,request,'world',false,p.selected,true,undefined,p.start,p.end);
+  if(out.result.status!=='committed')throw Error('class action rejected: '+out.result.reason);
+  n=out.state;
+  const {sessions,stop}=out.result.sustained;
+  const plan=p.selected.planned,native=plan[p.key];
+  const gain=nativePreparationYield(p.key,plan.t[p.key].kind,native).gain;
+  const expenditure=nativeTrainingExpenditure(p.key,plan.t[p.key],plan);
+  Object.assign(row,{requestId,sessions,stop,gain,expenditure});
+  if(p.continuable)Object.assign(row,{stamp:practiceStamp(n,id,targetId,p.key),remainder:p.remainder});
+ }
+ // Private GM details stay outside the player receipt.
+ n.history[q.requestId].practice={leader:q.actorId,exercise:q.targetId,through:n.time,...(assignments||last?.roster?{roster:{...roster}}:{}),...(assignments?{explicit:true}:{}),pupils};
+ return n;
+}
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
@@ -8391,7 +8504,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
  let requestId=`routine-${s.revision}`,i=0;
  while(Object.hasOwn(s.history,requestId))requestId=`routine-${s.revision}-${++i}`;
  for(const actorId of ids){
-  if(occupied?.get(actorId)?.encounter)continue;
+  if(occupied?.get(actorId)?.encounter||occupied?.get(actorId)?.practice)continue;
   const q={requestId,campaignId:s.campaignId,expectedRevision:s.revision,actorId,intent:'npc-turn',targetId:actorId,rulesVersion:s.rulesVersion};
   const selected=selectNpc(s,q,principal);
   // Do not change the NPC's chosen goal to fit an artificial time budget.

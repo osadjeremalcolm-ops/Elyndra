@@ -24,6 +24,29 @@ The sections below are chronological implementation notes, not a current list of
 
 These are current integration directions. Phase V has been merged with user approval; this is not a claim of exhaustive matchup coverage, live runtime deployment or an existing campaign migration.
 
+## Shared practice
+
+Group practice uses one actual interval. The player acts normally. A present NPC with a repeating growth goal on the same exercise may independently choose to work alongside them. A shared town, skill or profession is insufficient. A positive `worldTurns` still controls background activity independently of the number of pupils. Zero retains manual scheduling and the usual sustained-study restrictions.
+
+For mixed exercises, add `practiceWith` to the GM batch **step**, alongside `action` and `options`. Map each participating NPC's ID to that person's registered target. Include every pupil you want to invite. Leave out the instructor and spectators unless they also practise. For example, a step inside an authorised GM batch might read
+
+```json
+{
+  "principal": "player",
+  "action": {
+    "campaignId": "example", "rulesVersion": "b02b", "requestId": "morning-study",
+    "actorId": "a", "intent": "cultivate-martial", "targetId": "court-flesh",
+    "inputs": {"sustainedSessions": 5}
+  },
+  "options": {"maxSeconds": 600, "worldTurns": 1},
+  "practiceWith": {"pupil-one": "court-flesh", "pupil-two": "court-bone"}
+}
+```
+
+An explicit roster replaces automatic matching. It carries into contiguous turns on that same exercise until replaced, interrupted or ended. Pass `{}` for private study. Each pupil chooses independently. Only safe, repeatable personal preparation under the existing native planner can settle here. Actual cooldowns, late starts, resources, interruptions and proof thresholds still apply. Unfinished units carry only through unchanged, contiguous work. The normal scheduler continues to handle other activity.
+
+Read the GM step's `practiceReview` before describing a group. Rows give the actor and target, completed units and stop reason. Committed work includes the request ID, gain and expenditure. A zero means no completed unit. A missing pupil has no settlement through this step. Check before narrating an outcome. Player views omit the private roster and results. Reconcile the original batch with its original roster and options after an uncertain acknowledgement.
+
 ## Scene memory and recall
 
 The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.

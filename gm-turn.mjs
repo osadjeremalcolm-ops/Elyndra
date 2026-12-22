@@ -95,6 +95,7 @@ export function compactScene(s,actorId,selection={}){
  // merely because the caller omitted the redundant status flag.
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
+ if(selection.scene==='training')scene.practiceGuide='For mixed exercises name each participating NPC and their target in step.practiceWith. Only standing goals on the same exercise join automatically. Check practiceReview before describing progress.';
  return structuredClone({...scene,...recall,...narrationGrounding(s,actorId,selection),...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
@@ -131,13 +132,18 @@ function batchIds(s,batch){
  for(const step of batch.steps){
   if(!object(step)||!object(step.action)||!id(step.action.requestId)||ids.has(step.action.requestId)||step.action.campaignId!==s.campaignId||step.action.rulesVersion!==s.rulesVersion)throw Error('invalid GM step');
   ids.add(step.action.requestId);
+  // Optional GM-only invitations, indexed by NPC and exercise. An empty
+  // roster is an explicitly private exercise. Never accept actor plans.
+  if(step.practiceWith!==undefined&&(!object(step.practiceWith)||!step.action.intent?.startsWith('cultivate-')||
+     step.action.actorId!==batch.actorId||step.options?.worldTurns===0||step.options?.sequence!==undefined||
+     Object.entries(step.practiceWith).some(([a,t])=>!id(a)||!id(t)||a===batch.actorId)))throw Error('invalid practice roster');
   if(gmAuthoring.has(step.action.intent)){if(step.principal!=='gm'||step.options!==undefined)throw Error('invalid authoring scope');}
   else if(directNpc(s,step.action,step.principal)){if(step.options!==undefined)throw Error('invalid NPC decision scope');}
   else if(step.action.actorId!==batch.actorId||![s.actors[batch.actorId].controller,'gm'].includes(step.principal)||step.principal==='gm'&&typeof step.action.inputs?.npcDecision!=='boolean'||step.options!==undefined&&!object(step.options))throw Error('invalid player scope');
  }
  return ids;
 }
-function stepReport(q,author,npcDecision,r,entry,actorId){
+function stepReport(q,author,npcDecision,r,entry,actorId,history){
  const receipt=entry.result;
  const contact=receipt.combat||receipt.nativeExchange||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length;
  const step={requestId:q.requestId,status:r.status,receiptRevision:receipt.revision,...(contact?{combatGuide:combatDirection}:{})};
@@ -146,6 +152,11 @@ function stepReport(q,author,npcDecision,r,entry,actorId){
   const side=resistanceView(entry,actorId);
   const visible=side?{status:r.status,revision:receipt.revision,elapsed:receipt.elapsed,gameplayResistance:[side]}:receipt;
   return {...step,success:r.success,npcAction:r.npcAction,action:actionWindows(visible)};
+ }
+ // Rebuild only the original step's private GM review, including repeats.
+ if(q.intent.startsWith('cultivate-')){
+  const rows=(receipt.gameplayActivity?.steps??[q.requestId]).flatMap(k=>history[k]?.practice?.pupils??[]);
+  if(rows.length||receipt.sustained||entry.practice)step.practiceReview=structuredClone(rows.map(({stamp,remainder,...row})=>row));
  }
  return {...step,success:r.success,action:r.action,...(r.social?{social:r.social}:{}),
   ...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})};
@@ -165,11 +176,11 @@ export function runGmBatch(s,batch){
   if(npcDecision&&n.actors[q.actorId].location!==n.actors[batch.actorId].location){steps.push({requestId:q.requestId,status:'rejected',reason:'npc-scene-access'});stop='rejected';break;}
   // A GM-directed NPC still exposes its preparation to independent
   // reactions. Authoring keeps its current-law-only registration path.
-  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options);
+  const out=author?resolve(n,q,'gm'):npcDecision?resolveEncounter(n,q,'gm'):gmPlayerStep(n,q,step.principal,step.options,step.practiceWith);
   const retired=currentRulesReason(out.state);if(retired){steps.push({requestId:q.requestId,status:'rejected',reason:retired});stop='rejected';break;}
   if(out.result.status!=='committed'){steps.push({requestId:q.requestId,status:out.result.status,reason:out.result.reason,...(author&&out.result.reason==='world-definition'&&out.result.detail?{detail:out.result.detail}:{})});stop='rejected';break;}
   n=out.state;const r=out.result,entry=n.history[q.requestId],receipt=entry.result;
-  steps.push(stepReport(q,author,npcDecision,r,entry,batch.actorId));
+  steps.push(stepReport(q,author,npcDecision,r,entry,batch.actorId,n.history));
   // Stop before another command when player danger or a significant activity
   // interruption is reported. Movement and discovery are explicitly batched.
   const prior=before.actors[batch.actorId].living?.health,health=n.actors[batch.actorId].living?.health;
@@ -218,6 +229,9 @@ export function reconcileGmBatch(s,batch,principal){
   if(missing)throw Error('noncontiguous batch receipts');
   const author=gmAuthoring.has(q.intent),npcDecision=directNpc(s,q,step.principal),direct=author||npcDecision;
   commands.push({q,principal:direct?'gm':step.principal,direct,author,npcDecision,options:step.options});
+  const roster=x=>x===undefined?null:JSON.stringify(Object.entries(x).sort(([a],[b])=>a<b?-1:a>b?1:0));
+  const practice=s.history[q.requestId].practice;
+  if(roster(step.practiceWith)!==roster(practice?.explicit?practice.roster:undefined))throw Error('batch practice roster conflict');
   const receipt=s.history[q.requestId].result;
   if(!direct&&!receipt.gameplayActivity&&!receipt.gameplaySpan)throw Error('legacy gameplay receipt lacks exact batch span');
   if(!direct&&receipt.gameplaySpan&&receipt.gameplaySpan.worldTurns!==(step.options?.worldTurns??1))throw Error('batch world-turn budget conflict');
@@ -233,7 +247,7 @@ export function reconcileGmBatch(s,batch,principal){
   const exchange=receipt.combat?.exchange??receipt.nativeExchange;
   const responses=exchange?(exchange.reactions?.length??1):0;
   if(receipt.revision!==q.expectedRevision+responses+1)throw Error('batch receipt revision mismatch');
-  return stepReport(q,author,npcDecision,confirmed[i],s.history[q.requestId],batch.actorId);
+  return stepReport(q,author,npcDecision,confirmed[i],s.history[q.requestId],batch.actorId,s.history);
  });
  if(single&&steps.length)compactAuthoring(steps);
  return {status:steps.length?'confirmed':'unconfirmed',committed:steps.length,requested:batch.steps.length,steps,endRevision:revision,currentRevision:s.revision,unconfirmedRequests:batch.steps.slice(steps.length).map(x=>x.action.requestId)};
