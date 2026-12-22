@@ -28,7 +28,7 @@ These are current integration directions. Phase V has been merged with user appr
 
 The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.
 
-On a return to play compare the last exchange with the current clock and `resume`. The local `facts` include background, customs and past events. Today’s activity needs its own support.
+On a return to play compare the last exchange with the current clock and `resume`. The local `facts` include background, customs and past events. Use established dates when available. When a relevant detail is genuinely open, the GM decides it from context and continues play. For example, set the length of a local fair, record the schedule if it will matter again and use it on later visits. Keep individual attendance and competition results separate from the schedule.
 
 - `latestAccount` points to the newest registered narrative fact this actor knows. The order of learning breaks ties within one registration. A late disclosure can lead the recent list without displacing a newer account.
 - `lastObservation` identifies the latest explicitly marked scene the actor knows, with engine time `at` and `secondsAgo`. Its age measures time since the observation. Never infer a duration, continuing attendance, permission or an outcome from it. Older saves keep undated accounts. There is no reconstruction from overlapping actions.
