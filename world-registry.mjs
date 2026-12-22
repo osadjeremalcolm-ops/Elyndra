@@ -115,7 +115,10 @@ export function validateRegistry(s){
  }
  const appraisals=new Set();
  for(const [k,f] of Object.entries(w.facts)){
-  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(!factId(k)||!only(f,['entityId','text','kind','discovery','revision','sceneAt','method','finding','creationAppraisal','skillAttainment','epithet','nativeAchievement','audienceReputation','judicialNotice','judicialSighting'])||!id(f.entityId)||!own(w.entities,f.entityId)||!text(f.text)||!['fact','rumour','belief'].includes(f.kind)||!['narrative','resolved'].includes(f.discovery)||!uint(f.revision)||f.revision>s.revision)throw Error('invalid world fact');
+  if(own(f,'sceneAt')&&(!only(f,['entityId','text','kind','discovery','revision','sceneAt'])||
+     f.kind!=='fact'||f.discovery!=='narrative'||!uint(f.sceneAt)||f.sceneAt>s.time))
+   throw Error('invalid scene observation');
   if(own(f,'creationAppraisal')){
    const x=f.creationAppraisal;
    if(!only(f,['entityId','text','kind','discovery','revision','creationAppraisal'])||
@@ -175,7 +178,15 @@ export function applyRegistration(s,inputs){
  // facts are added. Index it once for this batch, not once per new fact.
  if(inputs.facts&&Object.keys(inputs.facts).length){
   const known=new Set(Object.values(s.actors).flatMap(a=>a.knowledge));
-  add(s.world.facts,inputs.facts,(v,k)=>{if(!factId(k)||!rec(v)||own(v,'revision')||known.has(k))throw Error('invalid new fact');return {...copy(v),revision:s.revision};});
+  add(s.world.facts,inputs.facts,(v,k)=>{
+   if(!factId(k)||!rec(v)||own(v,'revision')||own(v,'sceneAt')||known.has(k))throw Error('invalid new fact');
+   const f={...copy(v),revision:s.revision};
+   if(own(v,'scene')){
+    if(v.scene!==true)throw Error('invalid scene observation');
+    delete f.scene;f.sceneAt=s.time;
+   }
+   return f;
+  });
  }
  if(own(inputs,'professions')||own(inputs,'accounts'))s.economy??={balances:{},professions:{}};
  if(inputs.professions)add(s.economy.professions,inputs.professions,copy);

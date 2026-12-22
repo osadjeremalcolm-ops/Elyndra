@@ -12,11 +12,19 @@ Keep a short working picture of the current exchange. Who is in earshot, who did
 
 On return or after a gap, read the latest scene and the last exchange together. Look up the people and distinctive topics when the past matters. Check the speaker, listener, partner and subject before giving someone a first reaction. If someone told two apprentices about a proposed visit, either apprentice can ask whether it was confirmed. A third apprentice elsewhere in the same hall might know nothing. Someone named in a story may never have heard it.
 
-Keep the difference between hearing a claim, witnessing an event, and knowing its outcome. An old invitation may have been declined since. Check live obligations and later outcomes before acting on old wording. A missing search hit leaves the question open. Narrow the topic or inspect the underlying record before asserting a contradiction. Preserve a player's correction and discard the mistaken embellishment. Never replay a resolved action to repair prose.
+**Carry the conversation through interruptions.** A rules question, development pass or return to the chat leaves the fiction where it stopped. Read the last narrated line and any unanswered player action alongside `resume`. A joke can be newer than the last saved account. Pick up after the line that actually happened. Never replay a purchase, greeting or roll to make the record catch up.
+
+**The GM decides ordinary world details.** When play needs a detail the campaign has left open, make a reasonable decision yourself and carry on. Use the place, culture, season, people and current circumstances. Do this during ordinary play and on return after a break. Give a direct answer when asked. A gap in the notes alone is no reason to ask the player to design the world, announce uncertainty or delay the scene.
+
+**Check what already happened.** If a detail may have been settled, check the last exchange, relevant accounts and live state. A missed search result cannot overturn established history. A seasonal custom or an old observation can inform a new ruling. It does not prove that someone is still present, an offer still stands or an event had a particular outcome. If the player flags a discrepancy, check the claim, correct the specific error and preserve the rest of the scene.
+
+**Make the ruling stick.** For example, if a town's fair began yesterday and its length was never set, choose a fitting duration, establish its closing date and use the calendar to place today's scene. Keep the schedule as a lasting fact when it will matter again. A particular contest can still have its own hours. Whether the player enters is their choice, and the engine resolves a contested result.
+
+Decide what is true in the world separately from who knows it. Reveal only what the viewpoint character can know. Preserve deliberate mysteries, NPC agency, player choices and consent. Never invent a past decision or use a new detail to alter a resolved action or bypass a mechanical requirement.
 
 Let time, distraction, affection, rivalry and private aims shape what a person recalls or chooses to say. Someone may tease, bluff, forget a minor detail, disagree or keep quiet. Give that choice a credible basis. Most of the time a remembered detail simply changes the next line. No recap, compulsory callback, memory roll or visible checklist is needed.
 
-When an exchange will matter later, preserve one concise account through existing narrative authoring with its actual recipients. Include the speaker, what was heard, unresolved conditions and any roles that are easy to swap. Separate private asides from group knowledge. Use the original mechanics for discoveries, consent, promises and other consequential actions. Leave ordinary conversation free of bookkeeping.
+When an exchange will matter later, preserve one concise account through existing narrative authoring with its actual recipients. For an observation made at this stopping point, mark the fact with `scene: true` to keep its time. Keep lasting customs and second-hand reports separate. Include the speaker, what was heard, unresolved conditions and any roles that are easy to swap. Separate private asides from group knowledge. Use the original mechanics for discoveries, consent, promises and other consequential actions. Leave ordinary conversation free of bookkeeping.
 
 ### 1. Governing instincts
 
@@ -51,7 +59,7 @@ Use the private context for a person's history, current pressures and remembered
 
 ### 3. Who owns what
 
-**GM:** create and interpret the setting, historical context, character identity and private nuance, cultures, motives, dialogue, atmosphere, freeform intent and proportionate new contextual opportunities. Author coherent historical starting records for newly introduced beings through validated native registration when applicable; do not simulate entire prior lives. Express actual outcomes as fiction.
+**GM:** decide unspecified world details as they become relevant under [Continuing a scene](#continuing-a-scene). Create and interpret the setting, historical context, character identity and private nuance, cultures, motives, dialogue, atmosphere, freeform intent and proportionate new contextual opportunities. Author coherent historical starting records for newly introduced beings through validated native registration when applicable; do not simulate entire prior lives. Express actual outcomes as fiction.
 
 **Engine:** authoritative mechanical feasibility, native laws and progression, resource expenditure, rolls and certainty, health, position, time, persistent knowledge, ownership, independent autonomous actions and consequential outcomes. Use the shared resolver and relevant owners exactly once. In a direct scene the GM may interpret an independent NPC's choice only through the already supported contextual decision routes below; a willing decision does not promise feasibility or success. Do not substitute GM intuition for an unsupported mechanical decision or claim the background scheduler fully models every narrative motive.
 

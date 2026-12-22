@@ -25,6 +25,24 @@ export function recallFacts(facts,topics=[],recent=12){
  return [...selected];
 }
 
+// Learning an old account late must not make it the newest observation.
+// Only an explicitly witnessed moment carries an engine time. Never reconstruct
+// it by adding receipt durations, which can overlap between actors.
+export function resumeMemory(facts,topics,time,recent=12){
+ const memory=recallFacts(facts,topics,recent);
+ let latest,observation;
+ for(const f of facts){
+  if(f.kind!=='fact'||f.discovery!=='narrative')continue;
+  if(!latest||f.revision>=latest.revision)latest=f;
+  if(f.sceneAt!==undefined&&(!observation||f.revision>=observation.revision))observation=f;
+ }
+ if(!latest)return {memory};
+ for(const f of [latest,observation])if(f&&!memory.includes(f))memory.push(f);
+ return {memory,resume:{latestAccount:latest.id,...(observation?{
+  lastObservation:{id:observation.id,at:observation.sceneAt,secondsAgo:time-observation.sceneAt}
+ }:{})}};
+}
+
 // Private GM projection. Call only after GM authorisation. The cast is
 // selected explicitly: sharing a location does not make someone a witness.
 export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
@@ -41,10 +59,12 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
   const known=[];
   for(const id of p.knowledge){
    if(!Object.hasOwn(s.world.facts,id))continue;
-   const {text,revision,kind,entityId}=s.world.facts[id];
-   known.push({id,text,revision,kind,entityId});
+   const {text,revision,kind,entityId,discovery,sceneAt}=s.world.facts[id];
+   known.push({id,text,revision,kind,entityId,discovery,...(sceneAt!==undefined?{sceneAt}:{})});
   }
-  for(const f of recallFacts(known,topics,p.id===actorId?12:4))records.set(f.id,f);
+  const {memory,resume}=resumeMemory(known,topics,s.time,p.id===actorId?12:4);
+  if(resume)p.resume=resume;
+  for(const f of memory)records.set(f.id,f);
   // On reunion, recent individual business may obscure a shared past.
   if(p.id!==actorId)for(const f of known.filter(f=>people[0].knowledge.has(f.id)).slice(-3))records.set(f.id,f);
  }
