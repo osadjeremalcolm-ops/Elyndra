@@ -49,6 +49,25 @@ An explicit roster replaces automatic matching. It carries into contiguous turns
 
 Read the GM step's `practiceReview` before describing a group. Rows give the actor and target, completed units and stop reason. Committed work includes the request ID, gain and expenditure. A zero means no completed unit. A missing pupil has no settlement through this step. Check before narrating an outcome. Player views omit the private roster and results. Reconcile the original batch with its original roster and options after an uncertain acknowledgement.
 
+## Learning recall
+
+The trusted GM scene and committed GM batch can return `grounding.learning`. Read it alongside [scene memory](#scene-memory-and-recall) and [How people learn](NARRATIVE_STANDARD.md#how-people-learn). The standard training read works even before the first lesson. Ordinary scenes use the current exchange, saved accounts and attributable practice. Native preparation uses the actual discipline and action kind. Contextual skills include custom checks and professional work can include apprenticeship, mastery, craft and care. In a mixed activity only committed player steps identify otherwise unattributed trade receipts. A local opportunity alone establishes no study.
+
+Use `exchange` as usual for a change of subject. For an ambiguous, wordless or prospective lesson, add `learning: true` or name the desired focus. Use any combination of the three optional keys in this example. Omit irrelevant keys. Use `false` to suppress the extra guidance for this read.
+
+```json
+{"actorId":"a","selection":{"exchange":"How do the makers here teach the apprentice to mend that gate?","learning":{"discipline":"runic","skill":"observation","profession":"carpentry"}}}
+```
+
+Discipline identifiers are `martial`, `arcane`, `soul`, `runic`, `dimensional`, `transmutation`, `covenant` and `mysticism`. Skill and profession identifiers are open search terms. A requested focus is never a claim that the character has that career, power or skill. The read does not decide what to practise.
+
+- `voices` points to individual accounts. `traditions` and `earlier` point into the same holder-labelled facts. Read the evidence, including contradictions. Consider who has access to it. Discard irrelevant matches.
+- `experience` comes from the existing actor’s ordinary check history. `craft` samples their recorded skills and qualifications. Suggested directions, including `paths`, are private possibilities. They carry no mechanical bonus, proof, permission or dialogue.
+- For a private perspective pass the same `learning` option under `selection.recall` on `gm-context`, with actual `actorIds` and optional `topics`. Read `recall.learning` with `knownBy`. A teacher’s private memory can shape their conduct without becoming the pupil’s knowledge.
+- Carry a consequential change of approach forward as a concise ordinary narrative fact about the linked person, school or community. State who taught or tried what and what remains uncertain. Use `gm-reveal` for the actual recipients. Keep observations separate from biographies and rumours. No profile form, registration per drill or campaign migration is needed.
+
+Use [compact engraved receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026) for real gains and costs. Pass the last shown receipt revision to `renderReceiptPanel` after confirmation or reconciliation. Keep GM context off the panel. The fragment uses live text and local disclosures. Opening one costs no time and performs no command.
+
 ## Scene memory and recall
 
 The trusted `gm-scene` command and local `scene` read include `memory` in addition to the existing local facts. The last twelve facts learned by the viewpoint character follow them between places. Optional `selection.topics` searches earlier known text for up to six more, sharing space across topics. This leaves the existing `factIds` and `allFacts` controls intact. The usual conversation list is local availability, never a list of witnesses.

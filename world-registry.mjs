@@ -274,7 +274,7 @@ export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(only(selection,['recall'])&&own(selection,'recall')){
   const x=selection.recall;
-  if(!only(x,['actorIds','topics','since'])||own(x,'actorIds')&&(!list(x.actorIds,k=>id(k)&&own(s.actors,k))||x.actorIds.length>20)||
+  if(!only(x,['actorIds','topics','since','learning'])||own(x,'actorIds')&&(!list(x.actorIds,k=>id(k)&&own(s.actors,k))||x.actorIds.length>20)||
      own(x,'since')&&(!uint(x.since)||x.since>s.revision))throw Error('invalid scene recall');
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
    location:s.actors[actorId].location,recall:sceneMemory(s,actorId,x)});

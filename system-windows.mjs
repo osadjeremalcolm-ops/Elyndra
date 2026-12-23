@@ -503,7 +503,7 @@ function skillWindow(x,r){
   row(label(x.skill),roll),row('Modifier',terms),row('Outcome',x.outcome+(x.band===x.outcome?'':' · '+x.band)),
   ...(x.staminaDelta?[row('Stamina',signed(x.staminaDelta))]:[]),
   ...(learned?[row('Practice',signed(learned.gained)+(learned.bonus>(x.parts.practice??0)?' · bonus now '+signed(learned.bonus):''))]:[])
- ]);
+ ],[],learned&&num(learned.practice)?{practice:{skill:label(x.skill),current:learned.practice,...(num(learned.next)?{next:learned.next}:{})}}:{});
 }
 // A contested recovery, hold or escape has no hit flag. Report each
 // participant's own outcome using only the projected exchange receipt.
@@ -647,7 +647,17 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  for(const [source,key,name,unit] of [[r.techniqueUse,'vitalDelta','Vital Force'],[r.soulUse,'suDelta','Soul units','SU'],[r.soulUse,'coherenceDelta','Soul coherence'],[r.runeUse,'chargeDelta','Runic charge'],[r.runeUse,'integrityDelta','Runic integrity'],[r.runeUse,'donorChargeDelta','Linked core charge'],[r.runeUse,'donorIntegrityDelta','Linked core integrity'],[r.runeUse?.latticeSupply,'chargeDelta','Manifestation core charge'],[r.runeUse?.latticeSupply,'integrityDelta','Manifestation core integrity']]){
   const delta=source?.[key];if(num(delta)&&delta)rows.push(row(name,signed(delta),unit));
  }
- if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral'}));
+ if(rows.length||r.success===false)out.push(panel('action',r.success===false?'Attempt unsuccessful':'Action resolved',rows,[],{tone:r.success===false?'warning':'neutral',...(r.occupation||learning?{work:true}:{})}));
+ // An ordinary attempt can also teach through a native law. Project only
+ // that receipt's own amount and benchmark, never a rank inferred from it.
+ if(r.martialConditioning?.trainingDelta){
+  const x=r.martialConditioning;
+  out.push(panel('cultivation','Martial conditioning',[row(label(x.tissue),signed(x.trainingDelta)),row('Conditioning',x.training+' / '+x.benchmark)]));
+ }
+ if(r.spiritualInsight?.gain){
+  const x=r.spiritualInsight;
+  out.push(panel('soulCultivation','Soul insight',[row(label(x.study),signed(x.gain)),row('Study',x.value+' / '+x.benchmark)]));
+ }
  const expression=r.cultivation?.personalManifestation??r.techniqueUse?.personalManifestation;if(expression)out.push(panel('martial','Personal manifestation · '+expression.name,[row('Maturity',expression.stage),row(expression.concept||expression.bodyForm?'Deployments remaining':'Condensed blades remaining',expression.remaining),row('Embodied focus',expression.activeFocus??expression.bodyForm?.focus),row('Concept',expression.concept),row('Developed application',expression.developedApplication?.name),row('Expires at',expression.until)]));
  if(r.martialMastery){const x=r.martialMastery;out.push(panel('martial-techniques','Technique refinement',[row('Technique',label(x.technique)),row('Application',label(x.application)),row('Mastery',x.stage),row('Mastery points',x.points),row('Practice gain',x.practice?.gain?signed(x.practice.gain):undefined),row('Training experience',x.practice?.experience),row('Learning from failure',x.practice?.learnedFromFailure?'Yes':undefined)]));}
  if(r.formulaInsight){const x=r.formulaInsight;out.push(panel('arcane-principles','Principle comprehension',[row('Principle',label(x.principle)),row('Understanding gained',signed(x.gain)),row('Study',x.study),row('Learning from failure',x.learnedFromFailure?'Yes':undefined)]));}

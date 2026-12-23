@@ -20,6 +20,24 @@ const pathFor={
  'martial-techniques':'martial',cultivation:'martial','arcane-spells':'arcane','arcane-principles':'arcane',arcaneCultivation:'arcane','spell-application':'arcane','runic-patterns':'runic',runicCultivation:'runic',soulCultivation:'soul',divinity:'godhood',patronage:'godhood'
 };
 const families={'combat-position':'military','combat-actions':'military','combat-defence':'military','combat-movement':'military','local-journey':'travel','administrative-orders':'noble',academy:'academy','academic-register':'academy',arena:'academy','arena-ranking':'academy','arena-update':'academy',military:'military','military-update':'military','combat-strike':'military','combat-exchange':'military','incoming-combat':'military','combat-area':'military',domain:'noble',treasury:'noble',politics:'noble','civic-update':'noble',religion:'temple',divinity:'temple',artifacts:'artisan',commissions:'artisan','inventory-change':'artisan',career:'artisan',skills:'artisan',exploration:'travel','realm-atlas':'travel','rift-atlas':'travel','natural-routes':'travel',party:'travel'};
+// Fixed vector paths, with no SVG ids, allow several records in the
+// same conversation. A practice seal never stands in for an attained rank.
+const corner='<svg class="frond" viewBox="0 0 52 52" aria-hidden="true" fill="none" stroke="currentColor"><path d="M2 51Q3 4 51 2M3 26Q14 21 20 22Q20 13 26 3M6 6Q28 6 25 25Q6 24 6 6ZM11 11L34 34M4 40Q20 37 18 27Q8 27 4 40M40 4Q37 20 27 18Q27 8 40 4"/><path d="M26 26L35 30L38 38L30 35Z" fill="currentColor"/></svg>';
+const sprig='<path d="M4 32H112M52 32Q85 6 116 27M52 32Q85 58 116 37M64 32Q83 20 101 32Q83 44 64 32"/><path d="M32 32L39 29L46 32L39 35ZM83 28L87 32L83 36L79 32Z" fill="currentColor"/>';
+const emblems={
+ ...motifs,
+ artisan:'M12 1L23 12L12 23L1 12ZM4 19L17 6M5 5L19 19M11 5L5 11M13 19L19 13',
+ travel:'M12 1L15 9L23 12L15 15L12 23L9 15L1 12L9 9ZM12 1V23M1 12H23',
+ noble:'M3 3H21V11Q21 18 12 23Q3 18 3 11ZM6 7L9 10L12 6L15 10L18 7L16 13H8Z',
+ temple:motifs.mysticism,military:'M3 2L20 19M4 5L3 2L6 3M21 2L4 19M18 3L21 2L20 5M13 19L19 13M5 13L11 19M16 16L21 21M8 16L3 21',
+ academy:'M2 6Q7 3 12 8Q17 3 22 6V20Q17 17 12 22Q7 17 2 20ZM12 8V22M12 1V5M8 2L9 4M16 2L15 4'
+};
+function engraving(key){
+ const symbol=Object.hasOwn(emblems,key)?'<path transform="translate(-14 -14) scale(1.167)" stroke="var(--accent)" d="'+emblems[key]+'"/>':
+  '<path d="M-15 12Q-8 1 0 -20Q8 1 15 12Q0 7 -15 12ZM0 18Q-18 7 -16 -9Q-2 -3 0 18Q18 7 16 -9Q2 -3 0 18Z" stroke="#e7d2fe"/><path d="M0 -11L4 0L0 11L-4 0Z" fill="#f0d9a4"/>';
+ return corner+corner+'<svg class="seal" aria-hidden="true" viewBox="0 0 285 64" fill="none" stroke="currentColor">'+sprig+
+  '<g transform="translate(285 0) scale(-1 1)">'+sprig+'</g><g transform="translate(142.5 32)"><circle r="26"/><circle r="23" stroke-dasharray="1 3"/><path d="M0 -31L33 0L0 31L-33 0Z"/>'+symbol+'</g></svg>';
+}
 // The fallback renderer consumes the same known lineage as native chat.
 // It names actual edges, not a guessed relationship or inferred heir.
 function renderLineage(lineage){
@@ -42,7 +60,9 @@ function renderLineage(lineage){
  }
  return links.length?'<ul class="lineage" aria-label="Disclosed family relationships">'+links.join('')+'</ul>':'';
 }
-function renderRows(rows){return (rows??[]).filter(x=>text(x.value)!=='').map(x=>'<dt>'+esc(x.label)+'</dt><dd>'+esc(x.value)+(x.unit?' <small>'+esc(x.unit)+'</small>':'')+'</dd>').join('');}
+function renderRows(rows){
+ return (rows??[]).filter(x=>text(x.value)!=='').map(x=>'<dt'+(Number.isSafeInteger(x.receiptRevision)?' data-receipt-revision="'+x.receiptRevision+'"':'')+'>'+esc(x.label)+(x.change?' <span class="gain">'+esc(x.change)+'</span>':'')+'</dt><dd>'+esc(x.value)+(x.unit?' <small>'+esc(x.unit)+'</small>':'')+'</dd>').join('');
+}
 // LC-01: combine only records already selected by the caller. The
 // character is the header, not an extra status/resource panel. Tabs are
 // local presentation; selecting one cannot request an engine action.
@@ -56,14 +76,14 @@ function renderSelected(windows,personalRecord){
  // A basic identity has no gratuitous tabs or empty sections.
  if(!groups.length||!personalRecord&&groups.length===1&&groups[0].records.length===1)return windows.map(renderRecord).join('');
  const choices=groups.length>1?groups.map((g,i)=>'<input type="radio" name="personal-record" id="personal-record-'+i+'"'+(i===0?' checked':'')+'><label for="personal-record-'+i+'">'+esc(g.name)+'</label>').join(''):'';
- const body=groups.map(g=>'<div class="profile-leaf" aria-label="'+esc(g.name)+'">'+g.records.map(renderRecord).join('')+'</div>').join('');
- const profile='<section class="profile" aria-label="Personal record"><div class="profile-heading">'+profileSeal+'<p>THE LIVING CHRONICLE</p><h2>'+esc(character.title)+'</h2><div class="inscription" aria-hidden="true">◆</div></div><fieldset class="profile-book'+(groups.length===1?' single':'')+'"><legend>Personal record sections</legend>'+choices+'<div class="profile-body">'+body+'</div></fieldset></section>';
+ const body=groups.map(g=>'<div class="profile-leaf" aria-label="'+esc(g.name)+'">'+g.records.map(p=>renderRecord(p,true)).join('')+'</div>').join('');
+ const profile='<section class="profile" aria-label="Personal record">'+corner+corner+'<div class="profile-heading">'+profileSeal+'<p>THE LIVING CHRONICLE</p><h2>'+esc(character.title)+'</h2><div class="inscription" aria-hidden="true">◆</div></div><fieldset class="profile-book'+(groups.length===1?' single':'')+'"><legend>Personal record sections</legend>'+choices+'<div class="profile-body">'+body+'</div></fieldset></section>';
  return windows.map(p=>p===character?profile:grouped.has(p)?'':renderRecord(p)).join('');
 }
-function renderRecord(p){
- const native=pathFor[p.kind]??(Object.hasOwn(motifs,p.kind)?p.kind:null);
+function renderRecord(p,inside=false){
+ const native=Object.hasOwn(pathFor,p.kind)?pathFor[p.kind]:(Object.hasOwn(motifs,p.kind)?p.kind:null);
  const family=Object.hasOwn(families,p.kind)?families[p.kind]:native==='mysticism'||native==='godhood'?'temple':native==='runic'||native==='transmutation'?'artisan':native?'academy':'ordinary';
- const motif=attainedInsignia(p)||(native?'<svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><path d="'+motifs[native]+'"/></svg>':'');
+ const motif=attainedInsignia(p)||(inside===true&&native?'<svg class="motif" viewBox="0 0 24 24" aria-hidden="true"><path d="'+motifs[native]+'"/></svg>':'');
  const rows=renderRows(p.rows);
  const sections=(p.sections??[]).filter(x=>x.rows?.length).map(x=>'<details class="record-detail"><summary>'+esc(x.title)+'</summary><dl>'+renderRows(x.rows)+'</dl></details>').join('');
  const meters=(p.meters??[]).filter(x=>Number.isFinite(x.current)&&Number.isFinite(x.maximum)&&x.maximum>0).map(x=>'<div class="measure"><div><span>'+esc(x.label)+'</span><span>'+esc(x.current)+' / '+esc(x.maximum)+(x.unit?' '+esc(x.unit):'')+'</span></div><meter min="0" max="'+x.maximum+'" value="'+Math.max(0,Math.min(x.maximum,x.current))+'"></meter></div>').join('');
@@ -72,11 +92,31 @@ function renderRecord(p){
  if(p.kind==='dialogue')return p.dialogue?.reply?'<blockquote class="speech">'+esc(p.dialogue.reply)+'</blockquote>':'';
  const lineage=renderLineage(p.lineage);
  if(!rows&&!meters&&!lineage&&!sections&&p.tone!=='warning')return '';
- return '<section class="record '+family+(p.tone==='warning'?' warning':'')+'" data-kind="'+esc(p.kind)+'"><h2>'+motif+esc(p.title)+'</h2>'+(rows?'<dl>'+rows+'</dl>':'')+meters+lineage+sections+'</section>';
+ const ornament=inside===true?'':engraving(native??family);
+ return '<section class="record '+family+(p.tone==='warning'?' warning':'')+'" data-kind="'+esc(p.kind)+'">'+ornament+'<h2>'+motif+esc(p.title)+'</h2>'+(rows?'<dl>'+rows+'</dl>':'')+meters+lineage+sections+'</section>';
 }
 const css=`
+.record,.profile{position:relative;box-sizing:border-box;background:radial-gradient(ellipse at 50% 0%,#392a50,transparent 55%),#141220;border:1px solid #b49a60;outline:1px solid #645234;outline-offset:-6px;padding:1.15rem;margin:1rem 0}
+.frond{position:absolute;width:clamp(32px,10%,54px);height:auto;top:2px;left:2px;color:#c5a368;pointer-events:none}
+.frond+.frond{left:auto;right:2px;transform:scaleX(-1)}
+.seal{display:block;width:78%;height:3rem;margin:-.45rem auto .2rem;color:#d5b574}
+.record .seal+h2{justify-content:center;text-align:center;color:#f0d9a4;text-wrap:balance}
+.record .gain{font-variant-numeric:tabular-nums;color:#d1b8ec;margin-left:.35rem}
+.record[data-kind="skill-check"]>dl{color:#fae4b2;font:1rem/1.5 Georgia,serif;grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.record[data-kind="skill-check"]>dl dt{color:#f0d9a4}
+.record[data-kind="skill-check"] .record-detail{margin:.4rem 0 0;padding:.1rem 0}
+.record[data-kind="skill-check"] .record-detail dl{font-size:.875rem;color:#e3dbee;line-height:1.5}
+.record-detail summary{list-style:none}
+.record-detail summary::-webkit-details-marker{display:none}
+.record-detail summary:after{float:right;content:"+"}
+.record-detail[open]>summary:after{content:"−"}
+.record.warning h2{color:#efbbab}
+.record-detail>summary{min-height:44px;align-content:center;line-height:1.4}
+.record-detail>summary:focus-visible{outline:2px solid #f0d9a4;outline-offset:2px}
+.profile .record{outline:0}
+
 .record .attainment{width:3.2rem;height:3.2rem;flex:none;vertical-align:middle;margin-right:.5rem}
-:root{color-scheme:dark;background:#121120;color:#e8e2ec;font-family:system-ui,sans-serif}body{margin:0}main{max-width:46rem;margin:auto;padding:1.1rem}header{color:#cfb982;border-bottom:1px solid #8e7950;padding:.4rem 0 .9rem;letter-spacing:.16em;font-size:.78rem}header span{display:block;color:#b9b2c5;letter-spacing:0;margin-top:.4rem}.record{--accent:#c7ad77;background:#1a172b;border:1px solid #766446;border-radius:.65rem;margin:1rem 0;padding:1rem;overflow-wrap:anywhere}.record h2{display:flex;align-items:center;gap:.7rem;margin:0 0 .8rem;padding-bottom:.65rem;border-bottom:1px solid #68583f;color:var(--accent);font:600 1.18rem Georgia,serif}.academy{--accent:#c4b2ef}.military{--accent:#e0ad94;border-color:#946654}.noble{--accent:#e5c88d}.temple{--accent:#eee2bc}.artisan{--accent:#d3c09d}.travel{--accent:#b8c5ac}.warning h2{color:#efbbab}.motif{width:1.6rem;height:1.6rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}.record dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1rem;margin:0}.record dt{color:#bdb5cc}.record dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.record small{color:#bdb5cc}.measure{margin-top:.85rem}.measure div{display:flex;justify-content:space-between;gap:.6rem;font-size:.85rem}.measure meter{width:100%;height:.7rem;accent-color:var(--accent)}.lineage{list-style:none;padding:0;margin:.8rem 0 0}
+:root{color-scheme:dark;background:#121120;color:#e8e2ec;font-family:system-ui,sans-serif}body{margin:0}main{max-width:46rem;margin:auto;padding:1.1rem}header{color:#cfb982;border-bottom:1px solid #8e7950;padding:.4rem 0 .9rem;letter-spacing:.16em;font-size:.78rem}header span{display:block;color:#b9b2c5;letter-spacing:0;margin-top:.4rem}.record{--accent:#c7ad77;overflow-wrap:anywhere}.record h2{display:flex;align-items:center;gap:.7rem;margin:0 0 .8rem;padding-bottom:.65rem;border-bottom:1px solid #68583f;color:var(--accent);font:600 1.18rem Georgia,serif}.academy{--accent:#c4b2ef}.military{--accent:#e0ad94;border-color:#946654}.noble{--accent:#e5c88d}.temple{--accent:#eee2bc}.artisan{--accent:#d3c09d}.travel{--accent:#b8c5ac}.warning h2{color:#efbbab}.motif{width:1.6rem;height:1.6rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}.record dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55rem 1rem;margin:0}.record dt{color:#bdb5cc}.record dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}.record small{color:#bdb5cc}.measure{margin-top:.85rem}.measure div{display:flex;justify-content:space-between;gap:.6rem;font-size:.85rem}.measure meter{width:100%;height:.7rem;accent-color:var(--accent)}.lineage{list-style:none;padding:0;margin:.8rem 0 0}
 .lineage li{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center;text-align:center;row-gap:0;padding:.8rem 0}
 .lineage li+li{border-top:1px solid #534363}
 .lineage strong,.lineage span{grid-column:1/-1;position:relative;overflow-wrap:anywhere}
@@ -87,7 +127,7 @@ const css=`
 .lineage span:before{bottom:100%}.lineage span:after{top:100%}
 .lineage .pair strong:nth-child(-n+2):after{position:absolute;content:"";left:50%;top:100%;width:calc(50% + .45rem);height:.75rem;border-bottom:1px solid #b49a60;border-left:1px solid #b49a60}
 .lineage .pair strong:nth-child(2):after{transform:scaleX(-1);transform-origin:left}
-.record-detail{border-top:1px solid #68583f;padding:.6rem 0;margin:.65rem 0 0}.record-detail dl{margin-top:.6rem}.speech{border-left:2px solid #9a855b;padding:.4rem 1rem;margin:1rem 0;color:#ede4d3;white-space:pre-wrap;overflow-wrap:anywhere}.notice{color:#d7b3a7}.meta{font-size:.82rem;color:#bdb5cc}.catalogue{font-size:.86rem;color:#c7becf}details{margin:1rem 0}summary{cursor:pointer;color:#d8c391}li{padding:.2rem 0}.profile{position:relative;overflow-wrap:anywhere;background:radial-gradient(ellipse at top,#282038 0,transparent 51%),#141220;border:1px solid #b49a60;outline:1px solid #645234;outline-offset:-5px;padding:1.15rem;margin:1rem 0;border-radius:.2rem}.profile:before,.profile:after{content:"";position:absolute;width:1.5rem;height:1.5rem;border-color:#b49a60;pointer-events:none}.profile:before{top:9px;left:9px;border-top:1px solid;border-left:1px solid;color:#b49a60}.profile:after{bottom:9px;right:9px;border-bottom:1px solid;border-right:1px solid;color:#b49a60}.profile-heading{text-align:center;color:#f0d9a4}.profile-heading p{font-size:.65rem;letter-spacing:.18em;color:#b49a60;margin:.6rem 0}.profile-heading h2{font:600 1.6rem Georgia,serif;margin:.4rem 0}.profile-seal{width:4rem;height:4rem;color:#b49a60}.inscription{display:flex;align-items:center;gap:.5rem;color:#b49a60;margin:.8rem 0;font-size:.6rem}.inscription:before,.inscription:after{content:"";height:1px;flex:1;background:#645234}.profile-book{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:.35rem}.profile-book legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.profile-book input{position:absolute;opacity:0;width:1px;height:1px}.profile-book label{display:grid;place-items:center;box-sizing:border-box;min-height:44px;flex:1 1 auto;text-align:center;font-size:.8rem;color:#c7b6d9;padding:.55rem .3rem;border-bottom:1px solid #645234;cursor:pointer}.profile-book input:checked+label{color:#f0d9a4;border-bottom:2px solid #b49a60;background:#211b31}.profile-book input:focus-visible+label{outline:2px solid #e1c98f;outline-offset:2px}.profile-body{width:100%;min-width:0}.profile-leaf{display:none}.profile-book.single .profile-leaf,.profile-book input:nth-of-type(1):checked~.profile-body .profile-leaf:nth-child(1),.profile-book input:nth-of-type(2):checked~.profile-body .profile-leaf:nth-child(2),.profile-book input:nth-of-type(3):checked~.profile-body .profile-leaf:nth-child(3),.profile-book input:nth-of-type(4):checked~.profile-body .profile-leaf:nth-child(4),.profile-book input:nth-of-type(5):checked~.profile-body .profile-leaf:nth-child(5){display:block}.profile .record{margin:.5rem 0;background:transparent;border:0;border-bottom:1px solid #645234;border-radius:0;padding:.6rem .2rem}.profile .record:last-child{border-bottom:0}.profile .record[data-kind="character"] h2{display:none}.profile .record-detail{margin:.5rem 0}.record{box-shadow:inset 0 0 0 3px #141220,inset 0 0 0 4px #645234}.profile .record{box-shadow:none}
+.record-detail{border-top:1px solid #68583f;padding:.6rem 0;margin:.65rem 0 0}.record-detail dl{margin-top:.6rem}.speech{border-left:2px solid #9a855b;padding:.4rem 1rem;margin:1rem 0;color:#ede4d3;white-space:pre-wrap;overflow-wrap:anywhere}.notice{color:#d7b3a7}.meta{font-size:.82rem;color:#bdb5cc}.catalogue{font-size:.86rem;color:#c7becf}details{margin:1rem 0}summary{cursor:pointer;color:#d8c391}li{padding:.2rem 0}.profile{overflow-wrap:anywhere}.profile-heading{text-align:center;color:#f0d9a4}.profile-heading p{font-size:.65rem;letter-spacing:.18em;color:#b49a60;margin:.6rem 0}.profile-heading h2{font:600 1.6rem Georgia,serif;margin:.4rem 0}.profile-seal{width:4rem;height:4rem;color:#b49a60}.inscription{display:flex;align-items:center;gap:.5rem;color:#b49a60;margin:.8rem 0;font-size:.6rem}.inscription:before,.inscription:after{content:"";height:1px;flex:1;background:#645234}.profile-book{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:.35rem}.profile-book legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.profile-book input{position:absolute;opacity:0;width:1px;height:1px}.profile-book label{display:grid;place-items:center;box-sizing:border-box;min-height:44px;flex:1 1 auto;text-align:center;font-size:.8rem;color:#c7b6d9;padding:.55rem .3rem;border-bottom:1px solid #645234;cursor:pointer}.profile-book input:checked+label{color:#f0d9a4;border-bottom:2px solid #b49a60;background:#211b31}.profile-book input:focus-visible+label{outline:2px solid #e1c98f;outline-offset:2px}.profile-body{width:100%;min-width:0}.profile-leaf{display:none}.profile-book.single .profile-leaf,.profile-book input:nth-of-type(1):checked~.profile-body .profile-leaf:nth-child(1),.profile-book input:nth-of-type(2):checked~.profile-body .profile-leaf:nth-child(2),.profile-book input:nth-of-type(3):checked~.profile-body .profile-leaf:nth-child(3),.profile-book input:nth-of-type(4):checked~.profile-body .profile-leaf:nth-child(4),.profile-book input:nth-of-type(5):checked~.profile-body .profile-leaf:nth-child(5){display:block}.profile .record{margin:.5rem 0;background:transparent;border:0;border-bottom:1px solid #645234;border-radius:0;padding:.6rem .2rem}.profile .record:last-child{border-bottom:0}.profile .record[data-kind="character"] h2{display:none}.profile .record-detail{margin:.5rem 0}
 .profile-heading h2{line-height:1.25;text-wrap:balance}.profile-book label{line-height:1.3}
 .profile .record>dl{line-height:1.44;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 .profile [data-kind="history"] dl,.profile .record-detail dl{grid-template-columns:fit-content(37%) minmax(0,1fr)}
@@ -99,12 +139,111 @@ const css=`
 @media(max-width:480px){.profile{padding:1rem}.profile-book label{flex-basis:38%;font-size:.9rem}.profile .record>dl{gap:.6rem}.lineage .pair strong:nth-child(-n+2){width:calc(100% - .45rem)}.lineage strong{width:67%}.profile .record{padding:.55rem 0}.profile .record-detail dl{display:block}.profile .record-detail dd{margin:0 0 .55rem}}
 @media(max-width:380px){main{padding:.75rem}.record{padding:.8rem}.record dl{gap:.55rem}.record h2{font-size:1.05rem}}
 `;
+// Scope this flat, static sheet once, including grouped selectors inside
+// media queries. Embedded readers may support details but lack CSS nesting.
+// Only receipt elements belong in chat. Never style the surrounding page.
+const receiptCss=css.replace(/([^{}]+)\{([^{}]*)\}/g,(_,group,rules)=>{
+ const selectors=group.split(',').map(x=>x.trim())
+  .filter(x=>/^(?:\.(?:record|seal|frond|gain|academy|military|noble|temple|artisan|travel|warning|motif|measure|lineage)|details|summary)\b/.test(x));
+ return selectors.length?selectors.map(x=>'.elyndra-receipt '+x).join(',')+'{'+rules+'}':'';
+});
+// Keep changes in view. Put the exact check, method and modifiers behind
+// a native disclosure. Keep warnings visible even when no resource changed.
+function checkSummary(windows){
+ if(!windows.every(p=>p.kind==='skill-check'||p.kind==='action'&&!p.work))return;
+ const checks=windows.filter(p=>p.kind==='skill-check');
+ if(!checks.length||checks.some(p=>!p.practice))return;
+ const rows=[],sections=[];
+ for(const p of windows){
+  if(p.kind==='action'){rows.push(...p.rows);continue;}
+  const {skill,current,next}=p.practice;
+  const subject=skill[0].toUpperCase()+skill.slice(1);
+  const change=p.rows.find(x=>x.label==='Practice')?.value;
+  rows.push({label:subject,change,value:next===undefined?current:current+' / '+next});
+  rows.push(...p.rows.filter(x=>x.label==='Stamina'));
+  sections.push({title:subject+' · '+p.title,rows:p.rows.filter(x=>!['Practice','Stamina'].includes(x.label))});
+ }
+ const warning=windows.find(p=>p.tone==='warning');
+ return {kind:'skill-check',title:warning?.title??'Practice',tone:warning?.tone,rows,sections};
+}
+const personalPractice=new Set(['cultivation','martial-techniques','arcaneCultivation','arcane-principles','runicCultivation','runic-patterns','soulCultivation','dimensional','transmutation','covenant','mysticism']);
+function compactRecord(windows){
+ const checks=checkSummary(windows);
+ if(checks)return checks;
+ const work=windows.find(p=>p.work);
+ const native=windows.find(p=>personalPractice.has(p.kind));
+ const primary=native??work;
+ if(!primary||windows.some(p=>p.sections?.length||p.meters?.length||p!==primary&&!['action','training-resistance'].includes(p.kind)))return;
+ const rows=[],sections=[];
+ for(const p of windows){
+  const notes=[];
+  for(const r of p.rows){
+   // Fold only explanatory rows. Keep the costs, gains, earned titles
+   // and any other consequences on the face of the receipt.
+   if(p.kind==='training-resistance'||['Action','Subject','Skill','Technique','Application','Glyph','Principle'].includes(r.label))notes.push(r);
+   else rows.push(r);
+  }
+  if(notes.length)sections.push({title:p.kind==='training-resistance'?p.title:'Details',rows:notes});
+ }
+ if(!rows.length)return;
+ const warning=windows.find(p=>p.tone==='warning');
+ const title=native?.title??'Professional work';
+ return {kind:native?.kind??'career',title:warning?title+' · '+warning.title:title,tone:warning?.tone,rows,sections};
+}
+function renderReceipts(steps,chat=false){
+ const output=[],checks=[];
+ function flush(){
+  if(!checks.length)return;
+  const p=checks[0].summary;
+  const rows=checks.flatMap(({revision,summary})=>summary.rows.map((r,i)=>i?r:{...r,receiptRevision:revision}));
+  output.push(renderRecord({...p,rows,sections:checks.flatMap(x=>x.summary.sections)}));
+  checks.length=0;
+ }
+ for(const step of steps){
+  const revision=step.receiptRevision;
+  const windows=step.action.windows.filter(p=>!chat||p.kind!=='dialogue');
+  const summary=compactRecord(windows);
+  if(summary?.kind==='skill-check'&&!summary.tone){checks.push({revision,summary});continue;}
+  flush();
+  const body=summary?renderRecord(summary):windows.map(renderRecord).join('');
+  if(body)output.push('<div data-receipt-revision="'+esc(revision)+'">'+body+'</div>');
+ }
+ flush();
+ return output.join('');
+}
+// In-chat receipt fragment. The batch step's positive player marker
+// survives JSON transport. No dialogue, authoring, grounding, NPC decision,
+// private pupil report or current-state value is used as an action receipt.
+export function renderReceiptPanel(result,{afterReceiptRevision=-1}={}){
+ if(!Number.isSafeInteger(afterReceiptRevision))throw Error('invalid receipt cursor');
+ const batch=Array.isArray(result?.steps);
+ const source=batch&&['committed','confirmed'].includes(result.status)?
+  result.steps.filter(s=>s.playerReceipt===true&&s.status==='committed'&&!s.npcAction&&!s.world):
+  !batch&&result?.status==='committed'&&result.current&&result.action?[result]:[];
+ const seen=new Set(),chunks=[],steps=[];
+ for(const step of source){
+  const pending=[];
+  for(const x of step.activity?.actions??[step]){
+   const n=x.receiptRevision;
+   if(!Number.isSafeInteger(n)||n<=afterReceiptRevision||seen.has(n)||x.action?.revision!==n||!Array.isArray(x.action.windows))continue;
+   seen.add(n);pending.push(x);
+  }
+  // Long, repeated activities have a single overview. Do not reissue
+  // totals for an activity that straddles the presentation cursor.
+  if(pending.length>1&&step.activity&&pending.length===step.activity.completed){
+   chunks.push(renderReceipts(steps.splice(0),true),renderActivity(step.activity,pending,true));
+  }else steps.push(...pending);
+ }
+ const body=chunks.join('')+renderReceipts(steps,true);
+ return body?'<div class="elyndra-receipt"><style>.elyndra-receipt{color-scheme:dark;color:#e8e2ec;font:15px/1.45 system-ui,sans-serif;max-width:36rem;margin:auto;}'+receiptCss+'</style>'+body+'</div>':'';
+}
 function duration(seconds){return [Math.floor(seconds/86400)?Math.floor(seconds/86400)+'d':null,Math.floor(seconds%86400/3600)?Math.floor(seconds%86400/3600)+'h':null,Math.floor(seconds%3600/60)?Math.floor(seconds%3600/60)+'m':null,seconds%60?seconds%60+'s':null].filter(Boolean).join(' ')||'0s';}
-function renderActivity(a,steps){
+function renderActivity(a,steps,chat=false){
  const rows=[{label:'Actions completed',value:a.completed+' / '+a.requested},{label:'World time elapsed',value:duration(a.elapsed)},...(a.remaining!==undefined?[{label:'Authorised time remaining',value:duration(a.remaining)}]:[]),{label:'Stopped',value:a.stop.replaceAll('-',' ')}];
  if(a.totals&&steps.length===a.completed){rows.push({label:'Successful actions',value:a.totals.successful});if(a.totals.failed)rows.push({label:'Failed actions',value:a.totals.failed});}
  const totals=steps.length===a.completed&&a.totals?.rows.length?renderRecord({kind:'activity-totals',title:'Recorded activity changes',rows:a.totals.rows}):'';
- const details=steps.map(x=>'<div data-receipt-revision="'+esc(x.receiptRevision)+'">'+x.action.windows.map(renderRecord).join('')+'</div>').join('');
+ const details=renderReceipts(steps,chat);
+ if(chat&&!details&&!totals)return '';
  return renderRecord({kind:'activity',title:'Activity record',rows})+totals+(details?'<details><summary>Action records</summary>'+details+'</details>':'');
 }
 // The caller can suppress a previously presented receipt by revision;
@@ -115,7 +254,7 @@ export function renderGameplay(result,{afterReceiptRevision=-1}={}){
  if(!current&&!['rejected','unconfirmed'].includes(result?.status))throw Error('unsupported gameplay presentation');
  const already=committed&&Number.isSafeInteger(afterReceiptRevision)&&afterReceiptRevision>=result.receiptRevision;
  const pending=committed?result.activity?.actions.filter(x=>x.receiptRevision>afterReceiptRevision):null;
- const action=pending?.length?renderActivity(result.activity,pending):committed&&!result.activity&&!already?'<div data-receipt-revision="'+esc(result.receiptRevision)+'">'+result.action.windows.map(renderRecord).join('')+'</div>':'';
+ const action=pending?.length?renderActivity(result.activity,pending):committed&&!result.activity&&!already?renderReceipts([result]):'';
  const selected=current?.status?.windows??[];
  const available=current?.status?.available??[];
  const choices=current?.options??[];

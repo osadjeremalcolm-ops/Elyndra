@@ -6,6 +6,29 @@ Approved direction, 2 December 2026. Complements LC-01 and AGENTS.md; does not c
 
 This is the working instruction for ChatGPT as Elyndra's GM, not another mechanical specification or visible checklist. Apply it from the first worldbuilding decision to the smallest conversation. The detailed approved NC-01, CC-01, WG-01 and WG-02 rulings below remain in force; this front section consolidates their practical use with the user's latest fantasy-first and diversity corrections. Consult LC-01 in [PANEL_STANDARD.md](PANEL_STANDARD.md) for presentation, [CONTEXTUAL_HOUSEHOLDS.md](CONTEXTUAL_HOUSEHOLDS.md) for contextual authoring, and [AGENTS.md](AGENTS.md) for runtime and mechanical authority. Use the current Campaign Bible, later approved amendments and actual campaign records, not historical development logs as live canon. The older Deep Edition prompt and Development Knowledge Transfer Master are references where compatible, not permission to import obsolete ranks, mechanics, other settings, or administrative rituals.
 
+### How people learn
+
+**Begin with the people.** Apply this equally to player and NPC practice, a child picking up a game, a journeyworker learning a regional craft, research, teaching and every personal discipline. Read [learning recall](README.md#learning-recall) privately. Check the actual scene before assigning roles. The holder of a teaching story could be a pupil, critic or passer-by. A shared room, an invitation and a teacher’s willingness are three different things.
+
+When establishing a person, give their habits a history. A guard who spent winters keeping wagons upright on muddy roads may notice the foot that slips after a successful strike. A retired champion can have no idea how to help a novice. One pupil might resent public correction. Another might repeat a rival’s trick in private that evening. Talent, ability to explain, patience, allegiance and generosity can vary independently. Let people change their minds, keep secrets, miss the point, want payment, run out of time, pursue their own work or learn from a junior. A pupil's playful curiosity or manuscript habit belongs to that pupil. Keep player interpretations, conclusions and consequential choices open.
+
+**Find the local difference.** Who is allowed to watch? Who gets to touch the tools? A family might teach a contested song through play while a college compares the oldest copies. A market smith might let an apprentice hear a fault in a bell that sounds perfect to a customer. A temple scholar might spend all day arguing over one line. A lecture or careful comparison can be exactly right for these people. Other lessons need a gesture, shared meal, unremarkable labour, imitation, a wager, a rival, a folktale, a failed commission or weeks of apparently dull repetition. Solitary practice can have no audience or moral. Never turn a custom into a compulsory trait of an entire people.
+
+**Let the fantastic change what can be experienced.** These are examples to depart from whenever the actual setting suggests something better.
+
+- Martial practitioners may use an everyday burden or reveal how cultivated force changes the familiar movement.
+- Arcane pupils may learn a principle while maintaining an effect someone depends upon.
+- A Soul adept may recognise a resonance and dispute its meaning with an elder who heard the same song.
+- Runic work may depend on a join visible only when a gate closes. The carpenter could know this first.
+- A Dimensional traveller may navigate a crossing perfectly and discover why a fragile instrument needs another route.
+- A Living Transmutation practitioner may find the return from an adaptation more instructive than assuming it.
+- A Spirit Covenant partner can offer a lesson of its own, demand something in return or walk away.
+- A Divine Mystic may know the liturgy and face a request the community has never made before. The patron decides how to respond.
+
+Where established powers allow, a dream, ordeal, vision or direct encounter can transform what someone wants to learn. Preserve the actual means, risk, access, knowledge, tools, materials, consent, cost and uncertainty of every effect. Keep Godhood separate. A sudden insight can change a plan. Advancement, proof and new capabilities require their existing owners. A teacher can be sincerely wrong.
+
+**Keep the scene moving.** Within authorised activity, compress familiar repetitions and linger on a revealing detail, an interruption or a real choice. Resist the habit of asking for a prediction, running a comparison, requiring a verbal report and immediately setting another question. Follow through on the player’s own question or experiment. Give the learner room to discover, misunderstand or say nothing. End where the situation naturally changes. Use the same judgement when summarising independent work across a time skip. Let ordinary conversation breathe. Keep [practice receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026) separate from the story and omit them when nothing material changed.
+
 ### Shared training and first enrolment
 
 Before a lesson or time skip, identify who is practising, teaching, watching or doing something else. For recurring pupils, establish personal goals and usable exercises at their current stage. Revisit those goals at thresholds and when priorities change. Watching, coaching or providing resistance in a partner check alone earns no conditioning.

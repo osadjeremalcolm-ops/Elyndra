@@ -25,6 +25,8 @@ const skills={
  deception:'presence',negotiation:'presence',intimidation:'presence',persuasion:'presence',leadership:'presence',
  fortune:'luck'
 };
+// Read-only vocabulary for subject recall. A name grants no practice or bonus.
+export const ordinarySkillNames=Object.freeze(Object.keys(skills));
 const traits={
  'sharp-eyes':['observation','perception','tracking','archery'],
  'iron-will':['resistance','concentration'],

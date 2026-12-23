@@ -5,7 +5,7 @@ import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {martialProductionFoundation,martialWorldLaw as law} from './world-martial-law.mjs';
 import {populationWeights} from './inheritance.mjs';
-import {runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
+import {runGmBatch,reconcileGmBatch,compactScene} from './gm-turn.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 
 import {heritageFoundation} from './starting-world-heritage.mjs';
@@ -77,6 +77,8 @@ test('seven pupils share a single interval independently of the background budge
  for(let i=0;i<6;i++){n.actors['peer'+i]=structuredClone(n.actors.b);n.martial['peer'+i]=structuredClone(n.martial.b);}
  const batch=classBatch(n,5,{worldTurns:1}),{state,result}=runGmBatch(n,batch);
  assert.equal(state.time,600);
+ assert.deepEqual(result.grounding.learning.paths.map(p=>p.discipline),['martial']);
+ assert.equal(result.grounding.learning.voices,undefined);
  const rows=result.steps[0].practiceReview;assert.equal(rows.length,7);
  for(const {actorId,requestId,sessions} of rows){
   assert.equal(sessions,5);assert.equal(state.actors[actorId].living.health.stamina,95);
@@ -208,6 +210,9 @@ for(const [key,defs,kind,terms,seed,baseline] of [
  const {state,result}=runGmBatch(n,batch);
  assert.equal(state.time,240,JSON.stringify(result).slice(0,210));
  assert.equal(result.steps[0].practiceReview[0]?.sessions,2,JSON.stringify(result.steps[0].practiceReview));
+ assert.deepEqual(result.grounding.learning.paths.map(p=>p.discipline),[key]);
+ const recalled=compactScene(JSON.parse(JSON.stringify(state)),'a').grounding;
+ assert.deepEqual(recalled.learning.paths,result.grounding.learning.paths);
  const progress=m=>key==='soul'?m.perception:key==='mysticism'?m.liturgy[0]:m.study[terms.subject];
  const reserve={soul:'su',dimensional:'sru',transmutation:'gcu',covenant:'cru'}[key];
  for(const id of ['a','b']){

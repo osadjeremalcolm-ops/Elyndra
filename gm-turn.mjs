@@ -158,7 +158,7 @@ function stepReport(q,author,npcDecision,r,entry,actorId,history){
   const rows=(receipt.gameplayActivity?.steps??[q.requestId]).flatMap(k=>history[k]?.practice?.pupils??[]);
   if(rows.length||receipt.sustained||entry.practice)step.practiceReview=structuredClone(rows.map(({stamp,remainder,...row})=>row));
  }
- return {...step,success:r.success,action:r.action,...(r.social?{social:r.social}:{}),
+ return {...step,playerReceipt:true,success:r.success,action:r.action,...(r.social?{social:r.social}:{}),
   ...(r.activity?{activity:r.activity}:{}),...(r.continuation?{continuation:r.continuation}:{})};
 }
 export function runGmBatch(s,batch){
@@ -210,7 +210,13 @@ export function runGmBatch(s,batch){
  if(n!==s)validate(n);
  const actor=n.actors[batch.actorId];
  const facts=actor.knowledge.filter(k=>!known.has(k)&&Object.hasOwn(n.world?.facts??{},k)).map(k=>({id:k,...n.world.facts[k]}));
- return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts,...(n!==s?narrationGrounding(n,batch.actorId):{})}};
+ // Bind work to the confirmed player steps, including the realised part
+ // of a mixed routine. An occupation receipt alone has no actor identity.
+ const practice=steps.filter(x=>x.playerReceipt).flatMap(({requestId})=>{
+  const r=n.history[requestId].result;
+  return (r.gameplayActivity?.steps??[requestId]).map(k=>n.history[k]);
+ });
+ return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts,...(n!==s?narrationGrounding(n,batch.actorId,{},practice):{})}};
 }
 // Read back only exact committed requests. Never infer the reason an
 // uncommitted suffix stopped, or claim the latest scene is the old scene.
