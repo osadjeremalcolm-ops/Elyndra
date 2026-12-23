@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues} from './validation-targets.mjs';
 import {localCalendarDate} from './immersion.mjs';
 import {drawPopulation} from './population.mjs';
 import {racialAdultYears} from './species.mjs';
@@ -109,7 +109,7 @@ export function applyEstate(s,q,{p,coins=0,items={},runes=[]}){
 // or inherit automatically. The same claim planner governs all actors.
 export function estateGoals(s,a){
  const actor=s.actors[a];if(!actor?.agency||!actor.living?.health.hp||deceased(s,a))return [];
- return Object.entries(s.targets).filter(([id,t])=>!t.secret&&t.location===actor.location&&t.estate?.kind==='inherit'&&t.estate.beneficiary===a&&t.estate.knowledge&&actor.knowledge.includes(t.estate.knowledge)&&!actor.agency.goals.some(g=>!g.done&&g.targetId===id)&&!prepareEstate(s,{actorId:a,intent:'inherit'},t).reason).map(([targetId])=>({id:targetId,targetId,intent:'inherit',source:'estate-continuity',motive:'duty',priority:60,repeat:false,done:false}));
+ return targetEntries(s).filter(([id,t])=>!t.secret&&t.location===actor.location&&t.estate?.kind==='inherit'&&t.estate.beneficiary===a&&t.estate.knowledge&&actor.knowledge.includes(t.estate.knowledge)&&!actor.agency.goals.some(g=>!g.done&&g.targetId===id)&&!prepareEstate(s,{actorId:a,intent:'inherit'},t).reason).map(([targetId])=>({id:targetId,targetId,intent:'inherit',source:'estate-continuity',motive:'duty',priority:60,repeat:false,done:false}));
 }
 export function birthDate(s,a){const l=s.lifecycles?.[a];if(!l||!own(l,'birthCalendarLocation'))return null;return localCalendarDate(s,l.birthCalendarLocation,BigInt(l.registeredAt)-BigInt(l.ageSeconds));}
 export function lifecycleView(s,a){

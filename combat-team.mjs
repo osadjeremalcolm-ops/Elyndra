@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 // Group support and local positioning are separate, actor-owned contextual actions.
 import {nativeEvasion} from './native-combat-delivery.mjs';
 import {completedCombat} from './combat-routine.mjs';
@@ -46,7 +47,7 @@ export function expeditionCoverTargets(s,a){
   for(const against of partyChannels(s,a,p.leader,p.revision))out.push({location:actor.location,progress:0,context:{actorId:a,description:'Cover a travelling companion against an observed attack.',dc:1,cost:1,seconds:3,uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'team',mode:'cover',ally:p.leader,against,agreement,requires:['movement'],repeatable:true}});
  }
  if(actor.wildlife)return out;
- for(const [agreement,t] of Object.entries(s.targets)){
+ for(const [agreement,t] of targetEntries(s)){
   const p=t.social;
   if(p?.kind!=='expedition-agreement'||p.npc!==a||!expeditionCoverActive(s,a,p.leader,agreement)||expeditionWithdrawalWilling(s,agreement))continue;
   const decision=expeditionDecision(s,agreement);

@@ -107,20 +107,41 @@ export function dailyCivilian(c,s){
  const sustainable=habitat?Number(BigInt(production)*BigInt(habitat.capacity)/BigInt(habitatMaximum(habitat))):production;
  return {need:Math.ceil((c.resident+c.displaced)/10),production:sustainable};
 }
+const shortageGrievance=3;
+function supplyPhase(c,s,stock){
+ const {need,production}=dailyCivilian(c,s),food=BigInt(stock[c.food]??0),delta=BigInt(production-need);
+ const fullyFed=delta<0n?Number(food/(-delta)):Infinity,adequate=c.infrastructure>=60&&c.displaced*5<=c.population;
+ return {need,food,delta,fullyFed,adequate};
+}
+// Inclusive day offsets at which a grievance call can open under the
+// current conditions. A fed recovery can end one window before a later
+// shortage starts another. Re-evaluate after any intervening world change.
+export function grievanceWindows(s,key,threshold){
+ const c=s.civilianSettlements[key],start=c.governance.grievances;
+ if(!c.resident&&!c.displaced)return start>=threshold?[[0,Infinity]]:[];
+ const {fullyFed,adequate}=supplyPhase(c,s,s.goods.stocks[key]),windows=[];
+ const first=adequate?0:Math.max(0,threshold-start),last=adequate?Math.min(fullyFed,start-threshold):fullyFed;
+ if(first<=last)windows.push([first,last]);
+ if(fullyFed!==Infinity){
+  const level=bounded(start+(adequate?-fullyFed:fullyFed));
+  windows.push([fullyFed+Math.max(1,Math.ceil((threshold-level)/shortageGrievance)),Infinity]);
+ }
+ return windows;
+}
 export function advanceCivilians(s,n,onlySettlements){
  const days=Math.floor(n.time/DAY)-Math.floor(s.time/DAY);
  if(!days)return;
  for(const [k,c] of Object.entries(n.civilianSettlements??{})){
   if(onlySettlements&&!onlySettlements.has(k))continue;
-  const {need,production}=dailyCivilian(c,s),stock=n.goods.stocks[k],food=BigInt(stock[c.food]??0),delta=BigInt(production-need),span=BigInt(days);
-  let remaining,shortage=0;
+  const stock=n.goods.stocks[k],{need,food,delta,fullyFed,adequate}=supplyPhase(c,s,stock),span=BigInt(days);
+  const fed=Math.min(days,fullyFed),shortage=days-fed;
+  let remaining;
   if(delta>=0n){const next=food+delta*span;remaining=Number(next>BigInt(c.storage)?BigInt(c.storage):next);}
-  else{const deficit=-delta,fullyFed=food/deficit,missed=span>fullyFed?span-fullyFed:0n;shortage=Number(missed);remaining=Number(food>deficit*span?food-deficit*span:0n);}
+  else remaining=Number(shortage?0n:food+delta*span);
   if(remaining)stock[c.food]=remaining;else delete stock[c.food];
   // All fed days precede shortage days under the constant daily net supply.
   // Applying bounded phases yields the same result as daily advancement.
   if(c.governance&&c.resident+c.displaced>0){
-   const fed=days-shortage,adequate=c.infrastructure>=60&&c.displaced*5<=c.population;
    if(fed)civicChange(n,c,adequate?Math.min(100,fed):-Math.min(100,fed),adequate?-Math.min(100,fed):Math.min(100,fed));
    // A self-sustaining, adequately housed community can gradually recover
    // stability once its actual reserve reaches three days. Count only days
@@ -130,7 +151,7 @@ export function advanceCivilians(s,n,onlySettlements){
     const first=food>=reserve?1n:delta>0n?(reserve-food+delta-1n)/delta:span+1n;
     if(first<=span)c.stability=Math.min(100,c.stability+Number(span-first+1n>100n?100n:span-first+1n));
    }
-   if(shortage)civicChange(n,c,-Math.min(100,3*shortage),Math.min(100,3*shortage));
+   if(shortage)civicChange(n,c,-Math.min(100,shortageGrievance*shortage),Math.min(100,shortageGrievance*shortage));
   }
   c.shortageDays+=shortage;c.stability=Math.max(0,c.stability-Math.min(100,shortage));c.revision=n.revision;
  }

@@ -1,0 +1,184 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {currentFixture,validate} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {lockedGameplayOperation} from './gameplay.mjs';
+
+const hour=3600,day=24*hour;
+
+// A paid, certain shift followed by enough time off for one shift per day.
+// Each scribe owns a separate job, but all draw on one employer's funds.
+function workshop({starts=[0],funds=1000,shift=hour}={}){
+ const s=currentFixture('calendar-workshop');
+ s.world={gm:'gm',entities:{},facts:{}};
+ s.actors.a.living=ordinaryHuman('Visitor');
+ s.economy={balances:{guild:funds},professions:{scribe:{levels:[{cp:0,title:'Scribe'}],skills:[],qualifications:[]}}};
+ for(const [i,nextAt] of starts.entries()){
+  const id='scribe'+i,targetId='work'+i;
+  s.economy.balances[id]=0;
+  s.actors[id]={controller:'world',location:'shop',mana:30,attribute:14,proficiency:2,knowledge:[],
+   living:ordinaryHuman('Scribe '+i),career:{scribe:{cp:0,skills:[],qualifications:[],reputation:0}},
+   agency:{personality:{ambition:60,diligence:70,caution:40,compassion:50,sociability:50},relationships:{},
+    goals:[{id:'copy',targetId,intent:'work',motive:'duty',priority:100,repeat:true,done:false}],
+    memory:[],consents:[],shareable:[],carePolicy:'open',routine:{interval:day-shift,nextAt}}};
+  s.targets[targetId]={location:'shop',progress:0,profession:{kind:'work',profession:'scribe',seconds:shift,
+   minimumCP:0,cost:0,cp:1,dc:1,uses:365,requiresSkills:[],requiresQualifications:[],
+   wage:1,fee:0,employer:'guild',reputation:0}};
+ }
+ validate(s);
+ return s;
+}
+
+function skip(s,seconds,repeat=1){
+ const request={actorId:'a',expectedRevision:s.revision,campaignId:s.campaignId,rulesVersion:s.rulesVersion,
+  requestId:'wait-'+s.revision,intent:'wait',targetId:(seconds>hour?'wait-period-':'wait-')+seconds};
+ const options={maxSeconds:seconds*repeat,worldTurns:5,repeat};
+ const out=lockedGameplayOperation(s,request,'player',options);
+ assert.equal(out.result.status,'committed',out.result.reason);
+ validate(out.state);
+ return {...out,request,options};
+}
+
+function checkShifts(s,counts,funds=1000){
+ const balances={guild:funds};
+ for(const [i,count] of counts.entries()){
+  const actor=s.actors['scribe'+i],job=s.targets['work'+i];
+  balances.guild-=count;
+  balances['scribe'+i]=count;
+  assert.equal(actor.career.scribe.cp,count);
+  assert.equal(job.progress,count);
+  assert.equal(job.profession.uses,365-count);
+ }
+ assert.deepEqual(s.economy.balances,balances);
+}
+
+test('a month of ordinary wages matches daily and unevenly partitioned waits',()=>{
+ const initial=workshop(),month=skip(initial,30*day).state,daily=skip(initial,day,30).state;
+ let uneven=initial;
+ for(const span of [2*day+900,5*day-900,11*day+1800,12*day-1800])uneven=skip(uneven,span).state;
+ for(const state of [month,daily,uneven]){
+  assert.equal(state.time,30*day);
+  checkShifts(state,[30]);
+  assert.equal(state.actors.scribe0.agency.routine.nextAt,month.actors.scribe0.agency.routine.nextAt);
+ }
+ checkShifts(initial,[0]);
+});
+
+test('a local worker completes one shift across two waits without receiving an advance',()=>{
+ const initial=workshop();
+ initial.actors.scribe0.location=initial.targets.work0.location='yard';
+ const first=skip(initial,900).state;
+ checkShifts(first,[0]);
+ const second=skip(first,2700).state;
+ checkShifts(second,[1]);
+ assert.equal(second.time,hour);
+ assert.equal(second.actors.scribe0.agency.routine.nextAt,day);
+});
+
+test('two independent scribes share a finite purse in due order',()=>{
+ const initial=workshop({starts:[0,0],funds:7});
+ const bulk=skip(initial,10*day).state,daily=skip(initial,day,10).state;
+ for(const state of [bulk,daily])checkShifts(state,[4,3],7);
+});
+
+test('staggered starts permit only complete shifts and preserve the earlier worker’s priority',()=>{
+ const initial=workshop({starts:[2*day+hour,0]});
+ const {state}=skip(initial,4*day);
+ checkShifts(state,[2,4]);
+ const lastCoin=workshop({starts:[2*day+hour,0],funds:3});
+ checkShifts(skip(lastCoin,4*day).state,[0,3],3);
+});
+
+function market(s,opensAt,known){
+ s.world.entities.market={kind:'place',name:'Market',summary:'Market square',links:[],revision:0};
+ s.world.facts['fact-market']={entityId:'market',kind:'fact',discovery:'narrative',revision:0,text:'Market opening'};
+ if(known)s.actors.a.knowledge.push('fact-market');
+ s.targets.event={location:'yard',progress:0,opportunity:{knowledge:'fact-market',opensAt,closesAt:opensAt+300,
+  uses:1,priority:100,motive:'duty',intent:'practice'}};
+ validate(s);
+ return s;
+}
+
+for(const [label,seconds,opensAt,shift,completed,total] of [
+ ['hourly',hour,1200,600,1,1],
+ ['monthly',30*day,5*day,hour,5,30]
+]){
+ test(label+' wait stops at a disclosed opening with earlier shifts already paid',()=>{
+  const {state,result}=skip(market(workshop({shift}),opensAt,true),seconds);
+  assert.equal(state.time,opensAt);
+  assert.equal(result.activity.stop,'period-boundary');
+  assert.equal(result.activity.remaining,seconds-opensAt);
+  checkShifts(state,[completed]);
+  assert.equal(state.targets.event.opportunity.uses,1);
+ });
+ test(label+' wait passes an undisclosed opening without revealing it',()=>{
+  const {state,result}=skip(market(workshop({shift}),opensAt,false),seconds);
+  assert.equal(state.time,seconds);
+  assert.equal(result.activity.stop,'time-limit');
+  assert.deepEqual(state.actors.a.knowledge,[]);
+  assert.doesNotMatch(JSON.stringify(result),/Market opening/);
+  checkShifts(state,[total]);
+ });
+}
+
+test('replaying a bounded calendar skip never issues duplicate wages or changes time',()=>{
+ const {state,result,request,options}=skip(workshop(),3*day);
+ const snapshot=structuredClone(state);
+ const replay=lockedGameplayOperation(state,request,'player',options);
+ assert.deepEqual(replay.result,result);
+ assert.deepEqual(replay.state,snapshot);
+ checkShifts(replay.state,[3]);
+ const changed=lockedGameplayOperation(state,request,'player',{...options,maxSeconds:4*day});
+ assert.equal(changed.result.reason,'activity-conflict');
+ assert.deepEqual(changed.state,snapshot);
+});
+
+test('a higher priority conversation occupies its listener before either scribe may work',()=>{
+ const initial=workshop({starts:[0,0]});
+ initial.targets.greeting={location:'shop',progress:0,social:{npc:'scribe1',kind:'greet',seconds:60}};
+ initial.actors.scribe0.agency.goals[0].priority=1;
+ initial.actors.scribe0.agency.goals.push({id:'introduce',targetId:'greeting',intent:'interact',motive:'duty',priority:100,repeat:false,done:false});
+ const before=structuredClone(initial);
+ const {state,result}=skip(initial,2*hour);
+ assert.deepEqual(initial,before);
+ assert.equal(state.targets.greeting.progress,1);
+ const events=Object.values(state.history).map(h=>h.result).filter(x=>x.npcAction);
+ assert.deepEqual(events.map(x=>x.npcAction.intent),['interact','work']);
+ assert.ok(events[1].concurrent.startedAt>=events[0].concurrent.completedAt);
+ checkShifts(state,[0,1]);
+ assert.equal(JSON.stringify(result).includes('greeting'),false);
+});
+
+test('a known opening gives an otherwise idle NPC a real choice, with no player disclosure',()=>{
+ const s=workshop();
+ s.actors.scribe0.agency.goals=[];
+ market(s,900,false);
+ s.targets.event.location='shop';
+ s.actors.scribe0.knowledge=['fact-market'];
+ const {state,result}=skip(s,day);
+ assert.equal(state.targets.event.progress,1);
+ assert.equal(state.targets.event.opportunity.uses,0);
+ assert.equal(state.time,day);
+ const work=Object.values(state.history).find(h=>h.result.npcAction?.targetId==='event');
+ assert.equal(work.result.concurrent.startedAt,900);
+ assert.equal(result.action.elapsed,day);
+ assert.equal(JSON.stringify(result).includes('fact-market'),false);
+});
+
+test('a distant employee pays for the route and has to arrive before working',()=>{
+ const s=workshop(),a=s.actors.scribe0;
+ a.location='home';
+ a.agency.routine.interval=300;
+ s.targets.route={location:'home',progress:0,travel:{to:'shop',seconds:600,cost:3}};
+ const {state}=skip(s,4500);
+ assert.equal(state.actors.scribe0.location,'shop');
+ assert.equal(state.actors.scribe0.mana,a.mana-3);
+ checkShifts(state,[1]);
+ const receipts=Object.values(state.history).map(h=>h.result).filter(r=>r.npcAction);
+ assert.deepEqual(receipts.map(r=>[r.npcAction.intent,r.concurrent.startedAt,r.concurrent.completedAt]),[['move',0,600],['work',900,4500]]);
+ const poor=structuredClone(s);
+ poor.actors.scribe0.mana=2;
+ const stranded=skip(poor,4500).state;
+ assert.equal(stranded.actors.scribe0.location,'home');
+ checkShifts(stranded,[0]);
+});

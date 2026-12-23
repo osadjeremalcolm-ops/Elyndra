@@ -837,5 +837,5 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  // The receipt's elapsed value is its own clock increment. The host
  // presents the whole committed exchange, including the earlier action.
  const exchange=r.combat?.exchange??r.nativeExchange;
- return {revision:r.revision,elapsed:exchange?exchange.endedAt-exchange.startedAt:r.elapsed,windows:monetaryRows(out,r.currencyUnit)};
+ return {revision:r.revision,elapsed:exchange?exchange.endedAt-exchange.startedAt:r.waiting?.passageSeconds??r.elapsed,windows:monetaryRows(out,r.currencyUnit)};
 }

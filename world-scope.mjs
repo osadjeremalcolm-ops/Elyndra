@@ -146,19 +146,70 @@ export function scopeView(s,a){const knowledge=s.actors[a]?.knowledge??[],local=
  });
 }
 
+// Ordinary habitats have fixed daily rations, no migration and no shortage
+// memory. Run one day in species order, then jump only over identical days.
+function advanceOrdinaryHabitat(b,reserved,limit,days){
+ const ordered=x=>Object.entries(x??{}).sort(([a],[b])=>a.localeCompare(b));
+ const diet=ordered(b.diet),births=ordered(b.reproduction),p=b.populations;
+ const free=id=>(p[id]??0)-(reserved[id]??0);
+ while(days>0){
+  const before=days>1?{...p}:null,fed=new Set();
+  let depleted=false;
+  for(const [predator,{prey,daily}] of diet){
+   if(free(predator)<=0||free(prey)<=0)continue;
+   const take=Math.min(free(prey),daily);
+   if(take===daily)fed.add(predator);
+   p[prey]-=take;
+   if(!free(prey))depleted=true;
+   if(!p[prey])delete p[prey];
+  }
+  // A prey species must still have an untracked survivor before births.
+  // Once depleted, it cannot feed, breed or be consumed on the next day.
+  const afterFeeding=days>1&&!depleted?{...p}:null;
+  let room=limit-Object.values(p).reduce((sum,n)=>sum+n,0);
+  for(const [species,rate] of births){
+   if(room<=0)break;
+   if(free(species)<=0||b.diet?.[species]&&!fed.has(species))continue;
+   const growth=Math.min(room,rate);
+   p[species]+=growth;room-=growth;
+  }
+  days--;
+  if(!days||depleted)continue;
+
+  // Demand and eligible breeders stay constant until a cohort hits its
+  // floor or the available space changes which births fit. Resolve that
+  // transition as a new day, including when survivors exceed damaged land.
+  let extra=days,net=0;
+  for(const id of Object.keys(p)){
+   const delta=p[id]-before[id];net+=delta;
+   if(delta<0){
+    const spare=afterFeeding[id]-(reserved[id]??0)-1;
+    extra=Math.min(extra,Math.floor(spare/-delta));
+   }
+  }
+  if(net>0)extra=Math.min(extra,Math.floor(room/net));
+  if(net<0&&room<=0)extra=Math.min(extra,Math.floor(-room/-net));
+  if(extra>0){
+   for(const id of Object.keys(p))p[id]+=extra*(p[id]-before[id]);
+   days-=extra;
+  }
+ }
+}
+
 // Optional natural reproduction is applied once at world-day boundaries,
 // before the action's own effects. Extinct populations never respawn.
 export function advanceNaturalEcology(s,from,regions){
  const days=Math.floor(s.time/86400)-Math.floor(from/86400);if(days<=0)return;
  advancePressure(s,days,untrackedPopulation,regions,habitatSupportCapacity);
- for(const [region,b] of Object.entries(s.biospheres??{})){
-  if(regions&&!regions.has(region)||b.pressure||b.abstract||worldAnnihilated(s,region))continue;
-  const fed=new Set();for(const [predator,d] of Object.entries(b.diet??{}).sort(([a],[b])=>a.localeCompare(b))){if(!untrackedPopulation(s,region,predator))continue;const available=untrackedPopulation(s,region,d.prey),consumed=Math.min(available,days*d.daily);if(consumed){const left=b.populations[d.prey]-consumed;if(left)b.populations[d.prey]=left;else delete b.populations[d.prey];}if(consumed>=Math.min(days*d.daily,Number.MAX_SAFE_INTEGER))fed.add(predator);}
-  let room=Math.max(0,Math.min(b.capacity,habitatSupportCapacity(s,region))-Object.values(b.populations).reduce((sum,n)=>sum+n,0));
-  for(const [species,rate] of Object.entries(b.reproduction??{}).sort(([a],[b])=>a.localeCompare(b))){
-   if(!room||!untrackedPopulation(s,region,species)||b.diet?.[species]&&!fed.has(species))continue;
-   const growth=Math.min(room,days*rate);b.populations[species]+=growth;room-=growth;
-  }
+ const ordinary=Object.keys(s.biospheres??{}).filter(region=>{
+  const b=s.biospheres[region];
+  return (!regions||regions.has(region))&&!b.pressure&&!b.abstract&&(b.diet||b.reproduction)&&!worldAnnihilated(s,region);
+ });
+ if(!ordinary.length)return;
+ const reserved=reservedWildlife(s,ordinary);
+ for(const region of ordinary){
+  const b=s.biospheres[region];
+  advanceOrdinaryHabitat(b,reserved.get(region),Math.min(b.capacity,habitatSupportCapacity(s,region)),days);
  }
 }
 

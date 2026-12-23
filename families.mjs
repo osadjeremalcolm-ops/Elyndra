@@ -1,5 +1,5 @@
 import {socialHistory} from './campaign-history.mjs';
-import {targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues} from './validation-targets.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {racialAdultYears} from './species.mjs';
 import {heritageDefinition} from './beast-heritage.mjs';
@@ -387,7 +387,7 @@ export function prepareOwnBondExit(s,q,t){
 }
 export function familyBondGoals(s,a){
  const n=s.actors[a]?.agency;if(!n)return [];
- const targetId=Object.keys(s.targets).find(k=>{const t=s.targets[k];return t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity;});
+ const targetId=targetEntries(s).find(([,t])=>t.social?.kind==='greet'&&t.social.npc===a&&!t.secret&&!t.opportunity)?.[0];
  if(!targetId)return [];
  // A willing parent may establish a small initial provision once per child.
  // Further gifts remain voluntary; no repeated compulsory upkeep tax.

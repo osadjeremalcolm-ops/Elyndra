@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 // Collective competitions use existing organisation objective progress.
 // A completed project is evidence, not a substitute for native skill.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -75,8 +76,9 @@ export function circleCompetitionGoals(s,a){
     const priority=o.circle.sponsor?(p.ambition>=75&&p.caution<75?45:12):p.compassion>=65?48:28;
     goals.push({id:target,source:'circle-competition',intent:'join',targetId:target,motive:'social',priority,repeat:false,done:false});
    }
-   const project=Object.entries(s.targets).find(([,t])=>t.affiliation?.id===circle&&t.affiliation.objective===e.objective&&t.profession?.kind==='work');
-   if(o.members[a]&&project&&!c.finish&&s.time>=c.opensAt&&s.time<c.closesAt)goals.push({id:project[0],source:'circle-competition',intent:'work',targetId:project[0],motive:'duty',priority:72,repeat:true,done:false});
+   if(!o.members[a]||c.finish||s.time<c.opensAt||s.time>=c.closesAt)continue;
+   const project=targetEntries(s).find(([,t])=>t.affiliation?.id===circle&&t.affiliation.objective===e.objective&&t.profession?.kind==='work');
+   if(project)goals.push({id:project[0],source:'circle-competition',intent:'work',targetId:project[0],motive:'duty',priority:72,repeat:true,done:false});
   }
  }
  return goals;

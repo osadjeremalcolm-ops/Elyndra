@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {validNaturalRequirement} from './species.mjs';
 import {willingIllicitService} from './illicit-service.mjs';
 import {prepareGateTravel} from './dimensional-infrastructure.mjs';
@@ -25,7 +26,10 @@ export function validateWorldTarget(t,s){
  }
 }
 export function validateRoutine(n){
- if(Object.hasOwn(n,'routine')){const r=n.routine;if(!rec(r)||!uint(r.interval)||!r.interval||!uint(r.nextAt))throw Error('invalid NPC routine');const p=r.pending;if(p!==undefined&&(!rec(p)||!uint(p.startedAt)||!uint(p.through)||p.startedAt>=p.through||p.startedAt<r.nextAt||typeof p.signature!=='string'||! /^[a-f0-9]{64}$/.test(p.signature)))throw Error('invalid pending routine');}
+ if(Object.hasOwn(n,'routine')){const r=n.routine;if(!rec(r)||!uint(r.interval)||!r.interval||!uint(r.nextAt))throw Error('invalid NPC routine');const p=r.pending;if(p!==undefined&&(!rec(p)||!uint(p.startedAt)||!uint(p.through)||p.startedAt>=p.through||p.startedAt<r.nextAt||typeof p.signature!=='string'||! /^[a-f0-9]{64}$/.test(p.signature)))throw Error('invalid pending routine');
+  const block=r.study;
+  if(block!==undefined&&(!rec(block)||!id(block.targetId)||!uint(block.until)||block.until<=r.nextAt||block.until-r.nextAt>r.interval))throw Error('invalid routine study');
+ }
  for(const g of n.goals){if(!rec(g)||Object.hasOwn(g,'source'))throw Error('invalid NPC goal');if(g.cooldown!==undefined&&(!uint(g.cooldown)||!g.cooldown)||g.nextAt!==undefined&&(!uint(g.nextAt)||!g.cooldown))throw Error('invalid goal cooldown');}
 }
 export function targetLocation(s,t){return t.social?s.actors[t.social.npc].location:t.location;}
@@ -37,7 +41,7 @@ function unlawfulOpportunityAllowed(s,a,id,t){
  if(!t.goods?.theft)return true;
  return willingIllicitService(s,a,id,t);
 }
-export function opportunityGoals(s,a){return Object.entries(s.targets).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
+export function opportunityGoals(s,a){return targetEntries(s).filter(([id,t])=>opportunityAvailable(s,a,t)&&politicalOpportunityAllowed(s,a,t)&&unlawfulOpportunityAllowed(s,a,id,t)&&!a.agency.goals.some(g=>g.targetId===id&&g.intent===t.opportunity.intent)).map(([targetId,t])=>({id:targetId,source:'opportunity',targetId,intent:t.opportunity.intent,motive:t.opportunity.motive,priority:t.opportunity.priority,repeat:true,done:false}));}
 import {prepareTravel,prepareManifestedTravel,validNaturalPassage,validRouteCompletion,validJourney} from './travel-law.mjs';
 export {prepareTravel};
 // Reverse shortest-time distances over known, presently affordable routes.
@@ -45,7 +49,7 @@ export {prepareTravel};
 export function routeToward(s,a,destination,{provisionPreview=false}={}){
  if(a.location===destination)return [];
  const actorId=Object.keys(s.actors).find(k=>s.actors[k]===a),durations=new Map();
- const routes=Object.entries(s.targets).filter(([,t])=>{
+ const routes=targetEntries(s).filter(([,t])=>{
   if(!t.travel||provisionPreview&&t.secret||t.treatyAccess&&(!actorId||prepareTreatyAccess(s,t,actorId)?.reason)||t.beastUtility&&t.beastUtility.actor!==actorId||t.wildlifeInstinct&&t.wildlifeInstinct.actor!==actorId||t.travel.cost>a.mana||t.dimensionalGateAccess&&(!actorId||a.location!==t.location||prepareGateTravel(s,actorId,t)?.reason))return false;
   const p=prepareManifestedTravel(a,t,s,{provisionPreview});if(p.reason)return false;
   durations.set(t,p.action.seconds);return true;
@@ -62,4 +66,4 @@ export function routeToward(s,a,destination,{provisionPreview=false}={}){
 export function achieved(result){return result.success&&(!result.social||['welcomed','shared','accepted'].includes(result.social.outcome));}
 export function due(a,time){return !a.agency.routine||a.agency.routine.nextAt<=time;}
 export function routineFits(a,g,end,traveling){return end<=Number.MAX_SAFE_INTEGER-(a.agency.routine?.interval??0)&&end<=Number.MAX_SAFE_INTEGER-(traveling?0:g.cooldown??0);}
-export function advanceRoutine(a,g,time,traveling){if(a.agency.routine){delete a.agency.routine.pending;a.agency.routine.nextAt=time+a.agency.routine.interval;}if(!traveling&&g.source!=='opportunity'&&g.cooldown)g.nextAt=time+g.cooldown;}
+export function advanceRoutine(a,g,time,traveling){if(a.agency.routine){delete a.agency.routine.pending;delete a.agency.routine.study;a.agency.routine.nextAt=time+a.agency.routine.interval;}if(!traveling&&g.source!=='opportunity'&&g.cooldown)g.nextAt=time+g.cooldown;}
