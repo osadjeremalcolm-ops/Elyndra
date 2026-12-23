@@ -96,7 +96,11 @@ export function compactScene(s,actorId,selection={}){
  const requestedStatus=selection.status===true||selection.status!==false&&(selection.records!==undefined||selection.scene!==undefined);
  const guide=manifestationGuide(s,actorId,selection,scene);
  if(selection.scene==='training')scene.practiceGuide='For mixed exercises name each participating NPC and their target in step.practiceWith. Only standing goals on the same exercise join automatically. Check practiceReview before describing progress.';
- return structuredClone({...scene,...recall,...narrationGrounding(s,actorId,selection),...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
+ // Keep the active scene in front of long offer lists and record windows
+ // even when a host bounds the amount of text it can display.
+ return structuredClone({revision:s.revision,time:s.time,location:v.location,...(v.date?{date:v.date}:{}),
+  ...narrationGrounding(s,actorId,selection),...scene,...recall,
+  ...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
 // A single ordinary skill attempt may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller
@@ -216,7 +220,8 @@ export function runGmBatch(s,batch){
   const r=n.history[requestId].result;
   return (r.gameplayActivity?.steps??[requestId]).map(k=>n.history[k]);
  });
- return {state:n,result:{status:n===s?'rejected':'committed',stop,steps,...scope(n),location:actor.location,facts,...(n!==s?narrationGrounding(n,batch.actorId,{},practice):{})}};
+ return {state:n,result:{status:n===s?'rejected':'committed',stop,...scope(n),location:actor.location,
+  ...(n!==s?narrationGrounding(n,batch.actorId,{},practice):{}),steps,facts}};
 }
 // Read back only exact committed requests. Never infer the reason an
 // uncommitted suffix stopped, or claim the latest scene is the old scene.

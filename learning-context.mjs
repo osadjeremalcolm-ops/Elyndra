@@ -2,32 +2,35 @@
 // professions and journal remain the only owners of practice and its cost.
 import {mortalDisciplines} from './world-inheritance.mjs';
 import {isNativePreparation} from './native-development.mjs';
-import {ordinarySkillNames,ordinarySkillView} from './contextual-checks.mjs';
+import {ordinarySkillNames,ordinarySkillView,personalLessons} from './contextual-checks.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {restrictedTitle} from './families.mjs';
 
+// A subject hint is useful for an explicit request for teaching ideas.
+// Don't choose an exercise for the GM after seeing a practice receipt.
 const paths={
- martial:[/\b(martial|footwork|flesh tempering|vital force|sparring|standing root)\b/i,
-  'Let terrain, a partner or a familiar load test a habit. A master’s use of force can look quite unlike a beginner’s movement.'],
+ martial:[/\b(martial|footwork|flesh tempering|vital force|sparring|standing root|unarmed combat)\b/i,
+  'Cultivated force, embodiment and the practitioner’s own style.'],
  arcane:[/\b(arcane|spells?|spellcraft|spellcasting|mana)\b/i,
-  'A working spell might solve a village problem in an unexpected way. Let the caster’s tradition shape how they picture the principle.'],
+  'Principles, spellcraft and the caster’s tradition.'],
  soul:[/\b(soul|soulcraft|soul resonance)\b/i,
-  'Distinguish a resonance the student can actually perceive from what memory, feeling or a trusted witness suggests it means.'],
+  'Spiritual perception, resonance and memory.'],
  runic:[/\b(runic|runes?|glyphs?)\b/i,
-  'Wear, grain or a joint in the surface could change how a glyph is read. A maker may see a flaw before the inscriber.'],
+  'Glyph, pattern and the material that bears it.'],
  dimensional:[/\b(dimensional|spatial|apertures?|portals?)\b/i,
-  'Try a traveller’s sense of direction against the demands of moving a person or precious cargo through an available passage.'],
+  'Distance, passage and what can survive the crossing.'],
  transmutation:[/\b(transmutation|genesis control|transmuting)\b/i,
-  'Consider a living model, a borrowed trait and the effort of regulating or relinquishing a change the practitioner can sustain.'],
+  'Living traits and the body’s ability to regulate a change.'],
  covenant:[/\b(covenant|spirit pact|spirit bond)\b/i,
-  'A spirit has its own reasons to teach, refuse, misunderstand or propose a different task. Leave room for either partner to learn.'],
+  'Independent spirits, their interests and the terms of a bond.'],
  mysticism:[/\b(mysticism|liturgy|consecration|sacred rite)\b/i,
-  'A family custom, a temple’s rite and a patron’s will can disagree. A flawless observance promises no answer.']
+  'Liturgy, local observance and a patron’s own will.']
 };
 const lesson=/\b(?:practi[cs](?:e[sd]?|ing)|train(?:s|ed|ing)?|learn(?:s|t|ed|ing)?|teach(?:es|ing|ers?)?|taught|instruct(?:ion|or|ed|ing)|lessons?|students?|pupils?|drills?|spar(?:ring)?|exercises?|apprentice\w*|mentor(?:ship|ing)?|stud(?:y|ying|ied|ies)|tutor(?:ing)?|manuals?|workmanship|copying|rehears\w*|cultivat\w*|conditioning|demonstrat\w*|try again|show me how)\b/i;
 const profile=/\b(?:biography|personal profile|outlook|temperament|upbringing|raised (?:by|in|among)|grew up|former|prefers?|habit|impatient|insists?|by trade|self taught|learns? best|tends to)\b/i;
 const tradition=/\b(?:tradition\w*|customs?|teaching style|apprentices usually|by convention|(?:school|lineage|guild|college|monastery|workshop|household|academy|temple|clan) (?:teaches|holds|expects|requires|favours))\b/i;
 const verbal=/\b(?:predict\w*|compar\w*|explain\w*|what did|what would|reported|described|wants to know|hypothes\w*)\b/i;
+const intuit=/\b(?:intuit\w*|instinct\w*|hunch|gut feeling|reminds? me|draw on|piece together|get a feel for|make sense of)\b/i;
 const tokens=text=>text.normalize('NFC').toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu)??[];
 const phrase=text=>' '+tokens(text).join(' ')+' ';
 const key=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!Object.hasOwn(Object.prototype,x);
@@ -44,15 +47,28 @@ function request(x){
 // Only the batch knows which unlabelled trade receipts belong to its player.
 // Historical native training and checks must name their own participant.
 function practiceSubjects(viewer,entries,playerSteps){
- const disciplines=new Set(),skills=new Set(),professions=new Set();
+ const disciplines=new Set(),skills=new Set(),professions=new Set(),actions=[],preparation=new Map(),learned=new Set();
  for(const {result:r,encounterAction:q,resistance} of entries){
   if(r.status!=='committed')continue;
   const check=r.check?.actorId===viewer?r.check:resistance?.actorId===viewer?resistance:null;
-  if(check&&(check.learning||check.method))skills.add(check.skill);
+  if(check&&check===r.check&&r.success&&r.discovery?.learned?.length){
+   skills.add(check.skill);
+   for(const id of r.discovery.learned)learned.add(id);
+  }
+  // Routine work may take time or uncover a record without having been
+  // a test. Do not turn that time into another lesson on reload.
+  if(check&&r.roll!==null){
+   skills.add(check.skill);
+   const outcome=check===r.check?check.outcome:({loss:'win',win:'loss',tie:'tie'})[r.check.outcome];
+   actions.push({revision:r.revision,skill:check.skill,outcome,...(check.insight?{applied:check.insight}:{})});
+  }
   if(q?.actorId===viewer&&q.intent.startsWith('cultivate-')){
    const d=q.intent.slice(10);
    const field=({martial:'cultivation',soul:'soulCultivation',arcane:'arcaneCultivation',runic:'runicCultivation'})[d]??d;
-   if(mortalDisciplines.includes(d)&&isNativePreparation(d,r[field]?.kind))disciplines.add(d);
+   if(mortalDisciplines.includes(d)&&isNativePreparation(d,r[field]?.kind)){
+    disciplines.add(d);
+    preparation.set(d,{revision:r.revision,kind:r[field].kind,success:r.success});
+   }
   }
   if(!playerSteps)continue;
   // Contextual attempts can also exercise a native art.
@@ -67,8 +83,43 @@ function practiceSubjects(viewer,entries,playerSteps){
    for(const k of Object.keys(work?.mastery??{}))skills.add(k);
   }
  }
- return {disciplines,skills,professions};
+ return {disciplines,skills,professions,actions,preparation,learned};
 }
+
+// Find a possible analogy *before* assigning a check. Use the same strict
+// attribution as a check's insight, never just a word in an NPC account.
+// A different field may share the problem without sharing the solution.
+function connections(s,viewer,rows,actions,skills,include){
+ if(!rows.length)return [];
+ const learned=personalLessons(s,viewer),origins=new Map();
+ for(const {result:r} of Object.values(s.history)){
+  if(r.check?.actorId===viewer&&r.discovery?.learned?.length)origins.set(r.revision,r.check.skill);
+ }
+ const fresh=new Set(actions.map(x=>x.revision));
+ const candidates=[];
+ for(const {f,shared,paired,direct} of rows){
+  const revision=learned.get(f.id);
+  if(!revision||fresh.has(revision))continue;
+  const skill=origins.get(revision);
+  candidates.push({f,revision,skill,shared,score:shared.length+4*paired+direct*5});
+ }
+ const [first,...rest]=candidates.sort(byScore);
+ if(!first)return [];
+ const other=rest.find(r=>r.skill&&r.skill!==first.skill&&!skills.has(r.skill)&&
+   r.shared.some(word=>!first.shared.includes(word)))??rest.find(r=>r.shared.some(word=>!first.shared.includes(word)));
+ return [first,other].filter(Boolean).map(({f,revision,skill,shared})=>{
+  include(f);
+  return {fact:f.id,revision,...(skill?{skill}:{}),shared:shared.slice(0,4)};
+ });
+}
+
+// A reply can follow an observation, a sketch and an answer at exactly the
+// same clock time. Keep the witnessed exchange together across a reload.
+const reply=/^(?:yes|yh|yeah|again|continue|ready|repeat|try it|try again|do it|same again|go on|how|why|what happened|how so|what about (?:that|it|him|her|them))$/i;
+const filler=new Set(('that with from this after their before they have when what then there were would about still only himself herself '+
+ 'thing again said asked into some other will them which been while where than also more made make does over under could first second '+
+ 'through called during already next practice training learned private notes know feel same together further against left right home '+
+ 'instead across moving compare movement question personal working earlier later possible moment without whether show single separately').split(' '));
 
 // These are possibilities tied to the actual account, never stored traits.
 // Keep one person's approach separate from a pupil's or a whole community's.
@@ -95,23 +146,37 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  if(selection.learning===false)return;
  const hint=request(selection.learning),actor=s.actors[viewer];
  const explicit=!!selection.learning||selection.scene==='training';
- const current=recent[0],line=focus.join(' ');
- const continuing=!line||/^(?:yes|yh|yeah|again|continue|ready|repeat|try it|try again|do it|same again)[.!, ]*$/i.test(line.trim())||
-  current&&focus.every(t=>phrase(current.text).includes(phrase(t)));
+ const current=recent[0],line=focus.join(' '),at=recent.filter(f=>f.sceneAt===s.time);
+ const beat=at.length?recent.filter(f=>f.sceneAt===s.time||at.some(x=>x.revision===f.revision)):[];
+ const references=tokens(line).filter(w=>w.length>=4&&!filler.has(w));
+ const wordsHere=new Set(beat.flatMap(f=>tokens(f.text)));
+ const refersBack=/\b(?:this|that|she|he|it|him|her|they|them|their)\b/i.test(line)&&
+  (intuit.test(line)||/\b(?:how|why|could|did|would|what)\b/i.test(line)&&
+   (!references.length||references.some(w=>wordsHere.has(w))));
+ const continuing=!line||reply.test(phrase(line).trim())||
+  refersBack||current&&focus.every(t=>[current,...beat].some(f=>phrase(f.text).includes(phrase(t))));
  const resume=continuing&&!Object.keys(hint).length&&current&&(current.sceneAt===s.time||current.sceneAt===undefined);
- const topic=resume?[line,current.text].join(' '):line;
+ const topic=resume?[line,...(beat.includes(current)?beat:[current]).map(f=>f.text)].join(' '):line;
  // An explicit subject change must not drag in yesterday's lesson.
- const prior=recent.find(f=>f.sceneAt!==undefined&&f.revision<current.revision);
- const review=current?.sceneAt===s.time&&prior&&lesson.test(topic);
+ const studying=lesson.test(topic)||intuit.test(topic);
+ const review=resume&&beat.includes(current)&&studying;
  let entries=practice??[];
  if(!entries.length&&continuing&&!Object.keys(hint).length){
+  // An answer at the same time as the practice record can otherwise hide
+  // both the initial setback and the later success. Never infer time from
+  // elapsed costs of concurrent actions or borrow the teacher's receipts.
+  let prior;
+  if(review)for(const id of actor.knowledge){
+   const f=s.world.facts[id];
+   if(f?.sceneAt!==undefined&&f.sceneAt<s.time&&(!prior||f.revision>prior.revision))prior=f;
+  }
   entries=Object.values(s.history).filter(({result:r})=>
    r.revision===s.revision||r.gameplaySpan?.endRevision===s.revision||r.gameplayActivity?.endRevision===s.revision||
-   review&&r.revision<current.revision&&r.revision>prior.revision).sort((a,b)=>a.result.revision-b.result.revision);
+   prior&&r.revision<current.revision&&r.revision>prior.revision).sort((a,b)=>a.result.revision-b.result.revision);
  }
- const {disciplines,skills,professions}=practiceSubjects(viewer,entries,!!practice?.length);
+ const {disciplines,skills,professions,actions,preparation,learned}=practiceSubjects(viewer,entries,!!practice?.length);
  if(!explicit&&!disciplines.size&&!skills.size&&!professions.size&&
-    (selection.scene&&selection.scene!=='ordinary'||!lesson.test(topic)))return;
+    (selection.scene&&selection.scene!=='ordinary'||!studying))return;
  const text=phrase(topic);
  if(hint.discipline)disciplines.add(hint.discipline);
  if(hint.skill)skills.add(hint.skill);
@@ -135,22 +200,39 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  const subjects=[...disciplines,...skills,...professions];
  const phrases=subjects.map(phrase);
  const localFocus=subjects.length&&topic?tokens(topic).some(w=>w.length>=4&&!lesson.test(w)):false;
- const query=new Set(tokens([topic,...subjects].join(' ')).filter(w=>w.length>=4&&!/^(?:that|with|from|this|after|their|before|they|have|when|what|then|there|were|would|about|still|only|himself|herself)$/.test(w)));
- const cast=new Set([viewer,...people.map(p=>p.id)]),profiles=new Map(),customs=[],history=[];
+ const query=new Set(tokens([topic,...subjects].join(' ')).filter(w=>w.length>=4&&!filler.has(w)));
+ const cast=new Set([viewer,...people.map(p=>p.id)]),profiles=new Map(),customs=[],history=[],linksToPast=[];
+ const names=new Set([...cast].flatMap(id=>tokens(s.actors[id]?.living?.name??'')));
+ // A repeated site heading can outscore the action itself on a resume.
+ // Keep place names available for local customs, outside the analogy search.
+ const places=new Set(tokens(s.world?.entities[actor.location]?.name??''));
+ for(const label of topic.matchAll(/(?:\p{Lu}[\p{L}\p{M}-]+ ){1,3}(?:Court|Ward|Street|Hall|Square|Bridge|Gate|Market|Harbour)\b/gu))
+  for(const token of tokens(label[0]))places.add(token);
  const local=localTraditions(s,actor.location);
  // Phrases distinguish one school, trade or exercise from incidental mentions
  // of a common word like 'balance'. Discard calendar noise in older scenes.
- const terms=tokens(topic).filter(w=>query.has(w)&&!/^\d+$/.test(w));
+ const relevant=w=>query.has(w)&&!names.has(w)&&!/^\d+$/.test(w);
+ const direct=new Set((references.length?references:at.flatMap(f=>tokens(f.text))).filter(relevant));
+ const owned=new Set(actor.knowledge),applied=new Set(actions.map(x=>x.applied)),discoveries=[];
+ const terms=tokens(topic).filter(relevant);
  const pairs=new Set(terms.slice(1).map((w,i)=>terms[i]+' '+w));
  for(const f of known){
   if(f.kind!=='fact'||recent.some(x=>x.id===f.id)&&f.sceneAt!==undefined)continue;
   const entity=s.world?.entities[f.entityId];
   const parts=tokens(f.text),words=new Set(parts),body=' '+parts.join(' ')+' ';
-  let matches=0,paired=0,previous;
-  for(const word of words)if(query.has(word))matches++;
-  for(const word of parts)if(word.length>=4&&!/^\d+$/.test(word)){
+  const shared=[...words].filter(relevant),matches=shared.length;
+  let paired=0,previous;
+  for(const word of parts)if(word.length>=4&&!filler.has(word)&&!names.has(word)&&!/^\d+$/.test(word)){
    if(pairs.has(previous+' '+word))paired++;
    previous=word;
+  }
+  if(f.discovery==='resolved'&&owned.has(f.id)){
+   if(learned.has(f.id))discoveries.push(f.id);
+   if(learned.has(f.id)||applied.has(f.id))include(f);
+   else if((explicit||studying)&&matches>=2){
+    const cues=shared.filter(w=>!places.has(w)&&!lesson.test(w)&&(direct.has(w)||!subjects.includes(w)));
+    if(cues.length>=2)linksToPast.push({f,shared:cues,paired:cues.length===shared.length?paired:0,direct:cues.filter(w=>direct.has(w)).length});
+   }
   }
   const related=phrases.some(k=>body.includes(k));
   const teaching=lesson.test(f.text);
@@ -175,6 +257,7 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
  const seen=new Set();
  function take(rows,n){
   const ids=[];
+  if(!n)return ids;
   for(const {f} of rows.sort(byScore)){
    if(seen.has(f.id))continue;
    include(f);seen.add(f.id);ids.push(f.id);
@@ -182,29 +265,30 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
   }
   return ids;
  }
- const voices=[];
+ const voices=[],ideas=/\b(?:(?:how|ways?)\b.*\b(?:teach|learn|study|train)|teach me)\b/i.test(line)||explicit&&!topic;
  for(const id of cast){
   const rows=profiles.get(id);
   if(!rows)continue;
   const accounts=take(rows,id===viewer?1:2);
-  const idea=rows.filter(x=>x.identity&&accounts.includes(x.f.id)).map(x=>possibility(x.f.text)).find(Boolean);
+  const idea=(ideas||!actions.length&&verbal.test(topic))&&rows.filter(x=>x.identity&&accounts.includes(x.f.id)).map(x=>possibility(x.f.text)).find(Boolean);
   voices.push({actorId:id,accounts,...(idea?{possibility:idea}:{})});
  }
- const traditions=take(customs,2),earlier=take(history,2);
- const skillCue=experience?.some(x=>x.setbacks&&!x.successes)?
-  'Leave room for a false start, an imperfect imitation or help from someone who struggled with this too.':
-  experience?.some(x=>x.setbacks&&x.successes)?
-  'Success and setbacks coexist. Look for what changed in the situation before making this a permanent weakness.':
-  'Let an attempt, imitation, play or a mistake carry the lesson. Leave the student’s interpretation open.';
+ const transfer=connections(s,viewer,linksToPast,actions,skills,include);
+ for(const {fact} of transfer)seen.add(fact);
+ const traditions=take(customs,2),earlier=take(history,2-transfer.length);
+ const firstSetback=experience?.some(x=>x.setbacks&&!x.successes);
  const repetitive=resume&&recent.filter(f=>f.sceneAt!==undefined&&verbal.test(f.text)).length>=2;
  return {
-  ...(disciplines.size?{paths:[...disciplines].map(d=>({discipline:d,possibility:paths[d][1]}))}:{}),
-  ...(skills.size?{skills:[...skills].slice(0,6),skillCue}:{}),
-  ...(professions.size?{professions:[...professions].slice(0,4),workCue:'Start with the actual work, tools, people served and local standards. A capable practitioner may teach poorly.'}:{}),
+  ...(actions.length?{practice:actions.slice(-4)}:{}),
+  ...(actions.length||learned.size||preparation.size||practice?.length?{discoveries}:{}),...(transfer.length?{transfer}:{}),
+  ...(disciplines.size?{paths:[...disciplines].map(d=>({discipline:d,...(preparation.has(d)?{practice:preparation.get(d)}:ideas?{possibility:paths[d][1]}:{})}))}:{}),
+  ...(skills.size?{skills:[...skills].slice(0,6),...(firstSetback?{skillCue:'A false start in practice leaves prior understanding intact.'}:{})}:{}),
+  ...(professions.size?{professions:[...professions].slice(0,4)}:{}),
   ...(experience?.length?{experience}:{}),...(craft.length?{craft}:{}),
   ...(voices.length?{voices}:{}),...(traditions.length?{traditions}:{}),...(earlier.length?{earlier}:{}),
   direction:repetitive?'Recent accounts already compare or explain. Give the next telling moment room. Skip the prediction and recap unless invited.':
-   'Let upbringing, temperament and local custom differ. Use a fitting gesture, story, task, rivalry, silence or explanation. Compress familiar repetition.',
-  limits:'Possibilities only. Check the actual cast, consent, ability and receipts. Keep discoveries personal and decisions with their owners.'
+   transfer.length?'A familiar pattern may suggest an immediate hunch. Let its owner act on it, doubt it or pass it by.':
+   'Assume everyday understanding. Compress routine practice unless something changes.',
+  limits:'Practice records performance. A connection grants no discovery, proof, technique or decision.'
  };
 }

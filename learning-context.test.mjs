@@ -135,6 +135,21 @@ test('a named local mentor can resurface without treating namesakes or bystander
  assert.deepEqual(both.people,[]);
 });
 
+test('private cast recall keeps the viewpoint boundary for daily life even outside a lesson',()=>{
+ const s=school();
+ note(s,'fact-boats','yard','Runic boatmen mend the market ropes each morning.','a');
+ note(s,'fact-hidden','yard','The dragon asks for a secret market offering.','b');
+ note(s,'fact-today','yard','Finch is buying bread.','a',{sceneAt:0});
+ const q={recall:{actorIds:['b'],topics:['market','dragon']}};
+ const {recall}=gmContext(s,'gm','a',q);
+ assert.deepEqual(recall.facts.find(f=>f.id==='fact-hidden').knownBy,['b']);
+ assert.deepEqual(recall.world.context.map(row=>row.fact),['fact-boats']);
+ const view=compactScene(s,'a',{topics:q.recall.topics,learning:false});
+ assert.equal(view.grounding.learning,undefined);
+ assert.deepEqual(view.grounding.facts.slice(0,2).map(f=>f.id),['fact-today','fact-boats']);
+ assert.doesNotMatch(JSON.stringify(view.grounding),/dragon|fact-hidden/);
+});
+
 test('unattributed work is never recovered from an NPC merely sharing the location',()=>{
  const s=school();
  apprentice(s);
@@ -148,4 +163,88 @@ test('unattributed work is never recovered from an NPC merely sharing the locati
  assert.equal(result.grounding?.learning,undefined);
  assert.equal(read(state)?.learning,undefined);
  assert.equal(read(state,{learning:{profession:'smith'}}).learning.craft,undefined);
+});
+
+function problem(s,targetId,skill,dc,successFacts=[]){
+ // Existing saved checks, including historical attempts with no discovery.
+ s.targets[targetId]={location:'yard',progress:0,context:{
+  actorId:'a',cost:0,uses:1,requiresKnowledge:[],successFacts,dc,seconds:10,
+  check:{skill,effort:'none'},description:'Work out the hidden route through the maze.'}};
+ return runGmBatch(s,batch(s,[action(s,'attempt',targetId)]));
+}
+
+test('certain work does not create a lesson, even when it turns up a new record',()=>{
+ const s=school(),quiet=problem(s,'sort','recall',1);
+ assert.equal(quiet.state.history['do-sort'].result.roll,null);
+ assert.equal(quiet.result.grounding?.learning,undefined);
+ assert.equal(read(quiet.state)?.learning,undefined);
+ note(s,'fact-inventory','yard','The late shipment was counted twice.','',{discovery:'resolved'});
+ const opened=problem(s,'open','investigation',1,['fact-inventory']);
+ for(const g of [opened.result.grounding,read(opened.state)]){
+  assert.deepEqual(g.learning.discoveries,['fact-inventory']);
+  assert.equal(g.learning.practice,undefined);
+  assert.equal(g.learning.transfer,undefined);
+ }
+});
+
+test('a personal discovery can suggest an intuitive connection outside its field without granting execution',()=>{
+ const s=school();
+ note(s,'fact-echo','yard','The bell carries a false echo through the hollow arch.','',{discovery:'resolved'});
+ note(s,'fact-hearsay','yard','The bell carries a false echo. Finch heard this from Tern.','a',{discovery:'resolved'});
+ note(s,'fact-private','person-b','A false echo of a bell. Tern alone knows why.','b',{discovery:'resolved'});
+ const {state,result}=problem(s,'echo','observation',6,['fact-echo']);
+ assert.deepEqual(result.grounding.learning.discoveries,['fact-echo']);
+ assert.equal(result.grounding.learning.transfer,undefined);
+ const saved=JSON.stringify(state),n=JSON.parse(saved);
+ for(const learning of [...mortalDisciplines.map(discipline=>({discipline})),{skill:'tactics'},{profession:'smith'}]){
+  const g=read(n,{learning,exchange:'I trust my instincts about that false echo.'});
+  assert.equal(g.learning.transfer.length,1);
+  assert.deepEqual(g.learning.transfer[0],{fact:'fact-echo',revision:1,skill:'observation',shared:['false','echo']});
+  assert.ok(g.facts.some(f=>f.id==='fact-echo'));
+  assert.doesNotMatch(JSON.stringify(g),/fact-private/);
+  assert.equal(g.learning.discoveries,undefined);
+  assert.equal(g.learning.experience,undefined);
+ }
+ const recalled=gmContext(n,'gm','a',{recall:{actorIds:['b'],topics:['false echo'],learning:{skill:'tactics'}}}).recall;
+ assert.deepEqual(recalled.learning.transfer.map(x=>x.fact),['fact-echo']);
+ assert.equal(read(n,{exchange:'Can I study the mushroom harvest?'}).learning.transfer,undefined);
+ assert.equal(JSON.stringify(n),saved);
+});
+
+test('fresh chat and a follow-up keep a missed observation apart from a successful inference with no new finding',()=>{
+ const s=school();
+ note(s,'fact-start','yard','Tern and Finch are ready.','a',{sceneAt:s.time});
+ const first=problem(s,'watch','observation',19),second=problem(first.state,'infer','investigation',5);
+ const n=second.state;
+ assert.equal(first.result.status,'committed');
+ assert.equal(second.result.status,'committed');
+ assert.deepEqual(first.result.grounding.learning.discoveries,[]);
+ assert.deepEqual(second.result.grounding.learning.discoveries,[]);
+ assert.equal(second.result.grounding.learning.transfer,undefined);
+ note(n,'fact-study','yard','After sparring Finch missed a feint but could reconstruct the route.','a',{sceneAt:n.time,revision:2});
+ note(n,'fact-draft','person-a','Finch sketched a guess.','a',{revision:2});
+ note(n,'fact-reply','yard','Finch asks Tern how early she spotted the feint.','a',{sceneAt:n.time,revision:2});
+ const restored=JSON.parse(JSON.stringify(n));
+ for(const exchange of [undefined,'How did she do that?','How early did she spot the feint?']){
+  const l=read(restored,{exchange}).learning;
+  assert.deepEqual(l.practice,[{revision:1,skill:'observation',outcome:'loss'},{revision:2,skill:'investigation',outcome:'win'}]);
+  assert.deepEqual(l.discoveries,[]);
+  assert.equal(l.paths?.[0].possibility,undefined);
+ }
+ assert.equal(read(restored,{exchange:'What is she having for supper?'}).learning,undefined);
+});
+
+test('a solitary working check does not manufacture an analogy or follow the pupil home',()=>{
+ const s=school();
+ note(s,'fact-before','yard','The shutters are open.','a',{sceneAt:s.time});
+ const {state,result}=problem(s,'colour','observation',6);
+ assert.deepEqual(result.grounding.learning.discoveries,[]);
+ assert.equal(result.grounding.learning.transfer,undefined);
+ assert.equal(result.grounding.learning.skillCue,undefined);
+ // A later unrelated account must not bridge back to the working check.
+ const finish=runGmBatch(state,batch(state,[action(state,'wait','wait-60')]));
+ assert.equal(finish.result.status,'committed');
+ const n=finish.state;
+ note(n,'fact-evening','yard','Tern asks what there is for supper.','a',{sceneAt:n.time,revision:n.revision});
+ assert.equal(read(n).learning,undefined);
 });

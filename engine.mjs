@@ -3,7 +3,7 @@ import {fundedPersonalPreparation} from './npc-fold.mjs';
 import {historyView,collectRelationships,actionDraft,planningDraft,withParsedHistory} from './campaign-history.mjs';
 import {validationView,targetEntries,targetValues,historyIds} from './validation-targets.mjs';
 import {inspectMethod,reviewDraft,workAssessment,draftMethod} from './authored-methods.mjs';
-import {checkPreview,checkReceipt,drawD20,drawIndex,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
+import {checkPreview,checkReceipt,drawD20,drawIndex,interpretationOnly,needsSkill,ordinarySkillView,physicalTask,recordPractice,validateCheckHistory} from './contextual-checks.mjs';
 import {currentPotentialValidator} from './aptitude-profiles.mjs';
 import {currentAptitudeProfile as martialCurrentAptitude} from './martial-identity.mjs';
 import {currentAptitudeProfile as soulCurrentAptitude} from './soul-identity.mjs';
@@ -5722,7 +5722,12 @@ function resolveGM(s,q,principal,reject,unpublished=false,currentOnly=false){
    }
   }
   const result={status:'committed',revision:n.revision,elapsed:0,world};
-  n.history[q.requestId]={fingerprint,result};if(!unpublished)validate(n);return {state:n,result};
+  n.history[q.requestId]={fingerprint,result};
+  if(!unpublished){
+   validate(n);
+   if(currentOnly&&q.intent==='gm-register'&&interpretationOnly(n,world.registered.targets))return reject('interpretation-only');
+  }
+  return {state:n,result};
  }catch(e){if(unpublished)throw e;if(currentOnly&&['legacy-embodiment','legacy-native-law','invalid-native-aptitude'].includes(e.message))return reject(e.message);return {state:s,result:{status:'rejected',reason:'world-definition',detail:e.message}};}
 }
 // Internal fresh-world authoring only: the constructor exclusively owns this
