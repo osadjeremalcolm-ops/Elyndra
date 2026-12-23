@@ -50,8 +50,27 @@ export function withParsedHistory(s,run){
   scope.base=null;
  }
 }
-export function actionDraft(s,id){
+export function actionDraft(s,id,continuation){
  const working=transactions.get(s.history);
+ // After the first wait owns a fully detached draft, the remaining cuts
+ // are private to a single synchronous calendar. Retain that draft's
+ // journal and registries. No caller can hold an intermediate state.
+ // Keep prior and current actor, financial and native records separate.
+ if(continuation){
+  const {actorId,targetId,partner}=continuation;
+  const {history,targets,actors,world,...dynamic}=s,shared={};
+  for(const key of Object.keys(dynamic))if(key.endsWith('Laws')||['inheritanceCatalog','inheritancePools','wildSpecies','backgrounds'].includes(key)){
+   shared[key]=dynamic[key];delete dynamic[key];
+  }
+  // Only the independently prepared participants have an action here.
+  // The rest of the private draft stays in place between consecutive cuts.
+  const n=Object.assign(structuredClone(dynamic),shared,{history,targets,actors:{...actors}});
+  for(const who of [actorId,partner])if(who)n.actors[who]=structuredClone(actors[who]);
+  if(targets[targetId])targets[targetId]=structuredClone(targets[targetId]);
+  if(world!==undefined)n.world=world;
+  if(working?.scope.base)working.added.push(id);
+  return n;
+ }
  if(!working?.scope.base)return structuredClone(s);
  const {scope,added}=working,tail={};
  for(const key of added)tail[key]=s.history[key];

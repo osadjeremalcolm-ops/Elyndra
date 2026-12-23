@@ -1,5 +1,5 @@
 import {mentorshipHistory,socialHistory} from './campaign-history.mjs';
-import {targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {spiritProofLesson} from './spirit-evolution.mjs';
 import {meridianPracticeCap,mcRealm} from './martial-mc01.mjs';
@@ -500,7 +500,7 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
    const links=e.links.filter(x=>x.kind==='actor'&&(e.kind==='person'||s.spirits?.[x.id]?.fact===factId));if(links.length===1)known.add(links[0].id);
   }
  }
- const local=Object.entries(s.targets).filter(([,v])=>v.social?.kind==='greet'&&!v.secret&&!v.opportunity&&v.location===actor.location);
+ const local=targetEntries(s).filter(([,v])=>v.social?.kind==='greet'&&!v.secret&&!v.opportunity&&v.location===actor.location);
  for(const {g,t,m,proof,trade,study} of goals){
   for(const [targetId,v] of local){
    const b=v.social.npc;

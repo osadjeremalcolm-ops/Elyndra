@@ -1,7 +1,7 @@
 import {targetValues} from './validation-targets.mjs';
 // A finite event is an actual condition and a response, not a separate quest inventory.
 import {riftDisrupted,riftWindow} from './rift-window.mjs';
-import {dailyCivilian} from './civilian-economy.mjs';
+import {dailyCivilian,grievanceWindows} from './civilian-economy.mjs';
 import {ownerAt} from './military-territory.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,ks)=>rec(o)&&Object.keys(o).every(k=>ks.includes(k)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,MAX=Number.MAX_SAFE_INTEGER;
 // A relief order can depend on the loss of a particular charted route.
@@ -203,51 +203,77 @@ function firstDisruption(s,l,at){
  const close=w.schedule==='not-yet-open'?riftWindow(r,r.opensAt).windowClosesAt:w.windowClosesAt;
  return Math.min(close??Infinity,r.severedAt??Infinity);
 }
-// A quiet interval must not skip a known local event's first eligible
-// instant. Stocks follow the civilian owner's constant daily net supply;
-// other already qualifying conditions retain their ordinary event law.
-// This is read-only: no hidden event is disclosed or opened here.
+// Only a known local change interrupts the player. The world scheduler
+// still processes distant or undiscovered changes at their actual times.
 export function localEventBoundary(s,a,end){
- const actor=s.actors[a],day=86400;let earliest=Infinity;
+ const actor=s.actors[a];
+ return actor?eventBoundary(s,end,actor):Infinity;
+}
+export function nextWorldEventBoundary(s,end){
+ return eventBoundary(s,end);
+}
+// Read-only. Only advanceEvents opens, expires or resolves an event.
+function eventBoundary(s,end,actor){
+ const day=86400,base=Math.floor(s.time/day),next=s.time+1;let earliest=Infinity;
+ if(next>end||next>MAX)return Infinity;
  for(const [key,l] of Object.entries(s.worldEventLaws??{})){
-  if(l.location!==actor.location||!actor.knowledge.includes(l.fact))continue;
+  if(earliest===next)break;
+  if(actor&&(l.location!==actor.location||!actor.knowledge.includes(l.fact)))continue;
   const e=s.worldEvents?.[key];if(e&&e.status!=='open')continue;
-  if(e&&e.closesAt>s.time&&e.closesAt<=end)earliest=Math.min(earliest,e.closesAt);
-  if(diplomatic(l)){if(!e&&offer(s,l)?.status==='offered'&&s.time+1<=end)earliest=Math.min(earliest,s.time+1);continue;}
+  if(e){
+   const expires=aperture(l)?Math.min(e.closesAt,s.dimensionalRifts[l.surveyRift].severedAt??MAX):e.closesAt;
+   if(expires<=end)earliest=Math.min(earliest,Math.max(next,expires));
+   if(!provisions(l))continue;
+  }
+  const limit=Math.min(end,earliest,e?e.closesAt:MAX-l.duration);
+  if(limit<next)continue;
+  if(diplomatic(l)){if(offer(s,l)?.status==='offered')return next;continue;}
   if(aperture(l)){
-   if(!e){const w=surveyWindow(s,l,s.time+1),seconds=s.targets[l.response].context.seconds,at=w.schedule==='open'&&w.windowClosesAt-s.time-1>=seconds?s.time+1:w.nextOpensAt;
-    if(Number.isSafeInteger(at)&&at<=end&&surveyWindow(s,l,at).schedule==='open'&&surveyWindow(s,l,at).windowClosesAt-at>=seconds)earliest=Math.min(earliest,at);
-   }else if(e.closesAt>s.time&&e.closesAt<=end)earliest=Math.min(earliest,e.closesAt);
+   const w=surveyWindow(s,l,next),seconds=s.targets[l.response].context.seconds;
+   if(w.schedule==='open'&&w.windowClosesAt-next>=seconds)return next;
+   const at=w.nextOpensAt;
+   if(Number.isSafeInteger(at)&&at<=limit){
+    const window=surveyWindow(s,l,at);
+    if(window.schedule==='open'&&window.windowClosesAt-at>=seconds)earliest=at;
+   }
    continue;
   }
   const t=s.targets[l.response];
   if(!e&&(civic(l)?t.context.uses!==1:t.goods.uses!==1))continue;
   if(!e&&l.trigger&&!triggerReceipt(s,l))continue;
-  const eligibleAt=Math.max(s.time+1,l.notBefore??0);
+  const eligibleAt=Math.max(next,l.notBefore??0);
+  if(eligibleAt>limit)continue;
   let at=Infinity;
   if(provisions(l)){
    const c=s.civilianSettlements[l.settlement];
-   if(!c.resident&&!c.displaced)continue;
+   if(!e&&!c.resident&&!c.displaced)continue;
    const stock=provisionCount(s,l),{production,need}=dailyCivilian(c,s),delta=production-need;
    if(!e){
     if(stock<=l.threshold)at=eligibleAt;
-    else if(delta<0)at=(Math.floor(s.time/day)+Math.ceil((stock-l.threshold)/-delta))*day;
-    if(Number.isSafeInteger(at)&&at<=end){
+    else if(delta<0)at=(base+Math.ceil((stock-l.threshold)/-delta))*day;
+    if(Number.isSafeInteger(at)&&at<=limit){
      at=firstDisruption(s,l,Math.max(at,eligibleAt));
      // An improving settlement may have recovered before the rift closes.
-     if(Number.isSafeInteger(at)&&at<=end){
-      const days=Math.floor(at/day)-Math.floor(s.time/day);
+     if(Number.isSafeInteger(at)&&at<=limit){
+      const days=Math.floor(at/day)-base;
       const projected=BigInt(stock)+BigInt(delta)*BigInt(days);
       if(projected>BigInt(l.threshold))at=Infinity;
      }
     }
-   }else if(stock>l.threshold)at=s.time+1;
-   else if(delta>0&&c.storage>l.threshold)at=(Math.floor(s.time/day)+Math.ceil((l.threshold+1-stock)/delta))*day;
+   }else if(stock>l.threshold)at=next;
+   else if(delta>0&&c.storage>l.threshold)at=(base+Math.ceil((l.threshold+1-stock)/delta))*day;
+  }else if(civic(l)&&condition(l)==='grievances'){
+   for(const [first,last] of grievanceWindows(s,l.settlement,l.threshold)){
+    const start=Math.max(eligibleAt,(base+first)*day);
+    if(start>limit)break;
+    const candidate=firstDisruption(s,l,start);
+    if(candidate<=limit&&Math.floor(candidate/day)-base<=last){at=candidate;break;}
+   }
   }else if(!e){
    const level=civic(l)?measure(s,l):s.goods.stocks[l.stockOwner][l.item]??0;
    if(civic(l)?qualifies(l,level):level<=l.threshold)at=firstDisruption(s,l,eligibleAt);
   }
-  if(Number.isSafeInteger(at)&&at<=end&&(!e||at<e.closesAt))earliest=Math.min(earliest,at);
+  if(Number.isSafeInteger(at)&&at<=limit)earliest=at;
  }
  return earliest;
 }

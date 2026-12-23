@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 // Regional justice uses committed evidence, not narration or assumed guilt.
 import {activeControl} from './combat.mjs';
 import {prepareTrade,preparePersonalTrade,applyTrade} from './goods.mjs';
@@ -383,10 +384,11 @@ export function judicialPursuitGoals(s,who,routeToward){
   const old=latest.get(x.caseId);
   if(!old||x.observedAt>old.observedAt||x.observedAt===old.observedAt&&f.revision>old.revision)latest.set(x.caseId,{...x,revision:f.revision,fact:k});
  }
+ if(!latest.size)return [];
  const out=[];
  // Removing secret routes from the preview prevents an undisclosed path
  // from directing the decision, even as a later leg of the journey.
- const knownRoutes={...s,targets:Object.fromEntries(Object.entries(s.targets).filter(([,t])=>!own(t,'secret')))};
+ const knownRoutes={...s,targets:Object.fromEntries(targetEntries(s).filter(([,t])=>!own(t,'secret')))};
  for(const [key,x] of latest){
   if(x.validUntil<=s.time||x.location===a.location)continue;
   const c=s.justiceCases?.[key],law=c&&caseLaw(s,key),l=law&&s.justiceLaws[law];

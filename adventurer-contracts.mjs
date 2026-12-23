@@ -154,7 +154,7 @@ function willingFieldwork(s,a,leader){
 export function expeditionGoals(s,actorId,allowSurvey=true){
  const a=s.actors[actorId];if(!a?.agency)return [];
  const goals=partyGoals(s,actorId,allowSurvey);
- for(const [agreementId,t] of Object.entries(s.targets)){
+ for(const [agreementId,t] of targetEntries(s)){
   const p=t.social;if(p?.kind!=='expedition-agreement'||p.npc!==actorId)continue;
   if(expeditionWithdrawalWilling(s,agreementId)){
    goals.push({id:agreementId,source:'expedition',targetId:agreementId,intent:'interact',motive:'survival',priority:100,repeat:false,done:false});continue;
@@ -168,7 +168,7 @@ export function expeditionGoals(s,actorId,allowSurvey=true){
 export function localExpeditionOptions(s,actorId){
  const a=s.actors[actorId],out=[];
  if(!a.living?.health.hp)return out;
- for(const [targetId,t] of Object.entries(s.targets)){
+ for(const [targetId,t] of targetEntries(s)){
   const p=t.social;if(p?.kind!=='expedition-agreement'||![p.leader,p.npc].includes(actorId)||t.secret||t.opportunity)continue;
   const leader=p.leader===actorId,other=leader?p.npc:p.leader,b=s.actors[other],job=s.targets[p.report],r=job.profession.surveyReport,decision=expeditionDecision(s,targetId);
   const completed=Object.values(s.history??{}).find(h=>h.result?.success===true&&h.result.occupation?.surveyReport?.agreement===targetId&&h.result.occupation.surveyReport.leader===p.leader&&h.result.occupation.surveyReport.companion===p.npc);
@@ -407,7 +407,7 @@ function partyGoals(s,a,allowTravel){
   if(allowTravel&&naturalSpirit(s,a)&&partyCanSupport(s,p.id)&&together(s,p)){
    const leader=s.actors[p.leader],r=n.relationships[p.leader],e=spiritEvolutionView(s,a).spiritEvolution;
    if((r?.trust??0)-(r?.resentment??0)>=20&&n.personality.compassion+n.personality.diligence>=100)
-    for(const [targetId,t] of Object.entries(s.targets)){
+    for(const [targetId,t] of targetEntries(s)){
      const c=t.context,u=t.covenantUse;
      if(u?.mode!=='spirit-sense'||c?.actorId!==a||!c.uses||t.location!==actor.location||t.secret||t.opportunity||!c.requiresKnowledge.every(k=>actor.knowledge.includes(k)&&leader.knowledge.includes(k))||c.successFacts.some(k=>actor.knowledge.includes(k))||!e?.senses.some(x=>x.key===u.ability)||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
      out.push({id:targetId,source:'expedition',targetId,intent:'attempt',motive:'aid',priority:55,repeat:false,done:false});

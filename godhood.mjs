@@ -245,7 +245,7 @@ export function firmamentTrainingOptions(s,actorId){
  // return to a particular temple or training catalogue. Existing local
  // authored actions retain priority, including any special restrictions.
  const offer=p=>{
-  if(Object.values(s.targets??{}).some(t=>t.location===a.location&&t.godhood?.law===m.law&&t.godhood.kind===p.kind&&t.godhood.subject===p.subject))return;
+  if(s.targets!=null&&targetValues(s).some(t=>t.location===a.location&&t.godhood?.law===m.law&&t.godhood.kind===p.kind&&t.godhood.subject===p.subject))return;
   consider(p);
  };
  if(l.alignmentRequirements&&!alignmentReady(l,m))offer({kind:'refine-firmament',amount:6,seconds:300});

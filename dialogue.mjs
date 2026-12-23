@@ -1,3 +1,4 @@
+import {targetEntries} from './validation-targets.mjs';
 import {socialHistory,commitmentHistory} from './campaign-history.mjs';
 import {disclosedPeople,disclosedName} from './character-presentation.mjs';
 import {createHash} from 'node:crypto';
@@ -300,7 +301,7 @@ export function dialogueDecision(s,q,npcId,disposition){
 // speaking to a disclosed, locally present person.
 export function contextualConversations(s,a,known=disclosedPeople(s,a)){
  const actor=s.actors[a];if(!actor?.living?.health.hp||actor.agency||!s.world)return [];
- const authored=new Set(Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
+ const authored=new Set(targetEntries(s).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity).map(([,t])=>t.social.npc));
  return [...known.keys()].sort().flatMap(npcId=>{
   const npc=s.actors[npcId];
   if(npcId===a||authored.has(npcId)||!npc?.agency||!npc.living?.health.hp||npc.location!==actor.location||!populationCanConverse(s,npcId))return [];
@@ -310,15 +311,16 @@ export function contextualConversations(s,a,known=disclosedPeople(s,a)){
   return [{targetId,npcId,name:known.get(npcId),target:existing??{location:npc.location,progress:0,social:{npc:npcId,kind:'greet',seconds:10}}}];
  });
 }
+export function socialObligations(s,a){return [...loans(s,a),...promises(s,a)];}
 export function dialogueView(s,a){
  const known=disclosedPeople(s,a),nameOf=id=>disclosedName(s,a,id,known);
  const recent=socialHistory(s).flatMap(h=>{const d=h.result.social?.dialogue;return d&&(d.speaker===a||d.npc===a)?[{revision:h.result.revision,...d,outcome:h.result.social.outcome,...(h.result.social.support?.partyExpense&&[h.result.social.support.from,h.result.social.support.to].includes(a)?{partyExpense:{amount:h.result.social.support.amount,from:h.result.social.support.from,to:h.result.social.support.to}}:{})}]:[];}).sort((a,b)=>a.revision-b.revision).slice(-12);
  for(const d of recent)if(d.completedServices)d.completedServices=structuredClone(d.completedServices);
- const local=Object.entries(s.targets).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:nameOf(t.social.npc)}));
+ const local=targetEntries(s).filter(([id,t])=>!id.startsWith('contextual-greet-')&&t.social?.kind==='greet'&&!t.secret&&!t.opportunity&&s.actors[t.social.npc]?.location===s.actors[a].location&&s.actors[t.social.npc].agency&&s.actors[t.social.npc].living?.health.hp>0&&t.social.npc!==a&&populationCanConverse(s,t.social.npc)).map(([targetId,t])=>({targetId,npcId:t.social.npc,name:nameOf(t.social.npc)}));
  local.push(...contextualConversations(s,a,known).map(({targetId,npcId,name})=>({targetId,npcId,name})));
- const interpreters=Object.entries(s.targets).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:nameOf(t.social.npc),interpreter:nameOf(t.social.interpreter.actor),seconds:t.social.seconds}));
+ const interpreters=targetEntries(s).filter(([,t])=>!t.secret&&t.social?.interpreter&&t.location===s.actors[a].location&&s.actors[a].knowledge.includes(t.social.interpreter.notice)&&[t.social.npc,t.social.interpreter.actor].every(id=>id!==a&&s.actors[id]?.location===t.location&&s.actors[id]?.living.health.hp)).map(([targetId,t])=>({targetId,intent:'interact',speaker:nameOf(t.social.npc),interpreter:nameOf(t.social.interpreter.actor),seconds:t.social.seconds}));
  const expeditions=localExpeditionOptions(s,a),party=partyView(s,a),expenses=partyExpenseOptions(s,a);
- const obligations=[...loans(s,a),...promises(s,a)].map(x=>{
+ const obligations=socialObligations(s,a).map(x=>{
   const from=x.promisor??x.lender,to=x.beneficiary??x.borrower;
   return {...x,counterpartyName:nameOf(from===a?to:from)};
  });

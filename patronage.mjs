@@ -1,4 +1,4 @@
-import {targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues} from './validation-targets.mjs';
 import {patronageKinds} from './patronage-kinds.mjs';
 import {legacyInvestmentIncome,legacyHallPrice} from './patronage-refinement.mjs';
 // DP accounting is attached to existing divine identities; never an alternative DEU balance.
@@ -121,7 +121,7 @@ export function seaContinuityGoals(s,a){
   if(!acceptedSeaAscension(s,a,id)||t.secret||p.ambition<65||p.caution>60||disposition(offer.patron)<20||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   goals.push({id:targetId,targetId,intent:'ascend',source:'sea-continuity',motive:'survival',priority:85,repeat:false,done:false});
  }
- for(const [targetId,t] of Object.entries(s.targets)){
+ for(const [targetId,t] of targetEntries(s)){
   const k=t.patronage?.kind,q={actorId:a,targetId,intent:patronageIntent};
   if(!k||t.secret||t.location!==actor.location||n.goals.some(g=>!g.done&&g.targetId===targetId)||!seaSoulAction(s,q,t))continue;
   let priority=0,motive='growth';
@@ -151,7 +151,7 @@ export function seaContinuityGoals(s,a){
 export function patronageGoals(s,a){
  const actor=s.actors[a],n=actor?.agency;if(!n||!live(s,a))return [];
  const out=[];
- for(const [targetId,t] of Object.entries(s.targets)){
+ for(const [targetId,t] of targetEntries(s)){
   const p=t.patronage,d=acct(s,p?.patron);
   if(!d||t.secret||t.location!==actor.location||n.goals.some(g=>!g.done&&g.targetId===targetId))continue;
   const god=a===p.patron,kind=p.kind,personality=n.personality;

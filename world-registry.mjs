@@ -2,7 +2,7 @@ import {previewAppraisal} from './creation-grades.mjs';
 import {sceneMemory} from './scene-memory.mjs';
 import {culturalRecord,localTraditions,culturalVoices} from './cultural-life.mjs';
 import {combatDirection,combatPassages} from './combat-timing.mjs';
-import {targetValues} from './validation-targets.mjs';
+import {targetEntries,targetValues} from './validation-targets.mjs';
 import {validStage,stageReached,validFormList} from './personal-manifestations.mjs';
 import {archiveRights,validArchiveTask,validReference,distinctReferences} from './manifestation-archive.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -678,5 +678,5 @@ export function applyContext(s,q,plan,success){
 // Local known methods only: outcome facts remain private until resolved.
 export function researchOptions(s,actorId){
  const a=s.actors[actorId];if(!a?.living?.health.hp)return [];
- return Object.entries(s.targets).filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{const c=t.context;return {targetId,intent:'attempt',description:c.description,seconds:c.seconds,cost:c.cost,tools:{...c.research.tools},samples:{...c.research.samples},...(c.research.language?{language:structuredClone(c.research.language),languageReady:languageReady(a,c.research.language)}:{})};});
+ return targetEntries(s).filter(([,t])=>t.context?.research&&t.location===a.location&&(!own(t.context,'actorId')||t.context.actorId===actorId)&&t.context.requiresKnowledge.every(k=>a.knowledge.includes(k))&&t.context.successFacts.some(k=>!a.knowledge.includes(k))).map(([targetId,t])=>{const c=t.context;return {targetId,intent:'attempt',description:c.description,seconds:c.seconds,cost:c.cost,tools:{...c.research.tools},samples:{...c.research.samples},...(c.research.language?{language:structuredClone(c.research.language),languageReady:languageReady(a,c.research.language)}:{})};});
 }

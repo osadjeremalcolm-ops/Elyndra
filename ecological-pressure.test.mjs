@@ -31,6 +31,45 @@ test('pressure ecology is partition invariant across multi-day advancement',()=>
  for(const k of [ridge,low])assert.deepEqual(a.biospheres[k],b.biospheres[k]);
  validate(a);validate(b);
 });
+test('ordinary grazing replenishes prey between meals, including in a single long skip',()=>{
+ const start={time:86399,actors:{tracked:{wildlife:{species:'beast',region:'hill'}}},biospheres:{
+  hill:{capacity:92,populations:{beast:13,plant:53,predator:2},
+   diet:{beast:{prey:'plant',daily:1},predator:{prey:'beast',daily:1}},reproduction:{beast:1,plant:2}}
+ }};
+ for(const days of [12,30]){
+  const bulk=structuredClone(start),daily=structuredClone(start);
+  day(bulk,days);for(let i=0;i<days;i++)day(daily);
+  assert.deepEqual(bulk.biospheres,daily.biospheres);
+  assert.deepEqual(bulk.biospheres.hill.populations,{beast:13,plant:Math.min(53+days,77),predator:2});
+  assert.equal(untrackedPopulation(bulk,'hill','beast'),12);
+ }
+});
+test('ordinary growth shares capacity in daily species order and advances only selected regions',()=>{
+ const habitat={capacity:13,populations:{oak:2,ash:1},reproduction:{oak:3,ash:1}};
+ const s={time:30*86400,biospheres:{hill:structuredClone(habitat),plain:structuredClone(habitat)}};
+ advanceNaturalEcology(s,0,new Set(['hill']));
+ // Both species reproduce twice, then the last two places split one apiece.
+ assert.deepEqual(s.biospheres.hill.populations,{ash:4,oak:9});
+ assert.deepEqual(s.biospheres.plain,habitat);
+});
+test('ordinary feeding on damaged terrain stops at the last tracked survivor and never restarts extinct cohorts',()=>{
+ const s={time:0,embodiedAscension:true,worldScopes:{hill:{kind:'region',terrainIntegrity:50}},
+  actors:{tracked:{wildlife:{species:'prey',region:'hill'}}},biospheres:{
+   hill:{capacity:40,populations:{prey:25,hunter:2},diet:{hunter:{prey:'prey',daily:3}},reproduction:{prey:1,hunter:1}}
+  }};
+ const daily=structuredClone(s);
+ day(s,30);for(let i=0;i<30;i++)day(daily);
+ assert.deepEqual(s.biospheres,daily.biospheres);
+ assert.deepEqual(s.biospheres.hill.populations,{prey:1,hunter:10});
+ assert.equal(untrackedPopulation(s,'hill','prey'),0);
+});
+test('a very long elapsed span preserves exact feeding and reproduction through depletion',()=>{
+ const s={time:0,biospheres:{hill:{capacity:1e12,populations:{grazer:1,grass:100000001},
+  diet:{grazer:{prey:'grass',daily:3}},reproduction:{grazer:1,grass:2}}}};
+ day(s,1e9);
+ // The last three blades supply a full meal. No grass survives to reproduce.
+ assert.deepEqual(s.biospheres.hill.populations,{grazer:100000000});
+});
 test('migration policies reject invalid destination and out-of-range values',()=>{
  const s=fresh();s.biospheres[ridge].pressure.migration[0].to=ridge;
  assert.throws(()=>validate(s),/ecological migration/);

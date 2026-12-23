@@ -603,8 +603,8 @@ function checkBacklash(s,index,h){
    throw Error('invalid manifestation backlash');
  }
 }
-export function settleManifestations(s,h,harm){
- if(!Object.values(s.targets).some(t=>t.progress&&aspectOf(t.context?.manifestationLink)))return;
+export function settleManifestations(s,h,harm,definitions=Object.values(s.targets)){
+ if(!definitions.some(t=>t.progress&&aspectOf(t.context?.manifestationLink)))return;
  const index=artIndex(s),{found,offers}=index;
  for(const {actorId,damage} of backlashTargets(s,index,h.result.revision)){
   const actor=s.actors[actorId];
@@ -854,8 +854,8 @@ function checkCustody(s,index){
 }
 // Settle after wear, combat, travel and changes to living ties. A permanent
 // loss also releases unused objects to their original owner's ordinary stock.
-export function settleHeldItems(before,s,h,actor,lossOnly=false){
- if(!s.goods||!Object.values(s.targets).some(t=>t.progress&&(t.context?.manifestation?.store||t.context?.manifestation?.archive?.kind==='contribute')))return;
+export function settleHeldItems(before,s,h,actor,lossOnly=false,definitions=Object.values(s.targets)){
+ if(!s.goods||!definitions.some(t=>t.progress&&(t.context?.manifestation?.store||t.context?.manifestation?.archive?.kind==='contribute')))return;
  const r=h.result,f=r.manifestationForm,b=s.targets[f?.targetId]?.context?.manifestation;
  // The underlying contact can end a call in the same instant that
  // a successful evolution permanently surrenders its source. Settle
@@ -943,8 +943,8 @@ function readFractures(s,index,h){
   resetAnchor(index,v,h.result.revision);
  }
 }
-export function settleAnchors(s,h,actor,harm){
- if(!s.goods||!Object.values(s.targets).some(t=>t.progress&&t.context?.manifestation?.anchor))return;
+export function settleAnchors(s,h,actor,harm,definitions=Object.values(s.targets)){
+ if(!s.goods||!definitions.some(t=>t.progress&&t.context?.manifestation?.anchor))return;
  const index=artIndex(s),r=h.result;
  for(const [foundation,v] of index.found){
   const x=v.anchor;

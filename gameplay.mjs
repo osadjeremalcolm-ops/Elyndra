@@ -258,7 +258,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(q.intent==='persona-reflect')worldTurns=0;
  // A budget of zero suppresses optional follow-ups only. An earlier
  // reaction belongs to this exchange, even in a manually sequenced batch.
- const first=opening?opening(completeBy):completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,true):resolveEncounter(s,q,principal);
+ const first=opening?opening(completeBy):completeBy!==undefined?resolveWithinTime(s,q,principal,completeBy,true,worldTurns>0):resolveEncounter(s,q,principal);
  if(first.state===s)return first;
  let n=first.state;
  const justice=personalJusticeChanges(s,n,q.actorId);
@@ -266,7 +266,7 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  // An authorised skip ends at its first actual material interruption,
  // including one caused by the player's own action. Ordinary interactive
  // actions retain their established autonomous follow-up cadence.
- let interruption=lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null;
+ let interruption=first.interruption??(lostPhysicalFreedom(s,n,q.actorId)?'danger':(bounded||first.result.waiting?.period)?activityInterruption(s,n,q,first.result):null);
  if((justice.length||institutions.length)&&!first.requiresEncounter){
   if(justice.length)n.history[q.requestId].result.gameplayJustice=justice;
   if(institutions.length)n.history[q.requestId].result.gameplayInstitutions=institutions;
@@ -281,6 +281,10 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(first.requiresEncounter)worldTurns=Math.max(1,worldTurns);
  const encounterOnly=!!(first.requiresEncounter||first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
  const incoming=[],control=[],opposed=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
+ if(first.calendarActors){
+  completeBy=n.time;
+  for(const id of first.calendarActors)occupied.set(id,{calendar:true});
+ }
  if(worldTurns&&!encounterOnly&&q.intent.startsWith('cultivate-')){
   n=settlePractice(s,n,q,practiceWith);
   const lesson=n.history[q.requestId].practice;
