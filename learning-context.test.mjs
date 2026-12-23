@@ -1,0 +1,151 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {currentFixture,validate} from './engine.mjs';
+import {ordinaryHuman} from './living-actor.mjs';
+import {emptyWorld,gmContext} from './world-registry.mjs';
+import {compactScene,runGmBatch,reconcileGmBatch} from './gm-turn.mjs';
+import {inspectSceneState} from './gameplay.mjs';
+import {mortalDisciplines} from './world-inheritance.mjs';
+import {ordinarySkillNames} from './contextual-checks.mjs';
+
+function school(){
+ const s=currentFixture('teaching');
+ s.world=emptyWorld('gm');
+ s.actors.a.living=ordinaryHuman('Finch');
+ s.actors.b={controller:'world',location:'yard',mana:30,attribute:14,proficiency:2,knowledge:[],
+  living:ordinaryHuman('Tern'),agency:{personality:{ambition:60,diligence:50,caution:80,compassion:40,sociability:50},
+   relationships:{},goals:[],memory:[],consents:[],shareable:[],carePolicy:'never'}};
+ for(const [id,name] of [['a','Finch'],['b','Tern']])
+  s.world.entities['person-'+id]={kind:'person',name,summary:name,links:[{kind:'actor',id}],revision:0};
+ s.world.entities.yard={kind:'site',name:'Willow Court',summary:'At the ford',links:[],revision:0};
+ return s;
+}
+function note(s,id,entityId,text,holders='ab',extra={}){
+ s.world.facts[id]={entityId,kind:'fact',text,revision:0,discovery:'narrative',...extra};
+ for(const k of holders)s.actors[k].knowledge.push(id);
+}
+function apprentice(s){
+ s.economy={balances:{a:10,b:10,guild:100},professions:{smith:{skills:['temper'],qualifications:[],levels:[{cp:0,title:'Apprentice'}]}}};
+ s.targets.iron={location:'yard',progress:0,profession:{kind:'apprentice',profession:'smith',skill:'temper',
+  minimumCP:0,cost:1,seconds:5,dc:1,cp:4,uses:1,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer:'guild',reputation:1}};
+}
+const read=(s,selection)=>compactScene(s,'a',selection).grounding;
+const action=(s,intent,targetId)=>({principal:'player',action:{campaignId:s.campaignId,rulesVersion:s.rulesVersion,
+ requestId:'do-'+targetId,actorId:'a',intent,targetId},options:{worldTurns:0}});
+const batch=(s,steps)=>({campaignId:s.campaignId,actorId:'a',expectedRevision:s.revision,steps});
+
+test('voice, culture and earlier attempts survive a long interruption without borrowing a teacher’s private history',()=>{
+ const s=school();
+ note(s,'fact-player-profile','person-a','Finch is playful and impatient with long demonstrations.','a');
+ note(s,'fact-teacher-profile','person-b','A former caravan guard, Tern teaches by example.');
+ note(s,'fact-life-tern','person-b','In private Tern whittles oxen and prefers silence.','b');
+ note(s,'fact-culture-ford','yard','Willow Court teaching uses a brimming bowl and one slow step.');
+ note(s,'fact-early','yard','Finch learned to keep balance carrying water.','a',{discovery:'resolved'});
+ note(s,'fact-gossip','yard','Willow Court pupils are all expert duelists.','a',{kind:'rumour'});
+ for(let i=0;i<19;i++)note(s,'fact-box-'+i,'yard','Crates newly arrived.');
+ note(s,'fact-before','person-b','Tern asked Finch to explain the step.', 'ab',{sceneAt:0});
+ note(s,'fact-now','person-b','Finch predicted a wobble in the balance drill at Willow Court. Tern has yet to reply.','ab',{sceneAt:0});
+ const before=JSON.stringify(s),g=read(s),l=g.learning;
+ assert.deepEqual(l.skills,['balance']);
+ assert.deepEqual(l.traditions,['fact-culture-ford']);
+ assert.ok(l.earlier.includes('fact-early'));
+ assert.match(l.direction,/recap/);
+ const [student,guard]=l.voices;
+ assert.equal(student.actorId,'a');assert.match(student.possibility,/game/);
+ assert.equal(guard.actorId,'b');assert.match(guard.possibility,/danger/);
+ assert.deepEqual(g.facts.find(f=>f.id==='fact-early').knownBy,['a']);
+ assert.doesNotMatch(JSON.stringify(g),/whittles|fact-life-tern/);
+ const recall={actorIds:['b'],learning:{skill:'balance'}};
+ const privateRead=gmContext(s,'gm','a',{recall}).recall;
+ assert.ok(privateRead.learning.voices.find(p=>p.actorId==='b').accounts.includes('fact-life-tern'));
+ assert.deepEqual(privateRead.facts.find(f=>f.id==='fact-life-tern').knownBy,['b']);
+ assert.throws(()=>gmContext(s,'player','a',{recall}),/unauthorized/);
+ assert.deepEqual(read(s,{topics:['Tern','Willow Court']}).learning.skills,['balance']);
+ assert.equal(read(s,{exchange:'When is supper?'}).learning,undefined);
+ assert.equal(read(s,{learning:false}).learning,undefined);
+ assert.equal(read(s,{actorIds:[],learning:true}).learning.voices.length,1);
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('all personal disciplines and ordinary skill names support fresh read-only teaching queries',()=>{
+ const s=school(),before=JSON.stringify(s),cues=new Set();
+ assert.equal(read(s),undefined);
+ assert.ok(read(s,{scene:'training'}).learning);
+ for(const discipline of mortalDisciplines){
+  const g=read(s,{exchange:'How would they teach '+discipline+' here?'});
+  assert.equal(g.learning.paths[0].discipline,discipline);
+  cues.add(g.learning.paths[0].possibility);
+ }
+ assert.equal(cues.size,8);
+ for(const skill of ordinarySkillNames)assert.ok(read(s,{exchange:'Practise '+skill.replaceAll('-',' ')}).learning.skills.includes(skill));
+ const learning={discipline:'runic',skill:'ink-mixing',profession:'scribe'};
+ const l=read(s,{learning}).learning;
+ assert.equal(l.experience,undefined);assert.equal(l.craft,undefined);
+ assert.deepEqual(l.professions,['scribe']);assert.deepEqual(l.skills,['ink-mixing']);
+ assert.equal(l.paths[0].discipline,'runic');
+ assert.equal(inspectSceneState(s,'player','a',{scene:'training'}).grounding,undefined);
+ for(const bad of [null,[],{}, {discipline:'godhood'},{skill:'oops!'},{actorIds:['secret']},{profession:'constructor'}]){
+  assert.throws(()=>read(s,{learning:bad}),/invalid learning/);
+  assert.throws(()=>gmContext(s,'gm','a',{recall:{learning:bad}}),/invalid learning/);
+ }
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('ordinary failure and an apprenticeship use committed evidence, with no discovery or advancement from recall',()=>{
+ const s=school();
+ apprentice(s);
+ s.targets.dye={location:'yard',progress:0,context:{actorId:'a',cost:0,uses:1,requiresKnowledge:[],successFacts:[],dc:19,seconds:10,
+  check:{skill:'dye-matching',attribute:'perception'},description:'Match an unfamiliar dye by eye'}};
+ const b=batch(s,[action(s,'apprentice','iron'),action(s,'attempt','dye'),action(s,'attempt','absent')]);
+ const {state,result}=runGmBatch(s,b);
+ assert.equal(result.status,'committed',JSON.stringify(result.steps));
+ assert.ok(state.history['do-dye'],JSON.stringify([result.stop,result.steps]));
+ assert.equal(state.history['do-dye'].result.success,false);
+ assert.deepEqual(result.grounding.learning.professions,['smith']);
+ assert.deepEqual(result.grounding.learning.skills,['temper','dye-matching']);
+ assert.deepEqual(result.grounding.learning.experience,[{skill:'dye-matching',successes:0,setbacks:1}]);
+ assert.match(result.grounding.learning.skillCue,/false start/);
+ assert.deepEqual(result.grounding.learning.craft,[{profession:'smith',skills:['temper'],qualifications:[]}]);
+ assert.equal(state.history['do-absent'],undefined);
+ assert.equal(result.grounding.learning.paths,undefined);
+ const before=JSON.stringify(state);
+ assert.deepEqual(read(state).learning.skills,['dye-matching']);
+ assert.deepEqual(read(state,{exchange:'Practise temper'}).learning.professions,['smith']);
+ assert.equal(reconcileGmBatch(state,b,'gm').grounding,undefined);
+ assert.equal(runGmBatch(state,b).state,state);
+ assert.equal(before,JSON.stringify(state));validate(state);
+});
+
+test('a named local mentor can resurface without treating namesakes or bystanders as participants',()=>{
+ const s=school();
+ note(s,'fact-tern-biography','person-b','Tern was a copyist and teaches by comparing manuscripts.');
+ for(let i=0;i<15;i++)note(s,'fact-fair-'+i,'yard','A jug of milk at the fair.');
+ const exchange='Could Tern teach me to copy runes?';
+ const g=read(s,{exchange});
+ assert.equal(g.learning.paths[0].discipline,'runic');
+ assert.match(g.learning.voices.find(x=>x.actorId==='b').possibility,/copies/);
+ assert.equal(read(s,{exchange,actorIds:[]}).learning.voices,undefined);
+ s.actors.c=structuredClone(s.actors.b);
+ s.actors.c.knowledge=[];
+ s.world.entities['person-c']={...s.world.entities['person-b'],links:[{kind:'actor',id:'c'}]};
+ note(s,'fact-stranger-biography','person-c','Another Tern was a guard.',['a','c']);
+ for(let i=0;i<4;i++)note(s,'fact-shop-'+i,'yard','The fair is busy.');
+ const both=read(s,{exchange});
+ assert.equal(both.learning.voices,undefined);
+ assert.deepEqual(both.people,[]);
+});
+
+test('unattributed work is never recovered from an NPC merely sharing the location',()=>{
+ const s=school();
+ apprentice(s);
+ const step=action(s,'apprentice','iron');
+ step.action.actorId='b';step.principal='gm';delete step.options;
+ s.actors.b.agency.goals.push({id:'iron',targetId:'iron',intent:'apprentice',motive:'growth',priority:100,repeat:false,done:false});
+ const {state,result}=runGmBatch(s,batch(s,[step]));
+ assert.equal(result.status,'committed',JSON.stringify(result.steps));
+ assert.equal(result.steps[0].playerReceipt,undefined);
+ assert.equal(state.actors.b.career.smith.cp,4);
+ assert.equal(result.grounding?.learning,undefined);
+ assert.equal(read(state)?.learning,undefined);
+ assert.equal(read(state,{learning:{profession:'smith'}}).learning.craft,undefined);
+});

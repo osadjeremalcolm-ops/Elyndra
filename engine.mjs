@@ -8433,6 +8433,12 @@ function calendarWork(s,selected,focus){
  if(q.intent==='move')return plain('travel')&&simpleRoute(p,t)&&p.travel.to!==focus.location&&p.a.location!==focus.location&&
   !partyAgreements(s,q.actorId).length;
  if(traveling)return false;
+ // A solo contextual task can unlock a known route or lesson during a
+ // wait. Settle the worker's own attempt on this clock. Joint drills,
+ // opposition, special effects and shared offers stay with encounters.
+ if(q.intent==='attempt')return plain('context')&&t.context?.actorId===q.actorId&&
+  !t.context.check?.opponent&&!t.context.check?.partner&&Object.keys(t.context).every(k=>
+   ['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','check'].includes(k));
  if(q.intent==='practice')return plain('nativePractice','opportunity');
  if(q.intent==='interact')return plain('social')&&t.social?.kind==='greet'&&p.social&&!p.social.interpreter&&
   (!q.inputs||q.inputs.npcDecision===undefined&&['converse','ask','thank','apologise','request-mentorship','offer-friendship','repay-loan'].includes(q.inputs.purpose));

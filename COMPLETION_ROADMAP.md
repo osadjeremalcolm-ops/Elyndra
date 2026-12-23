@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 23 December 2026 — Teaching, recall and practice records
+
+[Learning recall](README.md#learning-recall) brings individual histories, cultural accounts and prior practice into the GM’s scene across the eight personal disciplines, ordinary skills and professions. [How people learn](NARRATIVE_STANDARD.md#how-people-learn) governs portrayal. [Compact receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026) share the engraved treatment and expose confirmed player changes once per presentation cursor. Independent solo contextual work can again bring a repeated wait to a stop when a known lesson or route becomes available.
+
 ### 22 December 2026 — Shared practice and late enrolment
 
 A mortal player's first discipline can trigger the standard inheritance draw through GM enrolment or a first native action. Family law, ordinary outcomes and completed draws stand. [Shared practice](README.md#shared-practice) accounts for participants in the actual elapsed interval independently of the background turn budget. A pupil can continue an uninterrupted exercise across shorter turns. The GM checks actual results and covers mixed-stage classes through explicit invitations. [Narration guidance](NARRATIVE_STANDARD.md#shared-training-and-first-enrolment) keeps individual exceptions and historical corrections with the GM.

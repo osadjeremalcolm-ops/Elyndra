@@ -1,5 +1,6 @@
 import {disclosedPeople} from './character-presentation.mjs';
 import {socialHistory} from './campaign-history.mjs';
+import {learningContext} from './learning-context.mjs';
 // Knowledge is appended when learned. Registration revision can be much
 // earlier. A topic is a search hint, never evidence of who was present.
 function terms(topics){
@@ -101,7 +102,13 @@ function subjectSearch(focus,context,names,people){
  };
 }
 
-export function narrationGrounding(s,viewer,{actorIds,topics=[],exchange}={}){
+// Subject hints extend the same dialogue search without claiming a witness.
+const learningTerms=guide=>guide?[
+ ...(guide.paths??[]).map(p=>p.discipline),...(guide.skills??[]),...(guide.professions??[])
+].map(k=>k.replaceAll('-',' ')):[];
+
+export function narrationGrounding(s,viewer,selection={},practice){
+ const {actorIds,topics=[],exchange}=selection;
  if(exchange!==undefined&&(typeof exchange!=='string'||!exchange.trim()||exchange.length>4000))
   throw Error('invalid scene exchange');
  const actor=s.actors[viewer],names=disclosedPeople(s,viewer);
@@ -152,6 +159,12 @@ export function narrationGrounding(s,viewer,{actorIds,topics=[],exchange}={}){
   return ids;
  }
  if(actorIds===undefined){
+  // A named contact may be the subject of a new lesson long after
+  // disappearing from recent accounts. This is a lead, never attendance.
+  if(exchange){
+   const mention=words(exchange);
+   for(const [key,group] of labels)if(group.length===1&&local(group[0])&&mention.includes(key))cast.add(group[0]);
+  }
   const last=[...exchanges.values()].map(x=>x.last).sort(older).at(-1);
   const partner=last&&(last.speaker===viewer?last.npc:last.speaker);
   if(last&&last.revision>=(recent[0]?.revision??0))cast.add(partner);
@@ -163,7 +176,6 @@ export function narrationGrounding(s,viewer,{actorIds,topics=[],exchange}={}){
   if(!cast.size&&observation)for(const id of subjects(observation))cast.add(id);
   if(!cast.size&&last)cast.add(partner);
  }
- if(!cast.size&&!known.length&&!spoken.length)return {};
  const accounts=new Map([...cast].slice(0,6).map(id=>[id,[]]));
  // Only the selected names (and their namesakes) need a historical lookup.
  for(const [key,ids] of labels)if(!ids.some(id=>accounts.has(id)))labels.delete(key);
@@ -200,20 +212,22 @@ export function narrationGrounding(s,viewer,{actorIds,topics=[],exchange}={}){
  }
  const context=known.slice(-3).map(f=>f.text);
  if(observation&&!context.includes(observation.text))context.push(observation.text);
- const search=subjectSearch(focus,context,[...names.values(),actor.living?.name??''],people);
+ const learning=learningContext(s,viewer,{selection,people,known,focus,recent,practice,include:f=>sources.add(f)});
+ const search=subjectSearch([...focus,...learningTerms(learning)],context,[...names.values(),actor.living?.name??''],people);
  // Keep room for both what was said and what was independently learned.
  for(const discovery of ['narrative','resolved']){
   const other=known.filter(f=>!sources.has(f)&&f.discovery===discovery);
   for(const f of search(other,3))sources.add(f);
  }
  const earlierDialogue=search(spoken.filter(d=>!shown.has(d)),4);
- return {grounding:{people:people.map(({shared,...p})=>p),...(earlierDialogue.length?{earlierDialogue}:{}),
+ if(!learning&&!cast.size&&!known.length&&!spoken.length)return {};
+ return {grounding:{people:people.map(({shared,...p})=>p),...(learning?{learning}:{}),...(earlierDialogue.length?{earlierDialogue}:{}),
   facts:[...sources].sort(older).map(f=>({...f,knownBy:[viewer,...people.filter(p=>s.actors[p.id].knowledge.includes(f.id)).map(p=>p.id)]}))}};
 }
 
 // Private GM projection. Call only after GM authorisation. The cast is
 // selected explicitly: sharing a location does not make someone a witness.
-export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
+export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0,learning:request}){
  const cast=[...new Set([actorId,...actorIds])],query=terms(topics);
  const people=cast.map(id=>{
   const a=s.actors[id];
@@ -222,7 +236,8 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
    ...(a.living?.name?{name:a.living.name}:{}),...(relationship?{relationship}:{}),
    ...(a.agency?{personality:a.agency.personality,recentMemory:a.agency.memory.filter(m=>cast.includes(m.actorId)).slice(-4)}:{})};
  });
- const records=new Map();
+ const records=new Map(),pool=new Map();
+ let observations;
  for(const p of people){
   const known=[];
   for(const id of p.knowledge){
@@ -231,15 +246,21 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
    known.push({id,text,revision,kind,entityId,discovery,...(sceneAt!==undefined?{sceneAt}:{})});
   }
   const {memory,resume}=resumeMemory(known,topics,s.time,p.id===actorId?12:4);
+  for(const f of known)pool.set(f.id,f);
+  if(p.id===actorId)observations=known.filter(narrative).sort(older).slice(-3).reverse();
   if(resume)p.resume=resume;
   for(const f of memory)records.set(f.id,f);
   // On reunion, recent individual business may obscure a shared past.
   if(p.id!==actorId)for(const f of known.filter(f=>people[0].knowledge.has(f.id)).slice(-3))records.set(f.id,f);
  }
+ // Only this authorised view can search a participant's private history.
+ // Keep the focus on the viewpoint actor's scene even when others know more.
+ const learning=learningContext(s,actorId,{selection:{learning:request},people,known:pool.values(),
+  focus:query,recent:observations,include:f=>records.set(f.id,f)});
  // Mark *all* holders in the selected cast, even when the same fact fell
  // outside one person's short list. Never infer permission to disclose it.
  const facts=[...records.values()].map(f=>({...f,knownBy:people.filter(p=>p.knowledge.has(f.id)).map(p=>p.id)}));
- const recent=[],callbacks=[];
+ const recent=[],callbacks=[],subjects=[...query,...learningTerms(learning)];
  // Journal keys need not be in revision order. Keep only the short window.
  function retain(list,row,limit){
   list.push(row);
@@ -251,7 +272,7 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
   if(d&&cast.includes(d.speaker)&&cast.includes(d.npc)){
    const row={revision:r.revision,...d,outcome:r.social.outcome};
    if(r.revision>since)retain(recent,row,12);
-   if(query.length&&query.some(t=>(d.utterance+' '+d.reply).toLowerCase().includes(t)))retain(callbacks,row,16);
+   if(subjects.some(t=>(d.utterance+' '+d.reply).toLowerCase().includes(t)))retain(callbacks,row,16);
   }
   if(r.revision<=since)continue;
   // Only actual revelations count. Registering a fact or attempting
@@ -263,6 +284,6 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0}){
   if(c&&cast.includes(c.actorId))
    retain(recent,{revision:r.revision,actorId:c.actorId,skill:c.skill,targetId:c.targetId,outcome:c.outcome},12);
  }
- return {people:people.map(({knowledge,...p})=>p),facts,recent,
+ return {people:people.map(({knowledge,...p})=>p),facts,recent,...(learning?{learning}:{}),
   earlierDialogue:callbacks.filter(d=>!recent.includes(d)).slice(-4)};
 }
