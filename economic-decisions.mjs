@@ -1,3 +1,4 @@
+import {validEstateInputs,prepareEstate,applyEstate,estateChoices,estateGoals} from './estate-actions.mjs';
 import {validProjectInputs,projectChoices,prepareProject,applyProject,projectGoals} from './settlement-projects.mjs';
 import {validBorderInputs,borderChoices,prepareBorder,applyBorder,borderGoals} from './border-policy.mjs';
 import {validWorksInputs,prepareWorks,applyWorks,worksChoices,worksGoals,worksView,validateWorks} from './public-works.mjs';
@@ -13,18 +14,19 @@ function here(s,id){
 }
 const civil=(s,k)=>Object.hasOwn(politicalEconomy(s).districts,k);
 export function validPolicyInputs(q){
- return validProjectInputs(q)||validBorderInputs(q)||q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
+ return validEstateInputs(q)||validProjectInputs(q)||validBorderInputs(q)||q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
 }
 export function policyChoices(s,id,t){
  if(t.enterprise?.personal!==true||t!==s.targets[localDesk(s,id)])return [];
  const k=here(s,id);
- const list=[...borderChoices(s,id),...projectChoices(s,id)];
+ const list=[...borderChoices(s,id),...projectChoices(s,id),...estateChoices(s,id)];
  if(!k)return list;
  list.push(...tradeChoices(s,id,k));
  if(civil(s,k))list.push(...fiscalChoices(s,id,k),...influenceChoices(s,id,k),...worksChoices(s,id,k));
  return list;
 }
 export function preparePolicy(s,q,t){
+ if(validEstateInputs(q))return prepareEstate(s,q,t);
  if(validProjectInputs(q))return prepareProject(s,q,t);
  if(validBorderInputs(q))return prepareBorder(s,q,t);
  const k=q.inputs.district;
@@ -39,6 +41,7 @@ export function preparePolicy(s,q,t){
  return {reason:'jurisdiction-unavailable'};
 }
 export function applyPolicy(n,q,p){
+ if(validEstateInputs(q))return applyEstate(n,q,p);
  if(validProjectInputs(q))return applyProject(n,q,p);
  if(validBorderInputs(q))return applyBorder(n,q,p);
  if(validTradeInputs(q))return applyTradePolicy(n,q,p);
@@ -49,7 +52,7 @@ export function applyPolicy(n,q,p){
 export function civicGoals(s,id){
  const a=s.actors[id];
  if(a?.controller!=='world'||!a.agency)return [];
- const k=here(s,id),choices=[...borderGoals(s,id),...projectGoals(s,id)];
+ const k=here(s,id),choices=[...borderGoals(s,id),...projectGoals(s,id),...estateGoals(s,id)];
  if(!k&&!choices.length)return [];
  const targetId=localDesk(s,id),out=[];
  if(k)choices.push(...tradeGoals(s,id,k));
@@ -57,7 +60,7 @@ export function civicGoals(s,id){
  for(const inputs of choices){
   const q={actorId:id,targetId,intent:'enterprise',inputs};
   if(!validPolicyInputs(q)||preparePolicy(s,q,s.targets[targetId]).reason)continue;
-  out.push({id:targetId,targetId,intent:q.intent,inputs,source:'livelihood',motive:['work-project','build-project','claim-relief'].includes(inputs.kind)?'survival':'duty',priority:['open-works','commission-project'].includes(inputs.kind)?45:60,repeat:true,done:false});
+  out.push({id:targetId,targetId,intent:q.intent,inputs,source:'livelihood',motive:['work-project','build-project','estate-service','claim-relief'].includes(inputs.kind)?'survival':'duty',priority:validEstateInputs(q)?(inputs.kind==='estate-service'?70:85):['open-works','commission-project'].includes(inputs.kind)?45:60,repeat:true,done:false});
  }
  return out;
 }

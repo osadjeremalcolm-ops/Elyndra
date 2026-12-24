@@ -87,3 +87,21 @@ test('unauthorised, forged and underfunded charters leave no settlement, spent s
   const n=structuredClone(s);alter(n);validate(n);refuse(n);
  }
 });
+
+test('a landed house can found during grace but loses expansion rights while in arrears',()=>{
+ const s=ready();
+ s.world.entities.crown.kind='noble-house';
+ s.world.entities.port={kind:'city',name:'Port',summary:'Seat of the sovereign.',links:[],revision:0};
+ s.families={crown:{organisation:'crown',law:[],succession:{descendantOf:'a'}}};
+ s.world.facts['fact-crown']={entityId:'crown',kind:'fact',discovery:'narrative',text:'House law.',revision:0};
+ s.kinship={a:{fact:'fact-crown',houses:['crown'],parents:[],birthOrder:1,legitimacy:'recognised',revision:0}};
+ Object.assign(s.politicalGeography.provinces.uplands,{administration:'crown',sovereign:'guild'});
+ const base=register(s,{politicalGeography:{version:1,provinces:{capital:{name:'Capital',seat:'port',sovereign:'guild',locations:['port']}}},
+  economicExpansion:{version:1},enterpriseExpansion:{version:1},enterpriseGovernance:{version:1},
+  enterpriseNetworks:{version:1},economicMobility:{version:1},economicPolitics:{version:1},
+  estateCharters:{version:1,grants:{uplands:{liege:'capital',amount:5,termDays:90,firstDays:1}}}});
+ base.time+=15*86400-1;
+ const {n,w}=act(base,'gm-expand',inputs());
+ assert.equal(provinceAt(n,w.settlement),'uplands');assert.deepEqual(n.estateCharters,base.estateCharters);
+ base.time++;refuse(base);
+});

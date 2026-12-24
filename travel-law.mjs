@@ -1,3 +1,4 @@
+import {maintainedRoad} from './estate-service.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {commissionedNative} from './native-commission.mjs';
 import {localCalendarDate} from './immersion.mjs';
@@ -120,9 +121,10 @@ export function prepareTravel(a,t,s,{provisionPreview=false,manifested=false}={}
  // A manifestation may have removed an obstacle from a private copy of
  // the leg. That copy cannot turn a special passage into a public road.
  const passage=manifested?undefined:roadPassage(s,t);
- const seconds=(journey?.seconds??r.seconds)+(passage?.inspectionSeconds??0);
+ const roadSecondsSaved=!manifested&&s?.estateCharters&&maintainedRoad(s,t)?Math.floor(r.seconds/10):0;
+ const seconds=(journey?.seconds??r.seconds)-roadSecondsSaved+(passage?.inspectionSeconds??0);
  if(passage?.inspectionSeconds&&!Number.isSafeInteger(seconds))return {reason:'overflow'};
- return {to:r.to,action:{cost:r.cost,seconds,dc:0},...(journey?{journey}:{}),...passage};
+ return {to:r.to,action:{cost:r.cost,seconds,dc:0},...(journey?{journey}:{}),...passage,...(roadSecondsSaved?{roadSecondsSaved}:{})};
 }
 
 

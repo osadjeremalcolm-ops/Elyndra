@@ -1,3 +1,4 @@
+import {estateLedger} from './estate-charters.mjs';
 // Atomic settlement introduction, with finite assets transferred from an
 // existing exchange. Neither geography nor opening wealth is invented by trade.
 import {populationInputs} from './population.mjs';
@@ -25,6 +26,8 @@ function charterParty(s,p,hub,source,scope){
     s.settlementDevelopment?.version!==1||!own(s.civilianSettlements,x.origin))
   throw Error('invalid settlement charter');
  const town=s.civilianSettlements[x.origin],local=jurisdictionAt(s,hub),front=currentFront(s,hub)?.[1];
+ const estate=estateLedger(s,x.province);
+ if(estate&&(!estate.active||estate.overdue))throw Error('settlement charter requires a house in good standing');
  if(town.location!==hub||local?.province!==x.province||local.occupied||
     s.militaryCampaigns?.[front?.campaign]?.status==='active'||
     local.civic!==town.founder||c.founder!==town.founder||![local.sovereign,local.administration].includes(c.founder))

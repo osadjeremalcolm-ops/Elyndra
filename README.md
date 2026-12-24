@@ -23,6 +23,32 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Estate charters
+
+Authenticated `gm-register` can connect an established noble administration to a senior seat under the same sovereign. A charter needs political geography, copper accounts and economic mobility. Here `manor` and `court` are existing province keys. Both keys can represent territorial administrations at different levels. Every chain must reach its own sovereign. Duplicate grants, self-dealing loops, retroactive dates and unearned credits are rejected.
+
+```json
+{
+  "estateCharters": {
+    "version": 1,
+    "grants": {
+      "manor": {"liege": "court", "amount": 5, "firstDays": 30, "termDays": 90}
+    }
+  }
+}
+```
+
+Use the existing local `enterprise` actions with `kind` and `province`. Decisions cost five minutes unless a shift is stated. The engine quotes costs and derives the account, term and authority. The same options feed NPC livelihood decisions.
+
+- `pay-estate` pays as many whole accrued terms as available house funds and the recipient account allow, oldest first. Preserve operating reserves. There is no automatic debit. A 14-day grace period precedes arrears. Arrears suspend new settlement charters, leaving titles and existing settlements intact. Occupation or loss of either seat pauses the obligation clock, including deadlines for replies.
+- `commission-service` also takes the offered public walking target as `route`. A funded local house can open two voluntary one-hour shifts for seven days. Each completed `estate-service` shift pays one copper and costs light exertion. Completion settles one term and saves 10% of base walking time in both directions for 30 days. Inspections still take their full time. A missed deadline preserves earned pay and leaves the term outstanding. Construction and maintenance windows use elapsed world time.
+- `petition-estate` presents a verified shortage, displacement or arrears. A separate officer has 14 active days to choose `aid-estate` from their own treasury, `remit-estate` for one outstanding term or `decline-estate`. A house can file once per term-length interval. An active work commission protects the same term from payment and remission.
+- After a term has been settled and the account is current, `reduce-dues` (house) or `increase-dues` (liege) proposes a one-copper change for future terms. The other office chooses `accept-dues` or `refuse-dues`. Both need appointment and treasury powers. One offer per settled term, a 14-day response period and a fresh mandate check prevent unilateral or retroactive changes. A new relief petition supersedes an unresolved offer.
+- Through the normal political actions, a head can nominate an eligible heir. The heir accepts or rejects independently. A death creates a seniority vacancy only where existing law allows it. A tie remains disputed. Personal inheritance and the obligations of office are separate. An heir who takes office inherits the house account and its existing deadlines.
+- Select `{"records":["estates"]}` for the local charter and public work notice. Authorised officers at the estate or senior court can also see the corresponding obligations and pending decisions. Dialogue and ordinary turns keep their existing panels.
+
+The design takes inspiration from reciprocal duties in [Fulbert of Chartres](https://sourcebooks.fordham.edu/source/fulbert1.asp) and the treatment of payment in lieu of service in [The National Archives](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/medieval-early-modern-soldiers/). The rates, work benefits and deadlines are Elyndra game rules.
+
 ## Settlement development
 
 In a world using [political geography](#political-geography), a GM can enable development with `gm-register` input `{"settlementDevelopment":{"version":1}}`. The same registration may establish the geography. This starts observation at the current date. No earlier births, disasters, buildings or payments are inferred. New civilian districts join automatically, including those that emerge in another realm. The map can describe a city without creating a population for it.

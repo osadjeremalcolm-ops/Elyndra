@@ -1,3 +1,4 @@
+import {racialAdultYears} from './species.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {contractIntents,validContractTarget,validateInstitutionalContracts,prepareContract,applyContract,contractView,institutionalContractGoals} from './institutional-contracts.mjs';
 export {institutionalContractGoals};
@@ -7,6 +8,7 @@ import {createHash} from 'node:crypto';
 import {deceased} from './lifecycle.mjs';
 import {familyEligible,familyVacancyOrder,personalBonds} from './families.mjs';
 import {populationAdult} from './population.mjs';
+import {estateLedger} from './estate-charters.mjs';
 // Political actions use existing institutional authority, actor decisions and chronology.
 import {hasCredential} from './professions.mjs';
 import {diplomaticNativePressure} from './military-strategy.mjs';
@@ -28,6 +30,52 @@ const parties=(r,a,b)=>r.from===a&&r.to===b||r.from===b&&r.to===a;
 const empty=()=>({treaties:{},rivalries:[],nominations:{}});
 const stamp=(s,r)=>uint(r)&&r>0&&r<=s.revision;
 const credential=(s,a,r)=>!r.credential||hasCredential(s.actors[a],r.credential);
+const successionActions=['nominate-successor','accept-succession','reject-succession','cancel-succession'];
+// A private house has no recruitment board. Its seat and the house fact
+// supply the venue and disclosure, without opening membership to visitors.
+function houseSeat(s,province){
+ if(s.estateCharters?.version!==1||!own(s.estateCharters.grants,province))return;
+ const row=s.politicalGeography?.provinces[province],org=row?.administration,o=s.organisations?.[org],family=s.families?.[org];
+ if(!o||s.world?.entities[org]?.kind!=='noble-house'||family?.organisation!==org||!family.succession)return;
+ const knowledge=o.entryFact??'fact-'+org,f=s.world.facts[knowledge];
+ if(f?.kind==='fact'&&f.entityId===org)return {org,location:row.seat,knowledge,estateProvince:province};
+}
+function entitledOfficer(s,org,a){
+ const o=s.organisations[org],lead=role(o,a);
+ return authority(o,a)&&familyEligible(s,org,a)&&!Object.values(o.roles).some(r=>r.permissions.includes('appoint')&&r.rank>lead.rank);
+}
+function livingAdult(s,a){
+ const actor=s.actors[a],l=s.lifecycles?.[a];
+ return !!actor?.living?.health.hp&&!deceased(s,a)&&populationAdult(s,a)&&
+  (!l||l.ageSeconds+s.time-l.registeredAt>=racialAdultYears(actor.living,s)*365*86400);
+}
+export function installEstateSuccession(s){
+ if(s.estateCharters?.version!==1)return;
+ const authored=new Set(targetValues(s).flatMap(({political:p})=>p?.kind==='nominate-successor'&&!p.estateProvince?[p.org]:[]));
+ for(const province of Object.keys(s.estateCharters?.grants??{})){
+  const seat=houseSeat(s,province);
+  if(!seat||authored.has(seat.org))continue;
+  const {org,location,knowledge}=seat,o=s.organisations[org],members=Object.keys(o.members);
+  const heads=members.filter(a=>livingAdult(s,a)&&entitledOfficer(s,org,a));
+  if(!heads.length)continue;
+  // Keep potential heirs available when they mature. Eligibility to
+  // nominate or answer is always checked again at the time of the act.
+  const eligible=members.filter(a=>!deceased(s,a)&&familyEligible(s,org,a)&&heads.some(h=>{
+   const lead=role(o,h),fallback=o.roles[o.entryRole];
+   return lead.rank>Math.max(role(o,a).rank,fallback.rank)&&credential(s,a,lead)&&credential(s,h,fallback);
+  }));
+  if(!eligible.length)continue;
+  function add(kind,incoming){
+   const id='estate-succession-'+createHash('sha256').update(JSON.stringify([province,org,kind,incoming])).digest('hex').slice(0,32);
+   if(own(s.targets,id))return;
+   s.targets[id]={location,progress:0,political:{org,kind,estateProvince:province,knowledge,seconds:3,cost:0,uses:Number.MAX_SAFE_INTEGER,
+    ...(incoming?{incoming,fallback:o.entryRole}:{})}};
+  }
+  for(const a of eligible)add('nominate-successor',a);
+  // One shared response set regardless of the number of heirs or claimants.
+  for(const kind of successionActions.slice(1))add(kind);
+ }
+}
 // An optional dynastic treaty is a political act, never a consequence
 // automatically granted by a personal union. Its declared basis is explicit.
 const dynasticHouse=(s,org,person)=>Object.entries(s.families??{}).some(([h,f])=>f.organisation===org&&s.kinship?.[person]?.houses.includes(h));
@@ -54,6 +102,12 @@ export function validatePolitics(s){
    else if(p.kind==='set-objective'){fields=['objective','description','required'];if(!id(p.objective)||!text(p.description)||!positive(p.required))throw Error('invalid objective proposal');}
    else if(p.kind==='nominate-successor'){fields=['incoming','fallback'];if(!own(s.actors,p.incoming)||!own(s.organisations[p.org].roles,p.fallback))throw Error('invalid succession target');}
    else if(['accept-succession','reject-succession'].includes(p.kind)&&own(p,'vacancy')){fields=['vacancy','knowledge'];if(!own(s.actors,p.vacancy)||!own(s.lifecycles,p.vacancy)||s.world?.facts[p.knowledge]?.entityId!==p.org||s.world.facts[p.knowledge].kind!=='fact'||!Object.values(s.families??{}).some(f=>f.organisation===p.org&&f.succession?.vacancy==='seniority'))throw Error('invalid hereditary vacancy');}
+   if(own(p,'estateProvince')){
+    const seat=houseSeat(s,p.estateProvince);
+    if(!id(p.estateProvince)||!successionActions.includes(p.kind)||seat?.org!==p.org||seat.location!==t.location||seat.knowledge!==p.knowledge||
+       p.kind==='nominate-successor'&&p.fallback!==s.organisations[p.org].entryRole)throw Error('invalid estate succession');
+    fields.push('estateProvince','knowledge');
+   }
    if(!only(p,['org','kind','seconds','cost','uses',...fields]))throw Error('unexpected political fields');
   }
   if(own(t,'treatyAccess')){const a=t.treatyAccess;if(!only(a,['treaty','org'])||!id(a.treaty)||!org(s,a.org))throw Error('invalid treaty access');}
@@ -68,6 +122,7 @@ export function prepareTreatyAccess(s,t,a){
 function successionValid(s,o,n){const lead=role(o,n.outgoing),old=role(o,n.incoming),fallback=o.roles[n.fallback];return lead&&old&&o.members[n.outgoing].role===n.leadRole&&o.members[n.incoming].role===n.oldRole&&authority(o,n.outgoing)&&lead.rank>old.rank&&lead.rank>fallback.rank&&credential(s,n.incoming,lead)&&credential(s,n.outgoing,fallback);}
 function vacancySuccessor(s,p){
  const o=s.organisations[p.org],prior=p.vacancy,lead=role(o,prior),n=s.politics?.nominations[p.org];
+ if(p.estateProvince&&(!entitledOfficer(s,p.org,prior)||!estateLedger(s,p.estateProvince)?.active))return null;
  if(!lead||!authority(o,prior)||!deceased(s,prior)||lead.rank<=o.roles[o.entryRole].rank||n&&!deceased(s,n.incoming)&&successionValid(s,o,n)&&familyEligible(s,p.org,n.incoming))return null;
  const live=a=>s.actors[a]?.living?.health.hp>0&&!deceased(s,a);
  if(Object.keys(o.members).some(a=>live(a)&&authority(o,a)&&role(o,a).rank>=lead.rank))return null;
@@ -77,7 +132,7 @@ function vacancySuccessor(s,p){
   const r=h.result,x=r?.political;
   return r?.status==='committed'&&r.success===true&&r.revision>s.lifecycles[prior].death.revision&&x?.kind==='reject-succession'&&x.org===p.org&&x.predecessor===prior?[x.declined]:[];
  }));
- return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>!declined.has(a)&&live(a)&&populationAdult(s,a)&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
+ return familyVacancyOrder(s,p.org,Object.keys(o.members).filter(a=>!declined.has(a)&&live(a)&&(p.estateProvince?livingAdult(s,a):populationAdult(s,a))&&role(o,a).rank<lead.rank&&credential(s,a,lead)));
 }
 // Publish ordinary political response targets after a real death. The
 // vacancy planner still decides the eligible heir; no office is awarded
@@ -86,17 +141,20 @@ export function publishHouseVacancies(s,previousRevision){
  for(const [prior,l] of Object.entries(s.lifecycles??{})){
   if(!l.death||l.death.revision<=previousRevision)continue;
   for(const [org,o] of Object.entries(s.organisations??{})){
-   if(s.world?.entities[org]?.kind!=='noble-house'||s.families?.[org]?.succession?.vacancy!=='seniority'||!authority(o,prior)||!o.entryFact)continue;
+   if(s.world?.entities[org]?.kind!=='noble-house'||s.families?.[org]?.succession?.vacancy!=='seniority'||!authority(o,prior))continue;
    const lead=role(o,prior);
    if(Object.values(o.roles).some(r=>r.permissions.includes('appoint')&&r.rank>lead.rank))continue;
    const base=s.targets[org+'-join'];
-   if(!base||base.organisation?.id!==org)continue;
+   const closed=!o.entryFact||base?.organisation?.id!==org;
+   const seat=closed&&Object.keys(s.estateCharters?.grants??{}).map(k=>houseSeat(s,k)).find(x=>x?.org===org);
+   if(closed&&(!seat||!entitledOfficer(s,org,prior)))continue;
    const headquarters=Object.values(o.offices??{}).find(x=>x.office==='headquarters');
-   const location=headquarters?.location??base.location;
+   const location=seat?.location??headquarters?.location??base.location;
    const key='house-vacancy-'+createHash('sha256').update(JSON.stringify([org,prior,l.death.revision])).digest('hex').slice(0,32);
    for(const kind of ['accept-succession','reject-succession']){
     const id=key+'-'+kind;
-    if(!own(s.targets,id))s.targets[id]={location,progress:0,political:{org,kind,vacancy:prior,knowledge:o.entryFact,seconds:3,cost:0,uses:1}};
+    if(!own(s.targets,id))s.targets[id]={location,progress:0,political:{org,kind,vacancy:prior,knowledge:seat?.knowledge??o.entryFact,
+     ...(seat?{estateProvince:seat.estateProvince}:{}),seconds:3,cost:0,uses:1}};
    }
   }
  }
@@ -104,20 +162,29 @@ export function publishHouseVacancies(s,previousRevision){
 export function houseSuccessionGoals(s,a){
  const actor=s.actors[a],n=actor.agency;if(!n||!actor.living?.health.hp||deceased(s,a))return [];
  const willing=n.personality.ambition+n.personality.diligence>=n.personality.caution+40,intent=willing?'accept-succession':'reject-succession';
- const out=targetEntries(s).filter(([id,t])=>id.startsWith('house-vacancy-')&&!t.secret&&t.location===actor.location&&t.political?.kind===intent&&t.political.uses&&actor.knowledge.includes(t.political.knowledge)&&vacancySuccessor(s,t.political)===a&&!n.goals.some(g=>!g.done&&g.targetId===id)).map(([targetId])=>({id:targetId,targetId,intent,source:'house-succession',motive:'duty',priority:75,repeat:false,done:false}));
- // Ordinary voluntary handovers involving an independent natural spirit
- // use the same nomination, disposition and role-transfer law. No automatic
- // promotion, hereditary claim, or new authority follows from lineage.
- if(n.politicalStrategy!==true)return out;
+ const out=targetEntries(s).filter(([id,t])=>{
+  const p=t.political;
+  if(!id.startsWith('house-vacancy-')||t.secret||t.location!==actor.location||p?.kind!==intent||!p.uses||
+     !actor.knowledge.includes(p.knowledge)||vacancySuccessor(s,p)!==a)return false;
+  return !n.goals.some(g=>{
+   const q=s.targets[g.targetId]?.political;
+   return !g.done&&(g.targetId===id||p.estateProvince&&q?.org===p.org&&q.vacancy===p.vacancy);
+  });
+ }).map(([targetId])=>({id:targetId,targetId,intent,source:'house-succession',motive:'duty',priority:75,repeat:false,done:false}));
+ // A nominated person decides separately. The same disposition and
+ // transfer checks apply to chartered estates and spirit handovers.
  const independent=id=>!!s.spirits?.[id]?.lineage&&!s.spirits[id].artifact;
  for(const [org,nomination] of Object.entries(s.politics?.nominations??{})){
   const o=s.organisations[org];
-  if(nomination.incoming!==a||!['guild','company','sect','clan'].includes(s.world.entities[org]?.kind)||!independent(a)&&!independent(nomination.outgoing)||!actor.knowledge.includes(o.entryFact??'fact-'+org)||!o.members[a]||!successionValid(s,o,nomination)||!familyEligible(s,org,a))continue;
+  if(nomination.incoming!==a)continue;
+  const kind=s.world.entities[org]?.kind,estate=kind==='noble-house'&&!!s.estateCharters;
+  if(!estate&&(n.politicalStrategy!==true||!['guild','company','sect','clan'].includes(kind)||!independent(a)&&!independent(nomination.outgoing)))continue;
+  if(!actor.knowledge.includes(o.entryFact??'fact-'+org)||!o.members[a]||!successionValid(s,o,nomination)||!familyEligible(s,org,a))continue;
   // Preserve any explicitly authored response, including an authored refusal.
   if(n.goals.some(g=>!g.done&&['accept-succession','reject-succession'].includes(g.intent)&&s.targets[g.targetId]?.political?.org===org))continue;
   for(const [targetId,t] of targetEntries(s)){
    const p=t.political;
-   if(p?.org!==org||p.vacancy!==undefined||!['accept-succession','reject-succession'].includes(p.kind)||!p.uses||t.secret||t.opportunity||t.location!==actor.location||!politicalOpportunityAllowed(s,actor,t))continue;
+   if(p?.org!==org||p.vacancy!==undefined||!['accept-succession','reject-succession'].includes(p.kind)||!p.uses||t.secret||t.opportunity||t.location!==actor.location||estate&&!p.estateProvince||!politicalOpportunityAllowed(s,actor,t))continue;
    const plan=preparePolitics(s,actor,t,{actorId:a,intent:p.kind,targetId});
    if(plan.reason)continue;
    out.push({id:targetId,targetId,intent:p.kind,source:'institutional-succession',motive:'duty',priority:75,repeat:false,done:false});
@@ -130,6 +197,15 @@ export function preparePolitics(s,a,t,q){
  const p=t.political;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
  const o=s.organisations[p.org],d=s.politics??empty(),actor=q.actorId,r=own(d.treaties,p.treaty)?d.treaties[p.treaty]:null,n=d.nominations[p.org];
  if(!a.living||!p.uses)return {reason:'political-unavailable'};
+ if(p.estateProvince!==undefined){
+  const seat=houseSeat(s,p.estateProvince);
+  if(seat?.org!==p.org||seat.location!==t.location||a.location!==seat.location||seat.knowledge!==p.knowledge||
+     !a.knowledge.includes(p.knowledge)||!own(o.members,actor)||!livingAdult(s,actor)||!estateLedger(s,p.estateProvince)?.active)
+   return {reason:'succession-unavailable'};
+  if(p.kind==='nominate-successor'&&(!entitledOfficer(s,p.org,actor)||!livingAdult(s,p.incoming))||
+     p.kind==='accept-succession'&&p.vacancy===undefined&&(!n||!entitledOfficer(s,p.org,n.outgoing)))
+   return {reason:'succession-unavailable'};
+ }
  if(contractIntents.includes(p.kind))return prepareContract(s,a,t,q,p);
  if(recognitionIntents.includes(p.kind))return prepareRecognition(s,a,t,q,p);
  if(p.kind==='accept-succession'){
@@ -197,7 +273,7 @@ export function applyPolitics(s,q,{p,dynastic}){
 // goals are not rewritten. The ordinary political planner remains the authority.
 export function politicalOpportunityAllowed(s,a,t){
  const p=t.political,n=a.agency;
- if(!p||n?.politicalStrategy!==true)return true;
+ if(!p||n?.politicalStrategy!==true&&!(p.estateProvince&&n))return true;
  const actor=Object.keys(s.actors).find(k=>s.actors[k]===a),o=s.organisations[p.org],traits=n.personality;
  if(p.kind==='petition-recognition')return recognitionPetitionReady(s,actor,t);
  if(t.location!==a.location)return false;
