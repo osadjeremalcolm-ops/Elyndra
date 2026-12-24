@@ -1007,6 +1007,20 @@ See [the executable examples](contextual-checks.test.mjs) and [the ordinary skil
 
 #### Physical effort in ordinary actions
 
+For ordinary local work, give the GM batch an `attempt` with a duration and an explicit effort. Omit both `check` and `dc`. A walk, a chore or a period of observation can take time without testing a skill. The engine checks access, injuries and available stamina, then advances the shared clock once. This path gives no practice, discoveries or rewards and consumes no die roll. Keep route travel, rest, paid work, training, combat and power use with their existing actions.
+
+```js
+// Inside a GM batch for the current actor at the yard.
+const attempt = {
+  registrationId: 'sweep-setup', requestId: 'sweep-play', targetId: 'sweep-yard',
+  principal: 'player', location: 'yard', description: 'Sweep the courtyard together',
+  seconds: 600, physical: {effort: 'light', requires: ['grip'],
+    partner: {actorId: 'apprentice', effort: 'moderate'}}
+}
+```
+
+For a solo walk omit the partner and use `physical: {effort: 'light', requires: ['walk']}`. For an NPC's independent work register a local target with the same `physical` field and `context: {actorId, description, seconds, cost: 0, uses: 1, requiresKnowledge: [], successFacts: []}`. The GM or the NPC's selected goal can use the existing `attempt` action. A sequence can include several distinct one-use tasks. Never charge the same minutes again for accompanying conversation.
+
 The GM sets the duration and can select `effort` independently for each participant. Use the pace, resistance and actual work. Keep difficulty separate. A delicate step can be hard to execute but easy on the body. `cost` remains mana. Never supply stamina totals in a player request.
 
 | Effort | Example | Base seconds per stamina |
@@ -1025,7 +1039,7 @@ const drill = {skill: 'observation', effort: 'light', partner: {actorId: 'appren
 const contest = {skill: 'wrestling', effort: 'heavy', opponent: {actorId: 'guard', skill: 'balance', effort: 'moderate'}}
 ```
 
-Use `partner` only for an already willing, present NPC sharing a fixed check. It grants no consent, bonus, practice or outcome to the partner. A spectator needs no entry. For an NPC's own physical objective the GM can submit the registered, local, actor-bound `attempt` in a GM batch. Use a real skill check for a drill. Do not classify it as research or replay a shared interval to collect costs.
+Use `physical.partner` for routine work or `check.partner` for a fixed check, only with a willing NPC who is present. Neither grants consent, a bonus, practice or an outcome to the partner. A spectator needs no entry. Reserve checks for genuine uncertainty with consequences, including resistance or a meaningful performance test.
 
 Two active minutes cost 1, 2 or 4 stamina before conditioning. Heavy effort matches a standard Martial conditioning set of the same duration. Each existing conditioning point reduces effort by 10%. Larger stamina pools let stronger bodies sustain the same ordinary work longer. Use the appropriate feat or native action for extraordinary output.
 
@@ -1037,7 +1051,7 @@ During an authorised save upgrade, review unclassified timed attempts for player
 
 ### Compact checks during a chat turn
 
-The trusted GM can send one ordinary check through the existing `gm-turn.mjs` batch command or the authenticated `gm-batch` endpoint. Use the current campaign, actor, location, rules version and opening revision. The actor's controller, two distinct request IDs, purpose, costs, duration and stakes are explicit. This illustrative crossing assumes that both participants already exist in the same yard.
+For an uncertain task, the trusted GM can send one check through the existing `gm-turn.mjs` batch command or the authenticated `gm-batch` endpoint. Use the current campaign, actor, location, rules version and opening revision. The actor's controller, two distinct request IDs, purpose, costs, duration and stakes are explicit. This illustrative crossing assumes that both participants already exist in the same yard.
 
 ```json
 {

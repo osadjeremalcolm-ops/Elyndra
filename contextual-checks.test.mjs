@@ -781,3 +781,97 @@ test('a documented personal threshold can differ from the historical team result
  assert.equal(view(reload(state),'a','player').practicalSkills[0].successes,1);
  assert.equal(state.history['act-0'].result.success,false);
 });
+
+import {gmPlayerStep} from './gameplay.mjs';
+function routine(seconds,effort,extra={},actorId='a'){
+ return {location:'yard',progress:0,physical:{effort,...extra},context:{
+  actorId,description:'Help clear the courtyard',seconds,cost:0,uses:1,requiresKnowledge:[],successFacts:[]}};
+}
+function walkBatch(s,physical={effort:'light',requires:['walk']}){
+ const b=liveAttempt(s,{physical,seconds:600,description:'Walk to the eating house'});
+ for(const key of ['dc','cost','check'])delete b.attempt[key];
+ return b;
+}
+test('a routine walk has no skill, difficulty, roll, learning or replay charge even at minimum aptitude',()=>{
+ const s=fresh();rested(s.actors.a);s.actors.a.attribute=1;s.actors.a.proficiency=0;
+ const b=walkBatch(s),{state:n,result}=runGmBatch(s,b);
+ assert.equal(result.status,'committed',JSON.stringify(result).slice(0,200));
+ const r=n.history['try-check'].result;
+ assert.equal(n.time,600);assert.equal(n.rng,s.rng);assert.equal(n.actors.a.living.health.stamina,95);
+ assert.equal(r.success,true);assert.equal(r.check,undefined);assert.equal(r.dc,null);
+ assert.equal(r.roll,null);assert.equal(r.total,null);assert.equal(r.staminaDelta,-5);
+ assert.equal(n.actors.a.pursuitLearning,undefined);
+ assert.equal(gmContext(n,'gm','a',{checks:{skill:'footwork'}}).checks.practice,null);
+ assert.doesNotMatch(JSON.stringify(result.steps),/skill-check|Footwork|modifier/i);
+ const loaded=reload(n);
+ assert.deepEqual(reconcileGmBatch(loaded,b,'gm').steps,result.steps);
+ assert.equal(runGmBatch(loaded,b).state,loaded);
+ const changed=structuredClone(b);changed.attempt.physical.effort='heavy';
+ assert.throws(()=>reconcileGmBatch(loaded,changed,'gm'),/unconfirmed/);
+});
+test('routine chores share a clock and price each willing participant without skill reports',()=>{
+ const s=fresh();rested(s.actors.a);
+ const n=register(s,{actors:{b:rested(rival())}});
+ const b=walkBatch(n,{effort:'light',requires:['grip'],partner:{actorId:'b',effort:'moderate'}});
+ b.attempt.description='Sweep the courtyard together';
+ const {state:m,result}=runGmBatch(n,b);
+ assert.equal(result.status,'committed',JSON.stringify(result).slice(0,200));
+ assert.equal(m.time,600);assert.equal(m.actors.a.living.health.stamina,95);
+ assert.equal(m.actors.b.living.health.stamina,90);assert.equal(m.rng,n.rng);
+ assert.equal(m.history['try-check'].result.check,undefined);
+ assert.deepEqual(m.history['try-check'].partner,{actorId:'b',staminaDelta:-10});
+ assert.doesNotMatch(JSON.stringify(result),/Reader|partner|moderate/);
+ assert.deepEqual(reconcileGmBatch(reload(m),b,'gm').steps,result.steps);
+ for(const alter of [a=>a.location='away',a=>a.living.health.stamina=9,a=>a.living.health.hp=0,
+  a=>a.living.health.injuries.push({id:'hurt',site:'hand',description:'Sprain',blocks:['grip']})]){
+  const blocked=structuredClone(n);alter(blocked.actors.b);
+  const denied=runGmBatch(blocked,b);assert.equal(denied.state,blocked);assert.equal(denied.result.reason,'partner-unavailable');
+ }
+});
+test('routine work carries fractional costs through a save, respects budgets and cannot award practice',()=>{
+ const s=fresh();rested(s.actors.a,2);
+ const n=register(s,{targets:{first:routine(45,'light'),second:routine(75,'light'),watch:routine(60,'none'),lift:routine(30,'heavy')}});
+ const next=reload(act(n,'first').state);
+ const opts=inspectLocalActions(next,'a','player').options.find(o=>o.targetId==='second');
+ assert.equal(opts.stamina,1);assert.equal(opts.check,undefined);
+ const q=attempt(next,'second');
+ const short=gmPlayerStep(next,q,'player',{maxSeconds:74,worldTurns:0});
+ assert.equal(short.state,next);assert.equal(short.result.reason,'time-limit');
+ const out=gmPlayerStep(next,q,'player',{worldTurns:0,maxSeconds:165,sequence:[{intent:'attempt',targetId:'watch'},{intent:'attempt',targetId:'lift'}]});
+ assert.equal(out.state.time,210);assert.equal(out.state.actors.a.living.health.stamina,0);
+ assert.equal(out.state.rng,s.rng);assert.equal(out.result.activity.completed,3);
+ assert.equal(out.state.actors.a.living.health.effortRemainder,undefined);validate(out.state);
+});
+test('routine tasks respect injuries, funding and scope and never replace an uncertain action',()=>{
+ const s=fresh();rested(s.actors.a,4);
+ assert.equal(runGmBatch(s,walkBatch(s)).result.reason,'stamina');
+ const injured=structuredClone(s);rested(injured.actors.a);
+ injured.actors.a.living.health.injuries.push({id:'hurt',site:'ankle',description:'Sprain',blocks:['walk']});
+ assert.equal(runGmBatch(injured,walkBatch(injured)).result.reason,'physical-capability');
+ for(const bad of [{effort:'tired'},{effort:'light',partner:{actorId:'a',effort:'light'}},{effort:'light',onFailure:{damage:1}}]){
+  assert.equal(runGmBatch(s,walkBatch(s,bad)).state,s);
+ }
+ for(const patch of [{cost:1},{minimumAttribute:2},{dc:0},{dc:12},{successFacts:['fact-lesson']}]){
+  const t=routine(10,'light');Object.assign(t.context,patch);
+  assert.equal(author(s,{targets:{t}}).state,s);
+ }
+ const hard=register(s,{targets:{cross:task('balance',{effort:'light'},{dc:12})}});
+ const out=act(hard,'cross');assert.equal(out.result.check.skill,'balance');assert.ok(Number.isInteger(out.result.roll));
+});
+test('an NPC can carry out local routine work directly or on the shared calendar with no skill check',()=>{
+ const s=fresh();rested(s.actors.a);
+ const b=rested(rival());b.agency.routine={interval:60,nextAt:0};
+ b.agency.goals=[{id:'clean',intent:'attempt',targetId:'chore',motive:'duty',priority:100,repeat:false,done:false}];
+ const n=register(s,{actors:{b},targets:{chore:routine(120,'light',{},'b')}});
+ const q=request(n,{intent:'attempt',actorId:'b',targetId:'chore'});
+ assert.equal(resolve(n,q,'player').state,n);
+ const direct=runGmBatch(n,{campaignId:n.campaignId,actorId:'a',expectedRevision:n.revision,steps:[{principal:'gm',action:q}]});
+ assert.equal(direct.state.actors.b.living.health.stamina,99);
+ const wait=request(n,{intent:'wait',actorId:'a',targetId:'wait-period-7200'});
+ const elapsed=gmPlayerStep(n,wait,'player',{maxSeconds:7200,worldTurns:1});
+ assert.equal(elapsed.state.time,7200);assert.equal(elapsed.state.actors.b.living.health.stamina,99);
+ for(const m of [direct.state,elapsed.state]){
+  validate(m);assert.equal(m.targets.chore.progress,1);assert.equal(m.actors.a.living.health.stamina,100);
+  assert.equal(Object.values(m.history).some(h=>h.result.check),false);
+ }
+});
