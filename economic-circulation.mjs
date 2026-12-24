@@ -185,7 +185,7 @@ export function spendingPower(s,id,options=[]){
  if(!budget)return;
  const wages=[],offers=[];
  for(const o of options){
-  if(o.intent==='enterprise'&&o.inputs?.kind==='work-project'&&o.coinDelta>0)wages.push({name:o.name,wage:o.coinDelta,seconds:o.seconds});
+  if(o.intent==='enterprise'&&['work-project','build-project'].includes(o.inputs?.kind)&&o.coinDelta>0)wages.push({name:o.name,wage:o.coinDelta,seconds:o.seconds});
   if(o.intent==='work'&&o.wage>o.fee&&o.seconds>0)wages.push({name:o.name,wage:o.wage-o.fee,seconds:o.seconds});
   if(o.intent==='buy'&&o.price>0&&o.quantity>0&&shopTrade(s,o.targetId))offers.push({name:o.name,quantity:o.quantity,price:o.price});
  }

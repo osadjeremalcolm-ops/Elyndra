@@ -23,6 +23,29 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Settlement development
+
+In a world using [political geography](#political-geography), a GM can enable development with `gm-register` input `{"settlementDevelopment":{"version":1}}`. The same registration may establish the geography. This starts observation at the current date. No earlier births, disasters, buildings or payments are inferred. New civilian districts join automatically, including those that emerge in another realm. The map can describe a city without creating a population for it.
+
+**Local record.** Request `records: ["settlement"]` for the present location. It is also available during exploration and administration. Visitors see local conditions, public roads, accessible shops and current project terms. The existing administration record governs treasury and supply reports. The number of civilians can represent a ward, a relief district or a whole settlement. Named people remain independent. No census of a capital is inferred from a relief office.
+
+**Growth and decline.** A cohort starts with neutral prosperity and an assumed 10% housing margin, rounded up with at least two places, subject to the population ceiling. The existing civilian calendar owns food consumption. Stability, infrastructure, usable land, control, displacement, grievances, net production and a protected three-day supply determine whether a day supports growth. Every 180 qualifying days a settled population of at least two can grow by about one percent, subject to housing, food and storage limits. If space is full, at most 179 days carry forward. A loss of security interrupts growth. After 30 consecutive days without sufficient food, five percent of the remaining residents, rounded up, are displaced. They still need provisions. Relief breaks the hunger streak. Event forecasts and military plans use the same supply and displacement rules.
+
+**Recovery and work.** A local treasury officer can arrange homes for displaced households through `resettle-households` where there is no existing resettlement programme. The usual civilian order checks authority, conditions and costs. Displaced newcomers can receive emergency shelter even at capacity. A voluntary permanent move requires room. Existing migration orders still require their own mandate and provisions.
+
+**Investment.** Economic mobility supplies the personal enterprise actions. Use an offered `commission-project` with its district and project, followed by `build-project` shifts chosen by eligible people at the site. A local officer must have the relevant mandate. The official cannot claim their own shifts. The project must protect three days of food. Each planned shift consumes one provision per fifty initial civilians, rounded up, for the local workforce at commissioning. At most one hour of named labour can finish in each 24-hour interval. A fiscal district pays one copper per completed shift from above its reserve. Communities without a treasury can use voluntary labour. An unfinished project expires in fourteen days. Completion starts a thirty-day interval before another project.
+
+| Project | Shifts | Result |
+|---|---:|---|
+| Housing | 4 | Adds a quarter of the initial population in housing places, with at least ten |
+| Irrigation | 4 | Adds two productivity points within the existing limit |
+| Granary | 3 | Adds storage space, with no free grain |
+| Market | 5 | Opens a square serving a supplied, connected community |
+
+**Service and rank.** An active community below fifty residents has hamlet-scale services. A settlement with at least a hundred residents, sufficient stability, prosperity of 65, a market square and a usable public road can support a market town. City-scale service also requires two thousand residents, two roads, infrastructure of 80, prosperity of 85 and two other completed improvements. Working markets reduce only the local scarcity markup, by ten or fifteen percentage points respectively. Shortages, damage or occupation can disrupt service. Legal title, the established place name, fixed contracts and actual inventory remain separate.
+
+**Territorial expansion.** For an established, willing founding party add `"charter":{"origin":"district-id","province":"province-id"}` to a civic `gm-expand` order. The hub must be the origin. The current civic founder must also be the provincial administrator or sovereign, with a safe site, protected supplies and productive surplus. The party can comprise up to one quarter of resident civilians. The original community must still be able to feed itself. The existing exchange supplies initial merchandise, provisions and money. The GM registration moves the party, creates the settlement and extends the province together. Fresh named residents use normal generation. An ordinary historical introduction grants no territorial claim. Neither action reveals the new destination to an uninformed traveller.
+
 ## Political geography
 
 An authenticated GM can register existing territory through `gm-register`. Use the actual identifiers of organisations and places already established in that world. An example input follows.

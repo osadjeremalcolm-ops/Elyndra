@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 24 December 2026 — Political and territorial expansion, Phase II
+
+The civilian calendar now handles bounded growth, prosperity, displacement, housing, recovery and timely responses to supply changes. Real work and local reserves support housing, irrigation, granaries and markets. Effective service can grow or lapse while titles persist. An explicit civic charter can extend a province by transferring existing settlers and funding a new site. The next phase covers estates and vassal obligations.
+
 ### 24 December 2026 — Political and territorial expansion, Phase I
 
 Provinces and local jurisdictions now bind existing sites to governments and administrators, with separate civic accounts, known courts and effective military control. Directed public roads connect real border policy to movement, commerce, civilian movement and military supply. Sovereign agreements protect trade alongside local accords. Distant officials can finish their chosen political work during a wait. No government is inferred for an undocumented site. Settlement growth and changes of rank remain later work.

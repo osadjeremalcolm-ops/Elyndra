@@ -260,7 +260,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','settlement','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -431,10 +431,21 @@ function passageRows(x){
  return [...(c&&c.kind!=='domestic'?[row('Crossing',label(c.kind)),row('Destination jurisdiction',c.to)]:[]),
   ...(x.inspectionSeconds?[row('Inspection included',x.inspectionSeconds,'s')]:[])];
 }
-export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction}={}){
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ if(community){
+  const c=community,w=c.project;
+  const rows=[row('Site',label(c.kind)),row('Local services',c.service),row('Condition',c.condition),
+   row('Public roads',c.roads),row('Supplied public shops',c.outlets),
+   ...(c.district?[row('Resident civilians',c.resident),row('Displaced',c.displaced),row('Housing places',c.capacity),
+     ...Object.entries(c.improvements).filter(([,value])=>value>0).map(([k,v])=>row(label(k),v)),
+     ...(c.relief?[row('Scarcity markup reduction',c.relief,'points')]:[])]:[]),
+   ...(w?[row('Public works',label(w.kind)),row('Shifts remaining',w.remaining),
+    row('Next shift in',!w.paused&&w.nextShift>v.time?w.nextShift-v.time:undefined,'s'),row('Terms',w.paused?'Paused':w.wage?w.wage+' copper per hour':'Volunteer')]:[])];
+  all.push(panel('settlement',c.district??'Local settlement',rows));
+ }
  if(jurisdiction){
   const j=jurisdiction;
   const rows=j.kind==='unassigned'?[row('Civil jurisdiction','Unassigned')]:[
@@ -899,6 +910,11 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    ...(x.item?[row(x.item,'× '+x.quantity)]:[]),...(x.coinDelta?[row('Coins',signed(x.coinDelta))]:[]),
    ...(x.counterparty?[row('Counterparty',x.counterparty)]:[]),
    ...(x.stake?[row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.kind==='resettle-households'?[row('Resettled',x.resettled),row('Still displaced',x.displaced),row('Provisions used',x.provisionsConsumed)]:[]),
+   ...(['commission-project','build-project'].includes(x.kind)?[row('Project',label(x.project)),
+    row('Provisions used',x.provisionsConsumed),row('Shifts remaining',x.remaining),row('Completion',x.completed?'Finished':undefined),
+    row('Housing places',x.capacity),row('Storage',x.storage),row('Productivity',x.productivity),
+    row('Market squares',x.markets)]:[]),
    ...(x.kind==='inspect-border'?[row('Inspection per crossing',x.inspectionSeconds,'s'),row('Expires at',x.expires)]:[]),
    ...(x.kind==='set-stall-duty'?[row('Stall duty',x.percent+'%')]:[]),
    ...(x.kind==='open-relief'?[row('Relief budget',x.amount,'coins')]:[]),

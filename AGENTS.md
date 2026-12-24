@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Settlement development
+
+Use [settlement development](README.md#settlement-development) for all participants where enabled. Check the local record when describing change. A civilian cohort can cover only one district. Preserve established titles and distinguish displacement from death. Public projects require available supplies, authority and completed work. Leave participation to each worker. A new territorial claim needs an established charter and willing settlers. Keep undiscovered sites private and avoid civic reports during unrelated conversations.
+
 ## Political geography
 
 In participating campaigns use [political geography](README.md#political-geography) for residents, visitors and independent travellers. Consult the current location, civil administration and actual control before describing an order. Preserve chartered rights, local courts, accounts and undisclosed paths. No faction gains land by proximity. Report a crossing or wait when it affects the journey. Keep geography out of unrelated dialogue. The movement quote already includes any inspection.

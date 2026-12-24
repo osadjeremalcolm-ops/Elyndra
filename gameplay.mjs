@@ -1,3 +1,5 @@
+import {settlementProfile,communityAt} from './settlement-development.mjs';
+import {projectView} from './settlement-projects.mjs';
 import {jurisdictionView} from './political-geography.mjs';
 import {spendingPower} from './economic-circulation.mjs';
 import {withParsedHistory} from './campaign-history.mjs';
@@ -29,9 +31,14 @@ function projection(s,actorId,principal,selection={},data=gameplaySceneData(s,ac
  const named=place&&world.facts.some(f=>f.kind==='fact'&&(f.entityId===location||
   f.text.includes(place.name)&&s.world.entities[f.entityId]?.links.some(x=>x.kind==='entity'&&x.id===location)));
  const address=named?{locationName:place.name}:{};
+ const community=settlementProfile(s,location,actorId);
+ if(community?.district){
+  const project=projectView(s,communityAt(s,location));
+  if(project)community.project=project;
+ }
  const noble=restrictedTitle(s,actorId);
  const academies=(v.memberships??[]).filter(x=>s.world?.entities?.[x.id]?.kind==='academy');
- return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location,...address,...(world.date?{date:world.date}:{}),status:contextualWindows(named?{...v,...address}:v,{...selection,noble,academies,actorId,jurisdiction:jurisdictionView(s,actorId),purchasingPower:spendingPower(s,actorId,data.local?.options),localOptions:data.local?.options,administration:data.administration}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.socialParents?.length?{socialParents:v.socialParents}:{}),...(v.socialChildren?.length?{socialChildren:v.socialChildren}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
+ return {campaignId:s.campaignId,actorId,rulesVersion:s.rulesVersion,revision:s.revision,time:s.time,location,...address,...(world.date?{date:world.date}:{}),status:contextualWindows(named?{...v,...address}:v,{...selection,noble,academies,actorId,community,jurisdiction:jurisdictionView(s,actorId),purchasingPower:spendingPower(s,actorId,data.local?.options),localOptions:data.local?.options,administration:data.administration}),facts:world.facts,...(v.background?{background:v.background}:{}),...(v.persona?{persona:v.persona}:{}),conversation:v.localConversation??[],recentDialogue:v.recentDialogue??[],...(v.socialObligations?.length?{obligations:v.socialObligations}:{}),...(v.personalBonds?.length?{personalBonds:v.personalBonds}:{}),...(v.familyPlans?.length?{familyPlans:v.familyPlans}:{}),...(v.familyDependents?.length?{familyDependents:v.familyDependents}:{}),...(v.socialParents?.length?{socialParents:v.socialParents}:{}),...(v.socialChildren?.length?{socialChildren:v.socialChildren}:{}),...(v.mentorships?.length?{mentorships:v.mentorships}:{}),...(v.mentorshipOptions?.length?{mentorshipOptions:v.mentorshipOptions}:{}),...(v.party?.length?{party:v.party}:{}),...(v.partyInvitations?.length?{partyInvitations:v.partyInvitations}:{}),...(v.localExpeditions?.length?{expeditions:v.localExpeditions}:{}),...(v.partyExpenses?.length?{partyExpenses:v.partyExpenses}:{})};
 }
 // Local queries already have the parsed campaign. Use the same engine
 // inspectors as provider queries, without serialising the world to text.

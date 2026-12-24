@@ -1,6 +1,9 @@
 // Atomic settlement introduction, with finite assets transferred from an
 // existing exchange. Neither geography nor opening wealth is invented by trade.
 import {populationInputs} from './population.mjs';
+import {dailyCivilian} from './civilian-economy.mjs';
+import {jurisdictionAt,provinceAt,registerGeography} from './political-geography.mjs';
+import {currentFront} from './military-territory.mjs';
 import {regionAt,worldAnnihilated,terrainCondition} from './world-scope.mjs';
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=x=>x!==null&&typeof x==='object'&&!Array.isArray(x),only=(o,k)=>rec(o)&&Object.keys(o).every(x=>k.includes(x)),id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
 const regions=['valedorn','asteria','dravaryn','lythria','elaris'];
@@ -13,8 +16,36 @@ const types={
 function draw(s,n){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return Math.floor(s.rng/4294967296*n);}
 const label=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
 const localSupplier=(s,source,hub)=>!!s.world?.entities[source]&&(s.world.entities[source].links.some(l=>l.kind==='entity'&&l.id===hub)||Object.values(s.targets).some(t=>t.location===hub&&t.goods?.vendor===source));
+// The GM establishes a willing founding party. Only its anonymous civilian
+// cohort changes hands. Named residents, displaced families and regiments
+// keep their own identities, whereabouts and obligations.
+function charterParty(s,p,hub,source,scope){
+ const x=p.charter,c=p.civic;
+ if(!only(x,['origin','province'])||!id(x.origin)||!id(x.province)||!c||
+    s.settlementDevelopment?.version!==1||!own(s.civilianSettlements,x.origin))
+  throw Error('invalid settlement charter');
+ const town=s.civilianSettlements[x.origin],local=jurisdictionAt(s,hub),front=currentFront(s,hub)?.[1];
+ if(town.location!==hub||local?.province!==x.province||local.occupied||
+    s.militaryCampaigns?.[front?.campaign]?.status==='active'||
+    local.civic!==town.founder||c.founder!==town.founder||![local.sovereign,local.administration].includes(c.founder))
+  throw Error('settlement charter lacks territorial authority');
+ // A linked personal purse, treasury or civic granary is not the
+ // exchange. Keep the source district's own protected stocks intact.
+ if(own(s.actors,source)||own(s.organisations,source)||own(s.civilianSettlements,source)||
+    !localSupplier(s,source,hub))throw Error('settlement charter requires a local exchange');
+ const {need,production}=dailyCivilian(town,s);
+ if(!scope||Math.min(town.infrastructure,town.stability,terrainCondition(s,scope))<60||
+    !(town.development?.prosperity>=60)||town.governance?.grievances>=60||
+    c.population*4>town.resident||production<=need||(s.goods.stocks[x.origin][town.food]??0)<3*need||
+    c.provisions<3*Math.ceil(c.population/10))throw Error('settlement charter lacks a viable civilian surplus');
+ // Displaced residents remain at the original site and still need food
+ // after the founding party takes its labour elsewhere.
+ const after=dailyCivilian({...town,resident:town.resident-c.population},s);
+ if(after.production<after.need)throw Error('settlement charter would leave a food deficit');
+ return {origin:x.origin,province:x.province,population:c.population};
+}
 export function expandSettlement(s,p,register){
- if(!only(p,['region','type','item','residents','hub','source','name','culture','profession','skill','civic'])||!id(p.region)||!id(p.type)||!id(p.item)||!int(p.residents,2,5)||!own(s.goods?.items,p.item)||!['material','food'].includes(s.goods.items[p.item].kind)||s.goods.items[p.item].creationRecord)throw Error('invalid settlement expansion');
+ if(!only(p,['region','type','item','residents','hub','source','name','culture','profession','skill','civic','charter'])||!id(p.region)||!id(p.type)||!id(p.item)||!int(p.residents,2,5)||!own(s.goods?.items,p.item)||!['material','food'].includes(s.goods.items[p.item].kind)||s.goods.items[p.item].creationRecord)throw Error('invalid settlement expansion');
  const contextual=own(p,'hub')||own(p,'source'),hub=p.hub??p.region+'-capital',source=p.source??'market-'+p.region,scope=regionAt(s,hub),professionId=p.profession??'commerce',skill=p.skill??'accounting';
  if(contextual?(!id(p.hub)||!id(p.source)||scope!==p.region||!localSupplier(s,source,hub)):!regions.includes(p.region))throw Error('invalid settlement supply geography');
  if(scope&&(worldAnnihilated(s,scope)||terrainCondition(s,scope)===0))throw Error('settlement ground unavailable');
@@ -26,6 +57,7 @@ export function expandSettlement(s,p,register){
  // are additional to the named actors; provisions and treasury come from real assets.
  if(own(p,'civic')&&(!only(civic,['founder','population','food','storage','productivity','provisions','coins','fiscal','funding','levy'])||!id(civic.founder)||!id(civic.food)||!own(s.organisations,civic.founder)||s.goods.items[civic.food]?.kind!=='food'||!int(civic.population,1,1000000)||!int(civic.storage,1,1000000000)||!int(civic.productivity,1,100)||!int(civic.provisions,0,civic.storage)||!int(civic.coins,0,Number.MAX_SAFE_INTEGER-20)||(s.goods.stocks[source][civic.food]??0)<civic.provisions+(civic.food===p.item?4:0)||s.economy.balances[source]-20<civic.coins||own(civic,'fiscal')&&(!only(civic.fiscal,['reserveCoins','levyPercent','dailyCap'])||!int(civic.fiscal.reserveCoins,0,Number.MAX_SAFE_INTEGER)||!int(civic.fiscal.levyPercent,1,25)||!int(civic.fiscal.dailyCap,1,1000000000)||!own(s.economy.balances,civic.founder))))throw Error('civilian founding supplies unavailable');
  if(civic&&((own(civic,'funding')||own(civic,'levy'))&&!civic.fiscal||own(civic,'funding')&&!int(civic.funding,1,1000000000)||own(civic,'levy')&&!int(civic.levy,1,civic.fiscal?.dailyCap??0)))throw Error('invalid civic fiscal orders');
+ const charter=own(p,'charter')?charterParty(s,p,hub,source,scope):undefined;
  const entity=(kind,name,summary,links)=>({kind,name,summary,links}),link=id=>({kind:'entity',id}),fact={entityId:place,text:name+' is a '+p.type+' settlement connected to '+s.world.entities[hub].name+'. '+culture+' Its exchange offers paid '+skill+' apprenticeships and finite trade.',kind:'fact',discovery:'narrative'};
  const route=(from,to,hidden=false)=>({location:from,progress:0,travel:{to,seconds,cost:0,requires:['walk'],...(hidden?{concealed:true,knowledge:notice}:{})}});
  const trade=(location,kind,vendor,price,item=p.item)=>({location,progress:0,goods:{kind,vendor,price,item,quantity:2,cost:0,seconds:300,dc:0,uses:12,requiresKnowledge:[notice]}});
@@ -53,6 +85,11 @@ export function expandSettlement(s,p,register){
   eventLaws={[place+'-provision-call']:{name:name+' Provisioning Call',location:place,fact:notice,settlement:cohort,condition:'provisions',threshold:Math.min(civic.storage-1,Math.ceil(civic.population/10)*2),duration:3*86400,response:place+'-civic-buy'}};
  }
  register(s,{entities:{[place]:entity('settlement',name,culture,[link(p.region),link(hub)]),[shop]:entity('market',name+' Exchange','Finite local stock and employment.',[link(place)]),...(civic?{[cohort]:entity('organisation',name+' Civil Community','Local civilian community and communal provisions.',[link(place),link(civic.founder)])}:{})},facts:{[notice]:fact},accounts:[shop,...(civic?[cohort]:[])],stocks:{[shop]:{},...(civic?{[cohort]:{}}:{})},...(civic?{civilianSettlements:{[cohort]:{name,location:place,founder:civic.founder,food:civic.food,population:civic.population,storage:civic.storage,productivity:civic.productivity,governance:true,...(civic.fiscal?{fiscal:civic.fiscal}:{})}}}:{}),targets,...(eventLaws?{worldEventLaws:eventLaws}:{}),...(scope?{regionalLocations:{[place]:scope}}:{})});
+ if(charter){
+  registerGeography(s,{version:1,extend:{[charter.province]:[place]}});
+  const town=s.civilianSettlements[charter.origin];
+  town.resident-=charter.population;town.population-=charter.population;town.revision=s.revision;
+ }
  // Use the same generator and native registration, not a duplicate actor store.
  const pop=populationInputs(s,{location:place,count:p.residents,knownFacts:[notice],...(contextual?{race:'random'}:{})});
  for(const [i,[a,x]] of Object.entries(pop.batch.actors).entries()){
@@ -67,13 +104,22 @@ export function expandSettlement(s,p,register){
  s.goods.stocks[source][p.item]-=4;if(!s.goods.stocks[source][p.item])delete s.goods.stocks[source][p.item];s.goods.stocks[shop][p.item]=4;
  if(civic){s.economy.balances[source]-=civic.coins;s.economy.balances[cohort]=civic.coins;if(civic.provisions){s.goods.stocks[source][civic.food]-=civic.provisions;if(!s.goods.stocks[source][civic.food])delete s.goods.stocks[source][civic.food];s.goods.stocks[cohort][civic.food]=civic.provisions;}}
  const record={region:p.region,type:p.type,hub,source,shop,item:p.item,fact:notice,residents:Object.keys(pop.records),revision:s.revision,time:s.time,seconds,...(contextual?{contextual:true}:{})};
- (s.expandedSettlements??={})[place]=record;return {settlement:place,name,residents:record.residents,openingTransfer:{from:source,to:shop,coins:20,item:p.item,quantity:4},...(civic?{civilianSettlement:cohort,civicTransfer:{from:source,to:cohort,coins:civic.coins,item:civic.food,quantity:civic.provisions}}:{})};
+ if(charter)record.charter=charter;
+ (s.expandedSettlements??={})[place]=record;return {settlement:place,name,residents:record.residents,...(charter?{charter:{...charter}}:{}),openingTransfer:{from:source,to:shop,coins:20,item:p.item,quantity:4},...(civic?{civilianSettlement:cohort,civicTransfer:{from:source,to:cohort,coins:civic.coins,item:civic.food,quantity:civic.provisions}}:{})};
 }
 export function validateSettlements(s){
  if(own(s,'expandedSettlements')&&!rec(s.expandedSettlements))throw Error('invalid settlements');
  for(const [place,r] of Object.entries(s.expandedSettlements??{})){
   const enter=s.targets[place+'-enter'],exit=s.targets[place+'-return'];
-  if(!id(place)||!only(r,['region','type','hub','source','shop','item','fact','residents','revision','time','seconds','contextual'])||own(r,'contextual')&&r.contextual!==true||(r.contextual?(!id(r.type)||regionAt(s,r.hub)!==r.region||regionAt(s,place)!==r.region||!localSupplier(s,r.source,r.hub)):!regions.includes(r.region)||!own(types,r.type)||r.hub!==r.region+'-capital'||r.source!=='market-'+r.region)||r.shop!==place+'-exchange'||s.world?.entities[place]?.kind!=='settlement'||s.world.facts[r.fact]?.entityId!==place||!own(s.goods?.stocks,r.shop)||!own(s.economy?.balances,r.shop)||!own(s.goods.items,r.item)||!int(r.revision,1,s.revision)||!int(r.time,0,s.time)||!int(r.seconds,3600,10800)||enter?.location!==r.hub||enter.travel?.to!==place||enter.travel?.knowledge!==r.fact||enter.travel?.seconds!==r.seconds||exit?.location!==place||exit.travel?.to!==r.hub||!Array.isArray(r.residents)||r.residents.length<2||r.residents.length>5||new Set(r.residents).size!==r.residents.length||r.residents.some(a=>s.populationOrigins?.[a]?.location!==place||s.populationOrigins[a].revision!==r.revision))throw Error('invalid expanded settlement');
+  if(!id(place)||!only(r,['region','type','hub','source','shop','item','fact','residents','revision','time','seconds','contextual','charter'])||own(r,'contextual')&&r.contextual!==true||(r.contextual?(!id(r.type)||regionAt(s,r.hub)!==r.region||regionAt(s,place)!==r.region||!localSupplier(s,r.source,r.hub)):!regions.includes(r.region)||!own(types,r.type)||r.hub!==r.region+'-capital'||r.source!=='market-'+r.region)||r.shop!==place+'-exchange'||s.world?.entities[place]?.kind!=='settlement'||s.world.facts[r.fact]?.entityId!==place||!own(s.goods?.stocks,r.shop)||!own(s.economy?.balances,r.shop)||!own(s.goods.items,r.item)||!int(r.revision,1,s.revision)||!int(r.time,0,s.time)||!int(r.seconds,3600,10800)||enter?.location!==r.hub||enter.travel?.to!==place||enter.travel?.knowledge!==r.fact||enter.travel?.seconds!==r.seconds||exit?.location!==place||exit.travel?.to!==r.hub||!Array.isArray(r.residents)||r.residents.length<2||r.residents.length>5||new Set(r.residents).size!==r.residents.length||r.residents.some(a=>s.populationOrigins?.[a]?.location!==place||s.populationOrigins[a].revision!==r.revision))throw Error('invalid expanded settlement');
+  if(own(r,'charter')){
+   const x=r.charter,town=s.civilianSettlements?.[place+'-civilians'];
+   if(!only(x,['origin','province','population'])||!id(x.origin)||!id(x.province)||!int(x.population,1,250000)||
+      !town||town.location!==place||s.settlementDevelopment?.version!==1||
+      s.civilianSettlements[x.origin]?.location!==r.hub||s.civilianSettlements[x.origin].founder!==town.founder||
+      provinceAt(s,r.hub)!==x.province||provinceAt(s,place)!==x.province||enter.travel.concealed!==true)
+    throw Error('invalid founding charter');
+  }
  }
 }
 export function settlementView(s,a){
