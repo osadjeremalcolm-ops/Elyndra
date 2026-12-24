@@ -1,3 +1,5 @@
+import {disclosedName} from './character-presentation.mjs';
+import {updateTestamentContacts} from './testament-options.mjs';
 import {validEnterpriseInputs,prepareEnterprise,applyEnterprise,businessChoices} from './enterprise-finance.mjs';
 import {validateCirculation,settleCirculation} from './economic-circulation.mjs';
 import {knownAppraisals,knownWorkGrades,finishedGradeView,designGrade} from './creation-grades.mjs';
@@ -4421,6 +4423,9 @@ function contextualInstitution(s,q,principal,portable){
  const a=s.actors[q.actorId],t=s.targets[q.targetId];
  if(!gmAuthorized(s,principal)||a?.controller!=='world'||!a.agency)return null;
  if(validEnterpriseInputs(q)&&t?.enterprise&&t.location===a.location)return 'livelihood';
+ if(q.inputs==null&&t?.estate?.kind===q.intent&&q.targetId.startsWith('testament-')&&
+    s.economy?.circulation?.enterprises?.governance?.version===1&&!Object.hasOwn(t,'secret')&&t.location===a.location&&
+    (q.intent==='bequeath'?t.estate.owner:t.estate.beneficiary)===q.actorId)return 'estate-continuity';
  if(portable)return q.intent==='attempt'?'combat':q.intent==='read'?'research':'native-development';
  if(q.intent==='interact'&&q.inputs?.npcDecision===true&&['leave-household','withdraw-family-plan'].includes(q.inputs.purpose)&&t?.social?.kind==='greet'&&t.social.npc===q.actorId)return 'social-obligation';
  if(q.intent==='attempt'&&t?.location===a.location&&!t.secret&&t.context?.sharedJustice===true&&record(q.inputs)&&Object.keys(q.inputs).length===1&&validId(q.inputs.justiceCase)&&['adjudicate','pardon','grant-relief','deny-relief'].includes(s.justiceActions?.[q.targetId]?.kind))return 'justice';
@@ -4913,7 +4918,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const political=politics?applyPolitics(n,q,politics):null;
  const military=warfare?applyWarfare(n,q,warfare,success):null;
  const endedWars=political?settleMilitaryTruces(n):[];if(endedWars.length)political.endedWars=endedWars;
- const legacy=estate?applyEstate(n,q,estate):null;
+ const legacy=estate&&success?applyEstate(n,q,estate):null;
  const divine=ascension?applyAscension(n,q,ascension):null;
  if(divine){completeSeaAscension(n,q);if(ascension.p.legacy)registerPatronage(n,{patronages:{[divine.divineId]:ascension.p.legacy}});}
  const death=recordDeath(n,q.actorId,q.targetId,health);if(death)removeWildDeath(n,q.actorId);
@@ -5005,7 +5010,10 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  reconcileEquipment(n);reconcileRunicHosts(n);reconcileArtifactSpirits(n);reconcileControl(n);
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  releaseExpiredProjects(n);
- if(!historical)settleCirculation(s,n,q,t,success,inventory);
+ if(!historical){
+  settleCirculation(s,n,q,t,success,inventory);
+  updateTestamentContacts(s,n);
+ }
  publishHouseVacancies(n,s.revision);
  if(n.economy?.currencyUnit)result.currencyUnit=n.economy.currencyUnit;
  // Opposing details belong to the private transaction, never a player's receipt.
@@ -9008,7 +9016,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
     const {coinDelta,vendor}=plan.enterprise;
     const label=kind==='stock'?'Supply '+plan.enterprise.item+' × '+plan.enterprise.quantity:
      {found:'Found',invest:'Buy 10% stake',lend:'Lend for 14 days · 1 copper interest',claim:'Claim dividend',recapitalise:'Contribute capital'}[kind];
-    options.push({targetId,intent,inputs,coinDelta,seconds:plan.action.seconds,mana:0,name:label+' · '+s.world.entities[vendor].name});
+    options.push({targetId,intent,inputs,coinDelta,seconds:plan.action.seconds,mana:0,name:(plan.enterprise.summary??label)+' · '+s.world.entities[vendor].name});
    }
    continue;
   }
@@ -9144,7 +9152,7 @@ function continuityOptionsPrepared(s,a,principal){
   else if(q.intent!=='ascend'&&!seaSoulAction(s,q,t))continue;
   const plan=planAction(s,q,principal);
   if(plan.reason)continue;
-  options.push({targetId,intent:q.intent,kind:t.patronage?.kind??t.estate?.kind??t.ascension?.mode,seconds:plan.action.seconds,cost:plan.action.cost});
+  options.push({targetId,intent:q.intent,kind:t.patronage?.kind??t.estate?.kind??t.ascension?.mode,...(p&&targetId.startsWith('testament-')?{counterparty:disclosedName(s,a,p.kind==='inherit'?p.owner:p.beneficiary)}:{}),seconds:plan.action.seconds,cost:plan.action.cost});
  }
  return {actorId:a,options,links:continuityLinks(s,a,principal)};
 }

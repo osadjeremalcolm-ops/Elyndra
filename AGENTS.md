@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Business transfers and succession
+
+In campaigns with enterprise governance, use [business transfers, succession and insolvency](README.md#business-transfers-succession-and-insolvency). Distinguish an offer from acceptance and an eligible heir from a chosen one. Keep counterparty details and notices private. Use the existing estate action for claims after death. Preserve earned wages and real stock throughout arrears. Closing a firm requires a deliberate creditor decision. Leave player elections, spending and write-offs to the player.
+
 ## Businesses and trade
 
 For a campaign with `economy.circulation.enterprises`, use a matching build with [business finance and regional trade](README.md#businesses-credit-and-regional-trade). Use the campaign-specific runtime when one is pinned. Record ownership, loan offers and commercial choices only through their actual terms. Employment alone establishes no ownership. Keep offers distinct from paid transactions and preserve private books. Honour carried inventory and ordinary travel for delivery. A notice, idle interval or successful shift without inputs creates no stock.

@@ -457,7 +457,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
    {title:'My investments',rows:(purchasingPower.holdings??[]).map(h=>row(h.name,[
     h.ownership?h.ownership+'% stake · '+h.earned+' copper earned':null,
     h.cash!==undefined?h.cash+' copper on hand · net '+h.operatingResult:null,
-    h.outstanding?h.outstanding+' copper outstanding':null,h.arrears?'In arrears':null].filter(Boolean).join(' · ')))},
+    h.outstanding?h.outstanding+' copper outstanding':null,h.stage?label(h.stage):h.arrears?'In arrears':null,
+    h.transfer?(h.transfer.side==='buyer'?'Offered by ':'Offered to ')+h.transfer.counterparty+' · '+h.transfer.stake+'% for '+h.transfer.price+' copper':null,
+    h.transfer?.businessDebt?'Business debt '+h.transfer.businessDebt+' copper':null].filter(Boolean).join(' · ')))},
    {title:'Business offers',rows:(purchasingPower.capital??[]).map(o=>row(o.name,signed(o.coinDelta),'coins'))},
    {title:'Available work',rows:wages.map(w=>row(w.name+' · '+minutes(w.seconds),w.wage,'coins'))},
    {title:'Local prices',rows:offers.map(o=>row(o.name+' × '+o.quantity,o.price,'coins'))}
@@ -841,10 +843,23 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(r.military?.settlement&&r.military.governance){const x=r.military;out.push(panel('civic-update','Settlement administration',[row('Settlement',label(x.settlement)),row('Action',label(x.kind)),row('Coins transferred',x.coinsTransferred,'coins'),row('Coins spent',x.coinsSpent,'coins'),row('Service',label(x.service)),row('Wage',x.wage,'coins'),row('Material consumed',x.consumed),row('Confidence',x.governance.confidence),row('Grievances',x.governance.grievances)]));}
  if(r.military&&!r.military.settlement){const x=r.military;out.push(panel('military-update','Military dispatch',[row('Order',label(x.kind)),row('Campaign',label(x.campaign)),row('Unit',label(x.unit)),row('Status',label(x.status)),row('Joined campaign',label(x.joined)),row('Observed opposing formations',x.intelligence?.formations),row('Observed native effects',x.intelligence?.nativeSignals),row('Assessed supernatural pressure',label(x.intelligence?.nativeThreat)),row('Attributed opposing institution',label(x.intelligence?.nativeOpponent)),row('Recruited',x.recruited),row('Treasury spent',x.coinsSpent,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Supplies transferred',x.transferred),row('Supplies consumed',x.suppliesSpent),row('Active personnel',x.active),row('Morale',x.morale),row('Remaining supplies',x.supplies),row('Location',label(x.location)),row('Wounded recovered',x.recovered),row('Engagement',typeof x.victory==='boolean'?(x.victory?'Victory':'Unsuccessful'):undefined),row('Formation routed',x.routed===true?'Yes':undefined)]));}
  if(r.cultivationCustom==='restricted')out.push(panel('house-custom','House custom',[row('Personal cultivation','Restricted while titled')]));
+ if(r.legacy?.businesses?.length){
+  out.push(panel('estate-business','Business inheritance',r.legacy.businesses.map(x=>row(x.name,[
+   x.ownership?x.ownership+'% stake':null,x.earned&&x.earned!=='0'?x.earned+' copper earned':null,
+   x.outstanding?x.outstanding+' copper owed to you':null].filter(Boolean).join(' · ')))));
+ }
  if(r.finance){
   const x=r.finance;
-  out.push(panel('business-update',x.name,[row('Decision',label(x.kind)),...(x.item?[row(x.item,'× '+x.quantity)]:[row('Coins',signed(x.coinDelta))]),
-   ...(x.ownership?[row('Ownership',x.ownership+'%')]:[]),...(x.outstanding?[row('Repayment',x.outstanding,'coins'),row('Term','14 days')]:[])]));
+  out.push(panel('business-update',x.name,[row('Decision',label(x.kind)),
+   ...(x.item?[row(x.item,'× '+x.quantity)]:[]),...(x.coinDelta?[row('Coins',signed(x.coinDelta))]:[]),
+   ...(x.counterparty?[row('Counterparty',x.counterparty),row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.businessDebt?[row('Business debt',x.businessDebt,'coins')]:[]),
+   ...(x.ownership!==undefined?[row('Ownership',x.ownership+'%')]:[]),
+   ...(x.principal?[row('Principal',x.principal,'coins'),row('Interest',x.interest,'coins')]:[]),
+   ...(x.outstanding?[row('Outstanding',x.outstanding,'coins')]:[]),
+   ...(x.days||x.kind==='lend'?[row('Term',(x.days??14)+' days')]:[]),
+   ...(x.recovered?[row('Debt settled in goods',x.recovered,'coins')]:[]),
+   ...(x.loss?[row('Written off',x.loss,'coins')]:[]),...(x.stage?[row('Status',label(x.stage))]:[])]));
  }
  if(r.institution){const x=r.institution;out.push(panel('institution-update','Institutional record',[row('Institution',label(x.id)),row('Action',label(x.kind)),row('Role',label(x.role)),row('Coins',x.coinDelta?signed(x.coinDelta):undefined),row('Appointed role',label(x.appointedRole)),row('Budget transfer',x.amount,'coins'),row('Military budget remaining',x.militaryFunds,'coins'),row('Institutional capital',x.capital,'coins'),row('Filing fee',x.fee,'coins'),row('Facility',label(x.facility)),row('Property price',x.price,'coins'),row('Treasury change',x.treasuryDelta===undefined?undefined:signed(x.treasuryDelta),'coins')]));}
  if(r.political){const x=r.political;out.push(panel('political-update','Political record',[row('Institution',label(x.org)),row('Decision',label(x.kind)),row('Treaty',label(x.treaty)),row('Status',label(x.status)),row('Successor',label(x.successor)),row('Declined by',label(x.declined)),row('Reward',x.reward,'coins'),row('Project funds remaining',x.projectFunds,'coins')]));}

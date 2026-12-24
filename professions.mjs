@@ -1,3 +1,4 @@
+import {closedBusiness} from './business-resolution.mjs';
 import {supportAvailable} from './subsistence-work.mjs';
 import {mentorshipHistory,socialHistory} from './campaign-history.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
@@ -521,6 +522,7 @@ export function mentorshipGoals(s,a,development=[],developmentTargets={}){
 }
 export function prepareProfession(s,a,t,q){
  const p=t.profession;if(!p||p.kind!==q.intent)return {reason:'unsupported'};
+ if(closedBusiness(s,p.employer))return {reason:'business-closed'};
  if(annihilatedLocation(s,t.location))return {reason:'world-annihilated'};
  if(!a.living||!own(s.economy.balances,q.actorId))return {reason:'career-unavailable'};
  const c=own(a.career,p.profession)?a.career[p.profession]:empty();

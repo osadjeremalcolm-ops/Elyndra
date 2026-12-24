@@ -1,3 +1,4 @@
+import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
 import {routeOpen,standingRoute} from './commercial-freight.mjs';
 import {retailMarket,retailTotal,standingQuote} from './market-circulation.mjs';
@@ -326,6 +327,7 @@ export function prepareGoods(s,a,t,q){
 }
 // Shared stock and coin planning; callers own location, authority and usage checks.
 export function prepareTrade(s,owner,p,stockOwner=owner){
+ if(closedBusiness(s,p.vendor)||managedBusiness(s,owner)||managedBusiness(s,stockOwner))return {reason:'business-closed'};
  if(storageProfile(s,p.vendor)||storageProfile(s,stockOwner))return {reason:'storage-access'};
  if(protectedFreightStock(s,owner)||protectedFreightStock(s,p.vendor))return {reason:'freight-access'};
  if(own(s.genesisSites,p.vendor)||own(s.dimensionalPockets,p.vendor)||s.runicArtifacts?.[p.vendor]?.enterprise)return {reason:'enterprise-access'};

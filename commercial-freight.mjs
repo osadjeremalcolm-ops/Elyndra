@@ -1,3 +1,4 @@
+import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 // Public destination orders are ordinary goods targets. Travellers carry their
 // own stock, choose a route and bear the risk of the buyer filling its shelves.
 import {isDeepStrictEqual} from 'node:util';
@@ -154,10 +155,10 @@ export function routeGoals(s,id){
   const known=policy.commerce.find(x=>x.buy===r.source);
   if(!known||!a.knowledge.includes(policy.opportunities[r.source]))continue;
   const source=s.targets[r.source],bid=s.targets[key],p=source.goods;
-  if(annihilatedLocation(s,source.location)||annihilatedLocation(s,bid.location))continue;
+  if(managedBusiness(s,bid.goods.vendor)||annihilatedLocation(s,source.location)||annihilatedLocation(s,bid.location))continue;
   const carrying=(s.goods.stocks[id][p.item]??0)-(policy.stock[p.item]??0)>=p.quantity;
   if(!carrying){
-   if(!p.uses||a.location!==source.location)continue;
+   if(closedBusiness(s,p.vendor)||!p.uses||a.location!==source.location)continue;
    const cost=marketPrice(s,p);
    if(r.price-cost<known.margin||s.economy.balances[id]-cost<policy.coinReserve)continue;
   }else if(a.location===bid.location&&!routeOpen(s,bid.goods))continue;

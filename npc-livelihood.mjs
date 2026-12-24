@@ -1,3 +1,4 @@
+import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {enterpriseGoals} from './enterprise-finance.mjs';
 import {routeGoals} from './commercial-freight.mjs';
 import {subsistenceGoals} from './subsistence-work.mjs';
@@ -166,7 +167,7 @@ function policyGoals(s,a,owner,p){
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate,stockOwner);
  const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
- const routes=(p.commerce??[]).filter(r=>!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
+ const routes=(p.commerce??[]).filter(r=>!closedBusiness(s,s.targets[r.buy].goods.vendor)&&!managedBusiness(s,s.targets[r.sell].goods.vendor)&&!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
  for(const r of routes){
   const b=s.targets[r.buy],x=s.targets[r.sell],lot=b.goods.quantity;
   if(!b.goods.uses||!x.goods.uses)continue;
@@ -186,6 +187,7 @@ function policyGoals(s,a,owner,p){
  const out=[];
  for(const [targetId,knowledge] of Object.entries(opportunities)){
   const t=s.targets[targetId],k=intent(t);
+  if(closedBusiness(s,t.goods?.vendor??t.profession?.employer)||k==='sell'&&managedBusiness(s,t.goods?.vendor))continue;
   if(annihilatedLocation(s,t.location)||p.premises?.[targetId]||commerce.has(targetId)||t.secret||t.opportunity||!actor.knowledge.includes(knowledge)||!knowsGoods(t)||institutional&&(t.location!==actor.location||!t.affiliation?.roles.includes(o.members[a].role)||k!=='craft'&&!role.permissions.includes('treasury'))||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===k))continue;
   let priority=0,motive='duty';
   if(k==='work'){

@@ -23,6 +23,27 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Business transfers, succession and insolvency
+
+An authenticated `gm-register` can enable `enterpriseGovernance` once in a world with [business finance](#businesses-credit-and-regional-trade). Use the campaign's matching runtime. This example also records a second financing option at an existing merchant that accepts credit.
+
+```json
+{
+  "enterpriseGovernance": {"version": 1},
+  "creditRequests": {"independent-mill": {"principal": 5, "interest": 1, "days": 28}}
+}
+```
+
+The optional `creditRequests` map can be supplied later. Registration creates opportunities without assigning ownership, naming beneficiaries, advancing time or moving funds. Use normal local actions, revision checks and request IDs for every decision. These decisions take five minutes and award no practice.
+
+- **Resale.** At the enterprise desk the holder can submit `{"kind":"offer-stake","buyer":"known-actor","units":1,"price":4}` as `enterprise` inputs. Each unit represents 10%. A sole proprietorship sells as a whole. Both parties must be present and know one another. The buyer may choose `accept-stake` or `decline-stake`, and the seller can choose `withdraw-stake`. Offers last seven days. Acceptance transfers the price to the seller and the stake with its proportional unpaid earnings to the buyer. The business retains its debt.
+- **Succession.** Eligible people who meet and know each other or have established parentage can choose `bequeath`. The engine updates options on contact. A GM may also use `{"refreshTestaments":true}`. An election privately informs its two participants. Only the current beneficiary with a valid notice may claim through `inherit` after a recorded death. Shares, accrued distributions and outstanding lender rights follow that claim. Pending deals cannot bind an heir. Unclaimed assets stay in the estate.
+- **Working capital.** A sole owner may use `request-credit` with principal, total interest and days, or `withdraw-credit`. Principal ranges from 1 to 1,000,000 copper. Interest ranges from zero to a fifth of principal rounded up. Terms run 7–90 days. The lender submits `fund-request` with the exact quoted figures. Funding transfers real copper and allows one outstanding note per firm. The original `lend` terms remain available where authorised.
+- **Overdue debt.** Receipts can cure arrears. The lender can use `extend-credit` once to move the original deadline forward 14 days. After seven days overdue, with no spare cash for repayment, the lender may choose `file-insolvency`. Administration blocks new commitments, stake sales and payouts. Existing wage claims remain protected. Owners may recapitalise. A creditor may use `recover-stock` with an accessible standing listing for food or material worth at most the outstanding debt. The creditor receives the actual lot at its current market value. Full repayment ends administration.
+- **Closure.** After a further week in administration with an empty till, the creditor may deliberately choose `close-business` and absorb the recorded loss. Closure stops trading and hiring. Remaining goods and ownership records stay with the closed firm. There is no automatic asset auction.
+
+Independent characters weigh their own resources, relationships and circumstances. A private quote, a will and a missed payment each have distinct consequences. Never infer a player's acceptance from an NPC decision.
+
 ## Businesses, credit and regional trade
 
 An authenticated `gm-register` can add `enterpriseExpansion: {version: 1}` once to a world with [local trade](#local-trade-and-household-money). Both policies can be registered together. New copper worlds in this build start with both. Every independent employer with a helper posting gets an operating account and an action target linked to the existing merchant. Registration adds no cash, equity, supplies, debt or elapsed time. Established owners keep their original interests. Explicit offers, orders and routes can accompany adoption or be registered later.
