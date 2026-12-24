@@ -611,6 +611,10 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  const aid=r.cultivationAid;
  if(aid?.name&&aid.amount)rows.push(row('Cultivation aid',aid.name+' × '+aid.amount));
  if(aid?.protection?.name)rows.push(row('Protection',aid.protection.name+' × '+aid.protection.amount));
+ if(r.practiceRecovery){
+  const {before,after}=r.practiceRecovery;
+  rows.push(row('Practice efficiency',before===after?after+'%':before+'% → '+after+'%'));
+ }
  if(r.sustained)rows.push(row('Sustained sessions',r.sustained.sessions+' / '+r.sustained.requested));
  if(num(r.manaDelta)&&r.manaDelta)rows.push(row('Mana',signed(r.manaDelta)));
  if(num(r.staminaDelta)&&r.staminaDelta)rows.push(row('Stamina',signed(r.staminaDelta)));
@@ -752,6 +756,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const x=r[key];if(!rec(x))continue;
   const changes=Object.entries(x).filter(([k,v])=>k.endsWith('Delta')&&num(v)&&v!==0).map(([k,v])=>row(label(k.replace(/Delta$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')),signed(v)));
   if(x.subject&&(num(x.studyDelta)||num(x.practiceDelta)))changes.unshift(row('Subject',label(x.subject)));
+  if(r.pursuitTransfer)changes.push(row('Included from experience',signed(r.pursuitTransfer.bonus)));
   if(key==='mysticism'&&num(x.liturgyGain)&&x.liturgyGain)changes.push(row('Liturgy study',signed(x.liturgyGain)));
   if(key==='godhood'&&num(x.alignmentGain)&&x.alignmentGain)changes.push(row('Firmament alignment',signed(x.alignmentGain)));
   if(typeof x.kind==='string')changes.unshift(row('Action',label(x.kind)));

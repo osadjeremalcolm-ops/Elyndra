@@ -6,6 +6,7 @@ import {emptyWorld} from './world-registry.mjs';
 import {martialProductionFoundation,martialWorldLaw as law} from './world-martial-law.mjs';
 import {populationWeights} from './inheritance.mjs';
 import {runGmBatch,reconcileGmBatch,compactScene} from './gm-turn.mjs';
+import {gameplayActionWindows} from './system-windows.mjs';
 import {lockedGameplayOperation} from './gameplay.mjs';
 
 import {heritageFoundation} from './starting-world-heritage.mjs';
@@ -185,7 +186,8 @@ for(const [key,defs,kind,terms,seed,baseline] of [
  ['transmutation',spatial,'study',{subject:'vital',effort:1},historicalGenesis,{stage:1,gcu:10}],
  ['covenant',faithFoundation(high),'study',{subject:'communication',effort:1},historicalCovenant,{grade:1,spirit:'echo',cru:10}],
  ['mysticism',divineFoundation({batch:()=>({entities:{},facts:{}}),entity:()=>({}),fact:()=>({})},high),'study-liturgy',{site:'shrine',amount:1}]
-])test('independently paid shared study in '+key,()=>{
+]){
+function school(){
  const s=setup(),law='foundation-'+key,owner=key==='soul'?'souls':key;
  delete s.martial.b;s.actors.b.living=ordinaryHuman('Peer');
  const target={location:'yard',progress:0,[key]:{law,kind,seconds:120,dc:1,...terms}};
@@ -206,6 +208,10 @@ for(const [key,defs,kind,terms,seed,baseline] of [
  for(const id of ['a','b'])if(seed)Object.assign(n[owner][id],seed(n,id,baseline));
  Object.assign(n.actors.b.agency.goals[0],{targetId:'study',intent});
  validate(n);
+ return {n,owner,intent};
+}
+test('independently paid shared study in '+key,()=>{
+ const {n,owner,intent}=school();
  const batch=classBatch(n,2);Object.assign(batch.steps[0].action,{targetId:'study',intent});
  const {state,result}=runGmBatch(n,batch);
  assert.equal(state.time,240,JSON.stringify(result).slice(0,210));
@@ -222,6 +228,125 @@ for(const [key,defs,kind,terms,seed,baseline] of [
   assert.deepEqual(state[owner][id].proofs,n[owner][id].proofs);
  }
  validate(state);
+});
+test('a private discovery transfers once in shared '+key+' study',()=>{
+ const {n,owner,intent}=school();
+ const gain=m=>key==='soul'?m.perception:key==='mysticism'?m.liturgy?.[0]:m.study[terms.subject];
+ comparePursuit(n,owner,intent,'study',gain);
+});
+}
+const fields={martial:'footwork',soul:'concentration',arcane:'magical-theory',runic:'inscription',
+ dimensional:'survey',transmutation:'healing',covenant:'handling',mysticism:'ritual'};
+function discovery(s,actorId,key,requestId,dc=12){
+ const fact='fact-'+requestId,skill=fields[key];
+ const inputs={entities:{[requestId]:{kind:'site',name:'Ravine',summary:'A storm-damaged crossing.',links:[]}},
+  facts:{[fact]:{entityId:requestId,kind:'fact',discovery:'resolved',text:'A previously unknown hazard at the crossing.'}},
+  targets:{[requestId]:{location:'yard',progress:0,context:{actorId,description:'Locate the hazard on the flooded crossing.',
+   seconds:120,cost:0,dc,uses:1,requiresKnowledge:[],successFacts:[fact],check:{skill,
+   ...(['handling','inscription','survey','ritual'].includes(skill)?{attribute:'intelligence'}:{}),effort:'none'}}}}};
+ const o=resolve(s,author(s,'register-'+requestId,inputs),'gm');
+ assert.equal(o.result.status,'committed',JSON.stringify(o.result));
+ const n=o.state;
+ const q={campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:n.revision,actorId,requestId};
+ if(actorId==='a')return resolve(n,{...q,targetId:requestId,intent:'attempt'},'player');
+ const agency=n.actors.b.agency;
+ agency.goals[0].priority=1;
+ agency.goals.push({id:requestId,priority:100,targetId:requestId,motive:'duty',intent:'attempt',repeat:false,done:false});
+ agency.routine.interval=1;
+ const out=resolve(n,{...q,targetId:actorId,intent:'npc-turn'},'world');
+ assert.equal(out.result.npcAction?.targetId,requestId);
+ // The student's routine advances independently after the expedition.
+ const wait=resolve(out.state,{...q,actorId:'a',requestId:'ready',expectedRevision:out.state.revision,targetId:'wait-1',intent:'wait'},'player');
+ assert.equal(wait.result.status,'committed');
+ return {...out,state:wait.state};
+}
+function comparePursuit(n,owner,intent,targetId,gain){
+ const key=intent.slice(10);
+ n.rng=123456789;
+ for(const actorId of ['a','b']){
+  const d=discovery(n,actorId,key,'crossing');
+  assert.equal(d.result.pursuit?.discipline,key,JSON.stringify(d.result));
+  assert.equal(gain(d.state[owner][actorId]),gain(n[owner][actorId]));
+  assert.equal(n.actors[actorId].pursuitLearning,undefined);
+  const before=JSON.parse(JSON.stringify(d.state));validate(before);
+  const cue=compactScene(before,'a',{learning:{discipline:key}}).grounding.learning.pursuits;
+  if(actorId==='a')assert.equal(cue[0].source,'discovery');
+  else assert.equal(cue,undefined);
+  function practise(s){
+   const batch=classBatch(s,2);Object.assign(batch.steps[0].action,{targetId,intent});
+   return runGmBatch(s,batch).state;
+  }
+  const baseline=practise(n),after=practise(before);
+  const transfer=Object.values(after.history).find(h=>h.result.pursuitTransfer)?.result.pursuitTransfer;
+  assert.equal(transfer?.actorId,actorId,key);
+  assert.ok(transfer.bonus>0);
+  for(const who of ['a','b']){
+   assert.equal(gain(after[owner][who])-gain(baseline[owner][who]),who===actorId?transfer.bonus:0);
+   assert.deepEqual(after[owner][who].proofs,n[owner][who].proofs);
+  }
+  validate(after);
+  const tampered=structuredClone(after);
+  tampered.actors[actorId].pursuitLearning=before.actors[actorId].pursuitLearning;
+  assert.throws(()=>validate(tampered),/pursuit/);
+  const later=practise(after);
+  assert.equal(Object.values(later.history).filter(h=>h.result.pursuitTransfer).length,1);
+ }
+}
+test('a private discovery transfers once in shared martial study',()=>{
+ comparePursuit(enrolled(),'martial','cultivate-martial','exercise',m=>m.training.flesh);
+});
+test('a new smithing credential can inform martial practice, but an ordinary shift cannot',()=>{
+ const n=enrolled();
+ n.economy={balances:{a:10,b:10,guild:100},professions:{smithing:{skills:['forging'],qualifications:['licence'],levels:[{cp:0,title:'Apprentice'}]}}};
+ const job=(kind,extra)=>({location:'yard',progress:0,profession:{kind,profession:'smithing',minimumCP:0,cost:1,seconds:90,dc:1,cp:0,
+  uses:1,requiresSkills:[],requiresQualifications:[],wage:0,fee:0,employer:'guild',reputation:1,...extra}});
+ n.targets.shift=job('work',{wage:2});
+ n.targets.exam=job('qualify',{qualification:'licence'});
+ const act=(s,intent,targetId)=>resolve(s,{campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:'a',
+  requestId:'act-'+targetId,intent,targetId},'player');
+ const ordinary=act(n,'work','shift');
+ assert.equal(ordinary.result.success,true);
+ assert.equal(ordinary.state.actors.a.pursuitLearning,undefined);
+ const earned=act(ordinary.state,'qualify','exam');
+ assert.equal(earned.result.pursuit?.source,'vocation');
+ const study=act(earned.state,'cultivate-martial','exercise');
+ assert.ok(study.result.pursuitTransfer?.bonus>0);
+ assert.match(JSON.stringify(gameplayActionWindows(study.result)),/Included from experience/);
+ assert.equal(study.result.staminaDelta,-1);
+ assert.deepEqual(study.state.martial.a.proofs,[]);
+ validate(study.state);
+});
+test('trivial, failed, unrelated and repeated discoveries cannot farm a stage',()=>{
+ const s=enrolled();s.rng=123456789;
+ assert.equal(discovery(s,'a','martial','trivial',3).result.pursuit,undefined);
+ const failed=discovery(s,'a','martial','unresolved',17);
+ assert.equal(failed.result.success,false);assert.equal(failed.result.pursuit,undefined);
+ assert.equal(discovery(s,'a','soul','unrelated').result.pursuit,undefined);
+ const earned=discovery(s,'a','martial','crossing').state;
+ const altered=structuredClone(earned);
+ altered.history.crossing.result.pursuit.source='masterwork';
+ altered.actors.a.pursuitLearning.martial.sources[0]='masterwork';
+ assert.throws(()=>validate(altered),/pursuit/);
+ const later=runGmBatch(earned,classBatch(earned,2)).state;
+ later.rng=123456789;
+ const repeated=discovery(later,'a','martial','second');
+ assert.equal(repeated.result.success,true);assert.equal(repeated.result.pursuit,undefined);
+ validate(repeated.state);
+});
+test('a contested victory can inform training while ordinary blows and trivial targets cannot',()=>{
+ const fight=(hp,damage)=>{
+  const s=enrolled();s.rng=123456789;
+  Object.assign(s.actors.b.living.health,{hp,maxHp:hp});
+  s.targets.duel={location:'yard',progress:0,context:{actorId:'a',description:'A closing strike.',cost:1,seconds:5,dc:1,
+   uses:1,requiresKnowledge:[],successFacts:[]},combat:{kind:'strike',opponent:'b',damage,damageKind:'kinetic',repeatable:true,fatal:false}};
+  const q={campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,actorId:'a',requestId:'finish',intent:'attempt',targetId:'duel'};
+  const out=resolve(s,q,'player');validate(out.state);
+  assert.equal(out.result.combat?.hit,true,JSON.stringify(out.result));
+  return out.result.pursuit;
+ };
+ assert.equal(fight(100,20),undefined);
+ assert.equal(fight(20,100),undefined);
+ assert.equal(fight(100,100)?.source,'contest');
 });
 test('the actual interval limits everyone and proof readiness stops only its owner',()=>{
  const n=enrolled();n.actors.a.living.health.stamina=2;

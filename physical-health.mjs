@@ -1,3 +1,4 @@
+import {practiceLoad} from './practice-recovery.mjs';
 import {earlyEmbodiment,embodiedDevelopment,embodiedEnabled,embodiedVitality,embodiedCapability,embodiedScale,embodiedEndurance,steepEmbodiedLaw} from './native-durability.mjs';
 import {mcRealm} from './martial-mc01.mjs';
 import {architectureCondition} from './native-trauma.mjs';
@@ -183,7 +184,7 @@ export function prepareCare(s,a,t,q,principal){
   // from attained physiology, but not structural injuries or native charge.
   const hp=naturalRecovery(s,patientId,c.seconds);
   const rested=h.effortRemainder&&h.stamina===h.maxStamina&&!(s.embodiedAscension===true&&blocked(patient.living,['recovery']));
-  return manaGain||staminaGain||hp||rested?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,...(rested?{rested:true}:{}),action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
+  return manaGain||staminaGain||hp||rested||practiceLoad(a,s.time)?{patientId,actorId:q.actorId,hp,manaGain,staminaGain,ordinaryRest:true,...(rested?{rested:true}:{}),action:{cost:0,seconds:c.seconds,dc:0}}:{reason:'no-recovery-needed'};
  }
  if(c.injuryId&&!h.injuries.some(i=>i.id===c.injuryId))return {reason:'injury-absent'};
  const injuryId=c.remedy?fieldRemedy(c,h):c.injuryId;if(c.remedy&&!injuryId)return {reason:'injury-absent'};

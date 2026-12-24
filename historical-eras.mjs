@@ -7,7 +7,7 @@ import {mortalBody,racialProfile,YEAR} from './species.mjs';
 import {meridians,gates,meridianRefinementBenchmark,realms,tissueProofRequired} from './martial-mc01.mjs';
 import {anatomyBands,embodimentStages} from './martial-embodiment.mjs';
 import {apexAnatomyMinima,apexStages} from './martial-apex.mjs';
-import {martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
+import {tissuePractice,martialRefinementProfiles,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {arcaneBaseLearning,arcanePreparationLearning,arcaneStudyThroughput,spellPracticeRequired} from './arcane.mjs';
 import {soulBaseLearning,soulPreparationLearning,soulStudyThroughput,soulFoundationStructures,soulTransformationKinds} from './soul.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
@@ -401,9 +401,10 @@ export function conventionalMartialPreparationHours(l,profile,focus,techniques={
  const conditioning=learning('physical-architecture'),internal=learning('vital-regulation');
  const result=[0],formed=new Set(),depth=new Map();let hours=0;
  const open=k=>{if(formed.has(k))return;for(const dep of l.pathways[k].requires)open(dep);formed.add(k);hours+=30/3600;};
- const session=studySeconds('martial',l,'condition',12),yieldPerSession=Math.max(1,Math.floor(12*conditioning));
+ const session=studySeconds('martial',l,'condition',12);
  let integration=0;
  for(const k of ['flesh','tendon','bone','marrow','organ']){
+  const yieldPerSession=tissuePractice(l,k,12*conditioning);
   const first=Math.ceil(tissueProofRequired(l,k)/yieldPerSession);
   hours+=(first*session+60)/3600;
   // A full final session can carry past the local proof threshold.

@@ -657,11 +657,15 @@ test('Covenant practitioner earns I-XV through independently resolved communion,
 test('high-workload spatial, Genesis and Covenant preparation uses native escalating thresholds and paid actions',()=>{
  const make=(discipline,region)=>createStartingWorld({campaignId:'high-'+discipline,playerName:'Mira',region,creation:{origin:'commoner',discipline},progressionDifficulty:'high'});
  const d=harness(make('dimensional','asteria')),dl=d.state.dimensionalLaws['foundation-dimensional'];
- const check=(l,floor,growth,count,lateFactor=i=>1)=>{
-  const vals=Object.values(l.studyRequirements);assert.equal(vals.length,count);assert.equal(vals[0],floor);
-  for(let i=0;i<vals.length;i++)assert.equal(vals[i],Math.round(floor*growth**i*lateFactor(i)));
+ const check=(l,floor,growth,count,turns,lateFactor=i=>1)=>{
+  const entries=Object.entries(l.studyRequirements);assert.equal(entries.length,count);assert.equal(entries[0][1],floor);
+  let scale=1;
+  for(const [i,[subject,value]] of entries.entries()){
+   scale*=turns[subject]??1;
+   assert.equal(value,Math.round(floor*growth**i*lateFactor(i)*scale),subject);
+  }
  };
- check(dl,43200,1.78,18);
+ check(dl,43200,1.78,18,{boundary:2.7,containment:1.8,rift:3.2,realmwalking:2.4,'inner-world':2.5,genesis:1.6});
  d.step('cultivate-dimensional','spatial-awaken');
  // High-workload lessons pay by actual effort, not the old flat one-unit fee.
  const spatialLesson=d.state.targets['spatial-study-orientation'].dimensional;
@@ -678,7 +682,7 @@ test('high-workload spatial, Genesis and Covenant preparation uses native escala
  assert.equal(dv.studyRequirements.orientation,43200);assert.equal(dv.attainment.number,1);
  assert.equal(d.act('attempt','spatial-orient').status,'rejected');
  const g=harness(make('transmutation','elaris')),gl=g.state.transmutationLaws['foundation-transmutation'];
- check(gl,57600,1.80,16);
+ check(gl,57600,1.80,16,{modification:2.6,integration:1.7,heredity:3.4,metamorphosis:2.1,species:2,genesis:1.7});
  g.step('attempt','genesis-perceive');g.step('buy','buy-genesis-nutrient-fruit');g.step('cultivate-transmutation','genesis-nourish');g.step('cultivate-transmutation','genesis-charge');
  const genesisLesson=g.state.targets['genesis-study-vital'].transmutation;
  const gcu=g.state.transmutation.a.gcu,genesisStart=g.state.time,genesisBefore=g.state.transmutation.a.study.vital??0;
@@ -694,7 +698,7 @@ test('high-workload spatial, Genesis and Covenant preparation uses native escala
  assert.equal(g.act('cultivate-transmutation','genesis-attune').status,'rejected');
  const h=harness(make('covenant','elaris')),cl=h.state.covenantLaws['foundation-covenant'];
  // Covenant's existing late coordination and network workload has an additional multiplier.
- check(cl,28800,1.85,14,i=>1.12**Math.max(0,i-7));
+ check(cl,28800,1.85,14,{specificity:2.5,projection:3.2,embodiment:1.5,network:3.2,sovereignty:3.25,'realm-manifestation':2},i=>1.12**Math.max(0,i-7));
  h.step('cultivate-covenant','root-perceive');h.step('cultivate-covenant','root-resonate');
  const covenantLesson=h.state.targets['root-communication'].covenant;
  const cru=h.state.covenant.a.cru,covenantStart=h.state.time,covenantBefore=h.state.covenant.a.study.communication??0;

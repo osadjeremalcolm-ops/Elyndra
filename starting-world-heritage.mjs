@@ -1,4 +1,4 @@
-import {compoundedStudy} from './native-development.mjs';
+import {studySteps} from './native-development.mjs';
 import {deepenRunicLaw} from './runic-evolution.mjs';
 import {withArcaneRefinement} from './arcane-refinement.mjs';
 import {withRunicRefinement,runicApexGlyphs} from './runic-refinement.mjs';
@@ -31,12 +31,18 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
  const arcane=withArcaneRefinement(deepenArcaneLaw(withArcaneIdentity(candidateArcaneLaw(3)),true));
  if(high){
   arcane.groupedAptitude=true;runic.groupedAptitude=true;
-  // Comprehension follows each principle's own minimum circle. Formula
-  // practice remains a separately earned, mana-funded requirement.
+  // The first sustained circuit, integration, release, world and personal
+  // law each change what a formula must hold together. Between them, let
+  // circulation catch up. Equivalent principles share a minimum Circle,
+  // even when they belong to another formula or school.
+  const minimum=id=>arcane.principles[id].minimum;
+  const depth=studySteps(arcane.control.map((_,i)=>i),
+   i=>1440*1.75**Math.min(7,i)*1.68**Math.max(0,i-7),{
+    [minimum('persist')]:30,[minimum('integrate')]:5,[minimum('unfold')]:3,
+    [minimum('sovereignty')]:2.8,[minimum('axiom')]:2.6
+   });
   for(const p of Object.values(arcane.principles)){
-   // Integration through unfolding compounds faster than later specialisation.
-   const depth=compoundedStudy(p.minimum,7,12,3.2)*1.15**Math.max(0,p.minimum-12);
-   p.study=Math.round(1440*1.75**p.minimum*Math.max(1,p.complexity/2)*depth);
+   p.study=Math.round(depth[p.minimum]*Math.max(1,p.complexity/2));
   }
   arcane.mastery=1440;arcane.masteryGrowth=1.75;
   // Rehearse the interaction of each pair in the ordinary practice total.
@@ -45,12 +51,15 @@ export function heritageFoundation({progressionDifficulty='standard'}={}){
   // Glyph load and native minimum Order govern inscription comprehension.
   // Keep pattern accuracy, actual substrate and proof of function separate.
   const orderGrammar=runicApexGlyphs();Object.assign(runic.glyphs,orderGrammar);
-  // A new Order principle coordinates complete patterns and working
-  // circuits, rather than one ordinary glyph. Its four-part workload
-  // uses the same study owner, rate, aptitude and actual proof gates.
+  // Linking cores, routing a whole network and crossing a realm boundary
+  // each increase coordination across the subsequent Orders. Ordinary
+  // glyphs of the same minimum Order retain their own local study cost.
+  const coordination=studySteps(Object.keys(orderGrammar),i=>4*1920*1.82**(i+5),{
+   'linked-circuit-balance':6,'routing-synchrony':6,'realm-reference':6
+  });
   for(const [id,g] of Object.entries(runic.glyphs)){
-   const coordination=Object.hasOwn(orderGrammar,id)?4*compoundedStudy(g.minimum+1,7,11,3):1;
-   g.study=Math.round(1920*1.82**g.minimum*Math.max(1,g.load/4)*coordination);
+   const base=coordination[id]??1920*1.82**g.minimum;
+   g.study=Math.round(base*Math.max(1,g.load/4));
   }
   runic.mastery=1920;runic.masteryGrowth=1.82;
  }

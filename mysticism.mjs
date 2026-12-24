@@ -1,5 +1,5 @@
 import {targetValues} from './validation-targets.mjs';
-import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
+import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss,nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {sacredCapacity,ritePreparation,repeatedRiteCost,sacredFormationCost,validMysticismRefinement,sacredRefinementView,sacredBand,mysticismAscension} from './mysticism-refinement.mjs';
@@ -34,7 +34,14 @@ const active=(r,s)=>r&&r.until>s.time,finishes=(r,s,n)=>r&&r.until-s.time>=n;
 // or the proof of a Consecration.
 export function withMysticismProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
- return mode==='high'?{...l,groupedAptitude:true,liturgyRequirements:Array.from({length:l.maxConsecration},(_,i)=>Math.round(3600*1.85**i*1.09**Math.max(0,i-10)*compoundedStudy(i+1,7,11,2.6))),breakthroughChargePercent:[0,0,30,35,40,42,44,46,48,50,52,54,56,58,60,62,64,66].slice(0,l.maxConsecration)}:l;
+ if(mode==='standard')return l;
+ // Each new scope of divine service raises the liturgical burden. The
+ // petition, actual rite and prior consecrations still stand separately.
+ const liturgyRequirements=Object.values(studySteps(mysticismNames.slice(0,l.maxConsecration),i=>3600*1.85**i*1.09**Math.max(0,i-10),{
+  'Divine Legate':2.35,'Miracle Working':2.65,'Sacred Domain':2,'Sacred Ministry':1.7,
+  'Sacred Incarnation':2,'World Sanctum':2.2,'Divine Theophany':1.3
+ }));
+ return {...l,groupedAptitude:true,liturgyRequirements,breakthroughChargePercent:[0,0,30,35,40,42,44,46,48,50,52,54,56,58,60,62,64,66].slice(0,l.maxConsecration)};
 }
 // Preserve earlier persisted laws; new steep study rounds only the final gain.
 export function mysticismBaseLearning(l,grade,fallback=1){
@@ -231,7 +238,7 @@ function prepareNativeMysticism(s,q,t){
  }
  if(!site||!known(s,a,site.fact)||r&&m.patron!==site.patron||!live(s,site.patron))return bad;
  const free=b=>!active(s.mysticismBlessings?.[b],s)||['spent','declined'].includes(s.mysticismBlessings[b].status);
- if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:nativePreparationSeconds('mysticism',l,p)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=mysticismBaseLearning(l,aptitudeGrade,efficiency);const temple=s.mysticismTemples?.[p.site],localFactor=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1,trainingEnvironment=nativeStudyEnvironment(s,a,t,l,plan.action.seconds,localFactor>1?{kind:'chartered-temple',factor:localFactor}:null),environment=trainingEnvironment?.factor??1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*mysticismPreparationLearning(l,aptitude,mysticRiteGain(s,a,l,m),r)*environment*inherited*nativeLearningWithCondition(s,a,'mysticism',1,mysticismStudyThroughput(s,l,m),l.liturgyRequirements?.[0]>=3600)));return gain>0?cost(2*p.amount,{gain,...(trainingEnvironment?{trainingEnvironment}:{}),...(localFactor>1?{}:{sustainedRemaining:remaining})}):bad;}
+ if(k==='study-liturgy'){if(l.liturgyRequirements?.[0]>=3600)plan.action={...plan.action,seconds:nativePreparationSeconds('mysticism',l,p)};const inherited=l.groupedAptitude&&innateMystic(s,a,l,'eyes-of-the-sacred-word','liturgy')?4+(m.evolutions?.['eyes-of-the-sacred-word']??0):1;const required=l.liturgyRequirements?.[r];if(!required)return bad;const aptitudeGrade=s.actors[a].living.development?.potential?.find(g=>g.disciplines.includes('mysticism-liturgy'))?.profile??potential(s,a);const aptitude=mysticismBaseLearning(l,aptitudeGrade,efficiency);const temple=s.mysticismTemples?.[p.site],localFactor=temple?.charter?.active&&live(s,site.patron)&&temple.organisation&&s.organisations[temple.organisation]?.members[a]?3:1,trainingEnvironment=nativeStudyEnvironment(s,a,t,l,plan.action.seconds,localFactor>1?{kind:'chartered-temple',factor:localFactor}:null),environment=trainingEnvironment?.factor??1;const remaining=required-(m.liturgy?.[r]??0),gain=Math.min(remaining,Math.floor(p.amount*mysticismPreparationLearning(l,aptitude,mysticRiteGain(s,a,l,m),r)*environment*inherited*nativeLearningWithCondition(s,a,'mysticism',1,mysticismStudyThroughput(s,l,m),l.liturgyRequirements?.[0]>=3600)));return gain>0?cost(2*p.amount,{gain,...(trainingEnvironment?{trainingEnvironment}:{}),...(localFactor>1?{preparationRemaining:remaining}:{sustainedRemaining:remaining})}):bad;}
  if(k==='petition'){const b=p.beneficiary??a;return (!active(req,s)||['declined','spent'].includes(req.status))&&(infrastructurePurposes.includes(p.purpose)?infrastructurePetition(s,a,m,l,p):transcendentPurposes.includes(p.purpose)?transcendentPetition(s,a,m,l,p):apexPurposes.includes(p.purpose)?apexPetition(s,a,m,l,p):advancedPurposes.includes(p.purpose)?advancedPetition(s,a,m,l,p):middlePurposes.includes(p.purpose)?middlePetition(s,a,m,l,p):p.purpose==='communion'?!r:p.purpose==='benediction'?r>=2:r>=3&&a!==b&&local(s,a,b))&&s.time<=MAX-p.seconds-l.permissionSeconds?cost(2,{beneficiary:b}):bad;}
  if(k==='commune')return !r&&approved('communion')?cost(3):bad;
  if(k==='consecrate')return r===1?cost(6):bad;

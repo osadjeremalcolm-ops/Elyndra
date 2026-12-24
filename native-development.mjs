@@ -10,6 +10,19 @@ export function compoundedStudy(milestone,first,last,factor){
  return factor**Math.max(0,Math.min(milestone,last)-first+1);
 }
 
+// A new capability can raise the cost of every subsequent step. Apply its
+// multiplier once, then resume the path's own gentler growth until the next
+// transition. Persist only integer requirements, never ages or deadlines.
+export function studySteps(subjects,base,surges){
+ let scale=1;
+ return Object.fromEntries(subjects.map((subject,i)=>{
+  if(Object.hasOwn(surges,subject))scale*=surges[subject];
+  const required=Math.round(base(i)*scale);
+  if(!Number.isSafeInteger(required)||required<1||required>nativeStudyLimit)throw Error('invalid native study step');
+  return [subject,required];
+ }));
+}
+
 // Candidate native practice law. Numerical calibration is provisional, not canon.
 // Only explicitly configured native targets activate this law; legacy practice is unchanged.
 const grades=Object.freeze({F:1,E:1,D:2,C:2,B:3,A:3,S:4,SS:5});
@@ -132,6 +145,6 @@ export function nativePreparationYield(system,kind,plan){
  if(!isNativePreparation(system,kind)||!plan||plan.reason)return null;
  const gain=plan[['transmutation','covenant'].includes(system)?'studyGain':'gain'];
  if(!Number.isSafeInteger(gain)||gain<=0)return null;
- const remaining=plan.sustainedRemaining;
+ const remaining=plan.sustainedRemaining??plan.preparationRemaining;
  return {gain,...(Number.isSafeInteger(remaining)&&remaining>=gain?{remaining}:{}),...(plan.trainingEnvironment?{environment:{...plan.trainingEnvironment}}:{})};
 }

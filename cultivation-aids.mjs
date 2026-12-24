@@ -307,6 +307,7 @@ export function prepareCultivationAid(s,q,t,plans){
  const assisted=Number([BigInt(remaining),BigInt(plan[field])*BigInt(support.factor)].reduce((a,b)=>a<b?a:b));
  if(t.cultivationAid.lesson&&assisted<=plan[field])return {reason:'cultivation-aid'};
  plan[field]=assisted;
+ if(key!=='godhood')plan.preparationRemaining=remaining;
  // Preserve a native repeatable preparation bound only for ordinary
  // stable aids. Never manufacture a sustained bound for a changing
  // environment, finite lesson, risky absorption, insight or worn facility.

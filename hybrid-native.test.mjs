@@ -83,6 +83,15 @@ for(const course of courses){
  const [key,,terms,,,reserve]=course,owner=key==='soul'?'souls':key;
  const funds=s=>reserve?s[owner].b[reserve]:key==='martial'?s.actors.b.living.health.stamina:s.actors.b.mana;
  const gain=s=>{const m=s[owner].b;return (key==='martial'?m.training.flesh:key==='soul'?m.perception:key==='mysticism'?m.liturgy?.[0]:m.study[terms.subject])??0;};
+ test('the calendar prices '+key+' practice against this NPC’s own recovery',()=>{
+  const start=school(course),tired=structuredClone(start);
+  tired.actors.b.practiceLoad={at:tired.time,load:57600};
+  const rested=passage(start),spent=passage(tired);
+  assert.ok(gain(spent)>0&&gain(spent)<gain(rested));
+  assert.equal(funds(rested),funds(spent));assert.equal(spent.targets.study.progress,3);
+  assert.ok(spent.actors.b.practiceLoad.at<=spent.time);
+  assert.equal(spent.actors.a.practiceLoad,undefined);
+ });
  test('quiet day preserves '+key+' aptitude and spends only funded sessions',()=>{
   function trained(profile){
    const before=school(course,{profile}),after=passage(before);
@@ -131,4 +140,21 @@ for(const course of courses)test('a split '+course[0]+' session keeps its origin
  assert.equal(current.actors.b.mana,whole.actors.b.mana);
  assert.deepEqual(current.actors.b.living.health,whole.actors.b.living.health);
  assert.deepEqual(current[owner].b,whole[owner].b);
+});
+test('an idle practitioner reconsiders after recovery within the same long skip',()=>{
+ const start=school(courses[0]),b=start.actors.b;
+ b.agency.goals=[];b.practiceLoad={at:start.time,load:57600};
+ Object.assign(b.agency.personality,{ambition:25,diligence:25,caution:90});
+ const whole=passage(start);
+ let split=start;
+ for(const id of ['morning','evening']){
+  const q={requestId:id,campaignId:split.campaignId,rulesVersion:split.rulesVersion,expectedRevision:split.revision,
+   actorId:'a',intent:'wait',targetId:'wait-period-43200'};
+  const out=gmPlayerStep(split,q,'player',{maxSeconds:43200,worldTurns:1});
+  assert.equal(out.result.status,'committed',out.result.reason);
+  split=out.state;
+ }
+ assert.equal(whole.targets.study.progress,3);
+ assert.deepEqual(whole.martial.b,split.martial.b);
+ assert.deepEqual(whole.actors.b.practiceLoad,split.actors.b.practiceLoad);
 });
