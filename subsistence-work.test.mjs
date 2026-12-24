@@ -105,3 +105,18 @@ test('two eligible workers competing on one clock settle one funded shift exactl
  assert.equal(replay.state,n);assert.deepEqual(replay.state,persisted);assert.equal(replay.result.status,'committed');
  assert.deepEqual(replay.result,result);
 });
+test('a local background shift cannot stretch a quick purchase into an hour',()=>{
+ const s=yard();const [job]=installWork(s);s.economy.balances.a=2;validate(s);
+ const q={requestId:'tea-only',campaignId:s.campaignId,rulesVersion:s.rulesVersion,expectedRevision:s.revision,
+  actorId:'a',intent:'buy',targetId:'tea'};
+ const purchase=lockedGameplayOperation(s,q,'player',{worldTurns:2});
+ assert.equal(purchase.result.status,'committed');validate(purchase.state);
+ assert.equal(purchase.state.time,10);assert.equal(purchase.state.economy.balances.b,0);
+ assert.equal(purchase.state.targets[job].progress,0);
+ const shift=lockedGameplayOperation(s,{...q,requestId:'both',intent:'work',targetId:job},'player',{worldTurns:2});
+ assert.equal(shift.result.status,'committed');validate(shift.state);
+ assert.equal(shift.state.time,3600);
+ assert.equal(shift.state.economy.balances.a,3);
+ assert.equal(shift.state.economy.balances.b,1);
+ assert.equal(shift.state.targets[job].progress,2);
+});

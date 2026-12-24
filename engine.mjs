@@ -8654,7 +8654,10 @@ function calendarView(s){
 function parallelRoutine(s,before,focusActor,actorId,selected,deferred,occupied){
  if(!before||!focusActor||s.time<=before.time)return undefined;
  const a=s.actors[actorId],prior=before.actors[actorId],{goal,planned:p,q}=selected;
- if(!prior||a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
+ // A public helper shift has no scene participant or interaction with
+ // the player. It can use the ordinary stable-work checks even nearby.
+ const nearby=a.location===s.actors[focusActor]?.location||a.location===before.actors[focusActor]?.location;
+ if(!prior||nearby&&!p.profession?.p.supportFor||a.wildlife||a.agency.combatTactics||a.agency.militaryStrategy||selected.creationState||selected.formulaShare||selected.contextualTarget)return undefined;
  if(!prior.agency.routine)return undefined;
  // A companion can independently choose a witnessed departure during this
  // very interval. Accept only the exact memory appended by a committed
@@ -8795,6 +8798,7 @@ function scheduledNpc(s,principal,{focusActor,completeBy,parallelBefore,parallel
    const slot=parallelRoutine(s,parallelBefore,parallelFocus,actorId,selected,deferred,occupied);
    if(slot===null)continue;
    if(slot!==undefined)return {q,selected,...slot};
+   if(parallelBefore&&selected.planned.profession?.p.supportFor)continue;
    if(completeBy!==undefined&&s.time>=completeBy&&parallelBefore)continue;
    // A long chosen action must not block all other due actors. Keep it
    // unchanged and due, then look for a different actor whose own choice

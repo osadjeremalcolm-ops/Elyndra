@@ -283,6 +283,9 @@ function applyGameplay(s,q,principal,worldTurns,completeBy,bounded=false,opening
  if(first.requiresEncounter)worldTurns=Math.max(1,worldTurns);
  const encounterOnly=!!(first.requiresEncounter||first.result.combat||first.result.nativeExchange||activeCombatGuard(s,q.actorId)||activeControl(s,q.actorId)||activeRecovery(s,q.actorId));
  const incoming=[],control=[],opposed=[],partyChanges=[],services=[],deferred=new Map(),occupied=new Map();
+ // An ordinary purchase or shift owns its own duration. A due background
+ // job can share that interval, never append hours to the customer's day.
+ if(s.economy?.circulation&&!encounterOnly&&['buy','sell','work'].includes(q.intent))completeBy=n.time;
  if(first.calendarActors){
   completeBy=n.time;
   for(const id of first.calendarActors)occupied.set(id,{calendar:true});
