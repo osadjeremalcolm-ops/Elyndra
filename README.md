@@ -23,6 +23,47 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Civil courts and government
+
+A surveyed province can constitute its existing government through authenticated `gm-register`. Require an enabled political economy. The following example assumes that the seat, guild and observance already exist and that both bodies have an eligible officer physically present. New seats can be registered later. Established constitutions cannot be silently replaced.
+
+```json
+{
+  "courtGovernment": {
+    "version": 1,
+    "seats": {
+      "quay": {"form": "assembly", "delegations": ["harbour-guild", "observance"]}
+    }
+  }
+}
+```
+
+The province's administration or sovereign retains the existing offices. For `crown`, `house` and `council`, representatives advise the authorised signer. For `assembly` and `confederacy`, approvals require at least two institutional votes and a strict majority in favour. Each institution can speak once through a qualified officer. No vote counts twice through different affiliations. Vacancies, incapacitation, loss of office, occupation and departure matter. No title, treasury, vote, introduction, verdict or payment follows from registration.
+
+### Petitions and replies
+
+Use the local personal `enterprise` actions offered by the engine. The same actions apply to autonomous actors. An outlying petition needs a public walking route in both directions. Delivery and reply use their own travel times. The seven-day response window starts on arrival. Ordinary actions take five minutes, statements three minutes. An urgent hearing allows a decision after ten minutes, an ordinary one after an hour. No skill check is needed.
+
+1. A visitor or resident chooses `file-petition` with `province` and `subject`. A government officer cannot sign their own request. Each locality has one current file per subject. An open case can be withdrawn by its author at the seat.
+2. Use the offered `ref` from that filing for subsequent acts. A qualified officer or commissioned delegate opens the hearing with `hear-petition`. Speakers can choose `support-petition` or `oppose-petition` once. Public testimony and institutional votes are counted separately. Neither the petitioner nor the final signer can vote on their own case.
+3. The officer chooses `grant-petition` or `deny-petition`. A signature requires the current mandate, control, funds and the underlying policy's own permission. The order settles once with the decision. Officials cannot bypass a pending decision through another menu. Binding refusals last to the end of the original session. Refusal of an actionable emergency with at least two supporting voices and a supporting majority can increase local grievances and reduce confidence. Expiry never grants consent.
+4. View `{"records":["court"]}` for local public information. Unrelated dialogue omits the record. The court communicates totals and decisions without naming petitioners or revealing individual votes. Public records do not grant access to private routes, confidential terms or undiscovered laws.
+
+| Subject | Ruling and limits |
+| --- | --- |
+| `records` | Open the civil register for 14 days. A separate `consult-register` gives the reader a dated extract of public offices and neighbouring administrations reached by public roads. A remote copy opens on delivery. |
+| `duty` | Cut the local stall duty by up to five percentage points under the fiscal rules. |
+| `works` | Authorise paid public work. Only completed shifts earn wages. |
+| `relief` | Open relief during real distress against the existing surplus. Each claim is still assessed separately. |
+| `grant` | Use protected government funds for a distressed district. Respect the independence of a separately administered district by using the existing sponsorship process. |
+| `passage` | Review an actual inspection delaying public arrivals. A later inspection needs its own review. |
+
+### Delegated hearings
+
+An appointing officer may use `offer-mandate` for an eligible known local member. The recipient may `accept-mandate` or `decline-mandate` within three days. A 30-day commission can end through `resign-mandate` or `recall-mandate`. A commissioned representative may hear and advise. Signing, spending, command and succession remain governed by existing roles. An empty office does not invent an eligible candidate.
+
+Historical inspiration comes from [Parliament's account of private and common petitions](https://www.parliament.uk/about/living-heritage/evolutionofparliament/originsofparliament/birthofparliament/overview/lawmakers/) and [the role of intermediaries and councillors](https://committees.parliament.uk/committee/326/petitions-committee/news/99211/sir-thomas-felton-and-the-first-petition-addressed-to-the-commons). Voting procedure, time windows and the choice of governments are Elyndra rules.
+
 ## Estate charters
 
 Authenticated `gm-register` can connect an established noble administration to a senior seat under the same sovereign. A charter needs political geography, copper accounts and economic mobility. Here `manor` and `court` are existing province keys. Both keys can represent territorial administrations at different levels. Every chain must reach its own sovereign. Duplicate grants, self-dealing loops, retroactive dates and unearned credits are rejected.

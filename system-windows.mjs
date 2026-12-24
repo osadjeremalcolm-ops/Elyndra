@@ -260,7 +260,7 @@ function specialisedRecords(v,academies){
  add('religion','Faith and patronage',[...(v.faith?[row('Faith',typeof v.faith==='string'?label(v.faith):label(v.faith.patron))]:[]),...(v.patronage?[row('Recognised organisation',label(v.patronage.organisation)),row('Recognition',label(v.patronage.status)),row('Divinity income',v.patronage.rate?.total,'DP/day'),...(v.patronage.investments??[]).map(x=>row(label(x.kind),label(x.status))),...(v.patronage.shrines??[]).map(x=>row(label(x.id),label(x.status)))]:[]),...(v.patronageOffers??[]).map(x=>row('Offer from '+label(x.patron),label(x.organisation)))]);
  return out;
 }
-const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
+const sceneRecords={ordinary:['character'],dialogue:[],aftermath:['injuries','native-recovery','ordinary-recovery'],combat:['resources','injuries','combat-position','combat-actions','native-combat','native-recovery','sustained-reinforcement'],exploration:['exploration','geography','settlement','local-journey','journey-provisions','natural-routes','party'],workshop:['commissions','artifacts'],training:['martial','arcane','arcane-principles','runic','runic-glyphs','soul','dimensional','transmutation','covenant','mysticism','godhood','archive-access'],divine:['divinity','godhood','religion'],administration:['domain','geography','court','settlement','estates','treasury','military','politics','justice','administrative-orders','capital-market']};
 const personalSections=[
  ['Identity',['character','history','affiliations','career','reputation','relationships']],
  ['Lineage',['family']],
@@ -426,16 +426,38 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  }
  add('administrative-orders','Authorised local orders',orders.map(x=>row(x.description??x.name??label(x.kind??x.intent),x.seconds,'s')),orders.map(action),orders.map(x=>({title:x.description??x.name??label(x.kind??x.intent),rows:[row('Action',label(x.kind??x.intent)),row('Duration',x.seconds,'s'),...passageRows(x),row('Amount',x.amount),row('Coins',x.coins,'coins'),row('Wage',x.wage,'coins'),row('Price',x.price,'coins'),row('Tuition',x.tuition,'coins'),row('Mana cost',x.mana)].filter(r=>r.value!==undefined)})));
 }
+function registerRows(g){
+ if(!g)return [];
+ return [row('Civil seat',g.seat),row('Local administration',g.government),row('Office',g.office),
+  row('Sovereign authority',g.sovereign),...g.neighbours.map(n=>row(n.place,n.government))];
+}
+function courtRows(c){
+ const rows=[row(c.name,c.government),row('Proceedings',c.active?(c.binding?'Council consent required':'Advisory hearing'):'Suspended')];
+ if(c.delegations?.length)rows.push(row('Represented institutions',c.delegations.join(' · ')));
+ if(c.mandate)rows.push(row('Hearing appointment',label(c.mandate.status)));
+ for(const p of c.petitions){
+  rows.push(row(p.title+(p.district?' · '+p.district:'')+(p.own?' · yours':''),label(p.status)));
+  if(p.remaining)rows.push(row('Hearing closes in',Math.ceil(p.remaining/3600),'hours'));
+  if(p.decisionIn)rows.push(row('Deliberation remaining',Math.ceil(p.decisionIn/60),'min'));
+  if(p.yes!==undefined)rows.push(row('Council',p.yes+' for · '+p.no+' against'),row('Public statements',p.support+' for · '+p.opposition+' against'));
+ }
+ if(c.records){
+  rows.push(row('Public register',c.records.open?'Open':'Closed'));
+  if(c.records.guide)rows.push(row('Personal extract',c.records.guide.place),...registerRows(c.records.guide));
+ }
+ return rows;
+}
 function passageRows(x){
  const c=x.crossing;
  return [...(c&&c.kind!=='domestic'?[row('Crossing',label(c.kind)),row('Destination jurisdiction',c.to)]:[]),
   ...(x.roadSecondsSaved?[row('Road maintenance saved',x.roadSecondsSaved,'s')]:[]),
   ...(x.inspectionSeconds?[row('Inspection included',x.inspectionSeconds,'s')]:[])];
 }
-export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community,estates}={}){
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration,jurisdiction,community,estates,court}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
+ if(court)all.push(panel('court',court.form,courtRows(court)));
  if(estates?.length)all.push(panel('estates','Landed houses',estates.flatMap(e=>{
   const a=e.account,w=e.notice;
   return [row(e.name,e.house+(e.office?' · '+e.office:'')),row('Liege',e.liege),
@@ -928,6 +950,12 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
     row('Provisions used',x.provisionsConsumed),row('Shifts remaining',x.remaining),row('Completion',x.completed?'Finished':undefined),
     row('Housing places',x.capacity),row('Storage',x.storage),row('Productivity',x.productivity),
     row('Market squares',x.markets)]:[]),
+   ...(x.guide?registerRows(x.guide):[]),
+   ...(x.kind==='file-petition'?[row('Delivery',x.delivery?'Dispatched':'Filed at seat'),row('Response window',7,'days')]:[]),
+   ...(x.outcome&&x.subject?[row('Ruling',label(x.outcome))]:[]),
+   ...(x.order&&x.subject?[row('Order',x.order.name??label(x.order.kind)),row('New duty',x.order.percent,'%'),
+    row('Shifts authorised',x.order.shifts),row('Funding',x.order.contribution??x.order.amount,'copper')]:[]),
+   ...(x.impact?[row('Civic confidence',signed(x.impact.confidenceDelta)),row('Grievances',signed(x.impact.grievanceDelta))]:[]),
    ...(['pay-estate','aid-estate'].includes(x.kind)?[row('Treasury transfer',x.amount,'copper')]:[]),
    ...(x.terms&&x.kind==='pay-estate'?[row('Terms paid',x.terms)]:[]),
    ...(x.kind==='remit-estate'?[row('Term forgiven',x.term)]:[]),

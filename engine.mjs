@@ -1,3 +1,5 @@
+import {reservedByCourt,validateGovernment} from './court-government.mjs';
+import {courtNotice,nextCourtBoundary,validCourtInputs} from './court-actions.mjs';
 import {pauseEstates} from './estate-charters.mjs';
 import {nextEstateBoundary,validateEstateActions} from './estate-actions.mjs';
 import {validateDevelopment} from './settlement-development.mjs';
@@ -216,6 +218,7 @@ function quietPeriod(s,a,seconds,{encounter=false}={}){
  consider(nextJudicialDeadline(s,a));
  consider(nextContractBoundary(s,a));
  consider(nextEstateBoundary(s,a));
+ consider(nextCourtBoundary(s,a));
  consider(localOpportunityBoundary(s,a,end));
  for(const e of eventView(s,a).worldEvents??[])if(e.location===actor.location&&e.status==='open')consider(e.closesAt);
  consider(localEventBoundary(s,a,end));
@@ -346,7 +349,7 @@ function checkState(s,reading=false){
  s=validationView(s);
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
  for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
- validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateGeography(s);validateBorderPolicy(s);validateEstateActions(s);validateDevelopment(s);if(s.settlementDevelopment)validateProjects(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
+ validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateGeography(s);validateBorderPolicy(s);validateEstateActions(s);validateGovernment(s);validateDevelopment(s);if(s.settlementDevelopment)validateProjects(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of targetValues(s))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
  let completedLinks=0,completedGrowth=0,spentParts=0,formActions=0;
@@ -5981,6 +5984,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
   if(partner&&(s.actors[partner].location!==a.location||!s.actors[partner].living?.health.hp||deceased(s,partner)))return fail('partner-unavailable');
   if(rival&&(absentBody(s.actors[rival])||activeControl(s,rival)||activeRecovery(s,rival)||s.spirits?.[rival]?.artifact))return fail(partner?'partner-unavailable':'opponent-unavailable');
  }
+ if(t.warfare?.kind==='fund-settlement'&&reservedByCourt(s,t.warfare))return fail('court-pending');
  const warfare=prepareWarfare(s,q,t);if(warfare?.reason)return fail(warfare.reason);
  if(!!t.enterprise!==enterpriseIntent)return fail('unsupported');
  const enterprise=enterpriseIntent?prepareEnterprise(s,q,t):null;
@@ -6036,7 +6040,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(native?.reason)return fail(native.reason);
  // Keep short waits interactive (including encounter checks), but do
  // not step past a personal deadline or a disclosed local work window.
- const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time,nextEstateBoundary(s,q.actorId)-s.time)):0;
+ const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time,nextEstateBoundary(s,q.actorId)-s.time,nextCourtBoundary(s,q.actorId)-s.time)):0;
  let action=waiting?{cost:0,seconds:pause,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant&&!cooperativeCalibration?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:enterpriseIntent?enterprise.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
  if(warfare)action={...action,seconds:action.seconds+(warfare.travel?.inspectionSeconds??0),dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
@@ -8575,7 +8579,7 @@ function runCalendar(start,request,principal,action,completeBy){
    const chosen=selectNpc(view,calendarRequest(s,id),'world');
    if(!chosen){
     idle.add(id);
-    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id)));
+    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time),nextEstateBoundary(view,id),nextCourtBoundary(view,id)));
     if(reconsider<end){ready.set(id,reconsider);next=Math.min(next,reconsider);}
     managed.add(id);continue;
    }
@@ -8659,6 +8663,13 @@ function runCalendar(start,request,principal,action,completeBy){
    const out=resolveAction(s,q,'world',false,selected,true,undefined,slot.from,s.time,false,false,undefined,undefined,{continuing:true});
    if(out.state===s)throw Error('calendar work rejected: '+out.result.reason);
    s=out.state;finished++;
+   if(s.courtGovernment&&out.result.success&&validCourtInputs(work)){
+    for(const other of idle){
+     if(reserved.has(other)||running.has(other))continue;
+     const at=courtNotice(s,work.inputs,other);
+     if(at<end&&at<(ready.get(other)??Infinity))ready.set(other,at);
+    }
+   }
    const routine=s.actors[id].agency.routine;
    if(slot.studyUntil&&out.result.success){
     routine.nextAt=s.time;

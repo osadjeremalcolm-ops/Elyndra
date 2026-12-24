@@ -33,6 +33,14 @@ function civicChange(s,c,trust,grievance){
  if(!c.governance)return;
  const g=c.governance,o=owner(s,c);g.confidence[o]=bounded(confidence(s,c)+trust);g.grievances=bounded(g.grievances+grievance);
 }
+// A rebuffed public emergency affects the responsible administration only.
+// The private audience, hearings and signatures themselves earn nothing.
+export function courtGrievance(s,district,org){
+ const c=s.civilianSettlements?.[district];
+ if(!c?.governance||owner(s,c)!==org||!c.resident&&!c.displaced)return;
+ const before=civicReport(s,c);civicChange(s,c,-1,1);c.revision=s.revision;
+ return {confidenceDelta:confidence(s,c)-before.confidence,grievanceDelta:c.governance.grievances-before.grievances};
+}
 function civicReport(s,c){return c.governance?{authority:owner(s,c),confidence:confidence(s,c),grievances:c.governance.grievances,services:{...c.governance.serviceDays}}:undefined;}
 // A contextually public incident affects the existing civic measures only
 // when actually investigated. A completed response restores some confidence.
