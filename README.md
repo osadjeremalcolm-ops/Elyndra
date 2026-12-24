@@ -23,6 +23,150 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Political economy
+
+After [economic mobility](#economic-mobility), an authenticated GM can register the following input once. It opens local decisions in every existing fiscal district and in new fiscal settlements as they register. It preserves the campaign clock, established rights, budgets, stock, existing duty rate and previous transactions.
+
+```json
+{
+  "economicPolitics": {
+    "version": 1
+  }
+}
+```
+
+An optional `ports` map inside `economicPolitics` can give a government customs jurisdiction at an existing freight destination without a fiscal district. Each entry uses its organisation ID as the key and an object containing the location ID in `location`. The kingdom or customs office needs a direct link to that place and a treasury. Receipts go to that treasury. A displaced port loses authority. The current controlling organisation governs a civilian district.
+
+Use the existing local personal action target, intent `enterprise`, with `district` and `kind` in `inputs`. Use the district ID or, for a port, its organisation ID. Discover actions with the local action inspector. Eligible locals and visitors can participate. Policy changes require a present officer with treasury permission. NPCs weigh the same actions through their ordinary turns.
+
+| Decision | Additional inputs | Consequence |
+|---|---|---|
+| `set-stall-duty` | `percent` from 0 to 25 | A weekly change replaces the default for local qualifying sales. The seller pays from takings. Unrest, instability and low food constrain increases. |
+| `open-relief`, `claim-relief` | Opening takes an `amount` of 1 to 24 copper | One weekly authorisation lasts 72 hours. An eligible person can collect up to two copper once. Savings count towards the private means test. |
+| `open-works`, `work-project` | Opening takes 1 to 4 `shifts` and a `wage` of 1 or 2 copper | One weekly offer lasts 72 hours. Each worker may take one light hour, earning wages and adding one point of stability up to 90. Reconstruction still requires materials. |
+| `set-tariff` | `percent` from 0 to 25 | Importers pay in addition to the advertised price. The carrier receives the full quote. Fractional copper carries forward. |
+| `embargo-route`, `charter-route`, `reopen-route` | Destination order in `route`, plus `organisation` for a charter | A seven-day closure or exclusive right affects public orders. Check actual membership and delivery conditions again on arrival. A government may reopen early. |
+| `sponsor-district` | `org` | The sponsor contributes three copper from available organisational funds. A week of public support can break a tie between equally priced tenders. |
+| `offer-provisions` | `quantity` of 1 to 8, total `price` up to 3 copper per unit, `kickback` of zero to half the price, optional `org` | An independent supplier offers real local surplus to the district. An offer lasts a week. |
+| `approve-provisions`, `reject-provisions`, `withdraw-provisions`, `supply-provisions`, `audit-provisions` | Offer revision in `proposal` | An independent official decides, the supplier controls delivery and an uninvolved party can audit a payment for 14 days. |
+
+Public offers share one treasury. Recheck surplus above the district reserve before each payment. Clean-up uses light-work eligibility, elapsed time and stamina without a skill roll. Approval alone moves no stock or coin. At delivery, the district pays the accepted price once and any private payment comes out of that price. A proven kickback harms standing and civic confidence where applicable and bars both participants from tender activity for a week.
+
+Trade protection follows active trade and alliance treaties. A local staple shortage suspends restrictions and duties on that food. High grievances suspend exclusive access and embargoes. A sponsor with an established carrier may attract a willing official's support for a non-food charter. Public duties cover registered freight and established merchant routes. Household gifts and private barter stay outside customs.
+
+The optional economy record shows local terms and the viewer's own opportunities. Other households' means, private offers and unaudited kickbacks stay outside public notices. Decisions and effects are prospective. Existing worlds can continue without activation.
+
+## Economic mobility
+
+After [enterprise networks](#regional-production-and-liquidation-auctions), an authenticated `gm-register` may add `economicMobility` once. Existing purses, skills, jobs, property, family decisions and time remain intact. Opening balances provide a baseline. The new counters cover subsequent play. Each eligible actor with a purse participates, including new arrivals. Individual opportunities still depend on local conditions, capability and personal knowledge.
+
+```json
+{
+  "economicMobility": {"version": 1},
+  "ventureOffers": {
+    "quay-stall": {"name": "Quay provisions", "source": "public-rations", "capital": 4, "price": 2}
+  }
+}
+```
+
+The optional `ventureOffers` map may also be supplied later. It uses an existing local public seller of ordinary food or material. Choose a new vendor ID and an asking price per matching lot. Each opening adds empty premises, an unfunded account, a local supply order and a counter. No owner or customer is assigned. The first eligible person to use `enterprise` with `{"kind":"found"}` at that business puts up the full capital and buys the first lot from the supplier. Unavailable stock or insufficient capital prevents the purchase. The operating business uses the existing wage, sale, earnings, borrowing, transfer, estate and insolvency rules. Other customers decide whether to buy.
+
+### Employment and setbacks
+
+Employers may post junior and skilled work in trades they support. A sale or qualifying paid work can fund a real vacancy once existing commitments, supplies and working cash are covered. Two successful paid shifts with participating employers or a matching skill and at least one career point qualify someone for junior work. Skilled work requires four career points and 20 mastery in the relevant skill. These one-hour jobs pay two and four copper respectively on success. Professional checks, stamina, knowledge and local access still apply. Assistance earns experience toward junior work without conferring a licence.
+
+A shortfall below the household reserve starts a clock. Savings count towards that reserve. Recovery ends the current shortfall. After a week of hardship, a skilled person without suitable work may consider ordinary helper shifts without losing their trade. NPCs weigh obligations, income, caution, ambition and family circumstances when acting. No automatic wages, promotions, crisis fees or family payments follow from the passage of time alone.
+
+### Personal money and family
+
+Use the actor's local private purse target from the existing action list. Use `enterprise` with one of the following inputs. A personal action takes a minute and needs no shop or skill roll.
+
+- `{"kind":"save-coins","amount":3}` sets aside three real copper. Only purse funds can be spent. `draw-savings` releases the requested amount. Neither counts as new income. No interest accrues.
+- `{"kind":"request-support","recipient":"known-relative","amount":2}` communicates one private request lasting up to seven days. It grants no right to payment. `family-support` transfers an actual gift to the named person. Both people must be present and know the relationship and each other. The sender may choose a smaller gift or decline to act.
+- The original testament and inheritance actions settle a deceased person's savings with the purse once. A receipt's savings figure is included in its coin total. A successor receives property under the existing estate rules.
+
+The optional economy record separates pay, savings, family gifts, inheritances, outstanding debts and business interests. A change in purse plus savings measures the change in liquid funds since enrolment. Do not price unique possessions or count a claim as cash. Financial history and hardship belong to the individual. A public counter, nearby relative or merchant has no automatic access to those figures.
+
+## Regional production and liquidation auctions
+
+After [enterprise governance](#business-transfers-succession-and-insolvency), an authenticated `gm-register` may add `enterpriseNetworks` once. Activation alone changes no purses, shifts, ownership, supplies or clocks. Each order map is optional. The following fragment assumes a newly posted paid job and its matching public retail listing, a production recipe consuming steel and an industrial freight bid. They may all be registered together.
+
+```json
+{
+  "enterpriseNetworks": {"version": 1},
+  "productionOrders": {"pin-shift": {"recipe": "press-pins", "limit": 6}},
+  "standingProduction": {"pin-shift": {"counter": "buy-pins", "limit": 3}},
+  "procurementOrders": {"import-steel": {"job": "pin-shift", "batches": 2}}
+}
+```
+
+**Procuring supplies.** Bind a non-resale destination bid by its route ID. For an independent local order, give a new target ID and include `item`, `quantity` and `price` with `job` and `batches`. The buyer pays the quoted total copper per lot. The ordinary `sell` action transfers the seller's actual stock. No delivery is guaranteed. Remaining shifts, tool life, existing materials, output space and cash after payroll bound the order. Stock arriving through other channels counts too. A public supplier may advertise a distant buyer's terms. Travellers must still move their cargo, and the buyer can fill its order before they arrive.
+
+**Working a standing shift.** Only newly registered, explicitly recurring production jobs qualify. The `limit` under `standingProduction` caps open shifts at 1–8. The production order separately limits finished units. Workers need the relevant skills and access to a full batch of the employer's materials and equipment. A successful shift pays through the usual profession action and shows the output made for the employer. Each qualifying sale can fund one replacement shift if the firm has room and can cover wages. An ordinary service job retains its previous terms. Independent workers weigh their existing careers and commitments. Merchants can carry additional lots from familiar suppliers within their budgets.
+
+**Liquidating residual stock.** A closure under this policy preserves the creditor's remaining rights. At the closed business desk, a holder or creditor with unrecovered losses may use `enterprise` with `{"kind":"open-auction","listing":"buy-pins"}`. Only known ordinary food or material lots at eligible standing counters qualify. One lot is available for 72 hours. The asking price starts at the market quote, then falls to 75% and 50% on successive days, rounded up. Use `{"kind":"bid-auction","listing":"buy-pins","price":4}` with the current exact price. The first eligible buyer to accept pays and receives the lot together. A stale bid fails, and expiry leaves stock in place. Creditors and owners cannot buy their own lot.
+
+Proceeds preserve contracted wages first. Creditor recovery stops at the unpaid loss. Surplus stays in the closed business. A proved inheritance can transfer outstanding recovery rights. Closures predating activation acquire no inferred creditor. Consult the optional economy record for public offers and private holdings. Never expose a buyer's books, move money from a preview or reopen a firm through narration.
+
+## Business transfers, succession and insolvency
+
+An authenticated `gm-register` can enable `enterpriseGovernance` once in a world with [business finance](#businesses-credit-and-regional-trade). Use the campaign's matching runtime. This example also records a second financing option at an existing merchant that accepts credit.
+
+```json
+{
+  "enterpriseGovernance": {"version": 1},
+  "creditRequests": {"independent-mill": {"principal": 5, "interest": 1, "days": 28}}
+}
+```
+
+The optional `creditRequests` map can be supplied later. Registration creates opportunities without assigning ownership, naming beneficiaries, advancing time or moving funds. Use normal local actions, revision checks and request IDs for every decision. These decisions take five minutes and award no practice.
+
+- **Resale.** At the enterprise desk the holder can submit `{"kind":"offer-stake","buyer":"known-actor","units":1,"price":4}` as `enterprise` inputs. Each unit represents 10%. A sole proprietorship sells as a whole. Both parties must be present and know one another. The buyer may choose `accept-stake` or `decline-stake`, and the seller can choose `withdraw-stake`. Offers last seven days. Acceptance transfers the price to the seller and the stake with its proportional unpaid earnings to the buyer. The business retains its debt.
+- **Succession.** Eligible people who meet and know each other or have established parentage can choose `bequeath`. The engine updates options on contact. A GM may also use `{"refreshTestaments":true}`. An election privately informs its two participants. Only the current beneficiary with a valid notice may claim through `inherit` after a recorded death. Shares, accrued distributions and outstanding lender rights follow that claim. Pending deals cannot bind an heir. Unclaimed assets stay in the estate.
+- **Working capital.** A sole owner may use `request-credit` with principal, total interest and days, or `withdraw-credit`. Principal ranges from 1 to 1,000,000 copper. Interest ranges from zero to a fifth of principal rounded up. Terms run 7–90 days. The lender submits `fund-request` with the exact quoted figures. Funding transfers real copper and allows one outstanding note per firm. The original `lend` terms remain available where authorised.
+- **Overdue debt.** Receipts can cure arrears. The lender can use `extend-credit` once to move the original deadline forward 14 days. After seven days overdue, with no spare cash for repayment, the lender may choose `file-insolvency`. Administration blocks new commitments, stake sales and payouts. Existing wage claims remain protected. Owners may recapitalise. A creditor may use `recover-stock` with an accessible standing listing for food or material worth at most the outstanding debt. The creditor receives the actual lot at its current market value. Full repayment ends administration.
+- **Closure.** After a further week in administration with an empty till, the creditor may deliberately choose `close-business` and absorb the recorded loss. Closure stops trading and hiring. Remaining goods and ownership records stay with the closed firm. There is no automatic asset auction.
+
+Independent characters weigh their own resources, relationships and circumstances. A private quote, a will and a missed payment each have distinct consequences. Never infer a player's acceptance from an NPC decision.
+
+## Businesses, credit and regional trade
+
+An authenticated `gm-register` can add `enterpriseExpansion: {version: 1}` once to a world with [local trade](#local-trade-and-household-money). Both policies can be registered together. New copper worlds in this build start with both. Every independent employer with a helper posting gets an operating account and an action target linked to the existing merchant. Registration adds no cash, equity, supplies, debt or elapsed time. Established owners keep their original interests. Explicit offers, orders and routes can accompany adoption or be registered later.
+
+The following example uses previously registered identifiers. Each map is optional.
+
+```json
+{
+  "enterpriseExpansion": {"version": 1},
+  "businessTerms": {
+    "independent-mill": {"equity": true, "credit": true},
+    "new-counter": {"founder": "founding-actor", "unitPrice": 2}
+  },
+  "productionOrders": {
+    "paid-mill-shift": {"recipe": "mill-flour", "limit": 12}
+  },
+  "tradeRoutes": {
+    "port-import": {"source": "inland-buy-grain", "outlet": "port-market-counter", "price": 6, "limit": 12, "resale": 8}
+  }
+}
+```
+
+### Ownership and cash flow
+
+Use the local action's actual `targetId`, `intent: "enterprise"` and quoted `inputs`. These are single decisions with normal location and access checks. Each finance action takes five minutes. A physical contribution uses the listing time with a one-minute minimum.
+
+- `{"kind":"invest"}` buys one 10% stake from a willing business, up to 40% outside ownership in total. The default subscription price is one tenth of cash plus half the value of quoted stock, rounded up to a whole copper with a one-copper minimum. Each item uses its least expensive posted unit price once. The agreed price stays fixed.
+- `{"kind":"found"}` requires the named founder to contribute ten units of capital to a new empty firm. That person acquires full ownership on payment. The founder can supply a listed lot of ordinary food or materials from their own inventory through `{"kind":"stock","listing":"retail-target"}`. A holder can put another unit of cash into a firm using `{"kind":"recapitalise"}` without receiving another stake.
+- `{"kind":"claim"}` pays whole earned copper within free cash, after protecting posted wages and settling credit. Half of each increase in the firm's highest cumulative operating surplus is available proportionally to recorded owners. Sales less purchases, payroll, duties and financing costs determine the surplus. A loss has to be recovered first. Neither previous profits nor capital contributions generate a new entitlement.
+- `{"kind":"lend"}` advances ten copper from an actual purse to a participating firm with less than ten copper free. Only one note can be outstanding. Eleven copper is due after fourteen days. The normal clock services the debt from available cash after contracted wages. Any unpaid portion stays in arrears, blocking new helper shifts, ordinary procurement and distributions. New receipts or capital can cure arrears. There is no automatic refinancing, punitive compounding or seizure of private belongings.
+- Experienced NPC traders can consider proven local businesses after protecting personal and household reserves, and can collect their own distributions. Circumstances, personality, priorities and existing commitments matter. Never auto-invest a player's purse. The optional economy window shows available terms and the viewer's own interests. Only a full owner sees their firm's cash and operating result.
+
+### Stock and transport
+
+A production order attaches one ordinary recipe to a skilled, paid work target. A successful shift can consume available employer stock and make a bounded lot. The usual skill, knowledge, tool, wage and recipe conditions apply. No additional roll or extra labour payment occurs. If inputs are missing the existing service may still proceed, yielding no finished stock.
+
+A trade route posts a standing bid in a different reachable market. The seller needs the physical lot at the destination. Supply, personal funds, ordinary travel, available wages, other commitments and the buyer's remaining demand all matter. A resale counter lists actual delivered stock. Omit resale for production inputs. A trader who knows the supplier can weigh the destination against existing opportunities without inspecting a distant buyer's purse. Institutional depots and protected shipments retain their original authorities.
+
 ## Historical starting eras — WG-02 (initial executable package)
 
 New staged gateway drafts accept `worldOptions.era`: `random`, `concord`, `cultivation`, `withering`, `enlightenment`, `geniuses`, or additional named profiles `war`, `beasts`, `divine`, `heroes`, `brutal`, or an authored `{name,year,aether,spiritual,technical,provisions,talent,masters,education,conflict,vitality,spatial,ecology,devotion,culture}` with optional condition fields (`scarce`, `ordinary`, `abundant`). Omitted gateway choice selects a seeded era; the legacy programmatic constructor defaults remain unchanged. The first package authorises era-specific dates, local annals and other-world calendars, actual native instruction duration, generated provision stocks, civic productivity and grouped potential for generated specialists and representative established Martial, Arcane, Soul and Runic practitioners in abundant or diminished ages. Historical attainment uses the existing native authoring owner; no existing actor is upgraded. These are initial contextual authoring coefficients, not universal laws. The GM must still substantively fill the draft per WG-02. Cultural profiles influence generated specialist biographies and independently weighted livelihood motives, local observances and contested institutional relations, and actual school capacity, admission and tuition. The next integration authors actual era-specific paid institutions, local council roles, engineering/security route durations, enlarged beast habitats, distinct native exercise conditions, competing divine traditions and planned military campaigns with actual civilian reserve allocation and independent mobilisation goals. These do not establish completed battles, compulsory patronage, or global creature sovereignty. Era parameters remain provisional. An additional seeded non-Concord regional polity now establishes distinct government permissions or dynastic eligibility, dominant locally weighted peoples (including a native sapient Velari population in the beast era), actual civilian economies, unique occupations and apprenticeship, travel routes, family history and a validated native elder. Enlightened and genius societies include historically inscribed Runic apparatus with paid operation and ordinary maintenance. GM-authored eras now optionally include customCulture (value, customs, pressures, motives), histories keyed by existing world ID, and civilisations (a list of up to eight contextual polity profiles with unique IDs, new or compatible existing profession definitions and optional local culture, community weights, original species, names and historical attainment choice). An empty civilisations list suppresses the example polity; the ordinary world-fill registration path remains open-ended for other governments, peoples, histories, beings and technologies. The five representative kingdoms remain; this is not yet a complete replacement of their canonical genesis. Local eras can be authored through era.localEras keyed by registered world or regional scope. Starting stocks, curricula and local institutions use the corresponding context. Calendar recognition after established history uses ordinary gm-register calendarSuccessions: {calendarId:{era,year,fact}}; this appends a new date epoch at current time, with a pre-existing factual cause, and does not alter inhabitants, native laws or resources. New opportunities can be registered alongside it; the event/economy/native owners remain responsible for underlying changes. An optional polity elder supplies authored name, race, age, history and native attainment descriptor to the existing historical native owner. A polity can adjoin any registered inhabited region using a local borderLocation, including another world; the actual scope parent and road stay within that world, with existing rifts governing interworld travel. Authored annals can be regional as well as world-wide. Automatic era transition triggers, broader political/beast/divine histories and cross-system environmental integration remain open. Existing campaigns are unchanged.

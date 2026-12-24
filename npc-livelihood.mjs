@@ -1,4 +1,13 @@
-import {subsistenceGoals} from './subsistence-work.mjs';
+import {civicGoals} from './economic-decisions.mjs';
+import {freightPermitted} from './trade-policy.mjs';
+import {savingsGoals} from './economic-mobility.mjs';
+import {supportGoals} from './family-support.mjs';
+import {careerGoals} from './career-mobility.mjs';
+import {procurementGoals} from './production-networks.mjs';
+import {closedBusiness,managedBusiness} from './business-resolution.mjs';
+import {enterpriseGoals} from './enterprise-finance.mjs';
+import {routeGoals,additionalCargo} from './commercial-freight.mjs';
+import {subsistenceGoals,workshopGoals} from './subsistence-work.mjs';
 import {householdProvisionGoals} from './household-economy.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
@@ -55,7 +64,13 @@ export function livelihoodGoals(s,a){
   if(o.livelihood&&o.members[a])out.push(...policyGoals(s,a,owner,o.livelihood));
  }
  if(s.economy?.circulation?.version===1){
-  out.push(...householdProvisionGoals(s,a));
+  out.push(...householdProvisionGoals(s,a),...enterpriseGoals(s,a));
+  if(s.economy.circulation.enterprises?.mobility){
+   out.push(...savingsGoals(s,a),...supportGoals(s,a),...civicGoals(s,a));
+   for(const g of careerGoals(s,a))if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
+  }
+  for(const g of [...routeGoals(s,a),...additionalCargo(s,a),...procurementGoals(s,a)])if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
+  if(!out.some(g=>g.intent==='work'))out.push(...workshopGoals(s,a));
   if(!out.some(g=>g.intent==='work'))out.push(...subsistenceGoals(s,a));
  }
  return out;
@@ -163,7 +178,7 @@ function policyGoals(s,a,owner,p){
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate,stockOwner);
  const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
- const routes=(p.commerce??[]).filter(r=>!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
+ const routes=(p.commerce??[]).filter(r=>freightPermitted(s,a,r.sell)&&!closedBusiness(s,s.targets[r.buy].goods.vendor)&&!managedBusiness(s,s.targets[r.sell].goods.vendor)&&!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
  for(const r of routes){
   const b=s.targets[r.buy],x=s.targets[r.sell],lot=b.goods.quantity;
   if(!b.goods.uses||!x.goods.uses)continue;
@@ -183,6 +198,7 @@ function policyGoals(s,a,owner,p){
  const out=[];
  for(const [targetId,knowledge] of Object.entries(opportunities)){
   const t=s.targets[targetId],k=intent(t);
+  if(closedBusiness(s,t.goods?.vendor??t.profession?.employer)||k==='sell'&&managedBusiness(s,t.goods?.vendor))continue;
   if(annihilatedLocation(s,t.location)||p.premises?.[targetId]||commerce.has(targetId)||t.secret||t.opportunity||!actor.knowledge.includes(knowledge)||!knowsGoods(t)||institutional&&(t.location!==actor.location||!t.affiliation?.roles.includes(o.members[a].role)||k!=='craft'&&!role.permissions.includes('treasury'))||n.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===k))continue;
   let priority=0,motive='duty';
   if(k==='work'){

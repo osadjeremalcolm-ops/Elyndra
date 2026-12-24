@@ -18,6 +18,26 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Political economy
+
+Use [political economy](README.md#political-economy) wherever enabled. Local fiscal authority follows the controlling organisation and treasury role. Apply policy to everyone trading or working there, including visitors. Let officials, carriers, workers, suppliers and auditors make separate decisions. Check the current offer before committing an expenditure. A licence grants access only. Keep private bids, means tests, savings and motives private. Use the economy record for local public notices on request. Avoid policy announcements during unrelated scenes.
+
+## Economic mobility
+
+Use [economic mobility](README.md#economic-mobility) in participating campaigns for players and independent characters. Respect earned skills and actual funded vacancies. Leave every opening unclaimed until a founder commits their capital. Count the first stock purchase only once. A purse transfer to savings changes spendable funds. Never pay savings again on top of an estate total. Keep personal records and family appeals private. A request carries no guarantee of help. Use the optional economy record for financial questions and show only relevant changes during play.
+
+## Regional workshops and auctions
+
+In campaigns with enterprise networks, follow [regional production and liquidation auctions](README.md#regional-production-and-liquidation-auctions). Use the ordinary actor's local purchase, travel, delivery, work and enterprise actions. A distant quote can lapse before delivery. Preserve the worker's actual time, the employer's stock and the buyer's purse. Observe real shifts and sale receipts before describing new output or work. Keep bidding voluntary. Only a completed purchase moves auction goods. Keep private balances out of public notices.
+
+## Business transfers and succession
+
+In campaigns with enterprise governance, use [business transfers, succession and insolvency](README.md#business-transfers-succession-and-insolvency). Distinguish an offer from acceptance and an eligible heir from a chosen one. Keep counterparty details and notices private. Use the existing estate action for claims after death. Preserve earned wages and real stock throughout arrears. Closing a firm requires a deliberate creditor decision. Leave player elections, spending and write-offs to the player.
+
+## Businesses and trade
+
+For a campaign with `economy.circulation.enterprises`, use a matching build with [business finance and regional trade](README.md#businesses-credit-and-regional-trade). Use the campaign-specific runtime when one is pinned. Record ownership, loan offers and commercial choices only through their actual terms. Employment alone establishes no ownership. Keep offers distinct from paid transactions and preserve private books. Honour carried inventory and ordinary travel for delivery. A notice, idle interval or successful shift without inputs creates no stock.
+
 ## 21 December — Completing the cast
 
 Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the-person-before-the-encounter) in world preparation, authorised updates and play. Complete experienced NPCs' native repertoires in the engine while establishing their histories. Check the private brief for usable responses and real limitations. Resolve omissions before declaring the cast ready. Keep discoveries private and let the GM judge individual exceptions.

@@ -4,6 +4,26 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 24 December 2026 — Economic expansion, Phase VI
+
+[Political economy](README.md#political-economy) connects local taxation, public relief, paid clean-up work, freight duties, embargoes, exclusive trading rights, institutional sponsorship, procurement and corruption inquiries. Districts use existing budgets, governments and civic conditions. Authenticated registration enables the decisions for players, autonomous NPCs and later arrivals without replaying prior transactions. The package remains on the open economic expansion branch pending release approval.
+
+### 24 December 2026 — Economic expansion, Phase V
+
+[Economic mobility](README.md#economic-mobility) connects career experience to paid vacancies, self-funded entry into business, savings, inherited funds, private family support, financial setbacks and recovery. New opportunities use the existing personal, household, inventory, enterprise and estate systems. The remaining economic phase concerns political economics, including public spending, taxation, trade restrictions, corruption and institutional influence.
+
+### 24 December 2026 — Economic expansion, Phase IV
+
+[Regional production and liquidation auctions](README.md#regional-production-and-liquidation-auctions) connects public requests for inputs, physical freight, paid workshop output and replacement shifts financed by sales. Following a closure, participants can auction ordinary stock, protect wages and inherit unpaid recovery rights. Existing finite commitments keep their original terms. Remaining opportunities include freight contracts with agreed delivery deadlines and cooperative purchasing by several workshops.
+
+### 24 December 2026 — Economic expansion, Phase III
+
+[Business transfers, succession and insolvency](README.md#business-transfers-succession-and-insolvency) adds voluntary stake sales, private testament choices, inherited lender rights and ownership, quoted credit, extensions, administration, repayment in goods and creditor-led closure. Participation uses the existing household, enterprise, estate and calendar systems. Remaining opportunities include auctions of residual assets and broader regional production networks.
+
+### 24 December 2026 — Economic expansion, Phase II
+
+[Business finance and regional trade](README.md#businesses-credit-and-regional-trade) connects paid ownership, capital contributions, profit distributions, working capital, arrears, merchant decisions, paid production, public import orders and resale through existing transactions and clocks. Enrol existing campaigns explicitly. Remaining opportunities include secondary ownership transfers, succession, negotiated credit, formal liquidation and broader regional production networks.
+
 ### 24 December 2026 — Economic expansion
 
 [Local trade and household money](README.md#local-trade-and-household-money) connects standing offers, private cash reserves, funded shifts, NPC work and provisioning, household support, merchant turnover, local supply orders and civilian receipts. Existing worlds adopt the policy prospectively. New copper worlds receive it at creation. Remaining work includes linking more industries and interregional freight to shop demand, and extending business credit, ownership and insolvency where the existing institutions support them.

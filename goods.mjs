@@ -1,3 +1,8 @@
+import {importCharge,settleImport} from './trade-policy.mjs';
+import {standingProcurement} from './production-networks.mjs';
+import {closedBusiness,managedBusiness} from './business-resolution.mjs';
+import {businessCanBuy} from './enterprise-finance.mjs';
+import {routeOpen,standingRoute} from './commercial-freight.mjs';
 import {retailMarket,retailTotal,standingQuote} from './market-circulation.mjs';
 import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {targetValues} from './validation-targets.mjs';
@@ -324,6 +329,18 @@ export function prepareGoods(s,a,t,q){
 }
 // Shared stock and coin planning; callers own location, authority and usage checks.
 export function prepareTrade(s,owner,p,stockOwner=owner){
+ if(closedBusiness(s,p.vendor))return {reason:'business-closed'};
+ return planTrade(s,owner,p,stockOwner);
+}
+// Called by the auction owner after its authority, price and lot checks.
+// Retain all ordinary protections on special stock, funds and capacity.
+export function prepareLiquidation(s,owner,vendor,item,quantity,price){
+ if(!closedBusiness(s,vendor)||!own(s.goods?.stocks,owner)||!own(s.goods.stocks,vendor)||
+    !['food','material'].includes(s.goods.items[item]?.kind)||!positive(quantity)||!positive(price))return {reason:'auction-unavailable'};
+ return planTrade(s,owner,{kind:'buy',vendor,item,quantity,price},owner);
+}
+function planTrade(s,owner,p,stockOwner){
+ if(managedBusiness(s,owner)||managedBusiness(s,stockOwner))return {reason:'business-closed'};
  if(storageProfile(s,p.vendor)||storageProfile(s,stockOwner))return {reason:'storage-access'};
  if(protectedFreightStock(s,owner)||protectedFreightStock(s,p.vendor))return {reason:'freight-access'};
  if(own(s.genesisSites,p.vendor)||own(s.dimensionalPockets,p.vendor)||s.runicArtifacts?.[p.vendor]?.enterprise)return {reason:'enterprise-access'};
@@ -336,8 +353,10 @@ export function prepareTrade(s,owner,p,stockOwner=owner){
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};
  // Free trades have canonical zero coin movement, including after JSON replay.
  const price=marketPrice(s,p,'local',stockOwner),coin=price===0?0:p.kind==='sell'?price:-price;
+ if(p.kind==='sell'&&(!routeOpen(s,p,price,owner)||!businessCanBuy(s,p.vendor,price)))return {reason:'market-demand'};
  if(coin){const b=s.economy?.balances;if(!own(b,owner)||!fits(b,{[owner]:coin,[p.vendor]:-coin}))return {reason:'funds'};}
- return {success:d,failure:{},vendor:p.vendor,other,coin,...(p.market||retailMarket(s,p)?{quotedPrice:price}:{})};
+ const charge=p.kind==='sell'?importCharge(s,p,price):undefined;
+ return {success:d,failure:{},vendor:p.vendor,other,coin,...(charge?{importCharge:charge}:{}),...(p.market||retailMarket(s,p)?{quotedPrice:price}:{})};
 }
 // Exact private goods exchanged by two consenting local living actors.
  // The inventory and currency owners are the same ones used by market trade.
@@ -357,6 +376,7 @@ export function applyPersonalTrade(s,x){
 export function applyTrade(s,owner,plan,stockOwner=owner){
  change(s.goods.stocks[stockOwner],plan.success);change(s.goods.stocks[plan.vendor],plan.other);
  if(plan.coin){s.economy.balances[owner]+=plan.coin;s.economy.balances[plan.vendor]-=plan.coin;}
+ if(plan.importCharge)settleImport(s,plan.vendor,plan.importCharge);
 }
 // Reuse the same competence law for unsuccessful paid practical work.
 function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
@@ -380,7 +400,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  // Carried fitting is repeatable like reading: the object and equipped
  // state govern availability, not a finite allotment of dressing actions.
  // Standing shop listings likewise depend on physical stock and real funds.
- if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem)&&!standingQuote(s,q.targetId))p.uses--;
+ if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem)&&!standingQuote(s,q.targetId)&&!standingRoute(s,q.targetId)&&!standingProcurement(s,q.targetId))p.uses--;
  // The actual completed transfer is the practice; no extra roll, action,
  // money, qualification or professional standing is created.
  const used=new Set([...Object.keys(p.tools??{}),...Object.keys(p.kind==='craft'?s.goods.recipes[p.recipe].tools:{}),...Object.values(plan.gatheringTools??{}).map(x=>x.item),...Object.values(plan.creation?.tools??{}).map(x=>x.item),plan.appraisal?.tool,plan.appraisal?.instrument?.item,plan.repair?.tool]);
@@ -412,7 +432,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;
  if(made?.key&&!made.record.facility&&commission?.status!=='complete')m[made.key]=made.quantity;
  if(made?.residue)m[made.residue.item]=made.residue.quantity;
- return {kind:p.kind,...worn,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
+ return {kind:p.kind,...worn,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(success&&plan.importCharge?{tariff:plan.importCharge.amount}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
 }
 function craftedWork(s,item,assessed=false){
  const work=workSummary(s,item,assessed);

@@ -87,7 +87,7 @@ export function shopTrade(s,id){
  const t=s.targets[id],p=t?.goods;
  return enabled(s)&&p&&['buy','sell'].includes(p.kind)&&p.retail!==false&&
   only(t,['location','progress','goods'])&&only(p,[...terms,'market'])&&
-  ['market','shop'].includes(s.world?.entities?.[p.vendor]?.kind)&&!reserved(s).has(id);
+  (s.economy.circulation.enterprises?['market','shop','site','business']:['market','shop']).includes(s.world?.entities?.[p.vendor]?.kind)&&!reserved(s).has(id);
 }
 
 // Round ordinary prices to the nearest copper (one missing cup shouldn't
