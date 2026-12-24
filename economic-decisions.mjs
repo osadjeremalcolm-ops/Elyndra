@@ -1,3 +1,4 @@
+import {validBorderInputs,borderChoices,prepareBorder,applyBorder,borderGoals} from './border-policy.mjs';
 import {validWorksInputs,prepareWorks,applyWorks,worksChoices,worksGoals,worksView,validateWorks} from './public-works.mjs';
 import {politicalEconomy,districtAt,localActor,validatePolitics} from './political-economy.mjs';
 import {localDesk} from './family-support.mjs';
@@ -11,17 +12,19 @@ function here(s,id){
 }
 const civil=(s,k)=>Object.hasOwn(politicalEconomy(s).districts,k);
 export function validPolicyInputs(q){
- return q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
+ return validBorderInputs(q)||q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
 }
 export function policyChoices(s,id,t){
  if(t.enterprise?.personal!==true||t!==s.targets[localDesk(s,id)])return [];
  const k=here(s,id);
- if(!k)return [];
- const list=tradeChoices(s,id,k);
+ const list=borderChoices(s,id);
+ if(!k)return list;
+ list.push(...tradeChoices(s,id,k));
  if(civil(s,k))list.push(...fiscalChoices(s,id,k),...influenceChoices(s,id,k),...worksChoices(s,id,k));
  return list;
 }
 export function preparePolicy(s,q,t){
+ if(validBorderInputs(q))return prepareBorder(s,q,t);
  const k=q.inputs.district;
  if(k===here(s,q.actorId)&&q.targetId===localDesk(s,q.actorId)&&t===s.targets[q.targetId]&&t.enterprise?.personal===true){
   if(validTradeInputs(q))return prepareTradePolicy(s,q,t);
@@ -34,6 +37,7 @@ export function preparePolicy(s,q,t){
  return {reason:'jurisdiction-unavailable'};
 }
 export function applyPolicy(n,q,p){
+ if(validBorderInputs(q))return applyBorder(n,q,p);
  if(validTradeInputs(q))return applyTradePolicy(n,q,p);
  if(validWorksInputs(q))return applyWorks(n,q,p);
  if(validFiscalInputs(q))return applyFiscal(n,q,p);
@@ -42,9 +46,11 @@ export function applyPolicy(n,q,p){
 export function civicGoals(s,id){
  const a=s.actors[id];
  if(a?.controller!=='world'||!a.agency)return [];
- const k=here(s,id);if(!k)return [];
- const targetId=localDesk(s,id),out=[],choices=tradeGoals(s,id,k);
- if(civil(s,k))choices.push(...fiscalGoals(s,id,k),...influenceGoals(s,id,k),...worksGoals(s,id,k));
+ const k=here(s,id),choices=borderGoals(s,id);
+ if(!k&&!choices.length)return [];
+ const targetId=localDesk(s,id),out=[];
+ if(k)choices.push(...tradeGoals(s,id,k));
+ if(k&&civil(s,k))choices.push(...fiscalGoals(s,id,k),...influenceGoals(s,id,k),...worksGoals(s,id,k));
  for(const inputs of choices){
   const q={actorId:id,targetId,intent:'enterprise',inputs};
   if(!validPolicyInputs(q)||preparePolicy(s,q,s.targets[targetId]).reason)continue;

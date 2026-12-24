@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Political geography
+
+In participating campaigns use [political geography](README.md#political-geography) for residents, visitors and independent travellers. Consult the current location, civil administration and actual control before describing an order. Preserve chartered rights, local courts, accounts and undisclosed paths. No faction gains land by proximity. Report a crossing or wait when it affects the journey. Keep geography out of unrelated dialogue. The movement quote already includes any inspection.
+
 ## Political economy
 
 Use [political economy](README.md#political-economy) wherever enabled. Local fiscal authority follows the controlling organisation and treasury role. Apply policy to everyone trading or working there, including visitors. Let officials, carriers, workers, suppliers and auditors make separate decisions. Check the current offer before committing an expenditure. A licence grants access only. Keep private bids, means tests, savings and motives private. Use the economy record for local public notices on request. Avoid policy announcements during unrelated scenes.

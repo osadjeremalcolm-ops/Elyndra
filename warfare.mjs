@@ -2,7 +2,7 @@ import {targetValues} from './validation-targets.mjs';
 import {restrictedMilitary,militaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
 // Formation-level warfare owns anonymous personnel only. Named actors retain
 // their original health, lifecycle, agency, inventory and action ownership.
-import {prepareTravel} from './travel-law.mjs';
+import {prepareTravel,roadInspection} from './travel-law.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {registerLogistics,validateLogistics,projectedMilitary,prepareDepot,applyDepot,depotView,validConvoy,prepareConvoy,applyConvoy} from './military-logistics.mjs';
 import {validateFormationSupport,prepareFormationBattle,applyFormationBattle,prepareSiege,applySiege} from './military-battle.mjs';
@@ -87,7 +87,11 @@ export function prepareWarfare(s,q,t){
  const p=t.warfare;if(!p)return null;
  // Logistics must be affordable at arrival, but the directed passage
  // must actually be open at departure for the full crossing duration.
- const departure=s;s=projectedMilitary(s,t.context.seconds);
+ const departure=s;
+ const moving=['march','withdraw','convoy','civilian-convoy','relocate-residents','relocate-displaced'].includes(p.kind);
+ const delay=moving?roadInspection(s,s.targets[p.route]):0;
+ if(delay&&!Number.isSafeInteger(s.time+t.context.seconds+delay))return {reason:'overflow'};
+ s=projectedMilitary(s,t.context.seconds+delay);
  const a=q.actorId,w=s.militaryCampaigns?.[p.campaign],u=s.militaryUnits?.[p.unit],bad={reason:'military-authority'};
  if(q.intent!=='attempt'||!live(s,a)||(!sharedCivicOrder(t)&&t.context.actorId!==a))return bad;
  if(p.kind==='declare'){

@@ -198,5 +198,5 @@ export function spendingPower(s,id,options=[]){
   ...(e?.political?{policy:economicPolicyView(s,id)}:{}),
   ...(e?.mobility?{finances:financialView(s,id),career:mobilityCareerView(s,id),strain:strainView(s,id),ventures:ventureView(s,id)}:{}),
   ...(e?.networks?{auctions,procurement:procurementView(s,id),freight:freightNotices(s,id)}:{}),
-  capital:options.filter(o=>o.intent==='enterprise'&&!o.inputs?.district&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
+  capital:options.filter(o=>o.intent==='enterprise'&&!o.inputs?.province&&!o.inputs?.district&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
 }

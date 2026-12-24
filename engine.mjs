@@ -1,3 +1,5 @@
+import {validateGeography} from './political-geography.mjs';
+import {validateBorderPolicy} from './border-policy.mjs';
 import {settleMobility} from './economic-mobility.mjs';
 import {careerLabel} from './career-mobility.mjs';
 import {disclosedName} from './character-presentation.mjs';
@@ -339,7 +341,7 @@ function checkState(s,reading=false){
  s=validationView(s);
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
  for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
- validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
+ validateProfessions(s);validateAcademicAssessments(s);validateGoods(s);validateCirculation(s);validateGeography(s);validateBorderPolicy(s);validateJustice(s);validateEvents(s);validateOrganisations(s);validatePolitics(s);validateFamilies(s);validateLifecycles(s);validatePopulation(s);validateEvolution(s);validateCreatureTerritories(s);validateInstincts(s);validateSettlements(s);validateDivinities(s);validateBackgrounds(s);validateImmersion(s);validateMartial(s);validateSoul(s);validateArcane(s);validateRunic(s);validateDimensional(s);validateTransmutation(s);validateCovenant(s);validateMysticism(s);validateGodhood(s);validatePatronage(s);validateCombat(s);validateArenaMatches(s);validateSponsorships(s);validateSponsoredTraining(s);validateCircleContests(s);validateWarfare(s);
  for(const t of targetValues(s))if(t.healthCare&&Object.hasOwn(t.healthCare,'credential')){if(t.healthCare.kind!=='treat')throw Error('invalid credential requirement');validateCredential(s,t.healthCare.credential);}
  validateAgencies(s);
  let completedLinks=0,completedGrowth=0,spentParts=0,formActions=0;
@@ -4882,7 +4884,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(exchange&&combatResult)combatResult.exchange={...exchange,endedAt:n.time};
  if(combatResult&&(t.combat.repeatable||t.combat.investment))combatResult.execution={investment:t.combat.investment??1,repeatable:t.combat.repeatable===true,expenditure:combatExpenditure(planned).filter(x=>(!x.onSuccess||success)&&(!interrupted||x.resource!=='equipment-integrity')).map(({onSuccess,...x})=>x)};
  const interaction=social?applyInteraction(n,q,parallelStart===undefined?social:settledSocialPlan(social,action.seconds)):null;
- const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to}:null;
+ const movement=travel&&(!(dimensional?.travel||covenant?.travel)||success)?{from:a.location,to:travel.to,...(travel.crossing?{crossing:travel.crossing}:{}),...(travel.inspectionSeconds?{inspectionSeconds:travel.inspectionSeconds}:{})}:null;
  const withdrawal=movement&&moveIntent?screen:null;
  const departure=movement&&moveIntent?{actorId:q.actorId,targetId:q.targetId,time:n.time,screened:!!withdrawal}:null;
  if(movement&&travel.burden&&success)movement.carriedLoad=travel.burden;
@@ -5996,7 +5998,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  if(mount&&(travel.covenantPassage||travel.sacredTraversal||travel.journey))return fail('mount-route');
  if(mount){if(!spatialTravelAllowed(s,mount.beast,a.location,travel.to))return fail('mount-route');travel={...travel,action:{...travel.action,seconds:mount.seconds},mount};}
  if(moveIntent&&a.living?.health.hp&&!mount&&!t.travel.rift&&!t.dimensionalGateAccess&&!gateTravel&&!travel.covenantPassage&&!travel.sacredTraversal){
-  const burden=carriedTravel(s,q.actorId,travel.action.seconds);if(burden?.reason)return fail(burden.reason);
+  const burden=carriedTravel(s,q.actorId,travel.action.seconds-(travel.inspectionSeconds??0));if(burden?.reason)return fail(burden.reason);
   if(burden){travel={...travel,burden,action:{...travel.action,seconds:travel.action.seconds+burden.extraSeconds}};}
  }
  if(travel&&annihilatedLocation(s,travel.to))return fail('world-annihilated');
@@ -6030,7 +6032,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
  // not step past a personal deadline or a disclosed local work window.
  const pause=waiting?(period?.seconds??Math.min(waitSeconds,nextJudicialDeadline(s,q.actorId)-s.time,nextContractBoundary(s,q.actorId)-s.time)):0;
  let action=waiting?{cost:0,seconds:pause,dc:0,...(period?{period:{requested:waitSeconds,boundary:period.boundary}}:{})}:patronage?patronage.action:godhood&&!precision?.godhood?godhood.action:mysticism&&!precision?.mysticism?mysticism.action:covenant&&!precision?.covenant&&!cooperativeCalibration?covenant.action:transmutation&&!precision?.transmutation?transmutation.action:dimensional&&!precision?.dimensional?dimensional.action:runicAction?runic.action:arcaneAction?arcane.action:soulAction?soul.action:martialAction?martial.action:ascensionIntent?ascension.action:estateIntent?estate.action:politicsIntent?politics.action:organisationIntent?organisation.action:goodsIntent?goods.action:contextIntent?context.action:enterpriseIntent?enterprise.action:professionIntent?profession.action:moveIntent?travel.action:socialIntent?social.action:careIntent?care.action:challengeIntent?native.action:actions[q.intent];
- if(warfare)action={...action,dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
+ if(warfare)action={...action,seconds:action.seconds+(warfare.travel?.inspectionSeconds??0),dc:warfare.certain?0:Math.max(action.dc,warfare.dc)};
  const nativePlans={technique,arcaneUse,soulAccess,runicUse,dimensional,transmutation,covenant,mysticism,godhood};
  const investment=prepareInvestment(s,q,t,nativePlans);if(investment.reason)return investment.fundingNeed?investment:fail(investment.reason);nativePlans.investment=investment.factor;
  if(runicUse){const cost=runicUse.cost+(creationRunic||moveIntent?action.cost:0);if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
@@ -8477,6 +8479,10 @@ function calendarWork(s,selected,focus){
  if(q.intent==='attempt')return plain('context')&&t.context?.actorId===q.actorId&&
   !t.context.check?.opponent&&!t.context.check?.partner&&Object.keys(t.context).every(k=>
    ['actorId','description','dc','cost','seconds','uses','requiresKnowledge','minimumAttribute','successFacts','requiresCompletion','check'].includes(k));
+ // A distant official's own decision can finish during a wait. Local
+ // decisions remain on the encounter path. The normal planner checks
+ // authority, consent, terms and availability again at completion.
+ if(p.politics)return p.a.location!==focus.location&&plain('political','opportunity');
  if(q.intent==='practice')return plain('nativePractice','opportunity');
  if(q.intent==='interact')return plain('social')&&t.social?.kind==='greet'&&p.social&&!p.social.interpreter&&
   (!q.inputs||q.inputs.npcDecision===undefined&&['converse','ask','thank','apologise','request-mentorship','offer-friendship','repay-loan'].includes(q.inputs.purpose));
@@ -8514,6 +8520,12 @@ function calendarQuote(s,goal,q,p){
  const t={...p.t,progress:0};
  if(t.profession)t.profession=terms(t.profession);
  if(t.goods)t.goods=terms(t.goods);
+ // Surveying or renaming a jurisdiction alone cannot reset a journey
+ // already in progress. Actual delay and the full cost remain in the quote.
+ if(p.travel?.crossing){
+  const {crossing,...travel}=p.travel;
+  p={...p,travel};
+ }
  return hash(['calendar',actor,goal,q.intent,q.targetId,key&&s[trainingOwners[key]]?.[q.actorId],
   {...p,a:undefined,t,...(p.social?{social:relativeSocialPlan(p.social,s)}:{}),...(p.profession?{profession:{...p.profession,p:terms(p.profession.p)}}:{}),
    ...(p.goods?{goods:{...p.goods,p:terms(p.goods.p)}}:{})}]);
@@ -9093,7 +9105,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
    ...(templeAction?{kind:'temple-service',site:t.mysticism.site,...(t.mysticism.subject?{service:t.mysticism.subject}:{}),...(plan.mysticism?.reserve?{templeReserveCost:plan.mysticism.reserve}:{}),...(t.mysticism.kind==='deliver-temple-service'?{fee:s.mysticismServices[t.mysticism.subject].fee}: {})}:{}),
    ...(observation||survey||contextualTask?{kind:observation?'observation':survey?'survey':'contextual-task',...(t.physical?.onFailure?{hazardous:true}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt}:{}),...(t.context.requirements?{requirements:structuredClone(t.context.requirements)}:{}),...(t.context.reward?{reward:structuredClone(t.context.reward)}:{}),...(t.affiliation?{institution:t.affiliation.id}:{})}:{}),
    ...(training?{kind:'training',technique:t.martialUse.technique,application:t.martialUse.application,intensity:t.martialTrial.intensity,...(t.physical?.onFailure?{hazardous:true}:{})}:{}),
-   ...(t.travel?{destination:t.travel.to,...(plan.travel?.journey?{journey:structuredClone(plan.travel.journey)}:{})}:{}),
+   ...(t.travel?{destination:t.travel.to,...(plan.travel?.crossing?{crossing:plan.travel.crossing}:{}),...(plan.travel?.inspectionSeconds?{inspectionSeconds:plan.travel.inspectionSeconds}:{}),...(plan.travel?.journey?{journey:structuredClone(plan.travel.journey)}:{})}:{}),
    ...(t.goods?{quantity:t.goods.quantity,price:plan.goods?.quotedPrice??t.goods.price,...(lot?{lot}:{})}:{}),
    ...(t.profession?{profession:t.profession.profession,wage:t.profession.wage,fee:t.profession.fee}:{}),
   });
@@ -9269,8 +9281,12 @@ function inspectCivicOrdersPrepared(s,actorId,principal){
  // Command orders are authored to the actual commander, not a public
  // catalogue of enemy intentions. The ordinary planner checks authority,
  // location, resources, diplomacy, chronology and all native restrictions.
- const actor=s.actors[actorId],militaryOptions=Object.entries(s.targets).filter(([targetId,t])=>t.warfare&&t.context?.actorId===actorId&&t.location===actor.location&&!Object.hasOwn(t,'secret')&&!plan(targetId,'attempt').reason).map(([targetId,t])=>{
-  const p=t.warfare;return {targetId,intent:'attempt',kind:p.kind,description:t.context.description,seconds:t.context.seconds,...(p.campaign?{campaign:p.campaign}:{}),...(p.unit?{unit:p.unit}:{}),...(p.count!==undefined?{count:p.count}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
+ const actor=s.actors[actorId],militaryOptions=Object.entries(s.targets).flatMap(([targetId,t])=>{
+  const p=t.warfare;
+  if(!p||t.context?.actorId!==actorId||t.location!==actor.location||Object.hasOwn(t,'secret'))return [];
+  const order=plan(targetId,'attempt');if(order.reason)return [];
+  const {travel}=order;
+  return {targetId,intent:'attempt',kind:p.kind,description:t.context.description,seconds:order.action.seconds,...(travel?.crossing?{crossing:travel.crossing}:{}),...(travel?.inspectionSeconds?{inspectionSeconds:travel.inspectionSeconds}:{}),...(p.campaign?{campaign:p.campaign}:{}),...(p.unit?{unit:p.unit}:{}),...(p.count!==undefined?{count:p.count}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.coins!==undefined?{coins:p.coins}:{})};
  });
  const judicialOptions=justiceOptions(s,actorId,q=>!Object.hasOwn(s.targets[q.targetId],'secret')&&!planAction(s,q,principal).reason);
  return {revision:s.revision,time:s.time,settlements:civilianView(s,actorId),options:civicOptions(s,actorId,targetId=>!Object.hasOwn(s.targets[targetId],'secret')&&!plan(targetId,'attempt').reason),institutionalOptions:institutionalOptions(s,actorId,plan),militaryOptions,judicialOptions,...organisationAdministration(s,actorId)};

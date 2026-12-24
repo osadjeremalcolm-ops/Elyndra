@@ -6,7 +6,7 @@ const DAY=86400,MAX=1000000,STOCK=1000000000;
 const fields=['name','location','founder','food','population','storage','productivity'];
 const validFiscal=(s,k,c)=>only(c.fiscal,['reserveCoins','levyPercent','dailyCap'])&&int(c.fiscal.reserveCoins)&&int(c.fiscal.levyPercent,1,25)&&int(c.fiscal.dailyCap,1,STOCK)&&own(s.economy?.balances,k);
 const permission=(s,org,a,p)=>s.organisations[org]?.roles[s.organisations[org]?.members[a]?.role]?.permissions.includes(p);
-import {prepareTravel} from './travel-law.mjs';
+import {prepareTravel,roadInspection} from './travel-law.mjs';
 import {regionAt,habitatMaximum,terrainCondition,annihilatedLocation,changeTerrain} from './world-scope.mjs';
 import {damageFixedRunes} from './runic.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
@@ -270,7 +270,7 @@ export function prepareCivilian(s,q,t,departure=s){
  }
  if(['relocate-displaced','relocate-residents'].includes(p.kind)){
   const d=s.civilianSettlements[p.destination],route=s.targets[p.route],r=route.travel;
-  const food=Math.ceil(p.count/10)*Math.max(1,Math.ceil(r.seconds/DAY));
+  const food=Math.ceil(p.count/10)*Math.max(1,Math.ceil((r.seconds+roadInspection(departure,route))/DAY));
   // Check departure and arrival. Foreign permission must still bind the
   // present territorial owners, rather than former governments.
   if(owner(s,d)!==p.destinationOrg||owner(departure,c)!==org||owner(departure,d)!==p.destinationOrg||(p.kind==='relocate-residents'?c.resident:c.displaced)<p.count||c.population<=p.count||d.population+p.count>MAX||Math.min(d.infrastructure,terrainCondition(s,regionAt(s,d.location)))<50||d.stability<30||count<food||(departure.goods.stocks[p.settlement][c.food]??0)<food)return bad;

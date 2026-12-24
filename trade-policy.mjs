@@ -4,6 +4,7 @@ import {dailyCivilian} from './civilian-economy.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
 import {authority,authorised,districtAt,districtLocation,jurisdiction,localActor} from './political-economy.mjs';
 import {localDesk} from './family-support.mjs';
+import {jurisdictionAt} from './political-geography.mjs';
 import {ownerAt} from './military-territory.mjs';
 
 const day=86400,term=7*day;
@@ -30,7 +31,7 @@ function lanes(s,district){
      a.goods?.kind!=='buy'||a.goods.item!==t.goods.item||a.goods.quantity!==t.goods.quantity||
      a.secret||a.opportunity||a.goods.requiresKnowledge?.length||t.goods.requiresKnowledge?.length)return;
   const from=districtAt(s,a.location);
-  rows.set(route,{route,district,item:t.goods.item,quantity:t.goods.quantity,
+  rows.set(route,{route,district,sourceLocation:a.location,item:t.goods.item,quantity:t.goods.quantity,
    origin:(from&&authority(s,from))??ownerAt(s,a.location)});
  }
  for(const [route,r] of Object.entries(enterprises(s).routes??{}))add(route,r.source);
@@ -75,7 +76,12 @@ function importLane(s,p,known){
 }
 function parties(s,row){
  const to=authority(s,row.district),from=row.origin;
- return x=>from&&to&&from!==to&&((x.from===from&&x.to===to)||(x.from===to&&x.to===from));
+ // Both the actual civic parties and their governing powers can maintain
+ // accords. A local franchise never grants powers over the larger state.
+ const origin=jurisdictionAt(s,row.sourceLocation)?.controller;
+ const destination=jurisdictionAt(s,districtLocation(s,row.district))?.controller;
+ const pair=(x,a,b)=>a&&b&&a!==b&&((x.from===a&&x.to===b)||(x.from===b&&x.to===a));
+ return x=>pair(x,from,to)||pair(x,origin,destination);
 }
 function protectedTrade(s,row){
  const match=parties(s,row);

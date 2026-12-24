@@ -23,6 +23,39 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Political geography
+
+An authenticated GM can register existing territory through `gm-register`. Use the actual identifiers of organisations and places already established in that world. An example input follows.
+
+```json
+{
+  "politicalGeography": {
+    "version": 1,
+    "provinces": {
+      "uplands": {
+        "name": "Upper March",
+        "kind": "province",
+        "sovereign": "crown",
+        "administration": "march-house",
+        "seat": "hillfort",
+        "locations": ["hillfort", "east-village"]
+      }
+    },
+    "unclaimed": ["outer-commons"]
+  }
+}
+```
+
+A jurisdiction has one seat inside its own territory. Its kind can be `province` (the default), `district`, `estate`, `city-state` or `frontier`. Administration defaults to the sovereign. Existing settlements retain their own civic institutions. Register additional provinces or use `{"politicalGeography":{"version":1,"extend":{"uplands":["new-site"]}}}` to place a previously unassigned site. The GM must establish the basis for the assignment. Duplicate claims and provinces spanning distinct known physical worlds are refused. Unassigned sites can still have inhabitants, customs, gods and creature territories.
+
+**Reading the map.** The GM's local context includes the civil authority and current controller. A scene request with `records: ["geography"]` gives the actor a local public record. Only known legal codes show courts. A change in military control affects the site, leaving the province's historical affiliation intact. Administration grants no automatic title, tax power, office, custody right or access to a private ledger. A new arrival uses the same rules as an established inhabitant.
+
+**Travel and trade.** Directed public roads define neighbouring jurisdictions. Movement previews and receipts distinguish internal travel, provincial boundaries, international crossings, occupation and the edge of mapped authority. Hidden roads, knowledge gates, special passages and rifts keep their own requirements. The trade system honours active trade agreements and alliances between governing powers alongside agreements between local authorities. Installing the map issues no orders, starts no rivalries and sets no rates.
+
+**Border orders.** With economic mobility enabled, a sovereign officer with appointment or command authority at an operative seat may take an offered personal enterprise action. `inspect-border` and `restore-passage` identify a destination `province` and the neighbouring foreign province `from`. Either action takes five minutes. An inspection adds five minutes to each inbound public crossing for up to three days. Reverse traffic is independent. No fee or check applies. Occupation, impassable terrain or an applicable trade agreement, alliance or truce suspends enforcement. Public travel, mounted travel, NPC routing, freight, marches, convoys and civilian relocations account for the delay once. Cargo, speed and group size cannot multiply it.
+
+Independent officers can respond to rivalries or hostilities and lift inspections. During a wait, an eligible distant official can also finish a chosen political action on the shared calendar. The engine checks it again when due. This neither supplies a player's answer nor broadcasts distant activity.
+
 ## Political economy
 
 After [economic mobility](#economic-mobility), an authenticated GM can register the following input once. It opens local decisions in every existing fiscal district and in new fiscal settlements as they register. It preserves the campaign clock, established rights, budgets, stock, existing duty rate and previous transactions.

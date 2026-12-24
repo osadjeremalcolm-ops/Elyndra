@@ -75,7 +75,7 @@ function passageAt(s,region){const f=s.covenantFields?.[region],n=network(s,f?.n
 export function prepareCovenantPassage(s,a,targetId,t){
  const ledger=passageAt(s,regionAt(s,t.location)),f=ledger?.field,p=f?.passage,n=f&&network(s,f.network),actor=s.actors[a];
  if(!p||!passageRoutes(p).includes(targetId)||!p.remaining||p.crossings===MAX||p.until<=s.time||!live(s,a)||actor.location!==t.location||!validPassage(s,f)||s.targets[targetId]!==t||s.targets[t.travel.requiresCompletion].progress>0||!operational(s,n,s.time+t.travel.seconds)||p.until-s.time<t.travel.seconds||passageAt(s,regionAt(s,t.travel.to))?.region!==ledger.region)return null;
- const {requiresCompletion,...route}=t.travel,travel=prepareTravel(actor,{...t,travel:route},s);if(travel.reason||p.until-s.time<travel.action.seconds||!operational(s,n,s.time+travel.action.seconds))return null;
+ const {requiresCompletion,...route}=t.travel,travel=prepareTravel(actor,{...t,travel:route},s,{manifested:true});if(travel.reason||p.until-s.time<travel.action.seconds||!operational(s,n,s.time+travel.action.seconds))return null;
  return {...travel,covenantPassage:{region:ledger.region,network:f.network,route:targetId,name:p.applications?.find(x=>x.route===targetId)?.name??p.name}};
 }
 export function consumeCovenantPassage(s,receipt){const f=s.covenantFields[receipt.region],p=f.passage;p.remaining--;p.crossings++;if(p.mission){const record=passageHistory(s,f);record.crossings++;record.routes[receipt.route]=(record.routes[receipt.route]??0)+1;}return {...receipt,remaining:p.remaining,crossings:p.crossings,...(p.mission?{manifestation:processionRoot(s,f.owner,p.mission),approvedDesign:p.mission,routeDemonstrations:passageHistory(s,f).routes[receipt.route]}:{})};}
