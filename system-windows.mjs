@@ -426,7 +426,7 @@ function contextualActivityRecords(all,v,localOptions,administration,noble){
  }
  add('administrative-orders','Authorised local orders',orders.map(x=>row(x.description??x.name??label(x.kind??x.intent),x.seconds,'s')),orders.map(action),orders.map(x=>({title:x.description??x.name??label(x.kind??x.intent),rows:[row('Action',label(x.kind??x.intent)),row('Duration',x.seconds,'s'),row('Amount',x.amount),row('Coins',x.coins,'coins'),row('Wage',x.wage,'coins'),row('Price',x.price,'coins'),row('Tuition',x.tuition,'coins'),row('Mana cost',x.mana)].filter(r=>r.value!==undefined)})));
 }
-export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,administration}={}){
+export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary',academies=[],actorId,localOptions,purchasingPower,administration}={}){
  if(!Object.hasOwn(sceneRecords,scene)||!validSelection(records)||!validSelection(hidden))throw Error('invalid record selection');
  const selected=records??[...sceneRecords[scene],'combat-condition','justice-condition','institution-offers'],personal=selected.includes('personal');
  const raw=statusWindows(v),h=v.living?.health,base=raw.windows.find(x=>x.kind==='character'),all=raw.windows.filter(x=>x.kind!=='character'&&(!noble||!cultivationKinds.has(x.kind)));
@@ -449,6 +449,15 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   const visible=portrait.filter(r=>r.value);
   all.unshift(panel('character',base.title,rows,[],visible.length?{sections:[{title:'Appearance',rows:visible}]}:{}));
   all.push(panel('resources','Personal resources',[row('Coins',v.coins),...(!noble?[row('Mana',v.mana)]:[]),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP'),meter('Stamina',h?.stamina,h?.maxStamina)]));
+ }
+ if(purchasingPower){
+  const {reserve,disposable,wages,offers}=purchasingPower;
+  const minutes=seconds=>Math.ceil(seconds/60)+' min';
+  const sections=[
+   {title:'Available work',rows:wages.map(w=>row(w.name+' · '+minutes(w.seconds),w.wage,'coins'))},
+   {title:'Local prices',rows:offers.map(o=>row(o.name+' × '+o.quantity,o.price,'coins'))}
+  ].filter(x=>x.rows.length);
+  all.push(panel('economy','Money and local trade',[row('Purse',v.coins,'coins'),row('Suggested reserve',reserve,'coins'),row('Above reserve',disposable,'coins')],[],{sections}));
  }
  const martial=all.find(x=>x.kind==='martial');
  if(martial&&v.martial.realm){

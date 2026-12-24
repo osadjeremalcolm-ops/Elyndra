@@ -14,6 +14,10 @@ Start with the current exchange and the people in it. Read the leading accounts 
 
 Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipline, profession and ordinary skill. Assume everyday competence. A person can recognise a pattern in an instant, even if they could never perform the feat. Let them guess, doubt or be wrong. Apply the Campaign Bible’s no-automatic-rolls rule before assigning any DC. An `interpretation-only` result leaves play where it is. Continue from the existing evidence without a replacement check or invented discovery. Compress routine work and show real changes once through [compact receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026).
 
+## Local trade and household money
+
+Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
+
 ## 21 December — Completing the cast
 
 Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the-person-before-the-encounter) in world preparation, authorised updates and play. Complete experienced NPCs' native repertoires in the engine while establishing their histories. Check the private brief for usable responses and real limitations. Resolve omissions before declaring the cast ready. Keep discoveries private and let the GM judge individual exceptions.

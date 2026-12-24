@@ -52,6 +52,9 @@ function prepareEffort(s,id,effort,seconds){
  if(work>BigInt(h.stamina)*unit)return {reason:'stamina'};
  return {cost:Number(work/unit),remainder:Number(work%unit)};
 }
+export function prepareShiftEffort(s,id,p,action){
+ return {...prepareEffort(s,id,p.effort,action.seconds),mana:action.cost};
+}
 export function prepareTaskEffort(s,id,t,action,check){
  const plan=prepareEffort(s,id,taskEffort(t.context.check,check?.actor.attribute,t.physical),action.seconds);
  if(plan.reason)return plan;
