@@ -102,7 +102,10 @@ function workingAge(s,id){
  return l.ageSeconds+(s.time-l.registeredAt)>=Math.ceil(racialAdultYears(a.living,s)*5/6)*365*day;
 }
 export function supportAvailable(s,id,p){
- if(!enabled(s)||!support(p)||!workingAge(s,id)||managedBusiness(s,p.employer)||inArrears(s,p.employer)||capacity(s,p.employer)<1)return false;
+ return enabled(s)&&support(p)&&!managedBusiness(s,p.employer)&&!inArrears(s,p.employer)&&capacity(s,p.employer)>=1&&lightWorkAvailable(s,id);
+}
+export function lightWorkAvailable(s,id){
+ if(!workingAge(s,id))return false;
  const clock=localCalendarDate(s,s.actors[id].location);
  if(clock&&(clock.hour<7||clock.hour>=19))return false;
  const h=s.actors[id].living.health;

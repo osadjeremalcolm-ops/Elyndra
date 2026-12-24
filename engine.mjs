@@ -6077,7 +6077,7 @@ function planAction(s,q,principal,remaining,direction,combining=false){
   if(runicUse)runicUse.cost=0;
  }
  if(combat?.weapon?.activation){const cost=action.cost+combat.weapon.activation.mana;if(!Number.isSafeInteger(cost))return fail('overflow');action={...action,cost};}
- const exertion=profession?.p.supportFor?prepareShiftEffort(s,q.actorId,profession.p,action):ordinaryTask(t)?prepareTaskEffort(s,q.actorId,t,action,context?.check):
+ const exertion=enterprise?.effort?prepareShiftEffort(s,q.actorId,enterprise,action):profession?.p.supportFor?prepareShiftEffort(s,q.actorId,profession.p,action):ordinaryTask(t)?prepareTaskEffort(s,q.actorId,t,action,context?.check):
   preparePhysicalExertion(a,t,combat,action,technique,s.martialLaws?.[t.martial?.law]);
  if(exertion.reason)return fail(exertion.reason);
  if(context?.manifestationAccess&&t.context.manifestation.stamina){
@@ -9020,7 +9020,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
     const {coinDelta,vendor}=plan.enterprise;
     const label=kind==='stock'?'Supply '+plan.enterprise.item+' × '+plan.enterprise.quantity:
      {found:'Found',invest:'Buy 10% stake',lend:'Lend for 14 days · 1 copper interest',claim:'Claim dividend',recapitalise:'Contribute capital'}[kind];
-    options.push({targetId,intent,inputs,coinDelta,seconds:plan.action.seconds,mana:0,name:(plan.enterprise.summary??label)+(['request-support','family-support','save-coins','draw-savings'].includes(kind)?'':' · '+s.world.entities[vendor].name)});
+    options.push({targetId,intent,inputs,coinDelta,seconds:plan.action.seconds,mana:0,name:(plan.enterprise.summary??label)+(t.enterprise.personal===true?'':' · '+s.world.entities[vendor].name)});
    }
    continue;
   }

@@ -1,3 +1,5 @@
+import {economicPolicyView,validateDecisions} from './economic-decisions.mjs';
+import {dutyPercent} from './fiscal-policy.mjs';
 import {validateMobility,financialView} from './economic-mobility.mjs';
 import {validateAppeals,strainView} from './family-support.mjs';
 import {validateCareers,mobilityCareerView,replenishCareers} from './career-mobility.mjs';
@@ -91,7 +93,7 @@ export function validateCirculation(s){
   throw Error('invalid commercial policy');
  validateRetail(s);validateWork(s);validateEnterprises(s);validateProduction(s);validateRoutes(s);
  validateNetworks(s);validateProcurement(s);validateAuctions(s);
- validateMobility(s);validateCareers(s);validateAppeals(s);
+ validateMobility(s);validateCareers(s);validateAppeals(s);validateDecisions(s);
  for(const [key,r] of Object.entries(x.orders))validateOrder(s,key,r);
  for(const [id,b] of Object.entries(x.books))if(!privateShop(s,id)||!only(b,fields)||fields.some(k=>!turnover(b[k]))||
     !uint(b.fraction)||b.fraction>99||BigInt(b.duties)>BigInt(b.revenue))throw Error('invalid shop accounts');
@@ -106,8 +108,9 @@ function sale(n,t,total,targetId){
   const town=n.civilianSettlements[k];return town.location===t.location&&town.fiscal&&town.resident&&own(b,k);
  });
  let duty=0;
- if(district&&x.stallDutyPercent){
-  const assessed=BigInt(total)*BigInt(x.stallDutyPercent)+BigInt(book.fraction);
+ const rate=district?dutyPercent(n,district):0;
+ if(district&&rate){
+  const assessed=BigInt(total)*BigInt(rate)+BigInt(book.fraction);
   const due=Number(assessed/100n);
   if(uint(b[district]+due)&&uint(b[id]-due)){
    duty=due;book.fraction=Number(assessed%100n);add(book,'duties',duty);
@@ -158,9 +161,9 @@ export function settleCirculation(s,n,q,t,success,inventory){
  if(!n.economy?.circulation)return;
  let produced;
  const p=t?.goods,job=t?.profession;
- if(success&&p&&inventory?.coinDelta&&privateShop(n,p.vendor)&&shopTrade(n,q.targetId)){
+ if(success&&p&&inventory?.coinDelta&&privateShop(n,p.vendor)&&(shopTrade(n,q.targetId)||inventory.tariff!==undefined)){
   if(p.kind==='buy'&&inventory.coinDelta<0)sale(n,t,-inventory.coinDelta,q.targetId);
-  if(p.kind==='sell'&&inventory.coinDelta>0)add(account(n,p.vendor),'purchases',inventory.coinDelta);
+  if(p.kind==='sell'&&inventory.coinDelta>0)add(account(n,p.vendor),'purchases',inventory.coinDelta+(inventory.tariff??0));
   if(p.kind==='buy'&&!n.targets[q.targetId].goods.uses&&p.quantity>1&&p.price===p.quantity&&
      n.goods.items[p.item]?.kind==='food')installRetail(n);
  }
@@ -182,6 +185,7 @@ export function spendingPower(s,id,options=[]){
  if(!budget)return;
  const wages=[],offers=[];
  for(const o of options){
+  if(o.intent==='enterprise'&&o.inputs?.kind==='work-project'&&o.coinDelta>0)wages.push({name:o.name,wage:o.coinDelta,seconds:o.seconds});
   if(o.intent==='work'&&o.wage>o.fee&&o.seconds>0)wages.push({name:o.name,wage:o.wage-o.fee,seconds:o.seconds});
   if(o.intent==='buy'&&o.price>0&&o.quantity>0&&shopTrade(s,o.targetId))offers.push({name:o.name,quantity:o.quantity,price:o.price});
  }
@@ -191,7 +195,8 @@ export function spendingPower(s,id,options=[]){
   if(item)auctions.push({name:s.world.entities[k].name,...item});
  }
  return {reserve:budget.reserve,disposable:budget.disposable,wages,offers,holdings:businessView(s,id),
+  ...(e?.political?{policy:economicPolicyView(s,id)}:{}),
   ...(e?.mobility?{finances:financialView(s,id),career:mobilityCareerView(s,id),strain:strainView(s,id),ventures:ventureView(s,id)}:{}),
   ...(e?.networks?{auctions,procurement:procurementView(s,id),freight:freightNotices(s,id)}:{}),
-  capital:options.filter(o=>o.intent==='enterprise'&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
+  capital:options.filter(o=>o.intent==='enterprise'&&!o.inputs?.district&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
 }

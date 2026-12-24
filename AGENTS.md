@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Political economy
+
+Use [political economy](README.md#political-economy) wherever enabled. Local fiscal authority follows the controlling organisation and treasury role. Apply policy to everyone trading or working there, including visitors. Let officials, carriers, workers, suppliers and auditors make separate decisions. Check the current offer before committing an expenditure. A licence grants access only. Keep private bids, means tests, savings and motives private. Use the economy record for local public notices on request. Avoid policy announcements during unrelated scenes.
+
 ## Economic mobility
 
 Use [economic mobility](README.md#economic-mobility) in participating campaigns for players and independent characters. Respect earned skills and actual funded vacancies. Leave every opening unclaimed until a founder commits their capital. Count the first stock purchase only once. A purse transfer to savings changes spendable funds. Never pay savings again on top of an estate total. Keep personal records and family appeals private. A request carries no guarantee of help. Use the optional economy record for financial questions and show only relevant changes during play.

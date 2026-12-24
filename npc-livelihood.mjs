@@ -1,3 +1,5 @@
+import {civicGoals} from './economic-decisions.mjs';
+import {freightPermitted} from './trade-policy.mjs';
 import {savingsGoals} from './economic-mobility.mjs';
 import {supportGoals} from './family-support.mjs';
 import {careerGoals} from './career-mobility.mjs';
@@ -64,7 +66,7 @@ export function livelihoodGoals(s,a){
  if(s.economy?.circulation?.version===1){
   out.push(...householdProvisionGoals(s,a),...enterpriseGoals(s,a));
   if(s.economy.circulation.enterprises?.mobility){
-   out.push(...savingsGoals(s,a),...supportGoals(s,a));
+   out.push(...savingsGoals(s,a),...supportGoals(s,a),...civicGoals(s,a));
    for(const g of careerGoals(s,a))if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
   }
   for(const g of [...routeGoals(s,a),...additionalCargo(s,a),...procurementGoals(s,a)])if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
@@ -176,7 +178,7 @@ function policyGoals(s,a,owner,p){
  const quote=(t,estimate='upper')=>marketPrice(s,t.goods,t.location===actor.location?'local':estimate,stockOwner);
  const prices=eligible.map(([id])=>s.targets[id]).filter(t=>t.goods?.kind==='buy'&&t.goods.uses&&supplyDemand(t)>0).map(t=>quote(t));
  const commerce=new Set((p.commerce??[]).flatMap(r=>[r.buy,r.sell]));
- const routes=(p.commerce??[]).filter(r=>!closedBusiness(s,s.targets[r.buy].goods.vendor)&&!managedBusiness(s,s.targets[r.sell].goods.vendor)&&!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
+ const routes=(p.commerce??[]).filter(r=>freightPermitted(s,a,r.sell)&&!closedBusiness(s,s.targets[r.buy].goods.vendor)&&!managedBusiness(s,s.targets[r.sell].goods.vendor)&&!annihilatedLocation(s,s.targets[r.buy].location)&&!annihilatedLocation(s,s.targets[r.sell].location)&&actor.knowledge.includes(p.opportunities[r.buy])&&actor.knowledge.includes(p.opportunities[r.sell])&&knowsGoods(s.targets[r.buy])&&knowsGoods(s.targets[r.sell])&&!prepareTreatyAccess(s,s.targets[r.buy],a)?.reason&&!prepareTreatyAccess(s,s.targets[r.sell],a)?.reason);
  for(const r of routes){
   const b=s.targets[r.buy],x=s.targets[r.sell],lot=b.goods.quantity;
   if(!b.goods.uses||!x.goods.uses)continue;

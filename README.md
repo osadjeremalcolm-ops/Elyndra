@@ -23,6 +23,39 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Political economy
+
+After [economic mobility](#economic-mobility), an authenticated GM can register the following input once. It opens local decisions in every existing fiscal district and in new fiscal settlements as they register. It preserves the campaign clock, established rights, budgets, stock, existing duty rate and previous transactions.
+
+```json
+{
+  "economicPolitics": {
+    "version": 1
+  }
+}
+```
+
+An optional `ports` map inside `economicPolitics` can give a government customs jurisdiction at an existing freight destination without a fiscal district. Each entry uses its organisation ID as the key and an object containing the location ID in `location`. The kingdom or customs office needs a direct link to that place and a treasury. Receipts go to that treasury. A displaced port loses authority. The current controlling organisation governs a civilian district.
+
+Use the existing local personal action target, intent `enterprise`, with `district` and `kind` in `inputs`. Use the district ID or, for a port, its organisation ID. Discover actions with the local action inspector. Eligible locals and visitors can participate. Policy changes require a present officer with treasury permission. NPCs weigh the same actions through their ordinary turns.
+
+| Decision | Additional inputs | Consequence |
+|---|---|---|
+| `set-stall-duty` | `percent` from 0 to 25 | A weekly change replaces the default for local qualifying sales. The seller pays from takings. Unrest, instability and low food constrain increases. |
+| `open-relief`, `claim-relief` | Opening takes an `amount` of 1 to 24 copper | One weekly authorisation lasts 72 hours. An eligible person can collect up to two copper once. Savings count towards the private means test. |
+| `open-works`, `work-project` | Opening takes 1 to 4 `shifts` and a `wage` of 1 or 2 copper | One weekly offer lasts 72 hours. Each worker may take one light hour, earning wages and adding one point of stability up to 90. Reconstruction still requires materials. |
+| `set-tariff` | `percent` from 0 to 25 | Importers pay in addition to the advertised price. The carrier receives the full quote. Fractional copper carries forward. |
+| `embargo-route`, `charter-route`, `reopen-route` | Destination order in `route`, plus `organisation` for a charter | A seven-day closure or exclusive right affects public orders. Check actual membership and delivery conditions again on arrival. A government may reopen early. |
+| `sponsor-district` | `org` | The sponsor contributes three copper from available organisational funds. A week of public support can break a tie between equally priced tenders. |
+| `offer-provisions` | `quantity` of 1 to 8, total `price` up to 3 copper per unit, `kickback` of zero to half the price, optional `org` | An independent supplier offers real local surplus to the district. An offer lasts a week. |
+| `approve-provisions`, `reject-provisions`, `withdraw-provisions`, `supply-provisions`, `audit-provisions` | Offer revision in `proposal` | An independent official decides, the supplier controls delivery and an uninvolved party can audit a payment for 14 days. |
+
+Public offers share one treasury. Recheck surplus above the district reserve before each payment. Clean-up uses light-work eligibility, elapsed time and stamina without a skill roll. Approval alone moves no stock or coin. At delivery, the district pays the accepted price once and any private payment comes out of that price. A proven kickback harms standing and civic confidence where applicable and bars both participants from tender activity for a week.
+
+Trade protection follows active trade and alliance treaties. A local staple shortage suspends restrictions and duties on that food. High grievances suspend exclusive access and embargoes. A sponsor with an established carrier may attract a willing official's support for a non-food charter. Public duties cover registered freight and established merchant routes. Household gifts and private barter stay outside customs.
+
+The optional economy record shows local terms and the viewer's own opportunities. Other households' means, private offers and unaudited kickbacks stay outside public notices. Decisions and effects are prospective. Existing worlds can continue without activation.
+
 ## Economic mobility
 
 After [enterprise networks](#regional-production-and-liquidation-auctions), an authenticated `gm-register` may add `economicMobility` once. Existing purses, skills, jobs, property, family decisions and time remain intact. Opening balances provide a baseline. The new counters cover subsequent play. Each eligible actor with a purse participates, including new arrivals. Individual opportunities still depend on local conditions, capability and personal knowledge.

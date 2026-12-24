@@ -1,3 +1,4 @@
+import {validPolicyInputs,policyChoices,preparePolicy,applyPolicy} from './economic-decisions.mjs';
 import {validSavingsInputs,prepareSavings,applySavings,savingsChoices} from './economic-mobility.mjs';
 import {privatePurseTarget,validSupportInputs,prepareSupport,applySupport,supportChoices} from './family-support.mjs';
 import {prepareVenture,validateVentures,ventureGoals} from './enterprise-ventures.mjs';
@@ -103,7 +104,7 @@ export function validateEnterprises(s){
  const e=policy(s);
  for(const t of targetValues(s))if(own(t,'enterprise')&&!(t.enterprise?.personal&&privatePurseTarget(s,t))&&(!t.enterprise||s.targets[e?.firms?.[t.enterprise.vendor]?.desk]!==t))throw Error('unregistered business desk');
  if(!e)return;
- if(!only(e,['version','firms','production','routes','governance','networks','mobility'])||e.version!==1||!obj(e.firms)||!obj(e.routes)||!obj(e.production))throw Error('invalid enterprises');
+ if(!only(e,['version','firms','production','routes','governance','networks','mobility','political'])||e.version!==1||!obj(e.firms)||!obj(e.routes)||!obj(e.production))throw Error('invalid enterprises');
  if(own(e,'mobility'))validateVentures(s);
  if(own(e,'governance')&&(!only(e.governance,['version'])||!governed(s)))throw Error('invalid enterprise governance');
  for(const [k,f] of Object.entries(e.firms)){
@@ -137,14 +138,14 @@ export function businessCanBuy(s,k,cost,importOrder=false){
  return !inArrears(s,k)&&(!f.terms?.founder||shares(f)>0)&&unpledged(s,k)>=cost;
 }
 export function validEnterpriseInputs(q){
- if(validSavingsInputs(q)||validSupportInputs(q)||validAuctionInputs(q)||validTransferInputs(q)||validResolutionInputs(q))return true;
+ if(validPolicyInputs(q)||validSavingsInputs(q)||validSupportInputs(q)||validAuctionInputs(q)||validTransferInputs(q)||validResolutionInputs(q))return true;
  const x=q.inputs;
  if(q.intent==='enterprise'&&x?.kind==='stock')return only(x,['kind','listing'])&&typeof x.listing==='string';
  return q.intent==='enterprise'&&only(x,['kind'])&&['found','invest','lend','claim','recapitalise'].includes(x.kind);
 }
 export function businessChoices(s,t,id){
  const f=policy(s)?.firms?.[t.enterprise.vendor];
- const choices=[...supportChoices(s,id,t),...savingsChoices(s,id,t)];
+ const choices=[...supportChoices(s,id,t),...savingsChoices(s,id,t),...policyChoices(s,id,t)];
  if(!f?.terms){
   if(policy(s)?.mobility?.ventures?.[t.enterprise.vendor])choices.push({kind:'found'});
   return choices;
@@ -158,6 +159,7 @@ export function businessChoices(s,t,id){
  return choices;
 }
 export function prepareEnterprise(s,q,t){
+ if(validPolicyInputs(q))return preparePolicy(s,q,t);
  if(validSavingsInputs(q))return prepareSavings(s,q,t);
  if(validSupportInputs(q))return prepareSupport(s,q,t);
  const fail={reason:'business-unavailable'},k=t.enterprise?.vendor,f=policy(s)?.firms?.[k],id=q.actorId;
@@ -204,6 +206,7 @@ export function prepareEnterprise(s,q,t){
  return {kind,vendor:k,coinDelta:-amount,action:{cost:0,dc:0,seconds:300}};
 }
 export function applyEnterprise(n,q,p){
+ if(validPolicyInputs(q))return applyPolicy(n,q,p);
  if(validSavingsInputs(q))return applySavings(n,q,p);
  if(validSupportInputs(q))return applySupport(n,q,p);
  const {kind,vendor:k,coinDelta}=p,id=q.actorId,f=policy(n).firms[k],b=n.economy.balances;

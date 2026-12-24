@@ -1,0 +1,62 @@
+import {validWorksInputs,prepareWorks,applyWorks,worksChoices,worksGoals,worksView,validateWorks} from './public-works.mjs';
+import {politicalEconomy,districtAt,localActor,validatePolitics} from './political-economy.mjs';
+import {localDesk} from './family-support.mjs';
+import {validFiscalInputs,fiscalChoices,prepareFiscal,applyFiscal,fiscalGoals,fiscalView,validateFiscal} from './fiscal-policy.mjs';
+import {validTradeInputs,tradeChoices,prepareTradePolicy,applyTradePolicy,tradeGoals,tradeView,validateTradePolicy} from './trade-policy.mjs';
+import {validInfluenceInputs,influenceChoices,prepareInfluence,applyInfluence,influenceGoals,influenceView,validateInfluence} from './civic-influence.mjs';
+
+function here(s,id){
+ const k=districtAt(s,s.actors[id]?.location);
+ return k&&localActor(s,id,k)?k:undefined;
+}
+const civil=(s,k)=>Object.hasOwn(politicalEconomy(s).districts,k);
+export function validPolicyInputs(q){
+ return q.intent==='enterprise'&&!!q.inputs?.district&&(validFiscalInputs(q)||validTradeInputs(q)||validInfluenceInputs(q)||validWorksInputs(q));
+}
+export function policyChoices(s,id,t){
+ if(t.enterprise?.personal!==true||t!==s.targets[localDesk(s,id)])return [];
+ const k=here(s,id);
+ if(!k)return [];
+ const list=tradeChoices(s,id,k);
+ if(civil(s,k))list.push(...fiscalChoices(s,id,k),...influenceChoices(s,id,k),...worksChoices(s,id,k));
+ return list;
+}
+export function preparePolicy(s,q,t){
+ const k=q.inputs.district;
+ if(k===here(s,q.actorId)&&q.targetId===localDesk(s,q.actorId)&&t===s.targets[q.targetId]&&t.enterprise?.personal===true){
+  if(validTradeInputs(q))return prepareTradePolicy(s,q,t);
+  if(civil(s,k)){
+   if(validWorksInputs(q))return prepareWorks(s,q);
+   if(validFiscalInputs(q))return prepareFiscal(s,q,t);
+   if(validInfluenceInputs(q))return prepareInfluence(s,q,t);
+  }
+ }
+ return {reason:'jurisdiction-unavailable'};
+}
+export function applyPolicy(n,q,p){
+ if(validTradeInputs(q))return applyTradePolicy(n,q,p);
+ if(validWorksInputs(q))return applyWorks(n,q,p);
+ if(validFiscalInputs(q))return applyFiscal(n,q,p);
+ return applyInfluence(n,q,p);
+}
+export function civicGoals(s,id){
+ const a=s.actors[id];
+ if(a?.controller!=='world'||!a.agency)return [];
+ const k=here(s,id);if(!k)return [];
+ const targetId=localDesk(s,id),out=[],choices=tradeGoals(s,id,k);
+ if(civil(s,k))choices.push(...fiscalGoals(s,id,k),...influenceGoals(s,id,k),...worksGoals(s,id,k));
+ for(const inputs of choices){
+  const q={actorId:id,targetId,intent:'enterprise',inputs};
+  if(!validPolicyInputs(q)||preparePolicy(s,q,s.targets[targetId]).reason)continue;
+  out.push({id:targetId,targetId,intent:q.intent,inputs,source:'livelihood',motive:['work-project','claim-relief'].includes(inputs.kind)?'survival':'duty',priority:inputs.kind==='open-works'?45:60,repeat:true,done:false});
+ }
+ return out;
+}
+export function economicPolicyView(s,id){
+ const k=here(s,id);if(!k)return;
+ return {district:k,...tradeView(s,id,k),...(civil(s,k)?{...fiscalView(s,id,k),influence:influenceView(s,id,k),works:worksView(s,k)}:{})};
+}
+export function validateDecisions(s){
+ validatePolitics(s);
+ if(politicalEconomy(s)){validateFiscal(s);validateTradePolicy(s);validateInfluence(s);validateWorks(s);}
+}

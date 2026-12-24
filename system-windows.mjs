@@ -451,7 +451,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   all.push(panel('resources','Personal resources',[row('Coins',v.coins),...(!noble?[row('Mana',v.mana)]:[]),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP'),meter('Stamina',h?.stamina,h?.maxStamina)]));
  }
  if(purchasingPower){
-  const {reserve,disposable,wages,offers,finances,career,strain,ventures}=purchasingPower;
+  const {reserve,disposable,wages,offers,finances,career,strain,ventures,policy}=purchasingPower;
   const minutes=seconds=>Math.ceil(seconds/60)+' min';
   const sections=[
    {title:'Personal finances',rows:finances?[
@@ -466,6 +466,16 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
     ...(career?.qualified?[row('Skilled openings available',career.qualified)]:[]),
     ...(strain?.deficit?[row('Below reserve',strain.deficit,'coins'),row('Days below reserve',strain.daysBelowReserve)]:[]),
     ...(strain?.recoveries?[row('Times reserve restored',strain.recoveries)]:[])]:[]},
+   {title:'Local public notices',rows:policy?[
+    ...(policy.dutyPercent!==undefined?[row('Stall duty',policy.dutyPercent+'%')]:[]),
+    ...(policy.routes?.length?[row('Import tariff',policy.tariffPercent+'%')]:[]),
+    ...(policy.routes??[]).filter(x=>x.status!=='open').map(x=>row(x.item,label(x.status)+(x.organisation?' · '+x.organisation:''))),
+    ...(policy.relief?[row('Relief remaining',policy.relief.remaining,'coins')]:[]),
+    ...(policy.availableAid?[row('Available to you',policy.availableAid,'coins')]:[]),
+    ...(policy.works?[row('Clean-up shifts',policy.works.remaining+' · '+policy.works.wage+' copper per hour')]:[]),
+    ...(policy.influence?.offers?[row('Provision offers',policy.influence.offers)]:[]),
+    ...(policy.influence?.sponsors?[row('Active sponsors',policy.influence.sponsors)]:[]),
+    ...(policy.influence?.scandals?[row('Corruption findings',policy.influence.scandals)]:[])]:[]},
    {title:'Family requests',rows:(strain?.requests??[]).map(x=>row(x.from,x.amount,'coins'))},
    {title:'Business openings',rows:(ventures??[]).map(x=>row(x.name+' · '+x.item+' × '+x.quantity,x.capital+' copper to open'))},
    {title:'My investments',rows:(purchasingPower.holdings??[]).map(h=>row(h.name,[
@@ -774,6 +784,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const review=c?.work?.assessment??x.reading?.assessment;
   out.push(panel('inventory-change',c?.facility?'Construction completed':c?'Creation completed':m?'Material appraised':x.reading?'Manuscript studied':'Inventory transaction',[
    row('Action',label(x.kind)),...(x.reading?[row('Manuscript',x.reading.title??label(x.reading.item)),row('Edition',x.reading.edition),...(x.reading.excerpt?[row('Copy','Extract')]:[]),row('Passages learned',x.learned?.length??0)]:[]),row('Coins',num(x.coinDelta)&&x.coinDelta?signed(x.coinDelta):undefined),
+   ...(x.tariff?[row('Import duty paid by buyer',x.tariff,'coins')]:[]),
    ...Object.entries(x.items??{}).filter(([,v])=>num(v)&&v!==0).map(([item,v])=>row(item===c?.item&&title?title:label(item),signed(v))),
    ...Object.entries(x.tools??{}).map(([property,tool])=>row(label(property),label(tool.item)+' · '+tool.value)),
    ...(x.toolWear??[]).map(c=>row(label(c.item)+' integrity',c.remaining+'/'+c.maximum)),
@@ -872,6 +883,13 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
    ...(x.item?[row(x.item,'× '+x.quantity)]:[]),...(x.coinDelta?[row('Coins',signed(x.coinDelta))]:[]),
    ...(x.counterparty?[row('Counterparty',x.counterparty)]:[]),
    ...(x.stake?[row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.kind==='set-stall-duty'?[row('Stall duty',x.percent+'%')]:[]),
+   ...(x.kind==='open-relief'?[row('Relief budget',x.amount,'coins')]:[]),
+   ...(x.kind==='open-works'?[row('Shifts',x.shifts),row('Hourly pay',x.wage,'coins')]:[]),
+   ...(x.kind==='work-project'?[row('District stability',x.stability)]:[]),
+   ...(x.contribution?[row('Public contribution',x.contribution,'coins')]:[]),
+   ...(x.delivered?[row('Provisions delivered',x.delivered)]:[]),
+   ...(x.exposed!==undefined?[row('Audit',x.exposed?'Kickback exposed':'No kickback found')]:[]),
    ...(x.kind==='request-support'?[row('Requested',x.amount,'coins')]:[]),
    ...(x.saved!==undefined?[row('Set aside',x.saved,'coins')]:[]),
    ...(x.kind==='open-auction'?[row('Opening price',x.price,'coins')]:[]),

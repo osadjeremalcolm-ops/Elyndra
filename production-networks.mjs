@@ -115,7 +115,7 @@ export function procurementView(s,id){
  if(!m||!a?.living?.health.hp||!own(s.goods?.stocks,id)||!own(s.economy.balances,id))return rows;
  for(const targetId of Object.keys(m)){
   const t=s.targets[targetId],p=t.goods;
-  if(a.location!==t.location||!routeOpen(s,p))continue;
+  if(a.location!==t.location||!routeOpen(s,p,p.price,id))continue;
   rows.push({targetId,name:s.world.entities[p.vendor].name,item:s.goods.items[p.item].name,
    quantity:p.quantity,price:p.price});
  }

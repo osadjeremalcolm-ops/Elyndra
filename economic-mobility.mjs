@@ -88,6 +88,7 @@ export function settleMobility(s,n,q,result){
    if(delta<0n)add(r,'spent',-delta);
   }
   if(result.success){
+   if(acting&&result.finance?.kind==='work-project'&&result.finance.coinDelta>0)add(r,'earned',result.finance.coinDelta);
    if(acting&&q.intent==='work'&&result.occupation?.coinDelta>0)add(r,'earned',result.occupation.coinDelta);
    if(acting&&result.finance?.kind==='claim'&&result.finance.coinDelta>0)add(r,'dividends',result.finance.coinDelta);
    if(acting&&result.legacy?.kind==='inherit')add(r,'inherited',result.legacy.coins);

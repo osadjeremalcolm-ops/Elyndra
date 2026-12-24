@@ -1,3 +1,4 @@
+import {importCharge,settleImport} from './trade-policy.mjs';
 import {standingProcurement} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
@@ -352,9 +353,10 @@ function planTrade(s,owner,p,stockOwner){
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};
  // Free trades have canonical zero coin movement, including after JSON replay.
  const price=marketPrice(s,p,'local',stockOwner),coin=price===0?0:p.kind==='sell'?price:-price;
- if(p.kind==='sell'&&(!routeOpen(s,p,price)||!businessCanBuy(s,p.vendor,price)))return {reason:'market-demand'};
+ if(p.kind==='sell'&&(!routeOpen(s,p,price,owner)||!businessCanBuy(s,p.vendor,price)))return {reason:'market-demand'};
  if(coin){const b=s.economy?.balances;if(!own(b,owner)||!fits(b,{[owner]:coin,[p.vendor]:-coin}))return {reason:'funds'};}
- return {success:d,failure:{},vendor:p.vendor,other,coin,...(p.market||retailMarket(s,p)?{quotedPrice:price}:{})};
+ const charge=p.kind==='sell'?importCharge(s,p,price):undefined;
+ return {success:d,failure:{},vendor:p.vendor,other,coin,...(charge?{importCharge:charge}:{}),...(p.market||retailMarket(s,p)?{quotedPrice:price}:{})};
 }
 // Exact private goods exchanged by two consenting local living actors.
  // The inventory and currency owners are the same ones used by market trade.
@@ -374,6 +376,7 @@ export function applyPersonalTrade(s,x){
 export function applyTrade(s,owner,plan,stockOwner=owner){
  change(s.goods.stocks[stockOwner],plan.success);change(s.goods.stocks[plan.vendor],plan.other);
  if(plan.coin){s.economy.balances[owner]+=plan.coin;s.economy.balances[plan.vendor]-=plan.coin;}
+ if(plan.importCharge)settleImport(s,plan.vendor,plan.importCharge);
 }
 // Reuse the same competence law for unsuccessful paid practical work.
 function failedGoodsLearning(s,q,profession,skills,challenge,resolution){
@@ -429,7 +432,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  const commission=made?.key&&plan.commissionSale?settleCommission(s,q,plan.commissionSale,made,owner):null;
  if(made?.key&&!made.record.facility&&commission?.status!=='complete')m[made.key]=made.quantity;
  if(made?.residue)m[made.residue.item]=made.residue.quantity;
- return {kind:p.kind,...worn,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
+ return {kind:p.kind,...worn,...(plan.gatheringTools?{tools:plan.gatheringTools}:{}),...failedLearning,...(tradeMastery&&Object.keys(tradeMastery).length?{mastery:tradeMastery}:{}),...(facilityWear.length?{facilityWear}:{}),...(success&&plan.hunt?{huntContract:plan.hunt}:{}),items:{...delta,...(made?.key&&!made.record.facility&&commission?.status!=='complete'?{[made.key]:made.quantity}:{}),...(made?.residue?{[made.residue.item]:made.residue.quantity}:{})},...(made?.residue?{residue:made.residue}:{}),...(commission?{commission}:{}),...(made?.key?{creation:{item:made.key,...craftedWork(s,made.key,true),...structuredClone(made.record),...finishedGradeView(s,made.record,knownAppraisals(s,q.actorId))},mastery:made.growth,...(Object.keys(plan.creation.tools).length?{workshop:structuredClone(plan.creation.tools)}:{}),...(made.learned.length?{learned:[...made.learned]}:{})}:made?{processing:{quantity:0,quality:made.quality},mastery:{}}:{}),...(success&&plan.importCharge?{tariff:plan.importCharge.amount}:{}),...(plan.quotedPrice!==undefined?{price:plan.quotedPrice}:{}),coinDelta:plan.owner?wage:success?(plan.coin??0):0,...(plan.owner?{institution:owner,...(stockOwner!==owner?{stockOwner}:{}),treasuryDelta:success?(plan.coin??0)-wage+(commission?.price??0):0}:{})};
 }
 function craftedWork(s,item,assessed=false){
  const work=workSummary(s,item,assessed);

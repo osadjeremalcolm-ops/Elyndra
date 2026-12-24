@@ -1,3 +1,4 @@
+import {importAllowed,freightPermitted} from './trade-policy.mjs';
 import {householdBudget} from './household-economy.mjs';
 import {procurementOpen} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
@@ -112,7 +113,8 @@ export function standingRoute(s,key){
 
 // The buyer can still pay for real goods brought from elsewhere after
 // the supplier sells out. No credit, extra coins or cargo appear in transit.
-export function routeOpen(s,p,price=p.price){
+export function routeOpen(s,p,price=p.price,id){
+ if(!importAllowed(s,p,price,id))return false;
  if(!procurementOpen(s,p,price))return false;
  const routes=network(s)?.routes;
  if(!routes||p.kind!=='sell')return true;
@@ -155,6 +157,7 @@ export function routeGoals(s,id){
  if(!routes||!policy?.commerce?.length||a.controller!=='world'||!a.living.health.hp)return [];
  const result=[];
  for(const [key,r] of Object.entries(routes)){
+  if(!freightPermitted(s,id,key))continue;
   const known=policy.commerce.find(x=>x.buy===r.source);
   if(!known||!a.knowledge.includes(policy.opportunities[r.source]))continue;
   const source=s.targets[r.source],bid=s.targets[key],p=source.goods;
@@ -164,7 +167,7 @@ export function routeGoals(s,id){
    if(closedBusiness(s,p.vendor)||!p.uses||a.location!==source.location)continue;
    const cost=marketPrice(s,p);
    if(r.price-cost<known.margin||s.economy.balances[id]-cost<policy.coinReserve)continue;
-  }else if(a.location===bid.location&&!routeOpen(s,bid.goods))continue;
+  }else if(a.location===bid.location&&!routeOpen(s,bid.goods,bid.goods.price,id))continue;
   const targetId=carrying?key:r.source,intent=carrying?'sell':'buy';
   if(a.agency.goals.some(g=>!g.done&&g.targetId===targetId&&g.intent===intent)||result.some(g=>g.targetId===targetId))continue;
   result.push({id:targetId,targetId,source:'commerce',intent,motive:'duty',priority:carrying?60:40,repeat:true,done:false});
@@ -179,6 +182,7 @@ export function freightNotices(s,id){
  if(!e?.networks||!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
  const rows=[];
  for(const [key,r] of Object.entries(e.routes)){
+  if(!freightPermitted(s,id,key))continue;
   const t=s.targets[r.source],p=t.goods;
   if(t.location!==a.location||!p.uses||closedBusiness(s,p.vendor)||annihilatedLocation(s,s.targets[key].location))continue;
   rows.push({item:s.goods.items[p.item].name,quantity:p.quantity,price:r.price,
@@ -197,6 +201,7 @@ export function additionalCargo(s,id){
  const goals=[],budget=householdBudget(s,id);
  if(!budget)return goals;
  for(const [key,r] of Object.entries(e.routes)){
+  if(!freightPermitted(s,id,key))continue;
   const t=s.targets[r.source],p=t.goods,bid=s.targets[key];
   if(policy.commerce.some(x=>x.buy===r.source||s.targets[x.buy].goods.item===p.item))continue;
   const partner=policy.commerce.find(x=>a.knowledge.includes(policy.opportunities[x.buy])&&
@@ -207,7 +212,7 @@ export function additionalCargo(s,id){
    (m.intent==='buy'||m.intent==='sell')&&s.targets[m.targetId]?.goods?.item===p.item);
   const carrying=held>=p.quantity&&last?.intent==='buy'&&last.targetId===r.source;
   if(carrying){
-   if(a.location===bid.location&&!routeOpen(s,bid.goods))continue;
+   if(a.location===bid.location&&!routeOpen(s,bid.goods,bid.goods.price,id))continue;
   }else{
    if(a.location!==t.location||held>0||!p.uses||closedBusiness(s,p.vendor)||
       (s.goods.stocks[p.vendor][p.item]??0)<p.quantity||budget.shortfall||
