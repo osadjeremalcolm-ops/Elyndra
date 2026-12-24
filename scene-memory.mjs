@@ -1,6 +1,7 @@
 import {disclosedPeople} from './character-presentation.mjs';
 import {socialHistory} from './campaign-history.mjs';
 import {learningContext} from './learning-context.mjs';
+import {livedWorld} from './lived-world.mjs';
 // Knowledge is appended when learned. Registration revision can be much
 // earlier. A topic is a search hint, never evidence of who was present.
 function terms(topics){
@@ -212,7 +213,11 @@ export function narrationGrounding(s,viewer,selection={},practice){
  }
  const context=known.slice(-3).map(f=>f.text);
  if(observation&&!context.includes(observation.text))context.push(observation.text);
- const learning=learningContext(s,viewer,{selection,people,known,focus,recent,practice,include:f=>sources.add(f)});
+ const include=f=>sources.add(f);
+ const learning=learningContext(s,viewer,{selection,people,known,focus,recent,practice,include});
+ // Use the actual subject, including completed work when no exchange was
+ // supplied. Never use private target descriptions as spoken scene text.
+ const world=livedWorld(s,viewer,{known,people,topic:[...focus,...learningTerms(learning)],recent,include});
  const search=subjectSearch([...focus,...learningTerms(learning)],context,[...names.values(),actor.living?.name??''],people);
  // Keep room for both what was said and what was independently learned.
  for(const discovery of ['narrative','resolved']){
@@ -221,8 +226,15 @@ export function narrationGrounding(s,viewer,selection={},practice){
  }
  const earlierDialogue=search(spoken.filter(d=>!shown.has(d)),4);
  if(!learning&&!cast.size&&!known.length&&!spoken.length)return {};
- return {grounding:{people:people.map(({shared,...p})=>p),...(learning?{learning}:{}),...(earlierDialogue.length?{earlierDialogue}:{}),
-  facts:[...sources].sort(older).map(f=>({...f,knownBy:[viewer,...people.filter(p=>s.actors[p.id].knowledge.includes(f.id)).map(p=>p.id)]}))}};
+ // Put the active exchange and its local evidence ahead of older callbacks.
+ // The historical tail remains chronological. One account can serve both.
+ const lead=new Set([observation?.id,...(world?.context??[]).map(x=>x.fact),
+  ...(learning?.discoveries??[]),...(learning?.transfer??[]).map(x=>x.fact)]);
+ const order=new Map([...lead].map((id,i)=>[id,i]));
+ const ordered=[...sources].sort((a,b)=>(order.get(a.id)??order.size)-(order.get(b.id)??order.size)||older(a,b));
+ return {grounding:{...(world?{world}:{}),...(learning?{learning}:{}),
+  facts:ordered.map(f=>({...f,knownBy:[viewer,...people.filter(p=>s.actors[p.id].knowledge.includes(f.id)).map(p=>p.id)]})),
+  people:people.map(({shared,...p})=>p),...(earlierDialogue.length?{earlierDialogue}:{})}};
 }
 
 // Private GM projection. Call only after GM authorisation. The cast is
@@ -257,6 +269,8 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0,learning:re
  // Keep the focus on the viewpoint actor's scene even when others know more.
  const learning=learningContext(s,actorId,{selection:{learning:request},people,known:pool.values(),
   focus:query,recent:observations,include:f=>records.set(f.id,f)});
+ const world=livedWorld(s,actorId,{known:[...pool.values()].filter(f=>people[0].knowledge.has(f.id)),
+  people:people.slice(1),topic:[...query,...learningTerms(learning)],recent:observations,include:f=>records.set(f.id,f)});
  // Mark *all* holders in the selected cast, even when the same fact fell
  // outside one person's short list. Never infer permission to disclose it.
  const facts=[...records.values()].map(f=>({...f,knownBy:people.filter(p=>p.knowledge.has(f.id)).map(p=>p.id)}));
@@ -284,6 +298,6 @@ export function sceneMemory(s,actorId,{actorIds=[],topics=[],since=0,learning:re
   if(c&&cast.includes(c.actorId))
    retain(recent,{revision:r.revision,actorId:c.actorId,skill:c.skill,targetId:c.targetId,outcome:c.outcome},12);
  }
- return {people:people.map(({knowledge,...p})=>p),facts,recent,...(learning?{learning}:{}),
+ return {...(world?{world}:{}),people:people.map(({knowledge,...p})=>p),facts,recent,...(learning?{learning}:{}),
   earlierDialogue:callbacks.filter(d=>!recent.includes(d)).slice(-4)};
 }

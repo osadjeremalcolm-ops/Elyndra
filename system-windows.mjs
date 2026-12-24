@@ -495,7 +495,7 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
  return {revision:raw.revision,time:raw.time,...(raw.date?{date:raw.date}:{}),available,windows:monetaryRows(windows,v.currencyUnit),...(character?{personalRecord:{title:character.title,sections:personalRecordSections(book)}}:{})};
 }
 function skillWindow(x,r){
- const terms=Object.entries(x.parts).map(([k,n])=>label(k==='attribute'?x.attribute:k)+' '+signed(n)).join(' · ');
+ const terms=Object.entries(x.parts).map(([k,n])=>label(k==='attribute'?x.attribute:k==='insight'?'prior-experience':k)+' '+signed(n)).join(' · ');
  const roll=r.roll===null?'Certain':r.roll+' '+signed(x.modifier)+' = '+r.total+(x.opposed?'':' vs '+r.dc);
  const learned=x.learning;
  return panel('skill-check',x.opposed?'Opposed check':'Skill check',[

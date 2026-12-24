@@ -40,6 +40,9 @@ const disadvantages=['poor-memory','frail','poor-coordination','reckless','short
 const situations={prepared:1,advantageous:2,distracted:-1,adverse:-2};
 const movement=['footwork','balance','stealth','athletics','wrestling','riding','swimming','endurance'];
 const coordination=['footwork','balance','stealth','archery','riding','swordsmanship'];
+// Reading a situation is different from seeing it, testing it, or acting on it.
+// A thought is free. It need not be correct, and it cannot verify itself.
+const interpretation=new Set(['recall','investigation','insight','tactics','magical-theory']);
 const steps=[3,10,25,60,150];
 const bonus=n=>steps.filter(min=>n>=min).length;
 
@@ -71,7 +74,7 @@ export function validateCheckProfiles(s){
 
 // Older campaign observations can transfer only from the actor's own
 // successful, rolled, timed discovery. A rumour or GM reveal cannot qualify.
-function personalLessons(s,actor,wanted){
+export function personalLessons(s,actor,wanted){
  const known=new Set(s.actors[actor].knowledge),lessons=new Map(),legacy=new Map();
  for(const {result:r} of Object.values(s.history)){
   if(!r.success||!Number.isInteger(r.roll)||!r.elapsed||!r.discovery?.learned?.length)continue;
@@ -271,7 +274,8 @@ export function skillContext(s,actor,selection){
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
  const effort={level:taskEffort(side,attributeOf(side)),
   guide:'Choose none for watching, light for slow drills, moderate for sustained movement or heavy for strenuous work. Judge pace and load separately from difficulty. Include movement during mental tasks. Use partner for a participating NPC or opponent for direct opposition. Count active time once.'};
- return {skill:side.skill,difficulty:difficultyGuide,effort,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
+ return {skill:side.skill,...(interpretation.has(side.skill)?{defaultResolution:'interpretation-only'}:{}),
+  difficulty:difficultyGuide,effort,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
   recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};
 }
 
@@ -315,6 +319,37 @@ export function needsSkill(t){
  const c=t?.context;
  return c?.actorId&&c.dc>1&&!own(c,'check')&&!c.research&&!t.physical?.feat&&
   only(t,['location','context','progress','physical','secret']);
+}
+
+// Live authoring only. Check the registered draft so new actors, evidence and
+// dependent actions in one registration work exactly like existing records.
+// Never reinterpret a historical target, charge for a hunch or decide it is
+// true. An ordinary account of a guess belongs to its speaker.
+export function interpretationOnly(s,ids){
+ if(!ids.length)return false;
+ const dependent=new Set(ids.map(id=>s.targets[id]?.context?.requiresCompletion).filter(Boolean));
+ for(const id of ids){
+  const t=s.targets[id],c=t?.context,x=c?.check;
+  if(!interpretation.has(x?.skill)||x.opponent||x.partner||c.method||c.dc<=1||
+     c.cost||dependent.has(id)||Object.keys(c.requirements?.supplies??{}).length||
+     taskEffort(x,attributeOf(x),t.physical)!=='none')continue;
+  // A fact already required to start the task is not a possible discovery.
+  if(!c.successFacts.length)return true;
+  const known=new Set([...s.actors[c.actorId].knowledge,...c.requiresKnowledge]);
+  // A second identifier for the same statement about the same subject
+  // contributes nothing. Rumour and belief can still merit verification.
+  const newEvidence=c.successFacts.some(k=>{
+   const f=s.world.facts[k];
+   if(known.has(k)||f.kind!=='fact'||f.discovery!=='resolved')return false;
+   for(const id of known){
+    const prior=s.world.facts[id];
+    if(prior?.kind==='fact'&&prior.entityId===f.entityId&&prior.text===f.text)return false;
+   }
+   return true;
+  });
+  if(!newEvidence)return true;
+ }
+ return false;
 }
 
 function consistentSide(x,actor,def){

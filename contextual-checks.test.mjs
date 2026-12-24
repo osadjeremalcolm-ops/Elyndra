@@ -312,6 +312,55 @@ function fullBatch(b){
   {principal,action:{campaignId,rulesVersion,requestId,actorId,intent:'attempt',targetId},options:{worldTurns}}
  ]};
 }
+test('unaided interpretation cannot mint a second roll, clock change, practice or discovery',()=>{
+ const s=fresh();
+ const watch=liveAttempt(s,{dc:20,cost:0,description:'Which hand came up first?',check:{skill:'observation'}});
+ const seen=runGmBatch(s,watch);
+ assert.equal(seen.state.history['try-check'].result.success,false);
+ const state=reload(seen.state),before=JSON.stringify(state);
+ for(const skill of ['investigation','recall','tactics','insight','magical-theory']){
+  const b=liveAttempt(state,{registrationId:'assumption',targetId:'obvious',requestId:'think',cost:0,
+   description:'Sketch the two positions already seen and think about what might fit between them.',
+   check:{skill,effort:'none',situation:'prepared'}});
+  assert.equal(gmContext(state,'gm','a',{checks:{skill}}).checks.defaultResolution,'interpretation-only');
+  for(const request of [b,fullBatch(b)]){
+   const out=runGmBatch(state,request);
+   assert.equal(out.result.steps[0].reason,'interpretation-only');
+   assert.equal(out.state,state);
+  }
+ }
+ assert.equal(JSON.stringify(state),before);
+ assert.deepEqual(reconcileGmBatch(state,watch,'gm').steps,seen.result.steps);
+});
+test('prior knowledge cannot be sold back as a discovery, but independent evidence and actual contests still resolve',()=>{
+ const s=register(fresh(),{entities:{reader:person},actors:{b:rival()},facts});
+ const evidence=task('investigation',{}, {description:'Check the sentry log for evidence of a decoy',cost:0,dc:6,successFacts:['fact-lesson']});
+ const prior=structuredClone(evidence);prior.context.requiresKnowledge=['fact-lesson'];
+ assert.equal(author(s,{targets:{prior}}).result.reason,'interpretation-only');
+ const n=register(s,{targets:{evidence}});
+ const out=act(n,'evidence');
+ assert.deepEqual(out.result.discovery.learned,['fact-lesson']);
+ assert.equal(author(reload(out.state),{targets:{again:evidence}}).result.reason,'interpretation-only');
+ const copy=structuredClone(evidence);copy.context.successFacts=['fact-copy'];
+ assert.equal(author(out.state,{facts:{'fact-copy':facts['fact-lesson']},targets:{copy}}).result.reason,'interpretation-only');
+ const contest=task('tactics',{opponent:{actorId:'b',skill:'deception'}},{cost:0});
+ const m=register(out.state,{targets:{contest}});
+ assert.equal(act(m,'contest').result.check.opposed,true);
+ const legacy=fresh();
+ legacy.targets.old=task('investigation',{}, {cost:0});
+ const past=act(reload(legacy),'old');
+ assert.ok(past.result.check.learning);
+ assert.deepEqual(reload(past.state),past.state);
+});
+test('the same action can have a concrete downstream consequence without granting a fact',()=>{
+ const s=fresh(),plan=task('tactics',{}, {cost:0,dc:6});
+ const follow=task('footwork',{}, {cost:0,requiresCompletion:'plan'});
+ const n=register(s,{targets:{plan,follow}});
+ assert.equal(act(n,'follow').state,n);
+ const result=act(n,'plan');
+ assert.equal(result.result.success,true);
+ assert.equal(act(result.state,'follow').result.status,'committed');
+});
 test('a compact fixed check and the two explicit steps produce identical campaign state including discovery and practice',()=>{
  const s=register(fresh(),{entities:{reader:person}});
  const b=liveAttempt(s,{dc:6,facts,successFacts:['fact-lesson']});
