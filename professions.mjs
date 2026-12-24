@@ -400,7 +400,11 @@ export function prepareNativeMentorship(s,q,t,plans){
  if(!suppressed&&lesson.factor>=quality)plan.trainingEnvironment={kind:lesson.kind,factor:lesson.factor};
  // Preserve the native workload for the following ordinary material planner.
  // That planner deletes it after the single combined action; no batching.
- if(combined)plan.sustainedRemaining=remaining;else delete plan.sustainedRemaining;
+ if(combined)plan.sustainedRemaining=remaining;
+ else{
+  plan.preparationRemaining=remaining;
+  delete plan.sustainedRemaining;
+ }
  return {id:record.id,mentor:record.mentor,student:record.student,target:record.target,system:lesson.key,factor:Math.max(quality,lesson.factor)};
 }
 

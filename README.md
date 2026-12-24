@@ -49,6 +49,29 @@ An explicit roster replaces automatic matching. It carries into contiguous turns
 
 Read the GM step's `practiceReview` before describing a group. Rows give the actor and target, completed units and stop reason. Committed work includes the request ID, gain and expenditure. A zero means no completed unit. A missing pupil has no settlement through this step. Check before narrating an outcome. Player views omit the private roster and results. Reconcile the original batch with its original roster and options after an uncertain acknowledgement.
 
+## Personal progression, recovery and experience
+
+The eight personal disciplines use their own thresholds. At a major change in capability the work for the next proof can rise sharply. Later stages carry the increase forward while the rate of growth eases. A practitioner can get ahead through talent, instruction, access, inheritance and experience. Neither age nor time served grants a proof. Godhood retains its separate law.
+
+For a scale check, the table uses equal A aptitude in the relevant families, conventional successful preparation, a functioning native foundation and **400 effective practice hours per year**. Values are approximate. They exclude travel, failed attempts, acquiring resources, extraordinary advantages and the time to earn independent proofs. The actual calendar follows each person's circumstances. The historical livelihood estimate starts at 300 hours in an ordinary year before adjustments for diligence and local access.
+
+| Path | Stages with especially large increases in work | Preparation through the final stage at that pace |
+| --- | --- | ---: |
+| Martial | 8, 10, 13, 17, 20, 23 | 5,647 years |
+| Arcane | 8, 11, 13, 16, 19 | 4,976 years |
+| Soul | 9, 12, 15, 18 | 3,203 years |
+| Runic | 8, 11, 14 | 3,906 years |
+| Dimensional | 10, 12, 15 | 3,921 years |
+| Living Transmutation | 10, 12, 14 | 2,846 years |
+| Spirit Covenant | 6, 11, 13 | 2,343 years |
+| Divine Mysticism | 7, 12, 14, 16 | 2,848 years |
+
+Fresh worlds store the revised requirements. Existing saves retain their stored tables and every earned proof. Flesh Tempering still requires 28,800 work. After proof of the preceding tissue, the same work earns 1.6× for tendon, 2.2× for bone, 2.8× for marrow and 3.4× for organ. Full integration remains due before Vital Force Awakening. These changes to future practice, recovery and experience apply to existing current-law characters too.
+
+Hard study builds fatigue across techniques, teachers and disciplines for that person. Full-effort minutes add eight minutes of recovery load up to sixteen hours. Ordinary time away removes load at the clock rate and deliberate rest removes it twice as fast. At the start of each paid unit the practitioner retains 100%, 80%, 55% or 30% of ordinary preparation across bands starting at 0, 45, 75 and 105 full-effort minutes. Native costs, strain, charges and health remain in force. Sustained and concurrent study use the same rules. A cautious NPC can favour recovery or another pursuit and reconsider as fatigue lifts.
+
+A real discovery, hard-won contest, qualification, service, expedition or original work can inform practice when the resolved action supports the connection. A routine wage, declared ambition or repeated action cannot generate credit on its own. One person can hold one pending experience per discipline and use at most two distinct sources during that stage. The next relevant successful paid preparation can include a bounded gain once. This never supplies the proof itself. The action window identifies the included amount. Use the viewer's own `grounding.learning.pursuits` and `practiceCondition` to inform the scene. Keep routine competence implicit and other people's discoveries private.
+
 ## Learning recall
 
 The ordinary GM scene and committed batch lead with what is happening and which local accounts matter. In `grounding.learning`, `practice` records recently attempted skills and their outcomes. An `applied` reference identifies prior experience used in that check. `discoveries` identifies new resolved facts the viewpoint character actually acquired from those checks. An empty list is a perfectly ordinary result even on a success. Native preparation stays with the relevant path. The GM uses the original receipts for any other gains or effects.

@@ -159,6 +159,8 @@ import {closingPoints,surrenderResponses,holdResponses,reactiveNativeGoal,combat
 import {validateFieldItem,portableFieldAction,fieldItemView,craftedMedicine,fieldRemedy,contextualConsumption,contextualReading,inspectWrittenWork} from './field-items.mjs';
 import {validatePhysical,validateCare,preparePhysical,applyPhysical,prepareCare,applyCare,preparePhysicalExertion,prepareEmbodiedFeat,growEndurance,growEmbodiedHealth,naturalRecovery,ordinaryTask,prepareTaskEffort,spendExertion,restoreStamina} from './physical-health.mjs';
 import {validateChallenge,prepareChallenge,applyChallenge} from './development-challenge.mjs';
+import {studyQuote,singleStudy,finishStudy,validatePracticeLoad,nextPracticeRecovery} from './practice-recovery.mjs';
+import {recordPursuit,validatePursuits} from './pursuit-learning.mjs';
 import {validateNativeTarget,prepareNative,applyNative,nativePreparationSeconds,isNativePreparation,nativePreparationYield} from './native-development.mjs';
 import {validateLiving,livingView} from './living-actor.mjs';
 import { spawnSync } from 'node:child_process';
@@ -261,7 +263,7 @@ function exposedInterval(s,a,end,inclusive=false){
 export function validSustained(q){
  return ['cultivate-martial','cultivate-arcane','cultivate-soul','cultivate-runic','cultivate-dimensional','cultivate-transmutation','cultivate-covenant','cultivate-mysticism','cultivate-godhood'].includes(q.intent)&&record(q.inputs)&&Object.keys(q.inputs).length===1&&Number.isSafeInteger(q.inputs.sustainedSessions)&&q.inputs.sustainedSessions>=2;
 }
-function sustainPrepared(s,q,p,completeBy,allowReaction,carried=0){
+function sustainPrepared(s,q,p,completeBy,allowReaction,carried=0,startedAt=s.time-carried){
  const key=q.intent.slice(10),native=p[key],requested=q.inputs.sustainedSessions,a=s.actors[q.actorId];
  const gainField=native?.sustainedGainField??(['transmutation','covenant'].includes(key)?'studyGain':'gain'),unitGain=native?.[gainField];
  if(completeBy===undefined||!allowReaction)return {reason:'sustained-budget'};
@@ -289,7 +291,9 @@ function sustainPrepared(s,q,p,completeBy,allowReaction,carried=0){
  const extraBounds=[];
  // Stop at the first opportunity to attempt a proof. Keep the full paid
  // session, including any work that carries forward toward awakening.
- if(native.proofRemaining>0)extraBounds.push(['proof-ready',Math.ceil(native.proofRemaining/unitGain)]);
+ const quote=studyQuote(s,q,p,startedAt);
+ const priced=quote?.(Math.min(requested,Math.max(1,Math.floor(30*86400/unit))));
+ if(!quote&&native.proofRemaining>0)extraBounds.push(['proof-ready',Math.ceil(native.proofRemaining/unitGain)]);
  if(repeatableAid&&aid.amount){
   const available=(s.goods?.stocks[aid.owner]?.[aid.item]??0)-(a.agency?.livelihood?.stock?.[aid.item]??0);
   extraBounds.push(['cultivation-material',Math.floor(available/aid.amount)]);
@@ -300,7 +304,7 @@ function sustainPrepared(s,q,p,completeBy,allowReaction,carried=0){
   if(native.metabolic)extraBounds.push(['metabolic-reserve',Math.floor(m.metabolic/native.metabolic)]);
  }
  if(!Number.isSafeInteger(cost)||cost<0||(!secondary&&(native.strain||native.metabolic))||native.consume?.length||native.consume?.amount||native.charge)return {reason:'sustained-not-safe'};
- const bounds=[['requested',requested],[native.sustainedStop??'benchmark-ready',Math.ceil(native.sustainedRemaining/unitGain)],...extraBounds,['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),...(stamina?[['stamina',Math.floor(a.living.health.stamina/stamina)]]:[]),...(sponsored?[['sponsorship-end',Math.floor((sponsorUntil-s.time)/unit)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
+ const bounds=[['requested',requested],[priced?.stop??native.sustainedStop??'benchmark-ready',priced?(priced.stop?priced.sessions:Infinity):Math.ceil(native.sustainedRemaining/unitGain)],...extraBounds,['resource',mana?Math.floor(a.mana/mana):Number.MAX_SAFE_INTEGER],...(cost?[[nativeCost[0],Math.floor(reserve/cost)]]:[]),...(stamina?[['stamina',Math.floor(a.living.health.stamina/stamina)]]:[]),...(sponsored?[['sponsorship-end',Math.floor((sponsorUntil-s.time)/unit)]]:[]),['time-limit',Math.floor(limit/unit)],['overflow',Number.MAX_SAFE_INTEGER-p.t.progress]];
  let sessions=Math.min(...bounds.map(x=>x[1]));if(sessions<1)return {reason:bounds.find(x=>x[1]===sessions)[0]};
  // A class can finish a unit begun in the preceding verified window.
  // Do not ask the quiet-period planner about time beyond this interval.
@@ -308,12 +312,13 @@ function sustainPrepared(s,q,p,completeBy,allowReaction,carried=0){
  const beforeBoundary=Math.floor((period.seconds+carried)/unit);if(beforeBoundary<1)return {reason:'period-boundary'};
  sessions=Math.min(sessions,beforeBoundary);
  const stop=period.boundary?'period-boundary':bounds.find(x=>x[1]===sessions)?.[0]??'time-limit';
- const gross=BigInt(sessions)*BigInt(unitGain),remaining=BigInt(native.sustainedRemaining),gain=Number(gross>remaining?remaining:gross);
+ const practice=quote?.(sessions);
+ const gross=BigInt(sessions)*BigInt(unitGain),remaining=BigInt(native.sustainedRemaining),gain=practice?.gain??Number(gross>remaining?remaining:gross);
  const action={...p.action,seconds:unit*sessions,cost:mana*sessions,sustained:{requested,sessions,stop}};
  const resistance=native.trainingResistance;
- const weighted=resistance?{trainingResistance:{...resistance,extraStamina:resistance.extraStamina*sessions,extraConditioning:Math.max(0,gain-Number([remaining,BigInt(unitGain-resistance.extraConditioning)*BigInt(sessions)].reduce((a,b)=>a<b?a:b)))}}:{};
+ const weighted=resistance?{trainingResistance:{...resistance,extraStamina:resistance.extraStamina*sessions,extraConditioning:practice?.weighted??Math.max(0,gain-Number([remaining,BigInt(unitGain-resistance.extraConditioning)*BigInt(sessions)].reduce((a,b)=>a<b?a:b)))}}:{};
  const paid=key==='martial'?{p:{...native.p,vitalCost:cost*sessions}}:key==='soul'?{p:{...native.p,su:cost*sessions}}:nativeCost?{[nativeCost[1]]:cost*sessions}:{};
- return {...p,action,...(repeatableAid?{cultivationAid:{...aid,...(aid.amount?{amount:aid.amount*sessions}:{}),sessions}}:{}),exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid,...weighted,...(secondary?{strain:(native.strain??0)*sessions,...(key==='transmutation'?{metabolic:(native.metabolic??0)*sessions}:{})}:{})}};
+ return {...p,action,...(practice?{practice}:{}),...(repeatableAid?{cultivationAid:{...aid,...(aid.amount?{amount:aid.amount*sessions}:{}),sessions}}:{}),exertion:{...p.exertion,cost:stamina*sessions,mana:action.cost},...(academy?{affiliation:{...affiliation,standing:Math.min(200,(affiliation.standing??0)*sessions)}}:{}),[key]:{...native,[gainField]:gain,...paid,...weighted,...(secondary?{strain:(native.strain??0)*sessions,...(key==='transmutation'?{metabolic:(native.metabolic??0)*sessions}:{})}:{})}};
 }
 export function validate(s){checkState(s);}
 // A checked read can keep the small receipt groups from this same pass.
@@ -323,6 +328,7 @@ function checkState(s,reading=false){
  if(Object.hasOwn(s,'embodiedAscension')&&s.embodiedAscension!==true)throw Error('invalid embodied rule');
  for(const [id,a] of Object.entries(s.actors)) if(!record(a)||!validId(id)||!validId(a.controller)||!validId(a.location)||!uint(a.mana)||!uint(a.attribute)||!uint(a.proficiency)||!Array.isArray(a.knowledge)||!a.knowledge.every(x=>typeof x==='string')) throw Error('invalid actor');
  validateMortalSpecies(s);
+ validatePracticeLoad(s);
  for(const a of Object.values(s.actors)) if(Object.hasOwn(a,"living")){validateLiving(a.living,s);if(a.living.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');}
  s=validationView(s);
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
@@ -340,12 +346,13 @@ function checkState(s,reading=false){
   if(formWorking(t.context?.manifestation)&&!t.context.uses)formActions++;
  }
  const usedChecks=validateRegistry(s);
- const arts=[],checks=[],rows=historyView(s,arts,checks,reading);
+ const arts=[],checks=[],pursuits=[],rows=historyView(s,arts,checks,reading);
  let invalidSpan=false;
  for(const id of historyIds(s)){
   const h=s.history[id];
   if(!record(h)||!validId(id)||typeof h.fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(h.fingerprint)||!h.result||h.result.status!=='committed'||!uint(h.result.revision)||h.result.revision>s.revision) throw Error('invalid history');
   const r=h.result,p=r.gameplaySpan;
+  if(r.pursuit||r.pursuitTransfer)pursuits.push([id,h]);
   if(p!==undefined&&(!record(p)||Object.keys(p).length!==2||!uint(p.worldTurns)||p.worldTurns>5||!uint(p.endRevision)||p.endRevision<r.revision||p.endRevision>s.revision||r.gameplayActivity!==undefined))invalidSpan=true;
   if(Object.hasOwn(r,'check')||Object.hasOwn(h,'resistance')||Object.hasOwn(h,'priorPractice'))checks.push(h);
   if(rows)collectRelationships(rows,id,h);
@@ -374,6 +381,7 @@ function checkState(s,reading=false){
   }else if(absent.has(v.owner))throw Error('invalid embodied actor');
  }
  if(absent.size)throw Error('missing dismissed body');
+ validatePursuits(s,pursuits);
  validateCheckHistory(s,usedChecks,hash);
  if(invalidSpan)throw Error('invalid gameplay receipt span');
  if(reading)return s;
@@ -1397,7 +1405,7 @@ function nativeProgressionOptionsPrepared(s,actorId,principal){
   const state=enrollment?.state??(source==='contextual'?{...s,targets:{...s.targets,[id]:t}}:s);
   const intent='cultivate-'+key,plan=planAction(state,{actorId,targetId:id,intent},principal);
   if(plan.reason)return;
-  const expenditure=nativeTrainingExpenditure(key,p,plan,key==='soul'?s.soulLaws[p.law]:undefined),preparation=nativePreparationYield(key,p.kind,plan[key]);
+  const expenditure=nativeTrainingExpenditure(key,p,plan,key==='soul'?s.soulLaws[p.law]:undefined),preparation=nativePreparationYield(key,p.kind,singleStudy(state,{actorId,intent},plan,state.time)[key]);
   options.push({targetId:id,intent,kind:p.kind,...(guardianAction&&p.target?{applicationId:p.target,guardian:structuredClone(s.targets[p.target].covenantUse.guardian)}:{}),...(key==='soul'&&p.expression?{expression:structuredClone(p.expression)}:{}),...(key==='soul'&&p.expression?.id?{subject:p.expression.id,...(p.expression.link?{link:p.expression.link}:{})}:{}),...(key==='arcane'&&p.expression&&(['world','application'].includes(p.expression.mode)||['develop-projection','mature-manifestation','sustain-spell','restore-projection-outlet','temper-projection','develop-domain-screen','restore-release-outlet','guide-release-outlet','resist-world-layer'].includes(p.kind))||key==='dimensional'&&['manifest-spatial-mark','shape-pocket-aperture'].includes(p.kind)?{expression:structuredClone(p.expression)}:{}),...(key==='dimensional'&&p.kind==='dismiss-spatial-mark'?{mark:p.mark}:{}),...(key==='dimensional'&&p.aperture?{aperture:true,item:p.item}:{}),...(key==='transmutation'&&['activate-metamorphosis','grow-renewal-form'].includes(p.kind)&&p.expression?{expression:structuredClone(p.expression)}:{}),...(key==='transmutation'&&p.reserve?{reserve:p.reserve}:{}),...(key==='transmutation'&&p.organ?{organ:p.organ}:{}),...(['transmutation','dimensional'].includes(key)&&p.method?{method:p.method}:{}),...(key==='dimensional'&&p.rift?{rift:p.rift,anchor:p.anchor}:{}),...(key==='dimensional'&&plan.dimensional?.travel?{destination:plan.dimensional.travel.to}:{}),...(key==='godhood'&&['manifest-personal-edict','invoke-personal-edict'].includes(p.kind)?{expression:structuredClone(p.expression)}:{}),...(p.subject!==undefined&&!['perceive-spirit','discern-jurisdiction'].includes(p.kind)?{subject:p.subject}:{}),...(['mysticism','godhood'].includes(key)&&p.site?{site:p.site}:{}),...(p.purpose!==undefined?{purpose:p.purpose}:{}),...(p.mission!==undefined?{mission:p.mission}:{}),...(key==='mysticism'&&p.kind==='manifest'&&p.expression?{expression:structuredClone(p.expression)}:{}),...(p.amount!==undefined?{amount:p.amount}:{}),...(p.species!==undefined?{species:p.species}:{}),...(p.depot!==undefined?{depot:p.depot}:{}),...(p.group!==undefined?{group:p.group}:{}),...(p.kind.startsWith('evolve-')&&p.step!==undefined?{step:p.step}:{}),...(p.kind.startsWith('evolve-')&&p.stage!==undefined?{stage:p.stage}:{}),...(Array.isArray(p.positions)?{positions:[...p.positions]}:{}),...(key==='martial'&&Array.isArray(p.pathways)?{pathways:[...p.pathways]}:{}),...(p.fact!==undefined&&actor.knowledge.includes(p.fact)?{fact:p.fact}:{}),...(key==='runic'&&p.kind==='evolve-runic-trait'?{artifact:p.other}:{}),...(['integrate-systems','establish-dominion','align-lattice-pair','align-genesis-pair','align-nexus-pair','echo-attune','study-manual-glyph','imprint-pattern','bridge-charge','foundry-repair','foundry-inscribe','develop-personal-lattice','develop-lattice-reserve'].includes(p.kind)?{other:p.other}:{}),...((['transmit-circuit','flow-study'].includes(p.kind)||p.kind==='renew-manifestation'&&p.source)?{from:p.source}:{}),seconds:plan.action.seconds,manaCost:plan.action.cost,source:enrollment?.source??source,...(preparation?{preparation}:{}),...(plan.cultivationAid?{cultivationAid:plan.cultivationAid}:{}),...(plan.trainingMentorship?{trainingMentorship:plan.trainingMentorship}:{}),...(t.opportunity?{closesAt:t.opportunity.closesAt,uses:t.opportunity.uses}:{}),...(expenditure.length?{expenditure}:{}),...(key==='godhood'?{deuCost:plan.godhood.deu,...(plan.godhood.gain?{deuGain:plan.godhood.gain}:{})}:{}),...(key==='transmutation'&&p.kind==='convert-vital'?{possibleChargeGain:plan.transmutation.chargeGain}:{}),...(enrollment?{discipline:key}:{})});
  };
  for(const [id,t] of targetEntries(s)){
@@ -4721,6 +4729,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
    if(planned.action.period)planned.action.period.boundary=false;
   }
  }
+ const studyStart=parallelStart??s.time;
+ if(!planned.practice&&!historical&&!interrupted)planned=singleStudy(s,q,planned,studyStart);
  const {a,t,action,care,physical,native,social,travel,profession,goods,goodsIntent,organisation,organisationIntent,politics,politicsIntent,estate,estateIntent,ascension,ascensionIntent,martial,martialAction,martialFeat,martialTrial,soul,soulAction,soulAccess,soulInsight,arcane,arcaneAction,arcaneUse,arcaneExperiment,runic,runicAction,runicUse,runicTrial,dimensional,dimensionalAction,transmutation,transmutationAction,covenant,covenantAction,mysticism,mysticismAction,godhood,godhoodAction,patronage,patronageAction,patronageEffect,technique,affiliation,context,contextIntent,professionIntent,challengeIntent,careIntent,socialIntent,moveIntent,modifier,certain,utility,grand,support,dimensionalWard,gateTravel,biologicalProtection,combat,warfare,screen,interception,arena,sponsorship,circlePrize,exertion}=planned;
  const n=historical?planningDraft(s):actionDraft(creationState??s,q.requestId,
   calendar?.continuing?{actorId:q.actorId,targetId:q.targetId,partner:social?.npcId??care?.patientId}:undefined);
@@ -4958,6 +4968,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(martial?.trainingResistance?.wearItems?.length)result.trainingResistance.condition=martial.trainingResistance.wearItems.map(item=>spendOrdinaryUse(n,item)).filter(Boolean);
  if(planned.cultivationAid)result.cultivationAid=applyCultivationAid(n,planned.cultivationAid,success);
  if(historical)return {state:n,result};
+ finishStudy(s,n,q,planned,result,studyStart,parallelEnd??(studyStart+action.seconds));
  // Keep breaches observable to the actor and GM. Only an actual local
  // justice action may establish an offence, witnesses, or a penalty.
  if(q.intent.startsWith('cultivate-')&&restrictedTitle(s,q.actorId))result.cultivationCustom='restricted';
@@ -4995,6 +5006,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // Opposing details belong to the private transaction, never a player's receipt.
  rememberQuarter(s,n,q,result.combat);
  observePartyAftermath(s,n,q,result);
+ if(!interrupted&&!direction)recordPursuit(n,q,t,result);
  n.history[q.requestId]={fingerprint,result,...(resistance?{resistance}:{})};
  const entry=n.history[q.requestId];
  if(!resistance&&exertion.other?.cost)entry.partner={actorId:exertion.other.actorId,staminaDelta:-exertion.other.cost};
@@ -7951,7 +7963,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
  }
- const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal)+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
+ const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){
   // During this lesson omit only the automatic suggestion to ask for
   // that very lesson. No score bonus over duties or competing motives.
@@ -8373,7 +8385,7 @@ function pupilPlan(before,after,id,targetId,previous){
  const span=after.time-from+carry,count=Math.floor(span/unit);
  if(count<1)return {stop:'partial',stamp,remainder:span};
  const sessions=goal.cooldown?1:count;
- const extended=sustainPrepared(before,{...selected.q,inputs:{sustainedSessions:sessions}},planned,before.time+span,true,carry);
+ const extended=sustainPrepared(before,{...selected.q,inputs:{sustainedSessions:sessions}},planned,before.time+span,true,carry,from-carry);
  if(extended.reason)return {stop:extended.reason};
  const end=from-carry+extended.action.seconds;
  return {npc,selected:{...selected,planned:extended,immediateResponse:continuing},key,
@@ -8523,7 +8535,7 @@ function runCalendar(start,request,principal,action,completeBy){
    const chosen=selectNpc(view,calendarRequest(s,id),'world');
    if(!chosen){
     idle.add(id);
-    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,localOpportunityBoundary(view,id,end));
+    const reconsider=a.agency.goals.reduce((time,g)=>!g.done&&g.nextAt>s.time?Math.min(time,g.nextAt):time,Math.min(localOpportunityBoundary(view,id,end),nextPracticeRecovery(a,s.time)));
     if(reconsider<end){ready.set(id,reconsider);next=Math.min(next,reconsider);}
     managed.add(id);continue;
    }
@@ -8814,10 +8826,15 @@ export function resolveScheduledNpcTurn(s,principal,options){
   }
   const sessions=Math.floor(span/planned.action.seconds),request={...selected.q,inputs:{sustainedSessions:sessions}};
   if(validSustained(request)){
-   const extended=sustainPrepared(base,request,planned,base.time+span,true);
+   const extended=sustainPrepared(base,request,planned,base.time+span,true,0,remoteStudy?s.time-span:base.time);
    if(!extended.reason&&extended.action.sustained.sessions>1&&routineFits(a,goal,remoteStudy?s.time:s.time+extended.action.seconds,false)){
     selected.planned=extended;
-    if(remoteStudy)next.parallelStart=s.time-extended.action.seconds;
+    // Price and record one interval. A reserve or proof can end
+    // practice early, leaving the rest of the window for recovery.
+    if(remoteStudy){
+     next.parallelStart=s.time-span;
+     next.parallelEnd=next.parallelStart+extended.action.seconds;
+    }
    }
   }
  }

@@ -2,7 +2,7 @@ import {targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
 import {academyCultivationEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
-import {martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
+import {tissuePractice,martialPreparationLearning,martialInternalPractice} from './martial-refinement.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
 import {validateAppliedMastery,validateMemoryTarget,prepareMemoryTransfer,applyMemoryTransfer,appliedMasteryView,prepareMasteryTrial,applyMasteryTrial} from './martial-mastery.mjs';
 import {validateMartialRefinementLaw,refinedCapacity,validateLinkedOpening,prepareLinkedOpening,linkedOpeningLimit,validateMartialFeats,prepareMartialFeat,applyMartialFeat,martialRefinementView} from './martial-refinement.mjs';
@@ -194,7 +194,7 @@ export function prepareMartial(s,q,t){
  case 'restore-meridian':if(!l.refinementLaw||!m.mc01||mcRealm(m)<12||!nativeWound(s,a,'martial',p.subject))return {reason:'martial-capability'};break;
  case 'condition':{
   sustainedRemaining=l.benchmarks[p.subject]-m.training[p.subject];
-  gain=Math.min(sustainedRemaining,p.effort*practice);
+  gain=Math.min(sustainedRemaining,tissuePractice(l,p.subject,p.effort*practice,m.proofs));
   if(!gain)return {reason:'benchmark-ready'};
   const next=l.mc01?.proofPercent&&nextConditioning(l,m);
   if(next?.tissue===p.subject&&!next.awakening&&next.required<l.benchmarks[p.subject])proofRemaining=next.required-next.current;
@@ -210,7 +210,7 @@ export function prepareMartial(s,q,t){
  }
  const actual=p.kind==='raise-personal-blades'?{...p,vitalCost:personalActivationCost(s,m,m.depth.techniques[p.subject],s.martialTechniques[p.subject])}:p.kind==='restore-meridian'?{...p,vitalCost:martialReconstructionCost(s,a,l,m,s.actors[a].living.health.injuries.find(i=>i.id===p.subject)?.site,p.vitalCost)}:p;
  if(m.vital<actual.vitalCost)return {reason:'vital-force'};
- return {p:actual,gain,transfer,...(instruction?{trainingEnvironment:instruction}:{}),...(proofRemaining>0?{proofRemaining}:{}),...(sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:martialBreakthroughDifficulty(l,m,p)}};
+ return {p:actual,gain,transfer,...(instruction?{trainingEnvironment:instruction}:{}),...(proofRemaining>0?{proofRemaining}:{}),...(sustainedRemaining&&transfer?{preparationRemaining:sustainedRemaining}:{}),...(sustainedRemaining&&!transfer?{sustainedRemaining}:p.kind==='circulate'&&l.benchmarks.flesh>=14400&&!p.vitalCost?{sustainedRemaining:martialCapacity(s,a,m)-m.vital,sustainedStop:'reserve-full'}:{}),modifier:control+b.control,action:{cost:p.cost,seconds:p.seconds,dc:martialBreakthroughDifficulty(l,m,p)}};
 }
 export function applyMartial(s,q,{p,gain,transfer,opened,memory,intensiveCultivation,cultivationProtection},success){
  const a=q.actorId,m=s.martial[a],before=m.vital;m.vital-=p.vitalCost;

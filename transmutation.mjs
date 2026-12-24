@@ -1,5 +1,5 @@
 import {targetValues} from './validation-targets.mjs';
-import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
+import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
 import {innateGenesis,genesisCapacity,metabolicCapacity,genesisGain,genesisAscension,tissueYield,validateGenesisRefinement,validateGenesisBatch,prepareGenesisBatch,genesisRefinementView} from './transmutation-refinement.mjs';
@@ -41,7 +41,12 @@ export function genesisPreparationLearning(l,aptitude,extra=0,stage=1){
 export function withGenesisProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxStage-1).map((k,i)=>[k,Math.round(57600*1.8**i*compoundedStudy(i+2,6,10,2.5))])),foundationMatrix:[4,8,12,8]};
+ // Altering a working organ, transmitting a change and reconstructing a
+ // species each cost more than extending an established physiology.
+ const studyRequirements=studySteps(principles.slice(0,l.maxStage-1),i=>57600*1.8**i,{
+  modification:2.6,integration:1.7,heredity:3.4,metamorphosis:2.1,species:2,genesis:1.7
+ });
+ return {...l,groupedAptitude:true,studyRequirements,foundationMatrix:[4,8,12,8]};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxStage-1),v=l.studyRequirements;

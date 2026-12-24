@@ -1,5 +1,5 @@
 import {targetValues} from './validation-targets.mjs';
-import {nativePreparationSeconds,nativeStudyLimit,compoundedStudy} from './native-development.mjs';
+import {nativePreparationSeconds,nativeStudyLimit,studySteps} from './native-development.mjs';
 import {nativeStudyEnvironment} from './academy-sponsorship.mjs';
 import {nativeLearningWithCondition,protectedCultivationLoss} from './native-trauma.mjs';
 import {nativeWound,restoreNativeWound} from './native-trauma.mjs';
@@ -42,7 +42,12 @@ export function dimensionalPreparationLearning(l,aptitude,extra=0,attainment=1){
 export function withDimensionalProgressionDifficulty(l,mode='standard'){
  if(!['standard','high'].includes(mode))throw Error('invalid progression difficulty');
  if(mode==='standard')return l;
- return {...l,groupedAptitude:true,studyRequirements:Object.fromEntries(principles.slice(0,l.maxAttainment-1).map((k,i)=>[k,Math.round(43200*1.78**i*compoundedStudy(i+2,7,12,2.3))])),latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
+ // Containing space, crossing a rift and making a world each introduce
+ // a new scale of work. Navigation can build on the pocket already formed.
+ const studyRequirements=studySteps(principles.slice(0,l.maxAttainment-1),i=>43200*1.78**i,{
+  boundary:2.7,containment:1.8,rift:3.2,realmwalking:2.4,'inner-world':2.5,genesis:1.6
+ });
+ return {...l,groupedAptitude:true,studyRequirements,latticeRequirements:gates.slice(0,l.maxAttainment).map((gate,i)=>Object.fromEntries(Object.entries(gate).map(([group,n])=>[group,Math.min(latticeCounts[group],Math.ceil(n*(i===1&&group==='facet'?2:i<6?2:1.35)))])))};
 }
 function validStudyRequirements(l){
  const ks=principles.slice(0,l.maxAttainment-1),v=l.studyRequirements;

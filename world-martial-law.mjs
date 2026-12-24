@@ -32,15 +32,15 @@ const supremeDefs=[
 // Persist actual native requirements in the ordinary law and techniques,
 // not in an actor timer, rank conversion, or parallel progression record.
 const highTissueBenchmarks=Object.freeze({flesh:28800,tendon:57600,bone:115200,marrow:230400,organ:460800});
-const highMeridianBenchmarks=Object.freeze({primary:76000,extraordinary:78000,organ:80000,skeletal:156000,muscular:165000,peripheral:344374,integration:929809});
+const highMeridianBenchmarks=Object.freeze({primary:76000,extraordinary:78000,organ:80000,skeletal:156000,muscular:165000,peripheral:190000,integration:650000});
 // Depth across the network and the difficulty of one channel are separate.
-// After the skeleton, each muscle and each pair of peripheral pathways
+// After the skeleton, each muscular and peripheral pathway
 // compounds the workload. Integration draws on the entire finished network.
 // Use the channel's identity so changing the order of practice cannot reset it.
 function highMeridianWork(group,i){
  const muscle=group==='muscular'?i:['peripheral','integration'].includes(group)?meridianGroups.muscular:0;
  const peripheral=group==='peripheral'?i:group==='integration'?meridianGroups.peripheral:0;
- return Math.round(highMeridianBenchmarks[group]*1.063**(muscle+peripheral/2));
+ return Math.round(highMeridianBenchmarks[group]*1.039**muscle*1.036**peripheral);
 }
 export function martialProductionFoundation({progressionDifficulty='standard'}={}){
  if(!['standard','high'].includes(progressionDifficulty))throw Error('invalid progression difficulty');
@@ -77,7 +77,13 @@ export function martialProductionFoundation({progressionDifficulty='standard'}={
   law.mc01.proofPercent={flesh:100,tendon:100,bone:85,marrow:70,organ:55};
   law.mc01.foundationRefinementMinima=[56,64];
   law.mc01.refinementMinima=[72,96,120,132,144,156,168,180,192,200,208,212,216];
-  law.mc01.refinementDepthPercent=[100,100,100,139,179,222,222,229,256,293,340,399,472,532,599,700,930,1250];
+  // Deepen already earned channels at changes of architecture. The
+  // channel counts, group costs and acquired throughput all still apply.
+  // Dantian, Core, Intent, Soul and Worldborne each begin a harder band.
+  law.mc01.refinementDepthPercent=[
+   100,100,100, 235,353,464, 699,723,844,899,
+   1221,1402,1437, 1569,1656,1873, 3542,5513
+  ];
  }
  law=deepenMartialLaw(law,{root:first,phoenix:'eternal-phoenix-marrow',nine:'nine-heavenly-dantian',thousandfold:'thousandfold-heavenly-meridian'});
  law=deepenSupremeLaw(law,{root:first,bindings:{'endless-furnace':'primordial-heavenly-war-body','world-bearing-frame':'world-bearing-titan-body','origin-perception':'eyes-of-martial-origin','void-assimilation':'void-emperor-physique','weapon-memory':'myriad-weapon-sovereign','persistent-adaptation':'primordial-adaptive-war-body','unbroken-law':'heavens-unbroken-body'}});

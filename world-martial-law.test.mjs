@@ -196,7 +196,10 @@ test('high-workload Martial foundation preserves native law, proof gates and mea
  assert.equal(r.result.status,'committed',JSON.stringify(r.result));
  const n=r.state,spent=r.result.sustained.sessions;
  assert.ok(spent>0&&spent<=30);assert.equal(r.result.elapsed,spent*120);
- assert.equal(n.martial.a.training.flesh,Math.min(l.benchmarks.flesh,spent*plan.gain));
+ // Twenty-three two-minute efforts start fresh. The next efforts are
+ // still funded, but the practitioner can retain less from them.
+ const work=Math.min(spent,23)*plan.gain+Math.max(0,spent-23)*Math.floor(plan.gain*0.8);
+ assert.equal(n.martial.a.training.flesh,Math.min(l.benchmarks.flesh,work));
  assert.equal(n.actors.a.living.health.stamina,s.actors.a.living.health.stamina-4*spent);
  assert.equal(r.result.staminaDelta,-4*spent);
  assert.equal(view(n,'a','player').martial.realm.number,0);

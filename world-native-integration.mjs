@@ -1,7 +1,7 @@
-import {compoundedStudy} from './native-development.mjs';
+import {studySteps} from './native-development.mjs';
 // Fresh-world activation of existing native refinement laws. All learning,
  // proofs, health, resource and action ownership remain in the native engine.
-import {candidateSoulLaw,soulStructures} from './soul.mjs';
+import {candidateSoulLaw,soulStructures,soulTransformationKinds} from './soul.mjs';
 import {soulHeritage} from './soul-identity.mjs';
 import {deepenSoulLaw} from './soul-architecture.mjs';
 import {withSoulRefinement} from './soul-refinement.mjs';
@@ -11,10 +11,20 @@ export function soulFoundation({progressionDifficulty='standard'}={}){
  // These are three distinct attained spiritual competencies, not an
  // interchangeable experience pool or a minimum age. Their native
  // transformations and architecture remain independently required.
- if(progressionDifficulty==='high')Object.assign(law,{groupedAptitude:true,perception:7200,resonance:43200,refinement:230400,refinementRequirements:Array.from({length:11},(_,i)=>Math.round(230400*2.35**i*compoundedStudy(i+8,9,13,3))),foundationAnatomy:[4,8,9,12,24,24,48],
-  // Cumulative shares of the same two subjects. Resonance completes at
-  // IV and refinement at VIII before the existing higher thresholds.
-  foundationStudy:{resonance:[17280],refinement:[34560,80640,144000]}});
+ if(progressionDifficulty==='high'){
+  // Projection must sustain identity outside the body. Incarnation
+  // offsets the first increase in concurrent refinement. Dominion,
+  // sovereignty and primordial identity each begin a new scale of work.
+  // Price the added work, then accumulate it once on the existing record.
+  const refinement=230400,steps=studySteps(soulTransformationKinds.slice(8),i=>refinement*6*2.2**i,{
+   incarnation:1.35,dominion:5,'sovereign-soul':5,'primordial-soul':4
+  });
+  const refinementRequirements=[refinement];
+  for(const extra of Object.values(steps))refinementRequirements.push(refinementRequirements.at(-1)+extra);
+  Object.assign(law,{groupedAptitude:true,perception:7200,resonance:43200,refinement,refinementRequirements,foundationAnatomy:[4,8,9,12,24,24,48],
+   // Resonance completes at IV and foundational refinement at VIII.
+   foundationStudy:{resonance:[17280],refinement:[34560,80640,144000]}});
+ }
  return [{inheritanceCatalog:h.inheritanceCatalog,supremeInheritances:h.supremeInheritances},{soulLaws:{'foundation-soul':law}}];
 }
 export function advancedArcaneSpells(){

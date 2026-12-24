@@ -37,6 +37,14 @@ export function martialInternalPractice(l,practice,realm,inheritedFactor=1){
  const depth=Math.max(0,realm-6);
  return (practice+depth/8)*(100+10*depth)/100*inheritedFactor;
 }
-export function prepareMartialFeat(s,q,t,g,inheritedLearning=0,inheritanceFactor=1){const f=t.martialFeat;if(!f)return null;const m=s.martial?.[q.actorId],l=s.martialLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||m?.law!==f.law||!l?.refinementLaw||(!l.mc01?.proofPercent&&m.proofs.includes(f.tissue))||m.training[f.tissue]>=l.benchmarks[f.tissue])return {reason:'martial-capability'};return {tissue:f.tissue,gain:Math.min(l.benchmarks[f.tissue]-m.training[f.tissue],f.intensity*martialPreparationLearning(l,profile(g??baseGrade(s,q.actorId))[3],inheritedLearning)*inheritanceFactor)};}
+// An earned foundation makes the next kind of conditioning more
+// productive. Stored percentages, past proofs and actual tissue counters
+// stand. Training a later tissue out of sequence earns no head start.
+export function tissuePractice(l,tissue,raw,proofs){
+ const i=tissues.indexOf(tissue);
+ if(!l.mc01?.proofPercent||i<=0||proofs&&!proofs.includes(tissues[i-1]))return raw;
+ return Math.floor(raw*(5+3*i)/5);
+}
+export function prepareMartialFeat(s,q,t,g,inheritedLearning=0,inheritanceFactor=1){const f=t.martialFeat;if(!f)return null;const m=s.martial?.[q.actorId],l=s.martialLaws?.[m?.law];if(q.intent!=='attempt'||t.context?.actorId!==q.actorId||t.context.uses!==1||m?.law!==f.law||!l?.refinementLaw||(!l.mc01?.proofPercent&&m.proofs.includes(f.tissue))||m.training[f.tissue]>=l.benchmarks[f.tissue])return {reason:'martial-capability'};return {tissue:f.tissue,gain:Math.min(l.benchmarks[f.tissue]-m.training[f.tissue],tissuePractice(l,f.tissue,f.intensity*martialPreparationLearning(l,profile(g??baseGrade(s,q.actorId))[3],inheritedLearning)*inheritanceFactor,m.proofs))};}
 export function applyMartialFeat(s,q,p,success){if(!p||!success||s.actors[q.actorId].living.health.hp<=0||s.lifecycles?.[q.actorId]?.death)return null;const m=s.martial[q.actorId],l=s.martialLaws[m.law],gain=Math.min(p.gain,l.benchmarks[p.tissue]-m.training[p.tissue]);m.training[p.tissue]+=gain;return {tissue:p.tissue,trainingDelta:gain,benchmark:l.benchmarks[p.tissue],training:m.training[p.tissue]};}
 export function martialRefinementView(l,m,g,openingGrade=g,featGrade=g){if(!l.refinementLaw)return {};return {capabilityRefinement:{enabled:true,...(m.assessed?{linkedOpeningLimit:linkedOpeningLimit(l,m,openingGrade),capacityPercent:profile(g)[1],openingCostPercent:profile(openingGrade)[2],featLearning:profile(featGrade)[3]}:{})}};}

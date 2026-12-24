@@ -4,6 +4,8 @@ import {regionAt,untrackedPopulation} from './world-scope.mjs';
 import {wildlifeWitnesses} from './wildlife-instincts.mjs';
 import {populationAdult,populationCanConverse} from './population.mjs';
 import {prepareFamilyDialogue,prepareOwnBondExit,familyBondGoals,prepareDirectChildSupport} from './families.mjs';
+import {practiceCondition} from './practice-recovery.mjs';
+import {isNativePreparation} from './native-development.mjs';
 import {careMedicine} from './physical-health.mjs';
 import {sovereignConsentRelevant} from './covenant-apex.mjs';
 import {territoryConsent} from './creature-territory.mjs';
@@ -100,7 +102,7 @@ export function recordBeastTraining(s,q,training){
  remember(s,n,q.actorId,q.targetId,q.intent,'trained');
  return {actor:training.actor,trainer:q.actorId,...(training.trial?{trial:training.trial}:{}),...(training.material?{material:training.material}:{}),...(training.feeding?{feeding:true}:{})};
 }
-export function goalScore(s,actorId,g){
+export function goalScore(s,actorId,g,offered){
  const a=s.actors[actorId],p=a.agency.personality,h=a.living.health;
  const score={growth:p.ambition+p.diligence,survival:p.caution+Math.floor(100*(h.maxHp-h.hp)/h.maxHp),duty:p.diligence,aid:p.compassion,social:p.sociability};
  // Optional study competes with duties rather than requiring a personality cutoff.
@@ -112,7 +114,7 @@ export function goalScore(s,actorId,g){
  const motivation=voluntary?Math.min(100,Math.max(score.growth,Math.floor((p.diligence+p.caution)/4),Math.floor((p.diligence+p.compassion)/4))):score[g.motive];
  const opportunityCost=voluntary?Math.max(0,100-score.growth):0;
  // Known conservation risk and laws influence preference, not permission.
- const t=s.targets[g.targetId],harvest=t?.goods?.harvest,law=s.justiceLaws?.[s.justiceActions?.[g.targetId]?.law];
+ const t=s.targets[g.targetId]??offered,harvest=t?.goods?.harvest,law=s.justiceLaws?.[s.justiceActions?.[g.targetId]?.law];
  const region=harvest&&t.location===a.location?regionAt(s,t.location):undefined;
  const depleted=region&&harvest.reserve!==undefined&&a.knowledge.includes(s.wildSpecies?.[harvest.species]?.fact)&&untrackedPopulation(s,region,harvest.species)-harvest.individuals<harvest.reserve;
  const legalAction=s.justiceActions?.[g.targetId],knownOffense=legalAction?.kind==='offense'&&a.knowledge.includes(law?.fact)&&(!legalAction.reserveOnly||depleted);
@@ -125,7 +127,14 @@ export function goalScore(s,actorId,g){
  const amendment=response&&['accept-amendment','reject-amendment'].includes(covenant.kind)&&pending.amendment&&!pending.amendment.accepted&&pending.amendment.proposer!==actorId;
  const renewal=response&&['accept-renewal','reject-renewal'].includes(covenant.kind)&&pending.renewal&&!pending.renewal.accepted&&pending.renewal.proposer!==actorId&&pending.renewal.until>s.time;
  const commitment=amendment||renewal?100:0;
- return g.priority+motivation-opportunityCost+pactRecoveryPriority(s,actorId,g)+commitment-risk+politicalGoalAdjustment(s,actorId,g);
+ // When study is yielding less, a cautious practitioner may prefer
+ // another ambition or a real rest opportunity. Neither is compulsory.
+ const key=g.intent.startsWith('cultivate-')?g.intent.slice(10):null;
+ const study=key&&key!=='godhood'&&g.motive==='growth'&&isNativePreparation(key,t?.[key]?.kind);
+ const rest=g.intent==='rest'&&t?.healthCare?.kind==='rest'&&(!t.healthCare.patient||t.healthCare.patient===actorId);
+ const loss=study||rest?100-(practiceCondition(a,s.time)?.retentionPercent??100):0;
+ const recovery=Math.floor(loss*(50+p.caution)/150)*(rest?1:-1);
+ return g.priority+motivation-opportunityCost+recovery+pactRecoveryPriority(s,actorId,g)+commitment-risk+politicalGoalAdjustment(s,actorId,g);
 }
 // A spirit with a live local agreement can prepare its own reserves without
 // borrowing the other participant's mana or granting permission. Prefer a

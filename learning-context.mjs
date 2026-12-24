@@ -1,7 +1,9 @@
 // Read-only directions for the GM. The native planners, ordinary checks,
 // professions and journal remain the only owners of practice and its cost.
+import {practiceCondition} from './practice-recovery.mjs';
 import {mortalDisciplines} from './world-inheritance.mjs';
 import {isNativePreparation} from './native-development.mjs';
+import {pursuitContext} from './pursuit-learning.mjs';
 import {ordinarySkillNames,ordinarySkillView,personalLessons} from './contextual-checks.mjs';
 import {culturalRecord,localTraditions} from './cultural-life.mjs';
 import {restrictedTitle} from './families.mjs';
@@ -50,6 +52,7 @@ function practiceSubjects(viewer,entries,playerSteps){
  const disciplines=new Set(),skills=new Set(),professions=new Set(),actions=[],preparation=new Map(),learned=new Set();
  for(const {result:r,encounterAction:q,resistance} of entries){
   if(r.status!=='committed')continue;
+  if(r.pursuit?.actorId===viewer)disciplines.add(r.pursuit.discipline);
   const check=r.check?.actorId===viewer?r.check:resistance?.actorId===viewer?resistance:null;
   if(check&&check===r.check&&r.success&&r.discovery?.learned?.length){
    skills.add(check.skill);
@@ -274,12 +277,15 @@ export function learningContext(s,viewer,{selection,people,known,focus,recent,pr
   voices.push({actorId:id,accounts,...(idea?{possibility:idea}:{})});
  }
  const transfer=connections(s,viewer,linksToPast,actions,skills,include);
+ const pursuits=pursuitContext(s,viewer,disciplines),condition=disciplines.size&&practiceCondition(actor,s.time);
  for(const {fact} of transfer)seen.add(fact);
  const traditions=take(customs,2),earlier=take(history,2-transfer.length);
  const firstSetback=experience?.some(x=>x.setbacks&&!x.successes);
  const repetitive=resume&&recent.filter(f=>f.sceneAt!==undefined&&verbal.test(f.text)).length>=2;
  return {
   ...(actions.length?{practice:actions.slice(-4)}:{}),
+  ...(pursuits.length?{pursuits}:{}),
+  ...(condition?.retentionPercent<100?{practiceCondition:condition}:{}),
   ...(actions.length||learned.size||preparation.size||practice?.length?{discoveries}:{}),...(transfer.length?{transfer}:{}),
   ...(disciplines.size?{paths:[...disciplines].map(d=>({discipline:d,...(preparation.has(d)?{practice:preparation.get(d)}:ideas?{possibility:paths[d][1]}:{})}))}:{}),
   ...(skills.size?{skills:[...skills].slice(0,6),...(firstSetback?{skillCue:'A false start in practice leaves prior understanding intact.'}:{})}:{}),
