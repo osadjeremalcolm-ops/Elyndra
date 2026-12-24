@@ -1,3 +1,5 @@
+import {settleMobility} from './economic-mobility.mjs';
+import {careerLabel} from './career-mobility.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {updateTestamentContacts} from './testament-options.mjs';
 import {validEnterpriseInputs,prepareEnterprise,applyEnterprise,businessChoices} from './enterprise-finance.mjs';
@@ -5046,6 +5048,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
  }
  settleHeldItems(s,n,entry,q.actorId,false,definitions);
+ if(!historical)settleMobility(s,n,q,result);
  return {state:n,result,...(requiresEncounter?{requiresEncounter:true}:{}),...(exchange?{worldTurnsUsed:exchange.reactions?.length??1}:{})};
 }
 // Historic native development is restricted to newly introduced mortal NPCs
@@ -9017,7 +9020,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
     const {coinDelta,vendor}=plan.enterprise;
     const label=kind==='stock'?'Supply '+plan.enterprise.item+' × '+plan.enterprise.quantity:
      {found:'Found',invest:'Buy 10% stake',lend:'Lend for 14 days · 1 copper interest',claim:'Claim dividend',recapitalise:'Contribute capital'}[kind];
-    options.push({targetId,intent,inputs,coinDelta,seconds:plan.action.seconds,mana:0,name:(plan.enterprise.summary??label)+' · '+s.world.entities[vendor].name});
+    options.push({targetId,intent,inputs,coinDelta,seconds:plan.action.seconds,mana:0,name:(plan.enterprise.summary??label)+(['request-support','family-support','save-coins','draw-savings'].includes(kind)?'':' · '+s.world.entities[vendor].name)});
    }
    continue;
   }
@@ -9060,7 +9063,7 @@ function inspectLocalActionsPrepared(s,actorId,principal){
   if(templeAction){intent='cultivate-mysticism';name=t.mysticism.kind.replaceAll('-',' ');}
   else if(t.context?.publicNotice||observation||survey||contextualTask||cooperative||training){intent='attempt';name=t.context.description;}
   else if(t.travel){intent='move';name=s.world?.entities?.[t.travel.to]?.name??t.travel.to;}
-  else if(t.profession){intent=t.profession.kind;name=t.profession.supportFor?'Market assistance · '+s.world.entities[t.profession.employer].name:t.profession.profession+' — '+intent;}
+  else if(t.profession){intent=t.profession.kind;name=careerLabel(s,targetId)??(t.profession.supportFor?'Market assistance · '+s.world.entities[t.profession.employer].name:t.profession.profession+' — '+intent);}
   else if(t.goods&&(['buy','sell','appraise'].includes(t.goods.kind)||t.goods.kind==='gather'&&t.goods.requiresKnowledge?.length)&&!t.goods.institution){intent=t.goods.kind;name=(t.goods.theft?'Unlawful taking · ':'')+(s.goods?.items?.[t.goods.item]?.name??'');}
   else if(t.organisation?.kind==='relinquish-title'){intent='relinquish-title';name='Relinquish title · '+s.world.entities[t.organisation.id].name;}
   else if(t.healthCare?.kind==='rest'){intent='rest';name='Rest';}

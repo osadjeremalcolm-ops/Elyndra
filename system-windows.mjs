@@ -451,9 +451,23 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
   all.push(panel('resources','Personal resources',[row('Coins',v.coins),...(!noble?[row('Mana',v.mana)]:[]),row('Injuries',h?.injuries?.length)],[meter('Health',h?.hp,h?.maxHp,'HP'),meter('Stamina',h?.stamina,h?.maxStamina)]));
  }
  if(purchasingPower){
-  const {reserve,disposable,wages,offers}=purchasingPower;
+  const {reserve,disposable,wages,offers,finances,career,strain,ventures}=purchasingPower;
   const minutes=seconds=>Math.ceil(seconds/60)+' min';
   const sections=[
+   {title:'Personal finances',rows:finances?[
+    row('Set aside',finances.saved,'coins'),row('Change in purse and savings',signed(finances.change),'coins'),
+    ...(finances.debt!=='0'?[row('Personal debts',finances.debt,'coins'),row('After debts',finances.afterDebt,'coins')]:[]),
+    ...(finances.receivables!=='0'?[row('Loans to collect',finances.receivables,'coins')]:[]),
+    ...(finances.earned!=='0'?[row('Pay earned',finances.earned,'coins')]:[]),
+    ...(finances.dividends!=='0'?[row('Distributions collected',finances.dividends,'coins')]:[]),
+    ...(finances.inherited!=='0'?[row('Inherited funds',finances.inherited,'coins')]:[]),
+    ...(finances.support!=='0'?[row('Family gifts received',finances.support,'coins')]:[]),
+    ...(career?.shifts?[row('Paid shifts',career.shifts)]:[]),
+    ...(career?.qualified?[row('Skilled openings available',career.qualified)]:[]),
+    ...(strain?.deficit?[row('Below reserve',strain.deficit,'coins'),row('Days below reserve',strain.daysBelowReserve)]:[]),
+    ...(strain?.recoveries?[row('Times reserve restored',strain.recoveries)]:[])]:[]},
+   {title:'Family requests',rows:(strain?.requests??[]).map(x=>row(x.from,x.amount,'coins'))},
+   {title:'Business openings',rows:(ventures??[]).map(x=>row(x.name+' · '+x.item+' × '+x.quantity,x.capital+' copper to open'))},
    {title:'My investments',rows:(purchasingPower.holdings??[]).map(h=>row(h.name,[
     h.ownership?h.ownership+'% stake · '+h.earned+' copper earned':null,
     h.cash!==undefined?h.cash+' copper on hand · net '+h.operatingResult:null,
@@ -856,7 +870,10 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const x=r.finance;
   out.push(panel('business-update',x.name,[row('Decision',label(x.kind)),
    ...(x.item?[row(x.item,'× '+x.quantity)]:[]),...(x.coinDelta?[row('Coins',signed(x.coinDelta))]:[]),
-   ...(x.counterparty?[row('Counterparty',x.counterparty),row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.counterparty?[row('Counterparty',x.counterparty)]:[]),
+   ...(x.stake?[row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.kind==='request-support'?[row('Requested',x.amount,'coins')]:[]),
+   ...(x.saved!==undefined?[row('Set aside',x.saved,'coins')]:[]),
    ...(x.kind==='open-auction'?[row('Opening price',x.price,'coins')]:[]),
    ...(x.businessDebt?[row('Business debt',x.businessDebt,'coins')]:[]),
    ...(x.ownership!==undefined?[row('Ownership',x.ownership+'%')]:[]),

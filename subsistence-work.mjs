@@ -120,6 +120,11 @@ export function subsistenceGoals(s,id){
     Object.values(s.organisations??{}).some(o=>o.members?.[id]&&o.roles[o.members[id].role].permissions.some(x=>['appoint','treasury'].includes(x))))return [];
  const skilled=Object.keys(a.career??{}).length>0||embodiedDevelopment(s,id).some(([,depth])=>depth>=2);
  const budget=householdBudget(s,id);if(!budget?.shortfall)return [];
+ // After a sustained loss, a skilled worker with no viable professional
+ // offer may consider ordinary work. Existing careers and titles survive.
+ const record=s.economy.circulation.enterprises?.mobility?.people[id];
+ const hardship=record?.lowSince!==undefined&&s.time-record.lowSince>=7*day&&
+  s.economy.balances[id]<budget.reserve-record.saved;
  const clock=localCalendarDate(s,a.location);
  if(clock&&(clock.hour<7||clock.hour>=19))return [];
  const goals=[];
@@ -130,11 +135,11 @@ export function subsistenceGoals(s,id){
      p.assessment||p.mentor||p.requiresKnowledge?.some(f=>!a.knowledge.includes(f)))continue;
   // A stranger can answer a public call for help, never take an undisclosed
   // specialist commission or learn a new career through a background roll.
-  if(support(p)?skilled:!a.career?.[p.profession]||!p.requiresKnowledge?.length&&!own(s.economy.circulation.enterprises?.networks?.shifts??{},targetId))continue;
+  if(support(p)?skilled&&!hardship:!a.career?.[p.profession]||!p.requiresKnowledge?.length&&!own(s.economy.circulation.enterprises?.networks?.shifts??{},targetId))continue;
   if(prepareProfession(s,a,t,{actorId:id,intent:'work',targetId}).reason)continue;
   const need=Math.ceil(40*budget.shortfall/Math.max(1,budget.goal));
   const priority=20+need+(support(p)?0:20);
-  goals.push({id:targetId,source:'livelihood',targetId,intent:'work',motive:'duty',priority,repeat:true,done:false});
+  goals.push({id:targetId,source:'livelihood',targetId,intent:'work',motive:hardship?'survival':'duty',priority,repeat:true,done:false});
  }
  return goals;
 }

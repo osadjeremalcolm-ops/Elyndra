@@ -1,3 +1,6 @@
+import {savingsGoals} from './economic-mobility.mjs';
+import {supportGoals} from './family-support.mjs';
+import {careerGoals} from './career-mobility.mjs';
 import {procurementGoals} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {enterpriseGoals} from './enterprise-finance.mjs';
@@ -60,6 +63,10 @@ export function livelihoodGoals(s,a){
  }
  if(s.economy?.circulation?.version===1){
   out.push(...householdProvisionGoals(s,a),...enterpriseGoals(s,a));
+  if(s.economy.circulation.enterprises?.mobility){
+   out.push(...savingsGoals(s,a),...supportGoals(s,a));
+   for(const g of careerGoals(s,a))if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
+  }
   for(const g of [...routeGoals(s,a),...additionalCargo(s,a),...procurementGoals(s,a)])if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
   if(!out.some(g=>g.intent==='work'))out.push(...workshopGoals(s,a));
   if(!out.some(g=>g.intent==='work'))out.push(...subsistenceGoals(s,a));

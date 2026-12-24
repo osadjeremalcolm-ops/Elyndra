@@ -1,3 +1,4 @@
+import {careerEligible,recordPaidShift} from './career-mobility.mjs';
 import {workshopReady} from './standing-production.mjs';
 import {closedBusiness} from './business-resolution.mjs';
 import {supportAvailable} from './subsistence-work.mjs';
@@ -527,7 +528,7 @@ export function prepareProfession(s,a,t,q){
  if(annihilatedLocation(s,t.location))return {reason:'world-annihilated'};
  if(!a.living||!own(s.economy.balances,q.actorId))return {reason:'career-unavailable'};
  const c=own(a.career,p.profession)?a.career[p.profession]:empty();
- if(!p.uses||!workshopReady(s,q)||own(p,'supportFor')&&!supportAvailable(s,q.actorId,p))return {reason:'job-unavailable'};
+ if(!p.uses||!careerEligible(s,q.actorId,q.targetId)||!workshopReady(s,q)||own(p,'supportFor')&&!supportAvailable(s,q.actorId,p))return {reason:'job-unavailable'};
  let mentorship;
  if(p.mentor){
   const m=p.mentor;
@@ -572,6 +573,7 @@ export function applyProfession(s,q,plan,success,resolution={}){
  balances[q.actorId]+=wage-fee;balances[p.employer]+=p.fee-totalWage;
  if(share)balances[share.companion]+=partnerWage-partnerFee;
  s.targets[q.targetId].profession.uses--;
+ recordPaidShift(s,q,p,success);
  // An incidental shift does not give the helper a new profession or training.
  if(own(p,'supportFor'))return {profession:p.profession,cpDelta:0,coinDelta:wage-fee,reputation:0};
  const career=a.career??={},c=career[p.profession]??=empty();

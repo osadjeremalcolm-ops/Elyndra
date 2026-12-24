@@ -23,6 +23,37 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Economic mobility
+
+After [enterprise networks](#regional-production-and-liquidation-auctions), an authenticated `gm-register` may add `economicMobility` once. Existing purses, skills, jobs, property, family decisions and time remain intact. Opening balances provide a baseline. The new counters cover subsequent play. Each eligible actor with a purse participates, including new arrivals. Individual opportunities still depend on local conditions, capability and personal knowledge.
+
+```json
+{
+  "economicMobility": {"version": 1},
+  "ventureOffers": {
+    "quay-stall": {"name": "Quay provisions", "source": "public-rations", "capital": 4, "price": 2}
+  }
+}
+```
+
+The optional `ventureOffers` map may also be supplied later. It uses an existing local public seller of ordinary food or material. Choose a new vendor ID and an asking price per matching lot. Each opening adds empty premises, an unfunded account, a local supply order and a counter. No owner or customer is assigned. The first eligible person to use `enterprise` with `{"kind":"found"}` at that business puts up the full capital and buys the first lot from the supplier. Unavailable stock or insufficient capital prevents the purchase. The operating business uses the existing wage, sale, earnings, borrowing, transfer, estate and insolvency rules. Other customers decide whether to buy.
+
+### Employment and setbacks
+
+Employers may post junior and skilled work in trades they support. A sale or qualifying paid work can fund a real vacancy once existing commitments, supplies and working cash are covered. Two successful paid shifts with participating employers or a matching skill and at least one career point qualify someone for junior work. Skilled work requires four career points and 20 mastery in the relevant skill. These one-hour jobs pay two and four copper respectively on success. Professional checks, stamina, knowledge and local access still apply. Assistance earns experience toward junior work without conferring a licence.
+
+A shortfall below the household reserve starts a clock. Savings count towards that reserve. Recovery ends the current shortfall. After a week of hardship, a skilled person without suitable work may consider ordinary helper shifts without losing their trade. NPCs weigh obligations, income, caution, ambition and family circumstances when acting. No automatic wages, promotions, crisis fees or family payments follow from the passage of time alone.
+
+### Personal money and family
+
+Use the actor's local private purse target from the existing action list. Use `enterprise` with one of the following inputs. A personal action takes a minute and needs no shop or skill roll.
+
+- `{"kind":"save-coins","amount":3}` sets aside three real copper. Only purse funds can be spent. `draw-savings` releases the requested amount. Neither counts as new income. No interest accrues.
+- `{"kind":"request-support","recipient":"known-relative","amount":2}` communicates one private request lasting up to seven days. It grants no right to payment. `family-support` transfers an actual gift to the named person. Both people must be present and know the relationship and each other. The sender may choose a smaller gift or decline to act.
+- The original testament and inheritance actions settle a deceased person's savings with the purse once. A receipt's savings figure is included in its coin total. A successor receives property under the existing estate rules.
+
+The optional economy record separates pay, savings, family gifts, inheritances, outstanding debts and business interests. A change in purse plus savings measures the change in liquid funds since enrolment. Do not price unique possessions or count a claim as cash. Financial history and hardship belong to the individual. A public counter, nearby relative or merchant has no automatic access to those figures.
+
 ## Regional production and liquidation auctions
 
 After [enterprise governance](#business-transfers-succession-and-insolvency), an authenticated `gm-register` may add `enterpriseNetworks` once. Activation alone changes no purses, shifts, ownership, supplies or clocks. Each order map is optional. The following fragment assumes a newly posted paid job and its matching public retail listing, a production recipe consuming steel and an industrial freight bid. They may all be registered together.

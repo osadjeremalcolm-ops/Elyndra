@@ -1,3 +1,7 @@
+import {validateMobility,financialView} from './economic-mobility.mjs';
+import {validateAppeals,strainView} from './family-support.mjs';
+import {validateCareers,mobilityCareerView,replenishCareers} from './career-mobility.mjs';
+import {ventureView} from './enterprise-ventures.mjs';
 import {replaceShift,validateNetworks} from './standing-production.mjs';
 import {validateAuctions,auctionView} from './business-auctions.mjs';
 import {validateProcurement,procurementView} from './production-networks.mjs';
@@ -87,6 +91,7 @@ export function validateCirculation(s){
   throw Error('invalid commercial policy');
  validateRetail(s);validateWork(s);validateEnterprises(s);validateProduction(s);validateRoutes(s);
  validateNetworks(s);validateProcurement(s);validateAuctions(s);
+ validateMobility(s);validateCareers(s);validateAppeals(s);
  for(const [key,r] of Object.entries(x.orders))validateOrder(s,key,r);
  for(const [id,b] of Object.entries(x.books))if(!privateShop(s,id)||!only(b,fields)||fields.some(k=>!turnover(b[k]))||
     !uint(b.fraction)||b.fraction>99||BigInt(b.duties)>BigInt(b.revenue))throw Error('invalid shop accounts');
@@ -110,6 +115,7 @@ function sale(n,t,total,targetId){
   }
  }
  replaceShift(n,targetId,total-duty);
+ replenishCareers(n,id,total-duty);
  replenishWork(n,id,total-duty);
 }
 
@@ -162,6 +168,8 @@ export function settleCirculation(s,n,q,t,success,inventory){
   add(account(n,job.employer),'payroll',job.wage);
   if(job.supportFor)restock(n,q.actorId,job.employer);else produced=produceAtWork(s,n,q);
  }
+ if(success&&t?.enterprise&&q.inputs?.kind==='found'&&n.economy.circulation.enterprises?.mobility?.ventures?.[t.enterprise.vendor])
+  restock(n,q.actorId,t.enterprise.vendor);
  settleBusinesses(s,n,q);
  if(Math.floor(n.time/86400)>Math.floor(s.time/86400))advanceHouseholds(s,n);
  if(produced&&n.economy.circulation.enterprises?.networks)return {name:n.goods.items[produced.item].name,quantity:produced.quantity};
@@ -183,6 +191,7 @@ export function spendingPower(s,id,options=[]){
   if(item)auctions.push({name:s.world.entities[k].name,...item});
  }
  return {reserve:budget.reserve,disposable:budget.disposable,wages,offers,holdings:businessView(s,id),
+  ...(e?.mobility?{finances:financialView(s,id),career:mobilityCareerView(s,id),strain:strainView(s,id),ventures:ventureView(s,id)}:{}),
   ...(e?.networks?{auctions,procurement:procurementView(s,id),freight:freightNotices(s,id)}:{}),
-  capital:options.filter(o=>o.intent==='enterprise').map(({name,coinDelta})=>({name,coinDelta}))};
+  capital:options.filter(o=>o.intent==='enterprise'&&!['save-coins','draw-savings','family-support','request-support'].includes(o.inputs?.kind)).map(({name,coinDelta})=>({name,coinDelta}))};
 }

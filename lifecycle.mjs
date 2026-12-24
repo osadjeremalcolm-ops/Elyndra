@@ -91,22 +91,24 @@ export function prepareEstate(s,q,t){
   if(q.actorId!==p.owner||l.death||deceased(s,p.beneficiary)||l.will?.beneficiary===p.beneficiary)return {reason:'estate-authority'};
  }else{
   if(q.actorId!==p.beneficiary||!l.death||l.settlement||l.will?.beneficiary!==q.actorId)return {reason:'estate-authority'};
-  const b=s.economy?.balances,m=s.goods?.stocks,coins=count(b,p.owner),items=own(m,p.owner)?m[p.owner]:{};
+  const b=s.economy?.balances,m=s.goods?.stocks,saved=s.economy?.circulation?.enterprises?.mobility?.people[p.owner]?.saved??0;
+  const coins=count(b,p.owner)+saved,items=own(m,p.owner)?m[p.owner]:{};
   if(coins&&(!own(b,q.actorId)||b[q.actorId]>Number.MAX_SAFE_INTEGER-coins))return {reason:'estate-capacity'};
   if(Object.keys(items).length&&(!own(m,q.actorId)||Object.entries(items).some(([k,v])=>count(m[q.actorId],k)>Number.MAX_SAFE_INTEGER-v)))return {reason:'estate-capacity'};
   if(!own(b,q.actorId)&&Object.values(s.economy?.circulation?.enterprises?.firms??{}).some(f=>
     f.case?.creditor===p.owner&&f.case.recovered<f.case.loss))return {reason:'estate-capacity'};
   const succession=prepareBusinessSuccession(s,p.owner,q.actorId);
   if(succession?.reason)return succession;
-  return {p,coins,items,...(succession?{succession}:{}),runes:inheritableRunes(s,p.owner),action:{cost:p.cost,seconds:p.seconds,dc:0}};
+  return {p,coins,items,...(saved?{saved}:{}),...(succession?{succession}:{}),runes:inheritableRunes(s,p.owner),action:{cost:p.cost,seconds:p.seconds,dc:0}};
  }
  return {p,action:{cost:p.cost,seconds:p.seconds,dc:0}};
 }
-export function applyEstate(s,q,{p,coins=0,items={},runes=[],succession}){
+export function applyEstate(s,q,{p,coins=0,items={},runes=[],succession,saved=0}){
  let businesses;
  const l=s.lifecycles[p.owner];s.targets[q.targetId].estate.uses--;
  if(p.kind==='bequeath'){l.will={beneficiary:p.beneficiary,revision:s.revision};applyTestament(s,q,p);}
  else{
+  if(saved)s.economy.circulation.enterprises.mobility.people[p.owner].saved=0;
   if(coins){s.economy.balances[p.owner]=0;s.economy.balances[q.actorId]+=coins;}
   if(Object.keys(items).length){const m=s.goods.stocks[q.actorId];for(const [k,v] of Object.entries(items))m[k]=count(m,k)+v;s.goods.stocks[p.owner]={};}
   inheritRunes(s,q.actorId,runes);
@@ -115,7 +117,7 @@ export function applyEstate(s,q,{p,coins=0,items={},runes=[],succession}){
   if(claims?.length)businesses=[...(businesses??[]),...claims];
   l.settlement={beneficiary:q.actorId,revision:s.revision};
  }
- return {kind:p.kind,owner:p.owner,beneficiary:p.beneficiary,coins,items:{...items},...(runes.length?{runes:[...runes]}:{}),...(businesses?{businesses}:{})};
+ return {kind:p.kind,owner:p.owner,beneficiary:p.beneficiary,coins,...(saved?{savingsIncluded:saved}:{}),items:{...items},...(runes.length?{runes:[...runes]}:{}),...(businesses?{businesses}:{})};
 }
 // An heir must know the disclosed testament, not inspect private wills
 // or inherit automatically. The same claim planner governs all actors.
