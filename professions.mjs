@@ -1,3 +1,4 @@
+import {supportAvailable} from './subsistence-work.mjs';
 import {mentorshipHistory,socialHistory} from './campaign-history.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
 import {nativePreparationSeconds} from './native-development.mjs';
@@ -244,6 +245,7 @@ export function validateProfessions(s){
  for(const t of targets)if(own(t,'profession')){
   const p=t.profession,d=e?.professions?.[p?.profession];
   if(!rec(p)||!id(p.profession)||!own(e?.professions,p.profession)||!kinds.includes(p.kind)||!uint(p.minimumCP)||!uint(p.cost)||!uint(p.seconds)||!p.seconds||!uint(p.dc)||!uint(p.cp)||!uint(p.uses)||!list(p.requiresSkills)||!list(p.requiresQualifications)||p.requiresSkills.some(x=>!d.skills.includes(x))||p.requiresQualifications.some(x=>!d.qualifications.includes(x))||p.skill!==undefined&&!d.skills.includes(p.skill)||p.kind==='qualify'&&(!d.qualifications.includes(p.qualification)||p.requiresQualifications.includes(p.qualification)||p.cp!==0||p.skill!==undefined)||p.kind!=='qualify'&&own(p,'qualification')||!uint(p.wage)||!uint(p.fee)||!id(p.employer)||!own(e.balances,p.employer)||own(s.actors,p.employer)&&!(p.kind==='apprentice'&&p.mentor?.actor===p.employer&&p.wage===0&&p.reputation===0&&!t.affiliation&&!p.legacyHall&&!p.beastTraining&&!p.surveyReport&&!p.huntReport)||!Number.isSafeInteger(p.reputation)||Math.abs(p.reputation)>100||['travel','social','healthCare','nativePractice','nativeChallenge'].some(k=>own(t,k)))throw Error('invalid professional target');
+  if(own(p,'supportFor')&&e.circulation?.version!==1)throw Error('inactive local support work');
   if(p.requiresKnowledge!==undefined&&(!list(p.requiresKnowledge)||!p.requiresKnowledge.length||p.requiresKnowledge.some(k=>s.world?.facts[k]?.kind!=='fact')))throw Error('invalid professional knowledge');
   if(p.specialisation!==undefined&&(!id(p.specialisation)||!own(d.specialisations,p.specialisation)))throw Error('invalid professional specialisation');
   if(p.minimumMastery!==undefined&&!masteryRequirements(d,p.minimumMastery))throw Error('invalid professional mastery requirement');
@@ -522,7 +524,7 @@ export function prepareProfession(s,a,t,q){
  if(annihilatedLocation(s,t.location))return {reason:'world-annihilated'};
  if(!a.living||!own(s.economy.balances,q.actorId))return {reason:'career-unavailable'};
  const c=own(a.career,p.profession)?a.career[p.profession]:empty();
- if(!p.uses)return {reason:'job-unavailable'};
+ if(!p.uses||own(p,'supportFor')&&!supportAvailable(s,q.actorId,p))return {reason:'job-unavailable'};
  let mentorship;
  if(p.mentor){
   const m=p.mentor;
@@ -567,6 +569,8 @@ export function applyProfession(s,q,plan,success,resolution={}){
  balances[q.actorId]+=wage-fee;balances[p.employer]+=p.fee-totalWage;
  if(share)balances[share.companion]+=partnerWage-partnerFee;
  s.targets[q.targetId].profession.uses--;
+ // An incidental shift does not give the helper a new profession or training.
+ if(own(p,'supportFor'))return {profession:p.profession,cpDelta:0,coinDelta:wage-fee,reputation:0};
  const career=a.career??={},c=career[p.profession]??=empty();
  if(success){c.cp+=p.cp;if(p.skill&&!c.skills.includes(p.skill))c.skills.push(p.skill);if(p.qualification)c.qualifications.push(p.qualification);c.reputation=Math.max(-100,Math.min(100,c.reputation+p.reputation));}
  const teacher=plan.mentorship?s.actors[p.mentor.actor].career?.[p.profession]:null;

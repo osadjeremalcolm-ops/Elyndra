@@ -1,3 +1,5 @@
+import {subsistenceGoals} from './subsistence-work.mjs';
+import {householdProvisionGoals} from './household-economy.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
 import {institutionalStockAt,localInstitutionalStorage} from './institutional-freight.mjs';
@@ -51,6 +53,10 @@ export function livelihoodGoals(s,a){
  const out=n.livelihood?policyGoals(s,a,a,n.livelihood):[];
  for(const [owner,o] of Object.entries(s.organisations??{})){
   if(o.livelihood&&o.members[a])out.push(...policyGoals(s,a,owner,o.livelihood));
+ }
+ if(s.economy?.circulation?.version===1){
+  out.push(...householdProvisionGoals(s,a));
+  if(!out.some(g=>g.intent==='work'))out.push(...subsistenceGoals(s,a));
  }
  return out;
 }
