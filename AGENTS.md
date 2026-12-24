@@ -8,6 +8,8 @@ Before every narration, including ordinary dialogue, follow [Continuing a scene]
 
 ## Everyday play and understanding
 
+For players and NPCs in every discipline, resolve ordinary local activity with `seconds` and `physical.effort`. Omit `check` and `dc`. Never invent a DC 1 skill to charge stamina. Account once for the time people spend walking, sweeping or carrying things while they talk. Use [physical effort](README.md#physical-effort-in-ordinary-actions) for shared work. Keep travel, rest, training and other dedicated actions with their existing rules. Ask what could actually go wrong before calling for a check.
+
 Start with the current exchange and the people in it. Read the leading accounts in [scene grounding](README.md#scene-memory-and-recall). Which parts of local life depend on the supernatural? Let that affect what people are doing, what they want and what happens next. Respect what each person actually knows. A recalled performance, local legend or school tradition cannot put a particular practitioner on the scene.
 
 Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipline, profession and ordinary skill. Assume everyday competence. A person can recognise a pattern in an instant, even if they could never perform the feat. Let them guess, doubt or be wrong. Apply the Campaign Bible’s no-automatic-rolls rule before assigning any DC. An `interpretation-only` result leaves play where it is. Continue from the existing evidence without a replacement check or invented discovery. Compress routine work and show real changes once through [compact receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026).

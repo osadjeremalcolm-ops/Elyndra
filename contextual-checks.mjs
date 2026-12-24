@@ -6,7 +6,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {skillDegree} from './professions.mjs';
 import {deceased} from './lifecycle.mjs';
 import {aptitudeGrade} from './martial-identity.mjs';
-import {bodilyAttribute,conditioning,validEffort,ordinaryTask,taskEffort} from './physical-health.mjs';
+import {bodilyAttribute,conditioning,validEffort,ordinaryTask,routineTask,taskEffort} from './physical-health.mjs';
 
 const own=(o,k)=>o!=null&&Object.hasOwn(o,k);
 const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -49,7 +49,7 @@ const bonus=n=>steps.filter(min=>n>=min).length;
 const attributeOf=x=>skills[x?.skill]??x?.attribute;
 export function physicalTask(t){
  const x=t.context?.check,other=x?.opponent??x?.partner;
- return ordinaryTask(t)&&(taskEffort(x,attributeOf(x),t.physical)!=='none'||taskEffort(other,attributeOf(other))!=='none');
+ return routineTask(t)||ordinaryTask(t)&&(taskEffort(x,attributeOf(x),t.physical)!=='none'||taskEffort(other,attributeOf(other))!=='none');
 }
 
 export function validateCheckProfiles(s){
@@ -104,6 +104,24 @@ function validateSide(s,actor,x,opposing){
   own(x,'insight')&&(typeof x.insight!=='string'||!own(s.world.facts,x.insight)||s.world.facts[x.insight].discovery!=='resolved'||s.world.facts[x.insight].kind!=='fact'))throw Error('invalid check capability');
 }
 
+function validatePartner(s,actor,p){
+ if(!only(p,['actorId','effort'])||!id(p.actorId)||p.actorId===actor||
+    !s.actors[p.actorId]?.agency||s.actors[p.actorId].controller!=='world'||!validEffort(p.effort)||p.effort==='none')
+  throw Error('invalid drill partner');
+}
+
+// A routine may use an existing tool, consume supplies or require access.
+// It cannot resolve a hazard, earn a reward, reveal evidence or replace a native action.
+export function validateRoutine(s,t){
+ const c=t.context,p=t.physical;
+ if(!routineTask(t)||!only(t,['location','progress','context','physical'])||
+    !only(p,['effort','requires','natural','partner'])||
+    !only(c,['actorId','description','seconds','cost','uses','requiresKnowledge','requiresCompletion','requirements','successFacts'])||
+    !s.actors[c.actorId]?.living||c.cost!==0||c.successFacts.length||t.progress+c.uses!==1)
+  throw Error('invalid routine task');
+ if(own(p,'partner'))validatePartner(s,c.actorId,p.partner);
+}
+
 export function validateCheck(s,t){
  const c=t.context,x=c.check;
  if(!only(t,['location','context','progress','physical','secret'])||t.physical?.feat||
@@ -111,9 +129,8 @@ export function validateCheck(s,t){
     !own(c,'actorId')||t.progress>1||t.progress&&c.uses)throw Error('invalid check target');
  validateSide(s,c.actorId,x,false);
  if(own(x,'partner')){
-  const p=x.partner;
-  if(own(x,'opponent')||own(t,'secret')||!only(p,['actorId','effort'])||!id(p.actorId)||p.actorId===c.actorId||
-     !s.actors[p.actorId]?.agency||s.actors[p.actorId].controller!=='world'||!validEffort(p.effort)||p.effort==='none')throw Error('invalid drill partner');
+  if(own(x,'opponent')||own(t,'secret'))throw Error('invalid drill partner');
+  validatePartner(s,c.actorId,x.partner);
  }
  if(own(x,'opponent')){
   const o=x.opponent;
@@ -273,7 +290,7 @@ export function skillContext(s,actor,selection){
  const lessons=[...personalLessons(s,actor)].map(([id,revision])=>({id,revision,text:s.world.facts[id].text}))
   .filter(f=>!term||f.id.toLowerCase().includes(term)||f.text.toLowerCase().includes(term)).sort(newest);
  const effort={level:taskEffort(side,attributeOf(side)),
-  guide:'Choose none for watching, light for slow drills, moderate for sustained movement or heavy for strenuous work. Judge pace and load separately from difficulty. Include movement during mental tasks. Use partner for a participating NPC or opponent for direct opposition. Count active time once.'};
+  guide:'For everyday tasks use seconds and physical.effort without check or dc. Use none for watching, light for walking, moderate for sustained movement or heavy for strenuous work. Count shared time once. Use physical.partner for a willing NPC. For genuine uncertainty use check.effort and check.opponent for direct opposition.'};
  return {skill:side.skill,...(interpretation.has(side.skill)?{defaultResolution:'interpretation-only'}:{}),
   difficulty:difficultyGuide,effort,contribution,practice:experience(s,actor).find(e=>e.skill===side.skill)??null,
   recent:recent.sort(newest).slice(0,limit),lessons:lessons.slice(0,limit),matchingLessons:lessons.length};

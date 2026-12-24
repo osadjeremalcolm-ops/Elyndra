@@ -32,6 +32,11 @@ export function ordinaryTask(t){
  return t.context&&!t.context.manifestation&&!t.context.manifestationLink&&!t.physical?.feat&&
   Object.keys(t).every(k=>['location','context','progress','physical','secret','opportunity','affiliation'].includes(k));
 }
+// Ordinary activity is explicitly priced by effort, with neither a test nor a DC.
+// validateRoutine restricts this form to local, actor-bound work.
+export function routineTask(t){
+ return !!t?.context&&!Object.hasOwn(t.context,'dc')&&!Object.hasOwn(t.context,'check')&&validEffort(t.physical?.effort);
+}
 export function taskEffort(side,attribute,physical){
  const level=side?.effort??physical?.effort;
  if(level)return level;
@@ -50,11 +55,12 @@ function prepareEffort(s,id,effort,seconds){
 export function prepareTaskEffort(s,id,t,action,check){
  const plan=prepareEffort(s,id,taskEffort(t.context.check,check?.actor.attribute,t.physical),action.seconds);
  if(plan.reason)return plan;
- const side=t.context.check?.opponent??t.context.check?.partner;
+ const side=t.context.check?.opponent??t.context.check?.partner??t.physical?.partner;
  if(side){
-  const level=taskEffort(side,check.opponent?.attribute);
+  if(t.physical?.partner&&physicalBarrier(s.actors[side.actorId],t.physical,s))return {reason:'partner-unavailable'};
+  const level=taskEffort(side,check?.opponent?.attribute);
   const other=prepareEffort(s,side.actorId,level,action.seconds);
-  if(other.reason)return {reason:check.opponent?'opponent-unavailable':'partner-unavailable'};
+  if(other.reason)return {reason:check?.opponent?'opponent-unavailable':'partner-unavailable'};
   plan.other={actorId:side.actorId,...other};
  }
  return {...plan,mana:action.cost};
@@ -74,6 +80,7 @@ export function validateInjuryEffects(i){
 }
 export function validatePhysical(t){
  const p=t.physical;
+ if(p&&Object.hasOwn(p,'partner')&&!routineTask(t))throw Error('invalid physical partner');
  if(p&&Object.hasOwn(p,'effort')&&(!ordinaryTask(t)||t.context.check||!validEffort(p.effort)))throw Error('invalid physical effort');
  if(!record(p)||!optionalTags(p.requires)||p.natural!==undefined&&(!tags(p.natural)||!p.natural.length||!p.natural.every(validNaturalRequirement)||!t.context||t.healthCare||t.social||t.travel||t.combat))throw Error('invalid physical action');
  if(p.feat!==undefined){
@@ -134,10 +141,16 @@ export function prepareEmbodiedFeat(s,q,t,martial){
  if(!Object.hasOwn(h,'stamina')||h.stamina<f.stamina)return {reason:'stamina'};
  return {requirements:{...f},...(reinforcement?{reinforcement:{system:'martial',vitalCost:martial.p.vitalCost,addedLoadKg:reinforcement}}:{})};
 }
+function physicalBarrier(a,p,s){
+ if(!a.living||blocked(a.living,p.requires))return 'physical-capability';
+ if(p.natural?.length&&!naturalAccess(a.living,p.natural,s))return 'racial-capability';
+}
 export function preparePhysical(a,t,revision,targetId,s){
  const p=t.physical;if(!p)return null;
- if(!a.living||blocked(a.living,p.requires))return {reason:'physical-capability'};
- if(p.natural?.length&&!naturalAccess(a.living,p.natural,s))return {reason:'racial-capability'};
+ const reason=physicalBarrier(a,p,s);if(reason)return {reason};
+ // There is no wound to reserve for safe work. A revision-based ID would
+ // also invalidate the NPC calendar quote every time the shared clock moves.
+ if(routineTask(t))return null;
  const id=`wound-${revision+1}-${targetId}`;
  if([p.onSuccess,p.onFailure].some(e=>e?.injury)&&a.living.health.injuries.some(i=>i.id===id))return {reason:'injury-conflict'};
  return {id,onSuccess:p.onSuccess,onFailure:p.onFailure};

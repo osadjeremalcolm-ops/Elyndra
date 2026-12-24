@@ -1,4 +1,5 @@
 import {withParsedHistory} from './campaign-history.mjs';
+import {routineTask} from './physical-health.mjs';
 import {resistanceView} from './contextual-checks.mjs';
 import {disclosedName} from './character-presentation.mjs';
 import {personalJusticeChanges} from './justice.mjs';
@@ -392,6 +393,8 @@ function repeatableActivity(s,q){
  // cultivation aids. Do not reject those lawful exercises at the host.
  if(validSustained(q))return own(t,q.intent.slice(10));
  if(q.inputs!==undefined)return false;
+ // Distinct one-use tasks can share a budgeted sequence. Never reuse a spent target.
+ if(q.intent==='attempt')return routineTask(t)&&t.context.actorId===q.actorId&&t.context.uses===1;
  if(q.intent==='rest')return t.healthCare?.kind==='rest'&&Object.keys(t).every(k=>['location','progress','healthCare'].includes(k));
  // Only established, ordinary internal exercises. The native owner still
  // checks each cost, capacity, proof and prerequisite. No automatic proofs,

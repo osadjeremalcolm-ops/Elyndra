@@ -102,21 +102,22 @@ export function compactScene(s,actorId,selection={}){
   ...narrationGrounding(s,actorId,selection),...scene,...recall,
   ...(selection.scene==='combat'?{combatGuide:combatDirection}:{}),...(guide?{manifestationGuide:guide}:{}),facts:facts.filter(f=>selection.allFacts===true||requested.has(f.id)||f.entityId===v.location||culturalRecord(f.id)&&local?.has(f.entityId)),...(requestedStatus?{status}:conditions.length?{status:{...status,windows:conditions}}:{})});
 }
-// A single ordinary skill attempt may be authored and played together.
+// A single routine or uncertain task may be authored and played together.
 // Both identities are explicit. Expand to the same registration, controller
 // request and time budget on execution and readback, even after travel.
 function expandAttempt(s,b){
  const {campaignId,actorId,expectedRevision,rulesVersion,attempt:x}=b;
+ const routine=object(x)&&!Object.hasOwn(x,'check')&&!Object.hasOwn(x,'dc')&&object(x.physical)&&Object.hasOwn(x.physical,'effort');
  if(!gmAuthorized(s,'gm')||!object(x)||!Object.keys(b).every(k=>['campaignId','actorId','expectedRevision','rulesVersion','attempt'].includes(k))||
     rulesVersion!==s.rulesVersion||!id(actorId)||!Object.hasOwn(s.actors,actorId)||s.actors[actorId].agency||
-    !id(x.registrationId)||!id(x.requestId)||!id(x.targetId)||!id(x.location)||!object(x.check)||
+    !id(x.registrationId)||!id(x.requestId)||!id(x.targetId)||!id(x.location)||!routine&&!object(x.check)||
     x.principal!==s.actors[actorId].controller||x.principal==='gm')throw Error('invalid GM attempt');
  const {registrationId,requestId,targetId,location,principal,worldTurns=1,physical,facts,requiresKnowledge=[],successFacts=[],...terms}=x;
  if(!Object.keys(terms).every(k=>['description','seconds','cost','check','method','dc','minimumAttribute','requiresCompletion','requirements'].includes(k))||
     !Number.isSafeInteger(worldTurns)||worldTurns<0||worldTurns>5||!Array.isArray(successFacts)||
     facts!==undefined&&(!object(facts)||!Object.entries(facts).every(([k,f])=>successFacts.includes(k)&&f?.kind==='fact'&&f.discovery==='resolved')))
   throw Error('invalid GM attempt terms');
- const context={actorId,...terms,uses:1,requiresKnowledge,successFacts};
+ const context={actorId,...(routine?{cost:0}:{}),...terms,uses:1,requiresKnowledge,successFacts};
  const target={location,progress:0,context,...(physical!==undefined?{physical}:{})};
  const scope={campaignId,rulesVersion};
  return {campaignId,actorId,expectedRevision,steps:[
@@ -200,7 +201,7 @@ export function runGmBatch(s,batch){
    entry.manifestationReturns?.length||entry.manifestationBacklash||entry.manifestationFractures;
   if(!author&&(entry.resistance?.actorId===batch.actorId||npcDecision&&before.actors[q.actorId].location!==n.actors[q.actorId].location||evolved||formChanged||consequence||institution||judicial||receipt.manifestationGrowth||receipt.manifestationLink||receipt.possession||receipt.bodyControl||entry.possessionEnds||entry.manifestationChanges||r.success===false||['declined','withdrawn'].includes(receipt.social?.outcome)||receipt.gameplayIncoming?.length||receipt.gameplayControl?.length||receipt.gameplayResistance?.length||receipt.gameplayParty?.length||receipt.gameplayService?.length||receipt.combat||receipt.nativeExchange||receipt.death||receipt.health?.incapacitated||receipt.worldEvents?.length||personalMilestoneChanged(before,n,batch.actorId)||localContextualChange(before,n,batch.actorId,npcDecision?undefined:q.targetId)||health&&prior&&(health.hp<prior.hp||JSON.stringify(health.injuries)!==JSON.stringify(prior.injuries))||r.continuation||r.activity&&r.activity.stop!=='step-limit')){stop='interruption';break;}
  }
- // An ordinary batch keeps committed prefixes. For a single new check,
+ // An ordinary batch keeps committed prefixes. For a single compact task,
  // discard provisional authoring only when the attempt never committed.
  if(single){
   if(stop==='rejected'){
