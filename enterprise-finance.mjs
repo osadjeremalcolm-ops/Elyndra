@@ -1,3 +1,4 @@
+import {auctionChoices,auctionGoals,validAuctionInputs,prepareAuction,applyAuction} from './business-auctions.mjs';
 import {governed,validateResolution,validResolutionInputs,resolutionChoices,prepareResolution,applyResolution,creditorDecision} from './business-resolution.mjs';
 import {validTransferInputs,prepareTransfer,applyTransfer,validateTransfer,transferChoices,transferGoals,transferView} from './business-transfers.mjs';
 // Private working capital. A share or a loan is a claim on an existing
@@ -99,7 +100,7 @@ export function validateEnterprises(s){
  const e=policy(s);
  for(const t of targetValues(s))if(own(t,'enterprise')&&(!t.enterprise||s.targets[e?.firms?.[t.enterprise.vendor]?.desk]!==t))throw Error('unregistered business desk');
  if(!e)return;
- if(!only(e,['version','firms','production','routes','governance'])||e.version!==1||!obj(e.firms)||!obj(e.routes)||!obj(e.production))throw Error('invalid enterprises');
+ if(!only(e,['version','firms','production','routes','governance','networks'])||e.version!==1||!obj(e.firms)||!obj(e.routes)||!obj(e.production))throw Error('invalid enterprises');
  if(own(e,'governance')&&(!only(e.governance,['version'])||!governed(s)))throw Error('invalid enterprise governance');
  for(const [k,f] of Object.entries(e.firms)){
   if(!only(f,['anchor','desk','holders','opening','peak','interest','terms','note','offer','case','request'])||!obj(f.holders)||!integer(f.opening)||
@@ -132,14 +133,15 @@ export function businessCanBuy(s,k,cost,importOrder=false){
  return !inArrears(s,k)&&(!f.terms?.founder||shares(f)>0)&&unpledged(s,k)>=cost;
 }
 export function validEnterpriseInputs(q){
- if(validTransferInputs(q)||validResolutionInputs(q))return true;
+ if(validAuctionInputs(q)||validTransferInputs(q)||validResolutionInputs(q))return true;
  const x=q.inputs;
  if(q.intent==='enterprise'&&x?.kind==='stock')return only(x,['kind','listing'])&&typeof x.listing==='string';
  return q.intent==='enterprise'&&only(x,['kind'])&&['found','invest','lend','claim','recapitalise'].includes(x.kind);
 }
 export function businessChoices(s,t,id){
  const f=policy(s)?.firms?.[t.enterprise.vendor];
- if(!f?.terms||f.case?.stage==='closed')return [];
+ if(!f?.terms)return [];
+ if(f.case?.stage==='closed')return auctionChoices(s,id,f);
  const choices=['found','invest','lend','claim','recapitalise'].map(kind=>({kind}));
  if(governed(s))choices.push(...transferChoices(s,id,f),...resolutionChoices(s,id,f));
  if(f.holders[id]?.units===10)for(const listing of Object.keys(s.economy.circulation.retail)){
@@ -152,6 +154,7 @@ export function prepareEnterprise(s,q,t){
  if(!validEnterpriseInputs(q)||!f?.terms||f.desk!==q.targetId||!active(s,id)||s.actors[id].location!==t.location||
    annihilatedLocation(s,t.location)||t.enterprise.requiresKnowledge?.some(g=>!s.actors[id].knowledge.includes(g)))return fail;
  const x=f.terms,h=f.holders[id],kind=q.inputs.kind,b=s.economy.balances;
+ if(validAuctionInputs(q))return prepareAuction(s,q,t,f);
  if(validTransferInputs(q))return prepareTransfer(s,q,t,f);
  if(validResolutionInputs(q))return prepareResolution(s,q,t,f,unpledged);
  if(f.case&&(f.case.stage==='closed'||kind!=='recapitalise'))return fail;
@@ -191,6 +194,7 @@ export function prepareEnterprise(s,q,t){
 }
 export function applyEnterprise(n,q,p){
  const {kind,vendor:k,coinDelta}=p,id=q.actorId,f=policy(n).firms[k],b=n.economy.balances;
+ if(validAuctionInputs(q))return applyAuction(n,q,p,f);
  if(validTransferInputs(q))return applyTransfer(n,q,p,f);
  if(validResolutionInputs(q))return applyResolution(n,q,p,f);
  b[id]+=coinDelta;b[k]-=coinDelta;
@@ -242,7 +246,7 @@ export function enterpriseGoals(s,id){
   age.ageSeconds+s.time-age.registeredAt>=racialAdultYears(a.living,s)*365*day;
  const p=a.agency.personality;
  if(a.agency.memory.some(m=>m.actorId===id&&m.intent==='enterprise'&&s.time-m.time<day))return [];
- const goals=governed(s)?transferGoals(s,id):[];
+ const goals=governed(s)?[...transferGoals(s,id),...auctionGoals(s,id)]:[];
  let budget;
  for(const [k,f] of Object.entries(e.firms)){
   const t=s.targets[f.desk];

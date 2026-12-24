@@ -1,3 +1,5 @@
+import {householdBudget} from './household-economy.mjs';
+import {procurementOpen} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 // Public destination orders are ordinary goods targets. Travellers carry their
 // own stock, choose a route and bear the risk of the buyer filling its shelves.
@@ -111,6 +113,7 @@ export function standingRoute(s,key){
 // The buyer can still pay for real goods brought from elsewhere after
 // the supplier sells out. No credit, extra coins or cargo appear in transit.
 export function routeOpen(s,p,price=p.price){
+ if(!procurementOpen(s,p,price))return false;
  const routes=network(s)?.routes;
  if(!routes||p.kind!=='sell')return true;
  for(const key in routes){
@@ -167,4 +170,54 @@ export function routeGoals(s,id){
   result.push({id:targetId,targetId,source:'commerce',intent,motive:'duty',priority:carrying?60:40,repeat:true,done:false});
  }
  return result;
+}
+
+// Public terms seen at a supplier are indicative. Do not disclose the
+// buyer's remote stock, private books or ability to pay on arrival.
+export function freightNotices(s,id){
+ const e=network(s),a=s.actors[id];
+ if(!e?.networks||!a?.living?.health.hp||annihilatedLocation(s,a.location))return [];
+ const rows=[];
+ for(const [key,r] of Object.entries(e.routes)){
+  const t=s.targets[r.source],p=t.goods;
+  if(t.location!==a.location||!p.uses||closedBusiness(s,p.vendor)||annihilatedLocation(s,s.targets[key].location))continue;
+  rows.push({item:s.goods.items[p.item].name,quantity:p.quantity,price:r.price,
+   buyer:s.world.entities[s.targets[key].goods.vendor].name,source:r.source,targetId:key});
+ }
+ return rows;
+}
+
+// An experienced haulier may add a different public cargo at a familiar
+// supplier. Continue a journey only for a lot the trader actually purchased.
+// A standing commitment, an absence of spare funds or a thin margin wins out.
+export function additionalCargo(s,id){
+ const e=network(s),a=s.actors[id],n=a?.agency,policy=n?.livelihood,stock=s.goods?.stocks?.[id];
+ if(!e?.networks||!stock||a.controller!=='world'||!policy?.commerce?.length||!a.living?.health.hp||
+    n.goals.some(g=>!g.done&&['buy','sell','deliver-freight'].includes(g.intent)))return [];
+ const goals=[],budget=householdBudget(s,id);
+ if(!budget)return goals;
+ for(const [key,r] of Object.entries(e.routes)){
+  const t=s.targets[r.source],p=t.goods,bid=s.targets[key];
+  if(policy.commerce.some(x=>x.buy===r.source||s.targets[x.buy].goods.item===p.item))continue;
+  const partner=policy.commerce.find(x=>a.knowledge.includes(policy.opportunities[x.buy])&&
+   s.targets[x.buy].location===t.location&&s.targets[x.buy].goods.vendor===p.vendor);
+  if(!partner||annihilatedLocation(s,t.location)||annihilatedLocation(s,bid.location))continue;
+  const held=(stock[p.item]??0)-(policy.stock[p.item]??0);
+  const last=n.memory.findLast(m=>m.actorId===id&&m.outcome==='success'&&
+   (m.intent==='buy'||m.intent==='sell')&&s.targets[m.targetId]?.goods?.item===p.item);
+  const carrying=held>=p.quantity&&last?.intent==='buy'&&last.targetId===r.source;
+  if(carrying){
+   if(a.location===bid.location&&!routeOpen(s,bid.goods))continue;
+  }else{
+   if(a.location!==t.location||held>0||!p.uses||closedBusiness(s,p.vendor)||
+      (s.goods.stocks[p.vendor][p.item]??0)<p.quantity||budget.shortfall||
+      n.memory.some(m=>m.actorId===id&&m.intent==='buy'&&s.time-m.time<3600))continue;
+   const cost=marketPrice(s,p);
+   if(cost>budget.disposable||r.price-cost<partner.margin)continue;
+  }
+  const targetId=carrying?key:r.source;
+  if(!goals.some(g=>g.targetId===targetId))goals.push({id:targetId,targetId,intent:carrying?'sell':'buy',
+   source:'commerce',motive:'duty',priority:carrying?58:32,repeat:true,done:false});
+ }
+ return goals;
 }

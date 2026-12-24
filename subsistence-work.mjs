@@ -130,11 +130,38 @@ export function subsistenceGoals(s,id){
      p.assessment||p.mentor||p.requiresKnowledge?.some(f=>!a.knowledge.includes(f)))continue;
   // A stranger can answer a public call for help, never take an undisclosed
   // specialist commission or learn a new career through a background roll.
-  if(support(p)?skilled:!a.career?.[p.profession]||!p.requiresKnowledge?.length)continue;
+  if(support(p)?skilled:!a.career?.[p.profession]||!p.requiresKnowledge?.length&&!own(s.economy.circulation.enterprises?.networks?.shifts??{},targetId))continue;
   if(prepareProfession(s,a,t,{actorId:id,intent:'work',targetId}).reason)continue;
   const need=Math.ceil(40*budget.shortfall/Math.max(1,budget.goal));
   const priority=20+need+(support(p)?0:20);
   goals.push({id:targetId,source:'livelihood',targetId,intent:'work',motive:'duty',priority,repeat:true,done:false});
+ }
+ return goals;
+}
+
+// Someone already practising a trade can consider public piecework between
+// commitments, even if the household is comfortable. The normal decision
+// owner compares this opportunity with personal ambitions and other duties.
+export function workshopGoals(s,id){
+ const shifts=s.economy?.circulation?.enterprises?.networks?.shifts;
+ const a=s.actors[id],n=a?.agency,h=a?.living?.health;
+ if(!shifts||!n||a.controller!=='world'||!a.career||!workingAge(s,id)||!h.hp||
+    h.hp*2<h.maxHp||h.stamina!==undefined&&h.stamina<h.maxStamina/2||
+    n.politicalStrategy||n.militaryStrategy||n.civilianStewardship||
+    n.memory.some(m=>m.actorId===id&&m.intent==='work'&&s.time-m.time<6*hour))return [];
+ const clock=localCalendarDate(s,a.location);
+ if(clock&&(clock.hour<7||clock.hour>=19))return [];
+ const goals=[];
+ for(const targetId of Object.keys(shifts)){
+  const t=s.targets[targetId],p=t.profession;
+  if(t.location!==a.location||!p.uses||!a.career[p.profession]||
+     p.skill&&!a.career[p.profession].skills.includes(p.skill)||
+     n.goals.some(g=>g.targetId===targetId&&!g.done)||s.justiceActions?.[targetId])continue;
+  const budget=householdBudget(s,id);
+  if(!budget||!budget.shortfall&&n.personality.ambition+n.personality.diligence<110)continue;
+  if(prepareProfession(s,a,t,{actorId:id,intent:'work',targetId}).reason)continue;
+  goals.push({id:targetId,source:'livelihood',targetId,intent:'work',motive:budget.shortfall?'duty':'growth',
+   priority:budget.shortfall?54:24,repeat:true,done:false});
  }
  return goals;
 }

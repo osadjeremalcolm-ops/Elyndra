@@ -1,6 +1,9 @@
+import {replaceShift,validateNetworks} from './standing-production.mjs';
+import {validateAuctions,auctionView} from './business-auctions.mjs';
+import {validateProcurement,procurementView} from './production-networks.mjs';
 import {validateEnterprises,settleBusinesses,businessView} from './enterprise-finance.mjs';
 import {produceAtWork,validateProduction} from './business-production.mjs';
-import {validateRoutes} from './commercial-freight.mjs';
+import {validateRoutes,freightNotices} from './commercial-freight.mjs';
 // The existing balances, jobs, physical lots and civilian treasuries remain
 // authoritative. These records are terms and cumulative flow, never extra cash.
 import {installRetail,validateRetail,standingQuote,shopTrade} from './market-circulation.mjs';
@@ -83,12 +86,13 @@ export function validateCirculation(s){
     x.version!==1||!uint(x.stallDutyPercent)||x.stallDutyPercent>25||!record(x.retail)||!record(x.orders)||!record(x.books))
   throw Error('invalid commercial policy');
  validateRetail(s);validateWork(s);validateEnterprises(s);validateProduction(s);validateRoutes(s);
+ validateNetworks(s);validateProcurement(s);validateAuctions(s);
  for(const [key,r] of Object.entries(x.orders))validateOrder(s,key,r);
  for(const [id,b] of Object.entries(x.books))if(!privateShop(s,id)||!only(b,fields)||fields.some(k=>!turnover(b[k]))||
     !uint(b.fraction)||b.fraction>99||BigInt(b.duties)>BigInt(b.revenue))throw Error('invalid shop accounts');
 }
 
-function sale(n,t,total){
+function sale(n,t,total,targetId){
  const x=n.economy.circulation,id=t.goods.vendor,b=n.economy.balances,book=account(n,id);
  add(book,'revenue',total);
  // A district with a working fiscal office takes its share from gross
@@ -105,6 +109,7 @@ function sale(n,t,total){
    b[id]-=duty;b[district]+=duty;
   }
  }
+ replaceShift(n,targetId,total-duty);
  replenishWork(n,id,total-duty);
 }
 
@@ -136,7 +141,7 @@ function restock(n,worker,vendor){
   n.targets[x.source].progress++;
   if(plan)applyRecipeBatch(n,worker,plan,true,vendor);
   add(account(n,vendor),'purchases',-trade.coin);
-  sale(n,n.targets[x.source],-trade.coin);
+  sale(n,n.targets[x.source],-trade.coin,x.source);
   return;
  }
 }
@@ -145,19 +150,21 @@ function restock(n,worker,vendor){
 // original receipt; neither a preview nor historical authoring reaches here.
 export function settleCirculation(s,n,q,t,success,inventory){
  if(!n.economy?.circulation)return;
+ let produced;
  const p=t?.goods,job=t?.profession;
  if(success&&p&&inventory?.coinDelta&&privateShop(n,p.vendor)&&shopTrade(n,q.targetId)){
-  if(p.kind==='buy'&&inventory.coinDelta<0)sale(n,t,-inventory.coinDelta);
+  if(p.kind==='buy'&&inventory.coinDelta<0)sale(n,t,-inventory.coinDelta,q.targetId);
   if(p.kind==='sell'&&inventory.coinDelta>0)add(account(n,p.vendor),'purchases',inventory.coinDelta);
   if(p.kind==='buy'&&!n.targets[q.targetId].goods.uses&&p.quantity>1&&p.price===p.quantity&&
      n.goods.items[p.item]?.kind==='food')installRetail(n);
  }
  if(success&&job?.kind==='work'&&job.wage&&privateShop(n,job.employer)){
   add(account(n,job.employer),'payroll',job.wage);
-  if(job.supportFor)restock(n,q.actorId,job.employer);else produceAtWork(s,n,q);
+  if(job.supportFor)restock(n,q.actorId,job.employer);else produced=produceAtWork(s,n,q);
  }
  settleBusinesses(s,n,q);
  if(Math.floor(n.time/86400)>Math.floor(s.time/86400))advanceHouseholds(s,n);
+ if(produced&&n.economy.circulation.enterprises?.networks)return {name:n.goods.items[produced.item].name,quantity:produced.quantity};
 }
 
 // One actor's own purse and *executable* local offers only. Names and
@@ -170,6 +177,12 @@ export function spendingPower(s,id,options=[]){
   if(o.intent==='work'&&o.wage>o.fee&&o.seconds>0)wages.push({name:o.name,wage:o.wage-o.fee,seconds:o.seconds});
   if(o.intent==='buy'&&o.price>0&&o.quantity>0&&shopTrade(s,o.targetId))offers.push({name:o.name,quantity:o.quantity,price:o.price});
  }
+ const e=s.economy.circulation?.enterprises,auctions=[];
+ if(e?.networks)for(const k of Object.keys(e.networks.auctions)){
+  const item=auctionView(s,id,e.firms[k]);
+  if(item)auctions.push({name:s.world.entities[k].name,...item});
+ }
  return {reserve:budget.reserve,disposable:budget.disposable,wages,offers,holdings:businessView(s,id),
+  ...(e?.networks?{auctions,procurement:procurementView(s,id),freight:freightNotices(s,id)}:{}),
   capital:options.filter(o=>o.intent==='enterprise').map(({name,coinDelta})=>({name,coinDelta}))};
 }

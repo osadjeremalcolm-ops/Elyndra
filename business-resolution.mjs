@@ -49,8 +49,15 @@ export function validateResolution(s,k,f){
      !positive(l.outstanding)||l.outstanding>x.principal+x.interest)throw Error('invalid business credit');
  }
  if(!own(f,'case'))return;
- if(!governed(s)||!only(c,['stage','filed','openingDebt','closedAt','loss'])||!uint(c.filed)||c.filed>s.time||
+ if(!governed(s)||!only(c,['stage','filed','openingDebt','closedAt','loss','creditor','recovered'])||!uint(c.filed)||c.filed>s.time||
     !positive(c.openingDebt)||f.offer||f.request)throw Error('invalid business case');
+ // Older closures have a loss but no recorded recovery right. Never
+ // infer or backdate one. New rights follow the ordinary estate owner.
+ if(own(c,'creditor')||own(c,'recovered')){
+  if(enterprises(s).networks?.version!==1||c.stage!=='closed'||typeof c.creditor!=='string'||
+     !own(s.actors,c.creditor)||!own(s.economy.balances,c.creditor)||!uint(c.recovered)||c.recovered>c.loss||
+     c.recovered<c.loss&&s.lifecycles?.[c.creditor]?.settlement)throw Error('invalid auction claim');
+ }
  if(c.stage==='administration'){
   if(!l||l.due+week>c.filed||l.outstanding>c.openingDebt||own(c,'loss')||own(c,'closedAt'))throw Error('invalid administration');
  }else if(c.stage!=='closed'||l||!uint(c.closedAt)||c.closedAt<c.filed+week||c.closedAt>s.time||
@@ -157,6 +164,7 @@ export function applyResolution(n,q,p,f){
  if(kind==='close-business'){
   receipt.loss=f.note.outstanding;
   Object.assign(f.case,{stage:'closed',loss:receipt.loss,closedAt:n.time});
+  if(enterprises(n).networks?.version===1)Object.assign(f.case,{creditor:f.note.lender,recovered:0});
   delete f.note;
  }
  if(p.terms)Object.assign(receipt,p.terms);

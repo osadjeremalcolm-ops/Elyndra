@@ -1,3 +1,4 @@
+import {standingProcurement} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {businessCanBuy} from './enterprise-finance.mjs';
 import {routeOpen,standingRoute} from './commercial-freight.mjs';
@@ -327,7 +328,18 @@ export function prepareGoods(s,a,t,q){
 }
 // Shared stock and coin planning; callers own location, authority and usage checks.
 export function prepareTrade(s,owner,p,stockOwner=owner){
- if(closedBusiness(s,p.vendor)||managedBusiness(s,owner)||managedBusiness(s,stockOwner))return {reason:'business-closed'};
+ if(closedBusiness(s,p.vendor))return {reason:'business-closed'};
+ return planTrade(s,owner,p,stockOwner);
+}
+// Called by the auction owner after its authority, price and lot checks.
+// Retain all ordinary protections on special stock, funds and capacity.
+export function prepareLiquidation(s,owner,vendor,item,quantity,price){
+ if(!closedBusiness(s,vendor)||!own(s.goods?.stocks,owner)||!own(s.goods.stocks,vendor)||
+    !['food','material'].includes(s.goods.items[item]?.kind)||!positive(quantity)||!positive(price))return {reason:'auction-unavailable'};
+ return planTrade(s,owner,{kind:'buy',vendor,item,quantity,price},owner);
+}
+function planTrade(s,owner,p,stockOwner){
+ if(managedBusiness(s,owner)||managedBusiness(s,stockOwner))return {reason:'business-closed'};
  if(storageProfile(s,p.vendor)||storageProfile(s,stockOwner))return {reason:'storage-access'};
  if(protectedFreightStock(s,owner)||protectedFreightStock(s,p.vendor))return {reason:'freight-access'};
  if(own(s.genesisSites,p.vendor)||own(s.dimensionalPockets,p.vendor)||s.runicArtifacts?.[p.vendor]?.enterprise)return {reason:'enterprise-access'};
@@ -385,7 +397,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  // Carried fitting is repeatable like reading: the object and equipped
  // state govern availability, not a finite allotment of dressing actions.
  // Standing shop listings likewise depend on physical stock and real funds.
- if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem)&&!standingQuote(s,q.targetId)&&!standingRoute(s,q.targetId))p.uses--;
+ if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem)&&!standingQuote(s,q.targetId)&&!standingRoute(s,q.targetId)&&!standingProcurement(s,q.targetId))p.uses--;
  // The actual completed transfer is the practice; no extra roll, action,
  // money, qualification or professional standing is created.
  const used=new Set([...Object.keys(p.tools??{}),...Object.keys(p.kind==='craft'?s.goods.recipes[p.recipe].tools:{}),...Object.values(plan.gatheringTools??{}).map(x=>x.item),...Object.values(plan.creation?.tools??{}).map(x=>x.item),plan.appraisal?.tool,plan.appraisal?.instrument?.item,plan.repair?.tool]);

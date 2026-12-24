@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Regional workshops and auctions
+
+In campaigns with enterprise networks, follow [regional production and liquidation auctions](README.md#regional-production-and-liquidation-auctions). Use the ordinary actor's local purchase, travel, delivery, work and enterprise actions. A distant quote can lapse before delivery. Preserve the worker's actual time, the employer's stock and the buyer's purse. Observe real shifts and sale receipts before describing new output or work. Keep bidding voluntary. Only a completed purchase moves auction goods. Keep private balances out of public notices.
+
 ## Business transfers and succession
 
 In campaigns with enterprise governance, use [business transfers, succession and insolvency](README.md#business-transfers-succession-and-insolvency). Distinguish an offer from acceptance and an eligible heir from a chosen one. Keep counterparty details and notices private. Use the existing estate action for claims after death. Preserve earned wages and real stock throughout arrears. Closing a firm requires a deliberate creditor decision. Leave player elections, spending and write-offs to the player.

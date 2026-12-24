@@ -1,7 +1,8 @@
+import {procurementGoals} from './production-networks.mjs';
 import {closedBusiness,managedBusiness} from './business-resolution.mjs';
 import {enterpriseGoals} from './enterprise-finance.mjs';
-import {routeGoals} from './commercial-freight.mjs';
-import {subsistenceGoals} from './subsistence-work.mjs';
+import {routeGoals,additionalCargo} from './commercial-freight.mjs';
+import {subsistenceGoals,workshopGoals} from './subsistence-work.mjs';
 import {householdProvisionGoals} from './household-economy.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
 import {annihilatedLocation} from './world-scope.mjs';
@@ -59,7 +60,8 @@ export function livelihoodGoals(s,a){
  }
  if(s.economy?.circulation?.version===1){
   out.push(...householdProvisionGoals(s,a),...enterpriseGoals(s,a));
-  for(const g of routeGoals(s,a))if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
+  for(const g of [...routeGoals(s,a),...additionalCargo(s,a),...procurementGoals(s,a)])if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
+  if(!out.some(g=>g.intent==='work'))out.push(...workshopGoals(s,a));
   if(!out.some(g=>g.intent==='work'))out.push(...subsistenceGoals(s,a));
  }
  return out;

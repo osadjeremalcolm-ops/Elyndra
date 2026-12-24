@@ -1,3 +1,4 @@
+import {inheritAuctionClaims} from './business-auctions.mjs';
 import {prepareTestament,applyTestament} from './testament-options.mjs';
 import {prepareBusinessSuccession,inheritBusinesses} from './business-succession.mjs';
 import {targetEntries,targetValues} from './validation-targets.mjs';
@@ -93,6 +94,8 @@ export function prepareEstate(s,q,t){
   const b=s.economy?.balances,m=s.goods?.stocks,coins=count(b,p.owner),items=own(m,p.owner)?m[p.owner]:{};
   if(coins&&(!own(b,q.actorId)||b[q.actorId]>Number.MAX_SAFE_INTEGER-coins))return {reason:'estate-capacity'};
   if(Object.keys(items).length&&(!own(m,q.actorId)||Object.entries(items).some(([k,v])=>count(m[q.actorId],k)>Number.MAX_SAFE_INTEGER-v)))return {reason:'estate-capacity'};
+  if(!own(b,q.actorId)&&Object.values(s.economy?.circulation?.enterprises?.firms??{}).some(f=>
+    f.case?.creditor===p.owner&&f.case.recovered<f.case.loss))return {reason:'estate-capacity'};
   const succession=prepareBusinessSuccession(s,p.owner,q.actorId);
   if(succession?.reason)return succession;
   return {p,coins,items,...(succession?{succession}:{}),runes:inheritableRunes(s,p.owner),action:{cost:p.cost,seconds:p.seconds,dc:0}};
@@ -108,6 +111,8 @@ export function applyEstate(s,q,{p,coins=0,items={},runes=[],succession}){
   if(Object.keys(items).length){const m=s.goods.stocks[q.actorId];for(const [k,v] of Object.entries(items))m[k]=count(m,k)+v;s.goods.stocks[p.owner]={};}
   inheritRunes(s,q.actorId,runes);
   businesses=inheritBusinesses(s,p.owner,q.actorId,succession);
+  const claims=inheritAuctionClaims(s,p.owner,q.actorId);
+  if(claims?.length)businesses=[...(businesses??[]),...claims];
   l.settlement={beneficiary:q.actorId,revision:s.revision};
  }
  return {kind:p.kind,owner:p.owner,beneficiary:p.beneficiary,coins,items:{...items},...(runes.length?{runes:[...runes]}:{}),...(businesses?{businesses}:{})};

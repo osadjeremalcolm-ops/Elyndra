@@ -460,6 +460,9 @@ export function contextualWindows(v,{noble=false,records,hidden,scene='ordinary'
     h.outstanding?h.outstanding+' copper outstanding':null,h.stage?label(h.stage):h.arrears?'In arrears':null,
     h.transfer?(h.transfer.side==='buyer'?'Offered by ':'Offered to ')+h.transfer.counterparty+' · '+h.transfer.stake+'% for '+h.transfer.price+' copper':null,
     h.transfer?.businessDebt?'Business debt '+h.transfer.businessDebt+' copper':null].filter(Boolean).join(' · ')))},
+   {title:'Workshop orders',rows:(purchasingPower.procurement??[]).map(o=>row(o.name+' · '+o.item+' × '+o.quantity,o.price,'coins'))},
+   {title:'Freight offers · subject to demand on arrival',rows:(purchasingPower.freight??[]).map(o=>row(o.item+' × '+o.quantity+' → '+o.buyer,o.price,'coins'))},
+   {title:'Local auctions',rows:(purchasingPower.auctions??[]).map(o=>row(o.name+' · '+o.item+' × '+o.quantity,o.price,'coins'))},
    {title:'Business offers',rows:(purchasingPower.capital??[]).map(o=>row(o.name,signed(o.coinDelta),'coins'))},
    {title:'Available work',rows:wages.map(w=>row(w.name+' · '+minutes(w.seconds),w.wage,'coins'))},
    {title:'Local prices',rows:offers.map(o=>row(o.name+' × '+o.quantity,o.price,'coins'))}
@@ -639,6 +642,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  if(num(r.health?.hpDelta)&&r.health.hpDelta&&!r.health.medicineConsumed)rows.push(row('Health',signed(r.health.hpDelta),'HP'));
  if(r.health?.treatedInjury&&!r.health.medicineConsumed)rows.push(row('Injury treated',label(r.health.treatedSite)??'Yes'));
  if(num(r.occupation?.coinDelta)&&r.occupation.coinDelta)rows.push(row('Coins',signed(r.occupation.coinDelta)));
+ if(r.occupation?.produced)rows.push(row('Made for employer',r.occupation.produced.name+' × '+r.occupation.produced.quantity));
  if(num(r.occupation?.cpDelta)&&r.occupation.cpDelta)rows.push(row('Professional progress',signed(r.occupation.cpDelta),'CP'));
  if(r.occupation?.materials)for(const [item,n] of Object.entries(r.occupation.materials))rows.push(row(label(item),signed(n)));
  if(r.occupation?.skill)rows.push(row('Skill',label(r.occupation.skill)));
@@ -853,6 +857,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   out.push(panel('business-update',x.name,[row('Decision',label(x.kind)),
    ...(x.item?[row(x.item,'× '+x.quantity)]:[]),...(x.coinDelta?[row('Coins',signed(x.coinDelta))]:[]),
    ...(x.counterparty?[row('Counterparty',x.counterparty),row('Stake',x.stake+'%'),row('Sale price',x.price,'coins')]:[]),
+   ...(x.kind==='open-auction'?[row('Opening price',x.price,'coins')]:[]),
    ...(x.businessDebt?[row('Business debt',x.businessDebt,'coins')]:[]),
    ...(x.ownership!==undefined?[row('Ownership',x.ownership+'%')]:[]),
    ...(x.principal?[row('Principal',x.principal,'coins'),row('Interest',x.interest,'coins')]:[]),

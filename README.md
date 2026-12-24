@@ -23,6 +23,27 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Regional production and liquidation auctions
+
+After [enterprise governance](#business-transfers-succession-and-insolvency), an authenticated `gm-register` may add `enterpriseNetworks` once. Activation alone changes no purses, shifts, ownership, supplies or clocks. Each order map is optional. The following fragment assumes a newly posted paid job and its matching public retail listing, a production recipe consuming steel and an industrial freight bid. They may all be registered together.
+
+```json
+{
+  "enterpriseNetworks": {"version": 1},
+  "productionOrders": {"pin-shift": {"recipe": "press-pins", "limit": 6}},
+  "standingProduction": {"pin-shift": {"counter": "buy-pins", "limit": 3}},
+  "procurementOrders": {"import-steel": {"job": "pin-shift", "batches": 2}}
+}
+```
+
+**Procuring supplies.** Bind a non-resale destination bid by its route ID. For an independent local order, give a new target ID and include `item`, `quantity` and `price` with `job` and `batches`. The buyer pays the quoted total copper per lot. The ordinary `sell` action transfers the seller's actual stock. No delivery is guaranteed. Remaining shifts, tool life, existing materials, output space and cash after payroll bound the order. Stock arriving through other channels counts too. A public supplier may advertise a distant buyer's terms. Travellers must still move their cargo, and the buyer can fill its order before they arrive.
+
+**Working a standing shift.** Only newly registered, explicitly recurring production jobs qualify. The `limit` under `standingProduction` caps open shifts at 1–8. The production order separately limits finished units. Workers need the relevant skills and access to a full batch of the employer's materials and equipment. A successful shift pays through the usual profession action and shows the output made for the employer. Each qualifying sale can fund one replacement shift if the firm has room and can cover wages. An ordinary service job retains its previous terms. Independent workers weigh their existing careers and commitments. Merchants can carry additional lots from familiar suppliers within their budgets.
+
+**Liquidating residual stock.** A closure under this policy preserves the creditor's remaining rights. At the closed business desk, a holder or creditor with unrecovered losses may use `enterprise` with `{"kind":"open-auction","listing":"buy-pins"}`. Only known ordinary food or material lots at eligible standing counters qualify. One lot is available for 72 hours. The asking price starts at the market quote, then falls to 75% and 50% on successive days, rounded up. Use `{"kind":"bid-auction","listing":"buy-pins","price":4}` with the current exact price. The first eligible buyer to accept pays and receives the lot together. A stale bid fails, and expiry leaves stock in place. Creditors and owners cannot buy their own lot.
+
+Proceeds preserve contracted wages first. Creditor recovery stops at the unpaid loss. Surplus stays in the closed business. A proved inheritance can transfer outstanding recovery rights. Closures predating activation acquire no inferred creditor. Consult the optional economy record for public offers and private holdings. Never expose a buyer's books, move money from a preview or reopen a firm through narration.
+
 ## Business transfers, succession and insolvency
 
 An authenticated `gm-register` can enable `enterpriseGovernance` once in a world with [business finance](#businesses-credit-and-regional-trade). Use the campaign's matching runtime. This example also records a second financing option at an existing merchant that accepts credit.

@@ -5011,7 +5011,8 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  const changedEvents=advanceEvents(n,q,result).filter(x=>n.actors[q.actorId].knowledge.includes(n.worldEventLaws[x.id].fact));if(changedEvents.length)result.worldEvents=changedEvents;
  releaseExpiredProjects(n);
  if(!historical){
-  settleCirculation(s,n,q,t,success,inventory);
+  const batch=settleCirculation(s,n,q,t,success,inventory);
+  if(batch&&result.occupation)result.occupation.produced=batch;
   updateTestamentContacts(s,n);
  }
  publishHouseVacancies(n,s.revision);

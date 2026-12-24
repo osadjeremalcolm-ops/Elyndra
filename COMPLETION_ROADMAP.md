@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 24 December 2026 — Economic expansion, Phase IV
+
+[Regional production and liquidation auctions](README.md#regional-production-and-liquidation-auctions) connects public requests for inputs, physical freight, paid workshop output and replacement shifts financed by sales. Following a closure, participants can auction ordinary stock, protect wages and inherit unpaid recovery rights. Existing finite commitments keep their original terms. Remaining opportunities include freight contracts with agreed delivery deadlines and cooperative purchasing by several workshops.
+
 ### 24 December 2026 — Economic expansion, Phase III
 
 [Business transfers, succession and insolvency](README.md#business-transfers-succession-and-insolvency) adds voluntary stake sales, private testament choices, inherited lender rights and ownership, quoted credit, extensions, administration, repayment in goods and creditor-led closure. Participation uses the existing household, enterprise, estate and calendar systems. Remaining opportunities include auctions of residual assets and broader regional production networks.
