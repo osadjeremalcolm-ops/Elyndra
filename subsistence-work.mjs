@@ -1,3 +1,4 @@
+import {inArrears} from './enterprise-finance.mjs';
 // Local, finite shifts use the same profession, wage and clock owners as skilled work.
 import {embodiedDevelopment} from './native-durability.mjs';
 import {racialAdultYears} from './species.mjs';
@@ -100,7 +101,7 @@ function workingAge(s,id){
  return l.ageSeconds+(s.time-l.registeredAt)>=Math.ceil(racialAdultYears(a.living,s)*5/6)*365*day;
 }
 export function supportAvailable(s,id,p){
- if(!enabled(s)||!support(p)||!workingAge(s,id)||capacity(s,p.employer)<1)return false;
+ if(!enabled(s)||!support(p)||!workingAge(s,id)||inArrears(s,p.employer)||capacity(s,p.employer)<1)return false;
  const clock=localCalendarDate(s,s.actors[id].location);
  if(clock&&(clock.hour<7||clock.hour>=19))return false;
  const h=s.actors[id].living.health;

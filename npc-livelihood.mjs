@@ -1,3 +1,5 @@
+import {enterpriseGoals} from './enterprise-finance.mjs';
+import {routeGoals} from './commercial-freight.mjs';
 import {subsistenceGoals} from './subsistence-work.mjs';
 import {householdProvisionGoals} from './household-economy.mjs';
 import {prepareTreatyAccess} from './politics.mjs';
@@ -55,7 +57,8 @@ export function livelihoodGoals(s,a){
   if(o.livelihood&&o.members[a])out.push(...policyGoals(s,a,owner,o.livelihood));
  }
  if(s.economy?.circulation?.version===1){
-  out.push(...householdProvisionGoals(s,a));
+  out.push(...householdProvisionGoals(s,a),...enterpriseGoals(s,a));
+  for(const g of routeGoals(s,a))if(!out.some(x=>x.targetId===g.targetId&&x.intent===g.intent))out.push(g);
   if(!out.some(g=>g.intent==='work'))out.push(...subsistenceGoals(s,a));
  }
  return out;

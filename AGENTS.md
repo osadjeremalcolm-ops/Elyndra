@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Businesses and trade
+
+For a campaign with `economy.circulation.enterprises`, use a matching build with [business finance and regional trade](README.md#businesses-credit-and-regional-trade). Use the campaign-specific runtime when one is pinned. Record ownership, loan offers and commercial choices only through their actual terms. Employment alone establishes no ownership. Keep offers distinct from paid transactions and preserve private books. Honour carried inventory and ordinary travel for delivery. A notice, idle interval or successful shift without inputs creates no stock.
+
 ## 21 December — Completing the cast
 
 Follow [Finish the person before the encounter](NARRATIVE_STANDARD.md#finish-the-person-before-the-encounter) in world preparation, authorised updates and play. Complete experienced NPCs' native repertoires in the engine while establishing their histories. Check the private brief for usable responses and real limitations. Resolve omissions before declaring the cast ready. Keep discoveries private and let the GM judge individual exceptions.

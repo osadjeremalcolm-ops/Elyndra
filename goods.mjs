@@ -1,3 +1,5 @@
+import {businessCanBuy} from './enterprise-finance.mjs';
+import {routeOpen,standingRoute} from './commercial-freight.mjs';
 import {retailMarket,retailTotal,standingQuote} from './market-circulation.mjs';
 import {finishedGradeView,knownAppraisals} from './creation-grades.mjs';
 import {targetValues} from './validation-targets.mjs';
@@ -336,6 +338,7 @@ export function prepareTrade(s,owner,p,stockOwner=owner){
  if(!fits(m,d)||!fits(v,other))return {reason:'stock'};
  // Free trades have canonical zero coin movement, including after JSON replay.
  const price=marketPrice(s,p,'local',stockOwner),coin=price===0?0:p.kind==='sell'?price:-price;
+ if(p.kind==='sell'&&(!routeOpen(s,p,price)||!businessCanBuy(s,p.vendor,price)))return {reason:'market-demand'};
  if(coin){const b=s.economy?.balances;if(!own(b,owner)||!fits(b,{[owner]:coin,[p.vendor]:-coin}))return {reason:'funds'};}
  return {success:d,failure:{},vendor:p.vendor,other,coin,...(p.market||retailMarket(s,p)?{quotedPrice:price}:{})};
 }
@@ -380,7 +383,7 @@ export function applyGoods(s,q,plan,success,resolution={}){
  // Carried fitting is repeatable like reading: the object and equipped
  // state govern availability, not a finite allotment of dressing actions.
  // Standing shop listings likewise depend on physical stock and real funds.
- if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem)&&!standingQuote(s,q.targetId))p.uses--;
+ if(!plan.reading&&!(plan.equipment&&s.targets[q.targetId].portableItem)&&!standingQuote(s,q.targetId)&&!standingRoute(s,q.targetId))p.uses--;
  // The actual completed transfer is the practice; no extra roll, action,
  // money, qualification or professional standing is created.
  const used=new Set([...Object.keys(p.tools??{}),...Object.keys(p.kind==='craft'?s.goods.recipes[p.recipe].tools:{}),...Object.values(plan.gatheringTools??{}).map(x=>x.item),...Object.values(plan.creation?.tools??{}).map(x=>x.item),plan.appraisal?.tool,plan.appraisal?.instrument?.item,plan.repair?.tool]);

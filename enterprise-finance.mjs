@@ -1,0 +1,261 @@
+// Private working capital. A share or a loan is a claim on an existing
+// merchant purse. Neither the instrument nor its records are spendable.
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual} from 'node:util';
+import {householdBudget} from './household-economy.mjs';
+import {replenishWork} from './subsistence-work.mjs';
+import {racialAdultYears} from './species.mjs';
+import {annihilatedLocation} from './world-scope.mjs';
+import {targetValues} from './validation-targets.mjs';
+import {prepareTrade,applyTrade} from './goods.mjs';
+import {standingQuote} from './market-circulation.mjs';
+
+const day=86400,principal=10,interest=1,term=14*day,max=Number.MAX_SAFE_INTEGER;
+const own=(x,k)=>!!x&&Object.hasOwn(x,k);
+const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const only=(x,keys)=>obj(x)&&Object.keys(x).every(k=>keys.includes(k));
+const natural=x=>Number.isSafeInteger(x)&&x>=0;
+const integer=x=>typeof x==='string'&&/^(0|-?[1-9]\d{0,37})$/.test(x);
+const policy=s=>s.economy?.circulation?.enterprises;
+const deskKey=id=>'capital-'+createHash('sha256').update(id).digest('hex').slice(0,32);
+const company=(s,id)=>s.world.entities[id].name;
+const active=(s,id)=>own(s.economy.balances,id)&&!!s.actors[id]?.living?.health.hp&&!s.actors[id].wildlife&&!s.lifecycles?.[id]?.death;
+const operating=(s,k)=>{
+ const b=s.economy.circulation.books[k];
+ return b?BigInt(b.revenue)-BigInt(b.payroll)-BigInt(b.purchases)-BigInt(b.duties):0n;
+};
+const net=(s,k,f)=>operating(s,k)-BigInt(f.opening)-BigInt(f.interest);
+const shares=f=>Object.values(f.holders).reduce((sum,h)=>sum+h.units,0);
+const declared=x=>only(x,['equity','credit','founder','unitPrice'])&&
+ ['equity','credit'].every(k=>!own(x,k)||typeof x[k]==='boolean')&&
+ (!own(x,'unitPrice')||natural(x.unitPrice)&&x.unitPrice>0&&x.unitPrice<=Math.floor(max/10))&&
+ (!own(x,'founder')||typeof x.founder==='string'&&!x.equity&&!x.credit);
+
+function desk(s,k,anchor){
+ const t=s.targets[anchor],p=t.profession;
+ return {location:t.location,progress:0,enterprise:{vendor:k,...(p.requiresKnowledge?{requiresKnowledge:[...p.requiresKnowledge]}:{})}};
+}
+function unpledged(s,k,includeHelpers=true){
+ let amount=s.economy.balances[k];
+ for(const t of targetValues(s)){
+  const p=t.profession;
+  if(p?.employer!==k||!p.wage||!p.uses||!includeHelpers&&p.supportFor)continue;
+  amount-=p.uses*p.wage;
+  if(amount<=0)return 0;
+ }
+ return amount;
+}
+// Use the lowest posted unit price, once per item. Value unsold inventory
+// at half its counter price, leaving room for the cost of making the sale.
+function subscriptionPrice(s,k){
+ const prices=new Map();
+ for(const t of targetValues(s)){
+  const p=t.goods;
+  if(p?.kind!=='buy'||p.vendor!==k||!p.uses||!p.price||t.secret||t.opportunity||p.retail===false||p.institution)continue;
+  const cost=BigInt(p.price),count=BigInt(p.quantity),old=prices.get(p.item);
+  if(!old||old.cost*count>cost*old.count)prices.set(p.item,{cost,count});
+ }
+ let value=BigInt(s.economy.balances[k])*2n;
+ for(const [item,{cost,count}] of prices)value+=BigInt(s.goods?.stocks?.[k]?.[item]??0)*cost/count;
+ return Math.max(1,Number((value+19n)/20n));
+}
+// All independent employers get operating accounts. A public subscription
+// or a private founding mandate needs specific terms at registration.
+export function installEnterprises(s,config,terms){
+ const c=s.economy?.circulation;
+ if(config!==undefined){
+  if(!c||c.enterprises||!only(config,['version'])||config.version!==1)throw Error('invalid enterprise enrollment');
+  c.enterprises={version:1,firms:{},routes:{},production:{}};
+ }
+ const e=policy(s);
+ if(!e){
+  if(terms!==undefined)throw Error('inactive enterprise policy');
+  return [];
+ }
+ if(terms!==undefined&&!obj(terms))throw Error('invalid business terms');
+ const added=[];
+ for(const [id,t] of Object.entries(s.targets)){
+  const p=t.profession;if(!p?.supportFor)continue;
+  const k=p.employer;if(own(e.firms,k))continue;
+  const targetId=deskKey(k);
+  if(own(s.targets,targetId))throw Error('business desk collision');
+  e.firms[k]={anchor:id,desk:targetId,holders:{},opening:String(operating(s,k)),peak:'0',interest:'0'};
+  s.targets[targetId]=desk(s,k,id);added.push(targetId);
+ }
+ for(const [k,x] of Object.entries(terms??{})){
+  const f=e.firms[k];
+  if(!own(e.firms,k)||f.terms||!declared(x)||!x.equity&&!x.credit&&!x.founder)throw Error('invalid capital offering');
+  if(x.founder&&(!active(s,x.founder)||s.economy.balances[k]||Object.keys(s.goods?.stocks?.[k]??{}).length||
+     own(s.economy.circulation.books,k)||!added.includes(f.desk)))throw Error('founding requires a new empty firm');
+  f.terms={unitPrice:x.equity?subscriptionPrice(s,k):1,...structuredClone(x)};
+  if(!declared(f.terms))throw Error('explicit capital price required');
+ }
+ return added;
+}
+
+export function validateEnterprises(s){
+ const e=policy(s);
+ for(const t of targetValues(s))if(own(t,'enterprise')&&(!t.enterprise||s.targets[e?.firms?.[t.enterprise.vendor]?.desk]!==t))throw Error('unregistered business desk');
+ if(!e)return;
+ if(!only(e,['version','firms','production','routes'])||e.version!==1||!obj(e.firms)||!obj(e.routes)||!obj(e.production))throw Error('invalid enterprises');
+ for(const [k,f] of Object.entries(e.firms)){
+  if(!only(f,['anchor','desk','holders','opening','peak','interest','terms','note'])||!obj(f.holders)||!integer(f.opening)||
+     !integer(f.peak)||BigInt(f.peak)<0n||!integer(f.interest)||BigInt(f.interest)<0n||
+     f.desk!==deskKey(k)||!s.targets[f.anchor]?.profession?.supportFor||s.targets[f.anchor].profession.employer!==k)
+   throw Error('invalid private firm');
+  const t=s.targets[f.desk];
+  if(!t||!isDeepStrictEqual({...t,progress:0},desk(s,k,f.anchor)))throw Error('altered business desk');
+  const x=f.terms;
+  if(own(f,'terms')&&(!declared(x)||!x.unitPrice||!x.equity&&!x.credit&&!x.founder||x.founder&&!own(s.actors,x.founder)))throw Error('invalid business offer');
+  for(const [id,h] of Object.entries(f.holders)){
+   if(!own(s.actors,id)||!own(s.economy.balances,id)||!only(h,['units','due'])||!natural(h.units)||!h.units||h.units>10||
+      !integer(h.due)||BigInt(h.due)<0n||!x?.equity&&!(x?.founder===id&&h.units===10))throw Error('invalid business stake');
+  }
+  if(shares(f)>(x?.founder?10:4))throw Error('excess outside ownership');
+  const l=f.note;
+  if(own(f,'note')&&(!x?.credit||!only(l,['lender','issued','due','outstanding'])||!own(s.actors,l.lender)||
+     !own(s.economy.balances,l.lender)||!natural(l.issued)||l.issued>s.time||!natural(l.due)||l.due!==l.issued+term||
+     !natural(l.outstanding)||!l.outstanding||l.outstanding>principal+interest))throw Error('invalid business credit');
+ }
+}
+export const inArrears=(s,k)=>{
+ const l=policy(s)?.firms?.[k]?.note;
+ return !!l&&l.due<=s.time;
+};
+export function businessCanBuy(s,k,cost,importOrder=false){
+ const f=policy(s)?.firms?.[k];
+ // Existing exchanges can have years of open opportunities in their
+ // catalogues. They keep their previous terms without a financing mandate.
+ if(!f||!f.terms&&!importOrder)return true;
+ return !inArrears(s,k)&&(!f.terms?.founder||shares(f)>0)&&unpledged(s,k)>=cost;
+}
+export function validEnterpriseInputs(q){
+ const x=q.inputs;
+ if(q.intent==='enterprise'&&x?.kind==='stock')return only(x,['kind','listing'])&&typeof x.listing==='string';
+ return q.intent==='enterprise'&&only(x,['kind'])&&['found','invest','lend','claim','recapitalise'].includes(x.kind);
+}
+export function businessChoices(s,t,id){
+ const f=policy(s)?.firms?.[t.enterprise.vendor];
+ if(!f?.terms)return [];
+ const choices=['found','invest','lend','claim','recapitalise'].map(kind=>({kind}));
+ if(f.terms.founder===id&&f.holders[id])for(const listing of Object.keys(s.economy.circulation.retail)){
+  if(s.targets[listing].goods.vendor===t.enterprise.vendor)choices.push({kind:'stock',listing});
+ }
+ return choices;
+}
+export function prepareEnterprise(s,q,t){
+ const fail={reason:'business-unavailable'},k=t.enterprise?.vendor,f=policy(s)?.firms?.[k],id=q.actorId;
+ if(!validEnterpriseInputs(q)||!f?.terms||f.desk!==q.targetId||!active(s,id)||s.actors[id].location!==t.location||
+   annihilatedLocation(s,t.location)||t.enterprise.requiresKnowledge?.some(g=>!s.actors[id].knowledge.includes(g)))return fail;
+ const x=f.terms,h=f.holders[id],kind=q.inputs.kind,b=s.economy.balances;
+ let amount;
+ if(kind==='stock'){
+  const l=q.inputs.listing,listing=s.targets[l],p=listing?.goods;
+  if(!h||x.founder!==id||!standingQuote(s,l)||listing.location!==t.location||
+     p.kind!=='buy'||p.vendor!==k||s.goods.items[p.item].kind==='tool'||!s.goods.stocks[id]||
+     p.requiresKnowledge?.some(g=>!s.actors[id].knowledge.includes(g)))return fail;
+  // An owner's in-kind contribution is a physical transfer of one
+  // listed lot, with no sale, payroll, profit or manufactured output.
+  const stock=prepareTrade(s,id,{kind:'sell',price:0,item:p.item,quantity:p.quantity,vendor:k});
+  if(stock.reason)return fail;
+  return {kind,vendor:k,coinDelta:0,stock,item:s.goods.items[p.item].name,quantity:p.quantity,
+   action:{cost:0,dc:0,seconds:Math.max(60,p.seconds)}};
+ }
+ if(kind==='found'){
+  if(x.founder!==id||shares(f)||b[k]||Object.keys(s.goods?.stocks?.[k]??{}).length)return fail;
+  amount=x.unitPrice*10;
+ }else if(kind==='invest'){
+  if(!x.equity||shares(f)>=4)return fail;
+  amount=x.unitPrice;
+ }else if(kind==='recapitalise'){
+  if(!h)return fail;
+  amount=x.unitPrice;
+ }else if(kind==='lend'){
+  if(!x.credit||f.note||b[id]<principal||s.time>max-term-300||unpledged(s,k)>=principal)return fail;
+  amount=principal;
+ }else{
+  if(!h||f.note)return fail;
+  const available=unpledged(s,k),earned=BigInt(h.due)/20n;
+  if(!available||!earned)return fail;
+  amount=-Math.min(available,Number(earned));
+ }
+ if(b[id]<amount||!natural(b[k]+amount)||!natural(b[id]-amount))return {reason:'funds'};
+ return {kind,vendor:k,coinDelta:-amount,action:{cost:0,dc:0,seconds:300}};
+}
+export function applyEnterprise(n,q,p){
+ const {kind,vendor:k,coinDelta}=p,id=q.actorId,f=policy(n).firms[k],b=n.economy.balances;
+ b[id]+=coinDelta;b[k]-=coinDelta;
+ if(kind==='stock')applyTrade(n,id,p.stock);
+ else if(kind==='invest'||kind==='found'){
+  const h=f.holders[id]??={units:0,due:'0'};
+  h.units+=kind==='found'?10:1;
+ }else if(kind==='lend'){
+  f.note={lender:id,issued:n.time,due:n.time+term,outstanding:principal+interest};
+  f.interest=String(BigInt(f.interest)+BigInt(interest));
+ }else if(kind==='claim')f.holders[id].due=String(BigInt(f.holders[id].due)-BigInt(coinDelta)*20n);
+ // A subscription is capital, never a sale or income for dividend purposes.
+ return {kind,name:company(n,k),coinDelta,...(p.stock?{item:p.item,quantity:p.quantity}:{}),...(f.holders[id]?{ownership:f.holders[id].units*10}:{}),
+  ...(kind==='lend'?{due:f.note.due,outstanding:f.note.outstanding}:{})};
+}
+
+// Settle from actual free cash after contracted work. Vacant helper shifts
+// can wait. A default stays on the books and later sales can cure it.
+export function settleBusinesses(s,n,q){
+ const e=policy(n);if(!e)return;
+ const t=n.targets[q.targetId],trade=t?.goods||t?.profession||t?.enterprise,b=n.economy.balances;
+ for(const [k,f] of Object.entries(e.firms)){
+  const l=f.note,due=l&&l.due<=n.time;
+  if(!trade&&!due)continue;
+  if(due&&active(n,l.lender)){
+   const paid=Math.min(l.outstanding,unpledged(n,k,false),max-b[l.lender]);
+   b[k]-=paid;b[l.lender]+=paid;l.outstanding-=paid;
+   if(!l.outstanding)delete f.note;
+  }
+  if(trade){
+   const value=net(n,k,f),growth=value-BigInt(f.peak);
+   // Ten equal units. Retain half of new realised surplus. Fractional
+   // entitlements follow the holder at the time of earning, never a late buyer.
+   if(growth>0n){
+    for(const h of Object.values(f.holders))h.due=String(BigInt(h.due)+growth*BigInt(h.units));
+    f.peak=String(value);
+   }
+   if(t.enterprise?.vendor===k&&b[k]>s.economy.balances[k]&&!inArrears(n,k))replenishWork(n,k,b[k]-s.economy.balances[k]);
+  }
+ }
+}
+
+export function enterpriseGoals(s,id){
+ const e=policy(s),a=s.actors[id];if(!e||!a?.agency||a.controller!=='world'||!active(s,id))return [];
+ const age=s.lifecycles?.[id];
+ const investor=(a.career?.commerce||a.agency.livelihood?.commerce?.length)&&age&&
+  age.ageSeconds+s.time-age.registeredAt>=racialAdultYears(a.living,s)*365*day;
+ const p=a.agency.personality;
+ if(a.agency.memory.some(m=>m.actorId===id&&m.intent==='enterprise'&&s.time-m.time<day))return [];
+ const goals=[];
+ let budget;
+ for(const [k,f] of Object.entries(e.firms)){
+  const t=s.targets[f.desk];
+  if(!f.terms||t.location!==a.location)continue;
+  const claim=!!f.holders[id];
+  if(!claim&&!investor)continue;
+  const kind=claim?'claim':p.caution>p.ambition?'lend':'invest';
+  if(!claim&&(net(s,k,f)<=0n||f.note||p.ambition<40))continue;
+  const inputs={kind},plan=prepareEnterprise(s,{actorId:id,targetId:f.desk,intent:'enterprise',inputs},t);
+  if(plan.reason)continue;
+  budget??=householdBudget(s,id);
+  if(!claim&&(!budget||budget.disposable< -plan.coinDelta*2||budget.shortfall))continue;
+  goals.push({id:f.desk,targetId:f.desk,intent:'enterprise',inputs,source:'livelihood',motive:claim?'duty':'growth',priority:claim?67:35,repeat:true,done:false});
+ }
+ return goals;
+}
+export function businessView(s,id){
+ const e=policy(s),rows=[];if(!e)return rows;
+ for(const [k,f] of Object.entries(e.firms)){
+  const h=f.holders[id],loan=f.note?.lender===id?f.note:undefined;
+  if(!h&&!loan)continue;
+  rows.push({name:company(s,k),...(h?{ownership:h.units*10,earned:String(BigInt(h.due)/20n)}:{}),
+   ...(h?.units===10?{cash:s.economy.balances[k],operatingResult:String(net(s,k,f))}:{}),
+   ...(loan?{outstanding:loan.outstanding,due:loan.due}:{}),arrears:inArrears(s,k)});
+ }
+ return rows;
+}

@@ -1,3 +1,6 @@
+import {validateEnterprises,settleBusinesses,businessView} from './enterprise-finance.mjs';
+import {produceAtWork,validateProduction} from './business-production.mjs';
+import {validateRoutes} from './commercial-freight.mjs';
 // The existing balances, jobs, physical lots and civilian treasuries remain
 // authoritative. These records are terms and cumulative flow, never extra cash.
 import {installRetail,validateRetail,standingQuote,shopTrade} from './market-circulation.mjs';
@@ -76,10 +79,10 @@ function validateOrder(s,id,x){
 export function validateCirculation(s){
  const x=s.economy?.circulation;
  if(x===undefined)return;
- if(!only(x,['version','stallDutyPercent','retail','orders','books'])||s.economy.currencyUnit!=='copper'||
+ if(!only(x,['version','stallDutyPercent','retail','orders','books','enterprises'])||s.economy.currencyUnit!=='copper'||
     x.version!==1||!uint(x.stallDutyPercent)||x.stallDutyPercent>25||!record(x.retail)||!record(x.orders)||!record(x.books))
   throw Error('invalid commercial policy');
- validateRetail(s);validateWork(s);
+ validateRetail(s);validateWork(s);validateEnterprises(s);validateProduction(s);validateRoutes(s);
  for(const [key,r] of Object.entries(x.orders))validateOrder(s,key,r);
  for(const [id,b] of Object.entries(x.books))if(!privateShop(s,id)||!only(b,fields)||fields.some(k=>!turnover(b[k]))||
     !uint(b.fraction)||b.fraction>99||BigInt(b.duties)>BigInt(b.revenue))throw Error('invalid shop accounts');
@@ -151,8 +154,9 @@ export function settleCirculation(s,n,q,t,success,inventory){
  }
  if(success&&job?.kind==='work'&&job.wage&&privateShop(n,job.employer)){
   add(account(n,job.employer),'payroll',job.wage);
-  if(job.supportFor)restock(n,q.actorId,job.employer);
+  if(job.supportFor)restock(n,q.actorId,job.employer);else produceAtWork(s,n,q);
  }
+ settleBusinesses(s,n,q);
  if(Math.floor(n.time/86400)>Math.floor(s.time/86400))advanceHouseholds(s,n);
 }
 
@@ -166,5 +170,6 @@ export function spendingPower(s,id,options=[]){
   if(o.intent==='work'&&o.wage>o.fee&&o.seconds>0)wages.push({name:o.name,wage:o.wage-o.fee,seconds:o.seconds});
   if(o.intent==='buy'&&o.price>0&&o.quantity>0&&shopTrade(s,o.targetId))offers.push({name:o.name,quantity:o.quantity,price:o.price});
  }
- return {reserve:budget.reserve,disposable:budget.disposable,wages,offers};
+ return {reserve:budget.reserve,disposable:budget.disposable,wages,offers,holdings:businessView(s,id),
+  capital:options.filter(o=>o.intent==='enterprise').map(({name,coinDelta})=>({name,coinDelta}))};
 }

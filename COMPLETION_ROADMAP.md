@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 24 December 2026 — Economic expansion, Phase II
+
+[Business finance and regional trade](README.md#businesses-credit-and-regional-trade) connects paid ownership, capital contributions, profit distributions, working capital, arrears, merchant decisions, paid production, public import orders and resale through existing transactions and clocks. Enrol existing campaigns explicitly. Remaining opportunities include secondary ownership transfers, succession, negotiated credit, formal liquidation and broader regional production networks.
+
 ### 24 December 2026 — Economic expansion
 
 [Local trade and household money](README.md#local-trade-and-household-money) connects standing offers, private cash reserves, funded shifts, NPC work and provisioning, household support, merchant turnover, local supply orders and civilian receipts. Existing worlds adopt the policy prospectively. New copper worlds receive it at creation. Remaining work includes linking more industries and interregional freight to shop demand, and extending business credit, ownership and insolvency where the existing institutions support them.

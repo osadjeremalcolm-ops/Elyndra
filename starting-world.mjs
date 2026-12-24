@@ -1,3 +1,4 @@
+import {installEnterprises} from './enterprise-finance.mjs';
 import {installCirculation} from './economic-circulation.mjs';
 import {generatedPlayerLifecycle} from './lifecycle.mjs';
 import {initialiseMilitaryFunds,ensureMilitaryControls} from './economic-funding.mjs';
@@ -769,6 +770,7 @@ function finishFoundation({state:s,worldSeed,region,playerAge,creation,openingSt
  if(generatedWorld&&!worldFirst){s=populateGeneratedWorld(s,worldSeed,physicalEndurance,helpers,era);s=registerHistoricalWorld(s,worldSeed,era,physicalEndurance);}
  initialiseMilitaryFunds(s);
  if(s.economy.currencyUnit==='copper'&&!s.economy.circulation)installCirculation(s,{version:1});
+ if(s.economy.circulation&&!s.economy.circulation.enterprises)installEnterprises(s,{version:1});
  // Local treasury controls use the existing organisation action gateway.
  for(const [id,u] of Object.entries(s.militaryUnits??{}))ensureMilitaryControls(s,id,u);
  validate(s);const obsolete=currentRulesReason(s);if(obsolete)throw Error(obsolete);return s;
