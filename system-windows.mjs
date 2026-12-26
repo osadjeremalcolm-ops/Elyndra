@@ -688,6 +688,22 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   }else if(x.kind.startsWith('memory-')){
    rows.push(row('Local history',({'memory-study':'Source studied','memory-tradition':'Disputed account heard',
     'memory-consult':'Copy consulted','memory-deposit':'Copy deposited'})[x.kind]));
+  }else if(x.kind.startsWith('welcome-')){
+   rows.push(row('Arrivals',({prepare:'Reception arranged',consult:'Local directions learned',
+    rehouse:'Residents rehoused'})[x.kind.slice(8)]));
+   if(x.resettled)rows.push(row('Settled',x.resettled));
+   if(x.provisionsConsumed)rows.push(row('Provisions used',x.provisionsConsumed));
+  }else if(x.kind.startsWith('migration-')){
+   rows.push(row('Migration',({invite:'Room offered',petition:'Household petition lodged',hear:'Petition heard',
+    decline:'Petition declined',withdraw:'Invitation withdrawn',dispatch:'Household journey completed'})[x.kind.slice(10)]));
+   if(x.transfer){
+    rows.push(row('People moved',x.transfer.relocated));
+    rows.push(row('Provisions used',x.transfer.provisionsConsumed));
+   }
+  }else if(x.kind.startsWith('generation-')){
+   rows.push(row('Living memory',({ask:'Story requested',tell:'Account offered',hear:'Account heard',
+    decline:'Request declined',withdraw:'Account withdrawn',cancel:'Request withdrawn',
+    refuse:'Invitation declined',compare:'Account compared with its source'})[x.kind.slice(11)]));
   }else if(x.kind.startsWith('legacy-')){
    rows.push(row(x.belief?'Disputed tradition':x.kind==='legacy-compare'?'Sources compared':'Local record',x.title));
   }else if(x.kind.startsWith('remembrance-')){

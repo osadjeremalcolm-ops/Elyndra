@@ -1,6 +1,6 @@
 import {fieldPlan,fieldTarget} from './legacy-expeditions.mjs';
 import {officePlan,officeTarget,officeResponses,validateAccession} from './national-succession.mjs';
-import {civicPlan,civicTarget,settleCivic,validateCivic} from './civilisation.mjs';
+import {civicPlan,civicResponses,civicTarget,settleCivic,validateCivic} from './civilisation.mjs';
 export {civilisationContext} from './civilisation.mjs';
 import {faithPlan,faithTarget,settleFaith,validateFaith} from './faith.mjs';
 import {seedAllows,clearSeedHolds} from './seed-influence.mjs';
@@ -4730,7 +4730,9 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  // A prior transient offer is never itself a standing task. Exact retries
  // above and below still reconcile against the recorded request.
  const field=fieldPlan(s,q),succession=officePlan(s,q);
- const civicLife=civicPlan(s,q),faith=faithPlan(s,q),encounter=civicLife??faith??otherworldPlan(s,q);
+ let civicLife=civicPlan(s,q);
+ const faith=faithPlan(s,q);
+ let encounter=civicLife??faith??otherworldPlan(s,q);
  let beast=beastPlan(s,q),ancestry=giftPlan(s,q);
  const portable=gmNativePractitioner(s,q.actorId,principal)?field?.target??succession?.target??encounter?.target??beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
  const contextual=contextualDialogue(s,q,principal),institutionalDecision=(field||succession)&&gmNativePractitioner(s,q.actorId,principal)?
@@ -4778,6 +4780,11 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   const selected=selectedReaction??selectNpc(s,q,principal);
   if(!selected)return reject('no-feasible-goal');
   ({goal,planned,traveling,q,contextualTarget,creationState,formulaShare,nativeEnrollment,ancestry,beast}=selected);
+  if(civicTarget(q.targetId)){
+   civicLife=civicPlan(s,q);
+   if(!civicLife||!contextualTarget||JSON.stringify(civicLife.target)!==JSON.stringify(contextualTarget))return reject('civic-unavailable');
+   encounter=civicLife;contextualTarget=civicLife.target;
+  }
  }else if(historical){
   // Private registration-only path: the caller has restricted the actor,
   // chronology and target to self-contained historical training.
@@ -8335,7 +8342,7 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
  }
- if(ordinaryDecision&&!held&&!strategic)for(const {target,goal} of officeResponses(s,q.actorId)){
+ if(ordinaryDecision&&!held&&!strategic)for(const {target,goal} of [...officeResponses(s,q.actorId),...civicResponses(s,q.actorId)]){
   if(target)growth.targets[goal.targetId]=target;
   growth.choices.push(goal);
  }

@@ -1,3 +1,4 @@
+import {populationSurvey} from './population-survey.mjs';
 import {validateLegacyRecords,registerLegacyRecords,legacySurvey} from './legacy-records.mjs';
 import {warHistory} from './historical-wars.mjs';
 import {validateChronicles,registerChronicles,nationalSurvey} from './national-chronicles.mjs';
@@ -365,8 +366,8 @@ export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
  if(only(selection,['peoples'])&&own(selection,'peoples')){
   const x=selection.peoples;
-  if(!only(x,['legacies','nations','homelands','actorIds','tradition','rehearsal','lesson','arrival','seed'])||!list(x.actorIds??[],k=>id(k)&&own(s.actors,k))||
-     own(x,'legacies')&&x.legacies!==true||own(x,'nations')&&x.nations!==true||own(x,'homelands')&&x.homelands!==true||
+  if(!only(x,['population','legacies','nations','homelands','actorIds','tradition','rehearsal','lesson','arrival','seed'])||!list(x.actorIds??[],k=>id(k)&&own(s.actors,k))||
+     own(x,'population')&&x.population!==true||own(x,'legacies')&&x.legacies!==true||own(x,'nations')&&x.nations!==true||own(x,'homelands')&&x.homelands!==true||
      (x.actorIds??[]).length>20||['tradition','rehearsal','lesson','arrival','seed'].filter(k=>own(x,k)).length>1||
      own(x,'rehearsal')&&!only(x.rehearsal,['fact','discipline'])||
      own(x,'lesson')&&!only(x.lesson,['teacher','student','fact','discipline']))throw Error('invalid peoples selection');
@@ -381,7 +382,7 @@ export function gmContext(s,principal,actorId,selection={}){
    own(x,'tradition')?cultureEncounter(s,{actorId,tradition:x.tradition}):
    own(x,'rehearsal')?culturePractice(s,{...x.rehearsal,actorId}):undefined;
   return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
-   location:s.actors[actorId].location,peoples:{people,profiles,...(x.legacies?{legacies:{civilisations:legacySurvey(s),wars:warHistory(s)}}:{}),...(x.nations?{nations:nationalSurvey(s)}:{}),...(x.homelands?{homelands:homelandMap(s)}:{}),demigod:seedProfile(),...(encounters.length?{encounters}:{}),...(proposal?{proposal}:{})}});
+   location:s.actors[actorId].location,peoples:{people,profiles,...(x.population?{population:populationSurvey(s)}:{}),...(x.legacies?{legacies:{civilisations:legacySurvey(s),wars:warHistory(s)}}:{}),...(x.nations?{nations:nationalSurvey(s)}:{}),...(x.homelands?{homelands:homelandMap(s)}:{}),demigod:seedProfile(),...(encounters.length?{encounters}:{}),...(proposal?{proposal}:{})}});
  }
  if(only(selection,['recall'])&&own(selection,'recall')){
   const x=selection.recall;

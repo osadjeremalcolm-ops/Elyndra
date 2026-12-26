@@ -54,7 +54,10 @@ function triggerMatches(x,r){
  if(r?.success!==true||!int(r.revision,x.afterRevision+1,MAX))return false;
  if(x.kind==='marriage')return r.social?.marriage?.house===x.subject;
  if(x.kind==='judgment')return r.justice?.kind==='adjudicate'&&r.justice.status==='assessed';
- if(x.kind==='migration')return ['relocate-residents','relocate-displaced'].includes(r.military?.kind)&&r.military.destination===x.subject&&int(r.military.relocated,1,MAX);
+ if(x.kind==='migration'){
+  const m=r.military??(r.civic?.kind==='migration-dispatch'?r.civic.transfer:undefined);
+  return ['relocate-residents','relocate-displaced'].includes(m?.kind)&&m.destination===x.subject&&int(m.relocated,1,MAX);
+ }
  if(x.kind==='discovery')return r.discovery?.survey?.target===x.subject;
  if(x.kind==='arena-result')return r.arena?.match===x.subject&&r.arena.status==='complete';
  if(x.kind==='circle-result')return r.circleContest?.id===x.subject&&r.circleContest.kind==='finish';

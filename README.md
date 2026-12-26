@@ -294,6 +294,64 @@ The following illustrative `gm-register` input adds an extinct polity and compet
 
 The [National Park Service guide to archaeological context](https://www.nps.gov/articles/000/what-is-archeological-context.htm) informed the distinction between where an object was found and what a later reader infers. [Imperial War Museums on researching memorials](https://wmr.iwm.org.uk/help/research) informed the use of local sources and incomplete registers. [ICCROM on shared conservation decisions](https://www.iccrom.org/sites/default/files/2018-05/sharing_conservation_decisions_2018_web.pdf#page=61) informed the role of residents in deciding how to use surviving practices. Elyndra's own campaign bible, historical records and physical sites supply the setting.
 
+### Population growth, migration and generational change
+
+**Phase V.** A family may ask to leave Windholm Ward after a poor season. Someone at Stoneridge Crossing must have room for them. An invitation can lapse while the host is still on the road. Even after the journey, a household that lost its home may still need shelter. Use these consequences when the people and their circumstances enter play. No census action is required for everyday conversation.
+
+#### Reading the population
+
+Use the trusted GM selection `{"peoples":{"population":true}}` for a private survey. Read `peoples.population` when comparing places or checking a family line. Ordinary play uses the relevant participant's `peoples.people[].civilisation` and the existing compact scene. Fresh options supply an actor, intent and target for one paid action.
+
+| View | Interpretation |
+| --- | --- |
+| `totals` and `scopes` | Compare registered districts, current named presence and declared civic homes separately. Provinces, sovereign territories, regions, worlds and realms can overlap. Never add them together. A place without a roll has unknown coverage. |
+| `districts` | Check housing places, food, displacement, occupation, instability, recorded changes by civil year, directions of movement and age groups still receiving support. A household arriving in one district leaves another. |
+| `named` | Follow actual lifecycles, ancestry, caregiving, wards, children, known arrivals, personal paths and attributed stories. Named ages and adulthood use the existing clocks and racial profiles. Typical lifespan reflects attained vitality and makes no appointment with death. |
+| `migration` | Look for an eligible road, space at the destination, pending requests and the latest completed passage per corridor. The signed petitions and action history preserve the individual decisions. |
+
+**Counting change.** A roll contains residents, displaced people and outstanding allocations. Some allocated people can be deployed or lost and still carried on their unit's books. Check the military register for their status. Never combine anonymous rolls, named visitors, civic registrations or ecosystem counts into a single population estimate.
+
+The first new demographic event opens a district history with its existing balance. Previous totals for births and recorded deaths remain intact. From then on, the opening balance plus births and arrivals, less recorded civilian losses and departures, must equal the current roll. Becoming displaced, returning home and leaving the support period change classifications without creating people. The books use elapsed 365-day years. In a local story use that place's calendar.
+
+**Growing up.** The established 180 qualifying days, real food, three-day reserve, housing, stability and control still govern growth. Each new anonymous cohort keeps its original birth day through relocation, displacement, rehousing and chartered settlement. A group takes a proportional whole-person share of supported residents. Remainders are assigned by the largest outstanding shares. Newly recorded dependants count for housing and food immediately. They stay out of the recruitment pool and the base for further births during a provisional 18-year support period. District production remains the household economy's aggregate yield. No age is assigned to previously unclassified residents. Named people's biology, consent, advancement, professions and family decisions retain their own rules.
+
+#### A household journey
+
+1. A host on the destination's civic roll uses `migration-invite` if the district has room and supplies. A prepared welcome desk can save five minutes once per route for that plan. The host must travel to the source in person.
+2. Another registered resident at the origin can lodge a voluntary `migration-petition` for up to four anonymous people, giving displaced households priority. Neither step moves anyone. The host or sponsor can withdraw support under the local rules.
+3. A separate treasury officer uses `migration-hear` to consult the petition. An officer can decline. Only the officer who heard the petition can authorise `migration-dispatch`. NPCs weigh the request alongside other responsibilities on their own turns.
+4. The existing travel and civilian systems check the route, inspection time, authority, border permissions, housing and supplies. The journey spends actual time and provisions. The officer stays at the desk. Only a successful passage can open a migration-triggered event. The invitation lasts seven days. After a passage both districts observe a provisional thirty-day interval before another voluntary move through this process.
+
+These invitations use open, ordinary public walking roads within a world. Foreign invitations also require treasury authority at the destination and a suitable active treaty on the road. Authored programmes keep their corridors. Crossing a rift or changing realms still requires the appropriate existing travel mechanic. A named traveller can choose a home through the separate guest roll. Neither migration nor a guest roll grants citizenship.
+
+#### Meeting the newcomers
+
+A local volunteer can use `welcome-prepare` for seven days of arrival guidance. Another person can consult the posted directions through `welcome-consult`. A displaced group keeps its status until separately housed. An eligible officer other than the preparer can use the arrangements once through `welcome-rehouse`. The usual resettlement order still determines the number housed, consumes grain and protects reserves. A method changes organisation time. It casts no spell and confers no training credit.
+
+| Preparation | Practical arrangement | Minutes saved on rehousing |
+| --- | --- | ---: |
+| Ordinary | Match the household's half of a door tag to the lodging desk | 5 |
+| Martial | Leave a turning lane for paired litter bearers | 9 |
+| Arcane | Check the visibility of lodging marks in low light | 7 |
+| Soul | Give people a way to answer a public call privately | 8 |
+| Runic | Set a chalk guide apart from active seals | 12 |
+| Dimensional | Show overlapping floors on a folded plan | 11 |
+| Living Transmutation | Fit sleeping quarters to varied bodies | 10 |
+| Spirit Covenant | Provide a second reply cord for a willing companion | 6 |
+| Divine Mysticism | Offer shelter without a religious vow | 5 |
+
+Only attained and individually permitted methods appear. A hybrid can choose an approach. The same worker and desk limits apply across methods. Godhood remains separate.
+
+#### What one generation tells the next
+
+A child may remember a crossing differently from the parent who walked it. A reader can ask an older parent, caregiver, former teacher or local elder about an account they actually know. Use `generation-ask`, then allow the other participant to decline or use `generation-tell`. Ordinary speech and all eight trained forms are available according to the teller's abilities. The listener may refuse or use `generation-hear`. Either side can withdraw its own outstanding request or offer. Each response window lasts three days.
+
+The listener gains an attributed retelling. The source remains unlearned until independently consulted. After visiting the original desk, `generation-compare` can connect the two versions. A later telling by that reader saves three minutes and keeps the chain of speakers. A disputed account keeps its uncertainty. No invitation determines Ren's reply.
+
+#### Design references for Phase V
+
+[US Census Bureau on demographic change](https://www2.census.gov/programs-surveys/international-programs/events/stiph/components-of-demographic-change.pdf#page=1) informed population accounting. [ONS on cohort projections](https://www.ons.gov.uk/peoplepopulationandcommunity/populationandmigration/populationprojections/methodologies/methodologyusedtoproducethenationalpopulationprojections/pdf#page=2) informed tracking successive age groups through movement. [UNHCR's glossary](https://www.unhcr.org/glossary/) informed the distinction between moving and finding a lasting home. The numbers above are game balance choices. The places, family relationships, powers and available roads come from Elyndra.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

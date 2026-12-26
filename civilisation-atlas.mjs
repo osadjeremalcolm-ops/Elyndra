@@ -1,3 +1,4 @@
+import {districtBalance} from './population-cohorts.mjs';
 import {homelandSites} from './homeland-registry.mjs';
 // A GM read over existing registers. A district is one anonymous cohort,
 // a named presence is a person in the scene, and a habitat counts wildlife
@@ -65,6 +66,11 @@ function district(out,c,first){
  const x=out.cohorts??={resident:0,displaced:0,allocated:0,accounted:0};
  x.resident+=c.resident;x.displaced+=c.displaced;x.allocated+=c.allocated;
  x.accounted+=c.resident+c.displaced;
+ if(c.generations){
+  const b=districtBalance(c),v=out.movement??={arrivals:0,departures:0,netChange:0,supported:0,grown:0};
+  v.arrivals+=b.change.arrived;v.departures+=b.change.departed;v.netChange+=b.change.net;
+  v.supported+=b.supported;v.grown+=b.change.grown;
+ }
  if(c.development||c.deceased){
   const h=out.history??={};
   if(c.development){
@@ -147,6 +153,7 @@ export function civilisationAt(s,location){
   counted.add(c.location);
   if(c.location===location&&!destroyed)local.districts.push({id,name:c.name,founder:c.founder,
     controller:ownerAt(s,location)??c.founder,resident:c.resident,displaced:c.displaced,allocated:c.allocated,
+    ...(c.generations?{balance:districtBalance(c)}:{}),
     ...(c.development?{capacity:c.development.capacity,prosperity:c.development.prosperity}:{})});
  }
  result.institutions=destroyed?[]:institutions(s,location,j,local.districts);

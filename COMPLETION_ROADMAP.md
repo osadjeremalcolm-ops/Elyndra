@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Civilisations, world population and living history, Phase V
+
+[Population growth, migration and generational change](README.md#population-growth-migration-and-generational-change) connects the existing growth calendar and military turnout to age groups that travel with anonymous households. Voluntary passages require a real host, travel, an independent petition, authority and supplies. Named people keep their individual ages, relationships and decisions. Ordinary participants and practitioners of all eight paths can prepare reception, respond to displacement and pass down attributed local history. Loading an older campaign leaves its population, clock and scene intact.
+
 ### 26 December 2026 — Civilisations, world population and living history, Phase IV
 
 [Historical wars, fallen empires and ancient legacies](README.md#historical-wars-fallen-empires-and-ancient-legacies) connects Elyndra’s five ancient traditions and surviving evidence to local readings, recorded wars, competing accounts, memorials and civilian registers. Ordinary investigators and practitioners of all eight personal systems can pursue fieldwork and independent review. Residents can adapt checked work for existing district service. Opening a campaign preserves the current calendar, knowledge, artefacts, rulers and scene.

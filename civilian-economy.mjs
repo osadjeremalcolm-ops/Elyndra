@@ -1,3 +1,4 @@
+import {availableResidents,nextMajority,ageCohorts,civilBirth,localShift,transferCohorts,validateCohorts} from './population-cohorts.mjs';
 // Anonymous civilian cohorts, distinct from named actors and military rosters.
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),int=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const only=(o,k)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(f=>k.includes(f));
@@ -72,7 +73,7 @@ export function registerCivilians(s,inputs){
 export function allocateRecruits(s,u){
  if(!own(u,'sourceSettlement'))return;
  const c=s.civilianSettlements?.[u.sourceSettlement];
- if(!c||c.location!==u.location||c.founder!==u.org||owner(s,c)!==u.org||!int(u.capacity,1,MAX)||c.resident<u.capacity)throw Error('civilian recruitment pool exhausted');
+ if(!c||c.location!==u.location||c.founder!==u.org||owner(s,c)!==u.org||!int(u.capacity,1,MAX)||availableResidents(c)<u.capacity)throw Error('civilian recruitment pool exhausted');
  c.resident-=u.capacity;c.allocated+=u.capacity;c.revision=s.revision;
 }
 export function validateCivilians(s){
@@ -87,7 +88,7 @@ export function validateCivilians(s){
  }
  for(const [k,c] of Object.entries(s.civilianSettlements??{})){
   const stock=s.goods?.stocks[k];
-  if(!id(k)||!only(c,[...fields,'resident','displaced','allocated','deceased','infrastructure','stability','shortageDays','revision','fiscal','lastLevyDay','governance','development'])||typeof c.name!=='string'||!c.name.trim()||!id(c.location)||places.has(c.location)||!own(s.world?.entities,k)||!own(s.organisations,c.founder)||own(s.organisations,k)||own(s.militaryDepots,k)||!own(s.goods?.stocks,k)||s.goods.items[c.food]?.kind!=='food'||!int(c.population,1,MAX)||!int(c.storage,1,STOCK)||!int(c.productivity,1,100)||!['resident','displaced','allocated'].every(f=>int(c[f],0,c.population))||own(c,'deceased')&&!int(c.deceased,1,c.population)||c.resident+c.displaced+c.allocated+(c.deceased??0)!==c.population||c.allocated!==(allocated.get(k)??0)||!int(c.infrastructure,0,100)||!int(c.stability,0,100)||!int(c.shortageDays,0,Math.floor(s.time/DAY))||!int(c.revision,0,s.revision)||(stock[c.food]??0)>c.storage)throw Error('invalid civilian settlement');
+  if(!id(k)||!only(c,[...fields,'resident','displaced','allocated','deceased','infrastructure','stability','shortageDays','revision','fiscal','lastLevyDay','governance','development','generations'])||typeof c.name!=='string'||!c.name.trim()||!id(c.location)||places.has(c.location)||!own(s.world?.entities,k)||!own(s.organisations,c.founder)||own(s.organisations,k)||own(s.militaryDepots,k)||!own(s.goods?.stocks,k)||s.goods.items[c.food]?.kind!=='food'||!int(c.population,1,MAX)||!int(c.storage,1,STOCK)||!int(c.productivity,1,100)||!['resident','displaced','allocated'].every(f=>int(c[f],0,c.population))||own(c,'deceased')&&!int(c.deceased,1,c.population)||c.resident+c.displaced+c.allocated+(c.deceased??0)!==c.population||c.allocated!==(allocated.get(k)??0)||!int(c.infrastructure,0,100)||!int(c.stability,0,100)||!int(c.shortageDays,0,Math.floor(s.time/DAY))||!int(c.revision,0,s.revision)||(stock[c.food]??0)>c.storage)throw Error('invalid civilian settlement');
   if(c.fiscal!==undefined&&!validFiscal(s,k,c)||c.lastLevyDay!==undefined&&(!c.fiscal||!int(c.lastLevyDay,0,Math.floor(s.time/DAY))))throw Error('invalid civilian fiscal policy');
   if(c.governance!==undefined){
    const g=c.governance;
@@ -95,6 +96,7 @@ export function validateCivilians(s){
   }
   places.add(c.location);
  }
+ validateCohorts(s);
 }
 // Food production continues to belong to the civilian economy. Physical
 // facilities provide a bounded efficiency bonus to the existing labour,
@@ -146,9 +148,10 @@ const lostHomes=resident=>Math.ceil(resident/20);
 // ten-person boundary. Admit only a cohort whose actual local harvest
 // can still feed everyone, with room for a three-day reserve.
 function nextCohort(c,s){
- if(c.resident<2)return;
+ const eligible=availableResidents(c);
+ if(eligible<2)return;
  const living=c.population-(c.deceased??0);
- let size=Math.min(Math.max(1,Math.floor(c.resident/100)),MAX-c.population,
+ let size=Math.min(Math.max(1,Math.floor(eligible/100)),MAX-c.population,
   c.development.capacity-living,Math.floor(c.storage/3)*10-c.resident-c.displaced);
  while(size>0){
   const after=dailyCivilian({...c,resident:c.resident+size},s);
@@ -165,10 +168,14 @@ function reserveDay({food,delta},need){
 // count at the end of the qualifying day, never in that day's harvest.
 function advanceCommunity(s,n,c,stock,days){
  const d=c.development;
+ const end=Math.floor(s.time/DAY)+days;
  const occupied=jurisdictionAt(s,c.location)?.occupied??(owner(s,c)!==c.founder);
  const unsafe=occupied||annihilatedLocation(s,c.location)||terrainCondition(s,regionAt(s,c.location))<60;
  while(days>0){
-  const phase=supplyPhase(c,s,stock),fed=Math.min(days,phase.fullyFed);
+  const today=end-days;
+  // The first harvest after the civil support period can count the
+  // newly independent cohort. A long jump must see the same boundary.
+  const phase=supplyPhase(c,s,stock),fed=Math.min(days,phase.fullyFed,nextMajority(c)-today);
   if(!fed){
    // Shortage leaves the granary empty. Displacement cannot improve
    // production or reduce mouths to feed, so this entire tail is short.
@@ -177,9 +184,13 @@ function advanceCommunity(s,n,c,stock,days){
    let hunger=d.hunger+days;
    while(hunger>=hungerDays&&c.resident){
     const count=lostHomes(c.resident);
+    const date=end-hunger+hungerDays;
+    ageCohorts(c,date);
+    localShift(c,date,count,'uprooted');
     c.resident-=count;c.displaced+=count;d.uprooted+=count;hunger-=hungerDays;
    }
    d.hunger=c.resident?hunger:0;
+   ageCohorts(c,end);
    break;
   }
   d.hunger=0;
@@ -205,9 +216,11 @@ function advanceCommunity(s,n,c,stock,days){
   d.prosperity=bounded(d.prosperity+healthy);
   d.growth=Math.min(growthDays-1,d.growth+healthy);
   if(span===birth){
+   civilBirth(c,today+span,cohort.size);
    c.resident+=cohort.size;c.population+=cohort.size;d.born+=cohort.size;d.growth=0;
   }
   days-=span;
+  ageCohorts(c,today+span);
  }
 }
 function sustain(n,c,stock,days,{need,food,delta,fullyFed,adequate}){
@@ -240,7 +253,10 @@ export function advanceCivilians(s,n,onlySettlements){
   if(onlySettlements&&!onlySettlements.has(k))continue;
   const stock=n.goods.stocks[k];
   if(c.development)advanceCommunity(s,n,c,stock,days);
-  else sustain(n,c,stock,days,supplyPhase(c,s,stock));
+  else{
+   sustain(n,c,stock,days,supplyPhase(c,s,stock));
+   ageCohorts(c,Math.floor(n.time/DAY));
+  }
   c.revision=n.revision;
  }
 }
@@ -282,7 +298,7 @@ export function civilianPressureAt(s,location,amount,front){
   ?defendCivilians(s,settlement,amount):undefined;
  const damage=c?Math.min(c.infrastructure,Math.max(0,amount))-(defence?.prevented??0):0;
  const moved=c?Math.min(c.resident,Math.ceil(c.resident*damage/200)):0;
- if(c){c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);}
+ if(c){localShift(c,Math.floor(s.time/DAY),moved,'uprooted');c.infrastructure-=damage;c.stability=Math.max(0,c.stability-damage);c.resident-=moved;c.displaced+=moved;c.revision=s.revision;civicChange(s,c,-damage,damage);}
  const facilityDamage=[];
  // The same resolved pressure damages individual structures in the affected
  // settlement. Use their actual maximum integrity, not arbitrary item deletion.
@@ -305,7 +321,7 @@ export function unmakeCivilianResidents(s,region,damage,observerLocation){
  const local=[],remote={region,deceased:0};
  for(const [settlement,c] of Object.entries(s.civilianSettlements??{})){
   if(!c.resident||!locations.includes(c.location))continue;
-  const deceased=c.resident;c.resident=0;c.deceased=(c.deceased??0)+deceased;c.stability=0;c.revision=s.revision;civicChange(s,c,-100,100);
+  const deceased=c.resident;localShift(c,Math.floor(s.time/DAY),deceased,'lost');c.resident=0;c.deceased=(c.deceased??0)+deceased;c.stability=0;c.revision=s.revision;civicChange(s,c,-100,100);
   if(c.location===observerLocation)local.push({settlement,region,deceased});else remote.deceased+=deceased;
  }
  if(remote.deceased)local.push(remote);
@@ -450,6 +466,7 @@ export function applyCivilian(s,z){
   const d=s.civilianSettlements[p.destination];
   debit(stock,c.food,z.food);
   const cohort=p.kind==='relocate-residents'?'resident':'displaced';
+  transferCohorts(s,p.settlement,p.destination,cohort,p.count);
   c.population-=p.count;c[cohort]-=p.count;
   d.population+=p.count;d[cohort]+=p.count;d.revision=s.revision;
   r.destination=p.destination;r.relocated=p.count;r.provisionsConsumed=z.food;
@@ -464,7 +481,7 @@ export function applyCivilian(s,z){
   debit(org,p.item,p.amount);debit(stock,c.food,z.gain);
   r.terrain=changeTerrain(s,z.region,z.gain);r.materialConsumed=p.amount;r.provisionsConsumed=z.gain;
  }else if(p.kind==='rebuild'){const change=z.rebuild;debit(org,p.item,change);r.materialConsumed=change;c.infrastructure+=change;c.stability=Math.min(100,c.stability+change);r.rebuilt=change;civicChange(s,c,Math.min(5,change),-Math.min(5,change));}
- else if(p.kind==='resettle'){const food=Math.ceil(p.count/10);debit(stock,c.food,food);c.displaced-=p.count;c.resident+=p.count;r.resettled=p.count;civicChange(s,c,2,-2);}
+ else if(p.kind==='resettle'){const food=Math.ceil(p.count/10);debit(stock,c.food,food);localShift(c,Math.floor(s.time/DAY),p.count,'housed');c.displaced-=p.count;c.resident+=p.count;r.resettled=p.count;civicChange(s,c,2,-2);}
  else{const u=s.militaryUnits[p.unit];u.reserve-=p.count;u.released=(u.released??0)+p.count;u.revision=s.revision;c.allocated-=p.count;c.resident+=p.count;r.repatriated=p.count;}
  c.revision=s.revision;return {...r,resident:c.resident,displaced:c.displaced,infrastructure:c.infrastructure,stability:c.stability,...(c.governance?{governance:civicReport(s,c)}:{})};
 }

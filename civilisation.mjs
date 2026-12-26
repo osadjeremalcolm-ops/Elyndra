@@ -1,3 +1,4 @@
+import {populationResponses} from './population-responses.mjs';
 // GM-only context. The atlas is never copied into character knowledge.
 // Price civic actions from the same revision at which they will be paid.
 import {createHash} from 'node:crypto';
@@ -21,12 +22,18 @@ import {warMemory,settleWarMemory,validateWarMemory} from './historical-wars.mjs
 import {legacyInquiry,settleInquiry,validateInquiry} from './legacy-inquiry.mjs';
 import {stewardship,settleCare,validateCare} from './legacy-stewardship.mjs';
 
-const handlers=new Map([['legacy',settleLegacy],['remembrance',settleWarMemory],['inquiry',settleInquiry],['steward',settleCare],
+import {generationView,settleGeneration,validateGeneration} from './generation-lineage.mjs';
+import {migrationSupport,settleSupport,validateSupport} from './migration-support.mjs';
+import {migrationRoutes,settleMigration,validateMigration} from './migration-routes.mjs';
+
+const handlers=new Map([['generation',settleGeneration],['migration',settleMigration],['welcome',settleSupport],
+ ['legacy',settleLegacy],['remembrance',settleWarMemory],['inquiry',settleInquiry],['steward',settleCare],
  ['nation',settleReading],['archive',settleNational],
  ['homeland',settleTerritory],['belong',settleBelonging],['workshop',settlePractice],
  ['hearth',settleHome],['memory',settleMemory],['service',settleService]]);
 const handler=k=>typeof k==='string'&&handlers.get(k.split('-')[0]);
-const reads={legacy:legacyReading,remembrance:warMemory,inquiry:legacyInquiry,steward:stewardship,
+const reads={generation:generationView,migration:migrationRoutes,welcome:migrationSupport,
+ legacy:legacyReading,remembrance:warMemory,inquiry:legacyInquiry,steward:stewardship,
  nation:nationalReading,archive:nationalService,homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
  hearth:civicHomes,memory:settlementMemory,service:civicService};
 const target=(revision,{actorId,kind,subject,path})=>'civil-life-'+createHash('sha256')
@@ -54,7 +61,17 @@ export function civilisationContext(s,id){
 export function civicPlan(s,q){
  if(!civicTarget(q.targetId)||q.intent!=='attempt'||q.inputs!=null||Object.hasOwn(s.targets,q.targetId))return;
  const option=choices(s,q.actorId).options.find(o=>o.targetId===q.targetId);
- if(!option)return;
+ if(option)return priced(s,option);
+}
+export function civicResponses(s,actorId){
+ return populationResponses(s,actorId).flatMap(({action,motive,priority})=>{
+  const option={...action,actorId,intent:'attempt'},targetId=target(s.revision,option);
+  if(Object.hasOwn(s.targets,targetId))return [];
+  const {target:t}=priced(s,{...option,targetId});
+  return [{target:t,goal:{id:targetId,targetId,intent:'attempt',source:'civilian',motive,priority,repeat:false,done:false}}];
+ });
+}
+function priced(s,option){
  const {actorId,description,seconds,stamina}=option;
  return {option,target:{location:s.actors[actorId].location,progress:0,
   physical:{effort:'none',...(stamina?{requires:['exertion']}:{})},
@@ -91,6 +108,9 @@ export function validateCivic(s,results){
  validateWarMemory(s,results);
  validateInquiry(s,results);
  validateCare(s,results);
+ validateGeneration(s,results);
+ validateSupport(s,results);
+ validateMigration(s,results);
 }
 export function civicScene(s,id){
  const member=s.homelandBelonging?.members[id],a=s.actors[id];
@@ -100,8 +120,16 @@ export function civicScene(s,id){
   a?.location===v.site&&a.knowledge.includes(k)).slice(-3).map(([,v])=>v.title);
  const past=Object.entries(s.legacyStudies?.readers[id]??{}).filter(([k,v])=>
   a?.location===v.site&&a.knowledge.includes(k)).slice(-3).map(([k,v])=>({title:v.title,kind:s.world.facts[k].kind}));
- if(!s.civilHomes&&!member&&!local.length&&!studied.length&&!past.length)return {};
+ // A teller can offer a story. Only the listener sees this decision.
+ // Keep the source, unspoken words and the speaker's other work private.
+ const invitation=s.generationLines?.requests?.[id];
+ const story=invitation?.fact&&invitation.site===a?.location&&invitation.until>s.time&&
+  s.actors[invitation.teller]?.location===a.location?generationView(s,id).options.filter(o=>
+   o.kind==='generation-hear'||o.kind==='generation-refuse'):[];
+ if(!s.civilHomes&&!member&&!local.length&&!studied.length&&!past.length&&!story.length)return {};
  const {roll,home,tables,options}=civicHomes(s,id),out={};
+ if(story.length)out.story=story.map(o=>({description:o.description,intent:'attempt',
+  targetId:target(s.revision,{...o,actorId:id})}));
  if(past.length)out.legacies=past;
  if(studied.length)out.history=studied;
  if(member)out.traditions=Object.values(member).map(({name,dissent})=>({name,dissent}));

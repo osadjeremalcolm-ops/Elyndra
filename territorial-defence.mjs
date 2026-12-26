@@ -1,3 +1,4 @@
+import {availableResidents} from './population-cohorts.mjs';
 import {knownRivalry} from './politics.mjs';
 // The district keeps the warrants. Population, personnel, money, provisions,
 // native capabilities and command remain on their original ledgers.
@@ -74,7 +75,8 @@ export function turnout(h){
  const c=h.c,g=c.governance,trust=g?.confidence[h.org]??50;
  if(c.shortageDays||c.stability<40||c.infrastructure<30||trust<25||g?.grievances>=60)return 0;
  const proportion=Math.min(12,Math.max(3,Math.floor((trust+c.stability-(g?.grievances??0))/15)));
- return Math.min(c.resident,Math.max(0,Math.floor((c.resident+c.allocated)*proportion/100)-c.allocated));
+ const eligible=availableResidents(c);
+ return Math.min(eligible,Math.max(0,Math.floor((eligible+c.allocated)*proportion/100)-c.allocated));
 }
 export function provisions(s,h){
  const {c,key:k}=h;
