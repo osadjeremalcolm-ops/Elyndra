@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Political and territorial expansion, Phase V
+
+[Sovereign diplomacy](README.md#sovereign-diplomacy) connects court authority, public records, negotiation, real dispatch routes, personal delivery and bilateral decisions to existing trade, borders, military relations and treasuries. Reciprocal study and sanctuary allowances use the host's actual funds. Earlier phases now account for guarded territories, known unstable rifts, damaged habitats, local watches, verified sponsorship awards, recognised prestige and patronage. Registration leaves existing negotiations, campaign history and characters intact.
+
 ### 24 December 2026 — Political and territorial expansion, Phase IV
 
 [Civil courts and government](README.md#civil-courts-and-government) connect provincial seats, recognised institutions, voluntary appointments, public hearings, political testimony and binding decisions to the existing fiscal, employment, border and civilian systems. Couriers and local records respect geography and disclosure. The world calendar can bring a petition before independent representatives during an elapsed wait. Existing criminal courts retain their own jurisdiction and evidence rules.

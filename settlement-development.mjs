@@ -3,6 +3,7 @@
 // never changes the census. Rank and service are derived from today's site.
 import {publicBorderRoad,jurisdictionAt} from './political-geography.mjs';
 import {regionAt,terrainCondition,annihilatedLocation} from './world-scope.mjs';
+import {guardedSite,marketInterrupted} from './territorial-conditions.mjs';
 import {targetValues} from './validation-targets.mjs';
 
 const own=(o,k)=>!!o&&Object.hasOwn(o,k);
@@ -59,7 +60,7 @@ function connections(s,location){
  for(const t of targetValues(s)){
   if(t.location!==location||!publicBorderRoad(s,t))continue;
   const destination=t.travel.to;
-  if(!annihilatedLocation(s,destination)&&terrainCondition(s,regionAt(s,destination))>0)links.add(destination);
+  if(!annihilatedLocation(s,destination)&&terrainCondition(s,regionAt(s,destination))>0&&!guardedSite(s,destination))links.add(destination);
  }
  return links.size;
 }
@@ -77,7 +78,7 @@ function trade(s,location,observer){
 }
 export function marketSite(s,location,officerId){
  return !annihilatedLocation(s,location)&&terrainCondition(s,regionAt(s,location))>0&&
-  trade(s,location,officerId)>0&&connections(s,location)>0;
+  !marketInterrupted(s,location)&&trade(s,location,officerId)>0&&connections(s,location)>0;
 }
 function districtService(s,c,roads){
  const d=c.development;
@@ -86,7 +87,7 @@ function districtService(s,c,roads){
  if(c.resident===0)return {scale:c.displaced?'refuge':'vacant',relief:0};
  if(disrupted)return {scale:'distressed',relief:0};
  if(c.resident<50)return {scale:'hamlet',relief:0};
- const access=d.improvements.market&&roads>0&&d.prosperity>=65&&c.stability>=60;
+ const access=d.improvements.market&&roads>0&&d.prosperity>=65&&c.stability>=60&&!marketInterrupted(s,c.location);
  if(!access||c.resident<100)return {scale:'village',relief:0};
  // Population is necessary but insufficient for an urban centre. Physical
  // investment, multiple roads and sustained good conditions all matter.

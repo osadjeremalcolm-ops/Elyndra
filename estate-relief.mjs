@@ -2,6 +2,7 @@
 // deadline, and no issuer can grant an award on their own application.
 // Filing, expiry and the interval between requests share the charter clock.
 import {estateLedger,estateOfficer,estateFunds} from './estate-charters.mjs';
+import {unusedDistinction,verifiedFiling} from './house-counsel.mjs';
 import {dailyCivilian} from './civilian-economy.mjs';
 import {serviceOpen} from './estate-service.mjs';
 import {localDesk} from './family-support.mjs';
@@ -29,6 +30,7 @@ export function reliefView(s,l){
  if(!l?.active||!l.grant.petition)return;
  // Clearing the arrears closes a claim based only on those arrears. A
  // new term cannot itself be late within the fourteen-day reply window.
+ if(l.grant.petition.reason==='distinction'&&(!l.due||l.grant.petition.term!==l.settled+1))return;
  if(l.grant.petition.reason==='arrears'&&!l.overdue)return;
  const remainingSeconds=window-(l.elapsed-l.grant.lastPetition);
  if(remainingSeconds>0)return {reason:l.grant.petition.reason,remainingSeconds};
@@ -42,6 +44,11 @@ function plan(s,id,l,kind,remaining=seconds){
     own(g,'lastPetition')&&l.elapsed-g.lastPetition<Math.max(30,g.termDays)*day)return;
   const reason=distress(s,l)??(l.overdue>0?'arrears':undefined);
   if(reason)return {...base,grounds:reason,summary:'Petition for relief for '+name};
+  // Present one completed distinction against a current, unpaid term.
+  // Ordinary hardship petitions never spend a student's award.
+  const proof=l.due>0&&!serviceOpen(s,l)&&unusedDistinction(s,id,house);
+  if(proof)return {...base,grounds:'distinction',distinction:proof,term:l.settled+1,
+   summary:'Present an academy distinction for one term of dues for '+name};
   return;
  }
  const petition=reliefView(s,l);
@@ -54,7 +61,7 @@ function plan(s,id,l,kind,remaining=seconds){
   return;
  }
  const amount=g.amount*2;
- if(kind==='aid-estate'&&petition.reason!=='arrears'&&distress(s,l)&&Number.isSafeInteger(amount)&&
+ if(kind==='aid-estate'&&petition.reason!=='distinction'&&petition.reason!=='arrears'&&distress(s,l)&&Number.isSafeInteger(amount)&&
     estateFunds(s,liege)>=amount&&Number.isSafeInteger(s.economy.balances[house]+amount))
   return {...base,amount,summary:'Send '+amount+' copper in aid to '+name};
 }
@@ -69,13 +76,14 @@ export function applyRelief(n,q,quote){
  const {kind,province}=q.inputs,l=estateLedger(n,province);
  const p=plan(n,q.actorId,l,kind,0);
  if(!p||!validRelief(q)||q.targetId!==localDesk(n,q.actorId)||
-    ['kind','province','grounds','filed','term','amount'].some(k=>p[k]!==quote[k]))
+    ['kind','province','grounds','distinction','filed','term','amount'].some(k=>p[k]!==quote[k]))
   throw Error('stale estate petition');
  const g=l.grant;
  const r={kind,province,name:p.summary,coinDelta:0};
  if(kind==='petition-estate'){
-  delete g.amendment;g.lastPetition=l.elapsed;g.petition={by:q.actorId,reason:p.grounds};
-  return {...r,grounds:p.grounds};
+  const proof=p.distinction?{distinction:p.distinction,term:p.term}:{};
+  delete g.amendment;g.lastPetition=l.elapsed;g.petition={by:q.actorId,reason:p.grounds,...proof};
+  return {...r,grounds:p.grounds,...proof};
  }
  delete g.petition;
  if(kind==='remit-estate'){
@@ -101,11 +109,16 @@ export function reliefGoals(s,id,l){
  const choices=reliefChoices(s,id,l);
  if(!choices.length)return [];
  if(!petition){
-  if(l.due>0&&estateFunds(s,l.house)>=l.grant.amount)return [];
+  if(l.due>0&&estateFunds(s,l.house)>=l.grant.amount&&
+     plan(s,id,l,'petition-estate')?.grounds!=='distinction')return [];
   return traits.diligence+traits.caution>=60||traits.compassion>=55?choices:[];
  }
  // A court considers the expressed need, its own capacity and the public
  // obligations. It cannot consult the petitioner's private plans.
+ if(petition.reason==='distinction'){
+  const approve=traits.diligence+traits.compassion>=traits.caution+45;
+  return choices.filter(x=>x.kind===(approve?'remit-estate':'decline-estate'));
+ }
  const preferred=[];
  if(petition.reason!=='arrears'&&traits.compassion>=60&&estateFunds(s,l.liege)>=4*l.grant.amount)
   preferred.push('aid-estate');
@@ -124,6 +137,12 @@ export function validateRelief(s,l){
   throw Error('invalid estate petition date');
  if(!own(g,'petition'))return;
  const p=g.petition;
- if(!own(g,'lastPetition')||!exact(p,['by','reason'])||!key(p.by)||!own(s.actors,p.by)||!grounds.includes(p.reason))
+ if(!own(g,'lastPetition')||!key(p?.by)||!own(s.actors,p.by))throw Error('invalid estate petition');
+ if(p.reason==='distinction'){
+  if(!exact(p,['by','reason','distinction','term'])||!Number.isSafeInteger(p.term)||p.term<1||p.term>l.accrued||
+    !verifiedFiling(s,l,p))throw Error('invalid estate distinction');
+  return;
+ }
+ if(!exact(p,['by','reason'])||!grounds.includes(p.reason))
   throw Error('invalid estate petition');
 }

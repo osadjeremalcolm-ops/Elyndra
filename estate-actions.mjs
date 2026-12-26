@@ -55,8 +55,15 @@ function options(s,id,auto){
  if(auto&&(s.actors[id]?.controller!=='world'||!s.actors[id].agency))return out;
  for(const l of local(s,id)){
   if(!l.active)continue;
+  const relief=(auto?reliefGoals:reliefChoices)(s,id,l);
+  // A solvent house with dues only petitions autonomously for a
+  // distinction. Let the court reply before it spends or commissions work.
+  if(auto&&estateOfficer(s,id,l)&&(reliefView(s,l)?.reason==='distinction'||
+    relief.length&&l.due&&estateFunds(s,l.house)>=l.grant.amount)){
+   out.push(...relief);continue;
+  }
   const service=(auto?serviceGoals:serviceChoices)(s,id,l);
-  out.push(...service,...termChoices(s,id,l,auto),...(auto?reliefGoals:reliefChoices)(s,id,l));
+  out.push(...service,...termChoices(s,id,l,auto),...relief);
   if((!auto||!service.length)&&payment(s,id,l))out.push({kind:'pay-estate',province:l.province});
  }
  return out;
@@ -77,7 +84,7 @@ export function nextEstateBoundary(s,id){
   const offer=offerView(s,l);
   if(offer&&estateOfficer(s,id,l,offer.from==='house'?'liege':'house'))next=Math.min(next,s.time+offer.remainingSeconds);
   const petition=reliefView(s,l);
-  if(petition&&estateOfficer(s,id,l,'liege'))next=Math.min(next,s.time+petition.remainingSeconds);
+  if(petition&&(estateOfficer(s,id,l,'liege')||petition.reason==='distinction'&&estateOfficer(s,id,l)))next=Math.min(next,s.time+petition.remainingSeconds);
  }
  return next;
 }

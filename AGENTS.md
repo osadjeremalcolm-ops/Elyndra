@@ -18,6 +18,12 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Sovereign diplomacy
+
+Use [sovereign diplomacy](README.md#sovereign-diplomacy) for players and independent actors. Ask the local desk for actual options. A civil extract can introduce a foreign court. A carrier must possess lawful passage and actually travel. Keep negotiations private until the receiving court has the offer. Preserve each government's independent vote, final consent and right to refuse. Use the existing treaty, treasury and military records for effects. A defensive pact leaves coalition service voluntary.
+
+Check local conditions, patronage, institutional standing and academy distinctions only through what the actor can observe or substantiate. Keep a personal safe conduct personal. Use the optional foreign relations window on request or in administration. Keep ordinary conversation free of administrative panels.
+
 ## Civil courts and government
 
 Use [civil courts and government](README.md#civil-courts-and-government) for public business. Check who administers the actual site, which bodies can speak, whether an order is still possible and who can sign. Preserve independent speech and decisions at every step. Keep private petitions in transit, identities, account balances and individual votes out of public reports. A civil petition neither creates a criminal case nor determines a trial. Use the court record for relevant requests. Never assume the protagonist attends a hearing, files, votes, reads the register or accepts an appointment. Ordinary conversations keep their usual presentation.

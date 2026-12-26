@@ -1,4 +1,5 @@
 import {isDeepStrictEqual} from 'node:util';
+import {courtInterest} from './house-counsel.mjs';
 import {courtGrievance} from './civilian-economy.mjs';
 import {jurisdictionAt} from './political-geography.mjs';
 import {localDesk,present} from './family-support.mjs';
@@ -143,11 +144,11 @@ function settle(n,q,p){
 }
 // Personality, local testimony, and a publicly represented institution's
 // position can influence disposition. Never inspect another person's goals.
-function favours(a,d,count){
+function favours(a,d,count,interest){
  const t=a.agency.personality;
  const need=d.urgent?30:0;
  const appetite=d.subject==='records'?t.sociability:d.subject==='passage'?100-t.caution:t.compassion;
- return appetite+t.diligence+need+12*(count.yes-count.no)+
+ return appetite+t.diligence+need+interest+12*(count.yes-count.no)+
    Math.max(-15,Math.min(15,3*(count.forwards-count.against)))>=t.caution+35;
 }
 function petitions(s,id,h,auto){
@@ -165,7 +166,7 @@ function petitions(s,id,h,auto){
    continue;
   }
   if(!sign&&!rep&&(!d.urgent||traits.compassion+traits.sociability<135))continue;
-  const vote=tally(s,h,d),support=favours(a,d,vote);
+  const vote=tally(s,h,d),support=favours(a,d,vote,courtInterest(s,id,sign?h.org:rep,d.subject));
   if(!sign){push(support?'support-petition':'oppose-petition');continue;}
   if(s.time<openAt(d))continue;
   // Give a delayed delegation time to reach the hearing. Silence never

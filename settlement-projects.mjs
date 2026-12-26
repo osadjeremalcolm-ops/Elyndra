@@ -3,6 +3,7 @@
 // records work already done and never holds a second purse or food stock.
 import {localDesk,present} from './family-support.mjs';
 import {lightWorkAvailable} from './subsistence-work.mjs';
+import {guardedSite,territorialConditions} from './territorial-conditions.mjs';
 import {targetValues} from './validation-targets.mjs';
 import {dailyCivilian,prepareCivilian,applyCivilian} from './civilian-economy.mjs';
 import {projectedMilitary} from './military-logistics.mjs';
@@ -30,7 +31,7 @@ const mandate=(s,c,id)=>{
  return !!m&&o.roles[m.role].permissions.some(p=>p==='treasury'||!c.fiscal&&p==='appoint');
 };
 function available(s,c){
- if(!c.resident||c.infrastructure<50||c.stability<40||c.governance?.grievances>=60||
+ if(!c.resident||guardedSite(s,c.location)||c.infrastructure<50||c.stability<40||c.governance?.grievances>=60||
     annihilatedLocation(s,c.location)||terrainCondition(s,regionAt(s,c.location))<50)return false;
  const holder=ownerAt(s,c.location);
  return (!holder||holder===c.founder)&&!jurisdictionAt(s,c.location)?.occupied;
@@ -67,7 +68,7 @@ export function validProjectInputs(q){
 // resettlement programme. Never bypass a local campaign or event response.
 function resettlement(s,id,x,c){
  const k=x.district;
- if(!c.displaced||!mandate(s,c,id)||jurisdictionAt(s,c.location)?.occupied||
+ if(!c.displaced||guardedSite(s,c.location)||!mandate(s,c,id)||jurisdictionAt(s,c.location)?.occupied||
     targetValues(s).some(t=>t.warfare?.kind==='resettle'&&t.warfare.settlement===k))return;
  const end=projectedMilitary(s,hour),after=end.civilianSettlements[k];
  const count=Math.min(c.displaced,after.displaced,Math.max(1,Math.ceil(c.development.initial/20)),
@@ -151,9 +152,12 @@ function options(s,id,npc){
  if(traits.diligence<35||!available(s,c))return [];
  const {need,production}=dailyCivilian(c,s),choices=[];
  if(production<need*1.2)choices.push('irrigation');
+ // Address an immediate production shortfall first. Cautious officers
+ // then secure reserve capacity before expansion if they know of danger.
+ if(traits.caution>=50&&c.storage<need*30&&territorialConditions(s,c.location,id).hazard)choices.push('granary');
  if(d.prosperity>=55&&(c.resident+c.displaced)*10>=d.capacity*9)choices.push('housing');
  if(traits.ambition>=55&&d.prosperity>=65)choices.push('market');
- if(food(s,k)*10>=c.storage*9&&c.storage<need*30)choices.push('granary');
+ if(food(s,k)*10>=c.storage*9&&c.storage<need*30&&!choices.includes('granary'))choices.push('granary');
  for(const x of choices.map(offer))if(plan(s,id,x))return [x];
  return [];
 }

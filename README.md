@@ -23,6 +23,43 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Sovereign diplomacy
+
+Once the [civil courts](#civil-courts-and-government) exist, the GM can link one direct seat per sovereign with a single additive registration. The keys are existing organisation IDs and the values are province IDs. This example uses two existing sovereigns in a test world.
+
+```json
+{"diplomacy":{"version":1,"capitals":{"house":"manor","crown":"court"}}}
+```
+
+Registration grants no knowledge, title, money, alliance or passage and advances no time. Further registrations may add sovereigns. Domestic administration and effective military control remain separate. A playable envoy can be an ordinary traveller. A local noble needs actual authority to sign for a kingdom.
+
+### From contact to a treaty
+
+1. Consult the public register in person. A reader can use `introduce-court` at another capital. The sovereign can also know a neighbour through a public crossing, personal knowledge or existing relations. The court receives no private route or destination facts.
+2. Use the local personal desk's `enterprise` choices. An empowered officer can `draft-accord` with `other` and `term`. Use the exact `mission` and `round` returned for subsequent actions. One unresolved text per pair prevents conflicting negotiations. Each side has fourteen days to handle a local text, with at least one hour for deliberation. Representatives can `support-accord` or `oppose-accord`. Binding councils require two distinct current institutional votes and a positive majority. Other governments hear advisory votes.
+3. An authorised officer can `send-accord`. Dispatch time follows the quickest available directed public walking route, road maintenance, inspection rules and physical conditions at departure. A sealed letter in transit gives its destination no advance knowledge. Where no public service exists, a willing traveller with an extract from the destination may `carry-accord`, travel by ordinary authorised actions, then `deliver-accord` there. The seal supplies no rift key, invitation or safe conduct. Undelivered personal dispatches lapse in fourteen days.
+4. A recipient may `accept-accord`, `decline-accord` or `counter-accord` with a different article. A counteroffer reverses direction, clears signatures and votes and requires another dispatch. The third text is final. The proposer can `withdraw-accord`. Acceptance rechecks the original signer's authority, the local decision, independent signatories and treaty compatibility. Only then does the existing politics ledger enact the agreement. Either sovereign can `end-accord`. A new negotiation respects a seven-day interval from the last change.
+5. Check the optional `diplomacy` window for published local agreements. Only authorised local participants see deliberations. NPCs weigh their own dispositions, known native pressure, local conditions, distress, reserves, institutional connections and existing relations. Willing couriers can accompany an independently chosen journey. Calendar notices let distant courts respond during elapsed play.
+
+| Article | Effect once ratified |
+| --- | --- |
+| `trade` | Protect qualifying freight and lift bilateral inspection delays under existing law. |
+| `alliance` | Add the existing right to decide whether to join an eligible coalition. Each government retains its decision. |
+| `truce` | Remove bilateral rivalries and suspend hostility under the military rules. Ending the truce does not recreate the rivalry. |
+| `exchange` | Trade terms plus a study allowance for an eligible visiting practitioner. All eight native disciplines use their own enrolment records. A divine firmament remains distinct. |
+| `refuge` | Alliance terms plus relief for a visiting civilian with less than two copper and no savings. |
+
+A visitor must have read the other signatory's register and cannot be a member of either government. `claim-allowance` transfers two copper from the host's available treasury, preserving its reserve. A visitor can collect once in ninety days for the same pair and programme, including after crossing back or replacing the treaty. No tuition, advancement or discipline is granted.
+
+### Elyndra connections across the territories
+
+- **Provinces and roads.** The public post excludes private gates, personal powers, occupied seats, impassable terrain and guarded sites. Rift warnings require knowledge of both the rift and its local anchor. A warning never reveals the far shore.
+- **Settlements.** Territorial guardians can halt civic crews and interrupt market access. A public watch can secure markets for the day on damaged land. It cannot restore a habitat or extend one traveller's permission to a workforce. Cautious officers can prioritise reserves around known risks.
+- **Estates.** A house officer who issued a sponsorship may present one accepted, achieved and paid academy distinction against one current term of dues. The sovereign may refuse. Filing consumes the proof across holdings, even if the petition lapses. Ordinary hardship has its own grounds.
+- **Government.** A recognised institution's interests, personally known prestige, verified academy awards and known patron ties can shape judgement. They create no rank, extra votes or automatic approval.
+
+For design background, [medieval diplomatic representation](https://cliothemis.com/Between-private-and-public-law-The.html) informed the distinction between a messenger and an authorised representative. The [UN treaty glossary](https://treaties.un.org/Pages/Overview.aspx?path=overview%2Fglossary%2Fpage1_en.xml) informed the separation of negotiation, amendment and final consent. Elyndra's own court forms and game clock determine play.
+
 ## Civil courts and government
 
 A surveyed province can constitute its existing government through authenticated `gm-register`. Require an enabled political economy. The following example assumes that the seat, guild and observance already exist and that both bodies have an eligible officer physically present. New seats can be registered later. Established constitutions cannot be silently replaced.
