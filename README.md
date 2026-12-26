@@ -123,6 +123,94 @@ Use the existing GM registration with `inputs.culturalHomelands` to anchor a new
 
 [UNESCO on seasonal pastoral journeys](https://ich.unesco.org/en/RL/transhumance-the-seasonal-droving-of-livestock-01964) informed the distinction between a visiting community and an enduring home. [FAO on the Ifugao terraces](https://www.fao.org/giahs/around-the-world/detail/philippines-ifugao/en) informed the connections between forest, irrigation, settlement and shared work. [UNESCO on Quanzhou](https://www.unesco.org/en/creative-cities/quanzhou?hub=80094) informed the use of overlapping port traditions. The histories, institutions, mechanics and timings here belong to Elyndra.
 
+### Nations, civilisations and dynastic history
+
+**Phase III.** Ask who keeps a road open in Windholm Ward and a reader may start with the Three Fires accords. At Stoneridge Crossing the first question is who gets the last cart across. A regent can hear disputes about shared stores. That office gives the regent no right to open a family's private teaching.
+
+#### Seeing the country from different places
+
+The trusted GM request `{"peoples":{"nations":true}}` returns `peoples.nations`. Request the full survey when a country, house or transfer matters. An ordinary conversation needs only the participant's local `civilisation` record.
+
+| Private record | How to use it |
+| --- | --- |
+| `polities` | Follow each recognised sovereign through its provinces, court forms, delegations and occupied sites. Compare administrative authority with the institutions actually present. A realm settlement can have its own government. A crossing or commercial contact alone gives a kingdom no jurisdiction over it. |
+| `present`, `cohorts`, `livelihoods` | Read named individuals and civilian registers separately. Check provisions, displacement, infrastructure and grievances before describing conditions. |
+| `teaching` and `present.paths` | A school may offer a path that nobody in the street practises. A passing master may have no local school. Check access, attainment, family restrictions and current resources with the original owners. |
+| `traditions`, `peoples`, `legacy` | Find shared practices, competing local interests and references to real archival material. Preserve the status of a belief or rumour. |
+| `lines` | Compare current officeholders, families, candidate standing, vacancies, nominations, treaties based on marriage and completed transfers. `reigns` leaves unknown dates open. A death can end a term before the next holder takes office. |
+| `lines[].chronicles` and `sources` | Read earlier accounts alongside their origin, period and disagreements. Historical figures recorded only in a chronicle do not become living actors. |
+
+A household can value its own record more than an official account. In Valedorn, ask who paid for the ferry pilot's seat at the lists. In Asteria a workshop family can name the hands behind a royal exhibition. Dravaryn's provisioners and officers have different memories of the same column. In Lythria the cost of carrying cargo inland matters to the ending of a port pageant. In Elaris a grove hearing can leave room for an absent voice.
+
+#### A transfer of office
+
+Use `civilisation.succession` for a present decision maker. Submit its `actorId`, `targetId` and political `intent` with the normal request envelope. Refresh after every decision. Existing authored opportunities retain their location, disclosure, eligibility and price. For a hereditary body without a route, the engine can offer a nomination at a documented seat to a qualified head who knows the institution. A council without a succession law gains no dynasty.
+
+1. `nominate-successor` records the incumbent's choice. The holder keeps authority. The incumbent can cancel a pending nomination.
+2. The named individual can answer with `accept-succession` or `reject-succession`. An autonomous NPC weighs ambition, caution and their relationship with the incumbent against competing goals. A nomination cannot answer itself. Preserve an explicitly chosen response.
+3. Acceptance transfers the existing institutional role and records both holders, the role, the time and any vacancy. A declined nomination leaves the office unchanged. Follow seniority only where the house actually uses it. Equal claims can leave an office vacant.
+4. Public news uses the existing annals and their delivery rules. A capital clerk can report that the office changed without publishing private identities. Uninformed characters have no new knowledge until they receive an account.
+
+#### Reading and carrying history
+
+Use the usual actor-bound `civilisation.options` attempts. All have time and effort costs. No ordinary study action needs a skill roll.
+
+- `nation-country` reads a local account. Travel and study a second place under the same sovereign to compare the two with `nation-compare`.
+- `nation-law` reads the seat's public succession rule. `nation-lineage` compares that rule with an already learned court custom or a directly studied public family source. At Windholm the Three Fires record can be studied through `memory-study`.
+- `nation-transition` traces an actual handover after personal receipt of the local annal. `nation-chronicle` follows a deposited history. A rival tradition remains a belief. It cannot establish ancestry, create an office or enter the register as a verified fact.
+- `archive-edit` prepares a draft from a directly studied factual document. The editor may withdraw it. A second reader who studied the same source independently has seven days to check the transcription at the original desk. The two people decide separately.
+- `archive-read` consults a checked edition. A checker or subsequent reader can travel and lodge one copy per receiving desk using `archive-carry`. Hearing the words through a lesson gives no right to certify or carry a copy. An occupied or inaccessible desk can suspend work without deleting its old records.
+
+| Preparation | What the edition preserves |
+| --- | --- |
+| Ordinary clerk | The offices named in each passage |
+| Martial | Changes of command and missing steps in a guard drill |
+| Arcane | Which titles and names line up on translucent leaves |
+| Soul | Witness testimony distinguished from later narration |
+| Runic | Seal impressions, with gaps where seals are missing |
+| Dimensional | The order of travel across a folded route |
+| Living Transmutation | Distinct lines of descent, adoption and service |
+| Spirit Covenant | The difference between an offer and an answer |
+| Divine Mysticism | The difference between a dedication and an act of government |
+
+Native preparation requires an attained, permitted path. The public exercise is unpowered. Reading it confers no new discipline, cultivation progress, divine mandate or political standing. The seven-day review period, effort costs and default timings remain provisional.
+
+#### Adding earlier dynasties
+
+Use `gm-register` with `inputs.dynasticChronicles`. Anchor each entry to an existing country or institution and a connected place. Optional `house` must serve the named body. The period is a historical label. `after` orders connected accounts even when exact years are unknown. A disputed tradition uses `disputes` to identify the earlier account. A reader needs that source first. Entries can describe a foundation, reign, interregnum, compact or tradition. Only a reign can name a historical holder.
+
+The following example is fictional and has no effect unless registered.
+
+```json
+{
+  "dynasticChronicles": {
+    "mill-roll": {
+      "org": "valedorn",
+      "house": "valedorn-royal-house",
+      "site": "valedorn-capital",
+      "period": "Years of the swollen ford",
+      "kind": "reign",
+      "holder": "The Ferry Queen",
+      "title": "The mill roll",
+      "account": "The queen paid the pilots in toll shares."
+    },
+    "winter-oars": {
+      "org": "valedorn",
+      "site": "valedorn-capital",
+      "period": "Years of the swollen ford",
+      "kind": "tradition",
+      "disputes": "mill-roll",
+      "title": "The pilots’ winter song",
+      "account": "The pilots say they received a bench at court in place of the toll shares."
+    }
+  }
+}
+```
+
+#### Design references for Phase III
+
+[UNESCO on the Annals of the Choson Dynasty](https://www.unesco.org/en/memory-world/annals-choson-dynasty) informed the organisation of histories by reign. [UK Parliament on the Act of Settlement](https://www.parliament.uk/about/living-heritage/evolutionofparliament/parliamentaryauthority/revolution/overview/actofsettlement/) informed the separation of descent from the law governing an office. [The Metropolitan Museum of Art on Benin court plaques](https://www.metmuseum.org/art/collection/search/310752) informed the use of craft and display to preserve political memory. Elyndra's own laws, calendars, institutions and personal paths determine the results in play.
+
 ## Peoples and cultures
 
 A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.

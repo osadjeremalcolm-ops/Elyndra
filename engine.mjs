@@ -1,3 +1,4 @@
+import {officePlan,officeTarget,officeResponses,validateAccession} from './national-succession.mjs';
 import {civicPlan,civicTarget,settleCivic,validateCivic} from './civilisation.mjs';
 export {civilisationContext} from './civilisation.mjs';
 import {faithPlan,faithTarget,settleFaith,validateFaith} from './faith.mjs';
@@ -424,6 +425,7 @@ function checkState(s,reading=false){
   if(Object.hasOwn(r,'ancestry'))ancestral.push(r);
   if(Object.hasOwn(r,'beastRise'))beastChanges.push(r);
   if(Object.hasOwn(r,'civic'))civicChanges.push(r);
+  if(r.political?.kind==='accept-succession')validateAccession(s,r);
   if(Object.hasOwn(r,'faith')||r.possessedAction?.seed===true)faithChanges.push(r);
   if(Object.hasOwn(r,'otherworld'))otherworldChanges.push(r);
   if(r.pursuit||r.pursuitTransfer)pursuits.push([id,h]);
@@ -4656,6 +4658,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.inputs==null&&t?.estate?.kind===q.intent&&q.targetId.startsWith('testament-')&&
     s.economy?.circulation?.enterprises?.governance?.version===1&&!Object.hasOwn(t,'secret')&&t.location===a.location&&
     (q.intent==='bequeath'?t.estate.owner:t.estate.beneficiary)===q.actorId)return 'estate-continuity';
+ if(portable?.political)return 'house-succession';
  if(portable&&(civicTarget(q.targetId)||faithTarget(q.targetId)))return 'research';
  if(portable&&q.targetId.startsWith('otherworld-'))return 'research';
  if(portable&&(q.targetId.startsWith('ancestry-')||q.targetId.startsWith('beast-rise-')))return 'native-development';
@@ -4725,14 +4728,16 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
  if(old?.result.npcAction&&gmAuthorized(s,principal)&&old.fingerprint===fingerprint)return {state:s,result:old.result};
  // A prior transient offer is never itself a standing task. Exact retries
  // above and below still reconcile against the recorded request.
+ const succession=officePlan(s,q);
  const civicLife=civicPlan(s,q),faith=faithPlan(s,q),encounter=civicLife??faith??otherworldPlan(s,q);
  let beast=beastPlan(s,q),ancestry=giftPlan(s,q);
- const portable=gmNativePractitioner(s,q.actorId,principal)?encounter?.target??beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
- const contextual=contextualDialogue(s,q,principal),institutionalDecision=contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
+ const portable=gmNativePractitioner(s,q.actorId,principal)?succession?.target??encounter?.target??beast?.target??ancestry?.target??npcPortablePreparation(s,q):null;
+ const contextual=contextualDialogue(s,q,principal),institutionalDecision=succession&&gmNativePractitioner(s,q.actorId,principal)?'house-succession':contextualInstitution(s,q,principal,portable),npcComposition=contextualNpcCombat(s,q,principal);
  if(q.inputs?.npcDecision!==undefined&&!contextual&&!institutionalDecision||!authorized(s,principal,q.actorId)&&!contextual&&!institutionalDecision&&!npcComposition&&!historical&&!driven) return reject('unauthorized');
  if(old) return old.fingerprint===fingerprint?{state:s,result:old.result}:reject('conflict');
  if(q.expectedRevision!==s.revision) return reject('revision');
  if(absentBody(s.actors[q.actorId]))return reject('body-absent');
+ if(officeTarget(q.targetId)&&(!succession?.target||historical||parallelStart!==undefined))return reject('succession-unavailable');
  if(civicTarget(q.targetId)&&!civicLife)return reject('civic-unavailable');
  if(faithTarget(q.targetId)&&!faith)return reject('faith-unavailable');
  if(q.targetId.startsWith('otherworld-')&&!encounter)return reject('encounter-unavailable');
@@ -4837,6 +4842,7 @@ function resolveAction(s,q,principal,allowReaction,selectedReaction,validated=fa
   }
   if(ancestry)contextualTarget=ancestry.target;
   if(beast)contextualTarget=beast.target;
+  if(succession?.target)contextualTarget=succession.target;
   if(encounter)contextualTarget=encounter.target;
   if(q.targetId.startsWith('fighting-practice-')&&!Object.hasOwn(s.targets,q.targetId)){
    const option=practiceOptions(s,q.actorId,hash).find(x=>x.targetId===q.targetId);
@@ -8324,6 +8330,10 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
    if(x)growth.targets[id]=x.target;
    growth.choices.push({id,source:'rehabilitation',targetId:id,intent,motive:'survival',priority:matchingInjury?35:Math.floor(35*missing/maximum),repeat:true,done:false});
   }
+ }
+ if(ordinaryDecision&&!held&&!strategic)for(const {target,goal} of officeResponses(s,q.actorId)){
+  if(target)growth.targets[goal.targetId]=target;
+  growth.choices.push(goal);
  }
  const goals=[...rankedGoals(s,q.actorId,awareness,ordinaryDecision&&!strategic?growth.choices:[],growth.targets),...(!held&&!strategic?judicialPursuitGoals(s,q.actorId,routeToward):[]),...(ordinaryDecision&&!strategic?journeyProvisionGoals(s,q.actorId,routeToward):[]),...patronageGoals(s,q.actorId),...seaContinuityGoals(s,q.actorId),...estateGoals(s,q.actorId),...recruitmentGoals(s,q.actorId),...institutionalDutyGoals(s,q.actorId),...houseSuccessionGoals(s,q.actorId),...recognitionGoals(s,q.actorId),...institutionalContractGoals(s,q.actorId),...freightGoals(s,q.actorId),...growth.choices].map(goal=>({goal,score:goalScore(s,q.actorId,goal,growth.targets?.[goal.targetId])+commitmentPriority(goal)})).sort((x,y)=>y.score-x.score||(x.goal.id<y.goal.id?-1:x.goal.id>y.goal.id?1:0));
  for(const {goal,score} of goals){

@@ -4,6 +4,10 @@ Phase V closed with explicit approval in PR #78, merge `9e88c6abb146cd954dd9a8d2
 
 The user clarified after integration that the GM owns combat flow and contextual narrative duration; engine actions are mechanical reference points and determine consequential outcomes. The GM uses the full character repertoire and does not simulate every individual blow to demonstrate hours or days of combat. Existing shared chronology, finite funding, meaningful player choices, independent NPCs and actual outcomes remain authoritative. Apply the binding AGENTS.md and NARRATIVE_STANDARD.md rules. This closes the former duration-demonstration requirement without reopening Phase V.
 
+### 26 December 2026 — Civilisations, world population and living history, Phase III
+
+[Nations, civilisations and dynastic history](README.md#nations-civilisations-and-dynastic-history) connects national surveys, local accounts, recorded family rules and earlier chronicles with institutional nomination, independent response, dated office transfers and delivered annals. Readers can compare regional versions and prepare, check and carry historical editions through ordinary work or any of the eight permitted personal paths. Existing campaigns retain their borders, rulers, scene and calendar on load.
+
 ### 26 December 2026 — Civilisations, world population and living history, Phase II
 
 [Homelands and cultural territories](README.md#homelands-and-cultural-territories) connects the existing peoples and their local institutions to current governments, shared settlements, lost seats and travelling communities. Public accounts can travel independently of membership. Recognition, dissent and hosting require individual actions. Ordinary makers and all eight personal paths can leave a practical exercise for another visitor. New societies can be registered against actual places. Established borders, populations and earlier campaigns remain intact.

@@ -44,7 +44,7 @@ function entitledOfficer(s,org,a){
  const o=s.organisations[org],lead=role(o,a);
  return authority(o,a)&&familyEligible(s,org,a)&&!Object.values(o.roles).some(r=>r.permissions.includes('appoint')&&r.rank>lead.rank);
 }
-function livingAdult(s,a){
+export function livingAdult(s,a){
  const actor=s.actors[a],l=s.lifecycles?.[a];
  return !!actor?.living?.health.hp&&!deceased(s,a)&&populationAdult(s,a)&&
   (!l||l.ageSeconds+s.time-l.registeredAt>=racialAdultYears(actor.living,s)*365*86400);
@@ -263,7 +263,9 @@ export function applyPolitics(s,q,{p,dynastic}){
   // Like an ordinary appointment, a succession ends any accepted job
   // whose agreed role no longer matches. Other contracts are unaffected.
   for(const x of Object.values(o.recruitment??{}))if(x.status==='accepted'&&x.work&&[n.outgoing,actor].includes(x.subject)&&o.members[x.subject]?.role!==x.role)x.status='ended';
-  delete d.nominations[p.org];result.successor=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;}
+  delete d.nominations[p.org];
+  Object.assign(result,{successor:actor,predecessor:n.outgoing,role:n.leadRole,at:s.time});
+  if(p.vacancy!==undefined)result.vacancy=true;}
  else if(p.kind==='reject-succession'){result.declined=actor;if(p.vacancy!==undefined)result.predecessor=p.vacancy;else delete d.nominations[p.org];}
  else delete d.nominations[p.org];
  if(p.treaty){result.treaty=p.treaty;result.status=d.treaties[p.treaty].status;}if(p.other)result.other=p.other;
@@ -271,6 +273,10 @@ export function applyPolitics(s,q,{p,dynastic}){
 }
 // Opt-in leadership decisions over disclosed local opportunities. Explicit authored
 // goals are not rewritten. The ordinary political planner remains the authority.
+export function wantsOffice(n,prior){
+ const r=n.relationships[prior],traits=n.personality;
+ return traits.ambition+(r?.loyalty??0)+(r?.trust??0)+(r?.respect??0)-(r?.resentment??0)>=traits.caution+20;
+}
 export function politicalOpportunityAllowed(s,a,t){
  const p=t.political,n=a.agency;
  if(!p||n?.politicalStrategy!==true&&!(p.estateProvince&&n))return true;
@@ -292,7 +298,7 @@ export function politicalOpportunityAllowed(s,a,t){
   if(p.vacancy!==undefined){const willing=traits.ambition+traits.diligence>=traits.caution+40;return a.knowledge.includes(p.knowledge)&&vacancySuccessor(s,p)===actor&&(p.kind==='accept-succession')===willing;}
   const nomination=s.politics?.nominations[p.org];
   if(nomination?.incoming!==actor)return false;
-  const willing=traits.ambition+(n.relationships[nomination.outgoing]?.loyalty??0)+disposition(nomination.outgoing)>=traits.caution+20;
+  const willing=wantsOffice(n,nomination.outgoing);
   return (p.kind==='accept-succession')===willing;
  }
  return true;

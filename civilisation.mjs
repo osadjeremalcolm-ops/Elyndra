@@ -11,10 +11,15 @@ import {homelandBelonging,settleBelonging,validateBelonging} from './homeland-be
 import {homelandPractice,settlePractice,validatePractice} from './homeland-practice.mjs';
 import {homelandSites,knowsHomeland} from './homeland-registry.mjs';
 
-const handlers=new Map([['homeland',settleTerritory],['belong',settleBelonging],['workshop',settlePractice],
+import {officeChoices} from './national-succession.mjs';
+import {nationalReading,settleReading,validateReadings} from './national-reading.mjs';
+import {nationalService,settleNational,validateNational} from './national-service.mjs';
+
+const handlers=new Map([['nation',settleReading],['archive',settleNational],
+ ['homeland',settleTerritory],['belong',settleBelonging],['workshop',settlePractice],
  ['hearth',settleHome],['memory',settleMemory],['service',settleService]]);
 const handler=k=>typeof k==='string'&&handlers.get(k.split('-')[0]);
-const reads={homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
+const reads={nation:nationalReading,archive:nationalService,homeland:territoryContext,belong:homelandBelonging,workshop:homelandPractice,
  hearth:civicHomes,memory:settlementMemory,service:civicService};
 const target=(revision,{actorId,kind,subject,path})=>'civil-life-'+createHash('sha256')
  .update(JSON.stringify([revision,actorId,kind,subject,path])).digest('hex').slice(0,32);
@@ -35,7 +40,8 @@ function choices(s,actorId){
  return out;
 }
 export function civilisationContext(s,id){
- return {atlas:civilisationAtlas(s,id),...choices(s,id)};
+ const succession=officeChoices(s,id);
+ return {atlas:civilisationAtlas(s,id),...choices(s,id),...(succession.length?{succession}:{})};
 }
 export function civicPlan(s,q){
  if(!civicTarget(q.targetId)||q.intent!=='attempt'||q.inputs!=null||Object.hasOwn(s.targets,q.targetId))return;
@@ -71,13 +77,18 @@ export function validateCivic(s,results){
  validateBelonging(s,results);
  validateTerritories(s,results);
  validatePractice(s,results);
+ validateReadings(s,results);
+ validateNational(s,results);
 }
 export function civicScene(s,id){
  const member=s.homelandBelonging?.members[id],a=s.actors[id];
  const local=a?.knowledge?.some(k=>k.startsWith('fact-culture-homeland-'))?
   homelandSites(s,a.location).filter(t=>knowsHomeland(s,id,a.location,t.id)):[];
- if(!s.civilHomes&&!member&&!local.length)return {};
+ const studied=Object.entries(s.nationalStudies?.readers[id]??{}).filter(([k,v])=>
+  a?.location===v.site&&a.knowledge.includes(k)).slice(-3).map(([,v])=>v.title);
+ if(!s.civilHomes&&!member&&!local.length&&!studied.length)return {};
  const {roll,home,tables,options}=civicHomes(s,id),out={};
+ if(studied.length)out.history=studied;
  if(member)out.traditions=Object.values(member).map(({name,dissent})=>({name,dissent}));
  if(local.length)out.familiar=local.map(t=>t.name);
  if(home)out.home=s.world.entities[home.site].name;

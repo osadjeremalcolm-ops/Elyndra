@@ -687,6 +687,14 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   }else if(x.kind.startsWith('memory-')){
    rows.push(row('Local history',({'memory-study':'Source studied','memory-tradition':'Disputed account heard',
     'memory-consult':'Copy consulted','memory-deposit':'Copy deposited'})[x.kind]));
+  }else if(x.kind.startsWith('nation-')){
+   rows.push(row('National history',({country:'Local account studied',lineage:'House sources compared',law:'Succession law studied',
+    chronicle:x.belief?'Disputed account heard':'Chronicle studied',transition:'Handover traced',
+    compare:'Regional accounts compared'})[x.kind.slice(7)]));
+  }else if(x.kind.startsWith('archive-')){
+   rows.push(row('Archive',({edit:'Draft lodged',check:'Transcription checked',withdraw:'Draft withdrawn',
+    read:'Edition consulted',carry:'Copy delivered'})[x.kind.slice(8)]));
+   if(x.form)rows.push(row('Practice',label(x.form)));
   }else if(x.kind.startsWith('homeland-')){
    rows.push(row('Homeland',({visit:'Local account learned',offer:'Visiting circle proposed',
     cancel:'Proposal withdrawn',host:'Visiting circle opened for 30 days',decline:'Proposal declined',
