@@ -23,6 +23,54 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Imbued strikes
+
+A mage has learned sabre fencing and can cast a heat formula. She can deliver the formula as the sabre lands. Her swordsmanship helps make contact. Her arm and the condition of the blade limit its physical force. Her formula determines the heat. A ward that stops the heat can leave the cut untouched.
+
+### Preparing one contact
+
+Pass the usual native attack to `inspectCombatComposition` with `imbue` set to `weapon` or `unarmed`. Use actual known IDs. For example, a character who knows the academy formula could attempt the following in close quarters.
+
+```js
+const choice = {
+  imbue: 'weapon',
+  arcaneCast: {
+    spell: 'academy-flame-lance', application: 'heat',
+    opponent, tempo: 'quick', investment: 1
+  }
+}
+const preview = inspectCombatComposition(state, actorId, principal, choice)
+```
+
+A demonstrated move can accompany this attack through an optional `style: {fact, move}` on the same choice. The movement must match the weapon skill and any required discipline. A separately paid, compatible enhancement can aid control while it lasts. Its effect expires normally.
+
+Use a ready preview's target, intent and inputs for one attempt. The preview quotes the attacker's own components in `imbuement` and their sum in `preparedDelivery.output`. The engine checks the actual opening, target and reserves again at commitment. Follow normal encounter handling for reactions. Do not submit a second strike or cast.
+
+| Personal discipline | Local application | What still governs the release |
+| --- | --- | --- |
+| Martial | A proven strike, a compatible weapon cut or thrust, or a bodily blow | Known technique, pathways, Vital Force and attained body |
+| Arcane | A proven direct formula with its actual application | Formula, mana, stability, control and casting duration |
+| Soul | Incarnation through the present body | Active incarnation, coherence and soul reserve |
+| Runic | Direct application from a proven local or portable inscription | Ownership, glyph, integrity and lawful power supply |
+| Dimensional | Weave or fold at a known local anchor | Anchor access, spatial reserve, integrity and strain |
+| Living Transmutation | The current metamorphic body | Active form uses, genetic and metabolic costs and regulatory strain |
+| Spirit Covenant | Cooperative release or embodiment | Specific partner, valid pact, independent permission, resonance and strain |
+| Divine Mysticism | The holder's local sacred manifestation | Personal vessel, site, channel and remaining uses |
+
+For Spirit Covenant put `imbue` and optional `style` **inside** `covenantCombat`. The initial request prepares a proposal. The spirit decides whether to authorize it. Only then may the initiator attempt the returned `applicationId`. Changing the opponent, mode, intensity, movement or bound weapon requires fresh consent. A miss spends the grant. A timely interruption follows the existing preparation and grant rules.
+
+### Resolving the exchange
+
+One roll must clear the close approach and the delivery difficulty. Measured contact is within two metres. The usual shared-scene convention applies when both positions are untracked and the original method needs no measured reach. A missing position on just one side cannot confer reach.
+
+The actor pays the normal native expenditure and physical effort, including one additional point of coordination effort before bodily scaling. Weapon force, precision, wear and training use the actual equipped item. A ranged weapon, a broken blade or a second item activation cannot substitute. Body strength never multiplies the paid release. A missed swing can wear the weapon and spend resources. A stopped preparation does not deliver a hit.
+
+Kinetic contributions meet one kinetic defence. For a mixed hit, a brace meets the physical load. A typed counter intercepts only the matching part. Cover and armour act once. A ward with more than one eligible channel gets its first opportunity against the native part, then the physical part if unused. The health owner combines what gets through before resolving injury prevention, incapacitation and aftermath. Only surviving spiritual harm can pressure the soul.
+
+NPCs weigh their own trained options against witnessed threats. These rules also cover existing campaigns without changing anyone's learned abilities, allegiances or resources. Area attacks, remote or delegated releases, network operations, Godhood, persistent item enchantment and special weapon activations keep their own delivery rules.
+
+Design references include the project combat notes, [Paizo's Spellstrike clarification](https://paizo.com/pathfinder/faq/) and [True Strike](https://www.dndbeyond.com/spells/2619204-true-strike). Elyndra uses its own eight personal laws, shared physical skills and native defence calculations.
+
 ## Fighting styles
 
 A personal style is a fighting method recorded in an existing world fact. Two fighters with the same sword skill can have different repertoires, preferred commitments and ways of responding. A market fencing manual, a family lesson, an arcane sabre school and an unaffiliated fighter's original drill use the same rules.

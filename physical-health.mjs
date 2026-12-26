@@ -251,7 +251,7 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
  // separate stamina debit for each recipient. Native kinetic counters
  // expressed through Martial or Genesis anatomy also require bodily effort.
  const bodilyCounter=c.kind==='guard'&&c.mode==='counter'&&c.against==='kinetic'&&['martial','transmutation'].includes(combat.counter?.system);
- const bodily=c.kind==='battlefield'&&combat.bodilyForce>1||c.kind==='control'||['strike','area'].includes(c.kind)&&c.damageKind==='kinetic'||c.kind==='guard'&&(c.mode!=='counter'||combat.bodilyForce>1||bodilyCounter)||['team','position','reposition','reinforce'].includes(c.kind);
+ const bodily=c.kind==='battlefield'&&combat.bodilyForce>1||c.kind==='control'||['strike','area'].includes(c.kind)&&(c.damageKind==='kinetic'||!!c.imbue)||c.kind==='guard'&&(c.mode!=='counter'||combat.bodilyForce>1||bodilyCounter)||['team','position','reposition','reinforce'].includes(c.kind);
  if(!bodily)return {cost:0,mana:action.cost};
  const native=!!c.scaling||!!t.martialUse||!!t.martialIntentUse||!!t.arcaneUse||!!t.runicUse||!!t.soulAccess||!!t.dimensionalUse||!!t.transmutationUse||!!t.covenantUse||!!t.mysticismUse||!!t.godhoodUse||!!c.weaponPower||!!combat.weapon?.activation;
  const tempo=c.tempo==='heavy'?8:c.tempo==='quick'?2:5;
@@ -261,7 +261,7 @@ export function preparePhysicalExertion(a,t,combat,action,technique,martialLaw){
  // Candidate curve: a tenth of the excess force scales the base effort.
  // Existing mortal actions and all separately funded native/weapon
  // deliveries retain their current expenditure. No refill or rank change.
- const scaled=BigInt(base+(combat.style?.effort??0))*BigInt((combat.bodilyForce??1)+9);
+ const scaled=BigInt(base+(c.imbue?1:0)+(combat.style?.effort??0))*BigInt((combat.bodilyForce??1)+9);
  const required=(scaled+9n)/10n;
  if(required>BigInt(Number.MAX_SAFE_INTEGER))return {reason:'overflow'};
  const cost=Number(required);

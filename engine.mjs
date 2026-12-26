@@ -1,3 +1,5 @@
+import {closeTraining,contactSkill} from './close-combat.mjs';
+import {covenantContactId,withinContact,bodilyImpact,contactChoice,carrierChoice,attachCarrier,contactChoices} from './native-imbuement.mjs';
 import {validSettlementInputs,nextSettlementBoundary,settlementNotice} from './territorial-settlement.mjs';
 import {validateGeopolitics} from './geopolitics.mjs';
 import {recordAnnals,nextAnnalsBoundary} from './political-annals.mjs';
@@ -69,7 +71,7 @@ import {localNaturalRoutes,prepareManifestedTravel,applyJourney,journeyOptions,j
 import {consumeSacredTraversal,sacredRadiance,vesselAt} from './mysticism-middle.mjs';
 import {canCrossRift} from './rift-window.mjs';
 import {tempoProfile} from './combat-timing.mjs';
-import {validInvestment} from './combat-investment.mjs';
+import {validInvestment,covenantInvestmentLimit} from './combat-investment.mjs';
 import {validateInstincts,prepareInstinct,applyInstinct,instinctView,wildlifeDefenceOpponents} from './wildlife-instincts.mjs';
 import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerritory,creatureTerritoryView} from './creature-territory.mjs';
 import {fieldGuideView} from './wildlife-field-guide.mjs';
@@ -172,7 +174,7 @@ import {deliverArchive} from './manifestation-archive.mjs';
 import {validateGoods,prepareGoods,applyGoods,applyReading,goodsView} from './goods.mjs';
 import {validStorageInputs,contextualStorage,storageOptions,carriedTravel} from './storage-items.mjs';
 import {chooseNpcCreationMaterials,resolveCreationMaterials,isAidProperty,manuscriptSections,personalCopy,writingCapacity,manuscriptLayout,validMechanism,assembleMechanism,mechanismView} from './material-creation.mjs';
-import {reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
+import {weaponDelivery,reconcileEquipment,spendEquipmentWear,spendEquipmentActivation,equipmentView,contextualFitting,trainingResistance,spendOrdinaryUse} from './crafted-equipment.mjs';
 import {reconcileRunicHosts,hostSound,artifactSpiritActive,reconcileArtifactSpirits,portableSpiritUse,mobileArtifact,runicCombatApplication} from './runic-host.mjs';
 import {validInscriptionMaterials} from './runic-materials.mjs';
 import {validateRegistry,gmAuthorized,applyRegistration,manifestationBody,applyReveal,registryView,prepareContext,applyContext,researchOptions,skillRecognitionView,audienceReputationView} from './world-registry.mjs';
@@ -2966,7 +2968,14 @@ export function inspectNativeApplications(s,actorId,principal){
  return {revision:s.revision,time:s.time,options};
 }
 const areaOpponents=x=>Array.isArray(x)&&x.length>=2&&x.length<=12&&x.every(validId)&&new Set(x).size===x.length;
-function validCovenantCombat(x){if(record(x)&&Object.hasOwn(x,'replace')&&!Object.hasOwn(x,'allocation')){const {replace,...base}=x;return replace===true&&!['opponent','opponents','tempo','outputCap','bodily'].some(k=>Object.hasOwn(base,k))&&validCovenantCombat(base);}if(record(x)&&Object.hasOwn(x,'opponents')){const {opponents,...single}=x;return x.mode==='network'&&!Object.hasOwn(x,'opponent')&&areaOpponents(opponents)&&(!Object.hasOwn(x,'outputCap')||Number.isSafeInteger(x.outputCap)&&x.outputCap>=opponents.length)&&['committed','heavy'].includes(x.tempo)&&validCovenantCombat({...single,opponent:opponents[0]});}if(record(x)&&x.mode==='network'&&Object.hasOwn(x,'allocation'))return Object.keys(x).every(k=>['network','mode','investment','allocation','replace'].includes(k))&&(!Object.hasOwn(x,'replace')||x.replace===true)&&validId(x.network)&&x.investment===1&&record(x.allocation)&&Object.keys(x.allocation).length===3&&['balanced','offense','defense'].includes(x.allocation.focus)&&Number.isSafeInteger(x.allocation.output)&&x.allocation.output>=1&&x.allocation.output<=4&&Number.isSafeInteger(x.allocation.seconds)&&x.allocation.seconds>=12&&x.allocation.seconds<=108&&x.allocation.seconds%12===0;if(record(x)&&x.mode==='network'&&!Object.hasOwn(x,'outputCap'))return Object.keys(x).every(k=>['network','mode','opponent','tempo','investment'].includes(k))&&validId(x.network)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);if(record(x)&&Object.hasOwn(x,'outputCap')){const {outputCap,...base}=x;return Number.isSafeInteger(outputCap)&&outputCap>=1&&validId(base.opponent)&&!base.bodily&&!base.allocation&&validCovenantCombat(base);}return record(x)&&Object.keys(x).every(k=>['pact','mode','opponent','tempo','investment','bodily','allocation','replace'].includes(k)&&(!Object.hasOwn(x,'replace')||x.replace===true&&Object.hasOwn(x,'allocation'))&&(!Object.hasOwn(x,'allocation')||record(x.allocation)&&Object.keys(x.allocation).length===3&&['balanced','offense','defense'].includes(x.allocation.focus)&&Number.isSafeInteger(x.allocation.output)&&x.allocation.output>=1&&x.allocation.output<=4&&Number.isSafeInteger(x.allocation.seconds)&&x.allocation.seconds>=12&&x.allocation.seconds<=108&&x.allocation.seconds%12===0&&x.mode==='embodiment'&&x.investment===1&&!Object.hasOwn(x,'opponent')&&!Object.hasOwn(x,'tempo')&&!Object.hasOwn(x,'bodily')))&&(!Object.hasOwn(x,'bodily')||x.bodily===true&&x.mode==='embodiment'&&validId(x.opponent)&&x.investment===1)&&validId(x.pact)&&['cooperative','projection','embodiment'].includes(x.mode)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);}
+function validCovenantCombat(x){
+ if(record(x)&&Object.hasOwn(x,'imbue')){
+  const {imbue,style,...base}=x;
+  return carrierChoice(imbue)&&(!Object.hasOwn(x,'style')||styleReference(style))&&
+   ['cooperative','embodiment'].includes(base.mode)&&validId(base.opponent)&&
+   !['outputCap','bodily','opponents','allocation','replace'].some(k=>Object.hasOwn(base,k))&&validCovenantCombat(base);
+ }
+ if(record(x)&&Object.hasOwn(x,'replace')&&!Object.hasOwn(x,'allocation')){const {replace,...base}=x;return replace===true&&!['opponent','opponents','tempo','outputCap','bodily'].some(k=>Object.hasOwn(base,k))&&validCovenantCombat(base);}if(record(x)&&Object.hasOwn(x,'opponents')){const {opponents,...single}=x;return x.mode==='network'&&!Object.hasOwn(x,'opponent')&&areaOpponents(opponents)&&(!Object.hasOwn(x,'outputCap')||Number.isSafeInteger(x.outputCap)&&x.outputCap>=opponents.length)&&['committed','heavy'].includes(x.tempo)&&validCovenantCombat({...single,opponent:opponents[0]});}if(record(x)&&x.mode==='network'&&Object.hasOwn(x,'allocation'))return Object.keys(x).every(k=>['network','mode','investment','allocation','replace'].includes(k))&&(!Object.hasOwn(x,'replace')||x.replace===true)&&validId(x.network)&&x.investment===1&&record(x.allocation)&&Object.keys(x.allocation).length===3&&['balanced','offense','defense'].includes(x.allocation.focus)&&Number.isSafeInteger(x.allocation.output)&&x.allocation.output>=1&&x.allocation.output<=4&&Number.isSafeInteger(x.allocation.seconds)&&x.allocation.seconds>=12&&x.allocation.seconds<=108&&x.allocation.seconds%12===0;if(record(x)&&x.mode==='network'&&!Object.hasOwn(x,'outputCap'))return Object.keys(x).every(k=>['network','mode','opponent','tempo','investment'].includes(k))&&validId(x.network)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);if(record(x)&&Object.hasOwn(x,'outputCap')){const {outputCap,...base}=x;return Number.isSafeInteger(outputCap)&&outputCap>=1&&validId(base.opponent)&&!base.bodily&&!base.allocation&&validCovenantCombat(base);}return record(x)&&Object.keys(x).every(k=>['pact','mode','opponent','tempo','investment','bodily','allocation','replace'].includes(k)&&(!Object.hasOwn(x,'replace')||x.replace===true&&Object.hasOwn(x,'allocation'))&&(!Object.hasOwn(x,'allocation')||record(x.allocation)&&Object.keys(x.allocation).length===3&&['balanced','offense','defense'].includes(x.allocation.focus)&&Number.isSafeInteger(x.allocation.output)&&x.allocation.output>=1&&x.allocation.output<=4&&Number.isSafeInteger(x.allocation.seconds)&&x.allocation.seconds>=12&&x.allocation.seconds<=108&&x.allocation.seconds%12===0&&x.mode==='embodiment'&&x.investment===1&&!Object.hasOwn(x,'opponent')&&!Object.hasOwn(x,'tempo')&&!Object.hasOwn(x,'bodily')))&&(!Object.hasOwn(x,'bodily')||x.bodily===true&&x.mode==='embodiment'&&validId(x.opponent)&&x.investment===1)&&validId(x.pact)&&['cooperative','projection','embodiment'].includes(x.mode)&&Number.isSafeInteger(x.investment)&&x.investment>=1&&x.investment<=4&&(Object.hasOwn(x,'opponent')||Object.hasOwn(x,'tempo')?validId(x.opponent)&&['quick','committed','heavy'].includes(x.tempo):true);}
 // Compose an integrated network mission using the existing consent owner.
  // Both members receive separate requests at their actual locations. The
  // draft does not spend, grant, or reserve their independent consent.
@@ -2997,11 +3006,26 @@ function covenantCombatPlan(s,a,x){
  const actor=s.actors[a],m=s.covenant?.[a],p=s.covenantPacts?.[x.pact],c=p?.state,spirit=s.actors[p?.spirit],minimum=({cooperative:'coordination',projection:'projection',embodiment:'embodiment'})[x.mode];
  if(!actor?.living?.health.hp||!m?.proofs.includes(minimum)||p?.initiator!==a||p.law!==m.law||c?.status!=='fulfilled'||!c.extended||c.until<=s.time||!actor.knowledge.includes(p.fact)||!spirit?.living?.health.hp||(x.mode==='projection')===(spirit.location===actor.location)||x.mode==='embodiment'&&!c.embodied)return null;
  const reinforce=!!x.allocation,guard=x.opponent===undefined&&!reinforce;if(!guard&&!reinforce&&!disclosedCombatOpponent(s,a,x.opponent))return null;
- const applicationId='covenant-combat-'+hash([a,x,s.revision]).slice(0,32),targetId=applicationId+'-prepare',authorizationId=applicationId+'-authorize';
  const target={location:actor.location,progress:0,context:{actorId:a,description:x.mode+' · '+(reinforce?'sustained spiritual union':guard?'spiritual interception':x.tempo+(x.bodily?' embodied strike':' spiritual strike')),dc:1,cost:1,seconds:Math.max(4,guard||reinforce?4:tempoProfile(x.tempo).seconds),uses:1,requiresKnowledge:[p.fact],successFacts:[]},covenantUse:{law:m.law,pact:x.pact,mode:x.mode},combat:reinforce?{kind:'reinforce',reinforcement:true,requires:['movement','reinforcement'],repeatable:true,allocation:{...x.allocation},...(x.replace?{replace:true}:{})}:{...(guard?{kind:'guard',mode:'counter',against:'spiritual'}:{kind:'strike',opponent:x.opponent,damage:x.bodily?bodilyImpact(x.tempo):1,damageKind:x.bodily?'kinetic':'spiritual',tempo:x.tempo}),...(x.bodily?{reinforcement:true}:{scaling:'native'}),...(x.investment>1?{investment:x.investment}:{})}};
  if(Object.hasOwn(x,'outputCap'))target.combat.outputCap=x.outputCap;
  if(guard&&x.replace)target.combat.replace=true;
+ if(x.imbue){
+  if(!attachCarrier(s,a,target,x.imbue)||!withinContact(s,a,x.opponent)||
+     x.investment>1&&(!s.covenantLaws[m.law].refinementLaw||x.investment>covenantInvestmentLimit(m)))return null;
+  const c=target.combat;
+  if(c.weapon&&weaponDelivery(s,a,{combat:{weapon:true,damageKind:'kinetic',damage:bodilyImpact(c.tempo)}},null,target.context.seconds)?.reason)return null;
+  if(x.style){
+   const school=fightingStyleView(s,a).fightingStyles?.find(v=>v.fact===x.style.fact);
+   const move=school?.moves.find(v=>v.move===x.style.move);
+   if(!move?.proven||move.system&&move.system!=='covenant'||move.skill!==contactSkill(s,target,c.boundWeapon))return null;
+   target.combat.style={...x.style};
+   if(!target.context.requiresKnowledge.includes(x.style.fact))target.context.requiresKnowledge.push(x.style.fact);
+   if(!validStyleTarget(s,target))return null;
+  }
+ }
  if(!validInvestment(s,target))return null;
+ const applicationId=x.imbue?covenantContactId(target,s.revision):'covenant-combat-'+hash([a,x,s.revision]).slice(0,32);
+ const targetId=applicationId+'-prepare',authorizationId=applicationId+'-authorize';
  const draft={location:actor.location,progress:0,context:{actorId:a,description:'Prepare a specific cooperative combat request',dc:1,cost:2,seconds:4,uses:1,requiresKnowledge:[p.fact],successFacts:[]}},n=planningDraft(s);
  try{applyRegistration(n,{targets:{[applicationId]:target,[targetId]:draft,[authorizationId]:{location:spirit.location,progress:0,covenant:{law:m.law,kind:x.mode==='projection'?'project-spirit':'authorize-technique',subject:x.pact,target:applicationId,seconds:4,dc:8}}}});validateCovenant(n);validateRegistry(n);validateCombat(n);}catch{return null;}
  return {state:n,targetId,applicationId,authorizationId};
@@ -3020,8 +3044,13 @@ function nativeAreaChoice(key,v){if(!areaNativeCompositions.has(key)||!record(v)
 function validComposition(x){
  if(record(x)&&Object.hasOwn(x,'style')){
   const {style,...base}=x;
+  if(base.imbue)return styleReference(style)&&validComposition(base);
   return styleReference(style)&&Object.keys(base).length===1&&
    ['unarmed','weapon','control','stance','martialStrike','genesisCombat'].includes(Object.keys(base)[0])&&validComposition(base);
+ }
+ if(record(x)&&Object.hasOwn(x,'imbue')){
+  const {imbue,...base}=x;
+  return contactChoice(base,imbue)&&validComposition(base);
  }
  if(record(x)&&Object.keys(x).length===1){
   const key=Object.keys(x)[0],v=x[key];
@@ -3119,7 +3148,6 @@ function knownBodilyNative(s,a,id){
  }
  return {source,key};
 }
-const bodilyImpact=tempo=>({quick:6,committed:12,heavy:18})[tempo];
 function composeCombat(s,a,x,awareness){
  if(!validComposition(x))return null;
  if(x.style){
@@ -3133,6 +3161,14 @@ function composeCombat(s,a,x,awareness){
   if(!target.context.requiresKnowledge.includes(style.fact))target.context.requiresKnowledge.push(style.fact);
   if(!validStyleTarget(s,target))return null;
   return composedTarget(s,a,'learned-contact',target);
+ }
+ if(x.imbue){
+  const {imbue,...base}=x,original=composeCombat(s,a,base,awareness);
+  if(!original)return null;
+  const target=structuredClone(original.target);
+  target.progress=0;
+  if(!attachCarrier(s,a,target,imbue))return null;
+  return composedTarget(s,a,'imbued-contact',target);
  }
  const key=Object.keys(x)[0],v=x[key];
  if(replaceableNativeCounters.has(key)&&Object.hasOwn(v,'replace')){
@@ -3589,7 +3625,14 @@ function nativeCombatChoices(s,a,awareness){
   if(method.bladeConcept){const opponents=[...awareness.threats.keys()].slice(0,3);if(opponents.length>=2&&bladeConceptAllows(s,method,'sweep'))choices.push({martialSweep:{technique,opponents,tempo:'committed'}});if(bladeConceptAllows(s,method,'sever'))for(const opponent of awareness.threats.keys())if(activeCombatGuard(s,opponent))choices.push({martialSever:{technique,opponent}});if(bladeConceptAllows(s,method,'hunger'))for(const [opponent,cue] of awareness.threats)if(cue.martial||cue.martialPreparation)choices.push({martialDevour:{technique,opponent}});if(bladeConceptAllows(s,method,'binding'))for(const opponent of awareness.threats.keys())choices.push({martialBind:{technique,opponent}});if(bladeConceptAllows(s,method,'displacement'))for(const opponent of awareness.threats.keys())for(const route of Object.keys(s.targets))if(displacementPath(s,a,opponent,route,'push'))choices.push({martialDisplace:{technique,opponent,route,direction:'push'}});continue;}
   for(const application of [...method.applications,...(method.personalBlade?['projection','intent'].filter(k=>bladeApplication(s,a,technique,k)):[])]){
    const apexArt=!!ml?.mc01?.apex?.[application]&&ml.mc01.apex[application].technique===technique&&martial.mc01?.apex?.completed.includes(application);
-   if(!apexArt&&!['strike','punch','kick','projection','intent','manifestation'].includes(application))continue;
+   if(!apexArt&&!['strike','punch','kick','projection','intent','manifestation'].includes(application)){
+    // A practitioner can know a thrust without possessing a native focus.
+    // Offer only the close weapon delivery for a weapon-specific action.
+    if(retaliate&&s.embodiedAscension&&['cut','thrust'].includes(application)&&s.goods?.equipment?.[a]?.weapon)
+     for(const opponent of awareness.threats.keys())if(withinContact(s,a,opponent))
+      choices.push({martialStrike:{technique,application,opponent,tempo:'quick',investment:1},imbue:'weapon'});
+    continue;
+   }
    for(const opponent of awareness.threats.keys()){
     const tempos=s.embodiedAscension===true&&(apexArt||['strike','punch','kick'].includes(application))?['quick','committed','heavy']:['quick'];
     for(const tempo of tempos)choices.push({martialStrike:{technique,application,opponent,tempo,investment:1}});
@@ -3704,7 +3747,7 @@ function nativeCombatChoices(s,a,awareness){
   const engaged=s.embodiedAscension===true&&key!=='divineCast'&&actor.agency.personality.ambition>actor.agency.personality.caution?awareness.history.filter(e=>e.opponent===fields.opponent&&['combat-hit','combat-staggered'].includes(e.outcome)).slice(0,3).length:0;
   const ceiling=s.embodiedAscension===true?Math.min(4,Math.max(1+stopped.length,1+engaged,...stopped.map(e=>(e.investment??1)+1))):1+stopped.length;
   for(let investment=2;investment<=ceiling;investment++){
-   stronger.push({[key]:{...fields,investment}});
+   stronger.push({...option,[key]:{...fields,investment}});
    if(projected&&stopped.length>=2)stronger.push({[key]:{...fields,investment,tempo:'committed'}},{[key]:{...fields,investment,tempo:'heavy'}});
   }
  }
@@ -3740,7 +3783,7 @@ function previewComposedAction(s,actorId,principal,composition,x){
  try{validateCombat(planning);validateArcane(planning);validateMartial(planning);validateRunic(planning);}catch{return {ready:false,reason:'composition-capability'};}
  const p=planAction(planning,{actorId,targetId:x.id,intent:'attempt'},principal);
  const funding=!p.reason&&x.target.combat?.repeatable?fundingCeiling(planning,actorId,p):null;
- return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat?.fighting?{fighting:{...p.combat.fighting}}:{}),...(p.combat?.style?{style:{...p.combat.style}}:{}),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
+ return p.reason?{ready:false,reason:p.reason}:{ready:true,targetId:x.id,intent:'attempt',inputs:{composition:structuredClone(composition)},seconds:p.action.seconds,expenditure:combatExpenditure(p),...(p.combat?.imbuement?{imbuement:{...p.combat.imbuement}}:{}),...(p.combat?.fighting?{fighting:{...p.combat.fighting}}:{}),...(p.combat?.style?{style:{...p.combat.style}}:{}),...(funding?{funding}:{}),...(p.combat?.kind==='strike'&&p.combat.offense?{preparedDelivery:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.physical.onSuccess.damage}}:{}),...(p.combat?.kind==='area'&&p.combat.offense?{preparedArea:{system:p.combat.offense.system,channel:x.target.combat.damageKind,output:p.combat.controlledOutput?.output??p.combat.offense.potentialDamage,contacts:p.combat.impacts.map(i=>({opponent:i.opponent,output:i.physical.onSuccess.damage}))}}:{}),...(p.combat?.kind==='guard'&&p.combat.counter?{preparedCounter:{...p.combat.counter}}:{}),...(p.combat?.controlledOutput?{controlledOutput:{...p.combat.controlledOutput}}:{}),...(p.combat?.controlledForce?{controlledForce:{...p.combat.controlledForce,output:p.combat.bodilyOutput}}:{}),...(p.technique?.geography?{geography:{scope:p.technique.geography.scope,regions:[...p.technique.geography.regions],mode:p.technique.geography.guard?'intercept':p.technique.geography.annihilation?'annihilate':'release',preparedOutputPerRegion:p.technique.geography.output}}:{})};
 }
 
 // The gameplay host may allow one already-aware opponent to finish an
@@ -3843,7 +3886,7 @@ function preparableStrike(s,p){
  if(c.weapon){
   if(!p.combat.weapon||c.reinforcement&&!p.combat.fighting)return false;
   if(!exchangeNative.some(k=>Object.hasOwn(t,k)))return !c.scaling&&c.damageKind==='kinetic';
-  if(!c.reinforcement&&!t.arcaneUse&&!closeNativeContact(s,p))return false;
+  if(!c.imbue&&!c.reinforcement&&!t.arcaneUse&&!closeNativeContact(s,p))return false;
  }
  if(!exchangeNative.some(k=>Object.hasOwn(t,k)))return !c.scaling&&c.damageKind==='kinetic';
  if(c.reinforcement===true&&t.martialUse)return c.damageKind==='kinetic'&&!!p.technique;
@@ -3968,7 +4011,7 @@ function preparationCue(s,q,p,b){
  const impairedReflex=y.living.health.injuries.some(i=>i.blocks?.some(k=>['movement','reflexes'].includes(k)));
  // A two-second preparation requires earned intact reflexes to notice
  // ordinary motion quickly enough; normal actors keep their old window.
- if(c.damageKind==='kinetic'&&(!c.scaling&&!exchangeNative.some(k=>Object.hasOwn(t,k))||c.reinforcement===true||closeNativeContact(s,p))&&!blocked&&distance<=2+(body.perception??0)&&(!fast||s.embodiedAscension===true&&!impairedReflex&&(body.reflexes??0)>=2))return 'visible-preparation';
+ if((c.imbue||c.damageKind==='kinetic'&&(!c.scaling&&!exchangeNative.some(k=>Object.hasOwn(t,k))||c.reinforcement===true||closeNativeContact(s,p)))&&!blocked&&distance<=2+(body.perception??0)&&(!fast||s.embodiedAscension===true&&!impairedReflex&&(body.reflexes??0)>=2))return 'visible-preparation';
  // Only direct already-preparable applications, not generic magic detection.
  // Eyes/formed circuits and spiritual perception use their own native laws.
  // The existing channel-specific evasion score bounds the candidate sensing
@@ -6638,7 +6681,7 @@ function cooperativeAuthorizationChoices(s,actorId){
    if(!request)return !previous?.combat;
    if(partner.network)return networkAuthorizationPolicy(previous,use);
    const c=use.combat,old=previous?.combat;
-   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind:old.against===c.against);
+   return previous?.covenantUse?.mode===use.covenantUse.mode&&old?.kind===c.kind&&(c.kind==='strike'?old.opponent===c.opponent&&old.damageKind===c.damageKind&&old.imbue===c.imbue&&(!c.imbue||old.investment===c.investment&&old.tempo===c.tempo)&&old.boundWeapon===c.boundWeapon&&old.style?.fact===c.style?.fact&&old.style?.move===c.style?.move:old.against===c.against);
   });
   if(!policy||authored.has(id))continue;
   choices.push({id,source:'native-development',targetId:id,intent:'cultivate-covenant',motive:policy.motive,priority:policy.priority,repeat:false,done:false});
@@ -8190,7 +8233,15 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
      if(!recoverable)continue;
     }
     const requests=[];
-    if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys())requests.push({pact,mode,opponent,tempo:'quick',investment:1});
+    if(traits.ambition>traits.caution)for(const opponent of awareness.threats.keys()){
+     const request={pact,mode,opponent,tempo:'quick',investment:1};
+     requests.push(request);
+     if(remote||!withinContact(s,id,opponent)||!a.living.health.stamina)continue;
+     for(const imbue of ['unarmed','weapon']){
+      const item=s.goods?.equipment?.[id]?.weapon,skill=contactSkill(s,{combat:{imbue,weapon:imbue==='weapon'}},item);
+      if(skill&&closeTraining(s,id,skill).bonus>0)requests.push({...request,imbue});
+     }
+    }
     if([...awareness.threats.values()].some(cue=>cue.kind==='spiritual'))requests.push({pact,mode,investment:1});
     for(const request of requests){
      const x=covenantCombatPlan(s,id,request);
@@ -8198,7 +8249,8 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
      const selected={...q,targetId:x.targetId,intent:'attempt'},planned=planAction(x.state,selected,principal);
      const goal={id:x.targetId,source:'combat',targetId:x.targetId,intent:'attempt',motive:'survival',priority:20,repeat:false,done:false,tactic:'cooperative-request'};
      if(planned.reason||!routineFits(a,goal,s.time+planned.action.seconds,false))continue;
-     consider({goal,planned,traveling:false,q:selected,creationState:x.state});
+     const trained=request.imbue?closeTraining(s,id,contactSkill(s,x.state.targets[x.applicationId],s.goods?.equipment?.[id]?.weapon)).bonus:0;
+     consider({goal,planned,traveling:false,q:selected,creationState:x.state},trained);
     }
    }
   }
@@ -8294,14 +8346,14 @@ function selectNpc(s,q,principal,eligible=()=>true,contactAwareness,review,activ
   // alternative. Keep target, channel, method, delivery and tempo fixed.
   // No pressure to conserve if that very alternative has been stopped.
   const ordinary=new Map();
-  for(const option of styleChoices(s,id,options)){
+  for(const option of styleChoices(s,id,contactChoices(s,id,options))){
    const candidate=plannedContext(option);if(!candidate)continue;
    const {planned}=candidate;
    let restraint=0;
    if(openCombat&&planned.combat.kind==='strike'&&planned.combat.offense){
     const [type,fields]=Object.entries(option)[0];
     if(fields?.investment){
-     const key=JSON.stringify([type,{...fields,investment:1},option.style]);
+     const key=JSON.stringify([type,{...fields,investment:1},option.style,option.imbue]);
      if(fields.investment===1&&preparedCombatAlternative(awareness,planned.t,planned))ordinary.set(key,planned);
      else if(fields.investment>1&&ordinary.has(key)){
       const light=ordinary.get(key),id=q.actorId;
@@ -9521,16 +9573,23 @@ function resolveCombatImpact(n,q,t,p,success){
   if(reflection.damage>0)witnessBladeConcept(n,b,guardMethod,'redirection');
   observeCombat(n,q.actorId,b,guardTarget,true,reflectedHarm);
  }
- const refraction=hit?refractDomainContact(n,q.actorId,b,p.contact?.origin,hit,p.committedContactMana??0):null;
+ // A screen intercepts only the magical component. The full pre-screen
+ // impact remains intact for guard, reflection and cover accounting.
+ const kinetic=hit?.kineticPortion??0;
+ const released=kinetic?{...hit,onSuccess:{...hit.onSuccess,damage:hit.onSuccess.damage-kinetic}}:hit;
+ const refraction=hit?refractDomainContact(n,q.actorId,b,p.contact?.origin,released,p.committedContactMana??0):null;
  if(hit){const scene={location:t.location,combatImpact:true,...(t.combat.kind==='strike'&&t.soulAccess?.chorus?{chorusContact:{owner:q.actorId,id:t.soulAccess.chorus,...(t.soulAccess.chorusApplication?{application:t.soulAccess.chorusApplication}:{})}}:{}),...(p.committedContactMana?{committedContactMana:p.committedContactMana}:{}),...(p.committedContactSU?{committedContactSU:p.committedContactSU}:{}),...(p.committedBlade?{committedBlade:p.committedBlade}:{}),committedContactCRU:p.committedContactCRU??0,committedContactCovenantStrain:p.committedContactCovenantStrain??0,committedContactSacredUses:p.committedContactSacredUses??0,committedContactSanctificationUses:p.committedContactSanctificationUses??0,committedContactDivineUses:p.committedContactDivineUses??0,...(p.breach?{tacticalBreach:p.breach}:{}),...(p.nativeConcentration?{nativeConcentration:p.nativeConcentration}:{})};harm=resolveIncomingDamage(n,b,scene,refraction.physical,true,{dimensionalWard:p.ward,biologicalProtection:p.biological,targetId:q.targetId}).health;
   death=recordDeath(n,b,q.targetId,harm);if(death)removeWildDeath(n,b);const soul=retainSoul(n,b,death,p.committedContactSU??0);retainCovenantSpirit(n,b,death,soul);
  }
  const edict=enforceDivineEdict(n,q.actorId,b,p.weapon,t.combat.damageKind,success);
  observeCombat(n,b,q.actorId,q.targetId,success,harm,p.guard,t.arcaneUse?.projection&&p.contact?.origin?{spell:t.arcaneUse.projection===true?t.arcaneUse.spell:t.arcaneUse.projection,index:t.arcaneUse.outlet??0,point:p.contact.origin}:undefined);
- return {harm,report:{kind:'strike',...(manifestationClash?{manifestationClash}:{}),...(captured?{capturedForce:captured}:{}),...(p.releasedForce?{releasedForce:p.releasedForce}:{}),...(edict?{divineEdict:edict}:{}),opponent:b,hit:success,...(p.controlledOutput?{controlledOutput:{...p.controlledOutput}}:{}),...(p.controlledForce?{controlledForce:{...p.controlledForce,output:p.bodilyOutput}}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(p.reinforcedControl?{reinforcedControl:p.reinforcedControl}:{}),...(p.contact?{contact:p.contact}:{}),...(kit?{hunterKit:kit}:{}),guard:p.guard,damage:Math.max(0,-(harm?.hpDelta??0)),...(reflection?{reflection}:{}),...(refraction?.screens?{domainRefraction:refraction.screens}:{}),...(p.weapon?{weapon:{item:p.weapon.item,bonus:p.weapon.bonus,precision:p.weapon.precision,...(p.weapon.bodilyForce?{bodilyForce:p.weapon.bodilyForce}:{}),...(weaponWear?{integrity:weaponWear}:{}),...(activation?{activation}:{})}}:{}),...(hit?.armor?{armor:hit.armor}:{}),...(p.opening?{opening:true}:{}),...(p.authorityContest?{authorityContest:p.authorityContest}:{}),...(p.domainContest?{domainContest:p.domainContest}:{}),...(p.authorityPressure?{authorityPressure:p.authorityPressure}:{}),...(p.authoritySupport?{authoritySupport:p.authoritySupport}:{}),...(p.counter?{counter:{system:p.counter.system,absorbed:hit?p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.groupAbsorbed??0)-(hit.armor?.absorbed??0):0}}:{}),...(p.group?{coordination:{...p.group,absorbed:hit?.groupAbsorbed??0}}:{}),...(harm?.combatMitigation?{impact:{output:p.physical.onSuccess.damage,guardAndCover:p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.armor?.absorbed??0),...(hit.armor?{equipmentAbsorbed:hit.armor.absorbed}:{}),nativeAbsorbed:harm.combatMitigation.absorbed+(refraction.screens??[]).reduce((sum,x)=>sum+x.absorbed,0),delivered:harm.combatMitigation.delivered,excess:Math.max(0,harm.combatMitigation.delivered+harm.hpDelta)}}:{}),...(harm?.intrinsicProtection?{intrinsicProtection:harm.intrinsicProtection}:{}),...(harm?.manaBarrier?{manaBarrier:harm.manaBarrier}:{}),...(harm?.spiritualWard?{spiritualWard:harm.spiritualWard}:{}),...(harm?.dimensionalWard?{dimensionalWard:harm.dimensionalWard}:{}),...(harm?.covenantProtection?{covenantProtection:harm.covenantProtection}:{}),...(harm?.divineManifestation?{divineManifestation:harm.divineManifestation}:{}),...(harm?.sacredProtection?{sacredProtection:harm.sacredProtection}:{}),...(harm?.votiveContact?{votiveContact:harm.votiveContact}:{}),...(harm?.metamorphicRenewal?{metamorphicRenewal:harm.metamorphicRenewal}:{}),...(harm?.soulDamage?.chorus?{soulChorus:harm.soulDamage.chorus}:{}),...(harm?.biologicalProtection?{biologicalProtection:{absorbed:harm.biologicalProtection.absorbed,...(harm.biologicalProtection.adaptation?{adaptation:harm.biologicalProtection.adaptation}:{})}}:{}),...(harm?.evolvedProtection?{evolvedProtection:harm.evolvedProtection}:{}),...(harm?.architectureTrauma?{architectureTrauma:{system:harm.architectureTrauma.system,injury:true}}:{}),...(harm?.incapacitated?{incapacitated:true}:{}),...(harm?.injuryId?{injury:true}:{}),...(death?{fatal:true}:{})}};
+ return {harm,report:{kind:'strike',...(p.imbuement?{imbuement:{...p.imbuement}}:{}),...(manifestationClash?{manifestationClash}:{}),...(captured?{capturedForce:captured}:{}),...(p.releasedForce?{releasedForce:p.releasedForce}:{}),...(edict?{divineEdict:edict}:{}),opponent:b,hit:success,...(p.controlledOutput?{controlledOutput:{...p.controlledOutput}}:{}),...(p.controlledForce?{controlledForce:{...p.controlledForce,output:p.bodilyOutput}}:{}),...(p.reinforcement?{reinforcement:p.reinforcement}:{}),...(p.reinforcedControl?{reinforcedControl:p.reinforcedControl}:{}),...(p.contact?{contact:p.contact}:{}),...(kit?{hunterKit:kit}:{}),guard:p.guard,damage:Math.max(0,-(harm?.hpDelta??0)),...(reflection?{reflection}:{}),...(refraction?.screens?{domainRefraction:refraction.screens}:{}),...(p.weapon?{weapon:{item:p.weapon.item,bonus:p.weapon.bonus,precision:p.weapon.precision,...(p.weapon.bodilyForce?{bodilyForce:p.weapon.bodilyForce}:{}),...(weaponWear?{integrity:weaponWear}:{}),...(activation?{activation}:{})}}:{}),...(hit?.armor?{armor:hit.armor}:{}),...(p.opening?{opening:true}:{}),...(p.authorityContest?{authorityContest:p.authorityContest}:{}),...(p.domainContest?{domainContest:p.domainContest}:{}),...(p.authorityPressure?{authorityPressure:p.authorityPressure}:{}),...(p.authoritySupport?{authoritySupport:p.authoritySupport}:{}),...(p.counter?{counter:{system:p.counter.system,absorbed:hit?p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.groupAbsorbed??0)-(hit.armor?.absorbed??0):0}}:{}),...(p.group?{coordination:{...p.group,absorbed:hit?.groupAbsorbed??0}}:{}),...(harm?.combatMitigation?{impact:{output:p.physical.onSuccess.damage,guardAndCover:p.physical.onSuccess.damage-hit.onSuccess.damage-(hit.armor?.absorbed??0),...(hit.armor?{equipmentAbsorbed:hit.armor.absorbed}:{}),nativeAbsorbed:harm.combatMitigation.absorbed+(refraction.screens??[]).reduce((sum,x)=>sum+x.absorbed,0),delivered:harm.combatMitigation.delivered,...(harm.combatMitigation.beforeFinalProtection?{beforeFinalProtection:harm.combatMitigation.beforeFinalProtection}:{}),excess:Math.max(0,harm.combatMitigation.delivered+harm.hpDelta)}}:{}),...(harm?.intrinsicProtection?{intrinsicProtection:harm.intrinsicProtection}:{}),...(harm?.manaBarrier?{manaBarrier:harm.manaBarrier}:{}),...(harm?.spiritualWard?{spiritualWard:harm.spiritualWard}:{}),...(harm?.dimensionalWard?{dimensionalWard:harm.dimensionalWard}:{}),...(harm?.covenantProtection?{covenantProtection:harm.covenantProtection}:{}),...(harm?.divineManifestation?{divineManifestation:harm.divineManifestation}:{}),...(harm?.sacredProtection?{sacredProtection:harm.sacredProtection}:{}),...(harm?.votiveContact?{votiveContact:harm.votiveContact}:{}),...(harm?.metamorphicRenewal?{metamorphicRenewal:harm.metamorphicRenewal}:{}),...(harm?.soulDamage?.chorus?{soulChorus:harm.soulDamage.chorus}:{}),...(harm?.biologicalProtection?{biologicalProtection:{absorbed:harm.biologicalProtection.absorbed,...(harm.biologicalProtection.adaptation?{adaptation:harm.biologicalProtection.adaptation}:{})}}:{}),...(harm?.evolvedProtection?{evolvedProtection:harm.evolvedProtection}:{}),...(harm?.architectureTrauma?{architectureTrauma:{system:harm.architectureTrauma.system,injury:true}}:{}),...(harm?.incapacitated?{incapacitated:true}:{}),...(harm?.injuryId?{injury:true}:{}),...(death?{fatal:true}:{})}};
 }
 // Shared incoming-damage resolution; actor-targeted strikes and ordinary hazards use identical health and native defense owners.
-function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWard,biologicalProtection,patronageEffect,care,targetId}={}){
+// Apply protections for a single channel. Multi-channel wards have one
+// opportunity per contact, with priority for the native release. Permanent
+// resistances still apply independently to each corresponding component.
+function mitigateChannel(n,actorId,t,physical,success,{grand,dimensionalWard,biologicalProtection,patronageEffect},spent){
  const racial=racialProtection(n.actors[actorId].living,physical,success,n);
  const evolved=evolvedProtection(n,actorId,racial.plan,success);
  const body=physical?bodyProtection(n,actorId,t,evolved.plan,success):null;
@@ -9544,18 +9603,48 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  // paid protections and the final intrinsic owner. Re-evaluate against the
  // actual contact state; spent/expired expressions never protect again.
  const contactStructure=t.combatImpact&&steepEmbodiedLaw(n,actorId)?()=>manifestationResistance(n,actorId,physical?.[success?'onSuccess':'onFailure']?.damageKind):undefined;
- const ward=applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success,t,contactStructure);
- const biological=applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success,t,contactStructure);
+ const ward=spent?.ward?.report?{plan:formationEffect?.plan??integrity?.plan}:applyDimensionalWard(n,actorId,dimensionalWard,formationEffect?.plan??integrity?.plan,success,t,contactStructure);
+ const biological=spent?.biological?.report?{plan:ward.plan}:applyBiologicalProtection(n,actorId,biologicalProtection,ward.plan,success,t,contactStructure);
  const divineProtection=applyPatronageEffect(n,patronageEffect,biological.plan,success);
- const resonant=protectCovenantExposure(n,actorId,t,divineProtection.plan,success,contactStructure);
- const sacred=protectSacredExposure(n,actorId,t,resonant.plan,success,contactStructure);
- const firmament=protectDivineManifestation(n,actorId,t,sacred.plan,success,contactStructure);
- const spiritualWard=applySpiritualWard(n,actorId,t,firmament.plan,success,undefined,contactStructure);
+ const resonant=spent?.resonant?.report?{plan:divineProtection.plan}:protectCovenantExposure(n,actorId,t,divineProtection.plan,success,contactStructure);
+ const sacred=spent?.sacred?.report?{plan:resonant.plan}:protectSacredExposure(n,actorId,t,resonant.plan,success,contactStructure);
+ const firmament=spent?.firmament?.report?{plan:sacred.plan}:protectDivineManifestation(n,actorId,t,sacred.plan,success,contactStructure);
+ const spiritualWard=spent?.spiritualWard?.report?{plan:firmament.plan}:applySpiritualWard(n,actorId,t,firmament.plan,success,undefined,contactStructure);
  const manaBarrier=applyManaBarrier(n,actorId,t,spiritualWard.plan,success,undefined,contactStructure);
  const intrinsic=applyIntrinsicDurability(n,actorId,t,manaBarrier.plan,success,manifestationResistance(n,actorId,manaBarrier.plan?.[success?'onSuccess':'onFailure']?.damageKind));
  const transition=turnBodyForm(n,actorId,intrinsic.report,intrinsicDurability(n,actorId).kinetic,t.committedBlade);
  if(transition)intrinsic.report.transition=transition;
+ return {racial,evolved,body,apex,heritage,shielding,supreme,integrity,formationEffect,ward,biological,divineProtection,resonant,sacred,firmament,spiritualWard,manaBarrier,intrinsic};
+}
+function resolveIncomingDamage(n,actorId,t,physical,success,options={}){
+ const {care,targetId}=options;
+ const primary=mitigateChannel(n,actorId,t,physical,success,options);
+ let {racial,evolved,body,apex,heritage,shielding,supreme,integrity,formationEffect,ward,biological,divineProtection,resonant,sacred,firmament,spiritualWard,manaBarrier,intrinsic}=primary;
  let effectivePhysical=intrinsic.plan;
+ const kinetic=t.combatImpact&&success?physical?.kineticPortion??0:0;
+ let portions;
+ if(kinetic){
+  // No extra attack, execution, on-hit trigger or HP application. The
+  // native component alone carries concentration and tactical breach.
+  const impact={id:physical.id,onSuccess:{damage:kinetic,damageKind:'kinetic'}};
+  const other=mitigateChannel(n,actorId,{...t,nativeConcentration:undefined,tacticalBreach:undefined},impact,true,options,primary);
+  const carried=other.intrinsic.plan.onSuccess.damage,native=effectivePhysical.onSuccess.damage;
+  portions={kinetic:carried,native};
+  effectivePhysical={...effectivePhysical,onSuccess:{...effectivePhysical.onSuccess,damage:carried+native,...(!native?{damageKind:'kinetic'}:{})}};
+  if(!ward.report)ward=other.ward;
+  if(!biological.report)biological=other.biological;
+  if(!resonant.report)resonant=other.resonant;
+  if(!sacred.report)sacred=other.sacred;
+  if(!firmament.report)firmament=other.firmament;
+  if(!spiritualWard.report)spiritualWard=other.spiritualWard;
+  body=other.body;shielding=other.shielding;
+  if(!intrinsic.report)intrinsic=other.intrinsic;
+  if(!evolved.report)evolved=other.evolved;
+  if(!racial.report)racial=other.racial;
+  if(!supreme?.absorbed)supreme=other.supreme;
+  if(!heritage?.absorbed)heritage=other.heritage;
+  if(!apex?.absorbed)apex=other.apex;
+ }
  // A fully stopped combat impact cannot carry an authored wound through a
  // native protection that historically preserved injury tags on hazards.
  const key=success?'onSuccess':'onFailure',final=effectivePhysical?.[key];
@@ -9565,12 +9654,15 @@ function resolveIncomingDamage(n,actorId,t,physical,success,{grand,dimensionalWa
  const health=care?applyCare(n,targetId,care):physical?applyPhysical(n.actors[actorId],effectivePhysical,success):null;
  if(health&&renewal.report)health.metamorphicRenewal=renewal.report;
  if(health&&votive.report)health.votiveContact=votive.report;
- const soulDamage=soulAfter(n,actorId,t,effectivePhysical,success,health);if(soulDamage)health.soulDamage=soulDamage;
+ // A sword cannot inflict soul pressure through an exhausted or stopped
+ // spiritual payload. Restrict that aftermath to actual spiritual loss.
+ const soulHealth=portions&&health?{...health,hpDelta:Math.max(-portions.native,health.hpDelta)}:health;
+ const soulDamage=soulAfter(n,actorId,t,effectivePhysical,success,soulHealth);if(soulDamage)health.soulDamage=soulDamage;
  const trauma=applyArchitectureTrauma(n,actorId,t,effectivePhysical,success,health);if(trauma)health.architectureTrauma=trauma;
  if(health&&evolved.report)health.evolvedProtection=evolved.report;
  if(health&&racial.report)health.racialProtection=racial.report;
  if(health&&intrinsic.report)health.intrinsicProtection=intrinsic.report;
- if(health&&t.combatImpact){const incoming=physical?.[key]?.damage??0,delivered=effectivePhysical?.[key]?.damage??0;health.combatMitigation={absorbed:Math.max(0,incoming-delivered),delivered};}
+ if(health&&t.combatImpact){const incoming=(physical?.[key]?.damage??0)+kinetic,delivered=effectivePhysical?.[key]?.damage??0;health.combatMitigation={absorbed:Math.max(0,incoming-delivered),delivered,...(portions?{beforeFinalProtection:portions}:{})};}
  if(health&&resonant.report)health.covenantProtection=resonant.report;
  if(health&&sacred.report)health.sacredProtection=sacred.report;
  if(health&&firmament.report)health.divineManifestation=firmament.report;

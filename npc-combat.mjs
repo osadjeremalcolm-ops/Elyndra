@@ -23,6 +23,12 @@ import {prepareMysticism} from './mysticism.mjs';
 // Preserve method identity across separately composed targets. A missed
 // flame formula is not proof that every magical attack will miss.
 function strikeMethod(t){
+ const c=t?.combat,method=baseMethod(t);
+ // Keep the same formula history unless a specific weapon or taught move changes it.
+ if(!c?.imbue||!method||!c.boundWeapon&&!c.style)return method;
+ return JSON.stringify([method,c.imbue,c.boundWeapon,c.style?.fact,c.style?.move]);
+}
+function baseMethod(t){
  const c=t?.combat;if(c?.kind!=='strike')return null;
  // Retain the actually learned expression, not just its parent spell
  // or cultivation family. Failures of one delivery do not prove another
@@ -286,7 +292,7 @@ export function personalStyleAdjustment(s,a,g,awareness){
  // Repeated past contact can build or erode confidence in a technique.
  // This is a small preference, never mastery, access or a damage bonus.
  const experience=method?awareness.experience?.get(method):null;
- let preference=styleWeight(style.methods,method)+(experience?clamp(2*(experience.successes-experience.failures),-12,12):0);
+ let preference=styleWeight(style.methods,baseMethod(t))+(experience?clamp(2*(experience.successes-experience.failures),-12,12):0);
  // A favourite technique is a habit, not immunity to experience. Discount
  // that habit when the actor has actually seen it fail against this opponent.
  if(method&&preference>0){
@@ -717,7 +723,9 @@ function contextualTacticalAdjustment(s,a,g,p,awareness){
   // preference merely because it has an offense record, while a more
   // powerful physical contact is invisible to the scoring function.
   // Neither comparison reads an opponent's hidden resistance or reserves.
-  const output=steep?p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??offense?.potentialDamage:offense&&(p.combat.weapon?.damage??offense.potentialDamage);
+  // On older scales, only count the extra bodily delivery when the actor
+  // has trained that carrier. A new manoeuvre still competes at native value.
+  const output=steep||p.combat?.imbuement&&p.combat.fighting?.bonus?p.combat?.physical?.onSuccess?.damage??p.combat?.weapon?.damage??offense?.potentialDamage:offense&&(p.combat.weapon?.damage??offense.potentialDamage);
   if(s.embodiedAscension===true&&threat&&Number.isSafeInteger(output)&&output>0&&(offense?.system!=='godhood'||steepEmbodiedLaw(s,a,'godhood'))){
    const resolveWeight=Math.max(0,traits.ambition-Math.floor(caution/2));
    const scale=steep?Math.max(1,8*embodiedCapability(s,a).force):Math.max(1,h.maxHp/16);

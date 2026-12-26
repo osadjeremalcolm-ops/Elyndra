@@ -1,6 +1,8 @@
+import {application} from './native-imbuement.mjs';
+import {offensiveSystem} from './combat-offense.mjs';
 // Learned physical skills are shared by ordinary people and practitioners.
 // No stage, technique name, possession or enrolment supplies a fighting degree.
-import {trainingEvidence} from './skill-practice.mjs';
+import {trainingEvidence,timedAction} from './skill-practice.mjs';
 import {newPhysicalSkills,weaponSkill} from './weapon-training.mjs';
 
 const holds=new Set(['grapple','escape','maintain','disarm','pin','capture']);
@@ -20,6 +22,7 @@ export function closeTraining(s,actorId,skill){
 export function contactSkill(s,t,item){
  const c=t?.combat;
  if(c?.kind==='control')return holds.has(c.mode)?'wrestling':null;
+ if(c?.imbue)return c.weapon?weaponSkill(s,item):'unarmed';
  if(c?.kind!=='strike'||c.damageKind!=='kinetic'||(c.reach??2)>2||c.naturalForm||c.hunterKit)return null;
  if(c.scaling&&!(t.transmutationUse?.application==='metamorphic'||t.martialUse&&!t.martialUse.scope&&!['projection','intent','manifestation'].includes(t.martialUse.application)))return null;
  return c.weapon?weaponSkill(s,item):'unarmed';
@@ -46,12 +49,19 @@ export function verifyFighting(s,h){
     !skills.has(x.skill)||x.skill!==contactSkill(s,t,c.weapon?.item)||
     (c.kind==='control'?(c.established!==r.success||c.mode!==d.mode||c.acceptedSurrender||!r.dc):
      (c.hit!==r.success||!!d.weapon!==!!c.weapon))||
-    typeof r.success!=='boolean'||!Number.isSafeInteger(r.elapsed)||r.elapsed<1||
+    typeof r.success!=='boolean'||!timedAction(r)||
     !Number.isSafeInteger(r.dc)||r.dc<1||
     (r.roll===null?r.total!==null||!r.success:
      !Number.isInteger(r.roll)||r.roll<1||r.roll>20||!Number.isSafeInteger(r.total)||r.success!==(r.total>=r.dc))||
     !Number.isSafeInteger(x.practice)||x.practice<0||!Number.isInteger(x.parts?.practice)||
     Object.entries(x.parts).some(([k,v])=>!['practice','mastery','specialty'].includes(k)||!Number.isSafeInteger(v)||v<0)||
     (x.parts.mastery&&x.parts.specialty)||x.bonus!==trainingBonus(x.parts))throw Error('invalid fighting receipt');
+ if(d.imbue||c.imbuement){
+  const v=c.imbuement;
+  if(!v||!d.imbue||d.imbue!==v.carrier||v.application!==application(t)||v.system!==offensiveSystem(t)||
+     v.channel!==d.damageKind||v.system!==c.offense?.system||v.native!==c.offense?.bonus||
+     d.boundWeapon!==c.weapon?.item||![v.physical,v.native].every(n=>Number.isSafeInteger(n)&&n>0)||
+     c.hit&&v.physical+v.native!==c.impact?.output)throw Error('invalid imbued contact receipt');
+ }
  return x;
 }

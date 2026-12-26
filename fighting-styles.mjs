@@ -1,7 +1,8 @@
+import {contactSource} from './native-imbuement.mjs';
 // A fighting style is a known authored method. A move's proof and experience
 // come only from this actor's existing drill and combat receipts.
 import {isDeepStrictEqual} from 'node:util';
-import {progress,contested} from './skill-practice.mjs';
+import {progress,contested,timedAction} from './skill-practice.mjs';
 import {weaponSkill} from './weapon-training.mjs';
 import {activeRecovery} from './combat-timing.mjs';
 import {heldPracticeWeapon} from './crafted-equipment.mjs';
@@ -15,7 +16,7 @@ const forms={strike:['attack','counter'],control:['control'],brace:['defence'],e
 function matches(c,x){
  if(c.kind==='guard')return forms[c.mode]?.includes(x.form)&&c.repeatable===true;
  if(c.kind==='control')return ['grapple','escape','disarm','maintain','pin','capture'].includes(c.mode)&&x.form==='control';
- return c.kind==='strike'&&forms.strike.includes(x.form)&&c.damageKind==='kinetic'&&(c.reach??2)<=2&&
+ return c.kind==='strike'&&forms.strike.includes(x.form)&&(c.damageKind==='kinetic'||!!c.imbue)&&(c.reach??2)<=2&&
   !c.naturalForm&&!c.hunterKit&&!!c.weapon===(x.skill!=='unarmed');
 }
 export function validStyleTarget(s,t){
@@ -92,7 +93,7 @@ function replay(s,rows,verify=false){
   const t=s.targets[q?.targetId],ref=t?.combat?.style,v=c?.style;
   if(v||verify&&evidence(s,h)&&c&&!c.interrupted&&ref){
    if(!v||!ref||!validStyleTarget(s,t)||t.context.actorId!==q.actorId||q.intent!=='attempt'||
-      t.combat.kind!==c.kind||c.interrupted||!r.elapsed)invalid();
+      t.combat.kind!==c.kind||c.interrupted||!timedAction(r))invalid();
    const x=moveOf(school(s,ref.fact),ref.move),e=line(book,s,q.actorId,ref.fact,x);
    if(verify){
     if(!e.proven||!isDeepStrictEqual(v,proof(s,ref,x,e,v.weapon,v.response,v.window))||
@@ -207,15 +208,16 @@ export function styleChoices(s,a,options,first=false){
   .sort((x,y)=>stylePreference(actor,y)-stylePreference(actor,x));
  const choices=[];
  for(const option of options){
-  const base=option.unarmed??option.weapon??option.martialStrike??option.genesisCombat;
+  const contact=option.imbue?contactSource(option):null;
+  const base=contact?.input??option.unarmed??option.weapon??option.martialStrike??option.genesisCombat;
   const styleSkill=option.stance==='evade'?'footwork':option.control?'wrestling':
-   option.weapon||base?.weapon?weapon:'unarmed';
+   option.imbue==='weapon'||option.weapon||base?.weapon?weapon:'unarmed';
   const allowed=option.stance==='brace'?['defence']:option.stance==='evade'?['evasion']:
    option.control&&matches({kind:'control',mode:option.control.mode},{form:'control'})?['control']:
    base?.opponent?['attack','counter']:[];
   if(!first)choices.push(option);
   if(allowed.length&&!option.style){
-   const source=option.martialStrike?'martial':option.genesisCombat?'transmutation':
+   const source=contact?contact.system:option.martialStrike?'martial':option.genesisCombat?'transmutation':
     base?.technique?'martial':base?.spell?'arcane':base?.nativeApplication?
      (s.targets[base.nativeApplication]?.soulAccess?'soul':'transmutation'):actor.combatReinforcement?.effect.system;
    const offered=new Set();

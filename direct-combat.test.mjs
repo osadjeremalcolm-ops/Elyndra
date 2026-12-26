@@ -1,3 +1,4 @@
+import {actionWindows} from './system-windows.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {currentFixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,inspectCombatComposition,inspectNpcCombatPreparation} from './engine.mjs';
@@ -1270,4 +1271,21 @@ test('a learned Arcane sword form needs a real enchantment on each use and pays 
   fake.history['scene-'+paid.state.revision].result.combat.style.window=2;
   assert.throws(()=>validate(fake),/fighting style/);
  }
+ // One demonstrated cut carrying a new, separately funded heat formula.
+ // The existing enchantment supplies control without a second activation.
+ const imbued={imbue:'weapon',style:cut,arcaneCast:{spell:'ember-net',application:'heat',opponent,tempo:'quick',investment:1}};
+ const single=use(s,imbued),both=use(paid.state,imbued),c=both.result.combat;
+ assert.equal(c.style.move,'cut');
+ assert.equal(c.reinforcement.prepaid,true);
+ assert.ok(c.reinforcedControl>0);
+ assert.deepEqual(c.imbuement,single.result.combat.imbuement);
+ assert.equal(c.imbuement.native,c.offense.bonus);
+ assert.equal(c.imbuement.application,'heat');
+ assert.equal(c.weapon.item,'blade');
+ assert.equal(both.result.spellUse.manaDelta,single.result.spellUse.manaDelta);
+ assert.equal(both.state.actors.smith.mana-paid.state.actors.smith.mana,both.result.spellUse.manaDelta);
+ assert.equal(both.state.martial.smith,undefined);
+ assert.equal(preview(s,{...imbued,imbue:'unarmed'}).ready,false);
+ const rows=actionWindows(both.result).windows.find(x=>x.kind==='combat-strike').rows;
+ assert.ok(rows.some(x=>/heat/i.test(x.label)&&/physical.*magical/i.test(x.value)));
 });

@@ -634,6 +634,8 @@ function fightingRows(c){
  const x=c.fighting;
  if(!x)return styleRows(c);
  const rows=x.bonus?[row('Fighting skill',label(x.skill)+' '+signed(x.bonus))]:[];
+ const v=c.imbuement;
+ if(v)rows.push(row(label(v.application)+' · '+label(v.carrier),v.physical+' physical + '+v.native+' '+label(v.channel).toLowerCase()+' before defence'));
  rows.push(...styleRows(c));
  if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
  return rows;

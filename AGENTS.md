@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Imbued strikes
+
+Use [imbued strikes](README.md#imbued-strikes) when someone releases a personal technique through a real close attack. Preview the actor's own application and chosen carrier, then commit the quoted action once. Respect independent pact approval, active effects, equipment, training and distance. A normal blade can carry heat for one cut. It stays an ordinary blade afterwards. Describe only what an observer can perceive. A player or NPC can still choose a plain attack, sustained enhancement or independent cast.
+
 ## Fighting styles
 
 Use [fighting styles](README.md#fighting-styles) for a taught or invented movement. A school, trait, aptitude, role, old technique name or NPC combat preference supplies no proof. Preserve the distinction between knowing a manual, demonstrating a movement and funding an application. Do not select a style for the player. A counter requires a real opening and a separate action. Only the owner sees the full training record.

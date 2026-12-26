@@ -4,8 +4,17 @@ import {checkHistory} from './campaign-history.mjs';
 import {isDeepStrictEqual} from 'node:util';
 import {skillDegree} from './professions.mjs';
 
+// A simultaneous reply already advanced the shared clock. Both fighters
+// performed the strike for that interval, although one receipt adds zero.
+export function timedAction(r){
+ if(r.elapsed!==0)return Number.isSafeInteger(r.elapsed)&&r.elapsed>0;
+ const c=r.combat,x=c?.exchange;
+ return c?.kind==='strike'&&x?.simultaneous===true&&x.reaction?.kind==='strike'&&
+  x.reaction.actorId===c.opponent&&x.reaction.at===x.endedAt&&x.scheduledAt===x.endedAt&&
+  Number.isSafeInteger(x.startedAt)&&Number.isSafeInteger(x.endedAt)&&x.endedAt>x.startedAt;
+}
 export function contested(r){
- if(!Number.isInteger(r.roll)||r.roll<1||r.roll>20||!r.elapsed)return false;
+ if(!Number.isInteger(r.roll)||r.roll<1||r.roll>20||!timedAction(r))return false;
  const needed=r.dc-(r.total-r.roll);
  return needed>1&&needed<=20;
 }
@@ -25,7 +34,7 @@ function experience(s,actor){
  const bySkill=new Map();
  for(const h of checkHistory(s)){
   const r=h.result,c=r.check;
-  if(r.roll===null||!r.elapsed)continue;
+  if(r.roll===null||!timedAction(r))continue;
   const defending=h.resistance?.actorId===actor;
   const fighting=r.combat?.fighting;
   if(fighting&&!contested(r))continue;
