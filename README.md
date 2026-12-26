@@ -23,6 +23,37 @@ Registration adds terms and work offers. It preserves old purchases, time, purse
 
 For a player asking about their money or local opportunities, select `{"records":["economy"]}` through the existing scene read. It shows the actor's purse, reserve, available work and affordable local offers. It excludes private ledgers and unavailable actions. Ordinary scenes retain their current windows.
 
+## Learned fighting
+
+A Windholm mage can learn the sword from a guard, fence with a paid bodily enchantment, recover and cast a formula. The same training is available to a village smith and practitioners of Martial, Arcane, Soul, Runic, Dimensional, Living Transmutation, Spirit Covenant and Divine Mysticism. No enrolment or campaign conversion is required.
+
+### Training and contact
+
+- Use an ordinary contextual check for a demanding lesson, including a willing partner or independently resolved opponent where appropriate. Routine movements still use time and effort without a check. Use `unarmed`, `wrestling`, `swordsmanship`, `polearms`, `axes`, `blunt-weapons`, `short-blades` or `close-weapons`. Footwork is a separate practical skill for mobile defence.
+- A close strike adds the matching skill to the existing roll. A physical grapple, pin, hold, escape, disarm or contested capture uses wrestling against wrestling. Being held, recovering, exhausted or unable to move prevents footwork. An offer of surrender, granting quarter or escaping a magical binding uses its own rules.
+- The attack keeps general proficiency and its existing equipment and native contributions. The matching background uses the stronger of a specialty and an occupational degree. Add the existing practical bonus, with the combined learned contribution capped at +8. This first balance choice changes accuracy or defence only. Body, injury, weapon integrity, armour and actual native effects continue to decide impact.
+- Contested contact and drills use one practical history. A success earns two practice points. Setbacks contribute one each, up to one more setback than successes. The existing bonus thresholds are 3, 10, 25, 60 and 150. Previews, impossible or guaranteed attacks, interruptions, rejected requests and repeated delivery of a request add nothing. Earlier combat without skill evidence stays unchanged.
+- Identity comes from the delivered weapon. Positive functional properties such as `weapon-sword`, `weapon-polearm`, `weapon-short-blade` or `weapon-ranged` can identify a family. Older equipment uses conservative whole words in the item name. Unknown and mixed close weapons use general close-weapons practice. Recognised ranged weapons, non-contact powers, area attacks and projected blades receive no close bonus. Fusion respects the source items.
+
+### Paid enhancements
+
+Use the normal composition preview and submit its request once. A quick strike with the equipped weapon can take the form `{weapon:{opponent,tempo:'quick',spell}}` for an already proven, currently sustained bodily enchantment. The alternative fields are a compatible reinforcement `technique` or a known eligible `nativeApplication`. These choices and `powered` item activation are mutually exclusive within that input. A valid prepaid enhancement can also accompany ordinary contact for the rest of its paid window. A separate spell or an elemental weapon release must still qualify through its native delivery and recovery rules.
+
+| Personal path | What a paid window can contribute |
+| --- | --- |
+| Martial | Attained bodily force and reactions |
+| Arcane | Bodily enchantment and reflex control |
+| Soul | Incarnation and reactions |
+| Runic | The actual charged brace and its defence |
+| Dimensional | The anchored movement and defensive effects of the route |
+| Living Transmutation | The active form's working anatomy |
+| Spirit Covenant | Consented embodiment or the narrower effects of a conducting network |
+| Divine Mysticism | The funded manifestation's reactions and protection |
+
+An active defence grants no free attack damage. A close weapon transmits only the force allowed by its material and remaining condition. Spent native reserves, physical exertion, cooldowns and wear remain with their existing owners. A physical win alone grants no new native discipline. Tactical NPCs evaluate their own training and equipment within their existing knowledge and priorities. Opponents' private training histories remain private.
+
+The design draws on the [Morgan Library's account of historical fencing and martial arts](https://www.themorgan.org/collection/renaissance-fighting-manual) and [Oppici and Panchuk's review of skill transfer](https://doi.org/10.1016/j.psychsport.2021.102118). The shared footwork and separate weapon skills are game design choices. No historical style, progression rate or score is imported into Elyndra.
+
 ## Political change and public history
 
 With war and conquest enabled, the GM can register `{"geopolitics":{"version":1}}` once. It starts an empty index of public events and territorial proceedings. It does not manufacture earlier events or change current laws, recognition, alliances, offices, charters, troops or borders. Existing and future actors share the same local rules.

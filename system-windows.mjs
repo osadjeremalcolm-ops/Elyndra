@@ -624,6 +624,12 @@ function exchangeOutcome(x,success){
  const completed=x.established??x.moved??success;
  if(typeof completed==='boolean')return completed?'Succeeded':'Failed';
 }
+function fightingRows({fighting:x}){
+ if(!x)return [];
+ const rows=x.bonus?[row('Fighting skill',label(x.skill)+' '+signed(x.bonus))]:[];
+ if(x.learning)rows.push(row(label(x.skill)+' practice',signed(x.learning.gained)+' · '+x.learning.practice+(x.learning.next?' / '+x.learning.next:'')));
+ return rows;
+}
 function exchangeWindow(r,mechanicalTiming){
  const c=r.combat,x=c.exchange,y=x.reaction;
  const responses=x.reactions?.length>1?
@@ -632,7 +638,7 @@ function exchangeWindow(r,mechanicalTiming){
  return panel('combat-exchange','Combat exchange',[
   ...responses,mechanicalTiming?row(x.simultaneous?'Simultaneous contact':'Response after',y.at-x.startedAt,'s'):
    row('Timing',x.simultaneous?'Simultaneous contact':'Response during preparation'),
-  row('Your action',exchangeOutcome(c,r.success)),row('Exchange duration',mechanicalTiming?x.endedAt-x.startedAt:undefined,'s'),
+  row('Your action',exchangeOutcome(c,r.success)),...fightingRows(c),row('Exchange duration',mechanicalTiming?x.endedAt-x.startedAt:undefined,'s'),
   row('Incoming damage',y.kind==='strike'?y.damage:undefined,'HP'),row('Outgoing damage',c.damage,'HP'),
   row('Reflected damage received',c.reflection?.damage,'HP'),row('Injury',c.injury?'Inflicted':undefined),
   row('Opponent condition',c.fatal?'Fatal':c.incapacitated?'Incapacitated':undefined),
@@ -812,7 +818,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
  // change list does not imply that unobserved terrain is undamaged.
  const terrain=r.techniqueUse?.terrainEffect??r.arcaneCultivation?.terrainEffect;
  if(terrain){const x=terrain;out.push(panel('terrain-consequence','Geographical consequence',[row('Scope',label(x.scope)),row('Effect',label(x.kind)),row('World destroyed',typeof x.annihilated==='boolean'?(x.annihilated?'Yes':'No'):undefined),row('Interceptions',x.defences?.length),row('Terrain change',x.changes?.length===0?'No recorded change':undefined),...(x.changes??[]).map(v=>row(label(v.region)+' integrity',v.before+' → '+v.after,'%')),...(x.habitat??[]).map(v=>row(label(v.region)+' habitat capacity',v.before+' → '+v.after))],(x.changes??[]).map(v=>meter(label(v.region)+' terrain',v.after,100,'%')),{tone:x.annihilated||x.changes?.some(v=>v.change<0)?'warning':'neutral'}));}
- if(r.combat?.kind==='control')out.push(panel('combat-control',r.combat.mode==='spare'?'Standing down':['sever-guard','devour-vital','bind-intent','displace-intent'].includes(r.combat.mode)?'Conceptual manifestation':'Physical control',[row('Action',r.combat.mode==='spare'?'Accept surrender without custody':label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed),row('Guard severed',r.combat.severedGuard?label(r.combat.severedGuard):undefined),row('Vital Force consumed',r.combat.vitalTransfer?.drained),row('Vital Force absorbed',r.combat.vitalTransfer?.absorbed),row('Vital Force dissipated',r.combat.vitalTransfer?.dissipated),row('Displacement',r.combat.displacement?.distance,'m'),row('Direction',r.combat.displacement?.direction)]));
+ if(r.combat?.kind==='control')out.push(panel('combat-control',r.combat.mode==='spare'?'Standing down':['sever-guard','devour-vital','bind-intent','displace-intent'].includes(r.combat.mode)?'Conceptual manifestation':'Physical control',[...fightingRows(r.combat),row('Action',r.combat.mode==='spare'?'Accept surrender without custody':label(r.combat.mode)),row('Result',r.combat.established?'Succeeded':'Failed'),row('Condition',r.combat.phase?label(r.combat.phase):undefined),row('Until',r.combat.until),row('Surrender accepted',r.combat.acceptedSurrender?'Yes':undefined),row('Weapon unready',r.combat.disarmed),row('Guard severed',r.combat.severedGuard?label(r.combat.severedGuard):undefined),row('Vital Force consumed',r.combat.vitalTransfer?.drained),row('Vital Force absorbed',r.combat.vitalTransfer?.absorbed),row('Vital Force dissipated',r.combat.vitalTransfer?.dissipated),row('Displacement',r.combat.displacement?.distance,'m'),row('Direction',r.combat.displacement?.direction)]));
  if(r.combat?.exchange)out.push(exchangeWindow(r,mechanicalTiming));
  // Plain strikes and area impacts have real receipts even without an
  // opponent reaction. Only report contact outcomes, not hidden defences.
@@ -820,7 +826,7 @@ export function actionWindows(r,{mechanicalTiming=true}={}){
   const x=r.combat;out.push(panel('native-battlefield','Supernatural battlefield contribution',[row('Application',label(x.mode)),row('Formation',label(x.unit)),row('Fortification site',x.mode==='breach'?label(x.front):undefined),row('Participation',x.independent?(['protect','empower'].includes(x.mode)?'Voluntary independent aid':'Independent intervention'):undefined),row('Outcome',x.hit?'Succeeded':'Failed'),row('Native discipline',label(x.power?.system)),row('Personnel affected',x.disrupted),row('Dead',x.dead),row('Wounded',x.wounded),row('Opposing ward absorption',x.absorbed),row('Fortification remaining',x.fortification),row('Expires at',x.until)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.combat?.kind==='strike'&&!r.combat.exchange){
-  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Paid reinforcement control',x.reinforcedControl),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
+  const x=r.combat;out.push(panel('combat-strike','Combat result',[row('Opponent',label(x.opponent)),...fightingRows(x),row('Outcome',x.interrupted?'Interrupted: '+label(x.interrupted):x.hit?'Contact made':'Missed'),row('Damage',x.damage,'HP'),row('Paid reinforcement control',x.reinforcedControl),row('Reflected damage received',x.reflection?.damage,'HP'),row('Injury',x.injury?'Inflicted':undefined),row('Condition',x.fatal?'Fatal':x.incapacitated?'Incapacitated':undefined)],[],{tone:x.hit?'neutral':'warning'}));
  }
  if(r.cultivation?.domain)out.push(panel('martial-domain','Martial Domain established',[row('Until',r.cultivation.domain.until),row('Vital Force spent',-r.cultivation.vitalDelta)]));
  if(r.combat?.domainContest){const x=r.combat.domainContest;out.push(panel('domain-contest','Domain clash',[row('Attacking field',label(x.attacking)),row('Defending field',label(x.defending)),row('Outcome',label(x.outcome))]));}

@@ -1,0 +1,71 @@
+// One journal for deliberate lessons, resistance and contested physical contact.
+// This is a derived view. Reading or previewing never writes skill progress.
+import {checkHistory} from './campaign-history.mjs';
+import {isDeepStrictEqual} from 'node:util';
+import {skillDegree} from './professions.mjs';
+
+export function contested(r){
+ if(!Number.isInteger(r.roll)||r.roll<1||r.roll>20||!r.elapsed)return false;
+ const needed=r.dc-(r.total-r.roll);
+ return needed>1&&needed<=20;
+}
+
+const steps=[3,10,25,60,150];
+const bonus=n=>steps.filter(min=>n>=min).length;
+
+function progress(e){
+ const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
+ return {...e,practice,bonus:bonus(practice),next:steps.find(n=>practice<n)??null};
+}
+function earlierLesson(s,h){
+ const {targetId,skill,personalDc}=h.priorPractice;
+ return {actorId:s.targets[targetId].context.actorId,skill,won:h.result.total>=(personalDc??h.result.dc)};
+}
+function experience(s,actor){
+ const bySkill=new Map();
+ for(const h of checkHistory(s)){
+  const r=h.result,c=r.check;
+  if(r.roll===null||!r.elapsed)continue;
+  const defending=h.resistance?.actorId===actor;
+  const fighting=r.combat?.fighting;
+  if(fighting&&!contested(r))continue;
+  const side=fighting??(h.priorPractice?earlierLesson(s,h):defending?h.resistance:c);
+  if(side?.actorId!==actor)continue;
+  const skill=side.skill;
+  const e=bySkill.get(skill)??{skill,successes:0,setbacks:0};
+  if(fighting?r.success:h.priorPractice?side.won:c.outcome===(defending?'loss':'win'))e.successes++;
+  else e.setbacks++;
+  bySkill.set(skill,e);
+ }
+ return [...bySkill.values()].map(progress);
+}
+function advancement(old,won){
+ const next=progress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
+ const gained=next.practice-old.practice;
+ return {next,learning:gained?{gained,practice:next.practice,bonus:next.bonus,next:next.next}:undefined};
+}
+export function recordPractice(s,side,won){
+ const old=experience(s,side.actorId).find(e=>e.skill===side.skill)??progress({successes:0,setbacks:0});
+ const {learning}=advancement(old,won);
+ if(learning)side.learning=learning;
+}
+
+// Validate the previous bonus and the new displayed award against the
+// chronology, even if a save serialises its request keys in another order.
+function verifyPractice(records,x,rolled,won){
+ const key=x.actorId+':'+x.skill;
+ const old=records.get(key)??progress({successes:0,setbacks:0});
+ const {next,learning}=rolled?advancement(old,won):{next:old};
+ if((x.parts.practice??0)!==old.bonus||x.practice!==undefined&&x.practice!==old.practice||!isDeepStrictEqual(x.learning,learning))throw Error('invalid skill practice');
+ records.set(key,next);
+}
+
+export function trainingEvidence(s,actor,skill){
+ const a=s.actors[actor],p=s.checkProfiles?.[actor];
+ const specialty=p?.specialties?.includes(skill)?a.proficiency:0;
+ const mastery=Math.max(0,...Object.values(a.career??{}).map(c=>c.skills.includes(skill)?skillDegree(c.mastery?.[skill]??10)?.degree??0:0));
+ const entry=experience(s,actor).find(e=>e.skill===skill);
+ return {specialty,mastery,practice:entry?.bonus??0,count:entry?.practice??0};
+}
+
+export {progress,earlierLesson,experience,advancement,verifyPractice};

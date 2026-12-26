@@ -18,6 +18,10 @@ Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipl
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.
 
+## Universal close combat
+
+Use [learned fighting](README.md#learned-fighting) for ordinary people and practitioners of every personal discipline. Resolve an actual contact once through combat. Give a lesson its own contextual check only when uncertain and meaningful. Preserve native funding, authority and the physical limits of the carrier. Do not infer training, an initiation or a victory from a stage, role, item name or narrated flourish.
+
 ## Political change and public history
 
 Use [political change and public history](README.md#political-change-and-public-history) alongside the existing court, diplomacy, military and charter systems. A house can request a new sovereign. Its people can testify. Recheck the three seats, current officers, institutional votes and charter before any handover. A protection compact leaves internal authority intact. Reserve real defence funding for an accepted appeal.

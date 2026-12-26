@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentFixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,inspectCombatComposition} from './engine.mjs';
+import {currentFixture,resolve,resolveEncounter,resolveScheduledNpcTurn,validate,inspectCombatComposition,inspectNpcCombatPreparation} from './engine.mjs';
 import {ordinaryHuman} from './living-actor.mjs';
 import {emptyWorld} from './world-registry.mjs';
 import {candidateArcaneLaw,arcaneView} from './arcane.mjs';
@@ -1118,7 +1118,7 @@ test('concentrated releases and fast movement pay the quoted load once, without 
  for(const [s,a,input,amounts,output] of [
   [close,'smith',cast('forge-1',1),{mana:5},2593],
   [close,'smith',cast('forge-10',2),{mana:2894},20097],
-  [close,'warden',{martialStrike:{technique:'stone-kick',application:'kick',opponent:'smith',tempo:'quick',investment:3}},{vital:498,stamina:412},22880],
+  [close,'warden',{martialStrike:{technique:'stone-kick',application:'kick',opponent:'smith',tempo:'quick',investment:3}},{vital:498,stamina:412},23040],
   [road,'warden',step(1),{stamina:48}],
   [road,'warden',step(7),{stamina:1}]
  ]){
@@ -1175,4 +1175,48 @@ test('concentrated casts exhaust the quoted budget without a timer, and lighter 
  assert.equal(first.attempts,2);assert.equal(first.spent.find(x=>x.resource==='mana').spent,unit*2);
  assert.equal(short.actions.find(x=>x.kind==='strike'&&!x.investment).spent.find(x=>x.resource==='mana').spent,mana(light));
  assert.equal(JSON.stringify(s),snapshot);
+});
+
+test('an Arcane-only swordswoman pays once for the chosen enchantment, then casts with her own formula',()=>{
+ const s=scene(1,true),a='smith',opponent='warden';
+ s.arcane[a].middle.sustained={spell:'forge-body',location:'yard',until:s.time+30};
+ s.goods={items:{blade:{kind:'weapon',name:'Riveted sabre',functionalProperties:{
+  'weapon-kinetic':4,'durability-max':80,'durability-wear':1}}},stocks:{smith:{blade:1}},recipes:{},equipment:{smith:{weapon:'blade'}}};
+ s.checkProfiles={smith:{specialties:['swordsmanship']}};
+ validate(s);
+ const weapon={opponent,tempo:'quick'},spell='forge-body';
+ function use(state,input){
+  const p=inspectCombatComposition(state,a,'gm',input);
+  assert.ok(p.ready,JSON.stringify(p));
+  const q=request(state,a,p.intent,p.targetId,p.inputs),o=check(resolve(state,q,'gm'));
+  assert.deepEqual(resolve(o.state,q,'gm').result,o.result);
+  assert.equal(o.state.time,state.time+p.seconds);
+  return o;
+ }
+ const plain=use(s,{weapon}),inline=use(s,{weapon:{...weapon,spell}});
+ assert.equal(inline.result.combat.fighting.bonus,s.actors.smith.proficiency);
+ assert.equal(inline.result.combat.fighting.skill,'swordsmanship');
+ assert.equal(inline.result.combat.reinforcement.system,'arcane');
+ assert.equal(inline.result.combat.weapon.item,'blade');
+ assert.ok(inline.result.dc<=plain.result.dc);
+ assert.ok(inline.result.spellUse.manaDelta<0);
+ assert.equal(s.actors.smith.mana-inline.state.actors.smith.mana,-inline.result.spellUse.manaDelta);
+ assert.equal(inline.state.martial.smith,undefined);
+ for(const extra of [{powered:true,spell},{spell,technique:'reed-step'}])
+  assert.throws(()=>inspectCombatComposition(s,a,'gm',{weapon:{...weapon,...extra}}),/unauthorized/);
+ assert.equal(inspectCombatComposition(s,a,'gm',{weapon:{...weapon,spell:'ember-net'}}).ready,false);
+ const bow=structuredClone(s);bow.goods.items.blade.name='Longbow';
+ assert.equal(inspectCombatComposition(bow,a,'gm',{weapon:{...weapon,spell}}).ready,false);
+ const paid=use(s,{reinforce:{spell,focus:'offense',output:1,seconds:12}});
+ const next=use(paid.state,{weapon});
+ assert.equal(next.result.combat.reinforcement.prepaid,true);
+ assert.equal(next.result.combat.reinforcement.manaCost,0);
+ assert.equal(paid.state.actors.smith.mana,next.state.actors.smith.mana);
+ const breath=inspectNpcCombatPreparation(next.state,a,'gm').options.find(x=>x.kind==='recover');
+ assert.ok(breath);
+ const recovered=check(resolve(next.state,request(next.state,a,breath.intent,breath.targetId),'gm'));
+ const cast=use(recovered.state,{arcaneCast:{spell:'ember-net',application:'heat',opponent,tempo:'quick',investment:1}});
+ assert.equal(cast.result.combat.fighting,undefined);
+ assert.ok(cast.result.spellUse.manaDelta<0);
+ assert.equal(cast.state.martial.smith,undefined);
 });

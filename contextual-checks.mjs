@@ -2,8 +2,10 @@ import {checkHistory} from './campaign-history.mjs';
 import {prepareMethod,methodReceipt,methodHistory,verifyMethodStep,legacyLessonSources} from './authored-methods.mjs';
 // Ordinary, finite GM-authored actions share the main action transaction.
 // No player input supplies a score, die, opponent, evidence or consequence.
-import {isDeepStrictEqual} from 'node:util';
-import {skillDegree} from './professions.mjs';
+import {experience,progress,earlierLesson,verifyPractice,advancement,trainingEvidence,contested} from './skill-practice.mjs';
+export {recordPractice} from './skill-practice.mjs';
+import {newPhysicalSkills} from './weapon-training.mjs';
+import {verifyFighting} from './close-combat.mjs';
 import {deceased} from './lifecycle.mjs';
 import {aptitudeGrade} from './martial-identity.mjs';
 import {bodilyAttribute,conditioning,validEffort,ordinaryTask,routineTask,taskEffort} from './physical-health.mjs';
@@ -26,7 +28,7 @@ const skills={
  fortune:'luck'
 };
 // Read-only vocabulary for subject recall. A name grants no practice or bonus.
-export const ordinarySkillNames=Object.freeze(Object.keys(skills));
+export const ordinarySkillNames=Object.freeze([...Object.keys(skills),...Object.keys(newPhysicalSkills)]);
 const traits={
  'sharp-eyes':['observation','perception','tracking','archery'],
  'iron-will':['resistance','concentration'],
@@ -43,10 +45,8 @@ const coordination=['footwork','balance','stealth','archery','riding','swordsman
 // Reading a situation is different from seeing it, testing it, or acting on it.
 // A thought is free. It need not be correct, and it cannot verify itself.
 const interpretation=new Set(['recall','investigation','insight','tactics','magical-theory']);
-const steps=[3,10,25,60,150];
-const bonus=n=>steps.filter(min=>n>=min).length;
-
-const attributeOf=x=>skills[x?.skill]??x?.attribute;
+// Preserve explicitly authored attributes of earlier custom skills.
+const attributeOf=x=>skills[x?.skill]??x?.attribute??newPhysicalSkills[x?.skill];
 export function physicalTask(t){
  const x=t.context?.check,other=x?.opponent??x?.partner;
  return routineTask(t)||ordinaryTask(t)&&(taskEffort(x,attributeOf(x),t.physical)!=='none'||taskEffort(other,attributeOf(other))!=='none');
@@ -99,7 +99,7 @@ function validateSide(s,actor,x,opposing){
  if(!only(x,['skill','attribute','insight','situation','effort',...(opposing?['actorId']:['opponent','partner'])])||!id(x.skill)||
   own(x,'effort')&&!validEffort(x.effort)||
   !own(s.actors,actor)||!s.actors[actor].living||
-  (own(skills,x.skill)?own(x,'attribute')&&x.attribute!==skills[x.skill]:!attributes.includes(x.attribute))||
+  (own(skills,x.skill)?own(x,'attribute')&&x.attribute!==skills[x.skill]:!attributes.includes(x.attribute)&&!(own(newPhysicalSkills,x.skill)&&!own(x,'attribute')))||
   own(x,'situation')&&(typeof x.situation!=='string'||!own(situations,x.situation))||
   own(x,'insight')&&(typeof x.insight!=='string'||!own(s.world.facts,x.insight)||s.world.facts[x.insight].discovery!=='resolved'||s.world.facts[x.insight].kind!=='fact'))throw Error('invalid check capability');
 }
@@ -142,30 +142,6 @@ export function validateCheck(s,t){
 // Experience is derived from completed receipts, so replay, inspection,
 // rejected actions and written character profiles cannot grant practice.
 // A struggle teaches something, but failures alone cannot establish skill.
-function progress(e){
- const practice=e.successes*2+Math.min(e.setbacks,e.successes+1);
- return {...e,practice,bonus:bonus(practice),next:steps.find(n=>practice<n)??null};
-}
-function earlierLesson(s,h){
- const {targetId,skill,personalDc}=h.priorPractice;
- return {actorId:s.targets[targetId].context.actorId,skill,won:h.result.total>=(personalDc??h.result.dc)};
-}
-function experience(s,actor){
- const bySkill=new Map();
- for(const h of checkHistory(s)){
-  const r=h.result,c=r.check;
-  if(r.roll===null||!r.elapsed)continue;
-  const defending=h.resistance?.actorId===actor;
-  const side=h.priorPractice?earlierLesson(s,h):defending?h.resistance:c;
-  if(side?.actorId!==actor)continue;
-  const skill=side.skill;
-  const e=bySkill.get(skill)??{skill,successes:0,setbacks:0};
-  if(h.priorPractice?side.won:c.outcome===(defending?'loss':'win'))e.successes++;
-  else e.setbacks++;
-  bySkill.set(skill,e);
- }
- return [...bySkill.values()].map(progress);
-}
 export function ordinarySkillView(s,actor){
  const practicalSkills=experience(s,actor);
  return practicalSkills.length?{practicalSkills}:{};
@@ -185,38 +161,15 @@ export function resistanceView(h,actor){
   roll:x.roll,total:x.total,opposed:true,outcome,band:r.check.band,...(x.staminaDelta?{staminaDelta:x.staminaDelta}:{}),...(x.learning?{learning:{...x.learning}}:{})};
 }
 
-function advancement(old,won){
- const next=progress({successes:old.successes+Number(won),setbacks:old.setbacks+Number(!won)});
- const gained=next.practice-old.practice;
- return {next,learning:gained?{gained,practice:next.practice,bonus:next.bonus,next:next.next}:undefined};
-}
-export function recordPractice(s,side,won){
- const old=experience(s,side.actorId).find(e=>e.skill===side.skill)??progress({successes:0,setbacks:0});
- const {learning}=advancement(old,won);
- if(learning)side.learning=learning;
-}
-
-// Validate the previous bonus and the new displayed award against the
-// chronology, even if a save serialises its request keys in another order.
-function verifyPractice(records,x,rolled,won){
- const key=x.actorId+':'+x.skill;
- const old=records.get(key)??progress({successes:0,setbacks:0});
- const {next,learning}=rolled?advancement(old,won):{next:old};
- if((x.parts.practice??0)!==old.bonus||!isDeepStrictEqual(x.learning,learning))throw Error('invalid skill practice');
- records.set(key,next);
-}
-
 function participant(s,actor,x,location){
  const a=s.actors[actor],h=a.living.health,p=s.checkProfiles?.[actor],skill=x.skill;
  if(a.location!==location||deceased(s,actor)||!h.hp)return {reason:'check-unavailable'};
  const attribute=attributeOf(x);
  const moving=movement.includes(skill),bodily=bodilyAttribute(attribute);
- if(bodily&&h.stamina===0||h.injuries.some(i=>i.blocks?.some(k=>k===skill||moving&&k==='movement'||['archery','swordsmanship','lifting','wrestling'].includes(skill)&&k==='grip')))return {reason:'physical-capability'};
+ if(bodily&&h.stamina===0||h.injuries.some(i=>i.blocks?.some(k=>k===skill||moving&&k==='movement'||(['archery','swordsmanship','lifting','wrestling'].includes(skill)||own(newPhysicalSkills,skill))&&k==='grip')))return {reason:'physical-capability'};
  if(x.insight&&!personalLessons(s,actor,x.insight).has(x.insight))return {reason:'check-insight'};
  const score=p?.attributes?.[attribute]??a.attribute;
- const specialty=p?.specialties?.includes(skill)?a.proficiency:0;
- const mastery=Math.max(0,...Object.values(a.career??{}).map(c=>c.skills.includes(skill)?skillDegree(c.mastery?.[skill]??10)?.degree??0:0));
- const practice=experience(s,actor).find(e=>e.skill===skill)?.bonus??0;
+ const {specialty,mastery,practice}=trainingEvidence(s,actor,skill);
  const parts={attribute:Math.floor((score-10)/2)};
  // An existing occupational degree and a background specialty express
  // the same training. Keep the stronger source only.
@@ -370,7 +323,7 @@ export function interpretationOnly(s,ids){
 }
 
 function consistentSide(x,actor,def){
- return x?.actorId===actor&&x.skill===def.skill&&x.attribute===(skills[def.skill]??def.attribute)&&
+ return x?.actorId===actor&&x.skill===def.skill&&x.attribute===attributeOf(def)&&
   x.insight===def.insight&&Number.isSafeInteger(x.score)&&x.score>=0&&
   record(x.parts)&&x.parts.attribute===Math.floor((x.score-10)/2)&&
   Object.values(x.parts).every(Number.isSafeInteger)&&Number.isSafeInteger(x.modifier+20)&&
@@ -400,6 +353,11 @@ export function validateCheckHistory(s,used,hash){
   const r=h.result,x=r.check,y=h.resistance;
   if(revisions.has(r.revision))throw Error('duplicate skill receipt');
   revisions.add(r.revision);
+  if(own(r.combat,'fighting')){
+   const side=verifyFighting(s,h);
+   verifyPractice(records,side,contested(r),r.success);
+   continue;
+  }
   if(own(h,'priorPractice')){
    verifyEarlierLesson(s,h,hash);
    const {actorId,skill,won}=earlierLesson(s,h),key=actorId+':'+skill;
