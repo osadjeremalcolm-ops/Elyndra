@@ -203,7 +203,8 @@ function originControls(book){
  field(2,'years','Years of work','age','Two years by default');
  field(2,'priorInstitution','Earlier membership',[]);field(2,'priorPractice','Work experience',[fate,['routine','Routine'],['skilled','Skilled']]);
  field(2,'possessions','Opening supplies',[fate,none,['provisions','Local provisions']]);
- field(3,'discipline','Discipline',[fate,...book.disciplines.map(id=>[id,({transmutation:'Living Transmutation',covenant:'Spirit Covenant'})[id]??id[0].toUpperCase()+id.slice(1)])],
+ const disciplineChoices=book.disciplines.map(id=>[id,({transmutation:'Living Transmutation',covenant:'Spirit Covenant',mysticism:'Divine Mysticism'})[id]??id[0].toUpperCase()+id.slice(1)]);
+ field(3,'discipline','Discipline',[fate,...disciplineChoices],
   'A discipline names a path to study. Attainment, access and inheritance depend on the established world.');
  field(3,'nativeLaw','Local tradition',[]);
  field(3,'nativeHistory','Prior training',[none,fate,['introductory','Introductory'],['experienced','Experienced']]);
@@ -253,6 +254,7 @@ function originControls(book){
   options('priorInstitution',[none,fate,...(work?.employers??[]).map(named)]);
   workplace.textContent=work&&!conflicts.has('job')?'Your work in '+pretty(work.profession)+' ('+pretty(work.skill)+') places you in '+towns.get(work.location)+'.':'';
   for(const k of ['job','years','priorInstitution','priorPractice'])show(k,worker);
+  options('discipline',[fate,...disciplineChoices.filter(([id])=>id==='none'||!race?.paths||race.paths.includes(id))]);
   const chosen=val('discipline');
   const eligible=book.training.filter(t=>(town==='random'||t.location===town)&&t.discipline===chosen&&(!t.family||t.family===f?.id)&&(!t.institution||worker&&t.institution===val('priorInstitution')));
   const laws=[...new Set(eligible.map(t=>t.law))];
@@ -372,6 +374,7 @@ function originControls(book){
   origin:'Choose a background compatible with the household and occupation.',
   years:'Check the years of work against the age of adulthood.',
   job:'This occupation is not available at the selected settlement.',
+  discipline:'Choose a path open to your primary ancestry, another home or no starting discipline.',
   training:'Choose local instruction that fits your age, tradition, family and membership.'
  };
  function lock(on){

@@ -1,4 +1,5 @@
-// Provisional mortal racial profiles for Campaign Bible §152.
+import {originExample,personalPaths,validPeople} from './people-origins.mjs';
+// Mortal racial profiles for Campaign Bible §152.
 // Racial identity does not assign personality, talent, profession, or rank.
 // Spirits retain the separate native soul/covenant identity owners.
 const profiles={
@@ -11,6 +12,24 @@ const profiles={
  goblin:{name:'Goblin',adultYears:14,typicalLifespan:65,startingAgeLimit:120,baseHP:80,kinetic:0,environment:10},
  dragonkin:{name:'Dragonkin',adultYears:35,typicalLifespan:400,startingAgeLimit:700,baseHP:125,kinetic:15,environment:15}
 };
+// Existing campaigns may already have authored their own 'builder'.
+// Resolve those records first. New registrations cannot shadow a built-in.
+const builder={name:'Builder',adultYears:18,typicalLifespan:350,startingAgeLimit:600,baseHP:110,kinetic:5,environment:10};
+for(const [id,p] of Object.entries({...profiles,builder})){
+ const example=originExample(id);
+ if(example)p.people=example;
+}
+const bodyDefinition=(k,s)=>own(profiles,k)?profiles[k]:own(s?.mortalSpecies,k)?s.mortalSpecies[k]:k==='builder'?builder:undefined;
+const peopleOf=(l,s)=>bodyDefinition(raceOf(l),s)?.people;
+export const allowsPersonalPath=(l,path,s)=>(peopleOf(l,s)?.paths??personalPaths).includes(path);
+export const naturalAffinity=(l,path,s)=>peopleOf(l,s)?.affinities?.includes(path)??false;
+export const needsFood=(l,s)=>peopleOf(l,s)?.sustenance!=='self-sustaining';
+export function peopleProfile(id,s){
+ const p=bodyDefinition(id,s);
+ if(!p)return;
+ const x=p.people??{};
+ return {id,name:p.name,paths:[...personalPaths],affinities:[],sustenance:'food',...structuredClone(x)};
+}
 const anatomy={human:[],elf:['low-light-vision'],dwarf:['low-light-vision'],beastfolk:[],halfling:['compact-frame'],orc:[],goblin:['compact-frame','low-light-vision'],dragonkin:[]};
 const subtypes={
  'river-beastfolk':{race:'beastfolk',name:'River Beastfolk',functions:['swim-current']},
@@ -22,8 +41,14 @@ const subtypes={
 };
 const own=(o,k)=>!!o&&Object.hasOwn(o,k),rec=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),only=(o,keys)=>rec(o)&&Object.keys(o).every(k=>keys.includes(k)),id=k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k)&&!['__proto__','constructor','prototype','random'].includes(k),label=x=>typeof x==='string'&&x.trim().length>0,int=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const subtypeDefinition=(key,s)=>own(subtypes,key)?subtypes[key]:own(s?.mortalSubtypes,key)?s.mortalSubtypes[key]:undefined;
+// A lineage can remember a registered beast without assigning anyone the
+// animal's history, bond, hp, instincts or position on its evolution path.
+export function beastAncestry(l,s){
+ const source=subtypeDefinition(l?.subtype,s)?.beastOrigin;
+ if(source&&raceOf(l)==='beastfolk')return {species:source,family:s.wildSpecies[source].family};
+}
 export function ancestryOptions(s){
- return Object.entries({...profiles,...s.mortalSpecies}).map(([id,p])=>({id,name:p.name,functions:baseFunctions(id,undefined,s),adultYears:p.adultYears,startingAgeLimit:p.startingAgeLimit,
+ return Object.entries({...profiles,builder,...s.mortalSpecies}).map(([id,p])=>({id,name:p.name,paths:[...(p.people?.paths??personalPaths)],affinities:[...(p.people?.affinities??[])],functions:baseFunctions(id,undefined,s),adultYears:p.adultYears,startingAgeLimit:p.startingAgeLimit,
   subtypes:Object.entries({...subtypes,...s.mortalSubtypes}).filter(([,v])=>v.race===id).map(([id,v])=>({id,name:v.name,functions:baseFunctions(v.race,id,s)}))
  }));
 }
@@ -37,9 +62,11 @@ export function validateMortalSpecies(s){
  const funcs=x=>Array.isArray(x)&&new Set(x).size===x.length&&x.every(validNaturalRequirement);
  const settlements=x=>rec(x)&&Object.entries(x).every(([loc,w])=>['city','estate','settlement','village','town'].includes(s.world.entities[loc]?.kind)&&int(w,1,10000));
  for(const [k,p] of Object.entries(species)){
-  if(!id(k)||own(profiles,k)||!only(p,['name','adultYears','typicalLifespan','startingAgeLimit','baseHP','kinetic','environment','functions','nativeWorld','fact','settlements'])||!label(p.name)||!int(p.adultYears,1,10000)||!int(p.typicalLifespan,p.adultYears+1,1000000)||!int(p.startingAgeLimit,p.typicalLifespan,1000000)||!int(p.baseHP,1,1000000)||!int(p.kinetic,0,99)||!int(p.environment,0,99)||!funcs(p.functions)||s.world.entities[k]?.kind!=='species'||s.world.facts[p.fact]?.entityId!==k||s.world.facts[p.fact]?.kind!=='fact'||s.worldScopes?.[p.nativeWorld]?.kind!=='world'||!settlements(p.settlements))throw Error('invalid mortal species definition');
+  if(!id(k)||own(profiles,k)||!only(p,['name','adultYears','typicalLifespan','startingAgeLimit','baseHP','kinetic','environment','functions','nativeWorld','fact','settlements','people'])||own(p,'people')&&!validPeople(p.people)||!label(p.name)||!int(p.adultYears,1,10000)||!int(p.typicalLifespan,p.adultYears+1,1000000)||!int(p.startingAgeLimit,p.typicalLifespan,1000000)||!int(p.baseHP,1,1000000)||!int(p.kinetic,0,99)||!int(p.environment,0,99)||!funcs(p.functions)||s.world.entities[k]?.kind!=='species'||s.world.facts[p.fact]?.entityId!==k||s.world.facts[p.fact]?.kind!=='fact'||s.worldScopes?.[p.nativeWorld]?.kind!=='world'||!settlements(p.settlements))throw Error('invalid mortal species definition');
  }
- for(const [k,p] of Object.entries(variants))if(!id(k)||own(subtypes,k)||!only(p,['race','name','functions','settlements'])||!racialProfile(p.race,s)||!label(p.name)||!funcs(p.functions)||p.settlements!==undefined&&!settlements(p.settlements))throw Error('invalid mortal subtype definition');
+ for(const [k,p] of Object.entries(variants))if(!id(k)||own(subtypes,k)||!only(p,['race','name','functions','settlements','beastOrigin'])||
+  own(p,'beastOrigin')&&(p.race!=='beastfolk'||!id(p.beastOrigin)||!own(s.wildSpecies,p.beastOrigin))||
+  !racialProfile(p.race,s)||!label(p.name)||!funcs(p.functions)||p.settlements!==undefined&&!settlements(p.settlements))throw Error('invalid mortal subtype definition');
 }
 // Local population counts and explicitly established communities determine
 // the distribution. Absent peoples are not sampled merely because they exist.
@@ -93,7 +120,12 @@ export const validNaturalRequirement=k=>['low-light-vision','compact-frame','swi
 const anatomyBlocks={'low-light-vision':['sight','vision','perception'],'compact-frame':['movement'],'swim-current':['movement','exertion'],'climb-rock':['movement','grip','exertion']};
 export const naturalAccess=(l,required,s)=>!!l?.health?.hp&&required.every(k=>naturalCapabilities(l,s).includes(k)&&!l.health.injuries.some(i=>i.blocks?.some(b=>b===k||anatomyBlocks[k]?.includes(b))));
 export const YEAR=31536000;
-export const racialProfile=(id,s)=>own(profiles,id)?{...profiles[id]}:own(s?.mortalSpecies,id)?{...s.mortalSpecies[id]}:undefined;
+export const racialProfile=(id,s)=>publicBody(bodyDefinition(id,s));
+function publicBody(p){
+ if(!p)return;
+ const {people,...body}=p;
+ return body;
+}
 export const raceOf=l=>l?.race??(l?.origin==='mortal'?'human':undefined);
 export const racialAdultYears=(l,s)=>racialProfile(raceOf(l),s)?.adultYears??18;
 export function mortalBody(name,race,subtype,mixedHeritage,s){

@@ -14,6 +14,10 @@ Start with the current exchange and the people in it. Read the leading accounts 
 
 Use [How people learn](NARRATIVE_STANDARD.md#how-people-learn) for every discipline, profession and ordinary skill. Assume everyday competence. A person can recognise a pattern in an instant, even if they could never perform the feat. Let them guess, doubt or be wrong. Apply the Campaign Bible’s no-automatic-rolls rule before assigning any DC. An `interpretation-only` result leaves play where it is. Continue from the existing evidence without a replacement check or invented discovery. Compress routine work and show real changes once through [compact receipts](PANEL_STANDARD.md#compact-practice-and-work-receipts-23-december-2026).
 
+## Peoples, origins and cultures
+
+Use [Peoples and cultures](README.md#peoples-and-cultures) for all actors. When ancestry, belonging, custom or a personal tradition matters, read the private `gm-context` selection `{"peoples":{"actorIds":[]}}` with relevant interlocutors. Distinguish each person’s actual accounts, physical capabilities and education. Give an individual room to disagree with local custom. A warband, a sect, an ancestral conflict or a surviving ability cannot be inferred from a face or name. Make new cultures and encounters grounded in the place, people, period and material circumstances. Keep profile suggestions private and preserve the player's choice to participate. Use actual native practice, fighting and patronage actions for consequential results.
+
 ## Local trade and household money
 
 Use [local trade and household money](README.md#local-trade-and-household-money) for every eligible character and business in participating worlds. Respect actual stock, time, stamina, wages and access. A job listing gives someone a choice. Let independent people pursue their own aims. The player's reserve is advisory. Use the ordinary transaction route once for a purchase or shift. Never add speculative earnings, force a household payment or renew an expired contract through narration. Show the economy record only when relevant or requested.

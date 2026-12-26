@@ -2,6 +2,65 @@
 
 Persistent fantasy RPG engine (Node.js 22+, Linux for local transaction locking). Run only relevant named tests, e.g. `node --test engine.test.mjs`, plus the existing small smoke coverage as appropriate. Whole-engine regression is explicitly retired; see [AGENTS.md](AGENTS.md).
 
+## Peoples and cultures
+
+A body, a school and a home answer different questions. A river Beastfolk child brought up by a Stonecourt surveyor might know the ridge signals without being able to climb the path. A Builder who studies the signals can teach their meaning without learning the surveyor’s personal power. People who grow up together can disagree about who deserves credit for keeping the pass open.
+
+### At the table
+
+Ask for `gm-context` with `selection: {"peoples":{"actorIds":["other-actor"]}}` and the principal actor’s ID. The trusted response groups the two people, their distinct body profiles, actual ancestry and mixed expressions, known cultural accounts, personal biographies, current location and available approaches to rehearsal. An empty `peoples` object focuses on the principal actor. Optional `beastAncestry` and `divineSeed` refer to registered sources. The demigod profile describes an overlay, never evidence of a bond. The baseline species rules cover older mortals whose body defaults to human. Wildlife, divine beings and spirits retain their own identities and progression.
+
+Use a profile’s ways as possible local examples. Use knowledge and established biography to decide what this person actually remembers. A person’s appearance cannot identify their religion, character, loyalty, craft, intentions, clan or upbringing. An account in a library is not necessarily true. Knowing an account gives nobody permission to tell another character’s private story.
+
+To arrange a performance in a suitable place, set the principal actor to someone present and use one of these selections.
+
+```json
+{"peoples":{"tradition":"three-lights"}}
+```
+
+```json
+{"peoples":{"tradition":{"name":"The Ninth Ferry","text":"Everyone on the bank holds a lamp below the knee until the ferryman counts the missing boat.","seconds":150}}}
+```
+
+The first requires Windholm’s actual Three-Light record and the local ward. Other examples include `ferry`, `graft`, `mantle`, `stacks`, `tracks` and `witness`. Choose a relevant encounter or make a new one. Publishing a public account does not place a particular troupe in a town, establish that an NPC attends, or decide how the audience responds.
+
+1. Read `peoples.proposal`. Nothing has happened yet. Submit only its `intent` and `inputs` in an ordinary authorised GM registration with a fresh request ID.
+2. A willing visitor can take the returned `attempt` at the current revision with their own actor ID and a new request ID. The existing public notice action spends time once and teaches only that visitor. No check, cultivation reward or permanent permission to teach follows. Local GM context lists available gatherings.
+3. For a known account, use `{"peoples":{"rehearsal":{"fact":"fact-culture-depth-windholm-performing-arts","discipline":"martial"}}}`. Register and attempt only on the actor’s choice. Ordinary rehearsal is open without enrolment. Each enrolled path has a distinct way to practise the account with real time and physical effort. It is an unpowered exercise. Use the native action for an actual technique. A witnessed movement in a hunt, orchard dance or reed crossing can also inspire a voluntary fighting drill with its normal costs and checks.
+
+The same proposal functions are available through `cultureEncounter` and `culturePractice` in the engine. No registration, claim of attendance, or new fact is required to use a practice the actor already knows through an existing fighting exercise.
+
+### Creating a people
+
+Start with the present world’s species entity, place, fact and `mortalSpecies` registration. Keep the original physiological fields. An optional `people` value may look like this.
+
+```json
+{
+  "origin": "Islanders born with a second, transparent lid. Their dry-land settlements remember the old flood line in different ways.",
+  "affinities": ["dimensional", "soul"],
+  "ways": {
+    "dress": "A dry cuff can carry a harbour chart inside its lining.",
+    "shelter": "Stone houses have a second door above the quay.",
+    "table": "Ferry families serve the last dumpling in a separate bowl for the pilot still on duty.",
+    "arts": "A choir can sing the same route home from either bank."
+  },
+  "expressions": {"dimensional": "Reconstruct the distance between two moorings from their echoes."},
+  "horizon": "Some lineages remember routes that sank before the first chart."
+}
+```
+
+Only `origin` is required inside this block. Optional `names` provides other names for this people. The eight personal paths default to open. Use `paths` only for an actual limit of the body. Both `affinities` and `expressions` must refer to accessible disciplines. Expressions are examples for teaching or description. Horizons are possible developments that require separate evidence. Neither grants a technique, transformation, talent, memory or rank. The profile cannot attach executable code. Inspect one by ID with `peopleProfile(id,state)`.
+
+* Human adaptability leaves every path open. Elf and Fey refer to one profile, as do Orc and Ogre. Elves have Arcane and Spirit Covenant affinities. Orcs have Martial and Living Transmutation affinities. Existing mortal peoples keep their original physiological numbers and anatomical routes. Custom peoples use the same path validation, regional weighting, settlement and subtype rules.
+* The Builder is a conscious runic construct with `paths:["runic"]` and `sustenance:"self-sustaining"`. It may take ordinary professions, learn weapon skills and study other people's traditions. Meals provide no ordinary stamina. Dependents who need food still count, and family obligations endure. The provisional body uses adulthood at 18, typical life of 350, starting age limit 600, 110 base HP and 5% kinetic and 10% environmental protection. A pre-existing custom species with the same key retains its definition.
+* A Beastfolk subtype may identify a registered `wildSpecies` key in `beastOrigin`. Give it the anatomical functions that survive personification. An existing subtype needs no invented beast history. A mixed descendant can express an inherited function. They receive neither a second health pool nor someone else’s evolutionary achievements.
+* Affinity changes the training load per second of relevant native preparation from eight recovery seconds to seven. This is a provisional calibration. Actual payment, elapsed time, native conditions, aptitude, proof, limits, recovery and progress already earned keep their owners. This works for single, sustained and autonomous training. It cannot stack with itself or cross into Godhood. A secondary anatomical expression does not duplicate either parent's affinity.
+* A Divine Seed is independent of ancestry. Use `patronage` targets with `kind:"offer-seed"`, patron, registered shrine site, recipient and seconds. Use `accept-seed`, `decline-seed` and `revoke-seed` with the same patron, offer target ID and seconds. A recognised living patron must meet the existing greater-fortune proof and resource requirement, know the site and pay once. The eligible living recipient must know the built shrine and explicitly accept there. Ordinary faith, temporary blessings and routine NPC aid cannot accept the bond. Only one accepted seed can be held. It assists Divine Mysticism practice where already accessible and never enrols anyone. Revocation or ending patronage removes support. No automatic possession, backlash, extra divine ability or Godhood progression is implemented by this first phase.
+
+### Design references
+
+The campaign bible §§152–153 and the project’s people profiles govern the setting. [UNESCO on living heritage](https://ich.unesco.org/en/faq-01058) informed the distinction between a custom and an individual's participation. [Delicious in Dungeon World Guide](https://yenpress.com/titles/9781975338664-delicious-in-dungeon-world-guide-the-adventurer-s-bible) prompted the use of concrete bodily and everyday differences. [Wuxiaworld on cultivation fiction](https://www.wuxiaworld.com/page/cores-in-chinese-cultivation-novels) informed the distinction between beast origins and attained humanoid form. [Reincarnated as a Sword](https://sevenseasentertainment.com/series/reincarnated-as-a-sword-light-novel/) suggested treating the motives of a conscious constructed being separately from its material. The examples, practices and numbers here are specific to Elyndra.
+
 ## Local trade and household money
 
 New copper worlds enable this policy when character creation finishes. To enrol an established campaign once, use an authenticated `gm-register` with the following inputs. Omit `supplyOrders` if no matching trade route exists yet. The example uses IDs for an existing public counter, supplier and simple recipe.

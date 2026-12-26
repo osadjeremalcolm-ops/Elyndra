@@ -1,3 +1,5 @@
+export {cultureEncounter,culturePractice,cultureContext} from './people-cultures.mjs';
+export {peopleProfile} from './species.mjs';
 import {fightingDevelopment,practiceOptions,covenantMovement} from './fighting-development.mjs';
 import {combinationReference,combinationMode,combinationChoices,combatOpenings,validLink,validateCombinations} from './combat-combinations.mjs';
 import {closeTraining,contactSkill} from './close-combat.mjs';
@@ -79,7 +81,7 @@ import {validateCreatureTerritories,prepareCreatureTerritory,applyCreatureTerrit
 import {fieldGuideView} from './wildlife-field-guide.mjs';
 import {beastTalent} from './beast-heritage.mjs';
 import {validateEvolution,prepareEvolution,applyEvolution,evolutionView,applyEvolvedAbility,evolvedProtection,naturalEncounterAttacks} from './biological-evolution.mjs';
-import {racialProtection,validateMortalSpecies,racialAdultYears} from './species.mjs';
+import {racialProtection,validateMortalSpecies,racialAdultYears,allowsPersonalPath} from './species.mjs';
 import {validateAcademicAssessments,assessmentView} from './academy-assessments.mjs';
 import {validateCircleContests,prepareCirclePrize,applyCirclePrize,recordCircleFinish,circleContestView} from './academy-circle-contests.mjs';
 import {circleView} from './academy-circles.mjs';
@@ -365,7 +367,16 @@ function checkState(s,reading=false){
  for(const [id,a] of Object.entries(s.actors)) if(!record(a)||!validId(id)||!validId(a.controller)||!validId(a.location)||!uint(a.mana)||!uint(a.attribute)||!uint(a.proficiency)||!Array.isArray(a.knowledge)||!a.knowledge.every(x=>typeof x==='string')) throw Error('invalid actor');
  validateMortalSpecies(s);
  validatePracticeLoad(s);
- for(const a of Object.values(s.actors)) if(Object.hasOwn(a,"living")){validateLiving(a.living,s);if(a.living.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');}
+ for(const a of Object.values(s.actors))if(Object.hasOwn(a,'living')){
+  const l=a.living;validateLiving(l,s);
+  if(l.evidence?.some(e=>e.revision>s.revision))throw Error('future developmental evidence');
+  for(const rows of [l.evidence,l.competence,l.practiceRewards])
+   if(rows?.some(row=>pathBlocked(s,l,row.discipline)))throw Error('incompatible personal practice');
+ }
+ // Covers both historical and live enrollments, including hybrid owners.
+ // An inherited potential or a book about a path is not an enrollment.
+ for(const [key,owner] of personalOwners)for(const id of Object.keys(s[owner]??{}))
+  if(!allowsPersonalPath(s.actors[id]?.living,key,s))throw Error('incompatible personal discipline');
  s=validationView(s);
  for(const [id,t] of targetEntries(s)) if(!record(t)||!validId(id)||!validId(t.location)||!uint(t.progress)) throw Error('invalid target');
  for(const t of targetValues(s)){if(Object.hasOwn(t,"nativePractice"))validateNativeTarget(t);if(Object.hasOwn(t,"nativeChallenge"))validateChallenge(t);if(Object.hasOwn(t,"physical"))validatePhysical(t);if(Object.hasOwn(t,"healthCare"))validateCare(t,s);validateWorldTarget(t,s);validateFieldItem(s,t);if(t.cultivationAid!==undefined&&!validCultivationAid(s,t))throw Error('invalid cultivation aid');}
@@ -483,6 +494,8 @@ const conventionalTraining={
  godhood:new Set(['assess','draw-essence','refine-firmament','ignite-spark','open-position','open-constellation','open-firmament-batch','stabilize-circulation','restore-firmament','petition-domain','anchor-existence','open-inherited-anatomy','discern-jurisdiction','manifest-authority','fortify-manifestation','dismiss-authority','withdraw-domain','withdraw-network','deposit-domain','deposit-network','route-essence','evolve-divine-trait','manifest-personal-edict','invoke-personal-edict','restore-edict-rule','dismiss-personal-edict'])
 };
 const trainingOwners={martial:'martial',soul:'souls',arcane:'arcane',runic:'runic',dimensional:'dimensional',transmutation:'transmutation',covenant:'covenant',mysticism:'mysticism',godhood:'divineFirmaments'};
+const personalOwners=Object.entries(trainingOwners).filter(([key])=>key!=='godhood');
+const pathBlocked=(s,l,key)=>key!=='godhood'&&Object.hasOwn(trainingOwners,key)&&!allowsPersonalPath(l,key,s);
 const plainTraining=(t,key)=>!!t?.[key]&&Object.keys(t).every(k=>['location','progress',key].includes(k))&&conventionalTraining[key].has(t[key].kind);
 const manualPractice={
  arcane:{definitions:'arcaneSpells',fact:'manual',kinds:['weave-spell','practice-spell','prove-spell'],prefix:'original-spell-'},
@@ -592,6 +605,7 @@ function nativeStudyEnrollment(s,a,t,key){
  const genesis=key==='transmutation'&&genesisIntroduction(t,a),p=genesis?t.transmutationUse:t?.[key];
  if(!p||s[trainingOwners[key]]?.[a]||p.law!=='foundation-'+key)return null;
  const actor=s.actors[a];
+ if(pathBlocked(s,actor?.living,key))return null;
  if(actor?.living?.origin!=='mortal'||!actor.living.health.hp||!populationAdult(s,a)||actor.location!==t.location)return null;
  const institutional=institutionalTraining(s,a,t,key),academic=institutional&&!!s.organisations[t.affiliation.id].academy;
  if(key==='arcane'||key==='runic'){
@@ -4622,6 +4636,7 @@ function contextualInstitution(s,q,principal,portable){
  if(q.intent==='craft'&&t?.location===a.location&&!Object.hasOwn(t,'secret')&&t.goods?.kind==='craft'&&s.goods?.recipes?.[t.goods.recipe]?.creation&&!q.targetId.startsWith('original-')&&!q.targetId.startsWith('reproduce-')&&Object.keys(t).every(k=>['location','progress','goods','physical'].includes(k))&&Object.keys(t.goods).every(k=>['kind','recipe','cost','seconds','dc','uses','requiresKnowledge'].includes(k))&&(q.inputs==null||record(q.inputs)&&Object.keys(q.inputs).length===1&&validDesignMaterials(q.inputs.materials)))return 'native-development';
  if(q.inputs!=null)return null;
  if(t?.location===a.location&&!t.secret){
+  if(q.intent==='attempt'&&t.context?.publicNotice&&t.context.successFacts.every(id=>id.startsWith('fact-culture-')))return 'research';
   // A present NPC can choose a real, actor-bound drill without disguising it as research.
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&physicalTask(t))return 'native-development';
   if(q.intent==='attempt'&&t.context?.actorId===q.actorId&&(t.context.manifestationLink||t.context.manifestation?.fusion||localArtTask(t)))return 'native-development';
@@ -6076,6 +6091,11 @@ function planAction(s,q,principal,remaining,direction,combining=false,committedC
  if(a.location!==targetLocation(s,t)&&!portableFieldAction(t)&&!remoteSoul&&!remoteArcaneAction(s,q,t)) return fail('access');
  if(deceased(s,q.actorId)&&!ascensionIntent&&!disembodied)return fail('deceased');
  if(a.living?.health.hp===0&&!(ascensionIntent&&deceased(s,q.actorId))&&!disembodied)return fail('incapacitated');
+ // Check only personal cultivation and guided native proofs. Fighting,
+ // ordinary study, professions and help from other people remain available.
+ const personalPath=q.intent.startsWith('cultivate-')?q.intent.slice(10):challengeIntent?t.nativeChallenge?.discipline:
+  t.transmutationUse&&genesisIntroduction(t,q.actorId)?'transmutation':t.nativePractice?.discipline;
+ if(personalPath&&pathBlocked(s,a.living,personalPath))return fail('discipline-unavailable');
  if(!!t.ascension!==ascensionIntent)return fail('unsupported');
  const ascension=ascensionIntent?prepareAscension(s,q,t):null;if(ascension?.reason)return fail(ascension.reason);
  if(!!t.estate!==estateIntent)return fail('unsupported');

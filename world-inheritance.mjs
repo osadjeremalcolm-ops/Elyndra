@@ -7,8 +7,9 @@ import {covenantHeritage} from './covenant-identity.mjs';
 import {mysticismHeritage} from './mysticism-identity.mjs';
 import {godhoodHeritage} from './godhood-identity.mjs';
 import {populationWeights} from './inheritance.mjs';
-export const continentalDisciplines=['martial','soul','arcane','runic','dimensional','transmutation','covenant','mysticism','godhood'];
-export const mortalDisciplines=continentalDisciplines.filter(k=>k!=='godhood');
+import {personalPaths} from './people-origins.mjs';
+export const continentalDisciplines=[...personalPaths,'godhood'];
+export const mortalDisciplines=[...personalPaths];
 export const nativePool=system=>'continental-'+system;
 export function continentalCatalogueBatches(s){
  const batches=[];

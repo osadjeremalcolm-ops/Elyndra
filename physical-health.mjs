@@ -5,7 +5,7 @@ import {architectureCondition} from './native-trauma.mjs';
 import {fieldRemedy,craftedMedicine,validMedicineSupply,selectMedicineDose} from './field-items.mjs';
 import {deceased} from './lifecycle.mjs';
 import {hasCredential,advanceMastery} from './professions.mjs';
-import {naturalAccess,validNaturalRequirement} from './species.mjs';
+import {naturalAccess,validNaturalRequirement,needsFood} from './species.mjs';
 import {hasCareConsent,completeCare} from './npc-agency.mjs';
 // Trusted scenario definitions supply consequences; players cannot choose damage or recovery.
 const uint=x=>Number.isSafeInteger(x)&&x>=0;
@@ -188,6 +188,7 @@ export function prepareCare(s,a,t,q,principal){
  const medicine=careMedicine(s,q.actorId,t);if(c.medicine&&!medicine)return {reason:'medicine-stock'};
  const h=patient.living.health;
  if(c.kind==='eat'){
+  if(!needsFood(patient.living,s))return {reason:'incompatible-sustenance'};
   if(!h.hp||!(s.goods.stocks[q.actorId]?.[c.food.item]>=c.food.amount))return {reason:'food-stock'};
   const staminaGain=Object.hasOwn(h,'stamina')?Math.min(c.food.stamina,h.maxStamina-h.stamina):0;
   return {patientId,actorId:q.actorId,hp:0,staminaGain,food:{item:c.food.item,amount:c.food.amount},action:{cost:0,seconds:c.seconds,dc:0}};

@@ -61,7 +61,9 @@ import {registerImmersion,localCalendarDate} from './immersion.mjs';
 import {registerBackgrounds} from './character-history.mjs';
 import {registerDivinities} from './divine-identity.mjs';
 import {registerLifecycles,deceased,prepareLifecycleBirthdays,completeBirthdays,birthDate} from './lifecycle.mjs';
-import {raceOf,naturalCapabilities} from './species.mjs';
+import {cultureContext,cultureEncounter,culturePractice} from './people-cultures.mjs';
+import {divineSeed,seedProfile} from './people-origins.mjs';
+import {raceOf,naturalCapabilities,peopleProfile,beastAncestry,raceView} from './species.mjs';
 import {registerFamilies} from './families.mjs';
 import {expandHistoricalHousehold} from './contextual-household.mjs';
 import {registerOrganisations} from './organisations.mjs';
@@ -212,6 +214,7 @@ export function applyRegistration(s,inputs){
  }
  if(own(inputs,'professions')||own(inputs,'accounts'))s.economy??={balances:{},professions:{}};
  if(inputs.professions)add(s.economy.professions,inputs.professions,copy);
+ if(own(inputs.mortalSpecies,'builder'))throw Error('reserved mortal species');
  for(const k of ['mortalSpecies','mortalSubtypes'])if(own(inputs,k))add(s[k]??={},inputs[k],copy);
  add(s.actors,inputs.actors,v=>{
   if(!rec(v)||!v.agency||!v.living||own(v,'career')||own(v,'possession')||own(v,'combatGuard')||own(v,'combatRecovery')||own(v,'combatTeam')||own(v,'combatPosition')||v.living.evidence?.length||v.living.practiceRewards?.length||v.agency.memory?.length||v.agency.consents?.length||v.agency.goals?.some(g=>g.done)||v.knowledge?.some(k=>factId(k)&&!own(s.world.facts,k)))throw Error('invalid new NPC');
@@ -321,8 +324,29 @@ function gmNativeAttainments(s,a,combat=false){
  }
  return result;
 }
+// The profile supplies possibilities, culture supplies this individual's
+// recorded knowledge. A GM query cannot assign either one to a listener.
+function peopleContext(s,actorId){
+ const actor=s.actors[actorId],l=actor.living,race=raceOf(l),seed=divineSeed(s,actorId);
+ const beast=beastAncestry(l,s);
+ return {id:actorId,origin:l?.origin,...(race?raceView(l,s):{}),
+  ...(beast?{beastAncestry:beast}:{}),...(actor.wildlife?{species:actor.wildlife.species}:{}),
+  ...(seed?{divineSeed:seed}:{}),culture:cultureContext(s,actorId)};
+}
 export function gmContext(s,principal,actorId,selection={}){
  if(!gmAuthorized(s,principal)||!id(actorId)||!own(s.actors,actorId))throw Error('unauthorized');
+ if(only(selection,['peoples'])&&own(selection,'peoples')){
+  const x=selection.peoples;
+  if(!only(x,['actorIds','tradition','rehearsal'])||!list(x.actorIds??[],k=>id(k)&&own(s.actors,k))||
+     (x.actorIds??[]).length>20||own(x,'rehearsal')&&(own(x,'tradition')||!only(x.rehearsal,['fact','discipline'])))throw Error('invalid peoples selection');
+  const people=[...new Set([actorId,...(x.actorIds??[])])].map(k=>peopleContext(s,k));
+  const profiles=Object.fromEntries([...new Set(people.flatMap(p=>[p.race?.id,p.race?.mixedHeritage?.race]).filter(Boolean))]
+   .map(k=>[k,peopleProfile(k,s)]));
+  const proposal=own(x,'tradition')?cultureEncounter(s,{actorId,tradition:x.tradition}):
+   own(x,'rehearsal')?culturePractice(s,{...x.rehearsal,actorId}):undefined;
+  return structuredClone({campaignId:s.campaignId,actorId,revision:s.revision,time:s.time,rulesVersion:s.rulesVersion,
+   location:s.actors[actorId].location,peoples:{people,profiles,demigod:seedProfile(),...(proposal?{proposal}:{})}});
+ }
  if(only(selection,['recall'])&&own(selection,'recall')){
   const x=selection.recall;
   if(!only(x,['actorIds','topics','since','learning'])||own(x,'actorIds')&&(!list(x.actorIds,k=>id(k)&&own(s.actors,k))||x.actorIds.length>20)||
